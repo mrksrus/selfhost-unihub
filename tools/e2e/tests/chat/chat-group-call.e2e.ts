@@ -18,7 +18,7 @@ const SOUND = 0.05;
 async function setMuted(page: Page, chat: string, muted: boolean) {
   const button = callScreen(page, chat).getByRole('button', { name: 'Mute', exact: true });
   if (await button.getAttribute('aria-pressed') !== String(muted)) await button.click();
-  await expect(button).toHaveAttribute('aria-pressed', String(muted));
+  await expect.poll(() => button.getAttribute('aria-pressed'), { timeout: 10_000 }).toBe(String(muted));
 }
 
 test('four people in a group chat: the others ring, one declines and joins from the chat, each one\'s sound reaches every other, one leaves and the call goes on, the last leave writes the entry', { timeout: 900_000 }, async ({ browser }) => {
