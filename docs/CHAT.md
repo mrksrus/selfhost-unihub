@@ -170,9 +170,9 @@ Security › Devices) that enrolled for Chat.
     notifications), bound to this chat device and the current key and good
     for five minutes; nothing is stored for it. Only a device that holds
     the history key opens it: one that unwrapped the key backup with the
-    passphrase, or one that still holds the key (after an instance restore,
-    or a store that survived). It sends the value back and joins. The
-    server never sees the passphrase or the key.
+    passphrase, or one whose store kept it for this same chat device. It
+    sends the value back and joins. The server never sees the passphrase or
+    the key.
   - **An approval.** The waiting device makes a one-time key pair and asks
     with its public half; both devices show a code made from it. The
     person's joined devices get the hint `chat.device` and a notification
@@ -236,8 +236,10 @@ Security › Devices) that enrolled for Chat.
 - **Signing out** removes the chat device and deletes the browser's chat
   store: messages, picture previews, keys and the history key. A session
   that only expired keeps both, the device stays in its chats, and signing
-  in again as the same person goes on. Another person signing in on that
-  browser deletes the earlier person's store. Firefox before 126 cannot list
+  in again as the same person goes on. A device removed while it was away
+  (above) deletes its store at its next Chat start and waits for the
+  passphrase or an approval like a new device. Another person signing in
+  on that browser deletes the earlier person's store. Firefox before 126 cannot list
   a site's stores: there the store of the person who signs out is still
   deleted, but one left by a person whose session only ran out can stay
   until the site's data is cleared.

@@ -169,14 +169,16 @@ describe('joining Chat on a device', { timeout: 60_000 }, () => {
     expect(texts(blair2, conversation)).toEqual(['earlier']);
   });
 
-  it('a device whose store holds the history key joins at its start with nothing asked', async () => {
+  it('a device removed while away keeps nothing and waits; a joined one the server says waits proves itself again', async () => {
     const { blair } = await pair();
-    // As after an instance restore: the server knows no chat device of this browser; its store is intact.
+    // As after a sign-out from another device or an instance restore: the server knows no chat device of this browser; its store is intact.
     own(BLAIR, 'b1').device = null;
     blair.engine.stop();
     const again = tab(blair.browser);
-    await until(again, engine => engine.snapshot().readiness.state === 'ready' && !!own(BLAIR, 'b1')?.joined);
-    expect(again.engine.snapshot().holds_history_key).toBe(true);
+    await until(again, engine => engine.snapshot().readiness.state === 'waiting');
+    expect(again.engine.snapshot().holds_history_key).toBe(false);
+    expect(own(BLAIR, 'b1').joined).toBe(false);
+    await again.as(engine => engine.enterPassphrase(PASSPHRASES[BLAIR]));
 
     // A refusal for a device the store holds as joined says it waits, and it proves itself again.
     own(BLAIR, 'b1').joined = false;

@@ -106,6 +106,11 @@ export class ChatStore {
     return this.write([], transaction => { transaction.objectStore('keys').put(key, 'history'); });
   }
 
+  /** Empties every store, the history key included. */
+  clear() {
+    return this.write([], transaction => { for (const name of STORES) transaction.objectStore(name).clear(); });
+  }
+
   close() {
     this.db.close();
   }

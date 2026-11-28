@@ -136,10 +136,11 @@ export function noteDevice(store: ChatStore, answer: ChatDeviceResponse) {
  * This browser's chat device at the start of the page: the stored one, topped
  * up, while the server still knows it; otherwise a new one is enrolled (never
  * enrolled, a step that did not finish, signed out or removed since).
- * Messages already in the store stay.
+ * Messages already in the store stay, except a removed device's.
  */
 export async function startDevice(store: ChatStore, userId: string): Promise<ChatDevice> {
   const stored = await ChatDevice.open(store);
+  let removed = false;
   if (stored?.id) {
     try {
       const current = unwrap(await api.get<ChatDeviceResponse>('/chat/devices/current'))!;
@@ -148,13 +149,18 @@ export async function startDevice(store: ChatStore, userId: string): Promise<Cha
         await stored.topUp(current.key_packages);
         return stored;
       }
+      removed = true;
     } catch (error) {
       // Offline: the stored device goes on, and the server checks it at the next start.
       if (unreachable(error)) return stored;
       // A stored identity the module cannot read is a lost one.
-      if (!hasCode(error, 'CHAT_DEVICE_NOT_ENROLLED') && !(error instanceof MlsError && error.kind === 'no-identity')) throw error;
+      const lost = error instanceof MlsError && error.kind === 'no-identity';
+      if (!lost && !hasCode(error, 'CHAT_DEVICE_NOT_ENROLLED')) throw error;
+      removed = !lost;
     }
   }
   stored?.free();
+  // Removed while away: nothing it kept, the history key least, may let the new device in without the passphrase or an approval.
+  if (removed) await store.clear();
   return enrol(store, userId);
 }
