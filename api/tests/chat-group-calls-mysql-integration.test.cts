@@ -218,9 +218,13 @@ test('chat group calls: ringing by size, joining, the limit, signals, leaving, r
   await runChatRetention();
   assert.deepEqual([await rows('SELECT id FROM chat_calls WHERE conversation_id = ?', [team]), await rows('SELECT call_id FROM chat_call_members')], [[], []]);
 
-  // ── A call in a group chat nobody has written in: its entry shows for everyone ──
+  // ── A call in a group chat nobody has written in: its entry shows for everyone with a chat device, and nobody else gets a place ──
+  const unset = crypto.randomUUID();
+  await pool.execute("INSERT INTO users (id, email, password_hash, full_name, role, email_verified) VALUES (?, 'unset@example.test', ?, 'Not set up', 'user', TRUE)", [unset, hash]);
+  await inSupport(unset);
   const fresh = (await call(alex, 'POST', '/api/chat/conversations', { kind: 'group', name: 'Fresh', follow: { kind: 'group', id: groups.support } })).conversation.id as string;
   const unwritten = (await call(alex, 'POST', '/api/chat/calls', { conversation_id: fresh })).call.id as string;
   await call(alex, 'POST', route(unwritten, 'end'), {});
   assert.equal((await call(blair, 'GET', `/api/chat/conversations/${fresh}/messages`)).messages.at(-1)?.call?.outcome, 'cancelled');
+  assert.deepEqual(await rows('SELECT user_id FROM chat_members WHERE conversation_id = ? AND user_id = ?', [fresh, unset]), []);
 });

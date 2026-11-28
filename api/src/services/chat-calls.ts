@@ -8,7 +8,7 @@ import { ApiError, badRequest, conflict, forbidden, notFound } from '../http/err
 import { log } from '../log';
 import { withTransaction } from './transactions';
 import { can, conversationPeople } from './access';
-import { notEnrolled, object, ownChatDevice, utcIso } from './chat-devices';
+import { notEnrolled, object, ownChatDevice, utcIso, validDevices } from './chat-devices';
 import { CALL_PEOPLE, otherOf, peerState, startConversation } from './chat';
 import { policyForbids, resolvePolicy } from './settings';
 import { publishChatChanged, realtime } from './realtime';
@@ -215,9 +215,12 @@ async function startGroupCall(userId: string, own: string, conversationId: strin
     const going = live.find(call => call.conversation_id === conversationId);
     if (going) return { id: String(going.id), started: false };
     if (busy(live, userId)) throw conflict('CHAT_CALL_IN_PROGRESS', 'You are on a call.');
-    // Everyone in the chat reads from here on, so the call's entry shows also in a chat nobody has written in yet.
-    await cx.execute(`INSERT IGNORE INTO chat_members (conversation_id, user_id, joined_seq) SELECT c.id, u.id, c.last_seq FROM chat_conversations c
-      JOIN users u ON u.id IN (${people.map(() => '?').join(', ')}) WHERE c.id = ?`, [...people, conversationId]);
+    // Everyone of the chat with a chat device reads from here on, so the call's entry shows also in a chat nobody has written in yet.
+    const placed = [...new Set((await validDevices(await conversationPeople(conversationId, cx), cx)).map(device => device.user_id))];
+    if (placed.length) {
+      await cx.execute(`INSERT IGNORE INTO chat_members (conversation_id, user_id, joined_seq) SELECT c.id, u.id, c.last_seq FROM chat_conversations c
+        JOIN users u ON u.id IN (${placed.map(() => '?').join(', ')}) WHERE c.id = ?`, [...placed, conversationId]);
+    }
     const rung = callable.filter(person => !busy(live, person));
     const callId = crypto.randomUUID();
     await cx.execute(`INSERT INTO chat_calls (id, conversation_id, caller_user_id, callee_user_id, caller_chat_device_id, state, created_at, alive_at)
