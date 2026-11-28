@@ -618,10 +618,10 @@ test('a group call rings the locked phone with the chat\'s name; answered, each 
   }
 });
 
-test('the app\'s handset in a group chat places its call: the browsers ring, one answers and the phone hears it', { timeout: 300_000 }, async () => {
+test('the app\'s handset in a group chat places its call: the browsers ring, one answers and hears the phone', { timeout: 300_000 }, async () => {
   await groupOfThree();
   shell('am', 'start', '-n', `${PACKAGE}/.MainActivity`);
-  await sleep(3000);
+  await until(() => topActivity() === 'MainActivity', 'the app in front', 30_000, 250);
   await mainPage();
   await app.page.goto(new URL(`/chat?c=${groupConversation}`, app.page.url()).href);
   await app.page.getByRole('button', { name: `Call ${groupChat}`, exact: true }).click();
@@ -633,10 +633,11 @@ test('the app\'s handset in a group chat places its call: the browsers ring, one
   await ringing2.getByRole('button', { name: 'Decline', exact: true }).click();
   await ringing.getByRole('button', { name: 'Answer', exact: true }).click();
   const answered = Date.now();
-  const page = await callPage();
-  const toPhone = await flows(page, 'the phone');
+  // The starter's page makes its connections before it can be found, so its statistics are not kept: the desk's are.
+  const toDesk = await flows(desk, 'the desk');
   await until(() => ourCall('ACTIVE'), 'Telecom making the call active', 30_000);
-  results.groupOutgoing = { ringSeconds: ring, secondsFromAnswerToSound: seconds(answered), phoneHeard3s: toPhone };
+  const page = await callPage();
+  results.groupOutgoing = { ringSeconds: ring, secondsFromAnswerToSound: seconds(answered), deskHeard3s: toDesk };
   await page.getByRole('button', { name: 'Hang up', exact: true }).click();
   await callOver();
   await groupScreen(desk).getByRole('button', { name: 'Hang up', exact: true }).click();
