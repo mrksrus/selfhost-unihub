@@ -16,7 +16,10 @@
 // call at once; Decline on the notification; a call
 // cancelled while it rings; UniHub's app lock on; the app's notifications off
 // with the app open; a headset's answer with nothing of the app on screen; an
-// answer without the microphone permission.
+// answer without the microphone permission. A group chat of the phone and two
+// browsers: its call rings the locked phone, each one's sound reaches the
+// others through UniHub, also with the screen off, and the phone leaves while
+// the call goes on; the app's handset in the chat places one.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -28,7 +31,7 @@ import {
   PACKAGE, adb, answerPromptWithPin, answerSlowDialogs, appLockMessage, bridgeMessage, clearDevicePin, lockCoverShown, navigate, openApp, setDevicePin,
   shownNotifications, signOutApp, sleep, sleepScreen, tapNative, touch, unlockKeyguard, unlockPromptShown, waitForUnlockPrompt,
 } from '../support/android.mjs';
-import { PASSWORD, acknowledge, addPerson, ok, resetPeople } from '../support/people.mjs';
+import { PASSWORD, acknowledge, addPerson, createGroup, ok, resetPeople } from '../support/people.mjs';
 
 const base = process.env.UNIHUB_E2E_URL ?? `http://127.0.0.1:${8087 + Number(process.env.UNIHUB_E2E_INSTANCE ?? '1')}`;
 const sdk = Number(adb('shell', 'getprop', 'ro.build.version.sdk').trim());
@@ -524,4 +527,116 @@ test('an answer without the microphone permission ends the call at once: the cal
     await unlockKeyguard().catch(() => {});
     clearDevicePin();
   }
+});
+
+// A group chat of the phone, the desk and a second browser window (desk2), which the desk makes.
+let desk2, groupChat, groupConversation;
+async function groupOfThree() {
+  if (groupConversation) return;
+  const third = await addPerson('desk2');
+  const session = await third.session();
+  await acknowledge([session]);
+  const thirdName = (await ok(session('GET', '/api/auth/me'), 'me')).user.full_name;
+  await createGroup('Calls', { members: [me.id, other.id, third.id] });
+  const context = await chrome.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['microphone'] });
+  await context.addInitScript(KEEP_CONNECTIONS);
+  assert.equal((await context.request.post(`${base}/api/auth/signin`, { data: { email: third.email, password: PASSWORD } })).status(), 200, 'desk2 signs in');
+  desk2 = await context.newPage();
+  await desk2.goto(`${base}/chat#chat-test`);
+  await joinChat(desk2);
+  await desk2.goto(`${base}/chat`);
+  groupChat = `Calls ${crypto.randomUUID().slice(0, 8)}`;
+  await desk.goto(`${base}/chat`);
+  await desk.getByRole('button', { name: 'New group', exact: true }).click();
+  const dialog = desk.getByRole('dialog', { name: 'New group chat' });
+  await dialog.getByLabel('Name', { exact: true }).fill(groupChat);
+  for (const [person, name] of [[me, myName], [third, thirdName]]) {
+    await dialog.getByLabel('Name or email', { exact: true }).fill(person.email);
+    await dialog.getByRole('checkbox', { name: new RegExp(`^${name}`) }).check();
+  }
+  await dialog.getByRole('button', { name: 'Create chat', exact: true }).click();
+  await desk.waitForURL(/\/chat\?c=/, { timeout: 60_000 });
+  groupConversation = new URL(desk.url()).searchParams.get('c');
+}
+const groupScreen = page => page.getByRole('dialog', { name: groupChat, exact: true });
+async function groupMute(page, muted) {
+  const button = groupScreen(page).getByRole('button', { name: 'Mute', exact: true });
+  if (await button.getAttribute('aria-pressed') !== String(muted)) await button.click();
+  // What was on its way, and in the jitter buffer, when the microphone changed has played.
+  await sleep(1500);
+}
+
+test('a group call rings the locked phone with the chat\'s name; answered, each browser\'s sound reaches it and its sound each browser, also with the screen off; the phone leaves and the call goes on', { timeout: (minutes + 12) * 60_000 }, async () => {
+  await groupOfThree();
+  shell('input', 'keyevent', 'KEYCODE_HOME');
+  setDevicePin();
+  await sleepScreen();
+  try {
+    const called = Date.now();
+    await desk.getByRole('button', { name: `Call ${groupChat}`, exact: true }).click();
+    await until(() => ourCall('RINGING'), 'Telecom ringing', 60_000, 250);
+    const ring = seconds(called);
+    await until(() => topActivity() === 'CallActivity', 'the call screen over the lock screen', 30_000, 250);
+    const page = await callPage();
+    await page.getByText(`${groupChat} is calling`, { exact: true }).waitFor({ timeout: 30_000 });
+    const ringing2 = desk2.getByRole('alertdialog', { name: `${groupChat} is calling` });
+    await ringing2.waitFor({ timeout: 60_000 });
+    await ringing2.getByRole('button', { name: 'Answer', exact: true }).click();
+    await answerSlowDialogs();
+    await page.getByRole('button', { name: 'Answer', exact: true }).click();
+    const answered = Date.now();
+    const toPhone = await flows(page, 'the phone');
+    results.group = { ringSeconds: ring, secondsFromAnswerToSound: seconds(answered), phoneHeard3s: toPhone };
+    assert.ok(ourCall('ACTIVE'), 'Telecom has the call active');
+
+    // One browser at a time: what the phone hears is that one's sound, and that one hears the phone.
+    await groupMute(desk2, true);
+    Object.assign(results.group, { phoneHearsDesk: await flows(page, 'the phone from the desk'), deskHearsPhone: await flows(desk, 'the desk') });
+    await groupMute(desk, true);
+    await groupMute(desk2, false);
+    Object.assign(results.group, { phoneHearsDesk2: await flows(page, 'the phone from desk2'), desk2HearsPhone: await flows(desk2, 'desk2') });
+    await groupMute(desk, false);
+    for (const browser of [desk, desk2]) assert.equal(await browser.evaluate(() => !!window.directConnected), false, 'no direct connection in a group call');
+
+    await sleepScreen();
+    await sleep(minutes * 60_000);
+    Object.assign(results.group, { minutes, phoneHeardAfter: await flows(page, 'the phone with the screen off') });
+    assert.ok(ourCall('ACTIVE'), 'Telecom has the call active after the screen was off');
+
+    // The phone leaves: the browsers' call goes on.
+    await page.getByRole('button', { name: 'Hang up', exact: true }).click();
+    await callOver();
+    await sleep(3000);
+    for (const browser of [desk, desk2]) await groupScreen(browser).getByRole('timer', { name: 'Call time' }).waitFor({ timeout: 10_000 });
+    for (const browser of [desk, desk2]) await groupScreen(browser).getByRole('button', { name: 'Hang up', exact: true }).click();
+    for (const browser of [desk, desk2]) await until(async () => (await browser.getByRole('dialog').count()) === 0, 'the browser\'s call screen closing', 30_000);
+  } finally {
+    await unlockKeyguard().catch(() => {});
+    clearDevicePin();
+  }
+});
+
+test('the app\'s handset in a group chat places its call: the browsers ring, one answers and the phone hears it', { timeout: 300_000 }, async () => {
+  await groupOfThree();
+  shell('am', 'start', '-n', `${PACKAGE}/.MainActivity`);
+  await sleep(3000);
+  await mainPage();
+  await app.page.goto(new URL(`/chat?c=${groupConversation}`, app.page.url()).href);
+  await app.page.getByRole('button', { name: `Call ${groupChat}`, exact: true }).click();
+  const placed = Date.now();
+  await until(() => ourCall(), 'Telecom holding the outgoing call', 30_000, 250);
+  const [ringing, ringing2] = [desk, desk2].map(browser => browser.getByRole('alertdialog', { name: `${groupChat} is calling` }));
+  await Promise.all([ringing.waitFor({ timeout: 60_000 }), ringing2.waitFor({ timeout: 60_000 })]);
+  const ring = seconds(placed);
+  await ringing2.getByRole('button', { name: 'Decline', exact: true }).click();
+  await ringing.getByRole('button', { name: 'Answer', exact: true }).click();
+  const answered = Date.now();
+  const page = await callPage();
+  const toPhone = await flows(page, 'the phone');
+  await until(() => ourCall('ACTIVE'), 'Telecom making the call active', 30_000);
+  results.groupOutgoing = { ringSeconds: ring, secondsFromAnswerToSound: seconds(answered), phoneHeard3s: toPhone };
+  await page.getByRole('button', { name: 'Hang up', exact: true }).click();
+  await callOver();
+  await groupScreen(desk).getByRole('button', { name: 'Hang up', exact: true }).click();
+  await deskScreenGone();
 });

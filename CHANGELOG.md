@@ -10,12 +10,18 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ### Added
 
-- **Group calls on the server.** A group chat has a voice call of up to 8
-  people at once. In a chat of up to 8 people everyone who can take a call
-  is rung; in a bigger chat nobody is rung and the others get a "started a
-  call" notification. Anyone in the chat can join a call that is going on;
-  the call ends when its last person leaves. Its sound always goes through
-  UniHub. A database upgrade adds one table. The call screens follow.
+- **Group calls.** A group chat has a voice call of up to 8 people at once.
+  "Call" in a group chat's header starts it, or joins it ("Join") while one
+  goes on. In a chat of up to 8 people everyone who can take a call is rung;
+  in a bigger chat nobody is rung and the others get a "started a call"
+  notification. Browsers, the installed web app and the Android app ring for
+  it, and everyone in it hears everyone; the call ends when its last person
+  leaves. The sound always goes through UniHub: each device encrypts what it
+  sends under a key of its own, made anew at every join, and gives that key
+  to each other device in the call sealed between the two, so the server
+  cannot listen. The Android app of 0.36.0 starts and joins group calls; an
+  older one rings for and answers them and says to update to start one. A
+  database upgrade adds one table. The call screens follow.
 
 ### Fixed
 
