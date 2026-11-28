@@ -215,6 +215,9 @@ async function startGroupCall(userId: string, own: string, conversationId: strin
     const going = live.find(call => call.conversation_id === conversationId);
     if (going) return { id: String(going.id), started: false };
     if (busy(live, userId)) throw conflict('CHAT_CALL_IN_PROGRESS', 'You are on a call.');
+    // Everyone in the chat reads from here on, so the call's entry shows also in a chat nobody has written in yet.
+    await cx.execute(`INSERT IGNORE INTO chat_members (conversation_id, user_id, joined_seq) SELECT c.id, u.id, c.last_seq FROM chat_conversations c
+      JOIN users u ON u.id IN (${people.map(() => '?').join(', ')}) WHERE c.id = ?`, [...people, conversationId]);
     const rung = callable.filter(person => !busy(live, person));
     const callId = crypto.randomUUID();
     await cx.execute(`INSERT INTO chat_calls (id, conversation_id, caller_user_id, callee_user_id, caller_chat_device_id, state, created_at, alive_at)
