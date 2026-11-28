@@ -603,7 +603,9 @@ test('a group call rings the locked phone with the chat\'s name; answered, each 
     Object.assign(results.group, { minutes, phoneHeardAfter: await flows(page, 'the phone with the screen off') });
     assert.ok(ourCall('ACTIVE'), 'Telecom has the call active after the screen was off');
 
-    // The phone leaves: the browsers' call goes on.
+    // The phone leaves: the browsers' call goes on. A dark screen draws nothing to tap.
+    shell('input', 'keyevent', 'KEYCODE_WAKEUP');
+    await sleep(2000);
     await page.getByRole('button', { name: 'Hang up', exact: true }).click();
     await callOver();
     await sleep(3000);
