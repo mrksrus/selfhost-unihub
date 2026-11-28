@@ -47,7 +47,7 @@ export const direct = (fields: Pick<ChatConversationSummary, 'id' | 'peer' | 'un
 
 /** A group chat's summary; the engine gives it a peer that stands for the chat itself. */
 export const group = (fields: Pick<ChatConversationSummary, 'id' | 'name' | 'unread' | 'last_activity_at' | 'last_message'> & Partial<ChatConversationSummary>, about: Partial<ChatGroupSummary> = {}): ChatConversationSummary => ({
-  kind: 'group', peer: peer(null, fields.name), group: { follows: null, role: 'member', member_count: 3, added_by: null, ...about },
+  kind: 'group', peer: peer(null, fields.name), group: { follows: null, role: 'member', member_count: 3, added_by: null, call: null, ...about },
   mentioned: false, catching_up: false, notify: 'all', retention_days: null, retention_from: null, ...fields,
 });
 

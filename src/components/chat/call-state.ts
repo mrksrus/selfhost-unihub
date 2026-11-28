@@ -10,11 +10,13 @@ import { usePolicy } from '@/hooks/use-policies';
 import { useUserSettings } from '@/hooks/use-settings';
 import type { CallCause, CallView, ChatCalls } from '@/lib/chat/call';
 import { playCallSound } from '@/lib/chat/call-sound';
-import { androidApp, callSupport, placeCallInApp } from '@/lib/platform';
+import { androidApp, appPlacesGroupCalls, callSupport, placeCallInApp } from '@/lib/platform';
 import { clock } from '@/components/chat/chat-state';
 
 /** Who can be called: a colleague by their account, with what a chat knows of them. */
 export interface CallPerson { user_id?: string | null; name: string; can_write?: boolean; reason?: string | null }
+/** A group chat whose call can be started or joined, with its call going on. */
+export interface CallChat { conversation_id: string; name: string; call: { full: boolean } | null }
 
 // People the server refused a call to under the administrator's rule, with its
 // sentence: the page learns that rule only by asking, and keeps it until it is loaded again.
@@ -23,32 +25,37 @@ const forbidden = new Map<string, string>();
 const refusal = (ownId: string | undefined, userId: string) => `${ownId}:${userId}`;
 
 /**
- * Calling a colleague from here: `start`, and `reason` while a call cannot be
- * placed (the button stays, greyed, and says it). Null where no call is
- * offered: nobody to call, oneself, or Chat is off.
+ * Calling a colleague, or starting or joining a group chat's call, from here:
+ * `start`, and `reason` while a call cannot be placed (the button stays,
+ * greyed, and says it). Null where no call is offered: nobody to call,
+ * oneself, or Chat is off.
  */
-export function useCallTo(person: CallPerson | undefined): { reason: string | undefined; start: () => void } | null {
+export function useCallTo(target: CallPerson | CallChat | undefined): { reason: string | undefined; start: () => void } | null {
   const ownId = useContext(AuthContext)?.user?.id;
   const engine = useChatEngine();
   const held = useChatCalls();
   const rule = usePolicy('chat.calls').lock;
   const lock = useAppLock();
+  const chat = target && 'conversation_id' in target ? target : null;
+  const person = chat ? undefined : target as CallPerson | undefined;
   const userId = person?.user_id;
-  if (!engine || !person || !userId || userId === ownId) return null;
+  if (!engine || !target || (!chat && (!userId || userId === ownId))) return null;
   const call = held?.call;
   const support = callSupport();
   const reason = rule
-    ?? (person.can_write === false ? person.reason ?? `${person.name} cannot be called now.` : undefined)
-    ?? forbidden.get(refusal(ownId, userId))
+    ?? (chat?.call?.full ? 'The call is full.' : undefined)
+    ?? (person?.can_write === false ? person.reason ?? `${person.name} cannot be called now.` : undefined)
+    ?? (userId ? forbidden.get(refusal(ownId, userId)) : undefined)
     ?? (lock.locked('chat') ? 'Unlock Chat to call.'
-      : support === 'app' ? undefined
+      : support === 'app' ? (chat && !appPlacesGroupCalls() ? 'Update the UniHub app to start group calls.' : undefined)
       : support !== 'page' ? 'This browser cannot make calls.'
       : call?.ended === 'other-tab' ? 'You are on a call in another tab.'
       : call && call.state !== 'ended' ? 'You are on a call.' : undefined);
   // By the person, also from their chat: a refusal is then known to be about them.
   // The app's call screen starts it and shows a refusal; this page holds no call.
-  if (support === 'app') return { reason, start: () => placeCallInApp(userId, person.name) };
-  return { reason, start: () => { void held?.calls.start({ user_id: userId }, person.name).catch(() => undefined); } };
+  const to = chat ? { conversation_id: chat.conversation_id } : { user_id: userId! };
+  if (support === 'app') return { reason, start: () => placeCallInApp(to, target.name) };
+  return { reason, start: () => { void held?.calls.start(to, target.name).catch(() => undefined); } };
 }
 
 const CLOSES_AFTER_MS = 3000;
@@ -63,7 +70,7 @@ const CAUSES: Record<CallCause, (name: string | null) => string> = {
 };
 
 /** Endings with nothing to read: the screen closes itself. */
-const closesItself = (call: CallView) => call.ended === 'hung-up' || call.ended === 'answered-elsewhere' || (call.ended === 'cancelled' && !call.incoming);
+const closesItself = (call: CallView) => call.ended === 'hung-up' || call.ended === 'left' || call.ended === 'answered-elsewhere' || (call.ended === 'cancelled' && !call.incoming);
 
 /** How long the call has run, as 3:07. */
 export const callTime = (call: CallView) => clock(call.answered_at ? Math.max(0, (Date.now() - Date.parse(call.answered_at)) / 1000) : 0);
@@ -86,6 +93,7 @@ export function callWords(call: CallView, name: string | null, connected: boolea
     case 'other-tab': return 'You are on a call in another tab.';
     case 'microphone': return call.reason?.includes('no microphone') ? call.reason : `${call.reason ?? 'The microphone could not be used.'} ${ALLOW_MICROPHONE}`;
     case 'refused': return call.reason ?? 'The call could not be started.';
+    case 'full': return 'The call is full.';
     default: return 'Call ended.';
   }
 }

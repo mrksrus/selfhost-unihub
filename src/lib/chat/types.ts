@@ -3,7 +3,7 @@
 // screens read snapshots and call actions. Snapshots keep their identity
 // until something in them changes, so they can feed useSyncExternalStore.
 import type {
-  ChatCallEntry, ChatCandidatesResponse, ChatDeviceName, ChatFollow, ChatMember, ChatNotify, ChatPeer, ChatRetentionDays, ChatRole,
+  ChatCallEntry, ChatCandidatesResponse, ChatConversationCall, ChatDeviceName, ChatFollow, ChatMember, ChatNotify, ChatPeer, ChatRetentionDays, ChatRole,
 } from '../../../api/src/contracts/chat';
 
 export type { ChatCallEntry, ChatCandidatesResponse, ChatDeviceName, ChatFollow, ChatMember, ChatNotify, ChatPeer, ChatRetentionDays, ChatRole };
@@ -48,6 +48,8 @@ export interface ChatGroupSummary {
   member_count: number;
   /** Who added this person ("You were added by …"); null for its creator, in a followed chat, or once that person is gone. */
   added_by: string | null;
+  /** The chat's call going on; null otherwise. */
+  call: ChatConversationCall | null;
 }
 
 export interface ChatConversationSummary {

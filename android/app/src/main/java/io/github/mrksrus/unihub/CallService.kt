@@ -92,8 +92,9 @@ class CallService : Service() {
     /**
      * One call. `id` is the app's own: the server's for a call that rang here,
      * a made-up one for a call placed here until the page names the server's.
+     * `peer` is the person called from here, or the group chat when `group`.
      */
-    class Call(val context: Context, val id: String, val name: String, val origin: String, val peer: String?) {
+    class Call(val context: Context, val id: String, val name: String, val origin: String, val peer: String?, val group: Boolean = false) {
         val outgoing = peer != null
         var serverId: String? = if (outgoing) null else id
         /** Answered by Telecom or the app; the page then answers at the server. */
@@ -194,10 +195,10 @@ class CallService : Service() {
             main.postDelayed({ if (current === call && !call.atServer) ended(id, DisconnectCause.MISSED) }, RING_MS)
         }
 
-        /** Places a call from the app's "Call": Telecom first, then the call screen, whose page starts it at the server. */
-        fun place(context: Context, origin: String, peer: String, name: String) {
+        /** Places a call from the app's "Call" or "Join": Telecom first, then the call screen, whose page starts or joins it at the server. */
+        fun place(context: Context, origin: String, peer: String, name: String, group: Boolean = false) {
             current?.let { if (it.active) show(it); return }
-            val call = Call(context.applicationContext, "out-" + UUID.randomUUID(), name, origin, peer).also { current = it }
+            val call = Call(context.applicationContext, "out-" + UUID.randomUUID(), name, origin, peer, group).also { current = it }
             call.job = scope.launch {
                 try {
                     addCall(call.context, call, CallAttributesCompat.DIRECTION_OUTGOING) {

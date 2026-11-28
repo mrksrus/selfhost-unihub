@@ -292,7 +292,7 @@ object AppNotifications {
         "mail" -> CHANNEL_MAIL
         "calendar", "todo", "reminder" -> CHANNEL_CALENDAR
         "recording" -> CHANNEL_RECORDINGS
-        "chat" -> CHANNEL_CHAT
+        "chat", "call_started" -> CHANNEL_CHAT
         "call_missed" -> CHANNEL_CALLS_MISSED
         else -> CHANNEL_ACCOUNT
     }
@@ -379,6 +379,7 @@ object AppNotifications {
         "reminder" -> context.getString(R.string.notification_locked_reminder)
         "chat" -> context.getString(R.string.notification_locked_chat)
         "call_missed" -> context.getString(R.string.notification_locked_call_missed)
+        "call_started" -> context.getString(R.string.notification_locked_call_started)
         else -> context.getString(R.string.notification_hidden)
     }
 

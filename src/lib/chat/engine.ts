@@ -323,7 +323,7 @@ class Engine implements ChatEngine {
         const last = entries.at(-1);
         return { id: item.id, kind: item.kind, name: nameOfChat(item),
           peer: item.kind === 'direct' ? item.peer : { user_id: null, name: item.name, can_write: true, reason: null, online: null, active: true },
-          group: item.kind === 'group' ? { follows: item.follows, role: item.role, member_count: item.member_count, added_by: item.added_by } : null,
+          group: item.kind === 'group' ? { follows: item.follows, role: item.role, member_count: item.member_count, added_by: item.added_by, call: item.call } : null,
           unread: item.unread, mentioned: messages.some(entry => entry.mentions_me && entry.seq !== null && entry.seq > item.read_seq),
           catching_up: this.catchingUp.has(item.id), notify: item.notify, retention_days: item.retention_days, retention_from: item.retention_from,
           last_activity_at: item.last_activity_at, last_message: !last ? null : last.kind === 'call' ? { text: null, from_me: last.from_me, deleted: false, call: last.call } : { text: last.text, from_me: last.from_me, deleted: last.deleted } };

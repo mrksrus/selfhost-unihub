@@ -152,7 +152,7 @@ class CallActivity : Activity() {
         // Ready: what the person already did natively, and the routes.
         if (first) {
             if (call.outgoing && call.serverId == null) {
-                post(JSONObject().put("type", "call").put("command", "start").put("userId", call.peer).put("name", call.name))
+                post(JSONObject().put("type", "call").put("command", "start").put(if (call.group) "conversationId" else "userId", call.peer).put("name", call.name))
             } else if (call.answered && !call.atServer) {
                 post(JSONObject().put("type", "call").put("command", "answer").put("id", call.serverId))
             }

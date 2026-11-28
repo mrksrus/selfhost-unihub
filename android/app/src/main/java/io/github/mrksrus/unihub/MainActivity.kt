@@ -60,8 +60,9 @@ class MainActivity : Activity() {
     // The page's file input while Android's picker is open, bound to the session.
     private val filePick = PickedFiles.Pick<Array<Uri>>(FileActions.session)
     private var pendingPermission: PermissionRequest? = null
-    // A call placed before the microphone was allowed: server, person, name.
-    private var pendingCall: Triple<String, String, String>? = null
+    // A call placed before the microphone was allowed: server, person or group chat, name.
+    private data class Placing(val server: String, val peer: String, val name: String, val group: Boolean)
+    private var pendingCall: Placing? = null
     // Each connect check and screen change gets a new number; an older check's
     // answer is ignored.
     private var screenGeneration = 0
@@ -946,13 +947,14 @@ class MainActivity : Activity() {
             // A call the open page heard of first; the module ignores one it knows.
             "ring", "end" -> CallMessage.fromPage(data)?.let { Calls.receive(this, server, it, AppLock.hides(this, server, "chat")) }
             "place" -> {
-                val user = data.optString("userId").takeIf { CallMessage.ID.matches(it) } ?: return@runOnUiThread
+                val group = data.has("conversationId")
+                val peer = data.optString(if (group) "conversationId" else "userId").takeIf { CallMessage.ID.matches(it) } ?: return@runOnUiThread
                 val name = data.optString("name").take(120).ifEmpty { getString(R.string.call_ongoing) }
                 // Android cannot ask for the microphone over the lock screen, so it asks here, before the call.
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                    CallService.place(this, server, user, name)
+                    CallService.place(this, server, peer, name, group)
                 } else {
-                    pendingCall = Triple(server, user, name)
+                    pendingCall = Placing(server, peer, name, group)
                     AppLock.handOff()
                     requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_CALL_MICROPHONE)
                 }
@@ -1075,8 +1077,8 @@ class MainActivity : Activity() {
             pendingCall = null
             if (grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
                 if (call != null) toast(R.string.call_microphone_needed)
-            } else if (call != null && call.first == origin) {
-                CallService.place(this, call.first, call.second, call.third)
+            } else if (call != null && call.server == origin) {
+                CallService.place(this, call.server, call.peer, call.name, call.group)
             }
             return
         }
@@ -1183,8 +1185,9 @@ class MainActivity : Activity() {
         // 2 from 0.25 (fileAction: open with, save, share with a download ticket),
         // 3 from 0.29 (appLock: the app lock with the phone's own unlock),
         // 4: saveFileStart's target, Open with and Share of a file the page made,
-        // 5: calls (call, callSetup; the call screen's own messages in CallActivity).
-        const val BRIDGE_LEVEL = 5
+        // 5: calls (call, callSetup; the call screen's own messages in CallActivity),
+        // 6: a group chat's call placed (call place and the screen's start with conversationId).
+        const val BRIDGE_LEVEL = 6
         private const val COVER_LOCK = 1
         /** Debug builds only: the cover going up and down and the page's first visible content, in order (tools/e2e/android/app-lock-bridge.test.mjs). */
         private const val LOCK_LOG = "UniHubLock"

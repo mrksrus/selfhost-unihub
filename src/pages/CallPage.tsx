@@ -42,7 +42,7 @@ export default function CallPage() {
       else if (order.command === 'decline') void calls.decline();
       else if (order.command === 'hangUp') void calls.hangUp();
       else if (order.command === 'mute') calls.mute(order.muted);
-      else if (order.command === 'start') void calls.start({ user_id: order.userId }, order.name).catch(() => undefined);
+      else if (order.command === 'start') void calls.start('userId' in order ? { user_id: order.userId } : { conversation_id: order.conversationId }, order.name).catch(() => undefined);
     });
     const stopReporting = calls.subscribe(report);
     // Also says that the page is ready for the app's commands.

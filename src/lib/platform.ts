@@ -43,7 +43,8 @@ export function androidApp(userAgent = typeof navigator === 'undefined' ? '' : n
  * The messages the app's bridge understands (MainActivity.BRIDGE_LEVEL, sent
  * as "UniHubBridge/<level>" in the user agent): 1 for apps up to 0.24, which do
  * not say, 2 from 0.25 (file actions), then 3 (the app lock), 4 (Open with
- * and Share of a file the page made) and 5 (calls). 0 outside the app.
+ * and Share of a file the page made), 5 (calls) and 6 (group calls placed from
+ * the app). 0 outside the app.
  */
 export function appBridgeLevel(userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent) {
   if (!androidApp(userAgent)) return 0;
@@ -170,6 +171,9 @@ export function callSupport(): 'page' | 'app' | null {
   return typeof RTCPeerConnection === 'function' && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia ? 'page' : null;
 }
 
+/** Whether this app places a group chat's call (bridge level 6); older ones ring for and answer them. */
+export const appPlacesGroupCalls = () => appBridgeLevel() >= 6;
+
 /** Whether this is an Android app that rings only while it is open ("Update the UniHub app to get calls while it is closed."). */
 export const appNeedsUpdateForCalls = () => { const level = appBridgeLevel(); return level > 0 && level < CALL_BRIDGE_LEVEL; };
 
@@ -178,9 +182,9 @@ export function handCallToApp(id: string, event: 'ring' | 'end', name: string) {
   if (appTakesCalls()) postToApp({ type: 'call', action: event, id, name });
 }
 
-/** In an app that takes calls: the app places the call (it asks for the microphone first) and opens its call screen. */
-export function placeCallInApp(userId: string, name: string) {
-  postToApp({ type: 'call', action: 'place', userId, name });
+/** In an app that takes calls: the app places the call to a person or a group chat (it asks for the microphone first) and opens its call screen. */
+export function placeCallInApp(target: { user_id: string } | { conversation_id: string }, name: string) {
+  postToApp({ type: 'call', action: 'place', ...('user_id' in target ? { userId: target.user_id } : { conversationId: target.conversation_id }), name });
 }
 
 /** Where a call's sound plays and is picked up in the Android app. */
@@ -196,6 +200,7 @@ export interface CallAudioRoute {
 export type AppCallCommand =
   | { command: 'answer' | 'decline' | 'hangUp'; id: string }
   | { command: 'start'; userId: string; name: string }
+  | { command: 'start'; conversationId: string; name: string }
   | { command: 'mute'; muted: boolean };
 
 /** The call as the call screen reports it to the app: its state ('none' once nothing is shown), the server's id and the microphone. */
@@ -233,6 +238,7 @@ export function appCallScreen(): { report(report: AppCallReport): void; listen(l
         const { command } = message;
         if ((command === 'answer' || command === 'decline' || command === 'hangUp') && typeof message.id === 'string') listener({ command, id: message.id });
         else if (command === 'start' && typeof message.userId === 'string' && typeof message.name === 'string') listener({ command, userId: message.userId, name: message.name });
+        else if (command === 'start' && typeof message.conversationId === 'string' && typeof message.name === 'string') listener({ command, conversationId: message.conversationId, name: message.name });
         else if (command === 'mute' && typeof message.muted === 'boolean') listener({ command, muted: message.muted });
       };
       bridge.addEventListener?.('message', onMessage);

@@ -1,15 +1,23 @@
-// A call's sound through UniHub, for while the two devices cannot connect
-// directly (call.ts decides when): the microphone goes through a capture
-// worklet to a Worker (call-media.worker.ts) that encodes, encrypts and sends
-// it over the call's WebSocket; the other end's sound comes back through a
-// playback worklet. The key is agreed per call by the two ends (ECDH through
-// the call's signals, which the server only passes on), so the server cannot
-// open the frames.
+// A call's sound through UniHub, for a group call and for while the two
+// devices of a call between two people cannot connect directly (call.ts
+// decides when): the microphone goes through a capture worklet to a Worker
+// (call-media.worker.ts) that encodes, encrypts and sends it over the call's
+// WebSocket; the others' sound comes back through a playback worklet. The keys
+// go between the devices through the call's signals, which the server only
+// passes on: agreed by ECDH between two people, each device's own sending key
+// sealed pairwise in a group, so the server cannot open the frames.
 import { concat } from '@/lib/chat/bytes';
-import { CALL_DECODER, callEncoder, type CallMediaCommand, type CallMediaEvent, type CallMediaKeys } from '@/lib/chat/call-media.worker';
+import { CALL_DECODER, callEncoder, type CallMediaCommand, type CallMediaEvent, type CallMediaKeys, type CallSendKey } from '@/lib/chat/call-media.worker';
 
 const CURVE = { name: 'ECDH', namedCurve: 'P-256' } as const;
 const INFO = new TextEncoder().encode('unihub call 1');
+const GROUP_INFO = new TextEncoder().encode('unihub group call 1');
+const aes = (raw: Uint8Array, use: KeyUsage) => crypto.subtle.importKey('raw', raw.slice(0, 16), 'AES-GCM', false, [use]);
+/** Whether `a` sorts before `b`, byte by byte. */
+function before(a: Uint8Array, b: Uint8Array) {
+  for (let index = 0; index < Math.min(a.length, b.length); index++) if (a[index] !== b[index]) return a[index] < b[index];
+  return a.length <= b.length;
+}
 
 /** This end's key for one call; the private half cannot leave the page and goes with the call. */
 export async function callKey() {
@@ -31,11 +39,43 @@ export async function callMediaKeys(callId: string, own: CryptoKeyPair, callerKe
     receive: await key(receive * 16, 'decrypt'), receiveSalt: bytes.slice(32 + receive * 4, 36 + receive * 4) };
 }
 
+/** This device's sending key for one join of a group call: 16 bytes of AES-128-GCM key and 4 of nonce prefix, and the key as the Worker takes it. */
+export async function groupSendKey(sender: number) {
+  const raw = crypto.getRandomValues(new Uint8Array(20));
+  return { raw, send: { sender, key: await aes(raw, 'encrypt'), salt: raw.slice(16) } satisfies CallSendKey };
+}
+
+/** What two devices of a group call seal their sending keys under: ECDH, then HKDF bound to the call and to both public halves, the smaller first. */
+export async function pairwiseKey(callId: string, own: CryptoKeyPair, ownHalf: Uint8Array, otherHalf: Uint8Array<ArrayBuffer>) {
+  const other = await crypto.subtle.importKey('raw', otherHalf, CURVE, false, []);
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: other }, own.privateKey, 256);
+  const hkdf = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
+  const info = before(ownHalf, otherHalf) ? concat(GROUP_INFO, ownHalf, otherHalf) : concat(GROUP_INFO, otherHalf, ownHalf);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode(callId), info }, hkdf, { name: 'AES-GCM', length: 128 }, false, ['encrypt', 'decrypt']);
+}
+
+/** A sending key sealed for the device whose public half is `to` (the additional data, so it opens only there): [nonce 12][ciphertext and tag]. */
+export async function sealSendKey(pairwise: CryptoKey, raw: Uint8Array<ArrayBuffer>, to: Uint8Array<ArrayBuffer>) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return concat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: to }, pairwise, raw)));
+}
+
+/** The other device's sending key from what it sealed for this one (`own` this device's public half); throws for anything else. */
+export async function openSendKey(pairwise: CryptoKey, sealed: Uint8Array<ArrayBuffer>, own: Uint8Array<ArrayBuffer>) {
+  const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.subarray(0, 12), additionalData: own }, pairwise, sealed.subarray(12)));
+  if (raw.length !== 20) throw new Error('Not a sending key');
+  return { key: await aes(raw, 'decrypt'), salt: raw.slice(16) };
+}
+
 export interface CallMediaEvents {
   /** Frames of the other end arrive. */
   heard(): void;
   /** The socket opened: an earlier refusal no longer says why the path is down. */
   opened(): void;
+  /** The socket that was open closed; it is being opened again. */
+  closed(): void;
+  /** Senders whose sound is above a whisper now, and those who say they are muted. */
+  levels(speaking: number[], muted: number[]): void;
   /** The socket did not open: the server's code and words (a plain GET of it answered them). */
   refused(code: string | null, error: string | null): void;
   /** The other end's sound is ready to play. */
@@ -76,14 +116,20 @@ export class CallMedia {
     }
   }
 
-  /** Opens the socket at `url` (the call's media route) and starts sending and playing. */
-  start(url: string, keys: CallMediaKeys, events: CallMediaEvents) {
+  /** Opens the socket at `url` (the call's media route) and starts sending and playing; `hear` adds the others' keys. */
+  start(url: string, send: CallSendKey, events: CallMediaEvents) {
     const worker = this.worker = new Worker(new URL('./call-media.worker.ts', import.meta.url), { type: 'module' });
     const capture = new MessageChannel(), play = new MessageChannel();
     this.capture.port.postMessage(capture.port1, [capture.port1]);
     this.playback.port.postMessage(play.port1, [play.port1]);
-    worker.onmessage = ({ data }: MessageEvent<CallMediaEvent>) => { if (data.t === 'heard') events.heard(); else if (data.t === 'open') events.opened(); else events.refused(data.code, data.error); };
-    worker.postMessage({ t: 'start', url, rate: this.contexts[0].sampleRate, keys, capture: capture.port2, play: play.port2 } satisfies CallMediaCommand, [capture.port2, play.port2]);
+    worker.onmessage = ({ data }: MessageEvent<CallMediaEvent>) => {
+      if (data.t === 'heard') events.heard();
+      else if (data.t === 'open') events.opened();
+      else if (data.t === 'closed') events.closed();
+      else if (data.t === 'levels') events.levels(data.speaking, data.muted);
+      else events.refused(data.code, data.error);
+    };
+    worker.postMessage({ t: 'start', url, rate: this.contexts[0].sampleRate, send, capture: capture.port2, play: play.port2 } satisfies CallMediaCommand, [capture.port2, play.port2]);
 
     // The sound plays from a connection of the page to itself: browsers take such sound out of the
     // microphone as an echo, and the Android app plays it as it plays a direct call's.
@@ -120,6 +166,21 @@ export class CallMedia {
   route(server: boolean) {
     this.worker?.postMessage({ t: 'send', on: server } satisfies CallMediaCommand);
     this.audio.muted = !server;
+  }
+
+  /** A sender's key (number 0 between two people), new or replacing its earlier one. */
+  hear(sender: number, key: CryptoKey, salt: Uint8Array<ArrayBuffer>) {
+    this.worker?.postMessage({ t: 'hear', sender, key, salt } satisfies CallMediaCommand);
+  }
+
+  /** A sender left: its decoder and sound go. */
+  forget(sender: number) {
+    this.worker?.postMessage({ t: 'gone', sender } satisfies CallMediaCommand);
+  }
+
+  /** In a group call: tells the others, inside the encryption, whether this end is muted. */
+  mute(muted: boolean) {
+    this.worker?.postMessage({ t: 'mute', muted } satisfies CallMediaCommand);
   }
 
   /** Plays after the browser refused it (call it from a tap too). */
