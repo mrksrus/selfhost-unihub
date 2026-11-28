@@ -491,7 +491,8 @@ async function sweepCalls(startup = false) {
   const silent = `UTC_TIMESTAMP() - INTERVAL ${ALIVE_SECONDS} SECOND`;
   const overdue = `k.state <> 'ended' AND IF((SELECT kind FROM chat_conversations WHERE id = k.conversation_id) = 'group',
       (k.state = 'ringing' AND ${ring}) OR EXISTS (SELECT 1 FROM chat_call_members cm WHERE cm.call_id = k.id
-        AND ((cm.state = 'ringing' AND ${ring}) OR (cm.state = 'joined' AND cm.alive_at < ${silent}))),
+        AND ((cm.state = 'ringing' AND ${ring}) OR (cm.state = 'joined' AND cm.alive_at < ${silent})))
+        OR NOT EXISTS (SELECT 1 FROM chat_call_members cm WHERE cm.call_id = k.id AND cm.state = 'joined'),
       (k.state = 'ringing' AND ${ring}) OR (k.state = 'active' AND k.alive_at < ${silent}))`;
   const [due] = await db.execute<RowDataPacket[]>(`SELECT k.id FROM chat_calls k WHERE ${overdue}`);
   let swept = 0;

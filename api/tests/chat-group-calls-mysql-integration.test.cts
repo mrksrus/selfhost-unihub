@@ -204,6 +204,12 @@ test('chat group calls: ringing by size, joining, the limit, signals, leaving, r
   assert.equal(await sweepCalls(true), 1);
   assert.deepEqual([(await lastEntry(alex)).call.outcome, await noticed('call_missed', stale)], ['failed', []]);
 
+  // ── The only person in a call deletes their account: the call ends at the next sweep ──
+  const orphan = (await call(p1.client, 'POST', '/api/chat/calls', { conversation_id: team })).call.id as string;
+  await pool.execute('DELETE FROM users WHERE id = ?', [p1.id]);
+  assert.equal(await sweepCalls(), 1);
+  assert.deepEqual((await rows('SELECT state, outcome FROM chat_calls WHERE id = ?', [orphan]))[0], { state: 'ended', outcome: 'failed' });
+
   // ── Retention takes the calls with their entries, and their people with them ──
   await call(admin, 'PUT', '/api/admin/policies', { current_password: password, values: { 'chat.retention_days': 30 } });
   await runChatRetention();
