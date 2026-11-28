@@ -23,7 +23,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   own.** Signing in on it again kept its chat messages and key, so it was
   back in every chat without the passphrase or an approval. It now starts
   Chat empty and waits like a new device; the same goes after the clean-up
-  of unused devices or an instance restore.
+  of unused devices or an instance restore. After an instance restore,
+  chat messages newer than the backup are therefore lost, also on the
+  devices that held them.
 
 ### Removed
 

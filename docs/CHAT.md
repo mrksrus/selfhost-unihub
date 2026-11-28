@@ -638,11 +638,12 @@ Delivery details are in [PWA](PWA.md#enable-notifications) and
 - **Instance backup and restore.** The instance backup carries every chat
   table as stored, and the chat files (its file root `chat`): ciphertext
   stays ciphertext, and the history key stays wrapped by each person's
-  passphrase. A restore deletes every device, so every device enrols again
-  at its next sign-in and the next message makes new groups. Each device
-  keeps the messages it holds. Messages newer than the backup exist only on
-  the devices that hold them; earlier ones come back from the archive with
-  the passphrase ([Data recovery](DATA_RECOVERY.md#after-an-instance-restore)).
+  passphrase. A restore deletes every device, so every device empties its
+  chat store, enrols again with the passphrase or an approval, and the next
+  message makes new groups. Messages up to the backup come back from the
+  archive with the passphrase; messages newer than the backup are lost,
+  also on the devices that held them
+  ([Data recovery](DATA_RECOVERY.md#after-an-instance-restore)).
   A backup keeps what retention deleted after it was made.
 
 ## Calls
