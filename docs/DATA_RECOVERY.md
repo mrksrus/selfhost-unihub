@@ -247,13 +247,11 @@ The old installation's sessions and credentials of the moment:
 - **Sessions** and **devices** are deleted: everyone signs in again, and
   each browser and app becomes a device of the restored installation.
   Deleting the devices removes every chat device. Each browser and app
-  enrols for Chat again at its next sign-in and keeps the messages it holds;
-  the next message of each chat makes a new group. It waits for Chat like
-  any new device: one whose store still holds the history key joins by
-  itself, any other with the chat passphrase, and an approval works once
-  one device of the person has joined. Messages newer than the
-  backup exist only on the devices that hold them; older ones come back from
-  the archive with each person's chat passphrase
+  empties its chat store at its next start and enrols for Chat again like
+  any new device: with the chat passphrase, or an approval once one device
+  of the person has joined; the next message of each chat makes a new
+  group. Messages from the archive come back with the passphrase; **messages
+  newer than the backup are lost**, also on the devices that held them
   ([Chat](CHAT.md#backups)).
 - **Setup links** (`invites`) are deleted. A link is a credential and is
   never resurrected: the administrator makes a new one for anyone who had

@@ -57,7 +57,7 @@ const chatEntry = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 /** The code as the screens say it, digit by digit. */
 const CODE = /^Code: \d( \d){5}$/;
 
-test('a new browser gets nothing of Chat until it is approved by the code or let in with the passphrase; "Not now" leaves Chat closed, "This was not me" removes the request', { timeout: 900_000 }, async ({ app, screen, browser }) => {
+test('a new browser gets nothing of Chat until it is approved by the code or let in with the passphrase, nor does one signed out from another and signed in again; "Not now" leaves Chat closed, "This was not me" removes the request', { timeout: 900_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop');
   const run = runId();
   const alex = await addPerson('alex');
@@ -145,6 +145,26 @@ test('a new browser gets nothing of Chat until it is approved by the code or let
     const fromSecond = `From the second browser ${run}`;
     await send(second, alex, fromSecond);
     await shows(thread(alexPage, blair).getByText(fromSecond, { exact: true }));
+
+    // The first browser signs the second one out; signing in there again with the account password brings back nothing of Chat, until it is approved again.
+    const { devices } = ok(await pageApi<{ devices: { id: string; current: boolean }[] }>(second, 'GET', '/api/devices'), 'the second browser\'s device');
+    ok(await pageApi(browser, 'DELETE', `/api/devices/${devices.find((device) => device.current)!.id}`), 'sign the second browser out');
+    await second.goto(`${stack.url}/auth`);
+    await second.getByLabel('Email', { exact: true }).fill(blair.email);
+    await second.getByLabel('Password', { exact: true }).fill(signInPassword);
+    await second.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await second.waitForURL((url) => !url.pathname.startsWith('/auth'), { timeout: 30_000 });
+    await second.goto(`${stack.url}/chat`);
+    await shows(second.getByRole('heading', { name: WAITING }));
+    await second.getByRole('button', { name: 'Ask for approval' }).click();
+    await shows(second.getByText(CODE));
+    expect((await pageApi(second, 'GET', '/api/chat/conversations')).status, 'the chats of a browser signed out and in again').toBe(403);
+    expect(await second.getByRole('list', { name: 'Chats' }).count(), 'no chats kept from before the sign-out').toBe(0);
+    await appears(asks.getByText(CODE));
+    expect(await asks.getByText(CODE).textContent(), 'the code of the browser signed in again').toBe(await second.getByText(CODE).textContent());
+    await asks.getByRole('button', 'Approve', { exact: true }).tap();
+    await second.getByRole('list', { name: 'Chats' }).getByRole('link', { name: new RegExp(`^${escape(alex.name)}`) }).click({ timeout: 90_000 });
+    for (const text of [earlier, answer, whileWaiting, fresh, fromSecond]) await shows(thread(second, alex).getByText(text, { exact: true }));
 
     // A third browser asks; "This was not me" removes the request, offers to sign that browser out, and the browser keeps waiting.
     const third = await open(blair, 'blair-third', 'third browser');

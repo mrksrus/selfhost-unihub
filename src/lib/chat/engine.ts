@@ -1114,7 +1114,7 @@ class Engine implements ChatEngine {
   /** Takes the history key an approval handed over, and proves a held one while waiting. */
   private async joinChat() {
     const store = this.store!;
-    const [sealed, pairing] = await Promise.all([store.get<string>('keys', 'sealed'), store.get<PairingKey>('keys', 'pairing')]);
+    const [sealed, pairing, held] = await Promise.all([store.get<string>('keys', 'sealed'), store.get<PairingKey>('keys', 'pairing'), store.historyKey()]);
     if (sealed) {
       // One sealed to another one-time key, or of another history key, is not taken; the device joined anyway and can take the passphrase.
       const key = this.account ? await openApproval(store, this.account, sealed).catch(() => null) : null;
@@ -1131,7 +1131,8 @@ class Engine implements ChatEngine {
       // Joined another way: the one-time key has nothing left to open.
       await store.write([], transaction => { transaction.objectStore('keys').delete('pairing'); });
     }
-    if (this.waiting && this.historyKey) await this.note(await prove(this.historyKey));
+    // The stored key, not one still in memory from before a removed device's store was emptied.
+    if (this.waiting && held) await this.note(await prove(held));
   }
 
   /** While waiting with an account: who can approve, the code of an open request, and the next look for its answer. */

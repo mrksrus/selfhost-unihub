@@ -17,6 +17,16 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   the call ends when its last person leaves. Its sound always goes through
   UniHub. A database upgrade adds one table. The call screens follow.
 
+### Fixed
+
+- **A device signed out from another device no longer rejoins Chat on its
+  own.** Signing in on it again kept its chat messages and key, so it was
+  back in every chat without the passphrase or an approval. It now starts
+  Chat empty and waits like a new device; the same goes after the clean-up
+  of unused devices or an instance restore. After an instance restore,
+  chat messages newer than the backup are therefore lost, also on the
+  devices that held them.
+
 ### Removed
 
 - **The relay for calls** (coturn) is no longer in the image, and the image

@@ -127,11 +127,13 @@ describe('the chat engine', { timeout: 60_000 }, () => {
     expect(texts(blair, conversation).sort()).toEqual(['alex first', 'blair answers']);
     expect(server.groups.size).toBe(1);
 
-    // Alex's device is removed (Settings › Devices, a restore); the same browser opens Chat again and writes first.
+    // Alex's device is removed (Settings › Devices, a restore); the same browser opens Chat again with nothing it kept and, after the passphrase, writes first.
     alex.engine.stop();
     [...server.devices.values()].find(device => device.device === `${ALEX}:a1`)!.device = null;
     const again = tab(alex.browser);
-    await settled(again);
+    await until(again, engine => engine.snapshot().readiness.state === 'waiting');
+    await again.as(engine => engine.enterPassphrase(PASSPHRASES[ALEX]));
+    await again.as(engine => engine.sync());
     await send(again, conversation, 'from the device enrolled again');
     await blair.as(engine => engine.sync());
     expect(texts(blair, conversation).at(-1)).toBe('from the device enrolled again');
