@@ -20,6 +20,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - A call that fails on the other person's device before it is answered (for
   example, their app has no microphone permission) now tells the caller "The
   call did not connect on <name>'s device."; that device says why.
+- A group call shows "Leave" and its group screen from the moment it is
+  started, and "Join" on a second device of someone already in the call says
+  "You are in this call on another device." instead of "Answered on another
+  device."
 
 ## 0.36.0
 

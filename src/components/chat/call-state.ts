@@ -81,6 +81,9 @@ export const callTime = (call: CallView) => clock(call.answered_at ? Math.max(0,
 /** Who is calling: the person, or in a group call the first person in it (its starter while it rings); nobody while Chat is locked here. */
 export const callerOf = (call: CallView, name: string | null) => (name && call.members?.find(member => member.state === 'joined')?.name) || name;
 
+/** A group chat's call, also while its start is on its way: that view has no people yet and names the chat, not a person. */
+export const isGroupCall = (call: CallView) => !!call.members || (!call.id && !call.peer.user_id);
+
 /** Alone in a group call: nobody was rung, or the others have left. */
 export const waitsForOthers = (call: CallView) => call.state === 'active' && !!call.members && call.members.filter(member => member.state === 'joined').length < 2;
 
@@ -88,7 +91,7 @@ export const waitsForOthers = (call: CallView) => call.state === 'active' && !!c
 export function callWords(call: CallView, name: string | null, connected: boolean) {
   // Without the name (Chat is locked here) only calls that came in are shown.
   const who = name ?? 'The caller';
-  const group = !!call.members;
+  const group = isGroupCall(call);
   if (waitsForOthers(call)) return 'Waiting for others…';
   if (call.state !== 'ended') return { calling: 'Calling…', ringing: 'Voice call', connecting: 'Connecting…', active: 'Connected', reconnecting: 'Reconnecting…' }[call.state];
   switch (call.ended) {
@@ -100,7 +103,7 @@ export function callWords(call: CallView, name: string | null, connected: boolea
     case 'failed': return call.cause ? CAUSES[call.cause](name) : call.reason ?? (connected ? 'The connection was lost and did not come back.'
       : !group && !call.incoming && !call.answered_at ? `The call did not connect on ${who}'s device.`
       : 'Could not connect. Check the connection and try again.');
-    case 'answered-elsewhere': return 'Answered on another device.';
+    case 'answered-elsewhere': return group ? 'You are in this call on another device.' : 'Answered on another device.';
     case 'other-tab': return 'You are on a call in another tab.';
     case 'microphone': return call.reason?.includes('no microphone') ? call.reason : `${call.reason ?? 'The microphone could not be used.'} ${ALLOW_MICROPHONE}`;
     case 'refused': return call.reason ?? 'The call could not be started.';

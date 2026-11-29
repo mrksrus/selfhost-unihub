@@ -8,7 +8,7 @@ import { AlertDialogDescription, AlertDialogTitle } from '@/components/ui/alert-
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { callerOf, callTime, callWords, waitsForOthers } from '@/components/chat/call-state';
+import { callerOf, callTime, callWords, isGroupCall, waitsForOthers } from '@/components/chat/call-state';
 
 interface Props {
   calls: ChatCalls;
@@ -38,6 +38,7 @@ export function CallBody({ calls, call, name, connected, dialog, onAnswer, onOpe
   // A group call's people while it lasts: those in it and those still rung. None while Chat is locked here.
   const people = name && !ringing && !ended ? call.members?.filter(member => member.state === 'joined' || member.state === 'ringing') : undefined;
   const who = ringing ? callerOf(call, name) : name;
+  const group = isGroupCall(call);
   const { routes, choose } = useSyncExternalStore(subscribeCallAudioRoutes, callAudioRoutes);
   const route = routes.find(item => item.active);
 
@@ -66,7 +67,7 @@ export function CallBody({ calls, call, name, connected, dialog, onAnswer, onOpe
       ) : (
         <span aria-hidden="true" className="relative flex h-16 w-16 items-center justify-center rounded-full bg-muted text-lg font-medium text-muted-foreground">
           {(ringing || state === 'calling') && <span className="absolute inset-0 rounded-full border-2 border-accent motion-safe:animate-ping" />}
-          {!who ? <Phone className="h-6 w-6" /> : call.members && !ringing ? <Users className="h-6 w-6" /> : initials(who)}
+          {!who ? <Phone className="h-6 w-6" /> : group && !ringing ? <Users className="h-6 w-6" /> : initials(who)}
         </span>
       )}
       <div className="max-w-full space-y-1.5">
@@ -92,7 +93,7 @@ export function CallBody({ calls, call, name, connected, dialog, onAnswer, onOpe
           call.ended !== 'other-tab' && <Button variant="outline" className="min-w-28" onClick={() => calls.dismiss()}>Close</Button>
         ) : <>
           {/* Where "Decline" was: a second tap meant for "Answer" must not land on it. */}
-          <Button variant="destructive" className="min-w-28" onClick={() => void calls.hangUp()}><PhoneOff aria-hidden="true" />{call.members ? 'Leave' : 'Hang up'}</Button>
+          <Button variant="destructive" className="min-w-28" onClick={() => void calls.hangUp()}><PhoneOff aria-hidden="true" />{group ? 'Leave' : 'Hang up'}</Button>
           <Button variant={call.muted ? 'secondary' : 'outline'} className="min-w-28" aria-pressed={call.muted} onClick={() => calls.mute(!call.muted)}>
             {call.muted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}Mute
           </Button>
