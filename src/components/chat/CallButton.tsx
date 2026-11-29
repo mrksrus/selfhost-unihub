@@ -14,17 +14,21 @@ interface Props {
   icon?: boolean;
   /** Under a call's entry: without the outline, so a row of entries stays quiet. */
   quiet?: boolean;
+  /** The one action of its row ("Join" in the bar of a call going on). */
+  primary?: boolean;
   className?: string;
 }
 
 /** "Call": starts a voice call with the person or in the group chat. Greyed, it opens its reason when pressed. */
-export function CallButton({ person, chat, label = chat?.call ? 'Join' : 'Call', icon = false, quiet = false, className }: Props) {
+export function CallButton({ person, chat, label, icon = false, quiet = false, primary = false, className }: Props) {
   const target = chat ?? person;
   const call = useCallTo(target);
   if (!call || !target) return null;
   const { reason } = call;
+  // Someone in the chat's call is not offered to join it.
+  label ??= chat?.call && !call.here ? 'Join' : 'Call';
   const button = (
-    <Button variant={icon || quiet ? 'ghost' : 'outline'} size={icon ? 'icon' : 'sm'} aria-label={icon ? `${label} ${target.name}` : undefined} aria-disabled={reason ? true : undefined} title={reason}
+    <Button variant={icon || quiet ? 'ghost' : primary ? 'default' : 'outline'} size={icon ? 'icon' : 'sm'} aria-label={icon ? `${label} ${target.name}` : undefined} aria-disabled={reason ? true : undefined} title={reason}
       className={cn(reason && 'opacity-50', className)} onClick={reason ? undefined : call.start}>
       <Phone aria-hidden="true" />{!icon && label}
     </Button>

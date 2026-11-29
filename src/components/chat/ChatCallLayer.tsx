@@ -47,7 +47,7 @@ export function ChatCallLayer() {
   if (live && aside === key) {
     return (
       <button type="button" className={`${BAR} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background`}
-        aria-label={`Back to the call${name ? ` with ${name}` : ''}`} onClick={() => setAside(null)}>
+        aria-label={`Back to the call${name ? ` ${call.members ? 'in' : 'with'} ${name}` : ''}`} onClick={() => setAside(null)}>
         <Phone aria-hidden="true" className="h-4 w-4 shrink-0" />{call.state === 'active' ? callTime(call) : callWords(call, name, connected)}
       </button>
     );
