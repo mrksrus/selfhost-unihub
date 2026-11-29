@@ -27,6 +27,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - Mail's unread counts are counted much faster for a large mailbox, and one
   person's counts no longer read every other person's mail on the server.
   Opening Mail asks for them once instead of twice.
+- The list of mail accounts, which every page asks for, no longer writes to
+  the database each time.
 
 ## 0.36.0
 

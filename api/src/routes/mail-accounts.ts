@@ -15,7 +15,6 @@ import { inspectMailCertificate, normalizeFingerprint } from '../security/mail-c
 import {
   DEFAULT_MAIL_SYNC_FETCH_LIMIT,
   toBooleanFlag,
-  ensureDefaultMailFoldersForUser,
   normalizeSyncFetchLimit,
   seedMailServerDeletionQueueForAccount,
   buildMailHostTrustResult,
@@ -42,7 +41,6 @@ export = {
 
     try {
       const [accounts] = await db.execute<(RowDataPacket & AccountRow)[]>(`SELECT ${ACCOUNT_COLUMNS} FROM mail_accounts WHERE user_id = ?`, [userId]);
-      await ensureDefaultMailFoldersForUser(userId);
 
       // The badge is the sum of the account's folder counts, so mail that sits
       // in no folder (gone from the server, awaiting cleanup) is not counted.
