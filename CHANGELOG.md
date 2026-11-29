@@ -28,6 +28,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - Someone removed from a group chat while its call rings for them stops
   ringing within seconds and gets no "Missed call" for a chat they can no
   longer open.
+- A group call nobody answered shows as a red "Missed call" only to the
+  people who were rung and neither joined nor declined; the others see "No
+  answer".
 
 ## 0.36.0
 

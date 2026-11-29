@@ -58,8 +58,11 @@ const CALL_ENDINGS = { missed: 'Missed call', cancelled: 'Missed call', busy: 'M
 /** A call's entry in words: "Voice call, 5 min" (a group chat's with its people: "Voice call, 4 people, 5 min"), or how it ended for this person. */
 export function callEntryLine(call: ChatCallEntry, fromMe: boolean, group = false) {
   if (call.outcome === 'answered' && call.answered_at) return `Voice call, ${group ? `${call.people} people, ` : ''}${Math.max(1, Math.round((Date.parse(call.ended_at) - Date.parse(call.answered_at)) / 60_000))} min`;
-  return fromMe && call.outcome !== 'declined' && call.outcome !== 'failed' ? 'No answer' : CALL_ENDINGS[call.outcome];
+  return (fromMe || call.missed === false) && call.outcome !== 'declined' && call.outcome !== 'failed' ? 'No answer' : CALL_ENDINGS[call.outcome];
 }
+
+/** A call the person missed: the server says so; an entry stored before it did goes by its outcome. */
+export const missedCall = (call: ChatCallEntry, fromMe: boolean) => !fromMe && (call.missed ?? (call.outcome === 'missed' || call.outcome === 'cancelled' || call.outcome === 'busy'));
 
 /** The second line of a conversation's row. */
 export function lastMessageLine({ last_message: last, group }: ChatConversationSummary) {

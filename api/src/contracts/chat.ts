@@ -769,6 +769,8 @@ export interface ChatCallEntry {
   callee_user_id: string | null;
   /** How many people were in the call: a direct call 2 once answered, else 1; a group call everyone who ever joined, the starter included. */
   people: number;
+  /** Whether the person asking missed it, as their unread count has it: rung and neither joined nor declined. Absent in an entry a device stored before. */
+  missed?: boolean;
   started_at: string;
   answered_at: string | null;
   ended_at: string;

@@ -162,6 +162,7 @@ test('chat calls: ringing, the first answer, signals, endings and entries, busy,
   const cancelled = (await start(alex, { conversation_id: chat })).call.id;
   assert.equal((await call(alex, 'POST', route(cancelled, 'end'), {})).call.outcome, 'cancelled');
   assert.deepEqual([await missedTitles(declined), await missedTitles(cancelled), (await conversationOf(blair, chat)).unread], [[], ['Missed call from Alex Manager'], 1]);
+  assert.deepEqual([(await lastEntry(blair, chat)).call.missed, (await lastEntry(alex, chat)).call.missed], [true, false], 'missed for the callee only');
 
   // ── Both call each other at once: one call, the second start answers with it ──
   const both = await Promise.all([start(alex, { user_id: ids.member }), start(blair, { user_id: ids.manager })]);

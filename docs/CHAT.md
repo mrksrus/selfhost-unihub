@@ -838,8 +838,9 @@ more than 8 nobody was rung, so nobody missed it.
 
 **The entry.** Kind `call`, written by the server when the call ends, with
 the caller (a group call's starter) as its sender, no ciphertext and no
-group; `call` carries the outcome, the times and how many people were in
-it. Nobody can edit or delete it; a device archives it like a message it
+group; `call` carries the outcome, the times, how many people were in it
+and whether the person reading it missed it (as their unread count has it),
+which alone shows it as a missed call. Nobody can edit or delete it; a device archives it like a message it
 read. Retention removes it with the call's row; deleting a person empties
 their side of the call and the entry stays.
 
