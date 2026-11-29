@@ -337,7 +337,9 @@ sends each person's sound to every other one. A call of 8 people takes up
 to about 4 Mbit/s of the server's upload, so a home line with 10 Mbit/s up
 carries two, and a phone needs about half a megabit down to hear seven
 others. UniHub carries up to 400 streams at once, a call of n people
-counting n × (n − 1): 100 calls between two people, or 7 full group calls.
+counting n × (n − 1), and up to 200 sockets, one per device in a call: 7
+full group calls, or 100 calls between two people (the socket limit; the
+streams alone would allow 200).
 
 ## Common problems
 

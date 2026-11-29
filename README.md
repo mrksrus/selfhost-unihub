@@ -53,7 +53,7 @@ Outlook, Apple, WhatsApp and the rest.
 
 ## What you can do
 
-Built and released today (0.35):
+Built and released today (0.36):
 
 | Feature | What to expect |
 | --- | --- |
@@ -74,7 +74,6 @@ Planned, one theme per version ([Road to 1.0](docs/ROADMAP.md); nothing below is
 
 | Version | Planned |
 | --- | --- |
-| 0.36 | Group voice calls. |
 | 1.0 | Stabilisation, a security review and a documented threat model; stable formats for the whole 1.x line. |
 
 Not planned before 1.0: iOS, calls to ordinary phone numbers or SMS, chat

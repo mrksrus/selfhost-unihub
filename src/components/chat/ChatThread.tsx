@@ -147,8 +147,8 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
   const left = visible.filter((item): item is ChatThreadMessage => item.kind === 'message' && !item.deleted && (item.delivery === 'sent' || item.delivery === 'delivered' || item.delivery === 'read'));
   const marked = new Set(left.filter((item, index) => deliveryLabel(item) !== (left[index + 1] && deliveryLabel(left[index + 1]))).map(item => item.id));
   const NotifyIcon = NOTIFY[conversation.notify].icon;
-  // A file whose message was deleted meanwhile leaves the viewer too.
   const callChat = group ? { conversation_id: conversation.id, name: peer.name, call: group.call } : undefined;
+  // A file whose message was deleted meanwhile leaves the viewer too.
   const viewed = viewing && items?.some(item => item.kind === 'message' && item.id === viewing.messageId && item.files.some(file => file.id === viewing.file.id)) ? viewing : null;
 
   return (

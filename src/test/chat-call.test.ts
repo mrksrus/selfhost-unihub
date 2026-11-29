@@ -809,6 +809,8 @@ describe('a group call\'s keys and frames', () => {
       // This end's own mute goes out inside the encryption, under its own sender number, on the tick and not at the change.
       worker.mute(true);
       await vi.advanceTimersByTimeAsync(0);
+      // One real encryption, so a frame sealed at the change would be out by now.
+      await sealFrame(own.send.key, own.send.salt, 0, new Uint8Array([0]));
       expect(socket.sent.length).toBe(0);
       await vi.advanceTimersByTimeAsync(2000);
       await vi.waitFor(() => expect(socket.sent.length).toBeGreaterThan(0));

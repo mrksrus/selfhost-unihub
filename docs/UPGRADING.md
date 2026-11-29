@@ -87,6 +87,9 @@ to 0.35.0 needs no restore.
 
 ## 0.35.0 Calls
 
+0.36.0 removed the relay for calls ([above](#0360-group-calls)); the relay
+steps below are what 0.35.x needed.
+
 **Make a database backup first**, as before every upgrade. Two automatic
 database upgrades run at the first start: **step 33** adds to
 `chat_devices` when each chat device joined Chat and the state of an open

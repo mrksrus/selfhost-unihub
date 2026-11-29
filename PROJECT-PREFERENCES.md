@@ -866,6 +866,9 @@ of 0.28.0's production code existed only because of review rounds.
 Evidence: [AGENTS.md "Change size"](AGENTS.md#change-size),
 [Code review](docs/agents/review.md).
 
+Toolchain (0.36.0): `tsc` is TypeScript 7; ESLint uses the TypeScript 6.0
+API package by npm alias ([Development](docs/DEVELOPMENT.md)).
+
 #### P-43 Shared address books work like groups
 
 Accepted, 2026-11-15 (maintainer, for 0.31.0 and 0.32.0). Built in 0.31.0
@@ -1018,14 +1021,12 @@ later and waits in the parking lot.
 
 #### P-49 Everything UniHub needs runs inside its own image
 
-Accepted, 2026-11-21 (maintainer, for 0.35.0). Built in 0.35.0 for the relay
-for calls ([Installation](docs/INSTALLATION.md#calls-and-the-relay)).
+Accepted, 2026-11-21 (maintainer, for 0.35.0).
 
-A service UniHub needs, such as the relay for calls (coturn), is built into
-UniHub's image and started by it when configured, never run as a separate
-container: an installation is the app container and its database. Every new
-port or variable also reaches Compose and the TrueNAS catalogue app; for the
-relay the catalogue app follows in an update after the release.
+A service UniHub needs is built into UniHub's image and started by it when
+configured, never run as a separate container: an installation is the app
+container and its database. Every new port or variable also reaches Compose
+and the TrueNAS catalogue app.
 
 #### P-50 The Android app's call sound runs in its WebView
 
@@ -1062,12 +1063,12 @@ forwarded to the server. When the devices cannot connect directly, the
 call's sound goes through UniHub's own web connection, a WebSocket through
 the reverse proxy the installation already has, encrypted on the two
 devices with a key made for that call; the server only passes it on. Direct
-connections, and a configured relay, still take over when they connect.
+connections still take over when they connect.
 Everything UniHub needs runs inside its image and through that reverse
 proxy ([P-49](#p-49-everything-unihub-needs-runs-inside-its-own-image)); a
 separate container for the sound was rejected, because it needs the same
-ports. The relay built into the image in 0.35.0 is removed in 0.36.0
-(maintainer, 2026-11-28); until then it stays, optional. Browsers without WebCodecs audio call directly
+ports. The relay built into the image in 0.35.0 was removed in 0.36.0
+(maintainer, 2026-11-28). Browsers without WebCodecs audio call directly
 only, and there is no second way through for a proxy that refuses
 WebSockets. Video calls and screen sharing are not planned before 1.0
 (parking lot); 0.36.0 brings group voice calls. This shipped in a patch
@@ -1083,14 +1084,18 @@ Evidence: `api/src/services/call-media.ts`, `api/src/http/websocket.ts`,
 
 #### P-53 Group voice calls: at most 8 people, small chats ring
 
-Accepted, 2026-11-28 (maintainer, for 0.36.0). Not built yet.
+Accepted, 2026-11-28 (maintainer, for 0.36.0). Built in 0.36.0
+([Chat](docs/CHAT.md#calls)).
 
 A group call holds at most 8 people, and its sound goes through UniHub's
 own web connection like a 1:1 call between networks
-([P-52](#p-52-calls-between-networks-need-no-forwarded-port)). A group chat
-with no more members than that rings every member like a 1:1 call; in a
-bigger chat nobody's phone rings, and members get a notification and a Join
-bar in the chat.
+([P-52](#p-52-calls-between-networks-need-no-forwarded-port)): every device
+sends one stream and the server passes it to the others. When someone
+leaves or joins, nobody else makes a new key. A group chat with no more
+members than that rings every member like a 1:1 call, and a call nobody
+answers ends after 45 seconds as missed; in a bigger chat nobody's phone
+rings, and members get a notification. The Join bar shows in every group
+chat while its call goes on.
 
 ## Open decisions and conflicts
 
