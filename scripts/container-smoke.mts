@@ -98,6 +98,10 @@ try {
   assert.equal(manifest.status, 200); assert.equal((await manifest.json() as { name: string }).name, 'UniHub');
   const sw = await fetch(base + '/sw.js');
   assert.equal(sw.status, 200); assert.match(sw.headers.get('cache-control')!, /no-store/);
+  const wasm = (await sw.text()).match(/[\w./-]+\.wasm/)?.[0];
+  assert(wasm, 'The service worker precaches Chat\'s module');
+  const chatModule = await fetch(`${base}/${wasm}`, { headers: { 'Accept-Encoding': 'gzip' } });
+  assert.equal(chatModule.headers.get('content-encoding'), 'gzip', 'Chat\'s WASM module is sent compressed');
 
   const login = await primary.request<{ user: SmokeUser }>('POST', '/api/auth/signin', { email, password });
   assert.equal(login.data.user.email, email); assert.equal(login.data.user.role, 'owner');

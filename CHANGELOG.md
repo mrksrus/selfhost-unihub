@@ -17,6 +17,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   the database each time.
 - Chat reads its account, chats and messages once when a page opens instead
   of twice, and the Chat page no longer asks for the module settings again.
+- Chat's encryption module is sent compressed: an update downloads about
+  1 MB less.
 
 ## 0.36.0
 
