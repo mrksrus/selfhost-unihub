@@ -6,7 +6,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeAll, expect, vi } from 'vitest';
-import type { ChatAccount, ChatCall, ChatCallOutcome, ChatConversation, ChatMessage } from '../../api/src/contracts/chat';
+import type { ChatAccount, ChatCall, ChatCallMemberState, ChatCallOutcome, ChatConversation, ChatMessage } from '../../api/src/contracts/chat';
 import { startChatEngine } from '@/lib/chat/engine';
 import { loadMls } from '@/lib/chat/mls';
 import { seal } from '@/lib/chat/seal';
@@ -164,6 +164,8 @@ interface Group { conversation: string; welcome: string | null; devices: Map<str
 interface Call {
   id: string; conversation: string; caller: string; callee: string; callerDevice: string; answered: string | null; state: ChatCall['state'];
   outcome: ChatCallOutcome | null; created_at: string; answered_at: string | null; signals: { id: number; from: string; payload: string }[];
+  /** A group chat's call: its people by account, each rung, in it on a device with a sender number, or out. */
+  members?: Map<string, { state: ChatCallMemberState; device: string | null; sender: number | null }>;
 }
 // A missed call for the callee, which counts as unread for them.
 const MISSED: (ChatCallOutcome | undefined)[] = ['missed', 'cancelled', 'busy'];
@@ -239,8 +241,11 @@ function deliveryService() {
   const callView = (call: Call, device: Device | undefined): ChatCall => ({ id: call.id, conversation_id: call.conversation, kind: 'direct', name: null, members: [], caller_user_id: call.caller,
     callee_user_id: call.callee, caller_name: names.get(call.caller)!, callee_name: names.get(call.callee)!, state: call.state, outcome: call.outcome,
     this_device: isEnd(call, device), created_at: call.created_at, answered_at: call.answered_at, ended_at: call.state === 'ended' ? new Date().toISOString() : null });
+  const groupView = (call: Call, device: Device | undefined): ChatCall => ({ ...callView(call, device), kind: 'group', name: conversations.get(call.conversation)!.name!, callee_user_id: null,
+    callee_name: 'Deleted person', this_device: [...call.members!.values()].some(member => member.state === 'joined' && member.device === device?.id),
+    members: [...call.members!].map(([user_id, member]) => ({ user_id, name: names.get(user_id)!, state: member.state, chat_device_id: member.device, sender: member.sender, joined_at: null })) });
   // Hints reach the pages after the answer, as the live stream's do.
-  const hint = (call: Call, users = [call.caller, call.callee]) => void Promise.resolve().then(() => state.hint(users));
+  const hint = (call: Call, users = call.members ? conversations.get(call.conversation)!.people : [call.caller, call.callee]) => void Promise.resolve().then(() => state.hint(users));
   /** A call ends: its signals go and its entry is written after the chat's last one. */
   function finish(call: Call, outcome: ChatCallOutcome) {
     const at = conversations.get(call.conversation)!;
@@ -250,9 +255,66 @@ function deliveryService() {
       call: { call_id: call.id, outcome, caller_user_id: call.caller, callee_user_id: call.callee, people: call.answered_at ? 2 : 1, started_at: call.created_at, answered_at: call.answered_at, ended_at: new Date().toISOString() } });
     hint(call);
   }
+  /** A group chat's calls: everyone of it is rung, a join takes the lowest free sender number, the last to leave ends it; up to 8 in it. */
+  function groupCallRoute(key: string, me: string, mine: Device, call: Call | undefined, conversationId: string, body: Record<string, unknown>, params: URLSearchParams) {
+    if (!conversations.get(conversationId)!.people.includes(me)) return refuse(404, 'CHAT_CALL_NOT_FOUND');
+    const member = call?.members!.get(me);
+    const inIt = member?.state === 'joined' && member.device === mine.id;
+    const joined = () => [...call!.members!.values()].filter(item => item.state === 'joined');
+    switch (key) {
+      case 'POST /chat/calls': {
+        const going = [...calls.values()].find(item => item.state !== 'ended' && item.conversation === conversationId);
+        if (going) return ok({ call: groupView(going, mine), started: false });
+        const made: Call = { id: crypto.randomUUID(), conversation: conversationId, caller: me, callee: '', callerDevice: mine.id, answered: null, state: 'ringing', outcome: null,
+          created_at: new Date().toISOString(), answered_at: null, signals: [], members: new Map(conversations.get(conversationId)!.people.map(person =>
+            [person, person === me ? { state: 'joined', device: mine.id, sender: 0 } : { state: 'ringing', device: null, sender: null }])) };
+        calls.set(made.id, made);
+        hint(made);
+        return ok({ call: groupView(made, mine), started: true });
+      }
+      case 'POST /chat/calls/:id/answer': {
+        if (inIt) return ok({ call: groupView(call!, mine) });
+        if (call!.state === 'ended') return refuse(409, 'CHAT_CALL_ENDED');
+        if (member?.state === 'joined') return refuse(409, 'CHAT_CALL_ANSWERED');
+        if (joined().length >= 8) return refuse(409, 'CHAT_CALL_FULL');
+        const taken = joined().map(item => item.sender);
+        call!.members!.set(me, { state: 'joined', device: mine.id, sender: [0, 1, 2, 3, 4, 5, 6, 7].find(number => !taken.includes(number))! });
+        Object.assign(call!, { state: 'active', answered_at: call!.answered_at ?? new Date().toISOString() });
+        hint(call!);
+        return ok({ call: groupView(call!, mine) });
+      }
+      case 'POST /chat/calls/:id/end':
+        if (call!.state !== 'ended' && (member?.state === 'ringing' || inIt)) {
+          call!.members!.set(me, { state: member!.state === 'ringing' ? 'declined' : 'left', device: null, sender: null });
+          if (!joined().length) finish(call!, call!.answered_at ? 'answered' : 'cancelled');
+          else hint(call!);
+        }
+        return ok({ call: groupView(call!, mine) });
+      case 'POST /chat/calls/:id/signals':
+        if (call!.state === 'ended') return refuse(409, 'CHAT_CALL_ENDED');
+        if (!inIt) return refuse(403, 'CHAT_CALL_DEVICE');
+        call!.signals.push({ id: ++signalIds, from: mine.id, payload: body.payload as string });
+        hint(call!, [...call!.members!].filter(([person, item]) => item.state === 'joined' && person !== me).map(([person]) => person));
+        return ok({ id: signalIds });
+      case 'GET /chat/calls/:id/signals': {
+        if (!inIt) return refuse(403, 'CHAT_CALL_DEVICE');
+        const after = Number(params.get('after'));
+        const signals = call!.signals.filter(item => item.id > after && item.from !== mine.id).slice(0, 100);
+        return ok({ signals: signals.map(({ id, from, payload }) => ({ id, from, payload, created_at: '' })), after: signals.at(-1)?.id ?? after });
+      }
+      case 'POST /chat/calls/:id/alive':
+        if (!inIt && call!.state !== 'ended') return refuse(403, 'CHAT_CALL_DEVICE');
+        return ok({ call: groupView(call!, mine) });
+    }
+    throw new Error(`no route ${key}`);
+  }
   /** The calls routes (api/src/services/chat-calls.ts) for the device of `mine`. */
   function callRoute(key: string, me: string, mine: Device | undefined, target: string, body: Record<string, unknown>, params: URLSearchParams) {
     const call = calls.get(target);
+    const chat = call?.conversation ?? body.conversation_id as string | undefined;
+    if (call?.members || (key === 'POST /chat/calls' && chat && conversations.get(chat)?.name !== undefined)) {
+      return groupCallRoute(key, me, mine!, call, chat!, body, params);
+    }
     if (key !== 'POST /chat/calls' && key !== 'GET /chat/calls/current' && !(call && (call.caller === me || call.callee === me))) return refuse(404, 'CHAT_CALL_NOT_FOUND');
     switch (key) {
       case 'POST /chat/calls': {
@@ -269,8 +331,9 @@ function deliveryService() {
         return ok({ call: callView(made, mine), started: true });
       }
       case 'GET /chat/calls/current': {
-        const found = [...calls.values()].reverse().find(item => item.state !== 'ended' && (item.caller === me || item.callee === me));
-        return ok({ call: found ? callView(found, mine) : null });
+        const found = [...calls.values()].reverse().find(item => item.state !== 'ended' && (item.members ? ['ringing', 'joined'].includes(item.members.get(me)?.state ?? '')
+          : item.caller === me || item.callee === me));
+        return ok({ call: found ? (found.members ? groupView : callView)(found, mine) : null });
       }
       case 'POST /chat/calls/:id/answer':
         if (call!.caller === me) return refuse(403, 'CHAT_CALL_DEVICE');

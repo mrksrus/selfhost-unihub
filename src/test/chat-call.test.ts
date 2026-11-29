@@ -3,8 +3,8 @@ import { ALEX, BLAIR, PASSPHRASES, browser, context, open, pair, server, settled
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startChatCalls } from '@/lib/chat/call';
-import { callKey, callMediaKeys, type CallMediaEvents } from '@/lib/chat/call-media';
-import { openFrame, replayCheck, sealFrame } from '@/lib/chat/call-media.worker';
+import { callKey, callMediaKeys, groupSendKey, openSendKey, pairwiseKey, sealSendKey, type CallMediaEvents } from '@/lib/chat/call-media';
+import { openFrame, replayCheck, sealFrame, start as startWorker, type CallMediaEvent, type CallSendKey } from '@/lib/chat/call-media.worker';
 import { fromBase64Url } from '@/lib/chat/bytes';
 import { open as openSealed, type SealKey } from '@/lib/chat/seal';
 import { ChatStore } from '@/lib/chat/store';
@@ -20,9 +20,12 @@ const media = vi.hoisted(() => {
   const state = { unable: new Set<string>(), all: [] as FakeMedia[], gate: null as Promise<void> | null, who: () => '' };
   class FakeMedia {
     user = state.who();
-    started: { url: string; events: CallMediaEvents } | null = null;
+    started: { url: string; send: CallSendKey; events: CallMediaEvents } | null = null;
     server: boolean | null = null;
     closed = false;
+    /** The senders the Worker would hear, by number, and whether it tells the others it is muted. */
+    heard = new Map<number, { key: CryptoKey; salt: Uint8Array }>();
+    muted: boolean | null = null;
     static async open() {
       const user = state.who();
       await state.gate;
@@ -32,8 +35,11 @@ const media = vi.hoisted(() => {
       state.all.push(made);
       return made;
     }
-    start(url: string, _keys: unknown, events: CallMediaEvents) { this.started = { url, events }; }
+    start(url: string, send: CallSendKey, events: CallMediaEvents) { this.started = { url, send, events }; }
     route(server: boolean) { this.server = server; }
+    hear(sender: number, key: CryptoKey, salt: Uint8Array) { this.heard.set(sender, { key, salt }); }
+    forget(sender: number) { this.heard.delete(sender); }
+    mute(muted: boolean) { this.muted = muted; }
     async play() {}
     close() { this.closed = true; }
   }
@@ -600,6 +606,222 @@ describe('a call through the server', () => {
   });
 });
 
+describe('a group call', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    for (const name of ['setTimeout', 'setInterval'] as const) {
+      const fake = globalThis[name] as (callback: () => void, ms?: number) => unknown;
+      (globalThis as Record<string, unknown>)[name] = (callback: () => void, ms?: number) => { const run = AsyncLocalStorage.snapshot(); return fake(() => run(callback), ms); };
+    }
+    server.names.set(CASEY, 'Casey Example');
+    server.state.hint = users => phones.filter(item => users.includes(item.browser.userId)).forEach(item => item.as(calls => void calls.sync()));
+    Object.assign(mic, { allow: true, asked: 0, tracks: [], holding: false, held: [] });
+    FakeConnection.all = [];
+    Object.assign(media.state, { unable: new Set(), all: [], gate: null, who: () => context.getStore()?.userId ?? '' });
+  });
+  afterEach(() => {
+    phones.splice(0).forEach(item => item.as(calls => calls.close()));
+    vi.useRealTimers();
+  });
+  const of = (on: Phone) => media.state.all.find(item => item.user === on.browser.userId && !item.closed);
+  const until = (check: () => unknown) => vi.waitFor(check, { timeout: 5000 });
+  const member = (user: string) => call().members!.get(user)?.state;
+  function planning() {
+    const id = crypto.randomUUID();
+    server.conversations.set(id, { id, people: [ALEX, BLAIR, CASEY], current: null, last_seq: 0, marks: new Map(), joined: new Map(), retention: null, name: 'Planning', managers: [ALEX] });
+    return id;
+  }
+  /** Every device in the call hears every other under the key that sender sends with; nothing else opens a frame. */
+  async function hearEachOther(...on: Phone[]) {
+    for (const listener of on) {
+      for (const speaker of on.filter(item => item !== listener)) {
+        const { sender, key, salt } = of(speaker)!.started!.send;
+        const heard = of(listener)!.heard.get(sender);
+        expect(heard, `${listener.browser.userId} hears ${speaker.browser.userId}`).toBeDefined();
+        expect(await openFrame(heard!.key, heard!.salt, await sealFrame(key, salt, 3, new Uint8Array([9]), sender))).toMatchObject({ packet: new Uint8Array([9]) });
+      }
+    }
+  }
+
+  it('rings the others, and everyone in it hears everyone under their own key; one who leaves is forgotten, and comes back under a new key', async () => {
+    const chat = planning();
+    const [alex, blair, casey] = [phone([ALEX, 'a1']), phone([BLAIR, 'b1']), phone([CASEY, 'c1'])];
+    await alex.as(calls => calls.start({ conversation_id: chat }, 'Planning'));
+    await settle();
+    expect(alex.view()).toMatchObject({ state: 'calling', sound: 'ringback', here: true, peer: { name: 'Planning' } });
+    for (const on of [blair, casey]) expect(on.view()).toMatchObject({ state: 'ringing', sound: 'ring', incoming: true, peer: { name: 'Planning' } });
+    await blair.as(calls => calls.answer());
+    await settle();
+    // Answered by one: the others go on ringing; the starter's call is the socket's now.
+    expect(casey.view()).toMatchObject({ state: 'ringing' });
+    expect(alex.view()?.state).toBe('connecting');
+    await casey.as(calls => calls.answer());
+    await settle();
+    await until(() => hearEachOther(alex, blair, casey));
+    expect(alex.view()?.members?.map(item => [item.user_id, item.state])).toEqual([[ALEX, 'joined'], [BLAIR, 'joined'], [CASEY, 'joined']]);
+    // Never a connection to another device; the senders are the server's numbers.
+    expect(FakeConnection.all).toEqual([]);
+    expect([alex, blair, casey].map(on => of(on)!.started!.send.sender)).toEqual([0, 1, 2]);
+
+    // The socket says how the call is.
+    for (const on of [alex, blair, casey]) on.as(() => of(on)!.started!.events.opened());
+    expect(alex.view()?.state).toBe('active');
+    alex.as(() => of(alex)!.started!.events.closed());
+    expect(alex.view()?.state).toBe('reconnecting');
+    alex.as(() => of(alex)!.started!.events.opened());
+    expect(alex.view()?.state).toBe('active');
+    // Who speaks and who said they are muted, by sender.
+    alex.as(() => of(alex)!.started!.events.levels([1], [2]));
+    expect(alex.view()?.members?.map(item => [item.speaking, item.muted])).toEqual([[false, false], [true, false], [false, true]]);
+    alex.as(calls => calls.mute(true));
+    expect(of(alex)!.muted).toBe(true);
+
+    // Blair leaves; the call goes on, and the others forget Blair's sound.
+    const first = of(blair)!.started!.send;
+    await blair.as(calls => calls.hangUp());
+    await settle();
+    expect(blair.view()).toMatchObject({ state: 'ended', ended: 'left' });
+    expect(call().state).toBe('active');
+    await until(() => expect([of(alex)!.heard.has(1), of(casey)!.heard.has(1)]).toEqual([false, false]));
+    // Back from the chat: a new key, under which the others hear Blair; frames under the old one open nowhere.
+    await blair.as(calls => calls.start({ conversation_id: chat }, 'Planning'));
+    await settle();
+    await until(() => hearEachOther(alex, blair, casey));
+    const heard = of(alex)!.heard.get(of(blair)!.started!.send.sender)!;
+    expect(await openFrame(heard.key, heard.salt, await sealFrame(first.key, first.salt, 3, new Uint8Array([9]), first.sender))).toBeNull();
+
+    // Alex's socket stays down: thirty seconds later Alex is out, the others still in.
+    alex.as(() => of(alex)!.started!.events.closed());
+    await settle(31_000);
+    expect(alex.view()).toMatchObject({ state: 'ended', ended: 'failed' });
+    expect([member(ALEX), call().state]).toEqual(['left', 'active']);
+    for (const on of [blair, casey]) await on.as(calls => calls.hangUp());
+    await settle();
+    expect(call()).toMatchObject({ state: 'ended', outcome: 'answered' });
+    expect(media.state.all.every(item => item.closed)).toBe(true);
+    expect(live()).toBe(0);
+  });
+
+  it('a join the server answers after the person left leaves again at once; a full call says so', async () => {
+    const chat = planning();
+    const [alex, blair, casey] = [phone([ALEX, 'a1']), phone([BLAIR, 'b1']), phone([CASEY, 'c1'])];
+    await alex.as(calls => calls.start({ conversation_id: chat }, 'Planning'));
+    await settle();
+    const release = hold('POST', `/chat/calls/${call().id}/answer`);
+    const answering = blair.as(calls => calls.answer());
+    await settle();
+    await blair.as(calls => calls.hangUp());
+    release();
+    await answering;
+    await settle();
+    expect([member(BLAIR), blair.view()?.ended]).toEqual(['left', 'left']);
+    expect(media.state.all.filter(item => item.user === BLAIR && !item.closed)).toEqual([]);
+
+    // Eight in the call: the next one is told it is full, and holds nothing.
+    for (let number = 1; number < 8; number++) call().members!.set(`someone-${number}`, { state: 'joined', device: `device-${number}`, sender: number });
+    await casey.as(calls => calls.answer());
+    await settle();
+    expect(casey.view()).toMatchObject({ state: 'ended', ended: 'full' });
+    expect(mic.tracks.filter(track => !track.stopped)).toHaveLength(1);
+  });
+});
+
+describe('a group call\'s keys and frames', () => {
+  it('a sending key sealed for one device opens only there, under that call and those two halves', async () => {
+    const [alex, blair, casey] = await Promise.all([callKey(), callKey(), callKey()]);
+    const { raw } = await groupSendKey(0);
+    const sealed = await sealSendKey(await pairwiseKey('call-1', alex.pair, alex.raw, blair.raw), raw, blair.raw);
+    const opened = await openSendKey(await pairwiseKey('call-1', blair.pair, blair.raw, alex.raw), sealed, blair.raw);
+    expect(opened.salt).toEqual(raw.slice(16));
+    for (const attempt of [
+      async () => openSendKey(await pairwiseKey('call-1', casey.pair, casey.raw, alex.raw), sealed, casey.raw),
+      async () => openSendKey(await pairwiseKey('call-2', blair.pair, blair.raw, alex.raw), sealed, blair.raw),
+      // Sent back to the one who sealed it.
+      async () => openSendKey(await pairwiseKey('call-1', alex.pair, alex.raw, blair.raw), sealed, alex.raw),
+    ]) await expect(attempt()).rejects.toThrow();
+  });
+
+  it('frames go to their sender\'s key and replay window; an unknown sender, an old key and a sender gone are dropped; levels and mutes are reported', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const played: { sender: number; samples: Float32Array | null }[] = [];
+    const events: CallMediaEvent[] = [];
+    let socket!: { readyState: number; bufferedAmount: number; sent: Uint8Array[]; onopen?: () => void; onmessage?: (event: { data: ArrayBuffer }) => void; send(frame: Uint8Array): void; close(): void };
+    // The Worker's surroundings: a socket that is open, codecs where each packet decodes to 20 ms at the level its one byte names.
+    const fakes: Record<string, unknown> = {
+      WebSocket: Object.assign(function FakeSocket() {
+        socket = { readyState: 1, bufferedAmount: 0, sent: [], send(frame) { this.sent.push(frame); }, close() { this.readyState = 3; } };
+        return socket;
+      }, { OPEN: 1 }),
+      AudioEncoder: class { state = 'configured'; configure() {} encode() {} },
+      AudioDecoder: class {
+        state = 'unconfigured';
+        constructor(private init: { output: (data: unknown) => void }) {}
+        configure() { this.state = 'configured'; }
+        close() { this.state = 'closed'; }
+        decode({ data }: { data: Uint8Array }) { this.init.output({ numberOfFrames: 960, copyTo: (into: Float32Array) => into.fill(data[0] / 100), close() {} }); }
+      },
+      EncodedAudioChunk: class { data: Uint8Array; constructor(init: { data: Uint8Array }) { this.data = init.data; } },
+      postMessage: (event: CallMediaEvent) => { events.push(event); },
+      addEventListener: () => undefined,
+    };
+    const saved = Object.fromEntries(Object.keys(fakes).map(name => [name, (globalThis as Record<string, unknown>)[name]]));
+    Object.assign(globalThis, fakes);
+    try {
+      const [own, one, two] = await Promise.all([groupSendKey(0), groupSendKey(1), groupSendKey(2)]);
+      const worker = startWorker({ t: 'start', url: 'https://unihub.example/api/chat/calls/call-1/media', rate: 48_000, send: own.send,
+        capture: {} as MessagePort, play: { postMessage: (data: { sender: number; samples: Float32Array | null }) => { played.push(data); } } as unknown as MessagePort });
+      socket.onopen!();
+      const decrypt = async (raw: Uint8Array<ArrayBuffer>) => ({ key: await crypto.subtle.importKey('raw', raw.slice(0, 16), 'AES-GCM', false, ['decrypt']), salt: raw.slice(16) });
+      const heard = await decrypt(one.raw);
+      worker.hear(1, heard.key, heard.salt);
+      const deliver = async (from: typeof one, sequence: number, level: number, kind = 1) => {
+        socket.onmessage!({ data: (await sealFrame(from.send.key, from.send.salt, sequence, new Uint8Array([level]), from.send.sender, kind)).buffer });
+        await vi.advanceTimersByTimeAsync(0);
+      };
+      const of = (sender: number) => played.filter(item => item.sender === sender && item.samples).map(item => item.samples![0]);
+      await deliver(one, 0, 50);
+      await deliver(one, 0, 50);
+      await deliver(two, 0, 50);
+      await deliver(one, 2, 25);
+      // Sender 2 has no key here; frame 0 came once; frame 1 never came and plays as silence.
+      await vi.waitFor(() => expect(of(1)).toEqual([0.5, 0, 0.25]));
+      expect(of(2)).toEqual([]);
+      // Sender 1 says it is muted; sound above a whisper marks it speaking.
+      await deliver(one, 3, 1, 2);
+      await vi.advanceTimersByTimeAsync(250);
+      const levels = () => events.filter((event): event is Extract<CallMediaEvent, { t: 'levels' }> => event.t === 'levels');
+      await vi.waitFor(() => {
+        expect(levels().some(event => event.speaking.includes(1))).toBe(true);
+        expect(levels().some(event => event.muted.includes(1))).toBe(true);
+      });
+
+      // Sender 1 joined again with a new key: frames under the old one go; then it leaves.
+      const again = await groupSendKey(1);
+      const next = await decrypt(again.raw);
+      worker.hear(1, next.key, next.salt);
+      await deliver(one, 4, 30);
+      await deliver(again, 0, 75);
+      await vi.waitFor(() => expect(of(1)).toEqual([0.5, 0, 0.25, 0.75]));
+      worker.forget(1);
+      await deliver(again, 1, 75);
+      expect(played.at(-1)).toEqual({ sender: 1, samples: null });
+
+      // This end's own mute goes out inside the encryption, under its own sender number, on the tick and not at the change.
+      worker.mute(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(socket.sent.length).toBe(0);
+      await vi.advanceTimersByTimeAsync(2000);
+      await vi.waitFor(() => expect(socket.sent.length).toBeGreaterThan(0));
+      const mine = await decrypt(own.raw);
+      expect(await openFrame(mine.key, mine.salt, socket.sent.at(-1) as Uint8Array<ArrayBuffer>)).toMatchObject({ kind: 2, packet: new Uint8Array([1]) });
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      Object.assign(globalThis, saved);
+    }
+  });
+});
+
 describe('a call\'s frames through the server', () => {
   it('open only under the key of their direction and call, unchanged, and once', async () => {
     const [alex, blair] = await Promise.all([callKey(), callKey()]);
@@ -607,7 +829,7 @@ describe('a call\'s frames through the server', () => {
     const receiving = await callMediaKeys('call-1', blair.pair, alex.raw, blair.raw, false);
     const packet = new Uint8Array([5, 6, 7, 8]);
     const frame = await sealFrame(sending.send, sending.sendSalt, 7, packet);
-    expect(await openFrame(receiving.receive, receiving.receiveSalt, frame)).toEqual({ sequence: 7, packet });
+    expect(await openFrame(receiving.receive, receiving.receiveSalt, frame)).toEqual({ sequence: 7, kind: 1, packet });
     // A changed header (the sender's byte) or ciphertext is refused.
     for (const at of [1, frame.length - 1]) {
       const changed = frame.slice();

@@ -5,7 +5,7 @@ import { useModules } from '@/hooks/use-modules';
 import { useUserSettings } from '@/hooks/use-settings';
 import { onAppEvent } from '@/lib/app-events';
 import { chatApi } from '@/lib/chat-api';
-import { acquireChatCalls, type CallView, type ChatCalls } from '@/lib/chat/call';
+import { acquireChatCalls, ringsFor, type CallView, type ChatCalls } from '@/lib/chat/call';
 import { callSupport, handCallToApp } from '@/lib/platform';
 
 const none = () => () => undefined;
@@ -58,8 +58,8 @@ export function useHandCallsToApp() {
     const check = async () => {
       const call = await chatApi.currentCall().catch(() => undefined);
       if (stopped || call === undefined) return;
-      if (call?.state === 'ringing' && call.callee_user_id === id) {
-        if (ringing !== call.id) handCallToApp(call.id, 'ring', hidden.current ? 'Incoming call' : call.caller_name);
+      if (call && ringsFor(call, id)) {
+        if (ringing !== call.id) handCallToApp(call.id, 'ring', hidden.current ? 'Incoming call' : call.kind === 'group' ? `${call.caller_name} in ${call.name}` : call.caller_name);
         ringing = call.id;
       } else if (ringing) {
         handCallToApp(ringing, 'end', '');

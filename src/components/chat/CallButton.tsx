@@ -2,11 +2,13 @@ import { Lock, Phone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useCallTo, type CallPerson } from '@/components/chat/call-state';
+import { useCallTo, type CallChat, type CallPerson } from '@/components/chat/call-state';
 
 interface Props {
-  person: CallPerson | undefined;
-  /** "Call back" under a call's entry; the default is "Call". */
+  person?: CallPerson | undefined;
+  /** A group chat in place of a person: its call is started, or joined while one goes on. */
+  chat?: CallChat;
+  /** "Call back" under a call's entry; the default is "Call", or "Join" while a group chat's call goes on. */
   label?: string;
   /** In a chat's header: the handset alone. */
   icon?: boolean;
@@ -15,13 +17,14 @@ interface Props {
   className?: string;
 }
 
-/** "Call": starts a voice call with the person. Greyed, it opens its reason when pressed. */
-export function CallButton({ person, label = 'Call', icon = false, quiet = false, className }: Props) {
-  const call = useCallTo(person);
-  if (!call || !person) return null;
+/** "Call": starts a voice call with the person or in the group chat. Greyed, it opens its reason when pressed. */
+export function CallButton({ person, chat, label = chat?.call ? 'Join' : 'Call', icon = false, quiet = false, className }: Props) {
+  const target = chat ?? person;
+  const call = useCallTo(target);
+  if (!call || !target) return null;
   const { reason } = call;
   const button = (
-    <Button variant={icon || quiet ? 'ghost' : 'outline'} size={icon ? 'icon' : 'sm'} aria-label={icon ? `${label} ${person.name}` : undefined} aria-disabled={reason ? true : undefined} title={reason}
+    <Button variant={icon || quiet ? 'ghost' : 'outline'} size={icon ? 'icon' : 'sm'} aria-label={icon ? `${label} ${target.name}` : undefined} aria-disabled={reason ? true : undefined} title={reason}
       className={cn(reason && 'opacity-50', className)} onClick={reason ? undefined : call.start}>
       <Phone aria-hidden="true" />{!icon && label}
     </Button>

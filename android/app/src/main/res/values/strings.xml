@@ -102,6 +102,7 @@
     <string name="notification_locked_reminder">Reminder</string>
     <string name="notification_locked_chat">New message</string>
     <string name="notification_locked_call_missed">Missed call</string>
+    <string name="notification_locked_call_started">Call started</string>
     <!-- Home-screen widgets (Widgets.kt). -->
     <string name="widget_agenda_name">Calendar</string>
     <string name="widget_tasks_name">ToDo</string>

@@ -4,15 +4,17 @@
 // device over the browser's own RTCPeerConnection, encrypted by WebRTC, and
 // through UniHub (call-media.ts) while that connection is not up. The
 // caller makes every offer, a restart included, so there is no negotiation to
-// settle. One tab of the device holds a call (a Web Lock): only that tab
+// settle. A group chat's call always goes through UniHub: each device hands
+// its own sending key to every other device in the call, sealed between the
+// two, and no connection between devices is made. One tab of the device holds a call (a Web Lock): only that tab
 // touches the microphone and the connection; the others show that it is held
 // elsewhere. Nothing of a signal is kept beyond the call.
 import { ApiError, hasCode, policyRefusal } from '@/lib/api-error';
 import { onAppEvent } from '@/lib/app-events';
 import { chatApi, unreachable } from '@/lib/chat-api';
 import { fromBase64Url, toBase64Url } from '@/lib/chat/bytes';
-import { CallMedia, callKey, callMediaKeys } from '@/lib/chat/call-media';
-import type { ChatCall, ChatCallAnswerResponse, ChatCallOutcome, ChatCallStartRequest, ChatCallStartResponse } from '../../../api/src/contracts/chat';
+import { CallMedia, callKey, callMediaKeys, groupSendKey, openSendKey, pairwiseKey, sealSendKey } from '@/lib/chat/call-media';
+import type { ChatCall, ChatCallAnswerResponse, ChatCallMember, ChatCallOutcome, ChatCallSignal, ChatCallStartRequest, ChatCallStartResponse } from '../../../api/src/contracts/chat';
 
 const ALIVE_MS = 30_000;
 /** A connection not up this long after it was first tried or broke ends the call as failed. */
@@ -42,18 +44,25 @@ export type CallState = 'calling' | 'ringing' | 'connecting' | 'active' | 'recon
  * back), `answered-elsewhere` (another device of this person took it),
  * `other-tab` (another tab of this browser holds a call), `microphone` (refused
  * or missing; the call was not started or not answered), `refused` (the server
- * refused the start: calls off, the person cannot be called, already on a call).
+ * refused the start: calls off, the person cannot be called, already on a call);
+ * in a group call `full` (8 people are in it) and `left` (this device left it,
+ * or was taken out, and it goes on for the others).
  */
-export type CallEnding = 'hung-up' | 'declined' | 'busy' | 'no-answer' | 'cancelled' | 'failed' | 'answered-elsewhere' | 'other-tab' | 'microphone' | 'refused';
+export type CallEnding = 'hung-up' | 'declined' | 'busy' | 'no-answer' | 'cancelled' | 'failed' | 'answered-elsewhere' | 'other-tab' | 'microphone' | 'refused' | 'full' | 'left';
+
+/** A person of a group call as the server has them, and as this device hears them: speaking now, and whether they said they are muted. */
+export type CallMember = Pick<ChatCallMember, 'user_id' | 'name' | 'state'> & { speaking: boolean; muted: boolean };
 
 export interface CallView {
   /** null while the start is on its way, and for a start the server refused. */
   id: string | null;
   conversation_id: string | null;
-  /** The other person, by the directory's name. */
+  /** The other person, by the directory's name; for a group call the chat, by its name. */
   peer: { user_id: string | null; name: string };
-  /** The other person called. */
+  /** The other person called; in a group call, someone else started it. */
   incoming: boolean;
+  /** A group call's people, this person among them; null for a call between two people. */
+  members: CallMember[] | null;
   state: CallState;
   ended: CallEnding | null;
   /** The server's or the device's words for `busy`, `refused`, `failed` (when known) and `microphone`. */
@@ -84,7 +93,7 @@ export interface ChatCalls {
   snapshot(): CallView | null;
   /** Fetches the current call; also done on a hint, a reconnect, when the page shows and every 30 seconds during a call. */
   sync(): Promise<void>;
-  /** Calls a person or the other person of a direct chat (`name` is shown until the server answers). */
+  /** Calls a person or the other person of a direct chat, or starts or joins a group chat's call (`name` is shown until the server answers). */
   start(target: ChatCallStartRequest, name: string): Promise<void>;
   /** Answers the ringing call; `id` names the call to answer when the page was opened for it (/call?id=). */
   answer(id?: string): Promise<void>;
@@ -97,10 +106,31 @@ export interface ChatCalls {
 }
 
 /** `key`: this end's public half for the server path (empty without one), and whether it can carry the path. */
-type Signal = { t: 'offer' | 'answer'; sdp: string } | { t: 'candidates'; c: RTCIceCandidateInit[] } | { t: 'restart' } | { t: 'key'; k: string; media: boolean };
+type Signal = { t: 'offer' | 'answer'; sdp: string } | { t: 'candidates'; c: RTCIceCandidateInit[] } | { t: 'restart' } | { t: 'key'; k: string; media: boolean }
+  /** In a group call: a device's public half for this join, and its sending key sealed for each device in the call (by chat device). */
+  | { t: 'hello'; k: string } | { t: 'keys'; for: Record<string, string> };
+
+type SendKey = Awaited<ReturnType<typeof openSendKey>>;
+/** Another device of a group call: its newest hello's half, the key both seal under, whether this device's sending key went to it, and its own sending key. */
+interface Peer { half: Uint8Array<ArrayBuffer>; pairwise: CryptoKey; given: boolean; key: SendKey | null }
+/**
+ * This device in a group call: its key pair and sending key for this join,
+ * its chat device, the call as the server last answered it, whether its hello
+ * went out, its socket (open now, ever opened), the other devices, the
+ * senders the Worker hears, and who speaks and is muted by sender.
+ */
+interface Group {
+  pair: CryptoKeyPair; half: Uint8Array<ArrayBuffer>; raw: Uint8Array<ArrayBuffer>; device: string; call: ChatCall; hello: boolean; open: boolean; opened: boolean;
+  peers: Map<string, Peer>; heard: Map<number, SendKey>; levels: { speaking: number[]; muted: number[] };
+}
 
 const ENDINGS: Record<ChatCallOutcome, CallEnding> = { answered: 'hung-up', missed: 'no-answer', cancelled: 'cancelled', declined: 'declined', busy: 'busy', failed: 'failed' };
 const said = (error: unknown) => policyRefusal(error)?.reason ?? (error instanceof Error ? error.message : null);
+const causeOf = (code: string | null): CallCause | null => code === 'CHAT_CALL_MEDIA_UPGRADE' ? 'proxy' : code === 'CHAT_CALL_MEDIA_BUSY' ? 'busy' : null;
+
+/** Whether the call rings for this person now: the callee of a direct call that rings, someone rung for a group call. */
+export const ringsFor = (call: ChatCall, me: string) => call.kind === 'group' ? call.members.some(member => member.user_id === me && member.state === 'ringing')
+  : call.state === 'ringing' && call.callee_user_id === me;
 
 class Calls implements ChatCalls {
   private readonly listeners = new Set<() => void>();
@@ -116,6 +146,7 @@ class Calls implements ChatCalls {
   private own: { key: Awaited<ReturnType<typeof callKey>> | null; able: boolean } | null = null;
   private peer: { key: Uint8Array<ArrayBuffer> | null; media: boolean } | null = null;
   private media: CallMedia | null = null;
+  private group: Group | null = null;
   private started = false;
   private heardAt = 0;
   private refusal: CallCause | null = null;
@@ -197,10 +228,19 @@ class Calls implements ChatCalls {
   }
 
   private viewOf(call: ChatCall, here: boolean): CallView {
-    const incoming = call.callee_user_id === this.me;
+    const group = call.kind === 'group';
+    const incoming = group ? call.caller_user_id !== this.me : call.callee_user_id === this.me;
     return { id: call.id, conversation_id: call.conversation_id, incoming, ended: null, reason: null, answered_at: call.answered_at, muted: false, here, sound: null, silenced: false, forbidden: false, through_server: false,
-      peer: incoming ? { user_id: call.caller_user_id, name: call.caller_name } : { user_id: call.callee_user_id, name: call.callee_name },
-      state: call.state === 'ringing' ? (incoming ? 'ringing' : 'calling') : 'connecting' };
+      peer: group ? { user_id: null, name: call.name ?? 'Group call' } : incoming ? { user_id: call.caller_user_id, name: call.caller_name } : { user_id: call.callee_user_id, name: call.callee_name },
+      members: group ? this.people(call) : null,
+      // A group call held here rings while others are rung; one shown here and not held rings for this person.
+      state: group ? (!here ? 'ringing' : call.state === 'ringing' ? 'calling' : 'connecting') : call.state === 'ringing' ? (incoming ? 'ringing' : 'calling') : 'connecting' };
+  }
+
+  private people(call: ChatCall): CallMember[] {
+    const levels = this.group?.call.id === call.id ? this.group.levels : null;
+    return call.members.map(({ user_id, name, state, sender }) => ({ user_id, name, state,
+      speaking: sender !== null && !!levels?.speaking.includes(sender), muted: sender !== null && !!levels?.muted.includes(sender) }));
   }
 
   // --- Following the server ----------------------------------------------------------------
@@ -230,6 +270,8 @@ class Calls implements ChatCalls {
     } catch (error) {
       // Offline, signed out, or a device that has not joined Chat: no call to show.
       if (!(error instanceof ApiError)) throw error;
+      // Taken out of a group call (no longer in the chat, or without a sign of life): the server refuses this device in it now.
+      if (this.group && this.holds() && (hasCode(error, 'CHAT_CALL_DEVICE') || hasCode(error, 'CHAT_CALL_NOT_FOUND'))) this.finish('left');
     }
   }
 
@@ -241,6 +283,8 @@ class Calls implements ChatCalls {
       const ending = ENDINGS[call.outcome ?? 'failed'];
       return this.finish(ending, null, false, ending === 'failed' ? this.why() : null);
     }
+    // A group call is followed once its keys are made (joinGroup).
+    if (call.kind === 'group') return this.group ? this.followGroup(call) : undefined;
     if (call.state !== 'active') return;
     if (this.view!.state === 'calling') {
       this.update({ state: 'connecting', answered_at: call.answered_at });
@@ -261,7 +305,7 @@ class Calls implements ChatCalls {
       this.set({ ...this.viewOf(call, false), state: 'ended', ended: 'other-tab' });
       return this.endUnheld(call);
     }
-    if (call.state === 'ringing') {
+    if (ringsFor(call, this.me)) {
       this.ringUntil(call);
       return this.set(this.viewOf(call, false));
     }
@@ -287,7 +331,7 @@ class Calls implements ChatCalls {
     if (view && view.state !== 'ended') throw new Error('You are on a call.');
     const attempt = this.attempt;
     this.set({ id: null, conversation_id: 'conversation_id' in target ? target.conversation_id : null, peer: { user_id: 'user_id' in target ? target.user_id : null, name },
-      incoming: false, state: 'calling', ended: null, reason: null, answered_at: null, muted: false, here: true, sound: null, silenced: false, forbidden: false, through_server: false });
+      incoming: false, members: null, state: 'calling', ended: null, reason: null, answered_at: null, muted: false, here: true, sound: null, silenced: false, forbidden: false, through_server: false });
     if (!await this.take(attempt)) return;
     let answer: ChatCallStartResponse;
     try {
@@ -308,6 +352,7 @@ class Calls implements ChatCalls {
     }
     this.set(this.viewOf(answer.call, true));
     this.ringUntil(answer.call);
+    if (answer.call.kind === 'group') return this.joinGroup(answer.call, attempt);
     await this.connect(answer.call.id, true, attempt);
   }
 
@@ -347,7 +392,8 @@ class Calls implements ChatCalls {
       answer = await chatApi.answerCall(id);
     } catch (error) {
       if (this.stale(attempt)) return;
-      this.finish(hasCode(error, 'CHAT_CALL_ANSWERED') ? 'answered-elsewhere' : hasCode(error, 'CHAT_CALL_ENDED') ? 'cancelled' : 'failed', hasCode(error, 'CHAT_CALL_ENDED') ? null : said(error));
+      this.finish(hasCode(error, 'CHAT_CALL_ANSWERED') ? 'answered-elsewhere' : hasCode(error, 'CHAT_CALL_ENDED') ? 'cancelled' : hasCode(error, 'CHAT_CALL_FULL') ? 'full' : 'failed',
+        hasCode(error, 'CHAT_CALL_ENDED') ? null : said(error));
       // The server may have taken the answer: no call stays with nobody behind it.
       if (unreachable(error)) void chatApi.endCall(id, true).catch(() => undefined);
       return;
@@ -355,6 +401,7 @@ class Calls implements ChatCalls {
     // Hung up while the server answered: the call it took ends too.
     if (this.stale(attempt)) { void chatApi.endCall(id).catch(() => undefined); return; }
     this.update({ answered_at: answer.call.answered_at });
+    if (answer.call.kind === 'group') return this.joinGroup(answer.call, attempt);
     await this.connect(id, false, attempt);
     void this.offerMedia(attempt);
     // The offer waits among the signals.
@@ -373,16 +420,17 @@ class Calls implements ChatCalls {
     const view = this.view;
     if (!view || view.state === 'ended') return;
     if (!view.here) return this.decline();
-    this.finish(view.state === 'calling' ? 'cancelled' : 'hung-up');
+    this.finish(view.state === 'calling' ? 'cancelled' : view.members ? 'left' : 'hung-up');
     if (!view.id) return;
-    // Both may hang up at once, or it was answered just then: the server says how it ended.
+    // Both may hang up at once, or it was answered just then: the server says how it ended. A group call goes on without this device.
     const call = await chatApi.endCall(view.id).catch(() => null);
-    if (call?.outcome && this.view?.id === view.id && this.view.state === 'ended') this.update({ ended: ENDINGS[call.outcome] });
+    if (call?.outcome && !view.members && this.view?.id === view.id && this.view.state === 'ended') this.update({ ended: ENDINGS[call.outcome] });
   }
 
   mute(muted: boolean) {
     if (!this.holds()) return;
     this.stream?.getAudioTracks().forEach(track => { track.enabled = !muted; });
+    if (this.group) this.media?.mute(muted);
     this.update({ muted });
   }
 
@@ -457,9 +505,13 @@ class Calls implements ChatCalls {
     };
     pc.onicecandidate = ({ candidate }) => { if (candidate) this.queue(candidate.toJSON()); };
     pc.onconnectionstatechange = () => this.connection(pc);
-    this.alive = setInterval(() => void chatApi.callAlive(id).then(() => this.sync()).catch(() => undefined), ALIVE_MS);
+    this.keepAlive(id);
     if (caller) await this.offer(pc);
     else this.connectBy();
+  }
+
+  private keepAlive(id: string) {
+    this.alive = setInterval(() => void chatApi.callAlive(id).then(() => this.sync()).catch(() => undefined), ALIVE_MS);
   }
 
   private connectBy() {
@@ -520,12 +572,15 @@ class Calls implements ChatCalls {
       return;
     }
     // The page's own origin: the socket goes through the request boundary as every request.
-    media.start(new URL(`/api/chat/calls/${id}/media`, location.href).href, keys, {
+    media.start(new URL(`/api/chat/calls/${id}/media`, location.href).href, { sender: 0, key: keys.send, salt: keys.sendSalt }, {
       heard: () => { if (media !== this.media) return; this.heardAt = Date.now(); this.refresh(); },
       opened: () => { if (media === this.media) this.refusal = null; },
-      refused: code => { if (media === this.media) this.refusal = code === 'CHAT_CALL_MEDIA_UPGRADE' ? 'proxy' : code === 'CHAT_CALL_MEDIA_BUSY' ? 'busy' : null; },
+      closed: () => undefined,
+      refused: code => { if (media === this.media) this.refusal = causeOf(code); },
+      levels: () => undefined,
       track: () => { if (media === this.media) this.play(); },
     });
+    media.hear(0, keys.receive, keys.receiveSalt);
     // Frames that stop arriving are noticed without an event.
     this.watch = setInterval(() => this.refresh(), 1000);
     this.refresh();
@@ -576,17 +631,19 @@ class Calls implements ChatCalls {
   }
 
   private async readSignals() {
-    const id = this.view!.id!;
-    for (let more = true; more && this.pc;) {
+    const id = this.view!.id!, attempt = this.attempt;
+    for (let more = true; more && (this.pc || this.group);) {
       const page = await chatApi.callSignals(id, this.after);
-      if (this.view?.id !== id) return;
+      // Ended meanwhile, or joined again: the next join reads from the start.
+      if (this.stale(attempt)) return;
       this.after = page.after;
-      for (const { payload } of page.signals) await this.receive(payload);
+      for (const signal of page.signals) await this.receive(signal);
       more = page.signals.length === 100;
     }
   }
 
-  private async receive(payload: string) {
+  private async receive({ payload, from }: ChatCallSignal) {
+    if (this.group) return this.receiveGroup(this.group, payload, from);
     const pc = this.pc;
     if (!pc) return;
     try {
@@ -619,6 +676,108 @@ class Calls implements ChatCalls {
     for (const candidate of candidates) await pc.addIceCandidate(candidate).catch(() => undefined);
   }
 
+  // --- A group call -----------------------------------------------------------------------
+
+  /** This device in a group call: its keys for this join, the sound through UniHub and its hello; every sync then follows the people and the signals. */
+  private async joinGroup(call: ChatCall, attempt: number) {
+    const mine = call.members.find(member => member.user_id === this.me && member.state === 'joined');
+    const [key, send, media] = await Promise.all([callKey().catch(() => null), groupSendKey(mine?.sender ?? 0), CallMedia.open(this.stream!)]);
+    if (this.stale(attempt)) return media?.close();
+    if (!key || !media || !mine?.chat_device_id) {
+      media?.close();
+      this.finish('failed', null, false, key && media ? null : 'this-browser');
+      return void chatApi.endCall(call.id, true).catch(() => undefined);
+    }
+    const group: Group = this.group = { pair: key.pair, half: key.raw, raw: send.raw, device: mine.chat_device_id, call, hello: false, open: false, opened: false,
+      peers: new Map(), heard: new Map(), levels: { speaking: [], muted: [] } };
+    this.media = media;
+    const ours = (then: () => void) => () => { if (this.group === group) { then(); this.showGroup(); } };
+    // The socket's state is the call's: connecting until it opens, active while open, reconnecting while not; 30 seconds without it fails the call.
+    media.start(new URL(`/api/chat/calls/${call.id}/media`, location.href).href, send.send, {
+      heard: () => undefined,
+      opened: ours(() => { group.open = group.opened = true; this.refusal = null; clearTimeout(this.deadline); this.deadline = undefined; }),
+      closed: ours(() => { group.open = false; this.connectBy(); }),
+      refused: code => { if (this.group === group) this.refusal = causeOf(code); },
+      levels: (speaking, muted) => { if (this.group === group) { group.levels = { speaking, muted }; this.showGroup(); } },
+      track: () => { if (this.group === group) this.play(); },
+    });
+    media.mute(!!this.view?.muted);
+    this.keepAlive(call.id);
+    this.connectBy();
+    this.showGroup();
+    await this.sync();
+  }
+
+  /** The group call as the server answered it: this device still in it, the others' hellos and keys read, its own key handed to newcomers. */
+  private async followGroup(call: ChatCall) {
+    const group = this.group!;
+    // Taken out, or in it now on another device.
+    if (!call.this_device) return this.finish('left');
+    group.call = call;
+    this.showGroup();
+    group.hello ||= await this.post({ t: 'hello', k: toBase64Url(group.half) });
+    await this.readSignals();
+    if (this.group !== group) return;
+    // Its keys go only after its hello, which the others need to open them.
+    if (group.hello) await this.shareKeys(group);
+    if (this.group !== group) return;
+    this.hearAll(group);
+  }
+
+  private showGroup() {
+    const group = this.group;
+    if (!group || !this.holds()) return;
+    const { call } = group;
+    this.update({ state: call.state === 'ringing' ? 'calling' : group.open ? 'active' : group.opened ? 'reconnecting' : 'connecting', answered_at: call.answered_at, members: this.people(call) });
+  }
+
+  /** A device's hello (its half for this join; a newer one replaces the older) or the sending keys it sealed, one of them for this device. */
+  private async receiveGroup(group: Group, payload: string, from: string | null) {
+    try {
+      const signal = JSON.parse(payload) as Signal;
+      if (!from) return;
+      if (signal.t === 'hello' && typeof signal.k === 'string') {
+        const half = fromBase64Url(signal.k);
+        group.peers.set(from, { half, pairwise: await pairwiseKey(group.call.id, group.pair, group.half, half), given: false, key: null });
+      } else if (signal.t === 'keys' && typeof signal.for?.[group.device] === 'string') {
+        const peer = group.peers.get(from);
+        if (peer) peer.key = await openSendKey(peer.pairwise, fromBase64Url(signal.for[group.device]), group.half);
+      }
+    } catch {
+      // A signal this device cannot take (malformed, or sealed for an earlier join) costs only itself.
+    }
+  }
+
+  /** This device's sending key, sealed for every device in the call whose newest hello it has not answered yet, as one signal. */
+  private async shareKeys(group: Group) {
+    const inCall = new Set(group.call.members.filter(member => member.state === 'joined').map(member => member.chat_device_id));
+    const due = [...group.peers].filter(([device, peer]) => !peer.given && inCall.has(device));
+    if (!due.length) return;
+    const sealed: Record<string, string> = {};
+    for (const [device, peer] of due) sealed[device] = toBase64Url(await sealSendKey(peer.pairwise, group.raw, peer.half));
+    // Not sent: the next sync tries again.
+    if (await this.post({ t: 'keys', for: sealed })) due.forEach(([, peer]) => { peer.given = true; });
+  }
+
+  /** The Worker hears every other device in the call under its key; a sender that left goes, one that came back with a new key is replaced. */
+  private hearAll(group: Group) {
+    const wanted = new Map<number, SendKey>();
+    for (const { state, sender, chat_device_id: device } of group.call.members) {
+      const key = state === 'joined' && device && device !== group.device ? group.peers.get(device)?.key : null;
+      if (key && sender !== null) wanted.set(sender, key);
+    }
+    for (const [sender, key] of wanted) if (group.heard.get(sender) !== key) this.media?.hear(sender, key.key, key.salt);
+    for (const sender of group.heard.keys()) if (!wanted.has(sender)) this.media?.forget(sender);
+    group.heard = wanted;
+  }
+
+  /** A group signal; false when it did not go (never a sync from here: this runs inside one). */
+  private post(signal: Signal) {
+    const id = this.view?.id;
+    if (!id || !this.holds()) return Promise.resolve(false);
+    return chatApi.callSignal(id, JSON.stringify(signal)).then(() => true, () => false);
+  }
+
   private async fail() {
     const id = this.view?.id;
     this.finish('failed', null, false, this.why());
@@ -638,7 +797,7 @@ class Calls implements ChatCalls {
     this.pc?.close();
     this.pc = null;
     this.media?.close();
-    this.own = this.peer = this.media = this.refusal = null;
+    this.own = this.peer = this.media = this.refusal = this.group = null;
     this.started = false;
     this.heardAt = 0;
     this.stream?.getTracks().forEach(track => track.stop());

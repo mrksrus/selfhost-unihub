@@ -166,6 +166,7 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
             : peer.online && <p className="text-xs text-muted-foreground">Online</p>}
         </div>
         <div className="flex shrink-0 items-center touch:gap-1">
+          {group && <CallButton icon chat={{ conversation_id: conversation.id, name: peer.name, call: group.call }} />}
           {group ? <Button variant="ghost" size="icon" aria-label="People in this chat" onClick={() => setPeople(true)}><Users aria-hidden="true" /></Button>
             : <CallButton icon person={peer} />}
           <DropdownMenu>

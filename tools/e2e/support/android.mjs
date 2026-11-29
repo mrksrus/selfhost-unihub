@@ -494,6 +494,8 @@ export async function sleepScreen() {
 
 /** Wakes the screen and unlocks the keyguard with the PIN, or with a finger when `finger` is given. */
 export async function unlockKeyguard({ pin = DEVICE_PIN, finger } = {}) {
+  // The wake key gives a screen that is already on no more time, and the lock screen's own timeout could turn it off mid-unlock.
+  adb('shell', 'svc', 'power', 'stayon', 'true');
   adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
   await sleep(2000);
   if (finger) {
@@ -508,7 +510,6 @@ export async function unlockKeyguard({ pin = DEVICE_PIN, finger } = {}) {
     adb('shell', 'input', 'keyevent', '66');
   }
   await sleep(3000);
-  adb('shell', 'svc', 'power', 'stayon', 'true');
   if (keyguardShowing()) throw new Error('the keyguard is still showing');
 }
 

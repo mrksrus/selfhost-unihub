@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { callSupport } from '@/lib/platform';
+import { appPlacesGroupCalls, callSupport } from '@/lib/platform';
 import { useHandCallsToApp } from '@/hooks/use-chat-calls';
 import { chatApi } from '@/lib/chat-api';
 import type { ChatCall } from '../../api/src/contracts/chat';
@@ -62,6 +62,14 @@ describe('calls at the device boundary', () => {
     current.mockResolvedValue(null);
     window.dispatchEvent(new CustomEvent('unihub:chat-call', { detail: 'call-1' }));
     await waitFor(() => expect(sent.at(-1)).toEqual({ type: 'call', action: 'end', id: 'call-1', name: '' }));
+    // A group call rings in an app of this level too, named after its starter and chat; only placing one needs a newer app.
+    current.mockResolvedValue({ id: 'call-2', kind: 'group', name: 'Planning', state: 'active', caller_name: 'Blair Example',
+      members: [{ user_id: 'user-blair', state: 'joined' }, { user_id: 'user-ada', state: 'ringing' }] } as ChatCall);
+    window.dispatchEvent(new CustomEvent('unihub:chat-call', { detail: 'call-2' }));
+    await waitFor(() => expect(sent.at(-1)).toEqual({ type: 'call', action: 'ring', id: 'call-2', name: 'Blair Example in Planning' }));
+    expect(appPlacesGroupCalls()).toBe(false);
+    userAgent(`${APP.replace('UniHubBridge/5', 'UniHubBridge/6')} UniHubCalls`);
+    expect(appPlacesGroupCalls()).toBe(true);
     unmount();
   });
 });
