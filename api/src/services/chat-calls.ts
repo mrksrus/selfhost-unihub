@@ -55,7 +55,7 @@ const memberOf = async (cx: SqlExecutor, callId: string, userId: string) =>
 
 async function membersOf(callId: string): Promise<ChatCallMember[]> {
   const [rows] = await db.execute<RowDataPacket[]>(`SELECT cm.user_id, cm.state, cm.chat_device_id, cm.sender, cm.joined_at, COALESCE(NULLIF(u.full_name, ''), u.email) AS name
-    FROM chat_call_members cm JOIN users u ON u.id = cm.user_id WHERE cm.call_id = ? ORDER BY cm.joined_at IS NULL, cm.joined_at, cm.user_id`, [callId]);
+    FROM chat_call_members cm JOIN users u ON u.id = cm.user_id WHERE cm.call_id = ? ORDER BY cm.joined_at IS NULL, cm.joined_at, cm.sender, cm.user_id`, [callId]);
   return rows.map(row => ({ user_id: String(row.user_id), name: String(row.name), state: row.state, chat_device_id: row.chat_device_id ? String(row.chat_device_id) : null,
     sender: row.sender === null ? null : Number(row.sender), joined_at: iso(row.joined_at) }));
 }
