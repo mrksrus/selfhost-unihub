@@ -14,6 +14,7 @@ type ModuleHook = (userId: string, next: ModuleState) => Promise<void>;
 
 const MODULE_HOOKS: Readonly<Record<string, ModuleHook>> = Object.freeze({
   mail: (userId, next) => onMailModuleChanged(userId, next),
+  chat: async (userId, next) => { if (!next.enabled) await (require('./chat-calls') as typeof import('./chat-calls')).leaveCalls(userId); },
 });
 
 async function applyModuleChange(userId: string, previous: readonly ModuleState[], next: readonly ModuleState[]) {

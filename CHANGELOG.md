@@ -36,6 +36,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - Chat's file limit: a file larger than the limit your administrator set
   (Settings › Chat) is refused before it is uploaded, naming that limit, and a
   file of exactly the limit is accepted.
+- When Chat is switched off for someone during a call or a ring (by
+  themselves or by an administrator's rule), they leave the call at once and
+  are no longer rung; a call between two people ends.
 
 ## 0.36.0
 

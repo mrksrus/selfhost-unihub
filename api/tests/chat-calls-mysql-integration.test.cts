@@ -186,6 +186,22 @@ test('chat calls: ringing, the first answer, signals, endings and entries, busy,
     'no stop for the phone that answered');
   assert.equal((await call(phone, 'POST', route(onPhone, 'end'), { failed: true })).call.outcome, 'failed');
 
+  // ── Blair switches Chat off: a ring ends at once as failed, a call going on ends ──
+  const chatFor = (enabled: boolean) => call(blair, 'PUT', '/api/modules', { modules: { chat: { enabled } } });
+  const outcome = async (id: string) => (await rows('SELECT state, outcome FROM chat_calls WHERE id = ?', [id]))[0];
+  const ringOff = (await start(alex, { conversation_id: chat })).call.id;
+  await chatFor(false);
+  assert.deepEqual(await outcome(ringOff), { state: 'ended', outcome: 'failed' });
+  assert.equal((await missedTitles(ringOff)).length, 0);
+  await chatFor(true);
+  const talkOff = (await start(alex, { conversation_id: chat })).call.id;
+  await call(blair, 'POST', route(talkOff, 'answer'));
+  await chatFor(false);
+  assert.deepEqual(await outcome(talkOff), { state: 'ended', outcome: 'answered' });
+  await chatFor(true);
+  await processNotificationJobs();
+  while (await phoneStream.next('notification', 300));
+
   // ── calls forbidden for Blair's group: nobody calls Blair, Blair calls nobody, each with the reason ──
   await call(admin, 'PUT', `/api/admin/groups/${groups.support}/policies`, { current_password: password, values: { 'chat.calls': 'forbidden' } });
   const toBlair = await casey.request('POST', '/api/chat/calls', { user_id: ids.member });
