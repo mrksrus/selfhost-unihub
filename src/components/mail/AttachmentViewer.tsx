@@ -377,6 +377,7 @@ export function PdfPreview({ blob, zoom, onFitScale, onPages, download }: PdfPre
   }, [blob, onPages]);
 
   // Fit to the viewer's width; rotating a phone or resizing the window re-fits after a short pause.
+  // The scroller keeps room for its scrollbar, so the fitted page showing one does not change this width.
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;
@@ -438,7 +439,7 @@ export function PdfPreview({ blob, zoom, onFitScale, onPages, download }: PdfPre
       action={download} className="h-full px-4" />;
   }
   return (
-    <div ref={scroller} onScroll={onScroll} className="relative h-full overflow-auto">
+    <div ref={scroller} onScroll={onScroll} className="relative h-full overflow-auto [scrollbar-gutter:stable]">
       {!pdf ? <LoadingState label="Opening PDF…" className="h-full" /> : (
         <div className="flex w-max min-w-full flex-col items-center gap-3" style={{ padding }}>
           {pdf.sizes.map((size, index) => (

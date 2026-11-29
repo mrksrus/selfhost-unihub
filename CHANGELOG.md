@@ -6,6 +6,13 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.36.1 (unreleased)
+
+### Fixed
+
+- A PDF whose fitted page is just taller than the viewer no longer flickers
+  between two zoom levels in a desktop browser.
+
 ## 0.36.0
 
 Group voice calls: a group chat has a call of up to 8 people, its sound
