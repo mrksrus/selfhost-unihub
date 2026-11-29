@@ -12,6 +12,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 - A PDF whose fitted page is just taller than the viewer no longer flickers
   between two zoom levels in a desktop browser.
+- Closing a new message after emptying it again (Cancel or Escape) no longer
+  leaves the draft its autosave made, with the half-typed recipient, in Drafts.
 
 ## 0.36.0
 
