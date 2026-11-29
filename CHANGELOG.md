@@ -6,6 +6,14 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.36.1 (unreleased)
+
+### Fixed
+
+- Mail's unread counts are counted much faster for a large mailbox, and one
+  person's counts no longer read every other person's mail on the server.
+  Opening Mail asks for them once instead of twice.
+
 ## 0.36.0
 
 Group voice calls: a group chat has a call of up to 8 people, its sound

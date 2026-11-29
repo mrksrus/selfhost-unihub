@@ -51,34 +51,48 @@ const folderMembershipSql = `(CASE
 // unless the user keeps them in the lists: the counts follow what the lists show.
 const NOT_SNOOZED_EMAILS_SQL = '(emails.snoozed_until IS NULL OR emails.snoozed_until <= UTC_TIMESTAMP())';
 
-// One row per message and folder it is shown in. `keepSnoozed` is the
-// user's snoozed_messages setting (keepsSnoozedInLists in mail-snooze.ts).
-function folderViewRows(effectiveReadSql: string, accountId: string | null | undefined, keepSnoozed: boolean) {
+// The latest pending intent per message and action, read once per query
+// instead of once per message. Takes one parameter: the user id.
+const latestPendingSql = `(SELECT w.email_id, w.action, w.target_value, w.target_folder,
+    ROW_NUMBER() OVER (PARTITION BY w.email_id, w.action ORDER BY w.intent_revision DESC, w.created_at DESC, w.id DESC) AS latest
+  FROM mail_writebacks w WHERE w.user_id = ? AND w.status = 'pending' AND w.is_current = TRUE)`;
+
+// One row per message and folder it is shown in, with the accepted pending
+// read and move applied. Takes the user id four times, then the account id if
+// one is filtered. `keepSnoozed` is the user's snoozed_messages setting
+// (keepsSnoozedInLists in mail-snooze.ts).
+function folderViewRows(accountId: string | null | undefined, keepSnoozed: boolean) {
   const hasAccount = accountId && accountId !== 'all';
   const filter = !hasAccount ? '' : accountId === 'legacy' ? ' AND emails.is_legacy = TRUE' :
     ' AND emails.is_legacy = FALSE AND COALESCE(emails.filing_account_id, emails.mail_account_id) = ?';
   return `SELECT DISTINCT emails.id,
       CASE WHEN emails.is_legacy THEN 'legacy' ELSE COALESCE(emails.filing_account_id, emails.mail_account_id) END AS mail_account_id,
-      ${effectiveReadSql} AS view_is_read,
-      COALESCE(${pendingMoveSql}, memberships.folder_slug, ${fallbackFolderSql}) AS folder
-    FROM emails LEFT JOIN (
+      COALESCE(CAST(pending_read.target_value AS UNSIGNED), emails.is_read) AS view_is_read,
+      COALESCE(pending_move.target_folder, memberships.folder_slug, ${fallbackFolderSql}) AS folder
+    FROM emails
+    LEFT JOIN ${latestPendingSql} pending_read ON pending_read.email_id = emails.id AND pending_read.action = 'read' AND pending_read.latest = 1
+    LEFT JOIN ${latestPendingSql} pending_move ON pending_move.email_id = emails.id AND pending_move.action = 'move' AND pending_move.latest = 1
+    LEFT JOIN (
       SELECT DISTINCT o.email_id, o.user_id, o.mail_account_id, f.slug AS folder_slug
-      FROM ${membershipTables} WHERE o.presence = 'present'
+      FROM ${membershipTables} WHERE o.presence = 'present' AND o.user_id = ?
     ) memberships ON memberships.email_id = emails.id AND memberships.user_id = emails.user_id
       AND memberships.mail_account_id = emails.mail_account_id AND NOT ${localFilingSql}
     WHERE emails.user_id = ?${filter}${keepSnoozed ? '' : ` AND ${NOT_SNOOZED_EMAILS_SQL}`}`;
 }
-function membershipCountQuery(effectiveReadSql: string, accountId: string | null | undefined, keepSnoozed: boolean, { onlyUnread = false, byAccount = false } = {}) {
+// The view's parameters for a user and an optional account filter.
+const folderViewParams = (userId: string, accountId?: string | null) =>
+  accountId && accountId !== 'all' && accountId !== 'legacy' ? [userId, userId, userId, userId, accountId] : [userId, userId, userId, userId];
+function membershipCountQuery(accountId: string | null | undefined, keepSnoozed: boolean, { onlyUnread = false, byAccount = false } = {}) {
   return `SELECT folder${byAccount ? ', mail_account_id' : ''}, COUNT(*) AS total_count,
     SUM(CASE WHEN view_is_read = 0 THEN 1 ELSE 0 END) AS unread_count FROM (
-    ${folderViewRows(effectiveReadSql, accountId, keepSnoozed)}
+    ${folderViewRows(accountId, keepSnoozed)}
   ) mail_view WHERE folder IS NOT NULL${onlyUnread ? ' AND view_is_read = 0' : ''} GROUP BY folder${byAccount ? ', mail_account_id' : ''}`;
 }
-const unreadMembershipQuery = (effectiveReadSql: string, accountId: string | null | undefined, keepSnoozed: boolean) =>
-  membershipCountQuery(effectiveReadSql, accountId, keepSnoozed, { onlyUnread: true, byAccount: true });
+const unreadMembershipQuery = (accountId: string | null | undefined, keepSnoozed: boolean) =>
+  membershipCountQuery(accountId, keepSnoozed, { onlyUnread: true, byAccount: true });
 // Unread messages per account that appear in at least one folder; a message
-// with several Gmail labels counts once. Takes one parameter: the user id.
-const accountUnreadQuery = (effectiveReadSql: string, keepSnoozed: boolean) => `SELECT mail_account_id, COUNT(DISTINCT id) AS unread_count FROM (
-    ${folderViewRows(effectiveReadSql, null, keepSnoozed)}
+// with several Gmail labels counts once. Takes folderViewParams(userId).
+const accountUnreadQuery = (keepSnoozed: boolean) => `SELECT mail_account_id, COUNT(DISTINCT id) AS unread_count FROM (
+    ${folderViewRows(null, keepSnoozed)}
   ) mail_view WHERE folder IS NOT NULL AND view_is_read = 0 GROUP BY mail_account_id`;
-export { folderMembershipSql, membershipCountQuery, unreadMembershipQuery, accountUnreadQuery, pendingMoveSql, pendingFlagSql, EFFECTIVE_READ_SQL, EFFECTIVE_STAR_SQL };
+export { folderMembershipSql, folderViewParams, membershipCountQuery, unreadMembershipQuery, accountUnreadQuery, pendingMoveSql, pendingFlagSql, EFFECTIVE_READ_SQL, EFFECTIVE_STAR_SQL };

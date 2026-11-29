@@ -40,6 +40,8 @@ export const useMailUnreadCounts = (account: string | null) => useQuery({
     return response.data ?? { unreadByFolder: {} };
   },
   enabled: !!account,
+  // The navigation count asks first; the Mail page mounting later reuses its answer. Changes invalidate it.
+  staleTime: 30_000,
 });
 
 export const useMailList = (filters: MailListFilters, enabled = true) => {

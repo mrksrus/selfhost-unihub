@@ -2,7 +2,7 @@ import type { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { RouteRequest, ApiError, SqlExecutor } from '../types';
 import { folderConnections } from '../services/mail-folder-reconciliation';
 import { deleteMailFolder, folderServerCopies, SERVER_DELETE_VALUES } from '../services/mail-folder-delete';
-import { folderMembershipSql, membershipCountQuery, unreadMembershipQuery } from '../services/mail-folder-view';
+import { folderMembershipSql, folderViewParams, membershipCountQuery, unreadMembershipQuery } from '../services/mail-folder-view';
 import { keepsSnoozedInLists } from '../services/mail-snooze';
 import { filingAccountId, folderAcceptsAccount } from '../services/mail-filing';
 import crypto from 'crypto';
@@ -23,7 +23,7 @@ import {
   resolveMailSenderTargetFolder,
   createMailRoutingContext,
 } from '../services/mail';
-import { EFFECTIVE_READ_SQL, validateUserMailFolder, routeError } from './mail-route-helpers';
+import { validateUserMailFolder, routeError } from './mail-route-helpers';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 interface Input {
@@ -107,8 +107,8 @@ async function applySenderRuleMoves(userId: string, updates: Move[], originals: 
 async function getMailFolderRowsWithCounts(userId: string, accountId: string | null = null) {
   const folders: Folder[] = await loadMailFoldersForUser(userId);
   const [countRows] = await db.execute<RowDataPacket[]>(
-    membershipCountQuery(EFFECTIVE_READ_SQL, accountId, await keepsSnoozedInLists(userId)),
-    accountId && accountId !== 'legacy' && accountId !== 'all' ? [userId, accountId] : [userId]
+    membershipCountQuery(accountId, await keepsSnoozedInLists(userId)),
+    folderViewParams(userId, accountId)
   );
   const countsByFolder = new Map((countRows || []).map(row => [
     row.folder,
@@ -532,13 +532,9 @@ export = {
       const url = new URL(req.url, `http://${req.headers.host}`);
       const accountId = url.searchParams.get('account_id');
       const includeByAccount = url.searchParams.get('include_by_account') === 'true';
-      const hasAccountFilter = !!accountId && accountId !== 'all';
 
-      const folderQuery = unreadMembershipQuery(EFFECTIVE_READ_SQL, accountId, await keepsSnoozedInLists(userId));
-      const folderParams = [userId];
-      if (hasAccountFilter && accountId !== 'legacy') folderParams.push(accountId);
-
-      const [folderRows] = await db.execute<RowDataPacket[]>(folderQuery, folderParams);
+      const folderQuery = unreadMembershipQuery(accountId, await keepsSnoozedInLists(userId));
+      const [folderRows] = await db.execute<RowDataPacket[]>(folderQuery, folderViewParams(userId, accountId));
       const unreadByFolder: Record<string, number> = {};
       for (const row of folderRows) {
         unreadByFolder[row.folder] = (unreadByFolder[row.folder] || 0) + (Number(row.unread_count) || 0);
