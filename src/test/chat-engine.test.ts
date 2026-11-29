@@ -140,6 +140,21 @@ describe('the chat engine', { timeout: 60_000 }, () => {
     expect(texts(again, conversation)).toEqual(expect.arrayContaining(['alex first', 'blair answers', 'from the device enrolled again']));
   });
 
+  it('a page opened again on a joined browser reads the account, the chats and their messages once', async () => {
+    const { alex, conversation } = await pair();
+    await send(alex, conversation, 'before the reload');
+    alex.engine.stop();
+    const asked: string[] = [];
+    const { handle } = server;
+    server.handle = (method, url, body) => { asked.push(`${method} ${url.split('?')[0]}`); return handle(method, url, body); };
+    const again = tab(alex.browser);
+    await settled(again);
+    for (let seen = -1; seen !== asked.length;) { seen = asked.length; await new Promise(resolve => setTimeout(resolve, 100)); }
+    expect(asked.filter(request => request === 'GET /chat/account')).toHaveLength(1);
+    expect(asked.filter(request => request === 'GET /chat/conversations')).toHaveLength(1);
+    expect(asked.filter(request => request === `GET /chat/conversations/${conversation}/messages`)).toHaveLength(1);
+  });
+
   it('two tabs share one device without corrupting it, and sign-out leaves no store and no key', async () => {
     const { alex, blair, conversation } = await pair();
     const second = tab(alex.browser);

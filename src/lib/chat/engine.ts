@@ -155,6 +155,8 @@ class Engine implements ChatEngine {
   private readonly threads = new Map<string, ChatThreadItem[]>();
   private syncing: Promise<void> | null = null;
   private syncAgain = false;
+  /** A pass reached the part that needs the device. */
+  private readWithDevice = false;
   private flushing: Promise<void> | null = null;
   private flushAgain = false;
   /** What the server last said of people: senders, members and direct peers. */
@@ -245,7 +247,9 @@ class Engine implements ChatEngine {
       // A device enrolled again holds no group any more, and its cursors say so; it may wait now.
       await this.load();
       this.channel?.postMessage('changed');
-      await this.sync();
+      // The start's pass may already read with the device: another would repeat it. A device enrolled anew changes the store, and load() syncs again.
+      await this.syncing;
+      if (!this.readWithDevice) await this.sync();
     } catch (error) {
       this.fail(error);
     }
@@ -463,6 +467,7 @@ class Engine implements ChatEngine {
       // Requests are read again on a sync for any chat (a start, a reconnect, the hint chat.device), not for one chat's hint.
       if (this.historyKey && this.membersDue.has(null)) await this.loadApprovals();
       if (!this.device) return;
+      this.readWithDevice = true;
       await this.dropGone();
       for (const conversation of this.server) await this.fetchConversation(conversation);
       const all = this.membersDue.delete(null);

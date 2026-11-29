@@ -29,6 +29,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   Opening Mail asks for them once instead of twice.
 - The list of mail accounts, which every page asks for, no longer writes to
   the database each time.
+- Chat reads its account, chats and messages once when a page opens instead
+  of twice, and the Chat page no longer asks for the module settings again.
 
 ## 0.36.0
 

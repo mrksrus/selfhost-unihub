@@ -40,6 +40,16 @@ describe('optional module access', () => {
     expect(screen.getByRole('link', { name: 'Backup and restore' })).toHaveAttribute('href', '/settings?section=backup');
     expect(screen.getByText('Contacts is disabled')).toBeInTheDocument();
   });
+  it('a page mounted after the navigation asks for the modules once', async () => {
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { modules: defaults } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const app = (page: boolean) => <QueryClientProvider client={client}><MemoryRouter><NavigationProbe />{page && <ModuleGuard id="contacts"><p>Contact content</p></ModuleGuard>}</MemoryRouter></QueryClientProvider>;
+    const { rerender } = render(app(false));
+    expect(await screen.findByText('Navigation shown')).toBeInTheDocument();
+    rerender(app(true));
+    expect(await screen.findByText('Contact content')).toBeInTheDocument();
+    expect(get.mock.calls.filter(([url]) => url === '/modules')).toHaveLength(1);
+  });
   it('ignores removed modules in saved device snapshots', () => {
     const saved = [...defaults, { ...module('mail', 'Notes'), id: 'notes' as ModulePreference['id'] }];
     expect(knownModules(saved).map(item => item.id)).toEqual(['mail', 'calendar', 'contacts', 'recordings']);
