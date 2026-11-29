@@ -49,6 +49,10 @@ test('chat files: limits, who fetches, one message each, deletion, the sweep and
   const big = await upload(alex, chat, eleven);
   assert.deepEqual([big.status, big.body.code, (big.body.details as FixtureValue).limit_mb], [413, 'CHAT_FILE_TOO_LARGE', 10]);
   assert.match(String(big.body.error), /10 MB/);
+  // A file of exactly the limit, encrypted: a 21-byte header and 17 bytes per 64 kB record; one byte more is refused.
+  const sealed = 21 + 10 * 1024 * 1024 + 17 * Math.ceil(10 * 1024 * 1024 / (65536 - 17));
+  assert.equal((await upload(alex, chat, crypto.randomBytes(sealed))).status, 200, 'a file of exactly 10 MB');
+  assert.equal((await upload(alex, chat, crypto.randomBytes(sealed + 1))).status, 413, 'one byte more');
   const blairs = await uploaded(blair, chat, eleven);
   assert.equal(onDisk(chat, blairs), true, "Blair's 25 MB holds for her");
 
@@ -112,5 +116,6 @@ test('chat files: limits, who fetches, one message each, deletion, the sweep and
   assert.deepEqual(await rows('SELECT uploader_user_id FROM chat_attachments WHERE id = ?', [blairs]), [{ uploader_user_id: null }]);
   const storage = (await call(admin, 'GET', '/api/admin/storage')).storage;
   const section = storage.sections.find((item: FixtureValue) => item.key === 'chat_files');
-  assert.deepEqual([section.former_colleagues, section.tracked_items], [{ bytes: eleven.length, files: 1 }, 1]);
+  // Blair's file and Alex's unsent one of exactly the limit.
+  assert.deepEqual([section.former_colleagues, section.tracked_items], [{ bytes: eleven.length, files: 1 }, 2]);
 });

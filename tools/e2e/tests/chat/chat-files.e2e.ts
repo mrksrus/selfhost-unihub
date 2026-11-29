@@ -78,7 +78,7 @@ test('a picture, a PDF and a voice message reach the other person, a deleted pic
       expect(await thread.getByText(caption, { exact: true }).count(), 'its text went with it').toBe(0);
     }
 
-    // The administrator allows Alex's group 10 MB: a larger file is refused in the server's words, and Blair gets nothing.
+    // The administrator allows Alex's group 10 MB: a larger file is refused before it is uploaded, with that limit, and Blair gets nothing.
     const group = await createGroup('Small files', [alex.id]);
     groupId = group.id;
     await setRules({ 'chat.attachment_max_mb': 10 }, { groupId });
@@ -86,8 +86,8 @@ test('a picture, a PDF and a voice message reach the other person, a deleted pic
     await a.reload();
     await shows(alexSees.getByText(hello, { exact: true }), 90_000);
     await attach(a, { name: `too-large-${run}.bin`, mimeType: 'application/octet-stream', buffer: Buffer.alloc(11 * 1024 * 1024, 1) });
-    await send(a);
-    await shows(alexSees.getByText('Not sent. Files in a chat can be at most 10 MB.', { exact: true }), 120_000);
+    await shows(a.getByText('Files in a chat can be at most 10 MB.', { exact: true }));
+    expect(await a.getByRole('list', { name: 'Files to send' }).count(), 'the file is not taken').toBe(0);
     expect(await blairSees.getByText(`too-large-${run}.bin`, { exact: true }).count(), 'nothing of it reached Blair').toBe(0);
     passed = true;
   } finally {

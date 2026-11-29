@@ -33,6 +33,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   of twice, and the Chat page no longer asks for the module settings again.
 - Chat's encryption module is sent compressed: an update downloads about
   1 MB less.
+- Chat's file limit: a file larger than the limit your administrator set
+  (Settings › Chat) is refused before it is uploaded, naming that limit, and a
+  file of exactly the limit is accepted.
 
 ## 0.36.0
 

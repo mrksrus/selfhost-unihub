@@ -3,6 +3,7 @@ import { Check, FileText, Mic, Paperclip, SendHorizontal, Trash2, X } from 'luci
 import type { ChatFileToSend, ChatMember, ChatThreadMessage } from '@/lib/chat/types';
 import { MAX_VOICE_SECONDS, useVoiceCapture } from '@/hooks/use-voice-capture';
 import { formatBytes } from '@/lib/recording-format';
+import { usePolicies } from '@/hooks/use-policies';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -11,9 +12,8 @@ import { MAX_MESSAGE_LENGTH, clock, textParts } from '@/components/chat/chat-sta
 
 // The people a message can name for a notification.
 const MAX_MENTIONS = 20;
-// What the engine takes in one message, and the largest file any server allows.
+// What the engine takes in one message.
 const MAX_FILES = 10;
-const MAX_FILE_MB = 100;
 
 /** A file about to be sent: a picture small, anything else by name and size, each with its remove button. */
 function Attached({ file, onRemove }: { file: ChatFileToSend; onRemove: () => void }) {
@@ -104,11 +104,12 @@ export function ChatComposer({ peerName, mode, draft, people, onDraft, onSend, o
   // The files that go with the next message, and why one was not taken. An edit cannot change files.
   const [files, setFiles] = useState<ChatFileToSend[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const maxFileMb = usePolicies().policies['chat.attachment_max_mb'].value;
   const picker = useRef<HTMLInputElement>(null);
   const attach = (added: ChatFileToSend[]) => {
     if (editing || !added.length) return;
-    const fit = added.filter(file => file.blob.size <= MAX_FILE_MB * 1024 * 1024);
-    setNotice(fit.length < added.length ? `Files in a chat can be at most ${MAX_FILE_MB} MB.` : files.length + fit.length > MAX_FILES ? `A message has at most ${MAX_FILES} files.` : null);
+    const fit = added.filter(file => file.blob.size <= maxFileMb * 1024 * 1024);
+    setNotice(fit.length < added.length ? `Files in a chat can be at most ${maxFileMb} MB.` : files.length + fit.length > MAX_FILES ? `A message has at most ${MAX_FILES} files.` : null);
     setFiles([...files, ...fit].slice(0, MAX_FILES));
   };
   if (attachRef) attachRef.current = list => attach(list.map(blob => ({ blob, name: blob.name })));
