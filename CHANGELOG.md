@@ -17,6 +17,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - In the Android app, Chat says when incoming calls can show only as a banner
   on the lock screen (Android's full-screen call screens are off for UniHub),
   with "Allow…" opening that setting.
+- A call that fails on the other person's device before it is answered (for
+  example, their app has no microphone permission) now tells the caller "The
+  call did not connect on <name>'s device."; that device says why.
 
 ## 0.36.0
 
