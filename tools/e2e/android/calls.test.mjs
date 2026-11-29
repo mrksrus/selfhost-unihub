@@ -523,6 +523,8 @@ test('an answer without the microphone permission ends the call at once: the cal
     // The caller's call ends (its screen offers "Close"), well before the 45 seconds of the ring.
     await desk.getByRole('button', { name: 'Close', exact: true }).waitFor({ timeout: 15_000 });
     results.microphoneRefused = { secondsToTheCaller: seconds(answered), phoneSays, deskSays: (await desk.getByRole('dialog').innerText().catch(() => '')).slice(0, 200) };
+    // The phone says why; the caller is told where it failed, not to check its own connection.
+    assert.ok(results.microphoneRefused.deskSays.includes(`The call did not connect on ${myName}'s device.`), results.microphoneRefused.deskSays);
     await desk.getByRole('button', { name: 'Close', exact: true }).click();
     await desk.getByRole('list', { name: `Messages with ${myName}` }).getByText(/^Call failed/).last().waitFor({ timeout: 30_000 });
     await callOver();

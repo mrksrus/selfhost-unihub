@@ -764,7 +764,8 @@ from the UniHub app or another browser."; "<name> is on a browser that
 cannot carry calls between networks." ("The other person" while Chat is
 locked); "UniHub is carrying too many calls right now. Try again in a few
 minutes." Otherwise the caller of a call that failed before it was
-answered reads "<name> could not take the call."; an answered call that
+answered reads "The call did not connect on <name>'s device." (that device
+says why); an answered call that
 never connected says "Could not connect. Check the connection and try
 again.", and one that was connected and broke for good "The connection was
 lost and did not come back." A page tells the reverse proxy's refusal from

@@ -98,7 +98,7 @@ export function callWords(call: CallView, name: string | null, connected: boolea
     case 'cancelled': return !call.incoming ? 'Call cancelled.' : group ? 'The call ended before you answered.' : `${who} hung up before you answered.`;
     // Never answered: the other side could not take it (its microphone, its app), not the relay.
     case 'failed': return call.cause ? CAUSES[call.cause](name) : call.reason ?? (connected ? 'The connection was lost and did not come back.'
-      : !group && !call.incoming && !call.answered_at ? `${who} could not take the call.`
+      : !group && !call.incoming && !call.answered_at ? `The call did not connect on ${who}'s device.`
       : 'Could not connect. Check the connection and try again.');
     case 'answered-elsewhere': return 'Answered on another device.';
     case 'other-tab': return 'You are on a call in another tab.';

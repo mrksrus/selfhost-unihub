@@ -52,7 +52,7 @@ describe('a call over the page', () => {
 
   it('a call that failed before it was answered names the other person, and one through UniHub says why', () => {
     show(view({ state: 'ended', ended: 'failed', answered_at: null }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Blair Example could not take the call.');
+    expect(screen.getByRole('dialog')).toHaveTextContent('The call did not connect on Blair Example\'s device.');
     cleanup();
     show(view({ state: 'ended', ended: 'failed' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Could not connect. Check the connection and try again.');
