@@ -61,6 +61,16 @@ describe('a call over the page', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Blair Example is on a browser that cannot carry calls between networks.');
   });
 
+  it('a group call is one from its start, and joining it while in it on another device says so', () => {
+    // Before the server answers, the start names the chat and has no people yet.
+    show(view({ id: null, conversation_id: 'chat-team', peer: { user_id: null, name: 'Team' }, state: 'calling', answered_at: null }));
+    expect(screen.getByRole('button', { name: 'Leave' })).toBeInTheDocument();
+    cleanup();
+    const members = [{ user_id: 'user-me', name: 'Me', state: 'joined' as const, muted: false, speaking: false }];
+    show(view({ conversation_id: 'chat-team', peer: { user_id: null, name: 'Team' }, members, state: 'ended', ended: 'answered-elsewhere' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('You are in this call on another device.');
+  });
+
   it('another tab\'s call is a line without controls', () => {
     show(view({ state: 'ended', ended: 'other-tab', here: false }));
     expect(screen.getByRole('status')).toHaveTextContent('On a call in another tab');
