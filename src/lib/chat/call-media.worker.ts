@@ -31,7 +31,7 @@ export type CallMediaEvent = { t: 'heard' } | { t: 'open' } | { t: 'closed' } | 
 
 const HEADER = 7;
 const AUDIO = 1;
-/** [kind 2][1 muted, 0 not]: sent on a change and every two seconds. */
+/** [kind 2][1 muted, 0 not]: every two seconds from the join, never at a change, so its timing tells the server nothing. */
 const STATUS = 2;
 /** The decoded sound's root mean square above which a sender counts as speaking. */
 const SPEAKING = 0.01;
@@ -186,6 +186,7 @@ export function start({ url, rate, send, capture, play }: Extract<CallMediaComma
 
   const connect = () => {
     clearTimeout(timer);
+    if (socket?.readyState === WebSocket.OPEN) postMessage({ t: 'closed' } satisfies CallMediaEvent);
     socket?.close();
     const ws = socket = new WebSocket(url.replace(/^http/, 'ws'));
     ws.binaryType = 'arraybuffer';
@@ -196,7 +197,6 @@ export function start({ url, rate, send, capture, play }: Extract<CallMediaComma
       // A later failure, on another network perhaps, is asked about again.
       probed = false;
       postMessage({ t: 'open' } satisfies CallMediaEvent);
-      status();
     };
     ws.onmessage = ({ data }) => { if (data instanceof ArrayBuffer) received = received.then(() => receive(new Uint8Array(data))).catch(() => undefined); };
     ws.onclose = () => {
@@ -210,7 +210,7 @@ export function start({ url, rate, send, capture, play }: Extract<CallMediaComma
   // A new network: the old socket may be dead without knowing it.
   addEventListener('online', connect);
   connect();
-  return { send: (on: boolean) => { sending = on; }, hear, forget, mute: (value: boolean) => { muted = value; status(); } };
+  return { send: (on: boolean) => { sending = on; }, hear, forget, mute: (value: boolean) => { muted = value; } };
 }
 
 let media: ReturnType<typeof start> | null = null;

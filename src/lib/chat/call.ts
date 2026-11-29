@@ -701,6 +701,7 @@ class Calls implements ChatCalls {
       levels: (speaking, muted) => { if (this.group === group) { group.levels = { speaking, muted }; this.showGroup(); } },
       track: () => { if (this.group === group) this.play(); },
     });
+    media.mute(!!this.view?.muted);
     this.keepAlive(call.id);
     this.connectBy();
     this.showGroup();
@@ -719,6 +720,7 @@ class Calls implements ChatCalls {
     if (this.group !== group) return;
     // Its keys go only after its hello, which the others need to open them.
     if (group.hello) await this.shareKeys(group);
+    if (this.group !== group) return;
     this.hearAll(group);
   }
 

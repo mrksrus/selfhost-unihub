@@ -789,7 +789,11 @@ describe('a group call\'s keys and frames', () => {
       // Sender 1 says it is muted; sound above a whisper marks it speaking.
       await deliver(one, 3, 1, 2);
       await vi.advanceTimersByTimeAsync(250);
-      await vi.waitFor(() => expect(events.at(-1)).toEqual({ t: 'levels', speaking: [1], muted: [1] }));
+      const levels = () => events.filter((event): event is Extract<CallMediaEvent, { t: 'levels' }> => event.t === 'levels');
+      await vi.waitFor(() => {
+        expect(levels().some(event => event.speaking.includes(1))).toBe(true);
+        expect(levels().some(event => event.muted.includes(1))).toBe(true);
+      });
 
       // Sender 1 joined again with a new key: frames under the old one go; then it leaves.
       const again = await groupSendKey(1);
@@ -802,8 +806,11 @@ describe('a group call\'s keys and frames', () => {
       await deliver(again, 1, 75);
       expect(played.at(-1)).toEqual({ sender: 1, samples: null });
 
-      // This end's own mute goes out inside the encryption, under its own sender number.
+      // This end's own mute goes out inside the encryption, under its own sender number, on the tick and not at the change.
       worker.mute(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(socket.sent.length).toBe(0);
+      await vi.advanceTimersByTimeAsync(2000);
       await vi.waitFor(() => expect(socket.sent.length).toBeGreaterThan(0));
       const mine = await decrypt(own.raw);
       expect(await openFrame(mine.key, mine.salt, socket.sent.at(-1) as Uint8Array<ArrayBuffer>)).toMatchObject({ kind: 2, packet: new Uint8Array([1]) });
