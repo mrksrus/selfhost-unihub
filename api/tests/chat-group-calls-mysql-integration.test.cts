@@ -204,6 +204,19 @@ test('chat group calls: ringing by size, joining, the limit, signals, leaving, r
   assert.equal(await sweepCalls(true), 1);
   assert.deepEqual([(await lastEntry(alex)).call.outcome, await noticed('call_missed', stale)], ['failed', []]);
 
+  // ── Chat goes off during a call: Blair switches it off and leaves; a policy takes P1 and P4 out of the ring; the call goes on ──
+  const chatOff = (await call(alex, 'POST', '/api/chat/calls', { conversation_id: team })).call.id as string;
+  await call(blair, 'POST', route(chatOff, 'answer'));
+  await call(blair, 'PUT', '/api/modules', { modules: { chat: { enabled: false } } });
+  await pool.execute("INSERT INTO org_group_members (group_id, user_id, role, added_by) VALUES (?, ?, 'member', ?)", [night, p1.id, ids.admin]);
+  await call(admin, 'PUT', `/api/admin/groups/${night}/policies`, { current_password: password, values: { 'modules.chat': 'forbidden' } });
+  assert.deepEqual([(await members(chatOff))[ids.member], (await members(chatOff))[p1.id], (await members(chatOff))[p4.id], (await members(chatOff))[ids.manager]],
+    ['left', 'left', 'left', 'joined']);
+  assert.equal(await notice(p1.id, chatOff, 'call'), null, 'no ring goes on');
+  await call(admin, 'PUT', `/api/admin/groups/${night}/policies`, { current_password: password, clear: ['modules.chat'] });
+  await call(blair, 'PUT', '/api/modules', { modules: { chat: { enabled: true } } });
+  assert.equal((await call(alex, 'POST', route(chatOff, 'end'), {})).call.outcome, 'answered');
+
   // ── The only person in a call deletes their account: the call ends at the next sweep ──
   const orphan = (await call(p1.client, 'POST', '/api/chat/calls', { conversation_id: team })).call.id as string;
   await pool.execute('DELETE FROM users WHERE id = ?', [p1.id]);

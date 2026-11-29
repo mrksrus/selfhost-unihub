@@ -11,6 +11,7 @@ import { can, conversationPeople } from './access';
 import { notEnrolled, object, ownChatDevice, utcIso, validDevices } from './chat-devices';
 import { CALL_PEOPLE, otherOf, peerState, startConversation } from './chat';
 import { policyForbids, resolvePolicy } from './settings';
+import { isModuleEnabled } from './module-settings';
 import { publishChatChanged, realtime } from './realtime';
 import { enqueueFromSource, processNotificationJobs } from './notifications';
 import { callMedia } from './call-media';
@@ -344,16 +345,33 @@ async function orTakeOut<T>(userId: string, callId: string, read: () => Promise<
   }
 }
 
+/** Takes out someone the chat no longer reaches, or whose Chat is off: they leave a group call, and a direct call ends. */
 async function takeOut(userId: string, callId: string) {
   const row = await withTransaction(async cx => {
     const [[call]] = await cx.execute<RowDataPacket[]>(`${LOCKED} WHERE k.id = ? AND k.state <> 'ended' FOR UPDATE`, [callId]);
-    const mine = call?.kind === 'group' ? await memberOf(cx, callId, userId) : undefined;
-    if (!mine || !['ringing', 'joined'].includes(mine.state) || await can(userId, chatOf(call), 'member', cx)) return null;
+    if (!call) return null;
+    const off = !await isModuleEnabled(userId, 'chat', cx);
+    if (call.kind !== 'group') {
+      if (!off || (call.caller_user_id !== userId && call.callee_user_id !== userId)) return null;
+      await finish(cx, call, call.state === 'active' ? 'answered' : call.caller_user_id === userId ? 'cancelled' : 'failed');
+      return { call, ended: true, device: null };
+    }
+    const mine = await memberOf(cx, callId, userId);
+    if (!mine || !['ringing', 'joined'].includes(mine.state) || (!off && await can(userId, chatOf(call), 'member', cx))) return null;
     await cx.execute(`UPDATE chat_call_members SET state = 'left', ${OUT} WHERE call_id = ? AND user_id = ?`, [callId, userId]);
     if (mine.state === 'ringing') await stopRinging(cx, userId, callId, null);
-    return { call, ended: await settle(cx, call) };
+    return { call, ended: await settle(cx, call), device: mine.chat_device_id };
   });
-  if (row) await announce(row.call, row.ended);
+  if (!row) return;
+  await announce(row.call, row.ended);
+  if (row.device) callMedia.closeEnd(callId, String(row.device));
+}
+
+/** Chat went off for the person (their switch or a policy): they leave every call and ring they are in. */
+async function leaveCalls(userId: string) {
+  const [calls] = await db.execute<RowDataPacket[]>(`SELECT k.id FROM chat_calls k WHERE k.state <> 'ended' AND (k.caller_user_id = ? OR k.callee_user_id = ?
+    OR EXISTS (SELECT 1 FROM chat_call_members cm WHERE cm.call_id = k.id AND cm.user_id = ? AND cm.state IN ('ringing', 'joined')))`, [userId, userId, userId]);
+  for (const { id } of calls) await takeOut(userId, String(id));
 }
 
 /** POST /api/chat/calls/:id/answer: the first of the callee's devices to answer takes the call. */
@@ -549,4 +567,4 @@ async function callNotice(userId: string, callId: string, executor: SqlExecutor,
 }
 
 export type { CallNotice };
-export { startCall, currentCall, answerCall, endCall, postSignal, fetchSignals, callAlive, mediaEnd, sweepCalls, callNotice };
+export { startCall, currentCall, answerCall, endCall, postSignal, fetchSignals, callAlive, mediaEnd, sweepCalls, callNotice, leaveCalls };
