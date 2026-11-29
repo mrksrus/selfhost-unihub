@@ -387,6 +387,34 @@ export const CHAT_CALL_THREAD = { 'chat-blair': [
 /** A call that was answered three minutes and seven seconds before the fixed time. */
 export const CALL_ANSWERED_AT = at('06-15T09:26:53.000Z');
 
+// A group chat's call as Ada's page shows it: the chat's name, and its people in the order they joined, those still rung last.
+const inCall = (name: string, fields: { state?: string; speaking?: boolean; muted?: boolean } = {}) =>
+  ({ user_id: `user-${name.split(' ')[0].toLowerCase()}`, name, state: 'joined', speaking: false, muted: false, ...fields });
+const GROUP_CALL_PEOPLE = [
+  inCall('Blair Example', { speaking: true }), inCall('Ada Example'), inCall('Alex Example', { muted: true }), inCall('Casey Example', { state: 'ringing' }),
+  inCall('Katherine Johnson-Example of the Accounting Office', { state: 'ringing' }), inCall('Finley Example'), inCall('Grace Hopper', { muted: true }), inCall('Drew Example'),
+];
+/** The call of "Warehouse planning" with the first `people` of them: two talk, five with two still rung, eight fill it. */
+export const groupCall = (people: number, fields: Record<string, unknown> = {}) => ({
+  conversation_id: 'chat-planning', peer: { user_id: null, name: 'Warehouse planning' }, incoming: true, state: 'active', answered_at: CALL_ANSWERED_AT,
+  members: GROUP_CALL_PEOPLE.slice(0, people).map(member => (people === 8 ? { ...member, state: 'joined' } : member)), ...fields,
+});
+/** The same call ringing for Ada: Blair started it. */
+export const GROUP_CALL_RINGING = groupCall(3, { state: 'ringing', here: false, answered_at: null,
+  members: [inCall('Blair Example'), inCall('Ada Example', { state: 'ringing' }), inCall('Alex Example', { state: 'ringing' })] });
+/** The chat's call going on without Ada, for the bar with "Join". */
+export const groupCallGoingOn = (people: number) => ({ 'chat-planning': { id: 'call-g', started_at: at('06-15T09:24:00.000Z'), people, full: people === 8 } });
+// The group chat's earlier calls: one that four people were in, one of Ada's that nobody joined, one she missed.
+const groupCallEntry = (id: string, time: string, outcome: string, caller: string, people: number, minutes = 0) => ({
+  ...callEntry(id, time, outcome, caller === USER.id, minutes), call: { ...callEntry(id, time, outcome, caller === USER.id, minutes).call, caller_user_id: caller, callee_user_id: null, people },
+});
+export const CHAT_GROUP_CALL_THREAD = { 'chat-planning': [
+  { ...CHAT_CALL_THREAD['chat-blair'][0], id: 'cg1', text: 'Shall we go through the count together?' },
+  groupCallEntry('call-ga', '08:12', 'answered', 'user-blair', 4, 12),
+  groupCallEntry('call-gb', '08:40', 'missed', USER.id, 1),
+  groupCallEntry('call-gc', '09:05', 'missed', 'user-alex', 1),
+] };
+
 const DEVICE_SETTINGS_OFF = {
   app_lock_scope: { value: [], source: 'default', locked: false },
   app_lock_relock_after: { value: '60', source: 'default', locked: false },

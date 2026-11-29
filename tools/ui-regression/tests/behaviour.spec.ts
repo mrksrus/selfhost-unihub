@@ -4,7 +4,7 @@
 // (P-12), the theme is painted before the app runs and follows the choice
 // (P-02), and touch targets are big enough and never overlap (P-11).
 import type { Page } from '@playwright/test';
-import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, RICH_TASK, TASKS } from '../support/fixtures.ts';
+import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, RICH_TASK, TASKS } from '../support/fixtures.ts';
 import { touchViolations } from '../support/geometry.ts';
 import { expectOnlyKnown, KNOWN_DEFECTS } from '../support/known-defects.ts';
 import { attachChatFiles, customRepeat, expect, pointerIsCoarse, sharedCalendars, silentMicrophone, test, THEMES, VIEWPORTS, withCall, withChat } from '../support/test.ts';
@@ -357,6 +357,29 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     await page.getByRole('button', { name: 'Hide' }).click();
     await expect(page.getByRole('button', { name: 'Back to the call with Blair Example' })).toBeVisible();
     expectOnlyKnown(await touchViolations(page, 'section[aria-label="Chat with Blair Example"]'), []);
+  });
+
+  test('Calls: a group call\'s ring, its screen with eight people where "Leave" is not where "Answer" was, and the bar with "Join" in the chat', async ({ page, open, settle }) => {
+    await withChat(page, { threads: CHAT_GROUP_CALL_THREAD, groupCalls: groupCallGoingOn(3) });
+    await withCall(page, GROUP_CALL_RINGING);
+    await open('/chat');
+    await expect(page.getByRole('alertdialog', { name: 'Blair Example is calling' })).toContainText('Voice call in Warehouse planning');
+    await settle();
+    expectOnlyKnown(await touchViolations(page, '[role="alertdialog"]'), []);
+    const answer = (await page.getByRole('button', { name: 'Answer' }).boundingBox())!;
+    await withCall(page, groupCall(8));
+    await open('/chat');
+    await expect(page.getByRole('dialog', { name: 'Warehouse planning' }).getByRole('listitem')).toHaveCount(8);
+    await settle();
+    const leave = (await page.getByRole('button', { name: 'Leave' }).boundingBox())!;
+    expect(leave.x + leave.width <= answer.x || leave.x >= answer.x + answer.width || leave.y + leave.height <= answer.y || leave.y >= answer.y + answer.height).toBe(true);
+    expectOnlyKnown(await touchViolations(page, '[role="dialog"]'), []);
+    // Not in the call: the chat offers it, and each earlier call "Call back".
+    await page.addInitScript(() => { delete (window as { uiRegressionCall?: unknown }).uiRegressionCall; });
+    await open('/chat?c=chat-planning');
+    await expect(page.getByRole('button', { name: 'Join', exact: true })).toBeVisible();
+    await settle();
+    expectOnlyKnown(await touchViolations(page, 'section[aria-label="Chat with Warehouse planning"]'), []);
   });
 
   test('Calls: on the app\'s call screen at 360 px the sound button keeps one row, and "Hang up" is not where "Answer" was', async ({ page, open, settle }) => {

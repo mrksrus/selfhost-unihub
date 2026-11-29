@@ -28,6 +28,8 @@ export interface MockChatOptions {
   approveRefusal?: string;
   /** The devices a new key was refused for. */
   newKeyRefused?: ChatDeviceName[];
+  /** The fixed group chats with a call going on, by chat. */
+  groupCalls?: Record<string, ChatGroupSummary['call']>;
 }
 
 export interface MockChatEngine extends ChatEngine {
@@ -286,4 +288,4 @@ export const CHAT_CANDIDATES: ChatCandidatesResponse = {
 
 /** The engine the pictures and most tests use: ready, with the fixed conversations. */
 export const createFixtureChatEngine = (options: MockChatOptions = {}) =>
-  createMockChatEngine({ conversations: CHAT_CONVERSATIONS, threads: CHAT_THREADS, members: CHAT_MEMBERS, candidates: CHAT_CANDIDATES, ...options });
+  createMockChatEngine({ conversations: CHAT_CONVERSATIONS.map(item => (item.group && options.groupCalls?.[item.id] ? { ...item, group: { ...item.group, call: options.groupCalls[item.id] } } : item)), threads: CHAT_THREADS, members: CHAT_MEMBERS, candidates: CHAT_CANDIDATES, ...options });
