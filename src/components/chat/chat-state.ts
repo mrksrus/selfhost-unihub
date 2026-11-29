@@ -55,16 +55,16 @@ export function dayLabel(iso: string) {
 
 const CALL_ENDINGS = { missed: 'Missed call', cancelled: 'Missed call', busy: 'Missed call', declined: 'Call declined', failed: 'Call failed', answered: 'Voice call' } as const;
 
-/** A call's entry in words: "Voice call, 5 min", or how it ended for this person. */
-export function callEntryLine(call: ChatCallEntry, fromMe: boolean) {
-  if (call.outcome === 'answered' && call.answered_at) return `Voice call, ${Math.max(1, Math.round((Date.parse(call.ended_at) - Date.parse(call.answered_at)) / 60_000))} min`;
+/** A call's entry in words: "Voice call, 5 min" (a group chat's with its people: "Voice call, 4 people, 5 min"), or how it ended for this person. */
+export function callEntryLine(call: ChatCallEntry, fromMe: boolean, group = false) {
+  if (call.outcome === 'answered' && call.answered_at) return `Voice call, ${group ? `${call.people} people, ` : ''}${Math.max(1, Math.round((Date.parse(call.ended_at) - Date.parse(call.answered_at)) / 60_000))} min`;
   return fromMe && call.outcome !== 'declined' && call.outcome !== 'failed' ? 'No answer' : CALL_ENDINGS[call.outcome];
 }
 
 /** The second line of a conversation's row. */
-export function lastMessageLine({ last_message: last }: ChatConversationSummary) {
+export function lastMessageLine({ last_message: last, group }: ChatConversationSummary) {
   if (!last) return 'No messages yet';
-  if (last.call) return callEntryLine(last.call, last.from_me);
+  if (last.call) return callEntryLine(last.call, last.from_me, !!group);
   if (last.deleted) return 'Message deleted';
   if (last.text === null) return 'Message could not be read';
   // A message without text carries files.

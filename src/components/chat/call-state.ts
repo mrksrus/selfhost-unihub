@@ -9,6 +9,7 @@ import { useChatEngine } from '@/hooks/use-chat-engine';
 import { usePolicy } from '@/hooks/use-policies';
 import { useUserSettings } from '@/hooks/use-settings';
 import type { CallCause, CallView, ChatCalls } from '@/lib/chat/call';
+import type { ChatGroupSummary } from '@/lib/chat/types';
 import { playCallSound } from '@/lib/chat/call-sound';
 import { androidApp, appPlacesGroupCalls, callSupport, placeCallInApp } from '@/lib/platform';
 import { clock } from '@/components/chat/chat-state';
@@ -16,7 +17,7 @@ import { clock } from '@/components/chat/chat-state';
 /** Who can be called: a colleague by their account, with what a chat knows of them. */
 export interface CallPerson { user_id?: string | null; name: string; can_write?: boolean; reason?: string | null }
 /** A group chat whose call can be started or joined, with its call going on. */
-export interface CallChat { conversation_id: string; name: string; call: { full: boolean } | null }
+export interface CallChat { conversation_id: string; name: string; call: ChatGroupSummary['call'] }
 
 // People the server refused a call to under the administrator's rule, with its
 // sentence: the page learns that rule only by asking, and keeps it until it is loaded again.
@@ -27,10 +28,10 @@ const refusal = (ownId: string | undefined, userId: string) => `${ownId}:${userI
 /**
  * Calling a colleague, or starting or joining a group chat's call, from here:
  * `start`, and `reason` while a call cannot be placed (the button stays,
- * greyed, and says it). Null where no call is offered: nobody to call,
- * oneself, or Chat is off.
+ * greyed, and says it); `here` while this page holds the chat's call. Null
+ * where no call is offered: nobody to call, oneself, or Chat is off.
  */
-export function useCallTo(target: CallPerson | CallChat | undefined): { reason: string | undefined; start: () => void } | null {
+export function useCallTo(target: CallPerson | CallChat | undefined): { reason: string | undefined; start: () => void; here: boolean } | null {
   const ownId = useContext(AuthContext)?.user?.id;
   const engine = useChatEngine();
   const held = useChatCalls();
@@ -42,7 +43,9 @@ export function useCallTo(target: CallPerson | CallChat | undefined): { reason: 
   if (!engine || !target || (!chat && (!userId || userId === ownId))) return null;
   const call = held?.call;
   const support = callSupport();
+  const here = !!chat && !!call?.here && call.state !== 'ended' && call.conversation_id === chat.conversation_id;
   const reason = rule
+    ?? (here ? 'You are in this call.' : undefined)
     ?? (chat?.call?.full ? 'The call is full.' : undefined)
     ?? (person?.can_write === false ? person.reason ?? `${person.name} cannot be called now.` : undefined)
     ?? (userId ? forbidden.get(refusal(ownId, userId)) : undefined)
@@ -54,8 +57,8 @@ export function useCallTo(target: CallPerson | CallChat | undefined): { reason: 
   // By the person, also from their chat: a refusal is then known to be about them.
   // The app's call screen starts it and shows a refusal; this page holds no call.
   const to = chat ? { conversation_id: chat.conversation_id } : { user_id: userId! };
-  if (support === 'app') return { reason, start: () => placeCallInApp(to, target.name) };
-  return { reason, start: () => { void held?.calls.start(to, target.name).catch(() => undefined); } };
+  if (support === 'app') return { reason, here, start: () => placeCallInApp(to, target.name) };
+  return { reason, here, start: () => { void held?.calls.start(to, target.name).catch(() => undefined); } };
 }
 
 const CLOSES_AFTER_MS = 3000;
@@ -75,25 +78,34 @@ const closesItself = (call: CallView) => call.ended === 'hung-up' || call.ended 
 /** How long the call has run, as 3:07. */
 export const callTime = (call: CallView) => clock(call.answered_at ? Math.max(0, (Date.now() - Date.parse(call.answered_at)) / 1000) : 0);
 
+/** Who is calling: the person, or in a group call the first person in it (its starter while it rings); nobody while Chat is locked here. */
+export const callerOf = (call: CallView, name: string | null) => (name && call.members?.find(member => member.state === 'joined')?.name) || name;
+
+/** Alone in a group call: nobody was rung, or the others have left. */
+export const waitsForOthers = (call: CallView) => call.state === 'active' && !!call.members && call.members.filter(member => member.state === 'joined').length < 2;
+
 /** What the call is doing, in a word; an ended call says how it ended. */
 export function callWords(call: CallView, name: string | null, connected: boolean) {
   // Without the name (Chat is locked here) only calls that came in are shown.
   const who = name ?? 'The caller';
+  const group = !!call.members;
+  if (waitsForOthers(call)) return 'Waiting for others…';
   if (call.state !== 'ended') return { calling: 'Calling…', ringing: 'Voice call', connecting: 'Connecting…', active: 'Connected', reconnecting: 'Reconnecting…' }[call.state];
   switch (call.ended) {
-    case 'declined': return `${who} declined the call.`;
+    case 'declined': return group ? 'Nobody joined the call.' : `${who} declined the call.`;
     case 'busy': return call.reason ?? `${who} is on another call.`;
-    case 'no-answer': return `${who} did not answer.`;
-    case 'cancelled': return call.incoming ? `${who} hung up before you answered.` : 'Call cancelled.';
+    case 'no-answer': return group ? 'Nobody joined the call.' : `${who} did not answer.`;
+    case 'cancelled': return !call.incoming ? 'Call cancelled.' : group ? 'The call ended before you answered.' : `${who} hung up before you answered.`;
     // Never answered: the other side could not take it (its microphone, its app), not the relay.
     case 'failed': return call.cause ? CAUSES[call.cause](name) : call.reason ?? (connected ? 'The connection was lost and did not come back.'
-      : !call.incoming && !call.answered_at ? `${who} could not take the call.`
+      : !group && !call.incoming && !call.answered_at ? `${who} could not take the call.`
       : 'Could not connect. Check the connection and try again.');
     case 'answered-elsewhere': return 'Answered on another device.';
     case 'other-tab': return 'You are on a call in another tab.';
     case 'microphone': return call.reason?.includes('no microphone') ? call.reason : `${call.reason ?? 'The microphone could not be used.'} ${ALLOW_MICROPHONE}`;
     case 'refused': return call.reason ?? 'The call could not be started.';
-    case 'full': return 'The call is full.';
+    case 'full': return 'The call is full. You can join when someone leaves.';
+    case 'left': return 'You left the call.';
     default: return 'Call ended.';
   }
 }
@@ -110,7 +122,8 @@ export function useCallScreen(held: { calls: ChatCalls; call: CallView | null } 
   const ownId = useContext(AuthContext)?.user?.id;
   const quiet = useUserSettings().values.chat_notification_detail === 'none';
   const name = call && !lock.locked('chat') ? call.peer.name : null;
-  const title = name ? `${name} is calling` : 'Incoming call';
+  const caller = call && callerOf(call, name);
+  const title = caller ? `${caller} is calling` : 'Incoming call';
   const ringing = call?.state === 'ringing';
   const sound = call?.sound;
   // Whether this call's sound ever flowed: a failure before that is one of connecting, not of a lost connection.

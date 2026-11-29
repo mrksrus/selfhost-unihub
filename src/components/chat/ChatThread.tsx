@@ -15,6 +15,7 @@ import { buttonVariants } from '@/components/ui/button-variants';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState, LoadingState } from '@/components/ui/page-states';
 import { CallButton } from '@/components/chat/CallButton';
+import { ChatCallBar } from '@/components/chat/ChatCallBar';
 import { ChatCallEntry } from '@/components/chat/ChatCallEntry';
 import { ChatComposer, type ComposerMode } from '@/components/chat/ChatComposer';
 import { ChatFileViewer } from '@/components/chat/ChatFileViewer';
@@ -147,6 +148,7 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
   const marked = new Set(left.filter((item, index) => deliveryLabel(item) !== (left[index + 1] && deliveryLabel(left[index + 1]))).map(item => item.id));
   const NotifyIcon = NOTIFY[conversation.notify].icon;
   // A file whose message was deleted meanwhile leaves the viewer too.
+  const callChat = group ? { conversation_id: conversation.id, name: peer.name, call: group.call } : undefined;
   const viewed = viewing && items?.some(item => item.kind === 'message' && item.id === viewing.messageId && item.files.some(file => file.id === viewing.file.id)) ? viewing : null;
 
   return (
@@ -166,7 +168,7 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
             : peer.online && <p className="text-xs text-muted-foreground">Online</p>}
         </div>
         <div className="flex shrink-0 items-center touch:gap-1">
-          {group && <CallButton icon chat={{ conversation_id: conversation.id, name: peer.name, call: group.call }} />}
+          {callChat && <CallButton icon chat={callChat} />}
           {group ? <Button variant="ghost" size="icon" aria-label="People in this chat" onClick={() => setPeople(true)}><Users aria-hidden="true" /></Button>
             : <CallButton icon person={peer} />}
           <DropdownMenu>
@@ -182,6 +184,7 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
           </DropdownMenu>
         </div>
       </header>
+      {callChat && <ChatCallBar chat={callChat} />}
       {conversation.catching_up && <p role="status" className="shrink-0 border-b border-border px-4 py-1.5 text-xs text-muted-foreground">Catching up on the messages since you were last here…</p>}
       <ChatRetentionLine conversation={conversation} />
 
@@ -205,7 +208,7 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
                         <li className="py-3 text-center text-xs text-muted-foreground">{dayLabel(item.created_at)}</li>
                       )}
                       {item.kind === 'call' ? (
-                        <ChatCallEntry item={item} peer={peer} />
+                        <ChatCallEntry item={item} peer={peer} chat={callChat} starter={members?.find(member => member.user_id === item.call.caller_user_id)?.name} />
                       ) : item.kind !== 'message' ? (
                         <li className="flex items-center justify-center gap-1.5 py-2 text-center text-xs text-muted-foreground">
                           {item.kind === 'device-added' && <MonitorSmartphone aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}

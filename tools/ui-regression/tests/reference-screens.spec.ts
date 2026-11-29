@@ -27,9 +27,9 @@
 // opens, with the code of a request, and with no other device in Chat) and
 // the dialog that approves such a device (Wide and Phone), each in Dark
 // Default and Light Default.
-// One hundred and fifty-eight pictures; see docs/UI_BASELINES.md.
+// Two hundred and twelve pictures; see docs/UI_BASELINES.md.
 import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, test, THEMES, VIEWPORTS, withCall, withChat, type Page } from '../support/test.ts';
-import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
+import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
 
 // The app lock's state is this browser's (a PIN record in IndexedDB
 // `unihub-lock-v1`, as src/lib/app-lock/pin.ts keeps it) plus the server's
@@ -152,6 +152,11 @@ function calls(viewport: 'wide' | 'phone', theme: string) {
       ['call-active', { state: 'active', answered_at: CALL_ANSWERED_AT, through_server: true }, 'Hang up'],
       ['call-reconnecting', { state: 'reconnecting', answered_at: CALL_ANSWERED_AT, muted: true }, 'Hang up'],
       ['call-ended', { state: 'ended', ended: 'failed', answered_at: CALL_ANSWERED_AT, cause: 'proxy' }, 'Close'],
+      // A group chat's call: the ring names who started it and the chat; then its people, two, five (two still rung, the own microphone off) and eight.
+      ['call-group-ringing', GROUP_CALL_RINGING, 'Answer'],
+      ['call-group-2', groupCall(2), 'Leave'],
+      ['call-group-5', groupCall(5, { muted: true }), 'Leave'],
+      ['call-group-8', groupCall(8), 'Leave'],
     ] as const) {
       test(`${name} (${viewport}, ${theme})`, async ({ page, open, settle }) => {
         await withChat(page);
@@ -190,6 +195,18 @@ function calls(viewport: 'wide' | 'phone', theme: string) {
       await settle();
       await expectBaseline(page, `chat-calls-${viewport}-${theme}.png`);
     });
+
+    // A group chat while its call goes on without the person: the bar with "Join" over the chat's earlier calls, and the bar of a full call.
+    for (const [name, people, shows] of [['chat-call-bar', 3, '3 people are in it.'], ['chat-call-bar-full', 8, 'The call is full: 8 people are in it.']] as const) {
+      test(`${name} (${viewport}, ${theme})`, async ({ page, open, settle }) => {
+        await withChat(page, { threads: CHAT_GROUP_CALL_THREAD, groupCalls: groupCallGoingOn(people) });
+        await open('/chat?c=chat-planning');
+        await expect(page.getByText(shows, { exact: true })).toBeVisible();
+        await expect(page.getByText('Voice call, 4 people, 12 min')).toBeVisible();
+        await settle();
+        await expectBaseline(page, `${name}-${viewport}-${theme}.png`);
+      });
+    }
   });
 }
 

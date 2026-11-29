@@ -21,7 +21,16 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   to each other device in the call sealed between the two, so the server
   cannot listen. The Android app of 0.36.0 starts and joins group calls; an
   older one rings for and answers them and says to update to start one. A
-  database upgrade adds one table. The call screens follow.
+  database upgrade adds one table.
+- **The screens of a group call.** The ring names who started the call and
+  the chat. The call's screen has the chat's name and the people in it, up
+  to 8: a ring around whoever speaks, a crossed microphone on whoever is
+  muted (other people's follows within about two seconds) and "ringing…"
+  under those still rung. "Leave" leaves the call, which goes on for the
+  others. While a call goes on without you, the chat shows a bar with how
+  many people are in it and "Join", or that the call is full, and the chat
+  list marks the chat. Afterwards the chat keeps a line such as "Voice call,
+  4 people, 12 min" with "Call back".
 
 ### Fixed
 

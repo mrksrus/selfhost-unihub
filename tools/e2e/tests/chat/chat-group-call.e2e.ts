@@ -15,6 +15,9 @@ import { callScreen, chatBrowser, chatRow, confirmRules, escape, FAKE_MICROPHONE
 // Received sound energy in three seconds: the generated tone gives about 0.3 to 0.9, silence near 0.
 const SOUND = 0.05;
 
+// A person's tile on a page's call screen: its text says "muted" or "speaking" after the name.
+const tile = (page: Page, chat: string, name: string | RegExp) => callScreen(page, chat).getByRole('list', { name: 'People in the call' }).getByRole('listitem').filter({ hasText: name });
+
 async function setMuted(page: Page, chat: string, muted: boolean) {
   const button = callScreen(page, chat).getByRole('button', { name: 'Mute', exact: true });
   if (await button.getAttribute('aria-pressed') !== String(muted)) await button.click();
@@ -57,13 +60,19 @@ test('four people in a group chat: the others ring, one declines and joins from 
 
     // Alex calls from the chat's header: the three others ring. Blair and Casey answer, Drew declines.
     await a.getByRole('button', { name: `Call ${chat}`, exact: true }).click();
-    for (const page of [b, c, d]) await shows(ringing(page, chat), 60_000);
-    for (const page of [b, c]) await ringing(page, chat).getByRole('button', { name: 'Answer', exact: true }).click();
-    await ringing(d, chat).getByRole('button', { name: 'Decline', exact: true }).click();
+    // The ring names who started the call, and the chat under it.
+    const starter = people[0].name;
+    for (const page of [b, c, d]) await shows(ringing(page, starter).getByText(`Voice call in ${chat}`, { exact: true }), 60_000);
+    for (const page of [b, c]) await ringing(page, starter).getByRole('button', { name: 'Answer', exact: true }).click();
+    await ringing(d, starter).getByRole('button', { name: 'Decline', exact: true }).click();
     for (const page of [a, b, c]) await shows(callScreen(page, chat).getByRole('timer', { name: 'Call time' }), 60_000);
+    // Someone in the call is not offered to join it (the chat lies under the call's screen); they see the others, and themselves as "You".
+    await shows(a.getByRole('button', { name: `Call ${chat}`, exact: true, includeHidden: true }));
+    for (const name of [people[1].name, people[2].name, /You$/]) await shows(tile(a, chat, name), 30_000);
 
-    // Drew joins from the chat while the call goes on and hears the others.
-    await d.getByRole('button', { name: `Join ${chat}`, exact: true }).click({ timeout: 60_000 });
+    // Drew joins from the chat's bar while the call goes on and hears the others.
+    await shows(d.getByText('3 people are in it.', { exact: true }), 60_000);
+    await d.getByRole('button', { name: 'Join', exact: true }).click();
     const joined = Date.now();
     await shows(callScreen(d, chat).getByRole('timer', { name: 'Call time' }), 60_000);
     await expect.poll(async () => (await heard(d)).energy, { timeout: 60_000, interval: 1 }).toBeGreaterThan(SOUND);
@@ -73,13 +82,17 @@ test('four people in a group chat: the others ring, one declines and joins from 
 
     // Each one's sound reaches every other: all muted, then one at a time speaks.
     for (const page of pages) await setMuted(page, chat, true);
-    await a.waitForTimeout(1500);
+    // Each device says that it is muted every two seconds: the mark follows, not at once.
+    for (const person of people.slice(1)) await expect.poll(() => tile(a, chat, person.name).textContent(), { timeout: 15_000 }).toMatch(/, muted$/);
     const silence = await Promise.all(pages.map(heard));
     const energies: Record<string, Record<string, number>> = {};
     for (const [index, speaker] of pages.entries()) {
       await setMuted(speaker, chat, false);
       // What was on its way, and in the jitter buffer, when the microphones changed has played.
       await speaker.waitForTimeout(1500);
+      // The others see who speaks; the tone has pauses, so the mark comes and goes.
+      const listener = pages[(index + 1) % pages.length];
+      await expect.poll(() => tile(listener, chat, people[index].name).textContent(), { timeout: 15_000, intervals: [200] }).toMatch(/, speaking$/);
       const sounds = await Promise.all(pages.map(page => (page === speaker ? null : heard(page))));
       energies[names[index]] = Object.fromEntries(sounds.flatMap((sound, at) => (sound ? [[names[at], +sound.energy.toFixed(4)]] : [])));
       for (const [at, sound] of sounds.entries()) if (sound) expect(sound.energy, `${names[at]} hears ${names[index]}`).toBeGreaterThan(SOUND);
@@ -89,16 +102,16 @@ test('four people in a group chat: the others ring, one declines and joins from 
     for (const sound of silence) expect(sound.energy, 'nothing heard while everyone is muted').toBeLessThan(SOUND);
 
     // Casey leaves: the call goes on for the others.
-    await callScreen(c, chat).getByRole('button', { name: 'Hang up', exact: true }).click();
+    await callScreen(c, chat).getByRole('button', { name: 'Leave', exact: true }).click();
     await gone(c);
     await setMuted(b, chat, false);
     await a.waitForTimeout(1500);
     expect((await heard(a)).energy, 'Alex still hears Blair').toBeGreaterThan(SOUND);
 
     // The last leave ends it: every chat shows the entry.
-    for (const page of [a, b, d]) await callScreen(page, chat).getByRole('button', { name: 'Hang up', exact: true }).click();
+    for (const page of [a, b, d]) await callScreen(page, chat).getByRole('button', { name: 'Leave', exact: true }).click();
     for (const page of pages) await gone(page);
-    for (const page of pages) await shows(messagesOf(page, chat).getByRole('listitem').filter({ hasText: 'Voice call' }), 60_000);
+    for (const page of pages) await shows(messagesOf(page, chat).getByRole('listitem').filter({ hasText: /Voice call, 4 people, \d+ min/ }), 60_000);
     passed = true;
   } finally {
     await leave(opened, people, passed, team.id);

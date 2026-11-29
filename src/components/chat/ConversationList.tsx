@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Users } from 'lucide-react';
+import { Phone, Users } from 'lucide-react';
 import type { ChatConversationSummary } from '@/lib/chat/types';
 import { cn } from '@/lib/utils';
 import { chatHref, lastMessageLine, listTime } from '@/components/chat/chat-state';
@@ -39,6 +39,7 @@ export function ConversationList({ conversations, activeId }: { conversations: C
                   <span className={cn('min-w-0 flex-1 truncate text-sm', unread ? 'font-semibold' : 'font-medium')}>
                     {peer.name}{peer.online && <span className="sr-only">, online</span>}
                   </span>
+                  {conversation.group?.call && <><Phone aria-hidden="true" className="h-3.5 w-3.5 shrink-0 self-center text-accent" /><span className="sr-only">, call going on</span></>}
                   {conversation.last_activity_at && (
                     <time dateTime={conversation.last_activity_at} className="shrink-0 text-xs tabular-nums text-muted-foreground">{listTime(conversation.last_activity_at)}</time>
                   )}

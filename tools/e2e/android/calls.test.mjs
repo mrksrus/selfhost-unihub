@@ -578,8 +578,9 @@ test('a group call rings the locked phone with the chat\'s name; answered, each 
     const ring = seconds(called);
     await until(() => topActivity() === 'CallActivity', 'the call screen over the lock screen', 30_000, 250);
     const page = await callPage();
-    await page.getByText(`${groupChat} is calling`, { exact: true }).waitFor({ timeout: 30_000 });
-    const ringing2 = desk2.getByRole('alertdialog', { name: `${groupChat} is calling` });
+    await page.getByText(`${deskName} is calling`, { exact: true }).waitFor({ timeout: 30_000 });
+    await page.getByText(`Voice call in ${groupChat}`, { exact: true }).waitFor({ timeout: 10_000 });
+    const ringing2 = desk2.getByRole('alertdialog', { name: `${deskName} is calling` });
     await ringing2.waitFor({ timeout: 60_000 });
     await ringing2.getByRole('button', { name: 'Answer', exact: true }).click();
     await answerSlowDialogs();
@@ -606,11 +607,11 @@ test('a group call rings the locked phone with the chat\'s name; answered, each 
     // The phone leaves: the browsers' call goes on. A dark screen draws nothing to tap.
     shell('input', 'keyevent', 'KEYCODE_WAKEUP');
     await sleep(2000);
-    await page.getByRole('button', { name: 'Hang up', exact: true }).click();
+    await page.getByRole('button', { name: 'Leave', exact: true }).click();
     await callOver();
     await sleep(3000);
     for (const browser of [desk, desk2]) await groupScreen(browser).getByRole('timer', { name: 'Call time' }).waitFor({ timeout: 10_000 });
-    for (const browser of [desk, desk2]) await groupScreen(browser).getByRole('button', { name: 'Hang up', exact: true }).click();
+    for (const browser of [desk, desk2]) await groupScreen(browser).getByRole('button', { name: 'Leave', exact: true }).click();
     for (const browser of [desk, desk2]) await until(async () => (await browser.getByRole('dialog').count()) === 0, 'the browser\'s call screen closing', 30_000);
   } finally {
     await unlockKeyguard().catch(() => {});
@@ -627,7 +628,7 @@ test('the app\'s handset in a group chat places its call: the browsers ring, one
   await app.page.getByRole('button', { name: `Call ${groupChat}`, exact: true }).click();
   const placed = Date.now();
   await until(() => ourCall(), 'Telecom holding the outgoing call', 30_000, 250);
-  const [ringing, ringing2] = [desk, desk2].map(browser => browser.getByRole('alertdialog', { name: `${groupChat} is calling` }));
+  const [ringing, ringing2] = [desk, desk2].map(browser => browser.getByRole('alertdialog', { name: `${myName} is calling` }));
   await Promise.all([ringing.waitFor({ timeout: 60_000 }), ringing2.waitFor({ timeout: 60_000 })]);
   const ring = seconds(placed);
   await ringing2.getByRole('button', { name: 'Decline', exact: true }).click();
@@ -638,8 +639,8 @@ test('the app\'s handset in a group chat places its call: the browsers ring, one
   await until(() => ourCall('ACTIVE'), 'Telecom making the call active', 30_000);
   const page = await callPage();
   results.groupOutgoing = { ringSeconds: ring, secondsFromAnswerToSound: seconds(answered), deskHeard3s: toDesk };
-  await page.getByRole('button', { name: 'Hang up', exact: true }).click();
+  await page.getByRole('button', { name: 'Leave', exact: true }).click();
   await callOver();
-  await groupScreen(desk).getByRole('button', { name: 'Hang up', exact: true }).click();
+  await groupScreen(desk).getByRole('button', { name: 'Leave', exact: true }).click();
   await deskScreenGone();
 });

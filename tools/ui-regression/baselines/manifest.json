@@ -158,6 +158,70 @@
       "sha256": "5c080b02b8fcdcd39c7c3ee98d2baeaef922c8360748b1f9b0bd163c87ced274",
       "bytes": 98332
     },
+    "call-group-2-phone-dark.png": {
+      "sha256": "fe58b9fd5e7d667cdbd0e51e9df13f47408f7091d41db7b1ca8df183d2713b3c",
+      "bytes": 45519
+    },
+    "call-group-2-phone-light.png": {
+      "sha256": "5ac7e2251785d84ca14897ab52dd1feb2f00ed0e9a8fc56c407f43269b1a2935",
+      "bytes": 48764
+    },
+    "call-group-2-wide-dark.png": {
+      "sha256": "948cdcbb1e22a4659241b7e9b2bd6fec9990cbac44dfc99e24f85be843e8ebde",
+      "bytes": 89603
+    },
+    "call-group-2-wide-light.png": {
+      "sha256": "f38dc3635c9d558aaaf3b3d06b6bbf08dbec86902e85828e26cd1cd73a283713",
+      "bytes": 93293
+    },
+    "call-group-5-phone-dark.png": {
+      "sha256": "cf7cf5b41e2c1bb91e72d04d3722da9a6f438ecfa352cf9f466f5d5356d9deff",
+      "bytes": 47590
+    },
+    "call-group-5-phone-light.png": {
+      "sha256": "0780a4fe4fb315cdebdec063e167286ae7d9886723215df5e2e9137c22e17818",
+      "bytes": 50308
+    },
+    "call-group-5-wide-dark.png": {
+      "sha256": "8126c4c84a37d7fb60148c5cc11914f4855ed6fcd6f52cd7f1970f20bfb90e22",
+      "bytes": 99574
+    },
+    "call-group-5-wide-light.png": {
+      "sha256": "71725cfb2c6dde5d82ab5cc802081a80594929e6fb9c0eae5156832acd536409",
+      "bytes": 103710
+    },
+    "call-group-8-phone-dark.png": {
+      "sha256": "e7b3ad4c6e670b830c052a274bd8a40ea7dc367abc4381eddb28a8e164cd8d63",
+      "bytes": 48602
+    },
+    "call-group-8-phone-light.png": {
+      "sha256": "1733539ff54c3102fe848ee8c075c8633aee22243474ee06633b668227d50c32",
+      "bytes": 52819
+    },
+    "call-group-8-wide-dark.png": {
+      "sha256": "61dd9187e59c32d4d2050c849c97d6c595276d85395fe29c4b3e3b557d5b3315",
+      "bytes": 98934
+    },
+    "call-group-8-wide-light.png": {
+      "sha256": "9746ca5ac518629897b6a15be271cc701ffc029b2a5611dd383637fadb4d02fa",
+      "bytes": 104132
+    },
+    "call-group-ringing-phone-dark.png": {
+      "sha256": "34d819426098a1162a2000b419fe9c2a4d98b2c6be26a1cc862a816ceb9b8b8e",
+      "bytes": 47509
+    },
+    "call-group-ringing-phone-light.png": {
+      "sha256": "2d432971a8874e66a5186974ea44b833fa6e5743880009b0e32dc7cf888e0b81",
+      "bytes": 50624
+    },
+    "call-group-ringing-wide-dark.png": {
+      "sha256": "9c47de3669b6134ec018bd2520ae5708fa49956e5ba2ace554bb5297660a7936",
+      "bytes": 87333
+    },
+    "call-group-ringing-wide-light.png": {
+      "sha256": "1a547368e0c23a706cc948f5b4e1ed99c97940ec3297b6a3d073f4e51a2b291a",
+      "bytes": 90961
+    },
     "call-page-phone-dark.png": {
       "sha256": "a988e8f5a9da13ad5890e20358d167f935167964091ba6afb66f5bf3040d10ce",
       "bytes": 14129
@@ -213,6 +277,38 @@
     "chat-approval-wide-light.png": {
       "sha256": "31dbd955bd67e82995af37ddcfbd72dff60e0b80649dcd7f34f29668af49dfc6",
       "bytes": 114896
+    },
+    "chat-call-bar-full-phone-dark.png": {
+      "sha256": "152ce1d73ca01db718101f0096e2fc98a26daa70f24518cb8be7ef7d26c0e426",
+      "bytes": 46357
+    },
+    "chat-call-bar-full-phone-light.png": {
+      "sha256": "16ecc65f16975af997b216ef26bd2b39147a22e39f7a7ee8eb73487a546fb6ad",
+      "bytes": 47611
+    },
+    "chat-call-bar-full-wide-dark.png": {
+      "sha256": "0ba07d93788dfbe9f99636ca32771aeeb3aa23581f0fd02c7deb501869ffeb3a",
+      "bytes": 126562
+    },
+    "chat-call-bar-full-wide-light.png": {
+      "sha256": "54dda1cedd791b199655f09d592c6bb6e56bb53e1ca7ef9fb6352977d411b16b",
+      "bytes": 127651
+    },
+    "chat-call-bar-phone-dark.png": {
+      "sha256": "d9cc8ec8f7cd6ae2598c46d164669c1d60f16bf4874a2039d57b76a77ab054a8",
+      "bytes": 45879
+    },
+    "chat-call-bar-phone-light.png": {
+      "sha256": "d90eb7dbb48dfb935502d42e233550f0b7c4471111691a0aeff25ac515ef6659",
+      "bytes": 47094
+    },
+    "chat-call-bar-wide-dark.png": {
+      "sha256": "2b17ec1c1b7628d3628cd13b45d9e7eb1b26d4e1d32e169d96552518233e9ca2",
+      "bytes": 125743
+    },
+    "chat-call-bar-wide-light.png": {
+      "sha256": "5b8684522daf418b61149be160f0cf4ca14316139a64395f4f5d6cf042c0c7dc",
+      "bytes": 126980
     },
     "chat-calls-phone-dark.png": {
       "sha256": "1740873062f43ff678d5617b74e2922b69b152ac853dfec932b1b4021d28335c",
@@ -2431,6 +2527,68 @@
         "chat-search-wide-dark.png",
         "chat-search-wide-light.png"
       ],
+      "removed": []
+    },
+    {
+      "date": "2026-11-29T04:13:35.719Z",
+      "reason": "Group calls: the call's screen with 2, 5 and 8 people, the ring that names who started it, the bar with Join in a group chat (open and full) over the chat's call entries, phone and wide, light and dark; the chat list marks a chat whose call goes on",
+      "source": {
+        "commit": "20289d98a91e4aa30af0c8b6f8c2c15d91036492",
+        "branch": "feat/0.36.0-p4-group-call-screens",
+        "dirty": false,
+        "digest": "001c0f393803ab46bf6e992ba0398bff5602dca1a43c942ff751806559a28d69"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "call-group-2-phone-dark.png",
+        "call-group-2-phone-light.png",
+        "call-group-2-wide-dark.png",
+        "call-group-2-wide-light.png",
+        "call-group-5-phone-dark.png",
+        "call-group-5-phone-light.png",
+        "call-group-5-wide-dark.png",
+        "call-group-5-wide-light.png",
+        "call-group-8-phone-dark.png",
+        "call-group-8-phone-light.png",
+        "call-group-8-wide-dark.png",
+        "call-group-8-wide-light.png",
+        "call-group-ringing-phone-dark.png",
+        "call-group-ringing-phone-light.png",
+        "call-group-ringing-wide-dark.png",
+        "call-group-ringing-wide-light.png",
+        "chat-call-bar-full-phone-dark.png",
+        "chat-call-bar-full-phone-light.png",
+        "chat-call-bar-full-wide-dark.png",
+        "chat-call-bar-full-wide-light.png",
+        "chat-call-bar-phone-dark.png",
+        "chat-call-bar-phone-light.png",
+        "chat-call-bar-wide-dark.png",
+        "chat-call-bar-wide-light.png"
+      ],
+      "changed": [],
       "removed": []
     }
   ]
