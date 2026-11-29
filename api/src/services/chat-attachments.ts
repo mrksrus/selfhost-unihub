@@ -28,6 +28,8 @@ const MB = 1024 * 1024;
 // shortcut: one request per file up to this, no resumable upload; a session of chunks (as recordings have) if files must grow past it.
 const UPLOAD_LIMIT = 101 * MB;
 const SWEEP_BATCH = 500;
+// The upload is the encrypted file (src/lib/chat/file-crypto.ts): a 21-byte header and 17 bytes for each 64 kB record.
+const sealedSize = (plain: number) => 21 + plain + 17 * Math.max(1, Math.ceil(plain / (65536 - 17)));
 
 const chatFilesRoot = () => path.resolve(process.env.CHAT_FILES_ROOT || '/app/uploads/chat');
 // Both ids are checked UUIDs, so the path stays inside the root.
@@ -47,7 +49,7 @@ async function storeAttachment(userId: string, conversationId: string, rawId: st
   if (!UUID.test(conversationId)) throw notFound('CONVERSATION_NOT_FOUND', 'Conversation not found');
   await assertCan(userId, { kind: 'conversation', id: conversationId }, 'member');
   const limit = (await resolvePolicy(userId, 'chat.attachment_max_mb')).value;
-  if (body.size > limit * MB) {
+  if (body.size > sealedSize(limit * MB)) {
     const reason = `Files in a chat can be at most ${limit} MB.`;
     throw new ApiError(413, 'CHAT_FILE_TOO_LARGE', reason, { limit_mb: limit, reason } satisfies ChatFileTooLargeDetails);
   }

@@ -442,6 +442,12 @@ describe('files, voice messages and search', () => {
     expect(names()).toEqual(['one.png', 'notes.txt', 'pasted.png', 'dropped.png']);
     fireEvent.click(screen.getByRole('button', { name: 'Remove notes.txt' }));
     expect(names()).toEqual(['one.png', 'pasted.png', 'dropped.png']);
+    // The person's file limit (50 MB by default), on the file itself: one larger is not taken, so never uploaded.
+    const sized = (name: string, size: number) => Object.defineProperty(new File([], name), 'size', { value: size });
+    pick([sized('limit.bin', 50 * 1024 * 1024), sized('larger.bin', 50 * 1024 * 1024 + 1)]);
+    expect(screen.getByText('Files in a chat can be at most 50 MB.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove limit.bin' }));
+    expect(names()).toEqual(['one.png', 'pasted.png', 'dropped.png']);
 
     pick(Array.from({ length: 8 }, (_, index) => picture(`more-${index}.png`)));
     expect(names()).toHaveLength(10);
