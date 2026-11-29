@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MailPage from '@/pages/MailPage';
 import { api } from '@/lib/api';
 import { mailQueryKeys, type Email } from '@/lib/mail-api';
+import { useMailUnreadCounts } from '@/hooks/use-mail-queries';
 import { closeMailPeek, openMailPeek } from '@/lib/mail-peek';
 import { setOfflineMode } from '@/lib/offline';
 import { AuthContext, type AuthContextType } from '@/contexts/auth-context';
@@ -167,6 +168,21 @@ describe('MailPage UI regressions', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
   // B-25: "Open in Mail" from a task's email. React Router applies the URL
   // change as a transition, so the page renders again with the link still in it
   // before the parameter is gone; the link must open the message only once.
+  it('asks for the unread counts once when the navigation count already has them', async () => {
+    setupApi();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const NavigationCount = () => { useMailUnreadCounts('all'); return null; };
+    const counts = () => vi.mocked(api.get).mock.calls.filter(([endpoint]) => endpoint.startsWith('/mail/unread-counts')).length;
+    const page = (withMail: boolean) => (
+      <QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/mail']}><NavigationCount />{withMail && <MailPage />}</MemoryRouter></QueryClientProvider>
+    );
+    const { rerender } = render(page(false));
+    await waitFor(() => expect(counts()).toBe(1));
+    rerender(page(true));
+    expect(await screen.findByText('Inbox subject')).toBeInTheDocument();
+    expect(counts()).toBe(1);
+  });
+
   it('opens a linked unread message once, marks it read and finishes loading', async () => {
     renderMailPage([inboxEmail], '/mail?email=email-1');
     expect(await screen.findByText('Inbox body')).toBeInTheDocument();

@@ -24,6 +24,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   started, and "Join" on a second device of someone already in the call says
   "You are in this call on another device." instead of "Answered on another
   device."
+- Mail's unread counts are counted much faster for a large mailbox, and one
+  person's counts no longer read every other person's mail on the server.
+  Opening Mail asks for them once instead of twice.
 
 ## 0.36.0
 
