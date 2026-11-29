@@ -627,7 +627,8 @@ class Calls implements ChatCalls {
     const id = this.view?.id;
     if (!id || !this.holds()) return;
     // A lost signal is made up for by a restart, or the call fails; an ended call shows on the next sync.
-    await chatApi.callSignal(id, JSON.stringify(signal)).catch(() => this.sync());
+    // Not awaited: a signal sent from within a sync would wait on that sync.
+    await chatApi.callSignal(id, JSON.stringify(signal)).catch(() => void this.sync().catch(() => undefined));
   }
 
   private async readSignals() {

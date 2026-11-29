@@ -354,6 +354,24 @@ describe('a call', () => {
     expect(connections()).toEqual([]);
   });
 
+  it('a signal lost while a sync reads the other side\'s keeps the sync from waiting on itself', async () => {
+    const alex = phone([ALEX, 'a1']);
+    const blair = phone([BLAIR, 'b1']);
+    await alex.as(calls => calls.start({ user_id: BLAIR }, 'Blair Example'));
+    await settle();
+    // Blair's answer to the offer, sent while her sync reads it, does not reach the server.
+    const real = server.handle;
+    server.handle = (method, url, body) => {
+      if (method !== 'POST' || !url.endsWith('/signals') || !String(body?.payload).includes('"t":"answer"')) return real(method, url, body);
+      server.handle = real;
+      return Promise.resolve({ error: 'Failed to fetch' }) as ReturnType<typeof real>;
+    };
+    const done = vi.fn();
+    void blair.as(calls => calls.answer()).then(() => blair.as(calls => calls.sync())).then(done);
+    await settle();
+    expect(done).toHaveBeenCalled();
+  });
+
   it('a hang-up while the microphone or the server is still answering leaves no microphone on and no call that cannot be stopped', async () => {
     const alex = phone([ALEX, 'a1']);
     const blair = phone([BLAIR, 'b1']);
