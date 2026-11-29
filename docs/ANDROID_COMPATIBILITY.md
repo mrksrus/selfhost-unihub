@@ -90,15 +90,15 @@ needs a current WebView; phones update theirs through the Play Store.
 
 ## Current window
 
-As recorded in `android/support-window.json` for 0.35.1. The CI table is the
+As recorded in `android/support-window.json` for 0.36.0. The CI table is the
 evidence; this table is what it is checked against.
 
 | App | Android 10 | Android 16 | Android 17 |
 | --- | --- | --- | --- |
+| 0.36.0 | starts and connects | starts and connects | starts and connects |
 | 0.35.1 | starts and connects | starts and connects | starts and connects |
 | 0.35.0 | starts and connects | starts and connects | starts and connects |
 | 0.34.0 | starts and connects | starts and connects | starts and connects |
-| 0.33.0 | starts and connects | starts and connects | starts and connects |
 
 All four apps put contacts on the phone and sync them both ways, put the
 shared books on the phone (read-only, one way) when the server lists
@@ -115,13 +115,15 @@ that needs the session (`/api/backup/jobs/<id>/download`): each app
 fetches exactly that address inside its own process with the WebView's
 cookie and saves it to Downloads, and refuses any other address that needs
 the session; the cookie never goes to the download manager or another app.
-The 0.33.0 app speaks bridge level 3, the 0.34.0 app level 4 and the 0.35.0
-and 0.35.1 apps level 5; all four lock with the
+The 0.34.0 app speaks bridge level 4, the 0.35.0 and 0.35.1 apps level 5
+and the 0.36.0 app level 6; all four lock with the
 phone's own unlock ([App lock](APP_LOCK.md)), and the page offers the UniHub
-PIN only to apps below level 3, which have left the window. The 0.34.0 app
-also hands a chat file the page decrypted to Android's Open with
-and Share sheets; the page offers those two only from level 4, so the 0.33.0 app
-saves chat files and shows them in the page's viewers. Every app's contacts sync sends
+PIN only to apps below level 3, which have left the window. All four hand a
+chat file the page decrypted to Android's Open with and Share sheets (level
+4). The 0.35 apps and the 0.36.0 app take calls through Android's call
+handling (level 5, [below](#calls-by-android-version)); the 0.36.0 app also
+starts and joins group calls (level 6), while the 0.35 apps ring for them
+and answer them. Every app's contacts sync sends
 `X-Background-Sync: 1`, and the contacts routes stay open to it while a device
 falls short of a required lock or of required two-factor authentication.
 When an administrator forbids contacts on the phone, the server answers the
@@ -175,8 +177,8 @@ From bridge level 5 the app takes calls through Android's call handling
 | 11 to 13 | Through Core-Telecom's own call service; the ring is an ordinary high-priority notification with Answer and Decline on 11, a call-style one from 12. |
 | 14 and later | Through Telecom's call API, which names the audio routes (Bluetooth included) itself. |
 
-Apps below level 5 (0.33.0 and 0.34.0) get no `call` message from any server:
-they ring in the page while the app is open, hold the call there, get the
+The 0.34.0 app (level 4) gets no `call` message from any server: it
+rings in the page while the app is open, holds the call there, gets the
 missed-call notification, and Settings › Chat says "Update the UniHub app to
 get calls while it is closed." The level-5 app against a server before 0.35.0
 sees no call routes and rings for nothing.

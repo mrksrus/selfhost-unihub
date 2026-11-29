@@ -22,10 +22,20 @@
   ],
   "releases": [
     {
+      "version": "0.36.0",
+      "apk": {
+        "versionCode": 36000,
+        "sha256": null,
+        "signing": "release"
+      },
+      "shell": "supported",
+      "note": "From this app the bridge speaks level 6: the app starts and joins a group chat's call. Older apps ring for group calls and answer them; the page offers starting or joining one in the app only from level 6."
+    },
+    {
       "version": "0.35.1",
       "apk": {
         "versionCode": 35001,
-        "sha256": null,
+        "sha256": "bf491f8b5e8c6accbf3c0f3478992471dec0ec9e1b527cdc6554694b5242758b",
         "signing": "release"
       },
       "shell": "supported"
@@ -49,16 +59,6 @@
       },
       "shell": "supported",
       "note": "From this app the bridge speaks level 4: `saveFileStart` takes a target, and a file the page decrypted (a chat's) goes to Android's Open with or Share sheet. The page offers the two only from level 4; older apps save chat files to Downloads."
-    },
-    {
-      "version": "0.33.0",
-      "apk": {
-        "versionCode": 33000,
-        "sha256": "f929edcb12cc48df8c472d8d179a3fdcf01fd946c88772a2f5439ce22fee2d73",
-        "signing": "release"
-      },
-      "shell": "supported",
-      "note": "From this app a chat notification shows its message text (the preview sealed to the phone's push keys), Chat's window refuses screenshots, and the app lock knows the area `chat`. Older apps show \"New message\", do not block screenshots in Chat and cannot lock Chat: the server refuses Chat on a device that must lock it."
     }
   ],
   "handshake": {

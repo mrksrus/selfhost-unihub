@@ -36,7 +36,8 @@ order").
 - **Android app.** Apps of 0.35.0 and later ring for group calls and answer
   them; starting or joining one from the app needs the 0.36.0 app (offered
   under Settings → General → App). An older app says "Update the UniHub app
-  to start group calls."
+  to start group calls." The app window is now 0.36.0 back to 0.34.0; the
+  0.33.0 app leaves it ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 
 ## 0.35.1 Calls between networks
 
