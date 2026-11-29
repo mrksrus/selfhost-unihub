@@ -3,8 +3,9 @@
 UniHub's Chat module holds chats between the people of one UniHub
 installation, on the web, in the installed web app and in the Android app:
 1:1 chats since 0.33.0, since 0.34.0 group chats, files, voice messages,
-mentions, search and a retention rule, and since 0.35.0 voice calls between
-two people. Every chat is end-to-end encrypted.
+mentions, search and a retention rule, since 0.35.0 voice calls between
+two people and since 0.36.0 group calls of up to 8. Every chat is
+end-to-end encrypted.
 This page is the contract: what is encrypted, what it protects and what it
 does not, how devices, groups, files, history and calls work, and the routes
 and tables behind it. The other pages link here.
@@ -43,9 +44,10 @@ The server does see, and keeps:
   was sent to a device, and when;
 - each chat's retention time and the moment deleting under it starts, and
   how many archive copies each person has;
-- **calls**: who called whom, when, how long and how it ended, until the
-  call ends the two devices' network addresses, and for a call through
-  UniHub when and how much encrypted sound passes ([Calls](#calls)).
+- **calls**: who called whom (in a group chat who started the call, was
+  rung, joined and left), when, how long and how it ended, until the call
+  ends the devices' network addresses, and for a call through UniHub when
+  and how much encrypted sound passes ([Calls](#calls)).
 
 ## What the encryption protects
 
@@ -648,41 +650,48 @@ Delivery details are in [PWA](PWA.md#enable-notifications) and
 
 ## Calls
 
-Voice calls between the two people of a direct chat, encrypted between the
-two devices. Calls belong to Chat: no module of their own, the app lock area
-and the module gate are `chat`, and a device that has not joined Chat is
-refused every call route and hears nothing of a call.
+Voice calls between the two people of a direct chat, and the call of a
+group chat with up to 8 people in it at once, encrypted on the devices.
+Calls belong to Chat: no module of their own, the app lock area and the
+module gate are `chat`, and a device that has not joined Chat is refused
+every call route and hears nothing of a call.
 
-**How a call connects.** Once a call is answered, its sound goes one of
-three ways, the first two preferred, and changes way while the call goes
-on:
+**How a call connects.** A call between two people, once answered, goes one
+of two ways, the first preferred, and changes way while it goes on:
 
 1. **Directly**, from device to device, encrypted by WebRTC (DTLS-SRTP):
-   the same network, an office, a VPN, or two networks that let the
-   devices reach each other.
-2. **Through the relay**, where one is configured (**The relay** below):
-   the same WebRTC connection, its encrypted packets passed on by
-   coturn in UniHub's container.
-3. **Through UniHub**, while neither of those is connected: each end opens a
-   WebSocket to `GET /api/chat/calls/:id/media` through the reverse proxy,
-   and the server passes the devices' encrypted frames from one end to the
-   other. The call's screen says "Through UniHub" under the time.
+   the same network, an office, a VPN, or public addresses on both sides.
+   The devices offer only their own addresses; UniHub hands out no STUN or
+   relay server.
+2. **Through UniHub**, while the direct connection is not connected: each
+   end opens a WebSocket to `GET /api/chat/calls/:id/media` through the
+   reverse proxy, and the server passes the devices' encrypted frames from
+   one end to the other. The call's screen says "Through UniHub" under the
+   time.
 
 Both ends open their socket as soon as the call is answered and keep it for
-the whole call, but send through it only while their direct or relayed
-connection is not connected; when that connection comes up, the sound moves
-to it, and back to UniHub when it drops. The call is active while either
-way carries sound (frames from UniHub within the last two seconds), says
+the whole call, but send through it only while their direct connection is
+not connected; when that connection comes up, the sound moves to it, and
+back to UniHub when it drops. The call is active while either way carries
+sound (frames from UniHub within the last two seconds), says
 "Reconnecting…" while neither does, and fails after 30 seconds of neither.
 A browser without WebCodecs audio (Firefox on Android, Safari before 26)
 cannot go through UniHub and tells the other end so at the answer; neither
-end then tries it, and the call connects directly or through the relay
-only.
+end then tries it, and the call connects directly only.
 
-**The encryption through UniHub.** At the answer each end makes a P-256 key
-pair for this call only and sends its public half to the other end as a
-call signal. Both derive, with HKDF-SHA-256 over the call's id and the two
-public halves, one AES-128-GCM key and nonce prefix for each direction;
+A group chat's call always goes through UniHub; there is no direct
+connection. Each device opens its socket when it joins, also while others
+are still rung, and sends one stream, which the server passes to every
+other device in the call. The call is active on a device while its socket
+is open, says "Reconnecting…" while it is not, and fails there after 30
+seconds without it. A browser without WebCodecs audio cannot take part in a
+group call.
+
+**The encryption through UniHub.** In a call between two people, at the
+answer each end makes a P-256 key pair for this call only and sends its
+public half to the other end as a call signal. Both derive, with
+HKDF-SHA-256 over the call's id and the two public halves, one AES-128-GCM
+key and nonce prefix for each direction;
 the private halves cannot leave the browser and are dropped with the call.
 A frame is a 7-byte header in clear (version, sender, key, a sequence
 number), authenticated as additional data, then the encrypted Opus packet
@@ -695,29 +704,57 @@ limit as for messages applies: a server changed to attack its users could
 hand each end a key of its own and listen
 ([What the encryption protects](#what-the-encryption-protects)).
 
+**The keys of a group call.** Each device, when it joins, makes a P-256 key
+pair and a random sending key (AES-128-GCM with a 4-byte nonce prefix) for
+this join only; a device that joins again makes new ones. It posts its
+public half as a signal (`hello`). For each other device in the call it
+derives a pairwise key, ECDH of the two halves and HKDF-SHA-256 over the
+call's id, `unihub group call 1` and both public halves (the smaller
+first), seals its sending key under it, and posts the sealed keys as one
+signal (`keys`); a device already in the call does the same for a newcomer
+once it reads the hello. Signals stay until the call ends, so a device that
+joins later reads everyone's hello. The frames are those of a call between
+two people, their sender byte the number the server gave the member at the
+join (0 to 7); a receiver picks the key by that number, keeps a replay
+window per sender and mixes everyone's sound into one playback. Frames that
+arrive before their key are dropped: a moment of silence at a join. Nobody
+makes new keys when someone leaves: the server closes the leaver's socket,
+so no more of the call's sound reaches them. Mute sends silence at the same
+rate. Whether a device is muted travels inside the encryption, as one small
+frame every two seconds from the join, the same from every member muted or
+not, so the server cannot see who muted or when; the others see it within
+about two seconds. A call between two people sends none. Who is speaking is
+measured on each device from the sound it decodes and never leaves it.
+
 **What the server sees.** Who calls whom and when, which devices ring and
 which one answered, how long the call lasts and how it ended, and, until the
 call ends, the connection data the two devices exchange (network
 addresses and the fingerprints of the media keys). Those signals are rows
 the other device fetches, are logged nowhere and are deleted when the call
-ends. The call's line in the chat stays until retention removes it. With
-the relay (TURN), the relay carries the encrypted sound and sees addresses
-and amounts. Through UniHub, the server sees each end's socket, as any
-request, and when and how many frames of what size pass each way, with
-their clear headers; it logs none of it. The two people see each other's
-network address.
+ends. The call's line in the chat stays until retention removes it. Through
+UniHub, the server sees each end's socket, as any request, and when and how
+many frames of what size pass each way, with their clear headers; it logs
+none of it. The two people see each other's network address. Of a group
+call it sees who started it in which chat, who was rung, who joined,
+declined, missed it and left and when, every device's network address, and
+how many bytes each sends; every device sends at a constant rate, so it
+does not see who speaks or who is muted.
 
 **Limits through UniHub.** Per end: one socket per device (a second one
 replaces the first), messages of at most 1,024 bytes, at most 60 a second
 in bursts of 120 (more are dropped). A receiver that does not keep up loses
-frames while more than 8 KiB wait for it and is closed after 15 seconds of
-that; an end that sends nothing for 60 seconds is closed. Every 25 seconds
+frames while more than 8 KiB for each other end wait for it and is closed
+after 15 seconds of that; an end that sends nothing for 60 seconds is
+closed. In a group call a message whose sender byte is not the member's own
+number is dropped; it is the only byte the server reads. Every 25 seconds
 the server pings each socket and checks the session and that the device is
 still an end of the call; signing out, a revoked session and a deactivated
-person close it at once, and the call's end closes both. Per server: 200
-sockets, 100 calls through UniHub at once; a socket asked for beyond that is refused
-(a reconnect of an end already there is not). The sockets live in the one
-API process, like the live update stream.
+person close it at once, a member who leaves has their socket closed at
+once, and the call's end closes all. Per server: 200 sockets and 400
+forwarded streams at once, a call of n ends counting n × (n − 1): 100 calls
+between two people, or 7 full group calls; a socket asked for beyond that
+is refused (a reconnect of an end already there is not). The sockets live
+in the one API process, like the live update stream.
 
 **When it fails.** A call that ends without connecting says why where it
 is known: "The call could not go through UniHub: the reverse proxy in front
@@ -743,10 +780,41 @@ answer takes the call (one conditional update); the others stop ringing.
 The two ends exchange signals (`POST …/signals`, then `GET …/signals?after=`
 after each hint) and send a sign of life every 30 seconds. Either ends the
 call; the server deletes the signals, writes the call's entry in the chat
-and tells both people. One call per person at a time: a second caller is
-answered busy and the callee gets a missed call. Two people calling each
-other at once end in one call: the second start answers with the first
-call, to be answered.
+and tells both people. One call per person at a time, of either kind: a
+second caller is answered busy and the callee gets a missed call; someone
+rung for or in a group call is busy too. Two people calling each other at
+once end in one call: the second start answers with the first call, to be
+answered.
+
+**Group calls.** Anyone a group chat reaches starts its call with "Call"
+(`POST /api/chat/calls` naming the chat), from a joined device, while the
+policy `chat.calls` allows calls for them and they are on no other call;
+they are in it at once. Who is rung depends on the chat's people when it
+starts:
+
+- **Up to 8 people:** every other person who can take a call (active, Chat
+  on, a joined device, calls allowed for them) and is not busy is rung for
+  45 seconds, as in a call between two people, and its title is
+  "<starter> in <chat>". Everyone else of the chat gets `call_started`.
+- **More than 8:** nobody is rung, and everyone else of the chat gets
+  `call_started`: "<starter> started a call in <chat>" ("Call started" at
+  the detail `none`), which opens the chat, for as long as the call lasts
+  and they are not in it, unless the chat notifies them of nothing or calls
+  are off for them.
+
+While the call goes on, the chat carries it (`call` on the group chat: its
+id, its start, how many are in it, whether it is full), and "Call" in that
+chat joins it. Anyone the chat reaches joins while it lasts (`POST
+…/:id/answer`), also after declining, missing the ring or leaving, on one
+device at a time; their other devices stop ringing, and the rules for
+starting apply. At most 8 people are in it at once: another join is refused
+with `409 CHAT_CALL_FULL` until someone leaves. Leaving (`POST …/:id/end`)
+closes the device's socket at once, and the call goes on for the others; a
+rung person who declines stops only their own ring. Someone the chat no
+longer reaches is taken out at their next request of the call or the next
+check of their socket, within half a minute. When the call starts, everyone
+of the chat with a chat device gets a place in the chat, so its entry shows
+also in a chat nobody has written in yet.
 
 **Endings.** `answered`; `missed` (nobody answered in 45 seconds);
 `cancelled` (the caller ended it while it rang); `declined`; `busy`;
@@ -758,11 +826,22 @@ call for the callee: a `call_missed` notification on every joined device
 entry is read, and the entry counts as unread for them alone. An answered
 call moves nobody's read mark.
 
+A group call ends when its last person leaves: `answered` when anyone
+besides its starter was ever in it, `cancelled` when not. A call that rang
+and that nobody joined ends `missed` when the 45 seconds are over, or
+`declined` once every rung person declined. A person without a sign of life
+for 90 seconds is taken out, and a call that leaves empty ends `failed`, as
+does a call left over in an instance restore. Each rung person who neither
+joined nor declined missed it, also when others answered: "Missed call from
+<starter> in <chat>", and the entry counts as unread for them. In a chat of
+more than 8 nobody was rung, so nobody missed it.
+
 **The entry.** Kind `call`, written by the server when the call ends, with
-the caller as its sender, no ciphertext and no group; `call` carries the
-outcome and the times. Nobody can edit or delete it; a device archives it
-like a message it read. Retention removes it with the call's row; deleting
-a person empties their side of the call and the entry stays.
+the caller (a group call's starter) as its sender, no ciphertext and no
+group; `call` carries the outcome, the times and how many people were in
+it. Nobody can edit or delete it; a device archives it like a message it
+read. Retention removes it with the call's row; deleting a person empties
+their side of the call and the entry stays.
 
 **Who can be called.** Anyone who can be written to in a direct chat (active,
 Chat on, a joined device), while the policy `chat.calls` allows calls for
@@ -771,23 +850,13 @@ notifies them of does not stop the ring.
 
 **Which phones ring.** The `call` notification goes only to an Android app
 whose device reported the capability `calls: true` in its lock report
-(`PUT /api/devices/current/lock`); its title is the caller's name, or
-"Incoming call" at the detail `none` or on a device whose lock hides Chat.
-When the call stops ringing, the phones that rang get a second `call`
-message (`event: 'end'`) with a dedupe key of its own; the phone that
-answered gets none. Browsers and older apps ring only in an open page and
-get the missed-call notification. The app's side is in
-[Android](ANDROID.md#calls).
-
-**The relay.** `TURN_URLS` (comma separated, the addresses devices are told;
-a `turn:` address without `?transport=` is told for UDP and for TCP) with `TURN_SECRET` or `TURN_SECRET_FILE`: each start, answer and
-`GET …/ice` hands the two ends credentials made for the call, valid twelve
-hours (the user name is the expiry and the call's id, the password the
-base64 HMAC-SHA1 of it under the secret), never stored. Without both, no
-servers are handed out and calls connect directly or through UniHub.
-The relay is optional. `GET /api/admin/settings/signup-mode` answers
-`calls_relay` for the Server page. Running it, its ports and what it
-refuses are in [Calls and the relay](INSTALLATION.md#calls-and-the-relay).
+(`PUT /api/devices/current/lock`); its title is the caller's name (a group
+call's "<starter> in <chat>"), or "Incoming call" at the detail `none` or on
+a device whose lock hides Chat. When the call stops ringing, the phones
+that rang get a second `call` message (`event: 'end'`) with a dedupe key of
+its own; the phone that answered gets none. Browsers and older apps ring
+only in an open page and get the missed-call notification. The app's side
+is in [Android](ANDROID.md#calls).
 
 **What calls do not protect.**
 
@@ -796,16 +865,19 @@ refuses are in [Calls and the relay](INSTALLATION.md#calls-and-the-relay).
   runs on that address (a changed server, or another app served there) can
   make the app ring for up to 45 seconds or place a call, with the person's
   own session, as it could send a message.
-- **Packets into a relayed call.** When both devices need the relay, each
-  one's peer is an address of the relay itself, and the relay lets data in
-  by address, not by port, as TURN does. Anyone signed in gets relay
-  credentials by placing a call, and could then send packets to the other's
-  relay port. The
-  devices drop them (the sound is encrypted and authenticated), but such
-  packets can use up that call's bandwidth.
-- **The relay's own network.** What the relay refuses, and the deployments
-  where it cannot tell its own addresses, are in
-  [Calls and the relay](INSTALLATION.md#calls-and-the-relay).
+- **A group call and a changed server.** By reading its database, a
+  backup, its logs or its memory after the call, the server cannot hear a
+  group call: it stores no frame, and the keys it passed on were sealed
+  between the devices. A server changed to attack its users can swap the
+  public halves and sit in the middle, add a listener the call's screen
+  does not show, keep sending a call's frames to someone who left or was
+  removed, or serve a page that sends the sound elsewhere. As for calls
+  between two people and for Chat, there are no safety numbers.
+- **Among the people of a group call.** Everyone in it holds everyone's
+  sending key. The server stops a member from sending as another (it checks
+  the sender byte); the encryption alone would not.
+- **Someone who left a group call** keeps its keys until it ends. An honest
+  server sends them no more of its sound.
 
 ## Limits and known behaviours
 
@@ -813,13 +885,11 @@ refuses are in [Calls and the relay](INSTALLATION.md#calls-and-the-relay).
   forwarding a file to another chat (attach it again), recording video,
   making pictures smaller before sending, and deleting a whole chat for
   everyone.
-- **Calls.** Sound only and between the two people of a direct chat: no
-  video, hold, transfer, adding a person or group calls, and no calls to
-  phone numbers (a contact's number opens the phone's dialler). Nothing is
-  written to the phone's own call list, and there is no Android Auto.
-- **Two devices that both need the relay** do not always reach each other
-  through it ([Calls and the relay](INSTALLATION.md#calls-and-the-relay));
-  such a call goes through UniHub instead.
+- **Calls.** Sound only: no video or screen sharing, hold, transfer or
+  adding a person to a call between two people, at most 8 people in a group
+  call, and no calls to phone numbers (a contact's number opens the phone's
+  dialler). Nothing is written to the phone's own call list, and there is
+  no Android Auto.
 - **One large upload holds back later messages.** The outbox sends in order,
   so a message written after a large file waits until that file is through.
 - **Upload progress** shows only in the tab that sends; the device's other
@@ -886,13 +956,13 @@ included).
 | `DELETE /api/chat/messages/:id` | Delete for everyone in the chat; declares `bin.delete` |
 | `PUT /api/chat/conversations/:id/marks` | Move the read and delivered marks forward |
 | `POST /api/chat/archive`, `GET /api/chat/archive` | Store and list the person's own archive copies |
-| `POST /api/chat/calls` | Call the other person of a direct chat ([Calls](#calls)): `409 CHAT_CALL_BUSY`, `409 CHAT_CALL_IN_PROGRESS`, `403 POLICY_FORBIDS` for `chat.calls`, `403 CHAT_UNAVAILABLE` |
+| `POST /api/chat/calls` | Call the other person of a direct chat, or start a group chat's call or find the one going on ([Calls](#calls)): `409 CHAT_CALL_BUSY`, `409 CHAT_CALL_IN_PROGRESS`, `403 POLICY_FORBIDS` for `chat.calls`, `403 CHAT_UNAVAILABLE` |
 | `GET /api/chat/calls/current` | The person's ringing or active call |
-| `POST /api/chat/calls/:id/answer` | The first answering device takes the call (`409 CHAT_CALL_ANSWERED`, `409 CHAT_CALL_ENDED`) |
-| `POST /api/chat/calls/:id/end` | Decline, cancel, hang up, or report a failed connection |
-| `POST /api/chat/calls/:id/signals`, `GET …/signals?after=` | Signals between the two ends, at most 16,384 characters each |
-| `POST /api/chat/calls/:id/alive`, `GET /api/chat/calls/:id/ice` | A sign of life; fresh relay credentials |
-| `GET /api/chat/calls/:id/media` | The call's sound through UniHub, a WebSocket of an end of the answered call; refused before the handshake with `409 CHAT_CALL_ENDED`, `409 CHAT_CALL_NOT_ACTIVE` (still ringing), `503 CHAT_CALL_MEDIA_BUSY`, `400 CHAT_CALL_MEDIA_INVALID`, and `426 CHAT_CALL_MEDIA_UPGRADE` without the upgrade; the close codes are `ChatCallMediaClose` |
+| `POST /api/chat/calls/:id/answer` | The first answering device takes the call; in a group call it joins (`409 CHAT_CALL_ANSWERED`, `409 CHAT_CALL_ENDED`, `409 CHAT_CALL_FULL`) |
+| `POST /api/chat/calls/:id/end` | Decline, cancel, hang up, leave a group call, or report a failed connection |
+| `POST /api/chat/calls/:id/signals`, `GET …/signals?after=` | Signals between the ends, at most 16,384 characters each; in a group call to every device in it, each with the device that posted it, at most 300 per device |
+| `POST /api/chat/calls/:id/alive` | A sign of life |
+| `GET /api/chat/calls/:id/media` | The call's sound through UniHub, a WebSocket of an end of the answered call (in a group call, of a joined member's device, also while it rings); refused before the handshake with `409 CHAT_CALL_ENDED`, `409 CHAT_CALL_NOT_ACTIVE` (a call between two people still ringing), `503 CHAT_CALL_MEDIA_BUSY`, `400 CHAT_CALL_MEDIA_INVALID`, and `426 CHAT_CALL_MEDIA_UPGRADE` without the upgrade; the close codes are `ChatCallMediaClose` |
 | `GET /api/chat/calls/check` | A WebSocket accepted and closed at once, for the Server page's check; open to a device that has not joined Chat; a plain GET answers `426 CHAT_CALL_MEDIA_UPGRADE` |
 
 Two administrator routes need `server.settings` and no module:
@@ -922,7 +992,10 @@ the one WebSocket is a call's sound through UniHub ([Calls](#calls)).
 - `chat.presence` (`user_id`, `online`): a person someone shares a chat with
   opened their first page of a device in Chat or closed their last.
 - `chat.call` (`call_id`): to both people, a call started, was answered or
-  ended; to the other end, a signal was posted.
+  ended; to the other end, a signal was posted. For a group call: to
+  everyone of the chat when it starts, someone is rung, joins, declines or
+  leaves, and it ends (with `chat.changed`), and to those in it when a
+  signal is posted.
 - `chat.device` (`chat_device_id`): to every page of the person, a device
   asked for an approval, was answered or dropped, or joined. A page of a
   device that joined takes the other chat hints from then on.
@@ -938,7 +1011,8 @@ Upgrade step 31 adds nine tables; step 32 adds `chat_attachments`, and to
 `chat_members` the notification choice; step 33 adds to `chat_devices`
 when each joined and the columns of an open approval, and marks every
 existing chat device joined; step 34 adds `chat_calls` and
-`chat_call_signals`, and lets a message have no group (a call's entry).
+`chat_call_signals`, and lets a message have no group (a call's entry);
+step 35 adds `chat_call_members`.
 None is in a personal backup; the instance backup carries each as stored. The manifest is
 `api/src/modules/chat.ts`.
 
@@ -954,8 +1028,9 @@ None is in a personal backup; the instance backup carries each as stored. The ma
 | `chat_messages` | Messages, edits and deletions, ciphertext only | organisation | ciphertext |
 | `chat_archive` | Each person's sealed archive copies | person | ciphertext |
 | `chat_attachments` | A file's chat, message, uploader and size; its ciphertext under `chat/<conversation>/<id>` of the uploads volume | organisation | ciphertext |
-| `chat_calls` | A call's chat, its two people and their two devices, state, outcome, times and entry in the chat; a call left ringing or going on in an instance backup ends as failed at the next start | organisation | org |
+| `chat_calls` | A call's chat, its two people and their two devices (a group call's starter and their device), state, outcome, times and entry in the chat; a call left ringing or going on in an instance backup ends as failed at the next start | organisation | org |
 | `chat_call_signals` | The signals of a call being set up; deleted when it ends | organisation | installation |
+| `chat_call_members` | Each person rung for or in a group chat's call: their state (ringing, joined, declined, missed, left), their device and number while in it, and the times; it goes with its call and with its person | person | org |
 
 Membership of a chat is grants of the access kind `conversation`: one per
 person (`member` or `manage`), or for a followed chat one to the

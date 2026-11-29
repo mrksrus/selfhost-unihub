@@ -56,7 +56,7 @@ and `npm --prefix api run typecheck` checks source without emitting code.
 
 `tsc` is TypeScript 7 (`typescript` in `api/`, `@typescript/native` in the root).
 TypeScript 7 has no compiler API yet, so the root's `typescript` is the npm alias of
-`@typescript/typescript6`: ESLint and the scripts that call `ts.transpileModule` use it.
+`@typescript/typescript6`: ESLint, and a test and a script that call `ts.transpileModule`, use it.
 
 The notification service worker and audio worklet are authored in `workers/`.
 `npm run build:workers` emits classic scripts into ignored `.worker-dist/`.

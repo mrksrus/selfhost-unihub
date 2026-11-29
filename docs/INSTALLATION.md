@@ -184,7 +184,7 @@ append `X-Forwarded-For` using the actual client connection. Without the correct
 trusted outer address, multiple visitors can share the proxy's IP rate limit.
 Malformed proxy addresses prevent startup. See [proxy details](AUTH_ADMIN_SETTINGS.md#trusted-proxies).
 For calls between networks the outer proxy must also pass WebSockets for
-`/api/` ([Calls and the relay](#calls-and-the-relay)).
+`/api/` ([Calls between networks](#calls-between-networks)).
 
 Restrict the published app port to the intended proxy/network with your host
 firewall or network configuration. `ALLOWED_ORIGINS` does not block non-browser
@@ -309,7 +309,7 @@ server error returns the same id in its response (`requestId`, and the
 <id>` finds what happened. `UNIHUB_LOG_FORMAT=json` in `.env` writes one JSON
 object per line instead, for a log collector.
 
-## Calls and the relay
+## Calls between networks
 
 Two devices on the same network, an office or a VPN, call each other
 directly. When two devices cannot connect directly, a phone on mobile data
@@ -318,19 +318,26 @@ own web connection, encrypted on the two devices: no port to forward and
 nothing to configure in UniHub, but **the reverse proxy in front of UniHub
 must pass WebSockets** for `/api/`. What each proxy needs is in
 [Upgrading](UPGRADING.md#0351-calls-between-networks); Server settings ›
-Calls says "Calls between networks: working" once it does. Browsers without
-WebCodecs audio (Firefox on Android, Safari before 26) call directly only
-([Chat](CHAT.md#calls)).
+Calls says "Calls between networks: working" once it does. A group chat's
+call always goes that way, also on one network. Browsers without WebCodecs
+audio (Firefox on Android, Safari before 26) call directly only and take no
+part in group calls ([Chat](CHAT.md#calls)).
 
 The relay for calls (coturn) was removed in 0.36.0. The `TURN_` variables
 do nothing now: remove them, and close ports 3478 and 49160 to 49200; the
 log and Server settings › Calls say so while one is still set
 ([Upgrading](UPGRADING.md#0360-group-calls)).
 
-**What it costs.** Only calls without a direct path go through UniHub. Their
-sound passes through the server, encrypted end to end so it cannot hear it:
-24 kbit/s of sound in each direction plus the frames' and the connection's
-overhead, at most 100 such calls at once.
+**What it costs.** Calls between two people go through UniHub only without
+a direct path; group calls always do. The sound passes through the server,
+encrypted end to end so it cannot hear it: each device sends about
+70 kbit/s (24 kbit/s of sound plus the frames' and the connection's
+overhead) and receives that from everyone else in the call, and the server
+sends each person's sound to every other one. A call of 8 people takes up
+to about 4 Mbit/s of the server's upload, so a home line with 10 Mbit/s up
+carries two, and a phone needs about half a megabit down to hear seven
+others. UniHub carries up to 400 streams at once, a call of n people
+counting n × (n − 1): 100 calls between two people, or 7 full group calls.
 
 ## Common problems
 

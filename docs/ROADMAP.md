@@ -83,9 +83,9 @@ UniHub servers, AI features and new Music features.
 | 0.32.0 | Organisation III | Share local calendars and task lists with people or groups (free/busy, read, contribute, edit, manage); group calendars every member adds to, and organisation calendars such as a holiday or support rota; repeating events in UniHub's own calendars; each shared calendar's own bin; a calendar changes its owner at any time (offered and accepted, or handed over by a group manager or an administrator) or is archived, and when someone leaves an administrator decides for each of their shared calendars; Android home-screen widgets for Calendar and ToDo. |
 | 0.33.0 | Messaging I | A Chat module with 1:1 chats on the web, PWA and Android that are always end-to-end encrypted (MLS through OpenMLS in the page); delivery and read state; presence; a passphrase-protected key backup so a new phone or browser gets the history. Nobody but the two people can read a chat: there is no organisation recovery key. Messages travel over ordinary requests with hints on the existing live stream; there is no WebSocket. |
 | 0.34.0 | Messaging II | Group chats of up to 100 people, chosen or following an organisation group; files, pictures and voice messages encrypted on the device; mentions and a notification choice per chat; search through the chats a device holds; an administrator's retention rule that deletes chat messages after 30 to 365 days, starting 24 hours after it gets shorter and with warnings; people who leave keep their name on their messages. The server sees who is in a chat, a group chat's name and who was mentioned, never the content. |
-| 0.35.0 | Calls I | Encrypted 1:1 voice calls between UniHub users in the browser, the installed web app and the Android app. On Android they ring like phone calls through Android's call handling, with the app's own call screen: with the app closed, over the lock screen, answered from a headset. A call can be answered while UniHub is locked. An optional relay (TURN) built into the image. A newly signed-in device joins no chat until the chat passphrase is entered on it or another of the person's devices approves it. Android Auto later ([parking lot](#parking-lot)). |
-| 0.36.0 | Calls II | Group voice calls. |
-| 0.37.0 | Reserve | Only for the second half of a theme that grew too big, and the move to TypeScript 7. |
+| 0.35.0 | Calls I | Encrypted 1:1 voice calls between UniHub users in the browser, the installed web app and the Android app. On Android they ring like phone calls through Android's call handling, with the app's own call screen: with the app closed, over the lock screen, answered from a headset. A call can be answered while UniHub is locked. An optional relay (TURN) built into the image, removed in 0.36.0. A newly signed-in device joins no chat until the chat passphrase is entered on it or another of the person's devices approves it. Android Auto later ([parking lot](#parking-lot)). |
+| 0.36.0 | Calls II | Group voice calls from a group chat, up to 8 people. The relay for calls is removed: calls between networks go through UniHub's own connection. The move to TypeScript 7. |
+| 0.37.0 | Reserve | Only for the second half of a theme that grew too big. |
 | 1.0.0-rc.N | Stabilisation | No features. The full release contract on every candidate; a security review; a size test; real phones; a week of real chat and call use; administrator and user guides and the threat model; frozen formats; then 14 days of daily use without a serious bug. |
 | 1.0.0 | Release | Tag, image, Android app, release notes and the upgrade guide. |
 
@@ -112,7 +112,7 @@ condensed rules are in [Building toward 1.0](agents/building-toward-1.0.md).
 | F12 | Contacts with any number of values. | 0.26.0 |
 | F13 | Destructive actions under policy: the server refuses what a policy forbids, with a clear reason. | 0.28.0 |
 | F14 | End-to-end encrypted messaging with MLS; the server stores ciphertext only. | 0.33.0 |
-| F15 | Calls: WebRTC signalling and media, an optional relay, the sound through UniHub when the devices cannot connect directly, native Android call handling. | 0.35.0, 0.35.1 |
+| F15 | Calls: WebRTC signalling and media, the sound through UniHub when the devices cannot connect directly, group calls through UniHub, native Android call handling. | 0.35.0, 0.35.1, 0.36.0 |
 
 ## After 1.0
 
