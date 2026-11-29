@@ -43,7 +43,7 @@ export function CallBody({ calls, call, name, connected, dialog, onAnswer, onOpe
 
   return (
     <div className="flex flex-col items-center gap-5 text-center">
-      {people ? (
+      {people?.length ? (
         <ul aria-label="People in the call" className="flex w-full flex-wrap justify-center gap-x-2 gap-y-3">
           {people.map(member => {
             const own = member.user_id === ownId;

@@ -5,7 +5,7 @@ import { useChatCalls, useHandCallsToApp } from '@/hooks/use-chat-calls';
 import { AlertDialog, AlertDialogContent } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { CallBody } from '@/components/chat/CallScreen';
-import { callTime, callWords, useCallScreen } from '@/components/chat/call-state';
+import { callTime, callWords, useCallScreen, waitsForOthers } from '@/components/chat/call-state';
 import { chatHref } from '@/components/chat/chat-state';
 
 // Bottom centre, clear of the page headers and above the bottom bar and a chat's field.
@@ -48,7 +48,7 @@ export function ChatCallLayer() {
     return (
       <button type="button" className={`${BAR} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background`}
         aria-label={`Back to the call${name ? ` ${call.members ? 'in' : 'with'} ${name}` : ''}`} onClick={() => setAside(null)}>
-        <Phone aria-hidden="true" className="h-4 w-4 shrink-0" />{call.state === 'active' ? callTime(call) : callWords(call, name, connected)}
+        <Phone aria-hidden="true" className="h-4 w-4 shrink-0" />{call.state === 'active' && !waitsForOthers(call) ? callTime(call) : callWords(call, name, connected)}
       </button>
     );
   }
