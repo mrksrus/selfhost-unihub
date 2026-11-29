@@ -53,8 +53,6 @@ soon as a connection succeeds.
 The instance backup (0.28.0) copies the whole installation: the database and
 every stored file, encrypted, to a destination the administrator mounts. It is
 the disaster-recovery copy; the account backups below move one person's data.
-The relay for calls keeps no state: it is configured from the environment at
-every start, so keep `TURN_SECRET` with the other secrets.
 `api/src/services/instance-backup.ts` runs it, `instance-backup-format.ts`
 defines the file, `instance-restore.ts` restores it.
 
@@ -384,6 +382,12 @@ files after its 24-hour wait even while deleting for good is forbidden;
 instance backups made before still hold them as ciphertext until they are
 removed. The drill also seeds a group chat with a retention and a file, and
 compares the file's bytes.
+
+0.36.0 adds the table `chat_call_members` (step 35), the people of a group
+chat's call, also only in the instance backup. A group call going on when
+the backup was made ends as failed at the restored installation's first
+start. The drill compares who was in an answered group call and who missed
+it.
 
 0.35.0 adds to `chat_devices` when each device joined and its open approval
 (upgrade step 33), and the tables `chat_calls` and `chat_call_signals`

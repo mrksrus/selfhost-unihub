@@ -53,9 +53,9 @@ Everything else goes into **Additional Environment Variables**, described in the
 - `INSTANCE_BACKUP_DIR` and `INSTANCE_BACKUP_KEY`, with an Additional Storage
   mounted at that folder: the [instance backup](DATA_RECOVERY.md#instance-backup).
 
-The form has no fields or ports for the relay for calls. Calls between
-networks go through UniHub instead, through the reverse proxy
-([Calls and the relay](INSTALLATION.md#calls-and-the-relay)).
+Calls need no field or port: between networks their sound goes through
+UniHub's web connection, through the reverse proxy
+([Calls between networks](INSTALLATION.md#calls-between-networks)).
 
 ## Keep your data recoverable
 

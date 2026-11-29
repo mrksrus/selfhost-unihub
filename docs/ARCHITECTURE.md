@@ -7,7 +7,7 @@ The standard deployment uses two Docker containers:
 
 | Container | Role |
 | --- | --- |
-| `unihub` | Nginx static frontend plus Node.js API, and the relay for calls when configured |
+| `unihub` | Nginx static frontend plus Node.js API |
 | `unihub-db` | MariaDB 11.8 LTS database (`mariadb:11.8`) |
 
 Inside the app container:
@@ -20,26 +20,20 @@ Nginx :80
 
 Node.js API
   api/server.ts -> api/src/app.ts -> api/src/request-handler.ts -> api/src/routes/*
-
-coturn (only with TURN_SECRET)
-  :3478 UDP and TCP             <- devices that need the relay for a call
-  :49160-49200 UDP              -> the relayed, encrypted sound of calls
 ```
 
 A call's set-up goes through the API like any request; its sound goes from
-device to device, or through the relay when the two cannot reach each other,
-never through nginx or the API ([Chat](CHAT.md#calls)).
+device to device, or through the API's call media sockets when the two
+cannot reach each other and always in a group call ([Chat](CHAT.md#calls)).
 
 The entrypoint waits up to 300 seconds for an authenticated MariaDB connection,
 continuing immediately when it succeeds. It then starts a small Node.js service
 supervisor as the container's main process. The supervisor starts the API and
 nginx, forwards shutdown signals, and exits with failure if either service stops.
-The existing Docker restart policy can then recover the whole app. With
-`TURN_SECRET` set, the entrypoint first starts the relay for calls (coturn) as
-the API user from a configuration it writes to `/tmp/unihub-turn`; if the relay
-stops, the entrypoint logs it and the rest of UniHub keeps running until the
-container is restarted ([Calls and the relay](INSTALLATION.md#calls-and-the-relay)). The default
-360-second health startup grace remains unchanged.
+The existing Docker restart policy can then recover the whole app. A `TURN_`
+variable of the removed relay for calls only earns a note in the log
+([Upgrading](UPGRADING.md#0360-group-calls)). The default 360-second health
+startup grace remains unchanged.
 
 Nginx uses long `/api/` proxy timeouts because mail sync and large backup uploads
 can take time. Backup validation and restore themselves run as durable
@@ -376,8 +370,8 @@ invalidations and defers them while the tab is hidden. See
 
 ### Call media sockets
 
-A call's sound through UniHub, when its two devices cannot connect directly,
-is one WebSocket per end, `GET /api/chat/calls/:id/media`
+A call's sound through UniHub, when its two devices cannot connect directly
+and in every group call, is one WebSocket per end, `GET /api/chat/calls/:id/media`
 ([Chat](CHAT.md#calls)); `GET /api/chat/calls/check` is the Server page's
 probe of the same handshake.
 
@@ -389,7 +383,7 @@ probe of the same handshake.
   media route, the joined-device guard. A refusal is an ordinary JSON answer on
   the socket, which then closes; a handshake to a route whose `response` is
   not `'upgrade'` answers 400. Only after its own checks (an end of the
-  answered call, capacity) does the handler answer `101`, with the
+  call, capacity) does the handler answer `101`, with the
   boundary's headers, the renewed session cookie included. The same route
   reached without the upgrade answers `426 CHAT_CALL_MEDIA_UPGRADE`, which is
   how a page tells that a reverse proxy dropped it.
@@ -399,14 +393,17 @@ probe of the same handshake.
   is buffered.
 - **Passing on.** `api/src/services/call-media.ts` keeps each call's sockets
   per chat device in this process and sends every message from one end to
-  the other end unchanged, never reading, storing or logging it. It drops
-  above 60 messages a second (bursts of 120) and while more than 8 KiB wait
-  for a receiver, and closes a socket that sent nothing for 60 seconds or
-  did not read for 15. At most 200 sockets (`503 CHAT_CALL_MEDIA_BUSY`).
+  every other end unchanged, never storing or logging it; it reads only a
+  group call's sender byte and drops a message that does not carry the
+  member's own number. It drops above 60 messages a second (bursts of 120)
+  and while more than 8 KiB for each other end wait for a receiver, and
+  closes a socket that sent nothing for 60 seconds or did not read for 15.
+  At most 200 sockets and 400 forwarded streams, a call of n ends counting
+  n × (n − 1) (`503 CHAT_CALL_MEDIA_BUSY`).
 - **Lifetime.** Every 25 seconds a ping and a check of the session and the
   call. `realtime.ts` closes a session's sockets with its streams (sign-out,
-  a revoked session, deactivation); the call's end closes them after its
-  transaction; shutdown closes all with 1001.
+  a revoked session, deactivation); a member's leave closes theirs and the
+  call's end all of them after the transaction; shutdown closes all with 1001.
 - **Proxy.** UniHub's Nginx passes `Upgrade` and `Connection` on `/api/`;
   the reverse proxy in front must pass them too
   ([Upgrading](UPGRADING.md#0351-calls-between-networks)).
@@ -730,14 +727,14 @@ As built:
   (plain text), who was mentioned in a message (for the notification),
   files' sizes and uploaders, and when; the full list is in
   [Chat](CHAT.md#what-the-server-sees).
-- **Calls** are WebRTC between the two devices, the sound encrypted by
-  DTLS-SRTP. The server stores a call's row and, while it is set up, the
-  signals the two ends exchange, deleted when it ends; the optional relay
-  (coturn in the same container) carries the encrypted sound when the two
-  devices cannot reach each other. Without a direct or relayed connection,
-  the page encrypts the sound itself (a per-call P-256 key agreement,
-  AES-128-GCM, WebCodecs Opus in a Worker) and sends it over the call's
-  media socket ([Call media sockets](#call-media-sockets)). In the Android app the page's WebRTC runs in the
+- **Calls** between two people are WebRTC between the two devices, the
+  sound encrypted by DTLS-SRTP. The server stores a call's row (and a group
+  call's people in `chat_call_members`) and, while it goes on, the signals
+  the ends exchange, deleted when it ends. Without a direct connection, and
+  always in a group chat's call of up to 8, the page encrypts the sound
+  itself (keys agreed over P-256, AES-128-GCM, WebCodecs Opus in a Worker)
+  and sends it over the call's media socket, which passes each device's
+  sound to every other one ([Call media sockets](#call-media-sockets)). In the Android app the page's WebRTC runs in the
   WebView, and Android's call handling (Core-Telecom) rings and holds the
   call ([Android](ANDROID.md#calls)).
 - **What it protects** is the same for every client: the Android app loads

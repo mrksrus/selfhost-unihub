@@ -8,6 +8,17 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## Unreleased (0.36.0)
 
+Group voice calls: a group chat has a call of up to 8 people, its sound
+always through UniHub and encrypted on the devices. In a chat of up to 8
+everyone is rung; in a bigger one the others are told and join from the
+chat. The relay for calls is removed: calls between networks go through
+UniHub's own web connection, so the reverse proxy must pass WebSockets. The
+first start runs database upgrade 35, which adds one empty table. Starting
+or joining a group call in the Android app needs its 0.36.0 version; the
+0.35 apps ring for them and answer them. [Upgrading](docs/UPGRADING.md#0360-group-calls)
+says what to remove, and [Chat](docs/CHAT.md#calls) what the server sees of a
+group call.
+
 ### Added
 
 - **Group calls.** A group chat has a voice call of up to 8 people at once.
@@ -123,7 +134,7 @@ the server sees of a call that goes through it.
   emulator and in desktop browsers.
 - Where the relay is used, two devices that both need it still do not reach
   each other through it with host networking
-  ([Calls and the relay](docs/INSTALLATION.md#calls-and-the-relay)); such a
+  ([Calls between networks](docs/INSTALLATION.md#calls-between-networks)); such a
   call goes through UniHub instead.
 
 ## 0.35.0
@@ -182,7 +193,7 @@ forwarded (see [Upgrading](docs/UPGRADING.md#0350-calls)).
 - **The relay for calls** (coturn) is part of the image, for calls between
   different networks such as a phone on mobile data and a computer at home.
   It starts when `TURN_SECRET` is set, and its ports must be published and
-  forwarded ([Calls and the relay](docs/INSTALLATION.md#calls-and-the-relay)).
+  forwarded ([Calls between networks](docs/INSTALLATION.md#calls-between-networks)).
   The Server page says whether it is configured.
 - **Reference pictures.** Forty-two new pictures with fixed synthetic data,
   Wide and Phone, dark and light: `chat-waiting-*`, `chat-waiting-code-*`,

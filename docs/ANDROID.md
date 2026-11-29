@@ -70,7 +70,8 @@ email) a `UniHubAndroid` object that takes JSON messages:
 The bridge level says which messages the app understands: apps up to 0.24
 send none and count as level 1 (everything above except `fileAction`,
 `appLock` and the `target` of `saveFileStart`), 0.25.0 is level 2, 0.29.0
-level 3 and 0.34.0 level 4. The page offers a feature only to apps whose level has it, so a
+level 3, 0.34.0 level 4, 0.35.0 level 5 (calls) and 0.36.0 level 6 (group
+calls placed from the app). The page offers a feature only to apps whose level has it, so a
 development build needs no version number of its own.
 
 Links to other sites, `mailto:` and `tel:` open in the matching phone app
@@ -500,6 +501,23 @@ only while UniHub's notifications are on here) and "Allow in background"
 (reliable rings while the phone sleeps), each with "Allow…" opening Android's
 question or setting.
 
+**Group calls.** A group chat's call is one Telecom call, named as the
+server's notification is ("<starter> in <chat>"); Telecom is not told of the
+people, the call screen's page shows them. It rings by the same `call`
+notification and Answer joins it, so an app of bridge level 5 rings for
+group calls and answers them. From bridge level 6 the app also places one:
+"Call" or "Join" in a group chat sends `place` with the chat's
+`conversationId` in place of `userId`, and the call screen's page starts or
+joins the chat's call. In an older app those buttons are greyed: "Update
+the UniHub app to start group calls." The "started a call" notification
+(`call_started`) is an ordinary one in the Chat channel, "Call started"
+while UniHub's lock hides it, and only opens the chat. A phone that cannot
+take a group call's ring (a mobile call, Telecom refusing) reports it
+failed, which changes nothing for the call: the person's other devices go
+on ringing, and they can join from the chat afterwards. When Telecom takes
+the call away for an answered mobile call, the phone leaves the group call,
+which goes on for the others.
+
 **Capability.** The app reports `calls: true` in its lock report only where
 it can take a call: Android 11 or later, a WebView with the web-message
 feature, and Android's call handling on the phone. Only then does the server
@@ -513,8 +531,9 @@ ring it by its notification connection.
   server yet; the notification says "Not connected yet" with "Open UniHub to
   talk", which opens the call screen, answers and brings the sound. If the
   caller gives up first, it ends here and is a missed call.
-- **No hold**, transfer or adding a person; nothing in the phone's own call
-  list (the history is in the chat); no Android Auto.
+- **No hold**, transfer or adding a person to a call between two people;
+  nothing in the phone's own call list (the history is in the chat); no
+  Android Auto.
 - **Android 10** has no calls in the app: the app rings like a browser while it
   is open.
 

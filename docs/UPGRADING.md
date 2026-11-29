@@ -7,18 +7,36 @@ version-specific upgrade guidance. Preserve existing data and keys when upgradin
 
 ## 0.36.0 Group calls
 
-- **The relay for calls was removed.** The image no longer contains coturn
-  and no longer exposes ports 3478 and 49160 to 49200. Calls that cannot
-  connect directly go through UniHub's web connection, so **the reverse
-  proxy must pass WebSockets** ([0.35.1](#0351-calls-between-networks)).
-  Remove `UNIHUB_TURN_*` from `.env`, the `TURN_*` lines and the three
-  relay port lines from your Compose file, and close or stop forwarding
-  ports 3478 and 49160 to 49200 on the router and firewall. While one of
-  `TURN_SECRET`, `TURN_SECRET_FILE`, `TURN_URLS` or `TURN_EXTERNAL_IP` is
-  still set, UniHub starts normally, the log says so once per start and
-  Server settings › Calls shows "Relay for calls: removed". A call that went
-  through the relay over UDP now goes over the web connection (TCP), which
-  can stall where a poor mobile link drops packets.
+**Make a database backup first**, as before every upgrade. One automatic
+database upgrade runs at the first start: **step 35** adds the empty table
+`chat_call_members` (the people of a group chat's call). It takes moments.
+Going back to 0.35.x means restoring that backup: 0.35.x does not know step
+35 and refuses to start ("Database upgrade history is unknown or out of
+order").
+
+- **The reverse proxy must pass WebSockets.** The relay for calls was
+  removed, so UniHub's own web connection is now the only way a call's
+  sound crosses networks, and a group call always goes that way. Server
+  settings › Calls says "Calls between networks: working" once the proxy
+  passes them; what each proxy needs is in
+  [0.35.1](#0351-calls-between-networks).
+- **Remove the relay's settings.** The image no longer contains coturn and
+  no longer exposes ports 3478 and 49160 to 49200. Remove `UNIHUB_TURN_*`
+  from `.env` and the `TURN_*` lines, `TURN_SECRET_FILE` included, and the
+  three relay port lines from your Compose file, then close or stop
+  forwarding ports 3478 and 49160 to 49200 on the router and firewall.
+  Delete the relay's secret file only together with `TURN_SECRET_FILE` or
+  after it: an instance backup does not run while a configured secret file
+  cannot be read. While one of `TURN_SECRET`, `TURN_SECRET_FILE`,
+  `TURN_URLS` or `TURN_EXTERNAL_IP` is still set, UniHub starts normally,
+  the log says so once per start and Server settings › Calls shows "Relay
+  for calls: removed".
+- **Calls that went through the relay** over UDP now go over the web
+  connection (TCP), which can stall where a poor mobile link drops packets.
+- **Android app.** Apps of 0.35.0 and later ring for group calls and answer
+  them; starting or joining one from the app needs the 0.36.0 app (offered
+  under Settings → General → App). An older app says "Update the UniHub app
+  to start group calls."
 
 ## 0.35.1 Calls between networks
 
@@ -29,9 +47,9 @@ to 0.35.0 needs no restore.
   cannot connect directly, each opens a WebSocket to UniHub
   (`/api/chat/calls/<id>/media`) and the call's sound goes through it,
   encrypted on the devices. A proxy that does not pass WebSockets leaves
-  such calls to connect directly or through a configured relay, or to end
-  with "The call could not go through UniHub: the reverse proxy in front of
-  it does not pass WebSockets."
+  such calls to connect directly (in 0.35.1 also through a configured
+  relay), or to end with "The call could not go through UniHub: the
+  reverse proxy in front of it does not pass WebSockets."
   - **Nginx Proxy Manager:** switch on "Websockets Support" on UniHub's
     proxy host. It is off by default.
   - **Nginx:** in the `location` that proxies to UniHub:
@@ -48,16 +66,15 @@ to 0.35.0 needs no restore.
 - **Check it.** Server settings › Calls says "Calls between networks:
   working" once the proxy passes WebSockets. Until then it says "blocked by
   the reverse proxy": "The reverse proxy in front of UniHub does not pass
-  WebSockets, so calls between networks connect only directly or through a
-  configured relay." The check runs in your own browser, through the same
-  proxy; load the page again after changing the proxy. "could not be
+  WebSockets, so calls between networks connect only directly." (In 0.35.1
+  it went on "or through a configured relay".) The check runs in your own
+  browser, through the same proxy; load the page again after changing the proxy. "could not be
   checked" says "This browser could not complete UniHub's check. Load the
   page again to check once more; if it stays so, check that Chat is on for
   you."
-- **The relay for calls stays optional.** An installation that set it up
-  keeps it, and a call that connects through it uses it; one without it
-  needs nothing for calls between networks
-  ([Calls and the relay](INSTALLATION.md#calls-and-the-relay)).
+- **The relay for calls stayed optional** in 0.35.1: an installation that
+  set it up kept it, and one without it needed nothing for calls between
+  networks. 0.36.0 removed it ([above](#0360-group-calls)).
 - **Android app.** Calls through UniHub need no new app: the app's call
   screen runs the server's page. The 0.35.1 app (offered under Settings →
   General → App) adds only the fix for calling someone at the moment they
@@ -96,8 +113,9 @@ chats ([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
   `TURN_SECRET` (or `TURN_SECRET_FILE`), and `TURN_EXTERNAL_IP` (Docker's
   network is behind NAT, also on a server with a public address);
   publish and forward 3478 UDP and TCP and 49160 to 49200 UDP to the
-  server. [Calls and the relay](INSTALLATION.md#calls-and-the-relay) has
-  the steps. Nothing runs and no port opens until the secret is set.
+  server (the 0.35.0 installation guide had the steps; 0.36.0 removed the
+  relay, [above](#0360-group-calls)). Nothing runs and no port opens until
+  the secret is set.
 - **Compose.** The relay's three `ports:` lines in `docker-compose.yml` are
   commented out; uncomment them when you switch the relay on. Copy the four
   `UNIHUB_TURN_*` lines from `.env.example` into `.env` to set it.
