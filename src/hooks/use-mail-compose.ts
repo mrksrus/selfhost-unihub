@@ -142,7 +142,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   // (by client id) with the attachment each became, kept by id and never
   // uploaded again. A save that ends after Discard or Send started still
   // records the draft it made in the record of its own message.
-  const draftRef = useRef<{ composition: number; id: string | null; uploaded: Map<string, string> }>(
+  const draftRef = useRef<{ composition: number; id: string | null; uploaded: Map<string, string>; created?: boolean }>(
     { composition: 0, id: null, uploaded: new Map() });
   // A message's saves run one at a time, each from the message as it is when
   // it starts, so two saves never race over the same draft or upload.
@@ -406,6 +406,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       setComposeClosePromptOpen(true);
       return;
     }
+    // Emptied again, a message leaves no draft behind of what it held before.
+    if (!options.force && draftRef.current.created && !hasMeaningfulContent()) { void discardCurrentCompose(); return; }
     const target = composeReturnTo;
     setIsComposeOpen(false);
     resetComposeState();
@@ -578,6 +580,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     if (!isComposeMeaningful(composeForm, composeAttachments.length, existingDraftAttachments.length, bodyFormat)) {
       return null;
     }
+    if (!owner.id) owner.created = true;
 
     const revision = revisionRef.current;
     const saving = {};

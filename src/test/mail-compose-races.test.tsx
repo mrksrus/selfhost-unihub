@@ -327,6 +327,18 @@ describe('attachments and saves of one draft (B-12)', () => {
     expect(api.delete).toHaveBeenCalledWith('/mail/drafts/draft-new');
     expect(hook.result.current.isComposeOpen).toBe(false);
   });
+
+  it('Cancel after emptying a new message deletes the draft its autosave made', async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: { draft: { ...draft, id: 'draft-new' }, uploaded: [] } });
+    const hook = mount();
+    act(() => hook.result.current.openCompose());
+    act(() => hook.result.current.updateComposeForm({ to: 'Bootstr' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/mail/drafts', expect.anything()), { timeout: 2500 });
+    act(() => hook.result.current.updateComposeForm({ to: '' }));
+    act(() => hook.result.current.closeComposeFlow());
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/mail/drafts/draft-new'));
+    await waitFor(() => expect(hook.result.current.isComposeOpen).toBe(false));
+  });
 });
 
 describe('a save queued behind a slow one', () => {
