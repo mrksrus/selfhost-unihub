@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useChatEngine } from '@/hooks/use-chat-engine';
 import { usePolicies } from '@/hooks/use-policies';
 import { policyLock } from '@/lib/policies-api';
-import { appNeedsUpdateForCalls, callSetup, type CallSetupCheck } from '@/lib/platform';
+import { appNeedsUpdateForCalls, type CallSetupCheck } from '@/lib/platform';
+import { useCallSetup } from '@/hooks/use-call-setup';
 import { useUserSettings } from '@/hooks/use-settings';
 import type { UserSettingValues } from '@/lib/settings-api';
 import { Button } from '@/components/ui/button';
@@ -55,15 +56,7 @@ export default function ChatSettings() {
   const detail = settings.chat_notification_detail;
   const state = snapshot?.readiness.state ?? 'starting';
   const retention = policies['chat.retention_days'].value;
-  const [setup, setSetup] = useState<CallSetupCheck[] | null>(null);
-  // Asked again when the page shows: Android's question or setting may have changed an answer.
-  useEffect(() => {
-    let stopped = false;
-    const ask = () => { if (document.visibilityState === 'visible') void callSetup().then(checks => { if (!stopped) setSetup(checks); }); };
-    ask();
-    document.addEventListener('visibilitychange', ask);
-    return () => { stopped = true; document.removeEventListener('visibilitychange', ask); };
-  }, []);
+  const setup = useCallSetup();
 
   return (
     <>

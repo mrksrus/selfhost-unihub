@@ -4,6 +4,8 @@ import { MessageCircle, MessageCircleOff, Plus, Users } from 'lucide-react';
 import { useChatEngine } from '@/hooks/use-chat-engine';
 import { useAppLock } from '@/hooks/use-app-lock';
 import { useModules } from '@/hooks/use-modules';
+import { useCallSetup } from '@/hooks/use-call-setup';
+import { usePolicy } from '@/hooks/use-policies';
 import { beforeChat, navigationPages } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
@@ -47,6 +49,9 @@ export default function ChatPage() {
   const directory = canAccess('/contacts');
   const newChat = directory && <Button asChild size="sm"><Link to="/contacts?book=company"><Plus aria-hidden="true" />New chat</Link></Button>;
   const [newGroup, setNewGroup] = useState(false);
+  // Android shows a call only as a banner until UniHub may use full-screen call screens; nothing else on the phone says so.
+  const fullScreen = useCallSetup()?.find(check => check.id === 'full_screen' && !check.ok);
+  const callsAllowed = !usePolicy('chat.calls').lock;
   // A chat that goes while it is open (the person left it or was removed from it): back to the list. Not while Chat starts again and lists nothing yet.
   const navigate = useNavigate();
   const opened = useRef<string | null>(null);
@@ -79,6 +84,12 @@ export default function ChatPage() {
                 <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
                   <p>Your earlier messages are not on this device yet.</p>
                   <Button variant="outline" size="sm" className="shrink-0" onClick={() => setLater(null)}>Enter passphrase</Button>
+                </div>
+              )}
+              {fullScreen && callsAllowed && (
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+                  <p>Calls show only as a banner on the lock screen.</p>
+                  <Button variant="outline" size="sm" className="shrink-0" onClick={fullScreen.fix}>Allow…</Button>
                 </div>
               )}
               {snapshot.restore && (
