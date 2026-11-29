@@ -5,6 +5,13 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.36.1 Fixes
+
+No database upgrade and nothing to do. The fixes are in the
+[changelog](../CHANGELOG.md#0361). The Android app window is now 0.36.1 back
+to 0.35.0; the 0.34.0 app leaves it
+([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.36.0 Group calls
 
 **Make a database backup first**, as before every upgrade. One automatic

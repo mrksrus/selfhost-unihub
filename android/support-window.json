@@ -22,10 +22,19 @@
   ],
   "releases": [
     {
+      "version": "0.36.1",
+      "apk": {
+        "versionCode": 36001,
+        "sha256": null,
+        "signing": "release"
+      },
+      "shell": "supported"
+    },
+    {
       "version": "0.36.0",
       "apk": {
         "versionCode": 36000,
-        "sha256": null,
+        "sha256": "275e7227d373e3f7de1955656ada75f5975a98aa8cb197d360b11b22bd1aff84",
         "signing": "release"
       },
       "shell": "supported",
@@ -49,16 +58,6 @@
       },
       "shell": "supported",
       "note": "From this app the bridge speaks level 5: calls go through Android's call handling (Core-Telecom), ring while the app is closed and run in a call screen of their own at /call; the lock report sends `capabilities.calls: true` on Android 11 or later. Servers ring a device for calls only when it reports that; older apps ring only while open, in the page."
-    },
-    {
-      "version": "0.34.0",
-      "apk": {
-        "versionCode": 34000,
-        "sha256": "deae3b8f4207d4ab5e4ac5a3cdf0b23d7a89eefab2171f3b4cfaa66541f24a61",
-        "signing": "release"
-      },
-      "shell": "supported",
-      "note": "From this app the bridge speaks level 4: `saveFileStart` takes a target, and a file the page decrypted (a chat's) goes to Android's Open with or Share sheet. The page offers the two only from level 4; older apps save chat files to Downloads."
     }
   ],
   "handshake": {
