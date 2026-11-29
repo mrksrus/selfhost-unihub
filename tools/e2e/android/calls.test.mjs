@@ -478,6 +478,10 @@ test('with the app\'s notifications off, the open app still rings', { timeout: 3
 
 test('a headset answers with nothing of the app on screen: the notification says to open UniHub, and sound flows once it is opened', { timeout: 400_000 }, async () => {
   fullScreenIntents(false);
+  // Chat says why a call shows only as a banner, and offers Android's setting.
+  const page = await mainPage();
+  await page.goto(new URL('/chat', page.url()).href);
+  await page.getByText('Calls show only as a banner on the lock screen.').waitFor({ timeout: 30_000 });
   shell('input', 'keyevent', 'KEYCODE_HOME');
   // Past the seconds in which Android still lets an app that was just on screen open one.
   await sleep(15_000);

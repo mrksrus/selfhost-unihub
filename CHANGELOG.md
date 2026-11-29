@@ -14,6 +14,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   between two zoom levels in a desktop browser.
 - Closing a new message after emptying it again (Cancel or Escape) no longer
   leaves the draft its autosave made, with the half-typed recipient, in Drafts.
+- In the Android app, Chat says when incoming calls can show only as a banner
+  on the lock screen (Android's full-screen call screens are off for UniHub),
+  with "Allow…" opening that setting.
 
 ## 0.36.0
 
