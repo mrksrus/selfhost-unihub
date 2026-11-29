@@ -39,6 +39,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - When Chat is switched off for someone during a call or a ring (by
   themselves or by an administrator's rule), they leave the call at once and
   are no longer rung; a call between two people ends.
+- Someone removed from a group chat while its call rings for them stops
+  ringing within seconds and gets no "Missed call" for a chat they can no
+  longer open.
 
 ## 0.36.0
 

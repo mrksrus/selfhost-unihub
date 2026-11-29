@@ -518,6 +518,10 @@ async function sweepCalls(startup = false) {
         AND ((cm.state = 'ringing' AND ${ring}) OR (cm.state = 'joined' AND cm.alive_at < ${silent})))
         OR NOT EXISTS (SELECT 1 FROM chat_call_members cm WHERE cm.call_id = k.id AND cm.state = 'joined'),
       (k.state = 'ringing' AND ${ring}) OR (k.state = 'active' AND k.alive_at < ${silent}))`;
+  // Someone rung whom the group chat no longer reaches stops ringing.
+  const [rung] = await db.execute<RowDataPacket[]>(`SELECT cm.call_id, cm.user_id, k.conversation_id FROM chat_call_members cm JOIN chat_calls k ON k.id = cm.call_id
+    WHERE cm.state = 'ringing' AND k.state <> 'ended'`);
+  for (const row of rung) if (!await can(String(row.user_id), chatOf(row), 'member')) await takeOut(String(row.user_id), String(row.call_id));
   const [due] = await db.execute<RowDataPacket[]>(`SELECT k.id FROM chat_calls k WHERE ${overdue}`);
   let swept = 0;
   for (const { id } of due) {
@@ -557,11 +561,12 @@ async function callNotice(userId: string, callId: string, executor: SqlExecutor,
   if (!row) return null;
   const group = row.kind === 'group';
   const unread = row.seq === null ? group : Number(row.seq) > Number(row.read_seq);
-  const current = kind === 'call_started'
-    ? group && row.state !== 'ended' && row.member !== 'joined' && row.notify !== 'none' && await can(userId, chatOf(row), 'member', executor)
-      && (await resolvePolicy(userId, 'chat.calls', executor)).allowed
+  // A group chat that no longer reaches the person neither rings nor tells them of its calls; a stop still goes out.
+  const reached = !group || (kind === 'call' && event !== 'ring') || await can(userId, chatOf(row), 'member', executor);
+  const current = reached && (kind === 'call_started'
+    ? group && row.state !== 'ended' && row.member !== 'joined' && row.notify !== 'none' && (await resolvePolicy(userId, 'chat.calls', executor)).allowed
     : kind === 'call_missed' ? (group ? row.member === 'missed' : MISSED.includes(row.outcome)) && unread
-      : (!group || row.member !== null) && (event === 'ring') === (group ? row.member === 'ringing' : row.state === 'ringing');
+      : (!group || row.member !== null) && (event === 'ring') === (group ? row.member === 'ringing' : row.state === 'ringing'));
   return current ? { caller: row.caller ? String(row.caller) : 'Deleted person', chat: group ? String(row.name) : null,
     ringsUntil: new Date(utcIso(row.created_at)).getTime() + RING_SECONDS * 1000 } : null;
 }
