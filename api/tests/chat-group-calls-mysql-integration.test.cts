@@ -217,6 +217,16 @@ test('chat group calls: ringing by size, joining, the limit, signals, leaving, r
   await call(blair, 'PUT', '/api/modules', { modules: { chat: { enabled: true } } });
   assert.equal((await call(alex, 'POST', route(chatOff, 'end'), {})).call.outcome, 'answered');
 
+  // ── P2, rung, is removed from the chat: no longer rung or told of a missed call, and the sweep stops the ring ──
+  const removal = (await call(alex, 'POST', '/api/chat/calls', { conversation_id: team })).call.id as string;
+  await pool.execute('DELETE FROM org_group_members WHERE group_id = ? AND user_id = ?', [groups.support, p2.id]);
+  assert.equal(await notice(p2.id, removal, 'call'), null);
+  await pool.execute('UPDATE chat_calls SET created_at = UTC_TIMESTAMP() - INTERVAL 50 SECOND WHERE id = ?', [removal]);
+  assert.equal(await sweepCalls(), 1);
+  assert.deepEqual([(await members(removal))[p2.id], (await members(removal))[p3.id]], ['left', 'missed']);
+  assert.equal((await noticed('call_missed', removal)).includes(p2.id), false);
+  await inSupport(p2.id);
+
   // ── The only person in a call deletes their account: the call ends at the next sweep ──
   const orphan = (await call(p1.client, 'POST', '/api/chat/calls', { conversation_id: team })).call.id as string;
   await pool.execute('DELETE FROM users WHERE id = ?', [p1.id]);
