@@ -148,6 +148,8 @@ test('chat group calls: ringing by size, joining, the limit, signals, leaving, r
   const entry = await lastEntry(blair);
   assert.deepEqual([entry.kind, entry.sender_user_id, entry.call.call_id, entry.call.outcome, entry.call.callee_user_id, entry.call.people], ['call', ids.manager, first, 'answered', null, 3]);
   assert.deepEqual([(await conversationOf(p3.client)).unread, (await conversationOf(p2.client)).unread, (await conversationOf(blair)).unread, (await conversationOf(alex)).call], [1, 0, 0, null]);
+  // The entry says missed as the count does: to P3, not to P2 who declined, Blair who joined or P4 who was never rung.
+  assert.deepEqual(await Promise.all([p3.client, p2.client, blair, p4.client].map(async client => (await lastEntry(client)).call.missed)), [true, false, false, false]);
   await call(p3.client, 'PUT', `/api/chat/conversations/${team}/marks`, { read_seq: entry.seq });
   assert.equal(await notice(p3.id, first, 'call_missed'), null, 'read in the chat');
 

@@ -3,7 +3,7 @@ import type { ChatPeer, ChatThreadCall } from '@/lib/chat/types';
 import { cn } from '@/lib/utils';
 import { CallButton } from '@/components/chat/CallButton';
 import type { CallChat } from '@/components/chat/call-state';
-import { callEntryLine, messageTime } from '@/components/chat/chat-state';
+import { callEntryLine, messageTime, missedCall } from '@/components/chat/chat-state';
 
 /**
  * A call's line in the chat, on the caller's side like a message: how it
@@ -14,7 +14,7 @@ import { callEntryLine, messageTime } from '@/components/chat/chat-state';
  */
 export function ChatCallEntry({ item, peer, chat, starter }: { item: ChatThreadCall; peer: ChatPeer; chat?: CallChat; starter?: string }) {
   const { call, from_me: mine } = item;
-  const missed = !mine && (call.outcome === 'missed' || call.outcome === 'cancelled' || call.outcome === 'busy');
+  const missed = missedCall(call, mine);
   const Icon = missed ? PhoneMissed : mine ? PhoneOutgoing : PhoneIncoming;
   return (
     <li id={`chat-message-${item.id}`} className={cn('flex py-1.5', mine ? 'justify-end' : 'justify-start')}>

@@ -611,7 +611,7 @@ async function fetchMessages(userId: string, token: string | null, conversationI
     JOIN chat_group_devices gd ON gd.group_id = g.id AND gd.chat_device_id = ?
     WHERE g.conversation_id = ? AND gd.joined_at IS NULL AND g.welcome IS NOT NULL ORDER BY g.created_at, g.id`, [own, conversationId]) : [[]];
   const messages = rows.slice(0, limit).map(toMessage);
-  const entries = await callEntries(messages.flatMap(item => item.kind === 'call' ? [item.id] : []));
+  const entries = await callEntries(userId, messages.flatMap(item => item.kind === 'call' ? [item.id] : []));
   for (const item of messages) if (entries.has(item.id)) item.call = entries.get(item.id);
   const senderIds = [...new Set(messages.flatMap(item => item.sender_user_id ? [item.sender_user_id] : []))];
   const [senders] = senderIds.length ? await db.execute<RowDataPacket[]>(`SELECT id, COALESCE(NULLIF(full_name, ''), email) AS name, is_active FROM users
@@ -625,14 +625,16 @@ async function fetchMessages(userId: string, token: string | null, conversationI
 }
 
 /** The calls of these 'call' entries, by message id. */
-async function callEntries(messageIds: readonly string[]): Promise<Map<string, ChatCallEntry>> {
+async function callEntries(userId: string, messageIds: readonly string[]): Promise<Map<string, ChatCallEntry>> {
   if (!messageIds.length) return new Map();
   const [rows] = await db.execute<RowDataPacket[]>(`SELECT k.id, k.message_id, k.outcome, k.caller_user_id, k.callee_user_id, k.created_at, k.answered_at, k.ended_at,
-      (SELECT COUNT(*) FROM chat_call_members cm WHERE cm.call_id = k.id AND cm.joined_at IS NOT NULL) AS people
-    FROM chat_calls k WHERE k.message_id IN (${messageIds.map(() => '?').join(', ')})`, [...messageIds]);
+      (SELECT COUNT(*) FROM chat_call_members cm WHERE cm.call_id = k.id AND cm.joined_at IS NOT NULL) AS people,
+      IF(k.callee_user_id IS NULL, EXISTS (SELECT 1 FROM chat_call_members cm WHERE cm.call_id = k.id AND cm.user_id = ? AND cm.state = 'missed'),
+        k.callee_user_id = ? AND k.outcome IN ('missed', 'cancelled', 'busy')) AS missed
+    FROM chat_calls k WHERE k.message_id IN (${messageIds.map(() => '?').join(', ')})`, [userId, userId, ...messageIds]);
   return new Map(rows.map(row => [String(row.message_id), {
     call_id: String(row.id), outcome: row.outcome, caller_user_id: row.caller_user_id ? String(row.caller_user_id) : null,
-    callee_user_id: row.callee_user_id ? String(row.callee_user_id) : null, people: Number(row.people) || (row.answered_at ? 2 : 1),
+    callee_user_id: row.callee_user_id ? String(row.callee_user_id) : null, people: Number(row.people) || (row.answered_at ? 2 : 1), missed: !!Number(row.missed),
     started_at: utcIso(row.created_at), answered_at: row.answered_at ? utcIso(row.answered_at) : null, ended_at: utcIso(row.ended_at),
   }]));
 }
