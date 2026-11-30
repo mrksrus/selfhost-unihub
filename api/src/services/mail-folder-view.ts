@@ -101,8 +101,8 @@ const accountUnreadQuery = (keepSnoozed: boolean) => `SELECT mail_account_id, CO
 // the person's view: per account and folder the total and unread, and per
 // account (folder null) its unread messages counted once however many folders
 // show them. Callers of the same person and setting share a pass that started
-// within the last 200 ms, so one start's requests share it while a refresh after
-// a write (sent 400 ms later) never gets counts read before that write.
+// within the last 200 ms: one start's requests share it, and a caller after a
+// write gets counts at most 200 ms older than that write.
 interface FolderCount { mail_account_id: string; folder: string | null; total_count: number; unread_count: number }
 const runningPasses = new Map<string, { at: number; pass: Promise<FolderCount[]> }>();
 function folderCountPass(userId: string, keepSnoozed: boolean): Promise<FolderCount[]> {
