@@ -122,7 +122,8 @@ test('a new browser gets nothing of Chat until it is approved by the code or let
     await second.goto(`${stack.url}/mail`);
     await shows(second.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Mail/ }));
     expect((await pageApi(second, 'GET', '/api/mail/accounts')).status, 'Mail on a browser that is not in Chat').toBe(200);
-    expect(await chatEntry(second)).toBe('Chat, not on this device yet');
+    // Outside Chat its engine starts after the page, so the mark comes a moment later.
+    await expect.poll(() => chatEntry(second), { timeout: 30_000 }).toBe('Chat, not on this device yet');
     await second.goto(`${stack.url}/chat`);
     await shows(second.getByRole('heading', { name: WAITING }));
 
