@@ -20,7 +20,10 @@ export function useMailListView(account: string | null, folder: string) {
   const debouncedSearch = useDebouncedValue(searchQuery.trim());
   const [page, setPage] = useState(1);
   const [showUnreadOnly, setShowUnreadOnly] = useState(false);
-  const threaded = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_threaded_view') }).data ?? false;
+  const threadedSetting = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_threaded_view') });
+  const threaded = threadedSetting.data ?? false;
+  // Which list to ask for waits for the setting; the start answer usually brings it.
+  const decided = !threadedSetting.isPending;
   // The cursors that led to the current conversation page, so Previous can go back.
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const cursor = cursors[cursors.length - 1];
@@ -39,8 +42,8 @@ export function useMailListView(account: string | null, folder: string) {
   }, [debouncedSearch, showUnreadOnly]);
 
   const filters = { account, folder, page: threaded ? cursors.length : page, search: debouncedSearch, unreadOnly: showUnreadOnly };
-  const messages = useMailList(filters, !threaded);
-  const conversations = useMailThreads(filters, cursor, threaded);
+  const messages = useMailList(filters, decided && !threaded);
+  const conversations = useMailThreads(filters, cursor, decided && threaded);
   const { data, isLoading } = threaded ? conversations : messages;
 
   const threads = useMemo<MailThreadSummary[] | undefined>(() => threaded ? conversations.data?.threads ?? [] : undefined, [threaded, conversations.data?.threads]);
@@ -49,7 +52,7 @@ export function useMailListView(account: string | null, folder: string) {
   const nextCursor = conversations.data?.pagination.next_cursor ?? null;
   return {
     searchQuery, setSearchQuery, page: threaded ? cursors.length : page, setPage, showUnreadOnly, setShowUnreadOnly,
-    emails, threads, isLoading, pagination,
+    emails, threads, isLoading: isLoading || !decided, pagination,
     totalMatching: pagination?.total ?? emails.length,
     totalPages: pagination?.totalPages ?? 1,
     /** Conversation pages: the next page exists, and the way back. */

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type MailAccountSelection =
   | { kind: 'none' }
@@ -15,7 +15,12 @@ export function parseMailAccountSelection(value: string | null): MailAccountSele
 // Strings only cross the existing query/storage interface. Data-changing
 // workflows use accountId, which virtual views cannot supply.
 export function useMailAccountSelection() {
-  const [selection, setSelection] = useState<MailAccountSelection>({ kind: 'none' });
+  // The remembered view (all accounts by default), so the list is asked for with the accounts;
+  // Legacy waits for them, since it has no Inbox.
+  const [selection, setSelection] = useState<MailAccountSelection>(() => {
+    const last = readLastAccount() ?? 'all';
+    return last === 'legacy' ? { kind: 'none' } : parseMailAccountSelection(last);
+  });
   const selectAccount = useCallback((value: string | null) => setSelection(parseMailAccountSelection(value)), []);
   const accountId = selection.kind === 'account' ? selection.id : null;
   const queryAccount = selection.kind === 'none' ? null : selection.kind === 'account' ? selection.id : selection.kind;
@@ -23,18 +28,31 @@ export function useMailAccountSelection() {
 }
 
 const LAST_ACCOUNT_KEY = 'mail_last_selected_account';
+function readLastAccount() {
+  try { return localStorage.getItem(LAST_ACCOUNT_KEY); } catch { return null; }
+}
 
 /**
- * Restores the last selected account view once accounts are known, then
- * remembers each later choice. Legacy has no Inbox, so restoring it also
+ * Checks the view chosen before the accounts were known once they are (`null`
+ * until then): an account that is gone becomes all accounts, and without any
+ * account nothing is selected. Restores the last view when none is selected,
+ * then remembers each later choice. Legacy has no Inbox, so restoring it also
  * selects All mail through `selectFolder` (a stable state setter).
  */
-export function useRememberedMailAccount(accounts: { id: string }[], selected: string | null,
+export function useRememberedMailAccount(known: { id: string }[] | null, selected: string | null,
   select: (value: string | null) => void, selectFolder: (folder: string) => void) {
+  const checked = useRef(false);
   useEffect(() => {
-    if (accounts.length > 0 && !selected) {
+    if (!known || checked.current) return;
+    checked.current = true;
+    if (!known.length) select(null);
+    else if (selected && selected !== 'all' && selected !== 'legacy' && !known.some(account => account.id === selected)) select('all');
+  }, [known, selected, select]);
+
+  useEffect(() => {
+    if (known?.length && !selected) {
       const lastAccountId = localStorage.getItem(LAST_ACCOUNT_KEY);
-      const lastAccount = accounts.find(a => a.id === lastAccountId);
+      const lastAccount = known.find(a => a.id === lastAccountId);
 
       if (lastAccountId === 'legacy') {
         select('legacy');
@@ -48,7 +66,7 @@ export function useRememberedMailAccount(accounts: { id: string }[], selected: s
         select('all');
       }
     }
-  }, [accounts, selected, select, selectFolder]);
+  }, [known, selected, select, selectFolder]);
 
   useEffect(() => {
     if (selected) {

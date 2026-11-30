@@ -183,6 +183,34 @@ describe('MailPage UI regressions', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
     expect(counts()).toBe(1);
   });
 
+  it('asks for the remembered view’s list with the accounts; a remembered account that is gone becomes all accounts, and its late list never shows', async () => {
+    localStorage.setItem('mail_last_selected_account', 'gone-account');
+    setupApi();
+    const answer = vi.mocked(api.get).getMockImplementation()!;
+    let accountsArrive!: () => void;
+    let goneListArrives!: () => void;
+    const accounts = new Promise<void>(resolve => { accountsArrive = resolve; });
+    const goneList = new Promise<void>(resolve => { goneListArrives = resolve; });
+    vi.mocked(api.get).mockImplementation(async (endpoint: string, options) => {
+      if (endpoint === '/mail/accounts') await accounts;
+      if (endpoint.includes('account_id=gone-account')) {
+        await goneList;
+        return { data: { emails: [{ ...inboxEmail, id: 'late', subject: 'Late subject' }], pagination: { total: 1, limit: 50, offset: 0, page: 1, totalPages: 1 } } };
+      }
+      return answer(endpoint, options);
+    });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/mail']}><MailPage /></MemoryRouter></QueryClientProvider>);
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('account_id=gone-account'), expect.anything()));
+    expect(screen.getAllByText('Loading mail…').length).toBeGreaterThan(0);
+    expect(screen.queryByText('No mail account yet')).not.toBeInTheDocument();
+    act(() => accountsArrive());
+    expect(await screen.findByText('Inbox subject')).toBeInTheDocument();
+    act(() => goneListArrives());
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(screen.queryByText('Late subject')).not.toBeInTheDocument();
+    expect(localStorage.getItem('mail_last_selected_account')).toBe('all');
+  });
+
   it('opens a linked unread message once, marks it read and finishes loading', async () => {
     renderMailPage([inboxEmail], '/mail?email=email-1');
     expect(await screen.findByText('Inbox body')).toBeInTheDocument();
