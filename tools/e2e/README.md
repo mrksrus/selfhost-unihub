@@ -132,12 +132,13 @@ repeated `/api/mail/sync/status` polls, which only a running sync causes.
 | Answers that had arrived when the page asked for its list | the number |
 | Requests in the first 10 s | the number +2 |
 | API bytes (`transferSize`) in the first 10 s | the number +25 % |
-| Blocked time (long tasks beyond 50 ms) until the first screen and in 10 s | the number +50 % |
+| Blocked time (long tasks beyond 50 ms) until the first screen and in 10 s | the number +50 %, at least +50 ms |
 | Time to the first screen | printed only |
 
 The report prints the table and every request with its time. The numbers
-are the medians of five CI runs (the answers: the highest of the five).
-A change that makes the start lighter lowers them.
+are the medians of five CI runs; the answers take the highest of the five,
+and a number is raised where one of the five went past its margin. A change
+that makes the start lighter lowers them.
 
 ## Android app tests
 

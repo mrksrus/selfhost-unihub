@@ -16,6 +16,8 @@ import { chatBrowser, chatWithHook, choosePassphrase, cookiesOf, leave, shows, s
 interface Limits { beforeFirstScreen: number; answersBeforeList: number; requests10s: number; bytes10s: number; blockedFirstScreenMs: number; blocked10sMs: number }
 const budget = JSON.parse(readFileSync(new URL('../../start-budget.json', import.meta.url), 'utf8')) as Record<string, Limits>;
 const WINDOW = 10_000;
+// A runner blocks for a few ms where a phone blocks for hundreds, so the margin is at least one long task's 50 ms.
+const blockedLimit = (ms: number) => Math.max(ms * 1.5, ms + 50);
 
 // Notes from the document's first moment, for the reload: long tasks, the moment the
 // page's list shows (the first frame in which an element with the marker text is visible) and
@@ -162,8 +164,8 @@ test('a warm start of each page stays within the start budget', { timeout: 900_0
       expect(result.answersBeforeList, `${name}: answers before the list is asked for`).toBeLessThanOrEqual(limit.answersBeforeList);
       expect(result.requests10s, `${name}: requests in the first 10 s`).toBeLessThanOrEqual(limit.requests10s + 2);
       expect(result.bytes10s, `${name}: API bytes in the first 10 s`).toBeLessThanOrEqual(limit.bytes10s * 1.25);
-      expect(result.blockedFirstScreenMs, `${name}: blocked until the first screen`).toBeLessThanOrEqual(limit.blockedFirstScreenMs * 1.5);
-      expect(result.blocked10sMs, `${name}: blocked in the first 10 s`).toBeLessThanOrEqual(limit.blocked10sMs * 1.5);
+      expect(result.blockedFirstScreenMs, `${name}: blocked until the first screen`).toBeLessThanOrEqual(blockedLimit(limit.blockedFirstScreenMs));
+      expect(result.blocked10sMs, `${name}: blocked in the first 10 s`).toBeLessThanOrEqual(blockedLimit(limit.blocked10sMs));
     }
     passed = true;
   } finally {
