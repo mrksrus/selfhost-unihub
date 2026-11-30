@@ -2,17 +2,20 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/useAuth';
 import { useModules } from '@/hooks/use-modules';
 import type { ChatEngine } from '@/lib/chat/types';
+import { useAfterStart } from '@/lib/start-phase';
 
 /**
  * The signed-in person's chat engine, shared by every caller on the page; null
  * while signed out, while Chat is off for the person (their switch or a
  * policy) and until the engine's code has loaded. Nothing of Chat is fetched
- * for a person without it.
+ * for a person without it. It starts after the page's start, except on the
+ * Chat and call pages (calls ring through their own requests).
  */
 export function useChatEngine(): ChatEngine | null {
   const { user } = useAuth();
   const { isEnabled } = useModules();
-  const id = user && isEnabled('chat') ? user.id : null;
+  const now = useAfterStart() || /^\/(chat|call)\b/.test(window.location.pathname);
+  const id = user && isEnabled('chat') && now ? user.id : null;
   const name = user ? user.full_name || user.email : '';
   const [held, setHeld] = useState<{ id: string; engine: ChatEngine } | null>(null);
 

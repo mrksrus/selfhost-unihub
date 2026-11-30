@@ -176,6 +176,10 @@ class Engine implements ChatEngine {
   private readonly previewLoads = new Map<string, Promise<Blob>>();
   /** The store holds a device the server enrolled; nothing is fetched before. */
   private enrolled = false;
+  private deviceId: string | null = null;
+  /** The server's list arrived in this page: the one kept in the store no longer stands in. */
+  private listed = false;
+  private starting: Promise<unknown> | null = null;
   /** This device has not joined Chat (keys/waiting). */
   private waiting = false;
   private requestedAt: string | null = null;
@@ -242,11 +246,17 @@ class Engine implements ChatEngine {
   private async lead() {
     this.leading = true;
     try {
-      this.device = await startDevice(this.store!, this.me.id);
+      const known = this.deviceId;
+      const starting = startDevice(this.store!, this.me.id);
+      // The start's pass waits for the device and reads with it, so no second pass follows.
+      this.starting = starting.catch(() => undefined);
+      this.device = await starting;
       if (this.stopped) return this.device.free();
-      // A device enrolled again holds no group any more, and its cursors say so; it may wait now.
-      await this.load();
-      this.channel?.postMessage('changed');
+      // start() read the store; a device enrolled anew holds no group any more and its cursors say so, and one may wait now.
+      if (this.device.id !== known || this.waiting !== !!await this.store!.get<boolean>('keys', 'waiting')) {
+        await this.load();
+        this.channel?.postMessage('changed');
+      }
       // The start's pass may already read with the device: another would repeat it. A device enrolled anew changes the store, and load() syncs again.
       await this.syncing;
       if (!this.readWithDevice) await this.sync();
@@ -274,9 +284,12 @@ class Engine implements ChatEngine {
   /** Reads everything the device keeps (at the start, and when another tab changed it). */
   private async load() {
     const store = this.store!;
-    const [messages, outbox, cursors, historyKey, account, restore, record, waiting] = await Promise.all([store.all<Stored>('messages'), store.all<Outgoing>('outbox'),
+    const [messages, outbox, cursors, historyKey, account, restore, record, waiting, kept] = await Promise.all([store.all<Stored>('messages'), store.all<Outgoing>('outbox'),
       store.all<Cursor>('cursors'), store.historyKey(), store.get<ChatAccount | null>('keys', 'account'), store.get<boolean>('keys', 'restore'),
-      store.get<ChatDeviceRecord>('keys', 'device'), store.get<boolean>('keys', 'waiting')]);
+      store.get<ChatDeviceRecord>('keys', 'device'), store.get<boolean>('keys', 'waiting'), store.get<ChatConversation[]>('keys', 'conversations')]);
+    // The chat list as the server last gave it, until it answers in this page.
+    if (!this.listed && kept) this.server = kept;
+    this.deviceId = record?.chat_device_id ?? null;
     const joining = this.loaded && (this.enrolled !== !!record?.chat_device_id || this.waiting !== !!waiting);
     this.enrolled = !!record?.chat_device_id;
     this.waiting = !!waiting;
@@ -466,6 +479,7 @@ class Engine implements ChatEngine {
       await this.setConversations(await chatApi.conversations());
       // Requests are read again on a sync for any chat (a start, a reconnect, the hint chat.device), not for one chat's hint.
       if (this.historyKey && this.membersDue.has(null)) await this.loadApprovals();
+      if (!this.device && this.leading) await this.starting;
       if (!this.device) return;
       this.readWithDevice = true;
       await this.dropGone();
@@ -488,9 +502,14 @@ class Engine implements ChatEngine {
   private async setConversations(conversations: ChatConversation[]) {
     const before = new Map(this.server.map(item => [item.id, JSON.stringify(item)]));
     this.server = conversations;
-    for (const item of conversations) if (before.get(item.id) !== JSON.stringify(item)) this.changed(item.id);
+    if (!this.listed) performance.mark?.('unihub:chat-ready');
+    this.listed = true;
+    const differs = conversations.filter(item => before.get(item.id) !== JSON.stringify(item));
+    differs.forEach(item => this.changed(item.id));
     // A snapshot keeps its identity while nothing changed.
     if (before.size !== conversations.length) this.changed(null);
+    // Kept for the next start's first screen; it goes with the store. A failed write costs only that.
+    if (differs.length || before.size !== conversations.length) void this.store!.write([], transaction => { transaction.objectStore('keys').put(conversations, 'conversations'); }).catch(() => undefined);
   }
 
   /** Drops what this device holds of chats no longer in the person's list: they left or were removed. */
