@@ -44,7 +44,7 @@ import type { DeviceClaim } from '../services/devices';
 import { withTransaction } from '../services/transactions';
 import { recordAudit, recordAuditAfter } from '../services/audit';
 import { defineRoutes } from '../http/route';
-import { openSession } from '../services/sign-in';
+import { currentUser, openSession } from '../services/sign-in';
 import { removeChatDeviceOfSession } from '../services/chat-devices';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
@@ -525,16 +525,8 @@ export = defineRoutes({
   'GET /api/auth/me': { auth: 'user', module: null, gates: 'exempt', handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
 
     try {
-      const [users] = await db.execute<UserRow[]>(
-        'SELECT id, email, full_name, avatar_url, role, timezone, two_factor_enabled FROM users WHERE id = ?',
-        [userId]
-      );
-
-      if (users.length === 0) {
-        return { error: 'User not found', status: 404 };
-      }
-
-      const user = { ...users[0], two_factor_enabled: !!Number(users[0].two_factor_enabled), ...await organisationOf(userId, users[0].role) };
+      const user = await currentUser(userId);
+      if (!user) return { error: 'User not found', status: 404 };
       const url = new URL(req.url, `http://${req.headers.host}`);
       const isBackgroundCheck = url.searchParams.get('background') === '1' || req.headers['x-background-sync'] === '1';
       if (isBackgroundCheck) {

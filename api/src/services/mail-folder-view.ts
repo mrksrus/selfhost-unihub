@@ -1,3 +1,6 @@
+import type { RowDataPacket } from 'mysql2/promise';
+import { db } from '../state';
+
 // Keep stored flags as the last confirmed provider state. Show an accepted
 // pending action immediately, including after a page reload or a long sync.
 const effectiveFlagSql = (action: 'read' | 'star', column: 'is_read' | 'is_starred') => `COALESCE((SELECT CAST(w.target_value AS UNSIGNED)
@@ -88,11 +91,43 @@ function membershipCountQuery(accountId: string | null | undefined, keepSnoozed:
     ${folderViewRows(accountId, keepSnoozed)}
   ) mail_view WHERE folder IS NOT NULL${onlyUnread ? ' AND view_is_read = 0' : ''} GROUP BY folder${byAccount ? ', mail_account_id' : ''}`;
 }
-const unreadMembershipQuery = (accountId: string | null | undefined, keepSnoozed: boolean) =>
-  membershipCountQuery(accountId, keepSnoozed, { onlyUnread: true, byAccount: true });
 // Unread messages per account that appear in at least one folder; a message
 // with several Gmail labels counts once. Takes folderViewParams(userId).
 const accountUnreadQuery = (keepSnoozed: boolean) => `SELECT mail_account_id, COUNT(DISTINCT id) AS unread_count FROM (
     ${folderViewRows(null, keepSnoozed)}
   ) mail_view WHERE folder IS NOT NULL AND view_is_read = 0 GROUP BY mail_account_id`;
-export { folderMembershipSql, folderViewParams, membershipCountQuery, unreadMembershipQuery, accountUnreadQuery, pendingMoveSql, pendingFlagSql, EFFECTIVE_READ_SQL, EFFECTIVE_STAR_SQL };
+
+// The three count routes (accounts, folders, unread counts) read one pass of
+// the person's view: per account and folder the total and unread, and per
+// account (folder null) its unread messages counted once however many folders
+// show them. Callers of the same person and setting share a pass while it
+// runs; a call after it settled starts a new one.
+interface FolderCount { mail_account_id: string; folder: string | null; total_count: number; unread_count: number }
+const runningPasses = new Map<string, Promise<FolderCount[]>>();
+function folderCountPass(userId: string, keepSnoozed: boolean): Promise<FolderCount[]> {
+  const key = `${userId}:${keepSnoozed}`;
+  let pass = runningPasses.get(key);
+  if (!pass) {
+    pass = db.execute<RowDataPacket[]>(`SELECT mail_account_id, folder, COUNT(*) AS total_count,
+        SUM(CASE WHEN view_is_read = 0 THEN 1 ELSE 0 END) AS unread_count,
+        COUNT(DISTINCT CASE WHEN view_is_read = 0 THEN id END) AS account_unread
+      FROM (${folderViewRows(null, keepSnoozed)}) mail_view WHERE folder IS NOT NULL
+      GROUP BY mail_account_id, folder WITH ROLLUP`, folderViewParams(userId))
+      // The rollup's last row (account null) is the grand total.
+      .then(([rows]) => rows.filter(row => row.mail_account_id !== null).map(row => ({ mail_account_id: String(row.mail_account_id), folder: row.folder,
+        total_count: Number(row.total_count) || 0, unread_count: Number(row.folder === null ? row.account_unread : row.unread_count) || 0 })))
+      .finally(() => runningPasses.delete(key));
+    runningPasses.set(key, pass);
+  }
+  return pass;
+}
+/** Per folder and account, for one account ('legacy' for legacy mail) or all of them. */
+async function folderCounts(userId: string, keepSnoozed: boolean, accountId?: string | null) {
+  return (await folderCountPass(userId, keepSnoozed)).filter(row => row.folder !== null && (!accountId || accountId === 'all' || row.mail_account_id === accountId));
+}
+/** Unread messages per account that appear in at least one folder, each once. */
+async function accountUnreadCounts(userId: string, keepSnoozed: boolean) {
+  return new Map((await folderCountPass(userId, keepSnoozed)).filter(row => row.folder === null).map(row => [row.mail_account_id, row.unread_count]));
+}
+
+export { folderCounts, accountUnreadCounts, folderMembershipSql, folderViewParams, membershipCountQuery, accountUnreadQuery, pendingMoveSql, pendingFlagSql, EFFECTIVE_READ_SQL, EFFECTIVE_STAR_SQL };

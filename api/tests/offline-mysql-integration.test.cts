@@ -7,11 +7,13 @@ const assert: typeof import('node:assert/strict') = require('node:assert/strict'
 // ensureSchema needs synthetic first-run bootstrap inputs before config is loaded.
 process.env.BOOTSTRAP_ADMIN_EMAIL = 'offline-fixture-admin@example.test';
 process.env.BOOTSTRAP_ADMIN_PASSWORD = 'synthetic-offline-fixture-admin-2026';
+process.env.JWT_SECRET ||= 'disposable-database-test-only-secret';
 
 const crypto = (require('node:crypto') as typeof import('node:crypto'));
 const mysql = require('mysql2/promise') as typeof import('mysql2/promise');
 const { createOfflineSnapshot } = require('../dist/src/services/offline') as typeof import('../src/services/offline');
 const { getDb, setDb } = require('../dist/src/state') as typeof import('../src/state');
+const { startTestApi } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const mailRoutes = require('../dist/src/routes/mail') as RouteTable<typeof import('../src/routes/mail')>;
 
 test('MySQL offline queries match application schema, include every contact and refresh deletions', { skip: !process.env.MYSQL_TEST_HOST }, async (t) => {
@@ -158,4 +160,28 @@ test('MySQL offline queries match application schema, include every contact and 
     account_id: accountId, to: '', cc: 'Copy <copy@example.test>', bcc: 'hidden@example.test', subject: 'Cc only', body: '<p>Hi</p>' });
   const draftDetail = await mailRoutes['GET /api/mail/emails/:id'](request('/api/mail/emails/' + (created.draft as FixtureValue).id) as FixtureValue, userId);
   assert.deepEqual([draftDetail.email!.cc_addresses, draftDetail.email!.bcc_addresses], [['Copy <copy@example.test>'], ['hidden@example.test']]);
+
+  // Through the request handler: the copy the page holds is answered 304 without a body; a change gives a new hash.
+  setDb(pool);
+  const password = 'offline-fixture-password-2026';
+  await connection.execute<ResultSetHeader>('UPDATE users SET password_hash = ?, email_verified = TRUE WHERE id = ?', [await (require('bcryptjs') as typeof import('bcryptjs')).hash(password, 4), userId]);
+  const page = (await startTestApi(t)).client();
+  assert.equal((await page.request('POST', '/api/auth/signin', { email: 'offline@example.test', password })).status, 200);
+  const first = await page.request('GET', '/api/offline/snapshot');
+  assert.equal(first.status, 200);
+  assert.match(String(first.headers.etag), /^"[A-Za-z0-9_-]{43}"$/);
+  assert.equal(first.body.__etag, undefined);
+  const unchanged = await page.request('GET', '/api/offline/snapshot', undefined, { 'if-none-match': String(first.headers.etag) });
+  assert.equal(unchanged.status, 304);
+  assert.equal(unchanged.bytes.length, 0);
+  assert.equal((await page.request('GET', '/api/offline/snapshot', undefined, { 'if-none-match': '"another-copy"' })).status, 200);
+  await connection.execute<ResultSetHeader>('DELETE FROM contacts WHERE id = ? AND user_id = ?', [contactIds[1], userId]);
+  const changed = await page.request('GET', '/api/offline/snapshot', undefined, { 'if-none-match': String(first.headers.etag) });
+  assert.equal(changed.status, 200);
+  assert.notEqual(changed.headers.etag, first.headers.etag);
+  // Forbidden copies are refused as before, whatever the page holds.
+  await connection.execute<ResultSetHeader>("INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES ('installation', '', 'policy.offline.copies', 'forbidden', 0)");
+  const refused = await page.request('GET', '/api/offline/snapshot', undefined, { 'if-none-match': String(changed.headers.etag) });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.headers.etag, undefined);
 });

@@ -1,11 +1,15 @@
+import type { RowDataPacket } from 'mysql2/promise';
 import type { RouteRequest, SqlExecutor } from '../types';
 import type { DeviceClaim } from './devices';
+import type { StartUser } from '../contracts/start';
 
 import { db } from '../state';
 import { generateToken, getClientIP, getSessionExpiry } from '../auth';
 import { bindDevice } from './devices';
 import { createSession } from './sessions';
 import { withTransaction } from './transactions';
+import { managesAnyGroup } from './groups';
+import { permissionsOf } from '../security/permissions';
 
 // The address (through the trusted-proxy rules) and the browser of a new sign-in.
 function sessionOrigin(req: RouteRequest) {
@@ -30,4 +34,11 @@ async function openSession(userId: string, device: DeviceClaim, req: RouteReques
   return token;
 }
 
-export { openSession, sessionOrigin };
+/** The signed-in person as GET /api/auth/me and GET /api/start answer it; null when the account is gone. */
+async function currentUser(userId: string): Promise<StartUser | null> {
+  const [[row]] = await db.execute<RowDataPacket[]>('SELECT id, email, full_name, avatar_url, role, timezone, two_factor_enabled FROM users WHERE id = ?', [userId]);
+  if (!row) return null;
+  return { ...row as StartUser, two_factor_enabled: !!Number(row.two_factor_enabled), permissions: permissionsOf(row.role), manages_groups: await managesAnyGroup(userId) };
+}
+
+export { openSession, sessionOrigin, currentUser };

@@ -2,7 +2,7 @@ import type { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { RouteRequest, ApiError, SqlExecutor } from '../types';
 import { folderConnections } from '../services/mail-folder-reconciliation';
 import { deleteMailFolder, folderServerCopies, SERVER_DELETE_VALUES } from '../services/mail-folder-delete';
-import { folderMembershipSql, folderViewParams, membershipCountQuery, unreadMembershipQuery } from '../services/mail-folder-view';
+import { folderCounts, folderMembershipSql } from '../services/mail-folder-view';
 import { keepsSnoozedInLists } from '../services/mail-snooze';
 import { filingAccountId, folderAcceptsAccount } from '../services/mail-filing';
 import crypto from 'crypto';
@@ -106,17 +106,11 @@ async function applySenderRuleMoves(userId: string, updates: Move[], originals: 
 
 async function getMailFolderRowsWithCounts(userId: string, accountId: string | null = null) {
   const folders: Folder[] = await loadMailFoldersForUser(userId);
-  const [countRows] = await db.execute<RowDataPacket[]>(
-    membershipCountQuery(accountId, await keepsSnoozedInLists(userId)),
-    folderViewParams(userId, accountId)
-  );
-  const countsByFolder = new Map((countRows || []).map(row => [
-    row.folder,
-    {
-      total_count: Number(row.total_count) || 0,
-      unread_count: Number(row.unread_count) || 0,
-    },
-  ]));
+  const countsByFolder = new Map<string, { total_count: number; unread_count: number }>();
+  for (const row of await folderCounts(userId, await keepsSnoozedInLists(userId), accountId)) {
+    const counts = countsByFolder.get(row.folder!) ?? { total_count: 0, unread_count: 0 };
+    countsByFolder.set(row.folder!, { total_count: counts.total_count + row.total_count, unread_count: counts.unread_count + row.unread_count });
+  }
   const links = await folderConnections(userId);
   const copies = await folderServerCopies(userId);
   const [legacyRows] = await db.execute<RowDataPacket[]>('SELECT folder, COUNT(*) AS count FROM emails WHERE user_id = ? AND is_legacy = TRUE GROUP BY folder', [userId]);
@@ -533,11 +527,10 @@ export = {
       const accountId = url.searchParams.get('account_id');
       const includeByAccount = url.searchParams.get('include_by_account') === 'true';
 
-      const folderQuery = unreadMembershipQuery(accountId, await keepsSnoozedInLists(userId));
-      const [folderRows] = await db.execute<RowDataPacket[]>(folderQuery, folderViewParams(userId, accountId));
+      const folderRows = (await folderCounts(userId, await keepsSnoozedInLists(userId), accountId)).filter(row => row.unread_count > 0);
       const unreadByFolder: Record<string, number> = {};
       for (const row of folderRows) {
-        unreadByFolder[row.folder] = (unreadByFolder[row.folder] || 0) + (Number(row.unread_count) || 0);
+        unreadByFolder[row.folder!] = (unreadByFolder[row.folder!] || 0) + row.unread_count;
       }
 
       const response: { unreadByFolder: Record<string, number>; unreadByFolderAccount?: Record<string, Record<string, number>> } = { unreadByFolder };
@@ -545,10 +538,8 @@ export = {
       if (includeByAccount) {
         const unreadByFolderAccount: Record<string, Record<string, number>> = {};
         for (const row of folderRows) {
-          if (!unreadByFolderAccount[row.folder]) {
-            unreadByFolderAccount[row.folder] = {};
-          }
-          unreadByFolderAccount[row.folder][row.mail_account_id] = Number(row.unread_count) || 0;
+          unreadByFolderAccount[row.folder!] ??= {};
+          unreadByFolderAccount[row.folder!][row.mail_account_id] = row.unread_count;
         }
         response.unreadByFolderAccount = unreadByFolderAccount;
       }

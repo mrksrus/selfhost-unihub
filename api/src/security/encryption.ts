@@ -48,8 +48,18 @@ function decrypt(encryptedText: string) {
   return decryptWith(ENCRYPTION_KEY_PREVIOUS, fields);
 }
 
+/**
+ * The key that seals what a page keeps of its last view on one device: per
+ * person and device, from ENCRYPTION_KEY, stored nowhere. A changed
+ * ENCRYPTION_KEY only makes the kept views unreadable, and they are dropped.
+ */
+function viewKey(userId: string, deviceId: string) {
+  return crypto.createHmac('sha256', deriveKey(ENCRYPTION_KEY)).update(`unihub-view-key\0${userId}\0${deviceId}`).digest('base64url');
+}
+
 export {
   deriveKey,
+  viewKey,
   encrypt,
   decrypt,
 };

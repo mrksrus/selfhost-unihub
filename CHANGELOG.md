@@ -6,6 +6,19 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## Unreleased (0.37.0)
+
+### Changed
+
+- The server answers what a page needs to start (the person, modules, rules,
+  settings and this device) in one request, `GET /api/start`; the separate
+  routes stay.
+- Mail's account list, folder list and unread counts share one count of the
+  mailbox when they are asked at the same time, and a mail list counts its
+  messages while it reads its first page.
+- The offline copy is answered "unchanged" without sending it again when the
+  page already holds the same copy.
+
 ## 0.36.1
 
 ### Fixed

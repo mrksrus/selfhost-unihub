@@ -6,7 +6,7 @@ import { mailAccountModeChange, sameProviderMailbox, addressConfirmed } from '..
 import { parseMailAccountInput } from '../services/mail-account-input';
 import * as mailSyncPolicy from '../services/mail-sync-policy';
 import { withMailAccountLock } from '../services/mail-account-lock';
-import { accountUnreadQuery, folderViewParams } from '../services/mail-folder-view';
+import { accountUnreadCounts } from '../services/mail-folder-view';
 import { keepsSnoozedInLists } from '../services/mail-snooze';
 import crypto from 'crypto';
 import { db } from '../state';
@@ -44,12 +44,7 @@ export = {
 
       // The badge is the sum of the account's folder counts, so mail that sits
       // in no folder (gone from the server, awaiting cleanup) is not counted.
-      const [unreadRows] = await db.execute<(RowDataPacket & AccountRow)[]>(accountUnreadQuery(await keepsSnoozedInLists(userId)), folderViewParams(userId));
-
-      const unreadByAccount: Record<string, number> = {};
-      for (const row of unreadRows) {
-        unreadByAccount[row.mail_account_id] = Number(row.unread_count) || 0;
-      }
+      const unreadByAccount = await accountUnreadCounts(userId, await keepsSnoozedInLists(userId));
 
       const [deleteRows] = await db.execute<(RowDataPacket & AccountRow)[]>(
         `SELECT mail_account_id,
@@ -78,7 +73,7 @@ export = {
       const accountsWithUnread = (await Promise.all(accounts.map(withPolicyFields))).map((account) => ({
         ...account,
         sync_fetch_limit: normalizeSyncFetchLimit(account.sync_fetch_limit, DEFAULT_MAIL_SYNC_FETCH_LIMIT) || DEFAULT_MAIL_SYNC_FETCH_LIMIT,
-        unread_count: unreadByAccount[account.id] || 0,
+        unread_count: unreadByAccount.get(account.id) || 0,
         server_delete_counts: deleteCountsByAccount[account.id] || { pending: 0, failed: 0, deleted: 0, missing: 0, skipped: 0 },
         server_delete_running: runningDeleteAccountIds.has(account.id),
       }));
