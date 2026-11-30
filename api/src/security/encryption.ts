@@ -54,7 +54,7 @@ function decrypt(encryptedText: string) {
  * ENCRYPTION_KEY only makes the kept views unreadable, and they are dropped.
  */
 function viewKey(userId: string, deviceId: string) {
-  return crypto.createHmac('sha256', deriveKey(ENCRYPTION_KEY)).update(`unihub-view-key\0${userId}\0${deviceId}`).digest('base64url');
+  return Buffer.from(crypto.hkdfSync('sha256', String(ENCRYPTION_KEY), Buffer.alloc(0), `unihub view key v1\0${userId}\0${deviceId}`, 32)).toString('base64url');
 }
 
 export {
