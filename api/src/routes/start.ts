@@ -1,0 +1,30 @@
+import type { ServerResponse } from 'node:http';
+import type { RouteRequest } from '../types';
+import type { StartResponse } from '../contracts/start';
+import { defineRoutes } from '../http/route';
+import { generateCsrfToken, getAuthTokenFromRequest, getCsrfCookie, setCsrfCookie } from '../auth';
+import { viewKey } from '../security/encryption';
+import { getOrderedUserModules, getUserPages } from '../services/module-settings';
+import { getEffectivePolicies, getSettings } from '../services/settings';
+import { twoFactorRequirement } from '../services/sign-in-policies';
+import { describeStartDevice } from '../services/devices';
+import { currentUser } from '../services/sign-in';
+
+// What a page needs before its first screen in one request (contracts/start.ts):
+// each part as its own route answers it, all for the session's person. Like
+// those routes it stays open under a required app lock or two-factor set-up,
+// since the page needs it to show the prompt.
+export = defineRoutes({
+  'GET /api/start': { auth: 'user', module: null, gates: 'exempt', handler: async (req: RouteRequest, userId: string, _body: unknown, res: ServerResponse) => {
+    const [user, modules, pages, effective, { refused, ...two_factor }, settings, device] = await Promise.all([
+      currentUser(userId), getOrderedUserModules(userId), getUserPages(userId), getEffectivePolicies(userId),
+      twoFactorRequirement(userId), getSettings('user', userId), describeStartDevice(userId, getAuthTokenFromRequest(req)),
+    ]);
+    if (!user) return { error: 'User not found', status: 404 };
+    // The browser's existing token, as GET /api/auth/me hands it: other open tabs hold it.
+    const csrfToken = getCsrfCookie(req) || generateCsrfToken();
+    setCsrfCookie(res, csrfToken);
+    return { user, csrfToken, modules, pages, policies: { ...effective, two_factor }, settings, device,
+      view_key: viewKey(userId, device.device.id) } satisfies StartResponse;
+  } },
+});
