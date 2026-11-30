@@ -43,7 +43,12 @@ export const test = base.extend<Options & Fixtures>({
         if (!url.pathname.startsWith('/api/') || url.pathname === '/api/events') return route.continue();
         let body: unknown = null;
         try { body = request.postDataJSON(); } catch { body = request.postData(); }
-        const reply = router.handle(url, request.method(), body);
+        let reply = router.handle(url, request.method(), body);
+        const patch = startPatches.get(page);
+        if (url.pathname === '/api/start' && patch !== undefined) {
+          const base = reply.body as Record<string, Record<string, unknown>>;
+          reply = patch ? { body: { ...base, ...patch, device: { ...base.device, ...patch.device } } } : { status: 401, body: { error: 'Not signed in' } };
+        }
         return route.fulfill({ status: reply.status ?? 200, contentType: 'application/json', body: JSON.stringify(reply.body) });
       }
       refused.push(`${request.method()} ${request.url()}`);
@@ -116,6 +121,13 @@ export async function expectBaseline(page: Page, name: string) {
   await expect(page).toHaveScreenshot(name);
 }
 
+const startPatches = new WeakMap<Page, Record<string, any> | null>();
+/** Changes this page's start answer (GET /api/start) as a test changes the routes it carries; `null`: signed out. Patches add up. */
+export function startWith(page: Page, patch: Record<string, any> | null) {
+  const before = startPatches.get(page);
+  startPatches.set(page, patch && { ...before, ...patch });
+}
+
 /** Answers the calendar list and the events with the calendars others share with the synthetic person (0.32); `offered`: one of them is offered to the person. */
 export async function sharedCalendars(page: Page, { offered = false } = {}) {
   const answer = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -131,6 +143,7 @@ export async function sharedCalendars(page: Page, { offered = false } = {}) {
 export async function withChat(page: Page, engine: Record<string, unknown> = {}) {
   await page.addInitScript(options => { (window as { uiRegressionChat?: unknown }).uiRegressionChat = options; }, engine);
   await page.route(url => url.pathname === '/api/modules', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MODULES_WITH_CHAT) }));
+  startWith(page, MODULES_WITH_CHAT);
 }
 
 /** Shows a call over the page (src/test/chat-calls-fixture-hook.ts); `call` are the fields that differ from a running call with Blair Example. Chat must be on (withChat). */

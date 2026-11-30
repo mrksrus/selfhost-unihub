@@ -704,6 +704,9 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
   const byId = (url: URL) => emails.find(entry => entry.id === decodeURIComponent(url.pathname.split('/')[4] ?? ''));
   return [
     ['GET', /^\/auth\/me$/, () => ok({ user: admin ? OWNER : { ...USER, permissions: [], manages_groups: false }, csrfToken: 'synthetic-csrf-token' })],
+    // The start answer: the same parts as their own routes below (api/src/contracts/start.ts).
+    ['GET', /^\/start$/, () => ok({ user: admin ? OWNER : { ...USER, permissions: [], manages_groups: false }, csrfToken: 'synthetic-csrf-token',
+      modules: MODULES, pages: PAGES, policies: POLICIES_EFFECTIVE, settings: SETTINGS, device: { ...CURRENT_DEVICE, keyed: true, reported: null }, view_key: 'A'.repeat(43) })],
     ['GET', /^\/modules$/, () => ok({ modules: MODULES, pages: PAGES })],
     ['GET', /^\/settings\/preferences$/, () => ok({ preferences: PREFERENCES })],
     ['GET', /^\/settings\/values$/, () => ok({ settings: SETTINGS })],
