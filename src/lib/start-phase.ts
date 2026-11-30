@@ -11,20 +11,24 @@ export const StartPhaseContext = createContext<StartPhase>(OPEN_PHASE);
 
 /**
  * Opens once the session's queries have gone quiet after a first answer, or
- * 4 s after the session began, whichever is first; then in an idle moment.
+ * 4 s after the session began, whichever is first; then, once the page has
+ * painted, in an idle moment.
  */
 export function watchStart(client: QueryClient): StartPhase & { stop: () => void } {
   let open = () => {};
   const phase = { done: false, ready: new Promise<void>(resolve => { open = resolve; }), stop: () => {} };
   let answered = false;
-  let idle: number | undefined;
+  let quieted = false;
   const quiet = () => {
-    if (idle !== undefined) return;
+    if (quieted) return;
+    quieted = true;
     phase.stop();
     performance.mark?.('unihub:first-screen');
     const go = () => { phase.done = true; open(); };
     // WebKit has no idle callback.
-    idle = window.requestIdleCallback ? window.requestIdleCallback(go, { timeout: 2_000 }) : window.setTimeout(go, 200);
+    const later = () => window.requestIdleCallback ? window.requestIdleCallback(go, { timeout: 2_000 }) : window.setTimeout(go, 200);
+    // Two frames first, so the page's answers are painted before the rest asks; a hidden page paints none.
+    if (document.hidden) later(); else window.requestAnimationFrame(() => window.requestAnimationFrame(later));
   };
   const timer = window.setTimeout(quiet, QUIET_LIMIT_MS);
   const unsubscribe = client.getQueryCache().subscribe(event => {
