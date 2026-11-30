@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { clearOfflineData, isOfflineMode, loadOfflineSession, setOfflineAccount, setOfflineMode } from '@/lib/offline';
+import { clearOfflineData, isOfflineMode, loadOfflineSession, offlineOwner, setOfflineAccount, setOfflineMode } from '@/lib/offline';
 import { api } from '@/lib/api';
 import { resetBackgroundNotificationState, revokeDevicePushSubscription } from '@/utils/service-worker';
 import { AuthContext, type User } from '@/contexts/auth-context';
@@ -10,11 +10,25 @@ import { deviceBinding, reportLockState } from '@/lib/devices-api';
 import { deviceLock } from '@/lib/platform';
 import { ApiError } from '@/lib/api-error';
 import type { InviteAcceptRequest } from '../../api/src/contracts/organisation';
+import type { StartResponse } from '../../api/src/contracts/start';
 
 const AUTH_CHANGE_KEY = 'unihub:auth-change';
 // A busy server (a saturated database) can take far longer than this; the
 // page then says so and keeps retrying instead of hanging on the loading screen.
 const SESSION_CHECK_TIMEOUT_MS = 20_000;
+
+type SessionAnswer = Partial<StartResponse> & { user?: User; csrfToken?: string };
+
+declare global { interface Window { __unihubStart?: Promise<Response | null> } }
+
+/** The start answer public/start-init.js asked for: once, and only when it settled the session (200 or 401). */
+function earlyStart(signal: AbortSignal): Promise<Response | null> {
+  const early = window.__unihubStart;
+  window.__unihubStart = undefined;
+  if (!early) return Promise.resolve(null);
+  return Promise.race([early.then(answer => answer?.status === 200 || answer?.status === 401 ? answer : null),
+    new Promise<null>(resolve => signal.addEventListener('abort', () => resolve(null), { once: true }))]);
+}
 
 function broadcastAuthChange() {
   try { localStorage.setItem(AUTH_CHANGE_KEY, `${Date.now()}:${Math.random()}`); } catch { /* Storage may be disabled. */ }
@@ -27,6 +41,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [serverUnavailable, setServerUnavailable] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [offlineSavedAt, setOfflineSavedAt] = useState<string | undefined>();
+  const [start, setStart] = useState<StartResponse | null>(null);
 
   const authVersion = useRef(0);
   const refreshController = useRef<AbortController | null>(null);
@@ -34,6 +49,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const clearLocalSession = useCallback(() => {
     setUser(null);
     setSession(null);
+    setStart(null);
     api.setCsrfToken(null);
     setOfflineAccount(null);
     setOfflineMode(false);
@@ -56,22 +72,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // or a network failure settles nothing, and must not look like a sign-out.
     let answered = false;
     try {
-      const response = await api.get<{ user: User; csrfToken?: string }>('/auth/me', { signal: controller.signal });
+      let response = await api.get<SessionAnswer>('/start', { signal: controller.signal, ready: earlyStart(controller.signal) });
+      // A server older than this page (rolled back) has no start answer.
+      if (response.status === 404) response = await api.get<SessionAnswer>('/auth/me', { signal: controller.signal });
       if (version !== authVersion.current) return;
       if (response.data?.user) {
         answered = true;
-        const saved = await loadOfflineSession();
-        if (version !== authVersion.current) return;
-        if (saved && saved.user.id !== response.data.user.id) await clearOfflineData();
+        const owner = offlineOwner();
+        if (owner && owner !== response.data.user.id) await clearOfflineData();
         // Another person's app lock records (the PIN, the timeline) go with
         // their session; this person's are keyed apart, so nothing waits for it.
         void clearAppLockData(response.data.user.id);
-        void wipeChatStores(response.data.user.id, [saved?.user.id]).catch(() => undefined);
+        void wipeChatStores(response.data.user.id, [owner ?? undefined]).catch(() => undefined);
         if (version !== authVersion.current) return;
         setOfflineAccount(response.data.user.id);
         api.setCsrfToken(response.data.csrfToken ?? null);
+        setStart(response.data.modules ? response.data as StartResponse : null);
         setUser(response.data.user);
         setSession({ authenticated: true });
+        performance.mark?.('unihub:start-answered');
       } else if (response.status === 401 || response.status === 403 || (!response.error && !response.data?.user)) {
         answered = true;
         try { await clearOfflineData(); } finally {
@@ -149,11 +168,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const acceptSession = async (nextUser: User, csrfToken: string | undefined, version: number) => {
-    const saved = await loadOfflineSession();
-    if (version !== authVersion.current) return;
-    if (saved && saved.user.id !== nextUser.id) await clearOfflineData();
+    const owner = offlineOwner();
+    if (owner && owner !== nextUser.id) await clearOfflineData();
     void clearAppLockData(nextUser.id);
-    void wipeChatStores(nextUser.id, [saved?.user.id]).catch(() => undefined);
+    void wipeChatStores(nextUser.id, [owner ?? undefined]).catch(() => undefined);
     if (version !== authVersion.current) return;
     // A sign-in with the password opens the app lock and may set up a new PIN.
     noteSignIn(nextUser.id);
@@ -305,7 +323,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, serverUnavailable, retrySession: refreshSession, isOffline, offlineSavedAt, setUser, signUp, acceptInvite, signIn, verifyTwoFactorLogin, signOut }}>
+    <AuthContext.Provider value={{ user, session, loading, serverUnavailable, retrySession: refreshSession, isOffline, offlineSavedAt, start, setUser, signUp, acceptInvite, signIn, verifyTwoFactorLogin, signOut }}>
       {children}
     </AuthContext.Provider>
   );

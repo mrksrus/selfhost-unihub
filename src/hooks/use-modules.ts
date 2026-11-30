@@ -14,6 +14,11 @@ type ModulesResponse = { modules: ModulePreference[]; pages?: PagePreference[] }
 function storePages(client: QueryClient, data: ModulesResponse) {
   client.setQueryData(PAGES_QUERY_KEY, data.pages ? knownPages(data.pages) : defaultPages(data.modules));
 }
+/** Both module queries from an answer that carries them (the start answer). */
+export function seedModules(client: QueryClient, data: ModulesResponse) {
+  client.setQueryData(['modules'], data.modules);
+  storePages(client, data);
+}
 export function useModules() {
   const { user } = useAuth();
   const client = useQueryClient();

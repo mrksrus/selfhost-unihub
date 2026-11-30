@@ -36,6 +36,7 @@ import { ContactExportDialog } from '@/components/contacts/ContactExportDialog';
 import { BookView } from '@/components/contacts/BookView';
 import { BOOK_WORDS } from '@/components/contacts/book-words';
 import { GroupDialog } from '@/components/organisation/GroupDialog';
+import { useAfterStart } from '@/lib/start-phase';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -69,10 +70,13 @@ const Contacts = () => {
 
   const contactsQuery = useQuery(contactsQueryOptions);
   // The panel counts for the two server-side views; their bodies read the same queries.
-  const duplicatesQuery = useQuery({ ...duplicatesQueryOptions('low'), enabled: !!contactsQuery.data });
-  const mergesQuery = useQuery({ ...mergesQueryOptions, enabled: !!contactsQuery.data });
+  // Not the first screen's: asked after the start.
+  const afterStart = useAfterStart();
+  const secondary = !!contactsQuery.data && afterStart;
+  const duplicatesQuery = useQuery({ ...duplicatesQueryOptions('low'), enabled: secondary });
+  const mergesQuery = useQuery({ ...mergesQueryOptions, enabled: secondary });
   // The first page's count; with older pages the panel shows the newest page's count (the bin view says there is more).
-  const binQuery = useInfiniteQuery({ ...binQueryOptions('contacts'), enabled: !!contactsQuery.data });
+  const binQuery = useInfiniteQuery({ ...binQueryOptions('contacts'), enabled: secondary });
   const { data: emailLinkBehavior } = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('email_link_behavior') });
   const allContacts = useMemo(() => contactsQuery.data ?? [], [contactsQuery.data]);
   const contacts = useMemo(() => filterContacts(allContacts, LIST_VIEWS.includes(view) ? view : 'all', debouncedSearch), [allContacts, view, debouncedSearch]);

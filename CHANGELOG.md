@@ -18,6 +18,17 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   messages while it reads its first page.
 - The offline copy is answered "unchanged" without sending it again when the
   page already holds the same copy.
+- A page asks for its start while UniHub's code still loads, and its own
+  lists right after: Mail no longer waits for the account list before asking
+  for the messages of the last account view.
+- What is not the open page waits until it has shown: the attention tray,
+  reminders, push registration, the device's "open" report, Contacts'
+  duplicates and bin, and Chat outside the Chat and call pages. A call still
+  rings at once.
+- The offline copy is refreshed once it is five minutes old, and "Saved" says
+  when the server last confirmed it.
+- Chat shows the chat list it kept from the last visit at once, reads its
+  stored messages once per start, and asks for its chats once.
 
 ## 0.36.1
 

@@ -77,10 +77,16 @@ export type EffectivePoliciesAnswer = EffectivePoliciesResponse;
 export async function fetchEffectivePolicies(signal?: AbortSignal): Promise<EffectivePoliciesAnswer> {
   const answer = unwrap(await api.get<EffectivePoliciesResponse>('/policies/effective', { signal }));
   if (!answer?.policies) throw new Error('The server did not answer with its rules.');
+  const resolved = resolvePolicies(answer);
+  // The server refuses new offline copies; the one this browser holds goes now.
+  if (resolved.policies['offline.copies'].allowed === false) await deleteOwnOfflineCopy().catch(() => false);
+  return resolved;
+}
+
+/** The rules as the query keeps them; also from the start answer, which then deletes a forbidden copy without waiting. */
+export function resolvePolicies(answer: EffectivePoliciesResponse): EffectivePoliciesAnswer {
   // A key the server does not know yet (an older server) keeps its default.
   const policies = { ...defaultPolicies(), ...answer.policies };
-  // The server refuses new offline copies; the one this browser holds goes now.
-  if (policies['offline.copies'].allowed === false) await deleteOwnOfflineCopy().catch(() => false);
   return { ...answer, policies };
 }
 
