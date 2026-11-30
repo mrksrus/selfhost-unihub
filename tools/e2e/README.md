@@ -136,7 +136,7 @@ repeated `/api/mail/sync/status` polls, which only a running sync causes.
 | Time to the first screen | printed only |
 
 The report prints the table and every request with its time. The numbers
-are the medians of five CI runs; the answers take the highest of the five,
+are the medians of five CI runs; the answers before the list take the number of requests sent before it,
 and a number is raised where one of the five went past its margin. A change
 that makes the start lighter lowers them.
 

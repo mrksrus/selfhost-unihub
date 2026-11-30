@@ -145,7 +145,7 @@ test('a warm start of each page stays within the start budget', { timeout: 900_0
     const pages = {
       mail: { path: '/mail', marker: subject, list: /\/api\/mail\/(emails|conversations)\b/ },
       calendar: { path: '/calendar', marker: event, list: /\/api\/calendar\/events\?(?!.*include_todos)/ },
-      todo: { path: '/todo', marker: task, list: /\/api\/calendar\/events\?.*todo/ },
+      todo: { path: '/todo', marker: task, list: /\/api\/calendar\/events\?.*respect_auto_todo/ },
       contacts: { path: '/contacts', marker: family, list: /\/api\/contacts\?/ },
       chat: { path: '/chat', marker: peer.name, list: /\/api\/chat\/conversations$/ },
     };
