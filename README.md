@@ -76,7 +76,7 @@ Planned, one theme per version ([Road to 1.0](docs/ROADMAP.md); nothing below is
 | --- | --- |
 | 1.0 | Stabilisation, a security review and a documented threat model; stable formats for the whole 1.x line. |
 
-Not planned before 1.0: iOS, calls to ordinary phone numbers or SMS, chat
+Not planned before 1.0: calls to ordinary phone numbers or SMS, chat
 between different UniHub servers, and the other ideas in the
 [parking lot](docs/ROADMAP.md#parking-lot).
 

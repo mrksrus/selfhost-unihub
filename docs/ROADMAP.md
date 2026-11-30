@@ -31,7 +31,7 @@ for one person or a family.
 - **A documented security baseline and threat model**, with no "ALPHA" label
   left on anything an organisation relies on.
 
-**Not in 1.0:** iOS, calls to ordinary phone numbers, video calls and screen
+**Not in 1.0:** calls to ordinary phone numbers, video calls and screen
 sharing, communication between
 UniHub servers, AI features and new Music features.
 
@@ -58,9 +58,8 @@ UniHub servers, AI features and new Music features.
   emulator) and CI. Checks only people can do, on real phones, a live server
   and with several people, follow in its test window; a failure there becomes
   a patch.
-- **Numbers are fixed per theme.** If a theme turns out too big, its second
-  half takes the reserve number 0.37.0 and nothing else moves. Otherwise
-  0.37.0 is skipped.
+- **One number per theme.** If a theme turns out too big, its second half
+  takes the next number and the later versions move up one.
 - **Every release follows the [release contract](RELEASE_CONTRACT.md):** CI
   gates, a container smoke test, and a backup restored into a fresh
   installation.
@@ -85,7 +84,10 @@ UniHub servers, AI features and new Music features.
 | 0.34.0 | Messaging II | Group chats of up to 100 people, chosen or following an organisation group; files, pictures and voice messages encrypted on the device; mentions and a notification choice per chat; search through the chats a device holds; an administrator's retention rule that deletes chat messages after 30 to 365 days, starting 24 hours after it gets shorter and with warnings; people who leave keep their name on their messages. The server sees who is in a chat, a group chat's name and who was mentioned, never the content. |
 | 0.35.0 | Calls I | Encrypted 1:1 voice calls between UniHub users in the browser, the installed web app and the Android app. On Android they ring like phone calls through Android's call handling, with the app's own call screen: with the app closed, over the lock screen, answered from a headset. A call can be answered while UniHub is locked. An optional relay (TURN) built into the image, removed in 0.36.0. A newly signed-in device joins no chat until the chat passphrase is entered on it or another of the person's devices approves it. Android Auto later ([parking lot](#parking-lot)). |
 | 0.36.0 | Calls II | Group voice calls from a group chat, up to 8 people. The relay for calls is removed: calls between networks go through UniHub's own connection. The move to TypeScript 7. |
-| 0.37.0 | Reserve | Only for the second half of a theme that grew too big. |
+| 0.37.0 | Loading | A pass over how the app starts and loads: the open page's data first, the last known lists shown at once from the device and refreshed behind, chat and other background parts after the first screen, fewer and smaller requests, and a start-time budget checked in CI. |
+| 0.38.0 | Features from the parking lot | Items the maintainer picks from the parking lot and the open requests. May become several versions; the later numbers then move up. |
+| 0.39.0 | Look and feel | UI fixes, visual polish and UX work across the app. |
+| next | iOS app | A thin app around the web app, built once the rest is in good shape, so that it rarely needs a new build. How it is distributed is decided then. |
 | 1.0.0-rc.N | Stabilisation | No features. The full release contract on every candidate; a security review; a size test; real phones; a week of real chat and call use; administrator and user guides and the threat model; frozen formats; then 14 days of daily use without a serious bug. |
 | 1.0.0 | Release | Tag, image, Android app, release notes and the upgrade guide. |
 
@@ -123,7 +125,6 @@ a time, under the same rules.
 
 These items are not planned. Each one can come after 1.0, or never.
 
-- iOS app
 - Single sign-on (OIDC, SAML) or LDAP
 - Invitations sent by email from the server
 - Passkeys for sign-in
