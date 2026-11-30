@@ -14,7 +14,7 @@ const app = { url: process.env.UNIHUB_E2E_URL ?? defaultUrl, identity: 'unihub-l
 // pickers and downloads still need a real device.
 const androidAppUserAgent =
   'Mozilla/5.0 (Linux; Android 16; Pixel 8a; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/156.0.0.0 Mobile Safari/537.36 UniHubAndroid/0.24.2 (24002)';
-const androidBrowserUserAgent =
+export const androidBrowserUserAgent =
   'Mozilla/5.0 (Linux; Android 16; Pixel 8a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36';
 
 export default {

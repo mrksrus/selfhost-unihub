@@ -114,6 +114,31 @@ Both modes set `TURN_URLS`, a variable of the removed relay for calls, as
 an upgraded installation may still have it: Server settings shows the line
 that says to remove it.
 
+## Start budget
+
+`tests/display/start-budget.e2e.ts` (phone target) measures a warm start of
+Mail, Calendar, ToDo, Contacts and Chat for a person of its own with a mail
+account, an event, a task, a contact and a chat. It drives a Playwright
+browser with the phone target's settings, since it needs request events and
+CDP. Each page is opened until the service worker controls it and its mail
+sync is idle, then reloaded with the CPU slowed 4× and watched for ten
+seconds. The first screen is the first frame in which the seeded item of the
+page's list is visible. The live stream (`/api/events`) is left out, and so are
+repeated `/api/mail/sync/status` polls, which only a running sync causes.
+
+| Measure | Limit from `start-budget.json` |
+| --- | --- |
+| `/api/` requests sent before the first screen | the number +1 |
+| Answers that had arrived when the page asked for its list | the number |
+| Requests in the first 10 s | the number +2 |
+| API bytes (`transferSize`) in the first 10 s | the number +25 % |
+| Blocked time (long tasks beyond 50 ms) until the first screen and in 10 s | the number +50 % |
+| Time to the first screen | printed only |
+
+The report prints the table and every request with its time. The numbers
+are the medians of five CI runs (the answers: the highest of the five).
+A change that makes the start lighter lowers them.
+
 ## Android app tests
 
 ```bash
