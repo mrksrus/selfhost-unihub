@@ -23,7 +23,7 @@ export function useMailListView(account: string | null, folder: string) {
   const threadedSetting = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_threaded_view') });
   const threaded = threadedSetting.data ?? false;
   // Which list to ask for waits for the setting; the start answer usually brings it.
-  const decided = !threadedSetting.isPending;
+  const decided = threadedSetting.isFetched;
   // The cursors that led to the current conversation page, so Previous can go back.
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const cursor = cursors[cursors.length - 1];
