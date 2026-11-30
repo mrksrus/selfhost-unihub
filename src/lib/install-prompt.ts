@@ -1,9 +1,7 @@
-import { useContext, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { androidApp, canInstallAndroidApp } from '@/lib/platform';
-import { AuthContext } from '@/contexts/auth-context';
-import { useAfterStart } from '@/lib/start-phase';
 
 // Install prompt preferences, stored per browser.
 export const NEXT_AT_KEY = 'unihub:pwa-install-next-at';
@@ -121,10 +119,7 @@ export function useServerVersion(enabled = true) {
 
 /** The Android app this server offers for download on this device, if any. */
 export function useAndroidDownload() {
-  const afterStart = useAfterStart();
-  const checking = useContext(AuthContext)?.loading;
-  // Not the open page's: neither while the session check runs nor before the start is over.
-  const offered = canInstallAndroidApp() && !checking && afterStart;
+  const offered = canInstallAndroidApp();
   const download = useServerVersion(offered).data?.android ?? null;
   return offered ? download : null;
 }
