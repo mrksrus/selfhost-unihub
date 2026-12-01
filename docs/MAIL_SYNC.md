@@ -1034,7 +1034,10 @@ Reading falls back to `ENCRYPTION_KEY_PREVIOUS` after a key change (see
 [Installation](INSTALLATION.md#changing-the-encryption-key)).
 
 The password is decrypted only when opening IMAP/SMTP connections or the
-CalDAV connections of the account's calendar.
+CalDAV connections of the account's calendar. A Microsoft 365 account keeps
+its refresh token there instead and signs in to IMAP and SMTP with an access
+token; its calendar never sends that token to a CalDAV server
+([Microsoft 365](MICROSOFT_365.md#what-is-stored)).
 
 ## Backup and Restore
 

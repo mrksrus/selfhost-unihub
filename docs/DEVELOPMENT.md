@@ -43,6 +43,12 @@ The Vite dev server listens on port `8080`. The frontend API base defaults to
 the complete API base, such as `http://localhost:4000/api`, and configure
 `ALLOWED_ORIGINS` for the frontend origin on the backend.
 
+`UNIHUB_MICROSOFT_ENDPOINTS` is for tests only: a JSON object (`login`,
+`graph`, `imapHost`, `imapPort`, `smtpHost`, `smtpPort`) that points the API's
+Microsoft 365 requests at a made-up Microsoft. The e2e stack sets it
+([e2e, Microsoft 365](../tools/e2e/README.md#microsoft-365)); never set it on an
+installation.
+
 Install backend dependencies separately:
 
 ```bash

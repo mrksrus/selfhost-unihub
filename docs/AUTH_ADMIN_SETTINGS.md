@@ -373,6 +373,8 @@ that follows any group or everyone, and manage a followed chat they are in
 | GET | `/api/admin/storage` | Aggregate server storage counts and byte usage |
 | GET | `/api/admin/settings/signup-mode` | Read signup mode, and `calls_relay_leftover`: whether a variable of the removed relay for calls (`TURN_SECRET`, `TURN_SECRET_FILE`, `TURN_URLS`, `TURN_EXTERNAL_IP`) is still set. Only then Server settings › Calls shows "Relay for calls: removed" with what to remove ([Upgrading](UPGRADING.md#0360-group-calls)). Above it, "Calls between networks: working", "blocked by the reverse proxy" or "could not be checked" ("checking…" meanwhile) is no admin route: the administrator's browser opens a WebSocket to `GET /api/chat/calls/check` through the reverse proxy; when it fails, a plain GET of the same address that UniHub answers `426 CHAT_CALL_MEDIA_UPGRADE` means the proxy dropped the upgrade, anything else "could not be checked" (also while Chat is off for that administrator). The line links to [what the reverse proxy needs](UPGRADING.md#0351-calls-between-networks) ([Chat](CHAT.md#calls)) |
 | PUT | `/api/admin/settings/signup-mode` | Set signup mode |
+| GET, PUT, DELETE | `/api/admin/microsoft` | The Microsoft 365 app registration without its secret; save or remove it with the admin's password (`server.settings`; [Microsoft 365](MICROSOFT_365.md#the-registration-on-the-server)) |
+| POST | `/api/admin/microsoft/test` | Ask Microsoft for an app token with the saved registration (`server.settings`) |
 | GET | `/api/admin/audit` | Activity log, newest first; `?before=<cursor>` for the next page |
 | GET | `/api/admin/instance-backup` | Instance backup: on or off (and what is missing), the read-only destination, the key's fingerprint, the schedule in force (`time_utc`, `keep`, `schedule_source`, `schedule_defaults`), next run, kept count and size, the latest runs and the restore command (`server.settings`) |
 | POST | `/api/admin/instance-backup/run` | "Back up now": `202` with the started run; `409 INSTANCE_BACKUP_OFF` or `INSTANCE_BACKUP_RUNNING`, `503 INSTANCE_BACKUP_NOT_READY` while the process does not run the background work yet (`server.settings`) |
@@ -414,7 +416,10 @@ every admin action on a user or on sign-up, starting an instance backup
 (`admin.instance_backup_settings_changed`), each changed policy
 (`admin.policy_changed` with the key and its old and new value) and the
 owner ending the wait of a shorter chat retention
-(`admin.chat_retention_applied`, with the number of chats), everything
+(`admin.chat_retention_applied`, with the number of chats), saving or
+removing the Microsoft 365 registration
+(`admin.microsoft_registration_changed`, never with the secret, and
+`admin.microsoft_registration_removed`), everything
 done on the administrator's path for a person (`admin.mail_account_added`,
 `_changed`, `_removed`, `_reset`; `admin.calendar_account_added`, `_changed`,
 `_removed`; `admin.backup_deleted`, `admin.bin_emptied`,
