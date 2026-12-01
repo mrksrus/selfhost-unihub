@@ -878,7 +878,7 @@ that request reads them.
 | `pages.music` | `allowed`, `forbidden` | the Music page alone; recordings keep working |
 | `notifications.detail` | `full`, `sender`, `none` | more detail than that in notifications: the floor of each mail account's `notify_detail` and of `chat_notification_detail`; `none` also floors reminders (a reminder has no sender, so `sender` leaves them full) |
 | `contacts.phone_sync` | `allowed`, `forbidden` | UniHub contacts in the Android app's phone contacts: the app's contacts sync is told Contacts is off (`403 MODULE_DISABLED` with the policy), so the phone removes them at its next sync; they stay in UniHub, and changes made on the phone since its last sync are lost |
-| `offline.copies` | `allowed`, `forbidden` | new offline copies (`GET /api/offline/snapshot`); each browser and app deletes its own copy when it next reads the rules online, and one that never comes online keeps it; the sealed [last view](OFFLINE.md#the-last-view-on-the-device) is not an offline copy and stays, since it cannot be read offline or after sign-out |
+| `offline.copies` | `allowed`, `forbidden` | new offline copies (`GET /api/offline/snapshot`); each browser and app deletes its own copy when it next reads the rules online, and one that never comes online keeps it; the sealed [last view](OFFLINE.md#the-last-view-on-the-device) is not an offline copy and stays, since it cannot be read offline or after sign-out (deleting a copy clears it once; the next start keeps it again) |
 
 A route names the policies of its action on its spec and the request boundary
 refuses before anything happens. A rule that depends on the body is checked

@@ -80,7 +80,8 @@ copy remotely. New snapshots include the module choices used to create them.
 Older snapshots retain their original offline behavior until refreshed. The
 [last view kept on the device](OFFLINE.md#the-last-view-on-the-device) follows
 the same switch and rules: turning a module off clears it with the offline
-data, and a module that is off, forbidden or locked is left out when it opens.
+data on that browser; other devices leave a module that is off, forbidden or
+locked out when they open it and drop it at their next write.
 
 ## Administrator policies
 
