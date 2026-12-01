@@ -78,14 +78,13 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
     return () => observer.disconnect();
   }, [toEnd]);
 
-  // Read means seen: only while the messages are drawn and the page is in front.
-  const loaded = items !== null;
+  // Read means seen: only while the messages are drawn and the page is in front; asked again as messages open, since one opened after the chat counts too.
   useEffect(() => {
-    const mark = () => { if (loaded && conversation.unread > 0 && document.visibilityState === 'visible') engine.markRead(conversation.id); };
+    const mark = () => { if (items !== null && conversation.unread > 0 && document.visibilityState === 'visible') engine.markRead(conversation.id); };
     mark();
     document.addEventListener('visibilitychange', mark);
     return () => document.removeEventListener('visibilitychange', mark);
-  }, [engine, conversation.id, conversation.unread, loaded]);
+  }, [engine, conversation.id, conversation.unread, items]);
 
   // A search result opens the chat at its message ("m" in the address): earlier messages are drawn as far back as it, and it is outlined for a moment.
   const location = useLocation();
