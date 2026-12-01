@@ -38,7 +38,11 @@ export function useMicrosoftSignIn(onResult: (result: MicrosoftSignInResult) => 
       if (kept && typeof kept.flow === 'string' && kept.user === user?.id) setState({ phase: 'waiting', flow: kept.flow, calendar: kept.calendar === true, resumed: true });
     } catch { /* nothing kept, or storage is refused */ }
     // The browser's Back from Microsoft can show this page as it was left.
-    const shown = (event: PageTransitionEvent) => { if (event.persisted) setState(now => (now.phase === 'starting' ? { phase: 'idle' } : now)); };
+    const shown = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      try { sessionStorage.removeItem(RESUME_KEY); } catch { /* storage is refused */ }
+      setState(now => (now.phase === 'starting' ? { phase: 'idle' } : now));
+    };
     window.addEventListener('pageshow', shown);
     return () => { attempt.current += 1; window.removeEventListener('pageshow', shown); };
   }, [user?.id]);

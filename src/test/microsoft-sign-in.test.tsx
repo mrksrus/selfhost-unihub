@@ -185,4 +185,12 @@ describe('signing in at Microsoft from the mail account dialog', () => {
     // As it goes over the wire: a field the server would refuse for this mailbox is not in it.
     for (const field of ['email_address', 'username', 'imap_host', 'smtp_host', 'encrypted_password', 'is_active']) expect(JSON.parse(JSON.stringify(body))).not.toHaveProperty(field);
   });
+
+  it('Back from Microsoft forgets the sign-in the tab left for', () => {
+    mount();
+    sessionStorage.setItem(KEPT, JSON.stringify({ flow: 'f1', calendar: false, user: 'alex' }));
+    fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }));
+    // A later visit would otherwise ask for a sign-in that ended long ago and show its refusal.
+    expect(sessionStorage.getItem(KEPT)).toBeNull();
+  });
 });
