@@ -138,8 +138,9 @@ test('a mailbox is connected by signing in at Microsoft, only for the person and
     assert.equal(page.location, null);
     assert.ok(page.html.includes(PEOPLE.member.name) && page.html.includes(PEOPLE.member.email), page.html);
     const go = await phone('POST', started.url);
-    assert.equal(go.status, 302);
-    assert.match((await phone('GET', ms.approve(go.location!, 'quinn@contoso.example.test'))).html, /connected/);
+    const to = /http-equiv="refresh" content="0;url=(https:[^"]+)"/.exec(go.html)?.[1]?.replaceAll('&#38;', '&');
+    assert.ok(go.status === 200 && to && go.html.includes(`href="${to.replaceAll('&', '&#38;')}"`), go.html);
+    assert.match((await phone('GET', ms.approve(to, 'quinn@contoso.example.test'))).html, /connected/);
     assert.equal((await status(started.flow)).state, 'connected');
     // The link was used.
     assert.match((await phone('GET', started.url)).html, /expired/);

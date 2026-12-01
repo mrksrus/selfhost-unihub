@@ -40,8 +40,8 @@ function live(find: (entry: Pending) => boolean) {
   return [...pending.values()].find(find) ?? null;
 }
 const escape = (text: string) => text.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
-function page(title: string, text: string, form = ''): RouteResponse {
-  return { __html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+function page(title: string, text: string, form = '', head = ''): RouteResponse {
+  return { __html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head}
 <title>UniHub</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.5">
 <h1 style="font-size:1.25rem">${escape(title)}</h1><p>${escape(text)}</p>${form}</body></html>` };
 }
@@ -104,7 +104,11 @@ async function goToMicrosoft(req: RouteRequest, userId: string | null, res: Serv
   const cookie = random();
   Object.assign(entry, { key: null, viaSession: !!userId, cookieHash: digest(cookie) });
   appendSetCookie(res, `${cookieName(entry.flow)}=${cookie}; HttpOnly; ${COOKIE_SECURE ? 'Secure; ' : ''}SameSite=Lax; Path=${COOKIE_PATH}; Max-Age=600`);
-  return { __redirect: oauth.authorizeUrl(registration, entry.state!, entry.verifier) };
+  const to = oauth.authorizeUrl(registration, entry.state!, entry.verifier);
+  if (!confirmed) return { __redirect: to };
+  // The page's form-action policy also holds the redirect after a form POST; a navigation from a page is not held.
+  return page('Going on to Microsoft', 'If Microsoft does not open, use the link below.', `<p><a href="${escape(to)}">Continue to Microsoft</a></p>`,
+    `<meta http-equiv="refresh" content="0;url=${escape(to)}">`);
 }
 
 const FAILURES: Partial<Record<MicrosoftFailure['kind'], MicrosoftSignInFailure>> = { consent: 'admin_consent_required', cancelled: 'cancelled' };
