@@ -6,6 +6,22 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## Unreleased (0.38.0)
+
+### Added
+
+- The server can sign people in at Microsoft for Microsoft 365 mailboxes,
+  once an administrator has stored the organisation's app registration
+  (client ID, client secret, directory and who may sign in). Administrators
+  are told 30 and 7 days before the client secret expires, and when Microsoft
+  refuses it; mailboxes then wait and resume once a new secret is entered.
+- A Microsoft 365 mailbox reads mail over IMAP and sends over SMTP with
+  Microsoft's sign-in instead of a password. When Microsoft ends that sign-in
+  (for example, an administrator reset the person's password), the mailbox
+  pauses, keeps its mail and the changes waiting to be sent, and the person is
+  asked to sign in again. A mailbox where Microsoft has IMAP or "Authenticated
+  SMTP" switched off says so instead.
+
 ## 0.36.1
 
 ### Fixed

@@ -13,6 +13,7 @@ import { guardImapConnection, runGuardedImap, imapSessionUsable, closeImapConnec
 type Connection = Awaited<ReturnType<typeof imapClient.connectImap>> & { idling?: boolean; socket?: { ref: () => void; unref: () => void } };
 interface ConnectionAccount extends MailAccountIdentity {
   id: string;
+  provider?: string | null;
   encrypted_password?: string | null;
   allow_self_signed?: StoredFlag;
   trusted_imap_fingerprint256?: string | null;
@@ -30,7 +31,8 @@ const stats = { connects: 0, reuses: 0 };
 // Any credential, host or TLS trust change must never reuse an old session.
 function fingerprint(account: ConnectionAccount) {
   return crypto.createHash('sha256').update(JSON.stringify([String(account.imap_host || '').trim().toLowerCase(),
-    String(account.imap_port || 993), account.username || account.email_address || null, account.encrypted_password || null,
+    // A Microsoft account's stored token rotates; its sign-in name stands for it.
+    String(account.imap_port || 993), account.username || account.email_address || null, account.provider === 'microsoft' ? null : account.encrypted_password || null,
     String(account.allow_self_signed ?? ''), account.trusted_imap_fingerprint256 || null])).digest('hex');
 }
 // No command may be in flight: every command of a guarded client runs through

@@ -88,6 +88,7 @@ interface AccountRow extends RowDataPacket, MailAccountIdentity {
   smtp_host: string;
   smtp_port: number | string;
   encrypted_password: string | null;
+  provider: string | null;
   is_active: StoredFlag;
   display_name: string | null;
   sync_policy_confirmed_at: string | Date | null;
@@ -155,15 +156,22 @@ async function loadAccountJson(userId: string, accountId: string) {
 
 // Each under the person's lock (person-lock.ts), from the first read through
 // the login test and an optional calendar setup to the commit.
-async function createMailAccount(userId: string, input: Input, actor: PolicyActor = {}) {
-  return withPersonLock(userId, () => createMailAccountNow(userId, input, actor));
+// `signIn`: the sign-in at Microsoft (microsoft-flow.ts) supplies the login
+// of a 'microsoft' account; a request body can never make or change one.
+interface MicrosoftSignIn { accessToken: string }
+const isMicrosoft = (provider: unknown) => String(provider ?? '').trim().toLowerCase() === 'microsoft';
+const MICROSOFT_ONLY = { error: 'This mailbox signs in with Microsoft. Use Sign in with Microsoft instead.', code: 'MICROSOFT_SIGN_IN_REQUIRED', status: 400 };
+
+async function createMailAccount(userId: string, input: Input, actor: PolicyActor = {}, signIn?: MicrosoftSignIn) {
+  return withPersonLock(userId, () => createMailAccountNow(userId, input, actor, signIn));
 }
 
-async function updateMailAccount(userId: string, id: string, body: Input, actor: PolicyActor = {}) {
-  return withPersonLock(userId, async () => updateMailAccountNow(userId, await storedAccountId('mail', userId, id), body, actor));
+async function updateMailAccount(userId: string, id: string, body: Input, actor: PolicyActor = {}, signIn?: MicrosoftSignIn) {
+  return withPersonLock(userId, async () => updateMailAccountNow(userId, await storedAccountId('mail', userId, id), body, actor, signIn));
 }
 
-async function createMailAccountNow(userId: string, input: Input, actor: PolicyActor) {
+async function createMailAccountNow(userId: string, input: Input, actor: PolicyActor, signIn?: MicrosoftSignIn) {
+  if (!signIn && isMicrosoft(input.provider)) return MICROSOFT_ONLY;
   // The policies for new accounts preselect the mode and the deletion
   // switch, and refuse a choice against them, before anything else.
   const body = await modePolicyInput(userId, input, actor);
@@ -205,6 +213,8 @@ async function createMailAccountNow(userId: string, input: Input, actor: PolicyA
   const encryptedPasswordForStorage = encrypt(encrypted_password);
   // Verify authentication using strict TLS unless the user explicitly accepted an IMAP certificate failure.
   const tempAccount = {
+    provider,
+    ...(signIn ? { access_token: signIn.accessToken } : {}),
     email_address,
     username,
     imap_host,
@@ -286,7 +296,8 @@ async function createMailAccountNow(userId: string, input: Input, actor: PolicyA
   const accounts = [await loadAccountJson(userId, accountId)];
 
   let calendarSync: Record<string, unknown> | null = null;
-  if (toBooleanFlag(try_calendar_sync)) {
+  // The calendar of a Microsoft mailbox is not CalDAV.
+  if (toBooleanFlag(try_calendar_sync) && !signIn) {
     try {
       // The account as just stored: no other change of the person's can
       // alter it before the calendar is committed (person-lock.ts).
@@ -339,7 +350,7 @@ async function createMailAccountNow(userId: string, input: Input, actor: PolicyA
   };
 }
 
-async function updateMailAccountNow(userId: string, id: string, body: Input, actor: PolicyActor) {
+async function updateMailAccountNow(userId: string, id: string, body: Input, actor: PolicyActor, signIn?: MicrosoftSignIn) {
   const { sync_fetch_limit, accept_host_trust } = body;
 
   // Verify account belongs to user
@@ -348,6 +359,8 @@ async function updateMailAccountNow(userId: string, id: string, body: Input, act
     [id, userId]
   );
   if (accounts.length === 0) return { error: 'Account not found', status: 404 };
+  if (!signIn && accounts[0].provider === 'microsoft' && (body.is_active === true
+    || ['email_address', 'username', 'imap_host', 'imap_port', 'smtp_host', 'smtp_port', 'encrypted_password'].some(field => body[field] !== undefined))) return MICROSOFT_ONLY;
   // An administrator's password stands for the address the person types to
   // switch an account to Sync: the account's address as read here, under
   // the person's lock, so no change of it runs in between.
@@ -424,6 +437,8 @@ async function updateMailAccountNow(userId: string, id: string, body: Input, act
     const existingTrustStillApplies = toBooleanFlag(existingAccount.allow_self_signed) && !imapServerChanged;
     const allowInsecureForTest = trustAccepted || existingTrustStillApplies;
     const testAccount = {
+      provider: signIn ? 'microsoft' : existingAccount.provider,
+      ...(signIn ? { access_token: signIn.accessToken } : {}),
       email_address: nextEmailAddress,
       username: nextUsername,
       imap_host: nextImapHost,
@@ -495,6 +510,7 @@ async function updateMailAccountNow(userId: string, id: string, body: Input, act
   if (smtp_port !== undefined) { updates.push('smtp_port = ?'); params.push(smtp_port); }
   if (encrypted_password !== undefined) { updates.push('encrypted_password = ?'); params.push(nextEncryptedPassword); }
   if (body.is_active === true) updates.push('is_active = TRUE', 'disconnected_at = NULL');
+  if (signIn) updates.push("provider = 'microsoft'");
   if (shouldUpdateTlsTrust) {
     updates.push('allow_self_signed = ?');
     params.push(nextAllowSelfSigned);

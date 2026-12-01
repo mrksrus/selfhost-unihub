@@ -14,6 +14,7 @@ const { connectImap, imapFlowOptions, MAX_LITERAL_BYTES } = require('../dist/src
 const { closeImapConnection } = require('../dist/src/services/mail-imap-guard') as typeof import('../src/services/mail-imap-guard');
 const pool = require('../dist/src/services/mail-engine/connection-pool') as typeof import('../src/services/mail-engine/connection-pool');
 const { isTlsTrustError } = require('../dist/src/services/mail-host-policy') as typeof import('../src/services/mail-host-policy');
+const { imapPeer } = require('./helpers/mail-peers.cts') as import('./helpers/mail-peers.cts').MailPeerHelpers;
 
 function session(socket: FixtureValue, commands: FixtureValue) {
   socket.write('* OK synthetic peer\r\n');
@@ -131,4 +132,15 @@ test('strict TLS refuses a self-signed certificate; only an explicit trust decis
   t.after(() => closeImapConnection(client));
   assert.equal(servername, 'imap.example.test', 'SNI carries the account hostname, not the pinned address');
   assert(commands.some(cmd => cmd.startsWith('LOGIN ')));
+});
+
+test('a Microsoft mailbox signs in on the wire with XOAUTH2 and its token; a refused token is an ordinary login failure', async t => {
+  const peer = await imapPeer({ token: 'at-wire' });
+  t.after(peer.close);
+  const token = (accessToken: string) => config(peer.port, { user: 'pat@contoso.example.test', password: undefined, accessToken });
+  const client = await connectImap(token('at-wire'));
+  t.after(() => closeImapConnection(client));
+  await client.mailboxOpen('INBOX', { readOnly: true });
+  assert.deepEqual(peer.errors, []);
+  await assert.rejects(connectImap(token('at-other')), (error: FixtureValue) => error.authenticationFailed === true);
 });

@@ -8,7 +8,7 @@ import type { ConnectionOptions } from 'node:tls';
 
 import { ImapFlow } from 'imapflow';
 
-interface MailConnectionConfig { imap: { host: string; port?: string | number; tls?: boolean; tlsOptions?: ConnectionOptions; user: string; password: string; socketTimeout?: number; idleRestartMs?: number; connTimeout?: number; authTimeout?: number; keepalive?: unknown } }
+interface MailConnectionConfig { imap: { host: string; port?: string | number; tls?: boolean; tlsOptions?: ConnectionOptions; user: string; password?: string; accessToken?: string; socketTimeout?: number; idleRestartMs?: number; connTimeout?: number; authTimeout?: number; keepalive?: unknown } }
 
 // Raw messages are capped at 50 MiB (mail-engine/transport.ts), the largest
 // message Gmail accepts. ImapFlow checks a literal's announced size before
@@ -53,7 +53,7 @@ function imapFlowOptions(config: MailConnectionConfig): ImapFlowOptions & { conn
     // for the account's hostname, exactly as the previous node-imap config did.
     ...(tls.servername ? { servername: tls.servername } : {}),
     tls,
-    auth: { user: imap.user, pass: imap.password },
+    auth: imap.accessToken ? { user: imap.user, accessToken: imap.accessToken } : { user: imap.user, pass: imap.password },
     connectionTimeout: positive(imap.connTimeout, 60000),
     greetingTimeout: positive(imap.authTimeout, 30000),
     socketTimeout: idleMs ? idleMs + 60 * 1000

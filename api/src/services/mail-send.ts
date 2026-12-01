@@ -4,13 +4,12 @@ import type { StoredFlag, StagedAttachment } from '../types';
 import crypto from 'crypto';
 import nodemailer from 'nodemailer';
 import { db } from '../state';
-import { decrypt } from '../security/encryption';
 import { resolveMailConnectionTarget } from '../security/outbound-network';
 import { isModuleEnabled } from './module-settings';
 import { normalizeComposerAttachments, stageAttachments, insertStagedAttachments, discardStagedAttachments } from './mail-attachments';
 import { finishReceipt, recordReceipt, withTransaction } from './mail-engine/repository';
 import { log } from '../log';
-import { accountTlsOptions, toBooleanFlag } from './mail-host-policy';
+import { accountTlsOptions, mailLogin, toBooleanFlag } from './mail-host-policy';
 import { normalizeRecipients } from './mail-recipients';
 import { adoptReplies, boundReferences, messageIds, normalizeMessageId, resolveThreadKey, storedReferences } from './mail-threading';
 
@@ -20,6 +19,7 @@ interface SmtpAccount {
   is_active: StoredFlag;
   disconnected_at: Date | null;
   encrypted_password: string | null;
+  provider: string | null;
   smtp_host: string;
   smtp_port: number | string;
   username: string | null;
@@ -128,8 +128,8 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
 
     const account = accounts[0];
     if (!toBooleanFlag(account.is_active) || account.disconnected_at) throw new Error('Mail account is inactive or disconnected');
-    const password = account.encrypted_password ? decrypt(account.encrypted_password) : null;
-    if (!password) throw new Error('No password configured');
+    const login = await mailLogin(account);
+    if (!login) throw new Error('No password configured');
 
     const smtpPort = Number(account.smtp_port) || 587;
     const target = await resolveMailConnectionTarget(account.smtp_host);
@@ -140,10 +140,8 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       port: smtpPort,
       secure: smtpPort === 465, // Implicit SSL/TLS for port 465
       requireTLS: smtpPort !== 465, // Require STARTTLS on explicit-TLS SMTP ports
-      auth: {
-        user: account.username || account.email_address,
-        pass: password,
-      },
+      auth: 'accessToken' in login ? { type: 'OAuth2', user: account.username || account.email_address, accessToken: login.accessToken }
+        : { user: account.username || account.email_address, pass: login.password },
       // Verify the account hostname after DNS pinning, or the confirmed certificate.
       tls: accountTlsOptions('smtp', account, target.hostname),
       connectionTimeout: 60000, // Connection timeout: 60 seconds
@@ -170,6 +168,10 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       disableFileAccess: true,
       disableUrlAccess: true,
     }).catch((error: unknown) => {
+      if (account.provider === 'microsoft' && (error as NodeJS.ErrnoException)?.code === 'EAUTH') {
+        throw Object.assign(new Error('Microsoft refused sending from this mailbox. "Authenticated SMTP" has to be switched on for it at Microsoft (Microsoft 365 admin center, Mail, Manage email apps).'),
+          { status: 400, code: 'SMTP_SIGN_IN_REFUSED' });
+      }
       if (phase.dataSent && !refusedByServer(error)) {
         // The kind only: SMTP errors can carry recipient addresses.
         log.warn('mail', 'the connection ended after DATA; the send outcome is unknown',

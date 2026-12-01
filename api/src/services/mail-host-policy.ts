@@ -16,6 +16,10 @@ import {
 interface MailHostSettings { imap_host?: unknown; imap_port?: unknown; smtp_host?: unknown; smtp_port?: unknown }
 interface TransportAccount extends MailAccountIdentity {
   id?: string;
+  user_id?: string;
+  provider?: string | null;
+  /** A token just received at a sign-in, for the login test before the account exists. */
+  access_token?: string;
   email_address: string;
   encrypted_password?: string | null;
   allow_self_signed?: StoredFlag;
@@ -232,15 +236,27 @@ function accountTlsOptions(protocol: 'imap' | 'smtp', account: TransportAccount,
   });
 }
 
+// A Microsoft account signs in with an access token from its stored refresh
+// token (microsoft-oauth.ts); a gone grant throws with authenticationFailed.
+async function mailLogin(account: TransportAccount): Promise<{ password: string } | { accessToken: string } | null> {
+  if (!account.encrypted_password) return null;
+  if (account.provider !== 'microsoft') {
+    const password = decrypt(account.encrypted_password);
+    return password ? { password } : null;
+  }
+  return { accessToken: account.access_token ?? await (require('./microsoft-oauth') as typeof import('./microsoft-oauth'))
+    .accessToken(account as Parameters<typeof import('./microsoft-oauth').accessToken>[0], 'mail') };
+}
+
 async function buildImapConnectionConfig(account: TransportAccount, { keepalive = true, record }: { keepalive?: boolean; record?: RecordFingerprint } = {}) {
-  const password = account.encrypted_password ? decrypt(account.encrypted_password) : null;
-  if (!password) return null;
+  const login = await mailLogin(account);
+  if (!login) return null;
   const imapPort = account.imap_port || 993;
   const target = await resolveMailConnectionTarget(account.imap_host);
   return {
     imap: {
       user: account.username || account.email_address,
-      password,
+      ...login,
       host: target.address,
       port: imapPort,
       tls: true,
@@ -285,7 +301,12 @@ async function testImapConnection(account: TransportAccount, { record }: { recor
     });
 
     let friendlyError = errorMsg;
-    if (tlsTrustError && !toBooleanFlag(account.allow_self_signed)) {
+    if ((error as { kind?: string }).kind) {
+      friendlyError = errorMsg;
+    } else if (account.provider === 'microsoft' && (error as MailConnectionError).authenticationFailed) {
+      // The token is Microsoft's own; a refusal means IMAP is off for the mailbox.
+      friendlyError = 'Microsoft refused IMAP for this mailbox. IMAP has to be switched on for it at Microsoft (Microsoft 365 admin center, Mail, Manage email apps).';
+    } else if (tlsTrustError && !toBooleanFlag(account.allow_self_signed)) {
       friendlyError = 'IMAP certificate could not be verified. Review and confirm mail server authenticity before continuing.';
     } else if ((error as MailConnectionError).authenticationFailed || errorMsg.includes('AUTHENTICATIONFAILED') || errorMsg.includes('Invalid credentials')) {
       friendlyError = 'Authentication failed. Check your username and password (use App Password for Gmail/Yahoo).';
@@ -320,6 +341,7 @@ export {
   buildMailHostTrustResult,
   validateMailHostPolicy,
   buildImapConnectionConfig,
+  mailLogin,
   accountTlsOptions,
   testImapConnection,
 };

@@ -240,6 +240,8 @@ async function runStartup(deps: BackgroundWorkDeps, state: { stopped: boolean },
     if (audit > 0) log.info('CLEANUP', 'Deleted audit entries older than a year', { deleted: audit });
     const receipts = await pruneCommandReceipts(deps.db);
     if (receipts > 0) log.info('CLEANUP', 'Deleted mail request receipts older than 30 days', { deleted: receipts });
+    // The Microsoft 365 secret's expiry, told to administrators 30 and 7 days before and on the day.
+    await (require('./microsoft-oauth') as typeof import('./microsoft-oauth')).checkSecretExpiry(deps.db);
   });
 
   // Finished mail engine jobs older than 7 days, in bounded batches.
