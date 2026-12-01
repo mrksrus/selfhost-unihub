@@ -17,6 +17,7 @@ import { isModuleEnabled } from './module-settings';
 import { isSectionRestoreActive } from './restore-locks';
 import { publishCalendarChanged } from './realtime';
 import * as caldav from './caldav';
+import * as graph from './calendar-graph';
 import { isValidTimeZone } from './calendar-ical';
 import {
   CALENDAR_PROVIDER_DEFAULT_CAPABILITIES,
@@ -38,6 +39,7 @@ interface MailRow extends MailAccountIdentity {
   id: string;
   user_id: string;
   email_address: string;
+  provider?: string | null;
   display_name?: string | null;
   encrypted_password?: string | null;
   is_active?: StoredFlag;
@@ -210,9 +212,9 @@ async function commitAccount(userId: string, existing: { snapshot: AccountSnapsh
 
 async function committedAccount(userId: string, { accountId, replaced, unlinked }: Awaited<ReturnType<typeof commitAccount>>) {
   if (replaced) publishCalendarChanged(userId, replaced, 'sync');
-  // The running work of an unlinked CalDAV one read the mail login; a subscription uses none.
+  // The running work of an unlinked CalDAV or Microsoft one read the mail login; a subscription uses none.
   for (const other of unlinked) {
-    if (other.provider === 'caldav') calendarSync.stopCalendarAccountWork(other.id, 'replaced');
+    if (other.provider !== 'ics') calendarSync.stopCalendarAccountWork(other.id, 'replaced');
     publishCalendarChanged(userId, other.id, 'status');
   }
   const [rows] = await db.execute<(RowDataPacket & AccountRow)[]>('SELECT * FROM calendar_accounts WHERE id = ?', [accountId]);
@@ -346,6 +348,35 @@ async function connectCalDavAccount({ userId, emailAddress, displayName, usernam
   return { account: serializeCalendarAccount(account), calendars, server: found.server, hint: found.hint || null };
 }
 
+// A Microsoft mailbox's calendars, read with its sign-in (calendar-graph.ts):
+// listed once before anything is written, so a refusal (an organisation that
+// did not approve calendars) changes nothing. No secret of its own.
+async function connectGraphAccount(userId: string, seen: MailRow, timeZone: unknown, admission: Admission) {
+  await assertCalendarAvailable(userId);
+  const login = (mail: MailRow) => ({ graph: { id: mail.id, user_id: userId, encrypted_password: mail.encrypted_password! } });
+  if (!Number(seen.connected)) throw fail(MAIL_DISCONNECTED_MESSAGE, 409, 'MAIL_ACCOUNT_DISCONNECTED');
+  const remote = await graph.listCalendars(login(seen), seen.email_address)
+    .catch((error: ApiError) => { throw fail(error.message, 409, error.code || 'MICROSOFT_CALENDAR_REFUSED'); });
+  // The listing may have stored a newer refresh token (microsoft-oauth.ts): the mail account is compared as it is now.
+  const mail = await loadMailAccount(userId, seen.id);
+  if (!Number(mail.connected)) throw fail(MAIL_DISCONNECTED_MESSAGE, 409, 'MAIL_ACCOUNT_DISCONNECTED');
+  const { ENDPOINTS } = require('./microsoft-oauth') as typeof import('./microsoft-oauth');
+  const account = await committedAccount(userId, await commitAccount(userId, null, { ...admission, mail: { ...admission.mail!, snapshot: accountSnapshot('mail', mail) } }, async cx => {
+    const accountId = crypto.randomUUID();
+    await cx.execute(
+      `INSERT INTO calendar_accounts
+        (id, user_id, provider, account_email, display_name, base_url, provider_config, capabilities, is_active, sync_status, mail_account_id, next_sync_at)
+       VALUES (?, ?, 'graph', ?, ?, ?, ?, ?, TRUE, 'pending', ?, NULL)`,
+      [accountId, userId, mail.email_address, (mail.display_name || mail.email_address).slice(0, 255), ENDPOINTS.graph,
+        JSON.stringify({ server: { url: ENDPOINTS.graph, source: 'microsoft', label: 'Microsoft 365' }, timeZone: cleanTimeZone(timeZone), mailLinked: true }),
+        JSON.stringify(CALENDAR_PROVIDER_DEFAULT_CAPABILITIES.graph), mail.id]);
+    return accountId;
+  }));
+  await calendarSync.reconcileCalendarList(account, remote, login(mail));
+  startFirstSync(account);
+  return account;
+}
+
 async function removeCalendarAccount(userId: string, accountId: string, options: Parameters<typeof calendarSync.deleteCalendarAccount>[2] = {}) {
   await calendarSync.deleteCalendarAccount(userId, accountId, options);
 }
@@ -369,7 +400,7 @@ async function loadMailAccount(userId: string, mailAccountId: string) {
 // account removes it): the rows are locked, so a link meanwhile waits.
 async function restoredMailCalendar(userId: string, mail: Pick<MailRow, 'email_address'>, executor: SqlExecutor = db, { lock = false } = {}) {
   const [unlinked] = await executor.execute<(RowDataPacket & AccountRow)[]>(
-    `SELECT * FROM calendar_accounts WHERE user_id = ? AND provider IN ('caldav', 'ics') AND mail_account_id IS NULL AND LOWER(account_email) = LOWER(?)
+    `SELECT * FROM calendar_accounts WHERE user_id = ? AND provider IN ('caldav', 'graph', 'ics') AND mail_account_id IS NULL AND LOWER(account_email) = LOWER(?)
      ORDER BY created_at ASC${lock ? ' FOR UPDATE' : ''}`,
     [userId, mail.email_address]
   );
@@ -421,7 +452,7 @@ async function linkExpectedCalendar(userId: string, mail: MailAddress, expected:
     } else {
       const [[candidate]] = await connection.execute<(RowDataPacket & AccountRow)[]>(
         'SELECT * FROM calendar_accounts WHERE id = ? AND user_id = ? FOR UPDATE', [expectedId, userId]);
-      if (!candidate || candidate.mail_account_id || !['caldav', 'ics'].includes(candidate.provider)
+      if (!candidate || candidate.mail_account_id || !['caldav', 'graph', 'ics'].includes(candidate.provider)
         || String(candidate.account_email || '').toLowerCase() !== String(mail.email_address || '').toLowerCase() || !wasMailCalendar(candidate)) return null;
       // Still the account as the caller saw it: a login or password saved meanwhile is not overwritten.
       assertUnchanged(candidate, expected);
@@ -553,9 +584,12 @@ async function setMailCalendarNow(userId: string, mailAccountId: string, { enabl
   // Mail module; turning the calendar off deletes calendar data.
   await assertCalendarAvailable(userId);
   const { assertAllowed } = require('./settings') as typeof import('./settings');
+  // A Microsoft mailbox's calendar is Microsoft's (its address is not chosen); another calendar it had is replaced.
+  const microsoft = mail.provider === 'microsoft';
   const change = (account: AccountRow | null) => {
     const url = account?.provider === 'ics' ? null : currentManualUrl(account);
-    const addressChanged = requestedUrl !== undefined && (account?.provider === 'ics' ? !!requestedUrl : requestedUrl !== url);
+    const addressChanged = microsoft ? !!account && account.provider !== 'graph'
+      : account?.provider === 'graph' || (requestedUrl !== undefined && (account?.provider === 'ics' ? !!requestedUrl : requestedUrl !== url));
     // Off removes the account; a new link adds one; a new address replaces the old one.
     const policies = !enabled ? (account ? ['accounts.remove' as const] : [])
       : account && !addressChanged ? [] : account ? ['accounts.add' as const, 'accounts.remove' as const] : ['accounts.add' as const];
@@ -573,7 +607,7 @@ async function setMailCalendarNow(userId: string, mailAccountId: string, { enabl
   }
 
   if (seen && !addressChanged) {
-    const resumes = seen.provider === 'caldav' && !seen.is_active;
+    const resumes = seen.provider !== 'ics' && !seen.is_active;
     if (resumes && !Number(mail.connected)) throw fail(MAIL_DISCONNECTED_MESSAGE, 409, 'MAIL_ACCOUNT_DISCONNECTED');
     // The account seen above, linked if it was a restored one, and resumed,
     // in one transaction; another request linked or removed one meanwhile
@@ -586,6 +620,11 @@ async function setMailCalendarNow(userId: string, mailAccountId: string, { enabl
     return describeLink(userId, mail, (await db.execute<(RowDataPacket & AccountRow)[]>('SELECT * FROM calendar_accounts WHERE id = ?', [existing.id]))[0][0]);
   }
 
+  if (microsoft) {
+    const account = await connectGraphAccount(userId, mail, timeZone, { actor, policies,
+      mail: { id: mail.id, linked: seen?.mail_account_id === mail.id ? [seen.id] : [], snapshot: accountSnapshot('mail', mail) }, replaces: seen ? accountSnapshot('calendar', seen) : null });
+    return describeLink(userId, mail, account);
+  }
   const password = mail.encrypted_password ? decrypt(mail.encrypted_password) : null;
   const manualUrl = requestedUrl !== undefined ? requestedUrl : seenUrl;
   const subscription = manualUrl && looksLikeIcsFeed(manualUrl, caldav.matchCalendarProvider({ emailAddress: mail.email_address, imapHost: mail.imap_host }));

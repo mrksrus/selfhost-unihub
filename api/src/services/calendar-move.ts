@@ -13,8 +13,8 @@ import { publishCalendarChanged } from './realtime';
 import { identityOf, rekey } from './task-order';
 import { getCalendarEventWithSubtasks } from './calendar';
 import { movePending, withEventLock, tryEventLock, fenceTaskLocks, calendarAdmission } from './calendar-move-state';
-import * as caldav from './caldav';
 import * as ical from './calendar-ical';
+import * as calendarSource from './calendar-source';
 import * as calendarSync from './calendar-sync';
 import { UID_EXACT } from './calendar-overlays';
 
@@ -260,13 +260,12 @@ async function createCopy(move: MoveRow): Promise<NewCopy | null | typeof ENDED>
       // The login was a wait: the gates are read again before the server is contacted.
       const refusal = await moveAdmission(move);
       if (refusal) throw refusal;
-      const url = calendarSync.objectUrl(ctx.account, { href: move.target_href! });
-      const copy = (etag: string | null, ics: string) => ({ copy: { account: ctx.account, calendar: ctx.calendar, timeZone: ctx.timeZone, object: { href: move.target_href!, etag, ics } } });
+      const copy = (object: NewCopy['object']) => ({ copy: { account: ctx.account, calendar: ctx.calendar, timeZone: ctx.timeZone, object } });
       const look = async (otherwise: Attempt): Promise<Attempt> => {
         const blocked = await moveAdmission(move);
         if (blocked) return { wait: blocked };
-        const found = await caldav.getCalendarObject({ url, ...ctx.login });
-        if (found && ical.objectUid(found.ics) === move.target_uid) return copy(found.etag, found.ics);
+        const found = await calendarSource.getObject(ctx, { href: move.target_href!, uid: move.target_uid });
+        if (found && ical.objectUid(found.ics) === move.target_uid) return copy(found);
         if (found) return { refused: conflict('CALDAV_CONFLICT', 'Another item already uses this address on the calendar server. Nothing was moved.') };
         return otherwise;
       };
@@ -297,8 +296,7 @@ async function createCopy(move: MoveRow): Promise<NewCopy | null | typeof ENDED>
       const late = await moveAdmission(current);
       if (late) return { wait: late };
       try {
-        const { etag } = await caldav.putCalendarObject({ url, ics: move.target_ics!, etag: null, ...ctx.login });
-        return copy(etag, move.target_ics!);
+        return copy(await calendarSource.createObject(ctx, { href: move.target_href!, uid: move.target_uid, ics: move.target_ics! }));
       } catch (error) {
         const taken = (error as ApiError)?.code === 'CALDAV_CONFLICT';
         const refused = refusedByServer(error);
@@ -344,7 +342,7 @@ async function removeOldCopy(move: MoveRow): Promise<MoveOutcome> {
   }
   const outcome = await calendarSync.withAccountLock(source.account.id, async (): Promise<MoveOutcome> => {
     const current = await loadMove(db, move.id);
-    const [[object]] = await db.execute<RowDataPacket[]>('SELECT id, href, etag FROM calendar_remote_objects WHERE id = ? AND user_id = ?', [move.source_object_id, move.user_id]);
+    const [[object]] = await db.execute<RowDataPacket[]>('SELECT id, href, etag, ics FROM calendar_remote_objects WHERE id = ? AND user_id = ?', [move.source_object_id, move.user_id]);
     if (current?.state !== 'removing') return {};
     if (!object) {
       await closeMove(move.id);
@@ -360,12 +358,13 @@ async function removeOldCopy(move: MoveRow): Promise<MoveOutcome> {
       await db.execute('UPDATE calendar_calendars SET remote_ctag = NULL WHERE id = ?', [source.calendar.id]);
       return { sourceKept: true };
     };
-    if (!current.source_etag) return keep();
+    // A meeting is never deleted from UniHub (calendar-sync.ts isMeeting).
+    if (!current.source_etag || calendarSync.isMeeting(object.ics)) return keep();
     await fenceTaskLocks();
     try {
       await calendarSync.withWriteContext(source, async ctx => {
         calendarSync.assertWritable(source);
-        await caldav.deleteCalendarObject({ url: calendarSync.objectUrl(ctx.account, { href: object.href }), etag: current.source_etag, ...ctx.login });
+        await calendarSource.deleteObject(ctx, { href: object.href, etag: current.source_etag });
       });
     } catch (error) {
       if ((error as ApiError)?.code === 'CALDAV_CONFLICT') return keep();
@@ -579,6 +578,7 @@ async function admitMove(userId: string, eventId: string, targetCalendarId: stri
     if (link) {
       const shape = unmovableShape(link.object.ics);
       if (shape) throw shape;
+      calendarSync.assertNotMeeting(source!.remote!.account, link.object.ics);
     }
     calendarSync.assertWritable(source.remote);
     // Linked before 0.17 and not synced since: the next sync replaces it.
@@ -600,7 +600,7 @@ async function admitMove(userId: string, eventId: string, targetCalendarId: stri
   if (link && !sourceEtag) {
     // Not admitted yet: read with the login that links nothing.
     const found = await calendarSync.withWriteContext(source!.remote!, ctx =>
-      caldav.getCalendarObject({ url: calendarSync.objectUrl(ctx.account, { href: link.object.href }), ...ctx.login }), { linking: false });
+      calendarSource.getObject(ctx, { href: link.object.href, uid: ical.objectUid(link.object.ics) ?? '' }), { linking: false });
     if (!found?.etag || found.ics !== link.object.ics) {
       await db.execute('UPDATE calendar_calendars SET remote_ctag = NULL WHERE id = ?', [source!.id]);
       calendarSync.syncCalendarAccountInBackground(source!.remote!.account.id, { userId, reason: 'conflict' });
@@ -619,8 +619,7 @@ async function admitMove(userId: string, eventId: string, targetCalendarId: stri
   if (target.remote) {
     const timeZone = await calendarSync.resolveTimeZone(target.remote.account);
     ics = ical.createEventIcs(calendarSync.eventFields(merged), { uid, userTimeZone: timeZone }).ics;
-    const collection = calendarSync.calendarUrl(target.remote.account, target.remote.calendar);
-    href = caldav.canonicalHref(new URL(`${encodeURIComponent(uid)}.ics`, collection.endsWith('/') ? collection : `${collection}/`).toString());
+    href = calendarSource.newObjectHref(target.remote, uid);
   }
   const sourceTimeZone = sourceObjectId ? await calendarSync.resolveTimeZone(source!.remote!.account) : null;
   const moveId = crypto.randomUUID();

@@ -1,5 +1,5 @@
-// Two-way calendar sync for CalDAV accounts and read-only iCalendar
-// subscriptions.
+// Two-way calendar sync for CalDAV accounts and Microsoft 365 calendars
+// (calendar-graph.ts), and read-only iCalendar subscriptions.
 //
 // The server copy of every calendar object (one UID with its exceptions) is
 // kept in calendar_remote_objects. Local calendar_events rows are derived from
@@ -23,7 +23,7 @@ import { canRunModule } from './access-policy';
 import { assertFinalStep, underFinalStep, isRefusal } from './final-step';
 import { accountSnapshot, assertUnchanged, lockUnchanged } from './account-identity';
 import type { AccountSnapshot } from './account-identity';
-import { changeInProgress, conflict, isLockWaitTimeout } from '../http/errors';
+import { changeInProgress, conflict, forbidden, isLockWaitTimeout } from '../http/errors';
 import type { PolicyActor } from './settings';
 import { publishCalendarChanged } from './realtime';
 import { sweepRemoteRanks } from './task-order';
@@ -33,6 +33,7 @@ import { withPersonLock, outsidePersonLock } from './person-lock';
 import { tryEventLock, fenceTaskLocks } from './calendar-move-state';
 import { takeOverlayForNewRow, applyOverlaysToLiveRows, hasPendingOverlays, sweepExpiredOverlays } from './calendar-overlays';
 import * as caldav from './caldav';
+import * as graph from './calendar-graph';
 import * as ical from './calendar-ical';
 import {
   toMysqlDatetime,
@@ -77,7 +78,7 @@ interface FetchedObject { href: string; etag: string | null; ics: string }
 // pass: the scheduled pass that asked; a stop of the background work ends it.
 interface SyncOptions { userId?: string | null; reason?: string; full?: boolean; pass?: AbortSignal }
 interface EventInput { userId: string; event: CalendarEvent }
-type WriteDescription = { remote: false; ctx?: never; link?: never; recurring?: never } | { remote: true; ctx: BaseContext; link: Awaited<ReturnType<typeof loadEventLink>>; recurring: boolean; readOnly: boolean };
+type WriteDescription = { remote: false; ctx?: never; link?: never; recurring?: never } | { remote: true; ctx: BaseContext; link: Awaited<ReturnType<typeof loadEventLink>>; recurring: boolean; readOnly: boolean; meeting: boolean };
 
 const SYNC_INTERVAL_MS = 15 * 60 * 1000;
 const ERROR_RETRY_MS = 30 * 60 * 1000;
@@ -86,7 +87,7 @@ const WINDOW_PAST_MS = 365 * 86400000;
 const WINDOW_FUTURE_MS = 730 * 86400000;
 const MAX_NEW_EVENT_NOTIFICATIONS = 3;
 const ACCOUNTS_PER_PASS = 20;
-const REMOTE_PROVIDERS = new Set(['caldav', 'ics']);
+const REMOTE_PROVIDERS = new Set(['caldav', 'graph', 'ics']);
 const CALENDAR_COLORS = ['#22c55e', '#3b82f6', '#f97316', '#a855f7', '#ef4444', '#14b8a6', '#eab308', '#ec4899'];
 
 // The move journal (calendar-move.ts), which uses this module's writes.
@@ -187,6 +188,7 @@ interface LoginLink extends RowDataPacket {
   mail_username: string | null;
   mail_password: string | null;
   mail_connected: number | string | null;
+  mail_provider: string | null;
 }
 // The login name of a calendar account's requests (resolveLogin), from its
 // row joined with its mail account (LOGIN_MAIL_JOIN): a linked mail
@@ -198,14 +200,23 @@ function loginName(link: { mail_account_id?: string | null; mail_id?: string | n
   return link.username || link.account_email;
 }
 
+// A Microsoft mail account stores its refresh token where others store a
+// password: only its Microsoft calendar uses it, and that calendar nothing else.
+const MICROSOFT_LOGIN_MESSAGE = 'This calendar cannot use the Microsoft sign-in of its mail account. Turn the mail account\'s calendar off and on again.';
+function mailLoginOf(link: Pick<LoginLink, 'mail_account_id' | 'mail_id' | 'mail_username' | 'mail_password' | 'mail_provider'>, provider: string) {
+  if ((link.mail_provider === 'microsoft') !== (provider === 'graph')) throw syncError(MICROSOFT_LOGIN_MESSAGE, 409, 'MAIL_CALENDAR_UNLINKED');
+  // MAIL_CONNECTED_SQL requires a stored mail password.
+  return { username: loginName(link), encryptedPassword: link.mail_password!, ...(provider === 'graph' ? { mailAccountId: link.mail_id } : {}) };
+}
+
 // write: false answers the same, refusals included, without writing: it
 // neither drops the link to a deleted mail account nor links a restored
 // calendar to its mail account (for checking a change before it is made).
 // `signal`: the work's; linking a restored calendar first waits for the
 // person's lock, and a pause meanwhile stops it there (relinkRestoredCalendar).
-async function resolveLogin(account: Account, relinked = false, { write = true, again = false, signal }: { write?: boolean; again?: boolean; signal?: AbortSignal } = {}): Promise<{ username: string | null | undefined; encryptedPassword: string }> {
+async function resolveLogin(account: Account, relinked = false, { write = true, again = false, signal }: { write?: boolean; again?: boolean; signal?: AbortSignal } = {}): Promise<{ username: string | null | undefined; encryptedPassword: string; mailAccountId?: string | null }> {
   const [[link]] = await db.execute<LoginLink[]>(`SELECT ca.provider, ca.provider_config, ca.account_email, ca.username, ca.encrypted_password, ca.mail_account_id,
-      m.id AS mail_id, ${LOGIN_MAIL_USERNAME} AS mail_username, m.encrypted_password AS mail_password,
+      m.id AS mail_id, ${LOGIN_MAIL_USERNAME} AS mail_username, m.encrypted_password AS mail_password, m.provider AS mail_provider,
       (${MAIL_CONNECTED_SQL}) AS mail_connected
     FROM calendar_accounts ca ${LOGIN_MAIL_JOIN}
     WHERE ca.id = ? AND ca.user_id = ?`, [account.id, account.user_id]);
@@ -228,7 +239,7 @@ async function resolveLogin(account: Account, relinked = false, { write = true, 
       const calendarAccounts = require('./calendar-accounts') as typeof import('./calendar-accounts');
       if (write && await calendarAccounts.relinkRestoredCalendar(current, signal)) return resolveLogin(account, true, { signal });
       const mailAccountId = write ? null : await calendarAccounts.restoredCalendarMail(current);
-      if (mailAccountId) return mailLogin(current.user_id, mailAccountId);
+      if (mailAccountId) return mailLogin(current.user_id, mailAccountId, current.provider);
     }
     const marked = ((jsonValue(current.provider_config, {}) || {}) as AccountConfig).mailLinked === true;
     const mailExists = mailCalendar && await mailAccountWithAddress(current);
@@ -238,18 +249,17 @@ async function resolveLogin(account: Account, relinked = false, { write = true, 
     return { username: loginName({ username: current.username, account_email: current.account_email }), encryptedPassword: current.encrypted_password };
   }
   if (!Number(link.mail_connected)) throw syncError(MAIL_DISCONNECTED_MESSAGE, 409, 'MAIL_ACCOUNT_DISCONNECTED');
-  // MAIL_CONNECTED_SQL requires a stored mail password.
-  return { username: loginName(link), encryptedPassword: link.mail_password! };
+  return mailLoginOf(link, current.provider);
 }
 
 // The login a calendar would get from the mail account it is about to be
 // linked to (resolveLogin without writing).
-async function mailLogin(userId: string, mailAccountId: string) {
+async function mailLogin(userId: string, mailAccountId: string, provider: string) {
   const [[link]] = await db.execute<LoginLink[]>(`SELECT m.id AS mail_id, ${LOGIN_MAIL_USERNAME} AS mail_username, m.encrypted_password AS mail_password,
-      (${MAIL_CONNECTED_SQL}) AS mail_connected
+      m.provider AS mail_provider, (${MAIL_CONNECTED_SQL}) AS mail_connected
     FROM mail_accounts m WHERE m.id = ? AND m.user_id = ?`, [mailAccountId, userId]);
   if (!link || !Number(link.mail_connected)) throw syncError(MAIL_DISCONNECTED_MESSAGE, 409, 'MAIL_ACCOUNT_DISCONNECTED');
-  return { username: loginName({ ...link, mail_account_id: mailAccountId }), encryptedPassword: link.mail_password! };
+  return mailLoginOf({ ...link, mail_account_id: mailAccountId }, provider);
 }
 
 /**
@@ -280,13 +290,16 @@ async function requestIdentities(executor: SqlExecutor, userId: string, accountI
 // `write: false`: before a change is admitted, the login without linking a
 // restored calendar or unlinking one from deleted mail (resolveLogin).
 async function accountLogin(account: Account, signal?: AbortSignal, { write = true }: { write?: boolean } = {}) {
-  const { username, encryptedPassword } = await resolveLogin(account, false, { write, signal });
+  const { username, encryptedPassword, mailAccountId } = await resolveLogin(account, false, { write, signal });
+  // A Microsoft calendar sends its mail account's access tokens (calendar-graph.ts), never the stored secret.
+  const microsoft = account.provider === 'graph';
   // Missing values are passed on as null, as before; davRequest treats them as absent.
   return {
     username: username as string | undefined,
-    password: decrypt(encryptedPassword) as string | undefined,
-    credentialScope: (account.base_url ? caldav.accountCredentialScope(account) : null) as Parameters<typeof caldav.scopeOrigin>[0],
+    password: (microsoft ? undefined : decrypt(encryptedPassword)) as string | undefined,
+    credentialScope: (account.base_url && !microsoft ? caldav.accountCredentialScope(account) : null) as Parameters<typeof caldav.scopeOrigin>[0],
     signal,
+    graph: microsoft ? { id: mailAccountId!, user_id: account.user_id, encrypted_password: encryptedPassword } : undefined,
   };
 }
 
@@ -352,8 +365,8 @@ const runningCalendarWorkCount = () => accountWork.size;
 // After a mail disconnect committed: its calendars are read again, so one a
 // sync linked meanwhile is stopped too, and open views show the new status.
 async function stopLinkedCalendarWork(userId: string, mailAccountId: string, executor: SqlExecutor = db) {
-  // Only CalDAV accounts use the mail login; a subscription is not stopped.
-  const [rows] = await executor.execute<(RowDataPacket & { id: string })[]>("SELECT id FROM calendar_accounts WHERE user_id = ? AND mail_account_id = ? AND provider = 'caldav'", [userId, mailAccountId]);
+  // Only CalDAV and Microsoft accounts use the mail login; a subscription is not stopped.
+  const [rows] = await executor.execute<(RowDataPacket & { id: string })[]>("SELECT id FROM calendar_accounts WHERE user_id = ? AND mail_account_id = ? AND (provider = 'caldav' OR provider = 'graph')", [userId, mailAccountId]);
   for (const row of rows) {
     stopCalendarAccountWork(row.id);
     publishCalendarChanged(userId, row.id, 'status');
@@ -439,12 +452,14 @@ async function deleteCalendarAccount(userId: string, accountId: string, { actor 
 // --- Calendar list ----------------------------------------------------------
 
 // signal: the sync's; a stopped sync changes no calendar (connecting an account passes none).
-async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<ReturnType<typeof caldav.listCalendars>>, login: caldav.CalDavLogin, signal?: AbortSignal) {
+async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<ReturnType<typeof caldav.listCalendars>>, login: caldav.CalDavLogin & graph.GraphLogin, signal?: AbortSignal) {
   const [rows] = await db.execute<(RowDataPacket & Calendar)[]>('SELECT * FROM calendar_calendars WHERE account_id = ? AND user_id = ? ORDER BY created_at ASC', [account.id, account.user_id]);
+  // A Microsoft calendar's id is no address.
+  const microsoft = account.provider === 'graph';
   const byHref = new Map<string, Calendar>();
   for (const row of rows) {
     if (!row.external_id) continue;
-    try { byHref.set(caldav.canonicalHref(row.external_id, account.base_url!), row); } catch { /* unusable legacy id */ }
+    try { byHref.set(microsoft ? row.external_id : caldav.canonicalHref(row.external_id, account.base_url!), row); } catch { /* unusable legacy id */ }
   }
   const matched = new Set();
   const result: { calendar: Calendar; remote: Awaited<ReturnType<typeof caldav.listCalendars>>[number]; isNew: boolean }[] = [];
@@ -479,6 +494,10 @@ async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<
   // confirms it is gone; one that still answers is kept and synced next time.
   const vanished: string[] = [];
   for (const row of rows.filter(row => !matched.has(row.id))) {
+    if (microsoft) {
+      if (!row.external_id || await graph.calendarGone(login, row.external_id)) vanished.push(row.id);
+      continue;
+    }
     let url: string | null = null;
     try { url = row.external_id ? new URL(row.external_id, account.base_url!).toString() : null; } catch { /* unusable legacy id */ }
     if (!url || await caldav.resourceGone({ url, kind: 'calendar', ...login })) vanished.push(row.id);
@@ -914,6 +933,35 @@ async function syncCalDavAccount(ctx: Context, { full }: { full?: boolean }) {
   }
 }
 
+// Microsoft 365: each calendar listed by id and change key on every sync. A
+// series is fetched again once a day, as its dates move with the window; an
+// event the listing leaves out goes only when Microsoft answers 404 for it.
+async function syncGraphAccount(ctx: Context, { full }: { full?: boolean }) {
+  const { account } = ctx; const login = ctx.login!;
+  const remoteCalendars = await graph.listCalendars(login, account.account_email ?? null);
+  ctx.signal?.throwIfAborted();
+  const calendars = await reconcileCalendarList(account, remoteCalendars, login, ctx.signal);
+  const today = todayUtc();
+  const window = { startMs: ctx.windowStartMs, endMs: ctx.windowEndMs };
+  for (const { calendar, isNew } of calendars) {
+    const expandAll = full || dateValue(calendar.remote_expanded_on) !== today;
+    const calendarCtx = { ...ctx, notify: ctx.notify && !isNew && !!calendar.remote_expanded_on };
+    const listing = (await graph.listEvents(login, calendar.external_id!))
+      .map(item => ({ href: item.id, etag: expandAll && item.type === 'seriesMaster' ? null : item.changeKey ?? null }));
+    const fetchObjects = (objects: ObjectListing[]) => graph.fetchObjects(login, calendar.external_id!, objects.map(object => object.href), window);
+    const verifyVanished: VerifyVanished = async rows => {
+      const present = await fetchObjects(rows.map(row => ({ href: row.href, etag: null })));
+      const read = new Set(present.map(object => object.href));
+      return { gone: rows.filter(row => !read.has(row.href)).map(row => row.id), present };
+    };
+    await syncCalendarObjects(calendarCtx, calendar, listing, fetchObjects, { expandAll, verifyVanished });
+    ctx.newEvents = calendarCtx.newEvents;
+    ctx.signal?.throwIfAborted();
+    await db.execute('UPDATE calendar_calendars SET remote_expanded_on = ? WHERE id = ?', [today, calendar.id]);
+    ctx.stats.calendars += 1;
+  }
+}
+
 async function ensureIcsCalendar(account: Account) {
   const [rows] = await db.execute<(RowDataPacket & Calendar)[]>('SELECT * FROM calendar_calendars WHERE account_id = ? AND user_id = ? ORDER BY created_at ASC', [account.id, account.user_id]);
   if (rows.length) return { calendar: rows[0], isNew: false };
@@ -982,7 +1030,7 @@ async function withAccountLock<T>(accountId: string, fn: () => Promise<T>, waitS
 // syncs again once it has ended.
 async function syncLinkedCalendars(userId: string, mailAccountId: string) {
   const [rows] = await db.execute<(RowDataPacket & { id: string })[]>(`SELECT id FROM calendar_accounts
-    WHERE user_id = ? AND mail_account_id = ? AND provider = 'caldav' AND is_active = TRUE`, [userId, mailAccountId]);
+    WHERE user_id = ? AND mail_account_id = ? AND (provider = 'caldav' OR provider = 'graph') AND is_active = TRUE`, [userId, mailAccountId]);
   for (const row of rows) {
     if (inFlight.has(keyOf(row.id))) followUps.add(keyOf(row.id));
     else syncCalendarAccountInBackground(row.id, { userId, reason: 'credentials' });
@@ -1039,7 +1087,8 @@ async function noteMissingLogin(account: Account, message: string, { seen, signa
     const [paused] = await cx.execute<ResultSetHeader>(`UPDATE calendar_accounts ca
       LEFT JOIN mail_accounts m ON m.id = ca.mail_account_id AND m.user_id = ca.user_id
       SET ca.sync_status = 'paused', ca.sync_error = ?, ca.next_sync_at = UTC_TIMESTAMP() + INTERVAL ? SECOND
-      WHERE ca.id = ? AND ca.is_active = TRUE AND (ca.mail_account_id IS NULL OR m.id IS NULL OR NOT (${MAIL_CONNECTED_SQL}))`,
+      WHERE ca.id = ? AND ca.is_active = TRUE AND (ca.mail_account_id IS NULL OR m.id IS NULL OR NOT (${MAIL_CONNECTED_SQL})
+        OR (m.provider = 'microsoft') <> (ca.provider = 'graph'))`,
     [message, Math.round(SYNC_INTERVAL_MS / 1000), account.id]);
     if (paused.affectedRows) return 'paused' as const;
     const [[current]] = await cx.execute<RowDataPacket[]>('SELECT is_active, mail_account_id FROM calendar_accounts WHERE id = ?', [account.id]);
@@ -1062,7 +1111,7 @@ async function syncLocked(accountId: string, { userId, full, background = false 
   if (!account || !account.is_active) return { skipped: true, reason: 'inactive' };
   if (!await canRunModule(account.user_id, 'calendar', { background })) return { skipped: true, reason: 'paused' };
   let login: Login | null = null;
-  if (account.provider === 'caldav') {
+  if (account.provider !== 'ics') {
     // Linking a restored calendar on the way is guarded (linkExpectedCalendar):
     // a restore admitted after the check above refuses it, and the sync stops.
     try { login = await accountLogin(account, signal); } catch (error) {
@@ -1094,6 +1143,7 @@ async function syncLocked(accountId: string, { userId, full, background = false 
   };
   try {
     if (account.provider === 'ics') await syncIcsAccount(ctx, { full });
+    else if (account.provider === 'graph') await syncGraphAccount(ctx, { full });
     else await syncCalDavAccount(ctx, { full });
     // Everything readable is up to date; unreadable entries are reported
     // and downloaded again by the next sync.
@@ -1111,8 +1161,8 @@ async function syncLocked(accountId: string, { userId, full, background = false 
       if ((signal.reason as ApiError | undefined)?.code === 'CALENDAR_SYNC_INTERRUPTED') throw signal.reason;
       // Paused by the person: its own status stays.
       if ((signal.reason as ApiError | undefined)?.code === 'CALENDAR_SYNC_PAUSED') return { skipped: true, reason: 'paused' };
-      // Stopped by a mail disconnect or an unlink (CalDAV accounts only).
-      if (account.provider === 'caldav') await noteMissingLogin(account, (signal.reason as Error | undefined)?.message || MAIL_DISCONNECTED_MESSAGE).catch(() => {});
+      // Stopped by a mail disconnect or an unlink (accounts with a mail login only).
+      if (account.provider !== 'ics') await noteMissingLogin(account, (signal.reason as Error | undefined)?.message || MAIL_DISCONNECTED_MESSAGE).catch(() => {});
       throw signal.reason;
     }
     const status = (error as ApiError | undefined)?.status;
@@ -1173,7 +1223,7 @@ async function runCalendarSyncPass() {
       .catch((error: Error) => console.warn('[CALENDAR] Extending repeating events failed:', error.message));
     const [rows] = await db.execute<RowDataPacket[]>(
       `SELECT id, user_id FROM calendar_accounts
-       WHERE provider IN ('caldav', 'ics') AND is_active = TRUE AND (next_sync_at IS NULL OR next_sync_at <= UTC_TIMESTAMP())
+       WHERE provider IN ('caldav', 'graph', 'ics') AND is_active = TRUE AND (next_sync_at IS NULL OR next_sync_at <= UTC_TIMESTAMP())
        ORDER BY next_sync_at IS NOT NULL, next_sync_at ASC LIMIT ${ACCOUNTS_PER_PASS}`
     );
     for (const row of rows) {
@@ -1225,6 +1275,12 @@ async function withWriteContext<T>(base: BaseContext, write: (ctx: WriteContext)
   } finally { work.release(); }
 }
 
+/** The sync window as of now: the dates of a Microsoft series a write reads back. */
+function syncWindow() {
+  const now = Date.now();
+  return { startMs: now - WINDOW_PAST_MS, endMs: now + WINDOW_FUTURE_MS };
+}
+
 function rebuildContext(ctx: Pick<WriteContext, 'account' | 'timeZone'>): Context {
   const now = Date.now();
   return {
@@ -1266,6 +1322,17 @@ function isRecurringIcs(ics: unknown) {
   return /^(RRULE|RDATE)[:;]/im.test(String(ics || ''));
 }
 
+// A meeting (an organiser or attendees in its stored object) is shown and
+// never changed from UniHub: a provider tells every attendee of a change.
+// The same test as meetingSql (calendar.ts).
+function isMeeting(ics: unknown) {
+  return /\n(ORGANIZER|ATTENDEE)/i.test(String(ics || ''));
+}
+
+function assertNotMeeting(account: Pick<Account, 'provider'>, ics: unknown) {
+  if (isMeeting(ics)) throw forbidden('CALENDAR_READ_ONLY', account.provider === 'graph' ? 'Meetings are changed in Outlook.' : 'Meetings are changed in your calendar app.');
+}
+
 function eventFields(event: CalendarEvent) {
   const reminders = jsonValue(event.reminders, null);
   return {
@@ -1290,7 +1357,7 @@ async function describeEventWrite(userId: string, event: CalendarEvent): Promise
   const ctx = await loadCalendarContext(userId, event.calendar_id);
   if (!ctx) return { remote: false };
   const link = await loadEventLink(userId, event.id);
-  return { remote: true, ctx, link, recurring: !!link && isRecurringIcs(link.object.ics), readOnly: ctx.account.provider === 'ics' || !!ctx.calendar.read_only };
+  return { remote: true, ctx, link, recurring: !!link && isRecurringIcs(link.object.ics), readOnly: ctx.account.provider === 'ics' || !!ctx.calendar.read_only, meeting: !!link && isMeeting(link.object.ics) };
 }
 
 // Create a new server object for an existing local event row and link it.
@@ -1301,19 +1368,24 @@ async function pushCreatedEvent({ userId, event, calendarId = event.calendar_id 
   assertWritable(base);
   return withWriteContext(base, async ctx => {
     const { uid, ics } = ical.createEventIcs(eventFields(event), { userTimeZone: ctx.timeZone });
-    const collection = calendarUrl(ctx.account, ctx.calendar);
-    const url = new URL(`${encodeURIComponent(uid)}.ics`, collection.endsWith('/') ? collection : `${collection}/`).toString();
+    const put = async () => {
+      if (ctx.account.provider === 'graph') return graph.createEvent(ctx.login, ctx.calendar.external_id!, uid, eventFields(event), ctx.timeZone, syncWindow());
+      const collection = calendarUrl(ctx.account, ctx.calendar);
+      const url = new URL(`${encodeURIComponent(uid)}.ics`, collection.endsWith('/') ? collection : `${collection}/`).toString();
+      const { etag } = await caldav.putCalendarObject({ url, ics, etag: null, ...ctx.login });
+      return { href: caldav.canonicalHref(url), etag, ics };
+    };
     // Every write of a change holding the item's lock is fenced by it (calendar-move-state.ts).
     await fenceTaskLocks();
-    const { etag } = await caldav.putCalendarObject({ url, ics, etag: null, ...ctx.login }).catch(error => handleConflict(ctx, error));
+    const created = await put().catch(error => handleConflict(ctx, error));
     const object = await inTransaction({}, async connection => {
       await fenceTaskLocks(connection);
-      const stored = await storeObject(connection, ctx.account, ctx.calendar, { href: caldav.canonicalHref(url), etag, ics });
+      const stored = await storeObject(connection, ctx.account, ctx.calendar, created);
       await connection.execute(
         `INSERT INTO calendar_event_external_refs
           (id, user_id, event_id, calendar_id, account_id, provider, external_event_id, external_etag, remote_object_id, recurrence_id, last_synced_at)
-         VALUES (?, ?, ?, ?, ?, 'caldav', ?, ?, ?, NULL, UTC_TIMESTAMP())`,
-        [crypto.randomUUID(), userId, event.id, ctx.calendar.id, ctx.account.id, externalEventId(stored.id, ''), etag || null, stored.id]
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, UTC_TIMESTAMP())`,
+        [crypto.randomUUID(), userId, event.id, ctx.calendar.id, ctx.account.id, ctx.account.provider, externalEventId(stored.id, ''), created.etag || null, stored.id]
       );
       return stored;
     });
@@ -1333,6 +1405,7 @@ async function pushEventUpdate({ userId, event, changes, scope }: EventInput & {
     await assertNotPendingLink(base, userId, event.id);
     return pushCreatedEvent({ userId, event: { ...event, ...changes } });
   }
+  assertNotMeeting(base.account, link.object.ics);
   return withWriteContext(base, async ctx => {
     const merged = eventFields({ ...event, ...changes });
     const fields: Parameters<typeof ical.updateEventIcs>[1] = {};
@@ -1343,9 +1416,26 @@ async function pushEventUpdate({ userId, event, changes, scope }: EventInput & {
     if ('start_time' in changes || 'end_time' in changes || 'all_day' in changes) {
       Object.assign(fields, { startMs: merged.startMs, endMs: merged.endMs, allDay: merged.allDay });
     }
-    if (!Object.keys(fields).length) return { unchanged: true };
     const recurring = isRecurringIcs(link.object.ics);
     const effectiveScope = recurring ? (scope === 'series' || !link.recurrenceId ? 'series' : 'occurrence') : 'series';
+    if (ctx.account.provider === 'graph' && recurring && effectiveScope === 'series' && fields.startMs !== undefined) {
+      // UniHub has the series' dates, not its rule or time zone: its time is changed in Outlook.
+      if (fields.startMs !== parseDatetimeToMillis(event.start_time) || fields.endMs !== parseDatetimeToMillis(event.end_time) || fields.allDay !== !!event.all_day) {
+        throw syncError('Change the time of all dates of a repeating event in Outlook.', 400, 'CALENDAR_SERIES_TIME');
+      }
+      delete fields.startMs; delete fields.endMs; delete fields.allDay;
+    }
+    if (!Object.keys(fields).length) return { unchanged: true };
+    if (ctx.account.provider === 'graph') {
+      await fenceTaskLocks();
+      const read = await graph.updateEvent(ctx.login, ctx.calendar.external_id!, link.object, fields, { timeZone: ctx.timeZone, window: syncWindow(),
+        occurrence: effectiveScope === 'occurrence' ? { recurrenceId: link.recurrenceId, startMs: parseDatetimeToMillis(event.start_time)! } : undefined })
+        .catch(error => handleConflict(ctx, error));
+      await fenceTaskLocks();
+      await applyObject(rebuildContext(ctx), ctx.calendar, await storeObject(db, ctx.account, ctx.calendar, { id: link.object.id, ...read }));
+      publishCalendarChanged(userId, ctx.account.id, 'local');
+      return { scope: effectiveScope };
+    }
     const ics = ical.updateEventIcs(link.object.ics, fields, {
       recurrenceId: link.recurrenceId, scope: effectiveScope, previousStartMs: parseDatetimeToMillis(event.start_time), userTimeZone: ctx.timeZone,
     });
@@ -1368,13 +1458,16 @@ async function pushEventDelete(input: EventInput & { scope?: string; beforeRemov
   // One date of a repeating event goes for good at the provider: like an
   // account change, under the person's lock (person-lock.ts), from the reads
   // below to the server's answer.
-  if (input.scope !== 'series' && await deletesOneDate(input.userId, input.event.id)) return withPersonLock(input.userId, () => pushEventDeleteNow(input));
+  if (await deletesForGood(input.userId, input.event, input.scope)) return withPersonLock(input.userId, () => pushEventDeleteNow(input));
   return pushEventDeleteNow(input);
 }
 
-async function deletesOneDate(userId: string, eventId: string) {
-  const link = await loadEventLink(userId, eventId);
-  return Boolean(link && link.recurrenceId && isRecurringIcs(link.object.ics));
+// One date of a repeating event, and a whole repeating Microsoft event (its
+// bin item cannot put it back there, as UniHub has its dates, not its rule).
+async function deletesForGood(userId: string, event: CalendarEvent, scope?: string) {
+  const link = await loadEventLink(userId, event.id);
+  if (!link || !isRecurringIcs(link.object.ics)) return false;
+  return (!!link.recurrenceId && scope !== 'series') || (await loadCalendarContext(userId, event.calendar_id))?.account.provider === 'graph';
 }
 
 async function pushEventDeleteNow({ userId, event, scope, beforeRemove }: EventInput & { scope?: string; beforeRemove?: BeforeRemove }) {
@@ -1386,15 +1479,29 @@ async function pushEventDeleteNow({ userId, event, scope, beforeRemove }: EventI
     return { localOnly: true };
   }
   assertWritable(base);
+  assertNotMeeting(base.account, link.object.ics);
   // One date goes for good, under its final check (below): until then the
   // login links nothing, so a refusal leaves a restored calendar unlinked
   // with its password (the sync links it).
   const recurring = isRecurringIcs(link.object.ics);
   const occurrence = recurring && !!link.recurrenceId && scope !== 'series';
+  const forGood = occurrence || (recurring && base.account.provider === 'graph');
   // The account, and the mail account its login comes from, as read before
   // the login: still so when the date goes (account-identity.ts).
-  const seen = occurrence ? await accountsSeen(userId, base.account) : [];
+  const seen = forGood ? await accountsSeen(userId, base.account) : [];
   return withWriteContext(base, async ctx => {
+    if (ctx.account.provider === 'graph') {
+      const send = () => graph.deleteEvent(ctx.login, ctx.calendar.external_id!, link.object, { window: syncWindow(),
+        occurrence: occurrence ? { recurrenceId: link.recurrenceId, startMs: parseDatetimeToMillis(event.start_time)! } : undefined });
+      await fenceTaskLocks();
+      const read = await (forGood ? underFinalStep({ userId, policies: ['bin.delete'], modules: ['calendar'], unchanged: seen }, send) : send())
+        .catch(error => handleConflict(ctx, error));
+      await fenceTaskLocks();
+      if (read) await applyObject(rebuildContext(ctx), ctx.calendar, await storeObject(db, ctx.account, ctx.calendar, { id: link.object.id, ...read }));
+      else await removeObjects(rebuildContext(ctx), [link.object.id], new Set(), beforeRemove);
+      publishCalendarChanged(userId, ctx.account.id, 'local');
+      return { scope: read ? 'occurrence' : 'series' };
+    }
     const url = objectUrl(ctx.account, link.object);
     if (occurrence) {
       const ics = ical.removeOccurrenceIcs(link.object.ics, link.recurrenceId, { userTimeZone: ctx.timeZone });
@@ -1417,7 +1524,7 @@ async function pushEventDeleteNow({ userId, event, scope, beforeRemove }: EventI
     await removeObjects(rebuildContext(ctx), [link.object.id], new Set(), beforeRemove);
     publishCalendarChanged(userId, ctx.account.id, 'local');
     return { scope: 'series' };
-  }, { linking: !occurrence });
+  }, { linking: !forGood });
 }
 
 async function accountsSeen(userId: string, account: Pick<Account, 'id'>) {
@@ -1484,5 +1591,8 @@ export {
   objectUrl,
   eventFields,
   isRecurringIcs,
+  isMeeting,
+  assertNotMeeting,
+  syncWindow,
 };
 export type { Account as SyncAccount, Calendar as SyncCalendar, ObjectRecord as SyncObject, BaseContext as SyncTarget };

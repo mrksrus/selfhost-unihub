@@ -1,0 +1,225 @@
+import type { FixtureValue } from './helpers/test-types.cts';
+import type { RowDataPacket } from 'mysql2/promise';
+// Requires an initially empty, disposable MariaDB database ending in _test.
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const crypto = require('node:crypto') as typeof import('node:crypto');
+const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
+const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
+const { installMicrosoftFake, registerFake } = require('./helpers/microsoft-fake.cts') as import('./helpers/microsoft-fake.cts').MicrosoftFakeHelpers;
+
+// A Microsoft 365 mailbox's calendars through the real request handler, with
+// a made-up Microsoft behind microsoftFetch: what a sync brings and removes,
+// what a write sends, and that nothing is ever sent for a meeting or into a
+// read-only calendar.
+test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, the bin and moves, meetings never changed', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
+  const { captureLog } = require('../dist/src/log') as typeof import('../src/log');
+  t.after(captureLog(() => {}));
+  const pool = await withTestDatabase(t);
+  const { ids, clients } = await seedPeople(t, pool);
+  const blair = clients.member, userId = ids.member;
+  const oauth = require('../dist/src/services/microsoft-oauth') as FixtureValue;
+  const { encrypt } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
+  const ms = installMicrosoftFake(oauth);
+  t.after(ms.restore);
+  await registerFake(oauth);
+  const graph = ms.graph;
+
+  const call = async (method: string, url: string, body?: unknown, status = 200): Promise<FixtureValue> => {
+    const reply = await blair.request(method, url, body);
+    assert.equal(reply.status, status, `${method} ${url}: ${JSON.stringify(reply.body).slice(0, 300)}`);
+    return reply.body;
+  };
+  const query = async (sql: string, params: unknown[] = []) => (await pool.query<RowDataPacket[]>(sql, params))[0];
+  // UniHub's rows of a Graph event, by its id, earliest first.
+  const rows = (href: string) => query(`SELECT e.* FROM calendar_events e JOIN calendar_event_external_refs r ON r.event_id = e.id
+    JOIN calendar_remote_objects o ON o.id = r.remote_object_id WHERE o.href = ? ORDER BY e.start_time`, [href]);
+  const writes = () => graph.requests.filter(request => request.method !== 'GET');
+  const day = 86400000;
+  const base = Math.floor(Date.now() / day) * day + 5 * day + 9 * 3600000;
+
+  const address = 'blair@contoso.example.test';
+  const mailId = crypto.randomUUID();
+  await pool.execute(`INSERT INTO mail_accounts (id, user_id, email_address, provider, username, imap_host, smtp_host, encrypted_password)
+    VALUES (?, ?, ?, 'microsoft', ?, 'outlook.office365.com', 'smtp.office365.com', ?)`, [mailId, userId, address, address, encrypt(ms.grant(address))]);
+  const work = graph.calendar('Calendar', { owner: { name: 'Blair', address } });
+  const team = graph.calendar('Team', { canEdit: false, owner: { name: 'Sam Owner', address: 'sam@contoso.example.test' } });
+  const planning = graph.event(work, base, { subject: 'Planning', isReminderOn: true, reminderMinutesBeforeStart: 15 });
+  const holiday = graph.event(work, base + day - 9 * 3600000, { subject: 'Holiday', isAllDay: true, end: graph.utc(base + 2 * day - 9 * 3600000) });
+  const weekly = graph.event(work, base, { subject: 'Weekly' }, [base, base + 7 * day, base + 14 * day]);
+  const review = graph.event(work, base + 3600000, { subject: 'Review', isOrganizer: false, body: { content: 'Agenda' },
+    attendees: [{ emailAddress: { address: 'sam@contoso.example.test' } }], organizer: { emailAddress: { address: 'sam@contoso.example.test' } },
+    onlineMeeting: { joinUrl: 'https://teams.example.test/join/1' } });
+  const standup = graph.event(team, base + 2 * 3600000, { subject: 'Standup' });
+
+  const linked = (await call('PUT', `/api/mail/accounts/${mailId}/calendar`, { enabled: true })).calendar;
+  assert.equal(linked.account.provider, 'graph');
+  const accountId = linked.account.id;
+  const sync = async (full = false) => (await call('POST', `/api/calendar/accounts/${accountId}/sync`, { full })).result;
+  await call('GET', '/api/calendar/calendars');
+  const [{ id: list }] = await query("SELECT c.id FROM calendar_calendars c JOIN calendar_accounts a ON a.id = c.account_id WHERE c.user_id = ? AND a.provider = 'local'", [userId]);
+
+  await t.test('the first sync: events, all-day, a series, the reminder, a meeting, a read-only shared calendar', async () => {
+    assert.equal((await sync()).ok, true);
+    const [single] = await rows(planning.id);
+    assert.deepEqual([single.title, single.reminders], ['Planning', [15]]);
+    const [allDay] = await rows(holiday.id);
+    assert.deepEqual([allDay.all_day, allDay.start_time.toISOString().slice(0, 10)], [1, new Date(base + day).toISOString().slice(0, 10)]);
+    assert.equal((await rows(weekly.id)).length, 3);
+    const [meeting] = await rows(review.id);
+    assert.equal(meeting.description, 'Agenda\nhttps://teams.example.test/join/1', 'the join address is pressable in the notes');
+    assert.equal((await call('GET', `/api/calendar/events/${meeting.id}`)).event.meeting, true);
+    assert.equal((await call('GET', `/api/calendar/events/${single.id}`)).event.meeting, false);
+    const [shared] = await query("SELECT name, read_only FROM calendar_calendars WHERE external_id = ?", [team]);
+    assert.deepEqual([shared.name, shared.read_only], ['Team (Sam Owner)', 1]);
+    assert.ok(graph.requests.every(request => request.method === 'GET'), 'a sync writes nothing');
+  });
+
+  await t.test('a change arrives in place; a series\' changed and cancelled dates; the window moving a day', async () => {
+    const [before] = await rows(planning.id);
+    await pool.execute("UPDATE calendar_events SET todo_status = 'done' WHERE id = ?", [before.id]);
+    planning.subject = 'Planning (room 2)'; graph.touch(planning);
+    const [, second, third] = weekly.instances!;
+    const moved = (await rows(weekly.id))[1];
+    Object.assign(second, { type: 'exception', subject: 'Weekly (later)', start: graph.utc(base + 7 * day + 3600000), end: graph.utc(base + 7 * day + 7200000) });
+    weekly.instances = weekly.instances!.filter(item => item !== third);
+    graph.touch(weekly);
+    await sync();
+    const [after] = await rows(planning.id);
+    assert.deepEqual([after.id, after.title, after.todo_status], [before.id, 'Planning (room 2)', 'done']);
+    const dates = await rows(weekly.id);
+    assert.deepEqual(dates.map(row => row.title), ['Weekly', 'Weekly (later)']);
+    assert.equal(dates[1].id, moved.id, 'a moved date keeps its row');
+
+    // A date that came into the window, the series unchanged: fetched again once the day changed.
+    weekly.instances!.push({ ...third, id: 'late', type: 'occurrence', start: graph.utc(base + 21 * day), end: graph.utc(base + 21 * day + 3600000), originalStart: new Date(base + 21 * day).toISOString() });
+    await sync();
+    assert.equal((await rows(weekly.id)).length, 2);
+    await pool.execute('UPDATE calendar_calendars SET remote_expanded_on = UTC_DATE() - INTERVAL 1 DAY WHERE external_id = ?', [work]);
+    await sync();
+    assert.equal((await rows(weekly.id)).length, 3);
+  });
+
+  await t.test('an event goes only on Microsoft\'s 404: not on a short listing, an error or an unreadable copy', async () => {
+    graph.unlisted.add(planning.id);
+    await sync();
+    assert.equal((await rows(planning.id)).length, 1, 'left out of the listing but still there: kept');
+    graph.calendars.get(work)!.events.delete(planning.id);
+    ms.outage = { status: 500, body: {} };
+    assert.equal((await sync()).ok, false);
+    ms.outage = null;
+    assert.equal((await rows(planning.id)).length, 1);
+    await sync();
+    assert.equal((await rows(planning.id)).length, 0, 'gone once Microsoft answers 404');
+
+    holiday.start = { dateTime: 'not a time', timeZone: 'UTC' }; graph.touch(holiday);
+    await sync();
+    assert.equal((await rows(holiday.id))[0].title, 'Holiday', 'the last readable copy stays');
+    const [account] = await query('SELECT sync_status, sync_error FROM calendar_accounts WHERE id = ?', [accountId]);
+    assert.match(account.sync_error, /1 calendar entry could not be read/);
+    holiday.start = graph.utc(base + day - 9 * 3600000); graph.touch(holiday);
+    await sync();
+  });
+
+  await t.test('writes: create (a lost answer makes no second event), edit, one date and all dates, a conflict refuses and syncs', async () => {
+    const calendarId = (await query('SELECT id FROM calendar_calendars WHERE external_id = ?', [work]))[0].id;
+    const create = (title: string) => call('POST', '/api/calendar/events', { title, start_time: new Date(base + 30 * day).toISOString(), end_time: new Date(base + 30 * day + 3600000).toISOString(), calendar_id: calendarId });
+    const created = (await create('Dentist')).event;
+    const [posted] = writes().filter(request => request.method === 'POST');
+    const uid = posted.body!.transactionId;
+    assert.equal(posted.body!.subject, 'Dentist');
+    assert.equal((posted.body!.singleValueExtendedProperties as FixtureValue)[0].value, uid);
+    assert.equal((await query('SELECT o.uid FROM calendar_remote_objects o JOIN calendar_event_external_refs r ON r.remote_object_id = o.id WHERE r.event_id = ?', [created.id]))[0].uid, uid);
+    graph.loseNextCreate = true;
+    const lost = (await create('Optician')).event;
+    assert.equal([...graph.calendars.get(work)!.events.values()].filter(event => event.subject === 'Optician').length, 1);
+    assert.equal((await rows([...graph.calendars.get(work)!.events.values()].find(event => event.subject === 'Optician')!.id))[0].id, lost.id);
+
+    const dentist = [...graph.calendars.get(work)!.events.values()].find(event => event.subject === 'Dentist')!;
+    const before = dentist.changeKey;
+    await call('PUT', `/api/calendar/events/${created.id}`, { title: 'Dentist (moved)' });
+    const patch = writes().at(-1)!;
+    assert.deepEqual([patch.method, patch.ifMatch, dentist.subject], ['PATCH', `W/"${before}"`, 'Dentist (moved)']);
+
+    const dates = await rows(weekly.id);
+    await call('PUT', `/api/calendar/events/${dates[0].id}`, { title: 'Weekly (first)', scope: 'occurrence' });
+    assert.equal(weekly.instances![0].subject, 'Weekly (first)');
+    assert.equal(weekly.subject, 'Weekly');
+    await call('PUT', `/api/calendar/events/${dates[0].id}`, { title: 'Weekly sync', scope: 'series' });
+    assert.equal(weekly.subject, 'Weekly sync');
+    const refused = await call('PUT', `/api/calendar/events/${dates[0].id}`, { start_time: new Date(base + 3600000).toISOString(), end_time: new Date(base + 7200000).toISOString(), scope: 'series' }, 400);
+    assert.equal(refused.code, 'CALENDAR_SERIES_TIME');
+
+    // Changed in Outlook since the last sync: refused, nothing sent, and the sync brings Outlook's version.
+    dentist.subject = 'Dentist (Outlook)'; graph.touch(dentist);
+    const sent = writes().length;
+    assert.equal((await call('PUT', `/api/calendar/events/${created.id}`, { title: 'Mine' }, 409)).code, 'CALDAV_CONFLICT');
+    assert.equal(writes().length, sent);
+    await sync();
+    assert.equal((await rows(dentist.id))[0].title, 'Dentist (Outlook)');
+  });
+
+  await t.test('meetings and read-only calendars refuse every write before a request leaves', async () => {
+    const [meeting] = await rows(review.id);
+    const [readOnly] = await rows(standup.id);
+    const sent = writes().length;
+    for (const [id, code] of [[meeting.id, 'CALENDAR_READ_ONLY'], [readOnly.id, 'CALENDAR_READ_ONLY']]) {
+      assert.equal((await call('PUT', `/api/calendar/events/${id}`, { title: 'Changed' }, 403)).code, code);
+      assert.equal((await call('PUT', `/api/calendar/events/${id}`, { reminders: [5] }, 403)).code, code);
+      assert.equal((await call('DELETE', `/api/calendar/events/${id}`, undefined, 403)).code, code);
+      assert.equal((await call('POST', `/api/calendar/events/${id}/move`, { calendar_id: list }, 403)).code, code);
+    }
+    assert.equal((await call('PUT', `/api/calendar/events/${meeting.id}`, { title: 'x' }, 403)).error, 'Meetings are changed in Outlook.');
+    assert.equal(writes().length, sent, 'nothing reached Microsoft');
+    assert.equal((await rows(review.id))[0].title, 'Review');
+    // UniHub's own state of a meeting stays possible.
+    await call('PUT', `/api/calendar/events/${meeting.id}/todo-status`, { todo_status: 'done' });
+  });
+
+  await t.test('delete to the bin and back into Microsoft; one date and a whole series only under bin.delete; moves both ways', async () => {
+    const policy = (value: string) => pool.execute("INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES ('installation', '', 'policy.bin.delete', ?, 0) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)", [value]);
+    const dentist = [...graph.calendars.get(work)!.events.values()].find(event => event.subject === 'Dentist (Outlook)')!;
+    const [row] = await rows(dentist.id);
+    const [item] = (await call('DELETE', `/api/calendar/events/${row.id}`)).bin_item_ids;
+    assert.equal(graph.calendars.get(work)!.events.has(dentist.id), false);
+    await call('POST', `/api/bin/${item}/restore`, {});
+    const back = [...graph.calendars.get(work)!.events.values()].filter(event => event.singleValueExtendedProperties?.[0]?.value === row.uid);
+    assert.equal(back.length, 1, 'created once again, under its UID');
+    assert.equal((await rows(back[0].id))[0].title, 'Dentist (Outlook)');
+
+    await policy('forbidden');
+    const dates = await rows(weekly.id);
+    const sent = writes().length;
+    await call('DELETE', `/api/calendar/events/${dates[1].id}?scope=occurrence`, undefined, 403);
+    await call('DELETE', `/api/calendar/events/${dates[1].id}?scope=series`, undefined, 403);
+    assert.equal(writes().length, sent);
+    await policy('allowed');
+    await call('DELETE', `/api/calendar/events/${dates[1].id}?scope=occurrence`);
+    assert.equal(weekly.instances!.length, 2);
+    assert.equal((await rows(weekly.id)).length, 2);
+    const [seriesItem] = (await call('DELETE', `/api/calendar/events/${dates[0].id}?scope=series`)).bin_item_ids;
+    assert.equal(graph.calendars.get(work)!.events.has(weekly.id), false);
+    assert.equal((await call('POST', `/api/bin/${seriesItem}/restore`, {}, 409)).code, 'BIN_RESTORE_NEEDS_CALENDAR', 'a series never comes back as less');
+
+    // To a UniHub list and back into Microsoft.
+    const calendarId = (await query('SELECT id FROM calendar_calendars WHERE external_id = ?', [work]))[0].id;
+    const [moving] = await rows(back[0].id);
+    await call('POST', `/api/calendar/events/${moving.id}/move`, { calendar_id: list });
+    assert.equal(graph.calendars.get(work)!.events.has(back[0].id), false);
+    await call('POST', `/api/calendar/events/${moving.id}/move`, { calendar_id: calendarId });
+    const again = [...graph.calendars.get(work)!.events.values()].filter(event => event.subject === 'Dentist (Outlook)');
+    assert.equal(again.length, 1);
+    assert.equal((await rows(again[0].id))[0].id, moving.id, 'the same row, linked to its new copy');
+  });
+
+  await t.test('the calendar waits while its mailbox waits to be signed in again, and goes with the mailbox', async () => {
+    await pool.execute('UPDATE mail_accounts SET is_active = FALSE, encrypted_password = NULL WHERE id = ?', [mailId]);
+    const sent = graph.requests.length;
+    const result = await sync();
+    assert.equal(result.reason, 'mail-disconnected');
+    assert.equal(graph.requests.length, sent);
+    assert.equal((await query('SELECT sync_status FROM calendar_accounts WHERE id = ?', [accountId]))[0].sync_status, 'paused');
+    await call('DELETE', `/api/mail/accounts/${mailId}?purge=true&confirm_purge=${encodeURIComponent(address)}`);
+    assert.equal((await query('SELECT id FROM calendar_accounts WHERE id = ?', [accountId])).length, 0);
+  });
+});

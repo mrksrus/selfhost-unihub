@@ -1,0 +1,53 @@
+// What the move journal and the bin ask of a two-way server calendar, for
+// CalDAV and for Microsoft Graph (calendar-graph.ts): a CalDAV object has its
+// address before it exists, a Graph event gets its id when it is created and
+// is found again by UniHub's UID.
+import type { SyncAccount, SyncCalendar } from './calendar-sync';
+import * as caldav from './caldav';
+import * as graph from './calendar-graph';
+
+interface Target {
+  account: SyncAccount;
+  calendar: SyncCalendar;
+  login: caldav.CalDavLogin & graph.GraphLogin;
+  timeZone: string;
+}
+interface StoredObject { href: string; etag: string | null; ics: string }
+
+const sync = () => require('./calendar-sync') as typeof import('./calendar-sync');
+const isGraph = (target: Pick<Target, 'account'>) => target.account.provider === 'graph';
+const window = () => sync().syncWindow();
+
+/** Where a new object with this UID goes: its CalDAV address, or the UID until Microsoft names the event. */
+function newObjectHref(target: Pick<Target, 'account' | 'calendar'>, uid: string) {
+  if (isGraph(target)) return uid;
+  const collection = sync().calendarUrl(target.account, target.calendar);
+  return caldav.canonicalHref(new URL(`${encodeURIComponent(uid)}.ics`, collection.endsWith('/') ? collection : `${collection}/`).toString());
+}
+
+/** The object at this address (CalDAV) or with this UID (Graph), or null. */
+async function getObject(target: Target, { href, uid }: { href: string; uid: string }): Promise<StoredObject | null> {
+  if (isGraph(target)) {
+    const id = await graph.findByUid(target.login, target.calendar.external_id!, uid);
+    return id ? graph.fetchObject(target.login, target.calendar.external_id!, id, window()) : null;
+  }
+  const found = await caldav.getCalendarObject({ url: sync().objectUrl(target.account, { href }), ...target.login });
+  return found && { href, etag: found.etag, ics: found.ics };
+}
+
+/** Creates the object; the answer is as stored: Graph's id and its own copy of the text. */
+async function createObject(target: Target, { href, uid, ics }: { href: string; uid: string; ics: string }): Promise<StoredObject> {
+  if (isGraph(target)) {
+    return graph.createEvent(target.login, target.calendar.external_id!, uid, graph.fieldsOfIcs(ics, target.timeZone), target.timeZone, window());
+  }
+  const { etag } = await caldav.putCalendarObject({ url: sync().objectUrl(target.account, { href }), ics, etag: null, ...target.login });
+  return { href, etag, ics };
+}
+
+/** Deletes the object if it is still this version (CALDAV_CONFLICT otherwise); gone counts as deleted. */
+async function deleteObject(target: Target, { href, etag }: { href: string; etag: string | null }) {
+  if (isGraph(target)) await graph.deleteEvent(target.login, target.calendar.external_id!, { href, etag });
+  else await caldav.deleteCalendarObject({ url: sync().objectUrl(target.account, { href }), etag, ...target.login });
+}
+
+export { newObjectHref, getObject, createObject, deleteObject };

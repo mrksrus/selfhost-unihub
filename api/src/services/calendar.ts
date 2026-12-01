@@ -26,6 +26,16 @@ const CALENDAR_PROVIDER_DEFAULT_CAPABILITIES = {
     deletePropagation: true,
     push: false,
   },
+  // A Microsoft 365 mailbox's calendars (calendar-graph.ts): one reminder per event.
+  graph: {
+    sync: true,
+    write: true,
+    invites: false,
+    rsvp: false,
+    deletePropagation: true,
+    push: false,
+    reminders: 1,
+  },
   // Read-only iCalendar subscriptions (webcal/https feeds).
   ics: {
     sync: true,
@@ -70,7 +80,7 @@ function safeJsonParse(value: unknown, fallback: unknown = null): unknown {
 
 function normalizeCalendarAccountProvider(provider: unknown) {
   const normalized = String(provider || '').trim().toLowerCase();
-  if (normalized === 'local' || normalized === 'caldav' || normalized === 'ics') return normalized;
+  if (normalized === 'local' || normalized === 'caldav' || normalized === 'graph' || normalized === 'ics') return normalized;
   return null;
 }
 
@@ -94,7 +104,7 @@ function wasMailCalendar(account: Pick<CalendarAccount, 'provider' | 'provider_c
 // pause noted by an earlier sync ends with the reconnect.
 function serializeCalendarAccount(row: CalendarAccount & { mail_connected?: unknown }) {
   const provider = normalizeCalendarAccountProvider(row.provider) || 'local';
-  const linkedLogin = provider === 'caldav' && row.mail_account_id && row.mail_connected !== undefined && row.is_active;
+  const linkedLogin = (provider === 'caldav' || provider === 'graph') && row.mail_account_id && row.mail_connected !== undefined && row.is_active;
   const mailDisconnected = linkedLogin && !Number(row.mail_connected);
   const reconnected = linkedLogin && !mailDisconnected && row.sync_status === 'paused' && row.sync_error === MAIL_DISCONNECTED_MESSAGE;
   // Capabilities stored by older versions predate writeback; the provider
@@ -240,6 +250,7 @@ function serializeCalendarEvent(row: CalendarEvent, subtasks: ReturnType<typeof 
     created_at: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
     updated_at: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,
     reminders: row.reminders ? (typeof row.reminders === 'string' ? JSON.parse(row.reminders) : row.reminders) : null,
+    ...(row.meeting == null ? {} : { meeting: !!Number(row.meeting) }),
     subtasks,
     attendees,
   };
@@ -285,6 +296,10 @@ async function getCalendarAttendeesForEvents(ownerId: string | null, eventIds: r
   return grouped;
 }
 
+// Whether an event's server copy is a meeting, which UniHub shows and does not change (calendar-sync.ts isMeeting).
+const meetingSql = (alias: string) => `EXISTS (SELECT 1 FROM calendar_event_external_refs mr JOIN calendar_remote_objects mo ON mo.id = mr.remote_object_id
+  WHERE mr.event_id = ${alias}.id AND (LOCATE(CONCAT(CHAR(10), 'ORGANIZER'), mo.ics) > 0 OR LOCATE(CONCAT(CHAR(10), 'ATTENDEE'), mo.ics) > 0))`;
+
 // The series a date belongs to: a local series' id, or a synced repeating object's UID.
 const seriesKeySql = (alias: string) => `CASE WHEN ${alias}.series_id IS NOT NULL THEN ${alias}.series_id
   WHEN EXISTS (SELECT 1 FROM calendar_event_external_refs sr WHERE sr.event_id = ${alias}.id AND sr.recurrence_id IS NOT NULL) THEN ${alias}.uid END`;
@@ -321,7 +336,7 @@ async function presentEvents(viewerId: string, given: readonly CalendarEvent[], 
 
 async function getCalendarEventWithSubtasks(userId: string, eventId: string) {
   const [events] = await db.execute<(RowDataPacket & CalendarEvent)[]>(`SELECT calendar_events.*, ${sourceEmailPresentSql()} AS source_email_present,
-      ${seriesKeySql('calendar_events')} AS series_key
+      ${seriesKeySql('calendar_events')} AS series_key, ${meetingSql('calendar_events')} AS meeting
     FROM calendar_events WHERE id = ? AND user_id = ?`, [eventId, userId]);
   if (events.length === 0) return null;
   return (await presentEvents(userId, events))[0];
@@ -496,7 +511,7 @@ async function loadCalendarChoices(userId: string, executor: SqlExecutor = db): 
 
 function calendarWriteBlock(choice: CalendarChoice): 'read_only' | 'sync_paused' | null {
   if (choice.provider === 'ics' || choice.read_only) return 'read_only';
-  if (choice.provider === 'caldav' && (!choice.account_active || !choice.mail_connected)) return 'sync_paused';
+  if ((choice.provider === 'caldav' || choice.provider === 'graph') && (!choice.account_active || !choice.mail_connected)) return 'sync_paused';
   return null;
 }
 
@@ -581,6 +596,7 @@ export {
   presentEvents,
   ownReminders,
   seriesKeySql,
+  meetingSql,
   normalizeResponseStatus,
   normalizeAttendeesPayload,
   replaceEventAttendees,

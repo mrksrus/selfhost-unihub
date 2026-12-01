@@ -67,6 +67,7 @@ const {
   formatProviderDateRange,
   presentEvents,
   seriesKeySql,
+  meetingSql,
   parseDatetimeToMillis,
   replaceEventAttendees,
   applyLocalEventUpdate,
@@ -598,7 +599,7 @@ export = {
       // ToDo shows no task of a free/busy calendar, dated or not.
       const reached = [...levels.keys()].filter(id => (!visibleOnly || views.get(id)?.is_visible) && !(respectAutoTodo && levels.get(id) === 'freebusy'));
       let query = `
-        SELECT e.*, c.auto_todo_enabled, c.is_visible, ${sourceEmailPresentSql('e')} AS source_email_present, ${seriesKeySql('e')} AS series_key
+        SELECT e.*, c.auto_todo_enabled, c.is_visible, ${sourceEmailPresentSql('e')} AS source_email_present, ${seriesKeySql('e')} AS series_key, ${meetingSql('e')} AS meeting
         FROM calendar_events e
         LEFT JOIN calendar_calendars c ON c.id = e.calendar_id
         WHERE ((e.user_id = ?${visibleOnly ? ' AND (c.is_visible = TRUE OR c.is_visible IS NULL)' : ''})${reached.length ? ` OR e.calendar_id IN (${reached.map(() => '?').join(', ')})` : ''})`;

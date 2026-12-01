@@ -215,6 +215,57 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
       }
     });
 
+    await t.test('an event with an organiser or attendees on the server is not changed from UniHub; one without is', async () => {
+      const userId = crypto.randomUUID();
+      await connection.execute<ResultSetHeader>('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)', [userId, 'meeting@example.test', 'synthetic-hash']);
+      const accountId = await insertCalDav(userId, 'meeting@example.test', current);
+      const meetingHref = `${CALENDAR_HREF}review-meeting.ics`, plainHref = `${CALENDAR_HREF}plain.ics`;
+      const start = Date.now() + 4 * 86400000;
+      remote.ctag = 'meeting-1';
+      remote.objects.set(meetingHref, { etag: '"m1"', ics: eventIcs('review-meeting@example.test', 'Board meeting', start, ['ORGANIZER:mailto:sam@example.test', 'ATTENDEE:mailto:meeting@example.test']) });
+      remote.objects.set(plainHref, { etag: '"p1"', ics: eventIcs('plain@example.test', 'Plain', start) });
+      try {
+        await calendarSync.syncCalendarAccount(accountId, { userId });
+        const [[meeting]] = await connection.execute<RowDataPacket[]>("SELECT * FROM calendar_events WHERE user_id = ? AND title = 'Board meeting'", [userId]);
+        const [[plain]] = await connection.execute<RowDataPacket[]>("SELECT * FROM calendar_events WHERE user_id = ? AND title = 'Plain'", [userId]);
+        serverWrites.length = 0;
+        await assert.rejects(calendarSync.pushEventUpdate({ userId, event: meeting as FixtureValue, changes: { title: 'Renamed' } }),
+          { code: 'CALENDAR_READ_ONLY', status: 403, message: 'Meetings are changed in your calendar app.' });
+        await assert.rejects(calendarSync.pushEventDelete({ userId, event: meeting as FixtureValue, scope: 'series' }), { code: 'CALENDAR_READ_ONLY' });
+        assert.deepEqual(serverWrites, []);
+        await calendarSync.pushEventUpdate({ userId, event: plain as FixtureValue, changes: { title: 'Plain (renamed)' } });
+        assert.deepEqual(serverWrites, [['put', `${BASE}${plainHref}`]]);
+      } finally {
+        remote.objects.delete(meetingHref);
+        remote.objects.delete(plainHref);
+        remote.ctag = 'meeting-2';
+      }
+    });
+
+    await t.test('a CalDAV calendar of a mail account converted to Microsoft sign-in never sends its token as a password', async () => {
+      const userId = crypto.randomUUID();
+      await connection.execute<ResultSetHeader>('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)', [userId, 'converted@example.test', 'synthetic-hash']);
+      const mailId = crypto.randomUUID();
+      await connection.execute<ResultSetHeader>(
+        "INSERT INTO mail_accounts (id, user_id, email_address, provider, imap_host, username, encrypted_password, is_active) VALUES (?, ?, 'converted@example.test', 'microsoft', 'outlook.office365.com', 'converted@example.test', ?, TRUE)",
+        [mailId, userId, encrypt('synthetic-refresh-token')]);
+      const accountId = await insertCalDav(userId, 'converted@example.test', { ...current, mailLinked: true }, mailId);
+      await connection.execute<ResultSetHeader>('UPDATE calendar_accounts SET encrypted_password = NULL WHERE id = ?', [accountId]);
+      const passwords: unknown[] = [];
+      const list = caldav.listCalendars;
+      caldav.listCalendars = async args => { passwords.push(args.password); return list(args); };
+      try {
+        await assert.rejects(calendarSync.resolveLogin({ id: accountId, user_id: userId } as FixtureValue), { code: 'MAIL_CALENDAR_UNLINKED' });
+        assert.deepEqual(await calendarSync.syncCalendarAccount(accountId, { userId }), { skipped: true, reason: 'mail-unlinked' });
+        assert.deepEqual(passwords, []);
+        const [[account]] = await connection.execute<RowDataPacket[]>('SELECT sync_status, sync_error FROM calendar_accounts WHERE id = ?', [accountId]);
+        assert.equal(account.sync_status, 'paused');
+        assert.match(account.sync_error, /Microsoft sign-in/);
+      } finally {
+        caldav.listCalendars = list;
+      }
+    });
+
     await t.test('only what the server confirms gone is removed, never what an incomplete listing or a failed check left out', async () => {
       const userId = crypto.randomUUID();
       await connection.execute<ResultSetHeader>('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)', [userId, 'gaps@example.test', 'synthetic-hash']);

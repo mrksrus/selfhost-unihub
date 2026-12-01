@@ -38,7 +38,7 @@ export interface AdminMailAccount {
 
 export interface AdminCalendarAccount {
   id: string;
-  provider: 'local' | 'caldav' | 'ics';
+  provider: 'local' | 'caldav' | 'graph' | 'ics';
   account_email: string | null;
   display_name: string | null;
   is_active: boolean;

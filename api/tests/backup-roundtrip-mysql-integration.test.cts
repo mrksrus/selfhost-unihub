@@ -1129,6 +1129,24 @@ test('production export and restore jobs round-trip what a backup holds through 
     await destination('services/backup').importBackupZipFileForUser(contactsOnly, zip, { mode: 'apply', sections: ['contacts'], conflict_mode: 'keep_existing' });
     assert.deepEqual((await rowsFor('bin_items', contactsOnly)).map(row => row.item_type), ['contact']);
   });
+  await t.test('a Microsoft mailbox\'s calendar comes back unlinked and active, and finds its mailbox by address', async () => {
+    const owner = await newUser('ms-owner'), address = 'ms-owner@contoso.example.test';
+    const mail = uuid(), account = uuid();
+    await insert('mail_accounts', { id: mail, user_id: owner, email_address: address, provider: 'microsoft', username: address, imap_host: 'outlook.office365.com',
+      smtp_host: 'smtp.office365.com', encrypted_password: sourceCrypto.encrypt('synthetic-refresh-token'), is_active: 1 });
+    await insert('calendar_accounts', { id: account, user_id: owner, provider: 'graph', display_name: address, account_email: address, base_url: 'https://graph.microsoft.com',
+      provider_config: JSON.stringify({ server: { url: 'https://graph.microsoft.com', source: 'microsoft', label: 'Microsoft 365' }, mailLinked: true }), mail_account_id: mail, is_active: 1 });
+    await insert('calendar_calendars', { id: uuid(), user_id: owner, account_id: account, name: 'Calendar', external_id: 'AAMk-calendar', color: '#2244ff', is_visible: 1 });
+    const started = await exportJobs.startDataExportJob(owner, { sections: 'full' });
+    const ready = await waitFor(() => exportJobs.getDataExportJob(owner, started.id), (job: FixtureValue) => job?.status === 'ready', 'Microsoft export');
+    const [[key]] = await pool.execute<RowDataPacket[]>('SELECT recovery_password_ciphertext FROM backup_archive_keys WHERE backup_uuid = ? AND user_id = ?', [ready.backup_uuid, owner]);
+    const fresh = await newUser('ms-fresh');
+    await uploadAndRestore(destination, fresh, { bytes: await fs.readFile(ready.file_path), password: source('services/backup-container').revealProtectedRecoveryPassword(key.recovery_password_ciphertext, ready.backup_uuid) });
+    const [restored] = await rowsFor('calendar_accounts', fresh);
+    assert.deepEqual([restored.provider, restored.mail_account_id, restored.is_active, restored.encrypted_password], ['graph', null, 1, null]);
+    const [mailBack] = await rowsFor('mail_accounts', fresh);
+    assert.equal((await destination('services/calendar-accounts').restoredMailCalendar(fresh, mailBack)).id, restored.id);
+  });
   assert.deepEqual(await snapshot(sourceUser), original, 'Source data remains unchanged through every destination restore');
   assert.deepEqual(await snapshot(unrelatedUser), unrelated, 'An unrelated user remains unchanged through every export and restore');
 });

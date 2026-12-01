@@ -68,6 +68,7 @@ async function createNow(userId: string, body: Input, actor: PolicyActor) {
   const admission = { actor, policies: ['accounts.add' as const] };
   const provider = normalizeCalendarAccountProvider(body.provider || 'local');
   if (!provider) return { error: 'Unsupported calendar account type', status: 400 };
+  if (provider === 'graph') return { error: 'A Microsoft 365 calendar is turned on in the settings of its mail account.', status: 400 };
   if (provider === 'caldav') {
     if (!body.password) return { error: 'A password is needed to connect the calendar.', status: 400 };
     const login = String(body.username || body.account_email || '').trim();
@@ -163,7 +164,7 @@ async function updateNow(userId: string, id: string, body: Input) {
     // Resumed only with a login: its own password, or a connected mail account.
     // Asked without writing: a refusal leaves a restored calendar unlinked
     // with its password; the sync links it once resumed.
-    if (body.is_active !== false && account.provider === 'caldav' && !resume) {
+    if (body.is_active !== false && ['caldav', 'graph'].includes(account.provider) && !resume) {
       const missing = await calendarSync.resolveLogin(account, false, { write: false }).then(() => null, (error: ApiError) => error);
       if (missing?.code === 'CALDAV_NO_PASSWORD') return { error: 'Enter the password again to resume sync.', status: 409, code: 'CALDAV_NO_PASSWORD' };
       if (missing) return calendarSync.calendarErrorResponse(missing, 'Could not resume sync');

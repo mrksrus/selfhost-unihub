@@ -5,13 +5,15 @@ const crypto = require('node:crypto') as typeof import('node:crypto');
 // real-database tests: the token endpoint with codes (PKCE and the redirect
 // address checked, each code once), refresh tokens that rotate while the old
 // ones stay valid (as Microsoft's do), revocation, app tokens, and the named
-// errors. Replaces microsoftFetch on the given microsoft-oauth module.
+// errors; and Graph's calendars with events, series dates and change keys
+// (`graph`). Replaces microsoftFetch on the given microsoft-oauth module.
 const CLIENT_ID = '00000000-0000-4000-8000-00000000c1d0';
 const SECRET = 'made-up-client-secret';
 
 function installMicrosoftFake(oauth: FixtureValue) {
   const original = oauth.microsoftFetch;
   const codes = new Map<string, { challenge: string; redirectUri: string; name: string }>();
+  const graph = graphFake();
   const grants = new Map<string, { name: string; revoked: boolean }>();
   let issued = 0;
   const fake = {
@@ -34,6 +36,7 @@ function installMicrosoftFake(oauth: FixtureValue) {
     /** A refresh token for `name`, as a sign-in would have left. */
     grant(name: string) { return issue(name).refresh_token; },
     revoke(name: string) { for (const grant of grants.values()) if (grant.name === name) grant.revoked = true; },
+    graph: graph.state,
     restore() { oauth.microsoftFetch = original; },
   };
   function issue(name: string) {
@@ -45,11 +48,13 @@ function installMicrosoftFake(oauth: FixtureValue) {
   const reply = (status: number, body: Record<string, unknown>) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   const refused = (error: string, code: number) => reply(400, { error, error_codes: [code], error_description: `AADSTS${code}: refused for someone@contoso.example.test. Trace ID: 0` });
   oauth.microsoftFetch = async (url: string, init: RequestInit) => {
+    const graphCall = new URL(url).pathname.startsWith('/v1.0/');
     const form = Object.fromEntries(new URLSearchParams(String(init.body)));
-    fake.requests.push(form);
+    if (!graphCall) fake.requests.push(form);
     if (fake.hold) await fake.hold;
     if (fake.outage === 'unreachable') throw new TypeError('fetch failed');
     if (fake.outage) return reply(fake.outage.status, fake.outage.body);
+    if (graphCall) return graph.route(new URL(url), init);
     if (!new URL(url).pathname.endsWith('/oauth2/v2.0/token')) return reply(404, {});
     if (form.client_id !== CLIENT_ID) return reply(400, { error: 'unauthorized_client', error_codes: [700016] });
     if (form.client_secret !== SECRET) return reply(401, { error: 'invalid_client', error_codes: [7000215], error_description: 'AADSTS7000215: Invalid client secret provided.' });
@@ -67,6 +72,102 @@ function installMicrosoftFake(oauth: FixtureValue) {
     return reply(200, issue(grant.name));
   };
   return fake;
+}
+
+interface FakeEvent extends Record<string, unknown> {
+  id: string; changeKey: string; type: string; start: { dateTime: string; timeZone: string }; end: { dateTime: string; timeZone: string };
+  instances?: FakeEvent[]; transactionId?: string; singleValueExtendedProperties?: { id: string; value: string }[]; originalStart?: string;
+}
+
+// Graph's calendars as the adapter uses them (calendar-graph.ts): times in
+// UTC, ids that never change, a change key that changes with every change of
+// an event or of one of its dates, 412 for a stale If-Match, 404 for what is gone.
+function graphFake() {
+  let n = 0;
+  const calendars = new Map<string, { id: string; name: string; canEdit: boolean; owner: { name: string; address: string }; events: Map<string, FakeEvent> }>();
+  const utc = (ms: number) => ({ dateTime: new Date(ms).toISOString().replace('Z', '0000'), timeZone: 'UTC' });
+  const touch = (event: FakeEvent) => { event.changeKey = `ck-${++n}`; };
+  const state = {
+    calendars,
+    /** Every Graph request: method, path with query, body and If-Match. */
+    requests: [] as { method: string; path: string; body?: Record<string, unknown>; ifMatch: string | null }[],
+    /** The next create is stored but its answer never arrives. */
+    loseNextCreate: false,
+    /** Events the listing leaves out while they can still be read. */
+    unlisted: new Set<string>(),
+    utc,
+    touch,
+    calendar(name: string, extra: Partial<{ canEdit: boolean; owner: { name: string; address: string } }> = {}) {
+      const id = `cal-${++n}`;
+      calendars.set(id, { id, name, canEdit: true, owner: { name: 'Pat', address: 'pat@contoso.example.test' }, ...extra, events: new Map() });
+      return id;
+    },
+    /** A single event, or a series when `dates` are given (each date one hour long unless the event says otherwise). */
+    event(calendarId: string, startMs: number, fields: Record<string, unknown> = {}, dates?: number[]) {
+      const id = `ev-${++n}`, length = 3600000;
+      const event: FakeEvent = { id, changeKey: `ck-${++n}`, type: dates ? 'seriesMaster' : 'singleInstance', subject: 'Event', isAllDay: false,
+        start: utc(startMs), end: utc(startMs + length), attendees: [], isOrganizer: true, iCalUId: `ical-${id}`, ...fields };
+      if (dates) event.instances = dates.map((ms, index) => ({ ...event, id: `${id}-${index}`, type: 'occurrence', start: utc(ms), end: utc(ms + length), originalStart: new Date(ms).toISOString(), instances: undefined }));
+      calendars.get(calendarId)!.events.set(id, event);
+      return event;
+    },
+  };
+  const reply = (status: number, body: unknown) => status === 204 ? new Response(null, { status }) : new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const shown = ({ instances: _instances, transactionId: _transaction, ...event }: FakeEvent) => event;
+  function find(calendar: { events: Map<string, FakeEvent> }, id: string) {
+    for (const master of calendar.events.values()) {
+      if (master.id === id) return { event: master, master };
+      const instance = master.instances?.find(item => item.id === id);
+      if (instance) return { event: instance, master };
+    }
+    return null;
+  }
+  async function route(url: URL, init: RequestInit) {
+    const method = init.method || 'GET', headers = new Headers(init.headers), ifMatch = headers.get('if-match');
+    const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    state.requests.push({ method, path: `${url.pathname}${url.search}`, body, ifMatch });
+    if (!/^Bearer at-\d+$/.test(headers.get('authorization') || '')) return reply(401, {});
+    if (!url.pathname.startsWith('/v1.0/me/calendars')) return reply(404, {});
+    const [calendarId, segment, eventId, sub] = url.pathname.slice('/v1.0/me/calendars'.length).split('/').filter(Boolean).map(decodeURIComponent);
+    if (!calendarId) return reply(200, { value: [...calendars.values()].map(({ events: _events, ...calendar }) => calendar) });
+    const calendar = calendars.get(calendarId);
+    if (!calendar) return reply(404, {});
+    if (!segment) return reply(200, { id: calendar.id });
+    if (!eventId && method === 'POST') {
+      if (!calendar.canEdit) return reply(403, {});
+      let event = [...calendar.events.values()].find(item => item.transactionId === body.transactionId);
+      if (!event) calendar.events.set((event = { id: `ev-${++n}`, changeKey: `ck-${++n}`, type: 'singleInstance', iCalUId: `ical-${n}`, attendees: [], isOrganizer: true, ...body } as FakeEvent).id, event);
+      if (state.loseNextCreate) { state.loseNextCreate = false; throw new TypeError('fetch failed'); }
+      return reply(201, shown(event));
+    }
+    if (!eventId) {
+      const uid = /ep\/value eq '((?:[^']|'')*)'/.exec(url.searchParams.get('$filter') || '')?.[1].replace(/''/g, "'");
+      const events = [...calendar.events.values()].filter(event => uid === undefined ? !state.unlisted.has(event.id) : event.singleValueExtendedProperties?.some(property => property.value === uid));
+      return reply(200, { value: events.map(event => ({ id: event.id, changeKey: event.changeKey, type: event.type })) });
+    }
+    const found = find(calendar, eventId);
+    if (!found) return reply(404, {});
+    const { event, master } = found;
+    if (sub === 'instances') {
+      const from = Date.parse(url.searchParams.get('startDateTime')!), to = Date.parse(url.searchParams.get('endDateTime')!);
+      return reply(200, { value: (event.instances || []).filter(item => Date.parse(`${item.start.dateTime.slice(0, 19)}Z`) < to && Date.parse(`${item.end.dateTime.slice(0, 19)}Z`) > from).map(shown) });
+    }
+    if (method === 'GET') return reply(200, shown(event));
+    if (ifMatch && ifMatch !== `W/"${event.changeKey}"`) return reply(412, {});
+    if (method === 'PATCH') {
+      Object.assign(event, body);
+      if (event !== master) event.type = 'exception';
+      touch(event); touch(master);
+      return reply(200, shown(event));
+    }
+    if (method === 'DELETE') {
+      if (event === master) calendar.events.delete(event.id);
+      else { master.instances = master.instances!.filter(item => item !== event); touch(master); }
+      return reply(204, null);
+    }
+    return reply(405, {});
+  }
+  return { state, route };
 }
 
 /** Stores a registration of the fake's application, as an administrator's save does. */
