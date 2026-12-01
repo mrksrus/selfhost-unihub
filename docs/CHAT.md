@@ -400,8 +400,9 @@ starts one.
   stopped on) show "This message could not be read." and cost only
   themselves; the chat goes on.
 - **Offline.** The Chat page reads the device's own store, so it opens
-  without a connection. What you write waits in an outbox and goes out in
-  order once online: a message's files are uploaded first, and the message
+  without a connection. The store also keeps the chat list as the server
+  last gave it, so a start shows the chats at once; it goes with the store.
+  What you write waits in an outbox and goes out in order once online: a message's files are uploaded first, and the message
   is posted when every upload is done. A refused message shows "Not sent"
   with Try again.
 - **A person who cannot be written to** (deactivated, deleted, Chat off for

@@ -61,6 +61,10 @@ and the Settings row says so.
 - **The offline copy is locked too.** Starting UniHub without a connection
   asks for the unlock before any saved view shows; the lock's settings and the
   PIN are kept in this browser, so it works offline.
+- **The last view waits for the unlock.** The lists a start shows at once
+  from the device are not even decrypted before the lock is open, and a
+  module behind a closed module lock is left out
+  ([Offline reading](OFFLINE.md#the-last-view-on-the-device)).
 
 ## Wrong PINs and a forgotten PIN
 

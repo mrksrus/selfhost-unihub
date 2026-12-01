@@ -71,8 +71,8 @@ applies; the tokens are compared in constant time. Tests:
 The frontend stores the CSRF token in memory via `src/lib/api.ts`; it does not
 store auth tokens in localStorage.
 
-Tabs share the browser's CSRF cookie. `/api/auth/me` returns that existing
-token, issuing one only when it is missing or malformed, so opening or
+Tabs share the browser's CSRF cookie. `/api/auth/me` and `/api/start` return
+that existing token, issuing one only when it is missing or malformed, so opening or
 reloading a tab does not invalidate another tab's unsaved work. Sign-in,
 sign-up and completed two-factor login issue a new token. Sign-out, password
 change and account deletion clear it. Writes still require the matching
@@ -321,6 +321,7 @@ Then sign in with the password and set up 2FA again.
 | POST | `/api/auth/signin` | Sign in |
 | POST | `/api/auth/signout` | Delete current session and clear cookies |
 | GET | `/api/auth/me` | Return current user (with `permissions`, the permissions of their role, and `manages_groups`) and existing CSRF token, issuing one if missing or malformed |
+| GET | `/api/start` | What a page needs before its first screen, in one request: the answers of `/api/auth/me` (user and CSRF token, the same way), `/api/modules`, `/api/policies/effective`, `/api/settings/values` and `/api/devices/current`, plus `device.keyed`, `device.reported` and the kept view's `view_key` ([How a start runs](ARCHITECTURE.md#how-a-start-runs)); 401 without a session; open under a required app lock or two-factor set-up |
 | PUT | `/api/auth/password` | Change password, delete all sessions, clear cookies |
 | PUT | `/api/auth/profile` | Update full name and timezone |
 | GET | `/api/auth/sessions` | List the user's live sessions (device, address, last use, which one is current) |
@@ -877,7 +878,7 @@ that request reads them.
 | `pages.music` | `allowed`, `forbidden` | the Music page alone; recordings keep working |
 | `notifications.detail` | `full`, `sender`, `none` | more detail than that in notifications: the floor of each mail account's `notify_detail` and of `chat_notification_detail`; `none` also floors reminders (a reminder has no sender, so `sender` leaves them full) |
 | `contacts.phone_sync` | `allowed`, `forbidden` | UniHub contacts in the Android app's phone contacts: the app's contacts sync is told Contacts is off (`403 MODULE_DISABLED` with the policy), so the phone removes them at its next sync; they stay in UniHub, and changes made on the phone since its last sync are lost |
-| `offline.copies` | `allowed`, `forbidden` | new offline copies (`GET /api/offline/snapshot`); each browser and app deletes its own copy when it next reads the rules online, and one that never comes online keeps it |
+| `offline.copies` | `allowed`, `forbidden` | new offline copies (`GET /api/offline/snapshot`); each browser and app deletes its own copy when it next reads the rules online, and one that never comes online keeps it; the sealed [last view](OFFLINE.md#the-last-view-on-the-device) is not an offline copy and stays, since it cannot be read offline or after sign-out (deleting a copy clears it once; the next start keeps it again) |
 
 A route names the policies of its action on its spec and the request boundary
 refuses before anything happens. A rule that depends on the body is checked
