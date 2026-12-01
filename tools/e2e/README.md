@@ -133,7 +133,7 @@ repeated `/api/mail/sync/status` polls, which only a running sync causes.
 | Requests in the first 10 s | the number +2 |
 | API bytes (`transferSize`) in the first 10 s | the number +25 % |
 | Blocked time (long tasks beyond 50 ms) until the first screen and in 10 s | the number +50 %, at least +50 ms |
-| Time to the first screen | printed only |
+| Time to the first screen, and the app's marks (`unihub:start-answered`, `unihub:first-screen`, `unihub:chat-ready`) | printed only |
 
 The report prints the table and every request with its time. The numbers
 are the medians of five CI runs; the answers before the list take the number of requests sent before it,

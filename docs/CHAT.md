@@ -101,8 +101,9 @@ UniHub uses [OpenMLS](https://github.com/openmls/openmls) 0.9.2 (MIT) with
 one cipher suite, `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519` (the one
 RFC 9420 makes mandatory), and pads every message to 256 bytes. A small
 wrapper crate of UniHub's own (`crypto/chat-mls`, about 200 lines of Rust and its tests)
-exposes the few calls Chat makes. It is built to WebAssembly and runs in the
-page; the Android app runs the same file in its WebView. There is no native
+exposes the few calls Chat makes. It is built to WebAssembly and runs in a
+worker of the page, off the screen's thread; the Android app runs the same
+file in its WebView. There is no native
 MLS code. OpenMLS lists the WebAssembly target as unsupported but builds it
 on every change; UniHub's CI builds the module from pinned versions and
 tests it in Chromium and in the Android WebView.
@@ -150,8 +151,9 @@ Security › Devices) that enrolled for Chat.
   sends the public parts. Nothing is asked. The device tops its packages up
   at every start. Its state lives in an IndexedDB database of the person
   (`unihub-chat:<user id>`), written one step at a time, each step in one
-  transaction with the MLS state it changed. Several tabs share one device:
-  one of them runs it, the others hand it what they send.
+  transaction with the MLS state it changed: the device's worker stores the
+  state together with the step's records, or neither. Several tabs share one
+  device: one of them runs it, the others hand it what they send.
 - **A new device waits.** A chat device is *waiting* or *joined*. Only a
   joined device takes part in chats: it is in the groups, gets chat hints and
   chat notifications, and makes its person online. A waiting device enrols
@@ -900,7 +902,7 @@ is in [Android](ANDROID.md#calls).
   "former colleague" mark after a reload; the name stays.
 - **Browsers.** Chat needs WebAssembly and a browser that honours
   `'wasm-unsafe-eval'` in the security policy (Chrome and Edge 97, Firefox
-  102, Safari 16 or later). Where WebAssembly is switched off (an iPhone in
+  114, Safari 16 or later; Firefox 114 for the module worker Chat runs in). Where WebAssembly is switched off (an iPhone in
   Lockdown Mode, some hardened settings), the page says "Chat needs
   WebAssembly, which this browser has switched off." The module is about
   half a megabyte compressed and is fetched only by a signed-in page with

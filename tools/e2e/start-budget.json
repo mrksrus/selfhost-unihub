@@ -1,6 +1,6 @@
 {
   "mail": {
-    "beforeFirstScreen": 10,
+    "beforeFirstScreen": 12,
     "answersBeforeList": 7,
     "requests10s": 17,
     "bytes10s": 11540,
@@ -32,7 +32,7 @@
     "blocked10sMs": 1
   },
   "chat": {
-    "beforeFirstScreen": 10,
+    "beforeFirstScreen": 11,
     "answersBeforeList": 12,
     "requests10s": 15,
     "bytes10s": 9548,

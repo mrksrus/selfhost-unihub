@@ -714,8 +714,9 @@ As built:
   group never changes after it is made, and it does not deliver per device:
   every device fetches the conversation's entries after its own cursor.
 - **One module everywhere.** OpenMLS is compiled to WebAssembly from a small
-  crate (`crypto/chat-mls`) and runs in the page; the Android WebView runs
-  the same module. There are no native bindings; the app's native code only
+  crate (`crypto/chat-mls`) and runs in a worker of the page
+  (`src/lib/chat/device.worker.ts`) that also stores the device's state; the
+  Android WebView runs the same module. There are no native bindings; the app's native code only
   opens notification previews with the push keys it already has.
 - **Keys.** MLS state and keys are bytes in the module's memory and in the
   device's IndexedDB store; only the browser's preview key is a

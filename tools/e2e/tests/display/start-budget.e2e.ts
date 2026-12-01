@@ -84,6 +84,7 @@ async function measure(page: Page, path: string, marker: string, list: RegExp) {
     ...(window as unknown as { __budget: { longTasks: [number, number][]; firstScreen: number | null; controlled: boolean } }).__budget,
     origin: performance.timeOrigin,
     resources: performance.getEntriesByType('resource').map((e) => ({ url: e.name, start: e.startTime, size: (e as PerformanceResourceTiming).transferSize })),
+    marks: Object.fromEntries(performance.getEntriesByType('mark').filter((e) => e.name.startsWith('unihub:')).map((e) => [e.name.slice(7), Math.round(e.startTime)])),
   }));
   expect(seen.controlled, `${path}: the service worker controls the measured start`).toBe(true);
   expect(seen.firstScreen, `${path}: the list showed within the window`).not.toBeNull();
@@ -104,6 +105,7 @@ async function measure(page: Page, path: string, marker: string, list: RegExp) {
     blockedFirstScreenMs: blocked(seen.firstScreen!),
     blocked10sMs: blocked(WINDOW),
     firstScreenMs: Math.round(seen.firstScreen!),
+    marks: seen.marks,
     requests: times.filter((entry) => entry.at < WINDOW).map((entry) => `${Math.round(entry.at)} ${new URL(entry.url).pathname}${new URL(entry.url).search}`),
   };
 }
