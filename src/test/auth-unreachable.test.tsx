@@ -19,6 +19,7 @@ vi.mock('@/hooks/use-background-notification-checks', () => ({ useBackgroundNoti
 vi.mock('@/hooks/use-calendar-notifications', () => ({ useCalendarNotifications: () => {} }));
 vi.mock('@/hooks/use-mail-notifications', () => ({ useMailNotifications: () => {} }));
 vi.mock('@/hooks/use-recording-uploads', () => ({ useRecordingUploadRunner: () => {} }));
+vi.mock('@/lib/kept-view', () => ({ useKeptView: () => true }));
 vi.mock('@/components/layout/NavRail', () => ({ default: () => null }));
 vi.mock('@/components/layout/BottomNav', () => ({ default: () => null }));
 vi.mock('@/components/GlobalCommandPalette', () => ({ default: () => null }));
