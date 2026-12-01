@@ -1,41 +1,41 @@
 {
   "mail": {
-    "beforeFirstScreen": 20,
-    "answersBeforeList": 18,
-    "requests10s": 25,
-    "bytes10s": 13988,
-    "blockedFirstScreenMs": 6,
-    "blocked10sMs": 6
+    "beforeFirstScreen": 12,
+    "answersBeforeList": 7,
+    "requests10s": 17,
+    "bytes10s": 11540,
+    "blockedFirstScreenMs": 5,
+    "blocked10sMs": 5
   },
   "calendar": {
-    "beforeFirstScreen": 18,
-    "answersBeforeList": 15,
-    "requests10s": 23,
-    "bytes10s": 13420,
+    "beforeFirstScreen": 8,
+    "answersBeforeList": 6,
+    "requests10s": 17,
+    "bytes10s": 11111,
     "blockedFirstScreenMs": 0,
     "blocked10sMs": 0
   },
   "todo": {
-    "beforeFirstScreen": 18,
-    "answersBeforeList": 14,
-    "requests10s": 23,
-    "bytes10s": 13496,
-    "blockedFirstScreenMs": 2,
-    "blocked10sMs": 2
+    "beforeFirstScreen": 7,
+    "answersBeforeList": 4,
+    "requests10s": 17,
+    "bytes10s": 11189,
+    "blockedFirstScreenMs": 0,
+    "blocked10sMs": 0
   },
   "contacts": {
-    "beforeFirstScreen": 22,
-    "answersBeforeList": 14,
-    "requests10s": 26,
-    "bytes10s": 14179,
-    "blockedFirstScreenMs": 8,
-    "blocked10sMs": 8
+    "beforeFirstScreen": 7,
+    "answersBeforeList": 4,
+    "requests10s": 20,
+    "bytes10s": 11801,
+    "blockedFirstScreenMs": 1,
+    "blocked10sMs": 1
   },
   "chat": {
-    "beforeFirstScreen": 21,
-    "answersBeforeList": 19,
-    "requests10s": 24,
-    "bytes10s": 13673,
+    "beforeFirstScreen": 10,
+    "answersBeforeList": 12,
+    "requests10s": 15,
+    "bytes10s": 9548,
     "blockedFirstScreenMs": 0,
     "blocked10sMs": 0
   }
