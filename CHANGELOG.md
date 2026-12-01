@@ -29,6 +29,11 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   when the server last confirmed it.
 - Chat shows the chat list it kept from the last visit at once, reads its
   stored messages once per start, and asks for its chats once.
+- A start shows the last lists of Mail, Calendar, ToDo and Contacts at once
+  and refreshes them behind. They are kept on the device sealed with a key the
+  server gives only to a signed-in session of that person on that device, so
+  they cannot be read offline, after sign-out or by another person; they open
+  only after the app lock, and a module that is off or locked is left out.
 
 ## 0.36.1
 

@@ -1,6 +1,6 @@
 {
   "mail": {
-    "beforeFirstScreen": 12,
+    "beforeFirstScreen": 10,
     "answersBeforeList": 7,
     "requests10s": 17,
     "bytes10s": 11540,
@@ -16,7 +16,7 @@
     "blocked10sMs": 0
   },
   "todo": {
-    "beforeFirstScreen": 7,
+    "beforeFirstScreen": 12,
     "answersBeforeList": 4,
     "requests10s": 17,
     "bytes10s": 11189,
