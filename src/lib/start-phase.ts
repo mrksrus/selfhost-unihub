@@ -27,8 +27,11 @@ export function watchStart(client: QueryClient): StartPhase & { stop: () => void
     const go = () => { phase.done = true; open(); };
     // WebKit has no idle callback.
     const later = () => window.requestIdleCallback ? window.requestIdleCallback(go, { timeout: 2_000 }) : window.setTimeout(go, 200);
-    // Two frames first, so the page's answers are painted before the rest asks; a hidden page paints none.
-    if (document.hidden) later(); else window.requestAnimationFrame(() => window.requestAnimationFrame(later));
+    let painted = false;
+    const afterPaint = () => { if (!painted) { painted = true; later(); } };
+    // Two frames first, so the page's answers are painted before the rest asks; a page hidden meanwhile paints none.
+    if (document.hidden) afterPaint();
+    else { window.requestAnimationFrame(() => window.requestAnimationFrame(afterPaint)); window.setTimeout(afterPaint, 500); }
   };
   const timer = window.setTimeout(quiet, QUIET_LIMIT_MS);
   const unsubscribe = client.getQueryCache().subscribe(event => {
