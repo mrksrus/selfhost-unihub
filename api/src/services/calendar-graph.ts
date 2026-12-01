@@ -261,12 +261,14 @@ function fieldsOfIcs(ics: string, timeZone: string): Fields {
 /**
  * Creates an event with UniHub's UID; a retry with the same transactionId is
  * taken as the first one by Microsoft, and a lost answer is found by the UID.
+ * A create again under the same UID (a restore, a move back) brings its own
+ * transactionId, so Microsoft never answers with the deleted first copy.
  */
-async function createEvent(login: GraphLogin, calendarId: string, uid: string, fields: Fields, timeZone: string, window: Window) {
+async function createEvent(login: GraphLogin, calendarId: string, uid: string, fields: Fields, timeZone: string, window: Window, transactionId: string) {
   let id: string | null;
   try {
     id = (await request<{ id: string }>(login, 'POST', `/me/calendars/${enc(calendarId)}/events`, {
-      body: { ...graphFields(fields, timeZone), transactionId: uid, singleValueExtendedProperties: [{ id: UID_PROPERTY, value: uid }] } }))!.id;
+      body: { ...graphFields(fields, timeZone), transactionId, singleValueExtendedProperties: [{ id: UID_PROPERTY, value: uid }] } }))!.id;
   } catch (error) {
     if (!(error as { lost?: boolean }).lost || !(id = await findByUid(login, calendarId, uid))) throw error;
   }

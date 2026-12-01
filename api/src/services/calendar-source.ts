@@ -35,10 +35,10 @@ async function getObject(target: Target, { href, uid }: { href: string; uid: str
   return found && { href, etag: found.etag, ics: found.ics };
 }
 
-/** Creates the object; the answer is as stored: Graph's id and its own copy of the text. */
-async function createObject(target: Target, { href, uid, ics }: { href: string; uid: string; ics: string }): Promise<StoredObject> {
+/** Creates the object (Graph: one transactionId per journal); the answer is as stored: Graph's id and its own copy of the text. */
+async function createObject(target: Target, { href, uid, ics, transactionId }: { href: string; uid: string; ics: string; transactionId: string }): Promise<StoredObject> {
   if (isGraph(target)) {
-    return graph.createEvent(target.login, target.calendar.external_id!, uid, graph.fieldsOfIcs(ics, target.timeZone), target.timeZone, window(target));
+    return graph.createEvent(target.login, target.calendar.external_id!, uid, graph.fieldsOfIcs(ics, target.timeZone), target.timeZone, window(target), transactionId);
   }
   const { etag } = await caldav.putCalendarObject({ url: sync().objectUrl(target.account, { href }), ics, etag: null, ...target.login });
   return { href, etag, ics };

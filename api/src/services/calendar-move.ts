@@ -296,7 +296,7 @@ async function createCopy(move: MoveRow): Promise<NewCopy | null | typeof ENDED>
       const late = await moveAdmission(current);
       if (late) return { wait: late };
       try {
-        return copy(await calendarSource.createObject(ctx, { href: move.target_href!, uid: move.target_uid, ics: move.target_ics! }));
+        return copy(await calendarSource.createObject(ctx, { href: move.target_href!, uid: move.target_uid, ics: move.target_ics!, transactionId: move.id }));
       } catch (error) {
         const taken = (error as ApiError)?.code === 'CALDAV_CONFLICT';
         const refused = refusedByServer(error);

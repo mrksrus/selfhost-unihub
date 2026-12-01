@@ -1369,7 +1369,7 @@ async function pushCreatedEvent({ userId, event, calendarId = event.calendar_id 
   return withWriteContext(base, async ctx => {
     const { uid, ics } = ical.createEventIcs(eventFields(event), { userTimeZone: ctx.timeZone });
     const put = async () => {
-      if (ctx.account.provider === 'graph') return graph.createEvent(ctx.login, ctx.calendar.external_id!, uid, eventFields(event), ctx.timeZone, syncWindow(ctx.timeZone));
+      if (ctx.account.provider === 'graph') return graph.createEvent(ctx.login, ctx.calendar.external_id!, uid, eventFields(event), ctx.timeZone, syncWindow(ctx.timeZone), uid);
       const collection = calendarUrl(ctx.account, ctx.calendar);
       const url = new URL(`${encodeURIComponent(uid)}.ics`, collection.endsWith('/') ? collection : `${collection}/`).toString();
       const { etag } = await caldav.putCalendarObject({ url, ics, etag: null, ...ctx.login });
