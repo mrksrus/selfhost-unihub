@@ -106,6 +106,9 @@ test('a Microsoft mailbox\'s tokens: one refresh at a time, "sign in again" only
       ms.outage = outage as FixtureValue;
       await assert.rejects(oauth.accessToken(tess, 'mail'), (error: FixtureValue) => error.kind === 'unreachable');
     }
+    // Calendars the organisation did not approve leave the mailbox working.
+    ms.outage = { status: 400, body: { error: 'invalid_grant', error_codes: [65001] } };
+    await assert.rejects(oauth.accessToken(tess, 'graph'), (error: FixtureValue) => error.kind === 'consent' && !error.authenticationFailed);
     ms.outage = null;
     assert.deepEqual([(await row(tess.id)).is_active, (await row(tess.id)).encrypted_password], [1, tess.encrypted_password]);
     await registerFake(oauth, { refused_since: new Date().toISOString() });

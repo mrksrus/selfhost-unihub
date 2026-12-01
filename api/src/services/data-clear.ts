@@ -150,7 +150,7 @@ async function clearMailAccounts(userId: string, actor: ClearActor): Promise<Cle
   const { deleted, linkedCalendars, attachments, rawPaths } = outcome;
   const { publishCalendarChanged } = require('./realtime') as typeof import('./realtime');
   for (const calendar of linkedCalendars) {
-    if (calendar.provider === 'caldav') stopCalendarAccountWork(calendar.id, 'unlinked');
+    if (calendar.provider !== 'ics') stopCalendarAccountWork(calendar.id, 'unlinked');
     publishCalendarChanged(userId, calendar.id, 'status');
   }
   const fileResult = await mail.deleteStoredAttachmentFiles(attachments.map(row => row.storage_path));

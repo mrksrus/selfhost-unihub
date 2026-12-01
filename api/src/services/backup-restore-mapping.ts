@@ -38,7 +38,7 @@ const isMailCalDav = (account: RestoreRow) => account.provider === 'caldav' && (
 // it finds by address when it is first used.
 function restoredCalendarLacksLogin(account: RestoreRow) {
   if (account.provider === 'local' || account.encrypted_password || account.encrypted_access_token || account.encrypted_refresh_token) return false;
-  return !isMailCalDav(account);
+  return !isMailCalDav(account) && account.provider !== 'graph';
 }
 
 // A mail calendar from a backup of 0.18.1 or earlier: like database upgrade
@@ -132,7 +132,8 @@ async function checkRestoredAccountPolicy(row: RestoreRow, kind: string, warning
   if (kind === 'mail') {
     const result = await validateMailHostPolicy(row);
     if (!result.accepted) error = result.error || 'Mail host policy rejected this account';
-  } else if (calendarProvider !== 'local') {
+  // A Microsoft calendar's requests go to Microsoft's own address, never one from the backup.
+  } else if (calendarProvider !== 'local' && calendarProvider !== 'graph') {
     // ICS subscriptions keep only the feed origin here; the address is a credential.
     if (calendarProvider !== 'caldav' && calendarProvider !== 'ics') error = 'Unsupported calendar provider';
     else {

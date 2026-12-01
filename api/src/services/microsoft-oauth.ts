@@ -44,7 +44,8 @@ const self = () => module.exports as typeof import('./microsoft-oauth');
 
 /** Every request to Microsoft; tests replace it on the module object. */
 async function microsoftFetch(url: string, init: RequestInit): Promise<Response> {
-  return fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(30000) });
+  const timeout = AbortSignal.timeout(30000);
+  return fetch(url, { ...init, redirect: 'error', signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
 }
 
 function failure(kind: FailureKind, code: string | null = null): MicrosoftFailure {
@@ -223,8 +224,9 @@ async function refreshAccessToken(account: TokenAccount, service: MicrosoftServi
   } catch (error) {
     const kind = (error as MicrosoftFailure).kind;
     if (kind === 'wrong_secret' || kind === 'secret_expired') await registrationRefused(registration);
-    if (kind !== 'grant' && kind !== 'consent') throw error;
-    // A consent withdrawn ends the grant as well: the person signs in again.
+    // A consent withdrawn for mail ends the grant as well: the person signs in again. One missing
+    // only for calendars (a permission the organisation did not approve) leaves the mailbox working.
+    if (kind !== 'grant' && !(kind === 'consent' && service === 'mail')) throw error;
     await pauseForSignIn(account);
     throw failure('grant', (error as MicrosoftFailure).code);
   }

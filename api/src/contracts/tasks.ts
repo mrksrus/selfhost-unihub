@@ -207,7 +207,7 @@ export interface CalendarChoiceFields {
   takes_undated_tasks: boolean;
 }
 
-export type CalendarProvider = 'local' | 'caldav' | 'ics';
+export type CalendarProvider = 'local' | 'caldav' | 'graph' | 'ics';
 
 /** A calendar (a "list" in ToDo) as GET /api/calendar/calendars answers. */
 export interface CalendarDto extends CalendarChoiceFields {

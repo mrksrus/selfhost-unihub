@@ -10,7 +10,7 @@ import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { can as roleCan } from '../security/permissions';
 import { withTransaction } from './transactions';
 import { accessLevel, assertCan, assertReach, grantsOn, lockGrant, namedGrants, reachCandidates, setGrant, shareCounts, visible } from './access';
-import { presentEvents, seriesKeySql } from './calendar';
+import { meetingSql, presentEvents, seriesKeySql } from './calendar';
 import { sourceEmailPresentSql } from './email-tasks';
 import { groupExists, groupMemberIds, groupNames, membershipOf } from './groups';
 import { log } from '../log';
@@ -315,7 +315,7 @@ async function presentReached(userId: string, rows: readonly CalendarEvent[], le
 
 /** GET /api/calendar/events/:id of an event in a calendar another person or nobody owns; null when the person cannot read it. */
 async function reachedEvent(userId: string, eventId: string) {
-  const [[row]] = await db.execute<(RowDataPacket & CalendarEvent)[]>(`SELECT e.*, ${sourceEmailPresentSql('e')} AS source_email_present, ${seriesKeySql('e')} AS series_key
+  const [[row]] = await db.execute<(RowDataPacket & CalendarEvent)[]>(`SELECT e.*, ${sourceEmailPresentSql('e')} AS source_email_present, ${seriesKeySql('e')} AS series_key, ${meetingSql('e')} AS meeting
     FROM calendar_events e WHERE e.id = ? AND e.calendar_id IS NOT NULL AND NOT (e.user_id <=> ?)`, [eventId, userId]);
   const level = row ? await accessLevel(userId, calendar(String(row.calendar_id))) : null;
   if (!row || !level) return null;

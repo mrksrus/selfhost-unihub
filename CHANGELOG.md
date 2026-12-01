@@ -21,6 +21,23 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   pauses, keeps its mail and the changes waiting to be sent, and the person is
   asked to sign in again. A mailbox where Microsoft has IMAP or "Authenticated
   SMTP" switched off says so instead.
+- A Microsoft 365 mailbox's calendars sync both ways through the same
+  sign-in, calendars others shared with the person included (read-only where
+  they may only read). Events are checked for changes every 15 minutes and on
+  Sync now; a repeating event shows its dates, and one date or the title,
+  notes, place and reminder of all dates can be changed (the time of all dates
+  is changed in Outlook). A deleted event goes to UniHub's bin and comes back
+  into Microsoft from there; a whole repeating event is deleted for good there,
+  as one date is, and only where deleting from the bin is allowed. Events move
+  between Microsoft calendars and UniHub lists.
+
+### Changed
+
+- Meetings (events with an organiser or attendees) in synced calendars,
+  Microsoft or CalDAV, are read-only in UniHub: editing, deleting, moving or
+  restoring them is refused before anything is sent, so attendees never get an
+  update or a cancellation from UniHub. A Microsoft meeting's join link is
+  added to its notes. Your task state and subtasks on a meeting still work.
 
 ## 0.36.1
 
