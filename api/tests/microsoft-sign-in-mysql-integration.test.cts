@@ -109,6 +109,7 @@ test('a mailbox is connected by signing in at Microsoft, only for the person and
     assert.match((await browser(origin)('GET', `/api/oauth/microsoft/callback?code=x&state=${crypto.randomBytes(32).toString('base64url')}`)).html, /expired/);
 
     const late = await start();
+    assert.match((await browser(origin)('GET', `/api/oauth/microsoft/callback?code=x&state=${'%C3%A9'.repeat(43)}`)).html, /expired/);
     const lateTrip = await toMicrosoft(late);
     const now = Date.now;
     Date.now = () => now() + 11 * 60 * 1000;

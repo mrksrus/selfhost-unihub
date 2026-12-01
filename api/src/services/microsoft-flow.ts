@@ -33,7 +33,10 @@ const pending = new Map<string, Pending>();
 
 const random = (bytes = 32) => crypto.randomBytes(bytes).toString('base64url');
 const digest = (value: string) => crypto.createHash('sha256').update(value).digest('hex');
-const same = (stored: string | null, given: string) => !!stored && stored.length === given.length && crypto.timingSafeEqual(Buffer.from(stored), Buffer.from(given));
+const same = (stored: string | null, given: string) => {
+  const [a, b] = [Buffer.from(stored ?? ''), Buffer.from(given)];
+  return !!stored && a.length === b.length && crypto.timingSafeEqual(a, b);
+};
 const cookieName = (flow: string) => `ms-sign-in-${flow}`;
 function live(find: (entry: Pending) => boolean) {
   for (const [flow, entry] of pending) if (entry.expires <= Date.now()) pending.delete(flow);
