@@ -1,7 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { can } from '@/lib/permissions';
 import { useAuth } from '@/contexts/useAuth';
 import { callsCheckQueryKey, checkCallsBetweenNetworks, fetchSignupMode, fetchStorageOverview, saveSignupMode, signupModeQueryKey, storageQueryKey, type SignupMode, type StorageUser } from '@/lib/admin-api';
+import { microsoftRegistrationQueryOptions, registrationWarning } from '@/lib/microsoft-api';
+import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { LoadingState } from '@/components/ui/page-states';
 import { useToast } from '@/hooks/use-toast';
@@ -61,6 +64,9 @@ const AdminSettings = () => {
   });
   const [callsState, callsWords] = CALLS_CHECK[callsCheck.isPending ? 'pending' : callsCheck.data ?? 'unknown'];
 
+  const microsoft = useQuery({ ...microsoftRegistrationQueryOptions, enabled: can(user, 'server.settings') }).data;
+  const microsoftWarning = registrationWarning(microsoft?.registration);
+
   const { data: storageOverview, isLoading: storageLoading } = useQuery({
     queryKey: storageQueryKey,
     queryFn: ({ signal }) => fetchStorageOverview(signal),
@@ -97,6 +103,15 @@ const AdminSettings = () => {
               </SelectContent>
             </Select>
           )}
+        </SettingsRow>
+      </SettingsSection>
+
+      <SettingsSection title="Mail providers">
+        <SettingsRow label="Microsoft 365" description={microsoftWarning ? <span className="text-warning">{microsoftWarning}</span>
+          : !microsoft ? 'People connect a Microsoft 365 mailbox by signing in at Microsoft.'
+          : microsoft.registration ? `Set up. ${microsoft.accounts} connected ${microsoft.accounts === 1 ? 'mailbox' : 'mailboxes'}.`
+          : 'Not set up. People connect a Microsoft 365 mailbox by signing in at Microsoft once you enter an app registration.'}>
+          <Button asChild variant="outline"><Link to="/admin/microsoft">{microsoft && !microsoft.registration ? 'Set up' : 'Open'}</Link></Button>
         </SettingsRow>
       </SettingsSection>
 

@@ -30,6 +30,30 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   into Microsoft from there; a whole repeating event is deleted for good there,
   as one date is, and only where deleting from the bin is allowed. Events move
   between Microsoft calendars and UniHub lists.
+- **Server settings, Microsoft 365** is where an administrator enters that
+  registration: the redirect address to copy into Microsoft, the client ID,
+  directory, secret and its expiry date, who may sign in, a test that asks
+  Microsoft with the saved values, and how many mailboxes are connected and
+  how many days the secret has left. Saving and removing ask for the
+  administrator's password and say first how many mailboxes will have to sign
+  in again.
+- Adding a mail account offers **Microsoft 365 (sign in with Microsoft)**: no
+  address, password or server to type. You sign in on Microsoft's page (the
+  Android app opens it in the phone's browser) and UniHub shows the mailbox
+  when you are back, with its calendars if "Sync the calendar too" is ticked.
+  A refusal says why; while the server has no registration, the dialog says
+  who has to set it up. An Outlook account added earlier with a password can
+  sign in with Microsoft instead from its settings.
+- A Microsoft 365 mailbox that waits for its sign-in says so in the account
+  list, in its settings and under Attention, with **Sign in again**; the
+  notification opens the account. Its calendars are switched on in the mail
+  account's settings, where replacing a calendar the mailbox had before says
+  what goes with it (task states and subtasks on its events).
+- In an event that is shown read-only (a meeting, a read-only or subscribed
+  calendar, a calendar shared to read), web addresses in the place and the
+  notes are links that open outside UniHub, so a meeting's link reaches its
+  app. A meeting says where it is changed, and an event in a Microsoft 365
+  calendar has one reminder.
 
 ### Changed
 
@@ -38,6 +62,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   restoring them is refused before anything is sent, so attendees never get an
   update or a cancellation from UniHub. A Microsoft meeting's join link is
   added to its notes. Your task state and subtasks on a meeting still work.
+- The reference pictures of the interface gain the Microsoft 365 registration
+  page, the add dialog with "Sign in with Microsoft" and a mailbox that waits
+  for its sign-in; the pictures of Server settings (the Microsoft 365 row) and
+  of an event read below edit (place and notes as text with links) changed.
 
 ## 0.36.1
 

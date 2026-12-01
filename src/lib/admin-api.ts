@@ -221,6 +221,8 @@ const ACTIONS: Record<string, string> = {
   'admin.bin_item_deleted': 'Deleted an item from the bin for good',
   'admin.data_cleared': 'Deleted data',
   'admin.instance_backup_started': 'Started an instance backup',
+  'admin.microsoft_registration_changed': 'Changed the Microsoft 365 registration',
+  'admin.microsoft_registration_removed': 'Removed the Microsoft 365 registration',
   // 0.29: devices.
   'device.removed': 'Signed out another device',
   // 0.30: people, groups, the owner.

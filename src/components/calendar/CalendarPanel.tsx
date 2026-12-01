@@ -18,7 +18,7 @@ import { PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShel
 import { usePolicy } from '@/hooks/use-policies';
 import { PolicyMenuItem, PolicyNote } from '@/components/ui/policy-note';
 
-const providerLabels: Record<string, string> = { local: 'On this server', caldav: 'CalDAV', ics: 'Subscription' };
+const providerLabels: Record<string, string> = { local: 'On this server', caldav: 'CalDAV', graph: 'Microsoft 365', ics: 'Subscription' };
 
 function accountSyncText(account: CalendarAccount) {
   const last = account.last_synced_at ? new Date(account.last_synced_at) : null;

@@ -44,6 +44,9 @@ export function writeRefusal(error: unknown): WriteRefusal | null {
     case 'CALDAV_CONFLICT': return { title: 'Changed on the calendar server', description: error.message, reload: true };
     // The item moved to another calendar or changed while the dialog was open: its lists are fetched again, the draft stays.
     case 'CALENDAR_EVENT_CHANGED': return { title: 'Changed in the meantime', description: error.message, reload: true };
+    // A meeting, a read-only calendar: the server says which, and where it is changed.
+    case 'CALENDAR_READ_ONLY': return { title: 'Not changed here', description: error.message };
+    case 'CALENDAR_SERIES_TIME': return { title: 'The time of all dates is changed in Outlook', description: 'UniHub can move one date of a repeating Microsoft 365 event, not all of them. Nothing was changed.' };
     case 'ORDER_STALE': return { title: 'The list changed in the meantime', description: 'It has been reloaded. Try again.', reload: true };
     case WRITE_TIMEOUT: return { title: 'Could not confirm the change', description: 'The server has not answered. The list is being reloaded.', reload: true };
     default: return null;
@@ -66,7 +69,7 @@ export class CalendarRequestError extends Error {
   }
 }
 export type CalendarRsvpStatus = 'needsAction' | 'accepted' | 'tentative' | 'declined';
-export type CalendarProvider = 'local' | 'caldav' | 'ics';
+export type CalendarProvider = 'local' | 'caldav' | 'graph' | 'ics';
 export type CalendarSyncStatus = 'pending' | 'syncing' | 'ok' | 'error' | 'paused' | null;
 /** How an edit or delete of one occurrence of a synced series applies. */
 export type RecurrenceScope = 'occurrence' | 'series';
@@ -107,7 +110,7 @@ export interface CalendarAccount {
   base_url?: string | null;
   token_expires_at: null;
   provider_config: {
-    server?: { url: string; source: 'manual' | 'provider' | 'dns' | 'well-known' | 'subscription'; label: string };
+    server?: { url: string; source: 'manual' | 'provider' | 'dns' | 'well-known' | 'subscription' | 'microsoft'; label: string };
     hint?: string | null;
     timeZone?: string | null;
   };
@@ -134,7 +137,7 @@ export interface MailCalendarLink {
 }
 
 export const isRemoteCalendarAccount = (account?: Pick<CalendarAccount, 'provider'> | null) => (
-  account?.provider === 'caldav' || account?.provider === 'ics'
+  account?.provider === 'caldav' || account?.provider === 'graph' || account?.provider === 'ics'
 );
 
 /** The browser's zone, used for floating and all-day times of synced events. */
@@ -211,6 +214,8 @@ export interface CalendarEvent extends Partial<TaskRankFields>, Partial<SharedEv
   updated_at: string;
   subtasks: CalendarSubtask[];
   attendees: CalendarAttendee[];
+  /** It has other people in it at its provider: shown, and changed there. */
+  meeting?: boolean;
   /** The email this task or event was made from, if any. */
   source_email?: import('@/lib/email-tasks').SourceEmail | null;
   /** A move to another list not finished yet (contracts/tasks.ts); absent in an answer from an older server. */

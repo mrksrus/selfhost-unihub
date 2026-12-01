@@ -27,9 +27,11 @@
 // opens, with the code of a request, and with no other device in Chat) and
 // the dialog that approves such a device (Wide and Phone), each in Dark
 // Default and Light Default.
-// Two hundred and twelve pictures; see docs/UI_BASELINES.md.
+// And the Microsoft 365 registration and "Sign in with Microsoft" in the add
+// dialog (Wide) and a mailbox that waits for its sign-in (Phone).
+// Two hundred and eighteen pictures; see docs/UI_BASELINES.md.
 import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, test, THEMES, VIEWPORTS, withCall, withChat, type Page } from '../support/test.ts';
-import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
+import { MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
 
 // The app lock's state is this browser's (a PIN record in IndexedDB
 // `unihub-lock-v1`, as src/lib/app-lock/pin.ts keeps it) plus the server's
@@ -418,6 +420,20 @@ for (const theme of THEMES) {
         await expectBaseline(page, `calendar-hand-over-wide-${theme}.png`);
       });
 
+      // A Microsoft 365 mailbox is added by signing in at Microsoft: no address, password or server fields.
+      test(`add a mailbox with Microsoft (wide, ${theme})`, async ({ page, open, settle }) => {
+        await open('/mail');
+        await page.getByRole('button', { name: 'Add mail account' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Add Mail Account' });
+        await dialog.getByRole('combobox', { name: 'Email Provider' }).click();
+        await page.getByRole('option', { name: /^Microsoft 365/ }).click();
+        await expect(dialog.getByRole('button', { name: 'Sign in with Microsoft' })).toBeEnabled();
+        await settle();
+        // The form got shorter under the chosen provider: where the dialog is scrolled to then depends on timing.
+        await dialog.evaluate(node => { node.scrollTop = 0; });
+        await expectBaseline(page, `mail-microsoft-add-wide-${theme}.png`);
+      });
+
       test.describe('as an administrator', () => {
         test.use({ admin: true });
 
@@ -448,6 +464,14 @@ for (const theme of THEMES) {
           await expect(page.getByRole('combobox', { name: 'Creating backups' })).toBeVisible();
           await settle();
           await expectBaseline(page, `admin-policies-wide-${theme}.png`);
+        });
+
+        // The Microsoft 365 app registration, saved and with mailboxes connected: the redirect address to copy, the fields, the test and the state.
+        test(`the Microsoft 365 registration (wide, ${theme})`, async ({ page, open, settle }) => {
+          await open('/admin/microsoft');
+          await expect(page.getByRole('button', { name: 'Test', exact: true })).toBeEnabled();
+          await settle();
+          await expectBaseline(page, `admin-microsoft-wide-${theme}.png`);
         });
 
         test(`admin policies, the App lock group (wide, ${theme})`, async ({ page, open, settle }) => {
@@ -548,6 +572,15 @@ for (const theme of THEMES) {
 
     test.describe('phone', () => {
       test.use(VIEWPORTS.phone);
+
+      // A Microsoft 365 mailbox whose sign-in ended, opened from its notice: what waits, "Sign in again", and its calendars waiting with it.
+      test(`a mailbox waits for its sign-in at Microsoft (phone, ${theme})`, async ({ page, open, settle }) => {
+        await page.route(url => url.pathname === '/api/mail/accounts', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIL_ACCOUNTS_WITH_MICROSOFT) }));
+        await open('/mail?account=acct-contoso');
+        await expect(page.getByRole('dialog', { name: 'Edit Mail Account' }).getByRole('button', { name: 'Sign in again' })).toBeVisible();
+        await settle();
+        await expectBaseline(page, `mail-microsoft-sign-in-again-phone-${theme}.png`);
+      });
 
       test(`todo (phone, ${theme})`, async ({ page, open }) => {
         await open('/todo');
