@@ -17,13 +17,14 @@ import type {
 } from '../../../api/src/contracts/chat';
 import { concat, fromBase64Url, toBase64Url } from './bytes';
 import { noteDevice, startDevice, type ChatDevice } from './device';
+import type { MlsCall } from './device.worker';
 import { createHistoryKey, unwrapHistoryKey, wrapHistoryKey } from './key-backup';
-import { MlsError, MlsUnavailableError, type MlsDevice } from './mls';
+import { MlsError, MlsUnavailableError } from './mls';
 import { APPROVAL_MS, approve, askApproval, openApproval, pairingCode, prove, type PairingKey } from './pairing';
 import { open, seal, type SealKey } from './seal';
 import { MAX_FILES, MAX_FILE_BYTES, PREVIEW_MAX_BYTES, downloadFile, fileRef, outgoingFiles, parseFiles, renewed, uploadExpired, uploadFile, type ChatFileRef, type OutgoingFile } from './files';
 import { searchChats } from './search';
-import { ChatStore, type ChatDeviceRecord } from './store';
+import { ChatStore, applyWrites, type ChatDeviceRecord, type ChatWrite } from './store';
 import type {
   ChatDeliveryState, ChatEngine, ChatEngineSnapshot, ChatFileToSend, ChatReadiness, ChatThreadCall, ChatThreadFile, ChatThreadItem, ChatThreadMessage, ChatThreadNotice,
 } from './types';
@@ -117,18 +118,8 @@ function parseContent(bytes: Uint8Array): Content {
 }
 
 /** A deleted or dropped message's previews go from the device too. */
-const dropPreviews = (transaction: IDBTransaction, records: Stored[]) =>
-  records.forEach(record => record.files?.forEach(file => file.preview && transaction.objectStore('previews').delete(file.preview.id)));
-
-/** Puts a record unless the store holds a readable one and this one is not (a restore or another tab came first). */
-function putRecord(transaction: IDBTransaction, record: Stored) {
-  const messages = transaction.objectStore('messages');
-  // A deleted message keeps no file names or keys; its previews go first, while the record still names them.
-  if (record.deleted) { dropPreviews(transaction, [record]); messages.put({ ...record, files: undefined }); return; }
-  if (record.text !== null) { messages.put(record); return; }
-  const existing = messages.get(record.id);
-  existing.onsuccess = () => { if ((existing.result as Stored | undefined)?.text == null) messages.put(record); };
-}
+const dropPreviews = (records: Stored[]): ChatWrite[] =>
+  records.flatMap(record => record.files?.flatMap(file => file.preview ? [{ delete: 'previews' as const, key: file.preview.id }] : []) ?? []);
 
 class Engine implements ChatEngine {
   private readonly listeners = new Set<() => void>();
@@ -520,12 +511,8 @@ class Engine implements ChatEngine {
     const groups = [...gone].flatMap(id => this.cursor(id).groups);
     const records = [...this.messages.values()].filter(record => gone.has(record.conversation_id));
     const outgoing = this.outbox.filter(entry => gone.has(entry.conversation_id));
-    await this.device!.step(mls => groups.forEach(group => { try { mls.delete_group(encode(group)); } catch { /* not held */ } }), transaction => {
-      dropPreviews(transaction, records);
-      records.forEach(record => transaction.objectStore('messages').delete(record.id));
-      outgoing.forEach(entry => transaction.objectStore('outbox').delete(entry.order!));
-      gone.forEach(id => transaction.objectStore('cursors').delete(id));
-    });
+    await this.device!.step({ do: 'drop', groups }, () => [...dropPreviews(records), ...records.map(record => ({ delete: 'messages' as const, key: record.id })),
+      ...outgoing.map(entry => ({ delete: 'outbox' as const, key: entry.order! })), ...[...gone].map(id => ({ delete: 'cursors' as const, key: id }))]);
     records.forEach(record => this.messages.delete(record.id));
     this.outbox = this.outbox.filter(entry => !gone.has(entry.conversation_id));
     gone.forEach(id => { this.cursors.delete(id); this.memberLists.delete(id); });
@@ -537,10 +524,7 @@ class Engine implements ChatEngine {
     if (!days || !from || Date.parse(from) > Date.now()) return;
     const old = [...this.messages.values()].filter(record => record.conversation_id === id && Date.parse(record.created_at) < Date.now() - days * DAY);
     if (!old.length) return;
-    await this.store!.write([], transaction => {
-      dropPreviews(transaction, old);
-      old.forEach(record => transaction.objectStore('messages').delete(record.id));
-    });
+    await this.store!.write([], transaction => applyWrites(transaction, [...dropPreviews(old), ...old.map(record => ({ delete: 'messages' as const, key: record.id }))]));
     old.forEach(record => this.messages.delete(record.id));
     this.changed(id);
   }
@@ -561,16 +545,16 @@ class Engine implements ChatEngine {
   }
 
   /** One step of the device (or of the store alone) that also stores records and a cursor; memory follows once stored. */
-  private async keep<T = undefined>(call: ((mls: MlsDevice) => T) | null, records: (result: T) => Stored[], cursor?: Cursor | ((result: T) => Cursor)): Promise<T> {
+  private async keep<T = undefined>(call: MlsCall | null, records: (result: T) => Stored[], cursor?: Cursor | ((result: T) => Cursor)): Promise<T> {
     let kept: Stored[] = [];
     let moved: Cursor | undefined;
-    const writes = (transaction: IDBTransaction, result: T) => {
+    const writes = (result: T): ChatWrite[] => {
       kept = records(result);
       moved = typeof cursor === 'function' ? cursor(result) : cursor;
-      kept.forEach(record => putRecord(transaction, record));
-      if (moved) transaction.objectStore('cursors').put(moved);
+      // A deleted message keeps no file names or keys; its previews go while the record still names them.
+      return [...dropPreviews(kept.filter(record => record.deleted)), ...kept.map(record => ({ record })), ...moved ? [{ put: 'cursors' as const, value: moved }] : []];
     };
-    const result = call ? await this.device!.step(call, writes) : await this.store!.write([], transaction => writes(transaction, undefined as T)).then(() => undefined as T);
+    const result = call ? await this.device!.step(call, writes) : await this.store!.write([], transaction => applyWrites(transaction, writes(undefined as T))).then(() => undefined as T);
     for (const record of kept) if (record.text !== null || record.deleted || this.messages.get(record.id)?.text == null) this.messages.set(record.id, record);
     if (moved) this.cursors.set(moved.conversation_id, moved);
     for (const id of new Set([...kept.map(record => record.conversation_id), ...moved ? [moved.conversation_id] : []])) this.changed(id);
@@ -603,7 +587,7 @@ class Engine implements ChatEngine {
     // Every message of an older group was read: its state goes.
     const held = cursor.groups.indexOf(current ?? '');
     if (held > 0 && cursor.seq >= conversation.last_seq) {
-      for (const group of cursor.groups.slice(0, held)) await this.device!.step(mls => mls.delete_group(encode(group))).catch(() => undefined);
+      await this.device!.step({ do: 'drop', groups: cursor.groups.slice(0, held) }).catch(() => undefined);
       await this.keep(null, () => [], { ...cursor, groups: cursor.groups.slice(held) });
     }
     if (cursor.seq > conversation.delivered_seq) {
@@ -643,9 +627,9 @@ class Engine implements ChatEngine {
     const cursor = this.cursor(conversation.id);
     if (!cursor.groups.includes(welcome.group_id)) {
       try {
-        await this.keep(mls => { mls.join(fromBase64Url(welcome.welcome)); return mls.members(encode(welcome.group_id)); },
-          members => this.lines(conversation, welcome.group_id, members, cursor.members, cursor.seq, welcome.created_at),
-          members => ({ ...cursor, groups: [...cursor.groups, welcome.group_id], members }));
+        await this.keep<{ members: string[] }>({ do: 'join', welcome: fromBase64Url(welcome.welcome), group: welcome.group_id },
+          ({ members }) => this.lines(conversation, welcome.group_id, members, cursor.members, cursor.seq, welcome.created_at),
+          ({ members }) => ({ ...cursor, groups: [...cursor.groups, welcome.group_id], members }));
       } catch (error) {
         // A Welcome this device cannot open costs its group; the next message from here makes one it is in.
         if (!(error instanceof MlsError)) throw error;
@@ -682,7 +666,7 @@ class Engine implements ChatEngine {
       return;
     }
     try {
-      await this.keep(mls => mls.decrypt(encode(message.group_id!), fromBase64Url(message.ciphertext!)), plain => {
+      await this.keep<Uint8Array>({ do: 'decrypt', group: message.group_id!, message: fromBase64Url(message.ciphertext!) }, plain => {
         const content = parseContent(plain);
         return [{ ...record, text: content.text, reply_to: content.reply_to, sender_name: content.name, mentions: content.mentions, files: content.files }];
       }, next);
@@ -874,8 +858,9 @@ class Engine implements ChatEngine {
   /** Encrypts at send time, in send order, and stores the ciphertext with the group's new state. */
   private async encrypt(entry: Outgoing, groupId: string) {
     const content: Content = { text: entry.text, reply_to: entry.reply_to, name: this.me.name, mentions: entry.mentions, files: entry.files?.map(fileRef) };
-    return this.device!.step(mls => ({ group_id: groupId, ciphertext: toBase64Url(mls.encrypt(encode(groupId), encode(JSON.stringify(content)))) }),
-      (transaction, sealed) => { transaction.objectStore('outbox').put({ ...entry, sealed }); });
+    const sealed = (ciphertext: Uint8Array) => ({ group_id: groupId, ciphertext: toBase64Url(ciphertext) });
+    return sealed(await this.device!.step<Uint8Array>({ do: 'encrypt', group: groupId, text: encode(JSON.stringify(content)) },
+      ciphertext => [{ put: 'outbox', value: { ...entry, sealed: sealed(ciphertext) } }]));
   }
 
   /** The current group when this device is in it and the server did not just call it stale; else a new one. */
@@ -891,10 +876,8 @@ class Engine implements ChatEngine {
     if (conversation.kind === 'group') await this.loadMembers(conversation.id);
     const groupId = crypto.randomUUID();
     const before = this.cursor(conversation.id);
-    const made = await this.keep(mls => {
-      const welcome = mls.create_group(encode(groupId), concat(...claimed.map(item => fromBase64Url(item.key_package))));
-      return { welcome, members: mls.members(encode(groupId)) };
-    }, () => [], { ...before, groups: [...before.groups, groupId] });
+    const made = await this.keep<{ welcome: Uint8Array; members: string[] }>({ do: 'create-group', group: groupId, keyPackages: concat(...claimed.map(item => fromBase64Url(item.key_package))) },
+      () => [], { ...before, groups: [...before.groups, groupId] });
     try {
       await chatApi.createGroup(conversation.id, { group_id: groupId, previous_group_id: current, welcome: toBase64Url(made.welcome),
         chat_device_ids: [this.device!.id!, ...claimed.map(item => item.chat_device_id)] });
@@ -902,7 +885,7 @@ class Engine implements ChatEngine {
       // The server may have taken the group although its answer never came: it stays, and the next send asks.
       if (unreachable(error)) throw error;
       const now = this.cursor(conversation.id);
-      await this.device!.step(mls => mls.delete_group(encode(groupId))).catch(() => undefined);
+      await this.device!.step({ do: 'drop', groups: [groupId] }).catch(() => undefined);
       await this.keep(null, () => [], { ...now, groups: now.groups.filter(group => group !== groupId) });
       throw error;
     }

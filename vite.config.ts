@@ -92,6 +92,8 @@ export default defineConfig(() => ({
       overlay: false,
     },
   },
+  // Chat's device worker loads its encryption module when it starts, which needs a worker that can split.
+  worker: { format: "es" as const },
   plugins: [
     react(),
     recordingUploadsWorker(),

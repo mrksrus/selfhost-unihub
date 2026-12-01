@@ -1,79 +1,106 @@
-// This browser's chat device: its MLS identity in the module, loaded from and
-// stored to the person's ChatStore, and its enrolment with the server (key
-// packages, a last resort, and in a browser the preview key).
+// This browser's chat device: its MLS identity, which lives in a worker
+// (device.worker.ts) with the module and is loaded from and stored to the
+// person's ChatStore there, and its enrolment with the server (key packages,
+// a last resort, and in a browser the preview key).
 import { api } from '@/lib/api';
 import { hasCode, unwrap } from '@/lib/api-error';
 import { unreachable } from '@/lib/chat-api';
 import { androidApp } from '@/lib/platform';
 import type { ChatDeviceEnrolRequest, ChatDeviceResponse, ChatKeyPackagesRequest } from '../../../api/src/contracts/chat';
 import { toBase64Url } from './bytes';
-import { MlsError, withMls, type MlsDevice } from './mls';
+import type { DeviceAnswer, DeviceRequest, MlsCall } from './device.worker';
+import { MlsError, MlsUnavailableError, type MlsErrorKind } from './mls';
 import { createSealKey } from './seal';
-import type { ChatDeviceRecord, ChatStore } from './store';
+import type { ChatDeviceRecord, ChatStore, ChatWrite } from './store';
 
 /** Unclaimed key packages the server keeps for a device. */
 export const KEY_PACKAGES = 100;
 
-async function load(store: ChatStore) {
-  const entries = await store.state();
-  return withMls(mls => {
-    const device = new mls.Device();
-    for (const { key, value } of entries) device.put(key, value!);
-    return device;
-  });
+interface Port { send(request: DeviceRequest): Promise<unknown>; close(): void }
+
+function revive({ message, kind }: { message: string; kind?: MlsErrorKind | 'unavailable' }) {
+  return kind === 'unavailable' ? new MlsUnavailableError() : kind ? new MlsError(kind, message) : new Error(message);
 }
 
-const keyPackages = (mls: MlsDevice, count: number) => Array.from({ length: count }, () => mls.key_package(false));
+/** The device's worker; where there is none (Vitest), its handler on the page. */
+async function connect(): Promise<Port> {
+  if (typeof Worker === 'undefined') {
+    const handle = (await import('./device.worker')).deviceHandler();
+    return { send: request => handle(request).then(answer => 'ok' in answer ? answer.ok : Promise.reject(revive(answer.error))), close: () => void handle({ t: 'free' }) };
+  }
+  const worker = new Worker(new URL('./device.worker.ts', import.meta.url), { type: 'module' });
+  const waiting = new Map<number, { resolve(value: unknown): void; reject(error: Error): void }>();
+  let next = 0;
+  let ended: Error | null = null;
+  const end = (error: Error) => { ended ??= error; waiting.forEach(item => item.reject(ended!)); waiting.clear(); };
+  worker.onmessage = ({ data }: MessageEvent<DeviceAnswer & { id: number }>) => {
+    const item = waiting.get(data.id);
+    waiting.delete(data.id);
+    if ('ok' in data) item?.resolve(data.ok); else item?.reject(revive(data.error));
+  };
+  worker.onerror = event => { event.preventDefault(); end(new Error('Chat\'s encryption stopped. Reload the page.')); };
+  return {
+    send: request => ended ? Promise.reject(ended) : new Promise((resolve, reject) => { waiting.set(++next, { resolve, reject }); worker.postMessage({ id: next, request }); }),
+    close: () => { worker.terminate(); end(new Error('Chat\'s device was closed.')); },
+  };
+}
+
+/** Opens or makes the device of `store` in a worker of its own. */
+async function start(store: ChatStore, create?: string) {
+  const port = await connect();
+  try {
+    await port.send({ t: 'open', db: store.name, create });
+    return port;
+  } catch (error) {
+    port.close();
+    throw error;
+  }
+}
 
 export class ChatDevice {
   private queue: Promise<unknown> = Promise.resolve();
 
-  private constructor(private readonly store: ChatStore, private mls: MlsDevice, private record: ChatDeviceRecord) {}
+  private constructor(private readonly port: Port, private record: ChatDeviceRecord) {}
 
   /** The device stored in `store`, or null before one was made there. */
   static async open(store: ChatStore): Promise<ChatDevice | null> {
     const record = await store.get<ChatDeviceRecord>('keys', 'device');
-    return record ? new ChatDevice(store, await load(store), record) : null;
+    return record ? new ChatDevice(await start(store), record) : null;
   }
 
   /** A new MLS identity in `store`, replacing the state of any earlier one; the server does not know it yet. */
   static async create(store: ChatStore, name: string): Promise<ChatDevice> {
     const record: ChatDeviceRecord = { name, chat_device_id: null };
-    const device = new ChatDevice(store, await withMls(mls => mls.Device.create(new TextEncoder().encode(name))), record);
-    await device.step(() => undefined, transaction => {
-      transaction.objectStore('state').clear();
-      transaction.objectStore('keys').put(record, 'device');
-      // The groups went with the state, so no conversation may still count on one.
-      const cursors = transaction.objectStore('cursors');
-      const held = cursors.getAll();
-      held.onsuccess = () => { for (const cursor of held.result) cursors.put({ ...cursor, groups: [], members: null }); };
-    });
+    const device = new ChatDevice(await start(store, name), record);
+    // The groups went with the state, so no conversation may still count on one.
+    await device.step(null, () => [{ clear: 'state' }, { put: 'keys', value: record, key: 'device' }, { ungroup: true }]);
     return device;
   }
 
   get id() { return this.record.chat_device_id; }
-  /** Frees the module's memory of a device that is not used any more. */
-  free() { try { this.mls.free(); } catch { /* freed before, or of a module instance that stopped */ } }
+  /** Stops the device's worker, with the module's memory of it. */
+  free() { this.port.close(); }
   get name() { return this.record.name; }
 
   /**
-   * Runs one call on the module and stores what it changed together with
-   * `writes`, in one transaction. Steps run one at a time. When the call, the
-   * module or the write fails, the device is loaded again from the store, so
-   * memory never holds a state that was not stored, and the error is thrown.
+   * Runs one call on the module and stores what it changed together with the
+   * writes made from its result, in one transaction. Steps run one at a time.
+   * When the call, the writes or the store fail, the device is loaded again
+   * from the store, so memory never holds a state that was not stored, and the
+   * error is thrown.
    */
-  step<T>(call: (mls: MlsDevice) => T, writes?: (transaction: IDBTransaction, result: T) => void): Promise<T> {
+  step<T>(call: MlsCall | null, writes?: (result: T) => ChatWrite[]): Promise<T> {
     const run = async () => {
+      const result = (call ? await this.port.send({ t: 'call', call }) : undefined) as T;
+      let made: ChatWrite[];
       try {
-        const [result, changes] = await withMls(() => [call(this.mls), this.mls.changes()] as const);
-        await this.store.write(changes, transaction => writes?.(transaction, result));
-        return result;
+        made = writes?.(result) ?? [];
       } catch (error) {
-        // After a trap the module started again, and the old device's memory is gone with it.
-        if (!(error instanceof MlsError && error.kind === 'stopped')) try { this.mls.free(); } catch { /* freed before */ }
-        this.mls = await load(this.store);
+        await this.port.send({ t: 'abort' });
         throw error;
       }
+      await this.port.send({ t: 'commit', writes: made });
+      return result;
     };
     const result = this.queue.then(run, run);
     this.queue = result.catch(() => undefined);
@@ -83,7 +110,7 @@ export class ChatDevice {
   /** Stores the id the server gave this device at its enrolment. */
   async enrolled(chat_device_id: string) {
     const record = { ...this.record, chat_device_id };
-    await this.step(() => undefined, transaction => { transaction.objectStore('keys').put(record, 'device'); });
+    await this.step(null, () => [{ put: 'keys', value: record, key: 'device' }]);
     this.record = record;
   }
 
@@ -91,7 +118,7 @@ export class ChatDevice {
   async topUp(unclaimed: number) {
     if (unclaimed >= KEY_PACKAGES) return;
     // Stored before the server has them: a package it hands out always has its private part here.
-    const packages = await this.step(mls => keyPackages(mls, KEY_PACKAGES - unclaimed));
+    const { packages } = await this.step<{ packages: Uint8Array[] }>({ do: 'key-packages', count: KEY_PACKAGES - unclaimed });
     unwrap(await api.post<ChatDeviceResponse>('/chat/devices/current/key-packages', { key_packages: packages.map(toBase64Url) } satisfies ChatKeyPackagesRequest));
   }
 }
@@ -104,8 +131,8 @@ export class ChatDevice {
 export async function enrol(store: ChatStore, userId: string): Promise<ChatDevice> {
   const device = await ChatDevice.create(store, `${userId}/${crypto.randomUUID()}`);
   const preview = androidApp() ? null : await createSealKey(false);
-  const { packages, lastResort } = await device.step(mls => ({ packages: keyPackages(mls, KEY_PACKAGES), lastResort: mls.key_package(true) }),
-    transaction => { if (preview) transaction.objectStore('keys').put(preview, 'preview'); else transaction.objectStore('keys').delete('preview'); });
+  const { packages, lastResort } = await device.step<{ packages: Uint8Array[]; lastResort: Uint8Array }>({ do: 'key-packages', count: KEY_PACKAGES, lastResort: true },
+    () => [preview ? { put: 'keys', value: preview, key: 'preview' } : { delete: 'keys', key: 'preview' }]);
   const request: ChatDeviceEnrolRequest = {
     preview: preview && { p256dh: toBase64Url(preview.publicKey), auth: toBase64Url(preview.auth) },
     key_packages: packages.map(toBase64Url),

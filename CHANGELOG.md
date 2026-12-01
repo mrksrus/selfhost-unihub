@@ -34,6 +34,7 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   server gives only to a signed-in session of that person on that device, so
   they cannot be read offline, after sign-out or by another person; they open
   only after the app lock, and a module that is off or locked is left out.
+- Chat's encryption runs in a worker beside the page instead of on it.
 
 ## 0.36.1
 
