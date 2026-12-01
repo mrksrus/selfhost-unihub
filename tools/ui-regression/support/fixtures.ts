@@ -109,6 +109,29 @@ const CALDAV_ACCOUNT = {
   ...CALENDAR_ACCOUNT, id: 'cal-acct-work', provider: 'caldav', account_email: 'ada@work.example.com', display_name: 'Work',
   mail_account_id: 'acct-work', last_synced_at: at('06-15T09:20:00.000Z'),
 };
+// Microsoft 365: the app registration as Server settings and its own page show
+// it, a mailbox that waits for its owner to sign in at Microsoft again, and
+// that mailbox's calendars (one of them shared to read) while they wait with it.
+export const MICROSOFT_REGISTRATION = {
+  registration: { client_id: '7c1e4f0a-52b3-4d86-9a1f-3e6b8d2c5a70', tenant_id: 'd4a9b6e2-18f3-4c57-8b0d-6f2e9a1c3b54', audience: 'organisation',
+    redirect_origin: 'https://unihub.example.com', has_secret: true, secret_expires_on: '2027-05-14', changed_at: at('05-14T10:00:00.000Z'), refused_since: null },
+  redirect_uri: 'https://unihub.example.com/api/oauth/microsoft/callback', origins: ['https://unihub.example.com'], accounts: 3,
+};
+export const MICROSOFT_MAILBOX = {
+  id: 'acct-contoso', email_address: 'ada@contoso.example', display_name: 'Contoso', provider: 'microsoft', username: 'ada@contoso.example',
+  imap_host: 'outlook.office365.com', imap_port: 993, smtp_host: 'smtp.office365.com', smtp_port: 587, is_active: false, has_saved_password: false,
+  last_synced_at: at('06-14T18:05:00.000Z'), sync_mode: 'sync', sync_status: 'ok', sync_policy_confirmed: true, sync_window_days: null, trash_window_days: 30,
+  delete_emails_on_server: false, sync_warnings: [], unread_count: 0,
+};
+export const MAIL_ACCOUNTS_WITH_MICROSOFT = { accounts: [...MAIL_ACCOUNTS.map(account => ({ ...account, unread_count: 0 })), MICROSOFT_MAILBOX] };
+export const MICROSOFT_CALENDAR = {
+  enabled: true, event_count: 42, provider: null, link_pending: false,
+  account: { ...CALENDAR_ACCOUNT, id: 'cal-acct-contoso', provider: 'graph', account_email: MICROSOFT_MAILBOX.email_address, display_name: 'Contoso', mail_account_id: MICROSOFT_MAILBOX.id,
+    provider_config: { server: { url: 'https://graph.microsoft.com/v1.0', source: 'microsoft', label: 'Microsoft 365' } }, capabilities: { reminders: 1 },
+    sync_status: 'paused', sync_error: 'Paused until its mail account is connected again.', last_synced_at: at('06-14T18:05:00.000Z') },
+  calendars: [{ id: 'cal-contoso', name: 'Calendar', color: '#0ea5e9', read_only: false, is_visible: true }, { id: 'cal-contoso-team', name: 'Support team', color: '#f59e0b', read_only: true, is_visible: true }],
+};
+
 // The choice fields of GET /calendar/calendars (api/src/contracts/tasks.ts,
 // 0.27): where new items go and what each calendar can take.
 const calendar = (id: string, name: string, color: string, primary = false, choice: Partial<{ default_for_tasks: boolean; default_for_events: boolean; write_block: string | null; takes_undated_tasks: boolean; auto_todo_enabled: boolean }> = {}) => ({
@@ -714,6 +737,8 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/auth\/2fa\/status$/, () => ok({ enabled: false, recoveryCodesRemaining: 0, secretReadable: true })],
     ['GET', /^\/mail\/accounts$/, () => ok({ accounts: MAIL_ACCOUNTS.map(account => ({ ...account,
       unread_count: emails.filter(row => row.mail_account_id === account.id && !row.is_read).length })) })],
+    ['GET', /^\/mail\/oauth\/microsoft$/, () => ok({ available: true })],
+    ['GET', /^\/mail\/accounts\/acct-contoso\/calendar$/, () => ok({ calendar: MICROSOFT_CALENDAR })],
     ['GET', /^\/mail\/folders$/, () => ok({ folders: FOLDERS.map(folder => ({ connected_account_ids: [], legacy_count: 0, mail_account_id: null, special_use: null, ...folder,
       total_count: emails.filter(row => row.folder === folder.slug).length,
       unread_count: emails.filter(row => row.folder === folder.slug && !row.is_read).length })) })],
@@ -770,6 +795,7 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     // Server settings, on an installation that still sets a variable of the removed relay. The calls' check: the harness passes no WebSocket, and the plain request gets UniHub's answer to that.
     ['GET', /^\/admin\/settings\/signup-mode$/, () => ok({ signup_mode: 'approval', calls_relay_leftover: true })],
     ['GET', /^\/chat\/calls\/check$/, () => ({ status: 426, body: { error: 'This address takes a WebSocket. The reverse proxy in front of UniHub may not pass WebSockets.', code: 'CHAT_CALL_MEDIA_UPGRADE' } })],
+    ['GET', /^\/admin\/microsoft$/, () => ok(MICROSOFT_REGISTRATION)],
     ['GET', /^\/admin\/storage$/, () => ok({ storage: SERVER_STORAGE })],
     ['GET', /^\/admin\/audit$/, () => ok({ entries: [], cursor: null })],
     // 0.30 organisation: people, a person's devices and data, groups and their rules, the setup link's public check.

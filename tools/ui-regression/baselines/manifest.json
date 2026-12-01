@@ -22,6 +22,14 @@
     "deviceScaleFactor": 1
   },
   "baselines": {
+    "admin-microsoft-wide-dark.png": {
+      "sha256": "d2a3a5bba546ff17f8c8a88c1f7026d5f691da096c3742ba2c0e588b484517e7",
+      "bytes": 165306
+    },
+    "admin-microsoft-wide-light.png": {
+      "sha256": "27ac43d3c54efd767a0490039015568fc589a520481d75c2d19f1ac216d1c39a",
+      "bytes": 169059
+    },
     "admin-policies-app-lock-wide-dark.png": {
       "sha256": "2e2b0bb47924e4fdcd501c8fed16178d2e79a0a304d2170091d4a0ec394ad2b8",
       "bytes": 153283
@@ -607,12 +615,12 @@
       "bytes": 130245
     },
     "event-contribute-phone-dark.png": {
-      "sha256": "de92abf0283cf1813cbbf40e274f5d95753f1f171589258fd6afdf9848dcd1b0",
-      "bytes": 47591
+      "sha256": "00d1a2ea4a549e4a19c54b497d29c8e72c17bb8900ffb2e024c606ca1e0aa628",
+      "bytes": 48042
     },
     "event-contribute-phone-light.png": {
-      "sha256": "b50824ea31685778fbf5eea24f448142b07a40abc0fc6cb0211a652583458038",
-      "bytes": 50899
+      "sha256": "edbe63b0ddab6ec9f2e14100c5760285264cd46bbd76c294f76355f17590c40f",
+      "bytes": 51448
     },
     "event-repeat-phone-dark.png": {
       "sha256": "29164d14c31c01fbf3403aabcaa503f8debc3d8da7bf5d529c2a32bb56f03fb8",
@@ -669,6 +677,22 @@
     "lock-required-phone-light.png": {
       "sha256": "f864b3a75e7d58f1648b1593a99cd23f7871f9c74b1a38d6d2440b07f303233b",
       "bytes": 35981
+    },
+    "mail-microsoft-add-wide-dark.png": {
+      "sha256": "4c050806162bf39afe7cd5e07a69f04deab147d30c9acc7dadc4474ac18e8951",
+      "bytes": 177094
+    },
+    "mail-microsoft-add-wide-light.png": {
+      "sha256": "d9f04a5c2da947eb834f60450357079f8aa7c43c4d5f32dc4475f3fa42bca6f1",
+      "bytes": 181437
+    },
+    "mail-microsoft-sign-in-again-phone-dark.png": {
+      "sha256": "c3b8d387bb896d6a0af63bce56816bee11fa52e48d5f1d5b4553b02c5aad1a0a",
+      "bytes": 73200
+    },
+    "mail-microsoft-sign-in-again-phone-light.png": {
+      "sha256": "29edab605740d7733f68f14ca7a0d66bfe7143eb441a232608339a60db7e5d34",
+      "bytes": 77412
     },
     "mail-reader-wide-dark.png": {
       "sha256": "1f24aa99d3b156f46fb8ad11480d4b3f98cd1b3166db3340ae7d2b671f7e4de4",
@@ -751,20 +775,20 @@
       "bytes": 151441
     },
     "server-settings-phone-dark.png": {
-      "sha256": "75cad7bb2639df443c6b4593c99796fe001e14e03f3408279adfdede1d4cef30",
-      "bytes": 73048
+      "sha256": "e648e218ba0e2388d8d1f80ecc5c647c5afc3eee5a08262c14c89b1d9bdd1bf7",
+      "bytes": 68511
     },
     "server-settings-phone-light.png": {
-      "sha256": "5cc775e223f025b98bf9781d5b170f79c5652f122eb7646f7f03d0c610625046",
-      "bytes": 77388
+      "sha256": "bdbb7631cd72a13027cdf8d07231d3541c8a95c8b9a14bb37ec328128ce0a6bf",
+      "bytes": 72959
     },
     "server-settings-wide-dark.png": {
-      "sha256": "8081f99bc9a94c257d04e1305ca98c2222d7d436e49f61e8c9b891ea8e8e8722",
-      "bytes": 139466
+      "sha256": "9c6b82a6bc1b5291f3db6e3903712bef52b9ce0b2bd89fdf9fe12d2b4029fd57",
+      "bytes": 140943
     },
     "server-settings-wide-light.png": {
-      "sha256": "877ce26bff2d3fa78a0831ccc35ca938125386a4392068845f338a8614220c9c",
-      "bytes": 142817
+      "sha256": "52f7ac55ac96911f7fe3dae4cfee1d87cec4ab7b85de06e07d81daf3f8f112a6",
+      "bytes": 144240
     },
     "settings-app-lock-phone-dark.png": {
       "sha256": "bb4541e80707badd4bb3b434512d21718006a99a8e78a84d2de284130cec89ca",
@@ -2589,6 +2613,57 @@
         "chat-call-bar-wide-light.png"
       ],
       "changed": [],
+      "removed": []
+    },
+    {
+      "date": "2026-12-01T19:30:53.132Z",
+      "reason": "Microsoft 365 (0.38.0): new pictures of the registration page, of Sign in with Microsoft in the add dialog and of a mailbox that waits for its sign-in; Server settings gains the Microsoft 365 row; an event read below edit shows its place and notes as text so that web addresses can be pressed (the maintainer's addition for meeting links)",
+      "source": {
+        "commit": "7489cd06e54884fc45dd83848ca4a3c0bb4c5ea3",
+        "branch": "feat/0.38.0-p3-screens",
+        "dirty": true,
+        "digest": "3e2d39473ff0f67dbdfa4000d61cebff7768a075c98e9bb83df550280bea0901"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "admin-microsoft-wide-dark.png",
+        "admin-microsoft-wide-light.png",
+        "mail-microsoft-add-wide-dark.png",
+        "mail-microsoft-add-wide-light.png",
+        "mail-microsoft-sign-in-again-phone-dark.png",
+        "mail-microsoft-sign-in-again-phone-light.png"
+      ],
+      "changed": [
+        "event-contribute-phone-dark.png",
+        "event-contribute-phone-light.png",
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
+      ],
       "removed": []
     }
   ]
