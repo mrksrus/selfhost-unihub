@@ -14,7 +14,7 @@ vi.mock('@/lib/chat/engine', () => ({ acquireChatEngine: acquire }));
 vi.mock('@/hooks/use-modules', () => ({ useModules: () => ({ isEnabled: () => true }) }));
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn() } }));
 
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); window.history.replaceState(null, '', '/'); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.clearAllMocks(); window.history.replaceState(null, '', '/'); });
 
 function Page({ answer }: { answer: Promise<string> }) {
   const page = useQuery({ queryKey: ['page'], queryFn: () => answer });
@@ -50,6 +50,13 @@ describe('after the start', () => {
     expect(api.get).not.toHaveBeenCalled();
     await act(async () => { await vi.advanceTimersByTimeAsync(2_500); });
     expect(api.get).toHaveBeenCalledWith('/tray');
+  });
+
+  it('opens when the page is hidden before it painted', async () => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
+    vi.mocked(api.get).mockResolvedValue({ data: {} });
+    mount(Promise.resolve('list'));
+    await waitFor(() => expect(screen.getByText('list tray')).toBeInTheDocument(), { timeout: 3_000 });
   });
 
   it('Chat starts at once on its own page', async () => {
