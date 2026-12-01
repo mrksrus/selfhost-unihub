@@ -53,7 +53,7 @@ Outlook, Apple, WhatsApp and the rest.
 
 ## What you can do
 
-Built and released today (0.36):
+Built and released today (0.37):
 
 | Feature | What to expect |
 | --- | --- |

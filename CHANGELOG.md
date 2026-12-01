@@ -6,7 +6,7 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## Unreleased (0.37.0)
+## 0.37.0
 
 UniHub opens sooner: the last lists show at once and refresh, a start asks
 the server for less, and the offline copy is fetched only when it changed.

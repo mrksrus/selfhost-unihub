@@ -90,15 +90,15 @@ needs a current WebView; phones update theirs through the Play Store.
 
 ## Current window
 
-As recorded in `android/support-window.json` for 0.36.1. The CI table is the
+As recorded in `android/support-window.json` for 0.37.0. The CI table is the
 evidence; this table is what it is checked against.
 
 | App | Android 10 | Android 16 | Android 17 |
 | --- | --- | --- | --- |
+| 0.37.0 | starts and connects | starts and connects | starts and connects |
 | 0.36.1 | starts and connects | starts and connects | starts and connects |
 | 0.36.0 | starts and connects | starts and connects | starts and connects |
 | 0.35.1 | starts and connects | starts and connects | starts and connects |
-| 0.35.0 | starts and connects | starts and connects | starts and connects |
 
 All four apps put contacts on the phone and sync them both ways, put the
 shared books on the phone (read-only, one way) when the server lists
@@ -115,14 +115,14 @@ that needs the session (`/api/backup/jobs/<id>/download`): each app
 fetches exactly that address inside its own process with the WebView's
 cookie and saves it to Downloads, and refuses any other address that needs
 the session; the cookie never goes to the download manager or another app.
-The 0.35.0 and 0.35.1 apps speak bridge level 5 and the 0.36.0 and 0.36.1
+The 0.35.1 app speaks bridge level 5 and the 0.36.0, 0.36.1 and 0.37.0
 apps level 6; all four lock with the
 phone's own unlock ([App lock](APP_LOCK.md)), and the page offers the UniHub
 PIN only to apps below level 3, which have left the window. All four hand a
 chat file the page decrypted to Android's Open with and Share sheets (level
 4). All four take calls through Android's call handling (level 5,
-[below](#calls-by-android-version)); the 0.36 apps also start and join group
-calls (level 6), while the 0.35 apps ring for them and answer them. Every app's contacts sync sends
+[below](#calls-by-android-version)); the 0.36 and 0.37 apps also start and
+join group calls (level 6), while the 0.35.1 app rings for them and answers them. Every app's contacts sync sends
 `X-Background-Sync: 1`, and the contacts routes stay open to it while a device
 falls short of a required lock or of required two-factor authentication.
 When an administrator forbids contacts on the phone, the server answers the
