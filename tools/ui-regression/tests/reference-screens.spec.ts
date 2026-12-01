@@ -429,6 +429,8 @@ for (const theme of THEMES) {
         await page.getByRole('option', { name: /^Microsoft 365/ }).click();
         await expect(dialog.getByRole('button', { name: 'Sign in with Microsoft' })).toBeEnabled();
         await settle();
+        // The form got shorter under the chosen provider: where the dialog is scrolled to then depends on timing.
+        await dialog.evaluate(node => { node.scrollTop = 0; });
         await expectBaseline(page, `mail-microsoft-add-wide-${theme}.png`);
       });
 
