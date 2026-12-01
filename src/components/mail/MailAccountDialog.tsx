@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -111,12 +111,19 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
   const convertible = !!account && !microsoft && account.imap_host?.trim().toLowerCase() === MICROSOFT_IMAP_HOST;
   const available = useQuery({ ...microsoftAvailableQueryOptions, enabled: editor.isOpen && (microsoft || convertible) }).data;
   const signIn = editor.microsoft.state;
+  // The dialog has no trigger of its own, so it returns focus to what opened it itself.
+  const opener = useRef<Element | null>(null);
   return (
     <Dialog open={editor.isOpen} onOpenChange={editor.onOpenChange}>
       {trigger && <DialogTrigger asChild>
         {trigger}
       </DialogTrigger>}
-      <DialogContent className={editor.pendingHostTrust
+      <DialogContent
+        onOpenAutoFocus={() => { opener.current = document.activeElement; }}
+        onCloseAutoFocus={event => {
+          if (opener.current instanceof HTMLElement && opener.current.isConnected && opener.current !== document.body) { event.preventDefault(); opener.current.focus(); }
+        }}
+        className={editor.pendingHostTrust
         ? 'w-[calc(100vw-1rem)] max-w-2xl max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-h-[85vh] sm:p-6'
         : 'w-[calc(100vw-1rem)] max-w-lg max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-h-[85vh] sm:p-6'}>
         <DialogHeader>

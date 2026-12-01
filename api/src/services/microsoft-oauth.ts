@@ -51,7 +51,7 @@ async function microsoftFetch(url: string, init: RequestInit): Promise<Response>
 function failure(kind: FailureKind, code: string | null = null): MicrosoftFailure {
   const messages: Record<FailureKind, string> = {
     grant: 'Microsoft ended the sign-in of this mailbox. Sign in again.',
-    wrong_secret: 'Microsoft refused the client secret of the app registration.',
+    wrong_secret: 'Microsoft refused the client secret of the app registration. An administrator has to enter a new one in Server settings.',
     secret_expired: 'The client secret of the app registration has expired.',
     unknown_application: 'Microsoft does not know this application or directory.',
     consent: "Your organisation's Microsoft administrator has to approve UniHub first.",
