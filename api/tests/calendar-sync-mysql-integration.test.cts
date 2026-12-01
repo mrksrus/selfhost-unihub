@@ -63,6 +63,7 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
 
     const { encrypt } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
     const calendarSync = require('../dist/src/services/calendar-sync') as typeof import('../src/services/calendar-sync');
+    const { meetingSql } = require('../dist/src/services/calendar') as typeof import('../src/services/calendar');
     const calendarAccounts = require('../dist/src/services/calendar-accounts') as typeof import('../src/services/calendar-accounts');
     const { setUserModules } = require('../dist/src/services/module-settings') as typeof import('../src/services/module-settings');
 
@@ -215,29 +216,37 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
       }
     });
 
-    await t.test('an event with an organiser or attendees on the server is not changed from UniHub; one without is', async () => {
+    await t.test('an event with attendees on the server is not changed from UniHub; one with only an organiser or an email reminder\'s attendee is', async () => {
       const userId = crypto.randomUUID();
       await connection.execute<ResultSetHeader>('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)', [userId, 'meeting@example.test', 'synthetic-hash']);
       const accountId = await insertCalDav(userId, 'meeting@example.test', current);
-      const meetingHref = `${CALENDAR_HREF}review-meeting.ics`, plainHref = `${CALENDAR_HREF}plain.ics`;
+      const meetingHref = `${CALENDAR_HREF}review-meeting.ics`, plainHref = `${CALENDAR_HREF}plain.ics`, reminderHref = `${CALENDAR_HREF}reminder.ics`;
       const start = Date.now() + 4 * 86400000;
       remote.ctag = 'meeting-1';
       remote.objects.set(meetingHref, { etag: '"m1"', ics: eventIcs('review-meeting@example.test', 'Board meeting', start, ['ORGANIZER:mailto:sam@example.test', 'ATTENDEE:mailto:meeting@example.test']) });
-      remote.objects.set(plainHref, { etag: '"p1"', ics: eventIcs('plain@example.test', 'Plain', start) });
+      remote.objects.set(plainHref, { etag: '"p1"', ics: eventIcs('plain@example.test', 'Plain', start, ['ORGANIZER:mailto:meeting@example.test']) });
+      remote.objects.set(reminderHref, { etag: '"r1"', ics: eventIcs('reminder@example.test', 'Reminder', start,
+        ['BEGIN:VALARM', 'ACTION:EMAIL', 'TRIGGER:-PT15M', 'SUMMARY:Soon', 'DESCRIPTION:Soon', 'ATTENDEE:mailto:meeting@example.test', 'END:VALARM']) });
       try {
         await calendarSync.syncCalendarAccount(accountId, { userId });
         const [[meeting]] = await connection.execute<RowDataPacket[]>("SELECT * FROM calendar_events WHERE user_id = ? AND title = 'Board meeting'", [userId]);
         const [[plain]] = await connection.execute<RowDataPacket[]>("SELECT * FROM calendar_events WHERE user_id = ? AND title = 'Plain'", [userId]);
+        const [[reminder]] = await connection.execute<RowDataPacket[]>("SELECT * FROM calendar_events WHERE user_id = ? AND title = 'Reminder'", [userId]);
+        // The event answer's meeting flag says what the refusal does.
+        const [flags] = await connection.execute<RowDataPacket[]>(`SELECT e.title, ${meetingSql('e')} AS meeting FROM calendar_events e WHERE e.user_id = ? AND e.title IN ('Board meeting', 'Plain', 'Reminder') ORDER BY e.title`, [userId]);
+        assert.deepEqual(flags.map(row => [row.title, Number(row.meeting)]), [['Board meeting', 1], ['Plain', 0], ['Reminder', 0]]);
         serverWrites.length = 0;
         await assert.rejects(calendarSync.pushEventUpdate({ userId, event: meeting as FixtureValue, changes: { title: 'Renamed' } }),
           { code: 'CALENDAR_READ_ONLY', status: 403, message: 'Meetings are changed in your calendar app.' });
         await assert.rejects(calendarSync.pushEventDelete({ userId, event: meeting as FixtureValue, scope: 'series' }), { code: 'CALENDAR_READ_ONLY' });
         assert.deepEqual(serverWrites, []);
         await calendarSync.pushEventUpdate({ userId, event: plain as FixtureValue, changes: { title: 'Plain (renamed)' } });
-        assert.deepEqual(serverWrites, [['put', `${BASE}${plainHref}`]]);
+        await calendarSync.pushEventUpdate({ userId, event: reminder as FixtureValue, changes: { title: 'Reminder (renamed)' } });
+        assert.deepEqual(serverWrites, [['put', `${BASE}${plainHref}`], ['put', `${BASE}${reminderHref}`]]);
       } finally {
         remote.objects.delete(meetingHref);
         remote.objects.delete(plainHref);
+        remote.objects.delete(reminderHref);
         remote.ctag = 'meeting-2';
       }
     });

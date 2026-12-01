@@ -1322,11 +1322,11 @@ function isRecurringIcs(ics: unknown) {
   return /^(RRULE|RDATE)[:;]/im.test(String(ics || ''));
 }
 
-// A meeting (an organiser or attendees in its stored object) is shown and
-// never changed from UniHub: a provider tells every attendee of a change.
-// The same test as meetingSql (calendar.ts).
+// A meeting (an attendee in its stored object, not one of an email reminder)
+// is shown and never changed from UniHub: a provider tells every attendee of
+// a change. The same test as meetingSql (calendar.ts).
 function isMeeting(ics: unknown) {
-  return /\n(ORGANIZER|ATTENDEE)/i.test(String(ics || ''));
+  return /\nATTENDEE/i.test(String(ics || '').replace(/BEGIN:VALARM[\s\S]*?END:VALARM/gi, ''));
 }
 
 function assertNotMeeting(account: Pick<Account, 'provider'>, ics: unknown) {

@@ -296,9 +296,11 @@ async function getCalendarAttendeesForEvents(ownerId: string | null, eventIds: r
   return grouped;
 }
 
-// Whether an event's server copy is a meeting, which UniHub shows and does not change (calendar-sync.ts isMeeting).
+// Whether an event's server copy is a meeting, which UniHub shows and does not change (calendar-sync.ts isMeeting);
+// the plain LOCATE first spares most rows the regular expression.
 const meetingSql = (alias: string) => `EXISTS (SELECT 1 FROM calendar_event_external_refs mr JOIN calendar_remote_objects mo ON mo.id = mr.remote_object_id
-  WHERE mr.event_id = ${alias}.id AND (LOCATE(CONCAT(CHAR(10), 'ORGANIZER'), mo.ics) > 0 OR LOCATE(CONCAT(CHAR(10), 'ATTENDEE'), mo.ics) > 0))`;
+  WHERE mr.event_id = ${alias}.id AND LOCATE(CONCAT(CHAR(10), 'ATTENDEE'), mo.ics) > 0
+  AND LOCATE(CONCAT(CHAR(10), 'ATTENDEE'), REGEXP_REPLACE(mo.ics, '(?is)BEGIN:VALARM.*?END:VALARM', '')) > 0)`;
 
 // The series a date belongs to: a local series' id, or a synced repeating object's UID.
 const seriesKeySql = (alias: string) => `CASE WHEN ${alias}.series_id IS NOT NULL THEN ${alias}.series_id

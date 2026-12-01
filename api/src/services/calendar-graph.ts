@@ -3,8 +3,8 @@
 // fetched event is stored as iCalendar text the CalDAV pipeline reads as it
 // is: a series is its master with every date Microsoft lists in the sync
 // window (RDATE) and each changed date as an entry of its own
-// (RECURRENCE-ID: the date's original start). A meeting carries an ORGANIZER
-// line, which keeps every write away from it (calendar-sync.ts). Writes go
+// (RECURRENCE-ID: the date's original start). A meeting carries ORGANIZER and
+// ATTENDEE lines, which keep every write away from it (calendar-sync.ts). Writes go
 // field by field and are read back.
 import type { MicrosoftFailure } from './microsoft-oauth';
 import * as oauth from './microsoft-oauth';
@@ -184,7 +184,11 @@ function vevent(event: GraphEvent, uid: string, meeting: boolean): Component {
   if (notes) component.addPropertyWithValue('description', notes);
   if (event.location?.displayName) component.addPropertyWithValue('location', event.location.displayName);
   if (event.isCancelled) component.addPropertyWithValue('status', 'CANCELLED');
-  if (meeting) component.addPropertyWithValue('organizer', `mailto:${String(event.organizer?.emailAddress?.address || '').replace(/[^\w.@+-]/g, '') || 'organizer@invalid'}`);
+  if (meeting) {
+    const organizer = `mailto:${String(event.organizer?.emailAddress?.address || '').replace(/[^\w.@+-]/g, '') || 'organizer@invalid'}`;
+    component.addPropertyWithValue('organizer', organizer);
+    component.addPropertyWithValue('attendee', organizer);
+  }
   const minutes = Number(event.reminderMinutesBeforeStart);
   if (event.isReminderOn && Number.isSafeInteger(minutes) && minutes >= 0) {
     const alarm = new ICAL.Component('valarm');
