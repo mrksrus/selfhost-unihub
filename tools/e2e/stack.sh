@@ -11,6 +11,7 @@
 #   tools/e2e/stack.sh reset            stop and delete all state (database, mail, calendars, uploads)
 #   tools/e2e/stack.sh restart-api      restart only the API (restart checks; no rebuild)
 #   tools/e2e/stack.sh env              print the instance's values as shell variables
+#   tools/e2e/stack.sh microsoft-check  sign in at the made-up Microsoft through the running stack
 #
 # UNIHUB_E2E_INSTANCE=N (default 1) runs a separate stack beside the first:
 # ports shift by N-1, the mail and CalDAV servers bind 127.0.0.N, state gets
@@ -54,6 +55,8 @@ APP_CONTAINER=unihub-e2e-app DB_CONTAINER=unihub-e2e-db
 # Implicit TLS on the standard ports (the API uses implicit TLS for SMTP only
 # on 465), so each instance's providers get their own loopback address.
 PROVIDER_HOST=127.0.0.$INSTANCE IMAPS_PORT=993 SMTPS_PORT=465 CALDAV_PORT=5232
+# The made-up Microsoft (support/microsoft-fake.mjs): sign-in and Graph on HTTPS port 443, IMAP and SMTP fronts.
+MICROSOFT_IMAP_PORT=1993 MICROSOFT_SMTP_PORT=587
 # Synthetic provider accounts: one per UniHub user (tools/e2e/support/seed.mjs)
 # plus outside correspondents. GreenMail also accepts mail for any other address.
 PROVIDER_PASSWORD=e2e-provider-password
@@ -134,6 +137,8 @@ app_env() {
   export CONTACT_IMPORTS_ROOT=$STATE/uploads/contacts/imports CHAT_FILES_ROOT=$STATE/uploads/chat
   # As an installation upgraded with a variable of the removed relay for calls still set.
   export TURN_URLS=turn:relay.example.test:3478
+  # Test-only: Microsoft's addresses point at the made-up Microsoft.
+  export UNIHUB_MICROSOFT_ENDPOINTS="{\"login\":\"https://$PROVIDER_HOST\",\"graph\":\"https://$PROVIDER_HOST\",\"imapHost\":\"$PROVIDER_HOST\",\"imapPort\":$MICROSOFT_IMAP_PORT,\"smtpHost\":\"$PROVIDER_HOST\",\"smtpPort\":$MICROSOFT_SMTP_PORT}"
 }
 
 nginx_config() {
@@ -238,7 +243,7 @@ image_app() {
     --mount "type=bind,source=$CA_DIR/ca.pem,target=/etc/unihub-e2e-ca.pem,readonly" \
     -e NODE_ENV=production -e MYSQL_HOST -e MYSQL_PORT -e MYSQL_USER -e MYSQL_PASSWORD -e MYSQL_DATABASE \
     -e JWT_SECRET -e ENCRYPTION_KEY -e BACKUP_MASTER_KEY -e BOOTSTRAP_ADMIN_EMAIL -e BOOTSTRAP_ADMIN_PASSWORD \
-    -e ALLOWED_ORIGINS -e TRUST_PROXY_HEADERS -e TRUSTED_MAIL_HOSTS -e NODE_EXTRA_CA_CERTS=/etc/unihub-e2e-ca.pem -e TURN_URLS \
+    -e ALLOWED_ORIGINS -e TRUST_PROXY_HEADERS -e TRUSTED_MAIL_HOSTS -e NODE_EXTRA_CA_CERTS=/etc/unihub-e2e-ca.pem -e TURN_URLS -e UNIHUB_MICROSOFT_ENDPOINTS \
     -e MYSQL_STARTUP_MAX_WAIT_SECONDS=60 -e MYSQL_STARTUP_CHECK_INTERVAL_SECONDS=2 "$IMAGE" >/dev/null
   wait_healthy
 }
@@ -290,6 +295,8 @@ up() {
   spawn radicale "$RADICALE" --config "$STATE/radicale/config"
   wait_port $GREENMAIL_API_PORT greenmail
   wait_port $CALDAV_PORT radicale "$PROVIDER_HOST"
+  ( eval "$(print_env | sed 's/^/export /')"; spawn microsoft node "$REPO/tools/e2e/support/microsoft-fake.mjs" )
+  wait_port 443 microsoft "$PROVIDER_HOST"
 
   if [ -n "$IMAGE" ]; then
     echo "e2e-stack: starting $IMAGE"
@@ -319,6 +326,9 @@ UNIHUB_E2E_PROVIDER_PASSWORD=$PROVIDER_PASSWORD
 UNIHUB_E2E_IMAPS_PORT=$IMAPS_PORT
 UNIHUB_E2E_SMTPS_PORT=$SMTPS_PORT
 UNIHUB_E2E_CALDAV_URL=https://$PROVIDER_HOST:$CALDAV_PORT/
+UNIHUB_E2E_MICROSOFT=https://$PROVIDER_HOST
+UNIHUB_E2E_MICROSOFT_IMAP_PORT=$MICROSOFT_IMAP_PORT
+UNIHUB_E2E_MICROSOFT_SMTP_PORT=$MICROSOFT_SMTP_PORT
 UNIHUB_E2E_GREENMAIL_API=http://127.0.0.1:$GREENMAIL_API_PORT
 UNIHUB_E2E_CA=$CA_DIR/ca.pem
 UNIHUB_E2E_DB_PORT=$DB_PORT
@@ -329,7 +339,7 @@ EOF
 
 status() {
   local name
-  for name in greenmail radicale; do printf '%-10s %s\n' "$name" "$(alive $name && echo running || echo stopped)"; done
+  for name in greenmail radicale microsoft; do printf '%-10s %s\n' "$name" "$(alive $name && echo running || echo stopped)"; done
   if [ -n "$IMAGE" ]; then
     for name in "$APP_CONTAINER" "$DB_CONTAINER"; do printf '%-10s %s\n' "${name#unihub-e2e-}" "$(docker inspect --format '{{.State.Status}}' "$name" 2>/dev/null || echo stopped)"; done
   else
@@ -340,6 +350,7 @@ status() {
 App:        http://127.0.0.1:$WEB_PORT${IMAGE:+ ($IMAGE)}  (admin@example.com, alex@example.com, blair@example.com; password local-dev-admin-password)
 Providers:  $PROVIDER_HOST IMAPS $IMAPS_PORT, SMTPS $SMTPS_PORT, CalDAV https://$PROVIDER_HOST:$CALDAV_PORT/
             accounts $PROVIDER_USERS (password $PROVIDER_PASSWORD), certificate from the test CA $CA_DIR/ca.pem
+Microsoft:  https://$PROVIDER_HOST (sign-in, Graph), IMAP $MICROSOFT_IMAP_PORT, SMTP $MICROSOFT_SMTP_PORT (README "Microsoft 365")
 Mail API:   http://127.0.0.1:$GREENMAIL_API_PORT/api/user (GreenMail REST, for checking delivered mail)
 Logs:       $STATE/log/
 EOF
@@ -347,7 +358,7 @@ EOF
 
 down() {
   if [ -n "$IMAGE" ]; then docker rm -f "$APP_CONTAINER" "$DB_CONTAINER" >/dev/null 2>&1 || true; fi
-  stop_one nginx; stop_one api; stop_one radicale; stop_one greenmail
+  stop_one nginx; stop_one api; stop_one microsoft; stop_one radicale; stop_one greenmail
   [ -d "$STATE/mariadb" ] && "$REPO/scripts/local-db.sh" stop
   return 0
 }
@@ -358,6 +369,7 @@ case "$cmd" in
   down) down ;;
   status) status ;;
   env) print_env ;;
+  microsoft-check) node "$REPO/tools/e2e/support/microsoft.mjs" ;;
   reset) down; [ -z "$IMAGE" ] || docker volume rm unihub-e2e-uploads unihub-e2e-mariadb >/dev/null 2>&1 || true
     rm -rf "$STATE"; echo "e2e-stack: state removed ($STATE)" ;;
   restart-api)
@@ -365,5 +377,5 @@ case "$cmd" in
     if [ -n "$IMAGE" ]; then docker restart "$APP_CONTAINER" >/dev/null; wait_healthy
     else stop_one api; app_env; spawn api node "$REPO/api/dist/server.js"; wait_port $API_PORT api; fi
     echo "e2e-stack: api restarted" ;;
-  *) sed -n '2,22p' "$0"; exit 1 ;;
+  *) sed -n '2,23p' "$0"; exit 1 ;;
 esac

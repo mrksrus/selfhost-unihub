@@ -20,6 +20,7 @@ Playwright's Android driver for the app.
 | MariaDB (`scripts/local-db.sh`) | 127.0.0.1:3311 | database `unihub_dev` with the dev seed |
 | GreenMail (IMAP/SMTP) | 127.0.0.1:993 and :465, REST 127.0.0.1:8185 | accepts mail for any address |
 | Radicale (CalDAV) | https://127.0.0.1:5232/ | one calendar and one task list per account |
+| A made-up Microsoft | https://127.0.0.1/, IMAP :1993, SMTP :587 | [Microsoft 365](#microsoft-365) |
 
 Users (password `local-dev-admin-password`): `admin@example.com` (admin),
 `alex@example.com` and `blair@example.com`, enough for owner, grantee and
@@ -151,6 +152,39 @@ e2e secret, so reports show `<secret:…>`. The stack adds the file's hosts to
 to a private address. A provider run deletes its screenshots, videos and
 trace pages when it ends (a screen of a real account shows its address);
 only the report remains. Use test accounts only.
+
+## Microsoft 365
+
+`support/microsoft-fake.mjs` stands in for Microsoft on the providers'
+address, with the test CA's certificate: the sign-in page, the token
+endpoint and Graph's calendars on port 443, and fronts on IMAP 1993 (TLS) and
+SMTP 587 (STARTTLS) that take a token by `XOAUTH2` and log in to GreenMail in
+its place. The stack points the API at it with `UNIHUB_MICROSOFT_ENDPOINTS`, a
+variable the API reads for tests only. The token endpoint and Graph are the
+API tests' fake (`api/tests/helpers/microsoft-fake.cts`): a wrong verifier or
+redirect address, a used code and a revoked grant are refused. Anyone who
+signs in gets a GreenMail mailbox of that address; one Graph mailbox serves
+everyone. Tokens last about two minutes in UniHub's cache, so a revoked
+grant shows at the next mail or calendar sync.
+
+`tools/e2e/stack.sh microsoft-check` registers the app as the administrator,
+connects a mailbox from a browser without the session (the page that names
+the account, the sign-in, the callback), reads a Graph event through the API,
+and removes both again. CI runs it in the job "e2e (desktop, snooze)".
+
+`support/microsoft.mjs` has the helpers for tests:
+
+| Helper | Does |
+| --- | --- |
+| `microsoftApp()` | the client ID and secret to enter on the Server page |
+| `routeMicrosoft(browser)` | lets the test browser open the sign-in page (it does not trust the test CA): a field "Email", buttons "Sign in" and "Cancel" |
+| `signInAtMicrosoft(authorizeUrl, address, { cancel })` | the same page from Node; returns the callback address |
+| `revokeMicrosoft(address)` | ends the person's grant and tokens, as "Sign out everywhere" does |
+| `graphCalendar(name, { canEdit })`, `graphEvent(id, start, fields, dates)` | a calendar, an event; a meeting has `attendees` and `isOrganizer: false`, `dates` make a series |
+| `graphCalendars()` | every calendar with its events, to see what reached Microsoft |
+
+The registration's redirect address is `http://localhost:<port>`, the only
+plain-HTTP origin Microsoft (and UniHub) accept.
 
 ## What it cannot prove
 

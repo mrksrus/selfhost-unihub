@@ -1044,6 +1044,10 @@ jobs:
       - name: Start the end-to-end stack
         run: tools/e2e/stack.sh up
 
+      - name: Sign in at the made-up Microsoft through the stack
+        if: matrix.part == 'snooze'
+        run: tools/e2e/stack.sh microsoft-check
+
       - name: Run the end-to-end suite (${{ matrix.target }}${{ matrix.part && format(', {0}', matrix.part) || '' }})
         working-directory: tools/e2e
         env:
