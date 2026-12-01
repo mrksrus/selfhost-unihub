@@ -8,7 +8,7 @@
 // field by field and are read back.
 import type { MicrosoftFailure } from './microsoft-oauth';
 import * as oauth from './microsoft-oauth';
-import { allDayRange, expandCalendarObject } from './calendar-ical';
+import { allDayRange, expandCalendarObject, utcToZonedFields } from './calendar-ical';
 
 type Component = InstanceType<typeof ICAL.Component>;
 type Time = InstanceType<typeof ICAL.Time>;
@@ -22,7 +22,8 @@ interface GraphEvent {
   isCancelled?: boolean; iCalUId?: string; originalStart?: string; singleValueExtendedProperties?: { id: string; value: string }[];
 }
 interface Fields { title?: unknown; description?: unknown; location?: unknown; startMs?: number; endMs?: number; allDay?: boolean; reminders?: unknown }
-interface Window { startMs: number; endMs: number }
+// The sync window, and the account's time zone that all-day dates are read in.
+interface Window { startMs: number; endMs: number; timeZone: string }
 const ICAL: typeof import('ical.js').default = require('ical.js');
 
 // UniHub's UID of an event it created, kept by Microsoft beside its own iCalUId.
@@ -127,7 +128,7 @@ async function fetchObject(login: GraphLogin, calendarId: string, id: string, wi
     ? await pages<GraphEvent>(login, `${path}/instances?startDateTime=${iso(window.startMs)}&endDateTime=${iso(window.endMs)}&$select=${EVENT_FIELDS}&$top=1000`)
     : null;
   let ics = '';
-  try { ics = eventIcs(event, instances); } catch { /* unreadable */ }
+  try { ics = eventIcs(event, instances, window.timeZone); } catch { /* unreadable */ }
   return { href: id, etag: event.changeKey ?? null, ics };
 }
 
@@ -155,27 +156,28 @@ function msOf(time: GraphTime | undefined) {
   return ms;
 }
 
-// An all-day date is the nearest midnight: Microsoft may give the day's start in another zone as UTC.
-function icalTime(ms: number, allDay: boolean): Time {
+// An all-day date is UTC midnight as UniHub writes it, or else the nearest
+// midnight in the account's zone: Microsoft gives the day's start in its zone as UTC.
+function icalTime(ms: number, allDay: boolean, timeZone: string): Time {
   if (!allDay) return ICAL.Time.fromJSDate(new Date(ms), true);
-  const day = new Date(ms + DAY_MS / 2);
-  return ICAL.Time.fromData({ year: day.getUTCFullYear(), month: day.getUTCMonth() + 1, day: day.getUTCDate(), isDate: true });
+  const day = ms % DAY_MS === 0 ? utcToZonedFields(ms, 'UTC') : utcToZonedFields(ms + DAY_MS / 2, timeZone);
+  return ICAL.Time.fromData({ year: day.year, month: day.month, day: day.day, isDate: true });
 }
 
 /** A date of a series by its original start: its recurrence key in UniHub. */
-function occurrenceTime(instance: GraphEvent, allDay: boolean) {
+function occurrenceTime(instance: GraphEvent, allDay: boolean, timeZone: string) {
   const original = instance.type === 'exception' && instance.originalStart ? Date.parse(instance.originalStart.replace(/\.\d+/, '')) : NaN;
-  return icalTime(Number.isFinite(original) ? original : msOf(instance.start), allDay);
+  return icalTime(Number.isFinite(original) ? original : msOf(instance.start), allDay, timeZone);
 }
 
 const isMeeting = (event: GraphEvent) => !!event.attendees?.length || event.isOrganizer === false;
 
-function vevent(event: GraphEvent, uid: string, meeting: boolean): Component {
+function vevent(event: GraphEvent, uid: string, meeting: boolean, timeZone: string): Component {
   const allDay = !!event.isAllDay;
   const component = new ICAL.Component('vevent');
   component.addPropertyWithValue('uid', uid);
-  component.addPropertyWithValue('dtstart', icalTime(msOf(event.start), allDay));
-  component.addPropertyWithValue('dtend', icalTime(msOf(event.end), allDay));
+  component.addPropertyWithValue('dtstart', icalTime(msOf(event.start), allDay, timeZone));
+  component.addPropertyWithValue('dtend', icalTime(msOf(event.end), allDay, timeZone));
   if (event.subject) component.addPropertyWithValue('summary', event.subject);
   let notes = String(event.body?.content ?? '').trim();
   const join = event.onlineMeeting?.joinUrl;
@@ -200,24 +202,24 @@ function vevent(event: GraphEvent, uid: string, meeting: boolean): Component {
   return component;
 }
 
-function eventIcs(event: GraphEvent, instances: GraphEvent[] | null) {
+function eventIcs(event: GraphEvent, instances: GraphEvent[] | null, timeZone = 'UTC') {
   const root = new ICAL.Component('vcalendar');
   root.addPropertyWithValue('version', '2.0');
   root.addPropertyWithValue('prodid', '-//UniHub//Microsoft 365//EN');
   const uid = event.singleValueExtendedProperties?.find(property => property.id.toLowerCase() === UID_PROPERTY.toLowerCase())?.value || event.iCalUId || event.id;
   const meeting = isMeeting(event);
-  const master = vevent(event, uid, meeting);
+  const master = vevent(event, uid, meeting, timeZone);
   root.addSubcomponent(master);
   if (instances) {
     const allDay = !!event.isAllDay;
-    const dates = instances.filter(instance => !instance.isCancelled).map(instance => ({ instance, time: occurrenceTime(instance, allDay) }));
+    const dates = instances.filter(instance => !instance.isCancelled).map(instance => ({ instance, time: occurrenceTime(instance, allDay, timeZone) }));
     for (const { time } of dates) master.addPropertyWithValue('rdate', time);
     // The series' first date counts as one unless it is listed: a cancelled or past one is not.
-    const first = icalTime(msOf(event.start), allDay);
+    const first = icalTime(msOf(event.start), allDay, timeZone);
     if (!dates.some(({ time }) => time.compare(first) === 0)) master.addPropertyWithValue('exdate', first);
     for (const { instance, time } of dates) {
       if (instance.type !== 'exception') continue;
-      const exception = vevent(instance, uid, meeting || isMeeting(instance));
+      const exception = vevent(instance, uid, meeting || isMeeting(instance), timeZone);
       exception.addPropertyWithValue('recurrence-id', time);
       root.addSubcomponent(exception);
     }
@@ -280,10 +282,10 @@ async function assertUnchanged(login: GraphLogin, path: string, changeKey: strin
 }
 
 /** The id of a series' date, found by its recurrence key among the dates around where it is now. */
-async function instanceId(login: GraphLogin, path: string, recurrenceId: string, aroundMs: number) {
+async function instanceId(login: GraphLogin, path: string, recurrenceId: string, aroundMs: number, timeZone: string) {
   const instances = await pages<GraphEvent>(login, `${path}/instances?startDateTime=${iso(aroundMs - 2 * DAY_MS)}&endDateTime=${iso(aroundMs + 2 * DAY_MS)}&$select=id,type,start,originalStart`);
   const allDay = /^\d{8}$/.test(recurrenceId);
-  const found = instances.find(instance => { try { return occurrenceTime(instance, allDay).toICALString() === recurrenceId; } catch { return false; } });
+  const found = instances.find(instance => { try { return occurrenceTime(instance, allDay, timeZone).toICALString() === recurrenceId; } catch { return false; } });
   if (!found) throw conflict();
   return found.id;
 }
@@ -295,7 +297,7 @@ async function instanceId(login: GraphLogin, path: string, recurrenceId: string,
 async function updateEvent(login: GraphLogin, calendarId: string, object: { href: string; etag: string | null }, fields: Fields, { timeZone, window, occurrence }: { timeZone: string; window: Window; occurrence?: { recurrenceId: string; startMs: number } }) {
   const path = `/me/calendars/${enc(calendarId)}/events/${enc(object.href)}`;
   await assertUnchanged(login, path, object.etag);
-  if (occurrence) await request(login, 'PATCH', `/me/calendars/${enc(calendarId)}/events/${enc(await instanceId(login, path, occurrence.recurrenceId, occurrence.startMs))}`, { body: graphFields(fields, timeZone) });
+  if (occurrence) await request(login, 'PATCH', `/me/calendars/${enc(calendarId)}/events/${enc(await instanceId(login, path, occurrence.recurrenceId, occurrence.startMs, timeZone))}`, { body: graphFields(fields, timeZone) });
   else await request(login, 'PATCH', path, { body: graphFields(fields, timeZone), ifMatch: object.etag });
   const read = await fetchObject(login, calendarId, object.href, window);
   if (!read) throw conflict();
@@ -313,7 +315,7 @@ async function deleteEvent(login: GraphLogin, calendarId: string, object: { href
     return null;
   }
   await assertUnchanged(login, path, object.etag);
-  await request(login, 'DELETE', `/me/calendars/${enc(calendarId)}/events/${enc(await instanceId(login, path, occurrence.recurrenceId, occurrence.startMs))}`, { allow404: true });
+  await request(login, 'DELETE', `/me/calendars/${enc(calendarId)}/events/${enc(await instanceId(login, path, occurrence.recurrenceId, occurrence.startMs, window!.timeZone))}`, { allow404: true });
   const read = await fetchObject(login, calendarId, object.href, window!);
   if (!read) throw conflict();
   return read;
