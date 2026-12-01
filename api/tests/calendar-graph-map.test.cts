@@ -28,6 +28,11 @@ test('an all-day event lands on its day, also when Microsoft gives the day\'s st
     assert.equal(day.allDay, true);
     assert.equal(new Date(day.startMs).toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' }), '2026-12-24');
   }
+  // A mailbox at +13:00: Outlook's day from its own midnight, UniHub's own from UTC midnight.
+  for (const [start, end] of [['2026-11-30T11:00:00', '2026-12-01T11:00:00'], ['2026-12-01T00:00:00', '2026-12-02T00:00:00']]) {
+    const [day] = expand(eventIcs(event({ isAllDay: true, start: utc(start), end: utc(end) }), null, 'Pacific/Auckland'), 'Pacific/Auckland').occurrences;
+    assert.equal(new Date(day.startMs).toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' }), '2026-12-01');
+  }
 });
 
 test('a series: every listed date, a changed date under its original start, a cancelled one and a cancelled first date missing', () => {

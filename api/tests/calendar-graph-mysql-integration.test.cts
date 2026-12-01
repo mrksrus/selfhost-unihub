@@ -126,9 +126,8 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     const create = (title: string) => call('POST', '/api/calendar/events', { title, start_time: new Date(base + 30 * day).toISOString(), end_time: new Date(base + 30 * day + 3600000).toISOString(), calendar_id: calendarId });
     const created = (await create('Dentist')).event;
     const [posted] = writes().filter(request => request.method === 'POST');
-    const uid = posted.body!.transactionId;
+    const uid = (posted.body!.singleValueExtendedProperties as FixtureValue)[0].value;
     assert.equal(posted.body!.subject, 'Dentist');
-    assert.equal((posted.body!.singleValueExtendedProperties as FixtureValue)[0].value, uid);
     assert.equal((await query('SELECT o.uid FROM calendar_remote_objects o JOIN calendar_event_external_refs r ON r.remote_object_id = o.id WHERE r.event_id = ?', [created.id]))[0].uid, uid);
     graph.loseNextCreate = true;
     const lost = (await create('Optician')).event;
@@ -185,6 +184,8 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     await call('POST', `/api/bin/${item}/restore`, {});
     const back = [...graph.calendars.get(work)!.events.values()].filter(event => event.singleValueExtendedProperties?.[0]?.value === row.uid);
     assert.equal(back.length, 1, 'created once again, under its UID');
+    const creates = writes().filter(request => request.method === 'POST' && (request.body!.singleValueExtendedProperties as FixtureValue)[0].value === row.uid);
+    assert.equal(new Set(creates.map(request => request.body!.transactionId)).size, 2, 'with a transactionId of its own, not the deleted first copy\'s');
     assert.equal((await rows(back[0].id))[0].title, 'Dentist (Outlook)');
 
     await policy('forbidden');

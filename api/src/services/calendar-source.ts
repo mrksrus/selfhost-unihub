@@ -16,7 +16,7 @@ interface StoredObject { href: string; etag: string | null; ics: string }
 
 const sync = () => require('./calendar-sync') as typeof import('./calendar-sync');
 const isGraph = (target: Pick<Target, 'account'>) => target.account.provider === 'graph';
-const window = () => sync().syncWindow();
+const window = (target: Target) => sync().syncWindow(target.timeZone);
 
 /** Where a new object with this UID goes: its CalDAV address, or the UID until Microsoft names the event. */
 function newObjectHref(target: Pick<Target, 'account' | 'calendar'>, uid: string) {
@@ -29,16 +29,16 @@ function newObjectHref(target: Pick<Target, 'account' | 'calendar'>, uid: string
 async function getObject(target: Target, { href, uid }: { href: string; uid: string }): Promise<StoredObject | null> {
   if (isGraph(target)) {
     const id = await graph.findByUid(target.login, target.calendar.external_id!, uid);
-    return id ? graph.fetchObject(target.login, target.calendar.external_id!, id, window()) : null;
+    return id ? graph.fetchObject(target.login, target.calendar.external_id!, id, window(target)) : null;
   }
   const found = await caldav.getCalendarObject({ url: sync().objectUrl(target.account, { href }), ...target.login });
   return found && { href, etag: found.etag, ics: found.ics };
 }
 
-/** Creates the object; the answer is as stored: Graph's id and its own copy of the text. */
-async function createObject(target: Target, { href, uid, ics }: { href: string; uid: string; ics: string }): Promise<StoredObject> {
+/** Creates the object (Graph: one transactionId per journal); the answer is as stored: Graph's id and its own copy of the text. */
+async function createObject(target: Target, { href, uid, ics, transactionId }: { href: string; uid: string; ics: string; transactionId: string }): Promise<StoredObject> {
   if (isGraph(target)) {
-    return graph.createEvent(target.login, target.calendar.external_id!, uid, graph.fieldsOfIcs(ics, target.timeZone), target.timeZone, window());
+    return graph.createEvent(target.login, target.calendar.external_id!, uid, graph.fieldsOfIcs(ics, target.timeZone), target.timeZone, window(target), transactionId);
   }
   const { etag } = await caldav.putCalendarObject({ url: sync().objectUrl(target.account, { href }), ics, etag: null, ...target.login });
   return { href, etag, ics };

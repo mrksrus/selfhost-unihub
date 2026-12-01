@@ -942,7 +942,7 @@ async function syncGraphAccount(ctx: Context, { full }: { full?: boolean }) {
   ctx.signal?.throwIfAborted();
   const calendars = await reconcileCalendarList(account, remoteCalendars, login, ctx.signal);
   const today = todayUtc();
-  const window = { startMs: ctx.windowStartMs, endMs: ctx.windowEndMs };
+  const window = { startMs: ctx.windowStartMs, endMs: ctx.windowEndMs, timeZone: ctx.timeZone };
   for (const { calendar, isNew } of calendars) {
     const expandAll = full || dateValue(calendar.remote_expanded_on) !== today;
     const calendarCtx = { ...ctx, notify: ctx.notify && !isNew && !!calendar.remote_expanded_on };
@@ -1276,9 +1276,9 @@ async function withWriteContext<T>(base: BaseContext, write: (ctx: WriteContext)
 }
 
 /** The sync window as of now: the dates of a Microsoft series a write reads back. */
-function syncWindow() {
+function syncWindow(timeZone: string) {
   const now = Date.now();
-  return { startMs: now - WINDOW_PAST_MS, endMs: now + WINDOW_FUTURE_MS };
+  return { startMs: now - WINDOW_PAST_MS, endMs: now + WINDOW_FUTURE_MS, timeZone };
 }
 
 function rebuildContext(ctx: Pick<WriteContext, 'account' | 'timeZone'>): Context {
@@ -1322,11 +1322,11 @@ function isRecurringIcs(ics: unknown) {
   return /^(RRULE|RDATE)[:;]/im.test(String(ics || ''));
 }
 
-// A meeting (an organiser or attendees in its stored object) is shown and
-// never changed from UniHub: a provider tells every attendee of a change.
-// The same test as meetingSql (calendar.ts).
+// A meeting (an attendee in its stored object, not one of an email reminder)
+// is shown and never changed from UniHub: a provider tells every attendee of
+// a change. The same test as meetingSql (calendar.ts).
 function isMeeting(ics: unknown) {
-  return /\n(ORGANIZER|ATTENDEE)/i.test(String(ics || ''));
+  return /\nATTENDEE/i.test(String(ics || '').replace(/BEGIN:VALARM[\s\S]*?END:VALARM/gi, ''));
 }
 
 function assertNotMeeting(account: Pick<Account, 'provider'>, ics: unknown) {
@@ -1369,7 +1369,7 @@ async function pushCreatedEvent({ userId, event, calendarId = event.calendar_id 
   return withWriteContext(base, async ctx => {
     const { uid, ics } = ical.createEventIcs(eventFields(event), { userTimeZone: ctx.timeZone });
     const put = async () => {
-      if (ctx.account.provider === 'graph') return graph.createEvent(ctx.login, ctx.calendar.external_id!, uid, eventFields(event), ctx.timeZone, syncWindow());
+      if (ctx.account.provider === 'graph') return graph.createEvent(ctx.login, ctx.calendar.external_id!, uid, eventFields(event), ctx.timeZone, syncWindow(ctx.timeZone), uid);
       const collection = calendarUrl(ctx.account, ctx.calendar);
       const url = new URL(`${encodeURIComponent(uid)}.ics`, collection.endsWith('/') ? collection : `${collection}/`).toString();
       const { etag } = await caldav.putCalendarObject({ url, ics, etag: null, ...ctx.login });
@@ -1428,7 +1428,7 @@ async function pushEventUpdate({ userId, event, changes, scope }: EventInput & {
     if (!Object.keys(fields).length) return { unchanged: true };
     if (ctx.account.provider === 'graph') {
       await fenceTaskLocks();
-      const read = await graph.updateEvent(ctx.login, ctx.calendar.external_id!, link.object, fields, { timeZone: ctx.timeZone, window: syncWindow(),
+      const read = await graph.updateEvent(ctx.login, ctx.calendar.external_id!, link.object, fields, { timeZone: ctx.timeZone, window: syncWindow(ctx.timeZone),
         occurrence: effectiveScope === 'occurrence' ? { recurrenceId: link.recurrenceId, startMs: parseDatetimeToMillis(event.start_time)! } : undefined })
         .catch(error => handleConflict(ctx, error));
       await fenceTaskLocks();
@@ -1491,7 +1491,7 @@ async function pushEventDeleteNow({ userId, event, scope, beforeRemove }: EventI
   const seen = forGood ? await accountsSeen(userId, base.account) : [];
   return withWriteContext(base, async ctx => {
     if (ctx.account.provider === 'graph') {
-      const send = () => graph.deleteEvent(ctx.login, ctx.calendar.external_id!, link.object, { window: syncWindow(),
+      const send = () => graph.deleteEvent(ctx.login, ctx.calendar.external_id!, link.object, { window: syncWindow(ctx.timeZone),
         occurrence: occurrence ? { recurrenceId: link.recurrenceId, startMs: parseDatetimeToMillis(event.start_time)! } : undefined });
       await fenceTaskLocks();
       const read = await (forGood ? underFinalStep({ userId, policies: ['bin.delete'], modules: ['calendar'], unchanged: seen }, send) : send())
