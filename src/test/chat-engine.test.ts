@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { ALEX, BLAIR, PASSPHRASES, context, message, open, pair, send, server, settled, tab, texts, until, chatDeliveryHooks } from './chat-delivery';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ChatStore, wipeChatStores } from '@/lib/chat/store';
 import type { ChatThreadMessage } from '@/lib/chat/types';
 
@@ -140,19 +140,32 @@ describe('the chat engine', { timeout: 60_000 }, () => {
     expect(texts(again, conversation)).toEqual(expect.arrayContaining(['alex first', 'blair answers', 'from the device enrolled again']));
   });
 
-  it('a page opened again on a joined browser reads the account, the chats and their messages once', async () => {
+  it('a page opened again on a joined browser shows its kept chat list, reads its store and asks the account, the chats and their messages once', async () => {
     const { alex, conversation } = await pair();
     await send(alex, conversation, 'before the reload');
     alex.engine.stop();
     const asked: string[] = [];
     const { handle } = server;
-    server.handle = (method, url, body) => { asked.push(`${method} ${url.split('?')[0]}`); return handle(method, url, body); };
+    let listed!: () => void;
+    const held = new Promise<void>(resolve => { listed = resolve; });
+    server.handle = async (method, url, body) => {
+      asked.push(`${method} ${url.split('?')[0]}`);
+      if (url === '/chat/conversations') await held;
+      return handle(method, url, body);
+    };
+    const reads = vi.spyOn(ChatStore.prototype, 'all');
     const again = tab(alex.browser);
+    // Before the server's list: the one the store kept, with the stored messages.
+    await until(again, engine => engine.snapshot().conversations.length === 1);
+    expect(again.engine.snapshot().conversations[0]).toMatchObject({ id: conversation, last_message: { text: 'before the reload' } });
+    listed();
     await settled(again);
     for (let seen = -1; seen !== asked.length;) { seen = asked.length; await new Promise(resolve => setTimeout(resolve, 100)); }
     expect(asked.filter(request => request === 'GET /chat/account')).toHaveLength(1);
     expect(asked.filter(request => request === 'GET /chat/conversations')).toHaveLength(1);
     expect(asked.filter(request => request === `GET /chat/conversations/${conversation}/messages`)).toHaveLength(1);
+    expect(reads.mock.calls.filter(([store]) => store === 'messages')).toHaveLength(1);
+    reads.mockRestore();
   });
 
   it('two tabs share one device without corrupting it, and sign-out leaves no store and no key', async () => {

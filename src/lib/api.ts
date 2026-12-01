@@ -13,6 +13,8 @@ export interface ApiResponse<T> {
   status?: number;
   /** The answer was not the API's JSON (another content type, or a body that would not parse): a proxy or a cut connection, not the server's own answer. */
   undecodable?: true;
+  /** The answer's ETag, for a later `etag` option; 304 answers carry no data. */
+  etag?: string;
   [key: string]: unknown;
 }
 
@@ -108,7 +110,10 @@ function sendWithProgress(url: string, method: string, headers: Record<string, s
 }
 
 // Headers are a plain object so the client can merge the CSRF token into them.
-type ApiRequestInit = Omit<RequestInit, 'headers'> & { headers?: Record<string, string> };
+// `ready`: an answer already on its way for this request (public/start-init.js), used in place of a new one.
+// `etag`: the tag of the copy the caller holds; the server may answer 304 without a body.
+type ApiRequestInit = Omit<RequestInit, 'headers'> & { headers?: Record<string, string>; ready?: Promise<Response | null>; etag?: string };
+type GetOptions = Pick<RequestInit, 'signal'> & Pick<ApiRequestInit, 'ready' | 'etag'>;
 
 class ApiClient {
   private baseUrl: string;
@@ -167,13 +172,17 @@ class ApiClient {
       };
     }
     
+    const { ready, etag, ...init } = options;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       ...options.headers,
+      ...etag ? { 'If-None-Match': etag } : {},
     };
 
     // Add CSRF token for state-changing requests (POST, PUT, DELETE)
     const method = options.method?.toUpperCase() || 'GET';
+    // The session check: its 401 is an answer, not an expired session, and it has no offline copy.
+    const sessionCheck = endpoint.startsWith('/auth/') || endpoint === '/start';
     const isSessionAction = ['/auth/signin', '/auth/signup', '/auth/2fa/login', '/auth/signout'].includes(endpoint);
     if (method !== 'GET' && !isSessionAction && (isOfflineMode() || isBrowserOffline())) {
       this.probeConnection();
@@ -185,8 +194,9 @@ class ApiClient {
 
     const answersBefore = this.apiAnswers;
     try {
-      const response = await fetch(url, {
-        ...options,
+      const early = await ready;
+      const response = early && early.url === new URL(url, location.href).href ? early : await fetch(url, {
+        ...init,
         headers,
         credentials: 'include',
       });
@@ -194,6 +204,7 @@ class ApiClient {
         this.apiAnswers++;
         if (isOfflineMode()) this.leaveOfflineMode();
       }
+      if (response.status === 304) return { status: 304 };
 
       const contentType = response.headers.get('content-type') || '';
       const isJson = contentType.includes('application/json');
@@ -221,7 +232,7 @@ class ApiClient {
       }
 
       if (!response.ok) {
-        if (response.status === 401 && !endpoint.startsWith('/auth/')) {
+        if (response.status === 401 && !sessionCheck) {
           emitAppEvent('unihub:session-expired');
         }
         const errorData = data && typeof data === 'object' ? data as Record<string, unknown> : {};
@@ -235,10 +246,11 @@ class ApiClient {
       }
 
       // JSON is untrusted at this boundary; domain APIs validate required fields.
-      return { data: data as T };
+      const tag = response.headers.get('etag');
+      return { data: data as T, ...tag ? { etag: tag } : {} };
     } catch (error) {
       if (options.signal?.aborted) throw error;
-      if (method === 'GET' && !endpoint.startsWith('/auth/')) {
+      if (method === 'GET' && !sessionCheck) {
         const cached = await readOfflineResponse<T>(endpoint, () => this.apiAnswers === answersBefore);
         if (cached) return cached;
       }
@@ -248,7 +260,7 @@ class ApiClient {
     }
   }
 
-  async get<T>(endpoint: string, options: Pick<RequestInit, 'signal'> = {}): Promise<ApiResponse<T>> {
+  async get<T>(endpoint: string, options: GetOptions = {}): Promise<ApiResponse<T>> {
     return this.request<T>(endpoint, { ...options, method: 'GET' });
   }
 

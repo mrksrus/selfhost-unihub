@@ -8,6 +8,7 @@ import { navigationPages } from '@/lib/navigation';
 import { usePolicies } from '@/hooks/use-policies';
 import { pageForPath } from '@/lib/modules';
 import { pageLock } from '@/lib/policies-api';
+import { rememberStartPath } from '@/lib/start-phase';
 
 const startPagePaths: Record<string, string> = {
   mail: '/mail',
@@ -34,6 +35,7 @@ const StartRedirect = () => {
   // A hidden start page still opens; a disabled module, or a page an administrator's rule takes away (Music), falls back to navigation.
   const page = pageForPath(desired);
   const target = modules.canAccess(desired) && !(page && pageLock(policies, page, null)) ? desired : navigationPages(modules.pages, modules.canNavigate)[0]?.href || '/dashboard';
+  rememberStartPath(target);
   // The start screen stays while the start page's code loads (a transition keeps this page meanwhile).
   return <><StartingScreen /><Navigate to={target} replace /></>;
 };

@@ -21,6 +21,7 @@ import { onAppEvent } from '@/lib/app-events';
 import type { AppLockRequiredDetails } from '../../../api/src/contracts/devices';
 import * as devices from '@/lib/devices-api';
 import type { CurrentDeviceResponse } from '@/lib/devices-api';
+import type { StartDevice } from '../../../api/src/contracts/start';
 import { isOfflineMode } from '@/lib/offline';
 import { appLacksNativeLock, deviceLock, type DeviceLock, type DeviceLockEvent, type DeviceLockMethod, type DeviceLockState } from '@/lib/platform';
 import { DEFAULT_DEVICE_SETTINGS, defaultsResolved, settingValues } from '@/lib/settings-defaults';
@@ -57,6 +58,10 @@ export interface AppLockControllerOptions {
   now?: () => number;
   /** The session is the saved offline copy, or the server cannot be reached for writes. */
   offline?: () => boolean;
+  /** This device as the session's start answer gave it: the start asks for it no more. */
+  device?: StartDevice | null;
+  /** The page's start is over: the first "open" report waits for it. */
+  afterStart?: Promise<void>;
 }
 
 interface LockConfig { scope: AppLockArea[]; relockAfterMs: number; onDeviceLock: boolean }
@@ -232,7 +237,9 @@ export class AppLockController {
     }
     await this.apply();
     if (this.ended) return;
-    if (this.unlocked && this.scope.length && this.hasMethod) await this.opened();
+    if (!(this.unlocked && this.scope.length && this.hasMethod)) return;
+    await this.options.afterStart;
+    if (!this.ended && this.unlocked && this.visible) await this.opened();
   }
 
   stop() {
@@ -277,10 +284,13 @@ export class AppLockController {
     if (this.refreshing) return this.refreshing;
     this.refreshing = (async () => {
       try {
+        const given = start ? this.options.device : null;
         // A session from before 0.29 joins this device's record first, so the reports below reach it.
-        if (adopt) await this.server.adoptDeviceKey().catch(() => {});
+        if (adopt && !given?.keyed) await this.server.adoptDeviceKey().catch(() => {});
         if (this.ended) return;
-        const current = await this.server.fetchCurrentDevice();
+        const current = given ?? await this.server.fetchCurrentDevice();
+        // The server holds this report already: apply() sends it only when it changed.
+        if (given?.reported) this.reported = JSON.stringify(given.reported);
         if (this.ended) return;
         this.refreshedAt = this.now();
         await this.applyServer(current, start);

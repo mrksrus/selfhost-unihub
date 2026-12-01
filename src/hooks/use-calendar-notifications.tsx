@@ -8,11 +8,14 @@ import { calendarApi, calendarQueryKeys } from '@/lib/calendar-api';
 import { calendarSettingsQueryOptions, selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import { pushEnabledForUser, showNotification } from '@/utils/service-worker';
 import { useAppLock } from '@/hooks/use-app-lock';
+import { useAfterStart } from '@/lib/start-phase';
 
 export const useCalendarNotifications = () => {
   const { user } = useAuth();
   const { modules } = useModules();
-  const active = modules.some(module => module.id === 'calendar' && module.enabled && module.background);
+  // After the start: a reminder due in its first seconds fires a moment late.
+  const afterStart = useAfterStart();
+  const active = afterStart && modules.some(module => module.id === 'calendar' && module.enabled && module.background);
   const queryClient = useQueryClient();
   const { data: events = [] } = useQuery({
     queryKey: calendarQueryKeys.list({ includeTodos: true, includeDone: false, visibleOnly: true }),

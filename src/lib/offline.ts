@@ -32,6 +32,8 @@ const STORE = 'snapshot';
 const CHANGE_KEY = 'unihub:offline-change';
 const EPOCH_KEY = 'unihub:offline-epoch';
 const OWNER_PREFIX = 'unihub:offline-owner:';
+/** The copy's hash and when the server last confirmed it (components/offline/OfflineBanner.tsx). */
+export const OFFLINE_CONFIRMED_KEY = 'unihub:offline-confirmed';
 export const OFFLINE_MAX_BYTES = 32 * 1024 * 1024;
 let account: string | null = null;
 let offlineMode = false;
@@ -121,6 +123,8 @@ async function storedSnapshot(): Promise<OfflineSnapshot | null> {
     tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
   });
 }
+/** Whose offline copy this browser holds, from its pointer, without reading the copy. */
+export const offlineOwner = () => currentPointer()?.userId ?? null;
 export async function loadOfflineSession(): Promise<{ user: User; savedAt: string } | null> {
   const snapshot = await storedSnapshot().catch(() => null);
   return snapshot?.user ? { user: snapshot.user, savedAt: snapshot.savedAt } : null;
@@ -148,6 +152,7 @@ export async function clearOfflineData() {
   }
   localStorage.setItem(EPOCH_KEY, identifier());
   localStorage.removeItem('unihub:offline-owner');
+  localStorage.removeItem(OFFLINE_CONFIRMED_KEY);
   announceChange();
   try {
     await deleteRecords(pointers.map(pointer => pointer.recordKey));

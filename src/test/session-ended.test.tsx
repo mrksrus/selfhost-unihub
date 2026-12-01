@@ -9,7 +9,7 @@ vi.mock('@/utils/service-worker', () => ({
   revokeDevicePushSubscription: vi.fn(async () => {}),
 }));
 vi.mock('@/lib/offline', () => ({
-  clearOfflineData: vi.fn(async () => {}), loadOfflineSession: vi.fn(async () => null),
+  clearOfflineData: vi.fn(async () => {}), loadOfflineSession: vi.fn(async () => null), offlineOwner: vi.fn(() => null),
   setOfflineAccount: vi.fn(), setOfflineMode: vi.fn(), isOfflineMode: vi.fn(() => false),
   readOfflineResponse: vi.fn(async () => null),
 }));
