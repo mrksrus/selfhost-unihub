@@ -16,7 +16,8 @@ function savedCopies(browser: unknown) {
     request.onupgradeneeded = () => { request.result.createObjectStore('snapshot'); };
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
-      const count = request.result.transaction('snapshot').objectStore('snapshot').count();
+      // The offline copy's records; the sealed last view (kept:) is not a copy.
+      const count = request.result.transaction('snapshot').objectStore('snapshot').count(IDBKeyRange.bound('snapshot:', 'snapshot:\uffff'));
       count.onsuccess = () => { request.result.close(); resolve(count.result); };
       count.onerror = () => { request.result.close(); reject(count.error); };
     };

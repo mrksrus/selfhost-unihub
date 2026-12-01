@@ -41,6 +41,8 @@ test('a reload shows the last Mail list while its request is held back; it goes 
   await app.open('/mail');
   const row = await waitForRow(screen, subject, mailbox);
   await expect.poll(() => keptRecords(browser), { timeout: 30_000, message: 'the list is kept' }).toBe(1);
+  // The kept view is written at most every 10 s, in an idle moment (at most 2 s more): the list with the new message too.
+  await new Promise((resolve) => setTimeout(resolve, 13_000));
 
   let released = false;
   await browser.route(/\/api\/mail\/(emails|conversations)\b/, async (route) => {
