@@ -8,6 +8,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## Unreleased (0.37.0)
 
+UniHub opens sooner: the last lists show at once and refresh, a start asks
+the server for less, and the offline copy is fetched only when it changed.
+Nothing to configure, and the Android app needs no update.
+
 ### Changed
 
 - The server answers what a page needs to start (the person, modules, rules,

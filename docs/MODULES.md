@@ -77,7 +77,10 @@ notification.
 Turning off a module clears the current browser's offline snapshot. Refresh or
 clear snapshots on other devices too; a server setting cannot erase an offline
 copy remotely. New snapshots include the module choices used to create them.
-Older snapshots retain their original offline behavior until refreshed.
+Older snapshots retain their original offline behavior until refreshed. The
+[last view kept on the device](OFFLINE.md#the-last-view-on-the-device) follows
+the same switch and rules: turning a module off clears it with the offline
+data, and a module that is off, forbidden or locked is left out when it opens.
 
 ## Administrator policies
 

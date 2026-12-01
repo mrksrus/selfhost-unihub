@@ -138,7 +138,13 @@ repeated `/api/mail/sync/status` polls, which only a running sync causes.
 The report prints the table and every request with its time. The numbers
 are the medians of five CI runs; the answers before the list take the number of requests sent before it,
 and a number is raised where one of the five went past its margin. A change
-that makes the start lighter lowers them.
+that makes the start lighter lowers them; one that adds a request to a start
+raises its number in the same pull request and says why.
+
+`tests/display/kept-view.e2e.ts` (phone) checks the
+[last view kept on the device](../../docs/OFFLINE.md#the-last-view-on-the-device):
+a reload shows the Mail list while its request is held back, sign-out leaves
+no kept record, and the next person signing in sees nothing of the first.
 
 ## Android app tests
 

@@ -4,7 +4,9 @@ The Android app is a thin shell around the UniHub web pages. It opens the
 user's own server in a WebView, so its screens always match the server's
 version and every feature is written once in `src/`. Native code only covers
 what a browser tab cannot do. Each server image carries the matching app and
-offers it for download; there is no app store.
+offers it for download; there is no app store. How the page starts and loads
+(0.37.0, [How a start runs](ARCHITECTURE.md#how-a-start-runs)) needed no app
+update: the page the app loads starts as in a browser.
 
 Status (0.22.1): the app connects to a server, shows UniHub, can put the
 user's contacts on the phone and shows UniHub's notifications, received over
