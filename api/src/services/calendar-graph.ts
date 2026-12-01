@@ -110,6 +110,11 @@ async function calendarGone(login: GraphLogin, calendarId: string) {
   return await request(login, 'GET', `/me/calendars/${enc(calendarId)}?$select=id`, { allow404: true }) === null;
 }
 
+/** The calendar an event is in now, found by its id alone; null when Microsoft answers 404. */
+async function eventCalendar(login: GraphLogin, id: string) {
+  return (await request<{ calendar?: { id?: string } }>(login, 'GET', `/me/events/${enc(id)}?$select=id&$expand=calendar($select=id)`, { allow404: true }))?.calendar?.id ?? null;
+}
+
 /** Ids and change keys of a calendar's single events and series masters. */
 async function listEvents(login: GraphLogin, calendarId: string) {
   return pages<{ id: string; changeKey?: string; type?: string }>(login, `/me/calendars/${enc(calendarId)}/events?$select=id,changeKey,type&$top=1000`);
@@ -323,5 +328,5 @@ async function deleteEvent(login: GraphLogin, calendarId: string, object: { href
   return read;
 }
 
-export { listCalendars, calendarGone, listEvents, fetchObject, fetchObjects, findByUid, eventIcs, graphFields, fieldsOfIcs, createEvent, updateEvent, deleteEvent };
+export { listCalendars, calendarGone, eventCalendar, listEvents, fetchObject, fetchObjects, findByUid, eventIcs, graphFields, fieldsOfIcs, createEvent, updateEvent, deleteEvent };
 export type { GraphLogin, GraphEvent };

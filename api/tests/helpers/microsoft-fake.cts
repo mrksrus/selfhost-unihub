@@ -127,6 +127,11 @@ function graphFake() {
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
     state.requests.push({ method, path: `${url.pathname}${url.search}`, body, ifMatch });
     if (!/^Bearer at-\d+$/.test(headers.get('authorization') || '')) return reply(401, {});
+    const byId = /^\/v1\.0\/me\/events\/([^/]+)$/.exec(url.pathname);
+    if (byId) {
+      const home = [...calendars.values()].find(item => find(item, decodeURIComponent(byId[1])));
+      return home ? reply(200, { id: decodeURIComponent(byId[1]), calendar: { id: home.id } }) : reply(404, {});
+    }
     if (!url.pathname.startsWith('/v1.0/me/calendars')) return reply(404, {});
     const [calendarId, segment, eventId, sub] = url.pathname.slice('/v1.0/me/calendars'.length).split('/').filter(Boolean).map(decodeURIComponent);
     if (!calendarId) return reply(200, { value: [...calendars.values()].map(({ events: _events, ...calendar }) => calendar) });
@@ -145,7 +150,8 @@ function graphFake() {
       const events = [...calendar.events.values()].filter(event => uid === undefined ? !state.unlisted.has(event.id) : event.singleValueExtendedProperties?.some(property => property.value === uid));
       return reply(200, { value: events.map(event => ({ id: event.id, changeKey: event.changeKey, type: event.type })) });
     }
-    const found = find(calendar, eventId);
+    // As Graph may, an event moved to another calendar still answers a read under the old one.
+    const found = find(calendar, eventId) ?? (method === 'GET' ? [...calendars.values()].map(item => find(item, eventId)).find(Boolean) : null);
     if (!found) return reply(404, {});
     const { event, master } = found;
     if (sub === 'instances') {

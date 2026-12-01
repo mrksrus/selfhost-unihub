@@ -950,7 +950,11 @@ async function syncGraphAccount(ctx: Context, { full }: { full?: boolean }) {
       .map(item => ({ href: item.id, etag: expandAll && item.type === 'seriesMaster' ? null : item.changeKey ?? null }));
     const fetchObjects = (objects: ObjectListing[]) => graph.fetchObjects(login, calendar.external_id!, objects.map(object => object.href), window);
     const verifyVanished: VerifyVanished = async rows => {
-      const present = await fetchObjects(rows.map(row => ({ href: row.href, etag: null })));
+      const present = [];
+      // An id survives a move to another calendar in Outlook and may still answer here: moved counts as gone from this one.
+      for (const object of await fetchObjects(rows.map(row => ({ href: row.href, etag: null })))) {
+        if ((await graph.eventCalendar(login, object.href) ?? calendar.external_id) === calendar.external_id) present.push(object);
+      }
       const read = new Set(present.map(object => object.href));
       return { gone: rows.filter(row => !read.has(row.href)).map(row => row.id), present };
     };

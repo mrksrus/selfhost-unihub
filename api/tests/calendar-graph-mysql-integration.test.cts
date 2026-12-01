@@ -119,6 +119,16 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     assert.match(account.sync_error, /1 calendar entry could not be read/);
     holiday.start = graph.utc(base + day - 9 * 3600000); graph.touch(holiday);
     await sync();
+
+    // Moved to another calendar in Outlook, its id still answering under the old one: it shows in the new one only.
+    const home = graph.calendar('Home', { owner: { name: 'Blair', address } });
+    const lunch = graph.event(work, base + 4 * 3600000, { subject: 'Lunch' });
+    await sync();
+    graph.calendars.get(work)!.events.delete(lunch.id);
+    graph.calendars.get(home)!.events.set(lunch.id, lunch);
+    await sync();
+    const [{ id: homeId }] = await query('SELECT id FROM calendar_calendars WHERE external_id = ?', [home]);
+    assert.deepEqual((await rows(lunch.id)).map(row => row.calendar_id), [homeId]);
   });
 
   await t.test('writes: create (a lost answer makes no second event), edit, one date and all dates, a conflict refuses and syncs', async () => {
