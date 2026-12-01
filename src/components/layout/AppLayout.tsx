@@ -107,7 +107,8 @@ const AppLayout = () => {
 
   return (
     <TwoFactorGate>
-    <div className="flex h-dvh overflow-hidden bg-background">
+    {/* relative: screen-reader-only labels (position: absolute) in a page's scrolling panel stay clipped here instead of lengthening the document. */}
+    <div className="relative flex h-dvh overflow-hidden bg-background">
       <PreferenceAccent />
       <div className="hidden md:block">
         <NavRail />

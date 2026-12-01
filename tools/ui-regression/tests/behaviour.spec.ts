@@ -141,6 +141,26 @@ test.describe('P-08 context panels fold independently and remember it', () => {
   });
 });
 
+test.describe('the page itself never scrolls', () => {
+  test.use(VIEWPORTS.wide);
+
+  test('Mail with forty folders with unread mail stays one window tall', async ({ page, open, api }) => {
+    const labels = Array.from({ length: 40 }, (_, i) => `label-${i}`);
+    await page.route(url => url.pathname === '/api/mail/folders', async route => {
+      const { folders } = api.handle(new URL(route.request().url()), 'GET', null).body as { folders: object[] };
+      await route.fulfill({ json: { folders: [...folders, ...labels.map((slug, i) => ({ id: `f-${slug}`, slug, display_name: `Label ${i}`, is_system: false,
+        position: 10 + i, special_use: null, connected_account_ids: ['acct-work'], legacy_count: 0, mail_account_id: 'acct-work', total_count: 3, unread_count: 3 }))] } });
+    });
+    await page.route(url => url.pathname === '/api/mail/unread-counts', async route => {
+      const counts = api.handle(new URL(route.request().url()), 'GET', null).body as { unreadByFolder: Record<string, number> };
+      await route.fulfill({ json: { ...counts, unreadByFolder: { ...counts.unreadByFolder, ...Object.fromEntries(labels.map(slug => [slug, 3])) } } });
+    });
+    await open('/mail');
+    await expect(page.getByRole('navigation', { name: 'Mail folders' }).getByText('Label 39')).toBeAttached();
+    expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(await page.evaluate(() => innerHeight));
+  });
+});
+
 test.describe('P-12 keyboard focus is visible and follows the page', () => {
   test.use(VIEWPORTS.wide);
 
