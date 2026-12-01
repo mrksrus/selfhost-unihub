@@ -130,6 +130,15 @@ export class ChatDevice {
  */
 export async function enrol(store: ChatStore, userId: string): Promise<ChatDevice> {
   const device = await ChatDevice.create(store, `${userId}/${crypto.randomUUID()}`);
+  try {
+    return await enrolCreated(store, device);
+  } catch (error) {
+    device.free();
+    throw error;
+  }
+}
+
+async function enrolCreated(store: ChatStore, device: ChatDevice) {
   const preview = androidApp() ? null : await createSealKey(false);
   const { packages, lastResort } = await device.step<{ packages: Uint8Array[]; lastResort: Uint8Array }>({ do: 'key-packages', count: KEY_PACKAGES, lastResort: true },
     () => [preview ? { put: 'keys', value: preview, key: 'preview' } : { delete: 'keys', key: 'preview' }]);
@@ -182,7 +191,7 @@ export async function startDevice(store: ChatStore, userId: string): Promise<Cha
       if (unreachable(error)) return stored;
       // A stored identity the module cannot read is a lost one.
       const lost = error instanceof MlsError && error.kind === 'no-identity';
-      if (!lost && !hasCode(error, 'CHAT_DEVICE_NOT_ENROLLED')) throw error;
+      if (!lost && !hasCode(error, 'CHAT_DEVICE_NOT_ENROLLED')) { stored.free(); throw error; }
       removed = !lost;
     }
   }

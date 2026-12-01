@@ -5,6 +5,12 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## Unreleased (0.37.0)
+
+- **Browsers.** Chat's encryption runs in a module worker, so Chat needs
+  Firefox 114 or later (before: 102). Firefox 102 to 113 keep everything else;
+  Chat says its encryption stopped. Chrome, Edge and Safari are unchanged.
+
 ## 0.36.1 Fixes
 
 No database upgrade and nothing to do. The fixes are in the
