@@ -40,6 +40,12 @@ Nothing to configure, and the Android app needs no update.
   only after the app lock, and a module that is off or locked is left out.
 - Chat's encryption runs in a worker beside the page instead of on it.
 
+### Fixed
+
+- On a desktop browser, Mail with many folders that have unread mail no longer
+  lets the whole page scroll past the app, with a second scrollbar beside the
+  message list's.
+
 ## 0.36.1
 
 ### Fixed
