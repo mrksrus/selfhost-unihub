@@ -400,9 +400,10 @@ async function loadMailAccount(userId: string, mailAccountId: string) {
 // account removes it): the rows are locked, so a link meanwhile waits.
 async function restoredMailCalendar(userId: string, mail: Pick<MailRow, 'email_address'>, executor: SqlExecutor = db, { lock = false } = {}) {
   const [unlinked] = await executor.execute<(RowDataPacket & AccountRow)[]>(
-    `SELECT * FROM calendar_accounts WHERE user_id = ? AND provider IN ('caldav', 'graph', 'ics') AND mail_account_id IS NULL AND LOWER(account_email) = LOWER(?)
+    `SELECT * FROM calendar_accounts WHERE user_id = ? AND provider IN ('caldav', 'ics') AND mail_account_id IS NULL AND LOWER(account_email) = LOWER(?)
+       OR user_id = ? AND provider = 'graph' AND mail_account_id IS NULL AND LOWER(account_email) = LOWER(?)
      ORDER BY created_at ASC${lock ? ' FOR UPDATE' : ''}`,
-    [userId, mail.email_address]
+    [userId, mail.email_address, userId, mail.email_address]
   );
   return unlinked.find(wasMailCalendar) || null;
 }
