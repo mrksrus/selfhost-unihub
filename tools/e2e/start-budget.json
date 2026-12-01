@@ -33,7 +33,7 @@
   },
   "chat": {
     "beforeFirstScreen": 11,
-    "answersBeforeList": 12,
+    "answersBeforeList": 13,
     "requests10s": 15,
     "bytes10s": 9548,
     "blockedFirstScreenMs": 0,
