@@ -5,7 +5,9 @@ import { ACCOUNT_CHANGED, ApiError, hasCode } from '@/lib/api-error';
 import { policiesQueryKey } from '@/lib/policies-api';
 import type { MailAccount } from '@/lib/mail-api';
 import { useToast } from '@/hooks/use-toast';
-import { browserTimeZone } from '@/lib/calendar-api';
+import { browserTimeZone, calendarApi } from '@/lib/calendar-api';
+import { useSessionScope } from '@/lib/session-scope';
+import { useMicrosoftSignIn } from '@/hooks/use-microsoft-sign-in';
 import { accountSyncWindow, accountTrashWindow, useMailModeImpact } from '@/hooks/use-mail-mode-impact';
 import {
   calendarSubscriptionHints, initialAccountForm, mailProviders,
@@ -55,6 +57,28 @@ export function useMailAccountEditor() {
     trashWindow: accountForm.trash_window_days, typedAddress, serverRequiresConfirmation,
   });
 
+  const scope = useSessionScope();
+  const refreshAccounts = () => {
+    for (const key of ['mail-accounts', 'mail-accounts-count', 'stats', 'calendar-accounts', 'calendar-calendars', 'calendar-events', 'mail-calendar']) void queryClient.invalidateQueries({ queryKey: [key] });
+  };
+  // The result of a sign-in at Microsoft. A refusal read after the browser came back is a notice; one that arrives while the dialog waits shows in it.
+  const microsoft = useMicrosoftSignIn(result => {
+    if (result.state === 'failed') {
+      if (result.resumed) toast({ title: 'Microsoft mailbox not connected', description: result.error, variant: 'destructive', duration: 10000 });
+      return;
+    }
+    refreshAccounts();
+    toast({ title: 'Microsoft mailbox connected', description: 'Mail appears as the first sync finishes.', duration: 10000 });
+    setIsOpen(false);
+    resetForm();
+    // The sign-in itself adds no calendar: the mailbox's own is turned on with it when that was ticked.
+    if (result.calendar && result.account_id) {
+      calendarApi.setMailCalendar(result.account_id, { enabled: true, time_zone: browserTimeZone() }).then(() => { if (!scope.ended) refreshAccounts(); }, (error: Error) => {
+        if (!scope.ended) toast({ title: 'Mail connected, calendar not connected', description: `${error.message} You can turn it on later in the account settings.`, variant: 'destructive', duration: 10000 });
+      });
+    }
+  });
+
   // The backend verifies host safety, certificate trust, then IMAP auth.
   const addAccount = useMutation({
     mutationFn: async (account: AccountFormState & HostTrustFields) => {
@@ -73,13 +97,7 @@ export function useMailAccountEditor() {
       return response.data ?? {};
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['mail-accounts'] });
-      queryClient.invalidateQueries({ queryKey: ['mail-accounts-count'] });
-      queryClient.invalidateQueries({ queryKey: ['stats'] });
-      queryClient.invalidateQueries({ queryKey: ['calendar-accounts'] });
-      queryClient.invalidateQueries({ queryKey: ['calendar-calendars'] });
-      queryClient.invalidateQueries({ queryKey: ['calendar-events'] });
-      queryClient.invalidateQueries({ queryKey: ['mail-calendar'] });
+      refreshAccounts();
       setPendingHostTrust(null);
 
       const syncMsg = data?.syncInProgress
@@ -194,7 +212,7 @@ export function useMailAccountEditor() {
 
   const onOpenChange = (open: boolean) => {
     setIsOpen(open);
-    if (!open) resetForm();
+    if (!open) { resetForm(); microsoft.cancel(); }
   };
 
   /** Mode and window edits invalidate an earlier typed confirmation: the counts it confirmed may differ. */
@@ -226,11 +244,17 @@ export function useMailAccountEditor() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    const { display_name, sync_fetch_limit, sync_mode, sync_window_days, trash_window_days, delete_emails_on_server, try_calendar_sync } = accountForm;
     if (editingAccount) {
       if (modeReview.blocked) return;
       setSaveError(null);
-      updateAccount.mutate({ id: editingAccount.id, ...accountForm, ...confirmation(),
+      // A Microsoft mailbox's address and login are Microsoft's: only what the person chooses is sent, and it reconnects by signing in.
+      if (editingAccount.provider === 'microsoft') updateAccount.mutate({ id: editingAccount.id, display_name, sync_fetch_limit, sync_mode, sync_window_days, trash_window_days, delete_emails_on_server, ...confirmation() });
+      else updateAccount.mutate({ id: editingAccount.id, ...accountForm, ...confirmation(),
         ...(reconnects(editingAccount, accountForm.password) ? { is_active: true } : {}) });
+    } else if (accountForm.provider === 'microsoft') {
+      setSaveError(null);
+      void microsoft.start({ display_name: display_name.trim() || undefined, sync_mode, sync_window_days, trash_window_days, delete_emails_on_server, try_calendar_sync, time_zone: browserTimeZone() });
     } else {
       addAccount.mutate(accountForm);
     }
@@ -287,10 +311,11 @@ export function useMailAccountEditor() {
   };
 
   return {
-    isOpen, onOpenChange, openAdd: () => setIsOpen(true), close: () => setIsOpen(false),
+    isOpen, onOpenChange, openAdd: () => setIsOpen(true), close: () => { setIsOpen(false); microsoft.cancel(); },
     editingAccount, startEdit, accountForm, setAccountForm, changeProvider, submit,
     pendingHostTrust, confirmHostTrust, denyHostTrust: () => setPendingHostTrust(null),
     isSaving: addAccount.isPending || updateAccount.isPending,
+    microsoft, signInAgain: (account: MailAccount) => void microsoft.start({ account_id: account.id }),
     changeModeChoice, modeReview, typedAddress, setTypedAddress, saveError,
   };
 }

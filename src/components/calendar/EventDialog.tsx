@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { LinkedText } from '@/components/ui/linked-text';
 import { SourceEmailBlock } from '@/components/todo/SourceEmail';
 import { useSourceEmailUnlink } from '@/hooks/use-source-email-unlink';
 import { selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
@@ -79,6 +80,15 @@ function EventSubtasks({ event, level }: { event: CalendarEvent; level: 'read' |
   );
 }
 
+function ReadText({ label, text }: { label: string; text: string }) {
+  return text ? (
+    <div className="space-y-2">
+      <p className="text-sm font-medium leading-none">{label}</p>
+      <p className="whitespace-pre-wrap break-words rounded-md border border-input px-3 py-2 text-sm"><LinkedText text={text} /></p>
+    </div>
+  ) : null;
+}
+
 export function EventDialog({ target, onClose, calendars, accounts, actions, timezone, events }: Props) {
   const { toast } = useToast();
   const [form, setForm] = useState(emptyForm);
@@ -112,7 +122,10 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
   const levelReason = eventCalendar ? readOnlyReason(eventCalendar) : null;
   const busy = eventCalendar?.permission === 'freebusy';
   const reached = !!eventCalendar && isReached(eventCalendar);
-  const readOnly = Boolean(editing && (isReadOnly(editing.calendar_id) || levelReason));
+  // A meeting is changed where its people are told of it; a Microsoft 365 calendar keeps one reminder per event.
+  const microsoft = accountOf(editing?.calendar_id ?? form.calendar_id)?.provider === 'graph';
+  const maxReminders = accountOf(form.calendar_id)?.capabilities?.reminders === 1 ? 1 : 3;
+  const readOnly = Boolean(editing && (isReadOnly(editing.calendar_id) || levelReason || editing.meeting));
   // An archived calendar of the person's own takes no reminders either: there they are the event's.
   const ownReminders = !!levelReason && !busy && reached;
   const isRemote = (event: CalendarEvent) => isRemoteCalendarAccount(accountOf(event.calendar_id));
@@ -174,7 +187,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     all_day: form.all_day,
     location: form.location || null,
     color: form.color,
-    reminders: form.reminders,
+    reminders: form.reminders.slice(0, maxReminders),
     attendees: form.attendee_emails.split(',').map(email => email.trim().toLowerCase()).filter(Boolean)
       .map(email => ({ email, response_status: 'needsAction' as const })) as CalendarEvent['attendees'],
     // A rule goes with a new event, and with a change of every date (null ends the series); one date keeps the series' rule.
@@ -240,7 +253,8 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
           {(readOnly || (editing && isRepeating(editing))) && (
             <DialogDescription>
               {editing && isRepeating(editing) && <Repeat className="mr-1.5 inline h-3.5 w-3.5 align-[-0.125em]" aria-hidden />}
-              {readOnly ? levelReason ?? 'This calendar is read-only. Change the event where the calendar is published.'
+              {readOnly ? levelReason ?? (editing?.meeting ? `Meetings are changed in ${microsoft ? 'Outlook' : 'your calendar app'}. UniHub shows them and tells nobody of a change.`
+                : 'This calendar is read-only. Change the event where the calendar is published.')
                 : 'Repeating event. Saving asks whether to change only this event or the whole series.'}
             </DialogDescription>
           )}
@@ -304,14 +318,15 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
             {repeatable && <RepeatField key={editing?.id ?? 'new'} value={form.repeat} start={new Date(form.start_time)} disabled={stored === undefined}
               onChange={repeat => { setRuleTouched(true); setForm(prev => ({ ...prev, repeat })); }} />}
             {/* A free/busy holder gets the times only; below edit, a field nobody filled in is left out. */}
-            {!busy && !(levelReason && !form.location) && <div className="space-y-2">
+            {/* Read-only, the place and the notes are text whose web addresses can be pressed (a meeting's link); a field nobody filled in is left out. */}
+            {!busy && (readOnly ? <ReadText label="Location" text={form.location} /> : <div className="space-y-2">
               <Label htmlFor="event-location">Location</Label>
               <Input id="event-location" value={form.location} onChange={event => setForm(prev => ({ ...prev, location: event.target.value }))} />
-            </div>}
-            {!busy && !(levelReason && !form.description) && <div className="space-y-2">
+            </div>)}
+            {!busy && (readOnly ? <ReadText label="Notes" text={form.description} /> : <div className="space-y-2">
               <Label htmlFor="event-description">Notes</Label>
               <Textarea id="event-description" rows={3} value={form.description} onChange={event => setForm(prev => ({ ...prev, description: event.target.value }))} />
-            </div>}
+            </div>)}
             {/* Attendees are kept in UniHub only; they are not sent to calendar servers. */}
             {!busy && !(levelReason && !form.attendee_emails) && !isRemoteCalendarAccount(accountOf(form.calendar_id)) && (
               <div className="space-y-2">
@@ -324,14 +339,14 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
           </fieldset>
           {!busy && (
             <fieldset disabled={readOnly && !ownReminders} className="min-w-0 space-y-2">
-              <legend className="text-sm font-medium">{reached ? 'Your reminders (up to 3)' : 'Reminders (up to 3)'}</legend>
+              <legend className="text-sm font-medium">{maxReminders === 1 ? 'Reminder (Microsoft 365 keeps one)' : reached ? 'Your reminders (up to 3)' : 'Reminders (up to 3)'}</legend>
               <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
                 {REMINDER_OPTIONS.map(option => (
                   <label key={option.value} className="flex items-center gap-2 text-sm">
                     <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--accent))]" checked={form.reminders.includes(option.value)}
-                      disabled={!form.reminders.includes(option.value) && form.reminders.length >= 3}
+                      disabled={maxReminders > 1 && !form.reminders.includes(option.value) && form.reminders.length >= 3}
                       onChange={event => setForm(prev => ({ ...prev, reminders: event.target.checked
-                        ? Array.from(new Set([...prev.reminders, option.value])).slice(0, 3)
+                        ? Array.from(new Set([...prev.reminders, option.value])).slice(-maxReminders)
                         : prev.reminders.filter(value => value !== option.value) }))} />
                     {option.label}
                   </label>
@@ -363,7 +378,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
           <AlertDialogDescription>
             {pendingScope?.kind === 'stop' ? 'This event stays, as a single event. The other events of the series go to the bin together and can be restored from there.'
               : pendingScope?.kind === 'update' ? (!localSeries
-                ? 'Apply the change to this event only, or to every event in the series? Changing the series time also resets ToDo progress of its events.'
+                ? `Apply the change to this event only, or to every event in the series? ${microsoft ? 'The time of every event is changed in Outlook.' : 'Changing the series time also resets ToDo progress of its events.'}`
                 : <>
                   {!wholeOnly ? 'Apply the change to this event only, or to every event in the series? Each event keeps its ToDo progress and subtasks.'
                     : ruleTouched && ruleChanged ? 'The new rule applies to every event in the series. Dates that no longer fit it are removed; those with ToDo progress, subtasks or attendees go to the bin as single events.'

@@ -81,6 +81,15 @@ export function openInAndroidAppHref(apkUrl: string, origin = window.location.or
   return `intent://connect?server=${encodeURIComponent(origin)}#Intent;scheme=unihub;package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
 }
 
+/**
+ * In the Android app: opens an address outside the app (the phone's browser,
+ * or the app that takes the link). False in a browser, where a link or a
+ * navigation does it.
+ */
+export function openExternal(url: string) {
+  return postToApp({ type: 'openExternal', url });
+}
+
 /** In the Android app: forget this server and show the connect screen. */
 export function changeAppServer() {
   postToApp({ type: 'changeServer' });

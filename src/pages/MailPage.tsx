@@ -156,6 +156,18 @@ const MailPage = () => {
     navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true });
   }, [location.pathname, location.search, location.hash, navigate]);
 
+  // A notice or the attention tray links to an account's settings ("sign in again"): they open once the accounts are known.
+  const editLinkedAccount = useRef(accountEditor.startEdit);
+  editLinkedAccount.current = accountEditor.startEdit;
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const linked = accounts.find(account => account.id === params.get('account'));
+    if (!params.has('account') || (!linked && accountsLoading)) return;
+    if (linked) editLinkedAccount.current(linked);
+    params.delete('account');
+    navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true });
+  }, [location.pathname, location.search, location.hash, navigate, accounts, accountsLoading]);
+
   // A task from the draft being written: the draft is saved first so the task can lead back to it.
   const addTaskFromDraft = async () => {
     let draft: Email | null = null;
@@ -184,11 +196,10 @@ const MailPage = () => {
   const panel = (
     <MailPanel onCompose={compose.openCompose}>
       <MailAccountList accounts={accounts} loading={accountsLoading} selectedAccount={selectedAccount} legacyCount={folderView.legacyCount}
-        addAccount={<MailAccountDialog editor={accountEditor} touch={isMobile} trigger={
-          <Button variant="ghost" size="icon-xs" aria-label="Add mail account" title={addAccountPolicy.lock ?? 'Add mail account'} disabled={!!addAccountPolicy.lock}>
-            <Plus aria-hidden="true" />
-          </Button>
-        } />}
+        addAccount={<Button variant="ghost" size="icon-xs" aria-label="Add mail account" title={addAccountPolicy.lock ?? 'Add mail account'} disabled={!!addAccountPolicy.lock}
+          onClick={accountEditor.openAdd}>
+          <Plus aria-hidden="true" />
+        </Button>}
         onSelect={id => {
           setSelectedAccount(id);
           if (id === LEGACY_ACCOUNT) setSelectedFolder(ALL_MAIL);
@@ -263,6 +274,8 @@ const MailPage = () => {
         onCreated={task => setSelectedEmail(prev => prev && prev.id === task.source_email?.email_id ? { ...prev, tasks: [...(prev.tasks ?? []), task] } : prev)} />
 
       <MailAccountRemovalDialogs removal={accountRemoval} accounts={accounts} />
+      {/* Outside the panel, which is a closed sheet on a phone: a link to an account and the empty list's button open it there too. */}
+      <MailAccountDialog editor={accountEditor} touch={isMobile} />
 
       {selectedEmail && (
         <MailReader email={selectedEmail} loading={isReaderLoading} accounts={accounts} location={`${accountLabel} / ${folderLabel}`}

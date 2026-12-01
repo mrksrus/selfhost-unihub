@@ -31,6 +31,7 @@ const More = lazy(() => import("./pages/More"));
 const AdminSettings = lazy(() => import("./pages/AdminSettings"));
 const AdminPolicies = lazy(() => import("./pages/AdminPolicies"));
 const AdminInstanceBackup = lazy(() => import("./pages/AdminInstanceBackup"));
+const AdminMicrosoft = lazy(() => import("./pages/AdminMicrosoft"));
 const AdminUserDetail = lazy(() => import("./pages/AdminUserDetail"));
 const AdminGroups = lazy(() => import("./pages/AdminGroups"));
 const AdminAddressBooks = lazy(() => import("./pages/AdminAddressBooks"));
@@ -80,6 +81,7 @@ const AuthenticatedApp = () => {
               <Route path="/admin/settings" element={<AdminSettings />} />
               <Route path="/admin/policies" element={<AdminPolicies />} />
               <Route path="/admin/instance-backup" element={<AdminInstanceBackup />} />
+              <Route path="/admin/microsoft" element={<AdminMicrosoft />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

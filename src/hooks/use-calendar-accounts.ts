@@ -76,7 +76,10 @@ export function useCalendarAccounts() {
       void client.invalidateQueries({ queryKey: ['mail-calendar'] });
       toast({ title: account.is_active ? 'Sync resumed' : 'Sync paused' });
     },
-    onError: failedOrChanged('Could not change sync'),
+    // A Microsoft 365 calendar has no password to enter: it syncs with its mailbox's sign-in.
+    onError: (error: Error, { id }) => (hasCode(error, 'CALDAV_NO_PASSWORD') && accountsQuery.data?.find(account => account.id === id)?.provider === 'graph'
+      ? toast({ title: 'Could not resume sync', description: 'A Microsoft 365 calendar syncs with its mailbox\'s sign-in. Connect the mailbox again in Mail, then turn its calendar on there.', variant: 'destructive' })
+      : failedOrChanged('Could not change sync')(error)),
   });
 
   const createCalendar = useMutation({

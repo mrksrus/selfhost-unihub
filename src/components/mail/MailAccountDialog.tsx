@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +14,8 @@ import { MailCalendarAddOption, MailCalendarSettings } from '@/components/mail/M
 import { mailProviders, type MailHostAssessment, type MailHostCertificate, type MailHostTrustResult } from '@/components/mail/mail-page-model';
 import { reconnects, type MailAccountEditor } from '@/hooks/use-mail-account-editor';
 import type { MailAccount } from '@/lib/mail-api';
+import { microsoftAvailableQueryOptions } from '@/lib/microsoft-api';
+import { MICROSOFT_IMAP_HOST, MicrosoftSignInNote } from '@/components/mail/MicrosoftSignIn';
 
 const formatCertificateName = (value?: Record<string, string> | null) => {
   if (!value) return 'Unknown';
@@ -93,19 +96,26 @@ function HostTrustConfirmation({ editor }: { editor: MailAccountEditor }) {
   );
 }
 
-/** Add/edit mail account dialog. `trigger` is the sidebar button that opens it for a new account. */
+/** Add/edit mail account dialog. `trigger`, if given, is a button that opens it for a new account. */
 function passwordHint(account: MailAccount) {
   if (account.is_active && !account.disconnected_at) return '(leave blank to keep current)';
   if (reconnects(account, '')) return '(leave blank to reconnect with the saved password)';
   return '(required to reconnect; leaving blank keeps local mail disconnected)';
 }
 
-export function MailAccountDialog({ editor, trigger, touch = false }: { editor: MailAccountEditor; trigger: ReactNode; touch?: boolean }) {
+export function MailAccountDialog({ editor, trigger, touch = false }: { editor: MailAccountEditor; trigger?: ReactNode; touch?: boolean }) {
+  // A Microsoft mailbox signs in at Microsoft: no address, password or server fields, new or saved.
+  const account = editor.editingAccount;
+  const microsoft = account ? account.provider === 'microsoft' : editor.accountForm.provider === 'microsoft';
+  // An Outlook account from before the sign-in existed becomes one by signing in.
+  const convertible = !!account && !microsoft && account.imap_host?.trim().toLowerCase() === MICROSOFT_IMAP_HOST;
+  const available = useQuery({ ...microsoftAvailableQueryOptions, enabled: editor.isOpen && (microsoft || convertible) }).data;
+  const signIn = editor.microsoft.state;
   return (
     <Dialog open={editor.isOpen} onOpenChange={editor.onOpenChange}>
-      <DialogTrigger asChild>
+      {trigger && <DialogTrigger asChild>
         {trigger}
-      </DialogTrigger>
+      </DialogTrigger>}
       <DialogContent className={editor.pendingHostTrust
         ? 'w-[calc(100vw-1rem)] max-w-2xl max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-h-[85vh] sm:p-6'
         : 'w-[calc(100vw-1rem)] max-w-lg max-h-[calc(100dvh-1rem)] overflow-y-auto p-4 sm:max-h-[85vh] sm:p-6'}>
@@ -133,12 +143,13 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
               <Select
                 value={editor.accountForm.provider}
                 onValueChange={editor.changeProvider}
+                disabled={!!account && microsoft}
               >
                 <SelectTrigger id="provider">
                   <SelectValue placeholder="Select provider" />
                 </SelectTrigger>
                 <SelectContent>
-                  {mailProviders.map((provider) => (
+                  {mailProviders.filter(provider => !account || microsoft || provider.value !== 'microsoft').map((provider) => (
                     <SelectItem key={provider.value} value={provider.value}>
                       {provider.label}
                     </SelectItem>
@@ -146,7 +157,8 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
+            {microsoft && <MicrosoftSignInNote editor={editor} account={account} available={available} />}
+            {!microsoft && <div className="space-y-2">
               <Label htmlFor="email_address">Email Address</Label>
               <Input
                 id="email_address"
@@ -156,17 +168,17 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
                 placeholder="you@example.com"
                 required
               />
-            </div>
+            </div>}
             <div className="space-y-2">
               <Label htmlFor="display_name">Display Name</Label>
               <Input
                 id="display_name"
                 value={editor.accountForm.display_name}
                 onChange={(e) => editor.setAccountForm({ ...editor.accountForm, display_name: e.target.value })}
-                placeholder="John Doe"
+                placeholder={microsoft && !account ? 'As at Microsoft, if left empty' : 'John Doe'}
               />
             </div>
-            <div className="space-y-2">
+            {!microsoft && <><div className="space-y-2">
               <Label htmlFor="username">Username</Label>
               <Input
                 id="username"
@@ -191,11 +203,12 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
                 placeholder="Password or App Password"
                 required={!editor.editingAccount}
               />
-            </div>
+              {convertible && available && <MicrosoftSignInNote editor={editor} account={account} available convert />}
+            </div></>}
             {editor.editingAccount
               ? <MailCalendarSettings account={editor.editingAccount} />
               : <MailCalendarAddOption form={editor.accountForm} onChange={editor.setAccountForm} />}
-            <p className="text-xs text-muted-foreground">
+            {!microsoft && <><p className="text-xs text-muted-foreground">
               Server details are filled from the provider; you can change any value.
             </p>
             <div className="space-y-2">
@@ -237,7 +250,7 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
                 onChange={(e) => editor.setAccountForm({ ...editor.accountForm, smtp_port: parseInt(e.target.value) || 587 })}
                 placeholder="587"
               />
-            </div>
+            </div></>}
             <MailAccountModeSettings
               mode={editor.accountForm.sync_mode}
               syncWindow={editor.accountForm.sync_window_days}
@@ -260,10 +273,10 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
               <Button type="button" variant="outline" onClick={() => editor.close()}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={editor.isSaving || Boolean(editor.editingAccount && editor.modeReview.blocked)}
+              <Button type="submit" disabled={editor.isSaving || editor.microsoft.busy || (microsoft && !account && !available) || Boolean(editor.editingAccount && editor.modeReview.blocked)}
                 aria-describedby={editor.editingAccount && editor.modeReview.blocked && !editor.modeReview.loading ? 'mail-account-save-hint' : undefined}>
-                {editor.isSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                {editor.editingAccount ? 'Save Changes' : 'Add Account'}
+                {(editor.isSaving || (!account && signIn.phase === 'starting')) && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                {editor.editingAccount ? 'Save Changes' : microsoft ? 'Sign in with Microsoft' : 'Add Account'}
               </Button>
             </div>
           </form>

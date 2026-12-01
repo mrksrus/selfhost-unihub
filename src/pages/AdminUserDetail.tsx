@@ -73,7 +73,7 @@ function mailMeta(account: AdminMailAccount) {
     account.last_synced_at ? `synced ${formatWhen(account.last_synced_at)}` : null].filter(Boolean).join(' · ');
 }
 function calendarMeta(account: AdminCalendarAccount) {
-  return [account.provider === 'caldav' ? 'CalDAV' : account.provider === 'ics' ? 'Subscription' : 'Local calendars', account.account_email,
+  return [account.provider === 'caldav' ? 'CalDAV' : account.provider === 'graph' ? 'Microsoft 365' : account.provider === 'ics' ? 'Subscription' : 'Local calendars', account.account_email,
     !account.is_active ? 'paused' : account.sync_status ?? null, account.mail_account_id ? 'from a mail account' : null].filter(Boolean).join(' · ');
 }
 

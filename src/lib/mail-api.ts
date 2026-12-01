@@ -6,6 +6,11 @@ import type { FolderServerCopy } from '../../api/src/contracts/mail';
 export type { FolderCopyOutcome, FolderDeleteRequest, FolderPartlyDeletedDetails, FolderServerCopy } from '../../api/src/contracts/mail';
 export type { MailListRow, MailThreadListResponse, MailThreadParticipant, MailThreadResponse, MailThreadSummary } from '../../api/src/contracts/mail-threads';
 
+/** A Microsoft mailbox that waits for its owner to sign in at Microsoft again; one they disconnected themselves does not ask. */
+export const needsMicrosoftSignIn = (account: Pick<MailAccount, 'provider' | 'is_active' | 'disconnected_at'>) => (
+  account.provider === 'microsoft' && !account.is_active && !account.disconnected_at
+);
+
 export interface MailAccount {
   id: string;
   email_address: string;
