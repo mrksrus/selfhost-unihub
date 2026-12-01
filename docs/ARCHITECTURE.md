@@ -237,7 +237,8 @@ Everything else waits until the page has shown.
    prompt come a moment after the first screen. `/api/chat/calls/current` is
    not behind it: a call rings at once. Chat keeps the chat list as the
    server last gave it in its store and shows it at the next start
-   ([Chat](CHAT.md#messages)).
+   ([Chat](CHAT.md#messages)). Its encryption module and device state start in
+   a module worker of their own, so opening messages does not hold the page.
 
 On the server, `/api/mail/accounts`, `/api/mail/folders` and
 `/api/mail/unread-counts` read their numbers from one grouped pass over the
