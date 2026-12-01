@@ -17,8 +17,9 @@ async function temporaryAttachmentRoot(t: import('node:test').TestContext) {
 }
 
 // `smtp` sends through the real nodemailer to a loopback peer with that port
-// and confirmed certificate instead of a stub.
-function mailFixture(t: import('node:test').TestContext, { active = 1, disconnected = null, failCopy = false, displayName = null, smtp = null }: FixtureValue = {}) {
+// and confirmed certificate instead of a stub. `microsoft` makes the account
+// one that signs in at Microsoft, with that access token.
+function mailFixture(t: import('node:test').TestContext, { active = 1, disconnected = null, failCopy = false, displayName = null, smtp = null, microsoft = null }: FixtureValue = {}) {
   const state = require.resolve('../dist/src/state');
   const nodemailer = require.resolve('nodemailer');
   const encryption = require.resolve('../dist/src/security/encryption');
@@ -29,7 +30,8 @@ function mailFixture(t: import('node:test').TestContext, { active = 1, disconnec
   // which keeps the db it was loaded with; both must reload with this fixture's state stub.
   const repository = require.resolve('../dist/src/services/mail-engine/repository');
   const transactionHelper = require.resolve('../dist/src/services/transactions');
-  const paths = [state, nodemailer, encryption, network, settings, mailPath, repository, transactionHelper];
+  const oauth = require.resolve('../dist/src/services/microsoft-oauth');
+  const paths = [state, nodemailer, encryption, network, settings, mailPath, repository, transactionHelper, oauth];
   const original = new Map(paths.map(p => [p, require.cache[p]]));
   delete require.cache[repository]; delete require.cache[transactionHelper];
   let sends = 0, inserts = 0, delivered: FixtureValue = null, sentCopy: FixtureValue = null;
@@ -55,7 +57,7 @@ function mailFixture(t: import('node:test').TestContext, { active = 1, disconnec
       async rollback() { transactions.push('rollback'); }, release() {} };
   } };
   const account = { id: 'account-1', user_id: 'user-1', email_address: 'sender@example.test', display_name: displayName,
-    smtp_host: 'smtp.example.test', smtp_port: smtp?.port ?? 587, encrypted_password: 'vault-ciphertext',
+    smtp_host: 'smtp.example.test', smtp_port: smtp?.port ?? 587, encrypted_password: 'vault-ciphertext', provider: microsoft ? 'microsoft' : 'custom',
     is_active: active, disconnected_at: disconnected, allow_self_signed: smtp ? 1 : 0, trusted_smtp_fingerprint256: smtp?.fingerprint256 ?? null };
   const stubs = [
     [state, { db }],
@@ -64,6 +66,7 @@ function mailFixture(t: import('node:test').TestContext, { active = 1, disconnec
     [network, { normalizeNetworkHost: (x: FixtureValue) => x, isTrustedMailHost: () => true, isPublicNetworkAddress: () => true,
       resolveNetworkHost: async () => [], resolveMailConnectionTarget: async () => ({ address: '127.0.0.1', hostname: smtp ? 'mail.example.test' : 'smtp.example.test' }) }],
     [settings, { isModuleEnabled: async () => true, isModuleBackgroundEnabled: async () => true }],
+    [oauth, { accessToken: async () => microsoft }],
   ];
   for (const [p, exports] of stubs) require.cache[(p as FixtureValue)] = { id: p, filename: p, loaded: true, exports } as NodeJS.Module;
   // A test with two fixtures restores the first one's stub as the "original"
@@ -196,4 +199,23 @@ test('a reply carries In-Reply-To and References on the wire (B-10)', { skip: !p
   assert.match(messages[0], /^In-Reply-To: <quote-1@example.test>$/m);
   assert.match(messages[0], /^References: <quote-1@example.test>$/m);
   assert.doesNotMatch(messages[1], /^(In-Reply-To|References):/m, 'a new message answers nothing');
+});
+
+test('a Microsoft mailbox sends with XOAUTH2 and its token; a refused sign-in names the setting to tick', { skip: !peerCert && 'openssl unavailable' }, async t => {
+  const send = async (token: string) => {
+    const commands: string[] = [];
+    const peer = await listen(smtpPeer(peerCert, commands, { token: 'at-wire' }));
+    t.after(peer.close);
+    const h = mailFixture(t, { smtp: { port: peer.port, fingerprint256: peerCert!.fingerprint256 }, microsoft: token });
+    return { error: await h.send().then(() => null, (failure: FixtureValue) => failure), commands, inserts: h.inserts };
+  };
+  const accepted = await send('at-wire');
+  assert.equal(accepted.error, null);
+  assert.ok(accepted.commands.includes('XOAUTH2-OK'));
+  assert.equal(accepted.inserts, 1);
+  const refused = await send('at-other');
+  assert.ok(refused.commands.includes('XOAUTH2-REFUSED'));
+  assert.equal(refused.error?.code, 'SMTP_SIGN_IN_REFUSED');
+  assert.match(refused.error?.message, /Authenticated SMTP/);
+  assert.equal(refused.inserts, 0);
 });

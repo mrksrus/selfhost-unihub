@@ -35,6 +35,7 @@ import chatDevicesRoutes = require('./chat-devices');
 import chatRoutes = require('./chat');
 import chatFilesRoutes = require('./chat-files');
 import chatCallsRoutes = require('./chat-calls');
+import microsoftRoutes = require('./microsoft');
 import { assertRouteTable, mergeRouteTables } from '../http/route';
 import { legacyRoutes } from './legacy-spec';
 import { MODULE_CATALOG } from '../services/module-catalog';
@@ -81,6 +82,7 @@ const routes = mergeRouteTables(
   chatRoutes,
   chatFilesRoutes,
   chatCallsRoutes,
+  microsoftRoutes,
 );
 // A route declares only policy keys that can refuse an action.
 const refusablePolicies = Object.entries(POLICIES).filter(([, entry]) => entry.refuses.length).map(([key]) => key);

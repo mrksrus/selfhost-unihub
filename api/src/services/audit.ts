@@ -37,6 +37,8 @@ const AUDIT_ACTIONS = [
   'calendar.handed_over', 'admin.calendar_handed_over', 'admin.calendar_archived', 'admin.calendar_unarchived', 'admin.calendar_binned',
   // The owner started deleting chat messages under a shorter retention before its 24 hours were over.
   'admin.chat_retention_applied',
+  // The Microsoft 365 app registration saved or removed (routes/microsoft.ts); never its secret.
+  'admin.microsoft_registration_changed', 'admin.microsoft_registration_removed',
   'chat.new_key',
 ] as const;
 type AuditAction = typeof AUDIT_ACTIONS[number];

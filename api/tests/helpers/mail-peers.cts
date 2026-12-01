@@ -42,9 +42,12 @@ async function listen(server: Server) {
  * the message body has arrived: accept it (250), refuse it (554), or close
  * the connection without a reply. `refuseRecipients` answers RCPT with 550.
  * `pipelining` advertises PIPELINING. The messages it received go into `messages`.
+ * With `token`, AUTH XOAUTH2 is accepted for that bearer token only (as
+ * XOAUTH2-OK in `commands`) and refused as Exchange refuses a mailbox
+ * without Authenticated SMTP.
  */
-function smtpPeer(cert: FixtureValue, commands: string[], { implicit = false, afterData = 'accept', refuseRecipients = false, pipelining = false, messages = [] }:
-  { implicit?: boolean; afterData?: 'accept' | 'refuse' | 'drop'; refuseRecipients?: boolean; pipelining?: boolean; messages?: string[] } = {}) {
+function smtpPeer(cert: FixtureValue, commands: string[], { implicit = false, afterData = 'accept', refuseRecipients = false, pipelining = false, messages = [], token }:
+  { implicit?: boolean; afterData?: 'accept' | 'refuse' | 'drop'; refuseRecipients?: boolean; pipelining?: boolean; messages?: string[]; token?: string } = {}) {
   const serve = (socket: Socket, secure: boolean) => {
     socket.on('error', () => {});
     let buffer = '', inData = false, message = '';
@@ -64,11 +67,15 @@ function smtpPeer(cert: FixtureValue, commands: string[], { implicit = false, af
         }
         commands.push(line.split(' ')[0].toUpperCase());
         const verb = commands[commands.length - 1];
-        if (verb === 'EHLO') socket.write(`250-mail.example.test\r\n${secure ? '' : '250-STARTTLS\r\n'}${pipelining ? '250-PIPELINING\r\n' : ''}250 AUTH PLAIN LOGIN\r\n`);
+        if (verb === 'EHLO') socket.write(`250-mail.example.test\r\n${secure ? '' : '250-STARTTLS\r\n'}${pipelining ? '250-PIPELINING\r\n' : ''}250 AUTH PLAIN LOGIN${token ? ' XOAUTH2' : ''}\r\n`);
         else if (verb === 'STARTTLS') {
           socket.off('data', onData);
           socket.write('220 go ahead\r\n', () => serve(new tls.TLSSocket(socket, { isServer: true, key: cert.key, cert: cert.cert }), true));
           return;
+        } else if (verb === 'AUTH' && token) {
+          const accepted = Buffer.from(line.split(' ')[2] || '', 'base64').toString('utf8').includes(`\x01auth=Bearer ${token}\x01`);
+          commands.push(accepted ? 'XOAUTH2-OK' : 'XOAUTH2-REFUSED');
+          socket.write(accepted ? '235 accepted\r\n' : '535 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled for the Tenant.\r\n');
         } else if (verb === 'AUTH') socket.write('235 accepted\r\n');
         else if (verb === 'RCPT' && refuseRecipients) socket.write('550 5.1.1 no such user\r\n');
         // With every recipient refused, DATA is refused too (as pipelined servers answer).
@@ -91,8 +98,9 @@ function smtpPeer(cert: FixtureValue, commands: string[], { implicit = false, af
  * messages the test adds (every one has the same synthetic body). `setFlags`
  * stands in for another mail client changing a message's flags; its MODSEQ
  * moves on. Any command the engine is not expected to send fails the test.
+ * With `token`, AUTHENTICATE XOAUTH2 signs in with that bearer token only.
  */
-async function imapPeer() {
+async function imapPeer({ token }: { token?: string } = {}) {
   const sockets = new Set<Socket>(), errors: string[] = [];
   const boxes = new Map<string, { mail: Map<number, { flags: string[]; modseq: number; subject: string }>; nextUid: number }>();
   const box = (key: string) => { if (!boxes.has(key)) boxes.set(key, { mail: new Map(), nextUid: 1 }); return boxes.get(key)!; };
@@ -113,7 +121,12 @@ async function imapPeer() {
         const [, tag, cmd] = match;
         chain = chain.then(async () => {
           const ok = (suffix?: string) => send(`${tag} OK ${suffix || 'done'}\r\n`);
-          if (cmd === 'CAPABILITY') { send('* CAPABILITY IMAP4rev1 UIDPLUS MOVE CONDSTORE ENABLE\r\n'); ok(); return; }
+          if (cmd === 'CAPABILITY') { send(`* CAPABILITY IMAP4rev1 UIDPLUS MOVE CONDSTORE ENABLE${token ? ' AUTH=XOAUTH2' : ''}\r\n`); ok(); return; }
+          if (token && cmd.startsWith('AUTHENTICATE XOAUTH2 ')) {
+            const [user, bearer] = Buffer.from(cmd.slice(21), 'base64').toString('utf8').split('\x01');
+            if (bearer !== `auth=Bearer ${token}`) { send(`${tag} NO AUTHENTICATE failed.\r\n`); return; }
+            login = user.slice(5); ok(); return;
+          }
           if (cmd === 'ENABLE CONDSTORE') { send('* ENABLED CONDSTORE\r\n'); ok(); return; }
           if (cmd.startsWith('LOGIN ')) { login = /LOGIN "?([a-z]+)"? /.exec(cmd)?.[1] || ''; if (!login) throw new Error('LOGIN without a login'); ok(); return; }
           if (cmd.startsWith('LSUB ')) { ok(); return; }
