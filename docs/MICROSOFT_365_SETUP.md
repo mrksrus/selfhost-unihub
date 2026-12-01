@@ -276,7 +276,7 @@ refuses the secret.
 | The sign-in did not come back to the browser it was started in. | Microsoft's answer reached another browser than the one that went to Microsoft. Start again and finish in the same browser. |
 | Another UniHub account is signed in here | The phone's or computer's browser is signed in to UniHub as someone else. Sign out there, or start from that account. |
 | Microsoft refused IMAP for this mailbox. IMAP has to be switched on for it at Microsoft… | Tick **IMAP** for the mailbox (step 6). Nothing was saved. |
-| Microsoft refused the client secret of the app registration. / The client secret of the app registration has expired. / Microsoft does not know this application or directory. | The registration needs an administrator: see the Test answers in step 7 and [Replacing the secret](#replacing-the-secret). |
+| Microsoft refused the client secret of the app registration. … / The client secret of the app registration has expired. / Microsoft does not know this application or directory. | The registration needs an administrator: see the Test answers in step 7 and [Replacing the secret](#replacing-the-secret). |
 | Microsoft refused the sign-in. | Another refusal at Microsoft. Try again; if it stays, check the registration's permissions (step 5). |
 
 Some errors show on Microsoft's own page before the person gets back:
