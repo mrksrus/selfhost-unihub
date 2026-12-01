@@ -8,7 +8,7 @@ import { clearOfflineData, keptLease, readKept, setOfflineAccount } from '@/lib/
 import { keptEntries, keptModule, useKeptView } from '@/lib/kept-view';
 import { toBase64Url } from '@/lib/chat/bytes';
 
-let auth: { user: { id: string } | null; start: { user: { id: string }; view_key: string } | null };
+let auth: { user: { id: string } | null; start: { user: { id: string }; view_key: string; device: { keyed: boolean } } | null };
 let lock: { status: string; locked: (area: string) => boolean };
 vi.mock('@/contexts/useAuth', () => ({ useAuth: () => auth }));
 vi.mock('@/hooks/use-app-lock', () => ({ useAppLock: () => lock }));
@@ -20,14 +20,14 @@ const INBOX: QueryKey = ['emails', 'all', 'inbox', 1, '', false];
 const SEARCH: QueryKey = ['emails', 'all', 'inbox', 1, 'invoice', false];
 const CALENDARS: QueryKey = ['calendar-calendars'];
 
-interface Start { userId?: string; startFor?: string; viewKey?: string; status?: string; locked?: string[]; modules?: object[] }
+interface Start { userId?: string; startFor?: string; keyed?: boolean; viewKey?: string; status?: string; locked?: string[]; modules?: object[] }
 function setLock(status: string, locked: string[] = []) {
   lock = { status, locked: area => status === 'locked' || (area !== 'app' && locked.includes(area)) };
 }
 /** One session of the page: a new query client seeded with the modules, as a start seeds it. */
-function startSession({ userId = 'A', startFor = userId, viewKey = keyOf(1), status = 'off', locked = [], modules = ON }: Start = {}) {
+function startSession({ userId = 'A', startFor = userId, keyed = true, viewKey = keyOf(1), status = 'off', locked = [], modules = ON }: Start = {}) {
   setOfflineAccount(userId);
-  auth = { user: { id: userId }, start: { user: { id: startFor }, view_key: viewKey } };
+  auth = { user: { id: userId }, start: { user: { id: startFor }, view_key: viewKey, device: { keyed } } };
   setLock(status, locked);
   const client = new QueryClient();
   client.setQueryData(['modules'], modules);
@@ -111,6 +111,12 @@ describe('the kept view', () => {
     await settled();
     expect(signedIn.client.getQueryData(INBOX)).toBeUndefined();
     signedIn.hook.unmount();
+
+    // A device without its key yet may become another device record, with another view key.
+    const unkeyed = startSession({ keyed: false });
+    await settled();
+    expect(unkeyed.client.getQueryData(INBOX)).toBeUndefined();
+    unkeyed.hook.unmount();
 
     await keepLists();
     const rotated = startSession({ viewKey: keyOf(3) });

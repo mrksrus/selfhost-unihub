@@ -3,7 +3,7 @@ import { expect, credentials } from 'e2e';
 import type { Page } from 'playwright-core';
 import { outside, people, runId, stack } from '../support/env.ts';
 import { sendMail } from '../support/mail.ts';
-import { signIn } from '../support/api.ts';
+import { ok, pageApi, signIn } from '../support/api.ts';
 import { onlyOn, waitForRow } from '../support/ui.ts';
 import { acknowledge } from '../app-lock/app-lock-helpers.ts';
 
@@ -39,6 +39,9 @@ test('a reload shows the last Mail list while its request is held back; it goes 
   const subject = `Kept ${runId()}`;
   await sendMail({ from: `Sam Sender <${outside.sam}>`, to: [mailbox], subject, text: 'A message for the kept view.' });
   await app.open('/mail');
+  // The new session's device takes this browser's device key on its first start; kept from the next.
+  await expect.poll(async () => ok(await pageApi<{ device: { keyed: boolean } }>(browser, 'GET', '/api/start'), 'start').device.keyed, { timeout: 20_000 }).toBe(true);
+  await browser.reload();
   const row = await waitForRow(screen, subject, mailbox);
   await expect.poll(() => keptRecords(browser), { timeout: 30_000, message: 'the list is kept' }).toBe(1);
   // The kept view is written at most every 10 s, in an idle moment (at most 2 s more): the list with the new message too.

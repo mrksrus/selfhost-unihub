@@ -113,7 +113,8 @@ export function useKeptView() {
   const client = useQueryClient();
   const scope = useSessionScope();
   const userId = user?.id;
-  const viewKey = start && start.user.id === userId && typeof crypto !== 'undefined' && crypto.subtle ? start.view_key : null;
+  // A device not keyed yet may be merged into another by its key, which changes the view key: kept from the next start.
+  const viewKey = start && start.user.id === userId && start.device.keyed && typeof crypto !== 'undefined' && crypto.subtle ? start.view_key : null;
   const open = lock.status !== 'checking' && !lock.locked('app');
   const closed = (['mail', 'calendar', 'contacts'] as AppLockArea[]).filter(area => lock.locked(area)).join();
   const [held, setHeld] = useState(true);
