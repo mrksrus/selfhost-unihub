@@ -52,7 +52,10 @@ UniHub servers, AI features and new Music features.
 
 - **One theme per minor version.** `0.N.0` delivers the theme. A test window
   follows on real phones, a live server and with several people. Fixes ship
-  as `0.N.1`, `0.N.2` and so on, and contain fixes only.
+  as `0.N.1`, `0.N.2` and so on, and contain fixes only. The one exception
+  is 0.38: its theme, accounts at other providers, arrives in steps (0.38.0
+  Microsoft 365, 0.38.1 Google, 0.38.2 Exchange on-premises), so those
+  releases carry features.
 - **A version is released when its automated checks pass:** review, the
   release contract, lint, the end-to-end suite (web and the Android app in an
   emulator) and CI. Checks only people can do, on real phones, a live server
@@ -86,9 +89,9 @@ UniHub servers, AI features and new Music features.
 | 0.36.0 | Calls II | Group voice calls from a group chat, up to 8 people. The relay for calls is removed: calls between networks go through UniHub's own connection. The move to TypeScript 7. |
 | 0.37.0 | Loading | A pass over how the app starts and loads: the open page's data first, the last known lists shown at once from the device and refreshed behind, chat and other background parts after the first screen, fewer and smaller requests, and a start-time budget checked in CI. |
 | 0.38.0 | Office 365 (experimental) | Experimental until it has been tested against a real Microsoft organisation. Sign-in at Microsoft, mail and calendars: a Microsoft 365 mailbox connects by signing in at Microsoft once an administrator has entered the app registration; its mail syncs and sends, its calendars and those others share with the person sync both ways. Meetings in synced calendars are shown and not changed. |
-| 0.39.0 | Google sign-in | A Google mailbox connects by signing in at Google once an administrator has entered an app registration; its mail and calendars sync. |
-| 0.40.0 | Exchange on-premises (EWS) | Calendars from an organisation's own Exchange server. |
-| 0.41.0 and later | Features from the parking lot; look and feel | Further items the maintainer picks from the parking lot and the open requests; then UI fixes, visual polish and UX work across the app. The numbers move up as needed. |
+| 0.38.1 | Google sign-in | The second step of the same theme, accounts at other providers: a Google mailbox connects by signing in at Google once an administrator has entered an app registration; its mail and calendars sync. Each provider is set up on its own, and people use them side by side. |
+| 0.38.2 | Exchange on-premises (EWS) | The third step: calendars from an organisation's own Exchange server. |
+| 0.39.0 and later | Features from the parking lot; look and feel | Further items the maintainer picks from the parking lot and the open requests; then UI fixes, visual polish and UX work across the app. The numbers move up as needed. |
 | next | iOS app | A thin app around the web app, built once the rest is in good shape, so that it rarely needs a new build. How it is distributed is decided then. |
 | 1.0.0-rc.N | Stabilisation | No features. The full release contract on every candidate; a security review; a size test; real phones; a week of real chat and call use; administrator and user guides and the threat model; frozen formats; then 14 days of daily use without a serious bug. |
 | 1.0.0 | Release | Tag, image, Android app, release notes and the upgrade guide. |
