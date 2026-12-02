@@ -61,6 +61,7 @@ const engine = providerEngine<StoredRegistration, 'mail'>({
   codeParams: {},
   loginHint: true,
   signedInNames: claims => claims.email_verified === true || claims.email_verified === 'true' ? [claims.email] : [],
+  unnamed: 'Google has not verified this address yet. Verify it in your Google account, then sign in again.',
   granted(scope) {
     const scopes = scope.split(/\s+/);
     if (!scopes.includes(MAIL_SCOPE)) {

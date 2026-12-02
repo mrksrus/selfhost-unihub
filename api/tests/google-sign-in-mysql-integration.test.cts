@@ -83,7 +83,7 @@ test('a mailbox is connected by signing in at Google, by Google\'s rules', async
       error: 'Google did not give UniHub access to mail. Sign in again and leave the mail permission ticked.' });
     const unverified = await start();
     await signIn(unverified, 'sam@example.test', { verified: false });
-    assert.deepEqual(await status(unverified.flow), { state: 'failed', code: 'refused', error: 'Google refused the sign-in.' });
+    assert.deepEqual(await status(unverified.flow), { state: 'failed', code: 'refused', error: 'Google has not verified this address yet. Verify it in your Google account, then sign in again.' });
     const restricted = await start();
     await signIn(restricted, NAME, { error: 'admin_policy_enforced' });
     assert.deepEqual(await status(restricted.flow), { state: 'failed', code: 'admin_consent_required', error: 'Your organisation\'s Google administrator has to allow UniHub first.' });

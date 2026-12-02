@@ -230,8 +230,9 @@ token; signing in again names the mailbox's address to Google. The scopes
 are `openid email`, `https://mail.google.com/` and
 `https://www.googleapis.com/auth/calendar`, all asked for in one sign-in.
 The address is the ID token's `email`, used only when Google marks it
-verified; an address Google has not verified is refused as "Google refused
-the sign-in."
+verified; an address Google has not verified is refused as "Google has not
+verified this address yet. Verify it in your Google account, then sign in
+again."
 
 For tests, `UNIHUB_GOOGLE_ENDPOINTS` points every Google address at the
 made-up Google of the e2e stack ([development](DEVELOPMENT.md),

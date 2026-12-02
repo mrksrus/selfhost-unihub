@@ -38,6 +38,8 @@ interface OAuthProvider<R extends BaseRegistration, S extends string> {
   loginHint?: boolean;
   /** The ID token's claims that may hold the signed-in address, in order. */
   signedInNames(claims: Record<string, unknown>): unknown[];
+  /** The refusal of a sign-in whose ID token names no address, when the person can act on it; by default messages.refused. */
+  unnamed?: string;
   /** An error answer of the provider as a failure; only what names nobody is kept. */
   classify(status: number, body: Record<string, unknown>): OAuthFailure;
   /** What was granted, from the token answer's scope: throws when mail was not; `calendar` false when calendars were not. */
@@ -129,6 +131,7 @@ function providerEngine<R extends BaseRegistration, S extends string>(provider: 
     let claims: Record<string, unknown> = {};
     try { claims = JSON.parse(Buffer.from(String(answer.id_token).split('.')[1], 'base64url').toString('utf8')); } catch { /* no name */ }
     const name = provider.signedInNames(claims).find(value => typeof value === 'string' && /^[^\s@<>]+@[^\s@<>]+$/.test(value) && value.length <= 255);
+    if (!name && provider.unnamed) throw Object.assign(failure('refused'), { message: provider.unnamed });
     if (!answer.refresh_token || !name) throw failure('refused');
     return { name: String(name), displayName: typeof claims.name === 'string' ? claims.name.slice(0, 255) : null,
       refreshToken: answer.refresh_token, accessToken: answer.access_token, calendar: granted?.calendar };

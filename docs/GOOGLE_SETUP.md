@@ -251,7 +251,8 @@ refuses the client.
 | Another UniHub account is signed in here | The phone's or computer's browser is signed in to UniHub as someone else. Sign out there, or start from that account. |
 | Google refused IMAP for this mailbox. In an organisation, IMAP has to be allowed for it. | Allow IMAP for the person ([Workspace](#a-google-workspace-organisation)), or try the Gmail API ([step 5](#5-enable-the-caldav-api)). Nothing was saved. |
 | Google refused the client ID or secret of the registration. … | See [Replacing the secret](#replacing-the-secret). |
-| Google refused the sign-in. | Another refusal at Google, also for a Google account whose address Google has not verified yet. Try again; if it stays, check the client at Google. |
+| Google has not verified this address yet. Verify it in your Google account, then sign in again. | The Google account's address is not verified at Google. Nothing was saved. |
+| Google refused the sign-in. | Another refusal at Google. Try again; if it stays, check the client at Google. |
 
 Some errors show on Google's own page before the person gets back:
 
