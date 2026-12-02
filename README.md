@@ -57,9 +57,9 @@ Built and released today (0.38):
 
 | Feature | What to expect |
 | --- | --- |
-| Mail | Read and send mail with attachments, folders, search, conversations, templates, snooze, scheduled send and a signature per account. Download mode can optionally delete downloaded mail from the provider. Sync mode follows the server's read, star and folder changes, sends yours back with visible pending and failure states, and keeps messages that vanish from the server. A Microsoft 365 mailbox connects by signing in at Microsoft once an administrator has entered the organisation's app registration. [Mail modes](docs/MAIL_MODES.md), [Microsoft 365](docs/MICROSOFT_365.md) |
+| Mail | Read and send mail with attachments, folders, search, conversations, templates, snooze, scheduled send and a signature per account. Download mode can optionally delete downloaded mail from the provider. Sync mode follows the server's read, star and folder changes, sends yours back with visible pending and failure states, and keeps messages that vanish from the server. A Microsoft 365 mailbox connects by signing in at Microsoft once an administrator has entered the organisation's app registration (experimental: not yet tested against a real Microsoft organisation). [Mail modes](docs/MAIL_MODES.md), [Microsoft 365](docs/MICROSOFT_365.md) |
 | Contacts | Contacts with every vCard field, vCard and Google/Outlook CSV import and export, and duplicate merging that can be undone. The **company directory** lists everyone in the organisation; **shared address books** are shared with people or groups for reading or editing. [Contacts](docs/CONTACTS.md) |
-| Calendar and ToDo | Local calendars inside UniHub, shared with people or groups, group and organisation calendars, repeating events, plus two-way sync with CalDAV servers such as Stalwart, Nextcloud, iCloud and Fastmail, including recurring events; two-way sync of a Microsoft 365 mailbox's calendars, shared ones included; Google calendars as read-only subscriptions. Tasks with subtasks, reminders, your own order and default lists. [Calendar](docs/CALENDAR.md) |
+| Calendar and ToDo | Local calendars inside UniHub, shared with people or groups, group and organisation calendars, repeating events, plus two-way sync with CalDAV servers such as Stalwart, Nextcloud, iCloud and Fastmail, including recurring events; two-way sync of a Microsoft 365 mailbox's calendars, shared ones included (experimental); Google calendars as read-only subscriptions. Tasks with subtasks, reminders, your own order and default lists. [Calendar](docs/CALENDAR.md) |
 | Chat | 1:1 and group chats with colleagues on the web and in the Android app, always end-to-end encrypted, files and voice messages included: replies, edits, deleting for everyone, mentions, delivery and read state, presence, and search on the device. A group chat can follow an organisation group and change with it. A chat passphrase brings the history to a new phone or browser; nobody else can read or restore a chat. A new device joins Chat only with the passphrase or your approval from another device. An administrator can have chat messages deleted after a set time. [Chat](docs/CHAT.md) |
 | Calls | Voice calls between two colleagues, and group calls of up to 8 people from a group chat, in the browser and in the Android app, encrypted on the devices. On Android they ring like phone calls, with the app closed and over the lock screen. Between different networks, without a forwarded port, and always in a group call, the sound goes through UniHub's own web connection, still encrypted on the devices; the reverse proxy must pass WebSockets. [Calls](docs/CHAT.md#calls) |
 | Recordings and Music | Record in the browser or import audio, then organise, play and download it; Music keeps chords and lyrics with a recording. |
@@ -132,6 +132,10 @@ a self-hoster, not yet as audited infrastructure for confidential company data.
 
 ## Limitations
 
+- **Microsoft 365 is experimental.** Mail and calendars of a Microsoft 365
+  mailbox were built to Microsoft's documentation and have not been tested
+  against a real Microsoft organisation yet
+  ([Microsoft 365](docs/MICROSOFT_365.md)).
 - **Sign-in at the provider for Microsoft 365 only.** Other mail and
   calendar servers take a password, usually an app password (iCloud,
   Fastmail, Yahoo; Gmail with 2-Step Verification on, though a work or school

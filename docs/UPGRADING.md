@@ -7,7 +7,8 @@ version-specific upgrade guidance. Preserve existing data and keys when upgradin
 
 ## 0.38.0 Office 365
 
-No database upgrade and nothing to do. Microsoft 365 sign-in stays off until
+No database upgrade and nothing to do. Microsoft 365 sign-in is experimental
+and stays off until
 an administrator enters an app registration
 ([Setting up Microsoft 365 sign-in](MICROSOFT_365_SETUP.md)). What changed is
 in the [changelog](../CHANGELOG.md#0380).

@@ -116,7 +116,7 @@ calendars. Basic and Digest authentication are supported.
 | Fastmail, Yahoo | Built in; need an app password |
 | mailbox.org, Posteo | Built in |
 | Gmail / Google Workspace | No CalDAV with a password. Paste the calendar's secret iCal address (Google Calendar → Settings → your calendar → Integrate calendar); read-only |
-| Microsoft 365 | No CalDAV. Add the mailbox with **Sign in with Microsoft**; its calendars sync both ways ([Microsoft 365](MICROSOFT_365.md)) |
+| Microsoft 365 | No CalDAV. Add the mailbox with **Sign in with Microsoft**; its calendars sync both ways (experimental, [Microsoft 365](MICROSOFT_365.md)) |
 | Outlook.com, Exchange on its own server | No CalDAV. Publish the calendar in Outlook on the web (Settings → Calendar → Shared calendars) and paste the ICS link; read-only |
 
 A self-hosted server must serve CalDAV over HTTPS with a certificate valid for

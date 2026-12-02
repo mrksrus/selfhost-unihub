@@ -1,5 +1,7 @@
 # Microsoft 365
 
+**EXPERIMENTAL: the Microsoft 365 connection has not been tested against a real Microsoft organisation yet.** It was built to Microsoft's documentation and is proven only against a stand-in in the automated tests. Parts of it may not work as described here. Try it first with a mailbox and a calendar you can afford to disconnect, and please report what you find. An installation without an app registration is not affected.
+
 A Microsoft 365 mailbox connects to UniHub by signing in at Microsoft, with no
 password typed into UniHub. Its mail syncs over IMAP and is sent over SMTP,
 and its calendars, the ones others share with the person included, sync both

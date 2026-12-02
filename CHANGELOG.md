@@ -8,7 +8,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## 0.38.0
 
-Microsoft 365: a mailbox connects by signing in at Microsoft, with no
+**EXPERIMENTAL: the Microsoft 365 connection has not been tested against a real Microsoft organisation yet.** It was built to Microsoft's documentation and is proven only against a stand-in in the automated tests. Parts of it may not work as described here. Try it first with a mailbox and a calendar you can afford to disconnect, and please report what you find. An installation without an app registration is not affected.
+
+Microsoft 365 (experimental): a mailbox connects by signing in at Microsoft, with no
 password in UniHub, once an administrator has entered the organisation's app
 registration on the Server settings page. Mail syncs and sends as for any
 account; the mailbox's calendars, and those others share with the person,

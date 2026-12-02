@@ -1,5 +1,7 @@
 # Setting up Microsoft 365 sign-in
 
+**EXPERIMENTAL: the Microsoft 365 connection has not been tested against a real Microsoft organisation yet.** It was built to Microsoft's documentation and is proven only against a stand-in in the automated tests. Parts of it may not work as described here. Try it first with a mailbox and a calendar you can afford to disconnect, and please report what you find. An installation without an app registration is not affected. The steps below follow Microsoft's documentation; a screen or a name may differ from what you see.
+
 This guide is for the administrator who sets UniHub up so that people can
 connect their Microsoft 365 mailboxes by signing in at Microsoft. You create
 an *app registration* for UniHub in your organisation's Microsoft Entra admin
