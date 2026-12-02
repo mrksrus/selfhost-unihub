@@ -26,6 +26,14 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - The notice that a provider refused the server's client secret, and the
   "sign in again" notice, name the provider they concern.
 
+### Fixed
+
+- A Microsoft 365 mailbox's sign-in token now goes only to Microsoft's own
+  mail servers. Switching an Outlook account to "Sign in with Microsoft"
+  while its outgoing server is another one is refused and names the server
+  to set first; a mailbox already switched that way stops sending its token
+  there and asks to be removed and added again.
+
 ## 0.38.0
 
 **EXPERIMENTAL: the Microsoft 365 connection has not been tested against a real Microsoft organisation yet.** It was built to Microsoft's documentation and is proven only against a stand-in in the automated tests. Parts of it may not work as described here. Try it first with a mailbox and a calendar you can afford to disconnect, and please report what you find. An installation without an app registration is not affected.

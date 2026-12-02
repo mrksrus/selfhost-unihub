@@ -57,7 +57,7 @@ function mailFixture(t: import('node:test').TestContext, { active = 1, disconnec
       async rollback() { transactions.push('rollback'); }, release() {} };
   } };
   const account = { id: 'account-1', user_id: 'user-1', email_address: 'sender@example.test', display_name: displayName,
-    smtp_host: 'smtp.example.test', smtp_port: smtp?.port ?? 587, encrypted_password: 'vault-ciphertext', provider: microsoft ? 'microsoft' : 'custom',
+    imap_host: 'imap.example.test', smtp_host: 'smtp.example.test', smtp_port: smtp?.port ?? 587, encrypted_password: 'vault-ciphertext', provider: microsoft ? 'microsoft' : 'custom',
     is_active: active, disconnected_at: disconnected, allow_self_signed: smtp ? 1 : 0, trusted_smtp_fingerprint256: smtp?.fingerprint256 ?? null };
   const stubs = [
     [state, { db }],
@@ -66,7 +66,7 @@ function mailFixture(t: import('node:test').TestContext, { active = 1, disconnec
     [network, { normalizeNetworkHost: (x: FixtureValue) => x, isTrustedMailHost: () => true, isPublicNetworkAddress: () => true,
       resolveNetworkHost: async () => [], resolveMailConnectionTarget: async () => ({ address: '127.0.0.1', hostname: smtp ? 'mail.example.test' : 'smtp.example.test' }) }],
     [settings, { isModuleEnabled: async () => true, isModuleBackgroundEnabled: async () => true }],
-    [oauth, { accessToken: async () => microsoft }],
+    [oauth, { accessToken: async () => microsoft, engine: { provider: { label: 'Microsoft', hosts: { imap: ['imap.example.test'], smtp: ['smtp.example.test'] } } } }],
   ];
   for (const [p, exports] of stubs) require.cache[(p as FixtureValue)] = { id: p, filename: p, loaded: true, exports } as NodeJS.Module;
   // A test with two fixtures restores the first one's stub as the "original"

@@ -227,7 +227,7 @@ type ProviderEngine<R extends BaseRegistration = BaseRegistration, S extends str
 // The providers whose mail accounts sign in; their login comes only from a sign-in, never from a request body.
 const SIGN_IN_PROVIDERS: Record<string, string> = { microsoft: 'Microsoft', google: 'Google' };
 /** The module of a signed-in mail account's provider, by its exact mail_accounts.provider; null for a password account. */
-function signInModule(provider: unknown): { accessToken(account: TokenAccount, service: 'mail'): Promise<string> } | null {
+function signInModule(provider: unknown): { accessToken(account: TokenAccount, service: 'mail'): Promise<string>; engine: { provider: Pick<OAuthProvider<BaseRegistration, string>, 'label' | 'hosts'> } } | null {
   if (provider === 'microsoft') return require('./microsoft-oauth');
   return provider === 'google' ? require('./google-oauth') : null;
 }

@@ -64,7 +64,7 @@ const engine = providerEngine<StoredRegistration, MicrosoftService>({
   id: 'microsoft', label: 'Microsoft', product: 'Microsoft 365', logTag: 'MICROSOFT',
   registrationKey: 'microsoft_registration', cookiePrefix: 'ms-sign-in', notSetUpCode: 'MICROSOFT_NOT_SET_UP',
   // Every renewal hands out a new refresh token, which lives 90 days from its issue; the old one stays valid.
-  mail: ENDPOINTS, scopes: SCOPES,
+  mail: ENDPOINTS, scopes: SCOPES, hosts: { imap: [ENDPOINTS.imapHost], smtp: [ENDPOINTS.smtpHost] },
   tokenUrl: registration => `${ENDPOINTS.login}/${tenantSegment(registration)}/oauth2/v2.0/token`,
   authorizeUrl: registration => `${ENDPOINTS.login}/${tenantSegment(registration)}/oauth2/v2.0/authorize`,
   authorizeParams: { response_mode: 'query', scope: SIGN_IN_SCOPES },
