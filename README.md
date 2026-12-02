@@ -57,9 +57,9 @@ Built and released today (0.38):
 
 | Feature | What to expect |
 | --- | --- |
-| Mail | Read and send mail with attachments, folders, search, conversations, templates, snooze, scheduled send and a signature per account. Download mode can optionally delete downloaded mail from the provider. Sync mode follows the server's read, star and folder changes, sends yours back with visible pending and failure states, and keeps messages that vanish from the server. A Microsoft 365 mailbox connects by signing in at Microsoft once an administrator has entered the organisation's app registration (experimental: not yet tested against a real Microsoft organisation). [Mail modes](docs/MAIL_MODES.md), [Microsoft 365](docs/MICROSOFT_365.md) |
+| Mail | Read and send mail with attachments, folders, search, conversations, templates, snooze, scheduled send and a signature per account. Download mode can optionally delete downloaded mail from the provider. Sync mode follows the server's read, star and folder changes, sends yours back with visible pending and failure states, and keeps messages that vanish from the server. A Gmail or Google Workspace mailbox connects by signing in at Google once an administrator has entered the server's OAuth client, and a Microsoft 365 mailbox by signing in at Microsoft once an administrator has entered the organisation's app registration (experimental: not yet tested against a real Microsoft organisation). [Mail modes](docs/MAIL_MODES.md), [Google](docs/GOOGLE.md), [Microsoft 365](docs/MICROSOFT_365.md) |
 | Contacts | Contacts with every vCard field, vCard and Google/Outlook CSV import and export, and duplicate merging that can be undone. The **company directory** lists everyone in the organisation; **shared address books** are shared with people or groups for reading or editing. [Contacts](docs/CONTACTS.md) |
-| Calendar and ToDo | Local calendars inside UniHub, shared with people or groups, group and organisation calendars, repeating events, plus two-way sync with CalDAV servers such as Stalwart, Nextcloud, iCloud and Fastmail, including recurring events; two-way sync of a Microsoft 365 mailbox's calendars, shared ones included (experimental); Google calendars as read-only subscriptions. Tasks with subtasks, reminders, your own order and default lists. [Calendar](docs/CALENDAR.md) |
+| Calendar and ToDo | Local calendars inside UniHub, shared with people or groups, group and organisation calendars, repeating events, plus two-way sync with CalDAV servers such as Stalwart, Nextcloud, iCloud and Fastmail, including recurring events; two-way sync of the calendars of a mailbox signed in at Google (shared ones once ticked at Google) and of a Microsoft 365 mailbox, shared ones included (experimental); Google calendars of a mailbox with an app password as read-only subscriptions. Tasks with subtasks, reminders, your own order and default lists. [Calendar](docs/CALENDAR.md) |
 | Chat | 1:1 and group chats with colleagues on the web and in the Android app, always end-to-end encrypted, files and voice messages included: replies, edits, deleting for everyone, mentions, delivery and read state, presence, and search on the device. A group chat can follow an organisation group and change with it. A chat passphrase brings the history to a new phone or browser; nobody else can read or restore a chat. A new device joins Chat only with the passphrase or your approval from another device. An administrator can have chat messages deleted after a set time. [Chat](docs/CHAT.md) |
 | Calls | Voice calls between two colleagues, and group calls of up to 8 people from a group chat, in the browser and in the Android app, encrypted on the devices. On Android they ring like phone calls, with the app closed and over the lock screen. Between different networks, without a forwarded port, and always in a group call, the sound goes through UniHub's own web connection, still encrypted on the devices; the reverse proxy must pass WebSockets. [Calls](docs/CHAT.md#calls) |
 | Recordings and Music | Record in the browser or import audio, then organise, play and download it; Music keeps chords and lyrics with a recording. |
@@ -136,19 +136,22 @@ a self-hoster, not yet as audited infrastructure for confidential company data.
   mailbox were built to Microsoft's documentation and have not been tested
   against a real Microsoft organisation yet
   ([Microsoft 365](docs/MICROSOFT_365.md)).
-- **Sign-in at the provider for Microsoft 365 only.** Other mail and
-  calendar servers take a password, usually an app password (iCloud,
-  Fastmail, Yahoo; Gmail with 2-Step Verification on, though a work or school
-  account may not offer app passwords). Microsoft 365 needs an app
-  registration at Microsoft ([setup](docs/MICROSOFT_365_SETUP.md)).
+- **Sign-in at the provider for Google and Microsoft 365 only.** Other mail
+  and calendar servers take a password, usually an app password (iCloud,
+  Fastmail, Yahoo). Google needs an OAuth client the administrator creates
+  at Google ([setup](docs/GOOGLE_SETUP.md)); with private Google accounts it
+  serves up to 100 people, each of whom confirms Google's "unverified app"
+  page once. Microsoft 365 needs an app registration at Microsoft
+  ([setup](docs/MICROSOFT_365_SETUP.md)).
   **Outlook.com mail cannot be connected:** Microsoft accepts only its own
   sign-in for IMAP there since September 2024, and private Microsoft
   accounts are not supported. An Exchange server an organisation runs itself
   may work if it allows IMAP and SMTP with a password; this has not been
   tested.
-- **Calendars** sync two ways over CalDAV and, for Microsoft 365, Microsoft
-  Graph. Google and other Microsoft calendars (Outlook.com, Exchange) are
-  read-only subscriptions, Exchange Web Services is not supported, tasks do
+- **Calendars** sync two ways over CalDAV (Google's too, for a mailbox
+  signed in at Google; shared Google calendars once ticked at Google) and,
+  for Microsoft 365, Microsoft Graph. Other Microsoft calendars (Outlook.com,
+  Exchange) are read-only subscriptions, Exchange Web Services is not supported, tasks do
   not sync with CalDAV, and invitations are neither synced nor sent; meetings
   in synced calendars are shown and not changed. [Calendar limits](docs/CALENDAR.md#limitations)
 - **Contacts** do not sync with any provider (no CardDAV, Google or Exchange).

@@ -376,6 +376,7 @@ that follows any group or everyone, and manage a followed chat they are in
 | PUT | `/api/admin/settings/signup-mode` | Set signup mode |
 | GET, PUT, DELETE | `/api/admin/microsoft` | The Microsoft 365 app registration without its secret; save or remove it with the admin's password (`server.settings`; [Microsoft 365](MICROSOFT_365.md#the-registration-on-the-server)) |
 | POST | `/api/admin/microsoft/test` | Ask Microsoft for an app token with the saved registration (`server.settings`) |
+| GET, PUT, DELETE | `/api/admin/google` | The Google OAuth client without its secret; save or remove it with the admin's password (`server.settings`; [Google](GOOGLE.md#the-oauth-client-on-the-server)) |
 | GET | `/api/admin/audit` | Activity log, newest first; `?before=<cursor>` for the next page |
 | GET | `/api/admin/instance-backup` | Instance backup: on or off (and what is missing), the read-only destination, the key's fingerprint, the schedule in force (`time_utc`, `keep`, `schedule_source`, `schedule_defaults`), next run, kept count and size, the latest runs and the restore command (`server.settings`) |
 | POST | `/api/admin/instance-backup/run` | "Back up now": `202` with the started run; `409 INSTANCE_BACKUP_OFF` or `INSTANCE_BACKUP_RUNNING`, `503 INSTANCE_BACKUP_NOT_READY` while the process does not run the background work yet (`server.settings`) |
@@ -420,7 +421,9 @@ owner ending the wait of a shorter chat retention
 (`admin.chat_retention_applied`, with the number of chats), saving or
 removing the Microsoft 365 registration
 (`admin.microsoft_registration_changed`, never with the secret, and
-`admin.microsoft_registration_removed`), everything
+`admin.microsoft_registration_removed`) and the Google OAuth client
+(`admin.google_registration_changed`, never with the secret, and
+`admin.google_registration_removed`), everything
 done on the administrator's path for a person (`admin.mail_account_added`,
 `_changed`, `_removed`, `_reset`; `admin.calendar_account_added`, `_changed`,
 `_removed`; `admin.backup_deleted`, `admin.bin_emptied`,

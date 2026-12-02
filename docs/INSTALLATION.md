@@ -146,7 +146,7 @@ These settings have different purposes. None is a visitor-IP firewall.
 
 | Setting | Where you currently edit it | What it means |
 | --- | --- | --- |
-| `ALLOWED_ORIGINS` | `services.unihub.environment` in `docker-compose.yml` | The exact browser addresses allowed to call the API. Include scheme and any nonstandard port, with no path or trailing slash. Signing in at Microsoft runs on one of them over HTTPS ([Microsoft 365 setup](MICROSOFT_365_SETUP.md)); nothing else is configured for it. |
+| `ALLOWED_ORIGINS` | `services.unihub.environment` in `docker-compose.yml` | The exact browser addresses allowed to call the API. Include scheme and any nonstandard port, with no path or trailing slash. Signing in at Microsoft runs on one of them over HTTPS ([Microsoft 365 setup](MICROSOFT_365_SETUP.md)); nothing else is configured for it. Signing in at Google needs one under a real domain name, not an IP address ([Google setup](GOOGLE_SETUP.md#before-you-start)). |
 | `UNIHUB_TRUSTED_PROXY_CIDRS` | `.env` | Addresses of proxies you control that may report the visitor's IP. Compose passes this as `TRUSTED_PROXY_CIDRS`. |
 | `TRUST_PROXY_HEADERS` | App environment in Compose | Keep `"true"` for the bundled Nginx proxy and configured outer proxy. |
 | `TRUSTED_MAIL_HOSTS` | App environment in Compose | Optional exceptions allowing outgoing mail/CalDAV connections to private addresses. Not an inbound access list. |

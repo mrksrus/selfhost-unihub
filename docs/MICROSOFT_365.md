@@ -25,16 +25,11 @@ sign-in before it stores anything. While the server has no registration the
 dialog says that an administrator has to set it up (with a link for
 administrators).
 
-**Where the sign-in runs.** A browser and the installed web app leave for
-Microsoft in the same tab. The Android app opens Microsoft's page in the
-phone's browser and waits; installed apps need no update. A browser without
-the person's UniHub session first shows a UniHub page that names the UniHub
-account (name and address) the mailbox will be connected to, with
-**Continue to Microsoft**; one signed in as another UniHub person is
-refused. The sign-in has ten minutes, its link works once, and Microsoft's
-answer is accepted only in the browser that went to Microsoft and only while
-the UniHub session that started it is live. A restart of the server during
-a sign-in means starting again.
+**Where the sign-in runs** is the same for every provider a mailbox signs
+in at ([Google, signing in](GOOGLE.md#signing-in)): the same tab in a
+browser, the phone's browser from the Android app, a UniHub page that names
+the UniHub account with **Continue to Microsoft** where the browser has no
+UniHub session, ten minutes, and the browser and session that started it.
 
 **Sync the calendar too** is applied when the person returns to the UniHub
 tab (or app) that started the sign-in. Otherwise, or when it failed, the
