@@ -165,10 +165,10 @@ async function applySeries(cx: SqlExecutor, series: SeriesRow, ownerId: string |
   return added;
 }
 
-/** Dates that left the rule: to the bin when they hold something of their own (a ToDo state, points, attendees), else removed. */
+/** Dates that left the rule: to the bin when they hold something of their own (a ToDo state, an assignee, points, attendees), else removed. */
 async function dropDates(cx: SqlExecutor, ownerId: string | null, left: readonly string[]) {
   if (!left.length) return;
-  const [held] = await cx.execute<RowDataPacket[]>(`SELECT e.id FROM calendar_events e WHERE e.id IN (${placeholders(left)}) AND (e.todo_status IS NOT NULL
+  const [held] = await cx.execute<RowDataPacket[]>(`SELECT e.id FROM calendar_events e WHERE e.id IN (${placeholders(left)}) AND (e.todo_status IS NOT NULL OR e.assignee_id IS NOT NULL
     OR EXISTS (SELECT 1 FROM calendar_event_subtasks s WHERE s.event_id = e.id) OR EXISTS (SELECT 1 FROM calendar_event_attendees a WHERE a.event_id = e.id))`, [...left]);
   const kept = held.map(row => String(row.id));
   await binLocalEvents(cx, ownerId, kept);

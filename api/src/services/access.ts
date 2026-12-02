@@ -358,9 +358,10 @@ const outOfReach = () => forbidden('SHARE_OUT_OF_REACH', 'You can share only wit
 /**
  * Whom the caller may give a share or a higher one: an administrator with
  * the kind's permission anyone active, any group or everyone; anyone else
- * their own groups and the active people in them, never everyone.
+ * their own groups and the active people in them (any active person when
+ * `wide`), never everyone.
  */
-async function assertReach(cx: SqlExecutor, userId: string, principal: Principal, adminPermission: Permission) {
+async function assertReach(cx: SqlExecutor, userId: string, principal: Principal, adminPermission: Permission, wide = false) {
   const [[caller]] = await cx.execute<RowDataPacket[]>('SELECT role FROM users WHERE id = ?', [userId]);
   const admin = roleCan(caller?.role, adminPermission);
   if (principal.kind === 'everyone') { if (!admin) throw outOfReach(); return; }
@@ -371,14 +372,14 @@ async function assertReach(cx: SqlExecutor, userId: string, principal: Principal
   }
   const [[person]] = await cx.execute<RowDataPacket[]>('SELECT id FROM users WHERE id = ? AND is_active = TRUE', [principal.id]);
   if (!person) throw notFound('USER_NOT_FOUND', 'User not found');
-  if (!admin && !await shareAGroup(userId, principal.id, cx)) throw outOfReach();
+  if (!admin && !wide && !await shareAGroup(userId, principal.id, cx)) throw outOfReach();
 }
 
 /** The people and groups within the caller's reach that match the query, at most 20 of each. */
-async function reachCandidates(userId: string, query: string, adminPermission: Permission): Promise<ShareCandidatesResponse> {
+async function reachCandidates(userId: string, query: string, adminPermission: Permission, wide = false): Promise<ShareCandidatesResponse> {
   const [[caller]] = await db.execute<RowDataPacket[]>('SELECT role FROM users WHERE id = ?', [userId]);
   const admin = roleCan(caller?.role, adminPermission);
-  const people = await peopleMatching(query, admin ? {} : { sharingGroupsWith: userId });
+  const people = await peopleMatching(query, admin || wide ? {} : { sharingGroupsWith: userId });
   const needle = query.trim().toLowerCase();
   const groups = (admin ? await listGroups() : await groupsOf(userId))
     .filter(group => group.name.toLowerCase().includes(needle)).slice(0, MAX_CANDIDATES).map(({ id, name }) => ({ id, name }));

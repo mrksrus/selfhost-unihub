@@ -635,9 +635,10 @@ async function importBackupForUser(userId: string, backup: ArchiveEnvelope, {
         if (existingSubtask.length && conflictMode === 'keep_existing') continue;
         const targetSubtaskId = chooseTargetId(row.id, existingSubtask[0]?.id, conflictMode);
         await writeOwnedRow(connection, userId, 'calendar_event_subtasks',
-          ['id', 'event_id', 'user_id', 'title', 'is_done', 'position'],
-          [targetSubtaskId, targetEventId, row.user_id, row.title || '', row.is_done ? 1 : 0, row.position || 0],
-          ['title', 'is_done', 'position']
+          ['id', 'event_id', 'user_id', 'title', 'is_done', 'position', 'in_progress', 'due_date'],
+          [targetSubtaskId, targetEventId, row.user_id, row.title || '', row.is_done ? 1 : 0, row.position || 0, row.in_progress && !row.is_done ? 1 : 0,
+            typeof row.due_date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(row.due_date) ? row.due_date.slice(0, 10) : null],
+          ['title', 'is_done', 'position', 'in_progress', 'due_date']
         );
       }
 

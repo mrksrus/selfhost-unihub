@@ -21,6 +21,7 @@ import { addChat, verifyChat } from './chat-migration';
 import { addChatGroups, verifyChatGroups } from './chat-groups-migration';
 import { addChatDeviceApproval, verifyChatDeviceApproval } from './chat-device-approval-migration';
 import { addChatCallMembers, addChatCalls, verifyChatCallMembers, verifyChatCalls } from './chat-calls-migration';
+import { addTeamTasks, verifyTeamTasks } from './team-tasks-migration';
 import { log } from '../log';
 
 type FieldRow = RowDataPacket & { Field: string };
@@ -527,6 +528,17 @@ const MIGRATIONS: readonly Migration[] = [
     verify: async (connection: PoolConnection) => {
       await verifyDatabaseInventory(connection, { throughMigration: 35 });
       await verifyChatCallMembers(connection);
+    },
+  },
+  {
+    // Team tasks: who a task or point is given to and by whom, a point in
+    // progress and its due day (team-tasks-migration.ts). No row changes.
+    id: 36,
+    name: 'team-tasks',
+    up: addTeamTasks,
+    verify: async (connection: PoolConnection) => {
+      await verifyDatabaseInventory(connection, { throughMigration: 36 });
+      await verifyTeamTasks(connection);
     },
   },
 ];

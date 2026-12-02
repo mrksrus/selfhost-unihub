@@ -65,8 +65,8 @@ interface CalendarPayload {
 interface Copy { account: SyncAccount; calendar: SyncCalendar; timeZone: string; object: { id?: string; href: string; etag: string | null; ics: string } }
 
 const EVENT_COLUMNS = ['id', 'user_id', 'calendar_id', 'title', 'description', 'start_time', 'end_time', 'all_day', 'location', 'color', 'recurrence', 'reminder_minutes',
-  'reminders', 'todo_status', 'is_todo_only', 'done_at', 'created_at', 'updated_at', 'source_email_id', 'source_email_json', 'order_key', 'uid'] as const;
-const SUBTASK_COLUMNS = ['id', 'event_id', 'user_id', 'title', 'is_done', 'position', 'created_at', 'updated_at', 'created_by'] as const;
+  'reminders', 'todo_status', 'is_todo_only', 'done_at', 'created_at', 'updated_at', 'source_email_id', 'source_email_json', 'order_key', 'uid', 'assignee_id', 'assigned_by'] as const;
+const SUBTASK_COLUMNS = ['id', 'event_id', 'user_id', 'title', 'is_done', 'position', 'created_at', 'updated_at', 'created_by', 'assignee_id', 'assigned_by', 'in_progress', 'due_date'] as const;
 const ATTENDEE_COLUMNS = ['id', 'user_id', 'event_id', 'email', 'display_name', 'response_status', 'is_organizer', 'optional_attendee', 'comment', 'created_at', 'updated_at'] as const;
 const CALENDAR_COLUMNS = ['id', 'user_id', 'account_id', 'name', 'color', 'is_visible', 'auto_todo_enabled', 'read_only', 'is_primary', 'created_at', 'uid'] as const;
 const TIME_COLUMNS = new Set(['start_time', 'end_time', 'done_at', 'created_at', 'updated_at']);
@@ -80,6 +80,7 @@ function sqlValue(column: string, value: unknown) {
   if (value == null) return null;
   if (TIME_COLUMNS.has(column)) { const date = new Date(String(value)); return Number.isNaN(date.getTime()) ? null : date; }
   if (JSON_COLUMNS.has(column)) return typeof value === 'string' ? value : JSON.stringify(value);
+  if (column === 'due_date') return /^\d{4}-\d{2}-\d{2}/.exec(String(value))?.[0] ?? null;
   if (typeof value === 'boolean') return value ? 1 : 0;
   return typeof value === 'number' || typeof value === 'string' ? value : null;
 }
@@ -327,19 +328,21 @@ async function restoreLocalEvent(cx: SqlExecutor, userId: string | null, payload
     if (!owned.length) emailId = null;
   }
   const [[calendar]] = await cx.execute<RowDataPacket[]>('SELECT color FROM calendar_calendars WHERE id = ? AND user_id <=> ?', [calendarId, userId]);
+  // Who added a point, and who an item is given to and by whom, stay known while that person does.
+  const named = [event, ...(payload.subtasks || [])].flatMap(row => [row.created_by, row.assignee_id, row.assigned_by]).map(id => String(id ?? '')).filter(id => ID_PATTERN.test(id));
+  const [known] = named.length ? await cx.execute<RowDataPacket[]>(`SELECT id FROM users WHERE id IN (${placeholders([...new Set(named)])})`, [...new Set(named)]) : [[] as RowDataPacket[]];
+  const people = new Set(known.map(row => String(row.id)));
+  const person = (id: unknown) => people.has(String(id)) ? id : null;
   // A date alone comes back as a single event; with its series, as one of its dates.
   await insertRows(cx, 'calendar_events', seriesId ? [...EVENT_COLUMNS, 'series_id', 'recurrence_id'] : EVENT_COLUMNS, [{
     ...event, id, user_id: userId, calendar_id: calendarId, uid: uidTaken ? id : own, source_email_id: emailId, series_id: seriesId,
+    assignee_id: person(event.assignee_id), assigned_by: person(event.assignee_id) && person(event.assigned_by),
     recurrence: seriesId || !event.series_id ? event.recurrence : null,
     color: calendar?.color ?? event.color ?? '#2563eb', title: String(event.title ?? '').slice(0, 255) || 'Untitled',
     start_time: event.start_time ?? new Date().toISOString(), end_time: event.end_time ?? event.start_time ?? new Date().toISOString(),
   }]);
-  // Who added a point stays known while that person does.
-  const authors = [...new Set((payload.subtasks || []).map(row => String(row.created_by ?? '')).filter(author => ID_PATTERN.test(author)))];
-  const [known] = authors.length ? await cx.execute<RowDataPacket[]>(`SELECT id FROM users WHERE id IN (${placeholders(authors)})`, authors) : [[] as RowDataPacket[]];
-  const people = new Set(known.map(row => String(row.id)));
   await insertRows(cx, 'calendar_event_subtasks', SUBTASK_COLUMNS, await freeIds(cx, 'calendar_event_subtasks', (payload.subtasks || [])
-    .map(row => ({ ...row, event_id: id, user_id: userId, created_by: people.has(String(row.created_by)) ? row.created_by : null }))));
+    .map(row => ({ ...row, event_id: id, user_id: userId, created_by: person(row.created_by), assignee_id: person(row.assignee_id), assigned_by: person(row.assignee_id) && person(row.assigned_by) }))));
   await insertRows(cx, 'calendar_event_attendees', ATTENDEE_COLUMNS, await freeIds(cx, 'calendar_event_attendees', (payload.attendees || []).map(row => ({ ...row, event_id: id, user_id: userId }))));
   // Its hand place, now keyed as a UniHub task.
   const rank = (payload.task_order || []).find(row => Number.isSafeInteger(Number(row.sort_rank)));
