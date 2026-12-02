@@ -68,8 +68,6 @@ const TodoPage = () => {
   const title = pages.find(page => page.id === 'todo')?.label ?? 'ToDo';
   const [params, setParams] = useSearchParams();
   const view: View = isView(params.get('view')) ? params.get('view') as View : 'open';
-  // The chosen list is in the address, so a board can be linked and Back leaves it.
-  const calendarId = params.get('list');
   const byPerson = params.get('by') === 'person';
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
@@ -88,6 +86,8 @@ const TodoPage = () => {
   const allCalendars = useQuery({ queryKey: calendarQueryKeys.calendars, queryFn: ({ signal }) => calendarApi.fetchCalendars(signal) }).data;
   // Lists others share are lists here too, with whose they are; one the person only sees busy times of holds no tasks.
   const calendars = useMemo(() => (allCalendars ?? []).filter(calendar => calendar.permission !== 'freebusy'), [allCalendars]);
+  // The chosen list is in the address, so a board can be linked and Back leaves it; a list the person no longer has is no choice.
+  const calendarId = !allCalendars || calendars.some(calendar => calendar.id === params.get('list')) ? params.get('list') : null;
   const listOf = (task: CalendarEvent) => calendars.find(calendar => calendar.id === task.calendar_id);
   // A new task goes to one of the person's own lists or one they may edit; a task moves only between lists of one owner.
   const writable = useMemo(() => calendars.filter(calendar => !isReached(calendar) || !calendar.write_block), [calendars]);

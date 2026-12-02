@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TodoPage from '@/pages/TodoPage';
+import { AuthContext } from '@/contexts/auth-context';
 import { api } from '@/lib/api';
 import { normalizeCalendar, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import { SessionScopeContext } from '@/lib/session-scope';
@@ -38,11 +39,13 @@ function deferred<T>() {
   const promise = new Promise<T>(done => { resolve = done; });
   return { promise, resolve };
 }
-const mount = (scope = { ended: false }) => {
+const mount = (scope = { ended: false }, path = '/todo?view=board&list=team', me?: string) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <SessionScopeContext.Provider value={scope}>
-      <QueryClientProvider client={client}><MemoryRouter initialEntries={['/todo?view=board&list=team']}><TodoPage /></MemoryRouter></QueryClientProvider>
+      <AuthContext.Provider value={me ? { user: { id: me } } as never : undefined}>
+        <QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><TodoPage /></MemoryRouter></QueryClientProvider>
+      </AuthContext.Provider>
     </SessionScopeContext.Provider>,
   );
 };
@@ -73,7 +76,8 @@ describe('the board', () => {
       const element = this as Element;
       const section = element.closest('section');
       const left = (section?.parentElement ? Array.from(section.parentElement.children).indexOf(section) : 0) * 300;
-      const card = element.closest('li');
+      // The copy under the pointer is measured by its list, which stands where the first card does.
+      const card = element.closest('li') ?? (section ? null : element.querySelector('li'));
       const top = card?.parentElement ? 40 + Array.from(card.parentElement.children).indexOf(card) * 60 : 0;
       const height = card ? 50 : 400;
       return { x: left, y: top, top, left, width: 280, height, right: left + 280, bottom: top + height, toJSON() { return this; } } as DOMRect;
@@ -99,6 +103,8 @@ describe('the board', () => {
       expect(api.put).toHaveBeenCalledWith('/calendar/events/Write copy/todo-status', expect.objectContaining({ todo_status: 'in_progress' }));
       // Shown where it was dropped while the server has not answered.
       expect(await cards('In progress')).toEqual(['Write copy', 'Design poster']);
+      // The card is a new element in its new column; its handle has the focus the old one held.
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Write copy' })));
       await act(async () => { answer.resolve({ error: 'You cannot change this calendar.', code: 'CALENDAR_FORBIDDEN', status: 403 }); });
       await waitFor(async () => expect(await cards('To do')).toEqual(['Write copy', 'Order prints']));
       expect(await cards('In progress')).toEqual(['Design poster']);
@@ -112,11 +118,37 @@ describe('the board', () => {
     mount();
     await fromMenu('Write copy', 'Move to In progress');
     expect(await screen.findByText('Write copy moved to In progress.')).toHaveAttribute('role', 'status');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More actions for Write copy' })));
     fireEvent.click(screen.getByRole('radio', { name: /^Home/ }));
     expect(await cards('To do')).toEqual(['Buy milk']);
     await act(async () => { answer.resolve({ data: { event: task('Write copy', { todo_status: 'in_progress' }) } }); });
     expect(await cards('To do')).toEqual(['Buy milk']);
     expect(await cards('In progress')).toEqual([]);
+  });
+
+  it('moves a subtask of a project only between columns for someone who cannot edit the list: the shared order is not theirs', async () => {
+    const restore = measured();
+    try {
+      const subtask = (id: string) => ({ id, event_id: 'Launch', user_id: 'ben', title: id, is_done: false, position: 0, created_at: STAMP, updated_at: STAMP, assignee: { id: 'ada', name: 'Ada Example', sees: true } });
+      vi.mocked(api.get).mockImplementation(async (path: string) => path === '/calendar/calendars'
+        ? { data: { calendars: [{ ...list('team', 'Team'), user_id: 'ben', permission: 'read' }] } }
+        : { data: { events: [task('Launch', { user_id: 'ben', subtasks: [subtask('Book room'), subtask('Send invites')] })] } });
+      mount(undefined, '/todo?view=board&project=Launch', 'ada');
+      const handle = await screen.findByRole('button', { name: 'Move Book room' });
+      handle.focus();
+      await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
+      await waitFor(() => expect(screen.getByText('Picked up Book room in To do.')).toBeInTheDocument());
+      await act(async () => { fireEvent.keyDown(handle, { code: 'ArrowDown', key: 'ArrowDown' }); });
+      await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
+      await waitFor(() => expect(screen.getByText('Book room stays in To do.')).toBeInTheDocument());
+      expect(api.post).not.toHaveBeenCalled();
+    } finally { restore(); }
+  });
+
+  it('shows every list when the address names one the person does not have', async () => {
+    mount(undefined, '/todo?list=gone');
+    expect(await screen.findByText('Buy milk')).toBeInTheDocument();
+    expect(screen.getByText('Write copy')).toBeInTheDocument();
   });
 
   it('shows nothing of an answer that arrives after the account changed', async () => {
