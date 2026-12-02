@@ -10,11 +10,16 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ### Added
 
-- **Server mail**: the owner can set up the mail server UniHub sends from; an administrator can then mail a new person's setup link with a note and allow people to reset a forgotten password by email (off until switched on in Policies; the second factor is still asked at sign-in).
+- **Server mail**: the owner can set up the mail server UniHub sends from; an administrator can then mail a new person's setup link with a note and allow people to reset a forgotten password by email (off until switched on in Policies; the second factor is still asked at sign-in). See [Server mail](docs/SERVER_MAIL.md).
 - **Server settings › Server mail**: the owner enters the mail server (TLS or STARTTLS only), the sender address, the organisation's name and the address mailed links start with, and saves with their password. "Send a test mail" goes to your own address and says in words why a mail did not go out; a certificate that cannot be verified is shown to compare and trust. Other administrators read the settings and send the test mail.
 - **Add person** and **New setup link** have "Also send the link by email", with an optional note. The link stays to copy, and the dialog says whether the mail went out; without server mail the tick is greyed out with the reason.
 - **"Forgot password?"** on the sign-in page, once Policies › Sign-in › "Resetting a forgotten password by email" is allowed and server mail is set up. The mailed link opens a page to choose a new password; it signs nobody in and signs every device out.
 - **Reference pictures.** Four new pictures: Server mail (Wide) and the page of a reset link (Phone), each in Dark Default and Light Default. The pictures of Server settings gain the row "Server mail", and the Policies pictures the row "Resetting a forgotten password by email".
+
+### Known limits
+
+- Someone whose only mailbox is read inside UniHub cannot read a reset mail while locked out; an administrator resets the password, as before.
+- **Android Auto.** A UniHub call rings and is answered on the car screen in Android's own call view; this has not been checked in a real car yet. There is no UniHub screen in the car to start a call from: Android Auto shows one only for an app installed from Google Play ([Android](docs/ANDROID.md#in-the-car)).
 
 ## 0.38.0
 

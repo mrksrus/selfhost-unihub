@@ -237,7 +237,9 @@ bins, the directory's fields, shared, group and organisation calendars with
 their shares, views, personal reminders, offers, archive marks and bins,
 chats with their messages, archive copies and key backups (as ciphertext),
 the policies for everyone and for each group, the
-activity log and the push identity, so phones keep receiving notifications.
+activity log, the push identity, so phones keep receiving notifications, and
+the [server mail](SERVER_MAIL.md#stored-data-and-backups) settings, whose
+password reads with the same `ENCRYPTION_KEY`.
 Ids are kept, so nothing that names a group or a person needs remapping.
 
 The old installation's sessions and credentials of the moment:
@@ -251,9 +253,10 @@ The old installation's sessions and credentials of the moment:
   group. Messages from the archive come back with the passphrase; **messages
   newer than the backup are lost**, also on the devices that held them
   ([Chat](CHAT.md#backups)).
-- **Setup links** (`invites`) are deleted. A link is a credential and is
-  never resurrected: the administrator makes a new one for anyone who had
-  not set up their account yet.
+- **Setup and reset links** (`invites`) are deleted. A link is a credential
+  and is never resurrected: the administrator makes a new setup link for
+  anyone who had not set up their account yet, and a reset is asked for
+  again.
 - **Sign-in attempt budgets** (`login_attempts`) are deleted; the limits
   count afresh.
 - **Download tickets** and **two-step sign-in challenges** are deleted.
