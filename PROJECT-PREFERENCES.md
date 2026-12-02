@@ -1097,6 +1097,57 @@ answers ends after 45 seconds as missed; in a bigger chat nobody's phone
 rings, and members get a notification. The Join bar shows in every group
 chat while its call goes on.
 
+#### P-56 A provider sign-in runs in the browser
+
+Accepted, 2026-12-01 (maintainer, for 0.38.0). Built in 0.38.0
+([Microsoft 365](docs/MICROSOFT_365.md#signing-in)).
+
+Signing in at a mail or calendar provider (Microsoft 365 first) runs in a
+browser, also from the Android app, which hands the address to the phone's
+browser and waits for the result; the app is not updated for it, and the
+provider's own sign-in rules (device checks, security keys) work there. A
+browser that does not carry the person's UniHub session first shows a page
+that names the UniHub account the mailbox will be connected to, before it
+goes on to the provider.
+
+Evidence: `api/src/services/microsoft-flow.ts`,
+`src/hooks/use-microsoft-sign-in.ts`, `src/lib/platform.ts`
+(`openExternal`); tests `api/tests/microsoft-sign-in-mysql-integration.test.cts`,
+`tools/e2e/tests/mail/microsoft.e2e.ts`; CHANGELOG 0.38.0.
+
+#### P-57 Meetings in synced calendars are shown, not changed
+
+Accepted, 2026-12-01 (maintainer, for 0.38.0). Built in 0.38.0
+([Microsoft 365](docs/MICROSOFT_365.md#meetings)).
+
+An event with attendees in a synced calendar, Microsoft 365 or CalDAV, is
+shown and never changed from UniHub until UniHub handles attendees: editing,
+deleting, moving and restoring it are refused before anything is sent,
+because the provider would tell every attendee. One meeting date makes its
+series read-only. What never leaves UniHub (a ToDo state, subtasks) still
+works. In every event shown read-only, web addresses in the notes and the
+place can be pressed, so a meeting's link opens its app on the phone and on
+a computer.
+
+Evidence: `api/src/services/calendar-sync.ts` (`isMeeting`,
+`assertNotMeeting`), `api/src/services/calendar-graph.ts`,
+`src/components/calendar/EventDialog.tsx`, `src/components/ui/linked-text.tsx`;
+tests `api/tests/calendar-sync-mysql-integration.test.cts`,
+`api/tests/calendar-graph-mysql-integration.test.cts`; CHANGELOG 0.38.0.
+
+#### P-58 Microsoft 365 mail is sent over SMTP
+
+Accepted, 2026-12-01 (maintainer, for 0.38.0). Built in 0.38.0
+([Microsoft 365](docs/MICROSOFT_365.md#mail)).
+
+A Microsoft 365 mailbox sends over SMTP, signed in with the person's token,
+which needs "Authenticated SMTP" for the mailbox at Microsoft; a refused send
+says so. Sending through Microsoft Graph, which needs no such setting but
+limits the size of a message, is the fallback and is not built.
+
+Evidence: `api/src/services/mail-send.ts`, `api/src/services/mail-host-policy.ts`
+(`mailLogin`); test `api/tests/mail-engine-send.test.cts`; CHANGELOG 0.38.0.
+
 ## Open decisions and conflicts
 
 Open proposals do not override accepted decisions.

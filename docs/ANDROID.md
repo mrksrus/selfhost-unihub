@@ -75,7 +75,10 @@ calls placed from the app). The page offers a feature only to apps whose level h
 development build needs no version number of its own.
 
 Links to other sites, `mailto:` and `tel:` open in the matching phone app
-(a `mailto:` link in UniHub's composer when UniHub is that app, below). File
+(a `mailto:` link in UniHub's composer when UniHub is that app, below). The
+sign-in at Microsoft for a Microsoft 365 mailbox opens in the phone's browser
+through the bridge's `openExternal`, which every version of the app has, while the
+page waits for its result ([Microsoft 365](MICROSOFT_365.md#signing-in)). File
 inputs open Android's file picker; from 0.25.0 the app gives the page its own
 copy of each picked file (WebView 133 on Android 16 reads the picker's
 addresses as empty files), kept and deleted like the copies for other apps

@@ -28,10 +28,12 @@ Current capabilities:
 | --- | --- | --- |
 | `local` | Calendar account API, or as each user's default calendar | Fully local to UniHub |
 | `caldav` | Mail account setup or edit page, or **Add account → CalDAV server** on the Calendar page | Two-way sync with the calendar server |
+| `graph` | The calendar section of a Microsoft 365 mail account | Two-way sync with Microsoft Graph, with the mailbox's sign-in at Microsoft ([Microsoft 365](MICROSOFT_365.md)) |
 | `ics` | Subscription address in the mail account settings, or **Add account → Subscription** | Read-only; the feed is downloaded again on every sync |
 
-Everything works with the login the user already has. UniHub needs no OAuth
-app, API key or other registration on the UniHub server.
+CalDAV and subscriptions work with the login the user already has. Microsoft
+365 calendars need the server's app registration at Microsoft, which an
+administrator enters once ([setup](MICROSOFT_365_SETUP.md)).
 
 ### Connecting a calendar
 
@@ -114,7 +116,8 @@ calendars. Basic and Digest authentication are supported.
 | Fastmail, Yahoo | Built in; need an app password |
 | mailbox.org, Posteo | Built in |
 | Gmail / Google Workspace | No CalDAV with a password. Paste the calendar's secret iCal address (Google Calendar → Settings → your calendar → Integrate calendar); read-only |
-| Outlook.com, Microsoft 365, Exchange | No CalDAV. Publish the calendar in Outlook on the web (Settings → Calendar → Shared calendars) and paste the ICS link; read-only |
+| Microsoft 365 | No CalDAV. Add the mailbox with **Sign in with Microsoft**; its calendars sync both ways ([Microsoft 365](MICROSOFT_365.md)) |
+| Outlook.com, Exchange on its own server | No CalDAV. Publish the calendar in Outlook on the web (Settings → Calendar → Shared calendars) and paste the ICS link; read-only |
 
 A self-hosted server must serve CalDAV over HTTPS with a certificate valid for
 the name UniHub connects to. A host that only receives mail (the MX record) is
@@ -508,13 +511,12 @@ All endpoints require an authenticated session. Write endpoints require
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/calendar/accounts` | List accounts |
-| POST | `/api/calendar/accounts` | Create a local account and default calendar |
 | POST | `/api/calendar/accounts` | Create a `local` account with a default calendar, connect a `caldav` account (`username`, `password`, optional `url`), or add an `ics` subscription (`url`) |
 | PUT | `/api/calendar/accounts/:id` | Update account email/display name; `is_active` pauses or resumes sync |
 | POST | `/api/calendar/accounts/:id/sync` | Sync now |
 | DELETE | `/api/calendar/accounts/:id` | Delete account, its calendars, and linked events (nothing is deleted on a server) |
 | GET | `/api/mail/accounts/:id/calendar` | Calendar of a mail account: status, server, calendars, event count |
-| PUT | `/api/mail/accounts/:id/calendar` | `enabled` turns it on or off; `caldav_url` sets the address (`''` finds it again, omitted keeps it) |
+| PUT | `/api/mail/accounts/:id/calendar` | `enabled` turns it on or off; `caldav_url` sets the address (`''` finds it again, omitted keeps it). For a Microsoft 365 mail account it connects the `graph` account and replaces another calendar the account had |
 
 The backend refuses to delete the last local calendar account for a user.
 Calendars of server accounts cannot be created, renamed or deleted in UniHub.
@@ -694,6 +696,13 @@ rows from it: one row per occurrence within 365 days back and 730 days ahead.
   (up to 5) become UniHub reminders. A `calendar.changed` live event refreshes
   open pages.
 
+Microsoft 365 calendars (`services/calendar-graph.ts`) go through the same
+engine with a second source: each calendar is listed by event id and change
+key instead of ETag, a fetched event is stored as iCalendar text (a series as
+its dates, `RDATE`, with changed dates as `RECURRENCE-ID` entries), and the
+rest above applies, the schedule and the rule for removing included. What
+differs is in [Microsoft 365](MICROSOFT_365.md#calendars).
+
 ## Writeback
 
 Creating, editing, deleting and moving events in a writable CalDAV calendar
@@ -794,8 +803,19 @@ are then rebuilt from the server's answer, so the server stays the authority.
 - **Not yet synced.** Events imported before 0.17 have no server copy until the
   first sync replaces them. Editing, deleting or moving one is refused with
   `409 CALENDAR_SYNC_PENDING` instead of changing only the local copy.
+- **Meetings.** An event with an `ATTENDEE` (outside its reminders) is not
+  written: edits, deletes, moves and restores answer `403
+  CALENDAR_READ_ONLY` before anything is sent, for the whole series when one
+  date has one ([Microsoft 365](MICROSOFT_365.md#meetings)).
 - **Not written.** Attendees and RSVP stay local. Standalone ToDos without a
   date cannot be saved to a server calendar.
+
+Microsoft 365 calendars are written through Microsoft Graph by the same
+paths (`services/calendar-source.ts` is what the move journal and the bin ask
+of either source). Before a write UniHub compares the event's change key, a
+conflict answers `409 CALDAV_CONFLICT` as above, and the event is read back
+after it. What differs (the time of a whole series, a deleted series, one
+reminder) is in [Microsoft 365](MICROSOFT_365.md#calendars).
 
 ## Network Policy
 
@@ -877,11 +897,14 @@ See [Backup and Restore Guide](BACKUP_RESTORE.md).
 
 ## Limitations
 
-- Google and Microsoft calendars (including Exchange and Microsoft 365) are
-  read-only subscriptions; their two-way APIs need OAuth app registration,
-  which UniHub does not use.
+- Google calendars, Outlook.com and Exchange on its own server are read-only
+  subscriptions. Microsoft 365 calendars sync both ways
+  ([Microsoft 365](MICROSOFT_365.md)).
 - Exchange Web Services (EWS) is not supported.
 - Attendees, invitations and RSVP state are not synced; no invite email is sent.
+- Meetings (events with attendees) in synced calendars are shown and not
+  changed; one meeting date makes its series read-only. Links in a read-only
+  event's notes and place can be pressed.
 - A local color change on a synced event is replaced by the calendar color at
   the next sync.
 - Changing the time of a whole synced series creates new occurrences; their

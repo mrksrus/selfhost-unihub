@@ -8,35 +8,26 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## Unreleased (0.38.0)
 
+Microsoft 365: a mailbox connects by signing in at Microsoft, with no
+password in UniHub, once an administrator has entered the organisation's app
+registration on the Server settings page. Mail syncs and sends as for any
+account; the mailbox's calendars, and those others share with the person,
+sync both ways. Meetings in synced calendars, Microsoft and CalDAV, are now
+read-only. No database upgrade and no new setting. Setting it up:
+[Setting up Microsoft 365 sign-in](docs/MICROSOFT_365_SETUP.md); what works
+and what does not: [Microsoft 365](docs/MICROSOFT_365.md).
+
 ### Added
 
-- The server can sign people in at Microsoft for Microsoft 365 mailboxes,
-  once an administrator has stored the organisation's app registration
-  (client ID, client secret, directory and who may sign in). Administrators
-  are told 30 and 7 days before the client secret expires, and when Microsoft
-  refuses it; mailboxes then wait and resume once a new secret is entered.
-- A Microsoft 365 mailbox reads mail over IMAP and sends over SMTP with
-  Microsoft's sign-in instead of a password. When Microsoft ends that sign-in
-  (for example, an administrator reset the person's password), the mailbox
-  pauses, keeps its mail and the changes waiting to be sent, and the person is
-  asked to sign in again. A mailbox where Microsoft has IMAP or "Authenticated
-  SMTP" switched off says so instead.
-- A Microsoft 365 mailbox's calendars sync both ways through the same
-  sign-in, calendars others shared with the person included (read-only where
-  they may only read). Events are checked for changes every 15 minutes and on
-  Sync now; a repeating event shows its dates, and one date or the title,
-  notes, place and reminder of all dates can be changed (the time of all dates
-  is changed in Outlook). A deleted event goes to UniHub's bin and comes back
-  into Microsoft from there; a whole repeating event is deleted for good there,
-  as one date is, and only where deleting from the bin is allowed. Events move
-  between Microsoft calendars and UniHub lists.
-- **Server settings, Microsoft 365** is where an administrator enters that
+- **Server settings › Microsoft 365**, where an administrator enters the app
   registration: the redirect address to copy into Microsoft, the client ID,
   directory, secret and its expiry date, who may sign in, a test that asks
   Microsoft with the saved values, and how many mailboxes are connected and
   how many days the secret has left. Saving and removing ask for the
   administrator's password and say first how many mailboxes will have to sign
-  in again.
+  in again. Administrators are told 30 and 7 days before the client secret
+  expires, on the day, and when Microsoft refuses it; mailboxes then wait and
+  resume once a new secret is entered.
 - Adding a mail account offers **Microsoft 365 (sign in with Microsoft)**: no
   address, password or server to type. You sign in on Microsoft's page (the
   Android app opens it in the phone's browser) and UniHub shows the mailbox
@@ -44,24 +35,39 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   A refusal says why; while the server has no registration, the dialog says
   who has to set it up. An Outlook account added earlier with a password can
   sign in with Microsoft instead from its settings.
-- A Microsoft 365 mailbox that waits for its sign-in says so in the account
-  list, in its settings and under Attention, with **Sign in again**; the
-  notification opens the account. Its calendars are switched on in the mail
-  account's settings, where replacing a calendar the mailbox had before says
-  what goes with it (task states and subtasks on its events).
+- A Microsoft 365 mailbox reads mail over IMAP and sends over SMTP with
+  Microsoft's sign-in instead of a password. Sending needs "Authenticated
+  SMTP" for the mailbox at Microsoft; a mailbox where Microsoft has IMAP or
+  sending switched off says so.
+- When Microsoft ends a mailbox's sign-in (for example, an administrator
+  reset the person's password), the mailbox pauses, keeps its mail and the
+  changes waiting to be sent, and says so in the account list, in its
+  settings and under Attention, with **Sign in again**; a notification opens
+  the account.
+- A Microsoft 365 mailbox's calendars sync both ways through the same
+  sign-in, calendars others shared with the person included (read-only where
+  they may only read). Events are checked for changes every 15 minutes and on
+  Sync now. A repeating event shows its dates, and one date or the title,
+  notes, place and reminder of all dates can be changed; the time of all
+  dates is changed in Outlook. An event keeps one reminder. A deleted event
+  goes to UniHub's bin and comes back into Microsoft from there; a whole
+  repeating event is deleted for good at Microsoft, as one date is, and only
+  where deleting from the bin is allowed. Single events move between
+  Microsoft calendars and UniHub lists. The calendars are switched on in the
+  mail account's settings, where replacing a calendar the mailbox had before
+  says what goes with it (task states and subtasks on its events).
 - In an event that is shown read-only (a meeting, a read-only or subscribed
   calendar, a calendar shared to read), web addresses in the place and the
   notes are links that open outside UniHub, so a meeting's link reaches its
-  app. A meeting says where it is changed, and an event in a Microsoft 365
-  calendar has one reminder.
+  app. A Microsoft meeting's join link is added to its notes.
 
 ### Changed
 
-- Meetings (events with an organiser or attendees) in synced calendars,
-  Microsoft or CalDAV, are read-only in UniHub: editing, deleting, moving or
-  restoring them is refused before anything is sent, so attendees never get an
-  update or a cancellation from UniHub. A Microsoft meeting's join link is
-  added to its notes. Your task state and subtasks on a meeting still work.
+- Meetings (events with attendees) in synced calendars, Microsoft or CalDAV,
+  are read-only in UniHub: editing, deleting, moving or restoring them is
+  refused before anything is sent, so attendees never get an update or a
+  cancellation from UniHub. One meeting date makes its series read-only.
+  Your task state and subtasks on a meeting still work.
 - The reference pictures of the interface gain the Microsoft 365 registration
   page, the add dialog with "Sign in with Microsoft" and a mailbox that waits
   for its sign-in; the pictures of Server settings (the Microsoft 365 row) and

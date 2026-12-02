@@ -86,6 +86,8 @@ UniHub servers, AI features and new Music features.
 | 0.35.0 | Calls I | Encrypted 1:1 voice calls between UniHub users in the browser, the installed web app and the Android app. On Android they ring like phone calls through Android's call handling, with the app's own call screen: with the app closed, over the lock screen, answered from a headset. A call can be answered while UniHub is locked. An optional relay (TURN) built into the image, removed in 0.36.0. A newly signed-in device joins no chat until the chat passphrase is entered on it or another of the person's devices approves it. Android Auto later ([parking lot](#parking-lot)). |
 | 0.36.0 | Calls II | Group voice calls from a group chat, up to 8 people. The relay for calls is removed: calls between networks go through UniHub's own connection. The move to TypeScript 7. |
 | 0.37.0 | Reserve | Only for the second half of a theme that grew too big. |
+| 0.38.0 | Office 365 | Sign-in at Microsoft, mail and calendars: a Microsoft 365 mailbox connects by signing in at Microsoft once an administrator has entered the app registration; its mail syncs and sends, its calendars and those others share with the person sync both ways. Meetings in synced calendars are shown and not changed. |
+| 0.39.0 | Exchange on-premises (EWS) | Calendars from an organisation's own Exchange server. |
 | 1.0.0-rc.N | Stabilisation | No features. The full release contract on every candidate; a security review; a size test; real phones; a week of real chat and call use; administrator and user guides and the threat model; frozen formats; then 14 days of daily use without a serious bug. |
 | 1.0.0 | Release | Tag, image, Android app, release notes and the upgrade guide. |
 
@@ -132,7 +134,12 @@ These items are not planned. Each one can come after 1.0, or never.
   across people
 - Assigning tasks to people, board views
 - Calendars in the phone's own calendar app
-- CardDAV contact sync with providers
+- Contact sync with Microsoft, Exchange and CardDAV servers
+- Google sign-in for mail and calendars
+- Meetings in synced calendars with their attendees, accepting and declining
+- Changing at the provider who a calendar is shared with
+- Microsoft 365: sending through Microsoft Graph, Microsoft's change
+  notices, shared mailboxes, the national clouds
 - CalDAV task lists, with their manual sort order
 - UnifiedPush as an optional notification route
 - Sharing into UniHub from other Android apps, document scanning
