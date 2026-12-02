@@ -154,11 +154,5 @@ async function checkOnOpening(userId: string, emailId: string) {
   }
 }
 
-/** The hint against a stripped signature: a certificate of this address was collected within 90 days. */
-async function earlierSigned(address: string) {
-  const [rows] = await db.execute<RowDataPacket[]>('SELECT 1 FROM smime_peer_certificates WHERE email = ? AND last_seen_at > UTC_TIMESTAMP() - INTERVAL 90 DAY LIMIT 1', [address.toLowerCase()]);
-  return rows.length > 0;
-}
-
-export { checkOnOpening, earlierSigned, openSmime, smimeDetail };
+export { checkOnOpening, openSmime, smimeDetail };
 export type { SmimeColumns };
