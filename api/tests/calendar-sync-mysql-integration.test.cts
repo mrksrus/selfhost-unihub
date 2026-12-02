@@ -292,7 +292,7 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
       await connection.execute<ResultSetHeader>('UPDATE calendar_accounts SET encrypted_password = NULL, base_url = ? WHERE id = ?',
         [`${oauth.ENDPOINTS.caldav}/caldav/v2/${encodeURIComponent(email)}/user/`, accountId]);
       const sent: unknown[][] = [];
-      const { listCalendars: list, putCalendarObject: put } = caldav;
+      const { listCalendars: list, putCalendarObject: put, discoverCalDavCalendars: discover } = caldav;
       caldav.listCalendars = async args => { sent.push(['list', args.password, args.credentialScope, google.holder(await args.bearer!())]); return list(args); };
       caldav.putCalendarObject = async args => { sent.push(['put', args.password, args.credentialScope, google.holder(await args.bearer!())]); return put(args); };
       const seriesHref = `${CALENDAR_HREF}google-weekly.ics`, meetingHref = `${CALENDAR_HREF}google-meeting.ics`;
@@ -331,8 +331,15 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
         const [[paused]] = await connection.execute<RowDataPacket[]>('SELECT sync_status, sync_error FROM calendar_accounts WHERE id = ?', [accountId]);
         assert.equal(paused.sync_status, 'paused', JSON.stringify(row.provider_config));
         assert.match(paused.sync_error, /Google sign-in/);
+
+        // A converted account keeps its typed address (an alias): its calendars are found under the address Google signed in.
+        let discovered = '';
+        caldav.discoverCalDavCalendars = async args => { discovered = args.discoveryUrl!; throw new Error('stop'); };
+        await assert.rejects(calendarAccounts.connectCalDavAccount({ userId, emailAddress: 'alias@example.test', username: email, bearer: async () => 'at' } as FixtureValue,
+          {} as FixtureValue), /stop/);
+        assert.equal(discovered, `${oauth.ENDPOINTS.caldav}/caldav/v2/${encodeURIComponent(email)}/user`);
       } finally {
-        Object.assign(caldav, { listCalendars: list, putCalendarObject: put });
+        Object.assign(caldav, { listCalendars: list, putCalendarObject: put, discoverCalDavCalendars: discover });
         google.restore();
         remote.objects.delete(seriesHref);
         remote.objects.delete(meetingHref);
