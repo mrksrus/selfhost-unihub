@@ -132,6 +132,26 @@ export const MICROSOFT_CALENDAR = {
   calendars: [{ id: 'cal-contoso', name: 'Calendar', color: '#0ea5e9', read_only: false, is_visible: true }, { id: 'cal-contoso-team', name: 'Support team', color: '#f59e0b', read_only: true, is_visible: true }],
 };
 
+// Google: the OAuth client as Server settings and its own page show it, and a
+// connected Google mailbox with its calendars at Google.
+export const GOOGLE_REGISTRATION = {
+  registration: { client_id: '481516234200-unihubexample0123456789abcdef.apps.googleusercontent.com', redirect_origin: 'https://unihub.example.com',
+    has_secret: true, changed_at: at('05-20T10:00:00.000Z'), refused_since: null },
+  redirect_uri: 'https://unihub.example.com/api/oauth/google/callback', origins: ['https://unihub.example.com'], accounts: 2,
+};
+export const GOOGLE_MAILBOX = {
+  ...MICROSOFT_MAILBOX, id: 'acct-google', email_address: 'ada.lovelace@example.org', display_name: 'Ada (Google)', provider: 'google', username: 'ada.lovelace@example.org',
+  imap_host: 'imap.gmail.com', smtp_host: 'smtp.gmail.com', is_active: true, has_saved_password: true,
+};
+export const MAIL_ACCOUNTS_WITH_GOOGLE = { accounts: [...MAIL_ACCOUNTS.map(account => ({ ...account, unread_count: 0 })), GOOGLE_MAILBOX] };
+export const GOOGLE_CALENDAR = {
+  enabled: true, event_count: 87, provider: null, link_pending: false,
+  account: { ...CALENDAR_ACCOUNT, id: 'cal-acct-google', provider: 'caldav', account_email: GOOGLE_MAILBOX.email_address, display_name: 'Ada (Google)', mail_account_id: GOOGLE_MAILBOX.id,
+    provider_config: { server: { url: 'https://apidata.googleusercontent.com/caldav/v2/ada.lovelace%40example.org/user', source: 'google', label: 'Google' } },
+    sync_status: 'ok', sync_error: null, last_synced_at: at('06-15T09:20:00.000Z') },
+  calendars: [{ id: 'cal-google', name: 'Ada Lovelace', color: '#0ea5e9', read_only: false, is_visible: true }, { id: 'cal-google-family', name: 'Family', color: '#f59e0b', read_only: false, is_visible: true }],
+};
+
 // The choice fields of GET /calendar/calendars (api/src/contracts/tasks.ts,
 // 0.27): where new items go and what each calendar can take.
 const calendar = (id: string, name: string, color: string, primary = false, choice: Partial<{ default_for_tasks: boolean; default_for_events: boolean; write_block: string | null; takes_undated_tasks: boolean; auto_todo_enabled: boolean }> = {}) => ({
@@ -740,8 +760,9 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/auth\/2fa\/status$/, () => ok({ enabled: false, recoveryCodesRemaining: 0, secretReadable: true })],
     ['GET', /^\/mail\/accounts$/, () => ok({ accounts: MAIL_ACCOUNTS.map(account => ({ ...account,
       unread_count: emails.filter(row => row.mail_account_id === account.id && !row.is_read).length })) })],
-    ['GET', /^\/mail\/oauth\/microsoft$/, () => ok({ available: true })],
+    ['GET', /^\/mail\/oauth\/(microsoft|google)$/, () => ok({ available: true })],
     ['GET', /^\/mail\/accounts\/acct-contoso\/calendar$/, () => ok({ calendar: MICROSOFT_CALENDAR })],
+    ['GET', /^\/mail\/accounts\/acct-google\/calendar$/, () => ok({ calendar: GOOGLE_CALENDAR })],
     ['GET', /^\/mail\/folders$/, () => ok({ folders: FOLDERS.map(folder => ({ connected_account_ids: [], legacy_count: 0, mail_account_id: null, special_use: null, ...folder,
       total_count: emails.filter(row => row.folder === folder.slug).length,
       unread_count: emails.filter(row => row.folder === folder.slug && !row.is_read).length })) })],
@@ -799,6 +820,7 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/admin\/settings\/signup-mode$/, () => ok({ signup_mode: 'approval', calls_relay_leftover: true })],
     ['GET', /^\/chat\/calls\/check$/, () => ({ status: 426, body: { error: 'This address takes a WebSocket. The reverse proxy in front of UniHub may not pass WebSockets.', code: 'CHAT_CALL_MEDIA_UPGRADE' } })],
     ['GET', /^\/admin\/microsoft$/, () => ok(MICROSOFT_REGISTRATION)],
+    ['GET', /^\/admin\/google$/, () => ok(GOOGLE_REGISTRATION)],
     ['GET', /^\/admin\/storage$/, () => ok({ storage: SERVER_STORAGE })],
     ['GET', /^\/admin\/audit$/, () => ok({ entries: [], cursor: null })],
     // 0.30 organisation: people, a person's devices and data, groups and their rules, the setup link's public check.

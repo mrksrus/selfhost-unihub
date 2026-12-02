@@ -4,6 +4,7 @@ import type { MailAccount } from '@/lib/mail-api';
 import { Button } from '@/components/ui/button';
 import { PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShell';
 import { usePolicy } from '@/hooks/use-policies';
+import { signInProvider } from '@/lib/sign-in-api';
 
 import { ALL_ACCOUNTS, LEGACY_ACCOUNT, getServerDeleteStatus } from '@/components/mail/mail-page-model';
 
@@ -36,7 +37,7 @@ function AccountState({ account }: { account: MailAccount }) {
   return <>
     <span className="block truncate">{account.email_address}</span>
     {account.disconnected_at ? <span className="block text-warning">Disconnected · local mail retained</span>
-      : !account.is_active && <span className="block text-warning">{account.provider === 'microsoft' ? 'Sign in again · edit the account' : 'Paused · edit the account to reconnect'}</span>}
+      : !account.is_active && <span className="block text-warning">{signInProvider(account.provider) ? 'Sign in again · edit the account' : 'Paused · edit the account to reconnect'}</span>}
     {serverDelete && <span className="block truncate text-destructive">{serverDelete}</span>}
   </>;
 }

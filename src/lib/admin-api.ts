@@ -223,6 +223,8 @@ const ACTIONS: Record<string, string> = {
   'admin.instance_backup_started': 'Started an instance backup',
   'admin.microsoft_registration_changed': 'Changed the Microsoft 365 registration',
   'admin.microsoft_registration_removed': 'Removed the Microsoft 365 registration',
+  'admin.google_registration_changed': 'Changed the Google registration',
+  'admin.google_registration_removed': 'Removed the Google registration',
   // 0.29: devices.
   'device.removed': 'Signed out another device',
   // 0.30: people, groups, the owner.

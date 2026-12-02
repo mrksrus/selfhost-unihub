@@ -442,7 +442,7 @@ describe('calendar of a mail account', () => {
     vi.mocked(api.post).mockResolvedValue({ data: { syncInProgress: true } });
     const dialog = mountEditor();
     fireEvent.keyDown(within(dialog).getByLabelText('Email Provider'), { key: 'Enter' });
-    fireEvent.keyDown(await screen.findByRole('option', { name: 'Gmail' }), { key: 'Enter' });
+    fireEvent.keyDown(await screen.findByRole('option', { name: 'Gmail (app password)' }), { key: 'Enter' });
     expect(await within(dialog).findByText(/secret iCal address/)).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText('Email Address'), { target: { value: 'new@example.test' } });
     fireEvent.change(within(dialog).getByLabelText('Username'), { target: { value: 'new@example.test' } });

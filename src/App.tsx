@@ -33,7 +33,8 @@ const pageCode = {
   "/admin/settings": () => import("./pages/AdminSettings"),
   "/admin/policies": () => import("./pages/AdminPolicies"),
   "/admin/instance-backup": () => import("./pages/AdminInstanceBackup"),
-  "/admin/microsoft": () => import("./pages/AdminMicrosoft"),
+  "/admin/microsoft": () => import("./pages/AdminProviderRegistration"),
+  "/admin/google": () => import("./pages/AdminProviderRegistration"),
   "/admin/groups": () => import("./pages/AdminGroups"),
   "/admin/address-books": () => import("./pages/AdminAddressBooks"),
   "/admin/calendars": () => import("./pages/AdminCalendars"),
@@ -57,7 +58,7 @@ const More = lazy(pageCode["/more"]);
 const AdminSettings = lazy(pageCode["/admin/settings"]);
 const AdminPolicies = lazy(pageCode["/admin/policies"]);
 const AdminInstanceBackup = lazy(pageCode["/admin/instance-backup"]);
-const AdminMicrosoft = lazy(pageCode["/admin/microsoft"]);
+const AdminProviderRegistration = lazy(pageCode["/admin/microsoft"]);
 const AdminGroups = lazy(pageCode["/admin/groups"]);
 const AdminAddressBooks = lazy(pageCode["/admin/address-books"]);
 const AdminCalendars = lazy(pageCode["/admin/calendars"]);
@@ -109,7 +110,8 @@ const AuthenticatedApp = () => {
               <Route path="/admin/settings" element={<AdminSettings />} />
               <Route path="/admin/policies" element={<AdminPolicies />} />
               <Route path="/admin/instance-backup" element={<AdminInstanceBackup />} />
-              <Route path="/admin/microsoft" element={<AdminMicrosoft />} />
+              <Route path="/admin/microsoft" element={<AdminProviderRegistration provider="microsoft" />} />
+              <Route path="/admin/google" element={<AdminProviderRegistration provider="google" />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

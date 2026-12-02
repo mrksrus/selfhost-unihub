@@ -14,8 +14,8 @@ import { MailCalendarAddOption, MailCalendarSettings } from '@/components/mail/M
 import { mailProviders, type MailHostAssessment, type MailHostCertificate, type MailHostTrustResult } from '@/components/mail/mail-page-model';
 import { reconnects, type MailAccountEditor } from '@/hooks/use-mail-account-editor';
 import type { MailAccount } from '@/lib/mail-api';
-import { microsoftAvailableQueryOptions } from '@/lib/microsoft-api';
-import { MICROSOFT_IMAP_HOST, MicrosoftSignInNote } from '@/components/mail/MicrosoftSignIn';
+import { SIGN_IN_PROVIDERS, convertibleTo, signInAvailableQueryOptions, signInProvider } from '@/lib/sign-in-api';
+import { ProviderSignInNote } from '@/components/mail/ProviderSignIn';
 
 const formatCertificateName = (value?: Record<string, string> | null) => {
   if (!value) return 'Unknown';
@@ -104,13 +104,14 @@ function passwordHint(account: MailAccount) {
 }
 
 export function MailAccountDialog({ editor, trigger, touch = false }: { editor: MailAccountEditor; trigger?: ReactNode; touch?: boolean }) {
-  // A Microsoft mailbox signs in at Microsoft: no address, password or server fields, new or saved.
+  // A mailbox that signs in at its provider (Microsoft, Google): no address, password or server fields, new or saved.
   const account = editor.editingAccount;
-  const microsoft = account ? account.provider === 'microsoft' : editor.accountForm.provider === 'microsoft';
-  // An Outlook account from before the sign-in existed becomes one by signing in.
-  const convertible = !!account && !microsoft && account.imap_host?.trim().toLowerCase() === MICROSOFT_IMAP_HOST;
-  const available = useQuery({ ...microsoftAvailableQueryOptions, enabled: editor.isOpen && (microsoft || convertible) }).data;
-  const signIn = editor.microsoft.state;
+  const signedInAt = signInProvider(account ? account.provider : editor.accountForm.provider);
+  const signedIn = !!signedInAt;
+  // An Outlook or Gmail account with a password becomes one by signing in.
+  const convertTo = account ? convertibleTo(account) : null;
+  const available = useQuery({ ...signInAvailableQueryOptions(signedInAt ?? convertTo ?? 'microsoft'), enabled: editor.isOpen && !!(signedInAt ?? convertTo) }).data;
+  const signIn = editor.signIn.state;
   // The dialog has no trigger of its own, so it returns focus to what opened it itself.
   const opener = useRef<Element | null>(null);
   return (
@@ -150,13 +151,13 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
               <Select
                 value={editor.accountForm.provider}
                 onValueChange={editor.changeProvider}
-                disabled={!!account && microsoft}
+                disabled={!!account && signedIn}
               >
                 <SelectTrigger id="provider">
                   <SelectValue placeholder="Select provider" />
                 </SelectTrigger>
                 <SelectContent>
-                  {mailProviders.filter(provider => !account || microsoft || provider.value !== 'microsoft').map((provider) => (
+                  {mailProviders.filter(provider => !account || signedIn || !signInProvider(provider.value)).map((provider) => (
                     <SelectItem key={provider.value} value={provider.value}>
                       {provider.label}
                     </SelectItem>
@@ -164,8 +165,8 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
                 </SelectContent>
               </Select>
             </div>
-            {microsoft && <MicrosoftSignInNote editor={editor} account={account} available={available} />}
-            {!microsoft && <div className="space-y-2">
+            {signedInAt && <ProviderSignInNote provider={signedInAt} editor={editor} account={account} available={available} />}
+            {!signedIn && <div className="space-y-2">
               <Label htmlFor="email_address">Email Address</Label>
               <Input
                 id="email_address"
@@ -182,10 +183,10 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
                 id="display_name"
                 value={editor.accountForm.display_name}
                 onChange={(e) => editor.setAccountForm({ ...editor.accountForm, display_name: e.target.value })}
-                placeholder={microsoft && !account ? 'As at Microsoft, if left empty' : 'John Doe'}
+                placeholder={signedInAt === 'microsoft' && !account ? 'As at Microsoft, if left empty' : 'John Doe'}
               />
             </div>
-            {!microsoft && <><div className="space-y-2">
+            {!signedIn && <><div className="space-y-2">
               <Label htmlFor="username">Username</Label>
               <Input
                 id="username"
@@ -210,12 +211,12 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
                 placeholder="Password or App Password"
                 required={!editor.editingAccount}
               />
-              {convertible && available && <MicrosoftSignInNote editor={editor} account={account} available convert />}
+              {convertTo && available && <ProviderSignInNote provider={convertTo} editor={editor} account={account} available convert />}
             </div></>}
             {editor.editingAccount
-              ? <MailCalendarSettings account={editor.editingAccount} />
+              ? <MailCalendarSettings account={editor.editingAccount} signInAgain={editor.signIn.busy ? undefined : () => editor.signInAgain(editor.editingAccount!, true)} />
               : <MailCalendarAddOption form={editor.accountForm} onChange={editor.setAccountForm} />}
-            {!microsoft && <><p className="text-xs text-muted-foreground">
+            {!signedIn && <><p className="text-xs text-muted-foreground">
               Server details are filled from the provider; you can change any value.
             </p>
             <div className="space-y-2">
@@ -280,10 +281,10 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
               <Button type="button" variant="outline" onClick={() => editor.close()}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={editor.isSaving || editor.microsoft.busy || (microsoft && !account && !available) || Boolean(editor.editingAccount && editor.modeReview.blocked)}
+              <Button type="submit" disabled={editor.isSaving || editor.signIn.busy || (signedIn && !account && !available) || Boolean(editor.editingAccount && editor.modeReview.blocked)}
                 aria-describedby={editor.editingAccount && editor.modeReview.blocked && !editor.modeReview.loading ? 'mail-account-save-hint' : undefined}>
                 {(editor.isSaving || (!account && signIn.phase === 'starting')) && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                {editor.editingAccount ? 'Save Changes' : microsoft ? 'Sign in with Microsoft' : 'Add Account'}
+                {editor.editingAccount ? 'Save Changes' : signedInAt ? `Sign in with ${SIGN_IN_PROVIDERS[signedInAt].name}` : 'Add Account'}
               </Button>
             </div>
           </form>

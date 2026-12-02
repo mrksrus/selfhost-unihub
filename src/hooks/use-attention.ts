@@ -6,8 +6,10 @@ import { useAppLock } from '@/hooks/use-app-lock';
 import { fetchMailAccounts } from '@/hooks/use-mail-queries';
 import { fetchMailWritebacks, groupWritebacks } from '@/hooks/use-mail-writebacks';
 import { fetchMailSyncStatus, MAIL_SYNC_JOBS_KEY } from '@/hooks/use-mail-sync-jobs';
-import { mailQueryKeys, needsMicrosoftSignIn, needsSyncPolicyDecision } from '@/lib/mail-api';
+import { mailQueryKeys, needsSignIn, needsSyncPolicyDecision } from '@/lib/mail-api';
 import { microsoftRegistrationQueryOptions, registrationWarning } from '@/lib/microsoft-api';
+import { googleRegistrationQueryOptions, googleRegistrationWarning } from '@/lib/google-api';
+import { SIGN_IN_PROVIDERS, signInProvider } from '@/lib/sign-in-api';
 import { calendarApi, calendarQueryKeys } from '@/lib/calendar-api';
 import { isOfflineMode } from '@/lib/offline';
 import { useAndroidAppUpdate } from '@/lib/install-prompt';
@@ -57,14 +59,16 @@ export function useAttentionItems(): AttentionItem[] {
 
   // Read from what Server settings loaded, never asked for here: the tray adds no request of its own.
   const registration = registrationWarning(useQuery({ ...microsoftRegistrationQueryOptions, enabled: false }).data?.registration);
+  const googleRegistration = googleRegistrationWarning(useQuery({ ...googleRegistrationQueryOptions, enabled: false }).data?.registration);
 
   const items: AttentionItem[] = [];
   if (registration) items.push({ id: 'microsoft-registration', title: 'Microsoft 365 sign-in', detail: registration, href: '/admin/microsoft', actionLabel: 'Open' });
+  if (googleRegistration) items.push({ id: 'google-registration', title: 'Google sign-in', detail: googleRegistration, href: '/admin/google', actionLabel: 'Open' });
   if (mailOn) {
-    for (const account of accounts.filter(needsMicrosoftSignIn)) items.push({
+    for (const account of accounts.filter(needsSignIn)) items.push({
       id: `mail-sign-in:${account.id}`,
       title: `Sign in to ${account.email_address} again`,
-      detail: 'This Microsoft mailbox waits for you to sign in. Your mail is kept.',
+      detail: `This ${SIGN_IN_PROVIDERS[signInProvider(account.provider)!].name} mailbox waits for you to sign in. Your mail is kept.`,
       href: `/mail?account=${encodeURIComponent(account.id)}`,
       actionLabel: 'Sign in',
     });
