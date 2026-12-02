@@ -4,6 +4,7 @@ import * as imapClient from './mail-imap-client';
 import { db } from '../state';
 import { log } from '../log';
 import { decrypt } from '../security/encryption';
+import { signInModule } from './oauth-providers';
 import { inspectMailCertificates, mailTlsOptions } from '../security/mail-certificates';
 import {
   normalizeNetworkHost,
@@ -236,17 +237,23 @@ function accountTlsOptions(protocol: 'imap' | 'smtp', account: TransportAccount,
   });
 }
 
-// A Microsoft account signs in with an access token from its stored refresh
-// token (microsoft-oauth.ts); a gone grant throws with authenticationFailed.
+// A signed-in account (Microsoft, Google) signs in with an access token from its stored
+// refresh token (oauth-providers.ts); a gone grant throws with authenticationFailed.
 async function mailLogin(account: TransportAccount): Promise<{ password: string } | { accessToken: string } | null> {
   if (!account.encrypted_password) return null;
-  if (account.provider !== 'microsoft') {
+  const oauth = signInModule(account.provider);
+  if (!oauth) {
     const password = decrypt(account.encrypted_password);
     return password ? { password } : null;
   }
-  return { accessToken: account.access_token ?? await (require('./microsoft-oauth') as typeof import('./microsoft-oauth'))
-    .accessToken(account as Parameters<typeof import('./microsoft-oauth').accessToken>[0], 'mail') };
+  return { accessToken: account.access_token ?? await oauth.accessToken(account as Parameters<typeof oauth.accessToken>[0], 'mail') };
 }
+
+// The provider's token is its own: a refusal means the mail server is off for the mailbox.
+const IMAP_REFUSED: Record<string, string> = {
+  microsoft: 'Microsoft refused IMAP for this mailbox. IMAP has to be switched on for it at Microsoft (Microsoft 365 admin center, Mail, Manage email apps).',
+  google: 'Google refused IMAP for this mailbox. In an organisation, IMAP has to be allowed for it.',
+};
 
 async function buildImapConnectionConfig(account: TransportAccount, { keepalive = true, record }: { keepalive?: boolean; record?: RecordFingerprint } = {}) {
   const login = await mailLogin(account);
@@ -303,9 +310,8 @@ async function testImapConnection(account: TransportAccount, { record }: { recor
     let friendlyError = errorMsg;
     if ((error as { kind?: string }).kind) {
       friendlyError = errorMsg;
-    } else if (account.provider === 'microsoft' && (error as MailConnectionError).authenticationFailed) {
-      // The token is Microsoft's own; a refusal means IMAP is off for the mailbox.
-      friendlyError = 'Microsoft refused IMAP for this mailbox. IMAP has to be switched on for it at Microsoft (Microsoft 365 admin center, Mail, Manage email apps).';
+    } else if (Object.hasOwn(IMAP_REFUSED, account.provider ?? '') && (error as MailConnectionError).authenticationFailed) {
+      friendlyError = IMAP_REFUSED[account.provider!];
     } else if (tlsTrustError && !toBooleanFlag(account.allow_self_signed)) {
       friendlyError = 'IMAP certificate could not be verified. Review and confirm mail server authenticity before continuing.';
     } else if ((error as MailConnectionError).authenticationFailed || errorMsg.includes('AUTHENTICATIONFAILED') || errorMsg.includes('Invalid credentials')) {

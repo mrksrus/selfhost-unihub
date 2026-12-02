@@ -278,23 +278,23 @@ async function enqueueChatDeviceApproval(userId: string, chatDeviceId: string) {
     sourceId: chatDeviceId, title: 'Approve a new device?', body: 'A device signed in to your account asks to join your chats.',
     url: `/chat?approve=${encodeURIComponent(chatDeviceId)}`, expiresAt: new Date(Date.now() + 600000) }, connection));
 }
-/** "Sign in again" for a Microsoft mailbox, once per failure; kept for seven days while it applies. */
-async function enqueueMailSignIn(userId: string, accountId: string) {
+/** "Sign in again" for a mailbox that signs in at `provider`, once per failure; kept for seven days while it applies. */
+async function enqueueMailSignIn(userId: string, accountId: string, provider: string) {
   const [[account]] = await db.execute<RowDataPacket[]>('SELECT email_address FROM mail_accounts WHERE id = ? AND user_id = ?', [accountId, userId]);
   if (!account) return null;
   // At the account's lowest detail level no address, as its other mail notifications.
   const named = (await scopedValues('mail_account', userId, accountId, db)).notify_detail !== 'none';
   return inTransaction(db, connection => enqueueEvent({ userId, dedupeKey: `mail-sign-in:${accountId}:${Date.now()}`, kind: 'mail-sign-in', sourceId: accountId,
-    title: named ? `Sign in to ${account.email_address} again` : 'A mail account needs attention', body: 'Microsoft ended UniHub\'s access to this mailbox. Your mail is kept.',
+    title: named ? `Sign in to ${account.email_address} again` : 'A mail account needs attention', body: `${provider} ended UniHub's access to this mailbox. Your mail is kept.`,
     url: `/mail?account=${encodeURIComponent(accountId)}`, expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
 }
-/** Tells everyone who manages the server's settings about the Microsoft 365 registration; `key` makes it once. */
-async function enqueueRegistrationNotice(key: string, body: string) {
+/** Tells everyone who manages the server's settings about a provider's registration; `key` makes it once. */
+async function enqueueRegistrationNotice(key: string, body: string, { title, url }: { title: string; url: string }) {
   const roles = Object.entries(ROLE_PERMISSIONS).filter(([, granted]) => granted.includes('server.settings')).map(([role]) => role);
   const [people] = await db.execute<RowDataPacket[]>(`SELECT id FROM users WHERE is_active = TRUE AND role IN (${roles.map(() => '?').join(', ')})`, roles);
   for (const { id } of people) {
     await inTransaction(db, connection => enqueueEvent({ userId: String(id), dedupeKey: `provider-registration:${key}`, kind: 'provider-registration',
-      title: 'Microsoft 365 sign-in', body, url: '/admin/microsoft', expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
+      title, body, url, expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
   }
 }
 /** Announces a snoozed message that came back, in the transaction that returned it. */
@@ -447,17 +447,17 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
       return rows.length > 0;
     },
   },
-  // A Microsoft mailbox waits to be signed in again (microsoft-oauth.ts), until it is or the person disconnects it.
+  // A signed-in mailbox waits to be signed in again (oauth-providers.ts), until it is or the person disconnects it.
   'mail-sign-in': {
     module: 'mail',
     async current(row: EventRow, _payload: NotificationPayload, connection: SqlExecutor) {
-      const [rows] = await connection.execute<RowDataPacket[]>(`SELECT id FROM mail_accounts WHERE id = ? AND user_id = ? AND provider = 'microsoft'
+      const [rows] = await connection.execute<RowDataPacket[]>(`SELECT id FROM mail_accounts WHERE id = ? AND user_id = ? AND provider IN ('microsoft', 'google')
         AND is_active = FALSE AND encrypted_password IS NULL AND disconnected_at IS NULL`, [row.source_id, row.user_id]);
       return rows.length > 0;
     },
     none: { title: 'A mail account needs attention', body: '' },
   },
-  // The Microsoft 365 app registration: its secret refused or about to expire. Administrators only.
+  // A provider's registration: its secret refused or (Microsoft's) about to expire. Administrators only.
   'provider-registration': {
     module: null,
     none: { title: 'Server settings need attention', body: '' },

@@ -1,0 +1,121 @@
+'use strict';
+import type { FixtureValue } from './helpers/test-types.cts';
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const crypto = require('node:crypto') as typeof import('node:crypto');
+const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
+const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
+const { installGoogleFake, registerGoogle } = require('./helpers/google-fake.cts') as import('./helpers/google-fake.cts').GoogleFakeHelpers;
+const { installMicrosoftFake, registerFake } = require('./helpers/microsoft-fake.cts') as import('./helpers/microsoft-fake.cts').MicrosoftFakeHelpers;
+
+// The access token of a Google mailbox on the disposable database with a
+// made-up Google: one token for mail and the linked calendar, renewed without
+// a scope; what each failure does to the account; and one person's Google
+// and Microsoft mailboxes side by side, each untouched by the other's failures.
+test('a Google mailbox\'s token serves mail and calendar; "sign in again" only when Google ended the grant; Microsoft beside it untouched', async t => {
+  const { captureLog } = require('../dist/src/log') as typeof import('../src/log');
+  t.after(captureLog(() => {}));
+  const pool = await withTestDatabase(t);
+  const people = await seedPeople(t, pool);
+  const userId = people.ids.member;
+  const oauth = require('../dist/src/services/google-oauth') as FixtureValue;
+  const microsoft = require('../dist/src/services/microsoft-oauth') as FixtureValue;
+  const { mailLogin } = require('../dist/src/services/mail-host-policy') as typeof import('../src/services/mail-host-policy');
+  const calendarSync = require('../dist/src/services/calendar-sync') as typeof import('../src/services/calendar-sync');
+  const { encrypt } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
+  const google = installGoogleFake(oauth);
+  t.after(google.restore);
+  const ms = installMicrosoftFake(microsoft);
+  t.after(ms.restore);
+  await registerGoogle(oauth);
+  await registerFake(microsoft);
+  for (const id of [userId, people.ids.admin]) {
+    const [[session]] = await pool.query<FixtureValue[]>('SELECT id FROM sessions WHERE user_id = ?', [id]);
+    await pool.execute(`INSERT INTO push_subscriptions (id, user_id, session_id, endpoint, endpoint_hash, p256dh, auth)
+      VALUES (UUID(), ?, ?, ?, SHA2(?, 256), 'p256dh', 'auth')`, [id, session.id, `https://push.example.test/${id}`, id]);
+  }
+
+  const row = async (id: string) => (await pool.query<FixtureValue[]>('SELECT * FROM mail_accounts WHERE id = ?', [id]))[0][0];
+  const mailbox = async (name: string, provider: 'google' | 'microsoft' = 'google') => {
+    const id = crypto.randomUUID(), grant = provider === 'google' ? google.grant(name) : ms.grant(name);
+    await pool.execute(`INSERT INTO mail_accounts (id, user_id, email_address, provider, username, imap_host, smtp_host, encrypted_password)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [id, userId, name, provider, name, provider === 'google' ? 'imap.gmail.com' : 'outlook.office365.com',
+      provider === 'google' ? 'smtp.gmail.com' : 'smtp.office365.com', encrypt(grant)]);
+    return row(id);
+  };
+  const calendarOf = async (mail: FixtureValue) => {
+    const id = crypto.randomUUID(), home = `${oauth.ENDPOINTS.caldav}/caldav/v2/${encodeURIComponent(mail.email_address)}/user/`;
+    await pool.execute(`INSERT INTO calendar_accounts (id, user_id, provider, account_email, display_name, username, base_url, provider_config, is_active, mail_account_id)
+      VALUES (?, ?, 'caldav', ?, 'Google', ?, ?, ?, TRUE, ?)`, [id, userId, mail.email_address, mail.email_address, home,
+      JSON.stringify({ server: { url: home, source: 'google', label: 'Google' }, mailLinked: true }), mail.id]);
+    return { id, user_id: userId, provider: 'caldav', base_url: home } as FixtureValue;
+  };
+  const refreshes = () => google.requests.filter(request => request.form.grant_type === 'refresh_token');
+
+  await t.test('one renewal gives the token IMAP, SMTP and the linked calendar use; no scope is sent, the refresh token stays', async () => {
+    const pat = await mailbox('pat@gmail.com');
+    const calendar = await calendarOf(pat);
+    const login = await calendarSync.resolveLogin(calendar);
+    assert.equal(login.google, true);
+    const forMail = await mailLogin(pat) as { accessToken: string };
+    assert.equal(google.holder(forMail.accessToken), 'pat@gmail.com');
+    const [renewal] = refreshes();
+    assert.equal(refreshes().length, 1);
+    assert.equal(renewal.url, 'https://oauth2.googleapis.com/token');
+    assert.deepEqual(Object.keys(renewal.form).sort(), ['client_id', 'client_secret', 'grant_type', 'refresh_token']);
+    assert.equal((await row(pat.id)).encrypted_password, pat.encrypted_password);
+    const { accessToken } = oauth;
+    assert.equal(await accessToken({ id: pat.id, user_id: userId, encrypted_password: login.encryptedPassword }, 'mail'), forMail.accessToken);
+    assert.equal(refreshes().length, 1, 'the calendar uses the same token');
+  });
+
+  await t.test('a grant Google ended pauses the account once, keeps its mail, stops its calendar and tells the person; Microsoft\'s mailbox goes on', async () => {
+    const rory = await mailbox('rory@gmail.com');
+    const calendar = await calendarOf(rory);
+    const outlook = await mailbox('rory@contoso.example.test', 'microsoft');
+    const outlookToken = await microsoft.accessToken(outlook, 'mail');
+    google.revoke('rory@gmail.com');
+    await assert.rejects(mailLogin(rory), (error: FixtureValue) => error.authenticationFailed === true && error.kind === 'grant');
+    const paused = await row(rory.id);
+    assert.deepEqual([paused.is_active, paused.encrypted_password, paused.disconnected_at], [0, null, null]);
+    await assert.rejects(calendarSync.resolveLogin(calendar), { code: 'MAIL_ACCOUNT_DISCONNECTED' });
+    const [notices] = await pool.query<FixtureValue[]>("SELECT payload FROM notification_events WHERE kind = 'mail-sign-in' AND source_id = ?", [rory.id]);
+    assert.deepEqual(notices.map(notice => [notice.payload.title, notice.payload.body]),
+      [['Sign in to rory@gmail.com again', 'Google ended UniHub\'s access to this mailbox. Your mail is kept.']]);
+    assert.equal(await microsoft.accessToken(await row(outlook.id), 'mail'), outlookToken);
+    assert.equal((await row(outlook.id)).is_active, 1);
+  });
+
+  await t.test('a refused client or an outage touches no account; the refusal marks only Google\'s registration', async () => {
+    const tess = await mailbox('tess@gmail.com');
+    const outlook = await mailbox('tess@contoso.example.test', 'microsoft');
+    for (const error of ['invalid_client', 'deleted_client', 'unauthorized_client']) {
+      google.outage = { status: 401, body: { error, error_description: 'refused for tess@gmail.com' } };
+      await assert.rejects(oauth.accessToken(tess, 'mail'), (failure: FixtureValue) => failure.kind === 'wrong_secret' && !failure.authenticationFailed && !failure.message.includes('tess@'));
+    }
+    assert.ok((await oauth.loadRegistration()).refused_since);
+    const [notices] = await pool.query<FixtureValue[]>("SELECT payload FROM notification_events WHERE kind = 'provider-registration' AND user_id = ?", [people.ids.admin]);
+    assert.deepEqual(notices.map(notice => [notice.payload.title, notice.payload.url]), [['Google sign-in', '/admin/google']], 'once a day');
+    for (const outage of ['unreachable', { status: 503, body: {} }, { status: 429, body: { error: 'rate_limit_exceeded' } }]) {
+      google.outage = outage as FixtureValue;
+      await assert.rejects(oauth.accessToken(tess, 'mail'), (failure: FixtureValue) => failure.kind === 'unreachable');
+    }
+    google.outage = null;
+    assert.deepEqual([(await row(tess.id)).is_active, (await row(tess.id)).encrypted_password], [1, tess.encrypted_password]);
+    assert.equal((await microsoft.loadRegistration()).refused_since, null);
+    assert.match(await microsoft.accessToken(outlook, 'mail'), /^at-/);
+    assert.equal(google.holder(await oauth.accessToken(tess, 'mail')), 'tess@gmail.com');
+    assert.equal((await oauth.loadRegistration()).refused_since, null, 'a success clears the mark');
+  });
+
+  await t.test('an organisation that restricted the app pauses the mailbox; Microsoft not set up leaves Google working', async () => {
+    const uma = await mailbox('uma@example.test');
+    google.outage = { status: 400, body: { error: 'admin_policy_enforced' } };
+    await assert.rejects(oauth.accessToken(uma, 'mail'), { authenticationFailed: true });
+    google.outage = null;
+    assert.equal((await row(uma.id)).is_active, 0);
+    await microsoft.saveRegistration(null);
+    const vic = await mailbox('vic@gmail.com');
+    assert.equal(google.holder(await oauth.accessToken(vic, 'mail')), 'vic@gmail.com');
+  });
+});

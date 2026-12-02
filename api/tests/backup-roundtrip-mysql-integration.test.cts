@@ -1147,6 +1147,26 @@ test('production export and restore jobs round-trip what a backup holds through 
     const [mailBack] = await rowsFor('mail_accounts', fresh);
     assert.equal((await destination('services/calendar-accounts').restoredMailCalendar(fresh, mailBack)).id, restored.id);
   });
+  await t.test('a Google mailbox comes back paused, its calendar at Google\'s CalDAV unlinked until it finds the mailbox', async () => {
+    const owner = await newUser('google-owner'), address = 'google.owner@gmail.com';
+    const mail = uuid(), account = uuid(), home = `https://apidata.googleusercontent.com/caldav/v2/${encodeURIComponent(address)}/user/`;
+    await insert('mail_accounts', { id: mail, user_id: owner, email_address: address, provider: 'google', username: address, imap_host: 'imap.gmail.com',
+      smtp_host: 'smtp.gmail.com', encrypted_password: sourceCrypto.encrypt('synthetic-refresh-token'), is_active: 1 });
+    await insert('calendar_accounts', { id: account, user_id: owner, provider: 'caldav', display_name: address, account_email: address, username: address, base_url: home,
+      provider_config: JSON.stringify({ server: { url: home, source: 'google', label: 'Google' }, credentialScope: 'https://apidata.googleusercontent.com', mailLinked: true }),
+      mail_account_id: mail, is_active: 1 });
+    await insert('calendar_calendars', { id: uuid(), user_id: owner, account_id: account, name: 'Calendar', external_id: '/caldav/v2/google.owner%40gmail.com/events/', is_visible: 1 });
+    const started = await exportJobs.startDataExportJob(owner, { sections: 'full' });
+    const ready = await waitFor(() => exportJobs.getDataExportJob(owner, started.id), (job: FixtureValue) => job?.status === 'ready', 'Google export');
+    const [[key]] = await pool.execute<RowDataPacket[]>('SELECT recovery_password_ciphertext FROM backup_archive_keys WHERE backup_uuid = ? AND user_id = ?', [ready.backup_uuid, owner]);
+    const fresh = await newUser('google-fresh');
+    await uploadAndRestore(destination, fresh, { bytes: await fs.readFile(ready.file_path), password: source('services/backup-container').revealProtectedRecoveryPassword(key.recovery_password_ciphertext, ready.backup_uuid) });
+    const [restored] = await rowsFor('calendar_accounts', fresh);
+    assert.deepEqual([restored.provider, restored.base_url, restored.mail_account_id, restored.encrypted_password], ['caldav', home, null, null]);
+    const [mailBack] = await rowsFor('mail_accounts', fresh);
+    assert.deepEqual([mailBack.provider, mailBack.is_active], ['google', 0]);
+    assert.equal((await destination('services/calendar-accounts').restoredMailCalendar(fresh, mailBack)).id, restored.id);
+  });
   assert.deepEqual(await snapshot(sourceUser), original, 'Source data remains unchanged through every destination restore');
   assert.deepEqual(await snapshot(unrelatedUser), unrelated, 'An unrelated user remains unchanged through every export and restore');
 });

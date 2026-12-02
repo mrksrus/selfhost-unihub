@@ -18,6 +18,7 @@ import { isSectionRestoreActive } from './restore-locks';
 import { publishCalendarChanged } from './realtime';
 import * as caldav from './caldav';
 import * as graph from './calendar-graph';
+import * as google from './google-oauth';
 import { isValidTimeZone } from './calendar-ical';
 import {
   CALENDAR_PROVIDER_DEFAULT_CAPABILITIES,
@@ -54,6 +55,8 @@ interface ConnectInput {
   displayName?: string | null;
   username?: string | null;
   password?: string | null;
+  /** A Google mailbox's access token in place of the password: the calendars are at Google's CalDAV. */
+  bearer?: () => Promise<string>;
   imapHost?: string | null;
   caldavUrl?: string | null;
   mailAccountId?: string | null;
@@ -295,7 +298,20 @@ interface ConnectedCalendar {
   hint?: string | null;
 }
 
-async function connectCalDavAccount({ userId, emailAddress, displayName, username, password, imapHost, caldavUrl, mailAccountId = null, timeZone }: ConnectInput, admission: Admission): Promise<ConnectedCalendar> {
+// A Google mailbox's calendars at Google's CalDAV, found from its address. Without the calendar
+// permission, or with Google's CalDAV API not enabled for the registration, Google answers 403.
+async function findGoogleServer(emailAddress: string, bearer: () => Promise<string>) {
+  const url = `${google.ENDPOINTS.caldav}/caldav/v2/${encodeURIComponent(emailAddress)}/user`;
+  const discovery = await caldav.discoverCalDavCalendars({ discoveryUrl: url, bearer, credentialScope: google.ENDPOINTS.caldav }).catch((error: ApiError & { kind?: string }) => {
+    if (error.status === 401 || error.status === 403) {
+      throw fail('Google did not let UniHub reach your calendars. Sign in with Google again and leave the calendar permission ticked. If that does not help, the administrator has to enable the CalDAV API for the registration at Google.', 409, 'GOOGLE_CALENDAR_REFUSED');
+    }
+    throw error.kind ? fail(error.message, 409, 'GOOGLE_CALENDAR_REFUSED') : error;
+  });
+  return { server: { url, source: 'google', label: 'Google' }, credentialScope: google.ENDPOINTS.caldav, discovery, hint: null };
+}
+
+async function connectCalDavAccount({ userId, emailAddress, displayName, username, password, bearer, imapHost, caldavUrl, mailAccountId = null, timeZone }: ConnectInput, admission: Admission): Promise<ConnectedCalendar> {
   await assertCalendarAvailable(userId);
   const provider = caldav.matchCalendarProvider({ emailAddress, imapHost });
   if (caldavUrl && looksLikeIcsFeed(caldavUrl, provider)) {
@@ -303,7 +319,7 @@ async function connectCalDavAccount({ userId, emailAddress, displayName, usernam
   }
   let found;
   try {
-    found = await caldav.findCalDavServer({ emailAddress, imapHost, username, password, explicitUrl: caldavUrl || null });
+    found = bearer ? await findGoogleServer(emailAddress!, bearer) : await caldav.findCalDavServer({ emailAddress, imapHost, username, password, explicitUrl: caldavUrl || null });
   } catch (error) {
     // A pasted public calendar address that is not a CalDAV server.
     if (caldavUrl && ['CALDAV_NOT_FOUND', 'CALDAV_NO_CALENDAR_HOME'].includes((error as ApiError).code!)) {
@@ -343,7 +359,7 @@ async function connectCalDavAccount({ userId, emailAddress, displayName, usernam
   const account = await committedAccount(userId, await commitAccount(userId, expected, admission,
     cx => writeCalDavAccount(cx, { userId, emailAddress, displayName, username: login, password, mailAccountId, timeZone, found, existing })));
   const calendars = (await calendarSync.reconcileCalendarList(account, found.discovery.calendars,
-    { username: login, password, credentialScope: found.credentialScope })).map(item => item.calendar);
+    { username: login, password, bearer, credentialScope: found.credentialScope })).map(item => item.calendar);
   startFirstSync(account);
   return { account: serializeCalendarAccount(account), calendars, server: found.server, hint: found.hint || null };
 }
@@ -585,11 +601,13 @@ async function setMailCalendarNow(userId: string, mailAccountId: string, { enabl
   // Mail module; turning the calendar off deletes calendar data.
   await assertCalendarAvailable(userId);
   const { assertAllowed } = require('./settings') as typeof import('./settings');
-  // A Microsoft mailbox's calendar is Microsoft's (its address is not chosen); another calendar it had is replaced.
-  const microsoft = mail.provider === 'microsoft';
+  // A Microsoft mailbox's calendar is Microsoft's, a Google mailbox's at Google's CalDAV (their
+  // address is not chosen); another calendar it had is replaced.
+  const microsoft = mail.provider === 'microsoft', signedIn = mail.provider === 'google';
   const change = (account: AccountRow | null) => {
     const url = account?.provider === 'ics' ? null : currentManualUrl(account);
     const addressChanged = microsoft ? !!account && account.provider !== 'graph'
+      : signedIn ? !!account && !(account.provider === 'caldav' && google.atGoogleCalDav(account.base_url))
       : account?.provider === 'graph' || (requestedUrl !== undefined && (account?.provider === 'ics' ? !!requestedUrl : requestedUrl !== url));
     // Off removes the account; a new link adds one; a new address replaces the old one.
     const policies = !enabled ? (account ? ['accounts.remove' as const] : [])
@@ -626,10 +644,12 @@ async function setMailCalendarNow(userId: string, mailAccountId: string, { enabl
       mail: { id: mail.id, linked: seen?.mail_account_id === mail.id ? [seen.id] : [], snapshot: accountSnapshot('mail', mail) }, replaces: seen ? accountSnapshot('calendar', seen) : null });
     return describeLink(userId, mail, account);
   }
-  const password = mail.encrypted_password ? decrypt(mail.encrypted_password) : null;
-  const manualUrl = requestedUrl !== undefined ? requestedUrl : seenUrl;
+  const password = mail.encrypted_password && !signedIn ? decrypt(mail.encrypted_password) : null;
+  const token = { id: mail.id, user_id: userId, encrypted_password: mail.encrypted_password ?? null };
+  const bearer = mail.encrypted_password && signedIn ? () => google.accessToken(token, 'mail') : undefined;
+  const manualUrl = signedIn ? null : requestedUrl !== undefined ? requestedUrl : seenUrl;
   const subscription = manualUrl && looksLikeIcsFeed(manualUrl, caldav.matchCalendarProvider({ emailAddress: mail.email_address, imapHost: mail.imap_host }));
-  if (!subscription && (!Number(mail.connected) || !password)) throw fail(MAIL_DISCONNECTED_MESSAGE, 409, 'MAIL_ACCOUNT_DISCONNECTED');
+  if (!subscription && (!Number(mail.connected) || !(password || bearer))) throw fail(MAIL_DISCONNECTED_MESSAGE, 409, 'MAIL_ACCOUNT_DISCONNECTED');
   // Find the new address first; the old calendars are only replaced once it
   // works. A restored CalDAV account of the address is taken over there. The
   // new or taken-over account and the old one's removal commit together,
@@ -641,6 +661,7 @@ async function setMailCalendarNow(userId: string, mailAccountId: string, { enabl
     displayName: mail.display_name || mail.email_address,
     username: mail.username || mail.email_address,
     password,
+    bearer,
     imapHost: mail.imap_host,
     caldavUrl: manualUrl || null,
     mailAccountId: mail.id,

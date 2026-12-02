@@ -21,7 +21,7 @@ import { log } from '../log';
 
 interface Pending {
   flow: string; userId: string; sessionId: string; verifier: string; state: string | null; key: string | null; cookieHash: string | null;
-  body: SignInRequest; accountId: string | null; viaSession: boolean; expires: number; result: SignInStatus | null;
+  body: SignInRequest; accountId: string | null; hint: string | null; viaSession: boolean; expires: number; result: SignInStatus | null;
 }
 
 const TEN_MINUTES = 10 * 60 * 1000;
@@ -44,7 +44,11 @@ function page(title: string, text: string, form = '', head = ''): RouteResponse 
 const FAILURES: Partial<Record<OAuthFailure['kind'], SignInFailure>> = { consent: 'admin_consent_required', cancelled: 'cancelled' };
 
 function signInFlow<R extends BaseRegistration, S extends string>(oauth: ProviderEngine<R, S>) {
-  const { id, label, product, logTag, cookiePrefix, notSetUpCode, mail } = oauth.provider;
+  const { id, label, product, logTag, cookiePrefix, notSetUpCode, mail, hosts } = oauth.provider;
+  const host = (value: unknown) => String(value || '').trim().toLowerCase();
+  const provides = (account: RowDataPacket) => hosts ? hosts.imap.includes(host(account.imap_host)) && hosts.smtp.includes(host(account.smtp_host))
+    : account.provider === id || host(account.imap_host) === mail.imapHost;
+  const sameAddress = oauth.provider.sameAddress ?? ((stored: string, signedIn: string) => stored.toLowerCase() === signedIn.toLowerCase());
   const COOKIE_PATH = `/api/oauth/${id}`;
   const pending = new Map<string, Pending>();
   const cookieName = (flow: string) => `${cookiePrefix}-${flow}`;
@@ -64,21 +68,20 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     if ([...pending.values()].filter(entry => entry.userId === userId && !entry.result).length >= 5) {
       return { error: 'Too many sign-ins are waiting. Try again in a few minutes.', status: 429 };
     }
-    let accountId: string | null = null;
+    let accountId: string | null = null, hint: string | null = null;
     if (body.account_id !== undefined) {
-      const [[account]] = await db.execute<RowDataPacket[]>('SELECT id, provider, imap_host FROM mail_accounts WHERE id = ? AND user_id = ?', [String(body.account_id), userId]);
+      const [[account]] = await db.execute<RowDataPacket[]>('SELECT id, provider, imap_host, smtp_host, email_address FROM mail_accounts WHERE id = ? AND user_id = ?', [String(body.account_id), userId]);
       if (!account) return { error: 'Account not found', status: 404 };
-      if (account.provider !== id && String(account.imap_host || '').trim().toLowerCase() !== mail.imapHost) {
-        return { error: `This account is not a ${label} mailbox.`, status: 400 };
-      }
+      if (!provides(account)) return { error: `This account is not a ${label} mailbox.`, status: 400 };
       accountId = String(account.id);
+      hint = String(account.email_address);
     } else {
       await assertAllowed(userId, 'accounts.add');
     }
     const sessionId = await liveSessionId(userId, getAuthTokenFromRequest(req));
     if (!sessionId) return { error: 'Sign in to UniHub again first.', status: 403 };
     const flow = random(16), key = random();
-    pending.set(flow, { flow, userId, sessionId, verifier: random(), state: random(), key, cookieHash: null, accountId, viaSession: false,
+    pending.set(flow, { flow, userId, sessionId, verifier: random(), state: random(), key, cookieHash: null, accountId, hint, viaSession: false,
       body: Object.fromEntries(BODY_FIELDS.filter(field => body[field] !== undefined).map(field => [field, body[field]])) as SignInRequest,
       expires: Date.now() + TEN_MINUTES, result: null });
     return { flow, url: `${registration.redirect_origin}${COOKIE_PATH}/go?${new URLSearchParams({ flow, key })}` };
@@ -111,7 +114,7 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     const cookie = random();
     Object.assign(entry, { key: null, viaSession: !!userId, cookieHash: digest(cookie) });
     appendSetCookie(res, `${cookieName(entry.flow)}=${cookie}; HttpOnly; ${COOKIE_SECURE ? 'Secure; ' : ''}SameSite=Lax; Path=${COOKIE_PATH}; Max-Age=600`);
-    const to = oauth.authorizeUrl(registration, entry.state!, entry.verifier);
+    const to = oauth.authorizeUrl(registration, entry.state!, entry.verifier, entry.hint);
     if (!confirmed) return { __redirect: to };
     // The page's form-action policy also holds the redirect after a form POST; a navigation from a page is not held.
     return page(`Going on to ${label}`, `If ${label} does not open, use the link below.`, `<p><a href="${escape(to)}">Continue to ${label}</a></p>`,
@@ -150,14 +153,16 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     let result: Record<string, unknown>;
     try {
       const changes = require('./mail-account-changes') as typeof import('./mail-account-changes');
-      const login = { accessToken: signedIn.accessToken };
+      const login = { accessToken: signedIn.accessToken, provider: id };
       if (entry.accountId) {
-        const [[account]] = await db.execute<RowDataPacket[]>('SELECT username, email_address FROM mail_accounts WHERE id = ? AND user_id = ?', [entry.accountId, entry.userId]);
+        const [[account]] = await db.execute<RowDataPacket[]>('SELECT username, email_address, provider, imap_host, smtp_host FROM mail_accounts WHERE id = ? AND user_id = ?', [entry.accountId, entry.userId]);
         if (!account) return fail('refused', 'The mail account was removed in the meantime.');
-        if (![account.username, account.email_address].some(name => String(name || '').toLowerCase() === signedIn.name.toLowerCase())) {
+        if (!provides(account)) return fail('refused', `This account is not a ${label} mailbox.`);
+        if (![account.username, account.email_address].some(name => sameAddress(String(name || ''), signedIn.name))) {
           return fail('wrong_account', `You signed in at ${label} as ${signedIn.name}, not as the owner of this mailbox.`);
         }
-        result = await changes.updateMailAccount(entry.userId, entry.accountId, { is_active: true, encrypted_password: signedIn.refreshToken }, {}, login);
+        result = await changes.updateMailAccount(entry.userId, entry.accountId, { is_active: true, encrypted_password: signedIn.refreshToken,
+          ...(oauth.provider.signedInLogin ? { username: signedIn.name } : {}) }, {}, login);
       } else {
         result = await changes.createMailAccount(entry.userId, { ...entry.body, display_name: entry.body.display_name || signedIn.displayName || undefined,
           provider: id, email_address: signedIn.name, username: signedIn.name, encrypted_password: signedIn.refreshToken,
@@ -168,7 +173,7 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     }
     const account = result.account as { id?: string } | undefined;
     if (result.error || !account?.id) return fail('refused', String(result.error || 'The mail account could not be saved.'));
-    entry.result = { state: 'connected', account_id: account.id };
+    entry.result = { state: 'connected', account_id: account.id, ...(signedIn.calendar === undefined ? {} : { calendar: signedIn.calendar }) };
     entry.expires = Date.now() + TEN_MINUTES;
     return entry.viaSession ? { __redirect: '/mail' } : page(`${label} mailbox connected`, 'Go back to UniHub.');
   }

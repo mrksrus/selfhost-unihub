@@ -6,6 +6,26 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## Unreleased (0.38.1)
+
+### Added
+
+- Google sign-in on the server: once an administrator has entered the
+  server's Google OAuth client, a Gmail or Google Workspace mailbox connects
+  by signing in at Google, with no password in UniHub. Mail runs over IMAP
+  and SMTP with Google's token, and the mailbox's calendars over Google's
+  CalDAV with the same token, which goes to no other server. A Gmail account
+  with an app password can be switched to the sign-in in place, keeping its
+  mail. Signing in without the mail permission is refused; without the
+  calendar permission the mailbox connects without its calendar. Google and
+  Microsoft 365 work side by side and independently: one not set up, refused
+  or unreachable changes nothing for the other. The screens follow.
+
+### Changed
+
+- The notice that a provider refused the server's client secret, and the
+  "sign in again" notice, name the provider they concern.
+
 ## 0.38.0
 
 **EXPERIMENTAL: the Microsoft 365 connection has not been tested against a real Microsoft organisation yet.** It was built to Microsoft's documentation and is proven only against a stand-in in the automated tests. Parts of it may not work as described here. Try it first with a mailbox and a calendar you can afford to disconnect, and please report what you find. An installation without an app registration is not affected.
