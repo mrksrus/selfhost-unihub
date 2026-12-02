@@ -10,7 +10,7 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ### Added
 
-- **Server mail**: an administrator can set up the mail server UniHub sends from, mail a new person's setup link with a note, and allow people to reset a forgotten password by email (off until switched on in Policies; the second factor is still asked at sign-in).
+- **Server mail**: the owner can set up the mail server UniHub sends from; an administrator can then mail a new person's setup link with a note and allow people to reset a forgotten password by email (off until switched on in Policies; the second factor is still asked at sign-in).
 
 ## 0.38.0
 

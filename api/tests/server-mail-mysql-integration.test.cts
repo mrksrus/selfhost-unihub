@@ -51,6 +51,11 @@ test('server mail: settings, invitations and the password reset by mail', { skip
   await t.test('settings: administrators only, with their password, the password never shown, a public address from the allowed ones', async () => {
     assert.equal((await blair.request('GET', '/api/admin/server-mail')).status, 403);
     assert.equal((await blair.request('PUT', '/api/admin/server-mail', settings)).status, 403);
+    // An administrator who is not the owner cannot point reset links at a server they control.
+    await pool.execute("UPDATE users SET role = 'admin' WHERE id = ?", [ids.member]);
+    assert.equal((await blair.request('PUT', '/api/admin/server-mail', settings)).status, 403);
+    assert.equal((await blair.request('DELETE', '/api/admin/server-mail', { current_password: password })).status, 403);
+    await pool.execute("UPDATE users SET role = 'user' WHERE id = ?", [ids.member]);
     assert.deepEqual((await admin.request('GET', '/api/admin/server-mail')).body, { settings: null, origins: [own] });
     assert.equal((await sendTest()).kind, 'not_set_up');
     assert.equal((await put({ current_password: undefined })).body.code, 'ADMIN_PASSWORD_REQUIRED');

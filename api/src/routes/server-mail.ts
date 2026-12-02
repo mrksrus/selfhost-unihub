@@ -3,6 +3,7 @@ import type { RouteRequest } from '../types';
 import type { ServerMailResponse, ServerMailSecurity, ServerMailTestResponse } from '../contracts/server-mail';
 
 import { ALLOWED_ORIGINS } from '../config';
+import { hasPermission } from '../auth';
 import { defineRoutes } from '../http/route';
 import { confirmPassword } from '../security/reauthentication';
 import { encrypt } from '../security/encryption';
@@ -12,9 +13,10 @@ import { recordAuditAfter } from '../services/audit';
 import { loadServerMail, publicServerMail, saveServerMail, sendTestMail } from '../services/server-mail';
 import type { StoredServerMail } from '../services/server-mail';
 
-// Server mail on the Server page (server.settings). The password is
-// write-only; saving or removing asks for the administrator's password and
-// is recorded in the activity log without it.
+// Server mail on the Server page (server.settings). Saving or removing is the
+// owner's: whoever controls the transport reads every reset link, the owner's
+// too. The password is write-only; a change asks for the password and is
+// recorded in the activity log without it.
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 type Body = Record<string, unknown> | null;
 
@@ -32,6 +34,7 @@ function publicOrigins(req: Request) {
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 
 const admin = { auth: 'admin', permission: 'server.settings', module: null } as const;
+const ownerOnly = () => ({ error: 'Only the owner can set up or remove server mail; nothing was changed.', code: 'ADMINS_MANAGE_REQUIRED', status: 403 });
 
 export = defineRoutes({
   'GET /api/admin/server-mail': { ...admin, handler: async (req: Request) => {
@@ -40,6 +43,7 @@ export = defineRoutes({
   } },
 
   'PUT /api/admin/server-mail': { ...admin, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
+    if (!await hasPermission(userId, 'admins.manage')) return ownerOnly();
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
     const stored = await loadServerMail();
@@ -65,11 +69,12 @@ export = defineRoutes({
       changed_at: new Date().toISOString(), changed_by: userId, last_failure: null };
     await saveServerMail(settings);
     await recordAuditAfter({ action: 'admin.server_mail_changed', actorId: userId, req,
-      details: { host, port, security, sender: fromAddress, password_changed: !!password } });
+      details: { host, port, security, sender: fromAddress, password_changed: !!settings.password && !!password } });
     return { settings: publicServerMail(settings), origins: publicOrigins(req) } satisfies ServerMailResponse;
   } },
 
   'DELETE /api/admin/server-mail': { ...admin, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
+    if (!await hasPermission(userId, 'admins.manage')) return ownerOnly();
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
     await saveServerMail(null);

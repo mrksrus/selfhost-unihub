@@ -121,7 +121,7 @@ async function revokeSetupLink(adminId: string, userId: string, req: AuthRequest
 function invitationInput(input: unknown) {
   const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
   if (body.send_mail != null && typeof body.send_mail !== 'boolean') throw badRequest('SEND_MAIL_INVALID', 'send_mail is true or false.');
-  if (body.note != null && (typeof body.note !== 'string' || body.note.length > 1000 || body.send_mail !== true)) {
+  if (body.note != null && body.note !== '' && (typeof body.note !== 'string' || body.note.length > 1000 || body.send_mail !== true)) {
     throw badRequest('NOTE_INVALID', 'A note goes with a mail and has at most 1,000 characters.');
   }
   return { send: body.send_mail === true, note: typeof body.note === 'string' && body.note.trim() ? body.note.trim() : null };
