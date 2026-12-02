@@ -21,6 +21,7 @@ Playwright's Android driver for the app.
 | GreenMail (IMAP/SMTP) | 127.0.0.1:993 and :465, REST 127.0.0.1:8185 | accepts mail for any address |
 | Radicale (CalDAV) | https://127.0.0.1:5232/ | one calendar and one task list per account |
 | A made-up Microsoft | https://127.0.0.1/, IMAP :1993, SMTP :587 | [Microsoft 365](#microsoft-365) |
+| A made-up Google | https://127.0.0.1/google/, IMAP :2993, SMTP :2587, CalDAV https://127.0.0.1:5233 | [Google](#google) |
 
 Users (password `local-dev-admin-password`): `admin@example.com` (admin),
 `alex@example.com` and `blair@example.com`, enough for owner, grantee and
@@ -217,6 +218,38 @@ and removes both again. CI runs it in the job "e2e (desktop, snooze)".
 
 The registration's redirect address is `http://localhost:<port>`, the only
 plain-HTTP origin Microsoft (and UniHub) accept.
+
+## Google
+
+`support/google-fake.mjs` stands in for Google in the made-up Microsoft's
+process and at its address: the sign-in page and the token endpoint under
+`/google/` on port 443, fronts on IMAP 2993 (TLS) and SMTP 2587 (STARTTLS)
+that take a token by `XOAUTH2` (`xoauth2-front.mjs`, as Microsoft's), and
+`bearer-front.mjs` on 5233, which takes a token as `Authorization: Bearer`
+and passes the request to Radicale as the token's holder. The stack points
+the API at them with `UNIHUB_GOOGLE_ENDPOINTS`. The token endpoint is the API
+tests' fake (`api/tests/helpers/google-fake.cts`): a wrong verifier or
+redirect address, a used code, a revoked grant and a wrong secret are
+refused, a renewal brings no new refresh token, and the fronts refuse a
+wrong or revoked token. Anyone who signs in gets a GreenMail mailbox and a
+Radicale calendar of that address (`collectionUrl(address)` of
+`tests/support/caldav.ts` reads it with the provider password). Tokens last
+about two minutes in UniHub's cache, as Microsoft's.
+
+`tools/e2e/stack.sh google-check` checks those refusals, then registers the
+client as the administrator, connects a mailbox from a browser without the
+session, reads a Radicale event through the CalDAV front, and removes both
+again. CI runs it in the job "e2e (desktop, snooze)".
+
+`support/google.mjs` has the helpers for tests:
+
+| Helper | Does |
+| --- | --- |
+| `googleApp()` | the client ID and secret to enter on the Server page |
+| `routeGoogle(browser)` | lets the test browser open the sign-in page: a field "Email", buttons "Sign in" and "Cancel" |
+| `signInAtGoogle(authorizeUrl, address, { cancel })` | the same page from Node; returns the callback address |
+| `revokeGoogle(address)` | ends the person's grant and tokens, as removing UniHub's access in the Google account does |
+| `grantGoogleScopes(address, scope)` | the scopes the next consent grants (space-separated), as unticking a permission does; `null` grants all |
 
 ## What it cannot prove
 

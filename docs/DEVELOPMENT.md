@@ -48,6 +48,9 @@ the complete API base, such as `http://localhost:4000/api`, and configure
 Microsoft 365 requests at a made-up Microsoft. The e2e stack sets it
 ([e2e, Microsoft 365](../tools/e2e/README.md#microsoft-365)); never set it on an
 installation.
+`UNIHUB_GOOGLE_ENDPOINTS` does the same for Google (`authorize`, `token`,
+`caldav`, `imapHost`, `imapPort`, `smtpHost`, `smtpPort`;
+[e2e, Google](../tools/e2e/README.md#google)).
 
 Install backend dependencies separately:
 
