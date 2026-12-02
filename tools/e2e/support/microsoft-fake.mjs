@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createRequire } from 'node:module';
 import { startFronts } from './xoauth2-front.mjs';
+import { startGoogle } from './google-fake.mjs';
 
 // The e2e stack's made-up Microsoft (README "Microsoft 365"), started by
 // stack.sh: the sign-in page, the token endpoint and Graph's calendars over
@@ -11,6 +12,7 @@ import { startFronts } from './xoauth2-front.mjs';
 // fake (api/tests/helpers/microsoft-fake.cts), so both refuse alike: a wrong
 // verifier or redirect address, a used code, a revoked grant. One Graph
 // mailbox serves everyone who signs in. /e2e/* are the tests' own controls.
+// The made-up Google (google-fake.mjs) shares this address and process.
 
 const env = process.env;
 const host = env.UNIHUB_E2E_PROVIDER_HOST;
@@ -19,6 +21,7 @@ const [key, cert, ca] = ['server.key', 'server.pem', 'ca.pem'].map((file) => rea
 const { installMicrosoftFake } = createRequire(import.meta.url)('../../../api/tests/helpers/microsoft-fake.cts');
 const transport = {};
 const fake = installMicrosoftFake(transport);
+const google = startGoogle({ env, host, key, cert, ca });
 const tokens = new Map(); // access token -> the name it was issued to; revoking a grant removes its tokens
 
 const escape = (text) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -57,6 +60,8 @@ https.createServer({ key, cert }, async (req, res) => {
   const body = Buffer.concat(await Array.fromAsync(req)).toString('utf8');
   const send = (status, text, headers = {}) => res.writeHead(status, headers).end(text);
   try {
+    const fromGoogle = await google(req.method, url, body);
+    if (fromGoogle) return send(...fromGoogle);
     const control = controls[`${req.method} ${url.pathname}`];
     if (control) return send(200, JSON.stringify(await control(body ? JSON.parse(body) : {}) ?? null), { 'content-type': 'application/json' });
     if (url.pathname.endsWith('/oauth2/v2.0/authorize')) {

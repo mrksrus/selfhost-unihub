@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 // README "Microsoft 365"). Run directly (`stack.sh microsoft-check`) it checks
 // the made-up Microsoft's refusals and a whole sign-in through the stack's API.
 
-const stack = Object.fromEntries(execFileSync(new URL('../stack.sh', import.meta.url).pathname, ['env'], { encoding: 'utf8' })
+export const stack = Object.fromEntries(execFileSync(new URL('../stack.sh', import.meta.url).pathname, ['env'], { encoding: 'utf8' })
   .trim().split('\n').map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
 export const microsoftOrigin = stack.UNIHUB_E2E_MICROSOFT;
 const ca = readFileSync(stack.UNIHUB_E2E_CA);
@@ -63,6 +63,20 @@ export const graphEvent = async (calendarId, start, fields = {}, dates) => (awai
 /** Every Graph calendar with its events, as Microsoft holds them now. */
 export const graphCalendars = async () => (await microsoft('GET', '/e2e/calendars')).body;
 
+/** The stack's API as the administrator, for the self-checks: answers the JSON of a request that succeeded. */
+export async function adminApi() {
+  const signin = await fetch(`${stack.UNIHUB_E2E_URL}/api/auth/signin`, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@example.com', password: 'local-dev-admin-password' }) });
+  const session = { cookie: signin.headers.getSetCookie().map((cookie) => cookie.split(';')[0]).join('; '), csrf: (await signin.json()).csrfToken };
+  return async (method, path, body) => {
+    const res = await fetch(`${stack.UNIHUB_E2E_URL}${path}`, { method, body: body && JSON.stringify(body),
+      headers: { cookie: session.cookie, 'x-csrf-token': session.csrf, ...(body ? { 'content-type': 'application/json' } : {}) } });
+    const data = await res.json();
+    assert.ok(res.ok, `${method} ${path}: ${res.status} ${JSON.stringify(data)}`);
+    return data;
+  };
+}
+
 async function selfCheck() {
   const id = crypto.randomBytes(4).toString('hex');
   const address = `check-${id}@contoso.example.test`;
@@ -85,16 +99,7 @@ async function selfCheck() {
   console.log('microsoft-check: the made-up Microsoft refuses a wrong verifier, a wrong redirect address, a used code and a revoked grant');
 
   // Through the stack: the administrator registers the app, a person signs in from a browser without the session.
-  const signin = await fetch(`${stack.UNIHUB_E2E_URL}/api/auth/signin`, { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'admin@example.com', password: 'local-dev-admin-password' }) });
-  const session = { cookie: signin.headers.getSetCookie().map((cookie) => cookie.split(';')[0]).join('; '), csrf: (await signin.json()).csrfToken };
-  const api = async (method, path, body) => {
-    const res = await fetch(`${stack.UNIHUB_E2E_URL}${path}`, { method, body: body && JSON.stringify(body),
-      headers: { cookie: session.cookie, 'x-csrf-token': session.csrf, ...(body ? { 'content-type': 'application/json' } : {}) } });
-    const data = await res.json();
-    assert.ok(res.ok, `${method} ${path}: ${res.status} ${JSON.stringify(data)}`);
-    return data;
-  };
+  const api = await adminApi();
   const password = 'local-dev-admin-password';
   const origin = (await api('GET', '/api/admin/microsoft')).origins.find((value) => value.startsWith('http://localhost'));
   await api('PUT', '/api/admin/microsoft', { current_password: password, client_id: app.client_id, tenant_id: 'contoso.example.test',
