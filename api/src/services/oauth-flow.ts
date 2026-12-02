@@ -1,7 +1,7 @@
 import type { ServerResponse } from 'node:http';
 import type { RowDataPacket } from 'mysql2/promise';
 import type { ApiError, RouteRequest, RouteResponse } from '../types';
-import type { MicrosoftSignInFailure, MicrosoftSignInRequest, MicrosoftSignInStatus } from '../contracts/microsoft';
+import type { SignInFailure, SignInRequest, SignInStatus } from '../contracts/sign-in';
 import type { BaseRegistration, OAuthFailure, ProviderEngine } from './oauth-providers';
 
 import crypto from 'node:crypto';
@@ -21,7 +21,7 @@ import { log } from '../log';
 
 interface Pending {
   flow: string; userId: string; sessionId: string; verifier: string; state: string | null; key: string | null; cookieHash: string | null;
-  body: MicrosoftSignInRequest; accountId: string | null; viaSession: boolean; expires: number; result: MicrosoftSignInStatus | null;
+  body: SignInRequest; accountId: string | null; viaSession: boolean; expires: number; result: SignInStatus | null;
 }
 
 const TEN_MINUTES = 10 * 60 * 1000;
@@ -41,7 +41,7 @@ function page(title: string, text: string, form = '', head = ''): RouteResponse 
 <h1 style="font-size:1.25rem">${escape(title)}</h1><p>${escape(text)}</p>${form}</body></html>` };
 }
 
-const FAILURES: Partial<Record<OAuthFailure['kind'], MicrosoftSignInFailure>> = { consent: 'admin_consent_required', cancelled: 'cancelled' };
+const FAILURES: Partial<Record<OAuthFailure['kind'], SignInFailure>> = { consent: 'admin_consent_required', cancelled: 'cancelled' };
 
 function signInFlow<R extends BaseRegistration, S extends string>(oauth: ProviderEngine<R, S>) {
   const { id, label, product, logTag, cookiePrefix, notSetUpCode, mail } = oauth.provider;
@@ -79,13 +79,13 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     if (!sessionId) return { error: 'Sign in to UniHub again first.', status: 403 };
     const flow = random(16), key = random();
     pending.set(flow, { flow, userId, sessionId, verifier: random(), state: random(), key, cookieHash: null, accountId, viaSession: false,
-      body: Object.fromEntries(BODY_FIELDS.filter(field => body[field] !== undefined).map(field => [field, body[field]])) as MicrosoftSignInRequest,
+      body: Object.fromEntries(BODY_FIELDS.filter(field => body[field] !== undefined).map(field => [field, body[field]])) as SignInRequest,
       expires: Date.now() + TEN_MINUTES, result: null });
     return { flow, url: `${registration.redirect_origin}${COOKIE_PATH}/go?${new URLSearchParams({ flow, key })}` };
   }
 
   /** GET /api/mail/oauth/<id>/:flow: the result for the page that started it. */
-  function signInStatus(userId: string, flow: string): MicrosoftSignInStatus {
+  function signInStatus(userId: string, flow: string): SignInStatus {
     const entry = live(candidate => candidate.flow === flow && candidate.userId === userId);
     return entry ? entry.result ?? { state: 'waiting' } : { state: 'failed', code: 'expired', error: 'The sign-in expired. Start it again.' };
   }
@@ -126,7 +126,7 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     entry.state = null;
     const cookie = parseCookies(req)[cookieName(entry.flow)] || '';
     appendSetCookie(res, `${cookieName(entry.flow)}=; HttpOnly; ${COOKIE_SECURE ? 'Secure; ' : ''}SameSite=Lax; Path=${COOKIE_PATH}; Max-Age=0`);
-    const fail = (code: MicrosoftSignInFailure, error: string) => {
+    const fail = (code: SignInFailure, error: string) => {
       entry.result = { state: 'failed', code, error };
       entry.expires = Date.now() + TEN_MINUTES;
       return page(`${label} mailbox not connected`, `${error} Go back to UniHub.`);
