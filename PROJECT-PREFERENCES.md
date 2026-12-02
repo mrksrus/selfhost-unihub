@@ -1194,6 +1194,17 @@ limits the size of a message, is the fallback and is not built.
 Evidence: `api/src/services/mail-send.ts`, `api/src/services/mail-host-policy.ts`
 (`mailLogin`); test `api/tests/mail-engine-send.test.cts`; CHANGELOG 0.38.0.
 
+#### P-54 A new dependency must be well supported and funded
+
+Accepted, 2026-12-02 (maintainer, for S/MIME in 0.39.2).
+
+A new library, package or tool enters UniHub only when it is well
+supported, funded and officially maintained, for example by a foundation,
+a company or the platform itself. A hobby project is not enough: the
+feature is then dropped or reduced to what works without it. The licence
+rule of [Building toward 1.0](docs/agents/building-toward-1.0.md) still
+applies.
+
 ## Open decisions and conflicts
 
 Open proposals do not override accepted decisions.
