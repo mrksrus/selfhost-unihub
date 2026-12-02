@@ -275,7 +275,9 @@ retires the queues an account restore never brings back:
   at the provider is off (`delete_emails_on_server` off, its enable time and
   grace period cleared), and the confirmation of its mail policy
   (`sync_policy_confirmed_at`) is cleared. Its owner reconnects it and
-  confirms the policy again before UniHub talks to the provider.
+  confirms the policy again before UniHub talks to the provider. A mailbox
+  connected by signing in at Microsoft or Google reconnects only by **Sign
+  in again** ([Google](GOOGLE.md#what-is-stored)).
 - **Mail engine work is paused.** The account's engine generation moves on
   with a pause reason; queued, running and failed engine jobs are paused and
   cancelled.

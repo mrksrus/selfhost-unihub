@@ -89,7 +89,7 @@ UniHub servers, AI features and new Music features.
 | 0.36.0 | Calls II | Group voice calls from a group chat, up to 8 people. The relay for calls is removed: calls between networks go through UniHub's own connection. The move to TypeScript 7. |
 | 0.37.0 | Loading | A pass over how the app starts and loads: the open page's data first, the last known lists shown at once from the device and refreshed behind, chat and other background parts after the first screen, fewer and smaller requests, and a start-time budget checked in CI. |
 | 0.38.0 | Office 365 (experimental) | Experimental until it has been tested against a real Microsoft organisation. Sign-in at Microsoft, mail and calendars: a Microsoft 365 mailbox connects by signing in at Microsoft once an administrator has entered the app registration; its mail syncs and sends, its calendars and those others share with the person sync both ways. Meetings in synced calendars are shown and not changed. |
-| 0.38.1 | Google sign-in | The second step of the same theme, accounts at other providers: a Google mailbox connects by signing in at Google once an administrator has entered an app registration; its mail and calendars sync. Each provider is set up on its own, and people use them side by side. |
+| 0.38.1 | Google sign-in | The second step of the same theme, accounts at other providers: a Gmail or Google Workspace mailbox connects by signing in at Google once an administrator has entered the server's OAuth client; its mail syncs over IMAP and its calendars over Google's CalDAV with the same sign-in, shared calendars once ticked at Google. A Gmail account with an app password can switch to the sign-in in place. Each provider is set up on its own, and people use them side by side. |
 | 0.38.2 | Exchange on-premises (EWS) | The third step: calendars from an organisation's own Exchange server. |
 | 0.39.0 and later | Features from the parking lot; look and feel | Further items the maintainer picks from the parking lot and the open requests; then UI fixes, visual polish and UX work across the app. The numbers move up as needed. |
 | next | iOS app | A thin app around the web app, built once the rest is in good shape, so that it rarely needs a new build. How it is distributed is decided then. |
@@ -138,11 +138,13 @@ These items are not planned. Each one can come after 1.0, or never.
   across people
 - Assigning tasks to people, board views
 - Calendars in the phone's own calendar app
-- Contact sync with Microsoft, Exchange and CardDAV servers
+- Contact sync with Microsoft, Google, Exchange and CardDAV servers
 - Meetings in synced calendars with their attendees, accepting and declining
 - Changing at the provider who a calendar is shared with
 - Microsoft 365: sending through Microsoft Graph, Microsoft's change
   notices, shared mailboxes, the national clouds
+- Google: Google Tasks, creating calendars at Google, Google's Calendar API
+  (change notices, shared calendars without the tick at Google)
 - CalDAV task lists, with their manual sort order
 - UnifiedPush as an optional notification route
 - Sharing into UniHub from other Android apps, document scanning

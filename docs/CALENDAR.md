@@ -27,13 +27,14 @@ Current capabilities:
 | Provider | How it is created | Behavior |
 | --- | --- | --- |
 | `local` | Calendar account API, or as each user's default calendar | Fully local to UniHub |
-| `caldav` | Mail account setup or edit page, or **Add account → CalDAV server** on the Calendar page | Two-way sync with the calendar server |
+| `caldav` | Mail account setup or edit page, or **Add account → CalDAV server** on the Calendar page | Two-way sync with the calendar server; for a Google mail account at Google's CalDAV, with the mailbox's sign-in at Google ([Google](GOOGLE.md#calendars)) |
 | `graph` | The calendar section of a Microsoft 365 mail account | Two-way sync with Microsoft Graph, with the mailbox's sign-in at Microsoft ([Microsoft 365](MICROSOFT_365.md)) |
 | `ics` | Subscription address in the mail account settings, or **Add account → Subscription** | Read-only; the feed is downloaded again on every sync |
 
 CalDAV and subscriptions work with the login the user already has. Microsoft
 365 calendars need the server's app registration at Microsoft, which an
-administrator enters once ([setup](MICROSOFT_365_SETUP.md)).
+administrator enters once ([setup](MICROSOFT_365_SETUP.md)); Google calendars
+need the server's OAuth client at Google ([setup](GOOGLE_SETUP.md)).
 
 ### Connecting a calendar
 
@@ -115,7 +116,7 @@ calendars. Basic and Digest authentication are supported.
 | iCloud | Built in; needs an app-specific password |
 | Fastmail, Yahoo | Built in; need an app password |
 | mailbox.org, Posteo | Built in |
-| Gmail / Google Workspace | No CalDAV with a password. Paste the calendar's secret iCal address (Google Calendar → Settings → your calendar → Integrate calendar); read-only |
+| Gmail / Google Workspace | Add the mailbox with **Sign in with Google**; its calendars sync both ways, shared ones once ticked at Google ([Google](GOOGLE.md#calendars)). With an app password there is no CalDAV: paste the calendar's secret iCal address (Google Calendar → Settings → your calendar → Integrate calendar); read-only |
 | Microsoft 365 | No CalDAV. Add the mailbox with **Sign in with Microsoft**; its calendars sync both ways (experimental, [Microsoft 365](MICROSOFT_365.md)) |
 | Outlook.com, Exchange on its own server | No CalDAV. Publish the calendar in Outlook on the web (Settings → Calendar → Shared calendars) and paste the ICS link; read-only |
 
@@ -516,7 +517,7 @@ All endpoints require an authenticated session. Write endpoints require
 | POST | `/api/calendar/accounts/:id/sync` | Sync now |
 | DELETE | `/api/calendar/accounts/:id` | Delete account, its calendars, and linked events (nothing is deleted on a server) |
 | GET | `/api/mail/accounts/:id/calendar` | Calendar of a mail account: status, server, calendars, event count |
-| PUT | `/api/mail/accounts/:id/calendar` | `enabled` turns it on or off; `caldav_url` sets the address (`''` finds it again, omitted keeps it). For a Microsoft 365 mail account it connects the `graph` account and replaces another calendar the account had |
+| PUT | `/api/mail/accounts/:id/calendar` | `enabled` turns it on or off; `caldav_url` sets the address (`''` finds it again, omitted keeps it). For a Microsoft 365 mail account it connects the `graph` account, for a Google mail account a `caldav` account at Google's CalDAV with the mailbox's sign-in; either replaces another calendar the account had |
 
 The backend refuses to delete the last local calendar account for a user.
 Calendars of server accounts cannot be created, renamed or deleted in UniHub.
@@ -702,6 +703,12 @@ key instead of ETag, a fetched event is stored as iCalendar text (a series as
 its dates, `RDATE`, with changed dates as `RECURRENCE-ID` entries), and the
 rest above applies, the schedule and the rule for removing included. What
 differs is in [Microsoft 365](MICROSOFT_365.md#calendars).
+
+Google calendars are CalDAV calendars whose requests carry the mail
+account's access token (`Authorization: Bearer`, asked for per request) in
+place of a password. The token goes only to Google's CalDAV origin, whatever
+address the calendar row holds, and a 401 is never answered with a Digest
+attempt. What differs is in [Google](GOOGLE.md#calendars).
 
 ## Writeback
 
@@ -897,9 +904,11 @@ See [Backup and Restore Guide](BACKUP_RESTORE.md).
 
 ## Limitations
 
-- Google calendars, Outlook.com and Exchange on its own server are read-only
-  subscriptions. Microsoft 365 calendars sync both ways
-  ([Microsoft 365](MICROSOFT_365.md)).
+- Outlook.com, Exchange on its own server and the Google calendars of a
+  mailbox with an app password are read-only subscriptions. Microsoft 365
+  calendars and those of a mailbox signed in at Google sync both ways
+  ([Microsoft 365](MICROSOFT_365.md), [Google](GOOGLE.md)); Google's shared
+  calendars once they are ticked at Google.
 - Exchange Web Services (EWS) is not supported.
 - Attendees, invitations and RSVP state are not synced; no invite email is sent.
 - Meetings (events with attendees) in synced calendars are shown and not

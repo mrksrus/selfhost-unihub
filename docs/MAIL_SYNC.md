@@ -1037,7 +1037,9 @@ The password is decrypted only when opening IMAP/SMTP connections or the
 CalDAV connections of the account's calendar. A Microsoft 365 account keeps
 its refresh token there instead and signs in to IMAP and SMTP with an access
 token; its calendar never sends that token to a CalDAV server
-([Microsoft 365](MICROSOFT_365.md#what-is-stored)).
+([Microsoft 365](MICROSOFT_365.md#what-is-stored)). A Google account does the
+same, sends its token only to Gmail's servers and Google's CalDAV, and syncs
+as a Gmail account with a password ([Google](GOOGLE.md#what-is-stored)).
 
 ## Backup and Restore
 
