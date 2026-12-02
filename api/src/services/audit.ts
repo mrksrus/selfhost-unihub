@@ -39,6 +39,9 @@ const AUDIT_ACTIONS = [
   'admin.chat_retention_applied',
   // The Microsoft 365 app registration saved or removed (routes/microsoft.ts); never its secret.
   'admin.microsoft_registration_changed', 'admin.microsoft_registration_removed',
+  // Server mail saved or removed (never its password), an invitation mailed, a password reset by mail.
+  'admin.server_mail_changed', 'admin.server_mail_removed', 'admin.invitation_mailed',
+  'auth.password_reset_requested', 'auth.password_reset_completed',
   'chat.new_key',
 ] as const;
 type AuditAction = typeof AUDIT_ACTIONS[number];
