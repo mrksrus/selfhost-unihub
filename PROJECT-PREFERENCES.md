@@ -1194,7 +1194,7 @@ limits the size of a message, is the fallback and is not built.
 Evidence: `api/src/services/mail-send.ts`, `api/src/services/mail-host-policy.ts`
 (`mailLogin`); test `api/tests/mail-engine-send.test.cts`; CHANGELOG 0.38.0.
 
-#### P-54 A new dependency must be well supported and funded
+#### P-59 A new dependency must be well supported and funded
 
 Accepted, 2026-12-02 (maintainer, for S/MIME in 0.39.2).
 
@@ -1205,7 +1205,7 @@ feature is then dropped or reduced to what works without it. The licence
 rule of [Building toward 1.0](docs/agents/building-toward-1.0.md) still
 applies.
 
-#### P-59 Server mail: the owner sets it up, and the reset by mail is off until allowed
+#### P-60 Server mail: the owner sets it up, and the reset by mail is off until allowed
 
 Accepted, 2026-12-02 (maintainer, for 0.39.0). Built in 0.39.0
 ([Server mail](docs/SERVER_MAIL.md)).
@@ -1224,7 +1224,7 @@ Evidence: `api/src/routes/server-mail.ts`, `api/src/services/server-mail.ts`,
 `api/src/services/password-reset.ts`; test
 `api/tests/server-mail-mysql-integration.test.cts`; CHANGELOG 0.39.0.
 
-#### P-60 Android Auto: calls through Android's call view only
+#### P-61 Android Auto: calls through Android's call view only
 
 Accepted, 2026-12-02 (maintainer, for 0.39.0)
 ([Android](docs/ANDROID.md#in-the-car)).
