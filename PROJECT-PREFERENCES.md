@@ -1218,13 +1218,13 @@ list's owner. The person an item is given to moves it between To do, In
 progress and Done and may hand it back, also where they only read the list,
 and changes nothing else. They are told when it is given to them, and
 whoever gave it is told when someone else finishes it or it is handed back;
-nobody below "Can edit" takes an unassigned task. A project is simply a task
+nobody below "Can edit" takes an unassigned task (a contributor may give their own subtask to themselves). A project is simply a task
 with subtasks: its subtasks get an assignee, a state and a due day, and
 finishing them does not finish the task. "Assigned to me" and a board by
 state (To do, In progress, Done) or by person show them. All of this is for
 UniHub's own task lists; a list synced from a provider shows the controls
-greyed with the reason. Whom a member may give tasks to follows whom they may
-share with: the policy `calendar.reach` is one switch for both, their own
+greyed with the reason. Anyone who sees the list can be given a task; for someone who does
+not see it yet, sharing to assign follows whom the member may share with: the policy `calendar.reach` is one switch for both, their own
 groups by default or anyone in the organisation, and a group can only make
 it stricter ([P-36](#p-36-group-rules-only-make-things-stricter)).
 

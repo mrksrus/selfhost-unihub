@@ -594,7 +594,7 @@ acted:
 - "Task done" to whoever gave it, when someone else sets it done;
 - "Task handed back" to whoever gave it, when its assignee hands it back.
 
-Removing or changing an assignee tells nobody. A notice is delivered only
+Taking an item from someone tells them nothing; the new assignee is told. A notice is delivered only
 while its recipient still reads the list (and, for "Task for you", is still
 the assignee), under the Calendar module, the calendar's notification switch
 and the person's reminder detail (at none without the title). "Notify me of
@@ -608,7 +608,7 @@ own is left out of that write's change notice. It expires after 7 days.
 | The share is removed, the person leaves the group, Calendar is turned off for them, they are deactivated | The item stays given to them. They no longer get it, their write answers 404 and a notice to them is not delivered; editors see the initials greyed with "no longer sees this list" and give it to someone else or leave it. When access returns, so does the item. |
 | The person is deleted | The foreign key sets the assignee to nobody on tasks and subtasks. Nobody is told. |
 | The list is handed to a new owner or to the organisation | Assignments stay. |
-| The list is deleted to the bin and restored | It comes back with its assignments. |
+| The list is deleted to the bin and restored | It comes back with its assignments but unshared, like any list from the bin: the people its items are given to see them again once it is shared again. |
 | A task goes to the bin and comes back | With its assignee, state and due days; an assignee or giver who no longer exists comes back as nobody. A date of a series that leaves the rule goes to the bin when it has an assignee. |
 | The task moves to another list of the same owner | The assignment moves with it; `sees` says whether the assignee reaches the new list. |
 | The task is to move to a provider's calendar | Refused while it is assigned, in progress or has a subtask with an assignee, In progress or a due day: `409 TASK_PLANNED`, "A task that is assigned, in progress or has planned subtasks stays in UniHub's lists." |
