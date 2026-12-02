@@ -282,8 +282,10 @@ async function enqueueChatDeviceApproval(userId: string, chatDeviceId: string) {
 async function enqueueMailSignIn(userId: string, accountId: string) {
   const [[account]] = await db.execute<RowDataPacket[]>('SELECT email_address FROM mail_accounts WHERE id = ? AND user_id = ?', [accountId, userId]);
   if (!account) return null;
+  // At the account's lowest detail level no address, as its other mail notifications.
+  const named = (await scopedValues('mail_account', userId, accountId, db)).notify_detail !== 'none';
   return inTransaction(db, connection => enqueueEvent({ userId, dedupeKey: `mail-sign-in:${accountId}:${Date.now()}`, kind: 'mail-sign-in', sourceId: accountId,
-    title: `Sign in to ${account.email_address} again`, body: 'Microsoft ended UniHub\'s access to this mailbox. Your mail is kept.',
+    title: named ? `Sign in to ${account.email_address} again` : 'A mail account needs attention', body: 'Microsoft ended UniHub\'s access to this mailbox. Your mail is kept.',
     url: `/mail?account=${encodeURIComponent(accountId)}`, expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
 }
 /** Tells everyone who manages the server's settings about the Microsoft 365 registration; `key` makes it once. */

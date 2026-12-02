@@ -72,6 +72,7 @@ test('a Microsoft mailbox\'s tokens: one refresh at a time, "sign in again" only
 
   await t.test('a grant Microsoft ended pauses the account once, keeps its mail and tells the person once', async () => {
     const rory = await mailbox('rory@contoso.example.test');
+    await pool.execute("INSERT INTO mail_account_settings (mail_account_id, user_id, setting_key, setting_value) VALUES (?, ?, 'notify_detail', 'none')", [rory.id, userId]);
     await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, from_address, to_addresses, subject) VALUES (UUID(), ?, ?, 'a@example.test', '[]', 'Kept')`, [userId, rory.id]);
     ms.revoke('rory@contoso.example.test');
     const failures = await Promise.all([oauth.accessToken(rory, 'mail'), oauth.accessToken(rory, 'graph'), oauth.accessToken(rory, 'mail')]
@@ -80,6 +81,8 @@ test('a Microsoft mailbox\'s tokens: one refresh at a time, "sign in again" only
     const paused = await row(rory.id);
     assert.deepEqual([paused.is_active, paused.encrypted_password, paused.disconnected_at], [0, null, null]);
     assert.equal(await notices(rory.id), 1);
+    const [[notice]] = await pool.query<FixtureValue[]>("SELECT payload FROM notification_events WHERE kind = 'mail-sign-in' AND source_id = ?", [rory.id]);
+    assert.equal(notice.payload.title, 'A mail account needs attention', 'no address at the account\'s lowest detail level');
     await assert.rejects(oauth.accessToken(rory, 'mail'));
     assert.equal(await notices(rory.id), 1, 'the same failure again tells nobody');
     assert.equal(Number((await pool.query<FixtureValue[]>('SELECT COUNT(*) AS n FROM emails WHERE mail_account_id = ?', [rory.id]))[0][0].n), 1);
