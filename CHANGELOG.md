@@ -56,6 +56,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   while its outgoing server is another one is refused and names the server
   to set first; a mailbox already switched that way stops sending its token
   there and asks to be removed and added again.
+- An administrator adding a mail account for a person is no longer offered
+  "Microsoft 365 (sign in with Microsoft)", which the server refused there:
+  only the mailbox's owner can sign in at a provider.
 
 ## 0.38.0
 
