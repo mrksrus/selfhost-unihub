@@ -16,9 +16,9 @@ Microsoft 365 ([Microsoft 365](MICROSOFT_365.md)) are set up apart and work
 side by side: one not set up, refused or unreachable changes nothing for the
 other, and one person may hold mailboxes of both and with passwords at once.
 
-**What was tested.** The maintainer tests the Google connection with a
-private Google account before each release. Google Workspace organisations
-rest on Google's documentation; please report what differs.
+**What was tested.** The maintainer tested the Google connection with a
+private Google account before 0.38.1 was released. Google Workspace
+organisations rest on Google's documentation; please report what differs.
 
 ## Signing in
 

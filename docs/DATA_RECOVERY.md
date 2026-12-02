@@ -277,7 +277,8 @@ retires the queues an account restore never brings back:
   (`sync_policy_confirmed_at`) is cleared. Its owner reconnects it and
   confirms the policy again before UniHub talks to the provider. A mailbox
   connected by signing in at Microsoft or Google reconnects only by **Sign
-  in again** ([Google](GOOGLE.md#what-is-stored)).
+  in again** ([Microsoft 365](MICROSOFT_365.md#what-is-stored),
+  [Google](GOOGLE.md#what-is-stored)).
 - **Mail engine work is paused.** The account's engine generation moves on
   with a pause reason; queued, running and failed engine jobs are paused and
   cancelled.

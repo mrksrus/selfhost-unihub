@@ -79,15 +79,6 @@ start again; until then nothing can be saved.
 
 ## 2. Create the app at Google
 
-**Personal** (a server with one person): open
-<https://console.cloud.google.com/auth/overview/personal>, signed in with the
-Google account whose mailbox you want in UniHub. Google's pages describe this
-page as creating the project and the client in one step: choose the
-application type **Web application**, paste the redirect address under
-**Authorized redirect URIs**, accept the terms and go on to
-[step 4](#4-copy-the-client-id-and-secret). If your console does not offer
-it, create an **External, in production** app below instead.
-
 **Internal** and **External**:
 
 1. Open the Google Cloud console at <https://console.cloud.google.com>.
@@ -101,6 +92,15 @@ it, create an **External, in production** app below instead.
    **External** for private Google accounts.
 5. **Contact information**: an address Google writes to about the project.
 6. Agree to Google's policy and choose **Create**.
+
+**Personal** (a server with one person) instead: open
+<https://console.cloud.google.com/auth/overview/personal>, signed in with the
+Google account whose mailbox you want in UniHub. Google's pages describe this
+page as creating the project and the client in one step: choose the
+application type **Web application**, paste the redirect address under
+**Authorized redirect URIs**, accept the terms and go on to
+[step 4](#4-copy-the-client-id-and-secret). If your console does not offer
+it, create an **External, in production** app as above instead.
 
 ## 3. Create the client
 
@@ -119,9 +119,10 @@ to a few hours to apply.
 ## 4. Copy the client ID and secret
 
 Google now shows the **Client ID** (it ends in
-`.apps.googleusercontent.com`) and the **Client secret**. Copy both into a
-note now: Google shows the secret only at this moment. If you missed it, add
-a new secret to the client ([Replacing the secret](#replacing-the-secret)).
+`.apps.googleusercontent.com`) and the **Client secret**. Keep Google's
+dialog open until step 7, or copy both into your password manager: Google
+shows the secret only at this moment. If you missed it, add a new secret to
+the client ([Replacing the secret](#replacing-the-secret)).
 
 ## 5. Enable the CalDAV API
 
@@ -241,7 +242,7 @@ refuses the client.
 | --- | --- |
 | Google sign-in is not set up on this server. … | No client is saved. Administrators get a link to this page. |
 | Google did not give UniHub access to mail. Sign in again and leave the mail permission ticked. | The person unticked the mail permission on Google's page. Nothing was saved. |
-| Mail connected, calendar not connected | The person unticked the calendar permission. The account's Calendar section offers to sign in again. |
+| Mail connected, calendar not connected | The person unticked the calendar permission. Turning the calendar on in the account's settings is refused and offers **Sign in with Google again**. |
 | Your organisation's Google administrator has to allow UniHub first. | The organisation restricts the app ([Workspace](#a-google-workspace-organisation)). |
 | Sign-in was cancelled. | The person declined on Google's page. |
 | You signed in at Google as …, not as the owner of this mailbox. | On **Sign in again** or **Sign in with Google instead**, the person chose another Google account. Sign in with the mailbox's own. |
@@ -259,7 +260,7 @@ Some errors show on Google's own page before the person gets back:
 | Google says | Meaning |
 | --- | --- |
 | Google hasn't verified this app | Expected for **External, in production** ([the first sign-in](#the-first-sign-in), step 5). |
-| `redirect_uri_mismatch` | The redirect address at Google differs from the one UniHub shows. Copy it again (step 3), after a move too, and allow Google a few minutes. |
+| `redirect_uri_mismatch` | The redirect address at Google differs from the one UniHub shows. Copy it again (step 1), paste it at Google (step 3), after a move too, and allow Google a few minutes. |
 | `org_internal` | The app is **Internal** and the person's account is not in the organisation. |
 | `client_user_mismatch` | The app is **Personal** and someone other than its creator signed in. |
 | `access_denied` while the app is in Testing | The app is still in **Testing** and the person is not a listed tester. Publish it (step 6). |
