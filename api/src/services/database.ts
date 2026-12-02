@@ -22,6 +22,7 @@ import { addChatGroups, verifyChatGroups } from './chat-groups-migration';
 import { addChatDeviceApproval, verifyChatDeviceApproval } from './chat-device-approval-migration';
 import { addChatCallMembers, addChatCalls, verifyChatCallMembers, verifyChatCalls } from './chat-calls-migration';
 import { addTeamTasks, verifyTeamTasks } from './team-tasks-migration';
+import { addSmime, verifySmime } from './smime-migration';
 import { log } from '../log';
 
 type FieldRow = RowDataPacket & { Field: string };
@@ -539,6 +540,17 @@ const MIGRATIONS: readonly Migration[] = [
     verify: async (connection: PoolConnection) => {
       await verifyDatabaseInventory(connection, { throughMigration: 36 });
       await verifyTeamTasks(connection);
+    },
+  },
+  {
+    // S/MIME: a mail account's certificates and keys, correspondents'
+    // certificates, a message's signature state (smime-migration.ts). No row changes.
+    id: 37,
+    name: 'smime',
+    up: addSmime,
+    verify: async (connection: PoolConnection) => {
+      await verifyDatabaseInventory(connection, { throughMigration: 37 });
+      await verifySmime(connection);
     },
   },
 ];

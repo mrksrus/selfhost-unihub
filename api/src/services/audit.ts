@@ -40,6 +40,9 @@ const AUDIT_ACTIONS = [
   // The Microsoft 365 app registration saved or removed (routes/microsoft.ts); never its secret.
   'admin.microsoft_registration_changed', 'admin.microsoft_registration_removed',
   'chat.new_key',
+  // S/MIME certificates and trusted issuers (routes/smime.ts): fingerprints, never a key, a password or a file.
+  'admin.smime_import', 'admin.smime_certificate_removed', 'admin.smime_issuer_added', 'admin.smime_issuer_removed',
+  'mail.smime_certificate_installed', 'mail.smime_certificate_removed',
 ] as const;
 type AuditAction = typeof AUDIT_ACTIONS[number];
 type AuditDetails = Record<string, string | number | boolean | null>;

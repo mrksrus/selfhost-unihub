@@ -3,7 +3,7 @@
 -- Schema changes are numbered migrations in api/src/services/database.ts; the app
 -- creates and upgrades its own schema on startup. This file is a reviewable
 -- reference, and a database test fails when it differs from a freshly migrated database.
--- Through migration 36.
+-- Through migration 37.
 
 CREATE TABLE `address_books` (
   `id` char(36) NOT NULL,
@@ -962,6 +962,9 @@ CREATE TABLE `emails` (
   `snoozed_until` datetime DEFAULT NULL,
   `snooze_returned_at` datetime DEFAULT NULL,
   `remote_gmail_msgid` varchar(32) DEFAULT NULL,
+  `smime_signature` varchar(16) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `smime_encryption` varchar(16) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `smime_detail` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_emails_user` (`user_id`),
   KEY `idx_emails_account` (`mail_account_id`),
@@ -1788,6 +1791,42 @@ CREATE TABLE `setting_policies` (
   `updated_by` char(36) DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`target_kind`,`target_id`,`setting_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `smime_certificates` (
+  `id` char(36) NOT NULL,
+  `user_id` char(36) NOT NULL,
+  `mail_account_id` char(36) NOT NULL,
+  `fingerprint256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `certificate` text NOT NULL,
+  `chain` text DEFAULT NULL,
+  `encrypted_key` text NOT NULL,
+  `not_before` datetime NOT NULL,
+  `not_after` datetime NOT NULL,
+  `can_sign` tinyint(1) NOT NULL DEFAULT 0,
+  `can_encrypt` tinyint(1) NOT NULL DEFAULT 0,
+  `source` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `installed_by` char(36) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_smime_certificates_account` (`mail_account_id`,`fingerprint256`),
+  KEY `idx_smime_certificates_user` (`user_id`),
+  KEY `fk_smime_certificates_installed_by` (`installed_by`),
+  CONSTRAINT `fk_smime_certificates_account` FOREIGN KEY (`mail_account_id`) REFERENCES `mail_accounts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_smime_certificates_installed_by` FOREIGN KEY (`installed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_smime_certificates_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `smime_peer_certificates` (
+  `email` varchar(255) NOT NULL,
+  `fingerprint256` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `certificate` text NOT NULL,
+  `chain` text DEFAULT NULL,
+  `not_before` datetime NOT NULL,
+  `not_after` datetime NOT NULL,
+  `first_seen_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `last_seen_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`email`,`fingerprint256`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `system_settings` (

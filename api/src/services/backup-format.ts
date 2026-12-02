@@ -10,9 +10,10 @@ import { readV6 } from './backup-formats/v6';
 import { readV7 } from './backup-formats/v7';
 import { readV8 } from './backup-formats/v8';
 import { readV9 } from './backup-formats/v9';
+import { readV10 } from './backup-formats/v10';
 import { RETIRED_TABLES, RETIRED_FILE_KINDS } from './backup-catalog';
 
-const BACKUP_VERSION = 9;
+const BACKUP_VERSION = 10;
 const ZIP_BACKUP_FORMAT = 'unihub-restorable-backup';
 // Format 2 (0.28) keeps the restore metadata under "UniHub restore data/"
 // beside the readable copies (backup-readable.ts); format 1 at the root.
@@ -28,10 +29,10 @@ const BACKUP_METADATA_LIMITS = Object.freeze({
   'checksums.json': 64 * 1024 * 1024,
   'data/backup.json': 512 * 1024 * 1024,
 });
-const READERS = new Map<number, (backup: ArchiveEnvelope) => ArchiveEnvelope>([[1, readV1], [2, readV2], [3, readV3], [4, readV4], [5, readV5], [6, readV6], [7, readV7], [8, readV8], [9, readV9]]);
+const READERS = new Map<number, (backup: ArchiveEnvelope) => ArchiveEnvelope>([[1, readV1], [2, readV2], [3, readV3], [4, readV4], [5, readV5], [6, readV6], [7, readV7], [8, readV8], [9, readV9], [10, readV10]]);
 // The first upgrade step whose fields a data schema carries: an archive older
 // than the schema may not carry them (validation refuses them as unknown).
-const ARCHIVE_FIRST_STEPS: Readonly<Record<number, number>> = Object.freeze({ 5: 22, 6: 24, 7: 25, 8: 30, 9: 36 });
+const ARCHIVE_FIRST_STEPS: Readonly<Record<number, number>> = Object.freeze({ 5: 22, 6: 24, 7: 25, 8: 30, 9: 36, 10: 37 });
 
 function archiveCarriesStep(version: number, step: number) {
   return Object.entries(ARCHIVE_FIRST_STEPS).every(([schema, first]) => step < first || version >= Number(schema));

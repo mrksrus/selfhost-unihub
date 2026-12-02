@@ -8,6 +8,7 @@ import * as mailSyncPolicy from '../services/mail-sync-policy';
 import { withMailAccountLock } from '../services/mail-account-lock';
 import { accountUnreadCounts } from '../services/mail-folder-view';
 import { keepsSnoozedInLists } from '../services/mail-snooze';
+import { accountStates } from '../services/smime-certificates';
 import crypto from 'crypto';
 import { db } from '../state';
 import { encrypt } from '../security/encryption';
@@ -69,6 +70,7 @@ export = {
         };
       }
       const runningDeleteAccountIds = new Set(getRunningMailServerDeleteAccountIds());
+      const smime = await accountStates(userId);
 
       const accountsWithUnread = (await Promise.all(accounts.map(withPolicyFields))).map((account) => ({
         ...account,
@@ -76,6 +78,7 @@ export = {
         unread_count: unreadByAccount.get(account.id) || 0,
         server_delete_counts: deleteCountsByAccount[account.id] || { pending: 0, failed: 0, deleted: 0, missing: 0, skipped: 0 },
         server_delete_running: runningDeleteAccountIds.has(account.id),
+        smime: smime.get(account.id) ?? null,
       }));
 
       return { accounts: accountsWithUnread };

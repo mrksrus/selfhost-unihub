@@ -162,6 +162,14 @@ const NON_ARCHIVE_POLICIES: Readonly<Record<string, ExcludedPolicy>> = Object.fr
       'id user_id event_id series_id reminders'],
   ].map(([name, reason, columns]) => [name, Object.freeze({ ...excluded('deliberately_excluded', reason, columns),
     introducedIn: Object.fromEntries(columns.split(' ').map(column => [column, 30])) })])),
+  // Upgrade step 37: S/MIME.
+  ...Object.fromEntries([
+    ['smime_certificates', 'deliberately_excluded', "S/MIME keys never leave the server in a person's backup; the instance backup carries them encrypted, and the .p12 file installs them again.",
+      'id user_id mail_account_id fingerprint256 certificate chain encrypted_key not_before not_after can_sign can_encrypt source installed_by created_at'],
+    ['smime_peer_certificates', 'rebuilt', "Correspondents' certificates belong to the organisation and are collected again from signed mail.",
+      'email fingerprint256 certificate chain not_before not_after first_seen_at last_seen_at'],
+  ].map(([name, treatment, reason, columns]) => [name, Object.freeze({ ...excluded(treatment, reason, columns),
+    introducedIn: Object.fromEntries(columns.split(' ').map(column => [column, 37])) })])),
   // The Chat module's tables (its manifest): none is in a personal backup.
   ...Object.fromEntries(Object.entries(CHAT_MANIFEST.tables).map(([name, table]) => [name, Object.freeze({ ...excluded('deliberately_excluded', CHAT_MANIFEST.excludedReason, table.columns),
     introducedIn: Object.fromEntries(table.columns.split(' ').map(column => [column, table.added?.[column] ?? table.introducedIn ?? CHAT_MANIFEST.introducedIn])) })])),
@@ -309,6 +317,8 @@ const TABLE_DECLARATIONS: Readonly<Record<string, TableDeclaration>> = Object.fr
   mail_scheduled_sends: { owner: 'user', shareable: false, dataClass: 'installation', module: 'mail', restore: 'Never restored: the draft comes back unscheduled.' },
   mail_server_messages: { owner: 'user', shareable: false, dataClass: 'installation', module: 'mail', restore: 'Never restored: provider deletion bookkeeping; a restore replays no remote delete.' },
   mail_sync_state: { owner: 'user', shareable: false, dataClass: 'installation', module: 'mail', restore: 'Never restored: provider progress is found again after sign-in.' },
+  smime_certificates: { owner: 'user', shareable: false, dataClass: 'config', module: 'mail', restore: 'Never in a personal backup: the .p12 file installs it again; the instance backup carries it with the key encrypted.' },
+  smime_peer_certificates: { owner: 'organisation', shareable: false, dataClass: 'org', module: 'mail', restore: 'Never in a personal backup: collected again from signed mail; the instance backup carries it.' },
   // The mail engine (data schema 5 and 6): provider evidence exported and
   // quarantined, never executed again; leases, cursors and jobs rebuilt.
   ...Object.fromEntries(['mail_remote_mailboxes', 'mail_remote_occurrences', 'mail_gmail_messages', 'mail_writebacks', 'mail_operation_attempts', 'mail_command_receipts', 'mail_engine_quarantine'].map(name =>
