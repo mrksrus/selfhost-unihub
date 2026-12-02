@@ -18,8 +18,9 @@ async function temporaryAttachmentRoot(t: import('node:test').TestContext) {
 
 // `smtp` sends through the real nodemailer to a loopback peer with that port
 // and confirmed certificate instead of a stub. `microsoft` makes the account
-// one that signs in at Microsoft, with that access token.
-function mailFixture(t: import('node:test').TestContext, { active = 1, disconnected = null, failCopy = false, displayName = null, smtp = null, microsoft = null }: FixtureValue = {}) {
+// one that signs in at Microsoft, with that access token. `smime` is the
+// account's signing certificate ({ certificate, chain, key }).
+function mailFixture(t: import('node:test').TestContext, { active = 1, disconnected = null, failCopy = false, displayName = null, smtp = null, microsoft = null, smime = null }: FixtureValue = {}) {
   const state = require.resolve('../dist/src/state');
   const nodemailer = require.resolve('nodemailer');
   const encryption = require.resolve('../dist/src/security/encryption');
@@ -31,18 +32,21 @@ function mailFixture(t: import('node:test').TestContext, { active = 1, disconnec
   const repository = require.resolve('../dist/src/services/mail-engine/repository');
   const transactionHelper = require.resolve('../dist/src/services/transactions');
   const oauth = require.resolve('../dist/src/services/microsoft-oauth');
-  const paths = [state, nodemailer, encryption, network, settings, mailPath, repository, transactionHelper, oauth];
+  const smimeModules = ['smime-certificates', 'smime-send'].map(name => require.resolve(`../dist/src/services/${name}`));
+  const paths = [state, nodemailer, encryption, network, settings, mailPath, repository, transactionHelper, oauth, ...smimeModules];
   const original = new Map(paths.map(p => [p, require.cache[p]]));
   delete require.cache[repository]; delete require.cache[transactionHelper];
+  for (const p of smimeModules) delete require.cache[p];
   let sends = 0, inserts = 0, delivered: FixtureValue = null, sentCopy: FixtureValue = null;
   const attachmentRows: FixtureValue[] = [], transactions: string[] = [];
   // The Sent copy commits through a pool connection; attachment rows are only
   // visible when the same transaction committed.
   const execute = async (sql: string, params: FixtureValue[]) => {
     if (sql.includes('FROM mail_accounts')) return [[account].filter(row => row.id === params[0] && row.user_id === params[1])];
+    if (sql.includes('FROM smime_certificates')) return [smime && params[0] === account.user_id && params[1] === account.id ? [{ certificate: smime.certificate, chain: smime.chain, encrypted_key: 'smime-key' }] : []];
     if (sql.includes('INSERT INTO emails')) {
       inserts++; if (failCopy) throw Error('storage offline');
-      sentCopy = { from_address: params[5], from_name: params[6], cc: params[8], bcc: params[9], has_attachments: params[12] };
+      sentCopy = { message_id: params[3], from_address: params[5], from_name: params[6], cc: params[8], bcc: params[9], has_attachments: params[12], smime_signature: params[19] };
       return [{ affectedRows: 1 }];
     }
     if (sql.includes('INSERT INTO email_attachments')) {
@@ -62,7 +66,7 @@ function mailFixture(t: import('node:test').TestContext, { active = 1, disconnec
   const stubs = [
     [state, { db }],
     ...(smtp ? [] : [[nodemailer, { createTransport: () => ({ async sendMail(message: FixtureValue) { sends++; delivered = message; return { messageId: '<delivered@example.test>' }; } }) }]]),
-    [encryption, { decrypt: () => 'test-placeholder' }],
+    [encryption, { decrypt: (value: string) => value === 'smime-key' ? smime.key : 'test-placeholder' }],
     [network, { normalizeNetworkHost: (x: FixtureValue) => x, isTrustedMailHost: () => true, isPublicNetworkAddress: () => true,
       resolveNetworkHost: async () => [], resolveMailConnectionTarget: async () => ({ address: '127.0.0.1', hostname: smtp ? 'mail.example.test' : 'smtp.example.test' }) }],
     [settings, { isModuleEnabled: async () => true, isModuleBackgroundEnabled: async () => true }],
@@ -218,4 +222,45 @@ test('a Microsoft mailbox sends with XOAUTH2 and its token; a refused sign-in na
   assert.equal(refused.error?.code, 'SMTP_SIGN_IN_REFUSED');
   assert.match(refused.error?.message, /Authenticated SMTP/);
   assert.equal(refused.inserts, 0);
+});
+
+test('a signed message verifies on the wire, keeps Bcc to the envelope and is never sent unsigned', { skip: !peerCert && 'openssl unavailable' }, async t => {
+  const { execFileSync } = require('node:child_process') as typeof import('node:child_process');
+  const { smimeIssuer } = require('./helpers/smime-files.cts') as import('./helpers/smime-files.cts').SmimeFilesHelpers;
+  const { readP12 } = require('../dist/src/services/smime-certificates') as typeof import('../src/services/smime-certificates');
+  const issuer = smimeIssuer(t);
+  const bundle = await readP12(issuer.person('sender@example.test'), 'secret');
+  assert.ok(typeof bundle !== 'string');
+  const smime = { certificate: bundle.cert.toString(), chain: bundle.chain.join(''), key: bundle.keyPem };
+  const commands: string[] = [], messages: string[] = [];
+  const peer = await listen(smtpPeer(peerCert, commands, { messages }));
+  t.after(peer.close);
+  await temporaryAttachmentRoot(t);
+  const h = mailFixture(t, { smtp: { port: peer.port, fingerprint256: peerCert!.fingerprint256 }, smime });
+  const result = await h.send({ cc: 'copy@example.test', bcc: 'hidden@example.test', smime: { sign: true },
+    attachments: [{ filename: 'notes.txt', contentType: 'text/plain', dataBase64: Buffer.from('attached').toString('base64') }] });
+  const wire = messages[0];
+  assert.match(wire, /^Content-Type: multipart\/signed; protocol="application\/pkcs7-signature"; micalg="sha-256"/m);
+  assert.doesNotMatch(wire, /^Bcc:/im, 'no Bcc line in the message');
+  assert.equal(commands.filter(verb => verb === 'RCPT').length, 3, 'the Bcc recipient is in the envelope');
+  // OpenSSL verifies it against the made-up CA, and what it verified is the first part as sent.
+  const file = path.join(issuer.dir, 'wire.eml'), ca = path.join(issuer.dir, 'ca.pem');
+  await fs.writeFile(file, wire, 'latin1');
+  const verified = execFileSync('openssl', ['cms', '-verify', '-CAfile', ca, '-purpose', 'smimesign', '-in', file], { stdio: ['ignore', 'pipe', 'pipe'] }).toString('latin1');
+  const boundary = /boundary="([^"]+)"/.exec(wire)![1];
+  const start = wire.indexOf(`--${boundary}\r\n`) + boundary.length + 4;
+  const firstPart = wire.slice(start, wire.indexOf(`\r\n--${boundary}`, start));
+  assert.equal(verified, firstPart);
+  assert.match(firstPart, /^Content-Type: multipart\/mixed/);
+  assert.match(firstPart, /notes\.txt/);
+  const messageId = /^Message-ID: (<[^>]+>)$/m.exec(wire)![1];
+  assert.deepEqual([h.sentCopy.message_id, result.messageId, h.sentCopy.smime_signature], [messageId, messageId, 'sent'], 'the Sent copy is marked and keeps the id that was sent');
+
+  // No certificate that can sign: refused before any connection, never sent unsigned.
+  const none: string[] = [];
+  const quiet = await listen(smtpPeer(peerCert, none));
+  t.after(quiet.close);
+  const unsigned = mailFixture(t, { smtp: { port: quiet.port, fingerprint256: peerCert!.fingerprint256 } });
+  await assert.rejects(unsigned.send({ smime: { sign: true } }), (error: FixtureValue) => error.status === 400 && error.code === 'SMIME_NO_CERTIFICATE');
+  assert.deepEqual([none.length, unsigned.inserts], [0, 0]);
 });
