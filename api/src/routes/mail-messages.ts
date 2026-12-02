@@ -10,6 +10,7 @@ import { tasksForEmail } from '../services/email-tasks';
 import { isModuleEnabled } from '../services/module-settings';
 import { appLockRefusal } from '../services/devices';
 import { toBooleanFlag } from '../services/mail';
+import { checkOnOpening, earlierSigned, smimeDetail } from '../services/smime-open';
 import { pendingFlagSql, EFFECTIVE_READ_SQL, EFFECTIVE_STAR_SQL, extractMailRouteId, routeError } from './mail-route-helpers';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
@@ -72,6 +73,7 @@ export = {
 
     try {
       const id = extractMailRouteId(req)!;
+      await checkOnOpening(userId, id);
       const [emails] = await db.execute<RowDataPacket[]>(
         `SELECT emails.*, ${EFFECTIVE_READ_SQL} AS effective_is_read,
           ${EFFECTIVE_STAR_SQL} AS effective_is_starred,
@@ -97,6 +99,10 @@ export = {
         read_sync_pending: !!email.read_sync_pending,
         star_sync_pending: !!email.star_sync_pending,
         is_draft: !!email.is_draft,
+        smime_detail: smimeDetail(email.smime_detail),
+        // A received message without S/MIME from an address whose signed mail was seen lately.
+        smime_earlier_signed: !email.is_draft && email.folder !== 'sent' && !email.smime_signature && !email.smime_encryption
+          && await earlierSigned(String(email.from_address)),
       };
 
       // Fetch attachments (exclude inline attachments from list - they're embedded in HTML)

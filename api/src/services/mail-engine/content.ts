@@ -193,9 +193,9 @@ async function processBodyItem({ db, connection, account, folder, mailboxId, sig
     await cx.execute(`UPDATE emails SET content_state = ? WHERE id = ? AND user_id = ? AND mail_account_id = ?
       AND import_complete = FALSE`, [state, emailId, account.user_id, account.id]);
   }, db);
-  const [rows] = await db.execute<(RowDataPacket & RawArchiveRow & { occurrence_id: string; uid: number; uidvalidity: number; email_id: string; is_read: StoredFlag })[]>(`SELECT o.id AS occurrence_id, o.uid, o.uidvalidity, o.email_id,
+  const [rows] = await db.execute<(RowDataPacket & RawArchiveRow & { occurrence_id: string; uid: number; uidvalidity: number; email_id: string; is_read: StoredFlag; arrived_at: Date })[]>(`SELECT o.id AS occurrence_id, o.uid, o.uidvalidity, o.email_id,
       e.raw_storage_path, e.raw_sha256, e.raw_bytes, e.raw_format, e.raw_verified,
-      e.import_complete, e.message_id, e.is_read
+      e.import_complete, e.message_id, e.is_read, COALESCE(o.internal_date, e.created_at) AS arrived_at
     FROM mail_remote_occurrences o JOIN emails e ON e.id = o.email_id AND e.user_id = o.user_id
     JOIN mail_remote_mailboxes m ON m.id = o.mailbox_id AND m.uidvalidity = o.uidvalidity AND m.state = 'active'
     WHERE o.user_id = ? AND o.mail_account_id = ? AND o.mailbox_id = ? AND o.presence = 'present'
@@ -249,12 +249,13 @@ async function processBodyItem({ db, connection, account, folder, mailboxId, sig
     return { processed: 0, deferred: true, reason: 'parse_failure', more: true };
   }
   const address = parsed.from?.value?.[0];
+  const smime = await (require('../smime-open') as typeof import('../smime-open')).openSmime(raw, parsed, new Date(row.arrived_at));
   const { persistImportedMessage } = require('../mail-import') as typeof import('../mail-import');
   let result;
   try {
     result = await persistImportedMessage({ db, account, accountId: account.id, folderName: folder.folderName,
       uid: row.uid, uidValidity: row.uidvalidity, existingEmail: { id: row.email_id, raw_storage_path: row.raw_storage_path },
-      messageId: parsed.messageId || null, fullEmail: raw, parsed, fromAddress: address?.address || 'unknown',
+      messageId: parsed.messageId || null, fullEmail: raw, parsed: { ...parsed, ...smime.content }, smime: smime.columns, fromAddress: address?.address || 'unknown',
       fromName: address?.name || null, toAddresses: parsedAddresses(parsed.to), ccAddresses: parsedAddresses(parsed.cc),
       folder: folder.dbFolderName, isRead: !!row.is_read,
       archiveRaw: data => publishRaw({ root: (require('../mail') as typeof import('../mail')).MAIL_RAW_STORAGE_ROOT, ...data, raw: data.rawEmail as Buffer }),
@@ -293,6 +294,7 @@ export {
   requireRawBuffer,
   rawDigest,
   publishRaw,
+  readVerifiedArchive,
   verifyArchive,
   eligibleForProviderErasure,
   fetchRawBounded,

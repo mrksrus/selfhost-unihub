@@ -1,5 +1,6 @@
 import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { ComposerAttachment, StagedAttachment } from '../types';
+import type { SmimeColumns } from './smime-open';
 
 import crypto from 'crypto';
 import { promises as fs } from 'node:fs';
@@ -11,6 +12,7 @@ import {
 } from './mail-attachments';
 import { adoptReplies, resolveThreadKey, storedReferences, threadHeaders } from './mail-threading';
 import { fileRemovalGate } from './file-removal-gate';
+import { withTransaction } from './transactions';
 
 interface RawArchive {
   rawStoragePath?: string;
@@ -41,7 +43,9 @@ interface ImportedMessage {
   archiveRaw: (input: { userId: string; emailId: string; messageId: string | null; rawEmail: Buffer | string }) => Promise<RawArchive>;
   enqueueDeletion: (input: { connection: PoolConnection; userId: string; accountId: string; emailId: string; sourceFolder: string; imapUid: number; imapUidValidity: string | number | bigint; rawStoragePath: string; rawSha256: string; rawBytes?: number; rawFormat?: string; rawVerified: true }) => Promise<unknown>;
   validateOccurrence?: ((connection: PoolConnection, emailId: string) => Promise<unknown>) | null;
+  smime?: SmimeColumns;
 }
+const NO_SMIME: SmimeColumns = { smime_signature: null, smime_encryption: null, smime_detail: null };
 
 // Column lengths of the header-derived values (docker/mariadb/schema.sql). In
 // MariaDB's strict mode an overlong value is refused, and a refused message
@@ -72,7 +76,7 @@ function normalizeParsedHeaders({ messageId, fromAddress, fromName, attachments 
 // released here, once the sender and subject are known.
 async function persistImportedMessage({ db, account, accountId, folderName, uid, uidValidity,
   existingEmail, messageId, fullEmail, parsed, fromAddress, fromName, toAddresses, ccAddresses = [],
-  folder, isRead, archiveRaw, enqueueDeletion, validateOccurrence = null }: ImportedMessage) {
+  folder, isRead, archiveRaw, enqueueDeletion, validateOccurrence = null, smime = NO_SMIME }: ImportedMessage) {
   const emailId = existingEmail?.id || crypto.randomUUID();
   const { messageId: storedMessageId, fromAddress: storedFromAddress, fromName: storedFromName, attachments } =
     normalizeParsedHeaders({ messageId, fromAddress, fromName, attachments: parsed.attachments || [] });
@@ -109,13 +113,15 @@ async function persistImportedMessage({ db, account, accountId, folderName, uid,
           body_text = ?, body_html = ?, has_attachments = ?, source_folder = COALESCE(source_folder, ?),
           imap_uid = COALESCE(imap_uid, ?), imap_uidvalidity = COALESCE(imap_uidvalidity, ?),
           raw_storage_path = ?, raw_sha256 = ?, raw_bytes = ?, raw_format = ?, raw_verified = ?,
-          content_state = 'complete', import_complete = TRUE, in_reply_to = ?, references_header = ?, thread_key = ?
+          content_state = 'complete', import_complete = TRUE, in_reply_to = ?, references_header = ?, thread_key = ?,
+          smime_signature = ?, smime_encryption = ?, smime_detail = ?
          WHERE id = ? AND user_id = ? AND mail_account_id = ?`,
         [storedMessageId, subject, receivedAt,
           storedFromAddress, storedFromName, JSON.stringify(toAddresses), storedCc, parsed.text || null, bodyHtml,
           staged.length > 0 ? 1 : 0, folderName, uid, uidValidity, archive.rawStoragePath, archive.rawSha256,
           archive.rawBytes ?? null, exact ? 'exact_octets' : 'legacy_normalized', exact ? 1 : 0,
           threading.inReplyTo, storedReferences(threading.references), threadKey,
+          smime.smime_signature, smime.smime_encryption, smime.smime_detail,
           emailId, account.user_id, accountId]
       );
       if (updated.affectedRows !== 1) throw new Error('Archived item changed before body commit');
@@ -126,13 +132,15 @@ async function persistImportedMessage({ db, account, accountId, folderName, uid,
         `INSERT INTO emails
           (id, user_id, mail_account_id, message_id, subject, from_address, from_name, to_addresses, cc_addresses, body_text, body_html,
            has_attachments, received_at, folder, source_folder, imap_uid, imap_uidvalidity, raw_storage_path, raw_sha256,
-           raw_bytes, raw_format, raw_verified, content_state, is_read, import_complete, in_reply_to, references_header, thread_key)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'complete', ?, TRUE, ?, ?, ?)`,
+           raw_bytes, raw_format, raw_verified, content_state, is_read, import_complete, in_reply_to, references_header, thread_key,
+           smime_signature, smime_encryption, smime_detail)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'complete', ?, TRUE, ?, ?, ?, ?, ?, ?)`,
         [emailId, account.user_id, accountId, storedMessageId, subject, storedFromAddress, storedFromName,
           JSON.stringify(toAddresses), storedCc, parsed.text || null, bodyHtml, staged.length > 0 ? 1 : 0, receivedAt,
           folder, folderName, uid, uidValidity, archive.rawStoragePath, archive.rawSha256, archive.rawBytes ?? null,
           exact ? 'exact_octets' : 'legacy_normalized', exact ? 1 : 0, isRead ? 1 : 0,
-          threading.inReplyTo, storedReferences(threading.references), threadKey]
+          threading.inReplyTo, storedReferences(threading.references), threadKey,
+          smime.smime_signature, smime.smime_encryption, smime.smime_detail]
       );
     }
     await adoptReplies(connection, { userId: account.user_id, messageId: storedMessageId, threadKey });
@@ -170,4 +178,38 @@ async function persistImportedMessage({ db, account, accountId, folderName, uid,
   return { emailId, isNew: !existingEmail };
 }
 
-export { COLUMN_LENGTHS, normalizeParsedHeaders, persistImportedMessage };
+/**
+ * Replaces a stored message's body and attachments with what a later S/MIME
+ * check found, once: only while the row has no S/MIME state yet. Its raw
+ * archive, deletion queue and notification stay as they are. New files are
+ * staged first; the old ones go after the commit.
+ */
+async function replaceMessageContent({ userId, emailId, content, columns }:
+  { userId: string; emailId: string; content: Pick<ImportedMessage['parsed'], 'text' | 'html' | 'attachments'>; columns: SmimeColumns }) {
+  const { attachments } = normalizeParsedHeaders({ messageId: null, fromAddress: '', fromName: null, attachments: content.attachments || [] });
+  const staged = await stageAttachments({ userId, emailId, attachments });
+  let replaced = false;
+  let old: RowDataPacket[] = [];
+  try {
+    await withTransaction(async connection => {
+      replaced = false;
+      const [rows] = await connection.execute<RowDataPacket[]>(`SELECT id FROM emails WHERE id = ? AND user_id = ? AND is_draft = FALSE
+        AND smime_signature IS NULL AND smime_encryption IS NULL AND smime_detail IS NULL FOR UPDATE`, [emailId, userId]);
+      if (!rows.length) return;
+      [old] = await connection.execute<RowDataPacket[]>('SELECT storage_path FROM email_attachments WHERE email_id = ? AND user_id = ?', [emailId, userId]);
+      await connection.execute(`UPDATE emails SET body_text = ?, body_html = ?, has_attachments = ?, smime_signature = ?, smime_encryption = ?, smime_detail = ?
+        WHERE id = ? AND user_id = ?`, [content.text || null, rewriteInlineAttachments(content.html, staged), staged.length > 0 ? 1 : 0,
+        columns.smime_signature, columns.smime_encryption, columns.smime_detail, emailId, userId]);
+      await connection.execute('DELETE FROM email_attachments WHERE email_id = ? AND user_id = ?', [emailId, userId]);
+      await insertStagedAttachments(connection, staged);
+      replaced = true;
+    });
+  } finally {
+    // Keep the staged files if COMMIT may have reached the server.
+    if (!replaced) await discardStagedAttachments(staged);
+  }
+  if (replaced) await (require('./mail') as typeof import('./mail')).deleteStoredAttachmentFiles(old.map(row => row.storage_path));
+  return replaced;
+}
+
+export { COLUMN_LENGTHS, normalizeParsedHeaders, persistImportedMessage, replaceMessageContent };

@@ -229,4 +229,4 @@ async function signingCertificate(userId: string, accountId: string) {
   return key ? { certificate: String(rows[0].certificate), chain: rows[0].chain ? String(rows[0].chain) : null, key } : null;
 }
 
-export { accountCertificates, accountStates, adminRemove, allCertificates, importFiles, installOwn, readP12, removeOwn, signingCertificate };
+export { accountCertificates, accountStates, addressesOf, adminRemove, allCertificates, importFiles, installOwn, purposesOf, readP12, removeOwn, signingCertificate };
