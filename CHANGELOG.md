@@ -6,6 +6,54 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.39.1 (unreleased)
+
+### Added
+
+- **Tasks can be given to people.** In one of UniHub's own task lists, a task
+  or a subtask is given to anyone who sees the list: from its menu
+  ("Assign…"), from the initials on its row, or under "Assigned to" when you
+  create or edit a task. Someone who cannot see the list yet can be found by
+  name; UniHub asks, then shares the list with them ("Can add subtasks") and
+  assigns in one step. Who may share a list decides that offer; an editor is
+  told whom to ask. The person is told once, and whoever gave them the item
+  is told when it is done.
+- **Assigned to me**, a view in ToDo and an entry in the search (Ctrl/Cmd K):
+  the tasks and subtasks colleagues gave you, in the date sections. A subtask
+  is a row of its own that names its project and who gave it.
+- **In progress.** A task or subtask is To do, In progress or Done. The
+  circle of a task shows it: empty, half filled, ticked; a subtask's box
+  shows a dash. "Start" and "Back to To do" are in the menu. The person an
+  item is given to can start it, finish it and **hand it back**, also where
+  they only read the list; whoever gave it to them is told. An edit or
+  "Move to another time" leaves a task in progress.
+- **Boards.** "Board" in ToDo shows one list as cards in the columns To do,
+  In progress and Done, or one column per person ("By person"). "Open as
+  board" does the same for a task with subtasks: such a task is a project,
+  and its row and card show "3 of 7 done". Cards move with the mouse, by
+  their handle after a hold on a touch screen, with the keyboard (Space, the
+  arrow keys, Space) and from each card's menu. On a phone the columns stand
+  under each other. A colleague's board follows without a reload.
+- A subtask can have a **due date** (a day), shown on its line and in the
+  warning colour once it is past.
+- **Server › Policies › Calendar and ToDo:** "Who members may share
+  calendars and task lists with": people in their own groups (as before), or
+  anyone in the organisation. Tasks can be given to anyone who sees the list,
+  so this also decides whom a member can give a task to.
+
+### Changed
+
+- The list chosen in ToDo is part of the address (`?list=`), so a list and
+  its board can be linked and Back returns from a board.
+- Lists synced from a calendar server keep assignees, In progress and due
+  dates greyed out with the reason, and a task that is assigned, in progress
+  or has planned subtasks is not offered a calendar server's list in "Move
+  to another list".
+- Interface pictures: the ToDo and new-task reference pictures show the two
+  new views in the header; eight pictures are new (a list's board on a wide
+  screen and a phone, "Assigned to me" on a phone, the assignee picker with
+  its share offer), each in the dark and the light default.
+
 ## 0.38.0
 
 **EXPERIMENTAL: the Microsoft 365 connection has not been tested against a real Microsoft organisation yet.** It was built to Microsoft's documentation and is proven only against a stand-in in the automated tests. Parts of it may not work as described here. Try it first with a mailbox and a calendar you can afford to disconnect, and please report what you find. An installation without an app registration is not affected.

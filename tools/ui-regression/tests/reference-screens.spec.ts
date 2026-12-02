@@ -29,8 +29,10 @@
 // Default and Light Default.
 // And the Microsoft 365 registration and "Sign in with Microsoft" in the add
 // dialog (Wide) and a mailbox that waits for its sign-in (Phone).
-// Two hundred and eighteen pictures; see docs/UI_BASELINES.md.
-import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, test, THEMES, VIEWPORTS, withCall, withChat, type Page } from '../support/test.ts';
+// And a list's board (Wide and Phone), "Assigned to me" (Phone) and the
+// assignee picker with its share offer (Wide).
+// Two hundred and twenty-six pictures; see docs/UI_BASELINES.md.
+import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, type Page } from '../support/test.ts';
 import { MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
 
 // The app lock's state is this browser's (a PIN record in IndexedDB
@@ -278,6 +280,23 @@ for (const theme of THEMES) {
         await openNewTaskChooser(page);
         await settle();
         await expectBaseline(page, `new-task-wide-${theme}.png`);
+      });
+
+      test(`board of a list (wide, ${theme})`, async ({ page, open }) => {
+        await teamTasks(page);
+        await open('/todo?view=board&list=cal-launch');
+        await expectBaseline(page, `todo-board-wide-${theme}.png`);
+      });
+
+      test(`assignee picker with a share offer (wide, ${theme})`, async ({ page, open, settle }) => {
+        await teamTasks(page);
+        await open('/todo?view=board&list=cal-launch');
+        await page.getByRole('button', { name: 'More actions for Collect quotes from three print shops' }).click();
+        await page.getByRole('menuitem', { name: 'Assign…' }).click();
+        await page.getByPlaceholder('Name or email').pressSequentially('ex');
+        await expect(page.getByText('Share to assign').first()).toBeVisible();
+        await settle();
+        await expectBaseline(page, `todo-assignee-picker-wide-${theme}.png`);
       });
 
       test(`settings pages (wide, ${theme})`, async ({ page, open }) => {
@@ -586,6 +605,18 @@ for (const theme of THEMES) {
       test(`todo (phone, ${theme})`, async ({ page, open }) => {
         await open('/todo');
         await expectBaseline(page, `todo-phone-${theme}.png`);
+      });
+
+      test(`board of a list (phone, ${theme})`, async ({ page, open }) => {
+        await teamTasks(page);
+        await open('/todo?view=board&list=cal-launch');
+        await expectBaseline(page, `todo-board-phone-${theme}.png`);
+      });
+
+      test(`assigned to me (phone, ${theme})`, async ({ page, open }) => {
+        await teamTasks(page);
+        await open('/todo?view=assigned');
+        await expectBaseline(page, `todo-assigned-phone-${theme}.png`);
       });
 
       test(`todo row picked up (phone, ${theme})`, async ({ page, open, settle }) => {

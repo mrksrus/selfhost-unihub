@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Loader2, Plus, X } from 'lucide-react';
 import { EVENT_COLOR_OPTIONS, REMINDER_OPTIONS, isWriteTimeout, localDatetimeToIso, toDatetimeLocalValue, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
-import { defaultTaskList, listRefusal } from '@/lib/tasks';
-import type { TaskActions } from '@/hooks/use-task-actions';
+import { defaultTaskList, isPlanned, listRefusal } from '@/lib/tasks';
+import type { AssignTo, TaskActions } from '@/hooks/use-task-actions';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ListChooser } from '@/components/todo/ListChooser';
+import { AssigneeField } from '@/components/todo/AssigneePicker';
 import { cn } from '@/lib/utils';
 
 function ColorChoice({ value, onChange }: { value: string; onChange: (color: string) => void }) {
@@ -30,7 +31,10 @@ function ColorChoice({ value, onChange }: { value: string; onChange: (color: str
   );
 }
 
-const emptyNewTask = { title: '', description: '', scheduled: false, start_time: '', end_time: '', location: '', color: '#3b82f6', calendar_id: '' };
+/** Who a task in a dialog is given to; `share` when the list is shared with them first. */
+type FormAssignee = (NonNullable<AssignTo> & { share?: boolean }) | null;
+const formAssignee = (person: AssignTo, share?: boolean): FormAssignee => person && { ...person, share };
+const emptyNewTask = { title: '', description: '', scheduled: false, start_time: '', end_time: '', location: '', color: '#3b82f6', calendar_id: '', assignee: null as FormAssignee };
 
 export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars = [] }: {
   open: boolean; onOpenChange: (open: boolean) => void; actions: TaskActions; timezone: string | null;
@@ -90,7 +94,11 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
       ...(form.scheduled
         ? { start_time: localDatetimeToIso(form.start_time, timezone), end_time: localDatetimeToIso(form.end_time, timezone), is_todo_only: false }
         : { is_todo_only: true }),
-    }, { onSuccess: () => onOpenChange(false) });
+    }, { onSuccess: created => {
+      // The task exists first; then it is given to the person (and the list shared, if that was chosen).
+      if (form.assignee) actions.assign.mutate({ id: created.id, person: form.assignee, share: form.assignee.share });
+      onOpenChange(false);
+    } });
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -109,8 +117,14 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
             <div className="space-y-2">
               <Label htmlFor="task-list">List</Label>
               <ListChooser id="task-list" calendars={calendars} value={form.calendar_id} undated={!form.scheduled} forTask
-                onChange={calendar_id => { setForm(prev => ({ ...prev, calendar_id })); setListNote(null); }} />
+                onChange={calendar_id => { setForm(prev => ({ ...prev, calendar_id, assignee: null })); setListNote(null); }} />
               {listNote && <p role="status" className="text-xs text-warning">{listNote}</p>}
+            </div>
+          )}
+          {chosen && (
+            <div className="space-y-2">
+              <Label htmlFor="task-assignee">Assigned to</Label>
+              <AssigneeField id="task-assignee" list={chosen} value={form.assignee} onChange={(person, share) => setForm(prev => ({ ...prev, assignee: formAssignee(person, share) }))} />
             </div>
           )}
           <div className="space-y-2">
@@ -151,11 +165,13 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
   );
 }
 
-export function EditTaskDialog({ task, onClose, actions, timezone }: {
+export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
   task: CalendarEvent | null; onClose: () => void; actions: TaskActions; timezone: string | null;
+  /** The task's list, for "Assigned to"; absent where a task is edited without its lists (Today). */
+  list?: CalendarCalendar;
 }) {
   const { toast } = useToast();
-  const [form, setForm] = useState({ title: '', description: '', start_time: '', end_time: '', all_day: false, location: '', color: '#3b82f6', reminders: [0] as number[] });
+  const [form, setForm] = useState({ title: '', description: '', start_time: '', end_time: '', all_day: false, location: '', color: '#3b82f6', reminders: [0] as number[], assignee: null as FormAssignee });
   // Filled while rendering a newly opened task, so the dialog never shows an empty form first.
   const [formTask, setFormTask] = useState<CalendarEvent | null>(null);
   if (task !== formTask) {
@@ -163,12 +179,14 @@ export function EditTaskDialog({ task, onClose, actions, timezone }: {
     if (task) setForm({
       title: task.title, description: task.description || '', all_day: task.all_day, location: task.location || '', color: task.color,
       start_time: toDatetimeLocalValue(task.start_time, timezone), end_time: toDatetimeLocalValue(task.end_time, timezone), reminders: task.reminders || [0],
+      assignee: task.assignee ?? null,
     });
   }
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!task) return;
     if (!form.title.trim()) { toast({ title: 'Add a title', variant: 'destructive' }); return; }
+    if ((form.assignee?.id ?? null) !== (task.assignee?.id ?? null)) actions.assign.mutate({ id: task.id, person: form.assignee, share: form.assignee?.share });
     actions.update.mutate({ id: task.id, update: {
       title: form.title.trim(), description: form.description || null, all_day: form.all_day, location: form.location || null,
       color: form.color, reminders: form.reminders,
@@ -191,6 +209,12 @@ export function EditTaskDialog({ task, onClose, actions, timezone }: {
             <Label htmlFor="edit-task-description">Notes</Label>
             <Textarea id="edit-task-description" rows={3} value={form.description} onChange={event => setForm(prev => ({ ...prev, description: event.target.value }))} />
           </div>
+          {list && (
+            <div className="space-y-2">
+              <Label htmlFor="edit-task-assignee">Assigned to</Label>
+              <AssigneeField id="edit-task-assignee" list={list} value={form.assignee} onChange={(person, share) => setForm(prev => ({ ...prev, assignee: formAssignee(person, share) }))} />
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="edit-task-start">Start</Label>
@@ -307,7 +331,7 @@ export function MoveListDialog({ task, onClose, actions, calendars }: {
   }
   const current = task?.calendar_id ? calendars.find(calendar => calendar.id === task.calendar_id) : undefined;
   const target = calendars.find(calendar => calendar.id === calendarId);
-  const refusal = target && task ? listRefusal(target, { undated: task.is_todo_only }) : null;
+  const refusal = target && task ? listRefusal(target, { undated: task.is_todo_only, planned: isPlanned(task) }) : null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!task || !target || refusal || target.id === task.calendar_id) return;
@@ -360,7 +384,7 @@ export function MoveListDialog({ task, onClose, actions, calendars }: {
             <div className="space-y-2">
               <Label htmlFor="move-task-list">New list</Label>
               <ListChooser id="move-task-list" calendars={calendars} value={calendarId} onChange={setCalendarId} forTask
-                undated={!!task?.is_todo_only} unavailable={task?.calendar_id ? { [task.calendar_id]: 'Current list' } : {}} />
+                undated={!!task?.is_todo_only} planned={!!task && isPlanned(task)} unavailable={task?.calendar_id ? { [task.calendar_id]: 'Current list' } : {}} />
               <p className="text-xs text-muted-foreground">Subtasks, the done state and the email stay with the task.</p>
             </div>
             <DialogFooter className="gap-2 sm:gap-0">

@@ -6,9 +6,9 @@ import { ApiError } from '@/lib/api-error';
 import type { BinnedResponse } from '../../api/src/contracts/bin';
 import type { CalendarAccessFields, SharedEventFields, SubtaskAuthorFields } from '../../api/src/contracts/calendar-shares';
 import type { SeriesDetail } from '../../api/src/contracts/calendar-series';
-import type { CalendarChoiceFields, CalendarWriteBlock, TaskMoveCancelResponse, TaskMovePending, TaskMoveRequest, TaskMoveResponse, TaskPositionRequest, TaskPositionResponse, TaskRankFields } from '../../api/src/contracts/tasks';
+import type { AssigneeCandidate, AssigneeCandidatesResponse, AssigneeFields, CalendarChoiceFields, CalendarWriteBlock, TaskAssignRequest, TaskMoveCancelResponse, TaskMovePending, TaskMoveRequest, TaskMoveResponse, TaskPositionRequest, TaskPositionResponse, TaskRankFields } from '../../api/src/contracts/tasks';
 
-export type { CalendarWriteBlock, TaskPositionRequest, TaskPositionResponse } from '../../api/src/contracts/tasks';
+export type { AssigneeCandidate, CalendarWriteBlock, TaskAssignee, TaskPositionRequest, TaskPositionResponse } from '../../api/src/contracts/tasks';
 
 /** The answer of a move (contracts/tasks.ts TaskMoveResponse) with the event normalized for the browser. */
 export interface TaskMove { event: CalendarEvent | null; pending?: TaskMoveResponse['pending']; sourceKept?: boolean }
@@ -74,16 +74,23 @@ export type CalendarSyncStatus = 'pending' | 'syncing' | 'ok' | 'error' | 'pause
 /** How an edit or delete of one occurrence of a synced series applies. */
 export type RecurrenceScope = 'occurrence' | 'series';
 
-export interface CalendarSubtask extends Partial<SubtaskAuthorFields> {
+export interface CalendarSubtask extends Partial<SubtaskAuthorFields>, Partial<AssigneeFields> {
   id: string;
   event_id: string;
   user_id: string;
   title: string;
   is_done: boolean;
+  /** To do, in progress or done; an answer from an older server has only is_done. */
+  state?: 'open' | 'in_progress' | 'done';
+  /** A day without a time ('YYYY-MM-DD'), or null. */
+  due_date?: string | null;
   position: number;
   created_at: string;
   updated_at: string;
 }
+
+/** What a subtask write may carry: its title, place and tick, and in UniHub's own lists its state, due day and assignee. */
+export type SubtaskUpdate = Partial<Pick<CalendarSubtask, 'title' | 'is_done' | 'position' | 'state' | 'due_date'>> & Partial<TaskAssignRequest>;
 
 export interface CalendarAttendee {
   id?: string;
@@ -194,7 +201,7 @@ export function normalizeCalendar(calendar: CalendarCalendarRow): CalendarCalend
 }
 
 /** A date of a repeating local event also answers its rule and zone, which create and update take (contracts/calendar-series.ts). */
-export interface CalendarEvent extends Partial<TaskRankFields>, Partial<SharedEventFields>, Partial<SeriesDetail> {
+export interface CalendarEvent extends Partial<TaskRankFields>, Partial<SharedEventFields>, Partial<SeriesDetail>, Partial<AssigneeFields> {
   id: string;
   user_id: string;
   calendar_id: string | null;
@@ -519,6 +526,21 @@ export const calendarApi = {
     return normalizeEvent(event);
   },
 
+  /** Gives the task to a person, or to nobody (null); the person it is given to hands it back that way. */
+  async assignTask(id: string, payload: TaskAssignRequest): Promise<CalendarEvent> {
+    const response = await api.put<{ event: CalendarEvent }>(`/calendar/events/${id}/assignee`, payload);
+    if (response.error) throw new CalendarRequestError(response, 'Could not assign the task');
+    if (!response.data?.event) throw new Error('Event response missing');
+    return normalizeEvent(response.data.event);
+  },
+
+  /** The people a list's items can be given to; with a search text also those within reach who cannot see it yet. */
+  async fetchAssignees(calendarId: string, query: string, signal?: AbortSignal): Promise<AssigneeCandidate[]> {
+    const response = await api.get<AssigneeCandidatesResponse>(`/calendar/calendars/${calendarId}/assignees?q=${encodeURIComponent(query)}`, { signal });
+    if (response.error) throw new CalendarRequestError(response, 'Could not list the people');
+    return response.data?.people ?? [];
+  },
+
   /** Deletes an event or task into the bin (a server event is deleted at the provider first); the answer is the bin items to restore for Undo. */
   async deleteEvent(id: string, scope?: RecurrenceScope): Promise<string[]> {
     const response = await api.delete<BinnedResponse>(`/calendar/events/${id}${scope ? `?scope=${scope}` : ''}`);
@@ -536,7 +558,7 @@ export const calendarApi = {
   async updateSubtask(
     eventId: string,
     subtaskId: string,
-    payload: Partial<Pick<CalendarSubtask, 'title' | 'is_done' | 'position'>>
+    payload: SubtaskUpdate
   ): Promise<CalendarSubtask> {
     const response = await api.put<{ subtask: CalendarSubtask }>(
       `/calendar/events/${eventId}/subtasks/${subtaskId}`,

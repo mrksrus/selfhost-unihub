@@ -1,8 +1,9 @@
-import { useContext, useState, type FormEvent } from 'react';
-import { Check, ChevronDown, ChevronUp, Loader2, MapPin, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
-import { formatEventTime, type CalendarEvent } from '@/lib/calendar-api';
-import { isOverdue, taskWhen } from '@/lib/tasks';
+import { useContext, useRef, useState, type FormEvent } from 'react';
+import { ChevronDown, ChevronUp, Loader2, MapPin, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { formatEventTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
+import { TEAM_LISTS_ONLY, dueDay, isOverdue, progressOf, subtaskState, taskState, taskWhen } from '@/lib/tasks';
 import type { TaskActions } from '@/hooks/use-task-actions';
+import { useAfterMenu } from '@/hooks/use-after-menu';
 import { useSourceEmailUnlink } from '@/hooks/use-source-email-unlink';
 import { AuthContext } from '@/contexts/auth-context';
 import type { CalendarPermission } from '@/lib/calendar-shares-api';
@@ -11,7 +12,12 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Label } from '@/components/ui/label';
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
+import { Progress } from '@/components/ui/progress';
 import { DragHandle, SortableList, draggingRowClass, type SortableRow } from '@/components/ui/sortable-list';
+import { AssigneePicker } from '@/components/todo/AssigneePicker';
+import { AssigneeMark, StateCircle } from '@/components/todo/TaskMarks';
 import { SourceEmailBlock } from '@/components/todo/SourceEmail';
 
 const statusText: Partial<Record<NonNullable<CalendarEvent['todo_status']>, string>> = {
@@ -50,6 +56,21 @@ interface Props {
   level?: CalendarPermission;
   /** Whose list it is, when not the person's own. */
   listOwner?: string | null;
+  /** The task's list: whether it takes assignees, and whose people the picker offers. */
+  list?: CalendarCalendar;
+  /** Opens the task's subtasks as a board; absent where there is none (Today). */
+  onBoard?: (task: CalendarEvent) => void;
+}
+
+/** "3 of 7 done" with its thin bar: a project's progress on its row and card. */
+export function TaskProgress({ task }: { task: CalendarEvent }) {
+  const progress = progressOf(task);
+  return progress && (
+    <span className="inline-flex items-center gap-2">
+      {progress.done} of {progress.total} done
+      <Progress aria-hidden="true" value={100 * progress.done / progress.total} className="h-1 w-24" />
+    </span>
+  );
 }
 
 /**
@@ -58,14 +79,25 @@ interface Props {
  * done; the ≡ handle (shown on hover with a mouse, always on touch screens)
  * drags it within its section; the remaining actions sit in the row's menu.
  */
-export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, calendarColor, sortable, order, canReorder = true, movingTo = null, onCancelMove, level, listOwner }: Props) {
+export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, calendarColor, sortable, order, canReorder = true, movingTo = null, onCancelMove, level, listOwner, list, onBoard }: Props) {
   const unlink = useSourceEmailUnlink();
+  const me = useContext(AuthContext)?.user?.id;
   // Below edit the task itself is read-only: a contributor adds subtasks and
   // changes their own, a reader none. The order stays each person's own.
   const edits = !level || level === 'edit' || level === 'manage';
   const contributes = level === 'contribute';
-  const done = task.todo_status === 'done';
+  const state = taskState(task);
+  const done = state === 'done';
   const overdue = !done && isOverdue(task);
+  // The person a task is given to moves it between its states and hands it back, whatever their level; an archived list takes nothing.
+  const given = !!me && task.assignee?.id === me;
+  const mine = given && !list?.archived;
+  const team = !!list?.takes_assignees;
+  const boards = !!onBoard && team && task.subtasks.length > 0;
+  const teamReasonId = `task-${task.id}-team`;
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menu = useAfterMenu();
+  const [picker, setPicker] = useState<HTMLElement | null>(null);
   // While a move waits for the calendar server, the server refuses the changes
   // that would reach the server (the title, dates, another time or list); the
   // done state, subtasks and the order stay local and keep working.
@@ -81,20 +113,17 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
   return (
     <li id={`task-${task.id}`} ref={sortable?.setNodeRef} style={sortable?.style}
       className={cn('group grid grid-cols-[auto_1fr_auto] gap-x-3 border-b border-border py-3', dragging && draggingRowClass)}>
-      <button type="button" disabled={busy || !edits} title={edits ? undefined : 'Only people who can edit this list tick its tasks'}
-        aria-label={done ? `Reopen ${task.title}` : `Mark ${task.title} done`}
-        onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: done ? null : 'done' })}
-        className={cn('tap-area mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border-[1.5px] touch:h-6 touch:w-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          !edits && 'cursor-not-allowed opacity-50',
-          done ? 'border-accent bg-accent text-accent-foreground' : edits ? 'border-muted-foreground/60 text-transparent hover:border-accent hover:text-accent' : 'border-muted-foreground/60 text-transparent')}>
-        <Check aria-hidden="true" className="h-3 w-3 touch:h-3.5 touch:w-3.5" strokeWidth={3} />
-      </button>
+      <StateCircle state={state} title={task.title} disabled={busy} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
+        onToggle={() => actions.setStatus.mutate({ id: task.id, todo_status: done ? null : 'done' })} />
       <div className="min-w-0">
         <p className={cn('break-words font-medium', done && 'text-muted-foreground line-through')}>{task.title}</p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+        {/* A div: the progress bar is one, which a paragraph cannot hold. */}
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
           <span className={cn(overdue && 'text-warning')}>{overdue ? `Overdue · ${taskWhen(task, timezone)}` : taskWhen(task, timezone)}</span>
           {task.location && <span className="inline-flex min-w-0 items-center gap-1"><MapPin aria-hidden="true" className="h-3 w-3" /><span className="truncate">{task.location}</span></span>}
           {task.todo_status && statusText[task.todo_status] && <span>{statusText[task.todo_status]}</span>}
+          {state === 'in_progress' && <span className="text-accent">In progress</span>}
+          <TaskProgress task={task} />
           {moving && (
             <span role="status" className="inline-flex items-center gap-1 text-accent">
               <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />Moving to {movingTo}…
@@ -103,19 +132,21 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
           {done && task.done_at && <span>Done {formatEventTime(task.done_at, 'd MMM yyyy, HH:mm', timezone)}</span>}
           {calendarColor && <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: calendarColor }} />}
           {listOwner && <span className="min-w-0 truncate">{listOwner}</span>}
-        </p>
+          {given && task.assigned_by_name && <span className="min-w-0 truncate">from {task.assigned_by_name}</span>}
+        </div>
       </div>
-      {done || (!edits && !sortable && !(contributes && task.subtasks.length === 0)) ? <span /> : (
-        // The handle and the menu keep a gap on touch screens so their tap areas never overlap (P-11).
-        <div className="-my-1 -mr-1 flex items-start touch:gap-x-1">
-          {sortable && <DragHandle {...sortable.handle} label={`Reorder ${task.title}`} revealOnHover dragging={dragging} />}
+      {/* The initials, the handle and the menu keep a gap on touch screens so their tap areas never overlap (P-11). */}
+      <div className="-my-1 -mr-1 flex items-start touch:gap-x-1">
+        {!done && sortable && <DragHandle {...sortable.handle} label={`Reorder ${task.title}`} revealOnHover dragging={dragging} />}
+        {task.assignee && <AssigneeMark person={task.assignee} onOpen={!done && list && (edits || mine) ? setPicker : undefined} />}
+        {!done && (edits || mine || sortable || (contributes && task.subtasks.length === 0) || boards) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`More actions for ${task.title}`}>
+              <Button ref={menuButton} variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`More actions for ${task.title}`}>
                 <MoreHorizontal aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
               {edits && moving && <>
                 {/* The reason the greyed-out actions name, then the one the server takes meanwhile. */}
                 <DropdownMenuItem id={movingReasonId} disabled>Still being moved to {movingTo}</DropdownMenuItem>
@@ -124,8 +155,18 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
               </>}
               {edits && <DropdownMenuItem disabled={moving} aria-describedby={moving ? movingReasonId : undefined} onClick={() => onEdit(task)}>Edit</DropdownMenuItem>}
               {(edits || contributes) && task.subtasks.length === 0 && <DropdownMenuItem onClick={() => setAddingSubtask(true)}>Add a subtask</DropdownMenuItem>}
-              {order && <>
+              {list && (edits || mine) && <>
                 {(edits || (contributes && task.subtasks.length === 0)) && <DropdownMenuSeparator />}
+                {/* What a list from a calendar server refuses stays in the menu, greyed, under the server's reason. */}
+                {!team && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
+                <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId}
+                  onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: state === 'in_progress' ? null : 'in_progress' })}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>
+                {edits && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>}
+                {mine && <DropdownMenuItem onClick={() => actions.assign.mutate({ id: task.id, person: null, handBack: true })}>Hand back</DropdownMenuItem>}
+              </>}
+              {boards && <DropdownMenuItem onClick={() => onBoard?.(task)}>Open as board</DropdownMenuItem>}
+              {order && <>
+                {(edits || mine || (contributes && task.subtasks.length === 0) || boards) && <DropdownMenuSeparator />}
                 <DropdownMenuItem disabled={order.index === 0} onClick={order.up}>Move up</DropdownMenuItem>
                 <DropdownMenuItem disabled={order.index >= order.count - 1} onClick={order.down}>Move down</DropdownMenuItem>
               </>}
@@ -138,8 +179,10 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
               </>}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      )}
+        )}
+      </div>
+      {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={task.assignee ?? null} mayAssign={edits}
+        onChoose={(person, share) => actions.assign.mutate({ id: task.id, person, share, handBack: !person && mine })} />}
       {(task.description || task.source_email) && (
         <div className="col-start-2 mt-2 min-w-0 space-y-2.5">
           {task.description && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{task.description}</p>}
@@ -149,7 +192,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
       {/* Subtasks reach under the row's handle and menu, so their own handle and menu line up there and a title keeps its width on a phone. */}
       {subtasks && (
         <div className="col-span-2 col-start-2 mt-2 min-w-0">
-          <Subtasks task={task} actions={actions} readOnly={done || !(edits || contributes)} ownOnly={contributes} canReorder={canReorder && !done && edits} autoFocus={addingSubtask} />
+          <Subtasks task={task} actions={actions} readOnly={done || !(edits || contributes)} ownOnly={contributes} canReorder={canReorder && !done && edits} autoFocus={addingSubtask} list={list} timezone={timezone} />
         </div>
       )}
     </li>
@@ -158,17 +201,23 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
 
 type Subtask = CalendarEvent['subtasks'][number];
 
+interface SubtasksProps {
+  task: CalendarEvent; actions: TaskActions; readOnly: boolean; canReorder: boolean; autoFocus: boolean; ownOnly?: boolean;
+  /** The list the task is in; where it takes assignees, a subtask can be given to someone, started and given a due day. */
+  list?: CalendarCalendar;
+  timezone?: string | null;
+}
+
 /**
  * A task's or event's subtasks. With `ownOnly` (the contribute level) the
  * person adds subtasks and changes, ticks and deletes those they added;
  * the others are read-only and nothing is reordered. Where several people
  * added subtasks, each says who added it.
  */
-export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOnly = false }: { task: CalendarEvent; actions: TaskActions; readOnly: boolean; canReorder: boolean; autoFocus: boolean; ownOnly?: boolean }) {
+export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOnly = false, list, timezone = null }: SubtasksProps) {
   const me = useContext(AuthContext)?.user?.id;
   const named = ownOnly || task.subtasks.some(subtask => subtask.created_by && subtask.created_by !== me);
   const [draft, setDraft] = useState('');
-  const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
   const add = (event: FormEvent) => {
     event.preventDefault();
     const title = draft.trim();
@@ -183,62 +232,11 @@ export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOn
         <SortableList items={task.subtasks} getId={subtaskId} getName={subtaskName} label={`subtasks of ${task.title}`} disabled={!canReorder}
           aria-label="Subtasks" className="space-y-0.5"
           onReorder={({ order }) => actions.reorderSubtasks.mutate({ eventId: task.id, subtaskIds: order.map(subtask => subtask.id) })}>
-          {(subtask, row, index) => {
-            const locked = readOnly || (ownOnly && subtask.created_by !== me);
-            const author = named && subtask.created_by ? (subtask.created_by === me ? 'You' : subtask.created_by_name) : null;
-            return (
-            <li key={subtask.id} ref={row.setNodeRef} style={row.style}
-              className={cn('group/subtask flex min-h-8 items-center gap-2.5 touch:min-h-11', row.dragging && draggingRowClass)}>
-              <Checkbox checked={subtask.is_done} disabled={locked} aria-label={subtask.title}
-                onCheckedChange={checked => actions.updateSubtask.mutate({ eventId: task.id, subtaskId: subtask.id, update: { is_done: checked === true } })} />
-              {editing?.id === subtask.id ? (
-                <form className="flex flex-1 gap-2" onSubmit={event => {
-                  event.preventDefault();
-                  actions.updateSubtask.mutate({ eventId: task.id, subtaskId: subtask.id, update: { title: editing.title } }, { onSuccess: () => setEditing(null) });
-                }}>
-                  <Input autoFocus value={editing.title} aria-label="Subtask title" className="h-8 touch:h-10"
-                    onChange={event => setEditing({ id: subtask.id, title: event.target.value })}
-                    onKeyDown={event => { if (event.key === 'Escape') setEditing(null); }} />
-                  <Button type="submit" size="sm">Save</Button>
-                </form>
-              ) : <>
-                <span className={cn('flex-1 text-sm', subtask.is_done && 'text-muted-foreground line-through')}>{subtask.title}</span>
-                {author && <span className="shrink-0 text-xs text-muted-foreground">{author}</span>}
-                {!locked && (
-                  // With a mouse the handle and the actions appear on hover; a touch screen shows the handle and one menu, so the title keeps its width.
-                  <span className="flex items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/subtask:opacity-100 motion-reduce:transition-none touch:gap-x-1 [@media(hover:none)]:opacity-100">
-                    {canReorder && <DragHandle {...row.handle} label={`Reorder ${subtask.title}`} dragging={row.dragging} className="h-7 w-7" />}
-                    <span className="flex touch:hidden">
-                      {!ownOnly && <>
-                        <Button type="button" variant="ghost" size="icon-xs" aria-label={`Move ${subtask.title} up`} disabled={index === 0}
-                          onClick={() => actions.moveSubtask(task, subtask.id, -1)}><ChevronUp aria-hidden="true" /></Button>
-                        <Button type="button" variant="ghost" size="icon-xs" aria-label={`Move ${subtask.title} down`} disabled={index === task.subtasks.length - 1}
-                          onClick={() => actions.moveSubtask(task, subtask.id, 1)}><ChevronDown aria-hidden="true" /></Button>
-                      </>}
-                      <Button type="button" variant="ghost" size="icon-xs" aria-label={`Rename ${subtask.title}`}
-                        onClick={() => setEditing({ id: subtask.id, title: subtask.title })}><Pencil aria-hidden="true" /></Button>
-                      <Button type="button" variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-destructive" aria-label={`Delete ${subtask.title}`}
-                        onClick={() => actions.deleteSubtask.mutate({ eventId: task.id, subtaskId: subtask.id })}><Trash2 aria-hidden="true" /></Button>
-                    </span>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button type="button" variant="ghost" size="icon-sm" className="hidden text-muted-foreground touch:inline-flex" aria-label={`More actions for ${subtask.title}`}>
-                          <MoreHorizontal aria-hidden="true" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        {!ownOnly && <DropdownMenuItem disabled={index === 0} onClick={() => actions.moveSubtask(task, subtask.id, -1)}>Move up</DropdownMenuItem>}
-                        {!ownOnly && <DropdownMenuItem disabled={index === task.subtasks.length - 1} onClick={() => actions.moveSubtask(task, subtask.id, 1)}>Move down</DropdownMenuItem>}
-                        <DropdownMenuItem onClick={() => setEditing({ id: subtask.id, title: subtask.title })}>Rename</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => actions.deleteSubtask.mutate({ eventId: task.id, subtaskId: subtask.id })}>Delete</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </span>
-                )}
-              </>}
-            </li>
-            );
-          }}
+          {(subtask, row, index) => (
+            <SubtaskRow key={subtask.id} task={task} subtask={subtask} row={row} index={index} actions={actions} me={me} list={list} timezone={timezone}
+              locked={readOnly || (ownOnly && subtask.created_by !== me)} ownOnly={ownOnly} canReorder={canReorder}
+              author={named && subtask.created_by ? (subtask.created_by === me ? 'You' : subtask.created_by_name ?? null) : null} />
+          )}
         </SortableList>
       )}
       {!readOnly && (
@@ -250,5 +248,115 @@ export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOn
         </form>
       )}
     </div>
+  );
+}
+
+/**
+ * One subtask: its tick (a dash while in progress), title, due day and who it
+ * is given to. `locked`: the person may not change it; if it is given to
+ * them they still tick it, start it and hand it back.
+ */
+function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, locked, ownOnly, canReorder, author }: {
+  task: CalendarEvent; subtask: Subtask; row: SortableRow; index: number; actions: TaskActions; me?: string; list?: CalendarCalendar; timezone: string | null;
+  locked: boolean; ownOnly: boolean; canReorder: boolean; author: string | null;
+}) {
+  const [title, setTitle] = useState<string | null>(null);
+  const [picker, setPicker] = useState<HTMLElement | null>(null);
+  const [dueDraft, setDueDraft] = useState<string | null>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menu = useAfterMenu();
+  const state = subtaskState(subtask);
+  const mine = !!me && subtask.assignee?.id === me && task.todo_status !== 'done' && !list?.archived;
+  const team = !!list?.takes_assignees;
+  const teamReasonId = `subtask-${subtask.id}-team`;
+  const due = subtask.due_date ? dueDay(subtask.due_date, timezone) : null;
+  const update = (change: Parameters<TaskActions['updateSubtask']['mutate']>[0]['update'], shown?: Partial<Subtask>) =>
+    actions.updateSubtask.mutate({ eventId: task.id, subtaskId: subtask.id, update: change, shown });
+  const saveDue = (day: string | null) => { update({ due_date: day }, { due_date: day }); setDueDraft(null); };
+  return (
+    <li ref={row.setNodeRef} style={row.style}
+      className={cn('group/subtask flex min-h-8 items-center gap-2.5 touch:min-h-11', row.dragging && draggingRowClass)}>
+      <Checkbox checked={state === 'done' ? true : state === 'in_progress' ? 'indeterminate' : false} disabled={locked && !mine} aria-label={subtask.title}
+        onCheckedChange={checked => update({ is_done: checked === true }, { is_done: checked === true, state: checked === true ? 'done' : 'open' })} />
+      {title !== null ? (
+        <form className="flex flex-1 gap-2" onSubmit={event => {
+          event.preventDefault();
+          actions.updateSubtask.mutate({ eventId: task.id, subtaskId: subtask.id, update: { title } }, { onSuccess: () => setTitle(null) });
+        }}>
+          <Input autoFocus value={title} aria-label="Subtask title" className="h-8 touch:h-10"
+            onChange={event => setTitle(event.target.value)}
+            onKeyDown={event => { if (event.key === 'Escape') setTitle(null); }} />
+          <Button type="submit" size="sm">Save</Button>
+        </form>
+      ) : <>
+        <span className={cn('flex-1 text-sm', subtask.is_done && 'text-muted-foreground line-through')}>{subtask.title}</span>
+        {due && <span className={cn('shrink-0 text-xs', due.section === 'overdue' && !subtask.is_done ? 'text-warning' : 'text-muted-foreground')}>{due.section === 'overdue' && !subtask.is_done && <span className="sr-only">Overdue, </span>}{due.label}</span>}
+        {subtask.assignee && <AssigneeMark size="icon-xs" person={subtask.assignee} onOpen={list && (!locked || mine) ? setPicker : undefined} />}
+        {author && <span className="shrink-0 text-xs text-muted-foreground">{author}</span>}
+        {(!locked || (mine && list)) && (
+          // With a mouse the handle and the actions appear on hover; a touch screen shows the handle and one menu, so the title keeps its width.
+          <span className="flex items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/subtask:opacity-100 motion-reduce:transition-none touch:gap-x-1 [@media(hover:none)]:opacity-100">
+            {!locked && canReorder && <DragHandle {...row.handle} label={`Reorder ${subtask.title}`} dragging={row.dragging} className="h-7 w-7" />}
+            {!locked && (
+              <span className="flex touch:hidden">
+                {!ownOnly && <>
+                  <Button type="button" variant="ghost" size="icon-xs" aria-label={`Move ${subtask.title} up`} disabled={index === 0}
+                    onClick={() => actions.moveSubtask(task, subtask.id, -1)}><ChevronUp aria-hidden="true" /></Button>
+                  <Button type="button" variant="ghost" size="icon-xs" aria-label={`Move ${subtask.title} down`} disabled={index === task.subtasks.length - 1}
+                    onClick={() => actions.moveSubtask(task, subtask.id, 1)}><ChevronDown aria-hidden="true" /></Button>
+                </>}
+                <Button type="button" variant="ghost" size="icon-xs" aria-label={`Rename ${subtask.title}`}
+                  onClick={() => setTitle(subtask.title)}><Pencil aria-hidden="true" /></Button>
+                <Button type="button" variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-destructive" aria-label={`Delete ${subtask.title}`}
+                  onClick={() => actions.deleteSubtask.mutate({ eventId: task.id, subtaskId: subtask.id })}><Trash2 aria-hidden="true" /></Button>
+              </span>
+            )}
+            {/* The due day's small form stands by the menu that opened it. */}
+            <Popover open={dueDraft !== null} onOpenChange={open => { if (!open) setDueDraft(null); }} modal>
+              <DropdownMenu>
+                <PopoverAnchor asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button ref={menuButton} type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground', !list && 'hidden touch:inline-flex')} aria-label={`More actions for ${subtask.title}`}>
+                      <MoreHorizontal aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </PopoverAnchor>
+                <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
+                  {list && <>
+                    {!team && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
+                    {!subtask.is_done && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId}
+                      onClick={() => actions.setSubtaskState(task.id, subtask.id, state === 'in_progress' ? 'open' : 'in_progress')}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>}
+                    {!locked && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>}
+                    {!locked && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setDueDraft(subtask.due_date ?? ''))}>Due date…</DropdownMenuItem>}
+                    {mine && <DropdownMenuItem onClick={() => actions.assignSubtask(task.id, subtask.id, null)}>Hand back</DropdownMenuItem>}
+                    {!locked && <DropdownMenuSeparator />}
+                  </>}
+                  {!locked && <>
+                    {!ownOnly && <DropdownMenuItem disabled={index === 0} onClick={() => actions.moveSubtask(task, subtask.id, -1)}>Move up</DropdownMenuItem>}
+                    {!ownOnly && <DropdownMenuItem disabled={index === task.subtasks.length - 1} onClick={() => actions.moveSubtask(task, subtask.id, 1)}>Move down</DropdownMenuItem>}
+                    <DropdownMenuItem onClick={() => setTitle(subtask.title)}>Rename</DropdownMenuItem>
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => actions.deleteSubtask.mutate({ eventId: task.id, subtaskId: subtask.id })}>Delete</DropdownMenuItem>
+                  </>}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <PopoverContent align="end" className="w-auto" onCloseAutoFocus={event => { event.preventDefault(); menuButton.current?.focus(); }}>
+                <form className="space-y-3" onSubmit={event => { event.preventDefault(); saveDue(dueDraft || null); }}>
+                  <div className="space-y-2">
+                    <Label htmlFor={`subtask-${subtask.id}-due`}>Due date</Label>
+                    <Input id={`subtask-${subtask.id}-due`} type="date" autoFocus value={dueDraft ?? ''} onChange={event => setDueDraft(event.target.value)} />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={() => saveDue(null)}>No date</Button>
+                    <Button type="submit" size="sm">Save</Button>
+                  </div>
+                </form>
+              </PopoverContent>
+            </Popover>
+          </span>
+        )}
+        {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={subtask.assignee ?? null} mayAssign={!locked}
+          onChoose={(person, share) => actions.assignSubtask(task.id, subtask.id, person, share)} />}
+      </>}
+    </li>
   );
 }

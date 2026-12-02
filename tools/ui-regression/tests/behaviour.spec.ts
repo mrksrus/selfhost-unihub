@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, RICH_TASK, TASKS } from '../support/fixtures.ts';
 import { touchViolations } from '../support/geometry.ts';
 import { expectOnlyKnown, KNOWN_DEFECTS } from '../support/known-defects.ts';
-import { attachChatFiles, customRepeat, expect, pointerIsCoarse, sharedCalendars, silentMicrophone, startWith, test, THEMES, VIEWPORTS, withCall, withChat } from '../support/test.ts';
+import { attachChatFiles, customRepeat, expect, pointerIsCoarse, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat } from '../support/test.ts';
 
 // Synthetic files for the composer's attachments.
 const SYNTHETIC_PDF = { name: 'quarterly-report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 synthetic') };
@@ -295,6 +295,27 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
   test('ToDo', async ({ page, open }) => {
     await open('/todo');
     expectOnlyKnown(await touchViolations(page), []);
+  });
+
+  // Team tasks: the circle, the initials, the handle and the menu of a card and of a row, and the picker's sheet.
+  for (const [name, path] of [['a board', '/todo?view=board&list=cal-launch'], ['a project\'s board by person', '/todo?view=board&project=team-checklist&by=person'],
+    ['Assigned to me', '/todo?view=assigned'], ['a list with tasks given to people', '/todo?list=cal-launch']] as const) {
+    test(`ToDo, ${name}`, async ({ page, open }) => {
+      await teamTasks(page);
+      await open(path);
+      expectOnlyKnown(await touchViolations(page), []);
+    });
+  }
+
+  test('ToDo, the assignee picker', async ({ page, open, settle }) => {
+    await teamTasks(page);
+    await open('/todo?view=board&list=cal-launch');
+    await page.getByRole('button', { name: 'More actions for Collect quotes from three print shops' }).click();
+    await page.getByRole('menuitem', { name: 'Assign…' }).click();
+    await page.getByPlaceholder('Name or email').pressSequentially('ex');
+    await expect(page.getByText('Share to assign').first()).toBeVisible();
+    await settle();
+    expectOnlyKnown(await touchViolations(page, '[role="dialog"]'), []);
   });
 
   test('Mail list', async ({ page, open }) => {

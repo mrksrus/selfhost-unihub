@@ -134,16 +134,16 @@ export const MICROSOFT_CALENDAR = {
 
 // The choice fields of GET /calendar/calendars (api/src/contracts/tasks.ts,
 // 0.27): where new items go and what each calendar can take.
-const calendar = (id: string, name: string, color: string, primary = false, choice: Partial<{ default_for_tasks: boolean; default_for_events: boolean; write_block: string | null; takes_undated_tasks: boolean; auto_todo_enabled: boolean }> = {}) => ({
+const calendar = (id: string, name: string, color: string, primary = false, choice: Partial<{ default_for_tasks: boolean; default_for_events: boolean; write_block: string | null; takes_undated_tasks: boolean; takes_assignees: boolean; auto_todo_enabled: boolean }> = {}) => ({
   id, user_id: USER.id, account_id: CALENDAR_ACCOUNT.id, name, external_id: null, color, is_visible: true,
   auto_todo_enabled: true, read_only: false, is_primary: primary, sync_token: null, account_provider: 'local',
   account_display_name: 'On this server', account_email: null, created_at: STAMP, updated_at: STAMP,
-  default_for_tasks: false, default_for_events: false, write_block: null, takes_undated_tasks: true, ...choice,
+  default_for_tasks: false, default_for_events: false, write_block: null, takes_undated_tasks: true, takes_assignees: true, ...choice,
 });
 const CALENDARS = [
   calendar('cal-personal', 'Personal', '#3b82f6', true, { default_for_tasks: true, default_for_events: true }),
   calendar('cal-work', 'Work', '#14b8a6'),
-  { ...calendar('cal-team', 'Team', '#f59e0b', false, { takes_undated_tasks: false, auto_todo_enabled: false }),
+  { ...calendar('cal-team', 'Team', '#f59e0b', false, { takes_undated_tasks: false, takes_assignees: false, auto_todo_enabled: false }),
     account_id: CALDAV_ACCOUNT.id, account_provider: 'caldav', account_display_name: 'Work', account_email: 'ada@work.example.com', external_id: '/calendars/ada/team/' },
 ];
 
@@ -274,7 +274,7 @@ const POLICY_DEFAULTS: Record<string, unknown> = {
   'modules.mail': 'allowed', 'modules.calendar': 'allowed', 'modules.contacts': 'allowed', 'modules.recordings': 'allowed', 'pages.music': 'allowed',
   'notifications.detail': 'full', 'contacts.phone_sync': 'allowed', 'offline.copies': 'allowed',
   'modules.chat': 'allowed', 'chat.presence': 'user_choice', 'chat.read_receipts': 'user_choice',
-  'chat.retention_days': null, 'chat.attachment_max_mb': 50, 'chat.reach': 'own_groups', 'chat.calls': 'allowed',
+  'chat.retention_days': null, 'chat.attachment_max_mb': 50, 'chat.reach': 'own_groups', 'chat.calls': 'allowed', 'calendar.reach': 'own_groups',
 };
 const POLICY_VALUES: Record<string, unknown[]> = {
   'mail.mode.new_accounts': ['user_choice', 'download', 'download_delete', 'sync'], 'mail.provider_delete': ['user_choice', 'forbidden', 'required'],
@@ -283,7 +283,7 @@ const POLICY_VALUES: Record<string, unknown[]> = {
   'auth.two_factor': ['optional', 'required'], 'auth.password_min_length': [12, 14, 16, 20], 'auth.session_max_days': ['none', '30', '14', '7', '1'],
   'notifications.detail': ['full', 'sender', 'none'],
   'chat.presence': ['user_choice', 'on', 'off'], 'chat.read_receipts': ['user_choice', 'on', 'off'],
-  'chat.retention_days': [null, 30, 90, 180, 365], 'chat.attachment_max_mb': [10, 25, 50, 100], 'chat.reach': ['own_groups', 'organisation'],
+  'chat.retention_days': [null, 30, 90, 180, 365], 'chat.attachment_max_mb': [10, 25, 50, 100], 'chat.reach': ['own_groups', 'organisation'], 'calendar.reach': ['own_groups', 'organisation'],
 };
 /** The server's effects of the app lock rules (settings-registry.ts POLICY_EFFECTS), shown under a changed row. */
 const APP_LOCK_EFFECTS: Record<string, string> = {
@@ -609,7 +609,7 @@ const ADMIN_BOOKS = [
 // keeps the person's own three.
 const colleague = (id: 'user-alex' | 'user-blair') => { const { email, full_name } = PEOPLE.find(entry => entry.id === id)!; return { id, email, full_name }; };
 const reached = (id: string, name: string, color: string, permission: string, whose: object) => ({
-  ...calendar(id, name, color, false, { write_block: permission === 'edit' ? null : 'read_only', takes_undated_tasks: permission === 'edit', auto_todo_enabled: permission !== 'freebusy' }),
+  ...calendar(id, name, color, false, { write_block: permission === 'edit' ? null : 'read_only', takes_undated_tasks: permission === 'edit', takes_assignees: permission !== 'freebusy', auto_todo_enabled: permission !== 'freebusy' }),
   account_display_name: null, permission, owner_kind: 'user', owner: null, group: null, archived: false, offer: null,
   view: { is_visible: true, color, notify_changes: false }, ...whose,
 });
@@ -641,6 +641,46 @@ export const SHARED_EVENTS = [
   task('ev-shift', { user_id: 'user-blair', calendar_id: 'cal-rota', color: '#8b5cf6', title: 'Late shift: Blair', start_time: at('06-16T12:00:00.000Z'), end_time: at('06-16T20:00:00.000Z') }),
   task('ev-holiday', { user_id: null, calendar_id: 'cal-holidays', color: '#f97316', title: 'Midsummer, office closed', all_day: true, start_time: at('06-19T00:00:00.000Z'), end_time: at('06-20T00:00:00.000Z') }),
 ];
+// Team tasks: a list the synthetic person manages and shares, with tasks
+// given to colleagues, one in progress that is a project (a task with
+// subtasks), one given to someone who no longer sees the list, and two done.
+const given = (id: string | null, by: string | null = USER.id, sees = true) => {
+  const person = PEOPLE.find(entry => entry.id === id);
+  return { assignee: person ? { id: person.id, name: person.full_name ?? person.email, sees } : null, assigned_by_name: person ? PEOPLE.find(entry => entry.id === by)?.full_name ?? null : null };
+};
+const step = (id: string, title: string, state: 'open' | 'in_progress' | 'done', position: number, due_date: string | null, assignee: string | null, by: string = USER.id) =>
+  ({ ...subtask('team-checklist', id, title, state === 'done', position), state, due_date, created_by: USER.id, created_by_name: USER.full_name, ...given(assignee, by) });
+const teamTask = <T extends object>(id: string, fields: T) => task(id, { calendar_id: 'cal-launch', color: '#a855f7', is_todo_only: true, ...given(null), ...fields });
+export const TEAM_CALENDARS = [
+  ...CALENDARS,
+  { ...calendar('cal-launch', 'Website launch', '#a855f7'), permission: 'manage', owner_kind: 'user', owner: null, group: null, archived: false, offer: null },
+];
+export const TEAM_TASKS = [
+  ...TASKS,
+  teamTask('team-newsletter', { title: 'Write the announcement for the newsletter', is_todo_only: false, all_day: true, start_time: at('06-18T00:00:00.000Z'), end_time: at('06-19T00:00:00.000Z'), sort_rank: 1, ...given('user-blair') }),
+  teamTask('team-quotes', { title: 'Collect quotes from three print shops', sort_rank: 2 }),
+  teamTask('team-redirects', { title: 'Check the redirect list with the hosting provider, including the old campaign addresses', is_todo_only: false,
+    start_time: at('06-12T09:00:00.000Z'), end_time: at('06-12T10:00:00.000Z'), sort_rank: 3, ...given('user-katherine') }),
+  teamTask('team-checklist', { title: 'Prepare the launch checklist', todo_status: 'in_progress', is_todo_only: false, start_time: at('06-15T13:00:00.000Z'), end_time: at('06-15T14:00:00.000Z'),
+    sort_rank: 4, ...given(USER.id, 'user-blair'), subtasks: [
+      step('step-1', 'Draft the checklist', 'done', 0, null, USER.id),
+      step('step-2', 'Review it with the support team', 'in_progress', 1, '2026-06-16', 'user-blair'),
+      step('step-3', 'Test the contact form on a phone', 'open', 2, '2026-06-12', USER.id, 'user-blair'),
+      step('step-4', 'Check the imprint and the privacy page', 'open', 3, null, null),
+      step('step-5', 'Sign off', 'open', 4, '2026-06-19', 'user-katherine'),
+    ] }),
+  teamTask('team-translate', { title: 'Translate the landing page', todo_status: 'in_progress', sort_rank: 5, ...given('user-drew', USER.id, false) }),
+  teamTask('team-photographer', { title: 'Book the photographer', todo_status: 'done', done_at: at('06-14T15:20:00.000Z'), ...given('user-blair') }),
+  teamTask('team-date', { title: 'Agree on the launch date', todo_status: 'done', done_at: at('06-10T11:05:00.000Z') }),
+];
+/** GET /calendar/calendars/:id/assignees: who sees the list, and with a search text the people in reach who do not yet. */
+const assignees = (url: URL) => {
+  const needle = (url.searchParams.get('q') ?? '').toLowerCase();
+  const found = (ids: string[]) => PEOPLE.filter(person => ids.includes(person.id) && `${person.full_name} ${person.email}`.toLowerCase().includes(needle)).map(({ id, email, full_name }) => ({ id, email, full_name }));
+  return ok({ people: [...found([USER.id, 'user-blair', 'user-katherine']).map(person => ({ ...person, sees: true, offer: null })),
+    ...(needle ? found(['user-alex', 'user-grace']).map(person => ({ ...person, sees: false, offer: 'share' })) : [])] });
+};
+
 /** The calendar list with a colleague's calendar offered to the synthetic person. */
 export const OFFERED_CALENDARS = SHARED_CALENDARS.map(entry => entry.id === 'cal-rota' ? { ...entry, offer: { to: { id: USER.id, email: USER.email, full_name: USER.full_name }, by: colleague('user-blair') } } : entry);
 // Server › Calendars: the organisation's and the groups' calendars, people's shared ones by name and counts, and a deleted one.
@@ -676,6 +716,7 @@ const bookRoutes = (admin: boolean): Route[] => [
     groups: GROUPS.map(({ id, name }) => ({ id, name })), everyone: admin })],
   // A member's reach (0.32): their groups and the people in them, found by name or address as the server's search does.
   ['GET', /^\/calendar\/calendars\/[^/]+\/shares$/, () => ok({ shares: CALENDAR_SHARES })],
+  ['GET', /^\/calendar\/calendars\/[^/]+\/assignees$/, assignees],
   ['GET', /^\/calendar\/calendars\/[^/]+\/share-candidates$/, url => {
     const needle = (url.searchParams.get('q') ?? '').toLowerCase();
     return ok({ people: PEOPLE.filter(person => ['user-blair', 'user-alex', 'user-katherine'].includes(person.id) && `${person.full_name} ${person.email}`.toLowerCase().includes(needle)).map(({ id, email, full_name }) => ({ id, email, full_name })),
