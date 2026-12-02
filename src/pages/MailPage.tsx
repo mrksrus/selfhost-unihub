@@ -56,10 +56,10 @@ const MailPage = () => {
   const isMobile = useIsMobile();
   const narrow = useMediaQuery(NARROW_QUERY);
   const { accountId: activeMailAccountId, queryAccount: selectedAccount, selectAccount: setSelectedAccount } = useMailAccountSelection();
-  const { data: accounts = [], isLoading: accountsLoading } = useMailAccounts();
+  const { data: accounts = [], isLoading: accountsLoading, isSuccess: accountsKnown } = useMailAccounts();
   const folderView = useMailFolderView(selectedAccount, accounts);
   const { selectedFolder, setSelectedFolder, folders, movableFolderIds } = folderView;
-  useRememberedMailAccount(accounts, selectedAccount, setSelectedAccount, setSelectedFolder);
+  useRememberedMailAccount(accountsKnown ? accounts : null, selectedAccount, setSelectedAccount, setSelectedFolder);
   // Legacy is hidden once empty, so do not stay in it (remembered, or after recovering the last message).
   useEffect(() => {
     if (selectedAccount === LEGACY_ACCOUNT && folderView.foldersLoaded && folderView.legacyCount === 0) {

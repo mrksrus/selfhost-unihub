@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { useAuth } from '@/contexts/useAuth';
@@ -10,13 +10,18 @@ import { can, managesGroups } from '@/lib/permissions';
 import { readPin, savePin, setPinIterationsForTests } from '@/lib/app-lock/pin';
 import { recentSignIn, signedInInThisPage } from '@/lib/app-lock/session';
 import { readTimeline, writeTimelineConfig } from '@/lib/app-lock/timeline';
+import { SessionQueryProvider } from '@/components/SessionQueryProvider';
+import { AuthContext, type AuthContextType } from '@/contexts/auth-context';
+import { useModules } from '@/hooks/use-modules';
+import { usePolicies } from '@/hooks/use-policies';
+import type { StartResponse } from '../../api/src/contracts/start';
 
 vi.mock('@/utils/service-worker', () => ({
   resetBackgroundNotificationState: vi.fn(async () => {}),
   revokeDevicePushSubscription: vi.fn(async () => {}),
 }));
 vi.mock('@/lib/offline', () => ({
-  clearOfflineData: vi.fn(async () => {}), loadOfflineSession: vi.fn(async () => null),
+  clearOfflineData: vi.fn(async () => {}), loadOfflineSession: vi.fn(async () => null), offlineOwner: vi.fn(() => null),
   setOfflineAccount: vi.fn(), setOfflineMode: vi.fn(), isOfflineMode: vi.fn(() => false),
   readOfflineResponse: vi.fn(async () => null),
 }));
@@ -38,6 +43,61 @@ describe('authentication changes in other tabs', () => {
     await act(async () => { resolve({ data: { user: { id: 'B', email: 'b@example.com' } } }); });
     expect(result.current.user?.id).toBe('B');
     expect(result.current.loading).toBe(false);
+  });
+});
+
+describe('the start answer', () => {
+  const START = new URL('/api/start', location.href).href;
+  const answer = (status: number, body: unknown, url = START) => {
+    const response = new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    Object.defineProperty(response, 'url', { value: url });
+    return response;
+  };
+  const startOf = (id: string) => ({ user: { id, email: `${id}@example.com` }, csrfToken: `${id}-token`,
+    modules: [{ id: 'mail', label: 'Mail', visible: true, enabled: true, background: true, backgroundSupported: true, recoverySection: null }],
+    pages: [{ id: 'mail', label: 'Mail', module: 'mail', visible: true }],
+    policies: { policies: {}, rules: [], revision: 1, acknowledged_revision: 1, two_factor: null }, settings: {} }) as unknown as StartResponse;
+  afterEach(() => { vi.unstubAllGlobals(); window.__unihubStart = undefined; });
+
+  it('the answer asked before the app ran settles the first check only; a later check asks again', async () => {
+    const fetched = vi.fn(async (url: string) => answer(401, { error: 'Not signed in' }, new URL(url, location.href).href));
+    vi.stubGlobal('fetch', fetched);
+    window.__unihubStart = Promise.resolve(answer(200, startOf('A')));
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await waitFor(() => expect(result.current.user?.id).toBe('A'));
+    expect(result.current.start?.modules[0].id).toBe('mail');
+    expect(fetched).not.toHaveBeenCalled();
+    act(() => window.dispatchEvent(new Event('unihub:retry-session')));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.user).toBeNull();
+    expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
+  it('an early 5xx is asked again, and a server without the start answer falls back to /auth/me', async () => {
+    const fetched = vi.fn(async (url: string) => url.endsWith('/auth/me')
+      ? answer(200, { user: { id: 'A', email: 'a@example.com' }, csrfToken: 'a-token' }, url) : answer(404, { error: 'Not found' }, url));
+    vi.stubGlobal('fetch', fetched);
+    window.__unihubStart = Promise.resolve(answer(502, { error: 'Bad gateway' }));
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await waitFor(() => expect(result.current.user?.id).toBe('A'));
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/api/start', '/api/auth/me']);
+    expect(result.current.start).toBeNull();
+  });
+
+  it('seeds the person’s first queries, and the next person’s client starts without them', async () => {
+    const asked = vi.spyOn(api, 'get').mockResolvedValue({ error: 'offline' });
+    const Probe = () => { const { modules } = useModules(); const { loaded } = usePolicies(); return <p>{`${modules.map(module => module.id).join()} ${loaded}`}</p>; };
+    const tree = (id: string, start: StartResponse | null) => (
+      <AuthContext.Provider value={{ user: { id, email: `${id}@example.com` } } as AuthContextType}>
+        <SessionQueryProvider key={id} privateSession start={start}><Probe /></SessionQueryProvider>
+      </AuthContext.Provider>
+    );
+    const view = render(tree('A', startOf('A')));
+    expect(screen.getByText('mail true')).toBeInTheDocument();
+    expect(asked).not.toHaveBeenCalled();
+    view.rerender(tree('B', null));
+    expect(view.container.textContent).toBe(' false');
+    await waitFor(() => expect(asked).toHaveBeenCalledWith('/modules', expect.anything()));
   });
 });
 

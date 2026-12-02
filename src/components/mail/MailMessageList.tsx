@@ -105,7 +105,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
       ) : !account ? (
         <EmptyState icon={Mail} title="No mail account yet" description="Add the account you want to read here. UniHub keeps a copy and syncs with your provider."
           action={<Button onClick={onAddAccount}><Plus aria-hidden="true" />Add mail account</Button>} />
-      ) : list.isLoading ? (
+      ) : list.isLoading || (accountsLoading && emails.length === 0) ? (
         <LoadingState label="Loading mail…" />
       ) : emails.length === 0 ? (
         <EmptyState icon={Inbox} title={empty.title} description={empty.description} />

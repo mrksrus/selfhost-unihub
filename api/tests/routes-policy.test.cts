@@ -172,6 +172,7 @@ const APP_LOCK_EXEMPT: Readonly<Record<string, string>> = {
   'GET /api/policies/effective': 'the rules, with the reason the lock is required',
   'POST /api/policies/acknowledge': 'confirming the rules notice, which comes before the prompt',
   'GET /api/modules': 'which pages the shell shows',
+  'GET /api/start': 'the start routes above in one answer',
   'GET /api/events': 'live hints carry ids and counts only (F7); a device needs them to hear of a policy change or a sign-out',
   'GET /api/notifications/config': 'push set-up; a device short of the lock gets notifications without their content',
   'GET /api/notifications/status': 'as above',

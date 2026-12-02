@@ -243,6 +243,13 @@ decides notification content per device. They do not follow the account to
 other devices. The UniHub PIN itself stays in the browser and never reaches
 the server.
 
+Since 0.37.0 a fourth kind exists, the last view: every device keeps the
+first-screen lists of its last start, sealed with a key the server derives
+per person and device and gives only to a live session. It cannot be read
+offline, after sign-out or by another person, opens only after the app lock,
+is cleared with the offline data and has no switch
+([P-54](#p-54-the-last-view-on-the-device-sealed)).
+
 Evidence: `src/lib/theme.ts`, `src/lib/accent.ts`, `src/hooks/use-persisted-flag.ts`,
 `src/hooks/use-resizable-width.ts`, `src/lib/email-tasks.ts` (`email-task-list`),
 `src/components/settings/AppearanceSettings.tsx` (the two descriptions),
@@ -915,6 +922,10 @@ on by default, each person can switch them off, and an administrator can lock
 them. The Android app refuses screenshots while Chat is open (2026-11-18).
 Chat is on after the upgrade like the other modules.
 
+Since 0.37.0 Chat's MLS module and the device's state run in a module worker
+instead of the page (accepted 2026-11-30, the maintainer's choice), so Chat
+needs Firefox 114 or later.
+
 #### P-45 Shared, group and organisation calendars; owners change; local events repeat
 
 Accepted, 2026-11-16 (maintainer, for 0.32.0). Built in 0.32.0.
@@ -1096,6 +1107,41 @@ members than that rings every member like a 1:1 call, and a call nobody
 answers ends after 45 seconds as missed; in a bigger chat nobody's phone
 rings, and members get a notification. The Join bar shows in every group
 chat while its call goes on.
+
+#### P-54 The last view on the device, sealed
+
+Accepted, 2026-11-30 (maintainer, for 0.37.0). Built in 0.37.0
+([Offline](docs/OFFLINE.md#the-last-view-on-the-device)).
+
+A start shows the lists the last start showed at once and refreshes them
+behind. What is kept is the query cache's first-screen lists, not the offline
+copy, and it is the same on every device: browser, installed app and Android
+app. It is sealed with a key the server derives with HKDF from
+`ENCRYPTION_KEY` per person and device; the key is stored nowhere, handed
+only to a live session of that person on that device and held in memory
+only. The lists open only after the app lock, and are cleared with the
+offline data ([P-10](#p-10-what-is-remembered-on-the-device-and-what-travels-with-the-account)).
+
+The view is kept also where the `offline.copies` rule forbids offline
+copies: that rule keeps readable copies of the data off devices, and this is
+not one. It cannot be read offline or after sign-out, only by a live session
+of the same person on the same device, which loads the same lists from the
+server a moment later. Should the rule be read to cover it, the server
+answers `view_key: null` under that rule, a one-line change, and nothing is
+kept.
+
+#### P-55 The start budget
+
+Accepted, 2026-11-30 (maintainer, for 0.37.0). Built in 0.37.0
+([start budget](tools/e2e/README.md#start-budget)).
+
+The e2e phone job holds a warm start of five pages (Mail, Calendar, ToDo,
+Contacts, Chat) to `tools/e2e/start-budget.json`: requests before the first
+screen and in the first 10 seconds may exceed their numbers by 1 and 2, the
+answers before the list must match exactly, API bytes may grow by 25 % and
+blocked time by 50 %, at least 50 ms. The numbers are the medians of five CI
+runs. A change that adds a request to a start raises its number in the same
+pull request and says why.
 
 #### P-56 A provider sign-in runs in the browser
 

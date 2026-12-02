@@ -30,7 +30,7 @@
 // And the Microsoft 365 registration and "Sign in with Microsoft" in the add
 // dialog (Wide) and a mailbox that waits for its sign-in (Phone).
 // Two hundred and eighteen pictures; see docs/UI_BASELINES.md.
-import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, test, THEMES, VIEWPORTS, withCall, withChat, type Page } from '../support/test.ts';
+import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, test, THEMES, VIEWPORTS, withCall, withChat, type Page } from '../support/test.ts';
 import { MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
 
 // The app lock's state is this browser's (a PIN record in IndexedDB
@@ -62,6 +62,7 @@ async function lockedDevice(page: Page, { scope = CURRENT_DEVICE_LOCKED.settings
   await page.route('**/api/settings/values/device', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ device_id: body.device.id, settings: body.settings }) }));
   // The rules that put the floors there, with the server's reasons beside the greyed choices.
   await page.route('**/api/policies/effective', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(POLICIES_EFFECTIVE_APP_LOCK) }));
+  startWith(page, { device: body, policies: POLICIES_EFFECTIVE_APP_LOCK });
 }
 
 /** A setup link's token as the address carries it; synthetic, the fixture router accepts any. */
@@ -671,6 +672,7 @@ for (const theme of THEMES) {
       // 0.30: the public page of a setup link, and the two-factor set-up a rule requires once the 7 days are over.
       test(`setup link page (phone, ${theme})`, async ({ page, open, settle }) => {
         await page.route('**/api/auth/me', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'Not signed in' }) }));
+        startWith(page, null);
         await open(`/invite#${INVITE_TOKEN}`);
         await expect(page.getByRole('heading', { name: 'Set up your UniHub account' })).toBeVisible();
         await settle();
@@ -679,6 +681,7 @@ for (const theme of THEMES) {
 
       test(`two-factor authentication required (phone, ${theme})`, async ({ page, open, settle }) => {
         await page.route('**/api/policies/effective', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(POLICIES_EFFECTIVE_TWO_FACTOR) }));
+        startWith(page, { policies: POLICIES_EFFECTIVE_TWO_FACTOR });
         await open('/todo');
         await expect(page.getByRole('heading', { name: 'Set up two-factor authentication to continue' })).toBeVisible();
         await settle();

@@ -12,6 +12,7 @@ import { calendarApi, calendarQueryKeys } from '@/lib/calendar-api';
 import { isOfflineMode } from '@/lib/offline';
 import { useAndroidAppUpdate } from '@/lib/install-prompt';
 import { downloadFromServer } from '@/lib/platform';
+import { useAfterStart } from '@/lib/start-phase';
 
 // Everything that waits for the user's decision, collected in one place (the
 // bell on the rail, the dot on More on phones) instead of a banner per page.
@@ -42,7 +43,9 @@ export function useAttentionItems(): AttentionItem[] {
   const update = useAppUpdate();
   const appUpdate = useAndroidAppUpdate();
   const lock = useAppLock();
-  const online = !!user && !isOffline && !isOfflineMode();
+  // After the start: the open page asks first, and the tray reuses what it asked.
+  const afterStart = useAfterStart();
+  const online = !!user && !isOffline && !isOfflineMode() && afterStart;
   // A module locked on this device is not asked: its addresses and errors wait behind the lock.
   const mailOn = online && isEnabled('mail') && !lock.locked('mail');
   const calendarOn = online && isEnabled('calendar') && !lock.locked('calendar');

@@ -5,12 +5,14 @@
 // as the server does.
 import { concat, fromBase64Url, toBase64Url } from './bytes';
 import { ChatDevice } from './device';
-import { MlsError, withMls, type MlsDevice } from './mls';
+import { MlsError, withMls } from './mls';
 import { ChatStore } from './store';
 
 const devices = new Map<string, ChatDevice>();
 const encode = (text: string) => new TextEncoder().encode(text);
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+const keyPackage = async (device: ChatDevice) => (await device.step<{ packages: Uint8Array[] }>({ do: 'key-packages', count: 1 })).packages[0];
+const joined = async (device: ChatDevice, welcome: Uint8Array) => (await device.step<{ group: string }>({ do: 'join', welcome })).group;
 const device = (name: string) => devices.get(name) ?? Promise.reject(new Error(`no device ${name}: enrol first`));
 // Not a person's store: signing in wipes those of everyone but the person signed in.
 const store = (name: string) => ChatStore.open(name, `unihub-chat-test:${name}`);
@@ -19,7 +21,7 @@ const chatTest = {
   /** A new device named `name`; returns one key package. */
   async enrol(name: string) {
     devices.set(name, await ChatDevice.create(await store(name), name));
-    return toBase64Url(await (await device(name)).step(mls => mls.key_package(false)));
+    return toBase64Url(await keyPackage(await device(name)));
   },
   /** Loads a device from its store, as after a reload; false when it has none. */
   async reopen(name: string) {
@@ -27,48 +29,41 @@ const chatTest = {
     if (opened) devices.set(name, opened);
     return opened !== null;
   },
-  createGroup: async (name: string, groupId: string, keyPackages: string[]) =>
-    toBase64Url(await (await device(name)).step(mls => mls.create_group(encode(groupId), concat(...keyPackages.map(fromBase64Url))))),
-  join: async (name: string, welcome: string) => decode(await (await device(name)).step(mls => mls.join(fromBase64Url(welcome)))),
+  createGroup: async (name: string, groupId: string, keyPackages: string[]) => toBase64Url((await (await device(name))
+    .step<{ welcome: Uint8Array }>({ do: 'create-group', group: groupId, keyPackages: concat(...keyPackages.map(fromBase64Url)) })).welcome),
+  join: async (name: string, welcome: string) => joined(await device(name), fromBase64Url(welcome)),
   encrypt: async (name: string, groupId: string, text: string) =>
-    toBase64Url(await (await device(name)).step(mls => mls.encrypt(encode(groupId), encode(text)))),
+    toBase64Url(await (await device(name)).step<Uint8Array>({ do: 'encrypt', group: groupId, text: encode(text) })),
   decrypt: async (name: string, groupId: string, message: string) =>
-    decode(await (await device(name)).step(mls => mls.decrypt(encode(groupId), fromBase64Url(message)))),
+    decode(await (await device(name)).step<Uint8Array>({ do: 'decrypt', group: groupId, message: fromBase64Url(message) })),
   /**
    * Times making a group of `count` devices and joining it, each stored as the
    * engine stores it; the other devices only give their key packages.
    */
   async measureGroup(count: number) {
     const [maker, joiner] = await Promise.all(['measure-maker', 'measure-joiner'].map(async name => ChatDevice.create(await store(name), name)));
-    const packages = [await joiner.step(mls => mls.key_package(false)), ...await withMls(mls => Array.from({ length: count - 2 }, (_, index) => {
+    const packages = [await keyPackage(joiner), ...await withMls(mls => Array.from({ length: count - 2 }, (_, index) => {
       const other = mls.Device.create(encode(`measure-${index}`));
       try { return other.key_package(false); } finally { other.free(); }
     }))];
     let started = performance.now();
-    const welcome = await maker.step(mls => mls.create_group(encode('measure-group'), concat(...packages)));
+    const { welcome } = await maker.step<{ welcome: Uint8Array }>({ do: 'create-group', group: 'measure-group', keyPackages: concat(...packages) });
     const create_ms = Math.round(performance.now() - started);
     started = performance.now();
-    const joined = decode(await joiner.step(mls => mls.join(welcome)));
+    const group = await joined(joiner, welcome);
     const join_ms = Math.round(performance.now() - started);
     maker.free();
     joiner.free();
-    return JSON.stringify({ joined, create_ms, join_ms, welcome_bytes: welcome.length });
+    return JSON.stringify({ joined: group, create_ms, join_ms, welcome_bytes: welcome.length });
   },
   /**
    * Crashes the module for real, with a panic: a new MLS device seeds its
-   * randomness from the page, and without it the module panics, which traps.
+   * randomness from its worker, and without it the module panics, which traps.
    * Answers the error kind the step reported ('stopped' when the module
    * started again).
    */
-  trap: async (name: string) => (await device(name)).step(mls => {
-    const random = crypto.getRandomValues;
-    crypto.getRandomValues = () => { throw new Error('no randomness'); };
-    try {
-      new (mls.constructor as new () => MlsDevice)();
-    } finally {
-      crypto.getRandomValues = random;
-    }
-  }).then(() => 'no trap', (error: unknown) => error instanceof MlsError ? error.kind : String(error)),
+  trap: async (name: string) => (await device(name)).step({ do: 'trap' })
+    .then(() => 'no trap', (error: unknown) => error instanceof MlsError ? error.kind : String(error)),
   /**
    * Chooses the signed-in person's chat passphrase in the page's own engine,
    * or enters it where Chat asks for it: the passphrase screens' stand-in.

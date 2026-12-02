@@ -92,6 +92,8 @@ export default defineConfig(() => ({
       overlay: false,
     },
   },
+  // Chat's device worker loads its encryption module when it starts, which needs a worker that can split.
+  worker: { format: "es" as const },
   plugins: [
     react(),
     recordingUploadsWorker(),
@@ -99,8 +101,8 @@ export default defineConfig(() => ({
     pdfImageDecoders(),
     VitePWA({
       registerType: "prompt",
-      // theme-init.js and viewport-init.js run before the stylesheet; an offline cold start needs them precached.
-      includeAssets: ["favicon.ico", "favicon.svg", "robots.txt", "theme-init.js", "viewport-init.js"],
+      // theme-init.js and viewport-init.js run before the stylesheet, start-init.js asks for the start answer; an offline cold start needs them precached.
+      includeAssets: ["favicon.ico", "favicon.svg", "robots.txt", "theme-init.js", "viewport-init.js", "start-init.js"],
       workbox: {
         // Workbox's default patterns plus mjs: the pdf.js worker is a hashed
         // .mjs asset, and an open tab must still find it after a deploy.

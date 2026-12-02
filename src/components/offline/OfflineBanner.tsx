@@ -4,42 +4,63 @@ import { useAuth } from '@/contexts/useAuth';
 import { api } from '@/lib/api';
 import { emitAppEvent, onAppEvent } from '@/lib/app-events';
 import { isOnline, onConnectivityChange } from '@/lib/platform';
-import { captureOfflineSave, getOfflineSnapshotInfo, isOfflineMode, saveOfflineSnapshot, type OfflineSnapshot } from '@/lib/offline';
+import { captureOfflineSave, getOfflineSnapshotInfo, isOfflineMode, OFFLINE_CONFIRMED_KEY, saveOfflineSnapshot, type OfflineSnapshot } from '@/lib/offline';
 import { Button } from '@/components/ui/button';
+import { useAfterStart } from '@/lib/start-phase';
 
 const REFRESH_EVERY_MS = 5 * 60_000;
-const MIN_GAP_MS = 60_000;
+const CHECK_EVERY_MS = 60_000;
+// The hash of the copy saved at `savedAt` and when the server last confirmed it unchanged.
+interface Confirmed { savedAt: string; etag: string; at: string }
+function confirmed(savedAt: string): Confirmed | null {
+  try {
+    const entry = JSON.parse(localStorage.getItem(OFFLINE_CONFIRMED_KEY) || 'null') as Confirmed | null;
+    return entry?.savedAt === savedAt ? entry : null;
+  } catch { return null; }
+}
+function confirm(entry: Confirmed) {
+  try { localStorage.setItem(OFFLINE_CONFIRMED_KEY, JSON.stringify(entry)); } catch { /* The next refresh fetches the whole copy. */ }
+}
 
 /** Shows that UniHub is reading saved data, and keeps that saved copy fresh while online. */
 export default function OfflineBanner() {
   const { user, isOffline, offlineSavedAt } = useAuth();
   const [online, setOnline] = useState(() => isOnline() && !isOfflineMode());
   const [savedAt, setSavedAt] = useState(offlineSavedAt);
+  const afterStart = useAfterStart();
 
   useEffect(() => {
     const status = () => setOnline(isOnline() && !isOfflineMode());
-    const info = () => { void getOfflineSnapshotInfo().then(value => setSavedAt(value?.savedAt)); };
+    const info = () => { void getOfflineSnapshotInfo().then(value => setSavedAt(value ? confirmed(value.savedAt)?.at ?? value.savedAt : undefined)); };
     status();
     info();
     const stops = [onConnectivityChange(status), onAppEvent('unihub:offline-mode', status), onAppEvent('unihub:offline-data', info)];
     return () => stops.forEach(stop => stop());
   }, []);
 
-  // Only refreshes a copy the user turned on in Settings.
+  // Only refreshes a copy the user turned on in Settings, after the start, once it is 5 minutes old.
   useEffect(() => {
-    if (!user || isOffline) return;
+    if (!user || isOffline || !afterStart) return;
     const controller = new AbortController();
     let busy = false;
-    let last = 0;
     const refresh = async () => {
-      if (busy || !isOnline() || isOfflineMode() || document.visibilityState === 'hidden' || Date.now() - last < MIN_GAP_MS) return;
+      if (busy || !isOnline() || isOfflineMode() || document.visibilityState === 'hidden') return;
       busy = true;
       try {
-        if (!await getOfflineSnapshotInfo() || controller.signal.aborted) return;
-        last = Date.now();
+        const info = await getOfflineSnapshotInfo();
+        if (!info || controller.signal.aborted) return;
+        const held = confirmed(info.savedAt);
+        if (Date.now() - Date.parse(held?.at ?? info.savedAt) < REFRESH_EVERY_MS) return;
         const token = captureOfflineSave(user.id);
-        const response = await api.get<{ snapshot: OfflineSnapshot }>('/offline/snapshot', { signal: controller.signal });
-        if (response.data?.snapshot && !controller.signal.aborted) await saveOfflineSnapshot(response.data.snapshot, user, controller.signal, token);
+        const response = await api.get<{ snapshot: OfflineSnapshot }>('/offline/snapshot', { signal: controller.signal, etag: held?.etag });
+        const at = new Date().toISOString();
+        if (response.status === 304 && held) {
+          confirm({ ...held, at });
+          setSavedAt(at);
+        } else if (response.data?.snapshot && !controller.signal.aborted) {
+          await saveOfflineSnapshot(response.data.snapshot, user, controller.signal, token);
+          if (response.etag) confirm({ savedAt: response.data.snapshot.savedAt, etag: response.etag, at });
+        }
       } catch {
         // Keep the previous complete snapshot; Settings shows its age and offers a refresh.
       } finally {
@@ -48,7 +69,7 @@ export default function OfflineBanner() {
     };
     const trigger = () => { void refresh(); };
     trigger();
-    const timer = window.setInterval(trigger, REFRESH_EVERY_MS);
+    const timer = window.setInterval(trigger, CHECK_EVERY_MS);
     window.addEventListener('focus', trigger);
     const stopConnectivity = onConnectivityChange(online => { if (online) trigger(); });
     return () => {
@@ -57,7 +78,7 @@ export default function OfflineBanner() {
       window.removeEventListener('focus', trigger);
       stopConnectivity();
     };
-  }, [user, isOffline]);
+  }, [user, isOffline, afterStart]);
 
   if (online && !isOffline) return null;
   return (

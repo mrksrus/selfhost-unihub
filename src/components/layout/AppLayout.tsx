@@ -22,6 +22,7 @@ import { beforeChat } from '@/lib/navigation';
 import { TwoFactorReminder, useTwoFactorPrompt } from '@/components/organisation/TwoFactorRequired';
 import { Button } from '@/components/ui/button';
 import { EmptyState, StartingScreen } from '@/components/ui/page-states';
+import { useKeptView } from '@/lib/kept-view';
 
 const SERVER_RETRY_MS = 10_000;
 
@@ -71,6 +72,7 @@ const AppLayout = () => {
   useCalendarNotifications();
   useMailNotifications();
   useRecordingUploadRunner();
+  const keptViewReady = useKeptView();
   const { pathname, search } = useLocation();
   useEffect(() => { if (!pathname.startsWith('/chat')) beforeChat.path = pathname + search; }, [pathname, search]);
 
@@ -100,9 +102,13 @@ const AppLayout = () => {
     );
   }
 
+  // The last lists are opened only now, after the lock; the start screen waits a moment for them.
+  if (!keptViewReady) return <StartingScreen />;
+
   return (
     <TwoFactorGate>
-    <div className="flex h-dvh overflow-hidden bg-background">
+    {/* relative: screen-reader-only labels (position: absolute) in a page's scrolling panel stay clipped here instead of lengthening the document. */}
+    <div className="relative flex h-dvh overflow-hidden bg-background">
       <PreferenceAccent />
       <div className="hidden md:block">
         <NavRail />

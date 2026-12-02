@@ -14,36 +14,64 @@ import InstallPrompt from "@/components/pwa/InstallPrompt";
 import { StartingScreen } from "@/components/ui/page-states";
 // Not split off: it is the first page of every start.
 import StartRedirect from "./pages/StartRedirect";
-const Auth = lazy(() => import("./pages/Auth"));
-const Dashboard = lazy(() => import("./pages/Dashboard"));
-const Contacts = lazy(() => import("./pages/Contacts"));
-const CalendarPage = lazy(() => import("./pages/CalendarPage"));
-const MailPage = lazy(() => import("./pages/MailPage"));
-const TodoPage = lazy(() => import("./pages/TodoPage"));
-const Settings = lazy(() => import("./pages/Settings"));
-const AdminUsers = lazy(() => import("./pages/AdminUsers"));
+import { lastStartPath } from "@/lib/start-phase";
+// By path, so the open page's code is asked for now and not after the session check.
+const pageCode = {
+  "/auth": () => import("./pages/Auth"),
+  "/dashboard": () => import("./pages/Dashboard"),
+  "/contacts": () => import("./pages/Contacts"),
+  "/calendar": () => import("./pages/CalendarPage"),
+  "/mail": () => import("./pages/MailPage"),
+  "/todo": () => import("./pages/TodoPage"),
+  "/settings": () => import("./pages/Settings"),
+  "/admin/users": () => import("./pages/AdminUsers"),
+  "/recordings": () => import("./pages/Recordings"),
+  "/music": () => import("./pages/Music"),
+  "/chat": () => import("./pages/ChatPage"),
+  "/call": () => import("./pages/CallPage"),
+  "/more": () => import("./pages/More"),
+  "/admin/settings": () => import("./pages/AdminSettings"),
+  "/admin/policies": () => import("./pages/AdminPolicies"),
+  "/admin/instance-backup": () => import("./pages/AdminInstanceBackup"),
+  "/admin/microsoft": () => import("./pages/AdminMicrosoft"),
+  "/admin/groups": () => import("./pages/AdminGroups"),
+  "/admin/address-books": () => import("./pages/AdminAddressBooks"),
+  "/admin/calendars": () => import("./pages/AdminCalendars"),
+  "/groups": () => import("./pages/MyGroupsPage"),
+  "/invite": () => import("./pages/InviteAccept"),
+};
+void (pageCode as Record<string, () => Promise<unknown>>)[location.pathname === "/" ? lastStartPath() ?? "" : location.pathname]?.();
+const Auth = lazy(pageCode["/auth"]);
+const Dashboard = lazy(pageCode["/dashboard"]);
+const Contacts = lazy(pageCode["/contacts"]);
+const CalendarPage = lazy(pageCode["/calendar"]);
+const MailPage = lazy(pageCode["/mail"]);
+const TodoPage = lazy(pageCode["/todo"]);
+const Settings = lazy(pageCode["/settings"]);
+const AdminUsers = lazy(pageCode["/admin/users"]);
+const Recordings = lazy(pageCode["/recordings"]);
+const Music = lazy(pageCode["/music"]);
+const ChatPage = lazy(pageCode["/chat"]);
+const CallPage = lazy(pageCode["/call"]);
+const More = lazy(pageCode["/more"]);
+const AdminSettings = lazy(pageCode["/admin/settings"]);
+const AdminPolicies = lazy(pageCode["/admin/policies"]);
+const AdminInstanceBackup = lazy(pageCode["/admin/instance-backup"]);
+const AdminMicrosoft = lazy(pageCode["/admin/microsoft"]);
+const AdminGroups = lazy(pageCode["/admin/groups"]);
+const AdminAddressBooks = lazy(pageCode["/admin/address-books"]);
+const AdminCalendars = lazy(pageCode["/admin/calendars"]);
+const MyGroupsPage = lazy(pageCode["/groups"]);
+const InviteAccept = lazy(pageCode["/invite"]);
 const NotFound = lazy(() => import("./pages/NotFound"));
-const Recordings = lazy(() => import("./pages/Recordings"));
-const Music = lazy(() => import("./pages/Music"));
-const ChatPage = lazy(() => import("./pages/ChatPage"));
-const CallPage = lazy(() => import("./pages/CallPage"));
-const More = lazy(() => import("./pages/More"));
-const AdminSettings = lazy(() => import("./pages/AdminSettings"));
-const AdminPolicies = lazy(() => import("./pages/AdminPolicies"));
-const AdminInstanceBackup = lazy(() => import("./pages/AdminInstanceBackup"));
-const AdminMicrosoft = lazy(() => import("./pages/AdminMicrosoft"));
 const AdminUserDetail = lazy(() => import("./pages/AdminUserDetail"));
-const AdminGroups = lazy(() => import("./pages/AdminGroups"));
-const AdminAddressBooks = lazy(() => import("./pages/AdminAddressBooks"));
-const AdminCalendars = lazy(() => import("./pages/AdminCalendars"));
 const GroupPage = lazy(() => import("./pages/GroupPage"));
-const MyGroupsPage = lazy(() => import("./pages/MyGroupsPage"));
-const InviteAccept = lazy(() => import("./pages/InviteAccept"));
 
 const AuthenticatedApp = () => {
-  const { user, session, isOffline } = useAuth();
+  const { user, session, isOffline, start } = useAuth();
   return (
-    <SessionQueryProvider key={user?.id ?? "signed-out"} liveUpdates={!!user && !!session && !isOffline} privateSession={!!user}>
+    <SessionQueryProvider key={user?.id ?? "signed-out"} liveUpdates={!!user && !!session && !isOffline} privateSession={!!user}
+      start={start && start.user.id === user?.id ? start : null}>
       {/* Keyed by the account through SessionQueryProvider: the lock state never crosses sessions. */}
       <AppLockProvider>
       <TooltipProvider>

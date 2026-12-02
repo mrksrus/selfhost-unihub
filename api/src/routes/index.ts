@@ -1,5 +1,6 @@
 import systemRoutes = require('./system');
 import modulesRoutes = require('./modules');
+import startRoutes = require('./start');
 import authRoutes = require('./auth');
 import devicesRoutes = require('./devices');
 import contactsRoutes = require('./contacts');
@@ -47,6 +48,7 @@ import { POLICIES } from '../services/settings';
 const routes = mergeRouteTables(
   systemRoutes,
   modulesRoutes,
+  startRoutes,
   authRoutes,
   devicesRoutes,
   contactsRoutes,

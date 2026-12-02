@@ -22,10 +22,19 @@
   ],
   "releases": [
     {
+      "version": "0.37.0",
+      "apk": {
+        "versionCode": 37000,
+        "sha256": null,
+        "signing": "release"
+      },
+      "shell": "supported"
+    },
+    {
       "version": "0.36.1",
       "apk": {
         "versionCode": 36001,
-        "sha256": null,
+        "sha256": "b14636cdfd0b80bfc5fbd15ed3090feed9fb91f20a7b338ad28ce2e76a529cad",
         "signing": "release"
       },
       "shell": "supported"
@@ -48,16 +57,6 @@
         "signing": "release"
       },
       "shell": "supported"
-    },
-    {
-      "version": "0.35.0",
-      "apk": {
-        "versionCode": 35000,
-        "sha256": "98703337aaf2d29623815ad2711a0f176efdcaede073d9c8f969bc1d574d50d1",
-        "signing": "release"
-      },
-      "shell": "supported",
-      "note": "From this app the bridge speaks level 5: calls go through Android's call handling (Core-Telecom), ring while the app is closed and run in a call screen of their own at /call; the lock report sends `capabilities.calls: true` on Android 11 or later. Servers ring a device for calls only when it reports that; older apps ring only while open, in the page."
     }
   ],
   "handshake": {

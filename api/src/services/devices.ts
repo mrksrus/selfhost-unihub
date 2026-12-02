@@ -1,5 +1,6 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AuthRequest, SqlExecutor } from '../types';
+import type { StartDevice } from '../contracts/start';
 import type {
   AppLockApplied, AppLockArea, AppLockRequiredDetails, CurrentDeviceResponse, DeviceCapabilities, DeviceKeyResponse, DeviceKind,
   DeviceLockStateRequest, DeviceLockStateResponse, DeviceRemovedResponse, DeviceSummary, LockMethod, RelockAfter,
@@ -343,6 +344,14 @@ async function describeCurrentDevice(userId: string, token: string | null): Prom
   };
 }
 
+/** GET /api/start's device: as GET /api/devices/current, with whether it holds a device key and its last lock report. */
+async function describeStartDevice(userId: string, token: string | null): Promise<StartDevice> {
+  const current = await describeCurrentDevice(userId, token);
+  const [[row]] = await db.execute<RowDataPacket[]>('SELECT key_hash, lock_applied, capabilities, lock_reported_at FROM devices WHERE id = ? AND user_id = ?', [current.device.id, userId]);
+  const capabilities = row?.lock_reported_at ? parseCapabilities(typeof row.capabilities === 'string' ? jsonOrNull(row.capabilities) : row.capabilities) : null;
+  return { ...current, keyed: !!row?.key_hash, reported: capabilities ? { applied: parseLockApplied(row.lock_applied), capabilities } : null };
+}
+
 const CAPABILITY_FLAGS = ['secure_window', 'recents_hidden', 'device_lock_signal'] as const;
 /** SQL: the device whose id is in `column` is an Android app that rings for a call while closed (its lock report said calls). */
 const ringsForCalls = (column: string) => `EXISTS (SELECT 1 FROM devices d WHERE d.id = ${column} AND d.kind = 'android' AND JSON_EXTRACT(d.capabilities, '$.calls') = 'true')`;
@@ -522,7 +531,7 @@ async function pruneIdleDevices(executor: SqlExecutor = db): Promise<number> {
 
 export {
   deviceFromUserAgent, parseLockApplied, deviceForSession, deviceLockFor, lockCovers, appLockShortfall, appLockRefusal,
-  deviceKeyHash, deviceClaim, bindDevice, currentDevice, adoptDeviceKey, listDevices, describeCurrentDevice,
+  deviceKeyHash, deviceClaim, bindDevice, currentDevice, adoptDeviceKey, listDevices, describeCurrentDevice, describeStartDevice,
   reportDeviceLock, reportLockState, removeDevice, touchDevice, pruneIdleDevices,
   personDevices, signedInDeviceNames, lastActiveByUser, endPersonDevices, ringsForCalls,
 };

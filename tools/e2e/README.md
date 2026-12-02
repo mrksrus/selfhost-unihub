@@ -115,6 +115,38 @@ Both modes set `TURN_URLS`, a variable of the removed relay for calls, as
 an upgraded installation may still have it: Server settings shows the line
 that says to remove it.
 
+## Start budget
+
+`tests/display/start-budget.e2e.ts` (phone target) measures a warm start of
+Mail, Calendar, ToDo, Contacts and Chat for a person of its own with a mail
+account, an event, a task, a contact and a chat. It drives a Playwright
+browser with the phone target's settings, since it needs request events and
+CDP. Each page is opened until the service worker controls it and its mail
+sync is idle, then reloaded with the CPU slowed 4× and watched for ten
+seconds. The first screen is the first frame in which the seeded item of the
+page's list is visible. The live stream (`/api/events`) is left out, and so are
+repeated `/api/mail/sync/status` polls, which only a running sync causes.
+
+| Measure | Limit from `start-budget.json` |
+| --- | --- |
+| `/api/` requests sent before the first screen | the number +1 |
+| Answers that had arrived when the page asked for its list | the number |
+| Requests in the first 10 s | the number +2 |
+| API bytes (`transferSize`) in the first 10 s | the number +25 % |
+| Blocked time (long tasks beyond 50 ms) until the first screen and in 10 s | the number +50 %, at least +50 ms |
+| Time to the first screen, and the app's marks (`unihub:start-answered`, `unihub:first-screen`, `unihub:chat-ready`) | printed only |
+
+The report prints the table and every request with its time. The numbers
+are the medians of five CI runs; the answers before the list take the number of requests sent before it,
+and a number is raised where one of the five went past its margin. A change
+that makes the start lighter lowers them; one that adds a request to a start
+raises its number in the same pull request and says why.
+
+`tests/display/kept-view.e2e.ts` (phone) checks the
+[last view kept on the device](../../docs/OFFLINE.md#the-last-view-on-the-device):
+a reload shows the Mail list while its request is held back, sign-out leaves
+no kept record, and the next person signing in sees nothing of the first.
+
 ## Android app tests
 
 ```bash

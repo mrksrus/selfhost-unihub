@@ -69,6 +69,41 @@ test('real MySQL folder views preserve Gmail memberships, distinct items, intent
     assert.equal((await list('label',stranger)).pagination.total,0);
     assert.deepEqual(((await counts(stranger)) as FixtureValue).unreadByFolder,{});
   });
+  await t.test('the three count routes asked at once give the single queries\' numbers, and each person their own', async () => {
+    const accountsRoutes = require('../dist/src/routes/mail-accounts') as RouteTable<typeof import('../src/routes/mail-accounts')>;
+    const view = require('../dist/src/services/mail-folder-view') as typeof import('../src/services/mail-folder-view');
+    const theirs = randomUUID(), theirMail = randomUUID();
+    await pool.execute<ResultSetHeader>("INSERT INTO mail_accounts (id,user_id,email_address,provider,sync_mode,is_active) VALUES (?,?,'their@example.test','custom','sync',FALSE)", [theirs,stranger]);
+    await pool.execute<ResultSetHeader>(`INSERT INTO emails (id,user_id,mail_account_id,from_address,to_addresses,folder,message_id,is_read,is_starred)
+      VALUES (?,?,?,'fixture@example.test','[]','inbox','their-message@example.test',FALSE,FALSE)`, [theirMail,stranger,theirs]);
+    const request = (url: string) => ({url,headers:{host:'localhost'}} as FixtureValue);
+    const ask = (user: string) => Promise.all([
+      accountsRoutes['GET /api/mail/accounts'](request('/api/mail/accounts'),user) as Promise<FixtureValue>,
+      routes['GET /api/mail/folders'](request('/api/mail/folders'),user) as Promise<FixtureValue>,
+      routes['GET /api/mail/unread-counts'](request('/api/mail/unread-counts?include_by_account=true'),user) as Promise<FixtureValue>]);
+    const single = async (user: string) => ({
+      folders: (await pool.execute<RowDataPacket[]>(view.membershipCountQuery(null,false),view.folderViewParams(user)))[0],
+      accounts: (await pool.execute<RowDataPacket[]>(view.accountUnreadQuery(false),view.folderViewParams(user)))[0] });
+    const [own, other] = await Promise.all([ask(owner), ask(stranger)]);
+    for (const [user, [accounts, folders, unread]] of [[owner, own], [stranger, other]] as const) {
+      const expected = await single(user);
+      assert.deepEqual(Object.fromEntries(Object.entries(unread.unreadByFolder)),
+        Object.fromEntries(expected.folders.filter(row => Number(row.unread_count) > 0).map(row => [row.folder, Number(row.unread_count)])));
+      for (const row of expected.accounts) assert.equal(accounts.accounts.find((entry: FixtureValue) => entry.id === row.mail_account_id).unread_count, Number(row.unread_count));
+      for (const row of expected.folders) {
+        const folder = folders.folders.find((entry: FixtureValue) => entry.slug === row.folder);
+        if (folder) assert.deepEqual([folder.total_count, folder.unread_count], [Number(row.total_count), Number(row.unread_count)]);
+      }
+    }
+    assert.equal(own[0].accounts.find((entry: FixtureValue) => entry.id === account).unread_count, 2, 'a message under several labels counts once');
+    assert.deepEqual(own[2].unreadByFolder, {'all-mail':1,inbox:2,label:1});
+    assert.deepEqual([other[0].accounts.map((entry: FixtureValue) => [entry.id, entry.unread_count]), other[2].unreadByFolder], [[[theirs, 1]], {inbox:1}]);
+    // A settled pass is not reused: the next ask counts again.
+    await pool.execute<ResultSetHeader>('UPDATE emails SET is_read=TRUE WHERE id=?',[theirMail]);
+    assert.deepEqual((await ask(stranger))[2].unreadByFolder, {});
+    await pool.execute<ResultSetHeader>('DELETE FROM emails WHERE id=?',[theirMail]);
+    await pool.execute<ResultSetHeader>('DELETE FROM mail_accounts WHERE id=?',[theirs]);
+  });
   await t.test('standalone pooled occurrence writes roll back a Gmail identity when a tuple conflict rejects the write', async () => {
     await assert.rejects(repository.upsertOccurrence({userId:owner,accountId:account,mailboxId:boxes.get('inbox').id,
       epoch:17,uid:11,emailId:copy,gmailMsgId:'42'},pool), {code:'MAIL_TUPLE_CONFLICT'});

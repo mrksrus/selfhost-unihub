@@ -73,6 +73,46 @@ and what does not: [Microsoft 365](docs/MICROSOFT_365.md).
   for its sign-in; the pictures of Server settings (the Microsoft 365 row) and
   of an event read below edit (place and notes as text with links) changed.
 
+## 0.37.0
+
+UniHub opens sooner: the last lists show at once and refresh, a start asks
+the server for less, and the offline copy is fetched only when it changed.
+Nothing to configure, and the Android app needs no update.
+
+### Changed
+
+- The server answers what a page needs to start (the person, modules, rules,
+  settings and this device) in one request, `GET /api/start`; the separate
+  routes stay.
+- Mail's account list, folder list and unread counts share one count of the
+  mailbox when they are asked at the same time, and a mail list counts its
+  messages while it reads its first page.
+- The offline copy is answered "unchanged" without sending it again when the
+  page already holds the same copy.
+- A page asks for its start while UniHub's code still loads, and its own
+  lists right after: Mail no longer waits for the account list before asking
+  for the messages of the last account view.
+- What is not the open page waits until it has shown: the attention tray,
+  reminders, push registration, the device's "open" report, Contacts'
+  duplicates and bin, and Chat outside the Chat and call pages. A call still
+  rings at once.
+- The offline copy is refreshed once it is five minutes old, and "Saved" says
+  when the server last confirmed it.
+- Chat shows the chat list it kept from the last visit at once, reads its
+  stored messages once per start, and asks for its chats once.
+- A start shows the last lists of Mail, Calendar, ToDo and Contacts at once
+  and refreshes them behind. They are kept on the device sealed with a key the
+  server gives only to a signed-in session of that person on that device, so
+  they cannot be read offline, after sign-out or by another person; they open
+  only after the app lock, and a module that is off or locked is left out.
+- Chat's encryption runs in a worker beside the page instead of on it.
+
+### Fixed
+
+- On a desktop browser, Mail with many folders that have unread mail no longer
+  lets the whole page scroll past the app, with a second scrollbar beside the
+  message list's.
+
 ## 0.36.1
 
 ### Fixed

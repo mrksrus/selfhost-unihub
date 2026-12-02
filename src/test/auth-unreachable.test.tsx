@@ -11,7 +11,7 @@ vi.mock('@/utils/service-worker', () => ({
   revokeDevicePushSubscription: vi.fn(async () => {}),
 }));
 vi.mock('@/lib/offline', () => ({
-  clearOfflineData: vi.fn(async () => {}), loadOfflineSession: vi.fn(async () => null),
+  clearOfflineData: vi.fn(async () => {}), loadOfflineSession: vi.fn(async () => null), offlineOwner: vi.fn(() => null),
   setOfflineAccount: vi.fn(), setOfflineMode: vi.fn(), isOfflineMode: vi.fn(() => false),
   readOfflineResponse: vi.fn(async () => null),
 }));
@@ -19,6 +19,7 @@ vi.mock('@/hooks/use-background-notification-checks', () => ({ useBackgroundNoti
 vi.mock('@/hooks/use-calendar-notifications', () => ({ useCalendarNotifications: () => {} }));
 vi.mock('@/hooks/use-mail-notifications', () => ({ useMailNotifications: () => {} }));
 vi.mock('@/hooks/use-recording-uploads', () => ({ useRecordingUploadRunner: () => {} }));
+vi.mock('@/lib/kept-view', () => ({ useKeptView: () => true }));
 vi.mock('@/components/layout/NavRail', () => ({ default: () => null }));
 vi.mock('@/components/layout/BottomNav', () => ({ default: () => null }));
 vi.mock('@/components/GlobalCommandPalette', () => ({ default: () => null }));

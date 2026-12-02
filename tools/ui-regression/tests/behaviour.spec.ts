@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, RICH_TASK, TASKS } from '../support/fixtures.ts';
 import { touchViolations } from '../support/geometry.ts';
 import { expectOnlyKnown, KNOWN_DEFECTS } from '../support/known-defects.ts';
-import { attachChatFiles, customRepeat, expect, pointerIsCoarse, sharedCalendars, silentMicrophone, test, THEMES, VIEWPORTS, withCall, withChat } from '../support/test.ts';
+import { attachChatFiles, customRepeat, expect, pointerIsCoarse, sharedCalendars, silentMicrophone, startWith, test, THEMES, VIEWPORTS, withCall, withChat } from '../support/test.ts';
 
 // Synthetic files for the composer's attachments.
 const SYNTHETIC_PDF = { name: 'quarterly-report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 synthetic') };
@@ -138,6 +138,26 @@ test.describe('P-08 context panels fold independently and remember it', () => {
     await expect(mailPanel).toBeVisible();
     await expect(mailPanel.getByRole('button', { name: 'Hide panel' })).toBeFocused();
     expect(await page.evaluate(() => localStorage.getItem('unihub:panel:mail'))).toBe('false');
+  });
+});
+
+test.describe('the page itself never scrolls', () => {
+  test.use(VIEWPORTS.wide);
+
+  test('Mail with forty folders with unread mail stays one window tall', async ({ page, open, api }) => {
+    const labels = Array.from({ length: 40 }, (_, i) => `label-${i}`);
+    await page.route(url => url.pathname === '/api/mail/folders', async route => {
+      const { folders } = api.handle(new URL(route.request().url()), 'GET', null).body as { folders: object[] };
+      await route.fulfill({ json: { folders: [...folders, ...labels.map((slug, i) => ({ id: `f-${slug}`, slug, display_name: `Label ${i}`, is_system: false,
+        position: 10 + i, special_use: null, connected_account_ids: ['acct-work'], legacy_count: 0, mail_account_id: 'acct-work', total_count: 3, unread_count: 3 }))] } });
+    });
+    await page.route(url => url.pathname === '/api/mail/unread-counts', async route => {
+      const counts = api.handle(new URL(route.request().url()), 'GET', null).body as { unreadByFolder: Record<string, number> };
+      await route.fulfill({ json: { ...counts, unreadByFolder: { ...counts.unreadByFolder, ...Object.fromEntries(labels.map(slug => [slug, 3])) } } });
+    });
+    await open('/mail');
+    await expect(page.getByRole('navigation', { name: 'Mail folders' }).getByText('Label 39')).toBeAttached();
+    expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(await page.evaluate(() => innerHeight));
   });
 });
 
@@ -643,8 +663,9 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
   });
 
   test('the two-factor reminder', async ({ page, open, settle }) => {
-    await page.route('**/api/policies/effective', route => route.fulfill({ status: 200, contentType: 'application/json',
-      body: JSON.stringify({ ...POLICIES_EFFECTIVE_TWO_FACTOR, two_factor: { required: true, grace_ends_at: '2026-06-20T09:00:00.000Z' } }) }));
+    const policies = { ...POLICIES_EFFECTIVE_TWO_FACTOR, two_factor: { required: true, grace_ends_at: '2026-06-20T09:00:00.000Z' } };
+    await page.route('**/api/policies/effective', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(policies) }));
+    startWith(page, { policies });
     await open('/todo');
     await expect(page.getByRole('button', { name: 'Set up now' })).toBeVisible();
     await settle();
@@ -792,7 +813,9 @@ test.describe('the full rules notice fits a small phone', () => {
       test(`every rule, 360×640 (${theme})`, async ({ page, open, settle, api }) => {
         // The person's rules: the synthetic answer with every rule in force and not yet confirmed (a page route answers before the context's router).
         const base = api.handle(new URL(`${process.env.UNIHUB_UI_ORIGIN}/api/policies/effective`), 'GET', null).body as Record<string, unknown>;
-        await page.route('**/api/policies/effective', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...base, revision: 3, acknowledged_revision: 2, rules: EVERY_RULE }) }));
+        const policies = { ...base, revision: 3, acknowledged_revision: 2, rules: EVERY_RULE };
+        await page.route('**/api/policies/effective', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(policies) }));
+        startWith(page, { policies });
         await page.route('**/api/policies/acknowledge', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ acknowledged_revision: 3 }) }));
         await open('/todo');
         const dialog = page.getByRole('dialog', { name: 'Your administrator changed the data rules' });

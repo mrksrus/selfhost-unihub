@@ -156,6 +156,7 @@ grows past its ceiling.
 | `src/lib/app-events.ts` | Typed in-app events between parts of the app that do not share React state |
 | `src/components/settings/BackupSettings.tsx` | Lazy backup and restore section and active-job polling |
 | `src/lib/offline.ts` | Device snapshot storage, account/epoch isolation, and read-only response resolution |
+| `src/lib/start-phase.ts`, `src/lib/kept-view.ts` | The start: what waits until the open page has shown, and the last view kept on the device ([How a start runs](#how-a-start-runs)) |
 | `src/lib/pwa-update.ts`, `src/hooks/use-app-update.ts` | Service-worker activation with separate refresh consent for each tab; the waiting update is an attention item |
 | `src/test/` | Vitest frontend tests |
 
@@ -182,12 +183,78 @@ and on phones the header is the top bar. A page's view, filters and open item li
 the command palette open the same state. Links ending in `?action=new` open
 the page's form for a new item.
 
-Routes load in separate chunks. Account
+Routes load in separate chunks; the open page's chunk is asked for as soon as
+the main script runs ([How a start runs](#how-a-start-runs)). Account
 changes unmount the previous private query cache and cancel its requests before
 rendering the next account. Mail search is debounced, and a reader request that
 finishes after selection changes cannot replace the selected message. The backup
 and restore section polls only active backup/restore jobs while it is shown;
 terminal jobs and password-waiting jobs do not keep a polling loop running.
+
+## How a start runs
+
+A start is two links: the start answer, then the open page's own requests.
+Everything else waits until the page has shown.
+
+1. **The start request goes out before the app's code runs.**
+   `public/start-init.js`, a classic script in `index.html` (a file, not
+   inline markup, for the same CSP reason as `theme-init.js`) and precached
+   with it, sends `GET /api/start`. The session check (`AuthContext.tsx`)
+   takes that answer once, and only a 200 or a 401; otherwise, and on every
+   later check, it asks itself. A 404, from a server older than the page,
+   falls back to `/api/auth/me`.
+2. **`GET /api/start`** (`api/src/routes/start.ts`, `contracts/start.ts`)
+   answers what `/api/auth/me`, `/api/modules`, `/api/policies/effective`,
+   `/api/settings/values` and `/api/devices/current` answer for the session's
+   person, in one request and one session check, plus the device's `keyed`
+   and `reported` and the `view_key` of the kept view. It is `auth: 'user'`,
+   `module: null` and exempt from the app lock and two-factor gates, like the
+   routes it composes, since the page needs it to show those prompts. The
+   five routes stay ([Auth](AUTH_ADMIN_SETTINGS.md#auth-and-profile-endpoints)).
+3. **Seeds.** The answer fills the new person's query client before its first
+   render (`SessionQueryProvider`): modules and pages, the effective rules,
+   the person's settings. The app lock controller takes the device from it,
+   adopts the device key only when it is not `keyed` and sends its lock
+   report only when it differs from `reported`. A late answer of an earlier
+   session seeds nothing: the provider is keyed by the person.
+4. **The open page's code and requests.** `App.tsx` maps the pages' lazy
+   imports by path and calls the one for the address when the main script
+   runs; for `/`, the page the last start went to (its path in
+   `localStorage`). The page's requests go out together: Mail asks for the
+   list of the last account view with the accounts, folders and counts, and
+   switches to all accounts if that account is gone.
+5. **The kept view.** After the app lock is open, the lists the last session
+   showed are opened from the device and put into the cache as stale, so
+   they show at once and refresh behind ([Offline reading](OFFLINE.md#the-last-view-on-the-device)).
+   The start screen waits at most 150 ms for them.
+6. **After the start** (`src/lib/start-phase.ts`, `useAfterStart()`): opens
+   once the session's queries went quiet after a first answer, or 4 s after
+   the session began, then after two painted frames (or 500 ms, for a page
+   hidden meanwhile) in an idle moment. Behind it wait the attention tray,
+   calendar reminders (one due in the first seconds fires a moment late),
+   push registration, the lock's "open" report, Contacts' duplicates, merges
+   and bin, the offline copy's refresh, and Chat
+   except on `/chat` and `/call`, so Chat's unread count and its approval
+   prompt come a moment after the first screen. `/api/chat/calls/current` is
+   not behind it: a call rings at once. Chat keeps the chat list as the
+   server last gave it in its store and shows it at the next start
+   ([Chat](CHAT.md#messages)). Its encryption module and device state start in
+   a module worker of their own, so opening messages does not hold the page.
+
+On the server, `/api/mail/accounts`, `/api/mail/folders` and
+`/api/mail/unread-counts` read their numbers from one grouped pass over the
+person's folder view (`mail-folder-view.ts`): per account and folder the
+total and unread, and per account its unread messages counted once however
+many folders show them. Callers of the same person and snooze setting share
+a pass that started within the last 200 ms, so one start's three requests
+run it once; there is no cache, and a count read right after a write can be
+at most 200 ms older than it. The mail list runs its count and its first
+page together.
+
+The page sets three marks (`performance.mark`): `unihub:start-answered`,
+`unihub:first-screen` and `unihub:chat-ready`. The e2e job's
+[start budget](../tools/e2e/README.md#start-budget) holds a start to its
+number of requests, bytes and blocked time.
 
 ## Request Handling
 
@@ -260,6 +327,9 @@ Every request passes through `handleRequest`, in this order:
 8. Dispatch to the handler.
 9. Serialize JSON, raw downloads, stream downloads, redirects or HTML; a
    `'stream'` route that has written its head is left alone.
+   A JSON result with `__etag` is sent with that `ETag` and without the
+   field, or answered 304 without a body when `If-None-Match` matches; only
+   the offline snapshot uses it ([Offline reading](OFFLINE.md#save-this-device-for-offline-use)).
 
 JSON API responses use `Cache-Control: no-store`. Authenticated mail attachments,
 recordings and backup archives reuse the file-stream response contract, including
@@ -418,7 +488,7 @@ Sessions use:
 - `csrf-token` HttpOnly cookie and `X-CSRF-Token` header comparison for writes
 - Sliding 21-day sessions (renewed on use, at most daily)
 
-`/api/auth/me` returns the browser's existing CSRF token and issues one only
+`/api/auth/me` and `/api/start` return the browser's existing CSRF token and issue one only
 when it is missing or malformed, so another tab's token stays valid
 ([Auth](AUTH_ADMIN_SETTINGS.md#csrf-protection)).
 
@@ -715,8 +785,9 @@ As built:
   group never changes after it is made, and it does not deliver per device:
   every device fetches the conversation's entries after its own cursor.
 - **One module everywhere.** OpenMLS is compiled to WebAssembly from a small
-  crate (`crypto/chat-mls`) and runs in the page; the Android WebView runs
-  the same module. There are no native bindings; the app's native code only
+  crate (`crypto/chat-mls`) and runs in a worker of the page
+  (`src/lib/chat/device.worker.ts`) that also stores the device's state; the
+  Android WebView runs the same module. There are no native bindings; the app's native code only
   opens notification previews with the push keys it already has.
 - **Keys.** MLS state and keys are bytes in the module's memory and in the
   device's IndexedDB store; only the browser's preview key is a

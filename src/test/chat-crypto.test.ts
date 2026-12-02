@@ -8,9 +8,10 @@ import { api } from '@/lib/api';
 import { concat, fromBase64Url, toBase64Url } from '@/lib/chat/bytes';
 import { ChatDevice, enrol, startDevice } from '@/lib/chat/device';
 import { createHistoryKey, unwrapHistoryKey, wrapHistoryKey, WrongPassphraseError } from '@/lib/chat/key-backup';
-import { loadMls } from '@/lib/chat/mls';
+import { deviceHandler } from '@/lib/chat/device.worker';
+import { loadMls, MlsError } from '@/lib/chat/mls';
 import { createSealKey, open, seal } from '@/lib/chat/seal';
-import { ChatStore, wipeChatStore } from '@/lib/chat/store';
+import { ChatStore, wipeChatStore, type ChatWrite } from '@/lib/chat/store';
 
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
 
@@ -104,7 +105,10 @@ const built = path.resolve(__dirname, '../lib/chat/mls-module/chat_mls_bg.wasm')
 
 describe.skipIf(!existsSync(built) && !process.env.CI)('devices through Chat\'s MLS module', () => {
   beforeAll(() => loadMls(readFileSync(built)));
-  const group = encode('group-1');
+  const group = 'group-1';
+  const encrypt = (device: ChatDevice, text: string) => device.step<Uint8Array>({ do: 'encrypt', group, text: encode(text) });
+  const decrypt = (device: ChatDevice, message: Uint8Array, writes?: () => ChatWrite[]) => device.step<Uint8Array>({ do: 'decrypt', group, message }, writes).then(decode);
+  const join = (device: ChatDevice, welcome: Uint8Array) => device.step<{ group: string; members: string[] }>({ do: 'join', welcome });
   const enrolments = new Map<string, ChatDeviceEnrolRequest>();
 
   /** Enrols `name` (a person and a device number, "blair-2") in a store of its own; the server is mocked. */
@@ -120,9 +124,11 @@ describe.skipIf(!existsSync(built) && !process.env.CI)('devices through Chat\'s 
   /** Alex's device makes a group with `others`, each from the first key package it enrolled with. */
   async function groupOf(alex: ChatDevice, others: { device: ChatDevice }[]) {
     const packages = others.map(other => fromBase64Url(enrolments.get(other.device.id!)!.key_packages[0]));
-    const welcome = await alex.step(mls => mls.create_group(group, concat(...packages)));
-    for (const other of others) expect(decode(await other.device.step(mls => mls.join(welcome)))).toBe('group-1');
-    return welcome;
+    const { welcome } = await alex.step<{ welcome: Uint8Array }>({ do: 'create-group', group, keyPackages: concat(...packages) });
+    const joined = [];
+    for (const other of others) joined.push(await join(other.device, welcome));
+    expect(joined.map(item => item.group)).toEqual(others.map(() => group));
+    return { welcome, members: joined.at(-1)!.members };
   }
 
   it('three devices of two people write to each other, and a device outside the group reads nothing', async () => {
@@ -132,15 +138,15 @@ describe.skipIf(!existsSync(built) && !process.env.CI)('devices through Chat\'s 
     expect(enrolled.last_resort).toBeTruthy();
     expect(fromBase64Url(enrolled.preview!.p256dh)).toHaveLength(65);
 
-    const welcome = await groupOf(alex.device, [blair, blair2]);
-    expect((await blair2.device.step(mls => mls.members(group))).sort()).toEqual([alex.device.name, blair.device.name, blair2.device.name].sort());
-    const hello = await alex.device.step(mls => mls.encrypt(group, encode('hello')));
-    for (const { device } of [blair, blair2]) expect(decode(await device.step(mls => mls.decrypt(group, hello)))).toBe('hello');
-    const reply = await blair2.device.step(mls => mls.encrypt(group, encode('hi alex')));
-    for (const { device } of [alex, blair]) expect(decode(await device.step(mls => mls.decrypt(group, reply)))).toBe('hi alex');
+    const { welcome, members } = await groupOf(alex.device, [blair, blair2]);
+    expect(members.sort()).toEqual([alex.device.name, blair.device.name, blair2.device.name].sort());
+    const hello = await encrypt(alex.device, 'hello');
+    for (const { device } of [blair, blair2]) expect(await decrypt(device, hello)).toBe('hello');
+    const reply = await encrypt(blair2.device, 'hi alex');
+    for (const { device } of [alex, blair]) expect(await decrypt(device, reply)).toBe('hi alex');
 
-    await expect(casey.device.step(mls => mls.join(welcome))).rejects.toMatchObject({ kind: 'refused' });
-    await expect(casey.device.step(mls => mls.decrypt(group, hello))).rejects.toMatchObject({ kind: 'unknown-group' });
+    await expect(join(casey.device, welcome)).rejects.toMatchObject({ kind: 'refused' });
+    await expect(decrypt(casey.device, hello)).rejects.toMatchObject({ kind: 'unknown-group' });
   });
 
   it('a device goes on after its store is opened again and after the module started again', async () => {
@@ -154,15 +160,13 @@ describe.skipIf(!existsSync(built) && !process.env.CI)('devices through Chat\'s 
     let reopened = await startDevice(store, 'blair');
     expect(reopened.name).toBe(blair.device.name);
     expect(vi.mocked(api.post).mock.calls[0][1]).toEqual({ key_packages: [expect.any(String), expect.any(String), expect.any(String)] });
-    const later = await alex.device.step(mls => mls.encrypt(group, encode('after the reload')));
-    expect(decode(await reopened.step(mls => mls.decrypt(group, later)))).toBe('after the reload');
+    expect(await decrypt(reopened, await encrypt(alex.device, 'after the reload'))).toBe('after the reload');
 
     // As after a trap: every device in the module is gone and comes back from its store.
     (await import('@/lib/chat/mls-module/chat_mls.js' as string)).__wbg_reset_state();
     const alexAgain = (await ChatDevice.open(alex.store))!;
     reopened = (await ChatDevice.open(store))!;
-    const back = await reopened.step(mls => mls.encrypt(group, encode('after the restart')));
-    expect(decode(await alexAgain.step(mls => mls.decrypt(group, back)))).toBe('after the restart');
+    expect(await decrypt(alexAgain, await encrypt(reopened, 'after the restart'))).toBe('after the restart');
   });
 
   it('a failed step and a tampered message leave the stored state as it was and cost only themselves', async () => {
@@ -170,19 +174,36 @@ describe.skipIf(!existsSync(built) && !process.env.CI)('devices through Chat\'s 
     await groupOf(alex.device, [blair]);
     const before = await blair.store.state();
 
-    await expect(blair.device.step(mls => mls.key_package(false), () => { throw new Error('the disk is full'); })).rejects.toThrow('the disk is full');
+    await expect(blair.device.step({ do: 'key-packages', count: 1 }, () => { throw new Error('the disk is full'); })).rejects.toThrow('the disk is full');
     expect(await blair.store.state()).toEqual(before);
 
-    const genuine = await alex.device.step(mls => mls.encrypt(group, encode('genuine')));
+    const genuine = await encrypt(alex.device, 'genuine');
     const tampered = genuine.slice();
     tampered[tampered.length - 1] ^= 1;
-    const keep = (transaction: IDBTransaction) => { transaction.objectStore('messages').put({ id: 'm-1', conversation_id: 'c-1', seq: 1 }); };
-    await expect(blair.device.step(mls => mls.decrypt(group, tampered), keep)).rejects.toMatchObject({ kind: 'refused' });
+    const keep = (): ChatWrite[] => [{ put: 'messages', value: { id: 'm-1', conversation_id: 'c-1', seq: 1 } }];
+    await expect(decrypt(blair.device, tampered, keep)).rejects.toMatchObject({ kind: 'refused' });
     expect(await blair.store.state()).toEqual(before);
     expect(await blair.store.all('messages')).toEqual([]);
-    expect(decode(await blair.device.step(mls => mls.decrypt(group, genuine), keep))).toBe('genuine');
-    const next = await alex.device.step(mls => mls.encrypt(group, encode('next')));
-    expect(decode(await blair.device.step(mls => mls.decrypt(group, next)))).toBe('next');
+    expect(await decrypt(blair.device, genuine, keep)).toBe('genuine');
+    expect(await decrypt(blair.device, await encrypt(alex.device, 'next'))).toBe('next');
+  });
+
+  it('a page that ends between the module\'s step and its write loses nothing: the message opens again from the store', async () => {
+    const [alex, blair] = [await enrolAs('alex-4'), await enrolAs('blair-7')];
+    await groupOf(alex.device, [blair]);
+    const message = await encrypt(alex.device, 'kept');
+    const record = { id: 'm-1', conversation_id: 'c-1', seq: 1, text: 'kept', deleted: false };
+
+    // The worker decrypted and the page ended before the commit: nothing of it was stored.
+    const crashed = deviceHandler();
+    await crashed({ t: 'open', db: blair.store.name });
+    expect(await crashed({ t: 'call', call: { do: 'decrypt', group, message } })).toMatchObject({ ok: encode('kept') });
+    blair.device.free();
+    const reopened = (await ChatDevice.open(blair.store))!;
+    expect(await decrypt(reopened, message, () => [{ record }])).toBe('kept');
+    expect(await blair.store.all('messages')).toEqual([record]);
+    // Stored with its record, the step's state has used the message's key: it opens once.
+    await expect(decrypt((await ChatDevice.open(blair.store))!, message)).rejects.toBeInstanceOf(MlsError);
   });
 
   it('a device the server no longer knows is enrolled again', async () => {

@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type { Permission, Role } from '../../api/src/contracts/organisation';
+import type { StartResponse } from '../../api/src/contracts/start';
 
 export interface User {
   id: string;
@@ -25,6 +26,8 @@ export interface AuthContextType {
   retrySession: () => Promise<void>;
   isOffline?: boolean;
   offlineSavedAt?: string;
+  /** This session check's start answer (GET /api/start); null after a sign-in, offline, or from a server without it. */
+  start?: StartResponse | null;
   setUser: (user: User | null) => void;
   /** `rulesRevision`: the revision of the data rules the form listed, confirmed with the account. */
   signUp: (email: string, password: string, fullName: string, rulesRevision?: number | null) => Promise<{ error: Error | null; requiresApproval?: boolean }>;

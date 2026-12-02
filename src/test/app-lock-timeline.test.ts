@@ -10,6 +10,7 @@ import { noteSignIn } from '@/lib/app-lock/session';
 import { readTimeline, writeTimelineConfig } from '@/lib/app-lock/timeline';
 import { createWebDeviceLock } from '@/lib/app-lock/web';
 import type { CurrentDeviceResponse } from '@/lib/devices-api';
+import type { StartDevice } from '../../api/src/contracts/start';
 import type { DeviceLockConfig, DeviceLockEvent } from '@/lib/platform';
 import { DEFAULT_DEVICE_SETTINGS, defaultsResolved } from '@/lib/settings-defaults';
 
@@ -61,6 +62,7 @@ function server(initial: Partial<DeviceSettingValues> = {}, compliance: AppLockC
   });
   return {
     state,
+    answer,
     adoptDeviceKey: vi.fn(async () => {}),
     fetchCurrentDevice: vi.fn(async () => answer()),
     saveDeviceSettings: vi.fn(async (patch: Partial<DeviceSettingValues>) => { state.values = { ...state.values, ...patch }; return defaultsResolved(state.values); }),
@@ -70,8 +72,8 @@ function server(initial: Partial<DeviceSettingValues> = {}, compliance: AppLockC
 }
 type FakeServer = ReturnType<typeof server>;
 
-function tab(fake: FakeServer, { userId = 'alex', offline = false, signOut = vi.fn(async () => {}), onCompliant = vi.fn() } = {}) {
-  const controller = new AppLockController({ userId, server: fake, lock: createWebDeviceLock(), offline: () => offline, signOut, onCompliant });
+function tab(fake: FakeServer, { userId = 'alex', offline = false, signOut = vi.fn(async () => {}), onCompliant = vi.fn(), device = null as StartDevice | null, afterStart = undefined as Promise<void> | undefined } = {}) {
+  const controller = new AppLockController({ userId, server: fake, lock: createWebDeviceLock(), offline: () => offline, signOut, onCompliant, device, afterStart });
   controllers.push(controller);
   const statuses: string[] = [];
   controller.subscribe(() => statuses.push(controller.getSnapshot().status));
@@ -375,6 +377,54 @@ describe('the administrator’s requirement', () => {
     expect(page.controller.getSnapshot().requirement?.meets).toBe(true);
     expect(page.onCompliant).toHaveBeenCalledTimes(1);
     expect(page.status).toBe('unlocked');
+  });
+});
+
+describe('a start with the start answer', () => {
+  it('asks nothing the answer holds: no key adoption, no device request, no unchanged report; "open" waits for the start', async () => {
+    const fake = server();
+    await lockedBefore(fake, { relock: '900', lastActiveAgoMs: 0 });
+    const before = tab(fake);
+    await before.started;
+    const reported = fake.reportDeviceLock.mock.calls.at(-1)![0] as StartDevice['reported'];
+    before.controller.stop();
+    vi.clearAllMocks();
+    let over!: () => void;
+    const page = tab(fake, { device: { ...fake.answer(), keyed: true, reported }, afterStart: new Promise<void>(resolve => { over = resolve; }) });
+    await until(() => page.status === 'unlocked', 'the open start');
+    await settle();
+    expect(fake.adoptDeviceKey).not.toHaveBeenCalled();
+    expect(fake.fetchCurrentDevice).not.toHaveBeenCalled();
+    expect(fake.reportDeviceLock).not.toHaveBeenCalled();
+    expect(states(fake)).toEqual([]);
+    over();
+    await page.started;
+    expect(states(fake)).toEqual(['open']);
+  });
+
+  it('a device without a key or with another report adopts and reports as before', async () => {
+    const fake = server();
+    await lockedBefore(fake, { relock: '900', lastActiveAgoMs: 0 });
+    const page = tab(fake, { device: { ...fake.answer(), keyed: false, reported: null } });
+    await page.started;
+    expect(fake.adoptDeviceKey).toHaveBeenCalledTimes(1);
+    expect(fake.fetchCurrentDevice).not.toHaveBeenCalled();
+    expect(fake.reportDeviceLock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a device short of a required lock gets the prompt; a lock turned off elsewhere drops its PIN', async () => {
+    const short = server({ app_lock_scope: ['app'] }, { meets: false, required: ['app'], max_background: null, reason: 'Required here.' });
+    const prompted = tab(short, { device: { ...short.answer(), keyed: true, reported: null } });
+    await prompted.started;
+    expect(prompted.status).toBe('setup');
+    prompted.controller.stop();
+    const off = server();
+    await savePin('alex', PIN);
+    await writeTimelineConfig('alex', { scope: ['app'], relockAfterMs: 60_000, onDeviceLock: false, method: 'pin' });
+    const page = tab(off, { device: { ...off.answer(), keyed: true, reported: null } });
+    await page.started;
+    expect(page.status).toBe('off');
+    expect(await readPin('alex')).toBeUndefined();
   });
 });
 

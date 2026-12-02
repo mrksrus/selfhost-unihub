@@ -417,6 +417,17 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
     const status = result.status || 200;
     delete result.status;
 
+    // A JSON answer with __etag: 304 without a body when the page holds it already.
+    if (result.__etag) {
+      const etag = `"${result.__etag}"`;
+      delete result.__etag;
+      if (status === 200 && etagMatches(req.headers['if-none-match'], etag)) {
+        res.writeHead(304, { ETag: etag });
+        res.end();
+        return;
+      }
+      res.setHeader('ETag', etag);
+    }
     res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(status >= 500 ? { ...result, requestId: res.getHeader('X-Request-Id') } : result));
   } catch (error) {

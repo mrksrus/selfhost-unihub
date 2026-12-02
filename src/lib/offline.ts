@@ -32,6 +32,8 @@ const STORE = 'snapshot';
 const CHANGE_KEY = 'unihub:offline-change';
 const EPOCH_KEY = 'unihub:offline-epoch';
 const OWNER_PREFIX = 'unihub:offline-owner:';
+/** The copy's hash and when the server last confirmed it (components/offline/OfflineBanner.tsx). */
+export const OFFLINE_CONFIRMED_KEY = 'unihub:offline-confirmed';
 export const OFFLINE_MAX_BYTES = 32 * 1024 * 1024;
 let account: string | null = null;
 let offlineMode = false;
@@ -88,15 +90,17 @@ function openDatabase(): Promise<IDBDatabase> {
     request.onsuccess = () => resolve(request.result);
   });
 }
-async function deleteRecords(keys: string[]) {
-  if (!keys.length) return;
+async function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
   const db = await openDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    keys.forEach(key => tx.objectStore(STORE).delete(key));
-    tx.oncomplete = () => { db.close(); resolve(); };
-    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('Could not remove stored offline data.')); };
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, mode);
+    const request = run(tx.objectStore(STORE));
+    tx.oncomplete = () => { db.close(); resolve(request ? request.result : undefined); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('Device storage is unavailable.')); };
   });
+}
+async function deleteRecords(keys: string[]) {
+  if (keys.length) await transact('readwrite', store => { keys.forEach(key => store.delete(key)); });
 }
 async function storedSnapshot(): Promise<OfflineSnapshot | null> {
   const pointer = currentPointer();
@@ -121,6 +125,8 @@ async function storedSnapshot(): Promise<OfflineSnapshot | null> {
     tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
   });
 }
+/** Whose offline copy this browser holds, from its pointer, without reading the copy. */
+export const offlineOwner = () => currentPointer()?.userId ?? null;
 export async function loadOfflineSession(): Promise<{ user: User; savedAt: string } | null> {
   const snapshot = await storedSnapshot().catch(() => null);
   return snapshot?.user ? { user: snapshot.user, savedAt: snapshot.savedAt } : null;
@@ -146,17 +152,40 @@ export async function clearOfflineData() {
       if (typeof pointer?.key === 'string') pointers.push({ storageKey, value: value!, recordKey: pointer.key });
     } catch { /* Ignore malformed legacy metadata. */ }
   }
+  const previousEpoch = localStorage.getItem(EPOCH_KEY);
   localStorage.setItem(EPOCH_KEY, identifier());
   localStorage.removeItem('unihub:offline-owner');
+  localStorage.removeItem(OFFLINE_CONFIRMED_KEY);
   announceChange();
   try {
-    await deleteRecords(pointers.map(pointer => pointer.recordKey));
+    await deleteRecords([...pointers.map(pointer => pointer.recordKey), ...(previousEpoch && typeof indexedDB !== 'undefined' ? [KEPT_PREFIX + previousEpoch] : [])]);
     pointers.forEach(pointer => {
       if (localStorage.getItem(pointer.storageKey) === pointer.value) localStorage.removeItem(pointer.storageKey);
     });
   } catch {
     throw new Error('Offline access is disabled, but the stored copy could not be removed. Close other tabs and retry clearing device data.');
   }
+}
+
+/** The sealed last view (lib/kept-view.ts): one record per epoch, so every clear removes it and a late writer can only reach an epoch nothing reads. */
+export interface KeptLease { epoch: string; userId: string }
+export interface KeptRecord { userId: string; iv: Uint8Array<ArrayBuffer>; sealed: ArrayBuffer }
+const KEPT_PREFIX = 'kept:';
+const keptCurrent = (lease: KeptLease) => account === lease.userId && localStorage.getItem(EPOCH_KEY) === lease.epoch;
+export function keptLease(userId: string): KeptLease | null {
+  if (account !== userId) return null;
+  try { return { epoch: ensureEpoch(), userId }; } catch { return null; }
+}
+export async function readKept(lease: KeptLease): Promise<KeptRecord | null> {
+  const key = KEPT_PREFIX + lease.epoch;
+  const record = keptCurrent(lease) ? await transact<KeptRecord>('readonly', store => store.get(key)) : undefined;
+  if (record && record.userId !== lease.userId) await deleteRecords([key]);
+  return record?.userId === lease.userId && keptCurrent(lease) ? record : null;
+}
+export async function writeKept(lease: KeptLease, record: KeptRecord) {
+  if (!keptCurrent(lease) || record.userId !== lease.userId) return;
+  await transact('readwrite', store => { store.put(record, KEPT_PREFIX + lease.epoch); });
+  if (!keptCurrent(lease)) await deleteRecords([KEPT_PREFIX + lease.epoch]);
 }
 
 /**

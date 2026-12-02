@@ -14,6 +14,38 @@ export type ChatStoreName = typeof STORES[number];
 /** The record under `keys`/`device`: the MLS identity's name and the server's id for it (null until enrolled). */
 export interface ChatDeviceRecord { name: string; chat_device_id: string | null }
 
+/**
+ * A write of a step, as data, so it can be stored in the device's worker with
+ * the module's state. `record` is a message record: put unless the store holds
+ * a readable one and it is not (a restore or another tab came first); a
+ * deleted one keeps no files. `ungroup`: no cursor counts on a group any more.
+ */
+export type ChatWrite =
+  | { put: ChatStoreName; value: unknown; key?: IDBValidKey }
+  | { delete: ChatStoreName; key: IDBValidKey }
+  | { clear: ChatStoreName }
+  | { record: { id: string; text: string | null; deleted: boolean } }
+  | { ungroup: true };
+
+export function applyWrites(transaction: IDBTransaction, writes: readonly ChatWrite[]) {
+  for (const write of writes) {
+    if ('put' in write) transaction.objectStore(write.put).put(write.value, write.key);
+    else if ('delete' in write) transaction.objectStore(write.delete).delete(write.key);
+    else if ('clear' in write) transaction.objectStore(write.clear).clear();
+    else if ('record' in write) {
+      const { record } = write;
+      const messages = transaction.objectStore('messages');
+      if (record.deleted || record.text !== null) { messages.put(record.deleted ? { ...record, files: undefined } : record); continue; }
+      const existing = messages.get(record.id);
+      existing.onsuccess = () => { if ((existing.result as { text?: string | null } | undefined)?.text == null) messages.put(record); };
+    } else {
+      const cursors = transaction.objectStore('cursors');
+      const held = cursors.getAll();
+      held.onsuccess = () => { for (const cursor of held.result) cursors.put({ ...cursor, groups: [], members: null }); };
+    }
+  }
+}
+
 const PREFIX = 'unihub-chat:';
 const databaseName = (userId: string) => `${PREFIX}${userId}`;
 
@@ -53,6 +85,9 @@ export class ChatStore {
       opening.onblocked = () => reject(new Error('Close other UniHub tabs to update Chat\'s storage.'));
     });
   }
+
+  /** The database's name, for the device's worker to open it too. */
+  get name() { return this.db.name; }
 
   get<T>(store: ChatStoreName, key: IDBValidKey): Promise<T | undefined> {
     return done(this.db.transaction(store).objectStore(store).get(key));
