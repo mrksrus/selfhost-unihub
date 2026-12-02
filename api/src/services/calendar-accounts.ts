@@ -319,7 +319,7 @@ async function connectCalDavAccount({ userId, emailAddress, displayName, usernam
   }
   let found;
   try {
-    found = bearer ? await findGoogleServer(emailAddress!, bearer) : await caldav.findCalDavServer({ emailAddress, imapHost, username, password, explicitUrl: caldavUrl || null });
+    found = bearer ? await findGoogleServer(username || emailAddress!, bearer) : await caldav.findCalDavServer({ emailAddress, imapHost, username, password, explicitUrl: caldavUrl || null });
   } catch (error) {
     // A pasted public calendar address that is not a CalDAV server.
     if (caldavUrl && ['CALDAV_NOT_FOUND', 'CALDAV_NO_CALENDAR_HOME'].includes((error as ApiError).code!)) {

@@ -5,6 +5,7 @@ import { db } from '../state';
 import { log } from '../log';
 import { decrypt } from '../security/encryption';
 import { signInModule } from './oauth-providers';
+import { badRequest } from '../http/errors';
 import { inspectMailCertificates, mailTlsOptions } from '../security/mail-certificates';
 import {
   normalizeNetworkHost,
@@ -19,6 +20,7 @@ interface TransportAccount extends MailAccountIdentity {
   id?: string;
   user_id?: string;
   provider?: string | null;
+  smtp_host?: string | null;
   /** A token just received at a sign-in, for the login test before the account exists. */
   access_token?: string;
   email_address: string;
@@ -238,13 +240,17 @@ function accountTlsOptions(protocol: 'imap' | 'smtp', account: TransportAccount,
 }
 
 // A signed-in account (Microsoft, Google) signs in with an access token from its stored
-// refresh token (oauth-providers.ts); a gone grant throws with authenticationFailed.
+// refresh token (oauth-providers.ts), only towards the provider's own hosts; a gone grant throws with authenticationFailed.
 async function mailLogin(account: TransportAccount): Promise<{ password: string } | { accessToken: string } | null> {
   if (!account.encrypted_password) return null;
   const oauth = signInModule(account.provider);
   if (!oauth) {
     const password = decrypt(account.encrypted_password);
     return password ? { password } : null;
+  }
+  const { label, hosts } = oauth.engine.provider;
+  if (!hosts?.imap.includes(normalizeNetworkHost(account.imap_host)) || !hosts.smtp.includes(normalizeNetworkHost(account.smtp_host))) {
+    throw badRequest('MAIL_SERVERS_NOT_PROVIDER', `This mailbox's servers are not ${label}'s. Remove it and add it again with Sign in with ${label}.`);
   }
   return { accessToken: account.access_token ?? await oauth.accessToken(account as Parameters<typeof oauth.accessToken>[0], 'mail') };
 }

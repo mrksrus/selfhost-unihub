@@ -20,7 +20,7 @@ test('a mailbox is connected by signing in at Microsoft, only for the person and
   const { member: blair, stranger: casey, admin } = people.clients;
   const origin = people.api.origin;
   const oauth = require('../dist/src/services/microsoft-oauth') as FixtureValue;
-  const { decrypt } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
+  const { decrypt, encrypt } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
   const ms = installMicrosoftFake(oauth);
   t.after(ms.restore);
   const mail = require('../dist/src/services/mail') as FixtureValue;
@@ -189,5 +189,25 @@ test('a mailbox is connected by signing in at Microsoft, only for the person and
     }
     assert.equal((await blair.request('PUT', `/api/mail/accounts/${account.id}`, { display_name: 'Pat' })).status, 200);
     assert.equal((await accounts())[0].encrypted_password, account.encrypted_password);
+  });
+
+  await t.test('the token goes only to Microsoft\'s servers: an Outlook account sending elsewhere is told which address to correct', async () => {
+    const outlook = crypto.randomUUID(), password = encrypt('app-password');
+    await pool.execute(`INSERT INTO mail_accounts (id, user_id, email_address, provider, username, imap_host, smtp_host, encrypted_password)
+      VALUES (?, ?, 'sam@contoso.example.test', 'outlook', 'sam@contoso.example.test', 'outlook.office365.com', 'smtp.mail.example.test', ?)`, [outlook, people.ids.member, password]);
+    const refused = await blair.request('POST', '/api/mail/oauth/microsoft', { account_id: outlook });
+    assert.deepEqual([refused.status, refused.body.error], [400, 'Set this account\'s outgoing (SMTP) server to smtp.office365.com first, then sign in with Microsoft.']);
+    const [[kept]] = await pool.query<FixtureValue[]>('SELECT provider, encrypted_password FROM mail_accounts WHERE id = ?', [outlook]);
+    assert.deepEqual([kept.provider, kept.encrypted_password], ['outlook', password]);
+
+    // A Microsoft account with another server (converted before this check, or restored) gets no token there, held or renewed.
+    const { mailLogin, buildImapConnectionConfig } = require('../dist/src/services/mail-host-policy') as typeof import('../src/services/mail-host-policy');
+    const converted = { id: crypto.randomUUID(), user_id: people.ids.member, email_address: 'rory@contoso.example.test', provider: 'microsoft',
+      imap_host: 'outlook.office365.com', smtp_host: 'smtp.mail.example.test', encrypted_password: encrypt(ms.grant('rory@contoso.example.test')) };
+    const tokenRequests = ms.requests.length;
+    for (const login of [() => mailLogin(converted), () => mailLogin({ ...converted, access_token: 'at-held' }), () => buildImapConnectionConfig(converted)]) {
+      await assert.rejects(login(), { status: 400, code: 'MAIL_SERVERS_NOT_PROVIDER', message: 'This mailbox\'s servers are not Microsoft\'s. Remove it and add it again with Sign in with Microsoft.' });
+    }
+    assert.equal(ms.requests.length, tokenRequests);
   });
 });

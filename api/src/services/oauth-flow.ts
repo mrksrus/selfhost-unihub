@@ -48,6 +48,9 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
   const host = (value: unknown) => String(value || '').trim().toLowerCase();
   const provides = (account: RowDataPacket) => hosts ? hosts.imap.includes(host(account.imap_host)) && hosts.smtp.includes(host(account.smtp_host))
     : account.provider === id || host(account.imap_host) === mail.imapHost;
+  // A password account at the provider's IMAP host with another SMTP host is told which address to correct first.
+  const notProvided = (account: RowDataPacket) => account.provider !== id && hosts?.imap.includes(host(account.imap_host))
+    ? `Set this account's outgoing (SMTP) server to ${mail.smtpHost} first, then sign in with ${label}.` : `This account is not a ${label} mailbox.`;
   const sameAddress = oauth.provider.sameAddress ?? ((stored: string, signedIn: string) => stored.toLowerCase() === signedIn.toLowerCase());
   const COOKIE_PATH = `/api/oauth/${id}`;
   const pending = new Map<string, Pending>();
@@ -72,7 +75,7 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     if (body.account_id !== undefined) {
       const [[account]] = await db.execute<RowDataPacket[]>('SELECT id, provider, imap_host, smtp_host, email_address FROM mail_accounts WHERE id = ? AND user_id = ?', [String(body.account_id), userId]);
       if (!account) return { error: 'Account not found', status: 404 };
-      if (!provides(account)) return { error: `This account is not a ${label} mailbox.`, status: 400 };
+      if (!provides(account)) return { error: notProvided(account), status: 400 };
       accountId = String(account.id);
       hint = String(account.email_address);
     } else {
@@ -157,7 +160,7 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
       if (entry.accountId) {
         const [[account]] = await db.execute<RowDataPacket[]>('SELECT username, email_address, provider, imap_host, smtp_host FROM mail_accounts WHERE id = ? AND user_id = ?', [entry.accountId, entry.userId]);
         if (!account) return fail('refused', 'The mail account was removed in the meantime.');
-        if (!provides(account)) return fail('refused', `This account is not a ${label} mailbox.`);
+        if (!provides(account)) return fail('refused', notProvided(account));
         if (![account.username, account.email_address].some(name => sameAddress(String(name || ''), signedIn.name))) {
           return fail('wrong_account', `You signed in at ${label} as ${signedIn.name}, not as the owner of this mailbox.`);
         }

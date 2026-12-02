@@ -124,12 +124,17 @@ test('a mailbox is connected by signing in at Google, by Google\'s rules', async
       VALUES (?, ?, 'pat@contoso.example.test', 'microsoft', 'pat@contoso.example.test', 'outlook.office365.com', 'smtp.office365.com', 'stored')`, [outlook, people.ids.member]);
     assert.equal((await blair.request('POST', '/api/mail/oauth/google', { account_id: outlook })).status, 400);
     // A Google account whose servers came from elsewhere (a restored archive) never gets a token for them.
+    const { mailLogin } = require('../dist/src/services/mail-host-policy') as typeof import('../src/services/mail-host-policy');
+    const tokenRequests = google.requests.length;
     for (const [imap, smtp] of [['imap.mail.example.test', 'smtp.gmail.com'], ['imap.gmail.com', 'smtp.mail.example.test']]) {
       const foreign = crypto.randomUUID();
       await pool.execute(`INSERT INTO mail_accounts (id, user_id, email_address, provider, username, imap_host, smtp_host, encrypted_password, is_active)
         VALUES (?, ?, ?, 'google', ?, ?, ?, 'stored', FALSE)`, [foreign, people.ids.member, `${foreign}@gmail.com`, `${foreign}@gmail.com`, imap, smtp]);
       assert.equal((await blair.request('POST', '/api/mail/oauth/google', { account_id: foreign })).body.error, 'This account is not a Google mailbox.');
+      const [[row]] = await pool.query<FixtureValue[]>('SELECT * FROM mail_accounts WHERE id = ?', [foreign]);
+      await assert.rejects(mailLogin({ ...row, access_token: 'at-held' }), { status: 400, code: 'MAIL_SERVERS_NOT_PROVIDER' });
     }
+    assert.equal(google.requests.length, tokenRequests);
   });
 
   await t.test('the account routes can neither make a Google account nor change its login', async () => {
