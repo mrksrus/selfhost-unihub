@@ -1163,7 +1163,7 @@ export = {
         if (!locked || !point) return 'missing';
         // A contributor changes and ticks only the points they added, and moves none.
         const editor = calendarShares.atLeast(locked.level, 'edit');
-        const author = editor || point.created_by === userId;
+        const author = editor || (calendarShares.atLeast(locked.level, 'contribute') && point.created_by === userId);
         if ((!editor && has(body, 'position')) || (!author && has(body, 'title'))) return 'refused';
         const team = await taskAssign.pointChanges(cx, userId, calendarId, point, input, author);
         if (!team) return 'refused';

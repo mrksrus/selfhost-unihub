@@ -172,6 +172,17 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   await pass();
   assert.deepEqual(told('blair').slice(3), [['Task done', 'Alex Manager finished Compare prices in Order paper']]);
   assert.deepEqual((await read(blair, task.id)).subtasks.map((item: FixtureValue) => [item.title, item.state]), [['Compare prices', 'done'], ['Ask the shop', 'in_progress']]);
+  // Lowered to read, she changes none of the points she added; as one's assignee only its state, or hands it back.
+  await share(team.id, ids.stranger, 'read');
+  for (const body of [{ title: 'Renamed' }, { is_done: true }, { due_date: '2031-06-03' }, { state: 'done' }, { assignee_id: ids.stranger }]) {
+    assert.deepEqual(await codeOf(point(casey, task.id, own.id, body)), [403, 'CALENDAR_FORBIDDEN'], `a reader: ${JSON.stringify(body)}`);
+  }
+  await point(blair, task.id, own.id, { assignee_id: ids.stranger });
+  assert.deepEqual(await codeOf(point(casey, task.id, own.id, { title: 'Renamed' })), [403, 'CALENDAR_FORBIDDEN'], 'the assignee renames nothing');
+  assert.deepEqual(await codeOf(point(casey, task.id, own.id, { state: 'done' })), [200, null]);
+  assert.deepEqual(await codeOf(point(casey, task.id, own.id, { assignee_id: null })), [200, null], 'handed back');
+  assert.deepEqual({ ...(await rows('SELECT title, is_done, in_progress, assignee_id, DATE_FORMAT(due_date, "%Y-%m-%d") AS due FROM calendar_event_subtasks WHERE id = ?', [own.id]))[0] },
+    { title: 'Ask the shop', is_done: 1, in_progress: 0, assignee_id: null, due: '2031-06-01' });
 
   // ── At the detail none no title; a notice to someone who lost access is not sent ──
   await call(alex, 'PUT', '/api/settings/values', { values: { reminder_notification_detail: 'none' } });
