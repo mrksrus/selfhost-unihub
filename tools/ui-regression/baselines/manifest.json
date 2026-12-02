@@ -22,13 +22,21 @@
     "deviceScaleFactor": 1
   },
   "baselines": {
+    "admin-google-wide-dark.png": {
+      "sha256": "4118688393d4659d91357e0011125e4b8e4eb31895c43b5cae3b11b5c6154a5f",
+      "bytes": 156468
+    },
+    "admin-google-wide-light.png": {
+      "sha256": "ec588921dca36c9acd3e0b9e18931473130358b14f7bd859fe99c1814438919d",
+      "bytes": 158699
+    },
     "admin-microsoft-wide-dark.png": {
-      "sha256": "d2a3a5bba546ff17f8c8a88c1f7026d5f691da096c3742ba2c0e588b484517e7",
-      "bytes": 165306
+      "sha256": "940d22a5935dcb7fd8319128014c14af94e3a350218d8f10dd047f67f5faaa1d",
+      "bytes": 170253
     },
     "admin-microsoft-wide-light.png": {
-      "sha256": "27ac43d3c54efd767a0490039015568fc589a520481d75c2d19f1ac216d1c39a",
-      "bytes": 169059
+      "sha256": "fe6f11fc0d1b64e5742d26fc0fa9fa51438461326410ace9195d48c8ca8b6005",
+      "bytes": 173789
     },
     "admin-policies-app-lock-wide-dark.png": {
       "sha256": "2e2b0bb47924e4fdcd501c8fed16178d2e79a0a304d2170091d4a0ec394ad2b8",
@@ -678,21 +686,37 @@
       "sha256": "f864b3a75e7d58f1648b1593a99cd23f7871f9c74b1a38d6d2440b07f303233b",
       "bytes": 35981
     },
+    "mail-google-account-phone-dark.png": {
+      "sha256": "a589220f8eef495fc4a5b07697c75b271079b5853fb146610ecb1ad27d0ee65f",
+      "bytes": 75983
+    },
+    "mail-google-account-phone-light.png": {
+      "sha256": "c4d1bcc5dbbc9669aa4e9b3879430f323f5fad9b040af241c0cd435640828844",
+      "bytes": 81000
+    },
+    "mail-google-add-wide-dark.png": {
+      "sha256": "bd4e42bbd8f6a26ffcc9324d7fc38e99c52a75c1e24acb40ac959f4995f4301b",
+      "bytes": 181717
+    },
+    "mail-google-add-wide-light.png": {
+      "sha256": "33916dbbdf73268d703e79714d5088972ce52e4a72ce6daded96ebffd62b4f4c",
+      "bytes": 185853
+    },
     "mail-microsoft-add-wide-dark.png": {
-      "sha256": "4c050806162bf39afe7cd5e07a69f04deab147d30c9acc7dadc4474ac18e8951",
-      "bytes": 177094
+      "sha256": "33a7bba6f154c0df8f4baea6db5fda4a770bdcdac24f6f1527d5ce8cadcf7140",
+      "bytes": 179101
     },
     "mail-microsoft-add-wide-light.png": {
-      "sha256": "d9f04a5c2da947eb834f60450357079f8aa7c43c4d5f32dc4475f3fa42bca6f1",
-      "bytes": 181437
+      "sha256": "0dad425a580e5ac0bf70252849c89301b7a4d575500bf5014dd5ee65968a8380",
+      "bytes": 183700
     },
     "mail-microsoft-sign-in-again-phone-dark.png": {
-      "sha256": "c3b8d387bb896d6a0af63bce56816bee11fa52e48d5f1d5b4553b02c5aad1a0a",
-      "bytes": 73200
+      "sha256": "0ad90ec86414791e681521e127c9f49c2d6ac52841999b729f4211517e3bfd68",
+      "bytes": 75365
     },
     "mail-microsoft-sign-in-again-phone-light.png": {
-      "sha256": "29edab605740d7733f68f14ca7a0d66bfe7143eb441a232608339a60db7e5d34",
-      "bytes": 77412
+      "sha256": "f2d7629a577ed082d32e564f7dd655c6e71fcba980cfd501297423e020467497",
+      "bytes": 79582
     },
     "mail-reader-wide-dark.png": {
       "sha256": "1f24aa99d3b156f46fb8ad11480d4b3f98cd1b3166db3340ae7d2b671f7e4de4",
@@ -775,20 +799,20 @@
       "bytes": 151441
     },
     "server-settings-phone-dark.png": {
-      "sha256": "e648e218ba0e2388d8d1f80ecc5c647c5afc3eee5a08262c14c89b1d9bdd1bf7",
-      "bytes": 68511
+      "sha256": "33eb4268f86c3eae713c5792a5f4cb564ed37ebf7651038031a417622bd42d1e",
+      "bytes": 60860
     },
     "server-settings-phone-light.png": {
-      "sha256": "bdbb7631cd72a13027cdf8d07231d3541c8a95c8b9a14bb37ec328128ce0a6bf",
-      "bytes": 72959
+      "sha256": "22d15be1603a56b8ecf5b1926df378c13df8d82e1b95ba065e384975c8a3d594",
+      "bytes": 64521
     },
     "server-settings-wide-dark.png": {
-      "sha256": "9c6b82a6bc1b5291f3db6e3903712bef52b9ce0b2bd89fdf9fe12d2b4029fd57",
-      "bytes": 140943
+      "sha256": "579b5a1de0c08e1297e43ea15c546d995497c68da85dfe830077d60a2359d1b9",
+      "bytes": 141985
     },
     "server-settings-wide-light.png": {
-      "sha256": "52f7ac55ac96911f7fe3dae4cfee1d87cec4ab7b85de06e07d81daf3f8f112a6",
-      "bytes": 144240
+      "sha256": "ce430e4af4debb63b694c5aaa83871da9c5479996c2f1ddf78545c61c90a28eb",
+      "bytes": 144962
     },
     "settings-app-lock-phone-dark.png": {
       "sha256": "bb4541e80707badd4bb3b434512d21718006a99a8e78a84d2de284130cec89ca",
@@ -2659,6 +2683,61 @@
       "changed": [
         "event-contribute-phone-dark.png",
         "event-contribute-phone-light.png",
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-02T17:33:34.423Z",
+      "reason": "0.38.1 Google screens: new pictures of the Google registration, the add dialog with Sign in with Google (wide) and a connected Google mailbox with its calendars (phone); Server settings gains the Google row and the three Microsoft 365 pictures the experimental line. Content within the accepted Microsoft 365 design, for the integrator's decision.",
+      "source": {
+        "commit": "265e08c5d2bdd4d21c00caf74c1637b6a6b6d106",
+        "branch": "feat/0.38.1-p3-screens",
+        "dirty": true,
+        "digest": "91d81e5d279e2c51552989daf09b96a3a4ee9d69e7290a279736bfdd41a986d0"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "admin-google-wide-dark.png",
+        "admin-google-wide-light.png",
+        "mail-google-account-phone-dark.png",
+        "mail-google-account-phone-light.png",
+        "mail-google-add-wide-dark.png",
+        "mail-google-add-wide-light.png"
+      ],
+      "changed": [
+        "admin-microsoft-wide-dark.png",
+        "admin-microsoft-wide-light.png",
+        "mail-microsoft-add-wide-dark.png",
+        "mail-microsoft-add-wide-light.png",
+        "mail-microsoft-sign-in-again-phone-dark.png",
+        "mail-microsoft-sign-in-again-phone-light.png",
         "server-settings-phone-dark.png",
         "server-settings-phone-light.png",
         "server-settings-wide-dark.png",

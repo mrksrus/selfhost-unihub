@@ -141,7 +141,8 @@ export interface MailFolderItem {
 export type FolderMode = string;
 
 export const mailProviders = [
-  { value: 'gmail', label: 'Gmail', imapHost: 'imap.gmail.com', smtpHost: 'smtp.gmail.com', imapPort: 993, smtpPort: 587 },
+  { value: 'google', label: 'Gmail (sign in with Google)', imapHost: 'imap.gmail.com', smtpHost: 'smtp.gmail.com', imapPort: 993, smtpPort: 587 },
+  { value: 'gmail', label: 'Gmail (app password)', imapHost: 'imap.gmail.com', smtpHost: 'smtp.gmail.com', imapPort: 993, smtpPort: 587 },
   { value: 'yahoo', label: 'Yahoo Mail', imapHost: 'imap.mail.yahoo.com', smtpHost: 'smtp.mail.yahoo.com', imapPort: 993, smtpPort: 587 },
   { value: 'icloud', label: 'iCloud Mail', imapHost: 'imap.mail.me.com', smtpHost: 'smtp.mail.me.com', imapPort: 993, smtpPort: 587 },
   { value: 'microsoft', label: 'Microsoft 365 (sign in with Microsoft)', imapHost: 'outlook.office365.com', smtpHost: 'smtp.office365.com', imapPort: 993, smtpPort: 587 },
@@ -155,7 +156,7 @@ export const mailProviders = [
  * through the calendar's published or secret iCal address.
  */
 export const calendarSubscriptionHints: Record<string, string> = {
-  gmail: 'Google calendars need OAuth for CalDAV. To see them read-only, paste the secret iCal address from Google Calendar → Settings → your calendar → Integrate calendar.',
+  gmail: 'Google calendars take no password. Add the mailbox with “Gmail (sign in with Google)” to sync them, or see one read-only: paste its secret iCal address from Google Calendar → Settings → your calendar → Integrate calendar.',
   outlook: 'Outlook and Office 365 have no CalDAV. To see a calendar read-only, publish it in Outlook on the web (Settings → Calendar → Shared calendars) and paste the ICS link.',
   exchange: 'Exchange has no CalDAV. To see a calendar read-only, publish it in Outlook on the web (Settings → Calendar → Shared calendars) and paste the ICS link.',
 };

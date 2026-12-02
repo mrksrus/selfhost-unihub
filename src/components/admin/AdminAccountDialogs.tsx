@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TargetLine } from '@/components/admin/PasswordConfirmDialog';
 import { mailProviders } from '@/components/mail/mail-page-model';
+import { signInProvider } from '@/lib/sign-in-api';
 
 // The administrator's dialogs for a person's accounts (F13, accounts.admin_manage):
 // the same fields as the person's own add dialog, plus the administrator's
@@ -88,7 +89,8 @@ export function AdminMailAccountDialog({ account, open, onClose, pending, onSubm
               <Select value={fields.provider ?? 'custom'} onValueChange={changeProvider}>
                 <SelectTrigger id="admin-mail-provider"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {mailProviders.map(entry => <SelectItem key={entry.value} value={entry.value}>{entry.label}</SelectItem>)}
+                  {/* Only the mailbox's owner can sign in at a provider: an administrator adds accounts with a password. */}
+                  {mailProviders.filter(entry => !signInProvider(entry.value)).map(entry => <SelectItem key={entry.value} value={entry.value}>{entry.label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

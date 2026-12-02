@@ -19,12 +19,35 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   mail. Signing in without the mail permission is refused; without the
   calendar permission the mailbox connects without its calendar. Google and
   Microsoft 365 work side by side and independently: one not set up, refused
-  or unreachable changes nothing for the other. The screens follow.
+  or unreachable changes nothing for the other.
+- Google in the screens. Server settings has a row and a page "Google"
+  (`/admin/google`) for the OAuth client: the redirect address to copy, the
+  client ID and the client secret, which is write-only. The page says which
+  kind of app at Google lets whom connect: "Internal" for a Google Workspace
+  organisation, "External, in production" for private Google accounts (each
+  person passes Google's warning once, 100 people at most), "Personal" for a
+  server with one person, and not "Testing", where Google ends every sign-in
+  after 7 days. Adding a mail account offers "Gmail (sign in with Google)"
+  beside "Gmail (app password)"; a Gmail account with an app password offers
+  "Sign in with Google instead" once the server is set up, and a Google
+  mailbox whose sign-in ended says so and offers "Sign in again". The
+  account's Calendar section syncs the mailbox's Google calendars, says that
+  calendars other people share appear once they are ticked at
+  calendar.google.com/calendar/syncselect, and offers to sign in again when
+  the calendar permission was not given. A meeting in a Google calendar says
+  that it is changed in Google Calendar.
 
 ### Changed
 
 - The notice that a provider refused the server's client secret, and the
   "sign in again" notice, name the provider they concern.
+- Server settings › Microsoft 365 and the mail account dialog of a Microsoft
+  mailbox say in one line that the connection is experimental.
+- The reference pictures of the interface gain the Google registration and
+  "Sign in with Google" in the add dialog (wide) and a connected Google
+  mailbox with its calendars (phone); the pictures of Server settings (the
+  Google row) and the three Microsoft 365 pictures (the experimental line)
+  are replaced.
 
 ### Fixed
 
@@ -33,6 +56,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   while its outgoing server is another one is refused and names the server
   to set first; a mailbox already switched that way stops sending its token
   there and asks to be removed and added again.
+- An administrator adding a mail account for a person is no longer offered
+  "Microsoft 365 (sign in with Microsoft)", which the server refused there:
+  only the mailbox's owner can sign in at a provider.
 
 ## 0.38.0
 

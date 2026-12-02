@@ -29,9 +29,11 @@
 // Default and Light Default.
 // And the Microsoft 365 registration and "Sign in with Microsoft" in the add
 // dialog (Wide) and a mailbox that waits for its sign-in (Phone).
-// Two hundred and eighteen pictures; see docs/UI_BASELINES.md.
+// And the Google registration and "Sign in with Google" in the add dialog
+// (Wide) and a connected Google mailbox with its calendars (Phone).
+// Two hundred and twenty-four pictures; see docs/UI_BASELINES.md.
 import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, test, THEMES, VIEWPORTS, withCall, withChat, type Page } from '../support/test.ts';
-import { MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
+import { MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
 
 // The app lock's state is this browser's (a PIN record in IndexedDB
 // `unihub-lock-v1`, as src/lib/app-lock/pin.ts keeps it) plus the server's
@@ -435,6 +437,19 @@ for (const theme of THEMES) {
         await expectBaseline(page, `mail-microsoft-add-wide-${theme}.png`);
       });
 
+      // A Gmail or Google Workspace mailbox is added the same way, by signing in at Google.
+      test(`add a mailbox with Google (wide, ${theme})`, async ({ page, open, settle }) => {
+        await open('/mail');
+        await page.getByRole('button', { name: 'Add mail account' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Add Mail Account' });
+        await dialog.getByRole('combobox', { name: 'Email Provider' }).click();
+        await page.getByRole('option', { name: 'Gmail (sign in with Google)' }).click();
+        await expect(dialog.getByRole('button', { name: 'Sign in with Google' })).toBeEnabled();
+        await settle();
+        await dialog.evaluate(node => { node.scrollTop = 0; });
+        await expectBaseline(page, `mail-google-add-wide-${theme}.png`);
+      });
+
       test.describe('as an administrator', () => {
         test.use({ admin: true });
 
@@ -473,6 +488,14 @@ for (const theme of THEMES) {
           await expect(page.getByRole('button', { name: 'Test', exact: true })).toBeEnabled();
           await settle();
           await expectBaseline(page, `admin-microsoft-wide-${theme}.png`);
+        });
+
+        // The Google registration, saved and with mailboxes connected: who can connect by the kind of app, the redirect address, the client and the state.
+        test(`the Google registration (wide, ${theme})`, async ({ page, open, settle }) => {
+          await open('/admin/google');
+          await expect(page.getByRole('button', { name: 'Remove…' })).toBeVisible();
+          await settle();
+          await expectBaseline(page, `admin-google-wide-${theme}.png`);
         });
 
         test(`admin policies, the App lock group (wide, ${theme})`, async ({ page, open, settle }) => {
@@ -581,6 +604,15 @@ for (const theme of THEMES) {
         await expect(page.getByRole('dialog', { name: 'Edit Mail Account' }).getByRole('button', { name: 'Sign in again' })).toBeVisible();
         await settle();
         await expectBaseline(page, `mail-microsoft-sign-in-again-phone-${theme}.png`);
+      });
+
+      // A connected Google mailbox: no address, password or server fields, and its Google calendars with the note on shared ones.
+      test(`a Google mailbox and its calendars (phone, ${theme})`, async ({ page, open, settle }) => {
+        await page.route(url => url.pathname === '/api/mail/accounts', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIL_ACCOUNTS_WITH_GOOGLE) }));
+        await open('/mail?account=acct-google');
+        await expect(page.getByRole('dialog', { name: 'Edit Mail Account' }).getByRole('button', { name: 'Sync now' })).toBeVisible();
+        await settle();
+        await expectBaseline(page, `mail-google-account-phone-${theme}.png`);
       });
 
       test(`todo (phone, ${theme})`, async ({ page, open }) => {

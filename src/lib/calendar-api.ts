@@ -110,7 +110,7 @@ export interface CalendarAccount {
   base_url?: string | null;
   token_expires_at: null;
   provider_config: {
-    server?: { url: string; source: 'manual' | 'provider' | 'dns' | 'well-known' | 'subscription' | 'microsoft'; label: string };
+    server?: { url: string; source: 'manual' | 'provider' | 'dns' | 'well-known' | 'subscription' | 'microsoft' | 'google'; label: string };
     hint?: string | null;
     timeZone?: string | null;
   };

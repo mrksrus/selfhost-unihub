@@ -1,14 +1,15 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api-error';
 import { api } from '@/lib/api';
+import { signInProvider } from '@/lib/sign-in-api';
 import type { MailListRow, MailThreadListResponse, MailThreadResponse, MailThreadSummary } from '../../api/src/contracts/mail-threads';
 import type { FolderServerCopy } from '../../api/src/contracts/mail';
 export type { FolderCopyOutcome, FolderDeleteRequest, FolderPartlyDeletedDetails, FolderServerCopy } from '../../api/src/contracts/mail';
 export type { MailListRow, MailThreadListResponse, MailThreadParticipant, MailThreadResponse, MailThreadSummary } from '../../api/src/contracts/mail-threads';
 
-/** A Microsoft mailbox that waits for its owner to sign in at Microsoft again; one they disconnected themselves does not ask. */
-export const needsMicrosoftSignIn = (account: Pick<MailAccount, 'provider' | 'is_active' | 'disconnected_at'>) => (
-  account.provider === 'microsoft' && !account.is_active && !account.disconnected_at
+/** A mailbox that waits for its owner to sign in at its provider (Microsoft, Google) again; one they disconnected themselves does not ask. */
+export const needsSignIn = (account: Pick<MailAccount, 'provider' | 'is_active' | 'disconnected_at'>) => (
+  !!signInProvider(account.provider) && !account.is_active && !account.disconnected_at
 );
 
 export interface MailAccount {

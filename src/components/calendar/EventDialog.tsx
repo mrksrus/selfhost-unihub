@@ -123,7 +123,9 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
   const busy = eventCalendar?.permission === 'freebusy';
   const reached = !!eventCalendar && isReached(eventCalendar);
   // A meeting is changed where its people are told of it; a Microsoft 365 calendar keeps one reminder per event.
-  const microsoft = accountOf(editing?.calendar_id ?? form.calendar_id)?.provider === 'graph';
+  const eventAccount = accountOf(editing?.calendar_id ?? form.calendar_id);
+  const microsoft = eventAccount?.provider === 'graph';
+  const meetingApp = microsoft ? 'Outlook' : eventAccount?.provider_config?.server?.source === 'google' ? 'Google Calendar' : 'your calendar app';
   const maxReminders = accountOf(form.calendar_id)?.capabilities?.reminders === 1 ? 1 : 3;
   const readOnly = Boolean(editing && (isReadOnly(editing.calendar_id) || levelReason || editing.meeting));
   // An archived calendar of the person's own takes no reminders either: there they are the event's.
@@ -253,7 +255,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
           {(readOnly || (editing && isRepeating(editing))) && (
             <DialogDescription>
               {editing && isRepeating(editing) && <Repeat className="mr-1.5 inline h-3.5 w-3.5 align-[-0.125em]" aria-hidden />}
-              {readOnly ? levelReason ?? (editing?.meeting ? `Meetings are changed in ${microsoft ? 'Outlook' : 'your calendar app'}. UniHub shows them and tells nobody of a change.`
+              {readOnly ? levelReason ?? (editing?.meeting ? `Meetings are changed in ${meetingApp}. UniHub shows them and tells nobody of a change.`
                 : 'This calendar is read-only. Change the event where the calendar is published.')
                 : 'Repeating event. Saving asks whether to change only this event or the whole series.'}
             </DialogDescription>

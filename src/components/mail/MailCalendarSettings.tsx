@@ -19,6 +19,9 @@ import { PolicyNote } from '@/components/ui/policy-note';
 import { browserTimeZone, calendarApi, calendarQueryKeys, type CalendarAccount, type MailCalendarLink } from '@/lib/calendar-api';
 import type { MailAccount } from '@/lib/mail-api';
 import { calendarSubscriptionHints, type AccountFormState } from '@/components/mail/mail-page-model';
+import { signInProvider } from '@/lib/sign-in-api';
+import { GOOGLE_SYNC_SELECT_URL } from '@/lib/google-api';
+import { ROW_LINK } from '@/components/admin/person-words';
 
 const mailCalendarQueryKey = (mailAccountId: string) => ['mail-calendar', mailAccountId] as const;
 
@@ -29,7 +32,19 @@ const sourceLabels: Record<string, string> = {
   'well-known': 'found automatically',
   subscription: 'subscription, read-only',
   microsoft: 'with the mailbox\'s sign-in',
+  google: 'with the mailbox\'s sign-in',
 };
+
+// The calendars of a mailbox that signs in at its provider: whose they are, and where a meeting is changed.
+const SIGNED_IN = {
+  microsoft: { at: 'Microsoft', calendars: 'Microsoft 365', app: 'Outlook' },
+  google: { at: 'Google', calendars: 'Google', app: 'Google Calendar' },
+} as const;
+/** Where a person ticks the calendars others share with them at Google; without the tick they do not reach UniHub. */
+const GoogleSharedNote = () => (
+  <>Calendars others share with you appear once you tick them at{' '}
+    <a href={GOOGLE_SYNC_SELECT_URL} target="_blank" rel="noopener noreferrer" className={`${ROW_LINK} text-accent underline underline-offset-2`}>calendar.google.com/calendar/syncselect</a>.</>
+);
 
 const ago = (value?: string | null) => {
   const date = value ? new Date(value) : null;
@@ -53,8 +68,11 @@ const manualAddress = (link?: MailCalendarLink) => {
   return server?.source === 'manual' ? server.url : '';
 };
 
-/** Calendar of a saved mail account: on/off, status, Sync now and the server address. Changes apply immediately. */
-export function MailCalendarSettings({ account }: { account: MailAccount }) {
+/**
+ * Calendar of a saved mail account: on/off, status, Sync now and the server address. Changes apply immediately.
+ * `signInAgain` signs the mailbox in at its provider again and turns the calendar on afterwards.
+ */
+export function MailCalendarSettings({ account, signInAgain }: { account: MailAccount; signInAgain?: () => void }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { isEnabled, isPending: modulesPending } = useModules();
@@ -112,12 +130,16 @@ export function MailCalendarSettings({ account }: { account: MailAccount }) {
   });
 
   if (!calendarModule) return null;
-  // A Microsoft mailbox's calendar is Microsoft's own: no address to enter or find.
-  const microsoft = account.provider === 'microsoft';
-  const subscriptionHint = microsoft ? null : calendarSubscriptionHints[account.provider]
+  // A signed-in mailbox's calendar is its provider's own: no address to enter or find.
+  const provider = signInProvider(account.provider);
+  const words = provider && SIGNED_IN[provider];
+  const subscriptionHint = provider ? null : calendarSubscriptionHints[account.provider]
     || (link?.provider && !link.provider.supported ? link.provider.hint : null);
-  // Turning it on replaces a calendar the mailbox had before it signed in at Microsoft.
-  const replaces = microsoft && !!calendarAccount && calendarAccount.provider !== 'graph';
+  // Turning it on replaces a calendar the mailbox had before it signed in at the provider.
+  const replaces = !!provider && !!calendarAccount
+    && (provider === 'microsoft' ? calendarAccount.provider !== 'graph' : calendarAccount.provider_config?.server?.source !== 'google');
+  // Google lets a person untick the calendar permission; giving it later takes a new sign-in.
+  const permission = hasCode(change.error, 'GOOGLE_CALENDAR_REFUSED');
   const busy = change.isPending || syncNow.isPending;
   const status = calendarAccount ? syncStatusText(calendarAccount) : null;
   const server = calendarAccount?.provider_config?.server;
@@ -135,9 +157,11 @@ export function MailCalendarSettings({ account }: { account: MailAccount }) {
           <div className="min-w-0">
             <p id={`mail-calendar-${account.id}`} className="text-sm font-medium text-foreground">Calendar</p>
             <p className="text-xs text-muted-foreground">
-              {replaces ? 'This calendar is from before the mailbox signed in at Microsoft. Its Microsoft 365 calendars are not synced yet.'
-                : link?.enabled ? 'Synced with this account. Changes are applied right away.' : microsoft ? 'Sync the Microsoft 365 calendars of this mailbox, shared ones too.' : 'Sync the calendar of this mail account.'}
+              {replaces ? `This calendar is from before the mailbox signed in at ${words!.at}. Its ${words!.calendars} calendars are not synced yet.`
+                : link?.enabled ? 'Synced with this account. Changes are applied right away.'
+                : provider === 'microsoft' ? 'Sync the Microsoft 365 calendars of this mailbox, shared ones too.' : provider ? 'Sync the Google calendars of this mailbox.' : 'Sync the calendar of this mail account.'}
             </p>
+            {provider === 'google' && !replaces && <p className="text-xs text-muted-foreground"><GoogleSharedNote /></p>}
             {link?.enabled && link.link_pending && (
               <p className="text-xs text-muted-foreground">Restored from a backup; it links to this mail account on the next change or sync.</p>
             )}
@@ -176,7 +200,7 @@ export function MailCalendarSettings({ account }: { account: MailAccount }) {
         </div>
       )}
 
-      {link && !microsoft && (
+      {link && !provider && (
         <div className="space-y-2">
           <Label htmlFor={`mail-calendar-url-${account.id}`} className="text-xs">
             {subscriptionHint ? 'Calendar subscription address' : 'Calendar server address (optional)'}
@@ -213,7 +237,7 @@ export function MailCalendarSettings({ account }: { account: MailAccount }) {
             Connect calendar
           </Button>
           <p className="text-xs text-muted-foreground">
-            {microsoft ? 'Connects right away with the mailbox\'s sign-in at Microsoft. An event with other people is shown, and changed in Outlook.'
+            {words ? `Connects right away with the mailbox's sign-in at ${words.at}. An event with other people is shown, and changed in ${words.app}.`
               : subscriptionHint
               ? 'Connects right away. Saving the mail account does not turn the calendar on.'
               : 'Connects right away with the mail login, using the address above or finding the server automatically. Saving the mail account does not turn the calendar on.'}
@@ -231,18 +255,21 @@ export function MailCalendarSettings({ account }: { account: MailAccount }) {
           </Button>
           {replaces ? <Button type="button" size="sm" disabled={busy || !account.is_active || !!addPolicy.lock || !!removePolicy.lock} onClick={() => setConfirmReplace(true)}>
             {change.isPending && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
-            Use the Microsoft 365 calendar
-          </Button> : !microsoft && <Button type="button" size="sm" variant="outline" disabled={busy || !addressChanged}
+            Use the {words!.calendars} calendar
+          </Button> : !provider && <Button type="button" size="sm" variant="outline" disabled={busy || !addressChanged}
             onClick={() => change.mutate({ enabled: true, caldav_url: typed })}>
             {change.isPending && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
             {typed ? 'Use this address' : 'Find automatically'}
           </Button>}
         </div>
       )}
-      {change.isPending && <p className="text-xs text-muted-foreground" aria-live="polite">{microsoft ? 'Asking Microsoft for the calendars…' : 'Looking for the calendar server…'}</p>}
+      {change.isPending && <p className="text-xs text-muted-foreground" aria-live="polite">{words ? `Asking ${words.at} for the calendars…` : 'Looking for the calendar server…'}</p>}
       {/* Kept until the next attempt: the toast disappears before a long server error can be read. */}
       {change.error && !change.isPending && (
         <p className="text-xs text-destructive break-words" role="alert">Calendar not changed: {change.error.message}</p>
+      )}
+      {permission && !change.isPending && signInAgain && (
+        <Button type="button" size="sm" variant="outline" onClick={signInAgain}>Sign in with Google again</Button>
       )}
 
       <AlertDialog open={confirmOff} onOpenChange={setConfirmOff}>
@@ -262,9 +289,9 @@ export function MailCalendarSettings({ account }: { account: MailAccount }) {
       <AlertDialog open={confirmReplace} onOpenChange={setConfirmReplace}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Replace this calendar with the Microsoft 365 calendar?</AlertDialogTitle>
+            <AlertDialogTitle>Replace this calendar with the {words?.calendars} calendar?</AlertDialogTitle>
             <AlertDialogDescription>
-              {`The calendar this mailbox had before is removed from UniHub with its ${link?.event_count === 1 ? 'event' : `${link?.event_count ?? 0} events`}. What only UniHub holds on them goes too: ToDo states, subtasks and their order. The events themselves come back from Microsoft; nothing is deleted there.`}
+              {`The calendar this mailbox had before is removed from UniHub with its ${link?.event_count === 1 ? 'event' : `${link?.event_count ?? 0} events`}. What only UniHub holds on them goes too: ToDo states, subtasks and their order. The events themselves come back from ${words?.at}; nothing is deleted there.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -281,7 +308,7 @@ export function MailCalendarSettings({ account }: { account: MailAccount }) {
 export function MailCalendarAddOption({ form, onChange }: { form: AccountFormState; onChange: (form: AccountFormState) => void }) {
   const { isEnabled, isPending: modulesPending } = useModules();
   if (modulesPending || !isEnabled('calendar')) return null;
-  const microsoft = form.provider === 'microsoft';
+  const provider = signInProvider(form.provider);
   const subscriptionHint = calendarSubscriptionHints[form.provider] || null;
   return (
     <div className="rounded-md border border-border p-3 space-y-3">
@@ -293,14 +320,15 @@ export function MailCalendarAddOption({ form, onChange }: { form: AccountFormSta
         <span>
           <span className="font-medium text-foreground">Sync the calendar too</span>
           <span className="block text-muted-foreground">
-            {microsoft ? 'Your Microsoft 365 calendars, shared ones too, with the same sign-in. Mail is set up either way.'
+            {provider === 'microsoft' ? 'Your Microsoft 365 calendars, shared ones too, with the same sign-in. Mail is set up either way.'
+              : provider ? <>Your Google calendars, with the same sign-in. <GoogleSharedNote /> Mail is set up either way.</>
               : subscriptionHint
               ? 'Optional. Mail is set up either way.'
               : 'Finds the calendar server from your address and uses the same login. Mail is set up even if no calendar is found.'}
           </span>
         </span>
       </label>
-      {form.try_calendar_sync && !microsoft && (
+      {form.try_calendar_sync && !provider && (
         <div className="space-y-2">
           <Label htmlFor="caldav_url">{subscriptionHint ? 'Calendar subscription address' : 'Calendar server address (optional)'}</Label>
           <Input

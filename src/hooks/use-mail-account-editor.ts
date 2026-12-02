@@ -7,7 +7,8 @@ import type { MailAccount } from '@/lib/mail-api';
 import { useToast } from '@/hooks/use-toast';
 import { browserTimeZone, calendarApi } from '@/lib/calendar-api';
 import { useSessionScope } from '@/lib/session-scope';
-import { useMicrosoftSignIn } from '@/hooks/use-microsoft-sign-in';
+import { useProviderSignIn } from '@/hooks/use-provider-sign-in';
+import { SIGN_IN_PROVIDERS, convertibleTo, signInProvider } from '@/lib/sign-in-api';
 import { accountSyncWindow, accountTrashWindow, useMailModeImpact } from '@/hooks/use-mail-mode-impact';
 import {
   calendarSubscriptionHints, initialAccountForm, mailProviders,
@@ -61,19 +62,22 @@ export function useMailAccountEditor() {
   const refreshAccounts = () => {
     for (const key of ['mail-accounts', 'mail-accounts-count', 'stats', 'calendar-accounts', 'calendar-calendars', 'calendar-events', 'mail-calendar']) void queryClient.invalidateQueries({ queryKey: [key] });
   };
-  // The result of a sign-in at Microsoft. A refusal read after the browser came back is a notice; one that arrives while the dialog waits shows in it.
-  const microsoft = useMicrosoftSignIn(result => {
+  // The result of a sign-in at the provider. A refusal read after the browser came back is a notice; one that arrives while the dialog waits shows in it.
+  const signIn = useProviderSignIn(result => {
+    const { name } = SIGN_IN_PROVIDERS[result.provider];
     if (result.state === 'failed') {
-      if (result.resumed) toast({ title: 'Microsoft mailbox not connected', description: result.error, variant: 'destructive', duration: 10000 });
+      if (result.resumed) toast({ title: `${name} mailbox not connected`, description: result.error, variant: 'destructive', duration: 10000 });
       return;
     }
     refreshAccounts();
-    toast({ title: 'Microsoft mailbox connected', description: 'Mail appears as the first sync finishes.', duration: 10000 });
+    toast({ title: `${name} mailbox connected`, description: 'Mail appears as the first sync finishes.', duration: 10000 });
     setIsOpen(false);
     resetForm();
     // The sign-in itself adds no calendar: the mailbox's own is turned on with it when that was ticked.
-    if (result.calendar && result.account_id) {
-      calendarApi.setMailCalendar(result.account_id, { enabled: true, time_zone: browserTimeZone() }).then(() => { if (!scope.ended) refreshAccounts(); }, (error: Error) => {
+    if (result.calendarAsked && result.account_id) {
+      // Google says which permissions the person left ticked: without the calendar's there is nothing to turn on.
+      if (result.calendar === false) toast({ title: 'Mail connected, calendar not connected', description: `${name} did not give UniHub access to your calendars. To sync them, connect the calendar in the account settings: it offers to sign in again, with the calendar permission ticked.`, variant: 'destructive', duration: 10000 });
+      else calendarApi.setMailCalendar(result.account_id, { enabled: true, time_zone: browserTimeZone() }).then(() => { if (!scope.ended) refreshAccounts(); }, (error: Error) => {
         if (!scope.ended) toast({ title: 'Mail connected, calendar not connected', description: `${error.message} You can turn it on later in the account settings.`, variant: 'destructive', duration: 10000 });
       });
     }
@@ -212,7 +216,7 @@ export function useMailAccountEditor() {
 
   const onOpenChange = (open: boolean) => {
     setIsOpen(open);
-    if (!open) { resetForm(); microsoft.cancel(); }
+    if (!open) { resetForm(); signIn.cancel(); }
   };
 
   /** Mode and window edits invalidate an earlier typed confirmation: the counts it confirmed may differ. */
@@ -231,6 +235,8 @@ export function useMailAccountEditor() {
     : {};
 
   const changeProvider = (provider: string) => {
+    // A sign-in under way or refused belongs to the provider it was started for.
+    signIn.cancel();
     const providerConfig = mailProviders.find(p => p.value === provider);
     setAccountForm({
       ...accountForm,
@@ -248,13 +254,13 @@ export function useMailAccountEditor() {
     if (editingAccount) {
       if (modeReview.blocked) return;
       setSaveError(null);
-      // A Microsoft mailbox's address and login are Microsoft's: only what the person chooses is sent, and it reconnects by signing in.
-      if (editingAccount.provider === 'microsoft') updateAccount.mutate({ id: editingAccount.id, display_name, sync_fetch_limit, sync_mode, sync_window_days, trash_window_days, delete_emails_on_server, ...confirmation() });
+      // A signed-in mailbox's address and login are its provider's: only what the person chooses is sent, and it reconnects by signing in.
+      if (signInProvider(editingAccount.provider)) updateAccount.mutate({ id: editingAccount.id, display_name, sync_fetch_limit, sync_mode, sync_window_days, trash_window_days, delete_emails_on_server, ...confirmation() });
       else updateAccount.mutate({ id: editingAccount.id, ...accountForm, ...confirmation(),
         ...(reconnects(editingAccount, accountForm.password) ? { is_active: true } : {}) });
-    } else if (accountForm.provider === 'microsoft') {
+    } else if (signInProvider(accountForm.provider)) {
       setSaveError(null);
-      void microsoft.start({ display_name: display_name.trim() || undefined, sync_mode, sync_window_days, trash_window_days, delete_emails_on_server, try_calendar_sync, time_zone: browserTimeZone() });
+      void signIn.start(signInProvider(accountForm.provider)!, { display_name: display_name.trim() || undefined, sync_mode, sync_window_days, trash_window_days, delete_emails_on_server, try_calendar_sync, time_zone: browserTimeZone() });
     } else {
       addAccount.mutate(accountForm);
     }
@@ -311,11 +317,16 @@ export function useMailAccountEditor() {
   };
 
   return {
-    isOpen, onOpenChange, openAdd: () => setIsOpen(true), close: () => { setIsOpen(false); microsoft.cancel(); },
+    isOpen, onOpenChange, openAdd: () => setIsOpen(true), close: () => { setIsOpen(false); signIn.cancel(); },
     editingAccount, startEdit, accountForm, setAccountForm, changeProvider, submit,
     pendingHostTrust, confirmHostTrust, denyHostTrust: () => setPendingHostTrust(null),
     isSaving: addAccount.isPending || updateAccount.isPending,
-    microsoft, signInAgain: (account: MailAccount) => void microsoft.start({ account_id: account.id }),
+    signIn,
+    /** Signs a mailbox in at its provider again, or a password account at the provider of its mail server; `calendar` turns its calendar on afterwards. */
+    signInAgain: (account: MailAccount, calendar = false) => {
+      const provider = signInProvider(account.provider) ?? convertibleTo(account);
+      if (provider) void signIn.start(provider, { account_id: account.id }, calendar);
+    },
     changeModeChoice, modeReview, typedAddress, setTypedAddress, saveError,
   };
 }
