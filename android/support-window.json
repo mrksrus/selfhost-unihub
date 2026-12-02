@@ -22,10 +22,19 @@
   ],
   "releases": [
     {
+      "version": "0.38.1",
+      "apk": {
+        "versionCode": 38001,
+        "sha256": null,
+        "signing": "release"
+      },
+      "shell": "supported"
+    },
+    {
       "version": "0.38.0",
       "apk": {
         "versionCode": 38000,
-        "sha256": null,
+        "sha256": "15d1cd37e4cc11b1481e0a546a0650079f873dfcfe12a4d9269bac0e8f88c0e9",
         "signing": "release"
       },
       "shell": "supported"
@@ -47,16 +56,6 @@
         "signing": "release"
       },
       "shell": "supported"
-    },
-    {
-      "version": "0.36.0",
-      "apk": {
-        "versionCode": 36000,
-        "sha256": "275e7227d373e3f7de1955656ada75f5975a98aa8cb197d360b11b22bd1aff84",
-        "signing": "release"
-      },
-      "shell": "supported",
-      "note": "From this app the bridge speaks level 6: the app starts and joins a group chat's call. Older apps ring for group calls and answer them; the page offers starting or joining one in the app only from level 6."
     }
   ],
   "handshake": {

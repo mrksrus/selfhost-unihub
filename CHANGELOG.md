@@ -6,7 +6,17 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## Unreleased (0.38.1)
+## 0.38.1
+
+Google sign-in: a Gmail or Google Workspace mailbox connects by signing in
+at Google, with no password in UniHub, once an administrator has entered the
+server's OAuth client; its mail and its calendars come with the same
+sign-in. Microsoft 365 stays experimental. Two fixes to 0.38.0 ride along: a
+sign-in token goes only to its own provider's mail servers, and the
+administrator's add dialog no longer offers sign-in providers. No database
+upgrade and no new setting. Setting it up:
+[Setting up Google sign-in](docs/GOOGLE_SETUP.md); what works and what does
+not: [Google](docs/GOOGLE.md).
 
 ### Added
 
