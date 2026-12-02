@@ -94,6 +94,8 @@ async function main() {
       await db.execute("INSERT INTO contact_photos (contact_id, address_book_id, sha256, width, height, bytes, thumb_sha256, source) VALUES (?, ?, ?, 1, 1, ?, ?, 'upload')", [contact, book, sha, photo.length, sha]);
       await db.execute("INSERT INTO bin_items (id, address_book_id, module, item_type, item_id, title, reason, payload) VALUES (UUID(), ?, 'contacts', 'contact', UUID(), 'Drill binned', 'deleted', '{}')", [book]);
       await db.execute("INSERT INTO directory_entries (user_id, phone, job_title, department, updated_by) VALUES (?, '+1 555 0100', 'Drill lead', 'Drills', ?)", [admin, admin]);
+      await db.execute(`INSERT INTO smime_peer_certificates (email, fingerprint256, certificate, not_before, not_after)
+        VALUES ('partner@example.test', REPEAT('a', 64), 'Drill certificate', '2026-01-01 00:00:00', '2027-01-01 00:00:00')`);
       // Shared calendars: the organisation's, the group's and a person's, with what belongs to the organisation on each.
       const [org, gone, team, series, first, changed] = Array.from({ length: 6 }, () => crypto.randomUUID());
       const [[other]] = await db.query<RowDataPacket[]>('SELECT id FROM users WHERE id <> ? ORDER BY created_at, id LIMIT 1', [admin]);
@@ -187,7 +189,7 @@ async function main() {
         (?, ?, 'left', UTC_TIMESTAMP() - INTERVAL 8 MINUTE, UTC_TIMESTAMP() - INTERVAL 1 MINUTE, UTC_TIMESTAMP() - INTERVAL 1 MINUTE),
         (?, ?, 'missed', NULL, UTC_TIMESTAMP() - INTERVAL 7 MINUTE, NULL)`, [groupCall, admin, groupCall, other.id]);
       console.log(JSON.stringify({ seeded: ['setting_policies', 'instance_backups', 'mail_engine_migration_progress', 'org_groups', 'org_group_members', 'invites', 'login_attempts',
-        'address_books', 'grants', 'directory_entries', ...BOOK_ROWS.tables.map(table => `${table} of books`), 'photo files of books',
+        'address_books', 'grants', 'directory_entries', 'smime_peer_certificates', ...BOOK_ROWS.tables.map(table => `${table} of books`), 'photo files of books',
         ...CALENDAR_ROWS.tables.map(table => `${table} of organisation calendars`), 'calendar_series', 'calendar_views', 'calendar_reminders', 'calendar offers', ...CHAT_TABLES, 'chat files'] }));
       return;
     }

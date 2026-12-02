@@ -32,8 +32,17 @@ function smimeIssuer(t: import('node:test').TestContext, name = 'Example Test CA
       openssl('req', '-newkey', 'rsa:2048', '-noenc', '-subj', `/CN=${cn}`, '-keyout', file(`${id}.key`), '-out', file(`${id}.csr`));
       fs.writeFileSync(file(`${id}.ext`), [list.length ? `subjectAltName=${list.map(address => `email:${address}`).join(',')}` : '',
         `keyUsage=${signOnly ? 'digitalSignature' : 'digitalSignature,keyEncipherment'}`, 'extendedKeyUsage=emailProtection', ''].join('\n'));
-      openssl('x509', '-req', '-in', file(`${id}.csr`), '-CA', file('ca.pem'), '-CAkey', file('ca.key'), '-CAcreateserial',
-        '-days', String(days), '-extfile', file(`${id}.ext`), '-out', file(`${id}.pem`));
+      // Newer releases refuse a negative -days: an expired certificate comes from `openssl ca` with set dates.
+      if (days < 0) {
+        fs.writeFileSync(file('index.txt'), '', { flag: 'a' });
+        if (!fs.existsSync(file('serial'))) fs.writeFileSync(file('serial'), '1000\n');
+        fs.writeFileSync(file('ca.cnf'), `[ca]\ndefault_ca = d\n[d]\ndatabase = ${file('index.txt')}\nnew_certs_dir = ${dir}\nserial = ${file('serial')}\ndefault_md = sha256\npolicy = p\nunique_subject = no\n[p]\ncommonName = supplied\n`);
+        openssl('ca', '-batch', '-notext', '-config', file('ca.cnf'), '-cert', file('ca.pem'), '-keyfile', file('ca.key'), '-in', file(`${id}.csr`),
+          '-startdate', '20200101000000Z', '-enddate', '20200201000000Z', '-extfile', file(`${id}.ext`), '-out', file(`${id}.pem`));
+      } else {
+        openssl('x509', '-req', '-in', file(`${id}.csr`), '-CA', file('ca.pem'), '-CAkey', file('ca.key'), '-CAcreateserial',
+          '-days', String(days), '-extfile', file(`${id}.ext`), '-out', file(`${id}.pem`));
+      }
       openssl('pkcs12', '-export', ...(noKey ? ['-nokeys'] : ['-inkey', file(`${id}.key`)]), '-in', file(`${id}.pem`), '-certfile', file('ca.pem'),
         '-passout', `pass:${password}`, ...(legacy ? ['-legacy'] : []), '-out', file(`${id}.p12`));
       return fs.readFileSync(file(`${id}.p12`));

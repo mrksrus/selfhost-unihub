@@ -363,6 +363,10 @@ const NOT_DESTRUCTIVE: Readonly<Record<string, string>> = {
   'DELETE /api/chat/conversations/:id/members/:userId': 'takes a person out of a group chat; the messages stay for the others',
   'DELETE /api/chat/devices/:id/approval': 'drops a request to approve a device; no data',
   'DELETE /api/admin/microsoft': 'server configuration; mailboxes keep their mail and wait to sign in again',
+  // An S/MIME certificate is a credential like the account's password; no mail is removed and its .p12 file installs it again.
+  'DELETE /api/mail/accounts/:id/certificates/:certificateId': 'a credential; no mail',
+  'DELETE /api/admin/smime/certificates/:id': 'a credential; no mail',
+  'DELETE /api/admin/smime/issuers/:fingerprint': 'server configuration; no data',
 };
 const removesData = (key: string) => {
   const [method, path] = key.split(' ');
