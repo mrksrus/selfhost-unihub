@@ -77,6 +77,26 @@ test('CalDAV does not forward credentials across redirects, including private an
   }
 });
 
+test('a sign-in\'s token is sent as Bearer inside its scope, never across a redirect, and never answered with Digest', async t => {
+  let asked = 0;
+  const bearer = async () => `token-${++asked}`;
+  const calls = installDavFixture(t, [{ status: 302, headers: { location: '/dav/' } }, { text: '<ok />' }]);
+  await davRequest(`${origin}/start`, { bearer, credentialOrigin: origin, body: '<propfind />' });
+  assert.deepEqual(calls.map(call => call.headers.Authorization), ['Bearer token-1', 'Bearer token-1']);
+  t.mock.restoreAll();
+
+  const away = installDavFixture(t, [{ status: 307, headers: { location: 'https://attacker.example/' } }]);
+  await assert.rejects(davRequest(`${origin}/start`, { bearer, credentialOrigin: origin }), /different server origin/);
+  assert.equal(away.length, 1);
+  await assert.rejects(davRequest('https://attacker.example/', { bearer, credentialOrigin: origin }), /different server origin/);
+  assert.equal(away.length, 1, 'an address outside the scope is refused before the token is read');
+  t.mock.restoreAll();
+
+  const digest = installDavFixture(t, [{ status: 401, headers: { 'www-authenticate': 'Digest realm="dav", nonce="n1", qop="auth"' } }]);
+  await assert.rejects(davRequest(`${origin}/start`, { bearer, credentialOrigin: origin }), (error: FixtureValue) => error.status === 401);
+  assert.deepEqual(digest.map(call => call.headers.Authorization), ['Bearer token-3']);
+});
+
 test('CalDAV resolves every redirect hop and blocks DNS rebinding before the next connection', async t => {
   const calls = installDavFixture(t, [{ status: 302, headers: { location: '/next' } }]);
   let lookups = 0;

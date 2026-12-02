@@ -93,6 +93,11 @@ const outcomeUnknown = () => Object.assign(new Error('The connection to the mail
 // sender, every recipient, the DATA command or the message proves it was not
 // taken. With PIPELINING nodemailer sends DATA together with MAIL FROM and
 // RCPT TO, so a refused envelope arrives after DATA went out.
+// The provider's token is its own: a refusal means sending from other apps is off for the mailbox.
+const SMTP_REFUSED: Record<string, string> = {
+  microsoft: 'Microsoft refused sending from this mailbox. "Authenticated SMTP" has to be switched on for it at Microsoft (Microsoft 365 admin center, Mail, Manage email apps).',
+  google: 'Google refused sending from this mailbox. In an organisation, IMAP and SMTP have to be allowed for it.',
+};
 const REFUSABLE_COMMANDS = new Set(['MAIL FROM', 'RCPT TO', 'DATA']);
 function refusedByServer(error: unknown) {
   const { command, responseCode } = (error || {}) as { command?: unknown; responseCode?: unknown };
@@ -168,9 +173,8 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       disableFileAccess: true,
       disableUrlAccess: true,
     }).catch((error: unknown) => {
-      if (account.provider === 'microsoft' && (error as NodeJS.ErrnoException)?.code === 'EAUTH') {
-        throw Object.assign(new Error('Microsoft refused sending from this mailbox. "Authenticated SMTP" has to be switched on for it at Microsoft (Microsoft 365 admin center, Mail, Manage email apps).'),
-          { status: 400, code: 'SMTP_SIGN_IN_REFUSED' });
+      if (Object.hasOwn(SMTP_REFUSED, account.provider ?? '') && (error as NodeJS.ErrnoException)?.code === 'EAUTH') {
+        throw Object.assign(new Error(SMTP_REFUSED[account.provider!]), { status: 400, code: 'SMTP_SIGN_IN_REFUSED' });
       }
       if (phase.dataSent && !refusedByServer(error)) {
         // The kind only: SMTP errors can carry recipient addresses.

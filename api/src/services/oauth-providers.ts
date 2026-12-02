@@ -18,7 +18,7 @@ type FailureKind = 'grant' | 'wrong_secret' | 'secret_expired' | 'unknown_applic
 type OAuthFailure = Error & { kind: FailureKind; code: string | null; authenticationFailed?: boolean };
 interface BaseRegistration { client_id: string; redirect_origin: string; secret: string | null; changed_at: string; changed_by: string | null; refused_since: string | null }
 interface TokenAccount { id: string; user_id: string; encrypted_password: string | null }
-interface TokenAnswer { access_token: string; refresh_token?: string; id_token?: string; expires_in?: number }
+interface TokenAnswer { access_token: string; refresh_token?: string; id_token?: string; expires_in?: number; scope?: string }
 
 interface OAuthProvider<R extends BaseRegistration, S extends string> {
   /** The accounts' mail_accounts.provider, and the segment of the sign-in's addresses (/api/oauth/<id>). */
@@ -27,19 +27,37 @@ interface OAuthProvider<R extends BaseRegistration, S extends string> {
   label: string; product: string; logTag: string;
   registrationKey: string; cookiePrefix: string; notSetUpCode: string;
   mail: { imapHost: string; imapPort: number; smtpHost: string; smtpPort: number };
-  /** The scope of each access token; one refresh token serves them all. */
+  /** The scope of each access token; one refresh token serves them all. An empty scope is not sent on renewal. */
   scopes: Record<S, string>;
   tokenUrl(registration: R): string;
   authorizeUrl(registration: R): string;
   /** What the authorisation and the code request add to the standard fields. */
   authorizeParams: Record<string, string>;
   codeParams: Record<string, string>;
+  /** Signing an existing account in again names its address to the provider (login_hint). */
+  loginHint?: boolean;
   /** The ID token's claims that may hold the signed-in address, in order. */
   signedInNames(claims: Record<string, unknown>): unknown[];
   /** An error answer of the provider as a failure; only what names nobody is kept. */
   classify(status: number, body: Record<string, unknown>): OAuthFailure;
+  /** What was granted, from the token answer's scope: throws when mail was not; `calendar` false when calendars were not. */
+  granted?(scope: string): { calendar: boolean };
+  /** Whether the signed-in address is that of the account signed in again; by default ignoring case. */
+  sameAddress?(stored: string, signedIn: string): boolean;
+  /**
+   * The only IMAP and SMTP hosts an account signed in again or converted may have, so the token goes to no
+   * other host (a restored row, a password account). Without them: the provider's accounts, and password
+   * accounts at mail.imapHost.
+   */
+  hosts?: { imap: string[]; smtp: string[] };
+  /** Signing in again makes the signed-in address the account's login name. */
+  signedInLogin?: boolean;
+  /** Without a Test for administrators, a refused secret is first seen at a person's sign-in, and marked there. */
+  refusalAtSignIn?: boolean;
   messages: Record<FailureKind, string>;
+  /** The notice to administrators: its text, title and the settings page it opens. */
   refusedNotice: string;
+  notice: { title: string; url: string };
   fetch(url: string, init: RequestInit): Promise<Response>;
 }
 
@@ -92,24 +110,28 @@ function providerEngine<R extends BaseRegistration, S extends string>(provider: 
   }
 
   /** The address a person is sent to; the answer comes back to the registration's callback. */
-  function authorizeUrl(registration: R, state: string, verifier: string) {
+  function authorizeUrl(registration: R, state: string, verifier: string, hint?: string | null) {
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
     return `${provider.authorizeUrl(registration)}?${new URLSearchParams({ client_id: registration.client_id,
       response_type: 'code', redirect_uri: redirectUri(registration), ...provider.authorizeParams, state,
-      code_challenge: challenge, code_challenge_method: 'S256' })}`;
+      code_challenge: challenge, code_challenge_method: 'S256', ...(provider.loginHint && hint ? { login_hint: hint } : {}) })}`;
   }
 
   /** Redeems the code of the callback: the tokens and the signed-in name from the ID token the provider sent itself. */
   async function redeemCode(registration: R, code: string, verifier: string) {
     const answer = await tokenRequest(registration, { grant_type: 'authorization_code', code, redirect_uri: redirectUri(registration),
-      code_verifier: verifier, ...provider.codeParams });
+      code_verifier: verifier, ...provider.codeParams }).catch(async (error: OAuthFailure) => {
+      if (provider.refusalAtSignIn && error.kind === 'wrong_secret') await registrationRefused(registration);
+      throw error;
+    });
     await registrationAccepted(registration);
+    const granted = provider.granted?.(String(answer.scope ?? ''));
     let claims: Record<string, unknown> = {};
     try { claims = JSON.parse(Buffer.from(String(answer.id_token).split('.')[1], 'base64url').toString('utf8')); } catch { /* no name */ }
     const name = provider.signedInNames(claims).find(value => typeof value === 'string' && /^[^\s@<>]+@[^\s@<>]+$/.test(value) && value.length <= 255);
     if (!answer.refresh_token || !name) throw failure('refused');
     return { name: String(name), displayName: typeof claims.name === 'string' ? claims.name.slice(0, 255) : null,
-      refreshToken: answer.refresh_token, accessToken: answer.access_token };
+      refreshToken: answer.refresh_token, accessToken: answer.access_token, calendar: granted?.calendar };
   }
 
   let refusalNoticeAt = 0;
@@ -118,8 +140,8 @@ function providerEngine<R extends BaseRegistration, S extends string>(provider: 
     if (!registration.refused_since) await updateRegistration(registration, { refused_since: new Date().toISOString() } as Partial<R>);
     if (Date.now() - refusalNoticeAt < DAY_MS) return;
     refusalNoticeAt = Date.now();
-    await (require('./notifications') as typeof import('./notifications')).enqueueRegistrationNotice(`refused:${new Date().toISOString().slice(0, 10)}`,
-      provider.refusedNotice).catch(error => log.warn(provider.logTag, 'Could not send the registration notice', undefined, error));
+    await (require('./notifications') as typeof import('./notifications')).enqueueRegistrationNotice(`refused:${provider.id}:${new Date().toISOString().slice(0, 10)}`,
+      provider.refusedNotice, provider.notice).catch(error => log.warn(provider.logTag, 'Could not send the registration notice', undefined, error));
   }
   async function registrationAccepted(registration: R) {
     if (registration.refused_since) await updateRegistration(registration, { refused_since: null } as Partial<R>);
@@ -155,19 +177,20 @@ function providerEngine<R extends BaseRegistration, S extends string>(provider: 
     if (!registration?.secret) throw failure('not_set_up');
     let answer: TokenAnswer;
     try {
-      answer = await tokenRequest(registration, { grant_type: 'refresh_token', refresh_token: decrypt(account.encrypted_password!)!, scope: provider.scopes[service] });
+      answer = await tokenRequest(registration, { grant_type: 'refresh_token', refresh_token: decrypt(account.encrypted_password!)!,
+        ...(provider.scopes[service] ? { scope: provider.scopes[service] } : {}) });
     } catch (error) {
       const kind = (error as OAuthFailure).kind;
       if (kind === 'wrong_secret' || kind === 'secret_expired') await registrationRefused(registration);
-      // A consent withdrawn for mail ends the grant as well: the person signs in again. One missing
-      // only for calendars (a permission the organisation did not approve) leaves the mailbox working.
+      // A consent withdrawn for the token the mailbox signs in with ('mail') ends the grant as well: the person
+      // signs in again. One missing only for another token (Microsoft's calendars) leaves the mailbox working.
       if (kind !== 'grant' && !(kind === 'consent' && service === 'mail')) throw error;
       await pauseForSignIn(account);
       throw failure('grant', (error as OAuthFailure).code);
     }
     await registrationAccepted(registration);
     let secret = account.encrypted_password!;
-    // A refresh token lives 90 days from its issue and the old one stays valid; keeping the newest once a day is enough.
+    // A provider that hands out a new refresh token on renewal (Microsoft, whose old one stays valid): the newest is kept once a day.
     if (answer.refresh_token && Date.now() - (rotatedAt.get(account.id) ?? 0) > DAY_MS) {
       rotatedAt.set(account.id, Date.now());
       const next = encrypt(answer.refresh_token);
@@ -189,7 +212,7 @@ function providerEngine<R extends BaseRegistration, S extends string>(provider: 
     await (require('./calendar-sync') as typeof import('./calendar-sync')).stopLinkedCalendarWork(account.user_id, account.id)
       .catch((error: Error) => log.warn(provider.logTag, 'Could not stop linked calendar work', undefined, error));
     (require('./realtime') as typeof import('./realtime')).publishMailChanged(account.user_id, account.id, 'local');
-    await (require('./notifications') as typeof import('./notifications')).enqueueMailSignIn(account.user_id, account.id)
+    await (require('./notifications') as typeof import('./notifications')).enqueueMailSignIn(account.user_id, account.id, provider.label)
       .catch((error: Error) => log.warn(provider.logTag, 'Could not send the sign-in notice', undefined, error));
   }
 
@@ -201,5 +224,13 @@ function providerEngine<R extends BaseRegistration, S extends string>(provider: 
 
 type ProviderEngine<R extends BaseRegistration = BaseRegistration, S extends string = string> = ReturnType<typeof providerEngine<R, S>>;
 
-export { providerEngine };
+// The providers whose mail accounts sign in; their login comes only from a sign-in, never from a request body.
+const SIGN_IN_PROVIDERS: Record<string, string> = { microsoft: 'Microsoft', google: 'Google' };
+/** The module of a signed-in mail account's provider, by its exact mail_accounts.provider; null for a password account. */
+function signInModule(provider: unknown): { accessToken(account: TokenAccount, service: 'mail'): Promise<string> } | null {
+  if (provider === 'microsoft') return require('./microsoft-oauth');
+  return provider === 'google' ? require('./google-oauth') : null;
+}
+
+export { providerEngine, SIGN_IN_PROVIDERS, signInModule };
 export type { OAuthProvider, OAuthFailure, FailureKind, BaseRegistration, ProviderEngine };

@@ -54,39 +54,6 @@ export interface MicrosoftRegistrationRemoval {
 export type MicrosoftTestResult = 'ok' | 'wrong_secret' | 'secret_expired' | 'unknown_application' | 'unreachable' | 'not_set_up';
 export interface MicrosoftTestResponse { result: MicrosoftTestResult; message: string }
 
-/** GET /api/mail/oauth/microsoft: whether "Sign in with Microsoft" can be offered. */
-export interface MicrosoftAvailability { available: boolean }
-
-/**
- * POST /api/mail/oauth/microsoft. A new account takes the add dialog's
- * choices (mode, windows, the calendar); `account_id` signs an existing
- * account in again, or turns an Outlook password account into a signed-in one.
- */
-export interface MicrosoftSignInRequest {
-  account_id?: string;
-  display_name?: string;
-  sync_mode?: 'download' | 'sync';
-  delete_emails_on_server?: boolean;
-  confirm_address?: string;
-  sync_window_days?: number | null;
-  trash_window_days?: number | null;
-  try_calendar_sync?: boolean;
-  time_zone?: string;
-}
-/** `url` is opened in the browser (the phone's browser in the Android app). */
-export interface MicrosoftSignInStarted { flow: string; url: string }
-
-export type MicrosoftSignInFailure =
-  | 'cancelled' // the person declined at Microsoft
-  | 'admin_consent_required' // the organisation's Microsoft administrator has to approve UniHub first
-  | 'wrong_account' // signed in as someone other than the account being signed in again
-  | 'expired' // ten minutes passed, the session ended, or the server restarted
-  | 'refused'; // Microsoft or the mail server refused, or the account could not be saved: see `error`
-
-/** GET /api/mail/oauth/microsoft/:flow. */
-export interface MicrosoftSignInStatus {
-  state: 'waiting' | 'connected' | 'failed';
-  account_id?: string;
-  code?: MicrosoftSignInFailure;
-  error?: string;
-}
+// A person's sign-in at Microsoft uses the shapes every provider shares (sign-in.ts).
+export type { SignInAvailability as MicrosoftAvailability, SignInRequest as MicrosoftSignInRequest, SignInStarted as MicrosoftSignInStarted,
+  SignInFailure as MicrosoftSignInFailure, SignInStatus as MicrosoftSignInStatus } from './sign-in';

@@ -8,7 +8,8 @@ import { resolveMailConnectionTarget } from '../security/outbound-network';
 import { parseCalDavUrl, resolveCalDavUrl, credentialScopeAllows, davRequest } from '../security/caldav-transport';
 
 type CredentialScope = Parameters<typeof resolveCalDavUrl>[2];
-interface Login { username?: string | null; password?: string | null; credentialScope?: CredentialScope; signal?: AbortSignal }
+// `bearer`: an access token (a Google sign-in) in place of the password, read per request.
+interface Login { username?: string | null; password?: string | null; bearer?: () => Promise<string>; credentialScope?: CredentialScope; signal?: AbortSignal }
 interface ProviderInput { emailAddress?: string | null; imapHost?: string | null }
 interface Provider {
   id: string;
@@ -110,8 +111,8 @@ function davError(message: string, { status = 400, code }: { status?: number; co
 }
 
 // Providers with a fixed CalDAV address. Google and Microsoft accept app
-// passwords for mail but require OAuth for calendars; their accounts can use
-// the private iCalendar address instead (read-only).
+// passwords for mail but require OAuth for calendars; their password accounts
+// can use the private iCalendar address instead (read-only).
 const CALENDAR_PROVIDERS: Provider[] = [
   { id: 'icloud', label: 'iCloud', domains: ['icloud.com', 'me.com', 'mac.com'], hosts: ['imap.mail.me.com'],
     url: 'https://caldav.icloud.com/', scope: { origin: 'https://caldav.icloud.com', hostSuffixes: ['.icloud.com'] },
@@ -123,7 +124,7 @@ const CALENDAR_PROVIDERS: Provider[] = [
   { id: 'mailbox-org', label: 'mailbox.org', domains: ['mailbox.org'], hosts: ['imap.mailbox.org'], url: 'https://dav.mailbox.org/' },
   { id: 'posteo', label: 'Posteo', domains: ['posteo.de', 'posteo.net', 'posteo.org', 'posteo.eu'], hosts: ['posteo.de'], url: 'https://posteo.de:8443/' },
   { id: 'google', label: 'Google', unsupported: true, domains: ['gmail.com', 'googlemail.com'], hosts: ['imap.gmail.com'],
-    hint: 'Google Calendar does not accept passwords over CalDAV. Add it as a subscription instead: Google Calendar → Settings → your calendar → "Secret address in iCal format".' },
+    hint: 'Google Calendar does not accept passwords over CalDAV. Sign in with Google to sync it, or add it as a subscription: Google Calendar → Settings → your calendar → "Secret address in iCal format".' },
   { id: 'microsoft', label: 'Microsoft', unsupported: true, domains: ['outlook.com', 'hotmail.com', 'live.com', 'msn.com'],
     hosts: ['outlook.office365.com', 'imap-mail.outlook.com'],
     hint: 'Outlook calendars do not support CalDAV. Add one as a subscription instead: Outlook → Settings → Calendar → Shared calendars → "Publish a calendar" and copy the ICS link.' },
@@ -175,8 +176,8 @@ function scopeOrigin(scope: CredentialScope) {
   return typeof scope === 'object' && scope ? scope.origin : scope;
 }
 
-function auth({ username, password, credentialScope, signal }: Login) {
-  return { username, password, credentialOrigin: credentialScope, signal };
+function auth({ username, password, bearer, credentialScope, signal }: Login) {
+  return { username, password, bearer, credentialOrigin: credentialScope, signal };
 }
 
 const XML_HEADER = '<?xml version="1.0" encoding="utf-8"?>';
@@ -208,9 +209,9 @@ function parseCalendarResponse(response: string, baseUrl: string, credentialScop
 // Find the calendars behind a CalDAV URL: the URL may be a calendar itself, a
 // principal, a calendar home or a discovery endpoint. Credentials are only
 // ever sent within credentialScope (by default the URL's own origin).
-async function discoverCalDavCalendars({ discoveryUrl, username, password, credentialScope }: Login & { discoveryUrl: string }) {
+async function discoverCalDavCalendars({ discoveryUrl, username, password, bearer, credentialScope }: Login & { discoveryUrl: string }) {
   const scope = credentialScope || parseCalDavUrl(discoveryUrl).origin;
-  const login = auth({ username, password, credentialScope: scope });
+  const login = auth({ username, password, bearer, credentialScope: scope });
   const probeBody = `${XML_HEADER}
 <d:propfind ${NAMESPACES}>
   <d:prop><d:current-user-principal /><c:calendar-home-set />${CALENDAR_PROPS}</d:prop>
@@ -234,13 +235,13 @@ async function discoverCalDavCalendars({ discoveryUrl, username, password, crede
     throw davError('This address answered, but did not report any CalDAV calendars.', { status: 422, code: 'CALDAV_NO_CALENDAR_HOME' });
   }
   const calendarHomeUrl = resolveCalDavUrl(calendarHomeHref, currentUrl, scope);
-  const calendars = await listCalendars({ homeUrl: calendarHomeUrl, username, password, credentialScope: scope });
+  const calendars = await listCalendars({ homeUrl: calendarHomeUrl, username, password, bearer, credentialScope: scope });
   return { baseUrl: calendarHomeUrl, principalHref: principalHref || null, calendars };
 }
 
-async function listCalendars({ homeUrl, username, password, credentialScope, signal }: Login & { homeUrl: string }) {
+async function listCalendars({ homeUrl, username, password, bearer, credentialScope, signal }: Login & { homeUrl: string }) {
   const home = await davRequest(homeUrl, {
-    ...auth({ username, password, credentialScope, signal }), depth: '1',
+    ...auth({ username, password, bearer, credentialScope, signal }), depth: '1',
     body: `${XML_HEADER}\n<d:propfind ${NAMESPACES}><d:prop>${CALENDAR_PROPS}</d:prop></d:propfind>`,
   });
   return splitDavResponses(home.text)
@@ -361,8 +362,8 @@ function davTime(ms: number) {
 // All event objects that touch the window, with their ETags. Servers expand
 // recurrences for time-range matching, so a series that started years ago
 // but still recurs is included.
-async function listCalendarObjects({ calendarUrl, username, password, credentialScope, signal, windowStartMs, windowEndMs }: Login & { calendarUrl: string; windowStartMs: number; windowEndMs: number }) {
-  const login = auth({ username, password, credentialScope, signal });
+async function listCalendarObjects({ calendarUrl, username, password, bearer, credentialScope, signal, windowStartMs, windowEndMs }: Login & { calendarUrl: string; windowStartMs: number; windowEndMs: number }) {
+  const login = auth({ username, password, bearer, credentialScope, signal });
   const parse = (text: string, base: string, skipSelf: boolean) => splitDavResponses(text).flatMap(response => {
     const href = getFirstTag(response, 'href');
     if (!href || !responseStatusOk(response)) return [];
@@ -391,8 +392,8 @@ async function listCalendarObjects({ calendarUrl, username, password, credential
   }
 }
 
-async function fetchCalendarObjects({ calendarUrl, objects, username, password, credentialScope, signal }: Login & { calendarUrl: string; objects: CalendarObject[] }) {
-  const login = auth({ username, password, credentialScope, signal });
+async function fetchCalendarObjects({ calendarUrl, objects, username, password, bearer, credentialScope, signal }: Login & { calendarUrl: string; objects: CalendarObject[] }) {
+  const login = auth({ username, password, bearer, credentialScope, signal });
   const results = [];
   for (let index = 0; index < objects.length; index += MULTIGET_BATCH) {
     const batch = objects.slice(index, index + MULTIGET_BATCH);
@@ -429,9 +430,9 @@ async function fetchCalendarObjects({ calendarUrl, objects, username, password, 
 // access was removed, as when it is unshared). A resource that answers is not
 // gone, and any other answer throws, so nothing is removed on a transport,
 // server or login failure.
-async function resourceGone({ url, kind, username, password, credentialScope, signal }: Login & { url: string; kind: 'calendar' | 'object' }) {
+async function resourceGone({ url, kind, username, password, bearer, credentialScope, signal }: Login & { url: string; kind: 'calendar' | 'object' }) {
   const gone = kind === 'calendar' ? [403, 404, 410] : [404, 410];
-  const result = await davRequest(url, { ...auth({ username, password, credentialScope, signal }), depth: '0',
+  const result = await davRequest(url, { ...auth({ username, password, bearer, credentialScope, signal }), depth: '0',
     body: `${XML_HEADER}\n<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype /></d:prop></d:propfind>`, acceptStatuses: gone });
   return gone.includes(result.status);
 }
@@ -449,8 +450,8 @@ function conflictError() {
 
 // Create (etag null) or replace (etag known) one calendar object. A changed
 // ETag means someone else edited it: nothing is overwritten.
-async function putCalendarObject({ url, ics, etag, username, password, credentialScope, signal }: Login & { url: string; ics: string; etag?: string | null }) {
-  const login = auth({ username, password, credentialScope, signal });
+async function putCalendarObject({ url, ics, etag, username, password, bearer, credentialScope, signal }: Login & { url: string; ics: string; etag?: string | null }) {
+  const login = auth({ username, password, bearer, credentialScope, signal });
   const result = await davRequest(url, {
     ...login, method: 'PUT', body: ics, contentType: 'text/calendar; charset=utf-8', accept: '*/*',
     headers: etag ? { 'If-Match': etag } : { 'If-None-Match': '*' }, acceptStatuses: [412],
@@ -460,15 +461,15 @@ async function putCalendarObject({ url, ics, etag, username, password, credentia
 }
 
 // One object by its address, or null when the server has none there.
-async function getCalendarObject({ url, username, password, credentialScope, signal }: Login & { url: string }) {
-  const result = await davRequest(url, { ...auth({ username, password, credentialScope, signal }), method: 'GET', accept: 'text/calendar', acceptStatuses: [404, 410] });
+async function getCalendarObject({ url, username, password, bearer, credentialScope, signal }: Login & { url: string }) {
+  const result = await davRequest(url, { ...auth({ username, password, bearer, credentialScope, signal }), method: 'GET', accept: 'text/calendar', acceptStatuses: [404, 410] });
   if (result.status === 404 || result.status === 410) return null;
   return { etag: result.headers.etag || null, ics: result.text };
 }
 
-async function deleteCalendarObject({ url, etag, username, password, credentialScope, signal }: Login & { url: string; etag?: string | null }) {
+async function deleteCalendarObject({ url, etag, username, password, bearer, credentialScope, signal }: Login & { url: string; etag?: string | null }) {
   const result = await davRequest(url, {
-    ...auth({ username, password, credentialScope, signal }), method: 'DELETE', accept: '*/*',
+    ...auth({ username, password, bearer, credentialScope, signal }), method: 'DELETE', accept: '*/*',
     headers: etag ? { 'If-Match': etag } : {}, acceptStatuses: [404, 410, 412],
   });
   if (result.status === 412) throw conflictError();

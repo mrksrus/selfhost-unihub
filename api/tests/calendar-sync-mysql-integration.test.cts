@@ -275,6 +275,71 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
       }
     });
 
+    await t.test('a Google mailbox\'s calendar sends its token only to Google\'s CalDAV, renewed before a date goes for good; one elsewhere gets nothing', async () => {
+      const oauth = require('../dist/src/services/google-oauth') as FixtureValue;
+      const { installGoogleFake, registerGoogle } = require('./helpers/google-fake.cts') as import('./helpers/google-fake.cts').GoogleFakeHelpers;
+      const google = installGoogleFake(oauth);
+      await registerGoogle(oauth);
+      const userId = crypto.randomUUID(), email = 'g.person@gmail.com';
+      await connection.execute<ResultSetHeader>('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)', [userId, 'google@example.test', 'synthetic-hash']);
+      const mailId = crypto.randomUUID();
+      await connection.execute<ResultSetHeader>(
+        "INSERT INTO mail_accounts (id, user_id, email_address, provider, imap_host, username, encrypted_password, is_active) VALUES (?, ?, ?, 'google', 'imap.gmail.com', ?, ?, TRUE)",
+        [mailId, userId, email, email, encrypt(google.grant(email))]);
+      // The row names another server as the place its login may go: the constant wins.
+      const accountId = await insertCalDav(userId, email, { ...current, server: { url: oauth.ENDPOINTS.caldav, source: 'google', label: 'Google' }, mailLinked: true,
+        credentialScope: BASE }, mailId);
+      await connection.execute<ResultSetHeader>('UPDATE calendar_accounts SET encrypted_password = NULL, base_url = ? WHERE id = ?',
+        [`${oauth.ENDPOINTS.caldav}/caldav/v2/${encodeURIComponent(email)}/user/`, accountId]);
+      const sent: unknown[][] = [];
+      const { listCalendars: list, putCalendarObject: put } = caldav;
+      caldav.listCalendars = async args => { sent.push(['list', args.password, args.credentialScope, google.holder(await args.bearer!())]); return list(args); };
+      caldav.putCalendarObject = async args => { sent.push(['put', args.password, args.credentialScope, google.holder(await args.bearer!())]); return put(args); };
+      const seriesHref = `${CALENDAR_HREF}google-weekly.ics`, meetingHref = `${CALENDAR_HREF}google-meeting.ics`;
+      const start = Date.now() + 3 * 86400000;
+      remote.objects.set(seriesHref, { etag: '"g1"', ics: eventIcs('weekly@google.com', 'Weekly', start, ['RRULE:FREQ=WEEKLY;COUNT=3']) });
+      remote.objects.set(meetingHref, { etag: '"g2"', ics: eventIcs('meeting@google.com', 'Invited', start, ['ORGANIZER:mailto:sam@example.test', `ATTENDEE:mailto:${email}`]) });
+      remote.ctag = 'google-1';
+      try {
+        await calendarSync.syncCalendarAccount(accountId, { userId });
+        assert.deepEqual(sent, [['list', undefined, oauth.ENDPOINTS.caldav, email]]);
+        const [[invited]] = await connection.execute<RowDataPacket[]>("SELECT * FROM calendar_events WHERE user_id = ? AND title = 'Invited'", [userId]);
+        await assert.rejects(calendarSync.pushEventUpdate({ userId, event: invited as FixtureValue, changes: { title: 'x' } }),
+          { code: 'CALENDAR_READ_ONLY', message: 'Meetings are changed in Google Calendar.' });
+
+        // Google ended the grant: the renewal before the final step pauses the mailbox, and the date is not sent.
+        const [dates] = await connection.execute<RowDataPacket[]>("SELECT * FROM calendar_events WHERE user_id = ? AND title = 'Weekly' ORDER BY start_time", [userId]);
+        assert.equal(dates.length, 3);
+        google.revoke(email);
+        const now = Date.now;
+        Date.now = () => now() + 2 * 3600000;
+        await assert.rejects(calendarSync.pushEventDelete({ userId, event: dates[1] as FixtureValue, scope: 'occurrence' }).finally(() => { Date.now = now; }),
+          { authenticationFailed: true });
+        const [[mail]] = await connection.execute<RowDataPacket[]>('SELECT is_active, encrypted_password FROM mail_accounts WHERE id = ?', [mailId]);
+        assert.deepEqual([mail.is_active, mail.encrypted_password], [0, null]);
+        assert.deepEqual(sent.filter(([kind]) => kind === 'put'), []);
+
+        // Signed in again, but its calendar now at another server: neither the token nor a password goes there.
+        await connection.execute<ResultSetHeader>('UPDATE mail_accounts SET is_active = TRUE, encrypted_password = ? WHERE id = ?', [encrypt(google.grant(email)), mailId]);
+        await connection.execute<ResultSetHeader>('UPDATE calendar_accounts SET base_url = ? WHERE id = ?', [`${BASE}/dav/calendars/person/`, accountId]);
+        sent.length = 0;
+        await assert.rejects(calendarSync.resolveLogin({ id: accountId, user_id: userId, base_url: `${BASE}/dav/calendars/person/` } as FixtureValue),
+          { code: 'MAIL_CALENDAR_UNLINKED', message: /Google sign-in/ });
+        const [[row]] = await connection.execute<RowDataPacket[]>('SELECT * FROM calendar_accounts WHERE id = ?', [accountId]);
+        assert.deepEqual(await calendarSync.syncCalendarAccount(accountId, { userId }), { skipped: true, reason: 'mail-unlinked' });
+        assert.deepEqual(sent, []);
+        const [[paused]] = await connection.execute<RowDataPacket[]>('SELECT sync_status, sync_error FROM calendar_accounts WHERE id = ?', [accountId]);
+        assert.equal(paused.sync_status, 'paused', JSON.stringify(row.provider_config));
+        assert.match(paused.sync_error, /Google sign-in/);
+      } finally {
+        Object.assign(caldav, { listCalendars: list, putCalendarObject: put });
+        google.restore();
+        remote.objects.delete(seriesHref);
+        remote.objects.delete(meetingHref);
+        remote.ctag = 'google-2';
+      }
+    });
+
     await t.test('only what the server confirms gone is removed, never what an incomplete listing or a failed check left out', async () => {
       const userId = crypto.randomUUID();
       await connection.execute<ResultSetHeader>('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)', [userId, 'gaps@example.test', 'synthetic-hash']);

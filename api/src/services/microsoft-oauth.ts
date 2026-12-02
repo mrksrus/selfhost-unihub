@@ -63,6 +63,7 @@ const tenantSegment = (registration: StoredRegistration) =>
 const engine = providerEngine<StoredRegistration, MicrosoftService>({
   id: 'microsoft', label: 'Microsoft', product: 'Microsoft 365', logTag: 'MICROSOFT',
   registrationKey: 'microsoft_registration', cookiePrefix: 'ms-sign-in', notSetUpCode: 'MICROSOFT_NOT_SET_UP',
+  // Every renewal hands out a new refresh token, which lives 90 days from its issue; the old one stays valid.
   mail: ENDPOINTS, scopes: SCOPES,
   tokenUrl: registration => `${ENDPOINTS.login}/${tenantSegment(registration)}/oauth2/v2.0/token`,
   authorizeUrl: registration => `${ENDPOINTS.login}/${tenantSegment(registration)}/oauth2/v2.0/authorize`,
@@ -82,6 +83,7 @@ const engine = providerEngine<StoredRegistration, MicrosoftService>({
     refused: 'Microsoft refused the sign-in.',
   },
   refusedNotice: 'Microsoft refused the client secret. Mailboxes wait until a new secret is entered.',
+  notice: { title: 'Microsoft 365 sign-in', url: '/admin/microsoft' },
   fetch: (url, init) => self().microsoftFetch(url, init),
 });
 const { loadRegistration, saveRegistration, connectedAccounts, redirectUri, authorizeUrl, redeemCode, accessToken } = engine;
@@ -122,7 +124,7 @@ async function checkSecretExpiry(executor: SqlExecutor = db) {
   const days = Math.round((Date.parse(`${expires}T00:00:00Z`) - Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`)) / DAY_MS);
   if (![30, 7, 0].includes(days)) return;
   await (require('./notifications') as typeof import('./notifications')).enqueueRegistrationNotice(`expiry:${expires}:${days}`,
-    days ? `The Microsoft 365 client secret expires in ${days} days.` : 'The Microsoft 365 client secret expires today.');
+    days ? `The Microsoft 365 client secret expires in ${days} days.` : 'The Microsoft 365 client secret expires today.', engine.provider.notice);
 }
 
 export {

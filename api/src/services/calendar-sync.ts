@@ -34,6 +34,7 @@ import { tryEventLock, fenceTaskLocks } from './calendar-move-state';
 import { takeOverlayForNewRow, applyOverlaysToLiveRows, hasPendingOverlays, sweepExpiredOverlays } from './calendar-overlays';
 import * as caldav from './caldav';
 import * as graph from './calendar-graph';
+import * as google from './google-oauth';
 import * as ical from './calendar-ical';
 import {
   toMysqlDatetime,
@@ -203,10 +204,15 @@ function loginName(link: { mail_account_id?: string | null; mail_id?: string | n
 // A Microsoft mail account stores its refresh token where others store a
 // password: only its Microsoft calendar uses it, and that calendar nothing else.
 const MICROSOFT_LOGIN_MESSAGE = 'This calendar cannot use the Microsoft sign-in of its mail account. Turn the mail account\'s calendar off and on again.';
-function mailLoginOf(link: Pick<LoginLink, 'mail_account_id' | 'mail_id' | 'mail_username' | 'mail_password' | 'mail_provider'>, provider: string) {
+// A Google mail account's token goes only to a CalDAV calendar at Google's own CalDAV.
+const GOOGLE_LOGIN_MESSAGE = 'This calendar cannot use the Google sign-in of its mail account. Turn the mail account\'s calendar off and on again.';
+function mailLoginOf(link: Pick<LoginLink, 'mail_account_id' | 'mail_id' | 'mail_username' | 'mail_password' | 'mail_provider'>, { provider, base_url }: Pick<Account, 'provider' | 'base_url'>) {
   if ((link.mail_provider === 'microsoft') !== (provider === 'graph')) throw syncError(MICROSOFT_LOGIN_MESSAGE, 409, 'MAIL_CALENDAR_UNLINKED');
+  const signedIn = link.mail_provider === 'google';
+  if (signedIn && !(provider === 'caldav' && google.atGoogleCalDav(base_url))) throw syncError(GOOGLE_LOGIN_MESSAGE, 409, 'MAIL_CALENDAR_UNLINKED');
   // MAIL_CONNECTED_SQL requires a stored mail password.
-  return { username: loginName(link), encryptedPassword: link.mail_password!, ...(provider === 'graph' ? { mailAccountId: link.mail_id } : {}) };
+  return { username: loginName(link), encryptedPassword: link.mail_password!, ...(provider === 'graph' || signedIn ? { mailAccountId: link.mail_id } : {}),
+    ...(signedIn ? { google: true } : {}) };
 }
 
 // write: false answers the same, refusals included, without writing: it
@@ -214,7 +220,7 @@ function mailLoginOf(link: Pick<LoginLink, 'mail_account_id' | 'mail_id' | 'mail
 // calendar to its mail account (for checking a change before it is made).
 // `signal`: the work's; linking a restored calendar first waits for the
 // person's lock, and a pause meanwhile stops it there (relinkRestoredCalendar).
-async function resolveLogin(account: Account, relinked = false, { write = true, again = false, signal }: { write?: boolean; again?: boolean; signal?: AbortSignal } = {}): Promise<{ username: string | null | undefined; encryptedPassword: string; mailAccountId?: string | null }> {
+async function resolveLogin(account: Account, relinked = false, { write = true, again = false, signal }: { write?: boolean; again?: boolean; signal?: AbortSignal } = {}): Promise<{ username: string | null | undefined; encryptedPassword: string; mailAccountId?: string | null; google?: boolean }> {
   const [[link]] = await db.execute<LoginLink[]>(`SELECT ca.provider, ca.provider_config, ca.account_email, ca.username, ca.encrypted_password, ca.mail_account_id,
       m.id AS mail_id, ${LOGIN_MAIL_USERNAME} AS mail_username, m.encrypted_password AS mail_password, m.provider AS mail_provider,
       (${MAIL_CONNECTED_SQL}) AS mail_connected
@@ -239,7 +245,7 @@ async function resolveLogin(account: Account, relinked = false, { write = true, 
       const calendarAccounts = require('./calendar-accounts') as typeof import('./calendar-accounts');
       if (write && await calendarAccounts.relinkRestoredCalendar(current, signal)) return resolveLogin(account, true, { signal });
       const mailAccountId = write ? null : await calendarAccounts.restoredCalendarMail(current);
-      if (mailAccountId) return mailLogin(current.user_id, mailAccountId, current.provider);
+      if (mailAccountId) return mailLogin(current.user_id, mailAccountId, current);
     }
     const marked = ((jsonValue(current.provider_config, {}) || {}) as AccountConfig).mailLinked === true;
     const mailExists = mailCalendar && await mailAccountWithAddress(current);
@@ -249,17 +255,17 @@ async function resolveLogin(account: Account, relinked = false, { write = true, 
     return { username: loginName({ username: current.username, account_email: current.account_email }), encryptedPassword: current.encrypted_password };
   }
   if (!Number(link.mail_connected)) throw syncError(MAIL_DISCONNECTED_MESSAGE, 409, 'MAIL_ACCOUNT_DISCONNECTED');
-  return mailLoginOf(link, current.provider);
+  return mailLoginOf(link, current);
 }
 
 // The login a calendar would get from the mail account it is about to be
 // linked to (resolveLogin without writing).
-async function mailLogin(userId: string, mailAccountId: string, provider: string) {
+async function mailLogin(userId: string, mailAccountId: string, account: Pick<Account, 'provider' | 'base_url'>) {
   const [[link]] = await db.execute<LoginLink[]>(`SELECT m.id AS mail_id, ${LOGIN_MAIL_USERNAME} AS mail_username, m.encrypted_password AS mail_password,
       m.provider AS mail_provider, (${MAIL_CONNECTED_SQL}) AS mail_connected
     FROM mail_accounts m WHERE m.id = ? AND m.user_id = ?`, [mailAccountId, userId]);
   if (!link || !Number(link.mail_connected)) throw syncError(MAIL_DISCONNECTED_MESSAGE, 409, 'MAIL_ACCOUNT_DISCONNECTED');
-  return mailLoginOf({ ...link, mail_account_id: mailAccountId }, provider);
+  return mailLoginOf({ ...link, mail_account_id: mailAccountId }, account);
 }
 
 /**
@@ -290,14 +296,17 @@ async function requestIdentities(executor: SqlExecutor, userId: string, accountI
 // `write: false`: before a change is admitted, the login without linking a
 // restored calendar or unlinking one from deleted mail (resolveLogin).
 async function accountLogin(account: Account, signal?: AbortSignal, { write = true }: { write?: boolean } = {}) {
-  const { username, encryptedPassword, mailAccountId } = await resolveLogin(account, false, { write, signal });
+  const { username, encryptedPassword, mailAccountId, google: signedIn } = await resolveLogin(account, false, { write, signal });
   // A Microsoft calendar sends its mail account's access tokens (calendar-graph.ts), never the stored secret.
   const microsoft = account.provider === 'graph';
+  // A Google mailbox's calendar sends its access token, only to Google's CalDAV whatever the row's address says.
+  const token = signedIn ? { id: mailAccountId!, user_id: account.user_id, encrypted_password: encryptedPassword } : null;
   // Missing values are passed on as null, as before; davRequest treats them as absent.
   return {
     username: username as string | undefined,
-    password: (microsoft ? undefined : decrypt(encryptedPassword)) as string | undefined,
-    credentialScope: (account.base_url && !microsoft ? caldav.accountCredentialScope(account) : null) as Parameters<typeof caldav.scopeOrigin>[0],
+    password: (microsoft || token ? undefined : decrypt(encryptedPassword)) as string | undefined,
+    bearer: token ? () => google.accessToken(token, 'mail') : undefined,
+    credentialScope: (token ? google.ENDPOINTS.caldav : account.base_url && !microsoft ? caldav.accountCredentialScope(account) : null) as Parameters<typeof caldav.scopeOrigin>[0],
     signal,
     graph: microsoft ? { id: mailAccountId!, user_id: account.user_id, encrypted_password: encryptedPassword } : undefined,
   };
@@ -899,7 +908,7 @@ async function syncCalendarObjects(ctx: Context, calendar: Calendar, listing: Ob
 
 async function syncCalDavAccount(ctx: Context, { full }: { full?: boolean }) {
   const { account } = ctx; const login = ctx.login!;
-  if (!login.password) throw syncError('The calendar has no saved password. Reconnect the account.', 422, 'CALDAV_NO_PASSWORD');
+  if (!login.password && !login.bearer) throw syncError('The calendar has no saved password. Reconnect the account.', 422, 'CALDAV_NO_PASSWORD');
   const remoteCalendars = await caldav.listCalendars({ homeUrl: account.base_url!, ...login });
   ctx.signal?.throwIfAborted();
   const calendars = await reconcileCalendarList(account, remoteCalendars, login, ctx.signal);
@@ -1088,8 +1097,9 @@ async function noteMissingLogin(account: Account, message: string, { seen, signa
       LEFT JOIN mail_accounts m ON m.id = ca.mail_account_id AND m.user_id = ca.user_id
       SET ca.sync_status = 'paused', ca.sync_error = ?, ca.next_sync_at = UTC_TIMESTAMP() + INTERVAL ? SECOND
       WHERE ca.id = ? AND ca.is_active = TRUE AND (ca.mail_account_id IS NULL OR m.id IS NULL OR NOT (${MAIL_CONNECTED_SQL})
-        OR (m.provider = 'microsoft') <> (ca.provider = 'graph'))`,
-    [message, Math.round(SYNC_INTERVAL_MS / 1000), account.id]);
+        OR (m.provider = 'microsoft') <> (ca.provider = 'graph')
+        OR (m.provider = 'google' AND NOT (ca.provider = 'caldav' AND ca.base_url LIKE ?)))`,
+    [message, Math.round(SYNC_INTERVAL_MS / 1000), account.id, `${google.ENDPOINTS.caldav}/%`]);
     if (paused.affectedRows) return 'paused' as const;
     const [[current]] = await cx.execute<RowDataPacket[]>('SELECT is_active, mail_account_id FROM calendar_accounts WHERE id = ?', [account.id]);
     if (!Number(current?.is_active) || !current?.mail_account_id) return 'unchanged' as const;
@@ -1329,8 +1339,10 @@ function isMeeting(ics: unknown) {
   return /\nATTENDEE/i.test(String(ics || '').replace(/BEGIN:VALARM[\s\S]*?END:VALARM/gi, ''));
 }
 
-function assertNotMeeting(account: Pick<Account, 'provider'>, ics: unknown) {
-  if (isMeeting(ics)) throw forbidden('CALENDAR_READ_ONLY', account.provider === 'graph' ? 'Meetings are changed in Outlook.' : 'Meetings are changed in your calendar app.');
+function assertNotMeeting(account: Pick<Account, 'provider' | 'base_url'>, ics: unknown) {
+  if (!isMeeting(ics)) return;
+  throw forbidden('CALENDAR_READ_ONLY', account.provider === 'graph' ? 'Meetings are changed in Outlook.'
+    : google.atGoogleCalDav(account.base_url) ? 'Meetings are changed in Google Calendar.' : 'Meetings are changed in your calendar app.');
 }
 
 function eventFields(event: CalendarEvent) {
@@ -1486,9 +1498,10 @@ async function pushEventDeleteNow({ userId, event, scope, beforeRemove }: EventI
   const recurring = isRecurringIcs(link.object.ics);
   const occurrence = recurring && !!link.recurrenceId && scope !== 'series';
   const forGood = occurrence || (recurring && base.account.provider === 'graph');
-  // Renewing the token may store a newer sign-in on the mail account's row, which the final step
-  // below holds locked while Microsoft is asked: renewed first, before that row is read.
+  // Renewing the token may write the mail account's row (a newer sign-in, or "sign in again"), which
+  // the final step below holds locked while the provider is asked: renewed first, before that row is read.
   if (forGood && base.account.provider === 'graph') await graph.bearer(await accountLogin(base.account, undefined, { write: false }));
+  else if (forGood && google.atGoogleCalDav(base.account.base_url)) await (await accountLogin(base.account, undefined, { write: false })).bearer?.();
   // The account, and the mail account its login comes from, as read before
   // the login: still so when the date goes (account-identity.ts).
   const seen = forGood ? await accountsSeen(userId, base.account) : [];

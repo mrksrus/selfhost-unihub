@@ -39,6 +39,8 @@ const AUDIT_ACTIONS = [
   'admin.chat_retention_applied',
   // The Microsoft 365 app registration saved or removed (routes/microsoft.ts); never its secret.
   'admin.microsoft_registration_changed', 'admin.microsoft_registration_removed',
+  // The same for Google's OAuth client (routes/google.ts).
+  'admin.google_registration_changed', 'admin.google_registration_removed',
   'chat.new_key',
 ] as const;
 type AuditAction = typeof AUDIT_ACTIONS[number];

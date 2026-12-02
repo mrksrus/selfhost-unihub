@@ -26,6 +26,8 @@ interface RequestOptions {
 }
 interface DavOptions extends Partial<RequestOptions> {
   credentialOrigin?: CredentialScope;
+  /** A current access token, sent as Bearer instead of the user name and password, only within credentialOrigin. */
+  bearer?: () => Promise<string>;
   acceptStatuses?: readonly number[];
   timeoutMs?: number;
 }
@@ -161,10 +163,11 @@ const READ_METHODS = new Set(['PROPFIND', 'REPORT', 'GET', 'HEAD', 'OPTIONS']);
 // uses it to learn where a domain's /.well-known/caldav really points.
 // acceptStatuses: non-2xx statuses returned to the caller instead of thrown.
 async function davRequest(urlString: string, {
-  method = 'PROPFIND', username, password, body, depth = ['PROPFIND', 'REPORT'].includes(method) ? '0' : null,
+  method = 'PROPFIND', username, password, bearer, body, depth = ['PROPFIND', 'REPORT'].includes(method) ? '0' : null,
   credentialOrigin = urlString, headers, contentType, accept, anonymous = false, acceptStatuses = [], timeoutMs = DAV_TIMEOUT_MS, signal, maxBytes,
 }: DavOptions, { request = https.request, resolveTarget = resolveMailConnectionTarget } = {}) {
   let current = anonymous ? parseCalDavUrl(urlString).toString() : resolveCalDavUrl(urlString, undefined, credentialOrigin);
+  const authorization = bearer && !anonymous ? `Bearer ${await bearer()}` : undefined;
   const controller = new AbortController();
   const deadline = Date.now() + timeoutMs;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -185,9 +188,9 @@ async function davRequest(urlString: string, {
       const url = parseCalDavUrl(current);
       const target = await resolveTarget(url.hostname, { timeoutMs: Math.max(1, Math.min(10000, deadline - Date.now())) });
       throwIfStopped();
-      const options = { method, username, password, body, depth, headers, contentType, accept, anonymous, maxBytes, signal: controller.signal };
+      const options = { method, username, password, authorization, body, depth, headers, contentType, accept, anonymous, maxBytes, signal: controller.signal };
       let response = await requestOnce(url, target, options, request);
-      const challenge = response.status === 401 && !anonymous ? parseDigestChallenge(response.headers?.['www-authenticate']) : null;
+      const challenge = response.status === 401 && !anonymous && !authorization ? parseDigestChallenge(response.headers?.['www-authenticate']) : null;
       if (challenge) {
         throwIfStopped();
         const authorization = digestAuthorization(challenge, { method, uri: `${url.pathname}${url.search}`, username, password });
