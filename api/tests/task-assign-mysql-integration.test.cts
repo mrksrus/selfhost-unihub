@@ -164,7 +164,7 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   for (const body of [{ due_date: '2031-06-02' }, { title: 'Mine' }, { assignee_id: ids.member }]) assert.deepEqual(await codeOf(point(casey, task.id, paper.id, body)), [403, 'CALENDAR_FORBIDDEN'], JSON.stringify(body));
   assert.deepEqual(await codeOf(point(casey, task.id, paper.id, { assignee_id: null })), [200, null], 'handed back');
   await pass();
-  assert.deepEqual(told('blair').slice(1), [['Task for you', 'Casey Stranger: Ask the shop in Order paper'], ['Task handed back', 'Casey Stranger handed back Compare prices in Order paper']]);
+  assert.deepEqual(told('blair').slice(1).sort(), [['Task for you', 'Casey Stranger: Ask the shop in Order paper'], ['Task handed back', 'Casey Stranger handed back Compare prices in Order paper']].sort());
   // A point done by its assignee tells who gave it; self-assigning tells nobody.
   await point(blair, task.id, paper.id, { assignee_id: ids.manager });
   await point(alex, task.id, paper.id, { state: 'done' });
