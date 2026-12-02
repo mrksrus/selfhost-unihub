@@ -294,7 +294,7 @@ async function enqueueRegistrationNotice(key: string, body: string) {
   const [people] = await db.execute<RowDataPacket[]>(`SELECT id FROM users WHERE is_active = TRUE AND role IN (${roles.map(() => '?').join(', ')})`, roles);
   for (const { id } of people) {
     await inTransaction(db, connection => enqueueEvent({ userId: String(id), dedupeKey: `provider-registration:${key}`, kind: 'provider-registration',
-      title: 'Microsoft 365 sign-in', body, url: '/admin/settings', expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
+      title: 'Microsoft 365 sign-in', body, url: '/admin/microsoft', expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
   }
 }
 /** Announces a snoozed message that came back, in the transaction that returned it. */
