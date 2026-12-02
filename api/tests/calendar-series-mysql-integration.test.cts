@@ -161,7 +161,7 @@ test('repeating local events: dates in place, one or all, the bin, levels, remin
   const zip = path.join(scratch, 'calendar.zip');
   await writeZip(await backup.buildBackupArchiveEntriesForUser(ids.member, 'calendar', { workDirectory: scratch }), zip);
   const parsed = await backup.backupFromZipFile(zip);
-  assert.equal(parsed.backup.version, 8);
+  assert.equal(parsed.backup.version, 9);
   const archived = parsed.backup.data.calendar_series as FixtureValue[];
   assert.deepEqual(archived.map(row => row.id), [seriesId]);
   const readable = calendarEntries(parsed.backup.data, 'Europe/Berlin').map(entry => entry.data.toString('utf8')).find(text => text.includes('X-WR-CALNAME:Team'))!;

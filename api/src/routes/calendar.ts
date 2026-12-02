@@ -92,12 +92,22 @@ const calendarAccounts = require('../services/calendar-accounts') as typeof impo
 const calendarAccountChanges = require('../services/calendar-account-changes') as typeof import('../services/calendar-account-changes');
 const calendarShares = require('../services/calendar-shares') as typeof import('../services/calendar-shares');
 const calendarSeries = require('../services/calendar-series') as typeof import('../services/calendar-series');
+const taskAssign = require('../services/task-assign') as typeof import('../services/task-assign');
 
 const has = (body: Record<string, unknown>, key: string) => Object.prototype.hasOwnProperty.call(body, key);
 
 /** An event the caller may read: their own, or one of a calendar they reach (free/busy redacted); a date of a local series with its rule. */
 const readEvent = async (userId: string, id: string) => calendarSeries.withSeriesDetail(await getCalendarEventWithSubtasks(userId, id) ?? await calendarShares.reachedEvent(userId, id));
 const pointRefused = () => clientError(forbidden('CALENDAR_FORBIDDEN', 'You can change only the points you added.'), 'Failed to update subtask');
+type Target = NonNullable<Awaited<ReturnType<typeof calendarShares.eventTarget>>>;
+/** An event's points as the caller reads them, with their assignees. */
+const pointsOf = async (target: Target, eventId: string) => (await taskAssign.attachAssignees([{
+  calendar_id: target.event.calendar_id ?? null, subtasks: ((await getCalendarSubtasksForEvents(target.ownerId, [eventId])).get(eventId) ?? []) as { id: string }[] }]))[0].subtasks;
+/** After a point write committed: whoever it concerns is told; they are left out of the change notice. */
+async function afterPointWrite(userId: string, target: Target, eventId: string, subtaskId: string, notices: [import('../services/task-assign').Notice, string][], action: 'point' | 'changed') {
+  await calendarShares.afterEventWrite(userId, target.event.calendar_id ?? null, { eventId, seriesKey: (target.event.series_id as string | null) ?? null, action, notified: notices[0]?.[1] ?? null });
+  for (const [notice, recipient] of notices) await taskAssign.tell(notice, recipient, userId, eventId, subtaskId);
+}
 const remindersOf = (body: Input) => Array.isArray(body.reminders) ? body.reminders : body.reminder_minutes == null ? [] : [body.reminder_minutes];
 
 // The fields of an event change, checked; the reminders only when they are the event's (not the person's own).
@@ -405,6 +415,7 @@ export = {
             default_for_events: false,
             write_block: writes ? null : 'read_only',
             takes_undated_tasks: writes,
+            takes_assignees: access.permission !== 'freebusy' && !!Number(row.auto_todo_enabled),
             // Free/busy shows no tasks: not a list in ToDo.
             ...(access.permission === 'freebusy' ? { auto_todo_enabled: false } : {}),
             ...access,
@@ -420,6 +431,7 @@ export = {
           default_for_events: row.id === defaults.calendarId,
           write_block: !writes ? 'read_only' : choice ? calendarWriteBlock(choice) : 'read_only',
           takes_undated_tasks: writes && choice ? takesUndatedTasks(choice) : false,
+          takes_assignees: row.provider === 'local' && !!Number(row.auto_todo_enabled),
           ...access,
         };
       });
@@ -899,16 +911,22 @@ export = {
       const { todo_status, start_time, end_time } = body;
       // Set when the time changes: what its writeback decision rests on.
       let timeDecidedFor: import('../services/calendar-move-state').WritebackIdentity | null = null;
-      if (!['done', 'changed', 'time_moved', 'cancelled', null].includes(todo_status!)) {
+      if (!['done', 'changed', 'time_moved', 'cancelled', 'in_progress', null].includes(todo_status!)) {
         return { error: 'Invalid todo_status', status: 400 };
       }
 
       const target = await calendarShares.eventTarget(userId, id);
       if (!target) return { error: 'Event not found', status: 404 };
       const currentEvents = [target.event];
+      // Below edit only the person the task is given to sets its state: To do, In progress or Done.
+      const level = target.own ? 'manage' : await calendarShares.levelOn(userId, String(target.event.calendar_id));
+      const editor = !!level && calendarShares.atLeast(level, 'edit');
+      if (!editor && !['done', 'in_progress', null].includes(todo_status!)) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
+      if (todo_status === 'in_progress') await taskAssign.assertTeamList(target.event.calendar_id ?? null, db);
 
-      const updates = ['todo_status = ?'];
-      const params = [todo_status || null];
+      // Saving an edit or moving the time keeps a task in progress.
+      const updates = ["todo_status = IF(todo_status = 'in_progress' AND ? IN ('changed', 'time_moved'), todo_status, ?)"];
+      const params = [todo_status || null, todo_status || null];
 
       if (todo_status === 'done') {
         updates.push('done_at = NOW()');
@@ -972,8 +990,13 @@ export = {
       params.push(id, target.ownerId);
       if (timeDecidedFor) params.push(timeDecidedFor.calendarId, timeDecidedFor.objectId);
       // The calendar's guard first; a time move is fenced by the item's lock, which it holds (calendar-move-state.ts).
+      let before: CalendarEvent | null = null;
       const written = await withTransaction(async connection => {
-        if (!await calendarShares.lockEventWrite(connection, userId, id, target.ownerId, 'edit', target.event.calendar_id ?? null)) return { affectedRows: 0 } as ResultSetHeader;
+        const locked = editor ? await calendarShares.lockEventWrite(connection, userId, id, target.ownerId, 'edit', target.event.calendar_id ?? null)
+          : await calendarShares.lockAssigneeWrite(connection, userId, id, target.ownerId, target.event.calendar_id ?? null);
+        if (!locked) return { affectedRows: 0 } as ResultSetHeader;
+        if (!editor && locked.event.assignee_id !== userId) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
+        before = locked.event;
         if (timeMoved) await fenceTaskLocks(connection);
         const [result] = await connection.execute<ResultSetHeader>(updateQuery, params);
         if (result.affectedRows && updates.includes('start_time = ?')) await calendarSeries.keepDateTimes(connection, id);
@@ -984,7 +1007,12 @@ export = {
         return clientError(moving.length ? movePending() : eventChanged(), 'Failed to update todo status');
       }
 
-      if (written.affectedRows) await calendarShares.afterEventWrite(userId, target.event.calendar_id ?? null, { eventId: id, seriesKey: (target.event.series_id as string | null) ?? null, action: 'ticked' });
+      if (written.affectedRows) {
+        // Done by anyone but the person who gave the task tells them.
+        const done = todo_status === 'done' && before!.todo_status !== 'done' ? (before!.assigned_by as string | null) ?? null : null;
+        await calendarShares.afterEventWrite(userId, target.event.calendar_id ?? null, { eventId: id, seriesKey: (target.event.series_id as string | null) ?? null, action: 'ticked', notified: done });
+        await taskAssign.tell('done', done, userId, id);
+      }
       return { event: await readEvent(userId, id) };
     } catch (error) {
       console.error('Update todo status error:', error);
@@ -1047,7 +1075,7 @@ export = {
       const target = await calendarShares.eventTarget(userId, eventId);
       if (!target) return { error: 'Event not found', status: 404 };
       if (!target.own) await calendarShares.assertCalendar(userId, String(target.event.calendar_id), 'read');
-      return { subtasks: (await getCalendarSubtasksForEvents(target.ownerId, [eventId])).get(eventId) ?? [] };
+      return { subtasks: await pointsOf(target, eventId) };
     } catch (error) {
       console.error('Get subtasks error:', error);
       return clientError(error, 'Failed to fetch subtasks');
@@ -1065,11 +1093,14 @@ export = {
       const target = await calendarShares.eventTarget(userId, eventId);
       if (!target) return { error: 'Event not found', status: 404 };
       const { ownerId } = target;
+      const calendarId = target.event.calendar_id ?? null;
+      const input = taskAssign.pointInput(body);
       const subtaskId = crypto.randomUUID();
       // A contributor adds at the end: placing a point among others reorders them.
       const added = await withTransaction(async cx => {
-        const locked = await calendarShares.lockEventWrite(cx, userId, eventId, ownerId, 'contribute', target.event.calendar_id ?? null);
-        if (!locked) return false;
+        await taskAssign.sharePointFirst(cx, userId, calendarId, input);
+        const locked = await calendarShares.lockEventWrite(cx, userId, eventId, ownerId, 'contribute', calendarId);
+        if (!locked) return null;
         let position = calendarShares.atLeast(locked.level, 'edit') && Number.isInteger(body.position) && body.position! >= 0 ? body.position! : null;
         if (position === null) {
           const [maxRows] = await cx.execute<(RowDataPacket & { max_position: number })[]>(
@@ -1080,12 +1111,14 @@ export = {
         }
         await cx.execute('INSERT INTO calendar_event_subtasks (id, event_id, user_id, title, is_done, position, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
           [subtaskId, eventId, ownerId, String(body.title).trim(), !!body.is_done, position, userId]);
-        return true;
+        // The point is the caller's own: its team fields follow the update's rules.
+        const team = (await taskAssign.pointChanges(cx, userId, calendarId, { is_done: Number(!!body.is_done), assignee_id: null, assigned_by: null }, input, true))!;
+        if (team.sets.length) await cx.execute(`UPDATE calendar_event_subtasks SET ${team.sets.join(', ')} WHERE id = ?`, [...team.params, subtaskId]);
+        return team.notices;
       });
       if (!added) return { error: 'Event not found', status: 404 };
-      await calendarShares.afterEventWrite(userId, target.event.calendar_id ?? null, { eventId, seriesKey: (target.event.series_id as string | null) ?? null, action: 'point' });
-      const subtasks = (await getCalendarSubtasksForEvents(ownerId, [eventId])).get(eventId) ?? [];
-      return { subtask: subtasks.find((point: { id: string }) => point.id === subtaskId) ?? null };
+      await afterPointWrite(userId, target, eventId, subtaskId, added, 'point');
+      return { subtask: (await pointsOf(target, eventId)).find(point => point.id === subtaskId) ?? null };
     } catch (error) {
       console.error('Create subtask error:', error);
       return clientError(error, 'Failed to create subtask');
@@ -1110,10 +1143,6 @@ export = {
         updates.push('title = ?');
         params.push(body.title.trim());
       }
-      if (has(body, 'is_done')) {
-        updates.push('is_done = ?');
-        params.push(!!body.is_done);
-      }
       if (has(body, 'position')) {
         if (!Number.isInteger(body.position) || body.position! < 0) {
           return { error: 'position must be a non-negative integer', status: 400 };
@@ -1121,20 +1150,31 @@ export = {
         updates.push('position = ?');
         params.push(body.position!);
       }
+      const calendarId = target.event.calendar_id ?? null;
+      const input = taskAssign.pointInput(body);
+      // Below contribute only the person a point is given to changes it: its state, or hands it back.
+      const level = target.own ? 'manage' : await calendarShares.levelOn(userId, String(calendarId));
+      const contributor = !!level && calendarShares.atLeast(level, 'contribute');
       const outcome = await withTransaction(async cx => {
-        const locked = await calendarShares.lockEventWrite(cx, userId, eventId, ownerId, 'contribute', target.event.calendar_id ?? null);
+        if (contributor) await taskAssign.sharePointFirst(cx, userId, calendarId, input);
+        const locked = contributor ? await calendarShares.lockEventWrite(cx, userId, eventId, ownerId, 'contribute', calendarId)
+          : await calendarShares.lockAssigneeWrite(cx, userId, eventId, ownerId, calendarId);
         const [[point]] = locked ? await cx.execute<SubtaskRow[]>('SELECT * FROM calendar_event_subtasks WHERE id = ? AND event_id = ? AND user_id <=> ? FOR UPDATE', [subtaskId, eventId, ownerId]) : [[]];
         if (!locked || !point) return 'missing';
         // A contributor changes and ticks only the points they added, and moves none.
-        if (!calendarShares.atLeast(locked.level, 'edit') && (has(body, 'position') || point.created_by !== userId)) return 'refused';
-        if (updates.length) await cx.execute(`UPDATE calendar_event_subtasks SET ${updates.join(', ')} WHERE id = ? AND event_id = ? AND user_id <=> ?`, [...params, subtaskId, eventId, ownerId]);
-        return 'done';
+        const editor = calendarShares.atLeast(locked.level, 'edit');
+        const author = editor || (calendarShares.atLeast(locked.level, 'contribute') && point.created_by === userId);
+        if ((!editor && has(body, 'position')) || (!author && has(body, 'title'))) return 'refused';
+        const team = await taskAssign.pointChanges(cx, userId, calendarId, point, input, author);
+        if (!team) return 'refused';
+        const sets = [...updates, ...team.sets];
+        if (sets.length) await cx.execute(`UPDATE calendar_event_subtasks SET ${sets.join(', ')} WHERE id = ? AND event_id = ? AND user_id <=> ?`, [...params, ...team.params, subtaskId, eventId, ownerId]);
+        return sets.length ? team.notices : 'unchanged';
       });
       if (outcome === 'missing') return { error: 'Subtask not found', status: 404 };
       if (outcome === 'refused') return pointRefused();
-      if (updates.length) await calendarShares.afterEventWrite(userId, target.event.calendar_id ?? null, { eventId, seriesKey: (target.event.series_id as string | null) ?? null, action: 'changed' });
-      const subtasks = (await getCalendarSubtasksForEvents(ownerId, [eventId])).get(eventId) ?? [];
-      return { subtask: subtasks.find((point: { id: string }) => point.id === subtaskId) ?? null };
+      if (outcome !== 'unchanged') await afterPointWrite(userId, target, eventId, subtaskId, outcome, 'changed');
+      return { subtask: (await pointsOf(target, eventId)).find(point => point.id === subtaskId) ?? null };
     } catch (error) {
       console.error('Update subtask error:', error);
       return clientError(error, 'Failed to update subtask');
@@ -1196,7 +1236,7 @@ export = {
         return true;
       });
       if (!complete) return { error: 'subtask_ids must include all subtasks for the event', status: 400 };
-      return { subtasks: (await getCalendarSubtasksForEvents(ownerId, [eventId])).get(eventId) ?? [] };
+      return { subtasks: await pointsOf(target, eventId) };
     } catch (error) {
       console.error('Reorder subtasks error:', error);
       return clientError(error, 'Failed to reorder subtasks');

@@ -1,0 +1,220 @@
+import type { FixtureValue } from './helpers/test-types.cts';
+import type { RowDataPacket } from 'mysql2/promise';
+// Requires an initially empty, disposable MariaDB database ending in _test.
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const crypto = require('node:crypto') as typeof import('node:crypto');
+const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
+const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
+
+// Team tasks through the real request handler and the notification worker,
+// with the shared people: Blair owns the list "Team"; Alex reads it, so he
+// can be given a task and change only its state; Casey (in no group) is out
+// of Blair's reach until calendar.reach is 'organisation'; Drew (removed
+// from Support) reaches nothing. Who may give, who can be given, share and
+// assign in one step, the assignee's write and its guards, handing back,
+// provider lists, what happens when access goes, and who is told.
+test('team tasks: rights, reach, the assignee\'s write, later changes and notices', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
+  const pool = await withTestDatabase(t);
+  const { ids, groups, clients, password } = await seedPeople(t, pool);
+  const { admin, manager: alex, member: blair, stranger: casey, revoked: drew } = clients;
+  type Client = typeof alex;
+  const { encrypt } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
+  const notifications = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
+  const webPush = require('web-push') as { sendNotification: unknown };
+  const original = webPush.sendNotification;
+  const pushed: { endpoint: string; payload: FixtureValue }[] = [];
+  webPush.sendNotification = async (subscription: FixtureValue, body: string) => { pushed.push({ endpoint: subscription.endpoint, payload: JSON.parse(body) }); return { statusCode: 201 }; };
+  t.after(() => { webPush.sendNotification = original; });
+  const call = async (client: Client, method: string, url: string, body?: unknown, status = 200): Promise<FixtureValue> => {
+    const reply = await client.request(method, url, body);
+    assert.equal(reply.status, status, `${method} ${url}: ${JSON.stringify(reply.body).slice(0, 300)}`);
+    return reply.body;
+  };
+  const refused = async (client: Client, method: string, url: string, body?: unknown) => {
+    const reply = await client.request(method, url, body);
+    return [reply.status, reply.body.code ?? null];
+  };
+  const rows = async (sql: string, params: unknown[] = []) => (await pool.query<RowDataPacket[]>(sql, params))[0];
+  const pass = async () => { for (;;) { if (!('skipped' in await notifications.processNotificationJobs())) return; await new Promise(resolve => setTimeout(resolve, 50)); } };
+  const endpoints: Record<string, string> = {};
+  for (const [name, client] of [['alex', alex], ['blair', blair], ['casey', casey]] as const) {
+    endpoints[name] = `https://fcm.googleapis.com/fcm/send/team-tasks-${name}`;
+    const ecdh = crypto.createECDH('prime256v1');
+    await call(client, 'POST', '/api/notifications/subscription', { subscription: { endpoint: endpoints[name], keys: { p256dh: ecdh.generateKeys().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') } } });
+  }
+  const told = (name: string) => pushed.filter(item => item.endpoint === endpoints[name] && item.payload.kind === 'task-assigned').map(item => [item.payload.title, item.payload.body]);
+  const share = (calendarId: string, id: string, permission: string | null) => call(blair, 'PUT', `/api/calendar/calendars/${calendarId}/shares`, { principal: { kind: 'user', id }, permission });
+  const policy = (values: Record<string, unknown>, group?: string) => call(admin, 'PUT', group ? `/api/admin/groups/${group}/policies` : '/api/admin/policies', { current_password: password, values });
+  const read = async (client: Client, id: string) => (await call(client, 'GET', `/api/calendar/events/${id}`)).event;
+  type Reply = Promise<{ status: number; body: FixtureValue }>;
+  const assign = (client: Client, id: string, body: unknown) => client.request('PUT', `/api/calendar/events/${id}/assignee`, body) as Reply;
+  const status = (client: Client, id: string, todo_status: string | null, extra: Record<string, unknown> = {}) => client.request('PUT', `/api/calendar/events/${id}/todo-status`, { todo_status, ...extra }) as Reply;
+  const point = (client: Client, id: string, pointId: string, body: unknown) => client.request('PUT', `/api/calendar/events/${id}/subtasks/${pointId}`, body) as Reply;
+  const codeOf = async (reply: Reply) => { const answer = await reply; return [answer.status, answer.body.code ?? null]; };
+
+  // ── Blair's list with a task and a point; a list with tasks off; a list synced from a calendar server ──
+  const account = (await call(blair, 'GET', '/api/calendar/calendars')).calendars[0].account_id;
+  const team = (await call(blair, 'POST', '/api/calendar/calendars', { account_id: account, name: 'Team' })).calendar;
+  const notes = (await call(blair, 'POST', '/api/calendar/calendars', { account_id: account, name: 'Notes', auto_todo_enabled: false })).calendar;
+  const davAccount = crypto.randomUUID(), dav = crypto.randomUUID();
+  await pool.execute(`INSERT INTO calendar_accounts (id, user_id, provider, account_email, display_name, username, encrypted_password, base_url, is_active)
+    VALUES (?, ?, 'caldav', 'blair@dav.example.test', 'Work server', 'blair', ?, 'https://dav.example.test/dav/', TRUE)`, [davAccount, ids.member, encrypt('synthetic-dav-password')]);
+  await pool.execute("INSERT INTO calendar_calendars (id, user_id, account_id, name, external_id, color, auto_todo_enabled) VALUES (?, ?, ?, 'Work', '/dav/work/', '#22c55e', TRUE)", [dav, ids.member, davAccount]);
+  const synced = crypto.randomUUID();
+  await pool.execute("INSERT INTO calendar_events (id, user_id, calendar_id, title, start_time, end_time) VALUES (?, ?, ?, 'Server task', UTC_TIMESTAMP(), UTC_TIMESTAMP())", [synced, ids.member, dav]);
+  const task = (await call(blair, 'POST', '/api/calendar/events', { title: 'Order paper', is_todo_only: true, calendar_id: team.id })).event;
+  const memo = (await call(blair, 'POST', '/api/calendar/events', { title: 'Memo', is_todo_only: true, calendar_id: notes.id })).event;
+  const paper = (await call(blair, 'POST', `/api/calendar/events/${task.id}/subtasks`, { title: 'Compare prices' })).subtask;
+  assert.deepEqual([paper.state, paper.due_date, paper.assignee, paper.assigned_by_name], ['open', null, null, null]);
+  const lists = (await call(blair, 'GET', '/api/calendar/calendars')).calendars;
+  assert.deepEqual([team.id, notes.id, dav].map(id => lists.find((item: FixtureValue) => item.id === id).takes_assignees), [true, false, false], 'only UniHub\'s own lists with tasks on');
+  await share(team.id, ids.manager, 'read');
+  await call(alex, 'PUT', `/api/calendar/calendars/${team.id}/view`, { notify_changes: true });
+
+  // ── Who may give: edit; a reader, a stranger and a revoked member may not; provider lists and lists with tasks off take nobody ──
+  assert.deepEqual(await codeOf(assign(alex, task.id, { assignee_id: ids.manager })), [403, 'CALENDAR_FORBIDDEN'], 'a reader gives nothing, not even to himself');
+  for (const client of [casey, drew]) assert.deepEqual(await codeOf(assign(client, task.id, { assignee_id: ids.member })), [404, 'TASK_NOT_FOUND']);
+  assert.deepEqual(await codeOf(assign(blair, memo.id, { assignee_id: ids.member })), [400, 'TASK_NOT_ASSIGNABLE'], 'tasks off');
+  assert.deepEqual(await codeOf(assign(blair, synced, { assignee_id: ids.member })), [400, 'TASK_NOT_ASSIGNABLE'], 'a provider\'s list');
+  assert.deepEqual(await codeOf(status(blair, synced, 'in_progress')), [400, 'TASK_NOT_ASSIGNABLE']);
+  assert.deepEqual(await refused(alex, 'GET', `/api/calendar/calendars/${team.id}/assignees?q=`), [403, 'CALENDAR_FORBIDDEN'], 'a reader lists nobody');
+  assert.deepEqual(await refused(casey, 'GET', `/api/calendar/calendars/${team.id}/assignees?q=`), [404, 'CALENDAR_NOT_FOUND']);
+  const candidates = async (q: string) => (await call(blair, 'GET', `/api/calendar/calendars/${team.id}/assignees?q=${q}`)).people.map((person: FixtureValue) => [person.email, person.sees, person.offer]);
+  assert.deepEqual(await candidates(''), [['alex@example.test', true, null], ['blair@example.test', true, null]], 'who reads the list');
+  assert.deepEqual(await candidates('casey'), [], 'nobody outside her reach is told of');
+
+  // ── Who can be given: a reader yes; free/busy and a stranger no ──
+  await share(team.id, ids.manager, 'freebusy');
+  assert.deepEqual(await codeOf(assign(blair, task.id, { assignee_id: ids.manager })), [409, 'ASSIGNEE_CANNOT_SEE']);
+  await share(team.id, ids.manager, 'read');
+  const given = (await assign(blair, task.id, { assignee_id: ids.manager })).body.event;
+  assert.deepEqual([given.assignee, given.assigned_by_name], [{ id: ids.manager, name: 'Alex Manager', sees: true }, 'Blair Member']);
+  await pass();
+  assert.deepEqual(told('alex'), [['Task for you', 'Blair Member: Order paper']], 'told once, not again as a change notice');
+  assert.deepEqual(pushed.filter(item => item.endpoint === endpoints.alex && item.payload.kind === 'calendar-change'), []);
+  assert.deepEqual(told('blair'), [], 'never the person who acted');
+
+  // ── The assignee's write: the state and nothing else ──
+  assert.equal((await status(alex, task.id, 'in_progress')).status, 200);
+  assert.equal((await read(blair, task.id)).todo_status, 'in_progress');
+  for (const [method, url, body] of [['PUT', `/api/calendar/events/${task.id}/todo-status`, { todo_status: 'cancelled' }], ['PUT', `/api/calendar/events/${task.id}`, { title: 'Mine now' }],
+    ['PUT', `/api/calendar/events/${task.id}/assignee`, { assignee_id: ids.member }], ['PUT', `/api/calendar/events/${task.id}/subtasks/${paper.id}`, { state: 'done' }]] as const) {
+    assert.deepEqual(await refused(alex, method, url, body), [403, 'CALENDAR_FORBIDDEN'], `${method} ${url}`);
+  }
+  assert.equal((await rows('SELECT title FROM calendar_events WHERE id = ?', [task.id]))[0].title, 'Order paper');
+  const widget = (await call(alex, 'GET', '/api/widgets')).tasks.find((item: FixtureValue) => item.id === task.id);
+  assert.deepEqual([widget.title, widget.can_tick], ['Order paper', true], 'in progress is open, and its assignee ticks it on the widget');
+  // An archived calendar and the owner's calendar restore refuse it.
+  await pool.execute('UPDATE calendar_calendars SET archived_at = UTC_TIMESTAMP() WHERE id = ?', [team.id]);
+  assert.deepEqual(await codeOf(status(alex, task.id, 'done')), [403, 'CALENDAR_FORBIDDEN']);
+  await pool.execute('UPDATE calendar_calendars SET archived_at = NULL WHERE id = ?', [team.id]);
+  const restore = crypto.randomUUID();
+  await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restore, ids.member, JSON.stringify(['calendar'])]);
+  assert.deepEqual(await codeOf(status(alex, task.id, 'done')), [409, 'RESTORE_IN_PROGRESS']);
+  await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
+  assert.equal((await status(alex, task.id, 'done')).status, 200);
+  await pass();
+  assert.deepEqual(told('blair'), [['Task done', 'Alex Manager finished Order paper']], 'done by someone else tells who gave it');
+  await status(alex, task.id, null);
+
+  // ── An edit and a time move keep a task in progress; a planned task stays out of a server's calendar ──
+  const dated = (await call(blair, 'POST', '/api/calendar/events', { title: 'Print flyers', start_time: '2031-05-01T09:00:00Z', end_time: '2031-05-01T10:00:00Z', calendar_id: team.id })).event;
+  await status(blair, dated.id, 'in_progress');
+  await status(blair, dated.id, 'changed');
+  await status(blair, dated.id, 'time_moved', { start_time: '2031-05-02T09:00:00Z', end_time: '2031-05-02T10:00:00Z' });
+  const moved = await read(blair, dated.id);
+  assert.deepEqual([moved.todo_status, moved.start_time], ['in_progress', '2031-05-02T09:00:00.000Z']);
+  assert.deepEqual(await refused(blair, 'POST', `/api/calendar/events/${dated.id}/move`, { calendar_id: dav }), [409, 'TASK_PLANNED']);
+  await status(blair, dated.id, null);
+  const deadline = (await call(blair, 'POST', `/api/calendar/events/${dated.id}/subtasks`, { title: 'Proofread', due_date: '2031-04-30' })).subtask;
+  assert.equal(deadline.due_date, '2031-04-30');
+  assert.deepEqual(await refused(blair, 'POST', `/api/calendar/events/${dated.id}/move`, { calendar_id: dav }), [409, 'TASK_PLANNED'], 'planned subtasks too');
+
+  // ── Share and assign: manage, within reach, one grant and one assignment or neither ──
+  const shareFirst = (client: Client, personId: string) => point(client, task.id, paper.id, { assignee_id: personId, share: 'contribute' });
+  assert.deepEqual(await codeOf(point(blair, task.id, paper.id, { assignee_id: ids.stranger })), [409, 'ASSIGNEE_CANNOT_SEE']);
+  assert.equal((await point(blair, task.id, paper.id, { assignee_id: ids.stranger })).body.details.can_share, true);
+  assert.deepEqual(await codeOf(shareFirst(blair, ids.stranger)), [403, 'SHARE_OUT_OF_REACH']);
+  assert.equal((await rows("SELECT COUNT(*) AS n FROM grants WHERE resource_kind = 'calendar' AND principal_id = ?", [ids.stranger]))[0].n, 0, 'no share without the assignment');
+  await policy({ 'calendar.reach': 'organisation' });
+  assert.deepEqual(await candidates('casey'), [['casey@example.test', false, 'share']], 'in reach under the policy');
+  await share(team.id, ids.manager, 'edit');
+  assert.equal((await point(alex, task.id, paper.id, { assignee_id: ids.stranger })).body.details.can_share, false, 'an editor asks the owner');
+  assert.deepEqual(await codeOf(shareFirst(alex, ids.stranger)), [403, 'CALENDAR_FORBIDDEN']);
+  await share(team.id, ids.manager, 'read');
+  // A stricter group wins; groups and Everyone stay as they were.
+  await policy({ 'calendar.reach': 'own_groups' }, groups.support);
+  assert.deepEqual(await codeOf(shareFirst(blair, ids.stranger)), [403, 'SHARE_OUT_OF_REACH'], "Support's rule is stricter");
+  await call(admin, 'PUT', `/api/admin/groups/${groups.support}/policies`, { current_password: password, clear: ['calendar.reach'] });
+  assert.deepEqual(await refused(blair, 'PUT', `/api/calendar/calendars/${team.id}/shares`, { principal: { kind: 'group', id: groups.finance }, permission: 'read' }), [403, 'SHARE_OUT_OF_REACH']);
+  assert.deepEqual(await refused(blair, 'PUT', `/api/calendar/calendars/${team.id}/shares`, { principal: { kind: 'everyone' }, permission: 'read' }), [403, 'SHARE_OUT_OF_REACH']);
+  const shared = (await shareFirst(blair, ids.stranger)).body.subtask;
+  assert.deepEqual([shared.assignee, shared.assigned_by_name], [{ id: ids.stranger, name: 'Casey Stranger', sees: true }, 'Blair Member']);
+  assert.deepEqual((await rows("SELECT permission FROM grants WHERE resource_kind = 'calendar' AND resource_id = ? AND principal_id = ?", [team.id, ids.stranger])).map(row => row.permission), ['contribute']);
+  await pass();
+  assert.deepEqual(told('casey'), [['Task for you', 'Blair Member: Compare prices in Order paper']]);
+
+  // ── A contributor plans the points they added; the assignee of another's point changes its state and hands it back ──
+  const own = (await call(casey, 'POST', `/api/calendar/events/${task.id}/subtasks`, { title: 'Ask the shop', state: 'in_progress', due_date: '2031-06-01', assignee_id: ids.stranger })).subtask;
+  assert.deepEqual([own.state, own.due_date, own.assignee.id], ['in_progress', '2031-06-01', ids.stranger]);
+  assert.deepEqual(await codeOf(point(casey, task.id, own.id, { assignee_id: ids.member })), [200, null], 'her own point, to anyone who reads the list');
+  assert.deepEqual(await codeOf(assign(casey, task.id, { assignee_id: ids.stranger })), [403, 'CALENDAR_FORBIDDEN'], 'a task needs edit');
+  assert.deepEqual(await codeOf(point(casey, task.id, paper.id, { state: 'in_progress' })), [200, null]);
+  for (const body of [{ due_date: '2031-06-02' }, { title: 'Mine' }, { assignee_id: ids.member }]) assert.deepEqual(await codeOf(point(casey, task.id, paper.id, body)), [403, 'CALENDAR_FORBIDDEN'], JSON.stringify(body));
+  assert.deepEqual(await codeOf(point(casey, task.id, paper.id, { assignee_id: null })), [200, null], 'handed back');
+  await pass();
+  assert.deepEqual(told('blair').slice(1).sort(), [['Task for you', 'Casey Stranger: Ask the shop in Order paper'], ['Task handed back', 'Casey Stranger handed back Compare prices in Order paper']].sort());
+  // A point done by its assignee tells who gave it; self-assigning tells nobody.
+  await point(blair, task.id, paper.id, { assignee_id: ids.manager });
+  await point(alex, task.id, paper.id, { state: 'done' });
+  await call(blair, 'PUT', `/api/calendar/events/${task.id}/assignee`, { assignee_id: ids.member });
+  await pass();
+  assert.deepEqual(told('blair').slice(3), [['Task done', 'Alex Manager finished Compare prices in Order paper']]);
+  assert.deepEqual((await read(blair, task.id)).subtasks.map((item: FixtureValue) => [item.title, item.state]), [['Compare prices', 'done'], ['Ask the shop', 'in_progress']]);
+  // Lowered to read, she changes none of the points she added; as one's assignee only its state, or hands it back.
+  await share(team.id, ids.stranger, 'read');
+  for (const body of [{ title: 'Renamed' }, { is_done: true }, { due_date: '2031-06-03' }, { state: 'done' }, { assignee_id: ids.stranger }]) {
+    assert.deepEqual(await codeOf(point(casey, task.id, own.id, body)), [403, 'CALENDAR_FORBIDDEN'], `a reader: ${JSON.stringify(body)}`);
+  }
+  await point(blair, task.id, own.id, { assignee_id: ids.stranger });
+  assert.deepEqual(await codeOf(point(casey, task.id, own.id, { title: 'Renamed' })), [403, 'CALENDAR_FORBIDDEN'], 'the assignee renames nothing');
+  assert.deepEqual(await codeOf(point(casey, task.id, own.id, { state: 'done' })), [200, null]);
+  assert.deepEqual(await codeOf(point(casey, task.id, own.id, { assignee_id: null })), [200, null], 'handed back');
+  assert.deepEqual({ ...(await rows('SELECT title, is_done, in_progress, assignee_id, DATE_FORMAT(due_date, "%Y-%m-%d") AS due FROM calendar_event_subtasks WHERE id = ?', [own.id]))[0] },
+    { title: 'Ask the shop', is_done: 1, in_progress: 0, assignee_id: null, due: '2031-06-01' });
+
+  // ── At the detail none no title; a notice to someone who lost access is not sent ──
+  await call(alex, 'PUT', '/api/settings/values', { values: { reminder_notification_detail: 'none' } });
+  await call(blair, 'PUT', `/api/calendar/events/${dated.id}/assignee`, { assignee_id: ids.manager });
+  await pass();
+  assert.deepEqual(told('alex').slice(2), [['A task was given to you', '']]);
+  // Given to him again within ten minutes, the task is not announced twice.
+  await call(blair, 'PUT', `/api/calendar/events/${task.id}/assignee`, { assignee_id: ids.manager });
+  const laminate = (await call(blair, 'POST', '/api/calendar/events', { title: 'Laminate', is_todo_only: true, calendar_id: team.id })).event;
+  await call(blair, 'PUT', `/api/calendar/events/${laminate.id}/assignee`, { assignee_id: ids.manager });
+  await share(team.id, ids.manager, null);
+  await pass();
+  assert.equal(told('alex').length, 3, 'not sent after the share ended');
+
+  // ── Later: nothing is rewritten when access goes; the item comes back with it ──
+  const sees = async () => (await read(blair, task.id)).assignee.sees;
+  assert.equal(await sees(), false);
+  assert.ok(!(await call(alex, 'GET', '/api/calendar/events?include_todos=true')).events.some((item: FixtureValue) => item.id === task.id), 'no item');
+  assert.deepEqual(await codeOf(status(alex, task.id, 'done')), [404, null], 'a write answers 404');
+  await share(team.id, ids.manager, 'read');
+  assert.equal(await sees(), true, 'access back, assignment back');
+  await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: false } } });
+  assert.equal(await sees(), false, 'Calendar off');
+  await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: true } } });
+  await pool.execute('UPDATE users SET is_active = FALSE WHERE id = ?', [ids.manager]);
+  assert.equal(await sees(), false, 'deactivated');
+  await pool.execute('UPDATE users SET is_active = TRUE WHERE id = ?', [ids.manager]);
+  assert.equal(await sees(), true);
+  // A hand-over keeps every assignment; a deleted person's items have nobody.
+  await call(admin, 'POST', `/api/admin/calendars/${team.id}/hand-over`, { current_password: password, to: 'organisation' });
+  assert.deepEqual((await rows('SELECT assignee_id FROM calendar_events WHERE id IN (?, ?) ORDER BY title', [dated.id, task.id])).map(row => row.assignee_id), [ids.manager, ids.manager]);
+  await pool.execute('DELETE FROM users WHERE id = ?', [ids.manager]);
+  assert.deepEqual((await rows('SELECT COUNT(*) AS n FROM calendar_events WHERE assignee_id IS NOT NULL OR assigned_by = ?', [ids.manager]))[0].n, 0);
+  assert.deepEqual((await read(blair, task.id)).assignee, null);
+});
