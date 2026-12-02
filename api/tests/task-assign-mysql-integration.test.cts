@@ -47,10 +47,11 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   const share = (calendarId: string, id: string, permission: string | null) => call(blair, 'PUT', `/api/calendar/calendars/${calendarId}/shares`, { principal: { kind: 'user', id }, permission });
   const policy = (values: Record<string, unknown>, group?: string) => call(admin, 'PUT', group ? `/api/admin/groups/${group}/policies` : '/api/admin/policies', { current_password: password, values });
   const read = async (client: Client, id: string) => (await call(client, 'GET', `/api/calendar/events/${id}`)).event;
-  const assign = (client: Client, id: string, body: unknown) => client.request('PUT', `/api/calendar/events/${id}/assignee`, body);
-  const status = (client: Client, id: string, todo_status: string | null, extra: Record<string, unknown> = {}) => client.request('PUT', `/api/calendar/events/${id}/todo-status`, { todo_status, ...extra });
-  const point = (client: Client, id: string, pointId: string, body: unknown) => client.request('PUT', `/api/calendar/events/${id}/subtasks/${pointId}`, body);
-  const codeOf = async (reply: Promise<{ status: number; body: FixtureValue }>) => { const answer = await reply; return [answer.status, answer.body.code ?? null]; };
+  type Reply = Promise<{ status: number; body: FixtureValue }>;
+  const assign = (client: Client, id: string, body: unknown) => client.request('PUT', `/api/calendar/events/${id}/assignee`, body) as Reply;
+  const status = (client: Client, id: string, todo_status: string | null, extra: Record<string, unknown> = {}) => client.request('PUT', `/api/calendar/events/${id}/todo-status`, { todo_status, ...extra }) as Reply;
+  const point = (client: Client, id: string, pointId: string, body: unknown) => client.request('PUT', `/api/calendar/events/${id}/subtasks/${pointId}`, body) as Reply;
+  const codeOf = async (reply: Reply) => { const answer = await reply; return [answer.status, answer.body.code ?? null]; };
 
   // ── Blair's list with a task and a point; a list with tasks off; a list synced from a calendar server ──
   const account = (await call(blair, 'GET', '/api/calendar/calendars')).calendars[0].account_id;
@@ -87,7 +88,7 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   await share(team.id, ids.manager, 'freebusy');
   assert.deepEqual(await codeOf(assign(blair, task.id, { assignee_id: ids.manager })), [409, 'ASSIGNEE_CANNOT_SEE']);
   await share(team.id, ids.manager, 'read');
-  const given = (await (await assign(blair, task.id, { assignee_id: ids.manager })).body).event;
+  const given = (await assign(blair, task.id, { assignee_id: ids.manager })).body.event;
   assert.deepEqual([given.assignee, given.assigned_by_name], [{ id: ids.manager, name: 'Alex Manager', sees: true }, 'Blair Member']);
   await pass();
   assert.deepEqual(told('alex'), [['Task for you', 'Blair Member: Order paper']], 'told once, not again as a change notice');
