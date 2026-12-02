@@ -5,6 +5,17 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.38.0 Office 365
+
+No database upgrade and nothing to do. Microsoft 365 sign-in stays off until
+an administrator enters an app registration
+([Setting up Microsoft 365 sign-in](MICROSOFT_365_SETUP.md)). What changed is
+in the [changelog](../CHANGELOG.md#0380).
+
+- **Android app.** No update needed. The app window is now 0.38.0 back to
+  0.36.0; the 0.35.1 app leaves it
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.37.0 Loading
 
 No database upgrade. What changed is in the

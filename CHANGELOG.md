@@ -6,7 +6,7 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## Unreleased (0.38.0)
+## 0.38.0
 
 Microsoft 365: a mailbox connects by signing in at Microsoft, with no
 password in UniHub, once an administrator has entered the organisation's app
