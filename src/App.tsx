@@ -34,11 +34,13 @@ const pageCode = {
   "/admin/policies": () => import("./pages/AdminPolicies"),
   "/admin/instance-backup": () => import("./pages/AdminInstanceBackup"),
   "/admin/microsoft": () => import("./pages/AdminMicrosoft"),
+  "/admin/server-mail": () => import("./pages/AdminServerMail"),
   "/admin/groups": () => import("./pages/AdminGroups"),
   "/admin/address-books": () => import("./pages/AdminAddressBooks"),
   "/admin/calendars": () => import("./pages/AdminCalendars"),
   "/groups": () => import("./pages/MyGroupsPage"),
   "/invite": () => import("./pages/InviteAccept"),
+  "/reset-password": () => import("./pages/ResetPassword"),
 };
 void (pageCode as Record<string, () => Promise<unknown>>)[location.pathname === "/" ? lastStartPath() ?? "" : location.pathname]?.();
 const Auth = lazy(pageCode["/auth"]);
@@ -58,11 +60,13 @@ const AdminSettings = lazy(pageCode["/admin/settings"]);
 const AdminPolicies = lazy(pageCode["/admin/policies"]);
 const AdminInstanceBackup = lazy(pageCode["/admin/instance-backup"]);
 const AdminMicrosoft = lazy(pageCode["/admin/microsoft"]);
+const AdminServerMail = lazy(pageCode["/admin/server-mail"]);
 const AdminGroups = lazy(pageCode["/admin/groups"]);
 const AdminAddressBooks = lazy(pageCode["/admin/address-books"]);
 const AdminCalendars = lazy(pageCode["/admin/calendars"]);
 const MyGroupsPage = lazy(pageCode["/groups"]);
 const InviteAccept = lazy(pageCode["/invite"]);
+const ResetPassword = lazy(pageCode["/reset-password"]);
 const NotFound = lazy(() => import("./pages/NotFound"));
 const AdminUserDetail = lazy(() => import("./pages/AdminUserDetail"));
 const GroupPage = lazy(() => import("./pages/GroupPage"));
@@ -84,6 +88,8 @@ const AuthenticatedApp = () => {
             <Route path="/auth" element={<Auth />} />
             {/* A setup link: public, its token in the fragment. */}
             <Route path="/invite" element={<InviteAccept />} />
+            {/* The link of a "Forgot password?" mail: public, its token in the fragment. */}
+            <Route path="/reset-password" element={<ResetPassword />} />
             {/* The call alone, outside the shell and its lock screen. */}
             <Route path="/call" element={<CallPage />} />
             <Route element={<AppLayout />}>
@@ -110,6 +116,7 @@ const AuthenticatedApp = () => {
               <Route path="/admin/policies" element={<AdminPolicies />} />
               <Route path="/admin/instance-backup" element={<AdminInstanceBackup />} />
               <Route path="/admin/microsoft" element={<AdminMicrosoft />} />
+              <Route path="/admin/server-mail" element={<AdminServerMail />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

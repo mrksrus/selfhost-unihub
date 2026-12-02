@@ -1,22 +1,56 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Check, Copy } from 'lucide-react';
+import { useAuth } from '@/contexts/useAuth';
 import type { SetupLink } from '@/lib/admin-api';
+import { can } from '@/lib/permissions';
 import { copyText } from '@/lib/platform';
+import { serverMailQueryOptions, type InvitationMail, type MailChoice } from '@/lib/server-mail-api';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { PolicyNote } from '@/components/ui/policy-note';
+import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatDayTime } from '@/components/admin/person-words';
+
+/** "Also send the link by email", with a note for the mail. Greyed out with the reason while server mail is not set up. */
+export function MailLinkFields({ id, value, onChange }: { id: string; value: MailChoice; onChange: (next: MailChoice) => void }) {
+  const { user } = useAuth();
+  const serverMail = useQuery({ ...serverMailQueryOptions, enabled: can(user, 'server.settings') }).data;
+  const ready = !!serverMail?.settings;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-3 py-1.5 touch:py-3">
+        <Checkbox id={id} checked={ready && value.send} disabled={!ready} onCheckedChange={checked => onChange({ ...value, send: checked === true })} />
+        <label htmlFor={id} className="text-sm">Also send the link by email</label>
+      </div>
+      {serverMail && !ready && <PolicyNote reason="Server mail is not set up (Server settings › Server mail)." className="mt-0" />}
+      {ready && value.send && (
+        <div className="space-y-2">
+          <Label htmlFor={`${id}-note`}>Note in the mail (optional)</Label>
+          <Textarea id={`${id}-note`} maxLength={1000} value={value.note} onChange={event => onChange({ ...value, note: event.target.value })} aria-describedby={`${id}-note-hint`} />
+          <p id={`${id}-note-hint`} className="text-xs text-muted-foreground">Stands in the mail as you write it, above the link. The mail goes to their sign-in address.</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * A setup link, shown once: the server keeps only its hash, so the page
  * that created it is the only place to copy it. The administrator sends it
- * themselves; UniHub sends no mail of its own.
+ * themselves, or had UniHub mail it as well: `mail` is how that went, and a
+ * mail that was not sent leaves the link to copy.
  */
-export function SetupLinkBlock({ link }: { link: SetupLink }) {
+export function SetupLinkBlock({ link, mail = null, email }: { link: SetupLink; mail?: InvitationMail; email?: string }) {
   const [copied, setCopied] = useState<boolean | null>(null);
   // The server gives a path alone when it knows no origin for the request; this page's origin completes it.
   const url = new URL(link.url, window.location.origin).href;
   return (
     <div className="space-y-3">
+      {mail?.sent && <p role="status" className="text-sm text-success">Sent to {email ?? 'their address'} by email.</p>}
+      {mail && !mail.sent && <p role="alert" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">The mail could not be sent. {mail.message} Copy the link and send it yourself.</p>}
       <div className="flex items-stretch gap-2">
         {/* Selected whole on focus, so it can be copied by hand where the clipboard is refused. */}
         <input readOnly aria-label="Setup link" value={url} onFocus={event => event.currentTarget.select()}
@@ -28,7 +62,8 @@ export function SetupLinkBlock({ link }: { link: SetupLink }) {
       <p role="status" className="text-sm text-destructive empty:hidden">{copied === false ? 'Could not copy. Select the link and copy it by hand.' : ''}</p>
       <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
         <li>It works once, until {formatDayTime(link.expires_at)}.</li>
-        <li>Send it yourself, in a way only they can read: whoever opens it first sets the password.</li>
+        <li>{mail?.sent ? 'The mail carries this link. You can also copy it here and send it another way: whoever opens it first sets the password.'
+          : 'Send it yourself, in a way only they can read: whoever opens it first sets the password.'}</li>
         <li>It is not shown again. A new link from the person's page replaces it.</li>
       </ul>
     </div>
@@ -36,7 +71,7 @@ export function SetupLinkBlock({ link }: { link: SetupLink }) {
 }
 
 /** The link after "Add person" or "New setup link", until the administrator closes it. */
-export function SetupLinkDialog({ link, name, onClose }: { link: SetupLink | null; name: string; onClose: () => void }) {
+export function SetupLinkDialog({ link, name, mail, email, onClose }: { link: SetupLink | null; name: string; mail?: InvitationMail; email?: string; onClose: () => void }) {
   return (
     <Dialog open={!!link} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent>
@@ -44,7 +79,7 @@ export function SetupLinkDialog({ link, name, onClose }: { link: SetupLink | nul
           <DialogTitle>Setup link for {name}</DialogTitle>
           <DialogDescription>With this link they choose their own password and are signed in. You never know it.</DialogDescription>
         </DialogHeader>
-        {link && <SetupLinkBlock link={link} />}
+        {link && <SetupLinkBlock link={link} mail={mail} email={email} />}
         <DialogFooter><Button onClick={onClose}>Done</Button></DialogFooter>
       </DialogContent>
     </Dialog>

@@ -2,7 +2,7 @@ import { api } from '@/lib/api';
 import { ApiError, unwrap } from '@/lib/api-error';
 import type {
   AddPersonRequest, AddPersonResponse, DeleteGroupRequest, EndDevicesResponse, GroupInput, GroupResponse, GroupsAdminResponse, GroupSummary, OwnerTransferRequest,
-  PeopleResponse, Person, PersonDevicesResponse, Role, SetManagerRequest, SetupLinkResponse,
+  PeopleResponse, Person, PersonDevicesResponse, Role, SetManagerRequest, SetupLinkRequest, SetupLinkResponse,
 } from '../../api/src/contracts/organisation';
 export type {
   AddPersonRequest, AddPersonResponse, GroupSummary, Person, PersonGroup, PersonStatus, Role, SetupLink,
@@ -51,11 +51,11 @@ export async function addPerson(input: Omit<AddPersonRequest, 'current_password'
   if (!answer?.user) throw new Error('The server did not answer with the new person.');
   return { user: answer.user, setup_link: answer.setup_link ?? null, mail: answer.mail ?? null };
 }
-/** A new setup link for a person without a password; the earlier one stops working. */
-export async function createSetupLink(userId: string, currentPassword: string) {
-  const answer = unwrap(await api.post<SetupLinkResponse>(personPath(userId, '/setup-link'), { current_password: currentPassword }));
+/** A new setup link for a person without a password; the earlier one stops working. `mail` also sends it to them, with a note. */
+export async function createSetupLink(userId: string, currentPassword: string, mail: Pick<SetupLinkRequest, 'send_mail' | 'note'> = {}): Promise<SetupLinkResponse> {
+  const answer = unwrap(await api.post<SetupLinkResponse>(personPath(userId, '/setup-link'), { ...mail, current_password: currentPassword } satisfies SetupLinkRequest));
   if (!answer?.setup_link) throw new Error('The server did not answer with a setup link.');
-  return answer.setup_link;
+  return { setup_link: answer.setup_link, mail: answer.mail ?? null };
 }
 export async function revokeSetupLink(userId: string) {
   unwrap(await api.delete(personPath(userId, '/setup-link')));
@@ -223,6 +223,12 @@ const ACTIONS: Record<string, string> = {
   'admin.instance_backup_started': 'Started an instance backup',
   'admin.microsoft_registration_changed': 'Changed the Microsoft 365 registration',
   'admin.microsoft_registration_removed': 'Removed the Microsoft 365 registration',
+  'admin.server_mail_changed': 'Changed server mail',
+  'admin.server_mail_removed': 'Removed server mail',
+  'admin.invitation_mailed': 'Mailed a setup link',
+  // Asked on the sign-in page by someone not signed in: the entry names whose password, not who asked.
+  'auth.password_reset_requested': 'Password reset by email requested for',
+  'auth.password_reset_completed': 'Reset their password by email',
   // 0.29: devices.
   'device.removed': 'Signed out another device',
   // 0.30: people, groups, the owner.
@@ -260,6 +266,7 @@ export function auditActionLabel(entry: Pick<AuditEntry, 'action' | 'details'>) 
     return `${label}${group}: ${entry.details.key} to ${entry.details.to ?? '?'}`;
   }
   if (entry.action === 'admin.data_cleared' && entry.details?.module) return `${label}: ${entry.details.module}`;
+  if (entry.action === 'admin.invitation_mailed' && entry.details?.sent === false) return 'Could not mail a setup link';
   return label;
 }
 

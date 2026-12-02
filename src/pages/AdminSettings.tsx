@@ -4,6 +4,7 @@ import { can } from '@/lib/permissions';
 import { useAuth } from '@/contexts/useAuth';
 import { callsCheckQueryKey, checkCallsBetweenNetworks, fetchSignupMode, fetchStorageOverview, saveSignupMode, signupModeQueryKey, storageQueryKey, type SignupMode, type StorageUser } from '@/lib/admin-api';
 import { microsoftRegistrationQueryOptions, registrationWarning } from '@/lib/microsoft-api';
+import { SERVER_MAIL_FAILURES, serverMailQueryOptions } from '@/lib/server-mail-api';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { LoadingState } from '@/components/ui/page-states';
@@ -66,6 +67,7 @@ const AdminSettings = () => {
 
   const microsoft = useQuery({ ...microsoftRegistrationQueryOptions, enabled: can(user, 'server.settings') }).data;
   const microsoftWarning = registrationWarning(microsoft?.registration);
+  const serverMail = useQuery({ ...serverMailQueryOptions, enabled: can(user, 'server.settings') }).data;
 
   const { data: storageOverview, isLoading: storageLoading } = useQuery({
     queryKey: storageQueryKey,
@@ -112,6 +114,15 @@ const AdminSettings = () => {
           : microsoft.registration ? `Set up. ${microsoft.accounts} connected ${microsoft.accounts === 1 ? 'mailbox' : 'mailboxes'}.`
           : 'Not set up. People connect a Microsoft 365 mailbox by signing in at Microsoft once you enter an app registration.'}>
           <Button asChild variant="outline"><Link to="/admin/microsoft">{microsoft && !microsoft.registration ? 'Set up' : 'Open'}</Link></Button>
+        </SettingsRow>
+      </SettingsSection>
+
+      <SettingsSection title="Mail from UniHub">
+        <SettingsRow label="Server mail" description={!serverMail ? 'The mail server UniHub itself sends from: setup links and password reset links.'
+          : !serverMail.settings ? 'Not set up. Setup links are copied and sent by hand, and nobody can reset a password by email.'
+          : serverMail.settings.last_failure ? <span className="text-warning">The last mail was not sent. {SERVER_MAIL_FAILURES[serverMail.settings.last_failure.reason]}</span>
+          : `Set up. UniHub sends as ${serverMail.settings.from_address}.`}>
+          <Button asChild variant="outline"><Link to="/admin/server-mail">{serverMail && !serverMail.settings && can(user, 'admins.manage') ? 'Set up' : 'Open'}</Link></Button>
         </SettingsRow>
       </SettingsSection>
 

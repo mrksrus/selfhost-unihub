@@ -14,10 +14,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PolicyNote } from '@/components/ui/policy-note';
+import { MailLinkFields } from '@/components/admin/SetupLink';
+import { NO_MAIL, mailInput } from '@/lib/server-mail-api';
 import { RadioRow } from '@/components/ui/radio';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-const EMPTY = { email: '', name: '', role: 'user' as AssignableRole, groups: [] as string[], way: 'link' as 'link' | 'password', password: '', own: '' };
+const EMPTY = { email: '', name: '', role: 'user' as AssignableRole, groups: [] as string[], way: 'link' as 'link' | 'password', password: '', own: '', mail: NO_MAIL };
 
 /**
  * Server › People › Add person. The account exists at once, so it can be put
@@ -38,7 +40,7 @@ export function AddPersonDialog({ open, onClose, onAdded }: { open: boolean; onC
 
   // The administrator's password is a request variable only (useSecretMutation); the field is emptied as it is sent.
   const add = useSecretMutation({
-    mutationFn: ({ own, ...input }: { own: string; email: string; full_name: string | null; role: AssignableRole; group_ids: string[]; password?: string }) => addPerson(input, own),
+    mutationFn: ({ own, ...input }: { own: string; email: string; full_name: string | null; role: AssignableRole; group_ids: string[]; password?: string; send_mail?: boolean; note?: string }) => addPerson(input, own),
     onSuccess: answer => { void invalidateOrganisation(client); onAdded(answer); },
     onError: (error: Error) => toast({ title: 'Could not add the person', description: error.message, variant: 'destructive' }),
   });
@@ -47,7 +49,7 @@ export function AddPersonDialog({ open, onClose, onAdded }: { open: boolean; onC
   const ready = /^\S+@\S+\.\S+$/.test(email) && !!form.own && (form.way === 'link' || form.password.length >= minimum);
   const submit = () => {
     if (!ready || add.isPending) return;
-    add.mutate({ own: form.own, email, full_name: form.name.trim() || null, role: form.role, group_ids: form.groups, ...(form.way === 'password' ? { password: form.password } : {}) });
+    add.mutate({ own: form.own, email, full_name: form.name.trim() || null, role: form.role, group_ids: form.groups, ...(form.way === 'password' ? { password: form.password } : mailInput(form.mail)) });
     set({ own: '' });
   };
 
@@ -99,6 +101,7 @@ export function AddPersonDialog({ open, onClose, onAdded }: { open: boolean; onC
             <div className="-mx-2">
               <RadioRow id="add-person-link" name="add-person-way" checked={form.way === 'link'} onChange={() => set({ way: 'link', password: '' })}
                 label="Setup link" description="They choose their own password. You copy the link next; it works once, for 7 days." />
+              {form.way === 'link' && <div className="pl-9 pr-2"><MailLinkFields id="add-person-mail" value={form.mail} onChange={mail => set({ mail })} /></div>}
               <RadioRow id="add-person-password-way" name="add-person-way" checked={form.way === 'password'} onChange={() => set({ way: 'password' })}
                 label="Initial password" description="You type a password and tell them. They can change it later." />
             </div>

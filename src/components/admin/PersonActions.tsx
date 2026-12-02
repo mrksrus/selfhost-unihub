@@ -9,11 +9,12 @@ import {
   adminUserQueryKeys, createSetupLink, deleteAdminUser, fetchAdminUserAccounts, resetUserTwoFactor, revokeSetupLink, setUserActive, setUserPassword, setUserRole, transferOwnership,
   type Person, type SetupLink,
 } from '@/lib/admin-api';
+import { NO_MAIL, mailInput, type InvitationMail, type MailChoice } from '@/lib/server-mail-api';
 import { invalidateCalendarQueries } from '@/lib/calendar-api';
 import { calendarSharesApi } from '@/lib/calendar-shares-api';
 import { can } from '@/lib/permissions';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
-import { SetupLinkDialog } from '@/components/admin/SetupLink';
+import { MailLinkFields, SetupLinkDialog } from '@/components/admin/SetupLink';
 import { NewOwnerSelect } from '@/components/calendar/SharedCalendarActions';
 import { personName, personTarget } from '@/components/admin/person-words';
 import { Input } from '@/components/ui/input';
@@ -73,19 +74,20 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
   const { toast } = useToast();
   const client = useQueryClient();
   const [dialog, setDialog] = useState<Open | null>(null);
-  const [link, setLink] = useState<{ link: SetupLink; name: string } | null>(null);
+  const [link, setLink] = useState<{ link: SetupLink; name: string; mail?: InvitationMail; email?: string } | null>(null);
+  const [mail, setMail] = useState(NO_MAIL);
   const [newPassword, setNewPassword] = useState('');
   const [heir, setHeir] = useState('');
   // What happens to each shared calendar of a person who leaves: 'leave', 'organisation', 'bin' or a person's id.
   const [fates, setFates] = useState<Record<string, string>>({});
   const generations = useRef(0);
-  const open = (action: PersonAction, person: Person) => { setNewPassword(''); setHeir(''); setFates({}); setDialog({ action, person, generation: ++generations.current }); };
+  const open = (action: PersonAction, person: Person) => { setNewPassword(''); setHeir(''); setFates({}); setMail(NO_MAIL); setDialog({ action, person, generation: ++generations.current }); };
   const close = (generation: number) => setDialog(current => (current?.generation === generation ? null : current));
   const refresh = () => { void invalidateOrganisation(client); };
 
-  type Run = { action: PersonAction; person: Person; generation: number; password: string; newPassword: string; heir: string; handOvers: [calendarId: string, to: string][] };
+  type Run = { action: PersonAction; person: Person; generation: number; password: string; newPassword: string; heir: string; mail: MailChoice; handOvers: [calendarId: string, to: string][] };
   const run = useSecretMutation({
-    mutationFn: async ({ action, person, password, newPassword: next, heir: to, handOvers }: Run): Promise<SetupLink | void> => {
+    mutationFn: async ({ action, person, password, newPassword: next, heir: to, mail: choice, handOvers }: Run): Promise<Awaited<ReturnType<typeof createSetupLink>> | void> => {
       for (const [calendarId, newOwner] of handOvers) await calendarSharesApi.adminHandOver(calendarId, newOwner, password);
       if (action === 'role') return setUserRole(person.id, person.role === 'admin' ? 'user' : 'admin', password);
       if (action === 'password') return setUserPassword(person.id, next, password);
@@ -93,7 +95,7 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
       if (action === 'deactivate') return setUserActive(person.id, false, password);
       if (action === 'delete') return deleteAdminUser(person.id, password);
       if (action === 'transfer') return transferOwnership(to, password);
-      return createSetupLink(person.id, password);
+      return createSetupLink(person.id, password, mailInput(choice));
     },
     // Reports on the person the request was sent for; the dialog may be open for someone else by now.
     onSuccess: (answer, { action, person, generation, handOvers }) => {
@@ -101,7 +103,7 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
       if (handOvers.length) void invalidateCalendarQueries(client);
       close(generation);
       const name = personName(person);
-      if (action === 'setup-link' && answer) { setLink({ link: answer, name }); return; }
+      if (action === 'setup-link' && answer) { setLink({ link: answer.setup_link, name, mail: answer.mail, email: person.email }); return; }
       if (action === 'delete') onDeleted?.(person);
       toast({
         role: { title: person.role === 'admin' ? `${name} is a member now` : `${name} is an administrator now` },
@@ -165,7 +167,7 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
     <>
       <PasswordConfirmDialog open={!!dialog} onClose={() => setDialog(null)} title={shown?.title ?? ''} description={shown?.description ?? ''} actionLabel={shown?.action ?? ''}
         target={person && dialog?.action !== 'transfer' ? personTarget(person) : undefined} destructive={shown?.destructive} pending={run.isPending} confirmDisabled={incomplete}
-        onConfirm={password => { if (dialog) run.mutate({ ...dialog, password, newPassword, heir, handOvers: leaving ? handOvers : [] }); }}>
+        onConfirm={password => { if (dialog) run.mutate({ ...dialog, password, newPassword, heir, mail, handOvers: leaving ? handOvers : [] }); }}>
         {!!leaving && managedBooks.length > 0 && (
           <div className="text-sm" data-testid="managed-books">
             <p className="font-medium">Shared address books they manage</p>
@@ -191,6 +193,7 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
             ))}
           </fieldset>
         )}
+        {dialog?.action === 'setup-link' && <MailLinkFields id="setup-link-mail" value={mail} onChange={setMail} />}
         {dialog?.action === 'password' && (
           <div className="space-y-2">
             <Label htmlFor="person-new-password">New password</Label>
@@ -208,14 +211,14 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
           </div>
         )}
       </PasswordConfirmDialog>
-      <SetupLinkDialog link={link?.link ?? null} name={link?.name ?? ''} onClose={() => setLink(null)} />
+      <SetupLinkDialog link={link?.link ?? null} name={link?.name ?? ''} mail={link?.mail} email={link?.email} onClose={() => setLink(null)} />
     </>
   );
 
   return {
     open, dialogs, abilities: (target: Person) => personAbilities(user, target),
     activate: (target: Person) => activate.mutate(target), revokeLink: (target: Person) => revoke.mutate(target),
-    showLink: (shownLink: SetupLink, name: string) => setLink({ link: shownLink, name }),
+    showLink: (shownLink: SetupLink, name: string, sent?: InvitationMail, email?: string) => setLink({ link: shownLink, name, mail: sent, email }),
     busy: run.isPending || activate.isPending || revoke.isPending,
   };
 }
