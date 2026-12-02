@@ -35,14 +35,14 @@ test('v2 backup reader retains provider mappings and section-only backups stay s
 });
 
 test('future, missing and malformed data versions fail before normalization', () => {
-  for (const version of [undefined, null, 0, 9, 999, '1', '2', 1.5]) {
+  for (const version of [undefined, null, 0, 10, 999, '1', '2', 1.5]) {
     const backup = { app: 'unihub', version, data: {}, files: [] };
     assert.equal(validateBackupPayload(backup as FixtureValue).valid, false);
     assert.throws(() => normalizeBackupPayload(backup as FixtureValue), /Unsupported backup data version/);
   }
   // What an older release says about a newer archive, from the readers it has.
-  assert.deepEqual(validateBackupPayload({ app: 'unihub', version: 9, data: {}, files: [] } as FixtureValue).errors,
-    ['Unsupported backup data version: 9. This UniHub version reads versions 1, 2, 3, 4, 5, 6, 7 and 8; a newer backup may need a newer UniHub release.']);
+  assert.deepEqual(validateBackupPayload({ app: 'unihub', version: 10, data: {}, files: [] } as FixtureValue).errors,
+    ['Unsupported backup data version: 10. This UniHub version reads versions 1, 2, 3, 4, 5, 6, 7, 8 and 9; a newer backup may need a newer UniHub release.']);
 });
 
 test('archive and payload must agree on supported versions', () => {
@@ -61,8 +61,8 @@ test('both ZIP import paths reject unknown or inconsistent versions with intact 
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   // [name, manifest version, data version, format version, layout the entries are in]
   for (const [name, manifestVersion, dataVersion, archiveVersion, layout] of [
-    ['old', 1, 1, 1, 1], ['v2', 2, 2, 1, 1], ['v3', 3, 3, 1, 1], ['v4', 4, 4, 1, 1], ['v5', 5, 5, 1, 1], ['v6', 6, 6, 1, 1], ['root-current', 8, 8, 1, 1],
-    ['v7', 7, 7, 2, 2], ['current', 8, 8, 2, 2], ['future', 9, 9, 2, 2],
+    ['old', 1, 1, 1, 1], ['v2', 2, 2, 1, 1], ['v3', 3, 3, 1, 1], ['v4', 4, 4, 1, 1], ['v5', 5, 5, 1, 1], ['v6', 6, 6, 1, 1], ['root-current', 9, 9, 1, 1],
+    ['v7', 7, 7, 2, 2], ['v8', 8, 8, 2, 2], ['current', 9, 9, 2, 2], ['future', 10, 10, 2, 2],
     ['mismatch', 1, 2, 1, 1], ['root-claims-2', 7, 7, 2, 1], ['readable-claims-1', 7, 7, 1, 2], ['future-archive', 7, 7, 3, 2],
   ] as const) {
     const filePath = path.join(directory, name + '.zip');
@@ -75,7 +75,7 @@ test('both ZIP import paths reject unknown or inconsistent versions with intact 
       { name: names.checksums, data: JSON.stringify({ algorithm: 'sha256', entries: { [names.backup]: sha256Buffer(data) } }) },
     ], filePath);
     const bytes = await fs.readFile(filePath);
-    if (['old', 'v2', 'v3', 'v4', 'v5', 'v6', 'root-current', 'v7', 'current'].includes(name)) {
+    if (['old', 'v2', 'v3', 'v4', 'v5', 'v6', 'root-current', 'v7', 'v8', 'current'].includes(name)) {
       assert.equal(backupFromZipBuffer(bytes).backup.version, dataVersion);
       assert.equal((await backupFromZipFile(filePath)).backup.version, dataVersion);
     } else {
