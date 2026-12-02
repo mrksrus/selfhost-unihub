@@ -1157,7 +1157,7 @@ that names the UniHub account the mailbox will be connected to, before it
 goes on to the provider.
 
 Evidence: `api/src/services/microsoft-flow.ts`,
-`src/hooks/use-microsoft-sign-in.ts`, `src/lib/platform.ts`
+`src/hooks/use-provider-sign-in.ts`, `src/lib/platform.ts`
 (`openExternal`); tests `api/tests/microsoft-sign-in-mysql-integration.test.cts`,
 `tools/e2e/tests/mail/microsoft.e2e.ts`; CHANGELOG 0.38.0.
 
@@ -1193,6 +1193,59 @@ limits the size of a message, is the fallback and is not built.
 
 Evidence: `api/src/services/mail-send.ts`, `api/src/services/mail-host-policy.ts`
 (`mailLogin`); test `api/tests/mail-engine-send.test.cts`; CHANGELOG 0.38.0.
+
+#### P-59 One sign-in engine; a provider is a description
+
+Accepted, 2026-12-02 (maintainer, for 0.38.1). Built in 0.38.1
+([Google](docs/GOOGLE.md#signing-in)).
+
+Mailboxes that sign in at a provider (Microsoft 365, Google) share one
+engine. A provider is an entry with its addresses, scopes, error reading and
+wording, and gets an engine instance of its own (registration, token memory,
+pending sign-ins, refusal notice). So a provider that is not set up, refused
+or down changes nothing for another, one pending sign-in never answers for
+another provider, and one person may hold accounts of several providers and
+password accounts at once. A further provider is a new entry, not a
+restructuring; a provider that signs in with a name and password (Exchange
+on-premises) does not bend the engine.
+
+Evidence: `api/src/services/oauth-providers.ts`, `api/src/services/oauth-flow.ts`,
+`api/src/services/google-oauth.ts`, `api/src/services/microsoft-oauth.ts`;
+`src/hooks/use-provider-sign-in.ts`, `src/lib/sign-in-api.ts`; tests
+`api/tests/google-sign-in-mysql-integration.test.cts`,
+`api/tests/microsoft-sign-in-mysql-integration.test.cts`; CHANGELOG 0.38.1.
+
+#### P-60 Google calendars come through CalDAV; shared ones once ticked at Google
+
+Accepted, 2026-12-02 (maintainer, for 0.38.1). Built in 0.38.1
+([Google](docs/GOOGLE.md#calendars)).
+
+A Google mailbox's calendars sync through the existing CalDAV engine at
+Google's CalDAV, signed in with the mailbox's token, not through Google's
+Calendar API. Calendars others share with the person appear once the person
+ticks them at Google's sync selection
+(`calendar.google.com/calendar/syncselect`); the screens and documents say so.
+The Calendar API (no tick, change notices) can be added later without anyone
+signing in again.
+
+Evidence: `api/src/services/calendar-accounts.ts` (`findGoogleServer`),
+`src/components/mail/MailCalendarSettings.tsx`; CHANGELOG 0.38.1.
+
+#### P-61 A provider's token goes only to that provider's hosts
+
+Accepted, 2026-12-02 (maintainer, for 0.38.1). Built in 0.38.1
+([Google](docs/GOOGLE.md#mail)).
+
+A signed-in mailbox's token is sent only to its provider's own mail hosts,
+named in the provider's description and checked before every IMAP and SMTP
+login, and Google's only to Google's CalDAV address, whatever address a
+calendar row holds. A restored, converted or changed row can never send it
+elsewhere; such a mailbox or calendar is refused with a sentence that says
+what to do.
+
+Evidence: `api/src/services/mail-host-policy.ts` (`mailLogin`),
+`api/src/services/calendar-sync.ts`, `api/src/security/caldav-transport.ts`;
+CHANGELOG 0.38.1.
 
 ## Open decisions and conflicts
 
