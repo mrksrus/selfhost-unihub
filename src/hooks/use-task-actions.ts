@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
-import { calendarApi, writeRefusal, type CalendarCalendar, type CalendarEvent, type CalendarSubtask, type NewCalendarEvent, type TaskMove, type TaskMoveCancelled } from '@/lib/calendar-api';
+import { calendarApi, calendarQueryKeys, writeRefusal, type CalendarCalendar, type CalendarEvent, type CalendarSubtask, type NewCalendarEvent, type SubtaskUpdate, type TaskAssignee, type TaskMove, type TaskMoveCancelled } from '@/lib/calendar-api';
 import { useSessionScope } from '@/lib/session-scope';
-import { neighboursAt } from '@/lib/tasks';
+import { neighboursAt, type TaskState } from '@/lib/tasks';
 import { MOVE_DEADLINE_MS, cancelledMoveNotice, confirmedFields, isCurrentWrite, issueWrite, markDeleted, queueTaskWrite, refreshTasks, subtaskKey, taskKey, writeTaskFields, writeTaskRanks, writeTaskSubtasks } from '@/lib/task-order-queue';
 
 export type NewTask = NewCalendarEvent;
@@ -15,6 +15,11 @@ export type NewTask = NewCalendarEvent;
 const STATUS_FIELDS = ['todo_status', 'done_at', 'updated_at'] as const;
 const TIME_FIELDS = ['start_time', 'end_time', 'sort_rank', 'sort_key', 'hand_ordered'] as const;
 const MOVE_FIELDS = ['calendar_id', 'move_pending', 'updated_at'] as const;
+const ASSIGN_FIELDS = ['assignee', 'assigned_by_name', 'updated_at'] as const;
+
+/** The person an item is given to, as a picker or a board column names them. */
+export type AssignTo = Pick<TaskAssignee, 'id' | 'name'> | null;
+const shownAssignee = (person: AssignTo) => person && { ...person, sees: true };
 const replaceSubtask = (subtasks: readonly CalendarSubtask[], subtask: CalendarSubtask) =>
   subtasks.map(known => known.id === subtask.id ? { ...known, ...subtask } : known);
 
@@ -55,6 +60,19 @@ export function useTaskActions() {
     if (refusal?.reload) refresh();
     toast(refusal ? { title: refusal.title, description: refusal.description } : { title, description: error.message, variant: 'destructive' });
   };
+  // A state or an assignee shows at once (a card lands where it was dropped);
+  // a refusal puts back what was there, unless a newer write touched the task.
+  const showTask = (id: string, shown: Partial<CalendarEvent>) => {
+    const sequence = issueWrite(client, taskKey(id));
+    const known = client.getQueriesData<CalendarEvent[]>({ queryKey: calendarQueryKeys.all }).flatMap(([, events]) => events ?? []).find(task => task.id === id);
+    writeTaskFields(client, id, shown);
+    // An answer from an older server lacks a field: nothing (null) was there.
+    return { sequence, before: known && Object.fromEntries(Object.keys(shown).map(key => [key, known[key as keyof CalendarEvent] ?? null])) as Partial<CalendarEvent> };
+  };
+  const refused = (title: string) => (error: Error, { id }: { id: string }, context?: { sequence: number; before?: Partial<CalendarEvent> }) => {
+    if (context?.before && isCurrentWrite(client, taskKey(id), context.sequence)) writeTaskFields(client, id, context.before);
+    failed(title)(error);
+  };
 
   const create = useMutation({
     mutationFn: (task: NewTask) => calendarApi.createEvent(task),
@@ -81,7 +99,9 @@ export function useTaskActions() {
   const setStatus = useSessionMutation({
     mutationFn: ({ id, todo_status, start_time, end_time }: { id: string; todo_status: CalendarEvent['todo_status']; start_time?: string; end_time?: string }) =>
       calendarApi.updateTodoStatus(id, { todo_status, start_time, end_time }),
-    onMutate: issueTask,
+    // To do, In progress and Done show at once; a cancellation or a new time waits for the answer.
+    onMutate: ({ id, todo_status, start_time }): { sequence: number; before?: Partial<CalendarEvent> } => start_time || (todo_status && todo_status !== 'done' && todo_status !== 'in_progress')
+      ? issueTask({ id }) : showTask(id, { todo_status, done_at: todo_status === 'done' ? new Date().toISOString() : null }),
     onSuccess: (event, { id, todo_status, start_time, end_time }, { sequence }) => {
       if (isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, [...STATUS_FIELDS, ...(start_time || end_time ? TIME_FIELDS : [])]));
       refresh();
@@ -89,7 +109,20 @@ export function useTaskActions() {
       else if (todo_status === 'cancelled') toast({ title: 'Task cancelled' });
       else if (todo_status === 'time_moved') toast({ title: 'Task moved' });
     },
-    onError: failed('Could not update the task'),
+    onError: refused('Could not update the task'),
+  });
+
+  /** Gives a task to a person or to nobody; with `share`, the list is shared with them first. `handBack`: its assignee gives it back. */
+  const assign = useSessionMutation({
+    mutationFn: ({ id, person, share }: { id: string; person: AssignTo; share?: boolean; handBack?: boolean }) =>
+      calendarApi.assignTask(id, { assignee_id: person?.id ?? null, ...(share ? { share: 'contribute' as const } : {}) }),
+    onMutate: ({ id, person }) => showTask(id, { assignee: shownAssignee(person) }),
+    onSuccess: (event, { id, person, share, handBack }, { sequence }) => {
+      if (isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, ASSIGN_FIELDS));
+      refresh();
+      toast({ title: handBack ? 'Handed back' : person ? `Given to ${person.name}` : 'Given to nobody', ...(share && person ? { description: `The list is now shared with ${person.name}.` } : {}) });
+    },
+    onError: refused('Could not assign the task'),
   });
 
   /**
@@ -175,16 +208,30 @@ export function useTaskActions() {
   });
 
   const updateSubtask = useSessionMutation({
-    mutationFn: ({ eventId, subtaskId, update }: { eventId: string; subtaskId: string; update: Partial<Pick<CalendarSubtask, 'title' | 'is_done' | 'position'>> }) =>
+    // `shown`: what the subtask shows until the answer (its state or assignee); a refusal puts back what was there.
+    mutationFn: ({ eventId, subtaskId, update }: { eventId: string; subtaskId: string; update: SubtaskUpdate; shown?: Partial<CalendarSubtask> }) =>
       calendarApi.updateSubtask(eventId, subtaskId, update),
-    onMutate: ({ subtaskId }) => ({ sequence: issueWrite(client, subtaskKey(subtaskId)) }),
+    onMutate: ({ eventId, subtaskId, shown }) => {
+      const sequence = issueWrite(client, subtaskKey(subtaskId));
+      let before: CalendarSubtask | undefined;
+      if (shown) writeTaskSubtasks(client, eventId, subtasks => subtasks.map(known => known.id === subtaskId ? (before = known, { ...known, ...shown }) : known));
+      return { sequence, before };
+    },
     // Absent from the cache means deleted or not fetched, never "create it".
     onSuccess: (subtask, { eventId, subtaskId }, { sequence }) => {
       if (isCurrentWrite(client, subtaskKey(subtaskId), sequence)) writeTaskSubtasks(client, eventId, subtasks => replaceSubtask(subtasks, subtask));
       refresh();
     },
-    onError: failed('Could not update the subtask'),
+    onError: (error, { eventId, subtaskId }, context) => {
+      if (context?.before && isCurrentWrite(client, subtaskKey(subtaskId), context.sequence)) writeTaskSubtasks(client, eventId, subtasks => replaceSubtask(subtasks, context.before!));
+      failed('Could not update the subtask')(error);
+    },
   });
+  const setSubtaskState = (eventId: string, subtaskId: string, state: TaskState) =>
+    updateSubtask.mutate({ eventId, subtaskId, update: { state }, shown: { state, is_done: state === 'done' } });
+  const assignSubtask = (eventId: string, subtaskId: string, person: AssignTo, share?: boolean) =>
+    updateSubtask.mutate({ eventId, subtaskId, update: { assignee_id: person?.id ?? null, ...(share ? { share: 'contribute' as const } : {}) }, shown: { assignee: shownAssignee(person) } },
+      { onSuccess: () => { if (share && person) toast({ title: `The list is now shared with ${person.name}` }); } });
 
   const deleteSubtask = useSessionMutation({
     mutationFn: ({ eventId, subtaskId }: { eventId: string; subtaskId: string }) => calendarApi.deleteSubtask(eventId, subtaskId),
@@ -209,7 +256,7 @@ export function useTaskActions() {
     reorderSubtasks.mutate({ eventId: task.id, subtaskIds: ids });
   };
 
-  return { create, update, setStatus, place, placeTask, moveTask, moveToList, cancelMove, addSubtask, updateSubtask, deleteSubtask, reorderSubtasks, moveSubtask };
+  return { create, update, setStatus, assign, place, placeTask, moveTask, moveToList, cancelMove, addSubtask, updateSubtask, setSubtaskState, assignSubtask, deleteSubtask, reorderSubtasks, moveSubtask };
 }
 
 export type TaskActions = ReturnType<typeof useTaskActions>;

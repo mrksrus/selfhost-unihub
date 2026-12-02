@@ -70,12 +70,13 @@ interface Props {
 }
 
 /** An event's subtasks in its dialog: everyone who reads the event sees them; who may add or change them follows the level. */
-function EventSubtasks({ event, level }: { event: CalendarEvent; level: 'read' | 'contribute' | 'edit' }) {
+function EventSubtasks({ event, level, list, timezone }: { event: CalendarEvent; level: 'read' | 'contribute' | 'edit'; list?: CalendarCalendar; timezone: string | null }) {
   const actions = useTaskActions();
   return (
     <section aria-label="Subtasks" className="space-y-1">
       <h3 className="text-sm font-medium">Subtasks</h3>
-      <Subtasks task={event} actions={actions} readOnly={level === 'read'} ownOnly={level === 'contribute'} canReorder={level === 'edit'} autoFocus={false} />
+      <Subtasks task={event} actions={actions} readOnly={level === 'read'} ownOnly={level === 'contribute'} canReorder={level === 'edit'} autoFocus={false}
+        list={list?.takes_assignees ? list : undefined} timezone={timezone} />
     </section>
   );
 }
@@ -288,7 +289,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
         // Subtasks have forms of their own, so they stand outside the event's form and the buttons name it:
         // after it, or before it for a contributor, to whom they are the one thing to do here.
         <div className="space-y-4">
-          {shown && subtaskLevel === 'contribute' && <EventSubtasks event={shown} level={subtaskLevel} />}
+          {shown && subtaskLevel === 'contribute' && <EventSubtasks event={shown} level={subtaskLevel} list={eventCalendar} timezone={timezone} />}
         <form id="event-form" onSubmit={submit} className="space-y-4">
           <fieldset disabled={readOnly} className="min-w-0 space-y-4">
             <div className="space-y-2">
@@ -355,7 +356,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
             </fieldset>
           )}
         </form>
-          {shown && subtaskLevel && subtaskLevel !== 'contribute' && <EventSubtasks event={shown} level={subtaskLevel} />}
+          {shown && subtaskLevel && subtaskLevel !== 'contribute' && <EventSubtasks event={shown} level={subtaskLevel} list={eventCalendar} timezone={timezone} />}
           <DialogFooter className="gap-2 sm:gap-0">
             {editing && !readOnly && (
               <Button type="button" variant="ghost" className="mr-auto text-destructive hover:text-destructive" disabled={actions.remove.isPending}

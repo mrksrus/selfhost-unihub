@@ -8,7 +8,7 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, CheckSquare, Mail, Mic, Plus, Settings, Users } from 'lucide-react';
+import { Calendar, CheckSquare, Mail, Mic, Plus, Settings, UserCheck, Users } from 'lucide-react';
 import { api } from '@/lib/api';
 import { navigationPages } from '@/lib/navigation';
 import {
@@ -93,6 +93,7 @@ const GlobalCommandPalette = () => {
       create: createActions.filter(action => openHere(action.href) && matches(action.label)),
       pages: [
         ...navigationPages(pages, canNavigate).map(page => ({ id: page.id, label: page.name, href: page.href, icon: page.icon })),
+        ...(canNavigate('/todo') ? [{ id: 'assigned', label: 'Assigned to me', href: '/todo?view=assigned', icon: UserCheck }] : []),
         { id: 'settings', label: 'Settings', href: '/settings', icon: Settings },
       ].filter(page => matches(page.label)),
     };
