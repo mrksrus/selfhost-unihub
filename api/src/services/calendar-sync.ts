@@ -1486,6 +1486,9 @@ async function pushEventDeleteNow({ userId, event, scope, beforeRemove }: EventI
   const recurring = isRecurringIcs(link.object.ics);
   const occurrence = recurring && !!link.recurrenceId && scope !== 'series';
   const forGood = occurrence || (recurring && base.account.provider === 'graph');
+  // Renewing the token may store a newer sign-in on the mail account's row, which the final step
+  // below holds locked while Microsoft is asked: renewed first, before that row is read.
+  if (forGood && base.account.provider === 'graph') await graph.bearer(await accountLogin(base.account, undefined, { write: false }));
   // The account, and the mail account its login comes from, as read before
   // the login: still so when the date goes (account-identity.ts).
   const seen = forGood ? await accountsSeen(userId, base.account) : [];

@@ -198,7 +198,13 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     await call('DELETE', `/api/calendar/events/${dates[1].id}?scope=occurrence`);
     assert.equal(weekly.instances!.length, 2);
     assert.equal((await rows(weekly.id)).length, 2);
-    const [seriesItem] = (await call('DELETE', `/api/calendar/events/${dates[0].id}?scope=series`)).bin_item_ids;
+    // A day on, the token is renewed and the newer sign-in stored: not while the final step holds the mailbox's row.
+    const secret = async () => (await query('SELECT encrypted_password FROM mail_accounts WHERE id = ?', [mailId]))[0].encrypted_password;
+    const signedIn = await secret();
+    const now = Date.now;
+    Date.now = () => now() + 25 * 3600000;
+    const [seriesItem] = (await call('DELETE', `/api/calendar/events/${dates[0].id}?scope=series`).finally(() => { Date.now = now; })).bin_item_ids;
+    assert.notEqual(await secret(), signedIn, 'the newer sign-in was stored');
     assert.equal(graph.calendars.get(work)!.events.has(weekly.id), false);
     assert.equal((await call('POST', `/api/bin/${seriesItem}/restore`, {}, 409)).code, 'BIN_RESTORE_NEEDS_CALENDAR', 'a series never comes back as less');
 

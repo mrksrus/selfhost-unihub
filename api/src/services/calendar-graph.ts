@@ -323,5 +323,5 @@ async function deleteEvent(login: GraphLogin, calendarId: string, object: { href
   return read;
 }
 
-export { listCalendars, calendarGone, listEvents, fetchObject, fetchObjects, findByUid, eventIcs, graphFields, fieldsOfIcs, createEvent, updateEvent, deleteEvent };
+export { bearer, listCalendars, calendarGone, listEvents, fetchObject, fetchObjects, findByUid, eventIcs, graphFields, fieldsOfIcs, createEvent, updateEvent, deleteEvent };
 export type { GraphLogin, GraphEvent };
