@@ -214,6 +214,8 @@ docker exec -i -u 10001:10001 -e UNIHUB_API_ROOT=/app/api "$container_name" node
 docker exec -i -u 10001:10001 -e UNIHUB_API_ROOT=/app/api \
   -e UNIHUB_SMOKE_HEIC_BASE64="$(base64 -w0 "$script_dir/../api/tests/fixtures/contacts/photos/rotated-irot.heic")" \
   "$container_name" node --input-type=commonjs-typescript < "$script_dir/../api/tests/helpers/photo-conversion-smoke.cts"
+# S/MIME: the image's openssl and shell pass a key through a pipe and read .p12 files.
+docker exec -i -u 10001:10001 -e UNIHUB_API_ROOT=/app/api "$container_name" node --input-type=commonjs-typescript < "$script_dir/../api/tests/helpers/smime-smoke.cts"
 # Nginx logs to the container log, not to files that grow until a restart.
 container_log="$(docker logs "$container_name" 2>/dev/null)"
 [[ "$container_log" == *'"GET / HTTP/1.1" 200 '* ]] || { echo 'Nginx access log lines did not reach the container log.' >&2; exit 1; }
