@@ -2,8 +2,8 @@
 
 **ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
-0.32.0 and later write account backups with data schema 8 and retain readers for schemas 1–7
-(0.28.x to 0.31.x wrote schema 7, 0.27.x schema 6, 0.26.x schema 5, 0.10.13 to 0.25.x schema 4). Every new
+0.39.1 and later write account backups with data schema 9 and retain readers for schemas 1–8
+(0.32.0 to 0.39.0 wrote schema 8, 0.28.x to 0.31.x schema 7, 0.27.x schema 6, 0.26.x schema 5, 0.10.13 to 0.25.x schema 4). Every new
 backup is an AES-encrypted ZIP file that other programs open with the recovery
 password (below); the `.unihub-backup` container of 0.27 and unencrypted ZIP
 archives of earlier releases still import. `manifest.json` is the version file.
@@ -87,7 +87,7 @@ or a `.`/`..` part.
 
 | Field | Current value | Meaning |
 | --- | --- | --- |
-| Data `version` | 8 | Meaning and shape of exported records |
+| Data `version` | 9 | Meaning and shape of exported records |
 | ZIP `format` | `unihub-restorable-backup` | Identifies a restorable archive |
 | ZIP `format_version` | 2 | Archive layout (1 before 0.28) |
 | Encryption | WinZip AES-256 (AE-2) ZIP | `UNIHUBBK1` container version 1 in 0.27, still read |
@@ -111,6 +111,7 @@ framing and a password-wrapped data key; its archives are still read.
 | 6 | Automatic | The hand order of tasks (`task_order`) and the default task list and calendar settings |
 | 7 | Automatic | Data classes: no provider copies; stable `uid` of calendars, events and recordings; synced-task state as overlays; the bin (`bin_items`, `recording_bin` files); `contents` |
 | 8 | Automatic | Repeating events of UniHub calendars: `calendar_series` and each date's `series_id` and `recurrence_id`; a bin item's `calendar_id` |
+| 9 | Automatic | A subtask's `in_progress` and `due_date` |
 | Unknown version | Rejected before restore | Requires a compatible reader |
 
 Schema 3 preserves account-scoped folder metadata, source and filing identities,
@@ -356,6 +357,22 @@ and group and organisation calendars are organisation data and never in a
 personal backup ([Calendar](CALENDAR.md#backup-and-restore-alpha)). The
 readable `.ics` copy writes each series once, as stored, not a VEVENT per
 date; the dates' ToDo state and subtasks are in the backup itself.
+
+0.39.1 introduces schema 9 (upgrade step 36) for team tasks. The Calendar
+section's `calendar_event_subtasks` carry `in_progress` and `due_date`; a
+restore writes them with the subtask, and a done subtask is never restored
+as in progress. Who a task or subtask is given to and who gave it
+(`assignee_id`, `assigned_by` on events and subtasks) are organisation data,
+declared deliberately excluded, and never in a personal backup
+([Calendar](CALENDAR.md#team-tasks-assigning-projects-and-boards)). Nothing is
+converted (`backup-formats/v9.ts`): archives of schemas 1 to 8 carry neither
+field and import unchanged. The readable `.ics` copy writes a task or
+subtask in progress as `STATUS:IN-PROCESS` and a subtask's due day as `DUE`.
+
+Applications that read only schemas 1–8 (0.39.0 and older) refuse a schema 9
+backup before restoring anything: "Unsupported backup data version: 9. This
+UniHub version reads versions 1, 2, 3, 4, 5, 6, 7 and 8; a newer backup may
+need a newer UniHub release."
 
 Applications that read only schemas 1–7 (0.31.x and older) refuse a schema 8
 backup before restoring anything: "Unsupported backup data version: 8. This
