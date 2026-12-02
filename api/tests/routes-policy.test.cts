@@ -82,11 +82,12 @@ test('the two live streams and the vCard export are the only routes that own the
   assert.throws(() => defineRoutes({ 'POST /api/chat/x': { auth: 'user', module: 'chat', restoreSection: null, response: 'upgrade', handler: async () => ({}) } }), /only a GET route takes a WebSocket/);
 });
 
-test('the public routes are exactly the ones a client needs before signing in, the download ticket and the Microsoft sign-in\'s navigations', () => {
+test('the public routes are exactly the ones a client needs before signing in, the password reset, the download ticket and the Microsoft sign-in\'s navigations', () => {
   const publicKeys = Object.keys(routes).filter(key => routes[key].auth === 'public').sort();
   assert.deepEqual(publicKeys, [
     'GET /api/auth/signup-mode', 'GET /api/backup/export', 'GET /api/files/tickets/:token', 'GET /api/oauth/microsoft/callback', 'GET /api/oauth/microsoft/go',
-    'GET /api/version', 'GET /health', 'POST /api/auth/2fa/login', 'POST /api/auth/invite/accept', 'POST /api/auth/invite/check', 'POST /api/auth/signin', 'POST /api/auth/signup',
+    'GET /api/version', 'GET /health', 'POST /api/auth/2fa/login', 'POST /api/auth/invite/accept', 'POST /api/auth/invite/check',
+    'POST /api/auth/password-reset/check', 'POST /api/auth/password-reset/complete', 'POST /api/auth/password-reset/request', 'POST /api/auth/signin', 'POST /api/auth/signup',
     'POST /api/oauth/microsoft/go',
   ]);
 });

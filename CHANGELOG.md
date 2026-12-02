@@ -6,6 +6,12 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.39.0 (unreleased)
+
+### Added
+
+- **Server mail**: an administrator can set up the mail server UniHub sends from, mail a new person's setup link with a note, and allow people to reset a forgotten password by email (off until switched on in Policies; the second factor is still asked at sign-in).
+
 ## 0.38.0
 
 **EXPERIMENTAL: the Microsoft 365 connection has not been tested against a real Microsoft organisation yet.** It was built to Microsoft's documentation and is proven only against a stand-in in the automated tests. Parts of it may not work as described here. Try it first with a mailbox and a calendar you can afford to disconnect, and please report what you find. An installation without an app registration is not affected.

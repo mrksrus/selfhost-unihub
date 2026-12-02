@@ -1,6 +1,7 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import type { AuthRequest, SqlExecutor } from '../types';
 import type { InviteCheckResponse, SetupLink } from '../contracts/organisation';
+import type { InvitationMail } from '../contracts/server-mail';
 
 import crypto from 'node:crypto';
 import { db } from '../state';
@@ -8,7 +9,8 @@ import { passwordMinimum } from './sign-in-policies';
 import { badRequest, forbidden, notFound } from '../http/errors';
 import { can } from '../security/permissions';
 import { getAllowedOriginForRequest } from '../http/request';
-import { recordAudit } from './audit';
+import { recordAudit, recordAuditAfter } from './audit';
+import { deliver, invitationMail } from './server-mail';
 import { assertCaller } from './caller-proof';
 import { acknowledgeAtSignup, getEffectivePolicies } from './settings';
 import { withTransaction } from './transactions';
@@ -26,6 +28,10 @@ import { withTransaction } from './transactions';
 const LINK_DAYS = 7;
 const invalid = () => notFound('INVITE_INVALID', 'This setup link is not valid any more. Ask your administrator for a new one.');
 const hashOf = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
+// A reset link (password reset by mail) is the person's row too, hashed apart
+// so neither kind passes as the other, and only for a person with a password.
+const resetHashOf = (token: string) => hashOf(`reset:${token}`);
+const resetInvalid = () => notFound('RESET_INVALID', 'This link is not valid any more. Ask for a new one on the sign-in page.');
 const iso = (value: unknown) => (value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`)).toISOString();
 
 async function assertPasswordLength(userId: string, password: string, executor: SqlExecutor = db) {
@@ -111,18 +117,46 @@ async function revokeSetupLink(adminId: string, userId: string, req: AuthRequest
   });
 }
 
+/** Whether to also mail a setup link, and the administrator's note; checked before anything changes. */
+function invitationInput(input: unknown) {
+  const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  if (body.send_mail != null && typeof body.send_mail !== 'boolean') throw badRequest('SEND_MAIL_INVALID', 'send_mail is true or false.');
+  if (body.note != null && (typeof body.note !== 'string' || body.note.length > 1000 || body.send_mail !== true)) {
+    throw badRequest('NOTE_INVALID', 'A note goes with a mail and has at most 1,000 characters.');
+  }
+  return { send: body.send_mail === true, note: typeof body.note === 'string' && body.note.trim() ? body.note.trim() : null };
+}
+
+/**
+ * After the link's transaction committed: mails it to the person's stored
+ * address, its link on the stored public address. A failure leaves the
+ * person and the link as they are; null when server mail is not set up.
+ */
+async function mailSetupLink(adminId: string, userId: string, link: SetupLink, note: string | null, req: AuthRequest | null = null): Promise<InvitationMail> {
+  const [[row]] = await db.execute<RowDataPacket[]>(`SELECT u.email, u.full_name, a.full_name AS admin_name, a.email AS admin_email
+    FROM users u JOIN users a ON a.id = ? WHERE u.id = ?`, [adminId, userId]);
+  const token = link.url.slice(link.url.indexOf('#') + 1);
+  const result = await deliver(String(row.email), settings => invitationMail(settings,
+    { name: row.full_name ?? null, adminName: String(row.admin_name || row.admin_email), note, token, expiresAt: new Date(link.expires_at) }));
+  if (!result.sent && result.kind === 'not_set_up') return null;
+  await recordAuditAfter({ action: 'admin.invitation_mailed', actorId: adminId, targetUserId: userId, req, details: { sent: result.sent } });
+  return result.sent ? { sent: true } : { sent: false, kind: result.kind, message: result.message };
+}
+
 /** The people with a live link (for their status, "Invited"). */
 async function peopleWithLiveLinks(executor: SqlExecutor = db): Promise<Set<string>> {
   const [rows] = await executor.execute<RowDataPacket[]>('SELECT user_id FROM invites WHERE used_at IS NULL AND expires_at > UTC_TIMESTAMP()');
   return new Set(rows.map(row => String(row.user_id)));
 }
 
-// The person a live link is for: active and still without a password.
-async function personOfLink(token: unknown, executor: SqlExecutor, { lock = false } = {}) {
-  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw invalid();
+// The person a live link is for: active and still without a password, or with one for a reset link.
+async function personOfLink(token: unknown, executor: SqlExecutor, { lock = false, reset = false } = {}) {
+  const refuse = reset ? resetInvalid : invalid;
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw refuse();
   const [[row]] = await executor.execute<RowDataPacket[]>(`SELECT i.user_id, i.expires_at, u.email, u.full_name FROM invites i JOIN users u ON u.id = i.user_id
-    WHERE i.token_hash = ? AND i.used_at IS NULL AND i.expires_at > UTC_TIMESTAMP() AND u.is_active = TRUE AND u.password_hash = ''${lock ? ' FOR UPDATE' : ''}`, [hashOf(token)]);
-  if (!row) throw invalid();
+    WHERE i.token_hash = ? AND i.used_at IS NULL AND i.expires_at > UTC_TIMESTAMP() AND u.is_active = TRUE AND u.password_hash ${reset ? "<> ''" : "= ''"}${lock ? ' FOR UPDATE' : ''}`,
+  [reset ? resetHashOf(token) : hashOf(token)]);
+  if (!row) throw refuse();
   return { userId: String(row.user_id), email: String(row.email), fullName: row.full_name == null ? null : String(row.full_name), expiresAt: row.expires_at };
 }
 
@@ -151,9 +185,29 @@ async function acceptInvite<T>(input: { token: unknown; password: string; passwo
   });
 }
 
+/** A reset link for 60 minutes for an active person with a password, replacing their earlier link: its token, or null. */
+async function createResetLink(userId: string): Promise<string | null> {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const [result] = await db.execute<import('mysql2/promise').ResultSetHeader>(`INSERT INTO invites (id, user_id, token_hash, created_by, created_at, expires_at)
+      SELECT UUID(), id, ?, NULL, UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL 60 MINUTE FROM users WHERE id = ? AND is_active = TRUE AND password_hash <> ''
+    ON DUPLICATE KEY UPDATE token_hash = VALUES(token_hash), created_by = NULL, created_at = VALUES(created_at), expires_at = VALUES(expires_at), used_at = NULL`,
+  [resetHashOf(token), userId]);
+  return result.affectedRows ? token : null;
+}
+
+/** The person of a live reset link ({ userId, email }), or 404 RESET_INVALID; `lock` holds the link and the person. */
+function personOfResetLink(token: unknown, executor: SqlExecutor = db, lock = false) {
+  return personOfLink(token, executor, { lock, reset: true });
+}
+
+/** In the transaction of a password change: the person's live link is used up (a reset) or ends (another change). */
+async function endLiveLink(userId: string, executor: SqlExecutor = db, { used = false } = {}) {
+  await executor.execute(used ? 'UPDATE invites SET used_at = UTC_TIMESTAMP() WHERE user_id = ?' : 'DELETE FROM invites WHERE user_id = ? AND used_at IS NULL', [userId]);
+}
+
 /** For the route's early answer before the password is hashed: the link's person, or 404 INVITE_INVALID. */
 async function inviteeOf(token: unknown): Promise<string> {
   return (await personOfLink(token, db)).userId;
 }
 
-export { OWNER_SIGN_IN, ADMIN_ACCOUNT, assertMayChangeAdmin, assertMayChangeSignIn, passwordMinimum, assertPasswordLength, createSetupLink, renewSetupLink, revokeSetupLink, peopleWithLiveLinks, checkInvite, acceptInvite, inviteeOf };
+export { OWNER_SIGN_IN, ADMIN_ACCOUNT, assertMayChangeAdmin, assertMayChangeSignIn, passwordMinimum, assertPasswordLength, createSetupLink, renewSetupLink, revokeSetupLink, invitationInput, mailSetupLink, createResetLink, personOfResetLink, endLiveLink, peopleWithLiveLinks, checkInvite, acceptInvite, inviteeOf };

@@ -6,7 +6,7 @@
 
 import type { AppLockArea, RelockAfter } from './devices';
 
-/** Allowed is the default of every key but backup.create and backup.restore, which are forbidden until an administrator allows them. */
+/** Allowed is the default of every key but backup.create, backup.restore and auth.password_reset_email, which are forbidden until an administrator allows them. */
 export type Allowance = 'allowed' | 'forbidden';
 
 /** The value of every policy key. Key names are final and stay fixed at 1.0. */
@@ -70,6 +70,8 @@ export interface PolicyValues {
   'auth.two_factor': 'optional' | 'required';
   /** The shortest password accepted when one is set; existing passwords stay. */
   'auth.password_min_length': 12 | 14 | 16 | 20;
+  /** Resetting a forgotten password through a link mailed by server mail; the second factor is still asked at sign-in. */
+  'auth.password_reset_email': Allowance;
   /** The longest a session lives after its sign-in, in days, besides the 21-day idle rule; 'none' sets no limit. */
   'auth.session_max_days': 'none' | '30' | '14' | '7' | '1';
   /** Whether people may use the module at all; forbidden, it is off and locked for them and its data stays. */

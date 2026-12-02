@@ -14,6 +14,7 @@
 import type { AdminReauthentication } from './admin-accounts';
 import type { CalendarPermission } from './calendar-shares';
 import type { DeviceSummary } from './devices';
+import type { InvitationMail } from './server-mail';
 import type { Permission } from '../security/permissions';
 
 export type { Permission };
@@ -105,6 +106,9 @@ export interface AddPersonRequest extends AdminReauthentication {
   role: Exclude<Role, 'owner'>;
   group_ids?: string[];
   password?: string;
+  /** Also mail the setup link to the person's address (server mail), with an optional note of at most 1,000 characters. */
+  send_mail?: boolean;
+  note?: string;
 }
 
 /** A setup link, shown once to copy: `${origin}/invite#<token>`. Only its hash is stored. */
@@ -116,11 +120,12 @@ export interface SetupLink {
 export interface AddPersonResponse {
   user: Person;
   setup_link: SetupLink | null;
+  mail: InvitationMail;
 }
 
 /** POST /api/admin/users/:id/setup-link (users.manage): a new link; the earlier one stops working. */
-export type SetupLinkRequest = AdminReauthentication;
-export interface SetupLinkResponse { setup_link: SetupLink }
+export interface SetupLinkRequest extends AdminReauthentication { send_mail?: boolean; note?: string }
+export interface SetupLinkResponse { setup_link: SetupLink; mail: InvitationMail }
 
 /** POST /api/admin/owner/transfer (owner.transfer): to an active administrator. */
 export interface OwnerTransferRequest extends AdminReauthentication { user_id: string }

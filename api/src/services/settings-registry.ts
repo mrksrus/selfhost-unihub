@@ -206,6 +206,8 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
     kind: { type: 'integer', min: 12, max: 20, values: [12, 14, 16, 20] }, default: 12, strictness: ['12', '14', '16', '20'], refuses: [],
     reasons: Object.fromEntries([14, 16, 20].map(length => [String(length), `Passwords need at least ${length} characters, as your administrator set.`])),
   },
+  // Off by default, read by services/password-reset.ts; no rule people are told about, so switching it shows nobody the rules notice.
+  'auth.password_reset_email': { kind: ALLOWANCE, default: 'forbidden', strictness: ['allowed', 'forbidden'], refuses: [], reasons: {} },
   'auth.session_max_days': {
     kind: { type: 'enum', values: SESSION_MAX_DAYS }, default: 'none', strictness: SESSION_MAX_DAYS, refuses: [],
     reasons: {
@@ -300,6 +302,7 @@ export const POLICY_EFFECTS: Readonly<Partial<Record<PolicyKey | 'bin.min_retent
   'app_lock.screenshots': 'Applies in the Android app; browsers cannot block screenshots.',
   'auth.two_factor': 'People without two-factor authentication have 7 days to set it up; then they can use nothing else until they do.',
   'auth.password_min_length': 'Applies to passwords set from now on; existing passwords keep working.',
+  'auth.password_reset_email': 'Needs server mail. Forbidden again, links already sent stop working; the second factor is always asked at sign-in.',
   'auth.session_max_days': 'Applies to existing sessions too: an older one signs out at its next use. Nothing is deleted.',
   'modules.mail': 'Mail is off for these people; their mail and accounts stay and come back when it is allowed again.',
   'modules.calendar': 'Calendar and ToDo are off for these people; their data stays.',

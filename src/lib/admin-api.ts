@@ -49,7 +49,7 @@ const personPath = (userId: string, rest = '') => `/admin/users/${encodeURICompo
 export async function addPerson(input: Omit<AddPersonRequest, 'current_password'>, currentPassword: string): Promise<AddPersonResponse> {
   const answer = unwrap(await api.post<AddPersonResponse>('/admin/users', { ...input, current_password: currentPassword } satisfies AddPersonRequest));
   if (!answer?.user) throw new Error('The server did not answer with the new person.');
-  return { user: answer.user, setup_link: answer.setup_link ?? null };
+  return { user: answer.user, setup_link: answer.setup_link ?? null, mail: answer.mail ?? null };
 }
 /** A new setup link for a person without a password; the earlier one stops working. */
 export async function createSetupLink(userId: string, currentPassword: string) {

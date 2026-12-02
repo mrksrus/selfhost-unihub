@@ -250,7 +250,7 @@ function personInput(input: unknown) {
  * link; with one, the person signs in with it. The password must meet the
  * person's minimum (their groups included).
  */
-async function addPerson(adminId: string, input: unknown, req: AuthRequest | null = null): Promise<AddPersonResponse> {
+async function addPerson(adminId: string, input: unknown, req: AuthRequest | null = null): Promise<Omit<AddPersonResponse, 'mail'>> {
   const person = personInput(input);
   const passwordHash = person.password ? await hashPassword(person.password) : '';
   const id = crypto.randomUUID();
