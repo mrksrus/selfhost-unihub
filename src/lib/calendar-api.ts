@@ -55,7 +55,7 @@ export function writeRefusal(error: unknown): WriteRefusal | null {
 /** What to say then, instead of a failure: the row and the cache stay as they are. */
 export const MOVE_PENDING_NOTICE = { title: 'Still being moved to another list', description: 'UniHub finishes the move when the calendar server answers. Try again in a moment.' } as const;
 
-export type TodoStatus = 'done' | 'changed' | 'time_moved' | 'cancelled' | null;
+export type TodoStatus = 'done' | 'changed' | 'time_moved' | 'cancelled' | 'in_progress' | null;
 
 /** A refused request with the server's error code, so a caller can tell a stale list (ORDER_STALE) from a failure. */
 export class CalendarRequestError extends Error {
@@ -187,6 +187,7 @@ export function normalizeCalendar(calendar: CalendarCalendarRow): CalendarCalend
     ...calendar,
     write_block,
     takes_undated_tasks: calendar.takes_undated_tasks ?? (provider === 'local' && !write_block),
+    takes_assignees: calendar.takes_assignees ?? false,
     default_for_tasks: calendar.default_for_tasks ?? false,
     default_for_events: calendar.default_for_events ?? false,
   };

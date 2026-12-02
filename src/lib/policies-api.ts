@@ -19,7 +19,7 @@ export const POLICY_KEYS = [
   'app_lock.required', 'app_lock.max_background', 'app_lock.screenshots',
   'auth.two_factor', 'auth.password_min_length', 'auth.session_max_days',
   'modules.mail', 'modules.calendar', 'modules.contacts', 'modules.recordings', 'modules.chat', 'pages.music', 'chat.presence', 'chat.read_receipts',
-  'chat.retention_days', 'chat.attachment_max_mb', 'chat.reach', 'chat.calls',
+  'chat.retention_days', 'chat.attachment_max_mb', 'chat.reach', 'chat.calls', 'calendar.reach',
   'notifications.detail', 'contacts.phone_sync', 'offline.copies',
 ] as const satisfies readonly PolicyKey[];
 
@@ -58,6 +58,7 @@ export const DEFAULT_POLICY_VALUES: PolicyValues = {
   'chat.attachment_max_mb': 50,
   'chat.reach': 'own_groups',
   'chat.calls': 'allowed',
+  'calendar.reach': 'own_groups',
   'pages.music': 'allowed',
   'notifications.detail': 'full',
   'contacts.phone_sync': 'allowed',

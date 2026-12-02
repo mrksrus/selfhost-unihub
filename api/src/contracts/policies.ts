@@ -88,6 +88,8 @@ export interface PolicyValues {
   'chat.attachment_max_mb': 10 | 25 | 50 | 100;
   /** Whom a member may add to a group chat: the people who share an organisation group with them, or anyone. Administrators add anyone. */
   'chat.reach': 'own_groups' | 'organisation';
+  /** Whom a member may share a calendar or task list with, and so give tasks to: people in their own groups, or anyone. Groups and Everyone are unchanged. */
+  'calendar.reach': 'own_groups' | 'organisation';
   /** Voice calls; forbidden for the caller or the callee, a call between them is refused. A call already going on is not ended. */
   'chat.calls': Allowance;
   /** The Music page alone (recordings keep working). */
