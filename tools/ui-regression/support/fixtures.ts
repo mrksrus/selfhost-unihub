@@ -117,6 +117,13 @@ export const MICROSOFT_REGISTRATION = {
     redirect_origin: 'https://unihub.example.com', has_secret: true, secret_expires_on: '2027-05-14', changed_at: at('05-14T10:00:00.000Z'), refused_since: null },
   redirect_uri: 'https://unihub.example.com/api/oauth/microsoft/callback', origins: ['https://unihub.example.com'], accounts: 3,
 };
+// Server mail as Server settings and its own page show it: set up, the password saved.
+export const SERVER_MAIL = {
+  settings: { host: 'smtp.example.com', port: 465, security: 'tls', username: 'unihub@example.com', has_password: true, password_unreadable: false,
+    from_address: 'unihub@example.com', from_name: 'Example Works', public_origin: 'https://unihub.example.com', trusted_fingerprint256: null,
+    changed_at: at('05-20T10:00:00.000Z'), last_failure: null },
+  origins: ['https://unihub.example.com'],
+};
 export const MICROSOFT_MAILBOX = {
   id: 'acct-contoso', email_address: 'ada@contoso.example', display_name: 'Contoso', provider: 'microsoft', username: 'ada@contoso.example',
   imap_host: 'outlook.office365.com', imap_port: 993, smtp_host: 'smtp.office365.com', smtp_port: 587, is_active: false, has_saved_password: false,
@@ -270,7 +277,7 @@ const POLICY_DEFAULTS: Record<string, unknown> = {
   'accounts.add': 'allowed', 'accounts.remove': 'allowed', 'accounts.reset': 'allowed', 'accounts.admin_manage': 'available', 'account.delete': 'allowed', 'data.clear': 'allowed', 'bin.delete': 'allowed',
   'app_lock.required': [], 'app_lock.max_background': 'none', 'app_lock.screenshots': 'allowed',
   // 0.30: sign-in, modules and pages, notifications, phone and offline.
-  'auth.two_factor': 'optional', 'auth.password_min_length': 12, 'auth.session_max_days': 'none',
+  'auth.two_factor': 'optional', 'auth.password_min_length': 12, 'auth.password_reset_email': 'forbidden', 'auth.session_max_days': 'none',
   'modules.mail': 'allowed', 'modules.calendar': 'allowed', 'modules.contacts': 'allowed', 'modules.recordings': 'allowed', 'pages.music': 'allowed',
   'notifications.detail': 'full', 'contacts.phone_sync': 'allowed', 'offline.copies': 'allowed',
   'modules.chat': 'allowed', 'chat.presence': 'user_choice', 'chat.read_receipts': 'user_choice',
@@ -799,6 +806,7 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/admin\/settings\/signup-mode$/, () => ok({ signup_mode: 'approval', calls_relay_leftover: true })],
     ['GET', /^\/chat\/calls\/check$/, () => ({ status: 426, body: { error: 'This address takes a WebSocket. The reverse proxy in front of UniHub may not pass WebSockets.', code: 'CHAT_CALL_MEDIA_UPGRADE' } })],
     ['GET', /^\/admin\/microsoft$/, () => ok(MICROSOFT_REGISTRATION)],
+    ['GET', /^\/admin\/server-mail$/, () => ok(SERVER_MAIL)],
     ['GET', /^\/admin\/storage$/, () => ok({ storage: SERVER_STORAGE })],
     ['GET', /^\/admin\/audit$/, () => ok({ entries: [], cursor: null })],
     // 0.30 organisation: people, a person's devices and data, groups and their rules, the setup link's public check.
@@ -815,6 +823,7 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/groups\/[^/]+$/, url => { const body = groupDetail(url.pathname.split('/')[3]); return body ? ok(body) : { status: 404, body: { error: 'Group not found', code: 'GROUP_NOT_FOUND' } }; }],
     ['GET', /^\/groups\/[^/]+\/candidates$/, () => ok({ people: PEOPLE.filter(person => person.is_active && person.groups.length === 0).map(({ id, email, full_name }) => ({ id, email, full_name })) })],
     ['POST', /^\/auth\/invite\/check$/, () => ok(INVITE)],
+    ['POST', /^\/auth\/password-reset\/check$/, () => ok({ email: INVITE.email, minimum: 14 })],
     ['GET', /^\/contacts$/, url => {
       const offset = Number(url.searchParams.get('offset') || 0);
       return ok({ contacts: CONTACTS.slice(offset), has_more: false, offset });

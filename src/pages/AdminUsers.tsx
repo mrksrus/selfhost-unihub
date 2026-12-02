@@ -137,7 +137,7 @@ const AdminUsers = () => {
       </PageBody>
       <AddPersonDialog open={adding} onClose={() => setAdding(false)} onAdded={answer => {
         setAdding(false);
-        if (answer.setup_link) actions.showLink(answer.setup_link, personName(answer.user));
+        if (answer.setup_link) actions.showLink(answer.setup_link, personName(answer.user), answer.mail, answer.user.email);
         else toast({ title: `${personName(answer.user)} added`, description: 'They can sign in with the password you set.' });
       }} />
       {actions.dialogs}

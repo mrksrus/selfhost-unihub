@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
-import { INVITE_INVALID, checkInvite, inviteTokenFromHash, takeInviteToken } from '@/lib/auth-api';
+import { INVITE_INVALID, checkInvite } from '@/lib/auth-api';
+import { useLinkToken } from '@/hooks/use-link-token';
 import { hasCode } from '@/lib/api-error';
 import { UniHubMark } from '@/components/app-lock/UniHubMark';
 import { formatDayTime } from '@/components/admin/person-words';
@@ -23,24 +24,13 @@ import { LoadingState, StartingScreen } from '@/components/ui/page-states';
 const InviteAccept = () => {
   const { user, acceptInvite } = useAuth();
   const navigate = useNavigate();
-  // Read while rendering (a pure read, also when React renders twice); taken out of the address bar after the first paint.
-  const [token] = useState(() => inviteTokenFromHash(window.location.hash));
+  const token = useLinkToken();
   const [name, setName] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [used, setUsed] = useState(false);
-
-  useEffect(() => {
-    takeInviteToken();
-    // No address of this page travels with a link the person follows from it.
-    const meta = document.createElement('meta');
-    meta.name = 'referrer';
-    meta.content = 'no-referrer';
-    document.head.appendChild(meta);
-    return () => meta.remove();
-  }, []);
 
   // Signing in mounts the app anew for the new session (App.tsx keys it by the account): this page then has no token left and hands over to the app.
   const signedIn = !!user && !token;
