@@ -87,8 +87,9 @@ Skip this step if you entered the redirect address in step 2.
 4. **Redirect URI**: paste the address from step 1 exactly, with `https://`
    and without a slash at the end. Microsoft compares it letter by letter,
    upper and lower case too.
-5. Leave **Front-channel logout URL** empty, and leave the boxes for access
-   tokens and ID tokens (implicit grant) unticked.
+5. Leave **Front-channel logout URL** empty. The boxes for access tokens
+   and ID tokens (implicit grant) are on the tab **Settings**; leave them
+   unticked.
 6. Choose **Configure**.
 
 ## 4. Create the client secret
@@ -135,7 +136,10 @@ organisations do not let people consent themselves.
 
    Microsoft Graph lists an `IMAP.AccessAsUser.All` and an `SMTP.Send` of
    its own. UniHub asks for the Exchange Online ones, so take them from
-   **Office 365 Exchange Online**.
+   **Office 365 Exchange Online**. If **Office 365 Exchange Online** does not
+   list them under **Delegated permissions**, tick the same-named ones under
+   **Microsoft Graph** instead; the first sign-in of a mailbox shows whether
+   Microsoft accepts them.
 4. The list **Configured permissions** now holds Microsoft Graph's
    `Calendars.ReadWrite`, `Calendars.ReadWrite.Shared`, `offline_access`,
    `openid`, `profile` and the `User.Read` Microsoft added by itself, and
@@ -153,7 +157,9 @@ administrator of each other organisation can grant consent for theirs at
 `https://login.microsoftonline.com/organizations/adminconsent?client_id=`
 followed by the Application (client) ID. Without it, their people are asked
 themselves, or see Microsoft's "Need admin approval" where their organisation
-does not allow that. Step 6 applies to their mailboxes too.
+does not allow that. After the administrator grants consent, Microsoft sends
+them to UniHub's redirect address, which says "This sign-in has expired":
+the consent was granted all the same. Step 6 applies to their mailboxes too.
 
 ## 6. Allow IMAP and sending for the mailboxes
 
@@ -287,7 +293,7 @@ Some errors show on Microsoft's own page before the person gets back:
 | `AADSTS50194` (the application is not configured as a multitenant application) | **Who may sign in** in UniHub is wider than **Supported account types** at Microsoft. Make them match (step 2 and step 7). |
 | `AADSTS50020` (the account does not exist in the tenant) | The registration takes only your organisation, and the person signed in with an account of another one. |
 | `AADSTS700016` (application not found in the directory) | The client ID or tenant ID in UniHub is wrong. **Test** says so too. |
-| Need admin approval | As "Your organisation's Microsoft administrator has to approve UniHub first" above. |
+| Need admin approval | As "Your organisation's Microsoft administrator has to approve UniHub first" above, or "Sign-in was cancelled." when the person goes back without asking for approval. |
 
 **Later, for a connected mailbox**
 
@@ -325,8 +331,8 @@ apply, and the waiting mailboxes resume by themselves.
 5. In UniHub, choose **Save changes…**. Sign-ins now run on the new address.
 6. Once nobody uses the old address, remove its redirect URI at Microsoft.
 
-Connected mailboxes are not affected. A sign-in started between step 5 and
-step 4 fails at Microsoft with `AADSTS50011`; start it again.
+Connected mailboxes are not affected. A sign-in under way while you save in
+step 5 has to be started again.
 
 ## Changing who may sign in
 
