@@ -475,6 +475,14 @@ for (const theme of THEMES) {
           await expectBaseline(page, `admin-microsoft-wide-${theme}.png`);
         });
 
+        // Server mail, set up: the mail server, what the mails say, then the test mail and Remove.
+        test(`server mail (wide, ${theme})`, async ({ page, open, settle }) => {
+          await open('/admin/server-mail');
+          await expect(page.getByRole('button', { name: 'Send a test mail', exact: true })).toBeEnabled();
+          await settle();
+          await expectBaseline(page, `admin-server-mail-wide-${theme}.png`);
+        });
+
         test(`admin policies, the App lock group (wide, ${theme})`, async ({ page, open, settle }) => {
           await page.route('**/api/admin/policies', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(POLICIES_ADMIN_APP_LOCK) }));
           await open('/admin/policies');
@@ -677,6 +685,16 @@ for (const theme of THEMES) {
         await expect(page.getByRole('heading', { name: 'Set up your UniHub account' })).toBeVisible();
         await settle();
         await expectBaseline(page, `invite-phone-${theme}.png`);
+      });
+
+      // The public page of a "Forgot password?" link.
+      test(`reset password page (phone, ${theme})`, async ({ page, open, settle }) => {
+        await page.route('**/api/auth/me', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'Not signed in' }) }));
+        startWith(page, null);
+        await open(`/reset-password#${INVITE_TOKEN}`);
+        await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
+        await settle();
+        await expectBaseline(page, `reset-password-phone-${theme}.png`);
       });
 
       test(`two-factor authentication required (phone, ${theme})`, async ({ page, open, settle }) => {

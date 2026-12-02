@@ -23,7 +23,7 @@ export function MailLinkFields({ id, value, onChange }: { id: string; value: Mai
     <div className="space-y-2">
       <div className="flex items-center gap-3 py-1.5 touch:py-3">
         <Checkbox id={id} checked={ready && value.send} disabled={!ready} onCheckedChange={checked => onChange({ ...value, send: checked === true })} />
-        <label htmlFor={id} className="text-sm">Also send the link by email</label>
+        <label htmlFor={id} className={ready ? 'text-sm' : 'text-sm text-muted-foreground'}>Also send the link by email</label>
       </div>
       {serverMail && !ready && <PolicyNote reason="Server mail is not set up (Server settings › Server mail)." className="mt-0" />}
       {ready && value.send && (
