@@ -163,7 +163,7 @@ Important fields:
 | `calendar_events` | `calendar_id` | Calendar ownership boundary |
 | `calendar_events` | `uid` | The item's identity across moves, restores and installations: a synced event's iCal UID (shared by a series' occurrences), else its id or a new UUID. UIDs compare byte for byte |
 | `calendar_events` | `is_todo_only` | Standalone ToDo item |
-| `calendar_events` | `todo_status` | `done`, `changed`, `time_moved`, `cancelled`, or null |
+| `calendar_events` | `todo_status` | `done`, `changed`, `time_moved`, `cancelled`, `in_progress` (UniHub's own lists only), or null; `in_progress` counts as open |
 | `calendar_events` | `reminders` | JSON array of reminder offsets in minutes |
 | `calendar_events` | `source_email_id`, `source_email_json` | The email a task or event was made from (0.20.0): the id (no foreign key) and a snapshot of its header, see [Tasks from email](#tasks-from-email) |
 | `calendar_event_external_refs` | `remote_object_id`, `recurrence_id` | Links each local occurrence to its server object; `recurrence_id` is UTC `YYYYMMDDTHHMMSSZ` |
@@ -172,6 +172,8 @@ Important fields:
 | `calendar_events`, `calendar_event_subtasks`, `calendar_event_attendees` | `user_id` | The calendar owner's, whoever wrote the row; NULL in a calendar no person owns |
 | `calendar_events` | `series_id`, `recurrence_id` | A date of a repeating UniHub event and its original time (the same key format as above); unique together |
 | `calendar_event_subtasks` | `created_by` | Who added the subtask; a contributor changes only their own |
+| `calendar_events`, `calendar_event_subtasks` | `assignee_id`, `assigned_by` | Who a task or subtask is given to and who gave it ([Team tasks](#team-tasks-assigning-projects-and-boards)); set and cleared together; each set to NULL when its person is deleted |
+| `calendar_event_subtasks` | `in_progress`, `due_date` | A subtask in progress (never while `is_done`) and its due day, a date without a time |
 | `calendar_series` | `calendar_id`, `uid`, `ics` | The series as one iCalendar text: the rule, the creator's time zone, removed dates (`EXDATE`) and changed ones (`RECURRENCE-ID`). It has no owner column: it belongs to its calendar |
 | `calendar_views` | `calendar_id`, `user_id`, `is_visible`, `color`, `notify_changes` | A person's own view of a calendar they reach; no row means on, the calendar's colour, no change notifications. For the owner only `notify_changes` counts |
 | `calendar_reminders` | `user_id`, `event_id` or `series_id`, `reminders` | A person's own reminders on an event, or on every date of a series, of a calendar they do not own |
@@ -307,10 +309,10 @@ any of them gives.
 | Level | Shown as | May |
 | --- | --- | --- |
 | `freebusy` | Sees busy times | Start, end and all-day of each event as "Busy"; no tasks, no titles |
-| `read` | Can read | Everything; their own reminders and change notifications |
-| `contribute` | Can add subtasks | Read, and add subtasks to events and tasks; the subtasks they added are theirs to change, tick and remove. Not: create, change the time, title or any other field, tick the item, touch another person's subtask, reorder, delete |
-| `edit` | Can edit | Create, change, tick and delete events and tasks (one date or all), every subtask, the calendar's bin |
-| `manage` | Can manage | Edit, and share within their reach, rename and set the default colour |
+| `read` | Can read | Everything; their own reminders and change notifications. A task or subtask given to them: its state (To do, In progress, Done) and handing it back |
+| `contribute` | Can add subtasks | Read, and add subtasks to events and tasks; the subtasks they added are theirs to change, tick and remove. Not: create, change the time, title or any other field, tick the item, touch another person's subtask, reorder, delete. Their own subtasks: also give them to someone and set their due day |
+| `edit` | Can edit | Create, change, tick and delete events and tasks (one date or all), every subtask, the calendar's bin; give tasks and subtasks to people |
+| `manage` | Can manage | Edit, and share within their reach (also while giving a task), rename and set the default colour |
 
 Without a grant:
 
@@ -338,7 +340,9 @@ Anyone with `manage` gives a person, a group or Everyone a level, changes it
 or removes it (`PUT /api/calendar/calendars/:id/shares`). Reach is as for
 [shared address books](CONTACTS.md#who-may-do-what): an administrator
 shares with anyone, a group or Everyone; anyone else only with the groups
-they are in and the active people in those groups, never Everyone (`403
+they are in and the active people in those groups (any active person under
+the policy `calendar.reach`, [Team tasks](#team-tasks-assigning-projects-and-boards)),
+never Everyone (`403
 SHARE_OUT_OF_REACH`). Raising a share counts as sharing; lowering or
 removing one is open to anyone who manages. The owner holds no share
 (`SHARE_IS_OWNER`).
@@ -501,6 +505,140 @@ no owner change.
   shared calendars before Deactivate or Delete
   ([Auth and admin](AUTH_ADMIN_SETTINGS.md#deactivate-delete-and-devices)).
 
+## Team tasks: assigning, projects and boards
+
+From 0.39.1 a task or a subtask in one of UniHub's own task lists can be
+given to one person, a task or subtask can be In progress, and a subtask can
+have a due day. These are for a UniHub calendar with "Show its events in ToDo" on; a
+calendar answers `takes_assignees` and the screens follow it. A list synced
+from a provider, or a calendar with tasks off, refuses all three (`400
+TASK_NOT_ASSIGNABLE`, "Assignees, In progress and due dates are for UniHub's
+own task lists."), and the screens show the controls greyed with that reason.
+The service is `api/src/services/task-assign.ts`; the shapes and errors are
+in `api/src/contracts/tasks.ts`.
+
+- **A project is a task with subtasks.** There is no flag. Its progress
+  ("3 of 7 done") counts its done subtasks; finishing every subtask does not
+  finish the task, its owner ticks it.
+- **States.** A task is To do (`todo_status` null), `in_progress` or `done`;
+  `in_progress` counts as open in the list, ToDo's sections, reminders, the
+  order and the widgets. Saving an edit or "Move to another time" keeps a
+  task in progress. A subtask answers `state` (`open`, `in_progress`,
+  `done`); a done subtask is never in progress.
+- **"Assigned to me" and the boards** are views of the list ToDo already
+  loads; there is no read route of their own. "Assigned to me" lists the open
+  tasks and subtasks given to the person in date order, without a hand
+  order. A board shows one list, or one project's subtasks, by state (To do,
+  In progress, Done) or by person. A drop in another column changes only the
+  state or the assignee; within a column it changes the person's own hand
+  order (a project's subtasks share theirs).
+- Calendar's event dialog offers no assignee for the event itself; its
+  subtasks have the controls. The ToDo widget does not list subtasks given
+  to the person.
+
+**What the API answers.** An event and a subtask carry `assignee: { id,
+name, sees } | null` and `assigned_by_name`. `sees` is false when that person
+no longer reads the list (their share removed, out of the group, Calendar
+off for them, deactivated); it is asked of the access service on every
+read, and nothing is rewritten when access ends. A subtask also carries
+`state` and `due_date` (`YYYY-MM-DD` or null; `is_done` stays for older
+pages). At free/busy all of it is empty.
+
+### Who may do what
+
+| Action | Needs |
+| --- | --- |
+| Give, change or remove a task's assignee | `edit` on the list |
+| Give, change or remove a subtask's assignee; set its due day | `edit`, or `contribute` and a subtask the person added |
+| Set a task to To do, In progress or Done | `edit`, or being its assignee |
+| Set a subtask's state | `edit`, `contribute` and a subtask the person added, or being its assignee |
+| Hand an item back (remove oneself) | being its assignee |
+| Be given an item | active, Calendar on, `read` or more on the list |
+| Share the list while giving an item | `manage`, and the person within the caller's [reach](#sharing) |
+
+Everything else about a task (title, date, cancel, delete, move, reorder
+subtasks) keeps its [level](#levels). A subtask counts as the person's own
+only while they hold `contribute` or more: someone lowered to `read` changes
+a subtask they added only as its assignee.
+
+**The assignee's write** is the one path below `edit`. Inside the write's
+transaction the calendar is locked and the level asked again at `read`, the
+owner's calendar restore and an archived calendar refuse it, and the locked
+row's assignee must be the caller. The assignee sends only To do, In
+progress or Done for a task, a subtask's state, or `assignee_id: null` for
+the item; anything else answers `403 CALENDAR_FORBIDDEN`. The ToDo widget
+lets the assignee tick the task (`can_tick`), unless the calendar is
+archived.
+
+**Giving an item to someone who cannot see the list.** With `share:
+'contribute'` the person first gets a "Can add subtasks" share, in the same
+transaction and through the share dialog's own checks (`manage`, a UniHub
+list, not the owner, reach); a refusal leaves neither the share nor the
+assignment. Without `share`, such a person answers `409
+ASSIGNEE_CANNOT_SEE` with `details.can_share`: true when the caller manages
+the list, otherwise the screens tell them to ask its owner. `share` for such a person from a caller below `manage` answers `403
+CALENDAR_FORBIDDEN`. The policy
+`calendar.reach` ([Auth and admin](AUTH_ADMIN_SETTINGS.md#data-safety-policies))
+decides whom a member may share with, and so give tasks to: people in their
+own groups (default) or any active person in the organisation. It lifts only
+the test for a person; a group still needs membership, Everyone an
+administrator, and address books are not affected. It applies to the share
+dialog and its candidates too.
+
+### Notices
+
+One kind, `task-assigned`, addressed to one person and never to whoever
+acted:
+
+- "Task for you" to the person an item is given to;
+- "Task done" to whoever gave it, when someone else sets it done;
+- "Task handed back" to whoever gave it, when its assignee hands it back.
+
+Removing or changing an assignee tells nobody. A notice is delivered only
+while its recipient still reads the list (and, for "Task for you", is still
+the assignee), under the Calendar module, the calendar's notification switch
+and the person's reminder detail (at none without the title). "Notify me of
+others' changes" does not apply to it; the person who gets a notice of their
+own is left out of that write's change notice. It expires after 7 days.
+
+### What happens later
+
+| Event | Result |
+| --- | --- |
+| The share is removed, the person leaves the group, Calendar is turned off for them, they are deactivated | The item stays given to them. They no longer get it, their write answers 404 and a notice to them is not delivered; editors see the initials greyed with "no longer sees this list" and give it to someone else or leave it. When access returns, so does the item. |
+| The person is deleted | The foreign key sets the assignee to nobody on tasks and subtasks. Nobody is told. |
+| The list is handed to a new owner or to the organisation | Assignments stay. |
+| The list is deleted to the bin and restored | It comes back with its assignments. |
+| A task goes to the bin and comes back | With its assignee, state and due days; an assignee or giver who no longer exists comes back as nobody. A date of a series that leaves the rule goes to the bin when it has an assignee. |
+| The task moves to another list of the same owner | The assignment moves with it; `sees` says whether the assignee reaches the new list. |
+| The task is to move to a provider's calendar | Refused while it is assigned, in progress or has a subtask with an assignee, In progress or a due day: `409 TASK_PLANNED`, "A task that is assigned, in progress or has planned subtasks stays in UniHub's lists." |
+
+### Routes and errors
+
+Both new routes use the task routes' spec (`routes/calendar-tasks.ts`: the
+Calendar module, the `calendar` restore section, a small body).
+
+| Method | Path | Does |
+| --- | --- | --- |
+| PUT | `/api/calendar/events/:id/assignee` | Body `{ assignee_id, share? }`: gives, changes or (`null`) clears the task's assignee; answers `{ event }` |
+| GET | `/api/calendar/calendars/:id/assignees?q=` | At `contribute` or more: the people who read the list now (matching `q`); with a search text also at most 20 people within the caller's reach who cannot see it, each with `sees: false` and `offer: 'share'` (the caller manages the list) or `'ask_owner'` |
+| PUT | `/api/calendar/events/:id/todo-status` | Also `in_progress`; the assignee's write below `edit` |
+| POST, PUT | `/api/calendar/events/:id/subtasks…` | Also `assignee_id` (with `share`), `due_date` and `state` |
+| GET | `/api/calendar/calendars` | `takes_assignees` on each calendar |
+
+Errors: `404 TASK_NOT_FOUND`, `403 CALENDAR_FORBIDDEN`, `400
+TASK_NOT_ASSIGNABLE`, `409 ASSIGNEE_CANNOT_SEE`, `403 SHARE_OUT_OF_REACH`,
+`404 USER_NOT_FOUND` (no such active person), `409 ASSIGNEE_UNAVAILABLE`
+(Calendar and ToDo are off for that person). Every write ends like any
+other event write: everyone who reaches the list refetches, so a board
+follows another person's move without a reload.
+
+**Elsewhere.** The offline copy carries the state, due days and assignees,
+read-only. A personal backup (data schema 9) carries a subtask's
+`in_progress` and `due_date`, never who an item is given to or by whom; the
+instance backup carries all of it ([Backup format](BACKUP_FORMAT.md)). The
+readable `.ics` copy writes `STATUS:IN-PROCESS` and a subtask's `DUE`.
+
 ## API Endpoints
 
 All endpoints require an authenticated session. Write endpoints require
@@ -542,6 +680,7 @@ person's restore lock itself.
 | --- | --- | --- |
 | GET, PUT | `/api/calendar/calendars/:id/shares` | The shares; give, change or (`permission: null`) remove one (manage) |
 | GET | `/api/calendar/calendars/:id/share-candidates?q=` | People and groups within the caller's reach, at most 20 each (manage) |
+| GET | `/api/calendar/calendars/:id/assignees?q=` | Who its tasks can be given to ([Team tasks](#team-tasks-assigning-projects-and-boards); contribute) |
 | PUT | `/api/calendar/calendars/:id/view` | The caller's own on/off, colour (`null`: the calendar's) and `notify_changes` (any level; for the owner only `notify_changes`) |
 | POST | `/api/calendar/shared-calendars` | An organisation calendar (`calendars.manage`), or with `group_id` a group calendar (`calendars.manage` or a manager of that group) |
 | PUT, DELETE | `/api/calendar/shared-calendars/:id` | Name and default colour (manage); delete a group or organisation calendar (a manager of its group, or `calendars.manage`) |
@@ -560,7 +699,8 @@ person's restore lock itself.
 | GET | `/api/calendar/events/:id` | Load one event/to-do the person owns or reaches, including subtasks and attendees; a date of a UniHub series also answers `repeat` and `time_zone` |
 | POST | `/api/calendar/events` | Create event or to-do; `repeat` (and `time_zone`) makes it the first date of a [series](#repeating-events-in-unihubs-calendars) |
 | PUT | `/api/calendar/events/:id` | Update event fields and attendees; `scope` (`occurrence` or `series`) for recurring server events and UniHub series, `repeat` to add, change or (`null`) stop a UniHub series. Answers `{ event: null, replaced: true, scope: 'series' }` when a synced series' time change rebuilt the occurrences and the edited id is gone. `calendar_id: null` is refused (400) for an event linked to a server copy |
-| PUT | `/api/calendar/events/:id/todo-status` | Update `todo_status`, optionally moving time |
+| PUT | `/api/calendar/events/:id/todo-status` | Update `todo_status`, optionally moving time; below edit, the task's assignee ([Team tasks](#team-tasks-assigning-projects-and-boards)) |
+| PUT | `/api/calendar/events/:id/assignee` | Give, change or clear the task's assignee ([Team tasks](#team-tasks-assigning-projects-and-boards)) |
 | PUT | `/api/calendar/events/:id/rsvp` | Update RSVP state for an attendee |
 | DELETE | `/api/calendar/events/:id` | Move the event or task to the bin (`bin_item_id` in the answer); a synced one is deleted at its server first. `?scope=occurrence\|series` for recurring server events and UniHub series |
 
@@ -582,7 +722,8 @@ Supported event payload fields include `title`, `description`, `start_time`,
 every calendar the person reaches, at the [level](#levels) each write needs;
 on a calendar the person does not own, `reminders` are their own. Every
 event carries `series_key` (a UniHub series' id, a synced object's UID, or
-null) and every subtask `created_by` and `created_by_name`.
+null) and every subtask `created_by` and `created_by_name`. Events and
+subtasks carry the [team task fields](#team-tasks-assigning-projects-and-boards).
 
 ## Tasks from email
 
@@ -640,7 +781,7 @@ existing calendar colors; defaults for newly created calendars use blue.
 | --- | --- | --- |
 | GET | `/api/calendar/events/:id/subtasks` | List subtasks |
 | POST | `/api/calendar/events/:id/subtasks` | Create subtask |
-| PUT | `/api/calendar/events/:id/subtasks/:subtaskId` | Update title/done/position |
+| PUT | `/api/calendar/events/:id/subtasks/:subtaskId` | Update title, done or `state`, position, `assignee_id`, `due_date` |
 | DELETE | `/api/calendar/events/:id/subtasks/:subtaskId` | Delete subtask |
 | POST | `/api/calendar/events/:id/subtasks/reorder` | Replace full subtask order |
 
@@ -648,6 +789,9 @@ The reorder endpoint requires `subtask_ids` to include every subtask for that
 event. Adding a subtask needs `contribute`; changing, ticking or removing one
 needs `edit`, or `contribute` and the subtask being the caller's own;
 reordering needs `edit`. A contributor's new subtask goes at the end.
+Assigning, the state and the due day follow
+[Team tasks](#team-tasks-assigning-projects-and-boards); `is_done` keeps
+working: true is done, false is not done and leaves In progress as it is.
 
 ## Sync
 
@@ -875,7 +1019,9 @@ Calendar/ToDo backups include calendar accounts, calendars, events, ToDos,
 subtasks, attendees, external references, provider metadata, and supported
 account credentials. From data schema 8 (0.32.0) they also carry UniHub
 series with their dates' keys; a restore maps series ids as it maps event
-ids. A person's calendar stays in their own backup, shared or not, but
+ids. From data schema 9 (0.39.1) a subtask carries `in_progress` and
+`due_date`; who a task or subtask is given to is organisation data, like a
+share, and stays out of a personal backup. A person's calendar stays in their own backup, shared or not, but
 arrives unshared and not archived: shares, views, other people's reminders
 and offers stay with the installation. Group and organisation calendars, with
 everything in them, are only in the instance backup

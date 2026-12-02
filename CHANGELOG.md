@@ -49,6 +49,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   dates greyed out with the reason, and a task that is assigned, in progress
   or has planned subtasks is not offered a calendar server's list in "Move
   to another list".
+- **Personal backups** carry a subtask's In progress and due date (data
+  schema 9); who a task is given to stays with the installation, like a
+  share. UniHub 0.39.0 and older cannot read a backup made by 0.39.1; 0.39.1
+  reads every older one.
 - Interface pictures: the ToDo and new-task reference pictures show the two
   new views in the header; eight pictures are new (a list's board on a wide
   screen and a phone, "Assigned to me" on a phone, the assignee picker with

@@ -1205,6 +1205,35 @@ feature is then dropped or reduced to what works without it. The licence
 rule of [Building toward 1.0](docs/agents/building-toward-1.0.md) still
 applies.
 
+#### P-62 Team tasks
+
+Accepted, 2026-12-02 (maintainer, for 0.39.1). Built in 0.39.1
+([Calendar](docs/CALENDAR.md#team-tasks-assigning-projects-and-boards)).
+
+A task or a subtask can be given to one person who sees its list (active,
+Calendar on, "Can read" or more). Someone who cannot see it yet is offered
+only to a person who may share the list: UniHub asks, then shares it at
+"Can add subtasks" and assigns in one step; anyone else is told to ask the
+list's owner. The person an item is given to moves it between To do, In
+progress and Done and may hand it back, also where they only read the list,
+and changes nothing else. They are told when it is given to them, and
+whoever gave it is told when someone else finishes it or it is handed back;
+nobody below "Can edit" takes an unassigned task. A project is simply a task
+with subtasks: its subtasks get an assignee, a state and a due day, and
+finishing them does not finish the task. "Assigned to me" and a board by
+state (To do, In progress, Done) or by person show them. All of this is for
+UniHub's own task lists; a list synced from a provider shows the controls
+greyed with the reason. Whom a member may give tasks to follows whom they may
+share with: the policy `calendar.reach` is one switch for both, their own
+groups by default or anyone in the organisation, and a group can only make
+it stricter ([P-36](#p-36-group-rules-only-make-things-stricter)).
+
+Evidence: `api/src/services/task-assign.ts`, `api/src/services/calendar-shares.ts`
+(`lockAssigneeWrite`), `src/components/todo/TaskBoard.tsx`,
+`src/components/todo/AssigneePicker.tsx`; tests
+`api/tests/task-assign-mysql-integration.test.cts`,
+`tools/e2e/tests/tasks/team-tasks.e2e.ts`; CHANGELOG 0.39.1.
+
 ## Open decisions and conflicts
 
 Open proposals do not override accepted decisions.
