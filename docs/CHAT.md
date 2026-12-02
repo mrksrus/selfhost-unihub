@@ -893,8 +893,9 @@ is in [Android](ANDROID.md#calls).
 - **Calls.** Sound only: no video or screen sharing, hold, transfer or
   adding a person to a call between two people, at most 8 people in a group
   call, and no calls to phone numbers (a contact's number opens the phone's
-  dialler). Nothing is written to the phone's own call list, and there is
-  no Android Auto.
+  dialler). Nothing is written to the phone's own call list. In Android
+  Auto a call rings and is answered in Android's own call view; there is no
+  UniHub screen to start one from the car ([Android](ANDROID.md#in-the-car)).
 - **One large upload holds back later messages.** The outbox sends in order,
   so a message written after a large file waits until that file is through.
 - **Upload progress** shows only in the tab that sends; the device's other

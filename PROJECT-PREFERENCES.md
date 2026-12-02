@@ -1194,7 +1194,7 @@ limits the size of a message, is the fallback and is not built.
 Evidence: `api/src/services/mail-send.ts`, `api/src/services/mail-host-policy.ts`
 (`mailLogin`); test `api/tests/mail-engine-send.test.cts`; CHANGELOG 0.38.0.
 
-#### P-54 A new dependency must be well supported and funded
+#### P-59 A new dependency must be well supported and funded
 
 Accepted, 2026-12-02 (maintainer, for S/MIME in 0.39.2).
 
@@ -1204,6 +1204,37 @@ a company or the platform itself. A hobby project is not enough: the
 feature is then dropped or reduced to what works without it. The licence
 rule of [Building toward 1.0](docs/agents/building-toward-1.0.md) still
 applies.
+
+#### P-60 Server mail: the owner sets it up, and the reset by mail is off until allowed
+
+Accepted, 2026-12-02 (maintainer, for 0.39.0). Built in 0.39.0
+([Server mail](docs/SERVER_MAIL.md)).
+
+Only the owner saves or removes the mail server UniHub sends from; other
+administrators see it read-only and can send the test mail. Whoever controls
+that mail server reads every reset link, the owner's included, so it belongs
+with the right to make administrators
+([P-37](#p-37-one-owner-who-alone-manages-the-administrators)). Resetting a
+forgotten password by email is a policy, forbidden until an administrator
+allows it, and shows no rules notice, since it takes nothing away. It works
+for administrators and the owner too: the reset signs nobody in, and their
+second factor is still asked at sign-in.
+
+Evidence: `api/src/routes/server-mail.ts`, `api/src/services/server-mail.ts`,
+`api/src/services/password-reset.ts`; test
+`api/tests/server-mail-mysql-integration.test.cts`; CHANGELOG 0.39.0.
+
+#### P-61 Android Auto: calls through Android's call view only
+
+Accepted, 2026-12-02 (maintainer, for 0.39.0)
+([Android](docs/ANDROID.md#in-the-car)).
+
+In the car a UniHub call rings and is answered in Android Auto's own call
+view, which needs nothing of the app beyond its calls in Android's call
+handling. A UniHub screen in the car, to start calls from chats and
+contacts, is not built: Android Auto shows such an app only when it was
+installed from Google Play, and UniHub's app comes from the server. It
+waits in the parking lot until the app is published there.
 
 ## Open decisions and conflicts
 

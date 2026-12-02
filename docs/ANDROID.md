@@ -540,9 +540,28 @@ ring it by its notification connection.
   caller gives up first, it ends here and is a missed call.
 - **No hold**, transfer or adding a person to a call between two people;
   nothing in the phone's own call list (the history is in the chat); no
-  Android Auto.
+  UniHub screen in the car ([In the car](#in-the-car)).
 - **Android 10** has no calls in the app: the app rings like a browser while it
   is open.
+
+### In the car
+
+A UniHub call is a call in Android's call handling, so with the phone
+connected to Android Auto it shows in Android's own call view on the car
+screen: it rings there, and it is answered, muted and hung up from the car,
+with the sound through the car. This needs nothing of its own in the app
+(Android 11 and later, as every call) and has not yet been checked in a real
+car.
+
+- **While UniHub's lock hides Chat**, the car shows "Incoming call" without
+  the caller's name, as the phone does.
+- **With the phone unlocked and another app in front**, an answer from the
+  car is not answered at the server yet: the call waits for "Open UniHub to
+  talk" on the phone (see "What does not work" above).
+- **No UniHub screen in the car.** Starting a call from the car, with lists
+  of chats and contacts, would need a car app, and Android Auto shows a car
+  app only when it was installed from Google Play. UniHub's app comes from
+  the server, so there is none.
 
 ## Home-screen widgets
 
