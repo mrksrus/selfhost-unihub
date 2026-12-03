@@ -107,8 +107,8 @@ async function disconnectNow(userId: string, accountId: string, { req = null, ad
       // The inactive account is a durable scheduling/dispatch guard, not a purge.
       // Linked calendars are read before the commit, so stopping their work
       // afterwards needs no database and cannot fail.
-      // Only CalDAV and Microsoft accounts use the mail login; a subscription goes on.
-      const [linkedCalendars] = await connection.execute<IdRow[]>("SELECT id FROM calendar_accounts WHERE user_id = ? AND mail_account_id = ? AND (provider = 'caldav' OR provider = 'graph')", [userId, accountId]);
+      // Only CalDAV, Microsoft and Exchange accounts use the mail login; a subscription goes on.
+      const [linkedCalendars] = await connection.execute<IdRow[]>("SELECT id FROM calendar_accounts WHERE user_id = ? AND mail_account_id = ? AND provider IN ('caldav', 'graph', 'ews')", [userId, accountId]);
       await connection.commit();
       committed();
       // After the commit: a linked calendar's running sync or change stops now;

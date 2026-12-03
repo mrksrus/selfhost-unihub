@@ -6,6 +6,22 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## Unreleased (0.38.2)
+
+### Added
+
+- Exchange on-premises calendars, experimental (built from Microsoft's
+  documentation, not yet tested against a real Exchange server), server
+  side: the calendar of a mail account on a company's own Exchange is turned
+  on with its Exchange address (`ews_url`; a bare host gets
+  `/EWS/Exchange.asmx`). It signs in with the mail account's name and
+  password, sent only to that address: no Autodiscover, no redirect
+  followed, the address checked by the outbound network policy, strict TLS.
+  Basic when the server offers it, otherwise NTLMv2; one sign-in attempt per
+  request, so a changed password cannot lock the mailbox out. The person's
+  own calendars are found; a colleague's calendar is added by the colleague's
+  address (`shared`, at most 20). Events, screens and documentation follow.
+
 ## 0.38.1
 
 Google sign-in: a Gmail or Google Workspace mailbox connects by signing in

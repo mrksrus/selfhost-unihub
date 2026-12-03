@@ -34,6 +34,7 @@ import { tryEventLock, fenceTaskLocks } from './calendar-move-state';
 import { takeOverlayForNewRow, applyOverlaysToLiveRows, hasPendingOverlays, sweepExpiredOverlays } from './calendar-overlays';
 import * as caldav from './caldav';
 import * as graph from './calendar-graph';
+import * as ews from './calendar-ews';
 import * as google from './google-oauth';
 import * as ical from './calendar-ical';
 import {
@@ -59,7 +60,7 @@ interface ObjectRecord extends RowDataPacket {
 }
 interface BaseContext { account: Account; calendar: Calendar }
 type Login = Awaited<ReturnType<typeof accountLogin>>;
-interface AccountConfig { mailLinked?: unknown; server?: unknown; timeZone?: unknown }
+interface AccountConfig { mailLinked?: unknown; server?: unknown; timeZone?: unknown; shared?: ews.Colleague[] }
 type StopReason = keyof typeof STOP_REASONS;
 interface WriteContext extends BaseContext { login: Login; timeZone: string; signal?: AbortSignal }
 interface Context {
@@ -88,7 +89,7 @@ const WINDOW_PAST_MS = 365 * 86400000;
 const WINDOW_FUTURE_MS = 730 * 86400000;
 const MAX_NEW_EVENT_NOTIFICATIONS = 3;
 const ACCOUNTS_PER_PASS = 20;
-const REMOTE_PROVIDERS = new Set(['caldav', 'graph', 'ics']);
+const REMOTE_PROVIDERS = new Set(['caldav', 'graph', 'ews', 'ics']);
 const CALENDAR_COLORS = ['#22c55e', '#3b82f6', '#f97316', '#a855f7', '#ef4444', '#14b8a6', '#eab308', '#ec4899'];
 
 // The move journal (calendar-move.ts), which uses this module's writes.
@@ -299,6 +300,8 @@ async function accountLogin(account: Account, signal?: AbortSignal, { write = tr
   const { username, encryptedPassword, mailAccountId, google: signedIn } = await resolveLogin(account, false, { write, signal });
   // A Microsoft calendar sends its mail account's access tokens (calendar-graph.ts), never the stored secret.
   const microsoft = account.provider === 'graph';
+  // An Exchange calendar sends the mail account's login to its own address only (ews-transport.ts), never to a credential scope.
+  const exchange = account.provider === 'ews';
   // A Google mailbox's calendar sends its access token, only to Google's CalDAV whatever the row's address says.
   const token = signedIn ? { id: mailAccountId!, user_id: account.user_id, encrypted_password: encryptedPassword } : null;
   // Missing values are passed on as null, as before; davRequest treats them as absent.
@@ -306,9 +309,10 @@ async function accountLogin(account: Account, signal?: AbortSignal, { write = tr
     username: username as string | undefined,
     password: (microsoft || token ? undefined : decrypt(encryptedPassword)) as string | undefined,
     bearer: token ? () => google.accessToken(token, 'mail') : undefined,
-    credentialScope: (token ? google.ENDPOINTS.caldav : account.base_url && !microsoft ? caldav.accountCredentialScope(account) : null) as Parameters<typeof caldav.scopeOrigin>[0],
+    credentialScope: (token ? google.ENDPOINTS.caldav : account.base_url && !microsoft && !exchange ? caldav.accountCredentialScope(account) : null) as Parameters<typeof caldav.scopeOrigin>[0],
     signal,
     graph: microsoft ? { id: mailAccountId!, user_id: account.user_id, encrypted_password: encryptedPassword } : undefined,
+    ews: exchange ? account.base_url : undefined,
   };
 }
 
@@ -374,8 +378,8 @@ const runningCalendarWorkCount = () => accountWork.size;
 // After a mail disconnect committed: its calendars are read again, so one a
 // sync linked meanwhile is stopped too, and open views show the new status.
 async function stopLinkedCalendarWork(userId: string, mailAccountId: string, executor: SqlExecutor = db) {
-  // Only CalDAV and Microsoft accounts use the mail login; a subscription is not stopped.
-  const [rows] = await executor.execute<(RowDataPacket & { id: string })[]>("SELECT id FROM calendar_accounts WHERE user_id = ? AND mail_account_id = ? AND (provider = 'caldav' OR provider = 'graph')", [userId, mailAccountId]);
+  // Only CalDAV, Microsoft and Exchange accounts use the mail login; a subscription is not stopped.
+  const [rows] = await executor.execute<(RowDataPacket & { id: string })[]>("SELECT id FROM calendar_accounts WHERE user_id = ? AND mail_account_id = ? AND (provider = 'caldav' OR provider = 'graph' OR provider = 'ews')", [userId, mailAccountId]);
   for (const row of rows) {
     stopCalendarAccountWork(row.id);
     publishCalendarChanged(userId, row.id, 'status');
@@ -461,14 +465,14 @@ async function deleteCalendarAccount(userId: string, accountId: string, { actor 
 // --- Calendar list ----------------------------------------------------------
 
 // signal: the sync's; a stopped sync changes no calendar (connecting an account passes none).
-async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<ReturnType<typeof caldav.listCalendars>>, login: caldav.CalDavLogin & graph.GraphLogin, signal?: AbortSignal) {
+async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<ReturnType<typeof caldav.listCalendars>>, login: caldav.CalDavLogin & graph.GraphLogin & ews.EwsCalendarLogin, signal?: AbortSignal) {
   const [rows] = await db.execute<(RowDataPacket & Calendar)[]>('SELECT * FROM calendar_calendars WHERE account_id = ? AND user_id = ? ORDER BY created_at ASC', [account.id, account.user_id]);
-  // A Microsoft calendar's id is no address.
-  const microsoft = account.provider === 'graph';
+  // A Microsoft or Exchange calendar's id is no address.
+  const byId = account.provider === 'graph' || account.provider === 'ews';
   const byHref = new Map<string, Calendar>();
   for (const row of rows) {
     if (!row.external_id) continue;
-    try { byHref.set(microsoft ? row.external_id : caldav.canonicalHref(row.external_id, account.base_url!), row); } catch { /* unusable legacy id */ }
+    try { byHref.set(byId ? row.external_id : caldav.canonicalHref(row.external_id, account.base_url!), row); } catch { /* unusable legacy id */ }
   }
   const matched = new Set();
   const result: { calendar: Calendar; remote: Awaited<ReturnType<typeof caldav.listCalendars>>[number]; isNew: boolean }[] = [];
@@ -503,8 +507,8 @@ async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<
   // confirms it is gone; one that still answers is kept and synced next time.
   const vanished: string[] = [];
   for (const row of rows.filter(row => !matched.has(row.id))) {
-    if (microsoft) {
-      if (!row.external_id || await graph.calendarGone(login, row.external_id)) vanished.push(row.id);
+    if (byId) {
+      if (!row.external_id || await (account.provider === 'ews' ? ews : graph).calendarGone(login, row.external_id)) vanished.push(row.id);
       continue;
     }
     let url: string | null = null;
@@ -971,6 +975,14 @@ async function syncGraphAccount(ctx: Context, { full }: { full?: boolean }) {
   }
 }
 
+// Exchange: the calendar list, own and colleagues'.
+async function syncEwsAccount(ctx: Context) {
+  const shared = ((jsonValue(ctx.account.provider_config, {}) || {}) as AccountConfig).shared;
+  const remote = await ews.listCalendars(ctx.login!, Array.isArray(shared) ? shared : []);
+  ctx.signal?.throwIfAborted();
+  ctx.stats.calendars += (await reconcileCalendarList(ctx.account, remote, ctx.login!, ctx.signal)).length;
+}
+
 async function ensureIcsCalendar(account: Account) {
   const [rows] = await db.execute<(RowDataPacket & Calendar)[]>('SELECT * FROM calendar_calendars WHERE account_id = ? AND user_id = ? ORDER BY created_at ASC', [account.id, account.user_id]);
   if (rows.length) return { calendar: rows[0], isNew: false };
@@ -1019,8 +1031,9 @@ function unreadableMessage(count: number) {
     : `${count} calendar entries could not be read. Their last readable versions are kept.`;
 }
 
-function userFacingError(error: ApiError) {
-  if ((error as ApiError)?.status === 401 || (error as ApiError)?.status === 403) return 'The calendar server rejected the login. Update the password of this account.';
+// An Exchange calendar's messages name Exchange and the mail account already (ews-transport.ts).
+function userFacingError(error: ApiError, provider?: string) {
+  if (provider !== 'ews' && ((error as ApiError)?.status === 401 || (error as ApiError)?.status === 403)) return 'The calendar server rejected the login. Update the password of this account.';
   const message = String((error as ApiError)?.message || 'Calendar sync failed').slice(0, 500);
   return message;
 }
@@ -1039,7 +1052,7 @@ async function withAccountLock<T>(accountId: string, fn: () => Promise<T>, waitS
 // syncs again once it has ended.
 async function syncLinkedCalendars(userId: string, mailAccountId: string) {
   const [rows] = await db.execute<(RowDataPacket & { id: string })[]>(`SELECT id FROM calendar_accounts
-    WHERE user_id = ? AND mail_account_id = ? AND (provider = 'caldav' OR provider = 'graph') AND is_active = TRUE`, [userId, mailAccountId]);
+    WHERE user_id = ? AND mail_account_id = ? AND provider IN ('caldav', 'graph', 'ews') AND is_active = TRUE`, [userId, mailAccountId]);
   for (const row of rows) {
     if (inFlight.has(keyOf(row.id))) followUps.add(keyOf(row.id));
     else syncCalendarAccountInBackground(row.id, { userId, reason: 'credentials' });
@@ -1154,6 +1167,7 @@ async function syncLocked(accountId: string, { userId, full, background = false 
   try {
     if (account.provider === 'ics') await syncIcsAccount(ctx, { full });
     else if (account.provider === 'graph') await syncGraphAccount(ctx, { full });
+    else if (account.provider === 'ews') await syncEwsAccount(ctx);
     else await syncCalDavAccount(ctx, { full });
     // Everything readable is up to date; unreadable entries are reported
     // and downloaded again by the next sync.
@@ -1180,7 +1194,7 @@ async function syncLocked(accountId: string, { userId, full, background = false 
     await db.execute(
       `UPDATE calendar_accounts SET sync_status = 'error', sync_error = ?, next_sync_at = UTC_TIMESTAMP() + INTERVAL ? SECOND
        WHERE id = ? AND is_active = TRUE`,
-      [userFacingError(error as ApiError), Math.round(retryMs / 1000), account.id]
+      [userFacingError(error as ApiError, account.provider), Math.round(retryMs / 1000), account.id]
     ).catch(() => {});
     publishCalendarChanged(account.user_id, account.id, 'sync');
     throw error;
@@ -1233,7 +1247,7 @@ async function runCalendarSyncPass() {
       .catch((error: Error) => console.warn('[CALENDAR] Extending repeating events failed:', error.message));
     const [rows] = await db.execute<RowDataPacket[]>(
       `SELECT id, user_id FROM calendar_accounts
-       WHERE provider IN ('caldav', 'graph', 'ics') AND is_active = TRUE AND (next_sync_at IS NULL OR next_sync_at <= UTC_TIMESTAMP())
+       WHERE provider IN ('caldav', 'graph', 'ews', 'ics') AND is_active = TRUE AND (next_sync_at IS NULL OR next_sync_at <= UTC_TIMESTAMP())
        ORDER BY next_sync_at IS NOT NULL, next_sync_at ASC LIMIT ${ACCOUNTS_PER_PASS}`
     );
     for (const row of rows) {
@@ -1270,6 +1284,8 @@ async function loadCalendarContext(userId: string, calendarId?: string | null): 
 
 function assertWritable({ account, calendar }: BaseContext) {
   if (account.provider === 'ics') throw syncError('Calendar subscriptions are read-only. Change this event in the original calendar.', 403, 'CALENDAR_READ_ONLY');
+  // shortcut: Exchange events are not written yet, remove once the adapter writes them.
+  if (account.provider === 'ews') throw syncError('Exchange calendars cannot be changed from UniHub yet.', 403, 'CALENDAR_READ_ONLY');
   if (calendar.read_only) throw syncError('This calendar is read-only on the calendar server.', 403, 'CALENDAR_READ_ONLY');
   if (!account.is_active) throw syncError(PAUSED_MESSAGE, 409, 'CALENDAR_SYNC_PAUSED');
 }

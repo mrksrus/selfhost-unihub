@@ -18,6 +18,7 @@ import { isSectionRestoreActive } from './restore-locks';
 import { publishCalendarChanged } from './realtime';
 import * as caldav from './caldav';
 import * as graph from './calendar-graph';
+import * as ews from './calendar-ews';
 import * as google from './google-oauth';
 import { isValidTimeZone } from './calendar-ical';
 import {
@@ -48,7 +49,7 @@ interface MailRow extends MailAccountIdentity {
   connected?: number | string | null;
 }
 type MailAddress = Pick<MailRow, 'id' | 'email_address'>;
-interface Config { timeZone?: unknown; mailLinked?: boolean; server?: { source?: string; url?: string } }
+interface Config { timeZone?: unknown; mailLinked?: boolean; server?: { source?: string; url?: string }; shared?: ews.Colleague[] }
 interface ConnectInput {
   userId: string;
   emailAddress?: string | null;
@@ -393,6 +394,76 @@ async function connectGraphAccount(userId: string, seen: MailRow, timeZone: unkn
   return account;
 }
 
+// A mailbox's calendars on its company's Exchange (calendar-ews.ts), with the
+// mail account's name and password, sent only to the address entered: listed
+// once, each colleague's calendar found, before anything is written. No secret
+// of its own; refusals come back as 409, never as a 401 of this server.
+async function connectEwsAccount(userId: string, mail: MailRow, address: string, shared: readonly string[], timeZone: unknown, admission: Admission) {
+  await assertCalendarAvailable(userId);
+  const login = ewsLogin(mail, address);
+  let colleagues, remote;
+  try {
+    remote = await ews.listCalendars(login);
+    colleagues = await findColleagues(login, shared, [], remote.map(calendar => calendar.href));
+    if (colleagues.length) remote = await ews.listCalendars(login, colleagues);
+  } catch (error) { ewsRefused(error as ApiError); }
+  const account = await committedAccount(userId, await commitAccount(userId, null, admission, async cx => {
+    const accountId = crypto.randomUUID();
+    await cx.execute(
+      `INSERT INTO calendar_accounts
+        (id, user_id, provider, account_email, display_name, base_url, provider_config, capabilities, is_active, sync_status, mail_account_id, next_sync_at)
+       VALUES (?, ?, 'ews', ?, ?, ?, ?, ?, TRUE, 'pending', ?, NULL)`,
+      [accountId, userId, mail.email_address, (mail.display_name || mail.email_address).slice(0, 255), address,
+        JSON.stringify({ server: { url: address, source: 'manual', label: new URL(address).host }, shared: colleagues, timeZone: cleanTimeZone(timeZone), mailLinked: true }),
+        JSON.stringify(CALENDAR_PROVIDER_DEFAULT_CAPABILITIES.ews), mail.id]);
+    return accountId;
+  }));
+  await calendarSync.reconcileCalendarList(account, remote, login);
+  startFirstSync(account);
+  return account;
+}
+
+function ewsLogin(mail: MailRow, address: string) {
+  if (!Number(mail.connected) || !mail.encrypted_password) throw fail(MAIL_DISCONNECTED_MESSAGE, 409, 'MAIL_ACCOUNT_DISCONNECTED');
+  return { ews: address, username: mail.username || mail.email_address, password: decrypt(mail.encrypted_password) };
+}
+
+function ewsRefused(error: ApiError): never {
+  throw fail(error.message, error.status === 400 ? 400 : 409, error.code || 'EWS_ERROR');
+}
+
+// The colleagues' calendars for `addresses`: those already found are kept, new ones asked for.
+// One of the mailbox's own (`own`: their ids) is refused, so removing it never removes an own calendar.
+async function findColleagues(login: ews.EwsCalendarLogin, addresses: readonly string[], known: readonly ews.Colleague[], own: readonly (string | null)[]) {
+  const colleagues: ews.Colleague[] = [];
+  for (const address of addresses) {
+    const colleague = known.find(item => item.address === address) || await ews.findColleagueCalendar(login, address);
+    if (own.includes(colleague.id) && !known.includes(colleague)) throw fail(`${address} is this mailbox's own calendar.`, 409, 'EWS_SHARED_REFUSED');
+    colleagues.push(colleague);
+  }
+  return colleagues;
+}
+
+// An Exchange address as typed: HTTPS only; a bare host or origin gets Exchange's usual path.
+function ewsAddress(value: unknown) {
+  if (typeof value !== 'string' || !value.trim() || value.length > 2000) throw fail('Enter the Exchange address.', 400);
+  const text = value.trim();
+  let url;
+  try { url = new URL(/^[a-z][\w+.-]*:\/\//i.test(text) ? text : `https://${text}`); } catch { throw fail('The Exchange address is not valid.', 400); }
+  if (url.protocol !== 'https:' || url.username || url.password) throw fail('The Exchange address must start with https:// and hold no name or password.', 400);
+  if (url.pathname === '/') url.pathname = '/EWS/Exchange.asmx';
+  url.hash = '';
+  return url.toString();
+}
+
+// Colleagues' addresses: only ever a mailbox name inside a request to the person's own Exchange.
+function colleagueAddresses(value: unknown) {
+  if (!Array.isArray(value) || value.length > 20) throw fail('Add at most 20 colleagues\' calendars.', 400);
+  const addresses = value.map(item => (typeof item === 'string' ? item.trim().toLowerCase() : ''));
+  if (addresses.some(item => item.length > 320 || !/^[^\s@<>&"']+@[^\s@<>&"']+\.[^\s@<>&"']+$/.test(item))) throw fail('Enter each colleague\'s email address.', 400);
+  return [...new Set(addresses)];
+}
+
 async function removeCalendarAccount(userId: string, accountId: string, options: Parameters<typeof calendarSync.deleteCalendarAccount>[2] = {}) {
   await calendarSync.deleteCalendarAccount(userId, accountId, options);
 }
@@ -417,7 +488,7 @@ async function loadMailAccount(userId: string, mailAccountId: string) {
 async function restoredMailCalendar(userId: string, mail: Pick<MailRow, 'email_address'>, executor: SqlExecutor = db, { lock = false } = {}) {
   const [unlinked] = await executor.execute<(RowDataPacket & AccountRow)[]>(
     `SELECT * FROM calendar_accounts WHERE user_id = ? AND provider IN ('caldav', 'ics') AND mail_account_id IS NULL AND LOWER(account_email) = LOWER(?)
-       OR user_id = ? AND provider = 'graph' AND mail_account_id IS NULL AND LOWER(account_email) = LOWER(?)
+       OR user_id = ? AND provider IN ('graph', 'ews') AND mail_account_id IS NULL AND LOWER(account_email) = LOWER(?)
      ORDER BY created_at ASC${lock ? ' FOR UPDATE' : ''}`,
     [userId, mail.email_address, userId, mail.email_address]
   );
@@ -469,7 +540,7 @@ async function linkExpectedCalendar(userId: string, mail: MailAddress, expected:
     } else {
       const [[candidate]] = await connection.execute<(RowDataPacket & AccountRow)[]>(
         'SELECT * FROM calendar_accounts WHERE id = ? AND user_id = ? FOR UPDATE', [expectedId, userId]);
-      if (!candidate || candidate.mail_account_id || !['caldav', 'graph', 'ics'].includes(candidate.provider)
+      if (!candidate || candidate.mail_account_id || !['caldav', 'graph', 'ews', 'ics'].includes(candidate.provider)
         || String(candidate.account_email || '').toLowerCase() !== String(mail.email_address || '').toLowerCase() || !wasMailCalendar(candidate)) return null;
       // Still the account as the caller saw it: a login or password saved meanwhile is not overwritten.
       assertUnchanged(candidate, expected);
@@ -587,13 +658,17 @@ function currentManualUrl(account: AccountRow | null) {
 // leaves it unlinked with its password.
 // Under the person's lock (person-lock.ts), from the first read through
 // discovery to the commit.
-async function setMailCalendar(userId: string, mailAccountId: string, body: { enabled?: unknown; caldav_url?: unknown; time_zone?: unknown } = {}, actor: PolicyActor = {}) {
+async function setMailCalendar(userId: string, mailAccountId: string, body: { enabled?: unknown; caldav_url?: unknown; ews_url?: unknown; shared?: unknown; time_zone?: unknown } = {}, actor: PolicyActor = {}) {
   return withPersonLock(userId, async () => setMailCalendarNow(userId, await storedAccountId('mail', userId, mailAccountId), body, actor));
 }
 
-async function setMailCalendarNow(userId: string, mailAccountId: string, { enabled, caldav_url: caldavUrl, time_zone: timeZone }: { enabled?: unknown; caldav_url?: unknown; time_zone?: unknown }, actor: PolicyActor) {
+async function setMailCalendarNow(userId: string, mailAccountId: string, { enabled, caldav_url: caldavUrl, ews_url: ewsUrl, shared, time_zone: timeZone }: { enabled?: unknown; caldav_url?: unknown; ews_url?: unknown; shared?: unknown; time_zone?: unknown }, actor: PolicyActor) {
   if (typeof enabled !== 'boolean') throw fail('enabled must be true or false', 400);
   if (caldavUrl !== undefined && caldavUrl !== null && typeof caldavUrl !== 'string') throw fail('Calendar address must be text', 400);
+  if (ewsUrl != null && caldavUrl != null) throw fail('Give a calendar address or an Exchange address, not both.', 400);
+  // Only ews_url makes a calendar an Exchange one; never the preset, the mail host or the address's shape.
+  const exchangeUrl = ewsUrl == null ? undefined : ewsAddress(ewsUrl);
+  const colleagues = shared == null ? undefined : colleagueAddresses(shared);
   const requestedUrl = caldavUrl == null ? undefined : caldavUrl.trim();
   if (requestedUrl && requestedUrl.length > 2000) throw fail('Calendar address is too long', 400);
   const mail = await loadMailAccount(userId, mailAccountId);
@@ -604,11 +679,13 @@ async function setMailCalendarNow(userId: string, mailAccountId: string, { enabl
   // A Microsoft mailbox's calendar is Microsoft's, a Google mailbox's at Google's CalDAV (their
   // address is not chosen); another calendar it had is replaced.
   const microsoft = mail.provider === 'microsoft', signedIn = mail.provider === 'google';
+  if (exchangeUrl && (microsoft || signedIn)) throw fail('This mailbox signs in with Microsoft or Google: its calendar is turned on without an Exchange address.', 400);
   const change = (account: AccountRow | null) => {
     const url = account?.provider === 'ics' ? null : currentManualUrl(account);
     const addressChanged = microsoft ? !!account && account.provider !== 'graph'
       : signedIn ? !!account && !(account.provider === 'caldav' && google.atGoogleCalDav(account.base_url))
-      : account?.provider === 'graph' || (requestedUrl !== undefined && (account?.provider === 'ics' ? !!requestedUrl : requestedUrl !== url));
+      : exchangeUrl ? account?.provider !== 'ews' || account.base_url !== exchangeUrl
+      : account?.provider === 'graph' || (requestedUrl !== undefined && (account?.provider === 'ews' || (account?.provider === 'ics' ? !!requestedUrl : requestedUrl !== url)));
     // Off removes the account; a new link adds one; a new address replaces the old one.
     const policies = !enabled ? (account ? ['accounts.remove' as const] : [])
       : account && !addressChanged ? [] : account ? ['accounts.add' as const, 'accounts.remove' as const] : ['accounts.add' as const];
@@ -617,6 +694,8 @@ async function setMailCalendarNow(userId: string, mailAccountId: string, { enabl
   const seen = await peekLinkedCalendarAccount(userId, mail);
   const { url: seenUrl, addressChanged, policies } = change(seen);
   await assertAllowed(userId, policies, actor);
+  const exchange = enabled && (exchangeUrl || (seen?.provider === 'ews' && !addressChanged));
+  if (colleagues && !exchange) throw fail('Colleagues\' calendars are added to an Exchange calendar only.', 400);
 
   if (!enabled) {
     // A restored one not linked yet goes as it is; one another connect took
@@ -628,17 +707,37 @@ async function setMailCalendarNow(userId: string, mailAccountId: string, { enabl
   if (seen && !addressChanged) {
     const resumes = seen.provider !== 'ics' && !seen.is_active;
     if (resumes && !Number(mail.connected)) throw fail(MAIL_DISCONNECTED_MESSAGE, 409, 'MAIL_ACCOUNT_DISCONNECTED');
+    // Exchange: colleagues' calendars added are found first; those removed go with their events.
+    const known = ((safeJsonParse(seen.provider_config, {}) || {}) as Config).shared || [];
+    const [calendarRows] = await db.execute<(RowDataPacket & { external_id: string | null })[]>('SELECT external_id FROM calendar_calendars WHERE account_id = ?', [seen.id]);
+    const own = calendarRows.map(row => row.external_id).filter(id => !known.some(item => item.id === id));
+    const found = colleagues && seen.provider === 'ews' ? await findColleagues(ewsLogin(mail, seen.base_url!), colleagues, known, own).catch(ewsRefused) : null;
     // The account seen above, linked if it was a restored one, and resumed,
     // in one transaction; another request linked or removed one meanwhile
     // (this one wrote nothing then).
-    const existing = await linkExpectedCalendar(userId, mail, accountSnapshot('calendar', seen), accountSnapshot('mail', mail), (cx, account) => cx.execute(resumes
-      ? "UPDATE calendar_accounts SET is_active = TRUE, encrypted_password = NULL, sync_status = 'pending', sync_error = NULL, next_sync_at = NULL WHERE id = ?"
-      : 'UPDATE calendar_accounts SET next_sync_at = NULL WHERE id = ?', [account.id]));
+    const existing = await linkExpectedCalendar(userId, mail, accountSnapshot('calendar', seen), accountSnapshot('mail', mail), async (cx, account) => {
+      await cx.execute(resumes
+        ? "UPDATE calendar_accounts SET is_active = TRUE, encrypted_password = NULL, sync_status = 'pending', sync_error = NULL, next_sync_at = NULL WHERE id = ?"
+        : 'UPDATE calendar_accounts SET next_sync_at = NULL WHERE id = ?', [account.id]);
+      if (!found) return;
+      const config = (safeJsonParse(account.provider_config, {}) || {}) as Config;
+      const removed = (config.shared || []).filter(item => !found.some(colleague => colleague.id === item.id)).map(item => item.id);
+      await cx.execute('UPDATE calendar_accounts SET provider_config = ? WHERE id = ?', [JSON.stringify({ ...config, shared: found }), account.id]);
+      if (!removed.length) return;
+      const [calendars] = await cx.execute<(RowDataPacket & { id: string })[]>(
+        `SELECT id FROM calendar_calendars WHERE account_id = ? AND user_id = ? AND external_id IN (${removed.map(() => '?').join(', ')})`, [account.id, userId, ...removed]);
+      await calendarSync.deleteCalendarsWithEvents(cx, userId, calendars.map(row => row.id));
+    });
     if (!existing) throw fail('The calendar of this mail account changed meanwhile. Try again.', 409, 'MAIL_CALENDAR_CHANGED');
     calendarSync.syncCalendarAccountInBackground(existing.id, { userId, reason: 'manual' });
     return describeLink(userId, mail, (await db.execute<(RowDataPacket & AccountRow)[]>('SELECT * FROM calendar_accounts WHERE id = ?', [existing.id]))[0][0]);
   }
 
+  if (exchangeUrl) {
+    const account = await connectEwsAccount(userId, mail, exchangeUrl, colleagues || [], timeZone, { actor, policies,
+      mail: { id: mail.id, linked: seen?.mail_account_id === mail.id ? [seen.id] : [], snapshot: accountSnapshot('mail', mail) }, replaces: seen ? accountSnapshot('calendar', seen) : null });
+    return describeLink(userId, mail, account);
+  }
   if (microsoft) {
     const account = await connectGraphAccount(userId, mail, timeZone, { actor, policies,
       mail: { id: mail.id, linked: seen?.mail_account_id === mail.id ? [seen.id] : [], snapshot: accountSnapshot('mail', mail) }, replaces: seen ? accountSnapshot('calendar', seen) : null });

@@ -31,7 +31,7 @@ interface Credentials {
   calendar_accounts?: { id: string; password?: string | null; access_token?: string | null; refresh_token?: string | null }[];
 }
 
-const isMailCalDav = (account: RestoreRow) => account.provider === 'caldav' && ((safeJsonParse(account.provider_config, {}) || {}) as { mailLinked?: unknown }).mailLinked === true;
+const isMailCalDav = (account: RestoreRow) => ['caldav', 'ews'].includes(account.provider as string) && ((safeJsonParse(account.provider_config, {}) || {}) as { mailLinked?: unknown }).mailLinked === true;
 
 // A restored calendar account without credentials is restored paused, except
 // one marked as a mail calendar: it uses the login of its mail account, which
@@ -135,7 +135,7 @@ async function checkRestoredAccountPolicy(row: RestoreRow, kind: string, warning
   // A Microsoft calendar's requests go to Microsoft's own address, never one from the backup.
   } else if (calendarProvider !== 'local' && calendarProvider !== 'graph') {
     // ICS subscriptions keep only the feed origin here; the address is a credential.
-    if (calendarProvider !== 'caldav' && calendarProvider !== 'ics') error = 'Unsupported calendar provider';
+    if (!['caldav', 'ews', 'ics'].includes(calendarProvider)) error = 'Unsupported calendar provider';
     else {
       const urls = [row.discovery_url, row.base_url].filter(Boolean);
       if (!urls.length) error = 'Calendar account has no valid connection URL';

@@ -340,7 +340,7 @@ const GMAIL_IDENTITY_SQL = `COALESCE((SELECT IF(COUNT(*) = 1, MIN(g.gmail_msgid)
 // nothing to download, so they belong to the complete Calendar section.
 const ACCOUNT_ONLY_FILTERS: Readonly<Record<string, string>> = Object.freeze({
   mail_accounts: 'TRUE',
-  calendar_accounts: "b.provider IN ('caldav', 'graph', 'ics')",
+  calendar_accounts: "b.provider IN ('caldav', 'graph', 'ews', 'ics')",
 });
 
 // The rows of a section table a user backup keeps, by data class
