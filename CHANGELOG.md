@@ -16,7 +16,7 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   From account can sign; it says whether the message is signed and switches
   signing for that message. Drafts and "Send later" keep the choice, and a
   message that was to be signed is never sent unsigned: without a usable
-  certificate the send is refused with the reason.
+  certificate the send is refused with the reason ([S/MIME](docs/SMIME.md)).
 - The reader says what the server found about a received signature, under the
   date: **Signed**, **Signed, sender not confirmed** (the issuer is not known
   to the server, the certificate was not valid on arrival, or it belongs to
@@ -26,8 +26,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   mail is marked as such; this version cannot open it yet.
 - **Server settings › S/MIME certificates**, for administrators: choose
   several .p12 or .pfx files at once with one password. A certificate installs
-  by itself on the mail accounts whose login it names, on the organisation's
-  mail servers you list on the page. Every other account that names its
+  by itself on the mail accounts whose login it names and that have signed in,
+  on the organisation's mail servers you list on the page. Every other account that names its
   address waits in one list with the person, login, Email Address and mail
   server: **Select all**, untick the ones that are not right, and one password
   installs for the rest. A newer certificate takes over signing and the older

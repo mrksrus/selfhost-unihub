@@ -184,7 +184,7 @@ keeps secrets out:
 `ENCRYPTION_KEY_PREVIOUS`, `BACKUP_MASTER_KEY`, `JWT_SECRET` and the instance
 key stay outside, so no single key opens everything (F10). Keep them in a
 password manager: without `ENCRYPTION_KEY` a restored installation cannot read
-stored mail and calendar passwords or two-step sign-in, without
+stored mail and calendar passwords, two-step sign-in or S/MIME keys, without
 `BACKUP_MASTER_KEY` (or `ENCRYPTION_KEY` when it is unset) not the account
 backups' server unlock.
 
@@ -307,7 +307,7 @@ in.
 
 ## Backup versions and restore behavior
 
-New exports write data schema 8, always encrypted. Readers for schemas 1 to 7 remain; the manifest
+New exports write data schema 10, always encrypted. Readers for schemas 1 to 9 remain; the manifest
 selects automatically. ZIP layout and encrypted framing remain version 1.
 Database upgrade IDs, data schema and application release are separate numbers.
 Preserve historical readers and frozen fixtures when evolving the format. Starting
@@ -382,6 +382,18 @@ files after its 24-hour wait even while deleting for good is forbidden;
 instance backups made before still hold them as ciphertext until they are
 removed. The drill also seeds a group chat with a retention and a file, and
 compares the file's bytes.
+
+0.39.2 writes data schema 10 (upgrade step 37): a message's S/MIME state
+(`emails.smime_signature`, `smime_encryption`, `smime_detail`) travels and is
+validated on restore, so a restored message keeps its badge and a draft its
+choice to be signed. A mail account's certificates and keys
+(`smime_certificates`) are never in a personal backup: the .p12 files are
+installed again. Correspondents' certificates (`smime_peer_certificates`) are
+the organisation's and are collected again from signed mail. The instance
+backup carries both, keys as ciphertext, and the drill compares the collected
+certificates. A personal restore leaves a mail account's `last_synced_at`
+empty, so a restored login installs no certificate by itself until its mail
+server has accepted it ([S/MIME](SMIME.md#backups)).
 
 0.36.0 adds the table `chat_call_members` (step 35), the people of a group
 chat's call, also only in the instance backup. A group call going on when

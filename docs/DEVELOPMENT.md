@@ -211,6 +211,10 @@ npm run build
 npm --prefix api test
 ```
 
+The API tests and S/MIME on a local API need the `openssl` command, OpenSSL
+3.0 or later, on `PATH`; the image carries its own. The tests make up their
+certificates with it.
+
 
 ## Local MariaDB and sample data
 

@@ -60,7 +60,8 @@ Table: `email_attachments`
 An import stages the raw message and all parsed attachments before committing
 the message metadata. Each attachment receives an ID and sanitized storage
 filename. Inline `cid:` references are rewritten to authenticated attachment
-URLs in the stored HTML.
+URLs in the stored HTML. A received S/MIME signature (`smime.p7s`) is not
+stored as an attachment: the reader shows it as a badge ([S/MIME](SMIME.md)).
 
 The message, attachment rows, import-complete flag and eligible queue entries
 commit in one database transaction. A failed attachment write leaves the import

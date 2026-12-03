@@ -208,6 +208,7 @@ outbound mail through SMTP. The mail system includes:
 | Parser | `mailparser` | Parse RFC 822 messages |
 | SMTP sender | `nodemailer` | Send composed mail |
 | Encryption | `api/src/security/encryption.ts` | AES-256-GCM encryption for stored credentials |
+| S/MIME | `openssl` command via `api/src/security/openssl.ts`; `services/smime-open.ts`, `smime-send.ts` | Check received signatures, sign sent mail ([S/MIME](SMIME.md)) |
 | Host policy | `api/src/services/mail-host-policy.ts` | DNS/private-IP checks and known-provider classification |
 | Import persistence | `api/src/services/mail-import.ts` | Stage files and commit complete message metadata atomically |
 | Attachment handling | `api/src/services/mail-attachments.ts` | Shared validation, file staging and inline CID rewriting |
@@ -605,7 +606,9 @@ For each selected folder:
    not converted to the plain text that search and previews use (the
    conversion blocks the API process). If an incomplete message is absent from
    the provider, its guarded local `.eml` archive can supply the content for
-   repair.
+   repair. A whole message signed with S/MIME is checked here and stores the
+   verified content with its signature state; a failed check never fails the
+   import ([S/MIME](SMIME.md#received-mail)).
 6. Preserve existing local folder/read/star choices when repairing a message.
    Apply the operation's sender-rule ordering to genuinely new messages.
 7. Stage a raw archive and all attachments, then commit message metadata,
@@ -996,6 +999,10 @@ Send and draft requests take `to`, `cc` and `bcc` as comma-separated strings;
 at least one of them needs a recipient. The Sent copy and drafts keep all three
 (`to_addresses`, `cc_addresses`, `bcc_addresses`), and the email detail returns
 them as arrays. Bcc is never part of the delivered message, only of your copy.
+
+`smime: { "sign": true }` signs the message with the account's S/MIME
+certificate before any connection, or refuses the send: a message that is to
+be signed is never sent unsigned ([S/MIME](SMIME.md#sending-signed-mail)).
 
 Compose attachment limits:
 

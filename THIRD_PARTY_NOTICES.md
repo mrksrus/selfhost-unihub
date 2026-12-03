@@ -85,15 +85,16 @@ the same set.
 
 ## Container programs
 
-The image includes Node.js, Nginx, MySQL/MariaDB client tools, FFmpeg and other
-Alpine packages. These are separate components with their respective licenses.
+The image includes Node.js, Nginx, MySQL/MariaDB client tools, FFmpeg, the
+OpenSSL command (Apache-2.0) and other Alpine packages. These are separate components with their respective licenses.
 The build records installed package versions in `/app/licenses/alpine-packages.txt`
 and FFmpeg's own license report in `/app/licenses/ffmpeg-license.txt`.
 
 The 0.10 release build uses Alpine 3.24 and FFmpeg 8.1.2-r0. That FFmpeg binary is
 built with `--enable-gpl` and `--enable-version3`, including x264/x265 support;
 its GPL terms apply independently of UniHub's license. UniHub invokes FFmpeg as
-a separate process for recording conversion and to decode HEIC/HEIF contact photos. GPL and LGPL texts are preserved
+a separate process for recording conversion and to decode HEIC/HEIF contact photos. UniHub likewise runs
+the `openssl` command as a separate process for S/MIME. GPL and LGPL texts are preserved
 under `licenses/third-party` and copied into the image.
 
 Source and build information for those binaries is available separately:

@@ -2,8 +2,8 @@
 
 **ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
-0.32.0 and later write account backups with data schema 8 and retain readers for schemas 1–7
-(0.28.x to 0.31.x wrote schema 7, 0.27.x schema 6, 0.26.x schema 5, 0.10.13 to 0.25.x schema 4). Every new
+0.39.2 writes account backups with data schema 10 and retains readers for schemas 1–9
+(0.32.0 to 0.38.x wrote schema 8, 0.28.x to 0.31.x wrote schema 7, 0.27.x schema 6, 0.26.x schema 5, 0.10.13 to 0.25.x schema 4). Every new
 backup is an AES-encrypted ZIP file that other programs open with the recovery
 password (below); the `.unihub-backup` container of 0.27 and unencrypted ZIP
 archives of earlier releases still import. `manifest.json` is the version file.
@@ -356,6 +356,15 @@ and group and organisation calendars are organisation data and never in a
 personal backup ([Calendar](CALENDAR.md#backup-and-restore-alpha)). The
 readable `.ics` copy writes each series once, as stored, not a VEVENT per
 date; the dates' ToDo state and subtasks are in the backup itself.
+
+Schema 10 (upgrade step 37) adds a message's S/MIME state to the Mail
+section: `smime_signature`, `smime_encryption` and `smime_detail` on
+`emails`. A restore accepts only the known states and valid JSON; anything
+else is restored as no state. Certificates, keys and correspondents'
+certificates are never archived ([S/MIME](SMIME.md#backups)). Nothing is
+converted (`backup-formats/v10.ts`): older archives carry no state and import
+unchanged. Applications that read only schemas 1–9 refuse a schema 10 backup
+before restoring anything.
 
 Applications that read only schemas 1–7 (0.31.x and older) refuse a schema 8
 backup before restoring anything: "Unsupported backup data version: 8. This
