@@ -196,6 +196,10 @@ server resolves to a private address, list only its intended hostname or literal
 IP, without a URL scheme, port or CIDR. A hostname entry also permits its
 subdomains, so use the narrowest hostname. This exception does not disable TLS
 certificate verification. It is not required to start UniHub.
+An organisation's own Exchange server, for its calendars, follows the same
+rule; one with a certificate from the organisation's own authority needs
+that authority added for the server
+([Exchange, for the UniHub administrator](EXCHANGE.md#for-the-unihub-administrator)).
 
 ## 5. Keep storage and startup defaults
 

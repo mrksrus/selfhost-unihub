@@ -90,7 +90,7 @@ UniHub servers, AI features and new Music features.
 | 0.37.0 | Loading | A pass over how the app starts and loads: the open page's data first, the last known lists shown at once from the device and refreshed behind, chat and other background parts after the first screen, fewer and smaller requests, and a start-time budget checked in CI. |
 | 0.38.0 | Office 365 (experimental) | Experimental until it has been tested against a real Microsoft organisation. Sign-in at Microsoft, mail and calendars: a Microsoft 365 mailbox connects by signing in at Microsoft once an administrator has entered the app registration; its mail syncs and sends, its calendars and those others share with the person sync both ways. Meetings in synced calendars are shown and not changed. |
 | 0.38.1 | Google sign-in | The second step of the same theme, accounts at other providers: a Gmail or Google Workspace mailbox connects by signing in at Google once an administrator has entered the server's OAuth client; its mail syncs over IMAP and its calendars over Google's CalDAV with the same sign-in, shared calendars once ticked at Google. A Gmail account with an app password can switch to the sign-in in place. Each provider is set up on its own, and people use them side by side. |
-| 0.38.2 | Exchange on-premises (EWS) | The third step: calendars from an organisation's own Exchange server. |
+| 0.38.2 | Exchange on-premises (EWS) (experimental) | Experimental until it has been tested against a real Exchange server. The third step: the calendars of a mailbox on an organisation's own Exchange server sync both ways through its Exchange address, with the mailbox's name and password, which go only to that address. The mailbox's own calendars are found by themselves; a colleague's shared calendar is added by typing the colleague's address. Mail stays IMAP and SMTP. Meetings are shown and not changed, and nothing UniHub writes is sent to attendees. |
 | 0.39.0 and later | Features from the parking lot; look and feel | Further items the maintainer picks from the parking lot and the open requests; then UI fixes, visual polish and UX work across the app. The numbers move up as needed. |
 | next | iOS app | A thin app around the web app, built once the rest is in good shape, so that it rarely needs a new build. How it is distributed is decided then. |
 | 1.0.0-rc.N | Stabilisation | No features. The full release contract on every candidate; a security review; a size test; real phones; a week of real chat and call use; administrator and user guides and the threat model; frozen formats; then 14 days of daily use without a serious bug. |
@@ -145,6 +145,9 @@ These items are not planned. Each one can come after 1.0, or never.
   notices, shared mailboxes, the national clouds
 - Google: Google Tasks, creating calendars at Google, Google's Calendar API
   (change notices, shared calendars without the tick at Google)
+- Exchange on-premises: Exchange's change feed and live notifications,
+  Outlook's own list of shared calendars, Autodiscover, a calendar without a
+  mail account, mail over EWS
 - CalDAV task lists, with their manual sort order
 - UnifiedPush as an optional notification route
 - Sharing into UniHub from other Android apps, document scanning

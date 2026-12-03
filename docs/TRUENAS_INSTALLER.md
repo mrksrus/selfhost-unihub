@@ -47,7 +47,10 @@ Everything else goes into **Additional Environment Variables**, described in the
   the two loopback entries (`127.0.0.1/32,::1/128,172.16.0.5/32`), so the
   sign-in limits count each visitor and not the proxy
   ([proxy trust](INSTALLATION.md#4-configure-browser-access-and-proxy-trust)).
-- `TRUSTED_MAIL_HOSTS`: mail or CalDAV servers at private addresses.
+- `TRUSTED_MAIL_HOSTS`: mail, CalDAV or Exchange servers at private
+  addresses. An Exchange server with a certificate from the organisation's
+  own authority also needs `NODE_EXTRA_CA_CERTS` and an Additional Storage
+  ([Exchange, for the UniHub administrator](EXCHANGE.md#for-the-unihub-administrator)).
 - `ENCRYPTION_KEY_PREVIOUS` and `BACKUP_MASTER_KEY`:
   [changing the encryption key](INSTALLATION.md#changing-the-encryption-key).
 - `INSTANCE_BACKUP_DIR` and `INSTANCE_BACKUP_KEY`, with an Additional Storage

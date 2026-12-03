@@ -95,13 +95,14 @@ can ring and be heard.
 | `api/src/services/caldav.ts`, `calendar-sync.ts`, `calendar-ical.ts`, `calendar-accounts.ts` | CalDAV discovery and requests, the sync engine and writeback, iCalendar parsing and recurrence expansion, calendars of mail accounts |
 | `api/src/services/oauth-providers.ts`, `oauth-flow.ts` | The sign-in at a provider that connects a mailbox, shared by every provider: the registration, the token requests and memory, the pending sign-ins; each provider is a description and gets its own instance |
 | `api/src/services/microsoft-oauth.ts`, `microsoft-flow.ts`, `calendar-graph.ts`, `calendar-source.ts`; `routes/microsoft.ts` | Microsoft 365: the app registration, the sign-in (its public callback is `/api/oauth/microsoft/*`) and the tokens; Microsoft Graph as the second two-way calendar source beside CalDAV ([Microsoft 365](MICROSOFT_365.md)) |
+| `api/src/services/calendar-ews.ts`, `windows-zones.ts`; `security/ews-transport.ts`, `ntlm.ts` | Exchange on-premises: Exchange Web Services as the third calendar source behind `calendar-source.ts`, with Microsoft's event mapping; the EWS transport beside the CalDAV one, which sends the mail account's login only to the typed Exchange address (Basic or NTLMv2, no redirect); the Windows names of time zones ([Exchange on-premises](EXCHANGE.md)) |
 | `api/src/services/google-oauth.ts`; `routes/google.ts` | Google: the OAuth client, the sign-in (its public callback is `/api/oauth/google/*`) and the token, which goes only to Gmail's IMAP and SMTP and to Google's CalDAV (`https://apidata.googleusercontent.com`) ([Google](GOOGLE.md)) |
 | `api/src/services/notifications.ts`, `notification-transports.ts`, `android-push.ts` | Durable notification events, delivery state and reminder worker; delivery transports keyed by the subscription's transport (`webpush`, which owns the VAPID identity, and `android`, the app's own connection) |
 | `api/src/services/access-policy.ts` | `canRunModule` (module enabled, background allowed, no restore of its section) and the per-user blocked-module map used by workers |
 | `api/src/services/module-lifecycle.ts` | `applyModuleChange`: what a saved module choice means for running work (the mail hook stops, cancels or resumes accounts and the IDLE session) and for open event streams |
 | `api/src/security/encryption.ts` | AES-256-GCM helpers |
 | `api/src/security/client-ip.ts`, `login-limits.ts` | Explicit proxy trust and separate IP/account attempt budgets |
-| `api/src/security/outbound-network.ts`, `caldav-transport.ts` | Checked-address connections and same-origin CalDAV credentials |
+| `api/src/security/outbound-network.ts`, `caldav-transport.ts` | Checked-address connections (mail, CalDAV, subscriptions and the Exchange server) and same-origin CalDAV credentials |
 | `api/tests/` | Backend `node:test` coverage |
 
 Authored API source compiles to `api/dist/` for local use. The Docker builder
