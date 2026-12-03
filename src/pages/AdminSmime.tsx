@@ -57,6 +57,8 @@ const FAILED: Record<Asking['kind'], string> = {
 };
 const tooLarge = (file: File): ResultRow => ({ name: file.name, outcome: 'too_large', addresses: [], accounts: [], issuer: null, issuer_trusted: null, not_after: null });
 const count = (number: number, one: string) => `${number} ${number === 1 ? one : `${one}s`}`;
+// Two certificates of one account differ by Replaced and the expiry.
+const certificateWho = (certificate: Certificate) => `${accountWho(certificate)}${certificate.replaced ? ', Replaced' : ''}, ${expiryWords(certificate).text}`;
 const host = (value: string | null) => (value ?? '').trim().toLowerCase();
 // The forms keep the reading width; the two tables take the page's.
 const FORM = 'max-w-3xl';
@@ -181,7 +183,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
     const open = account.outcome === 'address_not_confirmed';
     const login = row.addresses.includes(host(account.username)), server = (row.servers ?? []).includes(host(account.imap_host));
     const outcome = accountOutcome(account.outcome);
-    return { ...account, key: `${index}:${account.mail_account_id}`, fixed: !open,
+    return { ...account, key: `${index}:${account.mail_account_id}`, fixed: !open, who: `${accountWho(account)}, from ${row.name}`,
       under: <span className="break-all font-mono">{row.name}</span>,
       loginNote: open && !login ? 'Not the address in the certificate' : undefined, serverNote: open && !server ? 'Not one of your mail servers' : undefined,
       state: open ? <span className="text-warning">{login && server ? 'Not confirmed: it has not signed in to its mail server yet' : 'Not confirmed'}</span> : <span className={TONES[outcome.tone]}>{outcome.text}</span> };
@@ -191,7 +193,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
     const rows = [...new Set(picked.map(line => Number(line.key.split(':')[0])))].filter(index => results?.[index]?.held);
     const sent = rows.map(index => ({ name: results![index].name, data_base64: results![index].held!, password: results![index].heldPassword,
       install_anyway: picked.filter(line => line.key.startsWith(`${index}:`)).map(line => line.mail_account_id) }));
-    setAsking({ kind: 'import', files: sent, password: '', signByDefault, skipped: [], confirm: { rows, names: picked.map(accountWho) } });
+    setAsking({ kind: 'import', files: sent, password: '', signByDefault, skipped: [], confirm: { rows, names: picked.map(line => line.who!) } });
   };
 
   const wanted = filter.trim().toLowerCase();
@@ -199,7 +201,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
     && (!(only.expired || only.replaced) || (only.expired && certificate.expiry === 'expired') || (only.replaced && certificate.replaced)));
   const installed: AccountLine[] = shown.map(certificate => {
     const expiry = expiryWords(certificate);
-    return { ...certificate, key: certificate.id,
+    return { ...certificate, key: certificate.id, who: certificateWho(certificate),
       note: <>Issued by {certificate.issuer}{certificate.issuer_trusted ? '' : ', which this server does not know'}.{' '}
         Installed by {certificate.source === 'admin' ? 'an administrator' : 'the person'}.{!certificate.can_sign && ' Cannot sign.'}</>,
       state: <><span className={expiry.className}>{expiry.text}</span>{certificate.replaced && <span className="block font-medium">Replaced</span>}</> };
@@ -212,7 +214,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
   };
   const link = cn(ROW_LINK, 'text-accent underline underline-offset-2');
   const words = asking && dialogWords(asking);
-  const named = asking?.kind === 'remove' ? asking.certificates.map(accountWho) : asking?.kind === 'import' ? asking.confirm?.names : undefined;
+  const named = asking?.kind === 'remove' ? asking.certificates.map(certificateWho) : asking?.kind === 'import' ? asking.confirm?.names : undefined;
 
   return (
     <>

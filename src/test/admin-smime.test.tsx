@@ -27,7 +27,7 @@ it('keeps the chosen certificates across a filter change and forgets them when a
   const page = () => <QueryClientProvider client={client}><MemoryRouter><AdminSmime /></MemoryRouter></QueryClientProvider>;
   const { rerender } = render(page());
   const installed = within(await screen.findByRole('region', { name: 'Installed certificates' }, { timeout: 10_000 }));
-  fireEvent.click(installed.getByRole('checkbox', { name: 'Old Example, old@example.test' }));
+  fireEvent.click(installed.getByRole('checkbox', { name: /^Old Example, old@example\.test, Expired on / }));
   expect(installed.getByRole('status')).toHaveTextContent('1 of 3 selected');
 
   // "Select all" is for the rows the filter shows; the row chosen before stays chosen, and is counted.
@@ -37,7 +37,7 @@ it('keeps the chosen certificates across a filter change and forgets them when a
   fireEvent.click(installed.getByRole('button', { name: 'Replaced (1)' }));
   expect(installed.getByRole('status')).toHaveTextContent('2 of 3 selected');
   expect(installed.getByRole('checkbox', { name: 'Select all' })).toHaveAttribute('aria-checked', 'mixed');
-  expect(installed.getByRole('checkbox', { name: 'Current Example, current@example.test' })).not.toBeChecked();
+  expect(installed.getByRole('checkbox', { name: /^Current Example, current@example\.test, Valid until / })).not.toBeChecked();
 
   state.userId = 'admin-2';
   rerender(page());

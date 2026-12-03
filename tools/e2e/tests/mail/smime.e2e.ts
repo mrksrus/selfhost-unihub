@@ -127,13 +127,13 @@ test('an administrator confirms accounts in bulk, lists the mail server, renews 
   await expect(waiting.getByText('Not one of your mail servers')).toHaveCount(2);
   await waiting.getByRole('checkbox', 'Select all').tap();
   await expect(waiting.getByText('2 of 2 selected')).toBeVisible();
-  await waiting.getByRole('checkbox', blair).tap();
+  await waiting.getByRole('checkbox', { name: blair, exact: false }).tap();
   await expect(waiting.getByText('1 of 2 selected')).toBeVisible();
   await waiting.getByRole('button', 'Install for selected…').tap();
   await confirm(screen, 'Install for 1 account?', 'Install');
   await expect(waiting.getByText('Installed', { exact: true })).toBeVisible();
   await expect(screen.getByText(`Installed for ${alex}`)).toBeVisible();
-  await expect(waiting.getByRole('checkbox', blair)).not.toBeChecked();
+  await expect(waiting.getByRole('checkbox', { name: blair, exact: false })).not.toBeChecked();
   await expect(waiting.getByText('0 of 1 selected')).toBeVisible();
 
   // With the organisation's mail server listed, the next import installs by itself: Alex's newer certificate replaces the first.
@@ -157,8 +157,8 @@ test('an administrator confirms accounts in bulk, lists the mail server, renews 
   await expect(installed.getByText('Removed 1 certificate.')).toBeVisible();
   await expect(installed.getByText('No certificate matches.')).toBeVisible();
   await installed.getByRole('button', 'Replaced (0)').tap();
-  await expect(installed.getByRole('checkbox', alex)).toHaveCount(1);
-  await expect(installed.getByRole('checkbox', blair)).toHaveCount(1);
+  await expect(installed.getByRole('checkbox', { name: alex, exact: false })).toHaveCount(1);
+  await expect(installed.getByRole('checkbox', { name: blair, exact: false })).toHaveCount(1);
 });
 
 test('a person whose account got a certificate sends signed mail, and the colleague reads it as signed', { session: 'blair', timeout: 420_000 }, async ({ app, screen, browser }: { app: App; screen: Screen; browser: unknown }) => {

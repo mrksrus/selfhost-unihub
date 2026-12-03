@@ -17,6 +17,8 @@ export interface AccountLine extends SmimeAccountRow {
   state: ReactNode;
   /** Nothing can be chosen for this row (any more): it has no checkbox. */
   fixed?: boolean;
+  /** The row's name for its checkbox and the confirm dialog, when the person and address alone are not unique. */
+  who?: string;
 }
 
 const COLUMNS = 'block lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-x-4';
@@ -89,7 +91,7 @@ export function SmimeAccountTable({ label, stateHeading, lines, selected, onSele
           return (
             <li key={line.key} className="flex items-start gap-3 py-3">
               {line.fixed ? <><span className={BOX} /><div className={row}>{cells}</div></> : <>
-                <Checkbox id={`${id}-${line.key}`} className="mt-0.5" aria-label={accountWho(line)} checked={selected.has(line.key)} onCheckedChange={on => set([line.key], on === true)} />
+                <Checkbox id={`${id}-${line.key}`} className="mt-0.5" aria-label={line.who ?? accountWho(line)} checked={selected.has(line.key)} onCheckedChange={on => set([line.key], on === true)} />
                 <label htmlFor={`${id}-${line.key}`} className={cn(row, 'cursor-pointer')}>{cells}</label>
               </>}
             </li>
