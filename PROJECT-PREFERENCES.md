@@ -1247,6 +1247,49 @@ Evidence: `api/src/services/mail-host-policy.ts` (`mailLogin`),
 `api/src/services/calendar-sync.ts`, `api/src/security/caldav-transport.ts`;
 CHANGELOG 0.38.1.
 
+#### P-62 A typed server's password goes only to that server
+
+Accepted, 2026-12-03 (maintainer, for 0.38.2). Built in 0.38.2
+([Exchange on-premises](docs/EXCHANGE.md#the-password)).
+
+A password typed for a server is sent only to the origin the person
+entered: the host is checked by the outbound network policy, the connection
+goes to the checked address with strict TLS, and no redirect is followed,
+with or without the password. UniHub does not discover a server by posting
+the password elsewhere (no Autodiscover). One sign-in attempt per request;
+a refused method is never followed by another.
+
+Evidence: `api/src/security/ews-transport.ts`,
+`api/src/services/calendar-sync.ts` (`accountLogin`); CHANGELOG 0.38.2.
+
+#### P-63 Microsoft 365 and Exchange share one event mapping
+
+Accepted, 2026-12-03 (maintainer, for 0.38.2). Built in 0.38.2.
+
+An Exchange item is turned into Microsoft Graph's event shape and stored
+through the same mapping as Microsoft 365 (`eventIcs`, `fieldsOfIcs`, the
+all-day rule): a series as its dates, changed dates as dates of their own,
+one reminder, meetings marked and read-only. A fix to the mapping applies to
+both; Exchange adds only what Graph lacks (the Windows zone name for all-day
+writes).
+
+Evidence: `api/src/services/calendar-ews.ts` (`eventOf`),
+`api/src/services/calendar-graph.ts`; CHANGELOG 0.38.2.
+
+#### P-64 A colleague's Exchange calendar is added by address
+
+Accepted, 2026-12-03 (maintainer, for 0.38.2). Built in 0.38.2
+([Exchange on-premises](docs/EXCHANGE.md#calendars)).
+
+Exchange offers no list of the calendars shared with a mailbox, so a
+colleague's main calendar is added by typing the colleague's address, as
+"Open shared calendar" in Outlook; the mailbox's own calendars are found by
+themselves. Reading Outlook's own list of opened calendars waits until a
+real server can show it (parking lot).
+
+Evidence: `api/src/services/calendar-accounts.ts` (`findColleagues`),
+`src/components/mail/MailCalendarSettings.tsx`; CHANGELOG 0.38.2.
+
 ## Open decisions and conflicts
 
 Open proposals do not override accepted decisions.
