@@ -6,6 +6,17 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.39.3 (unreleased)
+
+### Added
+
+- **Encrypted mail (S/MIME).** Mail encrypted to your certificate opens by
+  itself and is kept readable, so search, previews and notifications work;
+  mail that arrived before the certificate was installed opens once it is.
+  You can send a message encrypted to recipients whose certificate UniHub
+  knows, and the server refuses, naming them, when someone has none
+  ([S/MIME](docs/SMIME.md#encryption)).
+
 ## 0.39.2 (unreleased)
 
 ### Added
