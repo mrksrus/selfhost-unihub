@@ -2,9 +2,9 @@
 // loopback server, /api answered by the synthetic router, every other network
 // request refused and reported as a failure, a fixed clock, pinned fonts and
 // reduced motion.
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 export type { Page };
-import { createApiRouter, FIXED_NOW, MODULES_WITH_CHAT, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, type ApiRouter } from './fixtures.ts';
+import { createApiRouter, FIXED_NOW, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, MODULES_WITH_CHAT, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, signedEmail, type ApiRouter } from './fixtures.ts';
 import { markBaselineUsed } from './used-baselines.mts';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -191,6 +191,35 @@ export async function customRepeat(page: Page) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   // Focus returning from a closed list may scroll the dialog; the picture is taken from its top.
   await dialog.evaluate(element => element.scrollTo(0, 0));
+}
+
+/** The Work account has certificates and signs by default; the message from Grace Hopper is signed (`state`). */
+export async function withSmime(page: Page, state: 'valid' | 'unverified' = 'valid') {
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route(url => url.pathname === '/api/mail/accounts', route => route.fulfill(json(MAIL_ACCOUNTS_WITH_SMIME)));
+  await page.route(url => url.pathname === '/api/mail/accounts/acct-work/certificates', route => route.fulfill(json(SMIME_ACCOUNT_CERTIFICATES)));
+  await page.route(url => url.pathname === '/api/settings/values/mail-accounts', route => route.fulfill(json(MAIL_ACCOUNT_SETTINGS_WITH_SMIME)));
+  await page.route(url => url.pathname === '/api/mail/emails/mail-1', route => route.fulfill(json({ email: signedEmail(state) })));
+}
+/** Server › S/MIME certificates with six files chosen, installed with the password: the result list. */
+export async function importCertificates(page: Page) {
+  const file = (name: string) => ({ name, mimeType: 'application/x-pkcs12', buffer: Buffer.from('synthetic') });
+  await page.getByLabel('Certificate files').setInputFiles(SMIME_IMPORT.results.map(result => file(result.name)));
+  await page.getByLabel('Password for all files').fill('synthetic-file-password');
+  await page.getByRole('button', { name: 'Install…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Install 6 files?' });
+  await dialog.getByLabel('Your password').fill('synthetic-password');
+  await dialog.getByRole('button', { name: 'Install', exact: true }).click();
+  await expect(page.getByText('Wrong password', { exact: true })).toBeVisible();
+}
+
+/** Scrolls the page's own scroller until the element is at its top; the window itself never scrolls. */
+export async function scrollToTop(target: Locator) {
+  await target.evaluate(node => {
+    let scroller = node.parentElement;
+    while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+    if (scroller) scroller.scrollTop += node.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 16;
+  });
 }
 
 export async function pointerIsCoarse(page: Page) {

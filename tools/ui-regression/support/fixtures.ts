@@ -132,6 +132,55 @@ export const MICROSOFT_CALENDAR = {
   calendars: [{ id: 'cal-contoso', name: 'Calendar', color: '#0ea5e9', read_only: false, is_visible: true }, { id: 'cal-contoso-team', name: 'Support team', color: '#f59e0b', read_only: true, is_visible: true }],
 };
 
+// S/MIME: Server › S/MIME certificates with its import's answer, the Work
+// account's certificates in Settings › Mail, a signed message and one whose
+// issuer the server does not know (api/src/contracts/smime.ts).
+const smimeCertificate = <T extends object>(id: string, address: string, fields: T) => row({
+  id, mail_account_id: `acct-${id}`, fingerprint256: id.padEnd(64, '0'), addresses: [address], subject: address, issuer: 'Example Corp Issuing CA',
+  not_before: at('01-10T00:00:00.000Z'), not_after: '2028-01-10T00:00:00.000Z', expiry: 'valid', can_sign: true, can_encrypt: true, source: 'admin', issuer_trusted: true, created_at: STAMP,
+}, fields);
+const installedFor = (id: string, user_id: string, full_name: string | null, email_address: string, fields: object = {}) =>
+  ({ ...smimeCertificate(id, email_address, fields), user_id, full_name, email_address });
+export const SMIME_ADMIN = {
+  available: true, version: 'OpenSSL 3.5.9',
+  certificates: [
+    installedFor('c1', 'user-casey', 'Casey Example', 'casey@example.com', { not_after: at('05-02T00:00:00.000Z'), expiry: 'expired' }),
+    installedFor('c2', 'user-blair', 'Blair Example', 'blair@example.com', { not_after: at('07-03T00:00:00.000Z'), expiry: 'expiring' }),
+    installedFor('c3', 'user-alex', 'Alex Example', 'alex@example.com'),
+    installedFor('c4', 'user-katherine', 'Katherine Johnson-Example of the Accounting Office', 'katherine.johnson-example@accounting.example.com', { issuer: 'Accounting Partners Ltd CA', issuer_trusted: false }),
+    installedFor('c5', 'user-robin', null, 'robin@example.org', { source: 'person', not_after: '2027-03-21T00:00:00.000Z' }),
+  ],
+  issuers: [{ fingerprint256: 'a'.repeat(64), subject: 'Example Corp Root CA', not_after: '2036-01-01T00:00:00.000Z', added_at: at('06-01T08:00:00.000Z') }],
+  unknown_issuers: [{ subject: 'Accounting Partners Ltd CA', certificate: '-----BEGIN CERTIFICATE-----\nc3ludGhldGlj\n-----END CERTIFICATE-----\n' }],
+};
+const importResult = (name: string, outcome: string, fields: object = {}) =>
+  ({ name, outcome, addresses: [], accounts: [], issuer: 'Example Corp Issuing CA', issuer_trusted: true, not_after: '2028-01-10T00:00:00.000Z', ...fields });
+const importedFor = (user_id: string, full_name: string, email_address: string, outcome: string) => ({ mail_account_id: `acct-${user_id}`, user_id, full_name, email_address, outcome });
+export const SMIME_IMPORT = { results: [
+  importResult('alex.p12', 'installed', { addresses: ['alex@example.com'], accounts: [importedFor('user-alex', 'Alex Example', 'alex@example.com', 'installed')] }),
+  importResult('katherine.johnson-example_accounting-office_smime-2026-renewal.pfx', 'installed', { addresses: ['katherine.johnson-example@accounting.example.com'], issuer: 'Accounting Partners Ltd CA', issuer_trusted: false,
+    accounts: [importedFor('user-katherine', 'Katherine Johnson-Example of the Accounting Office', 'katherine.johnson-example@accounting.example.com', 'installed'),
+      importedFor('user-grace', 'Grace Hopper', 'katherine.johnson-example@accounting.example.com', 'owner_only')] }),
+  importResult('blair.p12', 'wrong_password', { issuer: null, issuer_trusted: null, not_after: null }),
+  importResult('dana.p12', 'no_account', { addresses: ['dana@example.org'] }),
+  importResult('casey-2025.p12', 'expired', { addresses: ['casey@example.com'], not_after: at('05-02T00:00:00.000Z') }),
+  importResult('notes.txt', 'not_a_certificate_file', { issuer: null, issuer_trusted: null, not_after: null }),
+] };
+const SMIME_STATE = { can_sign: true, can_encrypt: true, expires_at: '2028-01-10T00:00:00.000Z' };
+export const MAIL_ACCOUNTS_WITH_SMIME = { accounts: MAIL_ACCOUNTS.map(account => ({ ...account, unread_count: 0, smime: account.id === 'acct-work' ? SMIME_STATE : null })) };
+export const SMIME_ACCOUNT_CERTIFICATES = { certificates: [
+  { ...smimeCertificate('w1', 'ada@work.example.com', {}), mail_account_id: 'acct-work' },
+  { ...smimeCertificate('w2', 'ada@work.example.com', { source: 'person', not_after: at('07-03T00:00:00.000Z'), expiry: 'expiring' }), mail_account_id: 'acct-work' },
+] };
+const resolvedSetting = (value: unknown, source = 'default') => ({ value, source, locked: false });
+export const MAIL_ACCOUNT_SETTINGS_WITH_SMIME = { accounts: Object.fromEntries(MAIL_ACCOUNTS.map(account => [account.id, {
+  notify_enabled: resolvedSetting(true), notify_folder_mode: resolvedSetting('except'), notify_folders: resolvedSetting(['role:junk', 'role:sent', 'role:drafts', 'role:trash', 'role:archive']),
+  notify_detail: resolvedSetting('full'), smime_sign: resolvedSetting(account.id === 'acct-work', 'user') }])) };
+const SIGNER = { email: 'grace@example.com', name: 'Grace Hopper', issuer: 'Example Corp Issuing CA', fingerprint256: 'b'.repeat(64), not_after: '2027-09-30T00:00:00.000Z' };
+/** The long-subject message from Grace Hopper as a signed one: `valid`, or signed under an issuer the server does not know. */
+export const signedEmail = (state: 'valid' | 'unverified') => ({ ...EMAILS[0], smime_signature: state, smime_encryption: null, smime_earlier_signed: false,
+  smime_detail: { v: 1, trust: 'synthetic', signer: state === 'valid' ? SIGNER : { ...SIGNER, issuer: 'Hopper Family CA' }, ...(state === 'valid' ? {} : { reason: 'issuer_unknown' }) } });
+
 // The choice fields of GET /calendar/calendars (api/src/contracts/tasks.ts,
 // 0.27): where new items go and what each calendar can take.
 const calendar = (id: string, name: string, color: string, primary = false, choice: Partial<{ default_for_tasks: boolean; default_for_events: boolean; write_block: string | null; takes_undated_tasks: boolean; auto_todo_enabled: boolean }> = {}) => ({
@@ -799,6 +848,8 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/admin\/settings\/signup-mode$/, () => ok({ signup_mode: 'approval', calls_relay_leftover: true })],
     ['GET', /^\/chat\/calls\/check$/, () => ({ status: 426, body: { error: 'This address takes a WebSocket. The reverse proxy in front of UniHub may not pass WebSockets.', code: 'CHAT_CALL_MEDIA_UPGRADE' } })],
     ['GET', /^\/admin\/microsoft$/, () => ok(MICROSOFT_REGISTRATION)],
+    ['GET', /^\/admin\/smime$/, () => ok(SMIME_ADMIN)],
+    ['POST', /^\/admin\/smime\/import$/, () => ok(SMIME_IMPORT)],
     ['GET', /^\/admin\/storage$/, () => ok({ storage: SERVER_STORAGE })],
     ['GET', /^\/admin\/audit$/, () => ok({ entries: [], cursor: null })],
     // 0.30 organisation: people, a person's devices and data, groups and their rules, the setup link's public check.
