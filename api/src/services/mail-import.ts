@@ -180,7 +180,7 @@ async function persistImportedMessage({ db, account, accountId, folderName, uid,
 
 /**
  * Replaces a stored message's body and attachments with what a later S/MIME
- * check found, once: only while the row has no S/MIME state yet. Its raw
+ * check found, once: only while the row has no S/MIME state yet or is locked. Its raw
  * archive, deletion queue and notification stay as they are. New files are
  * staged first; the old ones go after the commit.
  */
@@ -194,7 +194,7 @@ async function replaceMessageContent({ userId, emailId, content, columns }:
     await withTransaction(async connection => {
       replaced = false;
       const [rows] = await connection.execute<RowDataPacket[]>(`SELECT id FROM emails WHERE id = ? AND user_id = ? AND is_draft = FALSE
-        AND smime_signature IS NULL AND smime_encryption IS NULL AND smime_detail IS NULL FOR UPDATE`, [emailId, userId]);
+        AND smime_signature IS NULL AND smime_detail IS NULL AND (smime_encryption IS NULL OR smime_encryption = 'locked') FOR UPDATE`, [emailId, userId]);
       if (!rows.length) return;
       [old] = await connection.execute<RowDataPacket[]>('SELECT storage_path FROM email_attachments WHERE email_id = ? AND user_id = ?', [emailId, userId]);
       await connection.execute(`UPDATE emails SET body_text = ?, body_html = ?, has_attachments = ?, smime_signature = ?, smime_encryption = ?, smime_detail = ?

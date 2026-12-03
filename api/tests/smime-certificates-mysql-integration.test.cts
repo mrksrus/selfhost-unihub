@@ -81,10 +81,10 @@ test('S/MIME certificates: own install, the import by login, renewal, bulk remov
   // A later certificate for the same address renews: the older one stays, replaced.
   const renewed = await own(blair, accounts.blairShared, { file_base64: file('shared@example.org'), password: 'secret' });
   assert.deepEqual([renewed.body.outcome, renewed.body.certificates.map((row: FixtureValue) => [row.can_encrypt, row.replaced])], ['renewed', [[true, false], [false, true]]]);
-  const { signingCertificate } = require('../dist/src/services/smime-certificates') as typeof import('../src/services/smime-certificates');
-  const signing = await signingCertificate(ids.member, accounts.blair);
+  const { currentCertificate } = require('../dist/src/services/smime-certificates') as typeof import('../src/services/smime-certificates');
+  const signing = await currentCertificate(ids.member, accounts.blair);
   assert.ok(new crypto.X509Certificate(signing!.certificate).checkPrivateKey(crypto.createPrivateKey(signing!.key)), 'the stored key signs for the account');
-  assert.equal(await signingCertificate(ids.stranger, accounts.blair), null, 'only for its owner');
+  assert.equal(await currentCertificate(ids.stranger, accounts.blair), null, 'only for its owner');
   const restoreId = crypto.randomUUID();
   await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restoreId, ids.member, JSON.stringify(['mail'])]);
   assert.equal((await own(blair, accounts.blair, { file_base64: file('blair@example.org'), password: 'secret' })).code, 'RESTORE_IN_PROGRESS');
@@ -146,7 +146,7 @@ test('S/MIME certificates: own install, the import by login, renewal, bulk remov
   // The renewed ones stay, replaced, and never sign.
   const onShared = page.certificates.filter((row: FixtureValue) => row.mail_account_id === accounts.blairShared);
   const current = onShared.find((row: FixtureValue) => !row.replaced);
-  assert.deepEqual([onShared.length, current.source, (await signingCertificate(ids.member, accounts.blairShared))!.id], [3, 'admin', current.id]);
+  assert.deepEqual([onShared.length, current.source, (await currentCertificate(ids.member, accounts.blairShared))!.id], [3, 'admin', current.id]);
   assert.deepEqual(page.unknown_issuers.map((row: FixtureValue) => row.subject), ['Example Test CA']);
   const issuers = (body: unknown, client = ada) => call(client, 'POST', '/api/admin/smime/issuers', body);
   assert.equal((await issuers({ current_password: password, certificate: page.unknown_issuers[0].certificate }, blair)).status, 403);
@@ -197,4 +197,8 @@ test('S/MIME certificates: own install, the import by login, renewal, bulk remov
   await pool.execute('DELETE FROM users WHERE id = ?', [ids.revoked]);
   const [left] = await pool.query<FixtureValue[]>('SELECT mail_account_id FROM smime_certificates WHERE mail_account_id IN (?)', [[accounts.caseyShared, accounts.revoked]]);
   assert.deepEqual(left, []);
+
+  // An expired certificate installs only when asked for, to open older encrypted mail.
+  assert.deepEqual(outcome((await importing(ada, [{ name: 'old.p12', data_base64: file('blair@example.org', { days: -1 }) }], { install_expired: true })).body.results),
+    [['old.p12', 'installed', ['blair@example.org:installed']]]);
 });

@@ -1,7 +1,7 @@
 import crypto, { X509Certificate } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
 import type { AuthRequest } from '../types';
-import type { SmimeAccountOutcome, SmimeAccountRow, SmimeAccountState, SmimeCertificate, SmimeImportInput, SmimeImportResult, SmimeRemoveResponse } from '../contracts/smime';
+import type { SmimeAccountOutcome, SmimeAccountRow, SmimeAccountState, SmimeCertificate, SmimeImportInput, SmimeImportResult, SmimeRecipientState, SmimeRemoveResponse } from '../contracts/smime';
 import { db } from '../state';
 import { conflict, forbidden, notFound } from '../http/errors';
 import { decrypt, encrypt } from '../security/encryption';
@@ -17,7 +17,8 @@ import { fingerprintOf, issuerKnown, nameOf, pemBlocks, trustList } from './smim
 // administrator's import attaches each file to every account whose login
 // (username) it names on one of the organisation's mail servers. A later-issued
 // certificate replaces an older one (derived, see replaces()); the older one stays
-// and never signs. Nothing here returns, logs or records a key or a password.
+// to decrypt and signs only while the newer one is not valid. Nothing here returns,
+// logs or records a key or a password.
 
 const P12_LIMIT = 64 * 1024;
 const EXPIRING_MS = 30 * 24 * 3600 * 1000;
@@ -188,7 +189,9 @@ async function importFiles(adminId: string, input: SmimeImportInput, req: AuthRe
       if (typeof bundle === 'string') { result.outcome = bundle; continue; }
       const chain = bundle.chain.map(pem => new X509Certificate(pem));
       Object.assign(result, { addresses: bundle.addresses, issuer: nameOf(bundle.cert.issuer), issuer_trusted: issuerKnown(bundle.cert, chain, anchors), not_after: bundle.cert.validToDate.toISOString() });
-      if (bundle.cert.validToDate.getTime() <= Date.now()) { result.outcome = 'expired'; continue; }
+      const expired = bundle.cert.validToDate.getTime() <= Date.now();
+      // An expired certificate only decrypts older mail: installed when asked for.
+      if (expired && !input.install_expired) { result.outcome = 'expired'; continue; }
       if (!bundle.addresses.length) continue;
       const anyway = file.install_anyway ?? [];
       // '' keeps the list valid SQL when nothing was chosen.
@@ -210,7 +213,7 @@ async function importFiles(adminId: string, input: SmimeImportInput, req: AuthRe
         }
         result.accounts.push({ ...accountRow(account), outcome });
         if (outcome !== 'installed' && outcome !== 'renewed') continue;
-        if (input.sign_by_default) await updateSettings('mail_account', account.user_id, account.mail_account_id, { values: { smime_sign: true } });
+        if (input.sign_by_default && !expired) await updateSettings('mail_account', account.user_id, account.mail_account_id, { values: { smime_sign: true } });
         await recordAuditAfter({ action: 'admin.smime_import', actorId: adminId, targetUserId: account.user_id, req,
           details: { mail_account_id: account.mail_account_id, email_address: account.email_address, fingerprint256: fingerprintOf(bundle.cert),
             ...(confirmed ? {} : { address_not_confirmed: true }), ...(outcome === 'renewed' ? { renewed: true } : {}) } });
@@ -248,7 +251,7 @@ async function adminRemove(adminId: string, ids: string[], req: AuthRequest): Pr
     touched.set(row.mail_account_id, row);
   }
   const accounts: SmimeRemoveResponse['accounts'] = [];
-  for (const row of touched.values()) accounts.push({ ...accountRow(row), signing_certificate_id: (await signingCertificate(row.user_id, row.mail_account_id))?.id ?? null });
+  for (const row of touched.values()) accounts.push({ ...accountRow(row), signing_certificate_id: (await currentCertificate(row.user_id, row.mail_account_id))?.id ?? null });
   return { results, accounts };
 }
 
@@ -280,13 +283,49 @@ async function accountStates(userId: string): Promise<Map<string, SmimeAccountSt
   return new Map(rows.map(row => [String(row.mail_account_id), { can_sign: !!Number(row.can_sign), can_encrypt: !!Number(row.can_encrypt), expires_at: row.expires_at ? iso(row.expires_at) : null }]));
 }
 
-/** The certificate that signs for an account: can sign, in date, the latest issued (replaces()' order, so never a replaced one). */
-async function signingCertificate(userId: string, accountId: string) {
+/**
+ * The certificate that signs (or, for the sender's own copy, is encrypted to) for an account: able to, in date, the latest
+ * issued (replaces()' order, so a replaced one only while the one that replaced it is not valid).
+ */
+async function currentCertificate(userId: string, accountId: string, purpose: 'can_sign' | 'can_encrypt' = 'can_sign') {
   const [rows] = await db.execute<RowDataPacket[]>(`SELECT id, certificate, chain, encrypted_key FROM smime_certificates
-    WHERE user_id = ? AND mail_account_id = ? AND can_sign = 1 AND not_before <= UTC_TIMESTAMP() AND not_after > UTC_TIMESTAMP()
+    WHERE user_id = ? AND mail_account_id = ? AND ${purpose} = 1 AND not_before <= UTC_TIMESTAMP() AND not_after > UTC_TIMESTAMP()
     ORDER BY not_before DESC, not_after DESC, id DESC LIMIT 1`, [userId, accountId]);
   const key = rows.length ? decrypt(String(rows[0].encrypted_key)) : null;
   return key ? { id: String(rows[0].id), certificate: String(rows[0].certificate), chain: rows[0].chain ? String(rows[0].chain) : null, key } : null;
 }
 
-export { accountCertificates, accountStates, addressesOf, adminRemove, allCertificates, importFiles, installOwn, mailServers, purposesOf, readP12, removeOwn, setMailServers, signingCertificate };
+/** Every key of an account, newest first, replaced and expired ones too: each still opens the mail encrypted to it. */
+async function decryptionKeys(userId: string, accountId: string) {
+  const [rows] = await db.execute<RowDataPacket[]>(`SELECT certificate, encrypted_key FROM smime_certificates WHERE user_id = ? AND mail_account_id = ?
+    ORDER BY not_before DESC, not_after DESC, id DESC`, [userId, accountId]);
+  return rows.flatMap(row => { const key = decrypt(String(row.encrypted_key)); return key ? [{ certificate: String(row.certificate), key }] : []; });
+}
+
+/**
+ * Per address (lower case), the certificate to encrypt to: a colleague's from their mail account, or one collected from a
+ * valid signature. It must name the address, be able to encrypt and chain to today's trust list, so removing an issuer
+ * stops its certificates being used. ok: valid now (the latest issued); expired: only expired ones; none: nothing usable.
+ */
+async function recipientCertificates(addresses: string[]): Promise<Map<string, { state: SmimeRecipientState; certificate: string | null }>> {
+  const found = new Map(addresses.map(address => [address, { state: 'none' as SmimeRecipientState, certificate: null as string | null, from: 0 }]));
+  if (!addresses.length) return found;
+  const [rows] = await db.query<RowDataPacket[]>(`SELECT c.certificate, c.chain FROM smime_certificates c JOIN mail_accounts a ON a.id = c.mail_account_id AND a.user_id = c.user_id
+      WHERE c.can_encrypt = 1 AND (LOWER(a.email_address) IN (?) OR LOWER(a.username) IN (?))
+    UNION ALL SELECT certificate, chain FROM smime_peer_certificates WHERE email IN (?)`, [addresses, addresses, addresses]);
+  const { anchors } = await trustList();
+  for (const row of rows) {
+    const cert = new X509Certificate(String(row.certificate));
+    if (cert.validFromDate.getTime() > Date.now() || !issuerKnown(cert, pemBlocks(String(row.chain ?? '')).map(pem => new X509Certificate(pem)), anchors)) continue;
+    const valid = cert.validToDate.getTime() > Date.now(), from = cert.validFromDate.getTime();
+    for (const address of addressesOf(cert)) {
+      const best = found.get(address);
+      if (!best || best.state === 'ok' && (!valid || best.from >= from)) continue;
+      found.set(address, valid ? { state: 'ok', certificate: cert.toString(), from } : { state: 'expired', certificate: null, from: 0 });
+    }
+  }
+  return found;
+}
+
+export { accountCertificates, accountStates, addressesOf, adminRemove, allCertificates, currentCertificate, decryptionKeys, importFiles, installOwn, mailServers, purposesOf,
+  readP12, recipientCertificates, removeOwn, setMailServers };

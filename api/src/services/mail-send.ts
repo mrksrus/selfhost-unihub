@@ -47,8 +47,8 @@ interface OutgoingEmail {
   references?: string[];
   /** The conversation of the message answered; the Sent copy joins it. */
   threadKey?: string | null;
-  /** Sign with the account's S/MIME certificate; refused, never sent unsigned, when it cannot. */
-  smime?: { sign: boolean };
+  /** Sign with the account's S/MIME certificate, and encrypt; refused, never sent unsigned or unencrypted, when it cannot. */
+  smime?: { sign: boolean; encrypt?: boolean };
 }
 
 /** What a reply carries: the threading headers it sends and the conversation its Sent copy joins. */
@@ -150,7 +150,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       disableUrlAccess: true,
     };
     // Signed before any connection: the finished message goes as it is, with the recipients (Bcc too) in the envelope.
-    const signed = smime?.sign ? await signedMessage(account.user_id, accountId, message) : null;
+    const signed = smime?.sign ? await signedMessage(account.user_id, accountId, message, !!smime.encrypt) : null;
     const login = await mailLogin(account);
     if (!login) throw new Error('No password configured');
 
@@ -209,7 +209,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
           participants: [account.email_address, ...to, ...cc, ...bcc] });
         // Bcc stays in the sender's own copy only; SMTP never puts it in the message headers.
         await connection.execute(
-          'INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses, body_text, body_html, has_attachments, received_at, folder, is_read, in_reply_to, references_header, thread_key, smime_signature) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses, body_text, body_html, has_attachments, received_at, folder, is_read, in_reply_to, references_header, thread_key, smime_signature, smime_encryption) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [
             emailId,
             account.user_id,
@@ -231,6 +231,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
             storedReferences(sentReferences),
             sentThreadKey,
             signed ? 'sent' : null,
+            signed && smime?.encrypt ? 'sent' : null,
           ]
         );
         await adoptReplies(connection, { userId: account.user_id, messageId, threadKey: sentThreadKey });

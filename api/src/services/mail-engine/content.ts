@@ -249,7 +249,7 @@ async function processBodyItem({ db, connection, account, folder, mailboxId, sig
     return { processed: 0, deferred: true, reason: 'parse_failure', more: true };
   }
   const address = parsed.from?.value?.[0];
-  const smime = await (require('../smime-open') as typeof import('../smime-open')).openSmime(raw, parsed, new Date(row.arrived_at));
+  const smime = await (require('../smime-open') as typeof import('../smime-open')).openSmime(raw, parsed, new Date(row.arrived_at), { userId: account.user_id, accountId: account.id });
   const { persistImportedMessage } = require('../mail-import') as typeof import('../mail-import');
   let result;
   try {

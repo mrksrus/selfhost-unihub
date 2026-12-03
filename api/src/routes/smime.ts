@@ -1,20 +1,22 @@
 import { X509Certificate } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import type { RouteRequest } from '../types';
-import type { SmimeAdminResponse, SmimeCertificatesResponse, SmimeImportInput, SmimeImportResponse, SmimeRemoveResponse } from '../contracts/smime';
+import type { SmimeAdminResponse, SmimeCertificatesResponse, SmimeImportInput, SmimeImportResponse, SmimeRecipientsResponse, SmimeRemoveResponse } from '../contracts/smime';
 
 import { defineRoutes } from '../http/route';
 import { badRequest } from '../http/errors';
 import { opensslStatus } from '../security/openssl';
 import { confirmPassword } from '../security/reauthentication';
 import { recordAuditAfter } from '../services/audit';
-import { accountCertificates, adminRemove, allCertificates, importFiles, installOwn, mailServers, removeOwn, setMailServers } from '../services/smime-certificates';
+import { accountCertificates, adminRemove, allCertificates, importFiles, installOwn, mailServers, recipientCertificates, removeOwn, setMailServers } from '../services/smime-certificates';
+import { unlockAccount } from '../services/smime-open';
 import { changeIssuers, fingerprintOf, loadIssuers, nameOf } from '../services/smime-trust';
 
 // S/MIME certificates: a person's own for their mail accounts, and the
 // administrator's page (Server › S/MIME certificates): the import matched by
 // login, removal in bulk, the organisation's mail servers and the trusted issuers, each with the administrator's
-// password and an activity-log entry. Keys and passwords are never answered.
+// password and an activity-log entry; and whom a member can encrypt to. Keys and passwords are never answered.
+// A new key opens the account's locked mail in the background.
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 type Body = Record<string, unknown> | null;
 
@@ -41,7 +43,7 @@ function importInput(body: Body): SmimeImportInput | null {
   if (!files?.length || files.length > MAX_FILES || text(body?.password) === null) return null;
   const valid = files.every(file => file && text(file.name, 255) !== null && text(file.data_base64, 128 * 1024) !== null && (file.password === undefined || text(file.password) !== null)
     && (file.install_anyway === undefined || ids(file.install_anyway) !== null));
-  return valid ? { current_password: '', password: body!.password as string, sign_by_default: body?.sign_by_default !== false,
+  return valid ? { current_password: '', password: body!.password as string, sign_by_default: body?.sign_by_default !== false, install_expired: body?.install_expired === true,
     files: files.map(file => ({ name: file.name as string, data_base64: file.data_base64 as string, ...(file.password === undefined ? {} : { password: file.password as string }),
       ...(file.install_anyway === undefined ? {} : { install_anyway: file.install_anyway as string[] }) })) } : null;
 }
@@ -63,7 +65,9 @@ export = defineRoutes({
     const file = text(body?.file_base64, 96 * 1024), password = text(body?.password);
     if (file === null || password === null) throw badRequest('SMIME_FILE_REQUIRED', 'Choose a .p12 file and enter its password.');
     if (!(await opensslStatus()).available) return unavailable();
-    return installOwn(userId, req.params.id, Buffer.from(file, 'base64'), password, req);
+    const installed = await installOwn(userId, req.params.id, Buffer.from(file, 'base64'), password, req);
+    if ('outcome' in installed) void unlockAccount(userId, req.params.id);
+    return installed;
   } },
 
   'DELETE /api/mail/accounts/:id/certificates/:certificateId': { ...person, restoreSection: 'mail', handler: async (req: Request, userId: string) => {
@@ -83,7 +87,18 @@ export = defineRoutes({
     const input = importInput(body);
     if (!input) throw badRequest('SMIME_IMPORT_INVALID', `Choose 1 to ${MAX_FILES} .p12 files and enter their password.`);
     if (!(await opensslStatus()).available) return unavailable();
-    return { results: await importFiles(userId, input, req) } satisfies SmimeImportResponse;
+    const results = await importFiles(userId, input, req);
+    for (const account of results.flatMap(result => result.accounts)) {
+      if (account.outcome === 'installed' || account.outcome === 'renewed') void unlockAccount(account.user_id, account.mail_account_id);
+    }
+    return { results } satisfies SmimeImportResponse;
+  } },
+
+  'POST /api/mail/smime/recipients': { ...person, restoreSection: null, body: { limit: 64 * 1024 }, handler: async (_req: Request, _userId: string, body: Body) => {
+    const asked = Array.isArray(body?.addresses) && body.addresses.length <= 100 && body.addresses.every(address => text(address, 320) !== null) ? body.addresses as string[] : null;
+    if (!asked) throw badRequest('SMIME_RECIPIENTS_INVALID', 'Send up to 100 addresses.');
+    const found = await recipientCertificates([...new Set(asked.map(address => address.trim().toLowerCase()).filter(Boolean))]);
+    return { recipients: [...found].map(([address, { state }]) => ({ address, state })) } satisfies SmimeRecipientsResponse;
   } },
 
   'DELETE /api/admin/smime/certificates': { ...manage, restoreSection: null, body: { limit: 64 * 1024 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
