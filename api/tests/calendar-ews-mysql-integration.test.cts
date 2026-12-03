@@ -270,6 +270,12 @@ test('Exchange calendars: sync by change key, removal only on "not found", serie
     await calendarMove.resumeDueMoves();
     assert.ok(ews.deletedItems.includes(again[0]), 'removed once the login works again');
     assert.equal((await query('SELECT id FROM calendar_event_moves')).length, 0);
+
+    // A sync error that is no refused login holds no move.
+    await pool.execute("UPDATE calendar_accounts SET sync_status = 'error', sync_error = '1 calendar entry could not be read', next_sync_at = UTC_TIMESTAMP() + INTERVAL 1700 SECOND WHERE id = ?", [accountId]);
+    await call('POST', `/api/calendar/events/${moving.id}/move`, { calendar_id: await calendarOf('own-calendar') });
+    assert.equal(inFolder('own-calendar', 'Optician (Outlook)').length, 1, 'moved although the account shows a sync error');
+    assert.equal((await sync()).ok, true);
     assert.ok(writes().every(request => /SendToNone/.test(request.body)));
   });
 });

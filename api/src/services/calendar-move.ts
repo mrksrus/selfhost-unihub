@@ -241,9 +241,10 @@ async function moveAdmission(move: MoveRow, executor: SqlExecutor = db) {
 
 // After Exchange refused the login, a move signs in no more often than the
 // sync does: it waits until the sync's wait is over or the saved password synced.
+// Only that wait is longer than half an hour; any other sync error holds no move.
 async function heldForRefusedLogin(move: MoveRow, accountId: string) {
   const [[refused]] = await db.execute<RowDataPacket[]>(
-    "SELECT sync_error FROM calendar_accounts WHERE id = ? AND provider = 'ews' AND sync_status = 'error' AND next_sync_at > UTC_TIMESTAMP()", [accountId]);
+    "SELECT sync_error FROM calendar_accounts WHERE id = ? AND provider = 'ews' AND sync_status = 'error' AND next_sync_at > UTC_TIMESTAMP() + INTERVAL 1800 SECOND", [accountId]);
   if (!refused) return false;
   await db.execute('UPDATE calendar_event_moves SET last_error = ?, next_attempt_at = UTC_TIMESTAMP() + INTERVAL ? SECOND WHERE id = ?',
     [describe(new Error(refused.sync_error)), LATER_SECONDS, move.id]);

@@ -144,9 +144,10 @@ hours, or until the password is saved again. An event being moved to or
 from Exchange, or restored from the bin into it, waits as well: it goes on
 within the hour after that wait or a sync with the saved password. Each of
 these is one more attempt: a press of **Sync now**, saving the mail
-account's settings, and a change to an Exchange event in UniHub. With a
-wrong password they can reach the organisation's lock-out limit and lock
-the mailbox, for Outlook too. Save the right password first.
+account's settings, a change to an Exchange event in UniHub, turning the
+calendar on, **Use this address** and adding a colleague. With a wrong
+password they can reach the organisation's lock-out limit and lock the
+mailbox, for Outlook too. Save the right password first.
 
 ## Calendars
 

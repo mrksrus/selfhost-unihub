@@ -1247,13 +1247,14 @@ Evidence: `api/src/services/mail-host-policy.ts` (`mailLogin`),
 `api/src/services/calendar-sync.ts`, `api/src/security/caldav-transport.ts`;
 CHANGELOG 0.38.1.
 
-#### P-62 A typed server's password goes only to that server
+#### P-62 An Exchange password goes only to the typed Exchange server
 
 Accepted, 2026-12-03 (maintainer, for 0.38.2). Built in 0.38.2
 ([Exchange on-premises](docs/EXCHANGE.md#the-password)).
 
-A password typed for a server is sent only to the origin the person
-entered: the host is checked by the outbound network policy, the connection
+The mailbox password used for an Exchange (EWS) address is sent only to the
+origin the person entered (CalDAV keeps its discovery, redirects and Digest
+as before): the host is checked by the outbound network policy, the connection
 goes to the checked address with strict TLS, and no redirect is followed,
 with or without the password. UniHub does not discover a server by posting
 the password elsewhere (no Autodiscover). One sign-in attempt per request;
