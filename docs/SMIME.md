@@ -104,7 +104,8 @@ A message that is to be signed is never sent unsigned. Before any connection
 to the mail server:
 
 - the certificate that signs is the account's newest one that can sign and is
-  valid now (latest issued, then latest expiry); a replaced one never signs.
+  valid now (latest issued, then latest expiry); a replaced one signs only
+  while the one that replaced it is not valid (not yet, or no longer).
   None: `400 SMIME_NO_CERTIFICATE`, "This account has no valid certificate to
   sign with". A scheduled send without one ends `failed` with these words.
 - the message is built once by nodemailer, its `Content-*` headers and body
@@ -219,7 +220,7 @@ one. The answer has one outcome per file and one per account:
 | `owner_only` | An administrator's or the owner's account: only the owner installs or removes there |
 | `address_not_named` | Chosen for confirmation, but the certificate does not name this account |
 | `not_found` | Chosen for confirmation, but the account no longer exists |
-| `no_account` (file) | No mail account names an address of the certificate |
+| `no_account` (file) | No mail account names an address of the certificate, or the certificate names no address |
 | `wrong_password`, `expired`, `not_a_certificate_file`, `no_key`, `too_large` (file) | The file could not be used; nothing is installed |
 
 A file whose issuer the server does not know names it with **Trust this
@@ -269,9 +270,10 @@ returned, logged or stored.
 
 On first use a self-check runs `openssl version` and sends a generated key
 through the pipe. Without the tool the server starts as usual, the S/MIME
-page says "OpenSSL is not available on this server", the certificate routes
-answer `503 SMIME_UNAVAILABLE`, arriving signed mail is `unchecked` and a
-signed send is refused. A memory-safety bug in OpenSSL would run as the API's
+page says "OpenSSL is not available on this server", installing a
+certificate (the person's own and the administrator's import) answers
+`503 SMIME_UNAVAILABLE` while listing, removal, mail servers and issuers
+still work, arriving signed mail is `unchecked` and a signed send is refused. A memory-safety bug in OpenSSL would run as the API's
 unprivileged user: Alpine's security updates arrive with every image build.
 
 ## Backups
