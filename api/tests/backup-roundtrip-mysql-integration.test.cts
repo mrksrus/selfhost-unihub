@@ -192,6 +192,12 @@ test('production export and restore jobs round-trip what a backup holds through 
   await insert('mail_templates', { id: uuid(), user_id: sourceUser, name: 'Weekly report', subject: 'Report for week', body_html: '<p>Hello team,</p>', body_text: 'Hello team,' });
   await pool.execute<ResultSetHeader>('UPDATE emails SET in_reply_to = ?, references_header = ?, thread_key = ?, snoozed_until = ? WHERE id = ?',
     ['<parent@example.test>', '<root@example.test> <parent@example.test>', sha256('<root@example.test>'), '2030-03-04 05:06:07', sourceEmails[0].id]);
+  // S/MIME: a message keeps its state; certificates and keys stay out of a personal archive.
+  await pool.execute<ResultSetHeader>('UPDATE emails SET smime_signature = ?, smime_encryption = ?, smime_detail = ? WHERE id = ?',
+    ['valid', 'locked', JSON.stringify({ v: 1, trust: 'abc' }), sourceEmails[0].id]);
+  await insert('smime_certificates', { id: uuid(), user_id: sourceUser, mail_account_id: mailAccounts[0].id, fingerprint256: 'a'.repeat(64), certificate: 'CERTIFICATE',
+    encrypted_key: 'v1:KEY', not_before: '2030-01-01 00:00:00', not_after: '2031-01-01 00:00:00', source: 'admin' });
+  await insert('smime_peer_certificates', { email: 'partner@example.test', fingerprint256: 'b'.repeat(64), certificate: 'CERTIFICATE', not_before: '2030-01-01 00:00:00', not_after: '2031-01-01 00:00:00' });
   for (const account of mailAccounts) {
     const mappings = await rowsFor('mail_folder_remote_boxes', sourceUser);
     await insert('mail_folder_reconciliations', { mail_account_id: account.id, user_id: sourceUser,
@@ -305,6 +311,7 @@ test('production export and restore jobs round-trip what a backup holds through 
   assert.equal(legacyParsed.backup.data.calendar_overlay_restores.length, 1, 'The CalDAV task\'s UniHub state');
   assert.deepEqual(legacyParsed.manifest.missing_files, []);
   assert.equal(legacyParsed.backup.data.contacts.length, 2, 'Other users must not appear in an export');
+  assert.deepEqual(['smime_certificates', 'smime_peer_certificates'].filter(table => Object.hasOwn(legacyParsed.backup.data, table)), [], 'no S/MIME certificate or key');
   assert.deepEqual(await snapshot(sourceUser), original, 'Export must not mutate source rows');
 
   await t.test('export never advertises an archive larger than this deployment can upload for restore', async () => {
@@ -414,7 +421,8 @@ test('production export and restore jobs round-trip what a backup holds through 
     compare('recording_transcription_jobs', ['status', 'provider', 'model', 'language', 'transcript_text', 'created_at', 'updated_at']);
     compare('mail_folder_reconciliations', ['inventory', 'completed_at']);
     compare('mail_folder_recovery_items', ['original_folder', 'target_folder', 'action', 'created_at']);
-    compare('emails', ['message_id', 'subject', 'from_address', 'to_addresses', 'body_text', 'folder', 'source_folder', 'imap_uid', 'imap_uidvalidity', 'is_starred', 'has_attachments', 'received_at', 'raw_sha256', 'import_complete', 'is_legacy', 'remote_folder', 'remote_uid', 'remote_uidvalidity', 'remote_missing', 'in_reply_to', 'references_header', 'thread_key', 'snoozed_until']);
+    compare('emails', ['message_id', 'subject', 'from_address', 'to_addresses', 'body_text', 'folder', 'source_folder', 'imap_uid', 'imap_uidvalidity', 'is_starred', 'has_attachments', 'received_at', 'raw_sha256', 'import_complete', 'is_legacy', 'remote_folder', 'remote_uid', 'remote_uidvalidity', 'remote_missing', 'in_reply_to', 'references_header', 'thread_key', 'snoozed_until', 'smime_signature', 'smime_encryption', 'smime_detail']);
+    assert.deepEqual(await rowsFor('smime_certificates', userId), [], 'no certificate comes back');
     compare('calendar_events', ['title', 'description', 'start_time', 'end_time', 'recurrence', 'reminders', 'reminder_minutes', 'todo_status', 'location']);
     compare('calendar_event_subtasks', ['title', 'is_done', 'position', 'in_progress', 'due_date']);
     assert.ok([...restored.calendar_events, ...restored.calendar_event_subtasks].every((row: FixtureValue) => row.assignee_id === null && row.assigned_by === null),

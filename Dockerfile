@@ -76,8 +76,8 @@ FROM android-${UNIHUB_ANDROID} AS android-app
 # ── Stage 4: Production image (Nginx + Node.js API) ───────────────
 FROM node:26.12.1-alpine@sha256:40cd011b55415bc894e45b02fdd5a5dfde056921b7d23a64c74f80497af48797
 
-# Install runtime services plus ffmpeg for recording conversion and temporary build deps for native node modules.
-RUN apk add --no-cache nginx wget netcat-openbsd mariadb-client ffmpeg \
+# Install runtime services plus ffmpeg for recording conversion, openssl for S/MIME and temporary build deps for native node modules.
+RUN apk add --no-cache nginx wget netcat-openbsd mariadb-client ffmpeg openssl \
     && apk add --no-cache --virtual .build-deps python3 make g++
 
 # ── Set up the API ─────────────────────────────────────────────────

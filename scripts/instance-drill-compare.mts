@@ -56,6 +56,7 @@ export const INSTALLATION_RULES: Readonly<Record<string, Rule>> = Object.freeze(
   address_books: { reason: 'The shared address books come back.' },
   grants: { reason: 'Every grant comes back with its principal and permission.' },
   directory_entries: { reason: 'The company directory comes back.' },
+  smime_peer_certificates: { reason: "Correspondents' S/MIME certificates come back." },
   ...Object.fromEntries(['contacts', 'contact_values', 'contact_properties', 'contact_photos', 'bin_items', 'photo files'].map(table =>
     [`${table} of books`, { reason: "A shared book's contacts, photos and bin come back as they were." }])),
   // Shared calendars: calendars no person owns with their events, points,

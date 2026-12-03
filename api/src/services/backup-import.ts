@@ -201,8 +201,12 @@ async function remapFolderRefs(connection: SqlExecutor, userId: string, text: st
   return JSON.stringify([...new Set(kept)]);
 }
 
-// Threading headers and snooze state (0.24); older archives leave them as they are.
-const EMAIL_HEADER_COLUMNS = ['in_reply_to', 'references_header', 'thread_key', 'snoozed_until', 'snooze_returned_at'] as const;
+// Threading headers and snooze state (0.24), the S/MIME state; older archives leave them as they are.
+const EMAIL_HEADER_COLUMNS = ['in_reply_to', 'references_header', 'thread_key', 'snoozed_until', 'snooze_returned_at', 'smime_signature', 'smime_encryption', 'smime_detail'] as const;
+const SMIME_STATES: Readonly<Record<string, readonly string[]>> = {
+  smime_signature: ['valid', 'unverified', 'invalid', 'unchecked', 'requested', 'sent'],
+  smime_encryption: ['locked', 'decrypted', 'requested', 'sent'],
+};
 async function restoreEmailHeaders(connection: SqlExecutor, userId: string, emailId: string, row: BackupRow) {
   const present = EMAIL_HEADER_COLUMNS.filter(column => row[column] !== undefined);
   if (!present.length) return;
@@ -211,6 +215,8 @@ async function restoreEmailHeaders(connection: SqlExecutor, userId: string, emai
     if (raw == null || raw === '') return null;
     if (column === 'snoozed_until' || column === 'snooze_returned_at') return normalizeMysqlDateTime(raw as Parameters<typeof normalizeMysqlDateTime>[0]);
     if (column === 'thread_key') return typeof raw === 'string' && /^[0-9a-f]{64}$/.test(raw) ? raw : null;
+    if (SMIME_STATES[column]) return SMIME_STATES[column].includes(String(raw)) ? String(raw) : null;
+    if (column === 'smime_detail') { try { const json = JSON.stringify(JSON.parse(String(raw))); return json.length <= 65535 ? json : null; } catch { return null; } }
     return String(raw).slice(0, column === 'in_reply_to' ? 998 : 65535);
   };
   await connection.execute(`UPDATE emails SET ${present.map(column => `${column} = ?`).join(', ')} WHERE id = ? AND user_id = ?`,

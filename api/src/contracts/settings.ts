@@ -86,6 +86,8 @@ export interface MailAccountSettingValues {
   notify_folders: NotificationFolderRef[];
   /** How much a new-mail notification shows. */
   notify_detail: 'full' | 'sender' | 'none';
+  /** New messages start signed with the account's S/MIME certificate. */
+  smime_sign: boolean;
 }
 
 export interface CalendarSettingValues {
