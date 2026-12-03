@@ -9,9 +9,9 @@ const { smimeIssuer } = require('./helpers/smime-files.cts') as import('./helper
 
 // S/MIME certificates through the real request handler on the disposable
 // database, with made-up certificates: a person's own, the administrator's
-// import matched by address, the trusted issuers, and that no key or
+// import matched by login, the trusted issuers, and that no key or
 // password ever leaves in an answer, a log line or the activity log.
-test('S/MIME certificates: own install, the import by address, issuers, never a key in an answer', async t => {
+test('S/MIME certificates: own install, the import by login, issuers, never a key in an answer', async t => {
   const { captureLog } = require('../dist/src/log') as typeof import('../src/log');
   const lines: string[] = [];
   t.after(captureLog((_level, line) => { lines.push(line); }));
@@ -21,15 +21,17 @@ test('S/MIME certificates: own install, the import by address, issuers, never a 
   const { ids, password } = people;
   // Alex is an administrator, not the owner.
   await pool.execute("UPDATE users SET role = 'admin' WHERE id = ?", [ids.manager]);
-  const account = async (userId: string, address: string) => {
+  const account = async (userId: string, address: string, login = address) => {
     const id = crypto.randomUUID();
-    await pool.execute(`INSERT INTO mail_accounts (id, user_id, email_address, provider, username, encrypted_password) VALUES (?, ?, ?, 'imap', ?, 'stored')`, [id, userId, address, address]);
+    await pool.execute(`INSERT INTO mail_accounts (id, user_id, email_address, provider, username, encrypted_password) VALUES (?, ?, ?, 'imap', ?, 'stored')`, [id, userId, address, login]);
     return id;
   };
   const accounts = {
     blair: await account(ids.member, 'blair@example.org'), blairShared: await account(ids.member, 'shared@example.org'),
     caseyShared: await account(ids.stranger, 'Shared@Example.org'), ada: await account(ids.admin, 'ada@example.org'),
     revoked: await account(ids.revoked, 'gone@example.org'),
+    // Casey typed another person's address over their own login.
+    caseyTyped: await account(ids.stranger, 'gone@example.org', 'casey@example.net'),
   };
   await pool.execute('UPDATE users SET is_active = 0 WHERE id = ?', [ids.revoked]);
   const issuer = smimeIssuer(t);
@@ -41,6 +43,16 @@ test('S/MIME certificates: own install, the import by address, issuers, never a 
     return { status: reply.status, code: reply.body.code as string | undefined, body: reply.body as FixtureValue };
   };
   const own = (client: typeof ada, accountId: string, body: unknown) => call(client, 'POST', `/api/mail/accounts/${accountId}/certificates`, body);
+
+  // Without the tool every refusal is a 503, not only the first.
+  const blairFile = file('blair@example.org'), searchPath = process.env.PATH;
+  process.env.PATH = '/nonexistent';
+  for (const path of [`/api/mail/accounts/${accounts.blair}/certificates`, '/api/admin/smime/import']) {
+    const client = path.startsWith('/api/admin') ? ada : blair;
+    const reply = await call(client, 'POST', path, { current_password: password, password: 'secret', file_base64: blairFile, files: [{ name: 'a.p12', data_base64: blairFile }] });
+    assert.deepEqual([reply.status, reply.code], [503, 'SMIME_UNAVAILABLE'], path);
+  }
+  process.env.PATH = searchPath;
 
   // A person's own .p12, for an address of their own account only.
   const installed = await own(blair, accounts.blair, { file_base64: file('blair@example.org'), password: 'secret' });
@@ -69,28 +81,32 @@ test('S/MIME certificates: own install, the import by address, issuers, never a 
   assert.equal((await own(blair, accounts.blair, { file_base64: file('blair@example.org'), password: 'secret' })).code, 'RESTORE_IN_PROGRESS');
   await pool.execute("UPDATE backup_restore_jobs SET status = 'completed' WHERE id = ?", [restoreId]);
 
-  // The administrator's import: every account whose address a file names.
+  // The administrator's import: every account whose login a file names.
   const importing = (client: typeof ada, files: unknown[], extra = {}) =>
     call(client, 'POST', '/api/admin/smime/import', { current_password: password, password: 'secret', files, sign_by_default: true, ...extra });
   assert.equal((await importing(blair, [{ name: 'a.p12', data_base64: file('blair@example.org') }])).status, 403);
   assert.equal((await importing(ada, [{ name: 'a.p12', data_base64: file('blair@example.org') }], { current_password: undefined })).code, 'ADMIN_PASSWORD_REQUIRED');
-  const shared = file('shared@example.org'), other = file('ada@example.org', { password: 'other' });
+  const shared = file('shared@example.org'), other = file('ada@example.org', { password: 'other' }), gone = file('gone@example.org');
   const imported = await importing(ada, [
     { name: 'shared.p12', data_base64: shared }, { name: 'nobody.p12', data_base64: file('nobody@example.org') },
     { name: 'old.p12', data_base64: file('ada@example.org', { days: -1 }) }, { name: 'other.p12', data_base64: other },
-    { name: 'gone.p12', data_base64: file('gone@example.org') }, { name: 'notes.txt', data_base64: Buffer.from('hello').toString('base64') },
+    { name: 'gone.p12', data_base64: gone }, { name: 'notes.txt', data_base64: Buffer.from('hello').toString('base64') },
   ]);
   assert.equal(imported.status, 200, imported.body.error);
   const outcome = (results: FixtureValue[]) => results.map(result => [result.name, result.outcome, result.accounts.map((row: FixtureValue) => `${row.email_address.toLowerCase()}:${row.outcome}`).sort()]);
   assert.deepEqual(outcome(imported.body.results), [
     ['shared.p12', 'installed', ['shared@example.org:installed', 'shared@example.org:installed']],
     ['nobody.p12', 'no_account', []], ['old.p12', 'expired', []], ['other.p12', 'wrong_password', []],
-    ['gone.p12', 'installed', ['gone@example.org:installed']], ['notes.txt', 'not_a_certificate_file', []],
+    ['gone.p12', 'installed', ['gone@example.org:address_not_confirmed', 'gone@example.org:installed']], ['notes.txt', 'not_a_certificate_file', []],
   ]);
   assert.deepEqual([imported.body.results[0].issuer, imported.body.results[0].issuer_trusted], ['Example Test CA', false]);
   // A wrong password is tried again with the file's own; a second import of the same files installs nothing twice.
   assert.deepEqual(outcome((await importing(ada, [{ name: 'other.p12', data_base64: other, password: 'other' }, { name: 'shared.p12', data_base64: shared }])).body.results),
     [['other.p12', 'installed', ['ada@example.org:installed']], ['shared.p12', 'already_installed', ['shared@example.org:already_installed', 'shared@example.org:already_installed']]]);
+  // "Install anyway" installs on a named account whose address alone matches; an account the file does not name is refused.
+  assert.deepEqual(outcome((await importing(ada, [{ name: 'gone.p12', data_base64: gone }], { install_anyway: [accounts.caseyTyped] })).body.results),
+    [['gone.p12', 'installed', ['gone@example.org:already_installed', 'gone@example.org:installed']]]);
+  assert.equal((await importing(ada, [{ name: 'gone.p12', data_base64: gone }], { install_anyway: [accounts.blair] })).code, 'SMIME_ADDRESS_MISMATCH');
   const [[setting]] = await pool.query<FixtureValue[]>("SELECT setting_value FROM mail_account_settings WHERE mail_account_id = ? AND setting_key = 'smime_sign'", [accounts.caseyShared]);
   assert.equal(JSON.parse(setting.setting_value), true, 'an account that gets a certificate from the administrator signs by default');
   // An administrator who is not the owner: the owner's account is the owner's; the file still installs for the others.
@@ -101,7 +117,7 @@ test('S/MIME certificates: own install, the import by address, issuers, never a 
   const page = (await call(ada, 'GET', '/api/admin/smime')).body;
   assert.equal(page.available, true);
   assert.match(page.version, /^OpenSSL \d/);
-  assert.equal(page.certificates.length, 7);
+  assert.equal(page.certificates.length, 8);
   assert.deepEqual(page.unknown_issuers.map((row: FixtureValue) => row.subject), ['Example Test CA']);
   const issuers = (body: unknown, client = ada) => call(client, 'POST', '/api/admin/smime/issuers', body);
   assert.equal((await issuers({ current_password: password, certificate: page.unknown_issuers[0].certificate }, blair)).status, 403);

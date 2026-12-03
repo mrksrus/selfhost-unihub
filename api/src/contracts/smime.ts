@@ -48,16 +48,21 @@ export interface SmimeAdminResponse {
   unknown_issuers: SmimeUnknownIssuer[];
 }
 
-/** POST /api/admin/smime/import, at most 50 files; `password` is for every file without its own. */
+/**
+ * POST /api/admin/smime/import, at most 50 files; `password` is for every file without its own.
+ * `install_anyway`: with one file, also install on these accounts whose address (not login) the file names.
+ */
 export interface SmimeImportInput {
   current_password: string;
   password: string;
   files: { name: string; data_base64: string; password?: string }[];
   sign_by_default: boolean;
+  install_anyway?: string[];
 }
 
-export type SmimeFileOutcome = 'installed' | 'already_installed' | 'no_account' | 'wrong_password' | 'expired' | 'not_a_certificate_file' | 'no_key' | 'too_large' | 'owner_only';
-export type SmimeAccountOutcome = 'installed' | 'already_installed' | 'owner_only';
+export type SmimeFileOutcome = 'installed' | 'already_installed' | 'no_account' | 'wrong_password' | 'expired' | 'not_a_certificate_file' | 'no_key' | 'too_large' | 'owner_only' | 'address_not_confirmed';
+/** address_not_confirmed: the account's address, not its login, names the file's; nothing installed until "Install anyway". */
+export type SmimeAccountOutcome = 'installed' | 'already_installed' | 'owner_only' | 'address_not_confirmed';
 
 export interface SmimeImportResult {
   name: string;

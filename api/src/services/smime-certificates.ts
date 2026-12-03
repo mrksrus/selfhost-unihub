@@ -3,7 +3,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 import type { AuthRequest } from '../types';
 import type { SmimeAccountOutcome, SmimeAccountState, SmimeCertificate, SmimeImportInput, SmimeImportResult } from '../contracts/smime';
 import { db } from '../state';
-import { conflict, forbidden, notFound } from '../http/errors';
+import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { decrypt, encrypt } from '../security/encryption';
 import { runOpenssl } from '../security/openssl';
 import { recordAuditAfter } from './audit';
@@ -14,8 +14,8 @@ import { fingerprintOf, issuerKnown, nameOf, pemBlocks, trustList } from './smim
 // S/MIME certificates of a mail account, with their private keys stored only
 // as encrypt() output (like mail passwords). Every query carries the owner.
 // A person installs their own .p12 for an address of their account; the
-// administrator's import attaches each file to every account whose address
-// it names. Nothing here returns, logs or records a key or a password.
+// administrator's import attaches each file to every account whose login
+// (username) it names. Nothing here returns, logs or records a key or a password.
 
 const P12_LIMIT = 64 * 1024;
 const EXPIRING_MS = 30 * 24 * 3600 * 1000;
@@ -142,7 +142,10 @@ async function removeOwn(userId: string, accountId: string, certificateId: strin
     details: { mail_account_id: accountId, fingerprint256: rows[0].fingerprint256 } });
 }
 
-/** The administrator's import: each file attaches to every mail account whose address it names. */
+/**
+ * The administrator's import: each file attaches to every mail account whose login it names, because the
+ * mail server checked that login; an account whose free-text address alone matches waits for "Install anyway".
+ */
 async function importFiles(adminId: string, input: SmimeImportInput, req: AuthRequest): Promise<SmimeImportResult[]> {
   return oneAtATime(adminId, async () => {
     const { anchors } = await trustList();
@@ -156,25 +159,31 @@ async function importFiles(adminId: string, input: SmimeImportInput, req: AuthRe
       Object.assign(result, { addresses: bundle.addresses, issuer: nameOf(bundle.cert.issuer), issuer_trusted: issuerKnown(bundle.cert, chain, anchors), not_after: bundle.cert.validToDate.toISOString() });
       if (bundle.cert.validToDate.getTime() <= Date.now()) { result.outcome = 'expired'; continue; }
       if (!bundle.addresses.length) continue;
-      const [accounts] = await db.query<RowDataPacket[]>(`SELECT a.id, a.user_id, a.email_address, u.full_name FROM mail_accounts a JOIN users u ON u.id = a.user_id
-        WHERE LOWER(a.email_address) IN (?) ORDER BY a.email_address, a.id`, [bundle.addresses]);
+      const [accounts] = await db.query<RowDataPacket[]>(`SELECT a.id, a.user_id, a.email_address, a.username, u.full_name FROM mail_accounts a JOIN users u ON u.id = a.user_id
+        WHERE LOWER(a.username) IN (?) OR LOWER(a.email_address) IN (?) ORDER BY a.email_address, a.id`, [bundle.addresses, bundle.addresses]);
+      if (input.install_anyway?.some(id => !accounts.some(account => account.id === id))) {
+        throw badRequest('SMIME_ADDRESS_MISMATCH', 'The certificate does not name the address of every chosen account.');
+      }
       for (const account of accounts) {
-        let outcome: SmimeAccountOutcome;
-        try {
-          await assertMayChangePerson(account.user_id, adminId);
-          outcome = await store(bundle, account as { id: string; user_id: string }, 'admin', adminId);
-        } catch (error) {
-          if ((error as { code?: string }).code !== 'ADMINS_OWNER_ONLY') throw error;
-          outcome = 'owner_only';
+        const confirmed = bundle.addresses.includes(String(account.username ?? '').toLowerCase());
+        let outcome: SmimeAccountOutcome = 'address_not_confirmed';
+        if (confirmed || input.install_anyway?.includes(account.id)) {
+          try {
+            await assertMayChangePerson(account.user_id, adminId);
+            outcome = await store(bundle, account as { id: string; user_id: string }, 'admin', adminId);
+          } catch (error) {
+            if ((error as { code?: string }).code !== 'ADMINS_OWNER_ONLY') throw error;
+            outcome = 'owner_only';
+          }
         }
         result.accounts.push({ mail_account_id: account.id, user_id: account.user_id, full_name: account.full_name ?? null, email_address: account.email_address, outcome });
         if (outcome !== 'installed') continue;
         if (input.sign_by_default) await updateSettings('mail_account', account.user_id, account.id, { values: { smime_sign: true } });
         await recordAuditAfter({ action: 'admin.smime_import', actorId: adminId, targetUserId: account.user_id, req,
-          details: { mail_account_id: account.id, email_address: account.email_address, fingerprint256: fingerprintOf(bundle.cert) } });
+          details: { mail_account_id: account.id, email_address: account.email_address, fingerprint256: fingerprintOf(bundle.cert), ...(confirmed ? {} : { address_not_confirmed: true }) } });
       }
       const outcomes = result.accounts.map(account => account.outcome);
-      result.outcome = (['installed', 'already_installed', 'owner_only'] as const).find(outcome => outcomes.includes(outcome)) ?? 'no_account';
+      result.outcome = (['installed', 'already_installed', 'address_not_confirmed', 'owner_only'] as const).find(outcome => outcomes.includes(outcome)) ?? 'no_account';
     }
     const counts: Record<string, number> = { files: results.length };
     for (const result of results) counts[result.outcome] = (counts[result.outcome] ?? 0) + 1;

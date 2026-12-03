@@ -13,12 +13,13 @@ import { changeIssuers, fingerprintOf, loadIssuers, nameOf } from '../services/s
 
 // S/MIME certificates: a person's own for their mail accounts, and the
 // administrator's page (Server › S/MIME certificates): the import matched by
-// address, removal and the trusted issuers, each with the administrator's
+// login, removal and the trusted issuers, each with the administrator's
 // password and an activity-log entry. Keys and passwords are never answered.
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 type Body = Record<string, unknown> | null;
 
-const UNAVAILABLE = { error: 'OpenSSL is not available on this server.', code: 'SMIME_UNAVAILABLE', status: 503 };
+// A fresh object each time: the request handler removes `status` from the answer it sends.
+const unavailable = () => ({ error: 'OpenSSL is not available on this server.', code: 'SMIME_UNAVAILABLE', status: 503 });
 const MAX_FILES = 50;
 const MAX_ISSUERS = 50;
 const text = (value: unknown, max = 1024) => typeof value === 'string' && value.length <= max ? value : null;
@@ -30,9 +31,12 @@ const settings = { auth: 'admin', permission: 'server.settings', module: null, r
 function importInput(body: Body): SmimeImportInput | null {
   const files = Array.isArray(body?.files) ? body.files as Record<string, unknown>[] : null;
   if (!files?.length || files.length > MAX_FILES || text(body?.password) === null) return null;
+  const anyway = body?.install_anyway;
+  if (anyway !== undefined && (files.length !== 1 || !Array.isArray(anyway) || anyway.length > MAX_FILES || !anyway.every(id => text(id, 64) !== null))) return null;
   const valid = files.every(file => file && text(file.name, 255) !== null && text(file.data_base64, 128 * 1024) !== null && (file.password === undefined || text(file.password) !== null));
   return valid ? { current_password: '', password: body!.password as string, sign_by_default: body?.sign_by_default !== false,
-    files: files.map(file => ({ name: file.name as string, data_base64: file.data_base64 as string, ...(file.password === undefined ? {} : { password: file.password as string }) })) } : null;
+    files: files.map(file => ({ name: file.name as string, data_base64: file.data_base64 as string, ...(file.password === undefined ? {} : { password: file.password as string }) })),
+    ...(anyway === undefined ? {} : { install_anyway: anyway as string[] }) } : null;
 }
 
 function issuerCertificate(value: unknown) {
@@ -51,7 +55,7 @@ export = defineRoutes({
   'POST /api/mail/accounts/:id/certificates': { ...person, restoreSection: 'mail', body: { limit: 128 * 1024 }, handler: async (req: Request, userId: string, body: Body) => {
     const file = text(body?.file_base64, 96 * 1024), password = text(body?.password);
     if (file === null || password === null) throw badRequest('SMIME_FILE_REQUIRED', 'Choose a .p12 file and enter its password.');
-    if (!(await opensslStatus()).available) return UNAVAILABLE;
+    if (!(await opensslStatus()).available) return unavailable();
     return installOwn(userId, req.params.id, Buffer.from(file, 'base64'), password, req);
   } },
 
@@ -71,7 +75,7 @@ export = defineRoutes({
     if (refused) return refused;
     const input = importInput(body);
     if (!input) throw badRequest('SMIME_IMPORT_INVALID', `Choose 1 to ${MAX_FILES} .p12 files and enter their password.`);
-    if (!(await opensslStatus()).available) return UNAVAILABLE;
+    if (!(await opensslStatus()).available) return unavailable();
     return { results: await importFiles(userId, input, req) } satisfies SmimeImportResponse;
   } },
 
