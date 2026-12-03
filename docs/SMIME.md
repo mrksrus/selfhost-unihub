@@ -67,8 +67,8 @@ signed." Nothing can prove that a signature was removed on the way; UniHub
 never shows "unsigned" as a state of its own.
 
 **Checked again on opening** (`GET /api/mail/emails/:id`), once per message
-at a time, never during a restore of the person's mail, and leaving the row
-as it is on any failure:
+at a time, never during a restore of the person's mail; a failed check of a
+message that was already checked changes nothing:
 
 - Mail stored before S/MIME was checked (no state, a stored `pkcs7`
   attachment): checked from the raw archive. Its body and attachments are
