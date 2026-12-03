@@ -46,6 +46,46 @@
       "sha256": "37d9bf811ef522201f122e4427dfec6b4dbf857bf3e1e64b0ef69eb7e34255f9",
       "bytes": 147100
     },
+    "admin-smime-confirm-phone-dark.png": {
+      "sha256": "d6d423393e2288702f0622938c5c4bfe81a55b8f57f6c576d2452d7c4e7a7dcc",
+      "bytes": 79297
+    },
+    "admin-smime-confirm-phone-light.png": {
+      "sha256": "d9c302a4a7e2d386798b9f8bdd9d9db4b4ad5edc2fedbde786e39f9e042fd37b",
+      "bytes": 84178
+    },
+    "admin-smime-confirm-wide-dark.png": {
+      "sha256": "72200deb5a5a79e096e6ba1d84c043fe3f34f08ff5ac79603b44d0ee3509ca0c",
+      "bytes": 174192
+    },
+    "admin-smime-confirm-wide-light.png": {
+      "sha256": "6b09de1d921dc732e0ae510371ca521edf459513a7769aff63c63178e8517916",
+      "bytes": 181348
+    },
+    "admin-smime-installed-wide-dark.png": {
+      "sha256": "147e4252cb992a6a7e037bba133bd9a2ee3488234a5a1b51e9598bdad2fbee7d",
+      "bytes": 187143
+    },
+    "admin-smime-installed-wide-light.png": {
+      "sha256": "a25163afd82c7bac6a39a7a730d60d061989b8d0ef1bed5d26fb002fd80245fc",
+      "bytes": 197447
+    },
+    "admin-smime-phone-dark.png": {
+      "sha256": "4e0717d446777796f4396816456d745406878f6ea4b74b6973e93097855c0c8f",
+      "bytes": 87587
+    },
+    "admin-smime-phone-light.png": {
+      "sha256": "78897f87857e24a66a8ebc94dfe2866b24a18ca55c45fa488de79ede9b574e31",
+      "bytes": 91361
+    },
+    "admin-smime-wide-dark.png": {
+      "sha256": "fab7854f9b9cecec6ef722dc0418562db679ae0f8be8d81da4c5e14a90b545ee",
+      "bytes": 141231
+    },
+    "admin-smime-wide-light.png": {
+      "sha256": "6cc6a18096d46c356b12b3a8714e8a7ff62a574c324d52e4e149fb7c2c6e029a",
+      "bytes": 143041
+    },
     "bin-phone-dark.png": {
       "sha256": "368ab0af0cef3b0f14868e91ee743795b4f19657eb06561b0aa30f87fc8140d1",
       "bytes": 69514
@@ -574,6 +614,14 @@
       "sha256": "bc68f5b760c1d09b89dd460a616bce63748164e29b1abf28bfa8e861b84086b9",
       "bytes": 24198
     },
+    "composer-security-wide-dark.png": {
+      "sha256": "8d35f8b33875e8f372845fbd514d0d68596373f2fdb99fdd77bbed66ec95f15a",
+      "bytes": 109116
+    },
+    "composer-security-wide-light.png": {
+      "sha256": "b6b20cd85821661088b850a2ff3821172de214ef6e150df0a543ef8e23fb9c0f",
+      "bytes": 111072
+    },
     "contact-detail-phone-dark.png": {
       "sha256": "6604d00492f8c18ebec242940adfddee8ee3e26ec47d9acc5d4f36988a943e63",
       "bytes": 58485
@@ -702,6 +750,22 @@
       "sha256": "5a388bfa04851728abc23763837a8f96be5711bc84eed46e535be82fff2dd208",
       "bytes": 220321
     },
+    "mail-signed-phone-dark.png": {
+      "sha256": "e4d299912c8ac17d54cec13a1ffdb7edf00e56faa63717a6f0403dddc8db6f35",
+      "bytes": 78443
+    },
+    "mail-signed-phone-light.png": {
+      "sha256": "dbf91a1b66b0782d7e320d88cdb077317409ea0847e690f217fa5e28cae50138",
+      "bytes": 86451
+    },
+    "mail-signed-wide-dark.png": {
+      "sha256": "da2d85d93c929bd9f1ee6e6f7f9ea129a1c2860443ea16be9aa80386a9d34284",
+      "bytes": 223050
+    },
+    "mail-signed-wide-light.png": {
+      "sha256": "f311eb2cf2d5d5f9f598577d4f9ce43eaab9b8551b464bd911a85b7490f98555",
+      "bytes": 231040
+    },
     "merge-review-phone-dark.png": {
       "sha256": "e46797cddb1dffe3856048a38fbeb5606505ed877f26d3abb28a47b090ae826f",
       "bytes": 62400
@@ -775,20 +839,20 @@
       "bytes": 151441
     },
     "server-settings-phone-dark.png": {
-      "sha256": "e648e218ba0e2388d8d1f80ecc5c647c5afc3eee5a08262c14c89b1d9bdd1bf7",
-      "bytes": 68511
+      "sha256": "79081228a0b88993a39280a97b00b4ec49297f6db02ac04f2876517dffc5ae86",
+      "bytes": 55964
     },
     "server-settings-phone-light.png": {
-      "sha256": "bdbb7631cd72a13027cdf8d07231d3541c8a95c8b9a14bb37ec328128ce0a6bf",
-      "bytes": 72959
+      "sha256": "5d310b9e2cb90fd167f5d295c02a5ee76c1d5cf35140fc31ae01e1971f990c0d",
+      "bytes": 59909
     },
     "server-settings-wide-dark.png": {
-      "sha256": "9c6b82a6bc1b5291f3db6e3903712bef52b9ce0b2bd89fdf9fe12d2b4029fd57",
-      "bytes": 140943
+      "sha256": "040a0245ffc75f5c7bc7dc6cd7d0f875c33ad2fb817f626d2e67201a31733c34",
+      "bytes": 136397
     },
     "server-settings-wide-light.png": {
-      "sha256": "52f7ac55ac96911f7fe3dae4cfee1d87cec4ab7b85de06e07d81daf3f8f112a6",
-      "bytes": 144240
+      "sha256": "6b74497b80c389f1d7b9a428b8b1c7f4f6c18e290a82c2f6dbe32add71425b80",
+      "bytes": 139299
     },
     "settings-app-lock-phone-dark.png": {
       "sha256": "bb4541e80707badd4bb3b434512d21718006a99a8e78a84d2de284130cec89ca",
@@ -837,6 +901,14 @@
     "settings-chat-wide-light.png": {
       "sha256": "9528f5f9ffad23ba146233c0c0149adff9e35e63a98b8374a43de446b7295c84",
       "bytes": 130821
+    },
+    "settings-mail-signing-wide-dark.png": {
+      "sha256": "8d39c2cce7462b53d7be0765b6f419e340144280b0b54343a0fe744b9465587a",
+      "bytes": 131750
+    },
+    "settings-mail-signing-wide-light.png": {
+      "sha256": "fb8196cdc1af18758e88b85aa254d38c1be051a8c04ddc7d0e821038a7ac7aa2",
+      "bytes": 135363
     },
     "settings-pages-wide-dark.png": {
       "sha256": "037a9e0fa8fc03f7875540db3e7cda27f2ce7f7108c9412e6024219096acdbac",
@@ -2663,6 +2735,154 @@
         "server-settings-phone-light.png",
         "server-settings-wide-dark.png",
         "server-settings-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-03T05:56:53.652Z",
+      "reason": "S/MIME screens: Server settings › S/MIME certificates (wide, phone), Settings › Mail › Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
+      "source": {
+        "commit": "14d87a04fdd429293b966deb90bf40e4eb6dcd61",
+        "branch": "feat/0.39.2-p3-screens",
+        "dirty": true,
+        "digest": "ebb902a1dcd0c6edd82a76dbb3e9306f3c122458383d51899e1ef68510863d72"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "admin-smime-installed-wide-dark.png",
+        "admin-smime-installed-wide-light.png",
+        "admin-smime-phone-dark.png",
+        "admin-smime-phone-light.png",
+        "admin-smime-wide-dark.png",
+        "admin-smime-wide-light.png",
+        "composer-security-wide-dark.png",
+        "composer-security-wide-light.png",
+        "mail-signed-phone-dark.png",
+        "mail-signed-phone-light.png",
+        "mail-signed-wide-dark.png",
+        "mail-signed-wide-light.png",
+        "settings-mail-signing-wide-dark.png",
+        "settings-mail-signing-wide-light.png"
+      ],
+      "changed": [
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-03T06:06:35.295Z",
+      "reason": "S/MIME screens: Server settings › S/MIME certificates (wide, phone), Settings › Mail › Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
+      "source": {
+        "commit": "14d87a04fdd429293b966deb90bf40e4eb6dcd61",
+        "branch": "feat/0.39.2-p3-screens",
+        "dirty": true,
+        "digest": "92a551cbd73e98a2fb936f2fa0fc8e6ab44a5ca7e522c72e0fb013691c7bb6ac"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "admin-smime-installed-wide-dark.png",
+        "admin-smime-installed-wide-light.png",
+        "admin-smime-phone-dark.png",
+        "admin-smime-phone-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-03T16:16:27.377Z",
+      "reason": "S/MIME certificates page: organisation mail servers, the accounts that wait with Select all and Install for selected, installed certificates as a selectable table with Expired and Replaced filters and Remove selected (bulk administration, 0.39.2)",
+      "source": {
+        "commit": "8f091ce26b252affb8236da4adc1e7544a62d810",
+        "branch": "t3/smime-bulk-admin-screens",
+        "dirty": true,
+        "digest": "227dad5120a8907cfd2a425036f68fa00af541f38d2488afdc75b78bb4349f14"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "admin-smime-confirm-phone-dark.png",
+        "admin-smime-confirm-phone-light.png",
+        "admin-smime-confirm-wide-dark.png",
+        "admin-smime-confirm-wide-light.png"
+      ],
+      "changed": [
+        "admin-smime-installed-wide-dark.png",
+        "admin-smime-installed-wide-light.png",
+        "admin-smime-phone-dark.png",
+        "admin-smime-phone-light.png",
+        "admin-smime-wide-dark.png",
+        "admin-smime-wide-light.png"
       ],
       "removed": []
     }

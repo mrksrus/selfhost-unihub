@@ -6,6 +6,49 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.39.2 (unreleased)
+
+### Added
+
+- **Signed mail (S/MIME).** A mail account with a certificate signs its
+  messages, so recipients see that a message comes from that address and was
+  not changed on the way. The composer shows a **Security** button while the
+  From account can sign; it says whether the message is signed and switches
+  signing for that message. Drafts and "Send later" keep the choice, and a
+  message that was to be signed is never sent unsigned: without a usable
+  certificate the send is refused with the reason.
+- The reader says what the server found about a received signature, under the
+  date: **Signed**, **Signed, sender not confirmed** (the issuer is not known
+  to the server, the certificate was not valid on arrival, or it belongs to
+  another address), **Signature invalid** or **Signature not checked**. Press
+  it for who signed, who issued the certificate and until when it is valid.
+  An unsigned message from an address that signed before says so. Encrypted
+  mail is marked as such; this version cannot open it yet.
+- **Server settings › S/MIME certificates**, for administrators: choose
+  several .p12 or .pfx files at once with one password. A certificate installs
+  by itself on the mail accounts whose login it names, on the organisation's
+  mail servers you list on the page. Every other account that names its
+  address waits in one list with the person, login, Email Address and mail
+  server: **Select all**, untick the ones that are not right, and one password
+  installs for the rest. A newer certificate takes over signing and the older
+  one is marked **Replaced**. Every file gets its outcome in words; a file
+  with another password is tried again on its row. Installed certificates are
+  filtered by **Expired** and **Replaced** and removed several at once, and
+  the page then names the accounts left without a signing certificate. It
+  also lists the issuers the server trusts besides the public authorities it
+  already knows, and offers "Trust this issuer" for an organisation's own.
+  Every change asks for the administrator's password and is in the activity
+  log.
+- **Settings › Mail › Signing (S/MIME)**: each account's certificates, your
+  own .p12 for an account (it must name the account's address), and "Sign new
+  messages by default". A certificate an administrator installed is removed
+  by an administrator.
+
+### Changed
+
+- A received signed message no longer lists `smime.p7s` among its
+  attachments: the signature is shown as the badge instead.
+
 ## 0.38.0
 
 **EXPERIMENTAL: the Microsoft 365 connection has not been tested against a real Microsoft organisation yet.** It was built to Microsoft's documentation and is proven only against a stand-in in the automated tests. Parts of it may not work as described here. Try it first with a mailbox and a calendar you can afford to disconnect, and please report what you find. An installation without an app registration is not affected.

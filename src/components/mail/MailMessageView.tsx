@@ -11,6 +11,7 @@ import { selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api'
 import { EmailTasks } from '@/components/mail/EmailTasks';
 import { AttachmentList } from '@/components/mail/AttachmentList';
 import { AttachmentViewer } from '@/components/mail/AttachmentViewer';
+import { SmimeBadge } from '@/components/mail/SmimeBadge';
 import { deriveContactNameFromEmail } from '@/components/mail/mail-page-model';
 
 interface Props {
@@ -62,6 +63,7 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
           {!!email.cc_addresses?.length && <div><span className="font-medium text-foreground">Cc:</span> {email.cc_addresses.join(', ')}</div>}
           {!!email.bcc_addresses?.length && <div><span className="font-medium text-foreground">Bcc:</span> {email.bcc_addresses.join(', ')}</div>}
           <div><span className="font-medium text-foreground">Date:</span> {format(new Date(email.received_at), 'PPpp')}</div>
+          <SmimeBadge email={email} />
         </div>
       </div>
 

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import {
   Bold, Check, ChevronDown, Image as ImageIcon, Italic, LayoutTemplate, Link as LinkIcon, List, ListOrdered, ListTodo, Loader2, Palette, Paperclip,
-  RemoveFormatting, Send, TriangleAlert, Underline, X,
+  RemoveFormatting, Send, Shield, ShieldCheck, TriangleAlert, Underline, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -15,6 +15,8 @@ import { WhenDialog, WhenMenuItems } from '@/components/mail/WhenPicker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
@@ -396,6 +398,29 @@ function FormatSwitch({ compose }: { compose: MailCompose }) {
   </>;
 }
 
+/** Signing (S/MIME), offered while the From account has a certificate that signs; the icon shows the state. */
+function SecurityButton({ compose }: { compose: MailCompose }) {
+  const { sign, setSign } = compose.smime;
+  const id = useId();
+  const label = sign ? 'Security: this message is signed' : 'Security: this message is not signed';
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} title={label} className={sign ? 'bg-muted text-success hover:bg-muted hover:text-success' : undefined}>
+          {sign ? <ShieldCheck aria-hidden="true" /> : <Shield aria-hidden="true" />}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] space-y-1">
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor={id} className="text-sm font-medium">Sign this message</Label>
+          <Switch id={id} checked={sign} onCheckedChange={setSign} />
+        </div>
+        <p className="text-sm text-muted-foreground">Recipients see that it comes from your address and was not changed on the way.</p>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // Up to this many optional features share the toolbar row (P-26); more get a
 // line of their own above the message.
 const FEATURES_IN_TOOLBAR = 3;
@@ -405,6 +430,7 @@ function composeFeatureButtons(compose: MailCompose): ReactNode[] {
   const buttons: ReactNode[] = [];
   if (compose.features.templates) buttons.push(<TemplatesMenu key="templates" compose={compose} />);
   if (compose.features.formatSwitch) buttons.push(<FormatSwitch key="format" compose={compose} />);
+  if (compose.smime.offered) buttons.push(<SecurityButton key="security" compose={compose} />);
   return buttons;
 }
 

@@ -72,9 +72,10 @@ export type SmimeFileOutcome = 'installed' | 'renewed' | 'already_installed' | '
 /**
  * Installs automatically only where the login names the file's address, the account has signed in to its mail server
  * since it was added or restored, and that server is one of `mail_servers`; every other account naming it is
- * address_not_confirmed until "Install anyway". address_not_named: chosen for "Install anyway", but the file does not name it.
+ * address_not_confirmed until "Install anyway". address_not_named: chosen for "Install anyway", but the file does not name it;
+ * not_found: chosen, but no such mail account (the row carries its id only).
  */
-export type SmimeAccountOutcome = 'installed' | 'renewed' | 'already_installed' | 'owner_only' | 'address_not_confirmed' | 'address_not_named';
+export type SmimeAccountOutcome = 'installed' | 'renewed' | 'already_installed' | 'owner_only' | 'address_not_confirmed' | 'address_not_named' | 'not_found';
 
 export interface SmimeImportResult {
   name: string;

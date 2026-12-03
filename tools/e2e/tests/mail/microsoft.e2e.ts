@@ -53,7 +53,7 @@ test('an administrator enters the Microsoft 365 registration and Microsoft accep
   await onlyOn(browser, 'desktop');
   const registration = await microsoftApp();
   await app.open('/admin/settings');
-  await screen.getByRole('link', /^(Set up|Open)$/).tap();
+  await screen.getByRole('region', 'Mail providers').getByRole('link', /^(Set up|Open)$/).tap();
   // The address to enter at Microsoft: the only origin it accepts here is localhost.
   await expect(screen.getByLabel('Address to enter at Microsoft')).toHaveText(/^http:\/\/localhost(:\d+)?\/api\/oauth\/microsoft\/callback$/);
   await screen.getByLabel('Application (client) ID').fill(registration.client_id);

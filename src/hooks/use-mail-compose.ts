@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { sendFailureToast } from '@/components/mail/send-failure-toast';
 import { scheduledSendToast } from '@/components/mail/scheduled-send-toast';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
-import { selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
+import { mailAccountSettingsQueryOptions, selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import {
   formatRecipient, getContactDisplayName,
   type ComposeAttachment, type ComposeForm, type ComposeMode, type ContactEmailSuggestion,
@@ -116,6 +116,16 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   const [attachmentsDirty, setAttachmentsDirty] = useState(false);
   const [isDraftSaving, setIsDraftSaving] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
+  // Signing (S/MIME). null follows the From account: its "sign by default"
+  // while it has a certificate that signs. A draft's stored choice and the
+  // person's own are kept, so a request to sign is never dropped silently:
+  // without a certificate the server refuses the send and says why.
+  const [signChoice, setSignChoice] = useState<boolean | null>(null);
+  const canSign = !!accounts.find(account => account.id === fromAccountId)?.smime?.can_sign;
+  // Asked for only while a message is written from an account that can sign, so no page start pays for it.
+  const signDefaults = useQuery({ ...mailAccountSettingsQueryOptions, enabled: (isComposeOpen || isReplying) && canSign }).data;
+  const sign = signChoice ?? (canSign && (signDefaults?.[fromAccountId ?? '']?.smime_sign?.value ?? false));
+  const setSign = (on: boolean) => { setSignChoice(on); markChanged(); };
   const [composeClosePromptOpen, setComposeClosePromptOpen] = useState(false);
   const [draftToDelete, setDraftToDelete] = useState<Email | null>(null);
   const [isAttachmentDragOver, setIsAttachmentDragOver] = useState(false);
@@ -259,6 +269,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     // A draft keeps the format it was written in.
     setBodyFormat(draft.body_html || !draft.body_text ? 'rich' : 'plain');
     partsRef.current = {};
+    setSignChoice(draft.smime_signature === 'requested');
     setChosenAccountId(draft.mail_account_id);
     setIsReplying(false);
     setIsComposeOpen(true);
@@ -333,6 +344,10 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   // stays untouched, so its signature keeps following the account.
   const setFromAccount = (id: string) => {
     if (id === fromAccountId) return;
+    // Signing follows the new account; switched off, the person is told why.
+    const next = accounts.find(account => account.id === id);
+    if (sign && !next?.smime?.can_sign) toast({ title: 'This message will not be signed', description: `${next?.email_address ?? 'This account'} has no certificate to sign with.` });
+    setSignChoice(null);
     setChosenAccountId(id);
     if (isComposeDirty || activeDraftId) markChanged();
     else revisionRef.current += 1;
@@ -396,6 +411,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     setIsAttachmentDragOver(false);
     setIsReplying(false);
     setChosenAccountId(null);
+    setSignChoice(null);
     richRangeRef.current = null;
     plainSelectionRef.current = null;
   };
@@ -431,6 +447,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     setAttachmentsDirty(false);
     setIsComposeDirty(false);
     setChosenAccountId(email.mail_account_id);
+    setSignChoice(null);
     setBodyFormat(defaultFormat);
     const recipients = responseRecipients(email, mode, accountById(email.mail_account_id)?.email_address);
     setComposeForm({
@@ -560,9 +577,9 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   });
 
   // What a save reads when it starts, after the saves before it have ended.
-  const latestRef = useRef({ composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId });
+  const latestRef = useRef({ composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId, sign });
   useLayoutEffect(() => {
-    latestRef.current = { composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId };
+    latestRef.current = { composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId, sign };
   });
 
   const saveNow = useCallback(async (options: { includeAttachments?: boolean; quiet?: boolean },
@@ -572,7 +589,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     // another) does nothing, so it never saves the message opened since.
     const composition = owner.composition;
     if (draftRef.current !== owner || compositionRef.current !== composition) return null;
-    const { composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId } = latestRef.current;
+    const { composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId, sign } = latestRef.current;
     if (!fromAccountId) {
       if (!options.quiet) toast({ title: 'Please select an account before saving a draft', variant: 'destructive' });
       return null;
@@ -607,6 +624,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         isHtml: bodyFormat === 'rich',
         ...(bodyFormat === 'rich' ? { text: htmlToPlainText(composeForm.body) } : {}),
         ...(replyToEmailId ? { in_reply_to_email_id: replyToEmailId } : {}),
+        smime: { sign },
       };
 
       if (includeAttachments) {
@@ -828,6 +846,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         ...(bodyFormat === 'rich' ? { text: htmlToPlainText(composeForm.body) } : {}),
         attachments: attachmentPayload,
         ...threading,
+        ...(sign ? { smime: { sign } } : {}),
       });
     } catch (error) {
       toast({
@@ -955,6 +974,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   return {
     isComposeOpen, openCompose: startNewMessage, composeMode, isReplying,
     composeForm, updateComposeForm, fromAccountId, setFromAccount,
+    smime: { offered: canSign || sign, sign, setSign },
     bodyFormat, switchBodyFormat, applyTemplate, saveAsTemplate, features,
     rememberRichSelection, rememberPlainSelection,
     scheduledAt, scheduleSend, cancelScheduledSend,

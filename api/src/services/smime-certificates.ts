@@ -215,6 +215,9 @@ async function importFiles(adminId: string, input: SmimeImportInput, req: AuthRe
           details: { mail_account_id: account.mail_account_id, email_address: account.email_address, fingerprint256: fingerprintOf(bundle.cert),
             ...(confirmed ? {} : { address_not_confirmed: true }), ...(outcome === 'renewed' ? { renewed: true } : {}) } });
       }
+      for (const id of anyway) {
+        if (!accounts.some(account => account.mail_account_id === id)) result.accounts.push({ mail_account_id: id, user_id: '', full_name: null, username: null, email_address: '', imap_host: null, outcome: 'not_found' });
+      }
       const outcomes = result.accounts.map(account => account.outcome);
       result.outcome = (['installed', 'renewed', 'already_installed', 'address_not_confirmed', 'owner_only'] as const).find(outcome => outcomes.includes(outcome)) ?? 'no_account';
     }
