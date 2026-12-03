@@ -1052,6 +1052,10 @@ jobs:
         if: matrix.part == 'snooze'
         run: tools/e2e/stack.sh google-check
 
+      - name: Turn on a calendar at the made-up Exchange through the stack
+        if: matrix.part == 'snooze'
+        run: tools/e2e/stack.sh exchange-check
+
       - name: Run the end-to-end suite (${{ matrix.target }}${{ matrix.part && format(', {0}', matrix.part) || '' }})
         working-directory: tools/e2e
         env:
