@@ -208,17 +208,29 @@ function describe(error: unknown) {
   return String(status ? `${status}: ${message || 'failed'}` : message || 'failed').slice(0, 255);
 }
 
+// Exchange refused the sign-in itself. Each one counts against a company's
+// lock-out rule, so the step signs in again no sooner than the sync does, or
+// once a sync worked (retryAfterSync).
+const SIGN_IN_REFUSED = new Set(['EWS_LOGIN_REJECTED', 'EWS_PASSWORD_EXPIRED', 'EWS_BLOCKED']);
+const signInRefused = (error: unknown) => SIGN_IN_REFUSED.has(String((error as ApiError | undefined)?.code));
+
 // Waits in the journal for the next attempt. A move never ends here: one
 // that cannot reach its new server keeps its UID until the server shows the
 // copy is absent (createCopy) or present.
 async function postpone(move: MoveRow, error: unknown) {
   const attempts = Number(move.attempts) + 1;
+  const seconds = signInRefused(error) ? calendarSync.AUTH_ERROR_RETRY_MS / 1000 : RETRY_SECONDS[attempts - 1] ?? LATER_SECONDS;
   if (attempts >= GIVE_UP_ATTEMPTS && attempts % 24 === 0) {
     log.warn('calendar', 'A move is still waiting for a calendar server', { move: move.id, attempts, reason: describe(error) });
   }
   await db.execute('UPDATE calendar_event_moves SET attempts = ?, last_error = ?, next_attempt_at = UTC_TIMESTAMP() + INTERVAL ? SECOND WHERE id = ?',
-    [attempts, describe(error), RETRY_SECONDS[attempts - 1] ?? LATER_SECONDS, move.id]);
+    [attempts, describe(error), seconds, move.id]);
 }
+
+/** After a sync of an Exchange account worked: the moves waiting for that server are due with the next pass. */
+const retryAfterSync = (accountId: string) => db.execute(
+  `UPDATE calendar_event_moves m JOIN calendar_calendars c ON c.id = IF(m.state = 'creating', m.target_calendar_id, m.source_calendar_id)
+   SET m.next_attempt_at = UTC_TIMESTAMP() WHERE c.account_id = ?`, [accountId]);
 
 /**
  * Whether a move's attempt may go on now: the Calendar module, a calendar
@@ -239,18 +251,6 @@ async function moveAdmission(move: MoveRow, executor: SqlExecutor = db) {
   return null;
 }
 
-// After Exchange refused the login, a move signs in no more often than the
-// sync does: it waits until the sync's wait is over or the saved password synced.
-// Only that wait is longer than half an hour; any other sync error holds no move.
-async function heldForRefusedLogin(move: MoveRow, accountId: string) {
-  const [[refused]] = await db.execute<RowDataPacket[]>(
-    "SELECT sync_error FROM calendar_accounts WHERE id = ? AND provider = 'ews' AND sync_status = 'error' AND next_sync_at > UTC_TIMESTAMP() + INTERVAL 1800 SECOND", [accountId]);
-  if (!refused) return false;
-  await db.execute('UPDATE calendar_event_moves SET last_error = ?, next_attempt_at = UTC_TIMESTAMP() + INTERVAL ? SECOND WHERE id = ?',
-    [describe(new Error(refused.sync_error)), LATER_SECONDS, move.id]);
-  return true;
-}
-
 /** Step 3: the new copy at the target server, null while it waits, or ENDED once its journal ended. */
 async function createCopy(move: MoveRow): Promise<NewCopy | null | typeof ENDED> {
   const target = move.target_calendar_id ? await calendarSync.loadCalendarContext(move.user_id, move.target_calendar_id) : null;
@@ -259,7 +259,6 @@ async function createCopy(move: MoveRow): Promise<NewCopy | null | typeof ENDED>
     await closeMove(move.id);
     throw notFound('CALENDAR_NOT_FOUND', 'The calendar this item was being moved to is gone.');
   }
-  if (await heldForRefusedLogin(move, target.account.id)) return null;
   // Where and as whom it writes, as the context was read: compared again before the PUT.
   const destination = (await moveDestinations(db, move.user_id)).get(move.id);
   // After about three days of failures, the outcome of the earlier attempts
@@ -311,6 +310,8 @@ async function createCopy(move: MoveRow): Promise<NewCopy | null | typeof ENDED>
       try {
         return copy(await calendarSource.createObject(ctx, { href: move.target_href!, uid: move.target_uid, ics: move.target_ics!, transactionId: move.id }));
       } catch (error) {
+        // Nothing was looked at: looking would be a second sign-in.
+        if (signInRefused(error)) return { wait: error };
         const taken = (error as ApiError)?.code === 'CALDAV_CONFLICT';
         const refused = refusedByServer(error);
         // Refused on the first attempt of a journal that counts each one
@@ -353,7 +354,6 @@ async function removeOldCopy(move: MoveRow): Promise<MoveOutcome> {
     await closeMove(move.id);
     return {};
   }
-  if (await heldForRefusedLogin(move, source.account.id)) return { pending: 'removing' };
   const outcome = await calendarSync.withAccountLock(source.account.id, async (): Promise<MoveOutcome> => {
     const current = await loadMove(db, move.id);
     const [[object]] = await db.execute<RowDataPacket[]>('SELECT id, href, etag, ics FROM calendar_remote_objects WHERE id = ? AND user_id = ?', [move.source_object_id, move.user_id]);
@@ -884,6 +884,7 @@ export {
   cancelMove,
   assertNotMoving,
   resumeDueMoves,
+  retryAfterSync,
   movedAwayObjects,
   lockMovedAway,
   lockCreatingMove,

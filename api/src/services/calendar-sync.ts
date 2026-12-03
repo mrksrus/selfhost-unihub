@@ -1210,6 +1210,8 @@ async function syncLocked(accountId: string, { userId, full, background = false 
     publishCalendarChanged(account.user_id, account.id, 'sync');
     throw error;
   }
+  // Exchange took the login: a move it refused before need not wait for its own turn.
+  if (account.provider === 'ews') await moves().retryAfterSync(account.id).catch((error: Error) => console.warn('[CALENDAR] Resuming moves failed:', error.message));
   const { enqueueCalendarNotification } = require('./notifications') as typeof import('./notifications');
   for (const eventId of ctx.newEvents.slice(0, MAX_NEW_EVENT_NOTIFICATIONS)) {
     await enqueueCalendarNotification({ userId: account.user_id, eventId }).catch((error: Error) =>
@@ -1637,5 +1639,6 @@ export {
   assertNotMeeting,
   holdsDates,
   syncWindow,
+  AUTH_ERROR_RETRY_MS,
 };
 export type { Account as SyncAccount, Calendar as SyncCalendar, ObjectRecord as SyncObject, BaseContext as SyncTarget };

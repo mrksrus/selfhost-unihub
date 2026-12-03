@@ -253,29 +253,21 @@ test('Exchange calendars: sync by change key, removal only on "not found", serie
     assert.equal(again.length, 1);
     assert.equal((await rows(again[0].id))[0].id, moving.id, 'the same row, linked to its new copy');
 
-    // After Exchange refused the login, the move's retries sign in no more than the sync does.
+    // Exchange refuses the login: the move signs in once, waits as long as the sync does and goes on after a sync that worked.
     const original = ews.password;
     ews.password = 'changed-at-the-company';
     assert.equal((await sync()).ok, false);
-    const before = ews.requests.length;
+    const refused = () => ews.requests.filter(request => request.auth === 'refused').length;
+    const before = refused();
     assert.equal((await call('POST', `/api/calendar/events/${moving.id}/move`, { calendar_id: list }, 202)).pending, 'removing');
-    const due = () => pool.execute('UPDATE calendar_event_moves SET next_attempt_at = UTC_TIMESTAMP() - INTERVAL 1 SECOND');
-    await due();
-    await calendarMove.resumeDueMoves();
-    assert.equal(ews.requests.length, before, 'no request while the sync waits');
-    assert.equal((await query('SELECT id FROM calendar_event_moves')).length, 1, 'the move stays pending');
+    assert.equal(refused(), before + 1, 'one sign-in for the move');
+    const [waiting] = await query('SELECT TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), next_attempt_at) AS minutes FROM calendar_event_moves');
+    assert.ok(waiting.minutes >= 359, `no retry after a minute: ${waiting.minutes}`);
     ews.password = original;
     assert.equal((await sync()).ok, true);
-    await due();
     await calendarMove.resumeDueMoves();
     assert.ok(ews.deletedItems.includes(again[0]), 'removed once the login works again');
     assert.equal((await query('SELECT id FROM calendar_event_moves')).length, 0);
-
-    // A sync error that is no refused login holds no move.
-    await pool.execute("UPDATE calendar_accounts SET sync_status = 'error', sync_error = '1 calendar entry could not be read', next_sync_at = UTC_TIMESTAMP() + INTERVAL 1700 SECOND WHERE id = ?", [accountId]);
-    await call('POST', `/api/calendar/events/${moving.id}/move`, { calendar_id: await calendarOf('own-calendar') });
-    assert.equal(inFolder('own-calendar', 'Optician (Outlook)').length, 1, 'moved although the account shows a sync error');
-    assert.equal((await sync()).ok, true);
     assert.ok(writes().every(request => /SendToNone/.test(request.body)));
   });
 });

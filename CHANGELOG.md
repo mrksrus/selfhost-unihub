@@ -28,7 +28,8 @@ have to allow: [Exchange on-premises](docs/EXCHANGE.md).
   password a sync makes no further attempt and waits six hours, a saved
   password or "Sync now"; each press of "Sync now" is one more attempt. An
   event being moved to or from Exchange, or put back from the bin into it,
-  waits as well instead of signing in again at each retry. The
+  that is refused the sign-in waits six hours too instead of retrying after
+  minutes, and goes on once a sync has worked. The
   person's own calendars are found; a colleague's calendar is added by the
   colleague's address (`shared`, at most 20). What works, what does not and
   what an Exchange administrator may have to allow:
