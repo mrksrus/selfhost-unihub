@@ -363,12 +363,13 @@ async function readBack(login: Login, calendarId: string, id: string, window: Wi
 }
 
 /**
- * Creates an event with UniHub's UID. EWS has no repeat-safe create: after a
- * lost answer the event is looked for by its UID before anything else.
+ * Creates an event with UniHub's UID. EWS has no repeat-safe create: the UID is
+ * looked for in this calendar first (a retry after a lost answer or a crash
+ * finds the earlier copy), and again after a lost answer.
  */
 async function createEvent(login: Login, calendarId: string, uid: string, fields: Fields, timeZone: string, window: Window, _transactionId?: string) {
-  let id: string | null | undefined;
-  try {
+  let id: string | null | undefined = await findByUid(login, calendarId, uid);
+  if (!id) try {
     const parts = itemFields(fields, timeZone);
     const item = [...parts.filter(([uri]) => uri.startsWith('item:')), ['', `<t:ExtendedProperty>${UID_FIELD}<t:Value>${xmlText(uid)}</t:Value></t:ExtendedProperty>`],
       ...parts.filter(([uri]) => uri.startsWith('calendar:'))].map(([, element]) => element).join('');

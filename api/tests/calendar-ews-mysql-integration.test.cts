@@ -214,9 +214,18 @@ test('Exchange calendars: sync by change key, removal only on "not found", serie
     const [row] = await rows(optician.id);
     const [item] = (await call('DELETE', `/api/calendar/events/${row.id}`)).bin_item_ids;
     assert.ok(ews.deletedItems.includes(optician), 'in Deleted Items');
+    // The create lands but its answer is lost, and Exchange is busy for the look after it: the restore waits.
+    ews.loseNextCreate = true;
+    const push = ews.requests.push;
+    ews.requests.push = (...entries) => {
+      if (entries[0]?.operation === 'CreateItem') { ews.requests.push = push; queueMicrotask(() => { ews.busy = 4; }); }
+      return push.apply(ews.requests, entries);
+    };
+    await call('POST', `/api/bin/${item}/restore`, {});
+    ews.busy = 0;
     await call('POST', `/api/bin/${item}/restore`, {});
     const back = inFolder('own-calendar', 'Optician (Outlook)');
-    assert.equal(back.length, 1, 'created once again');
+    assert.equal(back.length, 1, 'created once again, once');
     assert.equal(back[0].unihubUid, row.uid, 'under its UID');
     assert.equal((await rows(back[0].id))[0].title, 'Optician (Outlook)');
 
