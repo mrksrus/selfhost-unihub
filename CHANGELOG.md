@@ -17,10 +17,21 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   `/EWS/Exchange.asmx`). It signs in with the mail account's name and
   password, sent only to that address: no Autodiscover, no redirect
   followed, the address checked by the outbound network policy, strict TLS.
-  Basic when the server offers it, otherwise NTLMv2; one sign-in attempt per
-  request, so a changed password cannot lock the mailbox out. The person's
-  own calendars are found; a colleague's calendar is added by the colleague's
-  address (`shared`, at most 20). Events, screens and documentation follow.
+  Basic when the server offers it, otherwise NTLMv2. After a refused
+  password a sync makes no further attempt and waits six hours, a saved
+  password or "Sync now"; each press of "Sync now" is one more attempt. The
+  person's own calendars are found; a colleague's calendar is added by the
+  colleague's address (`shared`, at most 20). Screens and documentation
+  follow.
+- Exchange events, server side: synced every 15 minutes by Exchange's change
+  keys; a repeating event comes with the dates Exchange lists for it, its
+  changed and cancelled dates included. An event leaves UniHub only when
+  Exchange answers that it no longer has it. Events are created, changed
+  (one date or all of them) and deleted from UniHub, moved, and put back
+  from the bin; nothing UniHub writes is sent to attendees, meetings stay
+  read-only, and an event changed in Outlook meanwhile is refused and
+  refreshed. A deleted event goes to Exchange's "Deleted Items" and to
+  UniHub's bin. All-day events are written in the person's time zone.
 
 ## 0.38.1
 

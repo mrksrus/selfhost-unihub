@@ -28,9 +28,10 @@ function schemes(header: string | string[] | undefined) {
 
 async function ewsRequest(address: string, { username, password, signal }: EwsLogin, body: string) {
   const url = parseCalDavUrl(address);
-  const stop = AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), ...(signal ? [signal] : [])]);
+  // Per message: a large answer over a slow link does not eat the sign-in's time.
+  const stop = () => AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), ...(signal ? [signal] : [])]);
   const target = await resolveMailConnectionTarget(url.hostname, { timeoutMs: 10000 });
-  stop.throwIfAborted();
+  signal?.throwIfAborted();
   const agent = new https.Agent({ keepAlive: true, maxSockets: 1 });
   let socket: unknown = null;
   // sameConnection: NTLM's answer goes only on the connection that carried its challenge.
@@ -45,7 +46,7 @@ async function ewsRequest(address: string, { username, password, signal }: EwsLo
     }) as typeof https.request;
     const response = await requestOnce(url, target, {
       method: 'POST', anonymous: !authorization, authorization: authorization ?? undefined, body: withBody ? body : undefined,
-      contentType: 'text/xml; charset=utf-8', accept: 'text/xml', signal: stop, maxBytes: MAX_EWS_RESPONSE_BYTES,
+      contentType: 'text/xml; charset=utf-8', accept: 'text/xml', signal: stop(), maxBytes: MAX_EWS_RESPONSE_BYTES,
       headers: { 'User-Agent': USER_AGENT, ...(withBody ? {} : { 'Content-Length': 0 }) },
     }, request);
     if (response.status >= 300 && response.status < 400) {
@@ -55,6 +56,8 @@ async function ewsRequest(address: string, { username, password, signal }: EwsLo
   };
   try {
     const offer = await send(null, false);
+    // Busy before any sign-in: the caller waits and asks again.
+    if (offer.status === 503) return offer;
     if (offer.status !== 401) throw NOT_EXCHANGE();
     const offered = schemes(offer.headers['www-authenticate']);
     let answer;

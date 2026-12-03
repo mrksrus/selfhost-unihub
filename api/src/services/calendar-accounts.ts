@@ -439,7 +439,8 @@ async function findColleagues(login: ews.EwsCalendarLogin, addresses: readonly s
   for (const address of addresses) {
     const colleague = known.find(item => item.address === address) || await ews.findColleagueCalendar(login, address);
     if (own.includes(colleague.id) && !known.includes(colleague)) throw fail(`${address} is this mailbox's own calendar.`, 409, 'EWS_SHARED_REFUSED');
-    colleagues.push(colleague);
+    // A second address of the same mailbox (an alias) adds its calendar once.
+    if (!colleagues.some(item => item.id === colleague.id)) colleagues.push(colleague);
   }
   return colleagues;
 }

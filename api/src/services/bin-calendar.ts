@@ -220,8 +220,8 @@ const syncBusy = (): Refusal => ({ error: 'This calendar is being synced right n
 async function deleteEventToBin(userId: string, event: CalendarEvent, scope: 'series' | 'occurrence'): Promise<{ binned: string | null } | { refused: Refusal }> {
   const write = await calendarSync.describeEventWrite(userId, event);
   if (!write.remote) return { binned: await binLocally(userId, event) };
-  // One date goes for good, and so does a whole repeating Microsoft event (calendar-sync.ts deletesForGood).
-  if (write.link && write.recurring && ((write.link.recurrenceId && scope !== 'series') || write.ctx.account.provider === 'graph')) {
+  // One date goes for good, and so does a whole repeating Microsoft or Exchange event (calendar-sync.ts deletesForGood).
+  if (write.link && write.recurring && ((write.link.recurrenceId && scope !== 'series') || calendarSync.holdsDates(write.ctx.account.provider))) {
     const { assertAllowed } = require('./settings') as typeof import('./settings');
     await assertAllowed(userId, ['bin.delete']);
   }
@@ -428,7 +428,7 @@ async function chosenCalendar(userId: string, calendarId: string) {
     `SELECT c.id, COALESCE(c.read_only, 0) AS read_only, a.provider FROM calendar_calendars c
      JOIN calendar_accounts a ON a.id = c.account_id AND a.user_id = c.user_id WHERE c.id = ? AND c.user_id = ?`, [calendarId, userId]);
   if (!row) throw listGone();
-  if (!['local', 'caldav', 'graph'].includes(row.provider)) throw conflict('CALENDAR_READ_ONLY', 'That calendar is a subscription, which cannot take items. Choose another one.');
+  if (!['local', 'caldav', 'graph', 'ews'].includes(row.provider)) throw conflict('CALENDAR_READ_ONLY', 'That calendar is a subscription, which cannot take items. Choose another one.');
   if (Number(row.read_only)) throw conflict('CALENDAR_READ_ONLY', 'That calendar is read-only. Choose one that can take the item.');
   return { id: String(row.id), local: row.provider === 'local' };
 }
@@ -459,7 +459,7 @@ async function restoreLocalItem(userId: string, row: BinRow, note?: string | nul
 // Where the new copy goes: its old address when that is still in the
 // calendar's collection, else one named after its UID.
 function copyHref(target: SyncTarget, href: string, uid: string) {
-  if (target.account.provider === 'graph') return newObjectHref(target, uid);
+  if (calendarSync.holdsDates(target.account.provider)) return newObjectHref(target, uid);
   const collection = calendarSync.calendarUrl(target.account, target.calendar);
   const base = collection.endsWith('/') ? collection : `${collection}/`;
   try { if (href && calendarSync.objectUrl(target.account, { href }).startsWith(base)) return href; } catch { /* a new address below */ }
@@ -540,10 +540,10 @@ async function restoreSyncedItem(userId: string, row: BinRow, choice: RestoreCho
   const calendarOf = chosen?.id ?? payload.calendar?.id;
   const target = calendarOf ? await calendarSync.loadCalendarContext(userId, calendarOf) : null;
   if (chosen && !target) throw listGone();
-  const writable = !!target && ['caldav', 'graph'].includes(target.account.provider) && !target.calendar.read_only;
-  // UniHub has a Microsoft series' dates, not its rule, and a UniHub list cannot hold them (localCopyLoses): it stays.
-  if (writable && target.account.provider === 'graph' && calendarSync.isRecurringIcs(payload.object?.ics)) {
-    throw conflict('BIN_RESTORE_NEEDS_CALENDAR', 'A repeating event cannot be put back into Microsoft from UniHub, and a UniHub list cannot hold it as it was. Restore it from "Deleted items" in Outlook.');
+  const writable = !!target && ['caldav', 'graph', 'ews'].includes(target.account.provider) && !target.calendar.read_only;
+  // UniHub has a Microsoft or Exchange series' dates, not its rule, and a UniHub list cannot hold them (localCopyLoses): it stays.
+  if (writable && calendarSync.holdsDates(target.account.provider) && calendarSync.isRecurringIcs(payload.object?.ics)) {
+    throw conflict('BIN_RESTORE_NEEDS_CALENDAR', `A repeating event cannot be put back into ${target.account.provider === 'ews' ? 'Exchange' : 'Microsoft'} from UniHub, and a UniHub list cannot hold it as it was. Restore it from "Deleted items" in Outlook.`);
   }
   if (writable) calendarSync.assertNotMeeting(target.account, payload.object?.ics);
   if (!target || !writable || !uid || !payload.object?.ics) {

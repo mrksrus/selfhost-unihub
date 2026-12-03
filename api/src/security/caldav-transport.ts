@@ -133,8 +133,8 @@ function requestOnce(url: URL, target: ConnectionTarget, { method, username, pas
       let size = 0;
       const fail = (error: Error) => { reject(error); response.destroy(); req.destroy(); };
       response.on('error', reject);
-      response.on('aborted', () => reject(new Error('CalDAV response ended unexpectedly.')));
-      const tooLarge = () => Object.assign(new Error(`CalDAV response exceeds the ${Math.round(maxBytes / 1024 / 1024)} MiB limit.`), { code: 'DAV_RESPONSE_TOO_LARGE' });
+      response.on('aborted', () => reject(new Error('The calendar server\'s answer ended unexpectedly.')));
+      const tooLarge = () => Object.assign(new Error(`The calendar server's answer exceeds the ${Math.round(maxBytes / 1024 / 1024)} MiB limit.`), { code: 'DAV_RESPONSE_TOO_LARGE' });
       if (Number(response.headers['content-length']) > maxBytes) {
         fail(tooLarge());
         return;

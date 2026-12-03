@@ -90,6 +90,9 @@ const WINDOW_FUTURE_MS = 730 * 86400000;
 const MAX_NEW_EVENT_NOTIFICATIONS = 3;
 const ACCOUNTS_PER_PASS = 20;
 const REMOTE_PROVIDERS = new Set(['caldav', 'graph', 'ews', 'ics']);
+// Microsoft 365 and Exchange: a series is held as its dates, not its rule, and events are found again by UniHub's UID.
+const holdsDates = (provider: string) => provider === 'graph' || provider === 'ews';
+const adapterOf = (provider: string) => provider === 'ews' ? ews : graph;
 const CALENDAR_COLORS = ['#22c55e', '#3b82f6', '#f97316', '#a855f7', '#ef4444', '#14b8a6', '#eab308', '#ec4899'];
 
 // The move journal (calendar-move.ts), which uses this module's writes.
@@ -494,12 +497,22 @@ async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<
     const color = remote.color || CALENDAR_COLORS[(rows.length + index) % CALENDAR_COLORS.length];
     // New server calendars do not create ToDos until the user opts in.
     signal?.throwIfAborted();
-    await db.execute(
+    const insert = (executor: SqlExecutor) => executor.execute(
       `INSERT INTO calendar_calendars
         (id, user_id, account_id, name, external_id, color, is_visible, auto_todo_enabled, read_only, is_primary)
        VALUES (?, ?, ?, ?, ?, ?, TRUE, FALSE, ?, ?)`,
       [id, account.user_id, account.id, remote.displayName, remote.href, color, remote.readOnly ? 1 : 0, isPrimary ? 1 : 0]
     );
+    if ((remote as { colleague?: boolean }).colleague) {
+      // A colleague removed while this sync ran (calendar-accounts.ts, under the account's row) is not added back.
+      const added = await inTransaction({ signal }, async connection => {
+        const [[row]] = await connection.execute<RowDataPacket[]>('SELECT provider_config FROM calendar_accounts WHERE id = ? LOCK IN SHARE MODE', [account.id]);
+        if (!((jsonValue(row?.provider_config, {}) || {}) as AccountConfig).shared?.some(colleague => colleague.id === remote.href)) return false;
+        await insert(connection);
+        return true;
+      });
+      if (!added) continue;
+    } else await insert(db);
     result.push({ calendar: { id, user_id: account.user_id, account_id: account.id, name: remote.displayName, external_id: remote.href, color,
       read_only: remote.readOnly ? 1 : 0, remote_ctag: null, remote_expanded_on: null }, remote, isNew: true });
   }
@@ -508,7 +521,7 @@ async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<
   const vanished: string[] = [];
   for (const row of rows.filter(row => !matched.has(row.id))) {
     if (byId) {
-      if (!row.external_id || await (account.provider === 'ews' ? ews : graph).calendarGone(login, row.external_id)) vanished.push(row.id);
+      if (!row.external_id || await adapterOf(account.provider).calendarGone(login, row.external_id)) vanished.push(row.id);
       continue;
     }
     let url: string | null = null;
@@ -946,12 +959,16 @@ async function syncCalDavAccount(ctx: Context, { full }: { full?: boolean }) {
   }
 }
 
-// Microsoft 365: each calendar listed by id and change key on every sync. A
-// series is fetched again once a day, as its dates move with the window; an
-// event the listing leaves out goes only when Microsoft answers 404 for it.
+// Microsoft 365 and Exchange: each calendar listed by id and change key on
+// every sync. A series is fetched again once a day, as its dates move with
+// the window; an event the listing leaves out goes only when Microsoft
+// answers 404 for it, or Exchange "not found".
 async function syncGraphAccount(ctx: Context, { full }: { full?: boolean }) {
   const { account } = ctx; const login = ctx.login!;
-  const remoteCalendars = await graph.listCalendars(login, account.account_email ?? null);
+  const adapter = adapterOf(account.provider);
+  const shared = ((jsonValue(account.provider_config, {}) || {}) as AccountConfig).shared;
+  const remoteCalendars = account.provider === 'ews' ? await ews.listCalendars(login, Array.isArray(shared) ? shared : [])
+    : await graph.listCalendars(login, account.account_email ?? null);
   ctx.signal?.throwIfAborted();
   const calendars = await reconcileCalendarList(account, remoteCalendars, login, ctx.signal);
   const today = todayUtc();
@@ -959,13 +976,16 @@ async function syncGraphAccount(ctx: Context, { full }: { full?: boolean }) {
   for (const { calendar, isNew } of calendars) {
     const expandAll = full || dateValue(calendar.remote_expanded_on) !== today;
     const calendarCtx = { ...ctx, notify: ctx.notify && !isNew && !!calendar.remote_expanded_on };
-    const listing = (await graph.listEvents(login, calendar.external_id!))
+    const listing = (await adapter.listEvents(login, calendar.external_id!))
       .map(item => ({ href: item.id, etag: expandAll && item.type === 'seriesMaster' ? null : item.changeKey ?? null }));
-    const fetchObjects = (objects: ObjectListing[]) => graph.fetchObjects(login, calendar.external_id!, objects.map(object => object.href), window);
+    const fetchObjects = (objects: ObjectListing[]) => adapter.fetchObjects(login, calendar.external_id!, objects.map(object => object.href), window);
     const verifyVanished: VerifyVanished = async rows => {
       const present = await fetchObjects(rows.map(row => ({ href: row.href, etag: null })));
+      // Exchange names what it does not have; an event it refuses otherwise stays.
+      const notFound = (present as { notFound?: string[] }).notFound;
+      const gone = notFound ? new Set(notFound) : null;
       const read = new Set(present.map(object => object.href));
-      return { gone: rows.filter(row => !read.has(row.href)).map(row => row.id), present };
+      return { gone: rows.filter(row => gone ? gone.has(row.href) : !read.has(row.href)).map(row => row.id), present };
     };
     await syncCalendarObjects(calendarCtx, calendar, listing, fetchObjects, { expandAll, verifyVanished });
     ctx.newEvents = calendarCtx.newEvents;
@@ -973,14 +993,6 @@ async function syncGraphAccount(ctx: Context, { full }: { full?: boolean }) {
     await db.execute('UPDATE calendar_calendars SET remote_expanded_on = ? WHERE id = ?', [today, calendar.id]);
     ctx.stats.calendars += 1;
   }
-}
-
-// Exchange: the calendar list, own and colleagues'.
-async function syncEwsAccount(ctx: Context) {
-  const shared = ((jsonValue(ctx.account.provider_config, {}) || {}) as AccountConfig).shared;
-  const remote = await ews.listCalendars(ctx.login!, Array.isArray(shared) ? shared : []);
-  ctx.signal?.throwIfAborted();
-  ctx.stats.calendars += (await reconcileCalendarList(ctx.account, remote, ctx.login!, ctx.signal)).length;
 }
 
 async function ensureIcsCalendar(account: Account) {
@@ -1166,8 +1178,7 @@ async function syncLocked(accountId: string, { userId, full, background = false 
   };
   try {
     if (account.provider === 'ics') await syncIcsAccount(ctx, { full });
-    else if (account.provider === 'graph') await syncGraphAccount(ctx, { full });
-    else if (account.provider === 'ews') await syncEwsAccount(ctx);
+    else if (holdsDates(account.provider)) await syncGraphAccount(ctx, { full });
     else await syncCalDavAccount(ctx, { full });
     // Everything readable is up to date; unreadable entries are reported
     // and downloaded again by the next sync.
@@ -1284,8 +1295,6 @@ async function loadCalendarContext(userId: string, calendarId?: string | null): 
 
 function assertWritable({ account, calendar }: BaseContext) {
   if (account.provider === 'ics') throw syncError('Calendar subscriptions are read-only. Change this event in the original calendar.', 403, 'CALENDAR_READ_ONLY');
-  // shortcut: Exchange events are not written yet, remove once the adapter writes them.
-  if (account.provider === 'ews') throw syncError('Exchange calendars cannot be changed from UniHub yet.', 403, 'CALENDAR_READ_ONLY');
   if (calendar.read_only) throw syncError('This calendar is read-only on the calendar server.', 403, 'CALENDAR_READ_ONLY');
   if (!account.is_active) throw syncError(PAUSED_MESSAGE, 409, 'CALENDAR_SYNC_PAUSED');
 }
@@ -1357,7 +1366,7 @@ function isMeeting(ics: unknown) {
 
 function assertNotMeeting(account: Pick<Account, 'provider' | 'base_url'>, ics: unknown) {
   if (!isMeeting(ics)) return;
-  throw forbidden('CALENDAR_READ_ONLY', account.provider === 'graph' ? 'Meetings are changed in Outlook.'
+  throw forbidden('CALENDAR_READ_ONLY', holdsDates(account.provider) ? 'Meetings are changed in Outlook.'
     : google.atGoogleCalDav(account.base_url) ? 'Meetings are changed in Google Calendar.' : 'Meetings are changed in your calendar app.');
 }
 
@@ -1397,7 +1406,7 @@ async function pushCreatedEvent({ userId, event, calendarId = event.calendar_id 
   return withWriteContext(base, async ctx => {
     const { uid, ics } = ical.createEventIcs(eventFields(event), { userTimeZone: ctx.timeZone });
     const put = async () => {
-      if (ctx.account.provider === 'graph') return graph.createEvent(ctx.login, ctx.calendar.external_id!, uid, eventFields(event), ctx.timeZone, syncWindow(ctx.timeZone), uid);
+      if (holdsDates(ctx.account.provider)) return adapterOf(ctx.account.provider).createEvent(ctx.login, ctx.calendar.external_id!, uid, eventFields(event), ctx.timeZone, syncWindow(ctx.timeZone), uid);
       const collection = calendarUrl(ctx.account, ctx.calendar);
       const url = new URL(`${encodeURIComponent(uid)}.ics`, collection.endsWith('/') ? collection : `${collection}/`).toString();
       const { etag } = await caldav.putCalendarObject({ url, ics, etag: null, ...ctx.login });
@@ -1446,7 +1455,7 @@ async function pushEventUpdate({ userId, event, changes, scope }: EventInput & {
     }
     const recurring = isRecurringIcs(link.object.ics);
     const effectiveScope = recurring ? (scope === 'series' || !link.recurrenceId ? 'series' : 'occurrence') : 'series';
-    if (ctx.account.provider === 'graph' && recurring && effectiveScope === 'series' && fields.startMs !== undefined) {
+    if (holdsDates(ctx.account.provider) && recurring && effectiveScope === 'series' && fields.startMs !== undefined) {
       // UniHub has the series' dates, not its rule or time zone: its time is changed in Outlook.
       if (fields.startMs !== parseDatetimeToMillis(event.start_time) || fields.endMs !== parseDatetimeToMillis(event.end_time) || fields.allDay !== !!event.all_day) {
         throw syncError('Change the time of all dates of a repeating event in Outlook.', 400, 'CALENDAR_SERIES_TIME');
@@ -1454,9 +1463,9 @@ async function pushEventUpdate({ userId, event, changes, scope }: EventInput & {
       delete fields.startMs; delete fields.endMs; delete fields.allDay;
     }
     if (!Object.keys(fields).length) return { unchanged: true };
-    if (ctx.account.provider === 'graph') {
+    if (holdsDates(ctx.account.provider)) {
       await fenceTaskLocks();
-      const read = await graph.updateEvent(ctx.login, ctx.calendar.external_id!, link.object, fields, { timeZone: ctx.timeZone, window: syncWindow(ctx.timeZone),
+      const read = await adapterOf(ctx.account.provider).updateEvent(ctx.login, ctx.calendar.external_id!, link.object, fields, { timeZone: ctx.timeZone, window: syncWindow(ctx.timeZone),
         occurrence: effectiveScope === 'occurrence' ? { recurrenceId: link.recurrenceId, startMs: parseDatetimeToMillis(event.start_time)! } : undefined })
         .catch(error => handleConflict(ctx, error));
       await fenceTaskLocks();
@@ -1490,12 +1499,12 @@ async function pushEventDelete(input: EventInput & { scope?: string; beforeRemov
   return pushEventDeleteNow(input);
 }
 
-// One date of a repeating event, and a whole repeating Microsoft event (its
+// One date of a repeating event, and a whole repeating Microsoft or Exchange event (its
 // bin item cannot put it back there, as UniHub has its dates, not its rule).
 async function deletesForGood(userId: string, event: CalendarEvent, scope?: string) {
   const link = await loadEventLink(userId, event.id);
   if (!link || !isRecurringIcs(link.object.ics)) return false;
-  return (!!link.recurrenceId && scope !== 'series') || (await loadCalendarContext(userId, event.calendar_id))?.account.provider === 'graph';
+  return (!!link.recurrenceId && scope !== 'series') || holdsDates((await loadCalendarContext(userId, event.calendar_id))?.account.provider ?? '');
 }
 
 async function pushEventDeleteNow({ userId, event, scope, beforeRemove }: EventInput & { scope?: string; beforeRemove?: BeforeRemove }) {
@@ -1513,7 +1522,7 @@ async function pushEventDeleteNow({ userId, event, scope, beforeRemove }: EventI
   // with its password (the sync links it).
   const recurring = isRecurringIcs(link.object.ics);
   const occurrence = recurring && !!link.recurrenceId && scope !== 'series';
-  const forGood = occurrence || (recurring && base.account.provider === 'graph');
+  const forGood = occurrence || (recurring && holdsDates(base.account.provider));
   // Renewing the token may write the mail account's row (a newer sign-in, or "sign in again"), which
   // the final step below holds locked while the provider is asked: renewed first, before that row is read.
   if (forGood && base.account.provider === 'graph') await graph.bearer(await accountLogin(base.account, undefined, { write: false }));
@@ -1522,8 +1531,8 @@ async function pushEventDeleteNow({ userId, event, scope, beforeRemove }: EventI
   // the login: still so when the date goes (account-identity.ts).
   const seen = forGood ? await accountsSeen(userId, base.account) : [];
   return withWriteContext(base, async ctx => {
-    if (ctx.account.provider === 'graph') {
-      const send = () => graph.deleteEvent(ctx.login, ctx.calendar.external_id!, link.object, { window: syncWindow(ctx.timeZone),
+    if (holdsDates(ctx.account.provider)) {
+      const send = () => adapterOf(ctx.account.provider).deleteEvent(ctx.login, ctx.calendar.external_id!, link.object, { window: syncWindow(ctx.timeZone),
         occurrence: occurrence ? { recurrenceId: link.recurrenceId, startMs: parseDatetimeToMillis(event.start_time)! } : undefined });
       await fenceTaskLocks();
       const read = await (forGood ? underFinalStep({ userId, policies: ['bin.delete'], modules: ['calendar'], unchanged: seen }, send) : send())
@@ -1576,7 +1585,8 @@ function calendarErrorResponse(error: unknown, fallback: string) {
   if (isLockWaitTimeout(error)) return changeInProgress();
   if ((error as ApiError)?.code && (error as ApiError).status) {
     const { message, status, code, details } = error as ApiError & { details?: unknown };
-    return { error: message, status, code, ...(details === undefined ? {} : { details }) };
+    // A refused Exchange login is not a lost UniHub session.
+    return { error: message, status: status === 401 ? 409 : status, code, ...(details === undefined ? {} : { details }) };
   }
   if ((error as ApiError)?.status === 401) return { error: 'The calendar server rejected the login. Update the password of this account.', status: 422, code: 'CALDAV_AUTH_FAILED' };
   if ((error as ApiError)?.status === 403) return { error: 'The calendar server refused this change.', status: 422, code: 'CALDAV_FORBIDDEN' };
@@ -1625,6 +1635,7 @@ export {
   isRecurringIcs,
   isMeeting,
   assertNotMeeting,
+  holdsDates,
   syncWindow,
 };
 export type { Account as SyncAccount, Calendar as SyncCalendar, ObjectRecord as SyncObject, BaseContext as SyncTarget };
