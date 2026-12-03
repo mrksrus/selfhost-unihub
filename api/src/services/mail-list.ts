@@ -128,6 +128,8 @@ async function mailListColumns(userId: string) {
           ${pendingFlagSql('star')} AS star_sync_pending,
           is_draft,
           has_attachments,
+          smime_signature,
+          smime_encryption,
           received_at,
           created_at,
           thread_key,

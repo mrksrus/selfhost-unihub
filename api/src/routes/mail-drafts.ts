@@ -16,6 +16,7 @@ import { deleteDraftUnlessSending, loadDraftEmail, loadMailAccountForDraft, save
 import { assertDraftEditable, releaseStoppedSend, sendDraftNow } from '../services/mail-scheduled-send';
 import { normalizeRecipients } from '../services/mail-recipients';
 import { extractMailRouteId, routeError, idempotencyKey } from './mail-route-helpers';
+import { smimeRequest } from '../services/smime-send';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 interface Input {
@@ -33,6 +34,8 @@ interface Input {
   existing_attachment_ids?: unknown[] | null;
   /** The UniHub id of the message a reply answers; on a draft, null or '' removes the reply link. */
   in_reply_to_email_id?: unknown;
+  /** contracts/smime.ts SmimeSendRequest; a draft keeps it. */
+  smime?: unknown;
 }
 
 const MAIL_DRAFT_FOLDER = 'drafts';
@@ -112,6 +115,7 @@ export = {
       const subject = String(body?.subject ?? '');
       const threading = replyLinkRemoved(body?.in_reply_to_email_id) ? null : await replyThreading(userId, body?.in_reply_to_email_id);
       const participants = [account.email_address, ...normalizeRecipients(body?.to), ...normalizeRecipients(body?.cc), ...normalizeRecipients(body?.bcc)];
+      const smime = smimeRequest(body?.smime);
 
       await ensureDefaultMailFoldersForUser(userId);
       const ids = await saveDraftMutation({ db, userId, emailId: draftId, isNew: true, body,
@@ -122,8 +126,8 @@ export = {
         `INSERT INTO emails
           (id, user_id, mail_account_id, message_id, subject, from_address, from_name, to_addresses,
            cc_addresses, bcc_addresses, body_text, body_html, has_attachments, received_at, folder, is_read, is_draft,
-           in_reply_to, references_header, thread_key)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, UTC_TIMESTAMP(), ?, TRUE, TRUE, ?, ?, ?)`,
+           in_reply_to, references_header, thread_key, smime_signature)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, UTC_TIMESTAMP(), ?, TRUE, TRUE, ?, ?, ?, ?)`,
         [
           draftId,
           userId,
@@ -141,6 +145,7 @@ export = {
           thread.in_reply_to,
           thread.references_header,
           thread.thread_key,
+          smime.sign ? 'requested' : null,
         ]
         );
         await thread.adopt();
@@ -190,6 +195,10 @@ export = {
       if (body?.bcc !== undefined) {
         updates.push('bcc_addresses = ?');
         params.push(draftRecipients(body.bcc));
+      }
+      if (body?.smime !== undefined) {
+        updates.push('smime_signature = ?');
+        params.push(smimeRequest(body.smime).sign ? 'requested' : null);
       }
       if (body?.subject !== undefined) {
         updates.push('subject = ?');
@@ -265,6 +274,7 @@ export = {
 
     try {
       const { account_id, to, cc, bcc, subject, body: emailBody, isHtml, text, attachments, in_reply_to_email_id } = body;
+      const smime = smimeRequest(body.smime);
       const invalidRecipients = recipientFieldError(body);
       if (invalidRecipients) return { error: invalidRecipients, status: 400 };
       if (!account_id || !(to?.trim() || cc?.trim() || bcc?.trim()) || !subject || !emailBody) {
@@ -281,7 +291,8 @@ export = {
       );
       if (accounts.length === 0) return { error: 'Account not found', status: 404 };
 
-      const message = { to: to || '', cc, bcc, subject, body: emailBody, isHtml, ...(typeof text === 'string' ? { text } : {}), attachments: attachments || [] };
+      const message = { to: to || '', cc, bcc, subject, body: emailBody, isHtml, ...(typeof text === 'string' ? { text } : {}), attachments: attachments || [],
+        ...(smime.sign ? { smime } : {}) };
       return await sendOnce({ userId, clientKey: idempotencyKey(req), request: { account_id, ...message, in_reply_to_email_id } }, async () => {
         const result = await sendEmail({ userId, accountId: account_id }, { ...message, ...(await replyThreading(userId, in_reply_to_email_id) ?? {}) });
         return { ...result, success: true, messageId: result.messageId };

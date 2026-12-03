@@ -80,3 +80,24 @@ export interface SmimeImportResponse { results: SmimeImportResult[] }
 
 /** POST /api/admin/smime/issuers: a CA certificate as PEM, or DER in base64. */
 export interface SmimeIssuerInput { current_password: string; certificate: string }
+
+/**
+ * A message's signature (emails.smime_signature): valid; unverified (it holds,
+ * but the issuer, the dates or the address do not, see `reason`); invalid (the
+ * content was changed); unchecked (the tool failed, or no exact copy is
+ * stored); requested on a draft; sent on the own Sent copy.
+ */
+export type SmimeSignatureState = 'valid' | 'unverified' | 'invalid' | 'unchecked' | 'requested' | 'sent';
+
+/** emails.smime_detail. The names come from a stranger's certificate: plain text only. */
+export interface SmimeDetail {
+  v: 1;
+  reason?: 'issuer_unknown' | 'expired' | 'not_yet_valid' | 'address_mismatch';
+  /** `email` is the certificate's address: the From address when it names it. */
+  signer?: { email: string | null; name: string; issuer: string; fingerprint256: string; not_after: string };
+  /** The trust list the signature was checked against. */
+  trust?: string;
+}
+
+/** What a send or a draft asks for (POST /api/mail/send, the draft routes). */
+export interface SmimeSendRequest { sign?: boolean }
