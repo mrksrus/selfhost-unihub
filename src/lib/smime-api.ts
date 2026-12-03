@@ -1,0 +1,111 @@
+import { queryOptions } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { unwrap } from '@/lib/api-error';
+import type {
+  SmimeAdminResponse, SmimeCertificate, SmimeCertificatesResponse, SmimeDetail, SmimeImportInput, SmimeImportResponse, SmimeImportResult, SmimeInstallInput, SmimeIssuerInput,
+} from '../../api/src/contracts/smime';
+
+export type { SmimeAccountState, SmimeAdminResponse, SmimeCertificate, SmimeDetail, SmimeImportResult, SmimeIssuer, SmimeSendRequest, SmimeUnknownIssuer } from '../../api/src/contracts/smime';
+
+// S/MIME: the certificates mail accounts sign with (Server › S/MIME
+// certificates, Settings › Mail › Signing), and the words for what the server
+// answered. Which account can sign, what may be removed and each outcome are
+// the server's; nothing here decides them.
+
+export const SMIME_GUIDE_URL = 'https://github.com/mrksrus/selfhost-unihub/blob/main/docs/SMIME.md';
+
+export const smimeAdminQueryOptions = queryOptions({
+  queryKey: ['admin', 'smime'] as const,
+  queryFn: async ({ signal }) => unwrap(await api.get<SmimeAdminResponse>('/admin/smime', { signal }))!,
+});
+export const importSmimeFiles = async (input: SmimeImportInput) => unwrap(await api.post<SmimeImportResponse>('/admin/smime/import', input))!.results;
+export const removeSmimeCertificate = async (id: string, current_password: string) => unwrap(await api.delete(`/admin/smime/certificates/${encodeURIComponent(id)}`, { current_password }));
+export const trustSmimeIssuer = async (input: SmimeIssuerInput) => unwrap(await api.post('/admin/smime/issuers', input));
+export const removeSmimeIssuer = async (fingerprint: string, current_password: string) => unwrap(await api.delete(`/admin/smime/issuers/${encodeURIComponent(fingerprint)}`, { current_password }));
+
+const accountPath = (accountId: string) => `/mail/accounts/${encodeURIComponent(accountId)}/certificates`;
+export const accountCertificatesQueryOptions = (accountId: string) => queryOptions({
+  queryKey: ['mail', 'smime-certificates', accountId] as const,
+  queryFn: async ({ signal }) => unwrap(await api.get<SmimeCertificatesResponse>(accountPath(accountId), { signal }))!.certificates,
+});
+export const installOwnCertificate = async (accountId: string, input: SmimeInstallInput) => unwrap(await api.post(accountPath(accountId), input));
+export const removeOwnCertificate = async (accountId: string, certificateId: string) => unwrap(await api.delete(`${accountPath(accountId)}/${encodeURIComponent(certificateId)}`));
+
+/** A chosen file as the routes take it: base64 without the data: prefix. */
+export const fileBase64 = (file: File) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+  reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+  reader.readAsDataURL(file);
+});
+
+export const certificateDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** "Valid until 3 March 2027", "Expires on …" within 30 days, "Expired on …", with the colour that goes with it. */
+export function expiryWords(certificate: Pick<SmimeCertificate, 'expiry' | 'not_after'>) {
+  const day = certificateDay(certificate.not_after);
+  return certificate.expiry === 'expired' ? { text: `Expired on ${day}`, className: 'text-destructive' }
+    : certificate.expiry === 'expiring' ? { text: `Expires on ${day}`, className: 'text-warning' }
+    : { text: `Valid until ${day}`, className: undefined };
+}
+
+type Tone = 'success' | 'muted' | 'warning';
+export interface OutcomeLine { text: string; tone: Tone }
+
+// One entry per code of the import's answer (contracts/smime.ts); a code this
+// version does not know is shown as it came, never as a success.
+const ACCOUNT_OUTCOMES: Record<string, { words: (who: string) => string; tone: Tone }> = {
+  installed: { words: who => `Installed for ${who}`, tone: 'success' },
+  already_installed: { words: who => `Already installed for ${who}`, tone: 'muted' },
+  owner_only: { words: who => `Not installed for ${who}: an administrator's account, which only the owner changes`, tone: 'warning' },
+};
+const FILE_OUTCOMES: Record<string, (result: SmimeImportResult) => string> = {
+  no_account: result => result.addresses.length ? `No mail account uses ${result.addresses.join(' or ')}` : 'The certificate names no email address',
+  wrong_password: () => 'Wrong password',
+  expired: result => result.not_after ? `Expired on ${certificateDay(result.not_after)}` : 'Expired',
+  not_a_certificate_file: () => 'Not a .p12 or .pfx file',
+  no_key: () => 'The file holds no private key',
+  too_large: () => 'The file is too large for a certificate (64 kB at most)',
+};
+
+/** What happened to one file of the import, one line per mail account it matched, in words. */
+export function importOutcomeLines(result: SmimeImportResult): OutcomeLine[] {
+  if (result.accounts.length) return result.accounts.map(account => {
+    const who = account.full_name ? `${account.full_name}, ${account.email_address}` : account.email_address;
+    const known = ACCOUNT_OUTCOMES[account.outcome];
+    return known ? { text: known.words(who), tone: known.tone } : { text: `Not installed for ${who} (${account.outcome})`, tone: 'warning' };
+  });
+  return [{ text: FILE_OUTCOMES[result.outcome]?.(result) ?? `Not installed (${result.outcome})`, tone: 'warning' }];
+}
+
+export type SignatureState = 'valid' | 'unverified' | 'invalid' | 'unchecked' | 'sent' | 'locked' | 'earlier_signed';
+export interface SignatureWords {
+  state: SignatureState;
+  label: string;
+  /** More to read when the badge is pressed; without it the label is the whole message. */
+  sentence?: string;
+}
+type SignedEmail = { smime_signature?: string | null; smime_encryption?: string | null; smime_detail?: SmimeDetail | null; smime_earlier_signed?: boolean; from_address: string };
+
+/** What the reader says about a message's signature or encryption; null for ordinary mail. */
+export function signatureWords(email: SignedEmail): SignatureWords | null {
+  const signer = email.smime_detail?.signer;
+  switch (email.smime_signature) {
+    case 'valid': return { state: 'valid', label: 'Signed',
+      sentence: 'The message was not changed after it was signed, and the certificate belongs to the sender\'s address. The subject and the other header lines are not part of a signature.' };
+    case 'unverified': {
+      const reason = email.smime_detail?.reason;
+      return { state: 'unverified', label: 'Signed, sender not confirmed', sentence:
+        reason === 'issuer_unknown' ? `This server does not know the issuer${signer?.issuer ? `, ${signer.issuer}` : ''}. An administrator can trust it under Server settings, S/MIME certificates.`
+        : reason === 'expired' || reason === 'not_yet_valid' ? 'The certificate was not valid when the message arrived.'
+        : reason === 'address_mismatch' ? `The certificate belongs to ${signer?.email ?? 'no address'}, the message says it is from ${email.from_address}.`
+        : 'The signature fits the message, but the sender could not be confirmed.' };
+    }
+    case 'invalid': return { state: 'invalid', label: 'Signature invalid', sentence: 'The message was changed after it was signed, or the signature is damaged.' };
+    case 'unchecked': return { state: 'unchecked', label: 'Signature not checked', sentence: 'This server could not check the signature.' };
+    case 'sent': return { state: 'sent', label: 'Sent signed' };
+  }
+  if (email.smime_encryption === 'locked') return { state: 'locked', label: 'Encrypted. This version of UniHub cannot open encrypted mail yet.' };
+  if (email.smime_earlier_signed) return { state: 'earlier_signed', label: 'Not signed. Earlier mail from this address was signed.' };
+  return null;
+}
