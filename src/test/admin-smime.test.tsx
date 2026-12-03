@@ -45,10 +45,13 @@ it('keeps the chosen certificates across a filter change and forgets them when a
   expect(after.getByRole('status')).toHaveTextContent('0 of 3 selected');
 
   // Once removed, the selection is empty and its button disabled: focus goes to the count, not to the page's top.
-  vi.mocked(api.delete).mockResolvedValue({ data: { results: [{ id: 'old', outcome: 'removed' }], accounts: [] } });
+  // One of the two went meanwhile (another administrator): the summary says so.
+  vi.mocked(api.delete).mockResolvedValue({ data: { results: [{ id: 'old', outcome: 'removed' }, { id: 'earlier', outcome: 'not_found' }], accounts: [] } });
   fireEvent.click(after.getByRole('checkbox', { name: /^Old Example/ }));
+  fireEvent.click(after.getByRole('checkbox', { name: /^Earlier Example/ }));
   fireEvent.click(after.getByRole('button', { name: 'Remove selected…' }));
   fireEvent.change(await screen.findByLabelText('Your password'), { target: { value: 'admin password' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Remove certificate' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove certificates' }));
   await waitFor(() => expect(after.getByText('0 of 3 selected')).toHaveFocus());
+  expect(after.getByText('Removed 1 of 2 certificates; 1 was already gone.')).toBeVisible();
 });

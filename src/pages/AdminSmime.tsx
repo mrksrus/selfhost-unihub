@@ -46,7 +46,7 @@ type Asking =
   | { kind: 'servers'; servers: string[] }
   | { kind: 'trust'; certificate: string; name: string }
   | { kind: 'untrust'; issuer: SmimeIssuer };
-type Removal = { removed: number; refused: number; without: string[]; older: string[] };
+type Removal = { removed: number; refused: number; gone: number; chosen: number; without: string[]; older: string[] };
 
 const MAX_FILES = 50;
 // The server reads no file above 64 kB and refuses a whole import that carries a much larger one: such a file is not sent.
@@ -137,6 +137,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
         setRemoving(new Set());
         focusAfter.current = removeStatus;
         setRemoval({ removed: outcomes.filter(entry => entry.outcome === 'removed').length, refused: outcomes.filter(entry => entry.outcome === 'owner_only').length,
+          gone: outcomes.filter(entry => entry.outcome === 'not_found').length, chosen: outcomes.length,
           without: accounts.filter(account => !account.signing_certificate_id).map(accountWho),
           // What signs now was marked Replaced before: the newer one is gone.
           older: accounts.filter(account => account.signing_certificate_id && asking.replaced.includes(account.signing_certificate_id)).map(accountWho) });
@@ -306,7 +307,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
         </SettingsBlock>}
         {removal && <SettingsBlock>
           <div role="status" className="space-y-1 text-sm">
-            <p>Removed {count(removal.removed, 'certificate')}.{removal.refused > 0 && ` ${count(removal.refused, 'certificate')} of an administrator's account stayed: only the owner changes those.`}</p>
+            <p>Removed {removal.gone ? `${removal.removed} of ${count(removal.chosen, 'certificate')}; ${removal.gone} ${removal.gone === 1 ? 'was' : 'were'} already gone` : count(removal.removed, 'certificate')}.{removal.refused > 0 && ` ${count(removal.refused, 'certificate')} of an administrator's account stayed: only the owner changes those.`}</p>
             {removal.without.length > 0 && <p className="break-words text-warning">Without a signing certificate now: {removal.without.join('; ')}.</p>}
             {removal.older.length > 0 && <p className="break-words text-warning">An older certificate signs again for: {removal.older.join('; ')}.</p>}
           </div>
