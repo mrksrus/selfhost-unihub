@@ -89,7 +89,7 @@ async function selfCheck() {
   const { accounts } = await api('GET', '/api/calendar/accounts');
   const calendarAccount = accounts.find((item) => item.provider === 'ews' && item.mail_account_id === account.id);
   const { calendars } = await api('GET', '/api/calendar/calendars');
-  const own = calendars.find((item) => item.account_id === calendarAccount.id && item.write_block === null);
+  const own = calendars.find((item) => item.account_id === calendarAccount.id && item.external_id === 'own-calendar');
   await api('POST', '/api/calendar/events', { title: `Made in UniHub ${id}`, calendar_id: own.id, start_time: start,
     end_time: new Date(Date.parse(start) + 1800000).toISOString() });
   const state = await exchangeMailboxState(address);
