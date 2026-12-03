@@ -15,6 +15,8 @@ export interface OutgoingMessage {
   isHtml: boolean;
   /** A formatted message's plain-text version, sent beside its HTML. */
   text?: string;
+  /** Sign the message (S/MIME); a draft keeps the choice. */
+  smime?: import('../../api/src/contracts/smime').SmimeSendRequest;
 }
 
 export interface DraftInput extends OutgoingMessage, ReplyThreading {
