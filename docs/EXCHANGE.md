@@ -37,11 +37,11 @@ added without a calendar.
 
 Later, the account's settings have a **Calendar** section: "Sync the
 Exchange calendars of this mailbox.", the field **Exchange address** and
-**Connect calendar**. The field is shown for a mailbox with the preset
+**Connect calendar**. The field is shown for a mailbox added with the preset
 Exchange (on-premises) and for one whose calendar is already an Exchange
-calendar; a mailbox added as "Other (Custom IMAP/SMTP)" gets it by choosing
-the preset in its settings and saving. Turning the calendar on needs
-`accounts.add`, as every calendar does.
+calendar. The preset of a saved mailbox cannot be changed: a mailbox added
+with another preset, such as "Other (Custom IMAP/SMTP)", does not get the
+field. Turning the calendar on needs `accounts.add`, as every calendar does.
 
 **A read-only subscription instead.** A calendar published in Outlook on
 the web (an ICS address) is added as a subscription on the Calendar page
@@ -53,7 +53,7 @@ calendar with the Exchange calendar?" first.
 ## The Exchange address
 
 Usually `https://<mail server>/EWS/Exchange.asmx`; the example in the field
-shows it with the IMAP server typed above. The organisation's IT department
+shows it with the IMAP server typed in the same form. The organisation's IT department
 knows the exact address. Typed:
 
 - It must be HTTPS and hold no name or password.
@@ -139,11 +139,13 @@ its own refusal as for any mail account. Saving the new password in the
 mail account syncs the calendar at once.
 
 **Lock-out.** A refused sign-in counts against the organisation's lock-out
-rule, so a sync makes one sign-in attempt and, once refused, makes no
-further attempt for six hours, until the password is saved again, or until
-**Sync now**. Every press of **Sync now** is one more attempt: pressing it
-repeatedly with a wrong password can reach the organisation's lock-out
-limit and lock the mailbox, for Outlook too. Save the right password first.
+rule. After a refusal the background sync makes no further attempt for six
+hours, or until the password is saved again. Each of these is one more
+attempt: a press of **Sync now**, saving the mail account's settings, a
+change to an Exchange event in UniHub, and the retries of an event being
+moved to or from Exchange (after 1, 5 and 30 minutes, then every hour). With
+a wrong password they can reach the organisation's lock-out limit and lock
+the mailbox, for Outlook too. Save the right password first.
 
 ## Calendars
 
@@ -231,9 +233,9 @@ added as the last line of its notes when the notes do not hold it already.
 other server calendars and UniHub lists through the move journal
 ([Calendar](CALENDAR.md#writeback)). A deleted event goes to Exchange's
 **Deleted Items** and to UniHub's bin; restoring it from the bin creates it
-in Exchange again with the same UniHub UID. Deleting one date of a repeating
-event removes it at Exchange for good. Deleting a whole repeating event is
-checked against `bin.delete` first; it comes back from Outlook's **Deleted
+in Exchange again with the same UniHub UID. Deleting one date or a whole
+repeating event is checked against `bin.delete` first. One date is removed
+at Exchange for good; a whole series comes back from Outlook's **Deleted
 Items**, not from UniHub's bin.
 
 ## What is stored
@@ -296,9 +298,9 @@ What the mailbox needs on the Exchange side:
   programs is enforced (`EwsApplicationAccessPolicy`, `EwsAllowList`), the
   program UniHub: it sends the User-Agent `UniHub/<version>`.
 - **Extended Protection** at its default for the EWS address clients use
-  ("Accept") lets UniHub's Windows sign-in through; UniHub sends no channel
-  binding. Set to "Required", expect it to refuse Windows sign-in; Basic is
-  not affected.
+  ("Accept") is expected to let UniHub's Windows sign-in through, as
+  Microsoft's documentation describes it; UniHub sends no channel binding. Set
+  to "Required", expect it to refuse Windows sign-in; Basic is not affected.
 
 What cannot work: pre-authentication in front of EWS (a sign-in page, an
 identity provider, an application proxy), modern authentication only
