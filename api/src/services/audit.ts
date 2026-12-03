@@ -41,7 +41,7 @@ const AUDIT_ACTIONS = [
   'admin.microsoft_registration_changed', 'admin.microsoft_registration_removed',
   'chat.new_key',
   // S/MIME certificates and trusted issuers (routes/smime.ts): fingerprints, never a key, a password or a file.
-  'admin.smime_import', 'admin.smime_certificate_removed', 'admin.smime_issuer_added', 'admin.smime_issuer_removed',
+  'admin.smime_import', 'admin.smime_certificate_removed', 'admin.smime_issuer_added', 'admin.smime_issuer_removed', 'admin.smime_mail_servers_changed',
   'mail.smime_certificate_installed', 'mail.smime_certificate_removed',
 ] as const;
 type AuditAction = typeof AUDIT_ACTIONS[number];

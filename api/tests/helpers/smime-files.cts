@@ -26,7 +26,8 @@ function smimeIssuer(t: import('node:test').TestContext, name = 'Example Test CA
   return {
     dir,
     ca: fs.readFileSync(file('ca.pem'), 'utf8'),
-    person(addresses, { password = 'secret', days = 400, legacy = false, signOnly = false, noKey = false, name: cn = 'Dana Reed' } = {}) {
+    // A later file expires later by default, so which of two certificates was issued later never ties.
+    person(addresses, { password = 'secret', days = 400 + made, legacy = false, signOnly = false, noKey = false, name: cn = 'Dana Reed' } = {}) {
       const id = `p${++made}`;
       const list = ([] as string[]).concat(addresses);
       openssl('req', '-newkey', 'rsa:2048', '-noenc', '-subj', `/CN=${cn}`, '-keyout', file(`${id}.key`), '-out', file(`${id}.csr`));

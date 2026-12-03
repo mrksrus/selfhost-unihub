@@ -1,19 +1,19 @@
 import { X509Certificate } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import type { RouteRequest } from '../types';
-import type { SmimeAdminResponse, SmimeCertificatesResponse, SmimeImportInput, SmimeImportResponse } from '../contracts/smime';
+import type { SmimeAdminResponse, SmimeCertificatesResponse, SmimeImportInput, SmimeImportResponse, SmimeRemoveResponse } from '../contracts/smime';
 
 import { defineRoutes } from '../http/route';
 import { badRequest } from '../http/errors';
 import { opensslStatus } from '../security/openssl';
 import { confirmPassword } from '../security/reauthentication';
 import { recordAuditAfter } from '../services/audit';
-import { accountCertificates, adminRemove, allCertificates, importFiles, installOwn, removeOwn } from '../services/smime-certificates';
+import { accountCertificates, adminRemove, allCertificates, importFiles, installOwn, mailServers, removeOwn, setMailServers } from '../services/smime-certificates';
 import { changeIssuers, fingerprintOf, loadIssuers, nameOf } from '../services/smime-trust';
 
 // S/MIME certificates: a person's own for their mail accounts, and the
 // administrator's page (Server › S/MIME certificates): the import matched by
-// login, removal and the trusted issuers, each with the administrator's
+// login, removal in bulk, the organisation's mail servers and the trusted issuers, each with the administrator's
 // password and an activity-log entry. Keys and passwords are never answered.
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 type Body = Record<string, unknown> | null;
@@ -22,7 +22,15 @@ type Body = Record<string, unknown> | null;
 const unavailable = () => ({ error: 'OpenSSL is not available on this server.', code: 'SMIME_UNAVAILABLE', status: 503 });
 const MAX_FILES = 50;
 const MAX_ISSUERS = 50;
+const MAX_IDS = 500;
 const text = (value: unknown, max = 1024) => typeof value === 'string' && value.length <= max ? value : null;
+const ids = (value: unknown) => Array.isArray(value) && value.length <= MAX_IDS && value.every(id => text(id, 64) !== null) ? value as string[] : null;
+/** Host names as the mail accounts carry them, lower case, at most 50. */
+function hostList(value: unknown) {
+  if (!Array.isArray(value) || value.length > 50) return null;
+  const hosts = value.map(host => typeof host === 'string' ? host.trim().toLowerCase() : '');
+  return hosts.every(host => /^[a-z0-9.:-]{1,253}$/.test(host)) ? [...new Set(hosts)] : null;
+}
 
 const person = { auth: 'user', module: 'mail' } as const;
 const manage = { auth: 'admin', permission: 'users.manage', module: null } as const;
@@ -31,12 +39,11 @@ const settings = { auth: 'admin', permission: 'server.settings', module: null, r
 function importInput(body: Body): SmimeImportInput | null {
   const files = Array.isArray(body?.files) ? body.files as Record<string, unknown>[] : null;
   if (!files?.length || files.length > MAX_FILES || text(body?.password) === null) return null;
-  const anyway = body?.install_anyway;
-  if (anyway !== undefined && (files.length !== 1 || !Array.isArray(anyway) || anyway.length > MAX_FILES || !anyway.every(id => text(id, 64) !== null))) return null;
-  const valid = files.every(file => file && text(file.name, 255) !== null && text(file.data_base64, 128 * 1024) !== null && (file.password === undefined || text(file.password) !== null));
+  const valid = files.every(file => file && text(file.name, 255) !== null && text(file.data_base64, 128 * 1024) !== null && (file.password === undefined || text(file.password) !== null)
+    && (file.install_anyway === undefined || ids(file.install_anyway) !== null));
   return valid ? { current_password: '', password: body!.password as string, sign_by_default: body?.sign_by_default !== false,
-    files: files.map(file => ({ name: file.name as string, data_base64: file.data_base64 as string, ...(file.password === undefined ? {} : { password: file.password as string }) })),
-    ...(anyway === undefined ? {} : { install_anyway: anyway as string[] }) } : null;
+    files: files.map(file => ({ name: file.name as string, data_base64: file.data_base64 as string, ...(file.password === undefined ? {} : { password: file.password as string }),
+      ...(file.install_anyway === undefined ? {} : { install_anyway: file.install_anyway as string[] }) })) } : null;
 }
 
 function issuerCertificate(value: unknown) {
@@ -67,7 +74,7 @@ export = defineRoutes({
   'GET /api/admin/smime': { ...manage, handler: async () => {
     const tool = await opensslStatus();
     const issuers = (await loadIssuers()).map(({ fingerprint256, subject, not_after, added_at }) => ({ fingerprint256, subject, not_after, added_at }));
-    return { ...tool, ...await allCertificates(), issuers } satisfies SmimeAdminResponse;
+    return { ...tool, ...await allCertificates(), mail_servers: await mailServers(), issuers } satisfies SmimeAdminResponse;
   } },
 
   'POST /api/admin/smime/import': { ...manage, restoreSection: null, body: { limit: 6 * 1024 * 1024 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
@@ -79,11 +86,22 @@ export = defineRoutes({
     return { results: await importFiles(userId, input, req) } satisfies SmimeImportResponse;
   } },
 
-  'DELETE /api/admin/smime/certificates/:id': { ...manage, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
+  'DELETE /api/admin/smime/certificates': { ...manage, restoreSection: null, body: { limit: 64 * 1024 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
-    await adminRemove(userId, req.params.id, req);
-    return { removed: true };
+    const chosen = ids(body?.ids);
+    if (!chosen?.length) throw badRequest('SMIME_REMOVE_INVALID', `Choose 1 to ${MAX_IDS} certificates.`);
+    return { ...await adminRemove(userId, chosen, req) } satisfies SmimeRemoveResponse;
+  } },
+
+  'PUT /api/admin/smime/mail-servers': { ...settings, body: { limit: 16 * 1024 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
+    const refused = await confirmPassword(userId, body?.current_password, res);
+    if (refused) return refused;
+    const servers = hostList(body?.mail_servers);
+    if (!servers) throw badRequest('SMIME_MAIL_SERVERS_INVALID', 'Enter up to 50 mail server host names, such as mail.example.org.');
+    await setMailServers(servers);
+    await recordAuditAfter({ action: 'admin.smime_mail_servers_changed', actorId: userId, req, details: { mail_servers: servers.join(', ') } });
+    return { mail_servers: servers };
   } },
 
   'POST /api/admin/smime/issuers': { ...settings, body: { limit: 96 * 1024 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
