@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import { AuthContext } from '@/contexts/auth-context';
@@ -49,6 +49,8 @@ export function TaskBoard({ tasks, project, list, by, actions, timezone, paused 
   const me = useContext(AuthContext)?.user?.id;
   // A move from a card's menu is told to a screen reader here; a drag announces itself.
   const [said, setSaid] = useState('');
+  // The card a menu just moved to another column: a new element there, whose menu button takes the focus back.
+  const menuMoved = useRef<string | null>(null);
   const refusal = paused ?? readOnlyReason(list);
   const edits = !refusal;
 
@@ -125,10 +127,10 @@ export function TaskBoard({ tasks, project, list, by, actions, timezone, paused 
         </header>
       )}
       <p role="status" className="sr-only">{said}</p>
-      <SortableBoard columns={columns} getId={cardId} getName={cardName} onMove={move}
+      <SortableBoard columns={columns} getId={cardId} getName={cardName} onMove={move} canSort={!project || edits}
         canDrag={card => by === 'state' ? !card.locked : card.mayAssign}>
         {(card, drag) => (
-          <BoardCard key={card.id} card={card} drag={drag} list={list} timezone={timezone}
+          <BoardCard key={card.id} card={card} drag={drag} list={list} timezone={timezone} menuMoved={menuMoved}
             onState={state => { setState(card, state); setSaid(`${card.title} moved to ${STATE_LABELS[state]}.`); }}
             onAssign={(person, share) => assign(card, person, share)}
             onEdit={!card.subtask && edits ? () => onEdit(card.task) : undefined}

@@ -531,7 +531,8 @@ in `api/src/contracts/tasks.ts`.
   order. A board shows one list, or one project's subtasks, by state (To do,
   In progress, Done) or by person. A drop in another column changes only the
   state or the assignee; within a column it changes the person's own hand
-  order (a project's subtasks share theirs).
+  order (a project's subtasks share theirs, which only those who may edit
+  the list change).
 - Calendar's event dialog offers no assignee for the event itself; its
   subtasks have the controls. The ToDo widget does not list subtasks given
   to the person.

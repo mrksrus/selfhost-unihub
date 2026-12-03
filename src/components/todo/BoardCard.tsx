@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { useAfterMenu } from '@/hooks/use-after-menu';
 import type { AssignTo } from '@/hooks/use-task-actions';
@@ -36,8 +36,9 @@ const STATES = Object.keys(STATE_LABELS) as TaskState[];
  * title opens the task, the initials open the picker, the ≡ handle moves it,
  * and the menu holds every move for those who do not drag.
  */
-export function BoardCard({ card, drag, list, timezone, onState, onAssign, onEdit, onBoard }: {
+export function BoardCard({ card, drag, list, timezone, menuMoved, onState, onAssign, onEdit, onBoard }: {
   card: Card; drag: BoardCardDrag; list: CalendarCalendar; timezone: string | null;
+  menuMoved?: MutableRefObject<string | null>;
   onState: (state: TaskState) => void;
   onAssign: (person: AssignTo, share?: boolean) => void;
   /** Opens the task for editing; absent for a subtask and for someone who cannot edit. */
@@ -47,6 +48,11 @@ export function BoardCard({ card, drag, list, timezone, onState, onAssign, onEdi
   const menuButton = useRef<HTMLButtonElement>(null);
   const menu = useAfterMenu();
   const [picker, setPicker] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!menuMoved || menuMoved.current !== card.id) return;
+    menuMoved.current = null;
+    if (document.activeElement === document.body) menuButton.current?.focus();
+  }, [card.id, menuMoved]);
   const { task, subtask, state } = card;
   const done = state === 'done';
   const due = subtask?.due_date ? dueDay(subtask.due_date, timezone) : null;
@@ -72,7 +78,7 @@ export function BoardCard({ card, drag, list, timezone, onState, onAssign, onEdi
             <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
               {card.locked && <DropdownMenuItem id={reasonId} disabled className="max-w-64 whitespace-normal">{card.locked}</DropdownMenuItem>}
               {STATES.map(next => (
-                <DropdownMenuItem key={next} disabled={!!card.locked || next === state} aria-describedby={card.locked ? reasonId : undefined} onClick={() => onState(next)}>Move to {STATE_LABELS[next]}</DropdownMenuItem>
+                <DropdownMenuItem key={next} disabled={!!card.locked || next === state} aria-describedby={card.locked ? reasonId : undefined} onClick={() => { if (menuMoved) menuMoved.current = card.id; onState(next); }}>Move to {STATE_LABELS[next]}</DropdownMenuItem>
               ))}
               {(card.mayAssign || card.mine) && <DropdownMenuSeparator />}
               {card.mayAssign && <DropdownMenuItem onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>}
