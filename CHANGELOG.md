@@ -32,6 +32,34 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   read-only, and an event changed in Outlook meanwhile is refused and
   refreshed. A deleted event goes to Exchange's "Deleted Items" and to
   UniHub's bin. All-day events are written in the person's time zone.
+- Exchange on-premises in the screens. The mail preset is now "Exchange
+  (on-premises)". Under "Sync the calendar too" in the add dialog, and in the
+  Calendar section of the mail account, the calendar is turned on with one
+  field, the Exchange address (usually
+  `https://<mail server>/EWS/Exchange.asmx`); it uses the mailbox's name and
+  password. The section shows the entered address, the mailbox's calendars
+  and a list "Calendars of colleagues": a colleague's shared calendar is
+  added by typing their address, shows as read-only where Exchange says so,
+  and a refused one says why. A refused password, an address that did not
+  answer as Exchange and a server that takes no password show the server's
+  sentence. Meetings say "Meetings are changed in Outlook". A line under the
+  field says that Exchange calendars are experimental. A calendar published
+  in Outlook on the web can still be added read-only as a subscription on
+  the Calendar page; the Exchange mailbox's own field no longer takes such
+  an address.
+- The reference pictures of the interface gain the add dialog with the
+  Exchange preset (wide) and an Exchange mailbox with its calendars and the
+  calendars of colleagues (phone); no earlier picture changes.
+
+### Fixed
+
+- The Calendar section of a mail account no longer carries what was typed or
+  asked for one account over to the next one shown in the same dialog, and a
+  late answer for the earlier account no longer shows there.
+- A Google calendar reads "Google", not "CalDAV", in the Calendar panel and
+  on a person's page under Server.
+- The calendar address typed in a mail account's Calendar section is no
+  longer emptied when a sync finishes meanwhile.
 
 ## 0.38.1
 

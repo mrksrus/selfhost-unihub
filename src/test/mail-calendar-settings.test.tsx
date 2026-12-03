@@ -33,11 +33,12 @@ beforeEach(() => {
   vi.mocked(calendarApi.fetchMailCalendar).mockResolvedValue(off);
 });
 
-function mount() {
+function mount(account = mailAccount) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
-  render(<QueryClientProvider client={client}><form onSubmit={onSubmit}><MailCalendarSettings account={mailAccount} /></form></QueryClientProvider>);
-  return { onSubmit };
+  const tree = (shown: MailAccount) => <QueryClientProvider client={client}><form onSubmit={onSubmit}><MailCalendarSettings account={shown} /></form></QueryClientProvider>;
+  const { rerender } = render(tree(account));
+  return { onSubmit, show: (next: MailAccount) => rerender(tree(next)) };
 }
 
 describe('mail calendar settings', () => {
@@ -73,5 +74,25 @@ describe('mail calendar settings', () => {
     expect(calendarApi.setMailCalendar).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Calendar subscription address'), { target: { value: 'https://calendar.example.test/feed.ics' } });
     expect(button).toBeEnabled();
+  });
+
+  it('never shows the late answer of an earlier account', async () => {
+    const first = { ...mailAccount, provider: 'exchange' } as MailAccount;
+    let answer!: (link: MailCalendarLink) => void;
+    vi.mocked(calendarApi.setMailCalendar).mockReturnValue(new Promise(resolve => { answer = resolve; }));
+    const { show } = mount(first);
+    fireEvent.change(await screen.findByLabelText('Exchange address'), { target: { value: 'mail.example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect calendar' }));
+    await waitFor(() => expect(calendarApi.setMailCalendar).toHaveBeenCalledExactlyOnceWith('mail-1', expect.objectContaining({ enabled: true, ews_url: 'mail.example.test' })));
+
+    // The dialog shows another mailbox before Exchange answered for the first.
+    show({ ...first, id: 'mail-2', email_address: 'other@example.test' } as MailAccount);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Connect calendar' })).toBeDisabled());
+    expect(screen.getByLabelText('Exchange address')).toHaveValue('');
+    expect(screen.queryByText('Asking Exchange for the calendars…')).not.toBeInTheDocument();
+    answer({ ...on, account: { ...on.account, provider: 'ews' } as CalendarAccount, calendars: [{ ...on.calendars[0], name: 'Team' }] });
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Calendar connected' })));
+    expect(screen.queryByText(/Team/)).not.toBeInTheDocument();
+    expect(screen.getByRole('switch')).not.toBeChecked();
   });
 });
