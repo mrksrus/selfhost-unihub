@@ -145,7 +145,7 @@ test('production export and restore jobs round-trip what a backup holds through 
     const accountId = uuid();
     const emailAddress = `mail-${index}@example.test`;
     passwords.set(emailAddress, `synthetic-mail-password-${index}`);
-    await insert('mail_accounts', { id: accountId, user_id: sourceUser, email_address: emailAddress, provider: 'custom', username: emailAddress, imap_host: '8.8.8.8', smtp_host: '9.9.9.9', encrypted_password: sourceCrypto.encrypt(passwords.get(emailAddress)), is_active: 1, sync_mode: index ? 'sync' : 'download', sync_status: index ? 'running' : 'idle', delete_emails_on_server: index ? 0 : 1 });
+    await insert('mail_accounts', { id: accountId, user_id: sourceUser, email_address: emailAddress, provider: 'custom', username: emailAddress, imap_host: '8.8.8.8', smtp_host: '9.9.9.9', encrypted_password: sourceCrypto.encrypt(passwords.get(emailAddress)), is_active: 1, last_synced_at: '2026-01-01 00:00:00', sync_mode: index ? 'sync' : 'download', sync_status: index ? 'running' : 'idle', delete_emails_on_server: index ? 0 : 1 });
     await insert('mail_sender_rules', { id: uuid(), user_id: sourceUser, mail_account_id: accountId, match_type: 'email', match_value: 'sender@example.test', target_folder: 'research' });
     for (const [copy, sourceFolder] of ['INBOX/Research', 'Archive/Copies'].entries()) {
     const emailId = uuid(), attachmentId = uuid();
@@ -480,6 +480,7 @@ test('production export and restore jobs round-trip what a backup holds through 
       assert.equal(decrypt(account.encrypted_password), credentialsAvailable ? passwords.get(account.email_address) : null);
       assert.equal(account.is_active, 0, 'Even restorable credentials cannot activate a provider after restore');
       assert.equal(account.delete_emails_on_server, 0, 'Restore must not reenable server deletion');
+      assert.equal(account.last_synced_at, null, 'A restored login has not signed in to its mail server yet');
       assert.equal(account.sync_mode, original.mail_accounts.find((row: FixtureValue) => row.email_address === account.email_address).sync_mode);
       assert.equal(account.sync_status, account.sync_mode === 'sync' ? 'pending' : 'idle');
       const accountEmails = restored.emails.filter((row: FixtureValue) => row.mail_account_id === account.id);

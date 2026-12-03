@@ -1,9 +1,9 @@
 import crypto, { X509Certificate } from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
 import type { AuthRequest } from '../types';
-import type { SmimeAccountOutcome, SmimeAccountState, SmimeCertificate, SmimeImportInput, SmimeImportResult } from '../contracts/smime';
+import type { SmimeAccountOutcome, SmimeAccountRow, SmimeAccountState, SmimeCertificate, SmimeImportInput, SmimeImportResult, SmimeRemoveResponse } from '../contracts/smime';
 import { db } from '../state';
-import { badRequest, conflict, forbidden, notFound } from '../http/errors';
+import { conflict, forbidden, notFound } from '../http/errors';
 import { decrypt, encrypt } from '../security/encryption';
 import { runOpenssl } from '../security/openssl';
 import { recordAuditAfter } from './audit';
@@ -15,7 +15,9 @@ import { fingerprintOf, issuerKnown, nameOf, pemBlocks, trustList } from './smim
 // as encrypt() output (like mail passwords). Every query carries the owner.
 // A person installs their own .p12 for an address of their account; the
 // administrator's import attaches each file to every account whose login
-// (username) it names. Nothing here returns, logs or records a key or a password.
+// (username) it names on one of the organisation's mail servers. A later-issued
+// certificate replaces an older one (derived, see replaces()); the older one stays
+// and never signs. Nothing here returns, logs or records a key or a password.
 
 const P12_LIMIT = 64 * 1024;
 const EXPIRING_MS = 30 * 24 * 3600 * 1000;
@@ -56,19 +58,31 @@ async function purposesOf(cert: X509Certificate) {
   return { can_sign: await can('smimesign'), can_encrypt: await can('smimeencrypt') };
 }
 
-async function store(bundle: Bundle, account: { id: string; user_id: string }, source: 'admin' | 'person', installedBy: string): Promise<SmimeAccountOutcome> {
+async function store(bundle: Bundle, account: { id: string; user_id: string }, source: 'admin' | 'person', installedBy: string): Promise<'installed' | 'renewed' | 'already_installed'> {
   const { can_sign, can_encrypt } = await purposesOf(bundle.cert);
+  const id = crypto.randomUUID();
   try {
     await db.execute(`INSERT INTO smime_certificates (id, user_id, mail_account_id, fingerprint256, certificate, chain, encrypted_key,
         not_before, not_after, can_sign, can_encrypt, source, installed_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [crypto.randomUUID(), account.user_id, account.id, fingerprintOf(bundle.cert), bundle.cert.toString(), bundle.chain.join('') || null, encrypt(bundle.keyPem),
+    [id, account.user_id, account.id, fingerprintOf(bundle.cert), bundle.cert.toString(), bundle.chain.join('') || null, encrypt(bundle.keyPem),
       bundle.cert.validFromDate, bundle.cert.validToDate, can_sign ? 1 : 0, can_encrypt ? 1 : 0, source, installedBy]);
-    return 'installed';
   } catch (error) {
     if ((error as { code?: string }).code === 'ER_DUP_ENTRY') return 'already_installed';
     throw error;
   }
+  const list = await accountCertificates(account.user_id, account.id);
+  const added = list.find(cert => cert.id === id)!;
+  return list.some(other => replaces(added, other)) ? 'renewed' : 'installed';
 }
+
+/** `newer` replaces `older`: the same account, a shared address, issued later (signing's order) and able to do all `older` can. */
+function replaces(newer: SmimeCertificate, older: SmimeCertificate) {
+  if (newer.id === older.id || newer.mail_account_id !== older.mail_account_id || !newer.addresses.some(address => older.addresses.includes(address))) return false;
+  if ((older.can_sign && !newer.can_sign) || (older.can_encrypt && !newer.can_encrypt)) return false;
+  // Fixed-width ISO dates and ids compare as text.
+  return `${newer.not_before} ${newer.not_after} ${newer.id}` > `${older.not_before} ${older.not_after} ${older.id}`;
+}
+const markReplaced = <T extends SmimeCertificate>(list: T[]) => list.map(cert => ({ ...cert, replaced: list.some(other => replaces(other, cert)) }));
 
 // One .p12 at a time per person: reading one costs a child process and up to 20 seconds.
 const reading = new Set<string>();
@@ -91,8 +105,22 @@ function toCertificate(row: RowDataPacket, anchors: readonly X509Certificate[]):
     subject: nameOf(cert.subject), issuer: nameOf(cert.issuer), not_before: iso(row.not_before), not_after: iso(row.not_after),
     expiry: notAfter <= Date.now() ? 'expired' : notAfter - Date.now() < EXPIRING_MS ? 'expiring' : 'valid',
     can_sign: !!Number(row.can_sign), can_encrypt: !!Number(row.can_encrypt), source: row.source === 'admin' ? 'admin' : 'person',
-    issuer_trusted: issuerKnown(cert, chain, anchors), created_at: iso(row.created_at),
+    issuer_trusted: issuerKnown(cert, chain, anchors), created_at: iso(row.created_at), replaced: false,
   };
+}
+
+const accountRow = (row: RowDataPacket): SmimeAccountRow => ({ mail_account_id: String(row.mail_account_id), user_id: String(row.user_id), full_name: row.full_name ?? null,
+  username: row.username ?? null, email_address: String(row.email_address), imap_host: row.imap_host ?? null });
+const ACCOUNT_COLUMNS = 'u.full_name, a.username, a.email_address, a.imap_host';
+
+const SERVERS_KEY = 'smime_mail_servers';
+/** The organisation's mail servers (IMAP host names, lower case) set on the S/MIME page. */
+async function mailServers(): Promise<string[]> {
+  const [rows] = await db.execute<RowDataPacket[]>('SELECT setting_value FROM system_settings WHERE setting_key = ?', [SERVERS_KEY]);
+  return rows.length ? JSON.parse(String(rows[0].setting_value)) as string[] : [];
+}
+async function setMailServers(servers: string[]) {
+  await db.execute('INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', [SERVERS_KEY, JSON.stringify(servers)]);
 }
 
 async function accountOf(userId: string, accountId: string) {
@@ -105,7 +133,7 @@ async function accountCertificates(userId: string, accountId: string) {
   await accountOf(userId, accountId);
   const [rows] = await db.execute<RowDataPacket[]>(`SELECT ${CERTIFICATE_COLUMNS} FROM smime_certificates c WHERE c.user_id = ? AND c.mail_account_id = ? ORDER BY c.not_after DESC, c.id`, [userId, accountId]);
   const { anchors } = await trustList();
-  return rows.map(row => toCertificate(row, anchors));
+  return markReplaced(rows.map(row => toCertificate(row, anchors)));
 }
 
 const READ_REFUSALS: Record<ReadFailure | 'expired' | 'address', string> = {
@@ -125,10 +153,11 @@ async function installOwn(userId: string, accountId: string, file: Buffer, passw
     if (typeof bundle === 'string') return { error: READ_REFUSALS[bundle], code: `SMIME_${bundle.toUpperCase()}`, status: 400 };
     if (bundle.cert.validToDate.getTime() <= Date.now()) return { error: READ_REFUSALS.expired, code: 'SMIME_EXPIRED', status: 400 };
     if (!bundle.addresses.includes(account.email_address.toLowerCase())) return { error: READ_REFUSALS.address, code: 'SMIME_ADDRESS_MISMATCH', status: 400 };
-    if (await store(bundle, account, 'person', userId) === 'already_installed') return { error: 'This certificate is already installed.', code: 'SMIME_ALREADY_INSTALLED', status: 409 };
+    const outcome = await store(bundle, account, 'person', userId);
+    if (outcome === 'already_installed') return { error: 'This certificate is already installed.', code: 'SMIME_ALREADY_INSTALLED', status: 409 };
     await recordAuditAfter({ action: 'mail.smime_certificate_installed', actorId: userId, targetUserId: userId, req,
-      details: { mail_account_id: accountId, fingerprint256: fingerprintOf(bundle.cert) } });
-    return { certificates: await accountCertificates(userId, accountId) };
+      details: { mail_account_id: accountId, fingerprint256: fingerprintOf(bundle.cert), ...(outcome === 'renewed' ? { renewed: true } : {}) } });
+    return { outcome, certificates: await accountCertificates(userId, accountId) };
   });
 }
 
@@ -144,11 +173,13 @@ async function removeOwn(userId: string, accountId: string, certificateId: strin
 
 /**
  * The administrator's import: each file attaches to every mail account whose login it names, because the
- * mail server checked that login; an account whose free-text address alone matches waits for "Install anyway".
+ * mail server checked that login, when the account has signed in since it was added or restored and its server
+ * is the organisation's; every other account naming the address waits for the file's "Install anyway".
  */
 async function importFiles(adminId: string, input: SmimeImportInput, req: AuthRequest): Promise<SmimeImportResult[]> {
   return oneAtATime(adminId, async () => {
     const { anchors } = await trustList();
+    const servers = await mailServers();
     const results: SmimeImportResult[] = [];
     for (const file of input.files) {
       const result: SmimeImportResult = { name: file.name, outcome: 'no_account', addresses: [], accounts: [], issuer: null, issuer_trusted: null, not_after: null };
@@ -159,31 +190,33 @@ async function importFiles(adminId: string, input: SmimeImportInput, req: AuthRe
       Object.assign(result, { addresses: bundle.addresses, issuer: nameOf(bundle.cert.issuer), issuer_trusted: issuerKnown(bundle.cert, chain, anchors), not_after: bundle.cert.validToDate.toISOString() });
       if (bundle.cert.validToDate.getTime() <= Date.now()) { result.outcome = 'expired'; continue; }
       if (!bundle.addresses.length) continue;
-      const [accounts] = await db.query<RowDataPacket[]>(`SELECT a.id, a.user_id, a.email_address, a.username, u.full_name FROM mail_accounts a JOIN users u ON u.id = a.user_id
-        WHERE LOWER(a.username) IN (?) OR LOWER(a.email_address) IN (?) ORDER BY a.email_address, a.id`, [bundle.addresses, bundle.addresses]);
-      if (input.install_anyway?.some(id => !accounts.some(account => account.id === id))) {
-        throw badRequest('SMIME_ADDRESS_MISMATCH', 'The certificate does not name the address of every chosen account.');
-      }
+      const anyway = file.install_anyway ?? [];
+      // '' keeps the list valid SQL when nothing was chosen.
+      const [accounts] = await db.query<RowDataPacket[]>(`SELECT a.id AS mail_account_id, a.user_id, a.last_synced_at, ${ACCOUNT_COLUMNS} FROM mail_accounts a JOIN users u ON u.id = a.user_id
+        WHERE LOWER(a.username) IN (?) OR LOWER(a.email_address) IN (?) OR a.id IN (?) ORDER BY a.email_address, a.id`, [bundle.addresses, bundle.addresses, [...anyway, '']]);
       for (const account of accounts) {
-        const confirmed = bundle.addresses.includes(String(account.username ?? '').toLowerCase());
-        let outcome: SmimeAccountOutcome = 'address_not_confirmed';
-        if (confirmed || input.install_anyway?.includes(account.id)) {
+        const login = bundle.addresses.includes(String(account.username ?? '').toLowerCase());
+        const named = login || bundle.addresses.includes(String(account.email_address).toLowerCase());
+        const confirmed = login && account.last_synced_at !== null && servers.includes(String(account.imap_host ?? '').trim().toLowerCase());
+        let outcome: SmimeAccountOutcome = named ? 'address_not_confirmed' : 'address_not_named';
+        if (named && (confirmed || anyway.includes(account.mail_account_id))) {
           try {
             await assertMayChangePerson(account.user_id, adminId);
-            outcome = await store(bundle, account as { id: string; user_id: string }, 'admin', adminId);
+            outcome = await store(bundle, { id: account.mail_account_id, user_id: account.user_id }, 'admin', adminId);
           } catch (error) {
             if ((error as { code?: string }).code !== 'ADMINS_OWNER_ONLY') throw error;
             outcome = 'owner_only';
           }
         }
-        result.accounts.push({ mail_account_id: account.id, user_id: account.user_id, full_name: account.full_name ?? null, email_address: account.email_address, outcome });
-        if (outcome !== 'installed') continue;
-        if (input.sign_by_default) await updateSettings('mail_account', account.user_id, account.id, { values: { smime_sign: true } });
+        result.accounts.push({ ...accountRow(account), outcome });
+        if (outcome !== 'installed' && outcome !== 'renewed') continue;
+        if (input.sign_by_default) await updateSettings('mail_account', account.user_id, account.mail_account_id, { values: { smime_sign: true } });
         await recordAuditAfter({ action: 'admin.smime_import', actorId: adminId, targetUserId: account.user_id, req,
-          details: { mail_account_id: account.id, email_address: account.email_address, fingerprint256: fingerprintOf(bundle.cert), ...(confirmed ? {} : { address_not_confirmed: true }) } });
+          details: { mail_account_id: account.mail_account_id, email_address: account.email_address, fingerprint256: fingerprintOf(bundle.cert),
+            ...(confirmed ? {} : { address_not_confirmed: true }), ...(outcome === 'renewed' ? { renewed: true } : {}) } });
       }
       const outcomes = result.accounts.map(account => account.outcome);
-      result.outcome = (['installed', 'already_installed', 'address_not_confirmed', 'owner_only'] as const).find(outcome => outcomes.includes(outcome)) ?? 'no_account';
+      result.outcome = (['installed', 'renewed', 'already_installed', 'address_not_confirmed', 'owner_only'] as const).find(outcome => outcomes.includes(outcome)) ?? 'no_account';
     }
     const counts: Record<string, number> = { files: results.length };
     for (const result of results) counts[result.outcome] = (counts[result.outcome] ?? 0) + 1;
@@ -192,21 +225,36 @@ async function importFiles(adminId: string, input: SmimeImportInput, req: AuthRe
   });
 }
 
-async function adminRemove(adminId: string, certificateId: string, req: AuthRequest) {
-  const [rows] = await db.execute<RowDataPacket[]>('SELECT user_id, mail_account_id, fingerprint256 FROM smime_certificates WHERE id = ?', [certificateId]);
-  if (!rows.length) throw notFound('SMIME_CERTIFICATE_NOT_FOUND', 'Certificate not found');
-  await assertMayChangePerson(rows[0].user_id, adminId);
-  await db.execute('DELETE FROM smime_certificates WHERE id = ? AND user_id = ?', [certificateId, rows[0].user_id]);
-  await recordAuditAfter({ action: 'admin.smime_certificate_removed', actorId: adminId, targetUserId: rows[0].user_id, req,
-    details: { mail_account_id: rows[0].mail_account_id, fingerprint256: rows[0].fingerprint256 } });
+/** Removes each certificate the administrator may; nothing takes over silently: the answer names what signs for each account now. */
+async function adminRemove(adminId: string, ids: string[], req: AuthRequest): Promise<SmimeRemoveResponse> {
+  const results: SmimeRemoveResponse['results'] = [];
+  const touched = new Map<string, RowDataPacket>();
+  for (const id of new Set(ids)) {
+    const [[row]] = await db.execute<RowDataPacket[]>(`SELECT c.user_id, c.mail_account_id, c.fingerprint256, ${ACCOUNT_COLUMNS} FROM smime_certificates c
+      JOIN users u ON u.id = c.user_id JOIN mail_accounts a ON a.id = c.mail_account_id AND a.user_id = c.user_id WHERE c.id = ?`, [id]);
+    if (!row) { results.push({ id, outcome: 'not_found' }); continue; }
+    try { await assertMayChangePerson(row.user_id, adminId); } catch (error) {
+      if ((error as { code?: string }).code !== 'ADMINS_OWNER_ONLY') throw error;
+      results.push({ id, outcome: 'owner_only' });
+      continue;
+    }
+    await db.execute('DELETE FROM smime_certificates WHERE id = ? AND user_id = ?', [id, row.user_id]);
+    await recordAuditAfter({ action: 'admin.smime_certificate_removed', actorId: adminId, targetUserId: row.user_id, req,
+      details: { mail_account_id: row.mail_account_id, fingerprint256: row.fingerprint256 } });
+    results.push({ id, outcome: 'removed' });
+    touched.set(row.mail_account_id, row);
+  }
+  const accounts: SmimeRemoveResponse['accounts'] = [];
+  for (const row of touched.values()) accounts.push({ ...accountRow(row), signing_certificate_id: (await signingCertificate(row.user_id, row.mail_account_id))?.id ?? null });
+  return { results, accounts };
 }
 
 /** Every installed certificate with its person and account, for the Server page. */
 async function allCertificates() {
-  const [rows] = await db.query<RowDataPacket[]>(`SELECT ${CERTIFICATE_COLUMNS}, u.full_name, a.email_address FROM smime_certificates c
+  const [rows] = await db.query<RowDataPacket[]>(`SELECT ${CERTIFICATE_COLUMNS}, ${ACCOUNT_COLUMNS} FROM smime_certificates c
     JOIN users u ON u.id = c.user_id JOIN mail_accounts a ON a.id = c.mail_account_id AND a.user_id = c.user_id ORDER BY c.not_after, c.id`);
   const { anchors } = await trustList();
-  const certificates = rows.map(row => ({ ...toCertificate(row, anchors), user_id: String(row.user_id), full_name: row.full_name ?? null, email_address: String(row.email_address) }));
+  const certificates = markReplaced(rows.map(row => ({ ...toCertificate(row, anchors), ...accountRow(row) })));
   // The issuers the trust list does not know, with the issuer's certificate when a file carried it, for "Trust this issuer".
   const unknown = new Map<string, string | null>();
   for (const row of rows) {
@@ -229,13 +277,13 @@ async function accountStates(userId: string): Promise<Map<string, SmimeAccountSt
   return new Map(rows.map(row => [String(row.mail_account_id), { can_sign: !!Number(row.can_sign), can_encrypt: !!Number(row.can_encrypt), expires_at: row.expires_at ? iso(row.expires_at) : null }]));
 }
 
-/** The certificate that signs for an account: can sign, in date, the latest expiry. */
+/** The certificate that signs for an account: can sign, in date, the latest issued (replaces()' order, so never a replaced one). */
 async function signingCertificate(userId: string, accountId: string) {
-  const [rows] = await db.execute<RowDataPacket[]>(`SELECT certificate, chain, encrypted_key FROM smime_certificates
+  const [rows] = await db.execute<RowDataPacket[]>(`SELECT id, certificate, chain, encrypted_key FROM smime_certificates
     WHERE user_id = ? AND mail_account_id = ? AND can_sign = 1 AND not_before <= UTC_TIMESTAMP() AND not_after > UTC_TIMESTAMP()
-    ORDER BY not_after DESC, id LIMIT 1`, [userId, accountId]);
+    ORDER BY not_before DESC, not_after DESC, id DESC LIMIT 1`, [userId, accountId]);
   const key = rows.length ? decrypt(String(rows[0].encrypted_key)) : null;
-  return key ? { certificate: String(rows[0].certificate), chain: rows[0].chain ? String(rows[0].chain) : null, key } : null;
+  return key ? { id: String(rows[0].id), certificate: String(rows[0].certificate), chain: rows[0].chain ? String(rows[0].chain) : null, key } : null;
 }
 
-export { accountCertificates, accountStates, addressesOf, adminRemove, allCertificates, importFiles, installOwn, purposesOf, readP12, removeOwn, signingCertificate };
+export { accountCertificates, accountStates, addressesOf, adminRemove, allCertificates, importFiles, installOwn, mailServers, purposesOf, readP12, removeOwn, setMailServers, signingCertificate };
