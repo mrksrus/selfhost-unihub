@@ -90,12 +90,12 @@ needs a current WebView; phones update theirs through the Play Store.
 
 ## Current window
 
-As recorded in `android/support-window.json` for 0.38.1. The CI table is the
+As recorded in `android/support-window.json` for 0.38.2. The CI table is the
 evidence; this table is what it is checked against.
 
 | App | Android 10 | Android 16 | Android 17 |
 | --- | --- | --- | --- |
-| 0.38.1 | starts and connects | starts and connects | starts and connects |
+| 0.38.2 | starts and connects | starts and connects | starts and connects |
 | 0.38.0 | starts and connects | starts and connects | starts and connects |
 | 0.37.0 | starts and connects | starts and connects | starts and connects |
 | 0.36.1 | starts and connects | starts and connects | starts and connects |
@@ -122,7 +122,7 @@ chat file the page decrypted to Android's Open with and Share sheets (level
 4). All four take calls through Android's call handling (level 5,
 [below](#calls-by-android-version)) and start and join group calls (level 6).
 All four send a Microsoft 365 or Google sign-in to the phone's browser
-through the bridge's `openExternal`, so 0.38.0 and 0.38.1 need no new app
+through the bridge's `openExternal`, so 0.38.0 to 0.38.2 need no new app
 ([Microsoft 365](MICROSOFT_365.md#signing-in), [Google](GOOGLE.md#signing-in)). Every app's contacts sync sends
 `X-Background-Sync: 1`, and the contacts routes stay open to it while a device
 falls short of a required lock or of required two-factor authentication.

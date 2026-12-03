@@ -5,6 +5,16 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.38.2 Exchange on-premises
+
+No database upgrade and nothing to do. Exchange on-premises calendars are
+experimental and are turned on per mail account
+([Exchange on-premises](EXCHANGE.md)). What changed is in the
+[changelog](../CHANGELOG.md#0382).
+
+- **Android app.** No update needed. The app window is now 0.38.2 back to
+  0.36.1 ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.38.1 Google sign-in
 
 No database upgrade and nothing to do. Google sign-in stays off until an

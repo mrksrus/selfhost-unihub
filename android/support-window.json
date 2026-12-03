@@ -22,9 +22,9 @@
   ],
   "releases": [
     {
-      "version": "0.38.1",
+      "version": "0.38.2",
       "apk": {
-        "versionCode": 38001,
+        "versionCode": 38002,
         "sha256": null,
         "signing": "release"
       },

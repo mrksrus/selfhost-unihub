@@ -6,7 +6,14 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## Unreleased (0.38.2)
+## 0.38.2
+
+Exchange on-premises: the calendars of a mailbox on a company's own Exchange
+server sync both ways through its Exchange address, with the mailbox's name
+and password. Experimental: built from Microsoft's documentation and not yet
+tested against a real Exchange server. No database upgrade and no new
+setting. What works, what does not and what an Exchange administrator may
+have to allow: [Exchange on-premises](docs/EXCHANGE.md).
 
 ### Added
 
