@@ -27,10 +27,11 @@ test('a person adds an Exchange mailbox with its calendar, adds a colleague\'s c
   const standup = `Standup ${id}`, review = `Review ${id}`, made = `Made in UniHub ${id}`;
   const password = await exchangeMailbox(address);
   const shared = await shareExchangeCalendar(address, colleague);
-  const tomorrow = new Date(Date.now() + 86_400_000);
-  tomorrow.setUTCHours(12, 0, 0, 0);
-  await exchangeEvent(address, tomorrow.toISOString(), { subject: standup });
-  await exchangeEvent(address, new Date(tomorrow.getTime() + 7_200_000).toISOString(), { subject: review }, { folder: shared.id });
+  // A day of their own, two to six weeks ahead: the week view lists only so many events of a day, and other flows use tomorrow.
+  const day = new Date(Date.now() + (14 + Math.floor(Math.random() * 28)) * 86_400_000);
+  day.setUTCHours(12, 0, 0, 0);
+  await exchangeEvent(address, day.toISOString(), { subject: standup });
+  await exchangeEvent(address, new Date(day.getTime() + 7_200_000).toISOString(), { subject: review }, { folder: shared.id });
 
   // The preset keeps the mail fields; the calendar takes the Exchange address and says that it is experimental.
   await app.open('/mail');
@@ -51,11 +52,10 @@ test('a person adds an Exchange mailbox with its calendar, adds a colleague\'s c
   await add.getByLabel('Exchange address').fill(exchangeAddress);
   await add.getByRole('button', 'Add Account').tap();
   await expect(screen.getByText('Exchange calendar connected', { exact: true }).first()).toBeVisible({ timeout: 90_000 });
-  const account = (await mailAccounts(browser)).find((entry) => entry.email_address === address)!;
-  expect(account, 'the mailbox is an account of the person').toBeTruthy();
 
   // The account's settings show the calendar on, at the entered address, with the mailbox's own calendars.
-  await app.open(`/mail?account=${account.id}`);
+  const settings = screen.getByRole('button', `Edit ${address}`, { visible: true });
+  await settings.tap();
   const edit = screen.getByRole('dialog', 'Edit Mail Account');
   await expect(edit).toContainText(`Server: ${new URL(exchangeAddress).host} (entered address)`);
   await expect(edit).toContainText('Calendar, Team');
@@ -66,16 +66,16 @@ test('a person adds an Exchange mailbox with its calendar, adds a colleague\'s c
   await edit.getByRole('button', 'Add', { exact: true }).tap();
   await expect(edit.getByRole('button', `Remove ${colleague}`)).toBeVisible({ timeout: 30_000 });
   await syncUntil(edit, `${colleague} · Calendar · read-only`);
+  await syncUntil(edit, '· 2 events');
   await edit.getByRole('button', 'Cancel', { exact: true }).tap();
 
-  // Its own event and the colleague's are in the calendar.
+  // Its own event and the colleague's are in the calendar, in the week of their day.
   await app.open('/calendar');
   await screen.getByRole('radio', 'Week', { exact: true }).tap();
   const event = screen.getByText(standup, { exact: true, visible: true }).first();
-  // Tomorrow can lie in the next week.
-  if (!(await expect(event).toBeVisible({ timeout: 20_000 }).then(() => true, () => false))) await screen.getByRole('button', 'Next week').tap();
-  await expect(event).toBeVisible({ timeout: 60_000 });
-  await expect(screen.getByText(review, { exact: true, visible: true }).first()).toBeVisible({ timeout: 60_000 });
+  for (let week = 0; week < 7 && !(await expect(event).toBeVisible({ timeout: 4_000 }).then(() => true, () => false)); week++) await screen.getByRole('button', 'Next week').tap();
+  await expect(event).toBeVisible();
+  await expect(screen.getByText(review, { exact: true, visible: true }).first()).toBeVisible();
 
   // An event made in UniHub, in the mailbox's calendar "Team", reaches Exchange.
   await screen.getByRole('button', 'New event', { visible: true }).first().tap();
@@ -90,8 +90,9 @@ test('a person adds an Exchange mailbox with its calendar, adds a colleague\'s c
 
   // Exchange refuses the password: the calendar says so and what to do, and the mailbox stays.
   await changeExchangePassword(address, `changed-${id}`);
-  await app.open(`/mail?account=${account.id}`);
+  await app.open('/mail');
+  await settings.tap();
   await edit.getByRole('button', 'Sync now').tap();
   await expect(edit).toContainText('Exchange rejected the login. Update the password of the mail account.', { timeout: 60_000 });
-  expect((await mailAccounts(browser)).some((entry) => entry.id === account.id), 'the mailbox is still an account').toBe(true);
+  expect((await mailAccounts(browser)).some((entry) => entry.email_address === address), 'the mailbox is still an account').toBe(true);
 });
