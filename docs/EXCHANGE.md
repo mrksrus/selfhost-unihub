@@ -140,11 +140,12 @@ mail account syncs the calendar at once.
 
 **Lock-out.** A refused sign-in counts against the organisation's lock-out
 rule. After a refusal the background sync makes no further attempt for six
-hours, or until the password is saved again. Each of these is one more
-attempt: a press of **Sync now**, saving the mail account's settings, a
-change to an Exchange event in UniHub, and the retries of an event being
-moved to or from Exchange (after 1, 5 and 30 minutes, then every hour). With
-a wrong password they can reach the organisation's lock-out limit and lock
+hours, or until the password is saved again. An event being moved to or
+from Exchange, or restored from the bin into it, waits as well: it goes on
+within the hour after that wait or a sync with the saved password. Each of
+these is one more attempt: a press of **Sync now**, saving the mail
+account's settings, and a change to an Exchange event in UniHub. With a
+wrong password they can reach the organisation's lock-out limit and lock
 the mailbox, for Outlook too. Save the right password first.
 
 ## Calendars

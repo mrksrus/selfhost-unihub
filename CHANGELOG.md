@@ -19,7 +19,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   followed, the address checked by the outbound network policy, strict TLS.
   Basic when the server offers it, otherwise NTLMv2. After a refused
   password a sync makes no further attempt and waits six hours, a saved
-  password or "Sync now"; each press of "Sync now" is one more attempt. The
+  password or "Sync now"; each press of "Sync now" is one more attempt. An
+  event being moved to or from Exchange, or put back from the bin into it,
+  waits as well instead of signing in again at each retry. The
   person's own calendars are found; a colleague's calendar is added by the
   colleague's address (`shared`, at most 20). What works, what does not and
   what an Exchange administrator may have to allow:

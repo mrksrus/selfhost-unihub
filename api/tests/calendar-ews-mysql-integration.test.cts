@@ -21,6 +21,7 @@ test('Exchange calendars: sync by change key, removal only on "not found", serie
   const blair = clients.member, userId = ids.member;
   const { encrypt } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
   const { zonedWallTimeToUtc } = require('../dist/src/services/calendar-ical') as typeof import('../src/services/calendar-ical');
+  const calendarMove = require('../dist/src/services/calendar-move') as typeof import('../src/services/calendar-move');
   const ews = await startEwsFake();
   t.after(ews.close);
 
@@ -251,6 +252,24 @@ test('Exchange calendars: sync by change key, removal only on "not found", serie
     const again = inFolder('own-calendar', 'Optician (Outlook)');
     assert.equal(again.length, 1);
     assert.equal((await rows(again[0].id))[0].id, moving.id, 'the same row, linked to its new copy');
+
+    // After Exchange refused the login, the move's retries sign in no more than the sync does.
+    const original = ews.password;
+    ews.password = 'changed-at-the-company';
+    assert.equal((await sync()).ok, false);
+    const before = ews.requests.length;
+    assert.equal((await call('POST', `/api/calendar/events/${moving.id}/move`, { calendar_id: list }, 202)).pending, 'removing');
+    const due = () => pool.execute('UPDATE calendar_event_moves SET next_attempt_at = UTC_TIMESTAMP() - INTERVAL 1 SECOND');
+    await due();
+    await calendarMove.resumeDueMoves();
+    assert.equal(ews.requests.length, before, 'no request while the sync waits');
+    assert.equal((await query('SELECT id FROM calendar_event_moves')).length, 1, 'the move stays pending');
+    ews.password = original;
+    assert.equal((await sync()).ok, true);
+    await due();
+    await calendarMove.resumeDueMoves();
+    assert.ok(ews.deletedItems.includes(again[0]), 'removed once the login works again');
+    assert.equal((await query('SELECT id FROM calendar_event_moves')).length, 0);
     assert.ok(writes().every(request => /SendToNone/.test(request.body)));
   });
 });

@@ -239,6 +239,17 @@ async function moveAdmission(move: MoveRow, executor: SqlExecutor = db) {
   return null;
 }
 
+// After Exchange refused the login, a move signs in no more often than the
+// sync does: it waits until the sync's wait is over or the saved password synced.
+async function heldForRefusedLogin(move: MoveRow, accountId: string) {
+  const [[refused]] = await db.execute<RowDataPacket[]>(
+    "SELECT sync_error FROM calendar_accounts WHERE id = ? AND provider = 'ews' AND sync_status = 'error' AND next_sync_at > UTC_TIMESTAMP()", [accountId]);
+  if (!refused) return false;
+  await db.execute('UPDATE calendar_event_moves SET last_error = ?, next_attempt_at = UTC_TIMESTAMP() + INTERVAL ? SECOND WHERE id = ?',
+    [describe(new Error(refused.sync_error)), LATER_SECONDS, move.id]);
+  return true;
+}
+
 /** Step 3: the new copy at the target server, null while it waits, or ENDED once its journal ended. */
 async function createCopy(move: MoveRow): Promise<NewCopy | null | typeof ENDED> {
   const target = move.target_calendar_id ? await calendarSync.loadCalendarContext(move.user_id, move.target_calendar_id) : null;
@@ -247,6 +258,7 @@ async function createCopy(move: MoveRow): Promise<NewCopy | null | typeof ENDED>
     await closeMove(move.id);
     throw notFound('CALENDAR_NOT_FOUND', 'The calendar this item was being moved to is gone.');
   }
+  if (await heldForRefusedLogin(move, target.account.id)) return null;
   // Where and as whom it writes, as the context was read: compared again before the PUT.
   const destination = (await moveDestinations(db, move.user_id)).get(move.id);
   // After about three days of failures, the outcome of the earlier attempts
@@ -340,6 +352,7 @@ async function removeOldCopy(move: MoveRow): Promise<MoveOutcome> {
     await closeMove(move.id);
     return {};
   }
+  if (await heldForRefusedLogin(move, source.account.id)) return { pending: 'removing' };
   const outcome = await calendarSync.withAccountLock(source.account.id, async (): Promise<MoveOutcome> => {
     const current = await loadMove(db, move.id);
     const [[object]] = await db.execute<RowDataPacket[]>('SELECT id, href, etag, ics FROM calendar_remote_objects WHERE id = ? AND user_id = ?', [move.source_object_id, move.user_id]);
