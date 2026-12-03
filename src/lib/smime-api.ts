@@ -2,10 +2,10 @@ import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type {
-  SmimeAdminResponse, SmimeCertificate, SmimeCertificatesResponse, SmimeDetail, SmimeImportInput, SmimeImportResponse, SmimeImportResult, SmimeInstallInput, SmimeIssuerInput,
+  SmimeAccountRow, SmimeAdminResponse, SmimeCertificate, SmimeCertificatesResponse, SmimeDetail, SmimeImportInput, SmimeImportResponse, SmimeImportResult, SmimeInstallInput, SmimeIssuerInput, SmimeRemoveResponse,
 } from '../../api/src/contracts/smime';
 
-export type { SmimeAccountState, SmimeAdminResponse, SmimeCertificate, SmimeDetail, SmimeImportResult, SmimeIssuer, SmimeSendRequest, SmimeUnknownIssuer } from '../../api/src/contracts/smime';
+export type { SmimeAccountRow, SmimeAccountState, SmimeAdminResponse, SmimeCertificate, SmimeDetail, SmimeImportResult, SmimeIssuer, SmimeRemoveResponse, SmimeSendRequest, SmimeUnknownIssuer } from '../../api/src/contracts/smime';
 
 // S/MIME: the certificates mail accounts sign with (Server › S/MIME
 // certificates, Settings › Mail › Signing), and the words for what the server
@@ -19,7 +19,8 @@ export const smimeAdminQueryOptions = queryOptions({
   queryFn: async ({ signal }) => unwrap(await api.get<SmimeAdminResponse>('/admin/smime', { signal }))!,
 });
 export const importSmimeFiles = async (input: SmimeImportInput) => unwrap(await api.post<SmimeImportResponse>('/admin/smime/import', input))!.results;
-export const removeSmimeCertificate = async (id: string, current_password: string) => unwrap(await api.delete(`/admin/smime/certificates/${encodeURIComponent(id)}`, { current_password }));
+export const removeSmimeCertificates = async (ids: string[], current_password: string) => unwrap(await api.delete<SmimeRemoveResponse>('/admin/smime/certificates', { current_password, ids }))!;
+export const saveSmimeMailServers = async (mail_servers: string[], current_password: string) => unwrap(await api.put('/admin/smime/mail-servers', { current_password, mail_servers }));
 export const trustSmimeIssuer = async (input: SmimeIssuerInput) => unwrap(await api.post('/admin/smime/issuers', input));
 export const removeSmimeIssuer = async (fingerprint: string, current_password: string) => unwrap(await api.delete(`/admin/smime/issuers/${encodeURIComponent(fingerprint)}`, { current_password }));
 
@@ -39,6 +40,11 @@ export const fileBase64 = (file: File) => new Promise<string>((resolve, reject) 
   reader.readAsDataURL(file);
 });
 
+/** Why an entry of the organisation's mail servers could never match an account's server; null when it can. */
+export const mailServerProblem = (host: string) => host.endsWith('.') ? `${host} ends with a dot. Remove the dot.`
+  : host.split(':').length === 2 ? `${host} carries a port. Enter the host name alone.`
+  : /^[a-z0-9.:-]{1,253}$/.test(host) ? null : `${host} is not a host name.`;
+
 export const certificateDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** "Valid until 3 March 2027", "Expires on …" within 30 days, "Expired on …", with the colour that goes with it. */
@@ -54,11 +60,22 @@ export interface OutcomeLine { text: string; tone: Tone }
 
 // One entry per code of the import's answer (contracts/smime.ts); a code this
 // version does not know is shown as it came, never as a success.
-const ACCOUNT_OUTCOMES: Record<string, { words: (who: string) => string; tone: Tone }> = {
-  installed: { words: who => `Installed for ${who}`, tone: 'success' },
-  already_installed: { words: who => `Already installed for ${who}`, tone: 'muted' },
-  owner_only: { words: who => `Not installed for ${who}: an administrator's account, which only the owner changes`, tone: 'warning' },
+const ACCOUNT_OUTCOMES: Record<string, { label: string; detail?: string; tone: Tone }> = {
+  installed: { label: 'Installed', tone: 'success' },
+  renewed: { label: 'Renewed', detail: 'the older certificate is now marked Replaced', tone: 'success' },
+  already_installed: { label: 'Already installed', tone: 'muted' },
+  owner_only: { label: 'Not installed', detail: 'an administrator\'s account, which only the owner changes', tone: 'warning' },
+  address_not_confirmed: { label: 'Address not confirmed', detail: 'it waits for you below', tone: 'warning' },
+  address_not_named: { label: 'Not installed', detail: 'the certificate does not name this account', tone: 'warning' },
+  not_found: { label: 'Not installed', detail: 'this mail account no longer exists', tone: 'warning' },
 };
+/** A mail account as the administrator reads it: "Alex Example, alex@example.com". */
+export const accountWho = (account: Pick<SmimeAccountRow, 'full_name' | 'email_address'>) => account.full_name ? `${account.full_name}, ${account.email_address}` : account.email_address;
+/** What happened for one account, in words: "Installed for Alex Example, …", or without `who` for a row that already names it. */
+export function accountOutcome(outcome: string, who = ''): OutcomeLine {
+  const known = ACCOUNT_OUTCOMES[outcome] ?? { label: 'Not installed', detail: outcome, tone: 'warning' as const };
+  return { text: `${known.label}${who && ` for ${who}`}${known.detail ? `: ${known.detail}` : ''}`, tone: known.tone };
+}
 const FILE_OUTCOMES: Record<string, (result: SmimeImportResult) => string> = {
   no_account: result => result.addresses.length ? `No mail account uses ${result.addresses.join(' or ')}` : 'The certificate names no email address',
   wrong_password: () => 'Wrong password',
@@ -70,11 +87,7 @@ const FILE_OUTCOMES: Record<string, (result: SmimeImportResult) => string> = {
 
 /** What happened to one file of the import, one line per mail account it matched, in words. */
 export function importOutcomeLines(result: SmimeImportResult): OutcomeLine[] {
-  if (result.accounts.length) return result.accounts.map(account => {
-    const who = account.full_name ? `${account.full_name}, ${account.email_address}` : account.email_address;
-    const known = ACCOUNT_OUTCOMES[account.outcome];
-    return known ? { text: known.words(who), tone: known.tone } : { text: `Not installed for ${who} (${account.outcome})`, tone: 'warning' };
-  });
+  if (result.accounts.length) return result.accounts.map(account => accountOutcome(account.outcome, accountWho(account)));
   return [{ text: FILE_OUTCOMES[result.outcome]?.(result) ?? `Not installed (${result.outcome})`, tone: 'warning' }];
 }
 
