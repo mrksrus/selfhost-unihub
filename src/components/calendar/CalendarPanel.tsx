@@ -18,7 +18,7 @@ import { PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShel
 import { usePolicy } from '@/hooks/use-policies';
 import { PolicyMenuItem, PolicyNote } from '@/components/ui/policy-note';
 
-const providerLabels: Record<string, string> = { local: 'On this server', caldav: 'CalDAV', graph: 'Microsoft 365', ics: 'Subscription' };
+const providerLabels: Record<string, string> = { local: 'On this server', caldav: 'CalDAV', graph: 'Microsoft 365', ews: 'Exchange', ics: 'Subscription' };
 
 function accountSyncText(account: CalendarAccount) {
   const last = account.last_synced_at ? new Date(account.last_synced_at) : null;
@@ -148,7 +148,7 @@ export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-xs font-medium text-muted-foreground" title={name}>{name}</h2>
                   <p className={cn('truncate text-xs', status?.error ? 'text-destructive' : 'text-muted-foreground/80')}>
-                    {status ? status.text : providerLabels[account?.provider || ''] ?? ''}
+                    {status ? status.text : account?.provider_config?.server?.source === 'google' ? 'Google' : providerLabels[account?.provider || ''] ?? ''}
                     {account?.mail_account_id ? ' · from a mail account' : ''}
                   </p>
                 </div>

@@ -6,7 +6,7 @@ import { ApiError } from '@/lib/api-error';
 import type { BinnedResponse } from '../../api/src/contracts/bin';
 import type { CalendarAccessFields, SharedEventFields, SubtaskAuthorFields } from '../../api/src/contracts/calendar-shares';
 import type { SeriesDetail } from '../../api/src/contracts/calendar-series';
-import type { CalendarChoiceFields, CalendarWriteBlock, TaskMoveCancelResponse, TaskMovePending, TaskMoveRequest, TaskMoveResponse, TaskPositionRequest, TaskPositionResponse, TaskRankFields } from '../../api/src/contracts/tasks';
+import type { CalendarChoiceFields, CalendarWriteBlock, MailCalendarRequest, TaskMoveCancelResponse, TaskMovePending, TaskMoveRequest, TaskMoveResponse, TaskPositionRequest, TaskPositionResponse, TaskRankFields } from '../../api/src/contracts/tasks';
 
 export type { CalendarWriteBlock, TaskPositionRequest, TaskPositionResponse } from '../../api/src/contracts/tasks';
 
@@ -46,7 +46,7 @@ export function writeRefusal(error: unknown): WriteRefusal | null {
     case 'CALENDAR_EVENT_CHANGED': return { title: 'Changed in the meantime', description: error.message, reload: true };
     // A meeting, a read-only calendar: the server says which, and where it is changed.
     case 'CALENDAR_READ_ONLY': return { title: 'Not changed here', description: error.message };
-    case 'CALENDAR_SERIES_TIME': return { title: 'The time of all dates is changed in Outlook', description: 'UniHub can move one date of a repeating Microsoft 365 event, not all of them. Nothing was changed.' };
+    case 'CALENDAR_SERIES_TIME': return { title: 'The time of all dates is changed in Outlook', description: 'UniHub can move one date of a repeating Microsoft 365 or Exchange event, not all of them. Nothing was changed.' };
     case 'ORDER_STALE': return { title: 'The list changed in the meantime', description: 'It has been reloaded. Try again.', reload: true };
     case WRITE_TIMEOUT: return { title: 'Could not confirm the change', description: 'The server has not answered. The list is being reloaded.', reload: true };
     default: return null;
@@ -69,7 +69,7 @@ export class CalendarRequestError extends Error {
   }
 }
 export type CalendarRsvpStatus = 'needsAction' | 'accepted' | 'tentative' | 'declined';
-export type CalendarProvider = 'local' | 'caldav' | 'graph' | 'ics';
+export type CalendarProvider = 'local' | 'caldav' | 'graph' | 'ews' | 'ics';
 export type CalendarSyncStatus = 'pending' | 'syncing' | 'ok' | 'error' | 'paused' | null;
 /** How an edit or delete of one occurrence of a synced series applies. */
 export type RecurrenceScope = 'occurrence' | 'series';
@@ -113,6 +113,8 @@ export interface CalendarAccount {
     server?: { url: string; source: 'manual' | 'provider' | 'dns' | 'well-known' | 'subscription' | 'microsoft' | 'google'; label: string };
     hint?: string | null;
     timeZone?: string | null;
+    /** Exchange: the colleagues whose calendars were added by address. */
+    shared?: { address: string; id: string }[];
   };
   capabilities: Record<string, unknown>;
   is_active: boolean;
@@ -137,7 +139,7 @@ export interface MailCalendarLink {
 }
 
 export const isRemoteCalendarAccount = (account?: Pick<CalendarAccount, 'provider'> | null) => (
-  account?.provider === 'caldav' || account?.provider === 'graph' || account?.provider === 'ics'
+  account?.provider === 'caldav' || account?.provider === 'graph' || account?.provider === 'ews' || account?.provider === 'ics'
 );
 
 /** The browser's zone, used for floating and all-day times of synced events. */
@@ -378,8 +380,8 @@ export const calendarApi = {
     return response.data.calendar;
   },
 
-  /** caldav_url: omitted keeps the current address, '' finds it automatically. */
-  async setMailCalendar(mailAccountId: string, payload: { enabled: boolean; caldav_url?: string; time_zone?: string }): Promise<MailCalendarLink> {
+  /** caldav_url: omitted keeps the current address, '' finds it automatically. ews_url makes it an Exchange calendar. */
+  async setMailCalendar(mailAccountId: string, payload: MailCalendarRequest): Promise<MailCalendarLink> {
     const response = await api.put<{ calendar: MailCalendarLink }>(`/mail/accounts/${encodeURIComponent(mailAccountId)}/calendar`, payload);
     // With the server's code: a 409 MAIL_CALENDAR_CHANGED wrote nothing and asks for another try.
     if (response.error) throw new ApiError(response);

@@ -152,6 +152,23 @@ export const GOOGLE_CALENDAR = {
   calendars: [{ id: 'cal-google', name: 'Ada Lovelace', color: '#0ea5e9', read_only: false, is_visible: true }, { id: 'cal-google-family', name: 'Family', color: '#f59e0b', read_only: false, is_visible: true }],
 };
 
+// Exchange on-premises: a mailbox with a password whose calendars sync through the Exchange address, a colleague's among them.
+export const EXCHANGE_MAILBOX = {
+  ...MICROSOFT_MAILBOX, id: 'acct-exchange', email_address: 'ada@northwind.example', display_name: 'Northwind', provider: 'exchange', username: 'ada@northwind.example',
+  imap_host: 'mail.northwind.example', smtp_host: 'mail.northwind.example', is_active: true, has_saved_password: true,
+};
+export const MAIL_ACCOUNTS_WITH_EXCHANGE = { accounts: [...MAIL_ACCOUNTS.map(account => ({ ...account, unread_count: 0 })), EXCHANGE_MAILBOX] };
+export const EXCHANGE_CALENDAR = {
+  enabled: true, event_count: 64, provider: null, link_pending: false,
+  account: { ...CALENDAR_ACCOUNT, id: 'cal-acct-exchange', provider: 'ews', account_email: EXCHANGE_MAILBOX.email_address, display_name: 'Northwind', mail_account_id: EXCHANGE_MAILBOX.id,
+    base_url: 'https://mail.northwind.example/EWS/Exchange.asmx',
+    provider_config: { server: { url: 'https://mail.northwind.example/EWS/Exchange.asmx', source: 'manual', label: 'mail.northwind.example' },
+      shared: [{ address: 'grace@northwind.example', id: 'folder-grace' }, { address: 'linus@northwind.example', id: 'folder-linus' }] },
+    capabilities: { reminders: 1 }, sync_status: 'ok', sync_error: null, last_synced_at: at('06-15T09:20:00.000Z') },
+  calendars: [{ id: 'cal-exchange', name: 'Calendar', color: '#0ea5e9', read_only: false, is_visible: true }, { id: 'cal-exchange-team', name: 'Team', color: '#f59e0b', read_only: false, is_visible: true },
+    { id: 'cal-exchange-grace', name: 'Calendar (grace@northwind.example)', color: '#10b981', read_only: true, is_visible: true }],
+};
+
 // The choice fields of GET /calendar/calendars (api/src/contracts/tasks.ts,
 // 0.27): where new items go and what each calendar can take.
 const calendar = (id: string, name: string, color: string, primary = false, choice: Partial<{ default_for_tasks: boolean; default_for_events: boolean; write_block: string | null; takes_undated_tasks: boolean; auto_todo_enabled: boolean }> = {}) => ({
@@ -763,6 +780,7 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/mail\/oauth\/(microsoft|google)$/, () => ok({ available: true })],
     ['GET', /^\/mail\/accounts\/acct-contoso\/calendar$/, () => ok({ calendar: MICROSOFT_CALENDAR })],
     ['GET', /^\/mail\/accounts\/acct-google\/calendar$/, () => ok({ calendar: GOOGLE_CALENDAR })],
+    ['GET', /^\/mail\/accounts\/acct-exchange\/calendar$/, () => ok({ calendar: EXCHANGE_CALENDAR })],
     ['GET', /^\/mail\/folders$/, () => ok({ folders: FOLDERS.map(folder => ({ connected_account_ids: [], legacy_count: 0, mail_account_id: null, special_use: null, ...folder,
       total_count: emails.filter(row => row.folder === folder.slug).length,
       unread_count: emails.filter(row => row.folder === folder.slug && !row.is_read).length })) })],

@@ -99,6 +99,7 @@ export type ComposeMode = 'new' | 'reply' | 'forward';
 export interface AddMailAccountResponse {
   syncInProgress?: boolean;
   message?: string;
+  account?: { id: string };
   calendarSync?: {
     attempted: boolean;
     success?: boolean;
@@ -147,7 +148,7 @@ export const mailProviders = [
   { value: 'icloud', label: 'iCloud Mail', imapHost: 'imap.mail.me.com', smtpHost: 'smtp.mail.me.com', imapPort: 993, smtpPort: 587 },
   { value: 'microsoft', label: 'Microsoft 365 (sign in with Microsoft)', imapHost: 'outlook.office365.com', smtpHost: 'smtp.office365.com', imapPort: 993, smtpPort: 587 },
   { value: 'outlook', label: 'Outlook / Office 365 (password)', imapHost: 'outlook.office365.com', smtpHost: 'smtp.office365.com', imapPort: 993, smtpPort: 587 },
-  { value: 'exchange', label: 'Exchange (On-Premise)', imapHost: '', smtpHost: '', imapPort: 993, smtpPort: 587 },
+  { value: 'exchange', label: 'Exchange (on-premises)', imapHost: '', smtpHost: '', imapPort: 993, smtpPort: 587 },
   { value: 'custom', label: 'Other (Custom IMAP/SMTP)', imapHost: '', smtpHost: '', imapPort: 993, smtpPort: 587 },
 ];
 
@@ -158,8 +159,13 @@ export const mailProviders = [
 export const calendarSubscriptionHints: Record<string, string> = {
   gmail: 'Google calendars take no password. Add the mailbox with “Gmail (sign in with Google)” to sync them, or see one read-only: paste its secret iCal address from Google Calendar → Settings → your calendar → Integrate calendar.',
   outlook: 'Outlook and Office 365 have no CalDAV. To see a calendar read-only, publish it in Outlook on the web (Settings → Calendar → Shared calendars) and paste the ICS link.',
-  exchange: 'Exchange has no CalDAV. To see a calendar read-only, publish it in Outlook on the web (Settings → Calendar → Shared calendars) and paste the ICS link.',
 };
+/** The calendars of a mailbox on a company's own Exchange sync through its Exchange address, with the mail login. */
+export const EXCHANGE_CALENDAR_HINT = 'Uses the same name and password as the mailbox, sent only to this address. An event with other people is shown, and changed in Outlook.';
+export const EXCHANGE_SUBSCRIPTION_HINT = 'If the server does not allow this, a calendar published in Outlook on the web can still be added read-only, as a subscription on the Calendar page.';
+export const EXCHANGE_EXPERIMENTAL = 'Exchange calendars are experimental: built from Microsoft\'s documentation and not yet tested against a real Exchange server.';
+/** The example under the Exchange address: the mail server's name the person typed, never filled in. */
+export const exchangeAddressExample = (host?: string | null) => `https://${host?.trim() || 'mail.example.com'}/EWS/Exchange.asmx`;
 
 export const systemFolders = [
   { id: 'inbox', label: 'Inbox', icon: Inbox },

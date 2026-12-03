@@ -686,6 +686,22 @@
       "sha256": "f864b3a75e7d58f1648b1593a99cd23f7871f9c74b1a38d6d2440b07f303233b",
       "bytes": 35981
     },
+    "mail-exchange-account-phone-dark.png": {
+      "sha256": "d1d2850ea8a4029de6545fb1f7cb659ed473e816c71678dc3de005418d5e643f",
+      "bytes": 73039
+    },
+    "mail-exchange-account-phone-light.png": {
+      "sha256": "c87dbb3793ea43ad1a60571a3ea8e877fab5706d9b094b60c01f2edb340be4bd",
+      "bytes": 78953
+    },
+    "mail-exchange-add-wide-dark.png": {
+      "sha256": "3c0b1cfbfc83a4556ae845ccc34699e4e2839fd5e7bee5b25ded76068e2018fe",
+      "bytes": 143185
+    },
+    "mail-exchange-add-wide-light.png": {
+      "sha256": "2a6040530bf077518a3e6ee9b8a8d5b4430bc9c43429abbf156a7cdbdf8b3404",
+      "bytes": 146277
+    },
     "mail-google-account-phone-dark.png": {
       "sha256": "a589220f8eef495fc4a5b07697c75b271079b5853fb146610ecb1ad27d0ee65f",
       "bytes": 75983
@@ -2742,6 +2758,90 @@
         "server-settings-phone-light.png",
         "server-settings-wide-dark.png",
         "server-settings-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-03T13:51:05.632Z",
+      "reason": "0.38.2 screens: the add dialog with the Exchange (on-premises) preset and its Exchange address, and an Exchange mailbox's Calendar section in its on state with the calendars of colleagues; four new pictures, none changed",
+      "source": {
+        "commit": "2c0b0d23d2a94aaf5f898c800183951e58f2ea75",
+        "branch": "feat/0.38.2-p3-screens",
+        "dirty": true,
+        "digest": "c68e10011d9d7f96462fadc02cc35904491a800d7519ca0ddcdde899d984128b"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "mail-exchange-account-phone-dark.png",
+        "mail-exchange-account-phone-light.png",
+        "mail-exchange-add-wide-dark.png",
+        "mail-exchange-add-wide-light.png"
+      ],
+      "changed": [],
+      "removed": []
+    },
+    {
+      "date": "2026-12-03T13:59:02.121Z",
+      "reason": "0.38.2 screens: the add dialog with the Exchange (on-premises) preset and its Exchange address, and an Exchange mailbox's Calendar section in its on state with the calendars of colleagues; the four new pictures framed on the calendar block, none of the earlier pictures changed",
+      "source": {
+        "commit": "2c0b0d23d2a94aaf5f898c800183951e58f2ea75",
+        "branch": "feat/0.38.2-p3-screens",
+        "dirty": true,
+        "digest": "c68e10011d9d7f96462fadc02cc35904491a800d7519ca0ddcdde899d984128b"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "mail-exchange-account-phone-dark.png",
+        "mail-exchange-account-phone-light.png",
+        "mail-exchange-add-wide-dark.png",
+        "mail-exchange-add-wide-light.png"
       ],
       "removed": []
     }

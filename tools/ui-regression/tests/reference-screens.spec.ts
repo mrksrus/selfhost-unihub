@@ -33,7 +33,7 @@
 // (Wide) and a connected Google mailbox with its calendars (Phone).
 // Two hundred and twenty-four pictures; see docs/UI_BASELINES.md.
 import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, test, THEMES, VIEWPORTS, withCall, withChat, type Page } from '../support/test.ts';
-import { MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
+import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
 
 // The app lock's state is this browser's (a PIN record in IndexedDB
 // `unihub-lock-v1`, as src/lib/app-lock/pin.ts keeps it) plus the server's
@@ -450,6 +450,22 @@ for (const theme of THEMES) {
         await expectBaseline(page, `mail-google-add-wide-${theme}.png`);
       });
 
+      // A mailbox on a company's own Exchange keeps its address, password and server fields; its calendar takes the Exchange address.
+      test(`add a mailbox on Exchange (wide, ${theme})`, async ({ page, open, settle }) => {
+        await open('/mail');
+        await page.getByRole('button', { name: 'Add mail account' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Add Mail Account' });
+        await dialog.getByRole('combobox', { name: 'Email Provider' }).click();
+        await page.getByRole('option', { name: 'Exchange (on-premises)' }).click();
+        await dialog.getByLabel('IMAP Server').fill('mail.northwind.example');
+        const address = dialog.getByLabel('Exchange address');
+        await expect(address).toHaveAttribute('placeholder', 'https://mail.northwind.example/EWS/Exchange.asmx');
+        await settle();
+        // The calendar choice lies below the fold of the form: the picture is taken with it in the middle, and no field focused.
+        await address.evaluate(node => { (document.activeElement as HTMLElement | null)?.blur(); node.scrollIntoView({ block: 'center' }); });
+        await expectBaseline(page, `mail-exchange-add-wide-${theme}.png`);
+      });
+
       test.describe('as an administrator', () => {
         test.use({ admin: true });
 
@@ -613,6 +629,18 @@ for (const theme of THEMES) {
         await expect(page.getByRole('dialog', { name: 'Edit Mail Account' }).getByRole('button', { name: 'Sync now' })).toBeVisible();
         await settle();
         await expectBaseline(page, `mail-google-account-phone-${theme}.png`);
+      });
+
+      // An Exchange mailbox's calendar in its on state: the entered address, its calendars, and the calendars of colleagues.
+      test(`an Exchange mailbox and its calendars (phone, ${theme})`, async ({ page, open, settle }) => {
+        await page.route(url => url.pathname === '/api/mail/accounts', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIL_ACCOUNTS_WITH_EXCHANGE) }));
+        await open('/mail?account=acct-exchange');
+        const calendar = page.getByRole('dialog', { name: 'Edit Mail Account' }).getByRole('region', { name: 'Calendar' });
+        await expect(calendar.getByLabel('Calendars of colleagues')).toBeVisible();
+        await settle();
+        // The section lies below the fold of the form: the picture starts at its top.
+        await calendar.evaluate(node => node.scrollIntoView({ block: 'start' }));
+        await expectBaseline(page, `mail-exchange-account-phone-${theme}.png`);
       });
 
       test(`todo (phone, ${theme})`, async ({ page, open }) => {

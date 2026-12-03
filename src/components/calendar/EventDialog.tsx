@@ -122,9 +122,9 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
   const levelReason = eventCalendar ? readOnlyReason(eventCalendar) : null;
   const busy = eventCalendar?.permission === 'freebusy';
   const reached = !!eventCalendar && isReached(eventCalendar);
-  // A meeting is changed where its people are told of it; a Microsoft 365 calendar keeps one reminder per event.
+  // A meeting is changed where its people are told of it; a Microsoft 365 or Exchange calendar keeps one reminder per event.
   const eventAccount = accountOf(editing?.calendar_id ?? form.calendar_id);
-  const microsoft = eventAccount?.provider === 'graph';
+  const microsoft = eventAccount?.provider === 'graph' || eventAccount?.provider === 'ews';
   const meetingApp = microsoft ? 'Outlook' : eventAccount?.provider_config?.server?.source === 'google' ? 'Google Calendar' : 'your calendar app';
   const maxReminders = accountOf(form.calendar_id)?.capabilities?.reminders === 1 ? 1 : 3;
   const readOnly = Boolean(editing && (isReadOnly(editing.calendar_id) || levelReason || editing.meeting));
@@ -341,7 +341,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
           </fieldset>
           {!busy && (
             <fieldset disabled={readOnly && !ownReminders} className="min-w-0 space-y-2">
-              <legend className="text-sm font-medium">{maxReminders === 1 ? 'Reminder (Microsoft 365 keeps one)' : reached ? 'Your reminders (up to 3)' : 'Reminders (up to 3)'}</legend>
+              <legend className="text-sm font-medium">{maxReminders === 1 ? `Reminder (${accountOf(form.calendar_id)?.provider === 'ews' ? 'Exchange' : 'Microsoft 365'} keeps one)` : reached ? 'Your reminders (up to 3)' : 'Reminders (up to 3)'}</legend>
               <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
                 {REMINDER_OPTIONS.map(option => (
                   <label key={option.value} className="flex items-center gap-2 text-sm">

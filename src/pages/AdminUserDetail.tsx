@@ -72,8 +72,9 @@ function mailMeta(account: AdminMailAccount) {
     account.disconnected_at ? 'disconnected, mail kept' : !account.is_active ? 'paused' : account.sync_status ?? null,
     account.last_synced_at ? `synced ${formatWhen(account.last_synced_at)}` : null].filter(Boolean).join(' · ');
 }
-function calendarMeta(account: AdminCalendarAccount) {
-  return [account.provider === 'caldav' ? 'CalDAV' : account.provider === 'graph' ? 'Microsoft 365' : account.provider === 'ics' ? 'Subscription' : 'Local calendars', account.account_email,
+// `google`: the calendar of a mailbox signed in at Google, which is a CalDAV account at Google's address.
+function calendarMeta(account: AdminCalendarAccount, google: boolean) {
+  return [google ? 'Google' : account.provider === 'caldav' ? 'CalDAV' : account.provider === 'graph' ? 'Microsoft 365' : account.provider === 'ews' ? 'Exchange' : account.provider === 'ics' ? 'Subscription' : 'Local calendars', account.account_email,
     !account.is_active ? 'paused' : account.sync_status ?? null, account.mail_account_id ? 'from a mail account' : null].filter(Boolean).join(' · ');
 }
 
@@ -273,7 +274,7 @@ const AdminUserDetail = () => {
             : accountsQuery.error ? null
             : accountsQuery.data!.calendar_accounts.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{name} has no calendar accounts.</p></SettingsBlock>
             : accountsQuery.data!.calendar_accounts.map(account => (
-              <SettingsRow key={account.id} label={account.display_name || account.account_email || 'Calendars'} description={calendarMeta(account)}>
+              <SettingsRow key={account.id} label={account.display_name || account.account_email || 'Calendars'} description={calendarMeta(account, accountsQuery.data!.mail_accounts.some(mail => mail.id === account.mail_account_id && mail.provider === 'google'))}>
                 {account.provider !== 'local' && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" disabled={!!dataLock} aria-label={`Actions for ${account.display_name || account.account_email || 'the calendar account'}`}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>

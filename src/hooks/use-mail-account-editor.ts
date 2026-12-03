@@ -62,6 +62,16 @@ export function useMailAccountEditor() {
   const refreshAccounts = () => {
     for (const key of ['mail-accounts', 'mail-accounts-count', 'stats', 'calendar-accounts', 'calendar-calendars', 'calendar-events', 'mail-calendar']) void queryClient.invalidateQueries({ queryKey: [key] });
   };
+  // The calendar of a mailbox just added, turned on with a request of its own; `connected` is the notice when it worked.
+  const connectCalendar = (accountId: string, connected?: string, address: { ews_url?: string } = {}) => {
+    calendarApi.setMailCalendar(accountId, { enabled: true, ...address, time_zone: browserTimeZone() }).then(() => {
+      if (scope.ended) return;
+      refreshAccounts();
+      if (connected) toast({ title: connected, description: 'Events appear as the first sync finishes.' });
+    }, (error: Error) => {
+      if (!scope.ended) toast({ title: 'Mail connected, calendar not connected', description: `${error.message} You can turn it on later in the account settings.`, variant: 'destructive', duration: 10000 });
+    });
+  };
   // The result of a sign-in at the provider. A refusal read after the browser came back is a notice; one that arrives while the dialog waits shows in it.
   const signIn = useProviderSignIn(result => {
     const { name } = SIGN_IN_PROVIDERS[result.provider];
@@ -77,9 +87,7 @@ export function useMailAccountEditor() {
     if (result.calendarAsked && result.account_id) {
       // Google says which permissions the person left ticked: without the calendar's there is nothing to turn on.
       if (result.calendar === false) toast({ title: 'Mail connected, calendar not connected', description: `${name} did not give UniHub access to your calendars. To sync them, connect the calendar in the account settings: it offers to sign in again, with the calendar permission ticked.`, variant: 'destructive', duration: 10000 });
-      else calendarApi.setMailCalendar(result.account_id, { enabled: true, time_zone: browserTimeZone() }).then(() => { if (!scope.ended) refreshAccounts(); }, (error: Error) => {
-        if (!scope.ended) toast({ title: 'Mail connected, calendar not connected', description: `${error.message} You can turn it on later in the account settings.`, variant: 'destructive', duration: 10000 });
-      });
+      else connectCalendar(result.account_id);
     }
   });
 
@@ -87,9 +95,12 @@ export function useMailAccountEditor() {
   const addAccount = useMutation({
     mutationFn: async (account: AccountFormState & HostTrustFields) => {
       // Providers without CalDAV only get a calendar when a subscription address was pasted.
-      const tryCalendar = account.try_calendar_sync && (!calendarSubscriptionHints[account.provider] || account.caldav_url.trim() !== '');
+      // An Exchange mailbox's calendar is turned on with its Exchange address once the mailbox is added (onSuccess).
+      const exchange = account.provider === 'exchange';
+      const tryCalendar = !exchange && account.try_calendar_sync && (!calendarSubscriptionHints[account.provider] || account.caldav_url.trim() !== '');
       const response = await api.post<AddMailAccountResponse>('/mail/accounts', {
         ...account,
+        ...(exchange ? { caldav_url: '' } : {}),
         try_calendar_sync: tryCalendar,
         time_zone: browserTimeZone(),
         encrypted_password: account.password, // Will be encrypted on server
@@ -100,9 +111,12 @@ export function useMailAccountEditor() {
       if (response.error) throw new ApiError(response);
       return response.data ?? {};
     },
-    onSuccess: (data) => {
+    onSuccess: (data, account) => {
       refreshAccounts();
       setPendingHostTrust(null);
+      // The mailbox stays added whatever Exchange answers about its calendar.
+      const ewsUrl = account.provider === 'exchange' && account.try_calendar_sync ? account.caldav_url.trim() : '';
+      if (ewsUrl && data.account?.id) connectCalendar(data.account.id, 'Exchange calendar connected', { ews_url: ewsUrl });
 
       const syncMsg = data?.syncInProgress
         ? data.message || 'Syncing emails in the background. First sync will take a long time.'
