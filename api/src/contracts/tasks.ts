@@ -207,7 +207,22 @@ export interface CalendarChoiceFields {
   takes_undated_tasks: boolean;
 }
 
-export type CalendarProvider = 'local' | 'caldav' | 'graph' | 'ics';
+export type CalendarProvider = 'local' | 'caldav' | 'graph' | 'ews' | 'ics';
+
+/**
+ * PUT /api/mail/accounts/:id/calendar. caldav_url: omitted keeps the current
+ * address, '' finds it automatically. ews_url instead of caldav_url makes the
+ * calendar an Exchange one (a bare host gets /EWS/Exchange.asmx); shared: the
+ * addresses of colleagues whose calendars it also shows (Exchange only, at
+ * most 20; omitted keeps them).
+ */
+export interface MailCalendarRequest {
+  enabled: boolean;
+  caldav_url?: string;
+  ews_url?: string;
+  shared?: string[];
+  time_zone?: string;
+}
 
 /** A calendar (a "list" in ToDo) as GET /api/calendar/calendars answers. */
 export interface CalendarDto extends CalendarChoiceFields {
