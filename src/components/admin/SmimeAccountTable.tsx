@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { accountWho, type SmimeAccountRow } from '@/lib/smime-api';
 import { cn } from '@/lib/utils';
@@ -44,8 +44,10 @@ function Cell({ label, value, note }: { label: string; value: string | null; not
  * by side (stacked on a phone), a checkbox per row and "Select all" for the rows shown. The selection is the
  * caller's: rows it holds that are not shown are counted, never dropped.
  */
-export function SmimeAccountTable({ label, stateHeading, lines, selected, onSelect, action }: {
+export function SmimeAccountTable({ label, stateHeading, lines, selected, onSelect, action, statusRef }: {
   label: string; stateHeading: string; lines: AccountLine[]; selected: ReadonlySet<string>; onSelect: (next: Set<string>) => void;
+  /** The selection count, which takes focus once the action is done. */
+  statusRef?: Ref<HTMLParagraphElement>;
   /** The one button that acts on the selection. */
   action: ReactNode;
 }) {
@@ -65,7 +67,7 @@ export function SmimeAccountTable({ label, stateHeading, lines, selected, onSele
           <Checkbox id={`${id}-all`} disabled={open.length === 0} checked={chosen === 0 ? false : chosen === open.length ? true : 'indeterminate'} onCheckedChange={() => set(open, chosen < open.length)} />
           <label htmlFor={`${id}-all`} className="text-sm font-medium">Select all</label>
         </div>
-        <p role="status" className="text-sm text-muted-foreground">{chosen} of {open.length} selected{elsewhere > 0 && `, and ${elsewhere} more that this filter does not show`}</p>
+        <p ref={statusRef} tabIndex={-1} role="status" className="text-sm text-muted-foreground">{chosen} of {open.length} selected{elsewhere > 0 && `, and ${elsewhere} more that this filter does not show`}</p>
         <div className="ml-auto">{action}</div>
       </div>
       <div aria-hidden="true" className="hidden gap-3 border-t border-border py-2 text-sm text-muted-foreground lg:flex">

@@ -24,7 +24,7 @@ export function TargetLine({ target }: { target: string }) {
  * administrator always sees whose data a password unlocks. The activity log
  * records the action.
  */
-export function PasswordConfirmDialog({ open, onClose, title, description, target, children, actionLabel, destructive = false, pending, confirmDisabled = false, onConfirm, className }: {
+export function PasswordConfirmDialog({ open, onClose, title, description, target, children, actionLabel, destructive = false, pending, confirmDisabled = false, onConfirm, className, onCloseAutoFocus }: {
   open: boolean; onClose: () => void; title: string; description: ReactNode; actionLabel: string;
   /** The person the action concerns, shown as its own line ("For Alex Example (alex@example.com)"). */
   target?: string;
@@ -36,13 +36,15 @@ export function PasswordConfirmDialog({ open, onClose, title, description, targe
   /** For the dialog's box, for example to let long content scroll. */
   className?: string;
   onConfirm: (currentPassword: string) => void;
+  /** Where focus goes once the dialog has closed, when the button that opened it is gone or disabled. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const [password, setPassword] = useState('');
   const id = useId();
   useEffect(() => { if (!open) setPassword(''); }, [open]);
   return (
     <Dialog open={open} onOpenChange={next => { if (!next && !pending) onClose(); }}>
-      <DialogContent className={className}>
+      <DialogContent className={className} onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type RefObject } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { can } from '@/lib/permissions';
 import { useAuth } from '@/contexts/useAuth';
@@ -98,6 +98,9 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
   const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
   const [removal, setRemoval] = useState<Removal | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
+  // The selection is cleared once the action is done, so its button is disabled: focus goes to the table's count.
+  const confirmStatus = useRef<HTMLParagraphElement>(null), removeStatus = useRef<HTMLParagraphElement>(null);
+  const focusAfter = useRef<RefObject<HTMLParagraphElement> | null>(null);
 
   const toRow = (result: SmimeImportResult, sent: SentFile | undefined, filesPassword: string): ResultRow => {
     const accounts = result.accounts.map(account => ({ ...account, waits: account.outcome === 'address_not_confirmed' }));
@@ -132,6 +135,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
       if (asking.kind === 'remove') {
         const { results: outcomes, accounts } = answer as SmimeRemoveResponse;
         setRemoving(new Set());
+        focusAfter.current = removeStatus;
         setRemoval({ removed: outcomes.filter(entry => entry.outcome === 'removed').length, refused: outcomes.filter(entry => entry.outcome === 'owner_only').length,
           without: accounts.filter(account => !account.signing_certificate_id).map(accountWho),
           // What signs now was marked Replaced before: the newer one is gone.
@@ -145,6 +149,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
         // No notice: each row says what became of it.
         setResults(confirmed(imported, asking.files, confirm.rows));
         setConfirming(new Set());
+        focusAfter.current = confirmStatus;
         return;
       }
       const rows = imported.map((result, index) => toRow(result, asking.files[index], asking.password));
@@ -289,7 +294,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
 
       {waiting.length > 0 && (
         <SettingsSection title="Address not confirmed" description="These accounts name a certificate's address, but nothing confirmed that it is theirs: the login is another address, the mail server is not one of yours, or the account has not signed in yet. Untick the ones that are not right, then install for the rest.">
-          <SmimeAccountTable label="Accounts with an address that is not confirmed" stateHeading="Result" lines={waiting} selected={confirming} onSelect={setConfirming}
+          <SmimeAccountTable label="Accounts with an address that is not confirmed" stateHeading="Result" lines={waiting} selected={confirming} onSelect={setConfirming} statusRef={confirmStatus}
             action={<Button disabled={!data.available || !waiting.some(line => !line.fixed && confirming.has(line.key))} onClick={installChosen}>Install for selected…</Button>} />
         </SettingsSection>
       )}
@@ -307,7 +312,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
           </div>
         </SettingsBlock>}
         {shown.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{data.certificates.length ? 'No certificate matches.' : 'No certificates yet.'}</p></SettingsBlock>
-          : <SmimeAccountTable label="Installed certificates" stateHeading="Valid until" lines={installed} selected={new Set(chosen.map(certificate => certificate.id))} onSelect={setRemoving}
+          : <SmimeAccountTable label="Installed certificates" stateHeading="Valid until" lines={installed} selected={new Set(chosen.map(certificate => certificate.id))} onSelect={setRemoving} statusRef={removeStatus}
             action={<Button variant="outline" className="text-destructive hover:text-destructive" disabled={chosen.length === 0}
               onClick={() => setAsking({ kind: 'remove', certificates: chosen, replaced: data.certificates.filter(certificate => certificate.replaced).map(certificate => certificate.id) })}>Remove selected…</Button>} />}
       </SettingsSection>
@@ -333,7 +338,8 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
 
       <PasswordConfirmDialog open={asking !== null} onClose={() => setAsking(null)} pending={act.isPending} destructive={words?.destructive}
         title={words?.title ?? ''} description={words?.description ?? ''} actionLabel={words?.action ?? ''}
-        onConfirm={current_password => { if (asking) act.mutate({ asking, current_password }); }}>
+        onConfirm={current_password => { if (asking) act.mutate({ asking, current_password }); }}
+        onCloseAutoFocus={event => { const to = focusAfter.current?.current; focusAfter.current = null; if (to) { event.preventDefault(); to.focus(); } }}>
         {named && <ul aria-label="Selected accounts" className="max-h-40 overflow-y-auto rounded-md border border-border px-3 py-2 text-sm">
           {named.map((who, index) => <li key={index} className="break-words">{who}</li>)}
         </ul>}
