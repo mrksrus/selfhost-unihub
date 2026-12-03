@@ -36,6 +36,15 @@ const CALENDAR_PROVIDER_DEFAULT_CAPABILITIES = {
     push: false,
     reminders: 1,
   },
+  // A mailbox's calendars on a company's own Exchange (calendar-ews.ts): written to from UniHub only once the adapter writes events.
+  ews: {
+    sync: true,
+    write: false,
+    invites: false,
+    rsvp: false,
+    deletePropagation: false,
+    push: false,
+  },
   // Read-only iCalendar subscriptions (webcal/https feeds).
   ics: {
     sync: true,
@@ -80,7 +89,7 @@ function safeJsonParse(value: unknown, fallback: unknown = null): unknown {
 
 function normalizeCalendarAccountProvider(provider: unknown) {
   const normalized = String(provider || '').trim().toLowerCase();
-  if (normalized === 'local' || normalized === 'caldav' || normalized === 'graph' || normalized === 'ics') return normalized;
+  if (normalized === 'local' || normalized === 'caldav' || normalized === 'graph' || normalized === 'ews' || normalized === 'ics') return normalized;
   return null;
 }
 
@@ -104,7 +113,7 @@ function wasMailCalendar(account: Pick<CalendarAccount, 'provider' | 'provider_c
 // pause noted by an earlier sync ends with the reconnect.
 function serializeCalendarAccount(row: CalendarAccount & { mail_connected?: unknown }) {
   const provider = normalizeCalendarAccountProvider(row.provider) || 'local';
-  const linkedLogin = (provider === 'caldav' || provider === 'graph') && row.mail_account_id && row.mail_connected !== undefined && row.is_active;
+  const linkedLogin = (provider === 'caldav' || provider === 'graph' || provider === 'ews') && row.mail_account_id && row.mail_connected !== undefined && row.is_active;
   const mailDisconnected = linkedLogin && !Number(row.mail_connected);
   const reconnected = linkedLogin && !mailDisconnected && row.sync_status === 'paused' && row.sync_error === MAIL_DISCONNECTED_MESSAGE;
   // Capabilities stored by older versions predate writeback; the provider
@@ -513,7 +522,7 @@ async function loadCalendarChoices(userId: string, executor: SqlExecutor = db): 
 
 function calendarWriteBlock(choice: CalendarChoice): 'read_only' | 'sync_paused' | null {
   if (choice.provider === 'ics' || choice.read_only) return 'read_only';
-  if ((choice.provider === 'caldav' || choice.provider === 'graph') && (!choice.account_active || !choice.mail_connected)) return 'sync_paused';
+  if ((choice.provider === 'caldav' || choice.provider === 'graph' || choice.provider === 'ews') && (!choice.account_active || !choice.mail_connected)) return 'sync_paused';
   return null;
 }
 

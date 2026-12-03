@@ -223,5 +223,6 @@ export {
   resolveCalDavUrl,
   credentialScopeAllows,
   davRequest,
+  requestOnce,
   MAX_DAV_RESPONSE_BYTES,
 };

@@ -49,8 +49,8 @@ function validateAccountOnlySections(backup: ArchiveEnvelope) {
     }
   }
   if (sections.includes('calendar') && (Array.isArray(backup.data?.calendar_accounts) ? backup.data.calendar_accounts : [])
-    .some(row => !['caldav', 'graph', 'ics'].includes(row?.provider as string))) {
-    errors.push('Account settings backup may contain only CalDAV, Microsoft 365 and subscription calendar accounts');
+    .some(row => !['caldav', 'graph', 'ews', 'ics'].includes(row?.provider as string))) {
+    errors.push('Account settings backup may contain only CalDAV, Microsoft 365, Exchange and subscription calendar accounts');
   }
   return errors;
 }

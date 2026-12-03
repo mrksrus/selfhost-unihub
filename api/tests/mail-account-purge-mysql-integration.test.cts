@@ -52,7 +52,7 @@ test('disconnect and delete removes the mail account, its mail and its linked ca
 
     // Each user has a connected mail account with two messages and a linked
     // calendar account holding one calendar with two events.
-    const seed = async (name: FixtureValue) => {
+    const seed = async (name: FixtureValue, provider = 'caldav') => {
       const user = crypto.randomUUID(), mail = crypto.randomUUID(), calendarAccount = crypto.randomUUID(), calendar = crypto.randomUUID();
       await connection.execute<ResultSetHeader>('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)', [user, `${name}@example.test`, 'synthetic-hash']);
       await connection.execute<ResultSetHeader>(`INSERT INTO mail_accounts (id, user_id, email_address, provider, username, imap_host, encrypted_password, is_active)
@@ -61,8 +61,8 @@ test('disconnect and delete removes the mail account, its mail and its linked ca
         await connection.execute<ResultSetHeader>(`INSERT INTO emails (id, user_id, mail_account_id, from_address, to_addresses, subject)
           VALUES (?, ?, ?, 'sender@example.test', '[]', ?)`, [crypto.randomUUID(), user, mail, subject]);
       }
-      await connection.execute<ResultSetHeader>(`INSERT INTO calendar_accounts (id, user_id, provider, account_email, mail_account_id, is_active)
-        VALUES (?, ?, 'caldav', ?, ?, TRUE)`, [calendarAccount, user, `${name}@example.test`, mail]);
+      await connection.execute<ResultSetHeader>(`INSERT INTO calendar_accounts (id, user_id, provider, account_email, base_url, mail_account_id, is_active)
+        VALUES (?, ?, ?, ?, ?, ?, TRUE)`, [calendarAccount, user, provider, `${name}@example.test`, provider === 'ews' ? 'https://mail.example.test/EWS/Exchange.asmx' : null, mail]);
       await connection.execute<ResultSetHeader>('INSERT INTO calendar_calendars (id, user_id, account_id, name) VALUES (?, ?, ?, ?)', [calendar, user, calendarAccount, 'Work']);
       for (const title of ['Meeting', 'Review']) {
         await connection.execute<ResultSetHeader>(`INSERT INTO calendar_events (id, user_id, calendar_id, title, start_time, end_time)
@@ -163,6 +163,14 @@ test('disconnect and delete removes the mail account, its mail and its linked ca
       return accounts!.filter((account) => account.provider === 'caldav').map((account) => [account.sync_status, account.sync_error]);
     };
     assert.deepEqual(await listed(paused.user), [['paused', calendarSync.MAIL_DISCONNECTED_MESSAGE]]);
+
+    // An Exchange calendar waits the same way, and goes with its mail account.
+    const exchange = await seed('exchange', 'ews');
+    await lifecycle.disconnectAccount(exchange.user, exchange.mail);
+    assert.deepEqual(await calendarSync.syncCalendarAccount(exchange.calendarAccount, { userId: exchange.user }), { skipped: true, reason: 'mail-disconnected' });
+    assert.equal((await calendarRow(exchange.calendarAccount)).sync_status, 'paused');
+    await lifecycle.purgeAccount(exchange.user, exchange.mail, 'exchange@example.test');
+    assert.equal(await count('SELECT COUNT(*) AS n FROM calendar_accounts WHERE user_id = ?', [exchange.user]), 0);
 
     // Reconnected (a new password): the calendar uses it right away, with no
     // copy written, and is listed as waiting for its next sync.
