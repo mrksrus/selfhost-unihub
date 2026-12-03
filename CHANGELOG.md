@@ -25,13 +25,20 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   An unsigned message from an address that signed before says so. Encrypted
   mail is marked as such; this version cannot open it yet.
 - **Server settings › S/MIME certificates**, for administrators: choose
-  several .p12 or .pfx files at once with one password, and each is installed
-  on every mail account whose address its certificate names. Every file gets
-  its outcome in words; a file with another password is tried again on its
-  row. The page lists the installed certificates with their expiry and the
-  issuers the server trusts besides the public authorities it already knows,
-  and offers "Trust this issuer" for an organisation's own. Every change asks
-  for the administrator's password and is in the activity log.
+  several .p12 or .pfx files at once with one password. A certificate installs
+  by itself on the mail accounts whose login it names, on the organisation's
+  mail servers you list on the page. Every other account that names its
+  address waits in one list with the person, login, Email Address and mail
+  server: **Select all**, untick the ones that are not right, and one password
+  installs for the rest. A newer certificate takes over signing and the older
+  one is marked **Replaced**. Every file gets its outcome in words; a file
+  with another password is tried again on its row. Installed certificates are
+  filtered by **Expired** and **Replaced** and removed several at once, and
+  the page then names the accounts left without a signing certificate. It
+  also lists the issuers the server trusts besides the public authorities it
+  already knows, and offers "Trust this issuer" for an organisation's own.
+  Every change asks for the administrator's password and is in the activity
+  log.
 - **Settings › Mail › Signing (S/MIME)**: each account's certificates, your
   own .p12 for an account (it must name the account's address), and "Sign new
   messages by default". A certificate an administrator installed is removed
