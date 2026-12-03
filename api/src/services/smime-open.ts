@@ -19,6 +19,8 @@ interface SmimeColumns { smime_signature: string | null; smime_encryption: strin
 type Content = Pick<ParsedMail, 'text' | 'html' | 'attachments'>;
 /** `content` replaces the message's body and attachments when set. */
 interface Opened { columns: SmimeColumns; content: Content | null }
+// Every key present, even an absent text: nothing of the outer, unsigned parse or its headers may survive the spread over it.
+const only = ({ text, html, attachments }: ParsedMail): Content => ({ text, html, attachments });
 
 const NONE: SmimeColumns = { smime_signature: null, smime_encryption: null, smime_detail: null };
 const SIGNATURE_TYPE = /^application\/(x-)?pkcs7-signature$/i;
@@ -91,11 +93,11 @@ async function openSmime(raw: Buffer, parsed: ParsedMail, arrivedAt: Date): Prom
     if (checked.outcome === 'refused') {
       // An opaque message's text is inside the signature: unpacked without checking, shown under "invalid".
       const unpacked = kind === 'opaque' ? await runOpenssl({ input: raw, maxOutput: raw.length + 1024 * 1024, args: () => ['cms', '-verify', '-noverify', '-nosigs'] }) : null;
-      if (unpacked?.outcome === 'ok') content = await parseMessage(unpacked.stdout);
+      if (unpacked?.outcome === 'ok') content = only(await parseMessage(unpacked.stdout));
       return { columns: signed('invalid'), content };
     }
     if (checked.outcome !== 'ok' || !checked.signer) return { columns: signed('unchecked'), content };
-    content = await parseMessage(checked.content);
+    content = only(await parseMessage(checked.content));
     const { signer } = checked;
     const from = fromAddress(parsed), addresses = addressesOf(signer), at = arrivedAt.getTime();
     const reason = !from || !addresses.includes(from) ? 'address_mismatch' as const

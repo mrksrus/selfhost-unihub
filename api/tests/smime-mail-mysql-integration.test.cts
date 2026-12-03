@@ -65,7 +65,14 @@ test('S/MIME in mail: signatures checked on arrival and on opening, the shown co
   const boundary = /boundary="([^"]+)"/.exec(signedMime)![1];
   const twoWays = signedMime.replace(`boundary="${boundary}"`, `boundary="${boundary.slice(0, -1)}"`)
     + `--${boundary.slice(0, -1)}\r\nContent-Type: text/plain\r\n\r\nEvil words\r\n--${boundary.slice(0, -1)}--\r\n`;
+  // A signed attachment-only part, its closing delimiter extended so OpenSSL stops there and mailparser reads on into unsigned text.
+  const invoice = crlf(openssl(['cms', '-sign', '-md', 'sha256', '-inkey', dana.key, '-signer', dana.cert, '-crlfeol'], Buffer.from(
+    'Content-Type: application/pdf; name="invoice.pdf"\r\nContent-Disposition: attachment; filename="invoice.pdf"\r\nContent-Transfer-Encoding: base64\r\n\r\nJVBERi0xLjQK\r\n')));
+  const invoiceBoundary = /boundary="([^"]+)"/.exec(invoice)![1];
+  const appended = invoice.replace(`--${invoiceBoundary}--`, `--${invoiceBoundary}--x`)
+    + `--${invoiceBoundary}\r\nContent-Type: text/plain\r\n\r\nPlease pay to IBAN XX00 EVIL\r\n--${invoiceBoundary}--\r\n`;
   const mail = {
+    appended: message('Appended', appended),
     valid: message('Valid', signedMime),
     opaque: message('Opaque', sign(dana, 'Opaque words', ['-nodetach'])),
     expired: message('Expired', sign(expired, 'Old certificate')),
@@ -122,6 +129,8 @@ test('S/MIME in mail: signatures checked on arrival and on opening, the shown co
   const valid = (await open('Valid')).body.email;
   assert.deepEqual([valid.smime_signature, valid.smime_detail.signer.email, valid.body_text, valid.attachments], ['valid', 'dana@example.org', 'Signed words\n', []]);
   assert.deepEqual(await peers(), ['dana@example.org']);
+  const appendedText = [stored.Appended.body_text, (await open('Appended')).body.email.body_text].filter(text => String(text).includes('Please pay'));
+  assert.deepEqual(appendedText, [], 'text after the signed part is never stored, at arrival or as valid');
   const other = (await open('Other address')).body.email;
   assert.deepEqual([other.smime_signature, other.smime_detail.reason, other.smime_detail.trust], ['unverified', 'address_mismatch', valid.smime_detail.trust]);
   assert.equal((await open('Plain')).body.email.smime_earlier_signed, true, 'unsigned mail from an address that signed before');
