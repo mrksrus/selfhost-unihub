@@ -13,6 +13,7 @@
 #   tools/e2e/stack.sh env              print the instance's values as shell variables
 #   tools/e2e/stack.sh microsoft-check  sign in at the made-up Microsoft through the running stack
 #   tools/e2e/stack.sh google-check     sign in at the made-up Google through the running stack
+#   tools/e2e/stack.sh exchange-check   turn on an Exchange calendar at the made-up Exchange through the running stack
 #
 # UNIHUB_E2E_INSTANCE=N (default 1) runs a separate stack beside the first:
 # ports shift by N-1, the mail and CalDAV servers bind 127.0.0.N, state gets
@@ -60,6 +61,8 @@ PROVIDER_HOST=127.0.0.$INSTANCE IMAPS_PORT=993 SMTPS_PORT=465 CALDAV_PORT=5232
 MICROSOFT_IMAP_PORT=1993 MICROSOFT_SMTP_PORT=587
 # The made-up Google (support/google-fake.mjs, same process): sign-in on 443, IMAP and SMTP fronts, a CalDAV front to Radicale.
 GOOGLE_IMAP_PORT=2993 GOOGLE_SMTP_PORT=2587 GOOGLE_CALDAV_PORT=5233
+# The made-up Exchange (support/ews-fake.mjs): EWS on HTTPS; its mailboxes' mail is on GreenMail.
+EXCHANGE_PORT=4443
 # Synthetic provider accounts: one per UniHub user (tools/e2e/support/seed.mjs)
 # plus outside correspondents. GreenMail also accepts mail for any other address.
 PROVIDER_PASSWORD=e2e-provider-password
@@ -303,6 +306,8 @@ up() {
   ( eval "$(print_env | sed 's/^/export /')"; export NODE_EXTRA_CA_CERTS=$CA_DIR/ca.pem; spawn microsoft node "$REPO/tools/e2e/support/microsoft-fake.mjs" )
   wait_port 443 microsoft "$PROVIDER_HOST"
   wait_port $GOOGLE_CALDAV_PORT microsoft "$PROVIDER_HOST"
+  ( eval "$(print_env | sed 's/^/export /')"; spawn exchange node "$REPO/tools/e2e/support/ews-fake.mjs" )
+  wait_port $EXCHANGE_PORT exchange "$PROVIDER_HOST"
 
   if [ -n "$IMAGE" ]; then
     echo "e2e-stack: starting $IMAGE"
@@ -338,6 +343,7 @@ UNIHUB_E2E_MICROSOFT_SMTP_PORT=$MICROSOFT_SMTP_PORT
 UNIHUB_E2E_GOOGLE_IMAP_PORT=$GOOGLE_IMAP_PORT
 UNIHUB_E2E_GOOGLE_SMTP_PORT=$GOOGLE_SMTP_PORT
 UNIHUB_E2E_GOOGLE_CALDAV=https://$PROVIDER_HOST:$GOOGLE_CALDAV_PORT
+UNIHUB_E2E_EXCHANGE=https://$PROVIDER_HOST:$EXCHANGE_PORT
 UNIHUB_E2E_GREENMAIL_API=http://127.0.0.1:$GREENMAIL_API_PORT
 UNIHUB_E2E_CA=$CA_DIR/ca.pem
 UNIHUB_E2E_DB_PORT=$DB_PORT
@@ -348,7 +354,7 @@ EOF
 
 status() {
   local name
-  for name in greenmail radicale microsoft; do printf '%-10s %s\n' "$name" "$(alive $name && echo running || echo stopped)"; done
+  for name in greenmail radicale microsoft exchange; do printf '%-10s %s\n' "$name" "$(alive $name && echo running || echo stopped)"; done
   if [ -n "$IMAGE" ]; then
     for name in "$APP_CONTAINER" "$DB_CONTAINER"; do printf '%-10s %s\n' "${name#unihub-e2e-}" "$(docker inspect --format '{{.State.Status}}' "$name" 2>/dev/null || echo stopped)"; done
   else
@@ -361,6 +367,7 @@ Providers:  $PROVIDER_HOST IMAPS $IMAPS_PORT, SMTPS $SMTPS_PORT, CalDAV https://
             accounts $PROVIDER_USERS (password $PROVIDER_PASSWORD), certificate from the test CA $CA_DIR/ca.pem
 Microsoft:  https://$PROVIDER_HOST (sign-in, Graph), IMAP $MICROSOFT_IMAP_PORT, SMTP $MICROSOFT_SMTP_PORT (README "Microsoft 365")
 Google:     https://$PROVIDER_HOST/google/ (sign-in), IMAP $GOOGLE_IMAP_PORT, SMTP $GOOGLE_SMTP_PORT, CalDAV https://$PROVIDER_HOST:$GOOGLE_CALDAV_PORT (README "Google")
+Exchange:   https://$PROVIDER_HOST:$EXCHANGE_PORT/EWS/Exchange.asmx (README "Exchange")
 Mail API:   http://127.0.0.1:$GREENMAIL_API_PORT/api/user (GreenMail REST, for checking delivered mail)
 Logs:       $STATE/log/
 EOF
@@ -368,7 +375,7 @@ EOF
 
 down() {
   if [ -n "$IMAGE" ]; then docker rm -f "$APP_CONTAINER" "$DB_CONTAINER" >/dev/null 2>&1 || true; fi
-  stop_one nginx; stop_one api; stop_one microsoft; stop_one radicale; stop_one greenmail
+  stop_one nginx; stop_one api; stop_one exchange; stop_one microsoft; stop_one radicale; stop_one greenmail
   [ -d "$STATE/mariadb" ] && "$REPO/scripts/local-db.sh" stop
   return 0
 }
@@ -381,6 +388,7 @@ case "$cmd" in
   env) print_env ;;
   microsoft-check) node "$REPO/tools/e2e/support/microsoft.mjs" ;;
   google-check) NODE_EXTRA_CA_CERTS=$CA_DIR/ca.pem node "$REPO/tools/e2e/support/google.mjs" ;;
+  exchange-check) node "$REPO/tools/e2e/support/exchange.mjs" ;;
   reset) down; [ -z "$IMAGE" ] || docker volume rm unihub-e2e-uploads unihub-e2e-mariadb >/dev/null 2>&1 || true
     rm -rf "$STATE"; echo "e2e-stack: state removed ($STATE)" ;;
   restart-api)
@@ -388,5 +396,5 @@ case "$cmd" in
     if [ -n "$IMAGE" ]; then docker restart "$APP_CONTAINER" >/dev/null; wait_healthy
     else stop_one api; app_env; spawn api node "$REPO/api/dist/server.js"; wait_port $API_PORT api; fi
     echo "e2e-stack: api restarted" ;;
-  *) sed -n '2,24p' "$0"; exit 1 ;;
+  *) sed -n '2,25p' "$0"; exit 1 ;;
 esac

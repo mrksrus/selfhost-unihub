@@ -22,6 +22,7 @@ Playwright's Android driver for the app.
 | Radicale (CalDAV) | https://127.0.0.1:5232/ | one calendar and one task list per account |
 | A made-up Microsoft | https://127.0.0.1/, IMAP :1993, SMTP :587 | [Microsoft 365](#microsoft-365) |
 | A made-up Google | https://127.0.0.1/google/, IMAP :2993, SMTP :2587, CalDAV https://127.0.0.1:5233 | [Google](#google) |
+| A made-up Exchange | https://127.0.0.1:4443/EWS/Exchange.asmx | [Exchange](#exchange) |
 
 Users (password `local-dev-admin-password`): `admin@example.com` (admin),
 `alex@example.com` and `blair@example.com`, enough for owner, grantee and
@@ -250,6 +251,41 @@ again. CI runs it in the job "e2e (desktop, snooze)".
 | `signInAtGoogle(authorizeUrl, address, { cancel })` | the same page from Node; returns the callback address |
 | `revokeGoogle(address)` | ends the person's grant and tokens, as removing UniHub's access in the Google account does |
 | `grantGoogleScopes(address, scope)` | the scopes the next consent grants (space-separated), as unticking a permission does; `null` grants all |
+
+## Exchange
+
+`support/ews-fake.mjs` stands in for an Exchange server on the providers'
+address, port 4443, with the test CA's certificate and Basic sign-in. The
+person types its address; no variable points the API at it. Each mailbox a
+test makes is one instance of the API tests' made-up Exchange
+(`api/tests/helpers/ews-fake.cts`) behind this front, so it answers and
+refuses alike: a write without `SendToNone` (`ErrorInvalidRequest`), an
+update with a stale change key (`ErrorIrresolvableConflict`). The front
+refuses a wrong password (401 asking for Basic again) and a write to a
+colleague's calendar shared to read only (`ErrorAccessDenied`), and answers
+500 to an operation or address it does not know. It reads a time without a
+zone (an all-day write) only on create and only in UTC, New Zealand Standard
+Time and Pacific Standard Time, and fails loudly otherwise. The mailbox's
+mail is a GreenMail account of the same address and password, on the
+stack's IMAPS and SMTPS.
+
+`tools/e2e/stack.sh exchange-check` checks those refusals, then adds a mail
+account on a new mailbox, turns its calendar on with the address and a
+colleague's calendar, reads both calendars' events through the API, makes an
+event that reaches the made-up Exchange, sees a changed password named at
+the next sync, and removes the account. CI runs it in the job "e2e
+(desktop, snooze)".
+
+`support/exchange.mjs` has the helpers for tests:
+
+| Helper | Does |
+| --- | --- |
+| `exchangeAddress` | the EWS address to type |
+| `exchangeMailbox(address, password)` | a mailbox at Exchange and on GreenMail; returns the password (a new one unless given) |
+| `exchangeEvent(address, start, fields, { folder, dates })` | an event in the own calendar or a shared one (`folder`); `fields` such as `subject`, `allDay`, `meeting`; `dates` make a series |
+| `shareExchangeCalendar(address, colleague, { write })` | a colleague's calendar shared with the mailbox, to read only unless `write`; returns its folder (`id`) |
+| `changeExchangePassword(address, password)` | the next sign-in with the old password is refused (GreenMail keeps it) |
+| `exchangeMailboxState(address)` | the events, those in Deleted Items, and the operations asked, to see what reached Exchange |
 
 ## What it cannot prove
 
