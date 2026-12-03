@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { accountWho, type SmimeAccountRow } from '@/lib/smime-api';
 import { cn } from '@/lib/utils';
@@ -17,6 +17,8 @@ export interface AccountLine extends SmimeAccountRow {
   state: ReactNode;
   /** Nothing can be chosen for this row (any more): it has no checkbox. */
   fixed?: boolean;
+  /** The row's name for its checkbox and the confirm dialog, when the person and address alone are not unique. */
+  who?: string;
 }
 
 const COLUMNS = 'block lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-x-4';
@@ -42,8 +44,10 @@ function Cell({ label, value, note }: { label: string; value: string | null; not
  * by side (stacked on a phone), a checkbox per row and "Select all" for the rows shown. The selection is the
  * caller's: rows it holds that are not shown are counted, never dropped.
  */
-export function SmimeAccountTable({ label, stateHeading, lines, selected, onSelect, action }: {
+export function SmimeAccountTable({ label, stateHeading, lines, selected, onSelect, action, statusRef }: {
   label: string; stateHeading: string; lines: AccountLine[]; selected: ReadonlySet<string>; onSelect: (next: Set<string>) => void;
+  /** The selection count, which takes focus once the action is done. */
+  statusRef?: Ref<HTMLParagraphElement>;
   /** The one button that acts on the selection. */
   action: ReactNode;
 }) {
@@ -63,7 +67,7 @@ export function SmimeAccountTable({ label, stateHeading, lines, selected, onSele
           <Checkbox id={`${id}-all`} disabled={open.length === 0} checked={chosen === 0 ? false : chosen === open.length ? true : 'indeterminate'} onCheckedChange={() => set(open, chosen < open.length)} />
           <label htmlFor={`${id}-all`} className="text-sm font-medium">Select all</label>
         </div>
-        <p role="status" className="text-sm text-muted-foreground">{chosen} of {open.length} selected{elsewhere > 0 && `, and ${elsewhere} more that this filter does not show`}</p>
+        <p ref={statusRef} tabIndex={-1} role="status" className="text-sm text-muted-foreground">{chosen} of {open.length} selected{elsewhere > 0 && `, and ${elsewhere} more that this filter does not show`}</p>
         <div className="ml-auto">{action}</div>
       </div>
       <div aria-hidden="true" className="hidden gap-3 border-t border-border py-2 text-sm text-muted-foreground lg:flex">
@@ -89,7 +93,7 @@ export function SmimeAccountTable({ label, stateHeading, lines, selected, onSele
           return (
             <li key={line.key} className="flex items-start gap-3 py-3">
               {line.fixed ? <><span className={BOX} /><div className={row}>{cells}</div></> : <>
-                <Checkbox id={`${id}-${line.key}`} className="mt-0.5" aria-label={accountWho(line)} checked={selected.has(line.key)} onCheckedChange={on => set([line.key], on === true)} />
+                <Checkbox id={`${id}-${line.key}`} className="mt-0.5" aria-label={line.who ?? accountWho(line)} checked={selected.has(line.key)} onCheckedChange={on => set([line.key], on === true)} />
                 <label htmlFor={`${id}-${line.key}`} className={cn(row, 'cursor-pointer')}>{cells}</label>
               </>}
             </li>

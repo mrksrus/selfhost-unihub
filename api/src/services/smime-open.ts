@@ -145,7 +145,8 @@ async function checkOnOpening(userId: string, emailId: string) {
     [columns.smime_signature, columns.smime_encryption, columns.smime_detail, emailId, userId, row.smime_signature, row.smime_detail]);
     if (!raw) { if (neverChecked) await update(signed('unchecked')); return; }
     const opened = await openSmime(raw, await content.parseMessage(raw), new Date(row.arrived_at));
-    if (!neverChecked) await update(opened.columns);
+    // A check that could not run (the tool failed or timed out) keeps what an earlier check found.
+    if (!neverChecked) { if (opened.columns.smime_signature !== 'unchecked') await update(opened.columns); }
     else if (opened.content) await (require('./mail-import') as typeof import('./mail-import')).replaceMessageContent({ userId, emailId, content: opened.content, columns: opened.columns });
     // Not S/MIME after all (a signature file attached to an ordinary message): marked, so it is not read again.
     else await update(opened.columns === NONE ? { ...NONE, smime_detail: JSON.stringify({ v: 1 }) } : opened.columns);

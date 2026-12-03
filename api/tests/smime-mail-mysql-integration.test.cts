@@ -135,6 +135,11 @@ test('S/MIME in mail: signatures checked on arrival and on opening, the shown co
   assert.deepEqual([other.smime_signature, other.smime_detail.reason, other.smime_detail.trust], ['unverified', 'address_mismatch', valid.smime_detail.trust]);
   assert.equal((await open('Plain')).body.email.smime_earlier_signed, true, 'unsigned mail from an address that signed before');
   assert.equal((await open('Valid')).body.email.smime_earlier_signed, false);
+  // A re-check that cannot run (here an archive OpenSSL cannot read) keeps the earlier result.
+  await pool.execute(`UPDATE emails e JOIN emails t ON t.id = ? SET e.raw_storage_path = t.raw_storage_path, e.raw_sha256 = t.raw_sha256,
+    e.raw_bytes = t.raw_bytes, e.raw_format = t.raw_format, e.raw_verified = t.raw_verified WHERE e.id = ?`, [stored['Two ways'].id, stored.Expired.id]);
+  const kept = (await open('Expired')).body.email;
+  assert.deepEqual([kept.smime_signature, kept.smime_detail.reason], ['unverified', 'expired']);
 
   // Mail stored before S/MIME was checked: the outer parse and the signature file, no state.
   const p7s = path.join(uploads, 'attachments', people.ids.member, `${crypto.randomUUID()}.p7s`);
