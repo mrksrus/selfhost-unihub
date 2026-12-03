@@ -293,8 +293,23 @@ function smime(theme: typeof THEMES[number]) {
         await expectBaseline(page, `admin-smime-wide-${theme}.png`);
       });
 
+      test(`S/MIME certificates, the accounts that wait (wide, ${theme})`, async ({ page, open, settle }) => {
+        await open('/admin/smime');
+        await importCertificates(page);
+        const waiting = page.getByRole('region', { name: 'Address not confirmed' });
+        await waiting.getByRole('checkbox', { name: 'Select all' }).click();
+        await waiting.getByRole('checkbox', { name: 'Robin Example, dana@example.org' }).click();
+        await expect(waiting.getByText('4 of 5 selected')).toBeVisible();
+        await scrollToTop(waiting.getByRole('heading', { name: 'Address not confirmed' }));
+        await settle();
+        await expectBaseline(page, `admin-smime-confirm-wide-${theme}.png`);
+      });
+
       test(`S/MIME certificates, installed and trusted (wide, ${theme})`, async ({ page, open, settle }) => {
         await open('/admin/smime');
+        const installed = page.getByRole('region', { name: 'Installed certificates' });
+        await installed.getByRole('checkbox', { name: 'Casey Example, casey@example.com' }).click();
+        await installed.getByRole('checkbox', { name: 'Alex Example, alex@example.com' }).first().click();
         await scrollToTop(page.getByRole('heading', { name: 'Installed certificates' }));
         await settle();
         await expectBaseline(page, `admin-smime-installed-wide-${theme}.png`);
@@ -324,6 +339,22 @@ function smime(theme: typeof THEMES[number]) {
         await scrollToTop(page.getByRole('heading', { name: 'Result' }));
         await settle();
         await expectBaseline(page, `admin-smime-phone-${theme}.png`);
+      });
+
+      test(`the accounts that waited, after "Install for selected" (phone, ${theme})`, async ({ page, open, settle }) => {
+        await open('/admin/smime');
+        await importCertificates(page);
+        const waiting = page.getByRole('region', { name: 'Address not confirmed' });
+        await waiting.getByRole('checkbox', { name: 'Select all' }).click();
+        await waiting.getByRole('checkbox', { name: 'Robin Example, dana@example.org' }).click();
+        await waiting.getByRole('button', { name: 'Install for selected…' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Install for 4 accounts?' });
+        await dialog.getByLabel('Your password').fill('synthetic-password');
+        await dialog.getByRole('button', { name: 'Install', exact: true }).click();
+        await expect(waiting.getByText('0 of 1 selected')).toBeVisible();
+        await scrollToTop(waiting.getByRole('heading', { name: 'Address not confirmed' }));
+        await settle();
+        await expectBaseline(page, `admin-smime-confirm-phone-${theme}.png`);
       });
     });
   });

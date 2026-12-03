@@ -21,9 +21,13 @@ const CA_PREFIX = 'E2E Signing CA';
 const FILE_PASSWORD = 'synthetic-file-password', OTHER_PASSWORD = 'another-file-password';
 const mailboxes: string[] = [people.alex.mailbox, people.blair.mailbox];
 const folders: string[] = [];
-afterEach(async () => { for (const dir of folders.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+// Nothing of a test stays for the next one: no certificate, no issuer, no listed mail server.
+afterEach(async () => {
+  for (const dir of folders.splice(0)) rmSync(dir, { recursive: true, force: true });
+  await cleared([]);
+});
 
-function madeUp(id: string) {
+function madeUp(id: string, blairPassword = OTHER_PASSWORD) {
   const dir = mkdtempSync(join(tmpdir(), 'unihub-e2e-smime-'));
   folders.push(dir);
   const file = (name: string) => join(dir, name);
@@ -31,25 +35,39 @@ function madeUp(id: string) {
   const issuer = `${CA_PREFIX} ${id}`;
   openssl('req', '-x509', '-newkey', 'rsa:2048', '-noenc', '-days', '30', '-subj', `/CN=${issuer}`, '-keyout', file('ca.key'), '-out', file('ca.pem'),
     '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign,cRLSign');
-  const person = (name: string, address: string, password: string) => {
+  const person = (name: string, address: string, password: string, days = '20') => {
     openssl('req', '-newkey', 'rsa:2048', '-noenc', '-subj', `/CN=${name}`, '-keyout', file(`${name}.key`), '-out', file(`${name}.csr`));
     writeFileSync(file(`${name}.ext`), `subjectAltName=email:${address}\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=emailProtection\n`);
-    openssl('x509', '-req', '-in', file(`${name}.csr`), '-CA', file('ca.pem'), '-CAkey', file('ca.key'), '-CAcreateserial', '-days', '20', '-extfile', file(`${name}.ext`), '-out', file(`${name}.pem`));
+    openssl('x509', '-req', '-in', file(`${name}.csr`), '-CA', file('ca.pem'), '-CAkey', file('ca.key'), '-CAcreateserial', '-days', days, '-extfile', file(`${name}.ext`), '-out', file(`${name}.pem`));
     openssl('pkcs12', '-export', '-inkey', file(`${name}.key`), '-in', file(`${name}.pem`), '-certfile', file('ca.pem'), '-passout', `pass:${password}`, '-out', file(`${name}-${id}.p12`));
     return file(`${name}-${id}.p12`);
   };
-  return { issuer, ca: readFileSync(file('ca.pem'), 'utf8'), alex: person('alex', people.alex.mailbox, FILE_PASSWORD), blair: person('blair', people.blair.mailbox, OTHER_PASSWORD) };
+  return { issuer, ca: readFileSync(file('ca.pem'), 'utf8'), alex: person('alex', people.alex.mailbox, FILE_PASSWORD), blair: person('blair', people.blair.mailbox, blairPassword),
+    // Alex's next certificate: issued after the first one, and valid for longer.
+    renewed: () => person('alex-renewed', people.alex.mailbox, FILE_PASSWORD, '25') };
 }
 
-/** Removes what earlier runs installed for the two mailboxes and the issuers they trusted. */
-async function cleared() {
+/**
+ * Removes the certificates of the two mailboxes and the issuers a test trusted, and lists `servers` as the
+ * organisation's mail servers. A certificate installs by itself only on an account that has signed in to
+ * its mail server: both mailboxes have, before a test starts.
+ */
+async function cleared(servers = [stack.providerHost]) {
   const admin = await signIn('admin');
   const state = ok(await admin('GET', '/api/admin/smime'), 'read the certificates');
-  for (const certificate of state.certificates) {
-    if (mailboxes.includes(certificate.email_address)) ok(await admin('DELETE', `/api/admin/smime/certificates/${certificate.id}`, { current_password: signInPassword }), 'remove a certificate');
-  }
+  const ids = state.certificates.filter((certificate: { email_address: string }) => mailboxes.includes(certificate.email_address)).map((certificate: { id: string }) => certificate.id);
+  if (ids.length) ok(await admin('DELETE', '/api/admin/smime/certificates', { current_password: signInPassword, ids }), 'remove the certificates');
   for (const issuer of state.issuers) {
     if (issuer.subject.startsWith(CA_PREFIX)) ok(await admin('DELETE', `/api/admin/smime/issuers/${issuer.fingerprint256}`, { current_password: signInPassword }), 'remove an issuer');
+  }
+  ok(await admin('PUT', '/api/admin/smime/mail-servers', { current_password: signInPassword, mail_servers: servers }), 'list the mail servers');
+  for (const person of ['alex', 'blair'] as const) {
+    const api = await signIn(person);
+    await expect.poll(async () => {
+      const account = ok(await api('GET', '/api/mail/accounts'), 'read the mail accounts').accounts.find((entry: { email_address: string }) => entry.email_address === people[person].mailbox);
+      if (!account.last_synced_at) await api('POST', '/api/mail/sync/background', { account_id: account.id });
+      return !!account.last_synced_at;
+    }, { timeout: 120_000 }).toBe(true);
   }
   return admin;
 }
@@ -88,6 +106,59 @@ test('an administrator installs certificates for two people, tries a file with a
   await confirm(screen, 'Trust this issuer?', 'Trust issuer');
   await expect(screen.getByText(`Issuer not known: ${made.issuer}`)).toHaveCount(0);
   await expect(screen.getByRole('region', 'Trusted issuers').getByText(made.issuer, { exact: true })).toBeVisible();
+});
+
+test('an administrator confirms accounts in bulk, lists the mail server, renews a certificate and removes the replaced one', { session: 'admin', timeout: 300_000 }, async ({ app, screen, browser }: { app: App; screen: Screen; browser: unknown }) => {
+  await onlyOn(browser, 'desktop');
+  // No mail server is listed yet: every certificate waits for the administrator.
+  await cleared([]);
+  const made = madeUp(runId(), FILE_PASSWORD);
+  const files = (browser as { locator: (css: string) => Files }).locator('input[aria-label="Certificate files"]');
+  const alex = `${people.alex.name}, ${people.alex.mailbox}`, blair = `${people.blair.name}, ${people.blair.mailbox}`;
+  await app.open('/admin/smime');
+  await files.setInputFiles([made.alex, made.blair]);
+  await screen.getByLabel('Password for all files').fill(FILE_PASSWORD);
+  await screen.getByRole('button', 'Install…').tap();
+  await confirm(screen, 'Install 2 files?', 'Install');
+  await expect(screen.getByText(`Address not confirmed for ${alex}: it waits for you below`)).toBeVisible();
+
+  // Both files' accounts are in one list: all chosen, one taken out again, one password for the rest.
+  const waiting = screen.getByRole('region', 'Address not confirmed');
+  await expect(waiting.getByText('Not one of your mail servers')).toHaveCount(2);
+  await waiting.getByRole('checkbox', 'Select all').tap();
+  await expect(waiting.getByText('2 of 2 selected')).toBeVisible();
+  await waiting.getByRole('checkbox', blair).tap();
+  await expect(waiting.getByText('1 of 2 selected')).toBeVisible();
+  await waiting.getByRole('button', 'Install for selected…').tap();
+  await confirm(screen, 'Install for 1 account?', 'Install');
+  await expect(waiting.getByText('Installed', { exact: true })).toBeVisible();
+  await expect(screen.getByText(`Installed for ${alex}`)).toBeVisible();
+  await expect(waiting.getByRole('checkbox', blair)).not.toBeChecked();
+  await expect(waiting.getByText('0 of 1 selected')).toBeVisible();
+
+  // With the organisation's mail server listed, the next import installs by itself: Alex's newer certificate replaces the first.
+  await screen.getByLabel('Host names, one per line').fill(stack.providerHost);
+  await screen.getByRole('button', 'Save…').tap();
+  await confirm(screen, 'Save the mail servers?', 'Save');
+  await files.setInputFiles([made.renewed(), made.blair]);
+  await screen.getByLabel('Password for all files').fill(FILE_PASSWORD);
+  await screen.getByRole('button', 'Install…').tap();
+  await confirm(screen, 'Install 2 files?', 'Install');
+  await expect(screen.getByText(`Renewed for ${alex}: the older certificate is now marked Replaced`)).toBeVisible();
+  await expect(screen.getByText(`Installed for ${blair}`)).toBeVisible();
+
+  // The replaced certificate alone is chosen through its filter and removed; the newer one keeps signing.
+  const installed = screen.getByRole('region', 'Installed certificates');
+  await installed.getByRole('button', 'Replaced (1)').tap();
+  await installed.getByRole('checkbox', 'Select all').tap();
+  await expect(installed.getByText('1 of 1 selected')).toBeVisible();
+  await installed.getByRole('button', 'Remove selected…').tap();
+  await confirm(screen, 'Remove 1 certificate?', 'Remove certificate');
+  await expect(installed.getByText('Removed 1 certificate.')).toBeVisible();
+  await expect(installed.getByText('No certificate matches.')).toBeVisible();
+  await installed.getByRole('button', 'Replaced (0)').tap();
+  await expect(installed.getByRole('checkbox', alex)).toHaveCount(1);
+  await expect(installed.getByRole('checkbox', blair)).toHaveCount(1);
 });
 
 test('a person whose account got a certificate sends signed mail, and the colleague reads it as signed', { session: 'blair', timeout: 420_000 }, async ({ app, screen, browser }: { app: App; screen: Screen; browser: unknown }) => {

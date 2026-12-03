@@ -46,29 +46,45 @@
       "sha256": "37d9bf811ef522201f122e4427dfec6b4dbf857bf3e1e64b0ef69eb7e34255f9",
       "bytes": 147100
     },
+    "admin-smime-confirm-phone-dark.png": {
+      "sha256": "d6d423393e2288702f0622938c5c4bfe81a55b8f57f6c576d2452d7c4e7a7dcc",
+      "bytes": 79297
+    },
+    "admin-smime-confirm-phone-light.png": {
+      "sha256": "d9c302a4a7e2d386798b9f8bdd9d9db4b4ad5edc2fedbde786e39f9e042fd37b",
+      "bytes": 84178
+    },
+    "admin-smime-confirm-wide-dark.png": {
+      "sha256": "72200deb5a5a79e096e6ba1d84c043fe3f34f08ff5ac79603b44d0ee3509ca0c",
+      "bytes": 174192
+    },
+    "admin-smime-confirm-wide-light.png": {
+      "sha256": "6b09de1d921dc732e0ae510371ca521edf459513a7769aff63c63178e8517916",
+      "bytes": 181348
+    },
     "admin-smime-installed-wide-dark.png": {
-      "sha256": "b27d656597b21d22134b13e9c9c07dc16511822b20df6bdc966cf7d41899d5e3",
-      "bytes": 174648
+      "sha256": "147e4252cb992a6a7e037bba133bd9a2ee3488234a5a1b51e9598bdad2fbee7d",
+      "bytes": 187143
     },
     "admin-smime-installed-wide-light.png": {
-      "sha256": "ed81a829a489da8372c86b7696dfccf03c2ed070d93a976c08210dae002933df",
-      "bytes": 179913
+      "sha256": "a25163afd82c7bac6a39a7a730d60d061989b8d0ef1bed5d26fb002fd80245fc",
+      "bytes": 197447
     },
     "admin-smime-phone-dark.png": {
-      "sha256": "d0c9d31facedade9b58f91464c36b62efabae72d63b52d4fd2a600ef3e4ff464",
-      "bytes": 78469
+      "sha256": "4e0717d446777796f4396816456d745406878f6ea4b74b6973e93097855c0c8f",
+      "bytes": 87587
     },
     "admin-smime-phone-light.png": {
-      "sha256": "8a03be1ce0d8f6b182e266e8fe39c9da6a9e79404c6c021749abf2c508b95980",
-      "bytes": 81558
+      "sha256": "78897f87857e24a66a8ebc94dfe2866b24a18ca55c45fa488de79ede9b574e31",
+      "bytes": 91361
     },
     "admin-smime-wide-dark.png": {
-      "sha256": "1e855de2e2eba319f93b80aab766f0444b787171cc532e5a359934b832b00a53",
-      "bytes": 158178
+      "sha256": "fab7854f9b9cecec6ef722dc0418562db679ae0f8be8d81da4c5e14a90b545ee",
+      "bytes": 141231
     },
     "admin-smime-wide-light.png": {
-      "sha256": "ab04ff02dee5370c6a11b3b115697bcb4c578013de7e05479fd012dad14010dc",
-      "bytes": 161045
+      "sha256": "6cc6a18096d46c356b12b3a8714e8a7ff62a574c324d52e4e149fb7c2c6e029a",
+      "bytes": 143041
     },
     "bin-phone-dark.png": {
       "sha256": "368ab0af0cef3b0f14868e91ee743795b4f19657eb06561b0aa30f87fc8140d1",
@@ -2818,6 +2834,55 @@
         "admin-smime-installed-wide-light.png",
         "admin-smime-phone-dark.png",
         "admin-smime-phone-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-03T16:16:27.377Z",
+      "reason": "S/MIME certificates page: organisation mail servers, the accounts that wait with Select all and Install for selected, installed certificates as a selectable table with Expired and Replaced filters and Remove selected (bulk administration, 0.39.2)",
+      "source": {
+        "commit": "8f091ce26b252affb8236da4adc1e7544a62d810",
+        "branch": "t3/smime-bulk-admin-screens",
+        "dirty": true,
+        "digest": "227dad5120a8907cfd2a425036f68fa00af541f38d2488afdc75b78bb4349f14"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "admin-smime-confirm-phone-dark.png",
+        "admin-smime-confirm-phone-light.png",
+        "admin-smime-confirm-wide-dark.png",
+        "admin-smime-confirm-wide-light.png"
+      ],
+      "changed": [
+        "admin-smime-installed-wide-dark.png",
+        "admin-smime-installed-wide-light.png",
+        "admin-smime-phone-dark.png",
+        "admin-smime-phone-light.png",
+        "admin-smime-wide-dark.png",
+        "admin-smime-wide-light.png"
       ],
       "removed": []
     }

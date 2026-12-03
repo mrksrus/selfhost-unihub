@@ -201,13 +201,13 @@ export async function withSmime(page: Page, state: 'valid' | 'unverified' = 'val
   await page.route(url => url.pathname === '/api/settings/values/mail-accounts', route => route.fulfill(json(MAIL_ACCOUNT_SETTINGS_WITH_SMIME)));
   await page.route(url => url.pathname === '/api/mail/emails/mail-1', route => route.fulfill(json({ email: signedEmail(state) })));
 }
-/** Server › S/MIME certificates with six files chosen, installed with the password: the result list. */
+/** Server › S/MIME certificates with seven files chosen, installed with the password: the result list and the accounts that wait. */
 export async function importCertificates(page: Page) {
   const file = (name: string) => ({ name, mimeType: 'application/x-pkcs12', buffer: Buffer.from('synthetic') });
   await page.getByLabel('Certificate files').setInputFiles(SMIME_IMPORT.results.map(result => file(result.name)));
   await page.getByLabel('Password for all files').fill('synthetic-file-password');
   await page.getByRole('button', { name: 'Install…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Install 6 files?' });
+  const dialog = page.getByRole('dialog', { name: 'Install 7 files?' });
   await dialog.getByLabel('Your password').fill('synthetic-password');
   await dialog.getByRole('button', { name: 'Install', exact: true }).click();
   await expect(page.getByText('Wrong password', { exact: true })).toBeVisible();
