@@ -110,6 +110,8 @@ test('Exchange calendars: the address checked first, the password\'s reach, coll
     const login = { ews: ews.address, username: ews.login, password: ews.password };
     const [account] = await query('SELECT * FROM calendar_accounts WHERE id = ?', [accountId]);
     await calendarSync.reconcileCalendarList(account as FixtureValue, await adapter.listCalendars(login, [{ address: 'sam@exchange.example.test', id: 'sam-calendar' }]), login);
+    // Joins the sync the change started, so none is left running into the next case.
+    assert.equal((await sync(accountId)).ok, true);
     assert.deepEqual(await calendarsOf(accountId), [['Calendar', 0], ['Team', 0]]);
   });
 
