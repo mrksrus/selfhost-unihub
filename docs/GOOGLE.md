@@ -248,3 +248,5 @@ made-up Google of the e2e stack ([development](DEVELOPMENT.md),
 - Attendees, invitations, accepting and declining.
 - Signing in to UniHub itself with Google.
 - One OAuth client shipped with UniHub: each server creates its own.
+- An Exchange server an organisation runs itself: see
+  [Exchange on-premises](EXCHANGE.md).

@@ -21,8 +21,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   password a sync makes no further attempt and waits six hours, a saved
   password or "Sync now"; each press of "Sync now" is one more attempt. The
   person's own calendars are found; a colleague's calendar is added by the
-  colleague's address (`shared`, at most 20). Screens and documentation
-  follow.
+  colleague's address (`shared`, at most 20). What works, what does not and
+  what an Exchange administrator may have to allow:
+  [Exchange on-premises](docs/EXCHANGE.md).
 - Exchange events, server side: synced every 15 minutes by Exchange's change
   keys; a repeating event comes with the dates Exchange lists for it, its
   changed and cancelled dates included. An event leaves UniHub only when

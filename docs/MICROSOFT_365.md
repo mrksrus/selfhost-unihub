@@ -207,6 +207,8 @@ made-up Microsoft of the e2e stack ([development](DEVELOPMENT.md),
 - Private Microsoft accounts (outlook.com, hotmail.com). The registration can
   allow them, but they are not tested.
 - Shared mailboxes, and Microsoft's national clouds (US government, China).
+- An organisation's own Exchange server: its calendars connect through its
+  Exchange address ([Exchange on-premises](EXCHANGE.md)).
 - Microsoft To Do, and contacts.
 - Changing in UniHub who a calendar is shared with, at Microsoft; creating,
   renaming or deleting calendars at Microsoft.

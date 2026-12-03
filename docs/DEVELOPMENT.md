@@ -51,6 +51,10 @@ installation.
 `UNIHUB_GOOGLE_ENDPOINTS` does the same for Google (`authorize`, `token`,
 `caldav`, `imapHost`, `imapPort`, `smtpHost`, `smtpPort`;
 [e2e, Google](../tools/e2e/README.md#google)).
+Exchange needs no such variable: the e2e stack's made-up Exchange is typed
+as the Exchange address and trusted through `TRUSTED_MAIL_HOSTS` and the
+stack's test certificate authority
+([e2e, Exchange](../tools/e2e/README.md#exchange)).
 
 Install backend dependencies separately:
 

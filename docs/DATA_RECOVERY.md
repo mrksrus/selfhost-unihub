@@ -278,7 +278,10 @@ retires the queues an account restore never brings back:
   confirms the policy again before UniHub talks to the provider. A mailbox
   connected by signing in at Microsoft or Google reconnects only by **Sign
   in again** ([Microsoft 365](MICROSOFT_365.md#what-is-stored),
-  [Google](GOOGLE.md#what-is-stored)).
+  [Google](GOOGLE.md#what-is-stored)). An Exchange calendar restores as
+  every linked calendar does, with no secret of its own: it uses its mail
+  account's password once that account is reconnected
+  ([Exchange on-premises](EXCHANGE.md#what-is-stored)).
 - **Mail engine work is paused.** The account's engine generation moves on
   with a pause reason; queued, running and failed engine jobs are paused and
   cancelled.
