@@ -1167,6 +1167,33 @@ test('production export and restore jobs round-trip what a backup holds through 
     assert.deepEqual([mailBack.provider, mailBack.is_active], ['google', 0]);
     assert.equal((await destination('services/calendar-accounts').restoredMailCalendar(fresh, mailBack)).id, restored.id);
   });
+  await t.test('an Exchange mailbox\'s calendar comes back unlinked with its colleagues, finds its mailbox by address; one at a private address stays off', async () => {
+    const owner = await newUser('ews-owner'), address = 'ews-owner@example.com', other = 'ews-other@example.com';
+    const mail = uuid(), otherMail = uuid(), account = uuid(), inside = uuid();
+    const shared = [{ address: 'sam@example.com', id: 'sam-calendar' }];
+    for (const [id, email] of [[mail, address], [otherMail, other]]) {
+      await insert('mail_accounts', { id, user_id: owner, email_address: email, provider: 'exchange', username: email, imap_host: 'example.com',
+        smtp_host: 'example.com', encrypted_password: sourceCrypto.encrypt('synthetic-exchange-password'), is_active: 1 });
+    }
+    for (const [id, mailId, email, url] of [[account, mail, address, 'https://example.com/EWS/Exchange.asmx'], [inside, otherMail, other, 'https://10.20.30.40/EWS/Exchange.asmx']]) {
+      await insert('calendar_accounts', { id, user_id: owner, provider: 'ews', display_name: email, account_email: email, base_url: url,
+        provider_config: JSON.stringify({ server: { url, source: 'manual', label: new URL(url).host }, shared, mailLinked: true }), mail_account_id: mailId, is_active: 1 });
+      await insert('calendar_calendars', { id: uuid(), user_id: owner, account_id: id, name: 'Calendar', external_id: `folder-${id}`, is_visible: 1 });
+    }
+    const started = await exportJobs.startDataExportJob(owner, { sections: 'full' });
+    const ready = await waitFor(() => exportJobs.getDataExportJob(owner, started.id), (job: FixtureValue) => job?.status === 'ready', 'Exchange export');
+    const [[key]] = await pool.execute<RowDataPacket[]>('SELECT recovery_password_ciphertext FROM backup_archive_keys WHERE backup_uuid = ? AND user_id = ?', [ready.backup_uuid, owner]);
+    const fresh = await newUser('ews-fresh');
+    await uploadAndRestore(destination, fresh, { bytes: await fs.readFile(ready.file_path), password: source('services/backup-container').revealProtectedRecoveryPassword(key.recovery_password_ciphertext, ready.backup_uuid) });
+    const restored = await rowsFor('calendar_accounts', fresh);
+    const config = (row: FixtureValue) => typeof row.provider_config === 'string' ? JSON.parse(row.provider_config) : row.provider_config;
+    const linked = restored.find((row: FixtureValue) => row.account_email === address);
+    assert.deepEqual([linked.provider, linked.base_url, linked.mail_account_id, linked.encrypted_password, linked.is_active, config(linked).shared],
+      ['ews', 'https://example.com/EWS/Exchange.asmx', null, null, 1, shared]);
+    const mailBack = (await rowsFor('mail_accounts', fresh)).find((row: FixtureValue) => row.email_address === address);
+    assert.equal((await destination('services/calendar-accounts').restoredMailCalendar(fresh, mailBack)).id, linked.id);
+    assert.equal(restored.find((row: FixtureValue) => row.account_email === other).is_active, 0, 'a private address is not used from an archive');
+  });
   assert.deepEqual(await snapshot(sourceUser), original, 'Source data remains unchanged through every destination restore');
   assert.deepEqual(await snapshot(unrelatedUser), unrelated, 'An unrelated user remains unchanged through every export and restore');
 });

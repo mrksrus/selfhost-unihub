@@ -36,14 +36,15 @@ const CALENDAR_PROVIDER_DEFAULT_CAPABILITIES = {
     push: false,
     reminders: 1,
   },
-  // A mailbox's calendars on a company's own Exchange (calendar-ews.ts): written to from UniHub only once the adapter writes events.
+  // A mailbox's calendars on a company's own Exchange (calendar-ews.ts): one reminder per event.
   ews: {
     sync: true,
-    write: false,
+    write: true,
     invites: false,
     rsvp: false,
-    deletePropagation: false,
+    deletePropagation: true,
     push: false,
+    reminders: 1,
   },
   // Read-only iCalendar subscriptions (webcal/https feeds).
   ics: {

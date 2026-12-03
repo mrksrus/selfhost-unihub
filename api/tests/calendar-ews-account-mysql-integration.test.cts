@@ -98,7 +98,18 @@ test('Exchange calendars: the address checked first, the password\'s reach, coll
     assert.deepEqual((typeof config === 'string' ? JSON.parse(config) : config).shared, [{ address: 'sam@exchange.example.test', id: 'sam-calendar' }]);
     assert.equal((await sync(accountId)).ok, true);
     assert.equal((await calendarsOf(accountId)).length, 3);
+    // A second address of the same mailbox adds its calendar once.
+    ews.colleagues.set('sam.lee@exchange.example.test', { id: 'sam-calendar', name: 'Calendar', write: false });
+    await turnOn(mailId, { shared: ['sam@exchange.example.test', 'sam.lee@exchange.example.test'] });
+    assert.equal((await sync(accountId)).ok, true);
+    assert.equal((await calendarsOf(accountId)).length, 3);
     await turnOn(mailId, { shared: [] });
+    assert.deepEqual(await calendarsOf(accountId), [['Calendar', 0], ['Team', 0]]);
+    // A sync that listed Sam's calendar before Sam was removed does not add it back.
+    const adapter = require('../dist/src/services/calendar-ews') as typeof import('../src/services/calendar-ews');
+    const login = { ews: ews.address, username: ews.login, password: ews.password };
+    const [account] = await query('SELECT * FROM calendar_accounts WHERE id = ?', [accountId]);
+    await calendarSync.reconcileCalendarList(account as FixtureValue, await adapter.listCalendars(login, [{ address: 'sam@exchange.example.test', id: 'sam-calendar' }]), login);
     assert.deepEqual(await calendarsOf(accountId), [['Calendar', 0], ['Team', 0]]);
   });
 
