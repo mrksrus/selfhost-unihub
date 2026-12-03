@@ -104,7 +104,7 @@ test('S/MIME certificates: own install, the import by login, renewal, bulk remov
   const servers = (client: typeof ada, body: unknown) => call(client, 'PUT', '/api/admin/smime/mail-servers', body);
   assert.equal((await servers(blair, { current_password: password, mail_servers: ['imap.example.org'] })).status, 403);
   assert.equal((await servers(ada, { mail_servers: ['imap.example.org'] })).code, 'ADMIN_PASSWORD_REQUIRED');
-  assert.equal((await servers(ada, { current_password: password, mail_servers: ['not a host'] })).code, 'SMIME_MAIL_SERVERS_INVALID');
+  for (const host of ['not a host', 'imap.example.org:993', 'imap.example.org.']) assert.equal((await servers(ada, { current_password: password, mail_servers: [host] })).code, 'SMIME_MAIL_SERVERS_INVALID', host);
   assert.deepEqual((await servers(ada, { current_password: password, mail_servers: [' IMAP.Example.org', 'imap.example.org'] })).body.mail_servers, ['imap.example.org']);
   const imported = await importing(ada, [
     { name: 'shared.p12', data_base64: shared }, { name: 'nobody.p12', data_base64: file('nobody@example.org') },
@@ -127,10 +127,10 @@ test('S/MIME certificates: own install, the import by login, renewal, bulk remov
   assert.deepEqual(outcome((await importing(ada, [{ name: 'other.p12', data_base64: other, password: 'other' }, { name: 'shared.p12', data_base64: shared }, { name: 'fresh.p12', data_base64: fresh }])).body.results),
     [['other.p12', 'installed', ['ada@example.org:installed']], ['shared.p12', 'already_installed', ['shared@example.org:already_installed', 'shared@example.org:already_installed']],
       ['fresh.p12', 'installed', ['fresh@example.org:installed']]]);
-  // "Install anyway" for a selection across files: each chosen account the file names installs, one it does not name is refused alone.
+  // "Install anyway" for a selection across files: each chosen account the file names installs, one it does not name is refused alone, one that does not exist is answered as such.
   assert.deepEqual(outcome((await importing(ada, [{ name: 'gone.p12', data_base64: gone, install_anyway: [accounts.caseyTyped] },
-    { name: 'away.p12', data_base64: away, install_anyway: [accounts.away, accounts.blair] }])).body.results),
-  [['gone.p12', 'installed', ['gone@example.org:already_installed', 'gone@example.org:installed']], ['away.p12', 'installed', ['away@example.org:installed', 'blair@example.org:address_not_named']]]);
+    { name: 'away.p12', data_base64: away, install_anyway: [accounts.away, accounts.blair, 'no-such-account'] }])).body.results),
+  [['gone.p12', 'installed', ['gone@example.org:already_installed', 'gone@example.org:installed']], ['away.p12', 'installed', [':not_found', 'away@example.org:installed', 'blair@example.org:address_not_named']]]);
   const [[setting]] = await pool.query<FixtureValue[]>("SELECT setting_value FROM mail_account_settings WHERE mail_account_id = ? AND setting_key = 'smime_sign'", [accounts.caseyShared]);
   assert.equal(JSON.parse(setting.setting_value), true, 'an account that gets a certificate from the administrator signs by default');
   // An administrator who is not the owner: the owner's account is the owner's; the file still installs for the others.

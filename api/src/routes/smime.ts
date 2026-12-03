@@ -25,11 +25,11 @@ const MAX_ISSUERS = 50;
 const MAX_IDS = 500;
 const text = (value: unknown, max = 1024) => typeof value === 'string' && value.length <= max ? value : null;
 const ids = (value: unknown) => Array.isArray(value) && value.length <= MAX_IDS && value.every(id => text(id, 64) !== null) ? value as string[] : null;
-/** Host names as the mail accounts carry them, lower case, at most 50. */
+/** Host names as the mail accounts carry them, lower case, at most 50; one with a port or a trailing dot would never match. */
 function hostList(value: unknown) {
   if (!Array.isArray(value) || value.length > 50) return null;
   const hosts = value.map(host => typeof host === 'string' ? host.trim().toLowerCase() : '');
-  return hosts.every(host => /^[a-z0-9.:-]{1,253}$/.test(host)) ? [...new Set(hosts)] : null;
+  return hosts.every(host => /^[a-z0-9.:-]{1,253}$/.test(host) && !host.endsWith('.') && host.split(':').length !== 2) ? [...new Set(hosts)] : null;
 }
 
 const person = { auth: 'user', module: 'mail' } as const;
@@ -98,7 +98,7 @@ export = defineRoutes({
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
     const servers = hostList(body?.mail_servers);
-    if (!servers) throw badRequest('SMIME_MAIL_SERVERS_INVALID', 'Enter up to 50 mail server host names, such as mail.example.org.');
+    if (!servers) throw badRequest('SMIME_MAIL_SERVERS_INVALID', 'Enter up to 50 mail server host names, such as mail.example.org, without a port or a dot at the end.');
     await setMailServers(servers);
     await recordAuditAfter({ action: 'admin.smime_mail_servers_changed', actorId: userId, req, details: { mail_servers: servers.join(', ') } });
     return { mail_servers: servers };
