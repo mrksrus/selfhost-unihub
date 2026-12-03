@@ -124,7 +124,7 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
     onSuccess: (next, payload) => {
       refreshCalendar(next);
       if (!payload.enabled) toast({ title: 'Calendar turned off', description: 'Its events were removed from UniHub. Nothing was deleted on the server.' });
-      else if (next.account && !payload.shared) toast({ title: 'Calendar connected', description: `${next.account.provider_config?.server?.label || 'Server'} · ${next.calendars.length} calendar${next.calendars.length === 1 ? '' : 's'}. Events appear as the first sync finishes.` });
+      else if (next.account && (!payload.shared || payload.ews_url)) toast({ title: 'Calendar connected', description: `${next.account.provider_config?.server?.label || 'Server'} · ${next.calendars.length} calendar${next.calendars.length === 1 ? '' : 's'}. Events appear as the first sync finishes.` });
     },
     onError: (error: Error) => {
       // The link changed under the request (409): nothing was written; the current state is read again.
@@ -161,9 +161,11 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
   const lock = link?.enabled ? removePolicy.lock : addPolicy.lock;
   const addressFields = exchange ? { ews_url: typed } : { caldav_url: typed };
   const connect = () => { if (!addPolicy.lock) change.mutate({ enabled: true, ...(typed ? addressFields : {}) }); };
-  // An Exchange address over a calendar of another kind replaces that calendar: asked first.
-  const applyAddress = () => (exchange && calendarAccount?.provider !== 'ews' ? setConfirmReplace(true) : change.mutate({ enabled: true, ...addressFields }));
   const shared = (calendarAccount?.provider === 'ews' && calendarAccount.provider_config?.shared || []).map(item => item.address);
+  // An Exchange address over a calendar of another kind replaces that calendar: asked first.
+  // A new address for an Exchange calendar keeps its colleagues: the server takes only what is sent.
+  const applyAddress = () => (exchange && calendarAccount?.provider !== 'ews' ? setConfirmReplace(true)
+    : change.mutate({ enabled: true, ...addressFields, ...(calendarAccount?.provider === 'ews' ? { shared } : {}) }));
   const addColleague = () => { if (colleague.trim() && !busy) change.mutate({ enabled: true, shared: [...shared, colleague.trim()] }, { onSuccess: () => setColleague('') }); };
 
   return (

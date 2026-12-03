@@ -76,6 +76,20 @@ describe('mail calendar settings', () => {
     expect(button).toBeEnabled();
   });
 
+  it('keeps the colleagues\' calendars when the Exchange address changes', async () => {
+    const exchange: MailCalendarLink = { ...on, account: { ...on.account, provider: 'ews', provider_config: {
+      server: { url: 'https://mail.example.test/EWS/Exchange.asmx', source: 'manual', label: 'mail.example.test' },
+      shared: [{ address: 'colleague@example.test' }],
+    } } as CalendarAccount };
+    vi.mocked(calendarApi.fetchMailCalendar).mockResolvedValue(exchange);
+    vi.mocked(calendarApi.setMailCalendar).mockResolvedValue(exchange);
+    mount({ ...mailAccount, provider: 'exchange' } as MailAccount);
+    fireEvent.change(await screen.findByLabelText('Exchange address'), { target: { value: 'https://new.example.test/EWS/Exchange.asmx' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use this address' }));
+    await waitFor(() => expect(calendarApi.setMailCalendar).toHaveBeenCalledExactlyOnceWith('mail-1',
+      expect.objectContaining({ ews_url: 'https://new.example.test/EWS/Exchange.asmx', shared: ['colleague@example.test'] })));
+  });
+
   it('never shows the late answer of an earlier account', async () => {
     const first = { ...mailAccount, provider: 'exchange' } as MailAccount;
     let answer!: (link: MailCalendarLink) => void;
