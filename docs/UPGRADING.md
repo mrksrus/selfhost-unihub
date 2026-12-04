@@ -19,6 +19,10 @@ backups move to **data schema 9**: 0.39.0 and older refuse a backup made by
 ([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
 What changed is in the [changelog](../CHANGELOG.md#0391).
 
+- **Android app.** No update needed. The app window is now 0.39.1 back to
+  0.38.1; the 0.38.0 app leaves it
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.39.0 Server mail
 
 No database upgrade and nothing to do. Server mail stays off until the owner
