@@ -199,7 +199,7 @@ test('S/MIME certificates: own install, the import by login, renewal, bulk remov
   await pool.execute('UPDATE smime_certificates SET not_before = UTC_TIMESTAMP() - INTERVAL 30 DAY WHERE id = ?', [older.id]);
   await pool.execute('UPDATE smime_certificates SET not_before = UTC_TIMESTAMP() - INTERVAL 10 DAY, not_after = UTC_TIMESTAMP() - INTERVAL 1 DAY WHERE id = ?', [later.id]);
   const lapsedList = (await call(blair, 'GET', `/api/mail/accounts/${lapsed}/certificates`)).body.certificates as FixtureValue[];
-  assert.deepEqual([lapsedList.find(row => row.id === older.id).replaced, (await signingCertificate(ids.member, lapsed))!.id], [false, older.id]);
+  assert.deepEqual([lapsedList.find(row => row.id === older.id).replaced, (await currentCertificate(ids.member, lapsed))!.id], [false, older.id]);
 
   // Removed with the account and with the person.
   await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [accounts.caseyShared]);
