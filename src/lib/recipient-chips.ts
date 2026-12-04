@@ -66,3 +66,9 @@ export function recipientAddress(entry: string): string {
 
 /** A plain check that the entry can be an address at all; the server validates when sending. */
 export const looksLikeAddress = (entry: string) => /^[^\s@]+@[^\s@]+$/.test(recipientAddress(entry));
+
+/** A field's entries that carry an address: an empty entry or a name typed without one is not a recipient. */
+export function addressedRecipients(value: string): string[] {
+  const { entries, draft } = splitRecipients(value);
+  return [...entries, draft.trim()].filter(entry => recipientAddress(entry).includes('@'));
+}

@@ -10,6 +10,8 @@ interface SafeEmailContentProps {
   bodyText: string | null;
   /** The account's reading format; the behaviour before 0.24 when not given. */
   readingFormat?: ReadingFormat;
+  /** Decrypted without a signature inside: changed content could carry addresses that leak the text, so remote images are never loaded. */
+  couldBeChanged?: boolean;
 }
 
 // Designed mail (layout tables, backgrounds, several images) reads better in
@@ -38,7 +40,7 @@ export function SafeEmailContent(props: SafeEmailContentProps) {
   return <MessageContent key={props.emailId} {...props} />;
 }
 
-function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = 'theme' }: SafeEmailContentProps) {
+function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = 'theme', couldBeChanged = false }: SafeEmailContentProps) {
   const [allowRemoteContent, setAllowRemoteContent] = useState(false);
   const [blockSuspectedTrackers, setBlockSuspectedTrackers] = useState(true);
   // null follows the reading format until this message is switched by hand.
@@ -77,7 +79,12 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
     return (
       <div className="space-y-3">
         <Button type="button" size="sm" variant="outline" onClick={() => setOriginal(false)}>{readingLabel}</Button>
-        {prepared.remoteImages > 0 && (
+        {prepared.remoteImages > 0 && couldBeChanged && (
+          <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+            Remote images stay blocked: this message was encrypted but not signed, so its content could have been changed on the way.
+          </p>
+        )}
+        {prepared.remoteImages > 0 && !couldBeChanged && (
           <div className="space-y-3 rounded-md border border-border bg-muted/40 p-3">
             <p className="text-sm text-muted-foreground">
               {allowRemoteContent ? 'Remote images are allowed for this visit to this message.' : 'Remote images are blocked for this email.'}

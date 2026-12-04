@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type {
-  SmimeAccountRow, SmimeAdminResponse, SmimeCertificate, SmimeCertificatesResponse, SmimeDetail, SmimeImportInput, SmimeImportResponse, SmimeImportResult, SmimeInstallInput, SmimeIssuerInput, SmimeRemoveResponse,
+  SmimeAccountRow, SmimeAdminResponse, SmimeCertificate, SmimeCertificatesResponse, SmimeDetail, SmimeImportInput, SmimeImportResponse, SmimeImportResult, SmimeInstallInput, SmimeIssuerInput, SmimeRecipientsResponse, SmimeRemoveResponse,
 } from '../../api/src/contracts/smime';
 
 export type { SmimeAccountRow, SmimeAccountState, SmimeAdminResponse, SmimeCertificate, SmimeDetail, SmimeImportResult, SmimeIssuer, SmimeRemoveResponse, SmimeSendRequest, SmimeUnknownIssuer } from '../../api/src/contracts/smime';
@@ -28,6 +28,12 @@ const accountPath = (accountId: string) => `/mail/accounts/${encodeURIComponent(
 export const accountCertificatesQueryOptions = (accountId: string) => queryOptions({
   queryKey: ['mail', 'smime-certificates', accountId] as const,
   queryFn: async ({ signal }) => unwrap(await api.get<SmimeCertificatesResponse>(accountPath(accountId), { signal }))!.certificates,
+});
+/** Which of these addresses mail can be encrypted to; the key holds the From account, so an answer never shows for another one. */
+export const smimeRecipientsQueryOptions = (accountId: string | null, addresses: string[]) => queryOptions({
+  queryKey: ['mail', 'smime-recipients', accountId, addresses] as const,
+  queryFn: async ({ signal }) => unwrap(await api.post<SmimeRecipientsResponse>('/mail/smime/recipients', { addresses }, { signal }))!.recipients,
+  staleTime: 60_000,
 });
 export const installOwnCertificate = async (accountId: string, input: SmimeInstallInput) => unwrap(await api.post(accountPath(accountId), input));
 export const removeOwnCertificate = async (accountId: string, certificateId: string) => unwrap(await api.delete(`${accountPath(accountId)}/${encodeURIComponent(certificateId)}`));
@@ -91,7 +97,7 @@ export function importOutcomeLines(result: SmimeImportResult): OutcomeLine[] {
   return [{ text: FILE_OUTCOMES[result.outcome]?.(result) ?? `Not installed (${result.outcome})`, tone: 'warning' }];
 }
 
-export type SignatureState = 'valid' | 'unverified' | 'invalid' | 'unchecked' | 'sent' | 'locked' | 'earlier_signed';
+export type SignatureState = 'valid' | 'unverified' | 'invalid' | 'unchecked' | 'sent' | 'earlier_signed';
 export interface SignatureWords {
   state: SignatureState;
   label: string;
@@ -100,7 +106,7 @@ export interface SignatureWords {
 }
 type SignedEmail = { smime_signature?: string | null; smime_encryption?: string | null; smime_detail?: SmimeDetail | null; smime_earlier_signed?: boolean; from_address: string };
 
-/** What the reader says about a message's signature or encryption; null for ordinary mail. */
+/** What the reader says about a message's signature; null for mail without one. */
 export function signatureWords(email: SignedEmail): SignatureWords | null {
   const signer = email.smime_detail?.signer;
   switch (email.smime_signature) {
@@ -118,7 +124,21 @@ export function signatureWords(email: SignedEmail): SignatureWords | null {
     case 'unchecked': return { state: 'unchecked', label: 'Signature not checked', sentence: 'This server could not check the signature.' };
     case 'sent': return { state: 'sent', label: 'Sent signed' };
   }
-  if (email.smime_encryption === 'locked') return { state: 'locked', label: 'Encrypted. This version of UniHub cannot open encrypted mail yet.' };
+  // Not known for mail that cannot be opened, and already said for mail opened without a signature.
+  if (email.smime_encryption === 'locked' || email.smime_detail?.integrity === 'none') return null;
   if (email.smime_earlier_signed) return { state: 'earlier_signed', label: 'Not signed. Earlier mail from this address was signed.' };
   return null;
+}
+
+/**
+ * What the reader says about a message's encryption; null for mail that was never encrypted.
+ * `locked`: no installed key opens it. `unsigned`: opened, but nothing shows that its content is what was sent.
+ */
+export function encryptionWords(email: SignedEmail): { label: string; locked?: boolean; unsigned?: boolean } | null {
+  switch (email.smime_encryption) {
+    case 'locked': return { label: 'Encrypted for a certificate that is not installed on this account.', locked: true };
+    case 'decrypted': return { label: 'Encrypted', unsigned: email.smime_detail?.integrity === 'none' && !email.smime_signature };
+    case 'sent': return { label: 'Sent encrypted' };
+    default: return null;
+  }
 }
