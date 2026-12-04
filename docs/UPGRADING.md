@@ -13,7 +13,8 @@ experimental and are turned on per mail account
 [changelog](../CHANGELOG.md#0382).
 
 - **Android app.** No update needed. The app window is now 0.38.2 back to
-  0.36.1 ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+  0.37.0; the 0.36.1 app leaves it
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 
 ## 0.38.1 Google sign-in
 

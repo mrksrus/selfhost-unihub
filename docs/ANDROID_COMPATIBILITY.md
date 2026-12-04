@@ -96,9 +96,9 @@ evidence; this table is what it is checked against.
 | App | Android 10 | Android 16 | Android 17 |
 | --- | --- | --- | --- |
 | 0.38.2 | starts and connects | starts and connects | starts and connects |
+| 0.38.1 | starts and connects | starts and connects | starts and connects |
 | 0.38.0 | starts and connects | starts and connects | starts and connects |
 | 0.37.0 | starts and connects | starts and connects | starts and connects |
-| 0.36.1 | starts and connects | starts and connects | starts and connects |
 
 All four apps put contacts on the phone and sync them both ways, put the
 shared books on the phone (read-only, one way) when the server lists
