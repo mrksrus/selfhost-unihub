@@ -71,12 +71,12 @@
       "bytes": 84171
     },
     "admin-smime-confirm-wide-dark.png": {
-      "sha256": "8189c2aaef68c3e84a6a49795a4df14b71b3447d2860ae664a9cd01d5232387c",
-      "bytes": 174232
+      "sha256": "526a93a0b68295ea2a9ef14af8691f58c657d3f1276f2b5a625bbf011c38df30",
+      "bytes": 174235
     },
     "admin-smime-confirm-wide-light.png": {
-      "sha256": "0039b68c440a8be1c699ea4a4829f1d86047c879c234c637ae5c3d400ef9017f",
-      "bytes": 181388
+      "sha256": "18619452902db790a93af4906852ffbef1e0a5db8e7170ad61cc3905f3f5dfbb",
+      "bytes": 181393
     },
     "admin-smime-installed-wide-dark.png": {
       "sha256": "bcbd9e85be4ae581e75f80823ede8d58f9dde2d3a4ba6efaf938459575d02803",
@@ -1600,7 +1600,7 @@
     },
     {
       "date": "2026-11-10T11:22:58.930Z",
-      "reason": "0.29.0 app lock screens (P-29): Settings \u2192 App lock (Wide, Phone), the whole-app lock screen (Phone), a module's lock screen (Wide), the required-by-your-administrator prompt (Phone), the Policies page at its App lock group (Wide) and Settings \u2192 Security with Devices (Wide), new screens designed by the frontend agent within UI_ACCEPTANCE for the integrator's approval",
+      "reason": "0.29.0 app lock screens (P-29): Settings → App lock (Wide, Phone), the whole-app lock screen (Phone), a module's lock screen (Wide), the required-by-your-administrator prompt (Phone), the Policies page at its App lock group (Wide) and Settings → Security with Devices (Wide), new screens designed by the frontend agent within UI_ACCEPTANCE for the integrator's approval",
       "source": {
         "commit": "43c1fd4bcc6eed34fde47a95df8222801619ca5e",
         "branch": "stream/0.29-e",
@@ -2022,7 +2022,7 @@
     },
     {
       "date": "2026-11-20T18:26:43.257Z",
-      "reason": "Chat screens II: the chat passphrase chosen and entered and Settings \u203a Chat (new); Chat in the app lock's module list, the Chat mark on devices, and the small Chat fixes (You in a quote, a failed message's reason after a full stop)",
+      "reason": "Chat screens II: the chat passphrase chosen and entered and Settings › Chat (new); Chat in the app lock's module list, the Chat mark on devices, and the small Chat fixes (You in a quote, a failed message's reason after a full stop)",
       "source": {
         "commit": "2313ebf7c2f0a914c46996d1344ff761a2d69333",
         "branch": "feat/0.33.0-p7-screens",
@@ -2150,7 +2150,7 @@
     },
     {
       "date": "2026-11-21T04:01:36.044Z",
-      "reason": "Group chats and the chat retention rule joined on one branch: Settings \u203a Chat shows the navigation count of the group chats together with the new Messages and files section. Agent rebase, same screens as approved in both parts.",
+      "reason": "Group chats and the chat retention rule joined on one branch: Settings › Chat shows the navigation count of the group chats together with the new Messages and files section. Agent rebase, same screens as approved in both parts.",
       "source": {
         "commit": "86496318859de0c6d79d50b89549d5c190288d00",
         "branch": "p7-034",
@@ -2313,7 +2313,7 @@
     },
     {
       "date": "2026-11-22T00:06:41.253Z",
-      "reason": "Device screens: a device that is not in Chat yet (as it opens, with a code, with no other device in Chat) and the dialog that approves one; Waiting for Chat in the devices list; the new reasons in a chat's people; the wording of the passphrase screens and of Settings \u203a Chat",
+      "reason": "Device screens: a device that is not in Chat yet (as it opens, with a code, with no other device in Chat) and the dialog that approves one; Waiting for Chat in the devices list; the new reasons in a chat's people; the wording of the passphrase screens and of Settings › Chat",
       "source": {
         "commit": "c554a7a14aebd0008f1137afffcc1d00bc607903",
         "branch": "feat/0.35.0-p3-device-screens",
@@ -3153,7 +3153,7 @@
     },
     {
       "date": "2026-12-03T05:56:53.652Z",
-      "reason": "S/MIME screens: Server settings \u203a S/MIME certificates (wide, phone), Settings \u203a Mail \u203a Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
+      "reason": "S/MIME screens: Server settings › S/MIME certificates (wide, phone), Settings › Mail › Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
       "source": {
         "commit": "14d87a04fdd429293b966deb90bf40e4eb6dcd61",
         "branch": "feat/0.39.2-p3-screens",
@@ -3210,7 +3210,7 @@
     },
     {
       "date": "2026-12-03T06:06:35.295Z",
-      "reason": "S/MIME screens: Server settings \u203a S/MIME certificates (wide, phone), Settings \u203a Mail \u203a Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
+      "reason": "S/MIME screens: Server settings › S/MIME certificates (wide, phone), Settings › Mail › Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
       "source": {
         "commit": "14d87a04fdd429293b966deb90bf40e4eb6dcd61",
         "branch": "feat/0.39.2-p3-screens",
@@ -3399,6 +3399,46 @@
         "composer-security-wide-light.png",
         "settings-mail-signing-wide-dark.png",
         "settings-mail-signing-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-04T21:06:50.911Z",
+      "reason": "Release merge: the S/MIME page's Select all in its mixed state is the shared checkbox's accent dash, with the encryption work's Address not confirmed rows",
+      "source": {
+        "commit": "d9886bdcf18b1a1a92f04e9d7c73fcf059000198",
+        "branch": "release/0.39.3",
+        "dirty": false,
+        "digest": "397a9982c3043d82515a8b66bc4128beda40ce8d316f3d3eb45c68610097dec5"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "admin-smime-confirm-wide-dark.png",
+        "admin-smime-confirm-wide-light.png"
       ],
       "removed": []
     }
