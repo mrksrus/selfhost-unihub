@@ -1,6 +1,6 @@
 // Request and response shapes of the S/MIME routes (routes/smime.ts): a
-// mail account's certificates, the administrator's import and the trusted
-// issuers. No answer ever carries a private key or a .p12 file.
+// mail account's certificates, the administrator's import, the trusted
+// issuers and the recipients' lookup. No answer ever carries a private key or a .p12 file.
 
 /** valid; expiring within 30 days; expired. */
 export type SmimeExpiry = 'valid' | 'expiring' | 'expired';
@@ -22,7 +22,7 @@ export interface SmimeCertificate {
   /** Today's trust list knows the issuer. */
   issuer_trusted: boolean;
   created_at: string;
-  /** A later-issued certificate of the same account names one of its addresses and can do all it can: it is never used to sign. */
+  /** A later-issued certificate of the same account names one of its addresses and can do all it can: it signs only while that one is not valid, and still decrypts. */
   replaced: boolean;
 }
 
@@ -66,6 +66,8 @@ export interface SmimeImportInput {
   password: string;
   files: { name: string; data_base64: string; password?: string; install_anyway?: string[] }[];
   sign_by_default: boolean;
+  /** Also install expired certificates, to open older encrypted mail; otherwise such a file is `expired`. */
+  install_expired?: boolean;
 }
 
 export type SmimeFileOutcome = 'installed' | 'renewed' | 'already_installed' | 'no_account' | 'wrong_password' | 'expired' | 'not_a_certificate_file' | 'no_key' | 'too_large' | 'owner_only' | 'address_not_confirmed';
@@ -121,7 +123,29 @@ export interface SmimeDetail {
   signer?: { email: string | null; name: string; issuer: string; fingerprint256: string; not_after: string };
   /** The trust list the signature was checked against. */
   trust?: string;
+  /**
+   * A decrypted message (smime_encryption `decrypted`): signed (a valid or unverified signature inside), authenticated
+   * (AES-GCM, the ciphertext was not changed) or none (it could have been changed on the way).
+   */
+  integrity?: 'signed' | 'authenticated' | 'none';
 }
 
-/** What a send or a draft asks for (POST /api/mail/send, the draft routes). */
-export interface SmimeSendRequest { sign?: boolean }
+/**
+ * A message's encryption (emails.smime_encryption): locked (no installed key opens it yet), decrypted (stored readable,
+ * the encrypted original kept in the raw archive); requested on a draft; sent on the own Sent copy.
+ */
+export type SmimeEncryptionState = 'locked' | 'decrypted' | 'requested' | 'sent';
+
+/**
+ * What a send or a draft asks for (POST /api/mail/send, the draft routes). `encrypt` also signs. Refusals before any
+ * connection: 400 SMIME_BCC (Bcc with encryption), 400 SMIME_NO_RECIPIENT_CERTIFICATE with `details: { addresses }`
+ * (lower case, the sender's own included when their account has no certificate that can encrypt).
+ */
+export interface SmimeSendRequest { sign?: boolean; encrypt?: boolean }
+
+/** POST /api/mail/smime/recipients: at most 100 addresses. */
+export interface SmimeRecipientsInput { addresses: string[] }
+/** ok: a certificate to encrypt to; expired: only expired ones; none: no usable certificate. Nothing more is told. */
+export type SmimeRecipientState = 'ok' | 'none' | 'expired';
+/** One entry per distinct address asked for, in lower case. */
+export interface SmimeRecipientsResponse { recipients: { address: string; state: SmimeRecipientState }[] }

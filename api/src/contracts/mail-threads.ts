@@ -25,7 +25,7 @@ export interface MailListRow {
   star_sync_pending: boolean;
   is_draft: boolean;
   has_attachments: boolean;
-  /** S/MIME (contracts/smime.ts SmimeSignatureState); smime_encryption is `locked` for encrypted mail. */
+  /** S/MIME (contracts/smime.ts SmimeSignatureState, SmimeEncryptionState). */
   smime_signature: string | null;
   smime_encryption: string | null;
   received_at: string;
