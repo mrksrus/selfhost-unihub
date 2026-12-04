@@ -6,7 +6,17 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## 0.39.1 (unreleased)
+## 0.39.1
+
+Team tasks: in UniHub's own task lists, tasks and subtasks are given to
+people, who see them under "Assigned to me"; a task with subtasks is a
+project whose subtasks each have an assignee, a state and a due day. Boards
+show a list or a project in the columns To do, In progress and Done, or one
+column per person. Tasks go to people within one's own groups, or to anyone
+in the organisation once an administrator allows it in Policies. One
+automatic database upgrade; personal backups move to data schema 9, which
+older versions refuse. The Android app needs no update. How it works:
+[Calendar](docs/CALENDAR.md#team-tasks-assigning-projects-and-boards).
 
 ### Added
 

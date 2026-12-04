@@ -5,6 +5,20 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.39.1 Team tasks
+
+**Make a database backup first**, as before every upgrade. One automatic
+database upgrade runs at the first start: **step 36** adds who a task or
+subtask is given to and by whom to `calendar_events` and
+`calendar_event_subtasks`, and a subtask's In progress and due day. It
+changes no existing row; MariaDB copies those two tables once. Going back to
+0.39.0 means restoring that backup: 0.39.0 does not know step 36 and refuses
+to start ("Database upgrade history is unknown or out of order"). Personal
+backups move to **data schema 9**: 0.39.0 and older refuse a backup made by
+0.39.1, which still reads every older one
+([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
+What changed is in the [changelog](../CHANGELOG.md#0391).
+
 ## 0.39.0 Server mail
 
 No database upgrade and nothing to do. Server mail stays off until the owner
