@@ -4,7 +4,7 @@
 // reduced motion.
 import { test as base, expect, type Page } from '@playwright/test';
 export type { Page };
-import { createApiRouter, FIXED_NOW, MODULES_WITH_CHAT, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, type ApiRouter } from './fixtures.ts';
+import { createApiRouter, FIXED_NOW, MODULES_WITH_CHAT, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, TEAM_CALENDARS, TEAM_TASKS, type ApiRouter } from './fixtures.ts';
 import { markBaselineUsed } from './used-baselines.mts';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -133,6 +133,13 @@ export async function sharedCalendars(page: Page, { offered = false } = {}) {
   const answer = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route(url => url.pathname === '/api/calendar/calendars', route => route.fulfill(answer({ calendars: offered ? OFFERED_CALENDARS : SHARED_CALENDARS })));
   await page.route(url => url.pathname === '/api/calendar/events', route => route.fulfill(answer({ events: SHARED_EVENTS })));
+}
+
+/** Answers the calendar list and the tasks with a list the synthetic person shares, whose tasks and subtasks are given to people (team tasks). */
+export async function teamTasks(page: Page) {
+  const answer = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route(url => url.pathname === '/api/calendar/calendars', route => route.fulfill(answer({ calendars: TEAM_CALENDARS })));
+  await page.route(url => url.pathname === '/api/calendar/events', route => route.fulfill(answer({ events: TEAM_TASKS })));
 }
 
 /**

@@ -3,6 +3,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 // Requires an initially empty, disposable MariaDB database ending in _test.
 const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const crypto = require('node:crypto') as typeof import('node:crypto');
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
 
@@ -38,7 +39,14 @@ test('a calendar\'s bin: editors restore, the owner sees the same item, readers 
   await call(blair, 'PUT', `/api/calendar/calendars/${team.id}/shares`, { principal: { kind: 'user', id: ids.manager }, permission: 'edit' });
   const planning = await event(blair, team.id, 'Planning');
   await call(blair, 'POST', `/api/calendar/events/${planning.id}/subtasks`, { title: 'Bring numbers' });
+  // Given to people and planned: it comes back as it was, given to nobody where that person is gone.
+  const erin = crypto.randomUUID();
+  await pool.execute("INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, 'erin@example.test', 'unused', 'Erin Left', 'user')", [erin]);
+  await call(blair, 'PUT', `/api/calendar/events/${planning.id}/assignee`, { assignee_id: ids.manager });
+  await call(blair, 'PUT', `/api/calendar/events/${planning.id}/todo-status`, { todo_status: 'in_progress' });
+  await pool.execute("UPDATE calendar_event_subtasks SET assignee_id = ?, assigned_by = ?, in_progress = 1, due_date = '2031-05-03' WHERE event_id = ?", [erin, ids.member, planning.id]);
   const [teamItem] = (await call(alex, 'DELETE', `/api/calendar/events/${planning.id}`)).bin_item_ids;
+  await pool.execute('DELETE FROM users WHERE id = ?', [erin]);
   const [[stored]] = await pool.query<RowDataPacket[]>('SELECT user_id, calendar_id FROM bin_items WHERE id = ?', [teamItem]);
   assert.deepEqual([stored.user_id, stored.calendar_id], [ids.member, team.id]);
   assert.deepEqual([(await binOf(alex, team.id)).items.map((item: FixtureValue) => item.id), (await binOf(alex, team.id)).retention], [[teamItem], '30']);
@@ -49,6 +57,8 @@ test('a calendar\'s bin: editors restore, the owner sees the same item, readers 
   assert.deepEqual(back.map((item: FixtureValue) => item.item_id), [planning.id]);
   const restored = (await call(blair, 'GET', `/api/calendar/events/${planning.id}`)).event;
   assert.deepEqual([restored.calendar_id, restored.user_id, restored.subtasks.map((point: FixtureValue) => point.title)], [team.id, ids.member, ['Bring numbers']]);
+  assert.deepEqual([restored.todo_status, restored.assignee?.id, restored.assigned_by_name, restored.subtasks.map((point: FixtureValue) => [point.state, point.due_date, point.assignee, point.assigned_by_name])],
+    ['in_progress', ids.manager, 'Blair Member', [['in_progress', '2031-05-03', null, null]]]);
 
   // ── An organisation calendar: items without an owner, editors only ──
   const company = (await call(admin, 'POST', '/api/calendar/shared-calendars', { name: 'Company' })).calendar;

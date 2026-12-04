@@ -11,6 +11,8 @@ interface Props {
   onChange: (calendarId: string) => void;
   /** The item has no date, so only UniHub's own lists can take it. */
   undated?: boolean;
+  /** The task is given to someone, in progress or has planned subtasks: it stays in UniHub's lists. */
+  planned?: boolean;
   /** Lists that cannot be chosen for another reason, with the reason shown ("Current list"). */
   unavailable?: Record<string, string>;
   /** Whether a list shown in ToDo matters for the item: a task that is not shown there says so. */
@@ -30,11 +32,11 @@ interface Props {
  * the chooser only shows them. The chosen entry shows its colour and name;
  * with more than one account, its account too.
  */
-export function ListChooser({ id, calendars, value, onChange, undated = false, unavailable = {}, forTask = false, disabled, extra, placeholder = 'Choose a list', className, 'aria-label': ariaLabel }: Props) {
+export function ListChooser({ id, calendars, value, onChange, undated = false, planned = false, unavailable = {}, forTask = false, disabled, extra, placeholder = 'Choose a list', className, 'aria-label': ariaLabel }: Props) {
   const groups = useMemo(() => groupByAccount(calendars), [calendars]);
   const chosen = calendars.find(calendar => calendar.id === value);
   const severalAccounts = groups.length > 1;
-  const reasonFor = (calendar: CalendarCalendar) => unavailable[calendar.id] ?? listRefusal(calendar, { undated });
+  const reasonFor = (calendar: CalendarCalendar) => unavailable[calendar.id] ?? listRefusal(calendar, { undated, planned });
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
       {/* The chosen name stays on one line beside its dot and is cut with an ellipsis, so a useful prefix always

@@ -1,13 +1,14 @@
 import type { RouteRequest } from '../types';
-import type { TaskMoveCancelResponse, TaskMoveResponse, TaskPositionResponse } from '../contracts/tasks';
+import type { AssigneeCandidatesResponse, TaskMoveCancelResponse, TaskMoveResponse, TaskPositionResponse } from '../contracts/tasks';
 import { clientError } from '../http/errors';
 import { defineRoutes } from '../http/route';
 import { log } from '../log';
 import { place } from '../services/task-order';
 import { cancelMove, moveTask } from '../services/calendar-move';
 import { calendarErrorResponse } from '../services/calendar-sync';
+import { assigneeCandidates, assignTask } from '../services/task-assign';
 
-// Task order and moves (0.27). Every route is gated by the Calendar module
+// Task order, moves and assignees. Every route is gated by the Calendar module
 // (Calendar and ToDo share it) and refused while the calendar section is
 // restored. Order and moves are owner-scoped: nothing here is shared.
 type Request = RouteRequest & { url: string; params: Record<string, string> };
@@ -22,6 +23,21 @@ function failed(error: unknown, fallback: string) {
 }
 
 export = defineRoutes({
+  // Giving a task to a person who reads its list (services/task-assign.ts);
+  // with share, one who does not yet is shared the list in the same step.
+  'PUT /api/calendar/events/:id/assignee': { ...taskRoute, body: { limit: SMALL_BODY }, handler: async (req: Request, userId: string, body: unknown) => {
+    try {
+      return { ...await assignTask(userId, req.params.id, (body && typeof body === 'object' ? body : {}) as Record<string, unknown>) };
+    } catch (error) { return failed(error, 'Could not assign the task'); }
+  } },
+
+  'GET /api/calendar/calendars/:id/assignees': { ...taskRoute, handler: async (req: Request, userId: string) => {
+    try {
+      const answer: AssigneeCandidatesResponse = await assigneeCandidates(userId, req.params.id, new URL(req.url, 'http://localhost').searchParams.get('q') ?? '');
+      return { ...answer };
+    } catch (error) { return failed(error, 'Could not list the people'); }
+  } },
+
   'PUT /api/calendar/events/:id/position': { ...taskRoute, body: { limit: SMALL_BODY }, handler: async (req: Request, userId: string, body: unknown) => {
     try {
       const answer: TaskPositionResponse = await place(userId, req.params.id, body);

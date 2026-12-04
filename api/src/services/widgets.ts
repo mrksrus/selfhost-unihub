@@ -71,7 +71,7 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
     };
   });
 
-  const [taskRows] = await db.execute<RowDataPacket[]>(`SELECT e.id, e.calendar_id, e.user_id, e.title, e.start_time, e.end_time, e.all_day, e.is_todo_only,
+  const [taskRows] = await db.execute<RowDataPacket[]>(`SELECT e.id, e.calendar_id, e.user_id, e.assignee_id, e.title, e.start_time, e.end_time, e.all_day, e.is_todo_only,
       e.created_at, e.order_key, c.archived_at, ${seriesKeySql('e')} AS series_key
     FROM calendar_events e LEFT JOIN calendar_calendars c ON c.id = e.calendar_id
     WHERE (${own}${inList(tasksFrom)}) AND (c.auto_todo_enabled = TRUE OR c.auto_todo_enabled IS NULL)
@@ -96,7 +96,8 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
       title: detail === 'none' ? null : String(row.title),
       date_text: undated ? null : dateText(start, !!Number(row.all_day), zone, now),
       overdue,
-      can_tick: detail === 'full' && (level === 'edit' || level === 'manage'),
+      // The person a task is given to ticks it too, unless its calendar is archived.
+      can_tick: detail === 'full' && (level === 'edit' || level === 'manage' || (row.assignee_id === userId && !!level && level !== 'freebusy' && !row.archived_at)),
     };
     return [task];
   });

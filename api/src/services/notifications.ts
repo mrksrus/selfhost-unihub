@@ -379,6 +379,18 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     },
     expiresAt: (_notice, _payload, now) => new Date(now + 7 * DAY_MS),
   }),
+  // A task or point given to the person, or one they gave someone done or handed back (task-assign.ts).
+  // Addressed to one person, so not a change notice: "notify me of others' changes" does not apply.
+  'task-assigned': defineSourceKind<NonNullable<Awaited<ReturnType<typeof import('./task-assign').taskNotice>>>>({
+    module: 'calendar', load: (userId, eventId, connection, payload) => (require('./task-assign') as typeof import('./task-assign')).taskNotice(userId, eventId, connection, payload),
+    level: calendarLevel,
+    render: {
+      full: ({ notice, actor, title }) => notice === 'assigned' ? { title: 'Task for you', body: `${actor}: ${title}` }
+        : notice === 'done' ? { title: 'Task done', body: `${actor} finished ${title}` } : { title: 'Task handed back', body: `${actor} handed back ${title}` },
+      none: ({ notice }) => ({ title: notice === 'assigned' ? 'A task was given to you' : notice === 'done' ? 'A task you gave someone is done' : 'A task you gave someone was handed back', body: '' }),
+    },
+    expiresAt: (_notice, _payload, now) => new Date(now + 7 * DAY_MS),
+  }),
   // A chat message (services/chat.ts): the server cannot read it, so the text
   // is only in the preview the sender sealed to each device.
   chat: defineSourceKind<import('./chat').ChatNotificationSource>({
@@ -630,8 +642,8 @@ async function enqueueCalendarNotification({ userId, eventId }: { userId: string
  * notifications on for that calendar, never the person who changed it; at
  * most one per event (or series) and person in ten minutes.
  */
-async function enqueueCalendarChange({ actorId, calendarId, eventId, seriesKey = null, action }: { actorId: string; calendarId: string; eventId: string; seriesKey?: string | null; action: string }) {
-  const [people] = await db.execute<RowDataPacket[]>('SELECT user_id FROM calendar_views WHERE calendar_id = ? AND notify_changes = TRUE AND user_id <> ?', [calendarId, actorId]);
+async function enqueueCalendarChange({ actorId, calendarId, eventId, seriesKey = null, action, notified = null }: { actorId: string; calendarId: string; eventId: string; seriesKey?: string | null; action: string; notified?: string | null }) {
+  const [people] = await db.execute<RowDataPacket[]>('SELECT user_id FROM calendar_views WHERE calendar_id = ? AND notify_changes = TRUE AND user_id <> ? AND NOT (user_id <=> ?)', [calendarId, actorId, notified]);
   const bucket = Math.floor(Date.now() / 600000);
   for (const { user_id: userId } of people) {
     await inTransaction(db, cx => enqueueFromSource({ kind: 'calendar-change', userId: String(userId), sourceId: eventId, dedupeKey: `calendar-change:${seriesKey ?? eventId}:${bucket}`,

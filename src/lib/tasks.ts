@@ -1,4 +1,5 @@
-import { formatEventTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
+import { format, parseISO } from 'date-fns';
+import { formatEventTime, type CalendarCalendar, type CalendarEvent, type CalendarSubtask } from '@/lib/calendar-api';
 
 /** "28 Sep, 18:00", "Today 11:00 to 11:30", "1 Oct" for all-day tasks. */
 export function taskWhen(task: Pick<CalendarEvent, 'is_todo_only' | 'all_day' | 'start_time' | 'end_time'>, timezone: string | null, now = new Date()) {
@@ -22,6 +23,53 @@ export function taskSection(task: Pick<CalendarEvent, 'is_todo_only' | 'start_ti
   if (new Date(task.end_time).getTime() < now.getTime()) return 'overdue';
   const today = formatEventTime(now.toISOString(), 'yyyy-MM-dd', timezone);
   return formatEventTime(task.start_time, 'yyyy-MM-dd', timezone) === today ? 'today' : 'later';
+}
+
+/** What a task or subtask is in: the three columns of a board. */
+export type TaskState = 'open' | 'in_progress' | 'done';
+export const STATE_LABELS: Record<TaskState, string> = { open: 'To do', in_progress: 'In progress', done: 'Done' };
+/** The server's words for a list that takes no assignees, In progress or due dates (400 TASK_NOT_ASSIGNABLE). */
+export const TEAM_LISTS_ONLY = "Assignees, In progress and due dates are for UniHub's own task lists.";
+
+/** A changed or moved task is to do; a cancelled one is on no board. */
+export const taskState = (task: Pick<CalendarEvent, 'todo_status'>): TaskState =>
+  task.todo_status === 'done' ? 'done' : task.todo_status === 'in_progress' ? 'in_progress' : 'open';
+export const subtaskState = (subtask: Pick<CalendarSubtask, 'state' | 'is_done'>): TaskState => subtask.state ?? (subtask.is_done ? 'done' : 'open');
+/** The todo_status that puts a task into a state. */
+export const statusFor = (state: TaskState) => state === 'open' ? null : state;
+
+/** A project's progress, counted from the subtasks it carries; null for a task without any. */
+export const progressOf = (task: Pick<CalendarEvent, 'subtasks'>) =>
+  task.subtasks.length ? { done: task.subtasks.filter(subtask => subtask.is_done).length, total: task.subtasks.length } : null;
+
+export const initialsOf = (name: string) => name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase() || '?';
+
+/** A subtask's due day ("12 Dec") and where it falls against today in the person's zone. */
+export function dueDay(day: string, timezone: string | null, now = new Date()): { label: string; section: Exclude<TaskSection, 'undated'> } {
+  const today = formatEventTime(now.toISOString(), 'yyyy-MM-dd', timezone);
+  return { label: day === today ? 'Today' : format(parseISO(day), 'd MMM'), section: day < today ? 'overdue' : day === today ? 'today' : 'later' };
+}
+
+/** A row of "Assigned to me": a task given to the person, or a subtask given to them in its project. */
+export interface AssignedItem { task: CalendarEvent; subtask?: CalendarSubtask }
+
+/**
+ * "Assigned to me": the open tasks and open subtasks given to the person, in
+ * the date sections. A subtask stands by its due day; the view has no hand
+ * order, so each section reads in date order.
+ */
+export function assignedTo(tasks: readonly CalendarEvent[], me: string | undefined, timezone: string | null, now = new Date()): Record<TaskSection, AssignedItem[]> {
+  const sections: Record<TaskSection, AssignedItem[]> = { overdue: [], today: [], later: [], undated: [] };
+  if (!me) return sections;
+  for (const task of orderTasks(tasks.filter(task => task.todo_status !== 'done' && task.todo_status !== 'cancelled'))) {
+    if (task.assignee?.id === me) sections[taskSection(task, timezone, now)].push({ task });
+    for (const subtask of task.subtasks) {
+      if (subtask.assignee?.id === me && !subtask.is_done) sections[subtask.due_date ? dueDay(subtask.due_date, timezone, now).section : 'undated'].push({ task, subtask });
+    }
+  }
+  const when = ({ task, subtask }: AssignedItem) => subtask ? subtask.due_date ?? '' : task.is_todo_only ? '' : task.start_time;
+  for (const items of Object.values(sections)) items.sort((a, b) => when(a) < when(b) ? -1 : when(a) > when(b) ? 1 : 0);
+  return sections;
 }
 
 /**
@@ -131,12 +179,17 @@ export function neighboursAt<T extends { id: string }>(section: readonly T[], ta
 }
 
 /** The reason a list cannot take a new item, in the words the chooser shows; null when it can. */
-export function listRefusal(calendar: CalendarCalendar, { undated }: { undated: boolean }): string | null {
+export function listRefusal(calendar: CalendarCalendar, { undated, planned = false }: { undated: boolean; planned?: boolean }): string | null {
   if (calendar.write_block === 'read_only') return 'Read-only';
   if (calendar.write_block === 'sync_paused') return 'Sync is paused';
   if (undated && !calendar.takes_undated_tasks) return 'Tasks without a date stay in UniHub';
+  if (planned && (calendar.account_provider ?? 'local') !== 'local') return "Assigned and planned tasks stay in UniHub's lists";
   return null;
 }
+
+/** A task the server keeps in UniHub's lists (409 TASK_PLANNED): given to someone, in progress, or with planned subtasks. */
+export const isPlanned = (task: Pick<CalendarEvent, 'assignee' | 'todo_status' | 'subtasks'>) => !!task.assignee || task.todo_status === 'in_progress'
+  || task.subtasks.some(subtask => subtask.assignee || subtask.due_date || subtask.state === 'in_progress');
 
 /**
  * The list new tasks go to: the one the server marks (the default setting or

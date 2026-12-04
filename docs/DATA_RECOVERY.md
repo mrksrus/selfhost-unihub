@@ -316,7 +316,7 @@ in.
 
 ## Backup versions and restore behavior
 
-New exports write data schema 8, always encrypted. Readers for schemas 1 to 7 remain; the manifest
+New exports write data schema 9, always encrypted. Readers for schemas 1 to 8 remain; the manifest
 selects automatically. ZIP layout and encrypted framing remain version 1.
 Database upgrade IDs, data schema and application release are separate numbers.
 Preserve historical readers and frozen fixtures when evolving the format. Starting
@@ -407,6 +407,14 @@ restored installation's first start. A call's signals are deleted when it
 ends, so an installation at rest has none. The drill compares the calls
 and requires the signals table to be empty on both sides. Open approvals go
 with the devices.
+
+0.39.1 writes data schema 9 (upgrade step 36): a subtask carries whether it
+is in progress and its due day; older archives import unchanged
+([Backup format](BACKUP_FORMAT.md)). Who a task or subtask is given to and
+who gave it (`assignee_id`, `assigned_by`) is organisation data like a
+share: declared deliberately excluded, never in a personal backup, carried
+by the instance backup. See
+[Calendar](CALENDAR.md#team-tasks-assigning-projects-and-boards).
 
 0.28.0 writes data schema 7: a backup holds data by class (local,
 configuration, Download-mode mail by choice or policy), never a provider's

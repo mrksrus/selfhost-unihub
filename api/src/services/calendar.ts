@@ -221,9 +221,13 @@ function getCalendarCalendarIdFromReq(req: IncomingMessage) {
 }
 
 function serializeCalendarSubtask(row: CalendarSubtask) {
+  const day = row.due_date instanceof Date ? row.due_date.toISOString() : row.due_date;
   return {
     ...row,
     is_done: !!row.is_done,
+    in_progress: !row.is_done && !!row.in_progress,
+    state: row.is_done ? 'done' : row.in_progress ? 'in_progress' : 'open',
+    due_date: typeof day === 'string' ? day.slice(0, 10) : null,
     created_at: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
     updated_at: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,
   };
@@ -343,7 +347,8 @@ async function presentEvents(viewerId: string, given: readonly CalendarEvent[], 
     for (const [id, list] of await getCalendarSubtasksForEvents(ownerId, ids, executor)) subtasks.set(id, list);
     for (const [id, list] of await getCalendarAttendeesForEvents(ownerId, ids, executor)) attendees.set(id, list);
   }
-  return attachMoveState(viewerId, await attachRanks(viewerId, rows.map(row => serializeCalendarEvent(row, subtasks.get(row.id) || [], attendees.get(row.id) || [])), executor), executor);
+  const { attachAssignees } = require('./task-assign') as typeof import('./task-assign');
+  return attachAssignees(await attachMoveState(viewerId, await attachRanks(viewerId, rows.map(row => serializeCalendarEvent(row, subtasks.get(row.id) || [], attendees.get(row.id) || [])), executor), executor), executor);
 }
 
 async function getCalendarEventWithSubtasks(userId: string, eventId: string) {

@@ -3,8 +3,29 @@
 // rules are in services/task-order.ts, services/calendar.ts and the move
 // service, and docs/CALENDAR.md describes them.
 
-/** A ToDo state; null is open. */
-export type TodoStatus = 'done' | 'changed' | 'time_moved' | 'cancelled' | null;
+/**
+ * A ToDo state; null is open. 'in_progress' is open too, only in UniHub's
+ * own lists (calendar takes_assignees); 'changed' and 'time_moved' sent for
+ * an item in progress keep it in progress.
+ */
+export type TodoStatus = 'done' | 'changed' | 'time_moved' | 'cancelled' | 'in_progress' | null;
+
+/**
+ * The person an item is given to. `sees` is false when they no longer read
+ * its list (their share removed, Calendar off, deactivated): the item stays
+ * given to them, they do not get it until access returns.
+ */
+export interface TaskAssignee {
+  id: string;
+  name: string;
+  sees: boolean;
+}
+
+/** Who an item is given to and who gave it; every field is empty at free/busy. */
+export interface AssigneeFields {
+  assignee: TaskAssignee | null;
+  assigned_by_name: string | null;
+}
 
 /** The hand order of a task (services/task-order.ts). */
 export interface TaskRankFields {
@@ -28,15 +49,52 @@ export interface TaskRankFields {
   hand_ordered: boolean;
 }
 
-export interface CalendarSubtaskDto {
+export interface CalendarSubtaskDto extends AssigneeFields {
   id: string;
   event_id: string;
   user_id: string;
   title: string;
   is_done: boolean;
+  /** is_done and in_progress as one; a done point is never in progress. */
+  state: 'open' | 'in_progress' | 'done';
+  /** A day without a time, or null. */
+  due_date: string | null;
   position: number;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * PUT /api/calendar/events/:id/assignee, and the same fields on POST and
+ * PUT …/subtasks: `assignee_id` null clears it. With `share: 'contribute'`,
+ * a person who does not read the list yet is given that share first, in the
+ * same transaction (needs manage on the list and the person in the caller's
+ * reach). The person an item is given to may clear it themselves (hand it
+ * back). A subtask also takes `due_date` ('YYYY-MM-DD' or null) and `state`.
+ *
+ * Errors: 404 TASK_NOT_FOUND, 403 CALENDAR_FORBIDDEN, 400
+ * TASK_NOT_ASSIGNABLE (a provider's list or one with tasks off), 409
+ * ASSIGNEE_CANNOT_SEE with details.can_share, 403 SHARE_OUT_OF_REACH, 404
+ * USER_NOT_FOUND, 409 ASSIGNEE_UNAVAILABLE (Calendar and ToDo are off for
+ * that person).
+ */
+export interface TaskAssignRequest {
+  assignee_id: string | null;
+  share?: 'contribute';
+}
+
+/** GET /api/calendar/calendars/:id/assignees?q= (contribute or more). */
+export interface AssigneeCandidate {
+  id: string;
+  full_name: string | null;
+  email: string;
+  /** Reads the list now; false only for people found by the search text. */
+  sees: boolean;
+  /** For someone who cannot see it: the caller may share it, or must ask its owner. */
+  offer: 'share' | 'ask_owner' | null;
+}
+export interface AssigneeCandidatesResponse {
+  people: AssigneeCandidate[];
 }
 
 export interface CalendarAttendeeDto {
@@ -87,7 +145,7 @@ export interface TaskMovePending {
   attempts: number;
 }
 
-export interface CalendarEventDto extends TaskRankFields {
+export interface CalendarEventDto extends TaskRankFields, AssigneeFields {
   id: string;
   user_id: string;
   calendar_id: string | null;
@@ -205,6 +263,8 @@ export interface CalendarChoiceFields {
   write_block: CalendarWriteBlock | null;
   /** A task without a date can be saved here (only UniHub's own lists). */
   takes_undated_tasks: boolean;
+  /** Assignees, In progress and due dates of points: UniHub's own lists with tasks on. */
+  takes_assignees: boolean;
 }
 
 export type CalendarProvider = 'local' | 'caldav' | 'graph' | 'ews' | 'ics';

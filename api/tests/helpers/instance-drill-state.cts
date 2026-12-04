@@ -115,7 +115,9 @@ async function main() {
         (?, ?, 'Drill stand-up (moved)', '2026-01-12 09:00:00', '2026-01-12 10:00:00', 'FREQ=WEEKLY;COUNT=4', ?, '20260112T080000Z', ?)`,
       [first, org, series, `${series}@drill.example.test`, changed, org, series, `${series}@drill.example.test`]);
       await db.execute("INSERT INTO calendar_event_attendees (id, event_id, email, display_name) VALUES (UUID(), ?, 'guest@example.test', 'Drill guest')", [first]);
-      await db.execute("INSERT INTO calendar_event_subtasks (id, event_id, title, created_by) VALUES (UUID(), ?, 'Drill agenda point', ?)", [changed, other.id]);
+      await db.execute("INSERT INTO calendar_event_subtasks (id, event_id, title, created_by, assignee_id, assigned_by, in_progress, due_date) VALUES (UUID(), ?, 'Drill agenda point', ?, ?, ?, 1, '2026-01-11')",
+        [changed, other.id, other.id, admin]);
+      await db.execute('UPDATE calendar_events SET assignee_id = ?, assigned_by = ? WHERE id = ?', [other.id, admin, changed]);
       await db.execute("INSERT INTO bin_items (id, calendar_id, module, item_type, item_id, title, reason, payload) VALUES (UUID(), ?, 'calendar', 'event', UUID(), 'Drill binned date', 'deleted', '{}')", [org]);
       await db.execute("INSERT INTO calendar_views (calendar_id, user_id, is_visible, color, notify_changes) VALUES (?, ?, FALSE, '#7c3aed', TRUE)", [org, admin]);
       await db.execute("INSERT INTO calendar_reminders (id, user_id, event_id, series_id, reminders) VALUES (UUID(), ?, ?, NULL, '[10]'), (UUID(), ?, NULL, ?, '[30]')", [admin, changed, admin, series]);

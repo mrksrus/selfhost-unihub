@@ -216,8 +216,8 @@ test('production export and restore jobs round-trip what a backup holds through 
   const localAccountId = uuid(), localCalendarId = uuid(), localEventId = uuid();
   await insert('calendar_accounts', { id: localAccountId, user_id: sourceUser, provider: 'local', display_name: 'UniHub', is_active: 1 });
   await insert('calendar_calendars', { id: localCalendarId, user_id: sourceUser, account_id: localAccountId, name: 'Errands', color: '#22c55e', is_visible: 1 });
-  await insert('calendar_events', { id: localEventId, user_id: sourceUser, calendar_id: localCalendarId, title: 'Local errand', description: 'Only UniHub has this', start_time: '2030-02-04 09:00:00', end_time: '2030-02-04 09:30:00', todo_status: 'changed', location: 'Graz' });
-  await insert('calendar_event_subtasks', { id: uuid(), user_id: sourceUser, event_id: localEventId, title: 'Buy stamps', is_done: 0, position: 0 });
+  await insert('calendar_events', { id: localEventId, user_id: sourceUser, calendar_id: localCalendarId, title: 'Local errand', description: 'Only UniHub has this', start_time: '2030-02-04 09:00:00', end_time: '2030-02-04 09:30:00', todo_status: 'changed', location: 'Graz', assignee_id: sourceUser, assigned_by: sourceUser });
+  await insert('calendar_event_subtasks', { id: uuid(), user_id: sourceUser, event_id: localEventId, title: 'Buy stamps', is_done: 0, position: 0, in_progress: 1, due_date: '2030-02-05', assignee_id: sourceUser, assigned_by: sourceUser });
   await insert('calendar_event_attendees', { id: uuid(), user_id: sourceUser, event_id: localEventId, email: 'helper@example.test', display_name: 'Helper', response_status: 'needs-action' });
   const tagId = uuid();
   const audioByTitle = new Map();
@@ -416,7 +416,9 @@ test('production export and restore jobs round-trip what a backup holds through 
     compare('mail_folder_recovery_items', ['original_folder', 'target_folder', 'action', 'created_at']);
     compare('emails', ['message_id', 'subject', 'from_address', 'to_addresses', 'body_text', 'folder', 'source_folder', 'imap_uid', 'imap_uidvalidity', 'is_starred', 'has_attachments', 'received_at', 'raw_sha256', 'import_complete', 'is_legacy', 'remote_folder', 'remote_uid', 'remote_uidvalidity', 'remote_missing', 'in_reply_to', 'references_header', 'thread_key', 'snoozed_until']);
     compare('calendar_events', ['title', 'description', 'start_time', 'end_time', 'recurrence', 'reminders', 'reminder_minutes', 'todo_status', 'location']);
-    compare('calendar_event_subtasks', ['title', 'is_done', 'position']);
+    compare('calendar_event_subtasks', ['title', 'is_done', 'position', 'in_progress', 'due_date']);
+    assert.ok([...restored.calendar_events, ...restored.calendar_event_subtasks].every((row: FixtureValue) => row.assignee_id === null && row.assigned_by === null),
+      'who an item is given to stays out of a personal backup');
     compare('calendar_event_attendees', ['email', 'display_name', 'response_status']);
     compare('mail_email_scores', ['score_version', 'total_score', 'reasons', 'metadata']);
     compare('recordings', ['title', 'description', 'original_filename', 'content_type', 'size_bytes', 'duration_seconds', 'metadata', 'recorded_at']);

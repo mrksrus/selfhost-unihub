@@ -263,7 +263,7 @@ function addText(component: InstanceType<typeof ICAL.Component>, name: string, v
 
 // A ToDo state as iCalendar says it: a task's STATUS and COMPLETED, an
 // event's CANCELLED; UniHub's own states (changed, time moved) as an X- property.
-const TASK_STATUS: Readonly<Record<string, string>> = Object.freeze({ done: 'COMPLETED', cancelled: 'CANCELLED' });
+const TASK_STATUS: Readonly<Record<string, string>> = Object.freeze({ done: 'COMPLETED', cancelled: 'CANCELLED', in_progress: 'IN-PROCESS' });
 
 /**
  * One calendar's local events and tasks as iCalendar: a VEVENT per event, a
@@ -333,7 +333,10 @@ function calendarIcs(name: string, events: readonly BackupRow[], subtasks: reado
       child.addPropertyWithValue('dtstamp', utcTime(now));
       addText(child, 'summary', subtask.title);
       const done = subtask.is_done === true || subtask.is_done === 1 || subtask.is_done === '1';
-      child.addPropertyWithValue('status', done ? 'COMPLETED' : 'NEEDS-ACTION');
+      const started = subtask.in_progress === true || subtask.in_progress === 1 || subtask.in_progress === '1';
+      child.addPropertyWithValue('status', done ? 'COMPLETED' : started ? 'IN-PROCESS' : 'NEEDS-ACTION');
+      const due = typeof subtask.due_date === 'string' ? /^\d{4}-\d{2}-\d{2}/.exec(subtask.due_date)?.[0] : undefined;
+      if (due) child.addPropertyWithValue('due', ICAL.Time.fromDateString(due));
       const related = child.addPropertyWithValue('related-to', uid);
       related.setParameter('reltype', 'PARENT');
       calendar.addSubcomponent(child);

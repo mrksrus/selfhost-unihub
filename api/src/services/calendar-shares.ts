@@ -16,6 +16,7 @@ import { groupExists, groupMemberIds, groupNames, membershipOf } from './groups'
 import { log } from '../log';
 import { lockedRestoreSections } from './restore-locks';
 import { publishCalendarChanged } from './realtime';
+import { resolvePolicy } from './settings';
 
 // Shared, group and organisation calendars (F4): shares at five levels, a
 // person's own view of a calendar they reach, and the calendars no person
@@ -104,6 +105,19 @@ async function lockEventWrite(cx: SqlExecutor, userId: string, eventId: string, 
   return { event: row as CalendarEvent, level };
 }
 
+/**
+ * The write of the person an item is given to, below edit: the guard at
+ * read, refused while the calendar is archived (its level reads read). The
+ * caller then compares assignee_id on the row it locked.
+ */
+async function lockAssigneeWrite(cx: SqlExecutor, userId: string, eventId: string, ownerId: string | null, calendarId: string | null) {
+  if (!calendarId) return null;
+  const locked = await lockEventWrite(cx, userId, eventId, ownerId, 'read', calendarId);
+  const [[row]] = await cx.execute<RowDataPacket[]>('SELECT archived_at FROM calendar_calendars WHERE id = ?', [calendarId]);
+  if (row?.archived_at) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
+  return locked;
+}
+
 /** A person's own reminders on an event or on every date of a series (null: none of their own, the event's apply to its owner). */
 async function setOwnReminders(cx: SqlExecutor, userId: string, target: string | { seriesId: string }, reminders: unknown) {
   const [eventId, seriesId] = typeof target === 'string' ? [target, null] : [null, target.seriesId];
@@ -133,10 +147,11 @@ async function peopleReaching(calendarId: string, executor: SqlExecutor = db): P
 
 /**
  * After a write to a calendar's events committed: everyone who reaches it
- * refetches, and those who asked to hear of others' changes are told.
+ * refetches, and those who asked to hear of others' changes are told, but
+ * `notified`, who got a notice of their own about it.
  * Failures only lose the hint or the notice.
  */
-async function afterEventWrite(userId: string, calendarId: string | null, change: { eventId: string; seriesKey?: string | null; action: CalendarChange }) {
+async function afterEventWrite(userId: string, calendarId: string | null, change: { eventId: string; seriesKey?: string | null; action: CalendarChange; notified?: string | null }) {
   if (!calendarId) return;
   try {
     for (const person of await peopleReaching(calendarId)) if (person !== userId) publishCalendarChanged(person, null, 'local');
@@ -172,20 +187,28 @@ function shareInput(input: unknown): { principal: Principal; permission: Calenda
   throw badRequest('SHARE_INVALID', 'Expected { principal: { kind: user | group | everyone, id }, permission }.');
 }
 
-/** PUT /api/calendar/calendars/:id/shares (manage): gives, changes or removes one share; giving or raising one is checked against the caller's reach. */
+// Under calendar.reach 'organisation' a member shares with any active person; groups and Everyone are unchanged.
+const reachesAnyone = async (userId: string, executor: SqlExecutor = db) => (await resolvePolicy(userId, 'calendar.reach', executor)).value === 'organisation';
+
+/** One share given, changed or removed, first in the caller's transaction; giving or raising one is checked against the caller's reach. */
+async function giveShare(cx: SqlExecutor, userId: string, calendarId: string, principal: Principal, permission: CalendarPermission | null) {
+  await cx.execute('SELECT id FROM calendar_calendars WHERE id = ? FOR UPDATE', [calendarId]);
+  const row = await assertShareable(userId, calendarId, cx);
+  if (principal.kind === 'user' && principal.id === row.userId) throw badRequest('SHARE_IS_OWNER', 'The owner manages their calendar; that stays as it is.');
+  const current = await lockGrant(cx, calendar(calendarId), principal);
+  const raised = permission !== null && (current === null || LEVELS.indexOf(permission) > LEVELS.indexOf(current as CalendarPermission));
+  if (raised) await assertReach(cx, userId, principal, 'calendars.manage', await reachesAnyone(userId, cx));
+  if (current !== permission) await setGrant(cx, calendar(calendarId), principal, permission, userId);
+}
+
+/** PUT /api/calendar/calendars/:id/shares (manage): gives, changes or removes one share. */
 async function setCalendarShare(userId: string, calendarId: string, input: unknown): Promise<CalendarShare[]> {
   const { principal, permission } = shareInput(input);
   await assertShareable(userId, calendarId);
   const { peopleOf } = require('./address-books') as typeof import('./address-books');
   const before = await peopleReaching(calendarId);
   const shares = await withTransaction(async cx => {
-    await cx.execute('SELECT id FROM calendar_calendars WHERE id = ? FOR UPDATE', [calendarId]);
-    const row = await assertShareable(userId, calendarId, cx);
-    if (principal.kind === 'user' && principal.id === row.userId) throw badRequest('SHARE_IS_OWNER', 'The owner manages their calendar; that stays as it is.');
-    const current = await lockGrant(cx, calendar(calendarId), principal);
-    const raised = permission !== null && (current === null || LEVELS.indexOf(permission) > LEVELS.indexOf(current as CalendarPermission));
-    if (raised) await assertReach(cx, userId, principal, 'calendars.manage');
-    if (current !== permission) await setGrant(cx, calendar(calendarId), principal, permission, userId);
+    await giveShare(cx, userId, calendarId, principal, permission);
     return calendarShares(userId, calendarId, cx);
   });
   await hintCalendarReach(calendarId, [...before, ...await peopleOf([principal]).catch(() => [])]);
@@ -195,7 +218,7 @@ async function setCalendarShare(userId: string, calendarId: string, input: unkno
 /** GET /api/calendar/calendars/:id/share-candidates?q= (manage): people and groups within the caller's reach. */
 async function calendarShareCandidates(userId: string, calendarId: string, query: string): Promise<CalendarShareCandidatesResponse> {
   await assertShareable(userId, calendarId);
-  return reachCandidates(userId, query, 'calendars.manage');
+  return reachCandidates(userId, query, 'calendars.manage', await reachesAnyone(userId));
 }
 
 // --- A person's view -------------------------------------------------------------
@@ -424,7 +447,7 @@ async function restoreSharedCalendar(calendarId: string): Promise<SharedCalendar
 }
 
 export {
-  calendarWrite, atLeast, levelOn, eventTarget, lockEventWrite, setOwnReminders, remindersAreOwn, peopleReaching, afterEventWrite, hintCalendarReach,
+  calendarWrite, atLeast, levelOn, eventTarget, lockEventWrite, lockAssigneeWrite, giveShare, reachesAnyone, calendarRow, setOwnReminders, remindersAreOwn, peopleReaching, afterEventWrite, hintCalendarReach,
   reachedCalendars, calendarsWithAccess, presentReached, reachedEvent, busy, viewsOfCalendars,
   assertCalendar, calendarShares, setCalendarShare, calendarShareCandidates, setCalendarView,
   createSharedCalendar, updateSharedCalendar, deleteSharedCalendar, adminCalendars, restoreSharedCalendar, summary,

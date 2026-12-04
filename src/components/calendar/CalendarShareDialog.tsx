@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/useAuth';
 import { useCalendarShareCandidates, useCalendarShareReach, useCalendarShares } from '@/hooks/use-calendar-shares';
+import { usePolicy } from '@/hooks/use-policies';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useToast } from '@/hooks/use-toast';
 import type { CalendarCalendar } from '@/lib/calendar-api';
@@ -16,6 +17,8 @@ export function CalendarShareDialog({ calendar, open, onClose }: { calendar: Pic
   const { toast } = useToast();
   const client = useQueryClient();
   const [query, setQuery] = useState('');
+  // Under the wider rule the server's own sentence says whom a member may share with.
+  const reach = usePolicy('calendar.reach');
   const shares = useCalendarShares(calendar.id, open);
   const candidates = useCalendarShareCandidates(calendar.id, query, open);
   const mayRaise = useCalendarShareReach(calendar.id, shares.data ?? [], open);
@@ -32,7 +35,7 @@ export function CalendarShareDialog({ calendar, open, onClose }: { calendar: Pic
       noun="calendar" levels={LEVELS} levelClassName="w-44" shares={shares} query={query} onQuery={setQuery} candidates={candidates} mayRaise={mayRaise}
       notes={[
         '“Sees busy times” shows only when something is on, as “Busy”. “Can add subtasks” reads everything, adds subtasks to events and tasks and changes only their own.',
-        !can(user, 'calendars.manage') && 'You can share with the groups you are in and the people in them. An administrator can share with anyone.',
+        !can(user, 'calendars.manage') && (reach.value === 'organisation' && reach.reason ? reach.reason : 'You can share with the groups you are in and the people in them. An administrator can share with anyone.'),
       ]}
       pending={change.isPending} onChange={change.mutate} />
   );

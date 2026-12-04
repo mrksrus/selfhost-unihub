@@ -3,7 +3,7 @@
 -- Schema changes are numbered migrations in api/src/services/database.ts; the app
 -- creates and upgrades its own schema on startup. This file is a reviewable
 -- reference, and a database test fails when it differs from a freshly migrated database.
--- Through migration 35.
+-- Through migration 36.
 
 CREATE TABLE `address_books` (
   `id` char(36) NOT NULL,
@@ -282,13 +282,21 @@ CREATE TABLE `calendar_event_subtasks` (
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `created_by` char(36) DEFAULT NULL,
+  `assignee_id` char(36) DEFAULT NULL,
+  `assigned_by` char(36) DEFAULT NULL,
+  `in_progress` tinyint(1) NOT NULL DEFAULT 0,
+  `due_date` date DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_subtasks_event` (`event_id`),
   KEY `idx_subtasks_user` (`user_id`),
   KEY `idx_subtasks_order` (`event_id`,`position`),
   KEY `fk_calendar_event_subtasks_created_by` (`created_by`),
+  KEY `idx_calendar_event_subtasks_assignee` (`assignee_id`),
+  KEY `fk_calendar_event_subtasks_assigned_by` (`assigned_by`),
   CONSTRAINT `calendar_event_subtasks_ibfk_1` FOREIGN KEY (`event_id`) REFERENCES `calendar_events` (`id`) ON DELETE CASCADE,
   CONSTRAINT `calendar_event_subtasks_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_calendar_event_subtasks_assigned_by` FOREIGN KEY (`assigned_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_calendar_event_subtasks_assignee` FOREIGN KEY (`assignee_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_calendar_event_subtasks_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -317,6 +325,8 @@ CREATE TABLE `calendar_events` (
   `uid` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin NOT NULL DEFAULT uuid(),
   `series_id` char(36) DEFAULT NULL,
   `recurrence_id` varchar(64) DEFAULT NULL,
+  `assignee_id` char(36) DEFAULT NULL,
+  `assigned_by` char(36) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_calendar_events_series` (`series_id`,`recurrence_id`),
   KEY `idx_events_user` (`user_id`),
@@ -326,7 +336,11 @@ CREATE TABLE `calendar_events` (
   KEY `idx_events_notification_scan` (`updated_at`,`start_time`),
   KEY `idx_events_source_email` (`user_id`,`source_email_id`),
   KEY `idx_events_user_uid` (`user_id`,`uid`),
+  KEY `idx_calendar_events_assignee` (`assignee_id`),
+  KEY `fk_calendar_events_assigned_by` (`assigned_by`),
   CONSTRAINT `calendar_events_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_calendar_events_assigned_by` FOREIGN KEY (`assigned_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_calendar_events_assignee` FOREIGN KEY (`assignee_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_calendar_events_calendar_id` FOREIGN KEY (`calendar_id`) REFERENCES `calendar_calendars` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_calendar_events_series` FOREIGN KEY (`series_id`) REFERENCES `calendar_series` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

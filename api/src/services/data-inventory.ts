@@ -180,16 +180,18 @@ const BOOK_ROWS = Object.freeze({
 // Upgrade step 30: a calendar's rows belong to no person (user_id NULL)
 // when the calendar is an organisation's or a group's; a personal backup
 // selects only the person's rows, the instance backup carries the others.
-// Who owns, shares, offers or archived a calendar and who added a checklist
-// point are never archived.
+// Who owns, shares, offers or archived a calendar, who added a checklist
+// point and who a task or point is given to (step 36) are never archived.
 const CALENDAR_ROWS = Object.freeze({
   treatment: 'deliberately_excluded', introducedIn: 30,
-  reason: "An organisation's or a group's calendar and the sharing of a person's calendar are organisation data; a personal backup carries only the person's own rows.",
+  reason: "An organisation's or a group's calendar, the sharing of a person's calendar and who a task is given to are organisation data; a personal backup carries only the person's own rows.",
   tables: Object.freeze(['calendar_calendars', 'calendar_events', 'calendar_event_subtasks', 'calendar_event_attendees', 'bin_items']),
   columns: Object.freeze({
     calendar_calendars: Object.freeze(['group_id', 'deleted_at', 'archived_at', 'offer_to', 'offer_by']),
-    calendar_event_subtasks: Object.freeze(['created_by']),
+    calendar_events: Object.freeze(['assignee_id', 'assigned_by']),
+    calendar_event_subtasks: Object.freeze(['created_by', 'assignee_id', 'assigned_by']),
   }) as Readonly<Record<string, readonly string[]>>,
+  added: Object.freeze({ assignee_id: 36, assigned_by: 36 }) as Readonly<Record<string, number>>,
 });
 
 // Every table states who owns a row, whether it can be shared, its data
@@ -358,7 +360,7 @@ function declaredFields() {
     for (const column of policy.columns) add(table, column, policy.treatment, policy.introducedIn?.[column], policy.removedIn);
   }
   for (const table of BOOK_ROWS.tables) add(table, 'address_book_id', BOOK_ROWS.treatment, BOOK_ROWS.introducedIn);
-  for (const [table, columns] of Object.entries(CALENDAR_ROWS.columns)) for (const column of columns) add(table, column, CALENDAR_ROWS.treatment, CALENDAR_ROWS.introducedIn);
+  for (const [table, columns] of Object.entries(CALENDAR_ROWS.columns)) for (const column of columns) add(table, column, CALENDAR_ROWS.treatment, CALENDAR_ROWS.added[column] ?? CALENDAR_ROWS.introducedIn);
   assertTableDeclarations(fields);
   return fields;
 }
@@ -405,7 +407,7 @@ function assertArchiveRelationships(rows: readonly RelationshipRow[]) {
     if (!TABLE_POLICIES[table]) continue; // Non-archive relationships are not restored.
     // A book's rows are never archived, so their link to the book is not restored either.
     if (row.column_name === 'address_book_id' && row.parent_table === 'address_books' && BOOK_ROWS.tables.includes(row.table_name)) continue;
-    // Nor are a calendar's owner, group, offer and a point's author (CALENDAR_ROWS).
+    // Nor are a calendar's owner, group, offer, a point's author and an item's assignee (CALENDAR_ROWS).
     if (CALENDAR_ROWS.columns[row.table_name]?.includes(row.column_name)) continue;
     const parent = row.column_name === 'user_id' ? 'users' : REFERENCES[table]?.[row.column_name];
     if (!parent || parent !== row.parent_table || row.parent_column !== 'id') {

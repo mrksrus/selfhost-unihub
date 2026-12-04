@@ -78,7 +78,8 @@ const BASE_TABLE_POLICIES: Readonly<Record<string, Readonly<TablePolicy>>> = Obj
   calendar_series: table('calendar', 'id calendar_id uid ics created_at updated_at', ['id'], {}, since(30, 'id calendar_id uid ics created_at updated_at')),
   calendar_events: table('calendar', 'id user_id calendar_id title description start_time end_time all_day location color recurrence reminder_minutes reminders todo_status is_todo_only done_at created_at updated_at source_email_id source_email_json order_key uid series_id recurrence_id', ["id"],
     { source_email_id: 'preserve', created_at: 'preserve', recurrence_id: 'preserve' }, { source_email_id: 16, source_email_json: 16, order_key: 24, uid: 25, ...since(30, 'series_id recurrence_id') }),
-  calendar_event_subtasks: table('calendar', 'id event_id user_id title is_done position created_at updated_at', ["id"], {}),
+  // Upgrade step 36 (data schema 9): a point in progress and its due day.
+  calendar_event_subtasks: table('calendar', 'id event_id user_id title is_done position created_at updated_at in_progress due_date', ["id"], {}, since(36, 'in_progress due_date')),
   calendar_event_attendees: table('calendar', 'id user_id event_id email display_name response_status is_organizer optional_attendee comment created_at updated_at', ["id"], {}),
   calendar_event_external_refs: table('calendar', 'id user_id event_id calendar_id account_id provider external_event_id external_etag external_updated_at last_synced_at created_at updated_at', ["id"], {}),
   // Upgrade step 24 (0.27.0): the hand order of tasks. A row names a local
