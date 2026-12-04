@@ -6,7 +6,16 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## 0.39.2 (unreleased)
+## 0.39.2
+
+S/MIME signing: an administrator installs the organisation's S/MIME
+certificates in bulk from .p12 files; each installs on the mail accounts
+whose login it names, and the accounts that only name its address wait in
+one table to be confirmed. People sign their mail and see whether a received
+message is signed and its signature valid. Encryption follows in 0.39.3. One
+automatic database upgrade; personal backups move to data schema 10, which
+older versions refuse. The Android app needs no update. How it works:
+[S/MIME](docs/SMIME.md).
 
 ### Added
 
@@ -48,6 +57,18 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 - A received signed message no longer lists `smime.p7s` among its
   attachments: the signature is shown as the badge instead.
+- Interface pictures: eighteen are new (Server settings › S/MIME
+  certificates after an import, at the accounts that wait and at the
+  installed certificates; Settings › Mail › Signing; the composer's Security
+  button; a signed message with its details), each in the dark and the light
+  default, and the four Server settings pictures gain the row "S/MIME
+  certificates" under Mail security. "Select all" in its mixed state is the
+  dash in the accent colour that task lists show for In progress.
+- **Personal backups** carry a message's S/MIME state (data schema 10);
+  certificates and keys are never in them, so the .p12 files are installed
+  again after a restore. UniHub 0.39.1 and older cannot read a backup made by
+  0.39.2; 0.39.2 reads every older one.
+
 ## 0.39.1
 
 Team tasks: in UniHub's own task lists, tasks and subtasks are given to

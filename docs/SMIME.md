@@ -121,6 +121,10 @@ Message-ID that was sent. A signature adds a few kilobytes; recipients
 without S/MIME see a small `smime.p7s` attachment. Asking to encrypt is
 refused with `400 SMIME_ENCRYPT_UNSUPPORTED`.
 
+Server mail (setup links, password reset links) goes through the
+organisation's mail server on its own path and is never signed, refused or
+held by S/MIME ([Server mail](SERVER_MAIL.md)).
+
 ## Trust
 
 The trust list is the system's certificate bundle

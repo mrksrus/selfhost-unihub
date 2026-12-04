@@ -5,6 +5,26 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.39.2 S/MIME signing
+
+**Make a database backup first**, as before every upgrade. One automatic
+database upgrade runs at the first start: **step 37** adds the tables
+`smime_certificates` and `smime_peer_certificates` and three empty columns
+for a message's S/MIME state to `emails`; it changes no existing row. Going
+back to 0.39.1 means restoring that backup: 0.39.1 does not know step 37 and
+refuses to start ("Database upgrade history is unknown or out of order").
+Personal backups move to **data schema 10**: 0.39.1 and older refuse a backup
+made by 0.39.2, which still reads every older one
+([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
+Nothing else is required: the image brings the `openssl` command S/MIME
+uses, and nothing signs until certificates are installed
+([S/MIME](SMIME.md)). What changed is in the
+[changelog](../CHANGELOG.md#0392).
+
+- **Android app.** No update needed. The app window is now 0.39.2 back to
+  0.38.2; the 0.38.1 app leaves it
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.39.1 Team tasks
 
 **Make a database backup first**, as before every upgrade. One automatic
