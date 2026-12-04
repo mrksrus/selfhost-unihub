@@ -193,6 +193,9 @@ for the administrator's password and writes an activity-log entry
 organisation's own mail, one per line, at most 50, compared without regard to
 case. A host with a port or a dot at the end is refused, because it would
 never match an account. With no server listed, nothing installs by itself.
+Listing a shared provider host such as `outlook.office365.com` or
+`imap.gmail.com` trusts Microsoft's or Google's check of the login for
+everyone whose mailbox is on that host.
 
 **Install certificates**: up to 50 .p12 or .pfx files, one password for all
 (a file with another password is tried again on its row), and the tick "Sign
