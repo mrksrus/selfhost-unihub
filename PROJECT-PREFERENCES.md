@@ -1360,13 +1360,13 @@ Evidence: `api/src/services/task-assign.ts`, `api/src/services/calendar-shares.t
 `src/components/todo/AssigneePicker.tsx`; tests
 `api/tests/task-assign-mysql-integration.test.cts`,
 `tools/e2e/tests/tasks/team-tasks.e2e.ts`; CHANGELOG 0.39.1.
-#### P-63 S/MIME
+#### P-69 S/MIME
 
 Accepted, 2026-12-02 and 2026-12-03 (maintainer, for 0.39.2). Built in
 0.39.2 ([S/MIME](docs/SMIME.md)); encryption follows in 0.39.3.
 
 - **The tool.** S/MIME uses the `openssl` command from Alpine's own packages,
-  no npm package (P-54). Private keys reach it only through a pipe, never a
+  no npm package ([P-65](#p-65-a-new-dependency-must-be-well-supported-and-funded)). Private keys reach it only through a pipe, never a
   command line, the environment or a file.
 - **Who installs.** The administrator installs certificates for the
   organisation: several .p12 files at once with one password, each finding
