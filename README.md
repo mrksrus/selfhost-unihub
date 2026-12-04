@@ -53,7 +53,7 @@ Outlook, Apple, WhatsApp and the rest.
 
 ## What you can do
 
-Built and released today (0.38):
+Built and released today (0.39):
 
 | Feature | What to expect |
 | --- | --- |
@@ -61,9 +61,9 @@ Built and released today (0.38):
 | Contacts | Contacts with every vCard field, vCard and Google/Outlook CSV import and export, and duplicate merging that can be undone. The **company directory** lists everyone in the organisation; **shared address books** are shared with people or groups for reading or editing. [Contacts](docs/CONTACTS.md) |
 | Calendar and ToDo | Local calendars inside UniHub, shared with people or groups, group and organisation calendars, repeating events, plus two-way sync with CalDAV servers such as Stalwart, Nextcloud, iCloud and Fastmail, including recurring events; two-way sync of the calendars of a mailbox signed in at Google (experimental; shared ones once ticked at Google), of a Microsoft 365 mailbox, shared ones included (experimental), and of a mailbox on an organisation's own Exchange server, through its Exchange address with the mailbox's password, colleagues' calendars added by address (experimental); Google calendars of a mailbox with an app password as read-only subscriptions. Tasks with subtasks, reminders, your own order and default lists. [Calendar](docs/CALENDAR.md), [Exchange on-premises](docs/EXCHANGE.md) |
 | Chat | 1:1 and group chats with colleagues on the web and in the Android app, always end-to-end encrypted, files and voice messages included: replies, edits, deleting for everyone, mentions, delivery and read state, presence, and search on the device. A group chat can follow an organisation group and change with it. A chat passphrase brings the history to a new phone or browser; nobody else can read or restore a chat. A new device joins Chat only with the passphrase or your approval from another device. An administrator can have chat messages deleted after a set time. [Chat](docs/CHAT.md) |
-| Calls | Voice calls between two colleagues, and group calls of up to 8 people from a group chat, in the browser and in the Android app, encrypted on the devices. On Android they ring like phone calls, with the app closed and over the lock screen. Between different networks, without a forwarded port, and always in a group call, the sound goes through UniHub's own web connection, still encrypted on the devices; the reverse proxy must pass WebSockets. [Calls](docs/CHAT.md#calls) |
+| Calls | Voice calls between two colleagues, and group calls of up to 8 people from a group chat, in the browser and in the Android app, encrypted on the devices. On Android they ring like phone calls, with the app closed and over the lock screen. In the car they ring and are answered in Android Auto's own call view (not yet checked in a real car). Between different networks, without a forwarded port, and always in a group call, the sound goes through UniHub's own web connection, still encrypted on the devices; the reverse proxy must pass WebSockets. [Calls](docs/CHAT.md#calls) |
 | Recordings and Music | Record in the browser or import audio, then organise, play and download it; Music keeps chords and lyrics with a recording. |
-| People, groups and rules | Add people with a one-time setup link, put them in groups with managers, and set rules for everyone or a group: required two-factor authentication, password length, session lifetime, modules, notification detail, app lock, phone contacts, offline copies, data safety and chat (who members may add, the largest file, how long messages are kept, calls). One owner manages the administrators; an activity log records sign-ins and administrative actions. [Administration](docs/AUTH_ADMIN_SETTINGS.md) |
+| People, groups and rules | Add people with a one-time setup link, which UniHub can also mail once the owner has set up [server mail](docs/SERVER_MAIL.md), put them in groups with managers, and set rules for everyone or a group: required two-factor authentication, password length, session lifetime, modules, notification detail, app lock, phone contacts, offline copies, data safety and chat (who members may add, the largest file, how long messages are kept, calls). People can reset a forgotten password by email once an administrator allows it. One owner manages the administrators; an activity log records sign-ins and administrative actions. [Administration](docs/AUTH_ADMIN_SETTINGS.md) |
 | Optional modules | Reorder, hide or disable modules and their background work. Disabling a module keeps its data. [Modules](docs/MODULES.md) |
 | Bin, backups and imports (ALPHA) | Deleted items wait in a bin for as long as each person chooses, within the administrator's rules. Password-protected account backups that also open outside UniHub (off until an administrator allows them), and an encrypted whole-server backup for administrators. Backup and restore are experimental: do not use them as your only backup. |
 | App lock | Lock the whole app or chosen modules on a device with a fingerprint, face or the phone's PIN in the Android app, or a UniHub PIN in a browser; administrators can require it. It protects an unlocked device, not the server. [App lock](docs/APP_LOCK.md) |
@@ -74,6 +74,9 @@ Planned, one theme per version ([Road to 1.0](docs/ROADMAP.md); nothing below is
 
 | Version | Planned |
 | --- | --- |
+| 0.39.1 | Team tasks: tasks assigned to people, projects with subtasks given to people, "Assigned to me" and boards. |
+| 0.39.2 | S/MIME signing: the organisation's and people's own certificates; outgoing mail signed, incoming signatures checked. |
+| 0.39.3 | S/MIME encryption: encrypted mail decrypted and kept readable; mail encrypted to recipients whose certificate UniHub has seen. |
 | 1.0 | Stabilisation, a security review and a documented threat model; stable formats for the whole 1.x line. |
 
 Not planned before 1.0: calls to ordinary phone numbers or SMS, chat

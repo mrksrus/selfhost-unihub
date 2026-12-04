@@ -6,7 +6,16 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## 0.39.0 (unreleased)
+## 0.39.0
+
+Server mail: an administrator can let UniHub send setup links for new people
+and, once switched on in Policies, password reset links through the
+organisation's own mail server, which the owner sets up in Server settings ›
+Server mail. Calls in the car: with the phone connected to Android Auto, a
+UniHub call rings and is answered in Android's own call screen, as
+[documented](docs/ANDROID.md#in-the-car); not yet checked in a real car. No
+database upgrade and no new environment variable; the Android app needs no
+update. Setting it up: [Server mail](docs/SERVER_MAIL.md).
 
 ### Added
 

@@ -5,6 +5,18 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.39.0 Server mail
+
+No database upgrade and nothing to do. Server mail stays off until the owner
+sets it up in Server settings › Server mail, and the password reset by email
+until an administrator allows it in Policies; no environment variable is
+needed ([Server mail](SERVER_MAIL.md)). What changed is in the
+[changelog](../CHANGELOG.md#0390).
+
+- **Android app.** No update needed. The app window is now 0.39.0 back to
+  0.38.0; the 0.37.0 app leaves it
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.38.2 Exchange on-premises
 
 No database upgrade and nothing to do. Exchange on-premises calendars are
