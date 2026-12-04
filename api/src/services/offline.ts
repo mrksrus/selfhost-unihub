@@ -85,6 +85,7 @@ async function offlineReached(connection: SqlExecutor, userId: string) {
     calendars: reached.map(({ row, access }) => ({ ...projectRows([serializeCalendarCalendar(row as unknown as CalendarCalendar)], SECTIONS.calendars)[0],
       is_visible: access.view.is_visible, color: access.view.color, account_provider: 'local', default_for_tasks: false, default_for_events: false,
       write_block: atLeast(access.permission, 'edit') ? null : 'read_only', takes_undated_tasks: atLeast(access.permission, 'edit'),
+      takes_assignees: access.permission !== 'freebusy' && !!Number(row.auto_todo_enabled),
       ...(access.permission === 'freebusy' ? { auto_todo_enabled: false } : {}), ...access })),
     events: await presentReached(userId, rows as CalendarEvent[], levels, connection),
   };
@@ -164,11 +165,13 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
     attachments: attachmentsByEmail.get(row.id) || [] }));
   // Company and the shared books the person sees now: a revoked book is gone from the next copy.
   const shared = modules.get('contacts') ? await offlineBooks(connection, userId) : { books: [], directory: [] };
+  const local = new Set<unknown>(data.calendarAccounts.filter(row => row.provider === 'local').map(row => row.id));
   const snapshot = { version: 1, userId, savedAt: new Date().toISOString(), modules: moduleStates,
     pages: await getUserPages(userId, connection),
     contacts: (await loadContacts(connection, userId, data.contacts.map(row => String(row.id)))).map(contact => ({ ...contact, photo: null })), events,
     books: shared.books, directory: shared.directory,
-    calendars: [...projectRows(data.calendars.map(serializeCalendarCalendar), SECTIONS.calendars), ...reached.calendars],
+    calendars: [...projectRows(data.calendars.map(serializeCalendarCalendar), SECTIONS.calendars).map(row => ({ ...row,
+      takes_assignees: local.has(row.account_id) && !!row.auto_todo_enabled })), ...reached.calendars],
     calendarAccounts: projectRows(data.calendarAccounts.map(serializeCalendarAccount), SECTIONS.calendarAccounts),
     mailAccounts: data.mailAccounts.map(row => ({ ...row, is_active: !!row.is_active })),
     folders: data.folders.map(row => ({ ...row, is_system: !!row.is_system, connected_account_ids: links.get(row.slug) || [] })), emails, keepSnoozed,

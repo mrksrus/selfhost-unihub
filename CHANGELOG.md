@@ -67,6 +67,7 @@ older versions refuse. The Android app needs no update. How it works:
   new views in the header; eight pictures are new (a list's board on a wide
   screen and a phone, "Assigned to me" on a phone, the assignee picker with
   its share offer), each in the dark and the light default.
+
 ## 0.39.0
 
 Server mail: an administrator can let UniHub send setup links for new people

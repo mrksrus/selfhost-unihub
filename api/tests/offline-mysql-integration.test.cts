@@ -69,6 +69,9 @@ test('MySQL offline queries match application schema, include every contact and 
   const calendarAccount = crypto.randomUUID(), calendarId = crypto.randomUUID(), eventId = crypto.randomUUID();
   await connection.execute<ResultSetHeader>('INSERT INTO calendar_accounts (id, user_id, provider, display_name, encrypted_password) VALUES (?, ?, ?, ?, ?)', [calendarAccount, userId, 'caldav', 'Private calendar', 'secret-calendar']);
   await connection.execute<ResultSetHeader>('INSERT INTO calendar_calendars (id, user_id, account_id, name) VALUES (?, ?, ?, ?)', [calendarId, userId, calendarAccount, 'Calendar']);
+  const localAccount = crypto.randomUUID(), localList = crypto.randomUUID();
+  await connection.execute<ResultSetHeader>("INSERT INTO calendar_accounts (id, user_id, provider, display_name) VALUES (?, ?, 'local', 'UniHub')", [localAccount, userId]);
+  await connection.execute<ResultSetHeader>('INSERT INTO calendar_calendars (id, user_id, account_id, name) VALUES (?, ?, ?, ?)', [localList, userId, localAccount, 'Team']);
   await connection.execute<ResultSetHeader>('INSERT INTO calendar_events (id, user_id, calendar_id, title, start_time, end_time, reminders, assignee_id, assigned_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [eventId, userId, calendarId, 'Event', '2026-09-06 10:00:00', '2026-09-06 11:00:00', '[0,15]', userId, userId]);
   await connection.execute<ResultSetHeader>("INSERT INTO calendar_event_subtasks (id, event_id, user_id, title, in_progress, due_date, assignee_id, assigned_by) VALUES (?, ?, ?, ?, 1, '2026-09-05', ?, ?)", [crypto.randomUUID(), eventId, userId, 'Subtask', userId, userId]);
   await connection.execute<ResultSetHeader>('INSERT INTO calendar_event_attendees (id, event_id, user_id, email) VALUES (?, ?, ?, ?)', [crypto.randomUUID(), eventId, userId, 'attendee@example.test']);
@@ -103,6 +106,7 @@ test('MySQL offline queries match application schema, include every contact and 
   const [subtask] = snapshot.events[0].subtasks as FixtureValue[];
   assert.deepEqual([(snapshot.events[0] as FixtureValue).assignee?.id, subtask.state, subtask.due_date, subtask.assignee?.id], [userId, 'in_progress', '2026-09-05', userId], 'state, due day and assignee travel offline');
   assert.equal(snapshot.events[0].attendees.length, 1);
+  assert.deepEqual([localList, calendarId].map(id => (snapshot.calendars.find((row: FixtureValue) => row.id === id) as FixtureValue).takes_assignees), [true, false], 'a UniHub list takes assignees offline, a synced one not');
   assert.equal(snapshot.emails.length, 100);
   assert.equal((snapshot.emails[0] as FixtureValue).body_text.length, 1000);
   assert.equal(snapshot.emails[0].attachments[0].size_bytes, 1234);

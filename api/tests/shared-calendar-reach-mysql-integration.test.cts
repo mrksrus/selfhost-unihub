@@ -105,6 +105,9 @@ test('shared calendars beyond the page: reminders, change notifications, revocat
     [['Planning retro', 'Planning review', 'Planning standup 3'], ['Busy'], []]);
   assert.deepEqual(snapshot.calendars.filter((calendar: FixtureValue) => calendar.user_id === ids.member).map((calendar: FixtureValue) => [calendar.name, calendar.permission, calendar.auto_todo_enabled]).sort(),
     [['Doctor', 'freebusy', false], ['Team', 'read', true]]);
+  const online = new Map((await call(alex, 'GET', '/api/calendar/calendars')).calendars.map((calendar: FixtureValue) => [calendar.id, calendar.takes_assignees]));
+  assert.deepEqual(snapshot.calendars.map((calendar: FixtureValue) => [calendar.name, calendar.takes_assignees]),
+    snapshot.calendars.map((calendar: FixtureValue) => [calendar.name, online.get(calendar.id)]), 'the board takes assignees offline as online');
   const found = (await call(alex, 'GET', '/api/search?q=Planning')).results.map((result: FixtureValue) => result.title).sort();
   assert.deepEqual(found, ['Planning retro', 'Planning review', 'Planning standup 3'], 'search leaves free/busy and unshared calendars out');
   const todo = (await call(alex, 'GET', '/api/calendar/events?include_todos=true&respect_auto_todo=true')).events;
