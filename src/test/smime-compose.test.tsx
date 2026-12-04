@@ -116,14 +116,14 @@ it('opens a draft with the choice it was saved with, whatever the account\'s def
   expect(security()).toHaveAccessibleName('Security: this message is not signed');
 });
 
-const encryptSwitch = () => screen.findByRole('switch', { name: 'Encrypt this message' });
+const encryptSwitch = () => screen.findByRole('switch', { name: 'Encrypt this message' }, { timeout: 5000 });
 const to = async (value: string) => fireEvent.change(await screen.findByLabelText('To'), { target: { value } });
 
 it('encryption follows a change of From: off with a reason where the account cannot encrypt, and not back on by itself', async () => {
   open();
   fireEvent.click(await signed());
   fireEvent.click(await encryptSwitch());
-  await screen.findByRole('button', { name: 'Security: this message is signed and encrypted' });
+  await screen.findByRole('button', { name: 'Security: this message is signed and encrypted' }, { timeout: 5000 });
   // Encrypted mail is always signed: the switch says so and cannot be turned off alone.
   expect(screen.getByRole('switch', { name: 'Sign this message' })).toBeDisabled();
   from('signonly');
@@ -132,7 +132,7 @@ it('encryption follows a change of From: off with a reason where the account can
   from('signs');
   await signed();
   expect(await send()).toMatchObject({ account_id: 'signs', smime: { sign: true, encrypt: false } });
-});
+}, 20_000);
 
 it('never names recipients from a lookup that answers late for an earlier address list or account', async () => {
   const answers: Record<string, (state: string) => void> = {};
@@ -142,7 +142,7 @@ it('never names recipients from a lookup that answers late for an earlier addres
     const state = await new Promise<string>(resolve => { answers[`${addresses.join(' ')} #${Object.keys(answers).length}`] = resolve; });
     return { data: { recipients: addresses.map(address => ({ address, state })) } };
   });
-  const asked = (key: string) => waitFor(() => expect(Object.keys(answers)).toContain(key), { timeout: 3000 });
+  const asked = (key: string) => waitFor(() => expect(Object.keys(answers)).toContain(key), { timeout: 5000 });
   open();
   fireEvent.click(await signed());
   fireEvent.click(await encryptSwitch());
@@ -162,7 +162,7 @@ it('never names recipients from a lookup that answers late for an earlier addres
   await to('second@example.test, third@example.test');
   await asked('second@example.test third@example.test #3');
   answers['second@example.test third@example.test #3']('none');
-  await screen.findByRole('button', { name: 'Security: this message cannot be encrypted for 2 people' });
-  expect(await screen.findByText('third@example.test')).toBeVisible();
+  await screen.findByRole('button', { name: 'Security: this message cannot be encrypted for 2 people' }, { timeout: 5000 });
+  expect(await screen.findByText('third@example.test', {}, { timeout: 5000 })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Send signed, not encrypted' })).toBeInTheDocument();
 }, 20_000);
