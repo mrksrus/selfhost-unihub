@@ -40,7 +40,7 @@ describe('SafeEmailContent', () => {
   });
 
   it('never offers remote images for a decrypted message without a signature inside', () => {
-    render(<SafeEmailContent emailId="sealed" bodyHtml='<p>Secret</p><img src="https://images.example/secret-in-the-address.png" />' bodyText={null} couldBeChanged />);
+    render(<SafeEmailContent emailId="sealed" bodyHtml='<p>Secret</p><img src="https://images.example/secret-in-the-address.png" />' bodyText={null} couldBeChanged="unsigned" />);
     expect(screen.getByText(/Remote images stay blocked/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /remote images/i })).toBeNull();
     expect(screen.getByTitle('email-sealed').getAttribute('srcdoc')).not.toContain('http: https:');
