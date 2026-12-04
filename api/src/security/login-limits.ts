@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import { db } from '../state';
 import { JWT_SECRET } from '../config';
 
-type AuthAttemptScope = 'ip' | 'signup' | 'password' | 'secondFactor';
+type AuthAttemptScope = 'ip' | 'signup' | 'password' | 'secondFactor' | 'resetIp' | 'reset' | 'serverMail';
 
 // Separate short network budgets from account budgets. Successful logins do
 // not reset either: authenticating one account must not erase another's limits.
@@ -44,6 +44,10 @@ function consumeAuthAttempt(scope: AuthAttemptScope, identity: unknown) {
     signup: [10, 3600000],
     password: [10, 600000],
     secondFactor: [10, 600000],
+    // Password reset requests per caller, reset mails per person, server mails per recipient.
+    resetIp: [10, 3600000],
+    reset: [3, 3600000],
+    serverMail: [6, 3600000],
   };
   const budget = budgets[scope];
   if (!budget) throw new Error('Unknown authentication rate limit');

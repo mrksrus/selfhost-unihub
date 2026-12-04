@@ -138,7 +138,7 @@ const NON_ARCHIVE_POLICIES: Readonly<Record<string, ExcludedPolicy>> = Object.fr
       'id name description created_by created_at updated_at'],
     ['org_group_members', 'deliberately_excluded', 'Memberships belong to the organisation; only the instance backup carries them. A person restored elsewhere starts in no group.',
       'group_id user_id role added_by added_at'],
-    ['invites', 'security_only', 'A setup link is a credential of this installation; a restore must not bring it back.',
+    ['invites', 'security_only', 'A setup or reset link is a credential of this installation; a restore must not bring it back.',
       'id user_id token_hash created_by created_at expires_at used_at'],
     ['login_attempts', 'security_only', 'Sign-in attempt budgets belong to this installation and expire; a restore must not bring them back.',
       'scope identity_hash attempts window_ends_at'],
@@ -242,7 +242,7 @@ const TABLE_DECLARATIONS: Readonly<Record<string, TableDeclaration>> = Object.fr
   // not a shared resource.
   org_groups: { owner: 'organisation', shareable: false, dataClass: 'org', module: null, restore: 'Never in a personal backup; the instance backup restores it with its id.' },
   org_group_members: { owner: 'organisation', shareable: false, dataClass: 'org', module: null, restore: 'Never in a personal backup; the instance backup restores it with the group; a person\'s rows go with the person.' },
-  invites: { owner: 'user', shareable: false, dataClass: 'installation', module: null, restore: 'Never restored: a setup link is a credential of its person; an instance restore deletes them and the administrator makes a new one.' },
+  invites: { owner: 'user', shareable: false, dataClass: 'installation', module: null, restore: 'Never restored: a setup or reset link is a credential of its person; an instance restore deletes them and the administrator makes a new one.' },
   // Shared address books and the company directory (upgrade step 29, 0.31.0, F4).
   // Grants serve every shared kind, so they belong to no module.
   address_books: { owner: 'organisation', shareable: true, dataClass: 'org', module: 'contacts', restore: 'Never in a personal backup; the instance backup restores it with its id, its contacts and its bin.' },

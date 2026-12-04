@@ -52,10 +52,11 @@ UniHub servers, AI features and new Music features.
 
 - **One theme per minor version.** `0.N.0` delivers the theme. A test window
   follows on real phones, a live server and with several people. Fixes ship
-  as `0.N.1`, `0.N.2` and so on, and contain fixes only. The one exception
-  is 0.38: its theme, accounts at other providers, arrives in steps (0.38.0
-  Microsoft 365, 0.38.1 Google, 0.38.2 Exchange on-premises), so those
-  releases carry features.
+  as `0.N.1`, `0.N.2` and so on, and contain fixes only. The exceptions are
+  0.38, whose theme, accounts at other providers, arrives in steps (0.38.0
+  Microsoft 365, 0.38.1 Google, 0.38.2 Exchange on-premises), and 0.39, the
+  parking-lot items the maintainer picked, one per release; those releases
+  carry features.
 - **A version is released when its automated checks pass:** review, the
   release contract, lint, the end-to-end suite (web and the Android app in an
   emulator) and CI. Checks only people can do, on real phones, a live server
@@ -91,8 +92,12 @@ UniHub servers, AI features and new Music features.
 | 0.38.0 | Office 365 (experimental) | Experimental until it has been tested against a real Microsoft organisation. Sign-in at Microsoft, mail and calendars: a Microsoft 365 mailbox connects by signing in at Microsoft once an administrator has entered the app registration; its mail syncs and sends, its calendars and those others share with the person sync both ways. Meetings in synced calendars are shown and not changed. |
 | 0.38.1 | Google sign-in (experimental) | Experimental until it has been tested against a real Google account. The second step of the same theme, accounts at other providers: a Gmail or Google Workspace mailbox connects by signing in at Google once an administrator has entered the server's OAuth client; its mail syncs over IMAP and its calendars over Google's CalDAV with the same sign-in, shared calendars once ticked at Google. A Gmail account with an app password can switch to the sign-in in place. Each provider is set up on its own, and people use them side by side. |
 | 0.38.2 | Exchange on-premises (EWS) (experimental) | Experimental until it has been tested against a real Exchange server. The third step: the calendars of a mailbox on an organisation's own Exchange server sync both ways through its Exchange address, with the mailbox's name and password, which go only to that address. The mailbox's own calendars are found by themselves; a colleague's shared calendar is added by typing the colleague's address. Mail stays IMAP and SMTP. Meetings are shown and not changed, and nothing UniHub writes is sent to attendees. |
-| 0.39.0 and later | Features from the parking lot; look and feel | Further items the maintainer picks from the parking lot and the open requests; then UI fixes, visual polish and UX work across the app. The numbers move up as needed. |
-| next | iOS app | A thin app around the web app, built once the rest is in good shape, so that it rarely needs a new build. How it is distributed is decided then. |
+| 0.39.0 | Server mail | UniHub sends mail of its own through a mail server the owner sets up: administrators mail a new person their setup link, with a note, and people reset a forgotten password by email once an administrator allows it, their second factor still asked at sign-in. A UniHub call rings and is answered on a car screen through Android Auto's own call view. |
+| 0.39.1 | Team tasks | Assigning tasks to people, within one's own groups or, if an administrator allows it, the whole organisation; projects as main tasks whose subtasks are given to people, each with a due date and a state, and "Assigned to me" across lists; a board per list or project (To do, In progress, Done) and one by person. UniHub's own task lists only. |
+| 0.39.2 | S/MIME signing | The administrator installs the organisation's S/MIME certificates from .p12 files, which attach to the mail accounts whose address they name, and people can install their own. Outgoing mail is signed, and incoming mail shows whether its signature is valid. |
+| 0.39.3 | S/MIME encryption | Encrypted incoming mail is decrypted and stays readable; mail is encrypted to recipients whose certificate UniHub has seen in their signed mail. |
+| later | Look and feel | UI fixes, visual polish and UX work across the app. |
+| later | iOS app | A thin app around the web app, built once the rest is in good shape, so that it rarely needs a new build. How it is distributed is decided then. |
 | 1.0.0-rc.N | Stabilisation | No features. The full release contract on every candidate; a security review; a size test; real phones; a week of real chat and call use; administrator and user guides and the threat model; frozen formats; then 14 days of daily use without a serious bug. |
 | 1.0.0 | Release | Tag, image, Android app, release notes and the upgrade guide. |
 
@@ -131,12 +136,10 @@ a time, under the same rules.
 These items are not planned. Each one can come after 1.0, or never.
 
 - Single sign-on (OIDC, SAML) or LDAP
-- Invitations sent by email from the server
 - Passkeys for sign-in
 - Several organisations on one installation
 - Meeting invitations inside the organisation, "find a time", free/busy
   across people
-- Assigning tasks to people, board views
 - Calendars in the phone's own calendar app
 - Contact sync with Microsoft, Google, Exchange and CardDAV servers
 - Meetings in synced calendars with their attendees, accepting and declining
@@ -154,7 +157,6 @@ These items are not planned. Each one can come after 1.0, or never.
 - Quiet hours and smart notification rules
 - More per-account mail settings: a reply-to address, the default for remote
   images, when a message counts as read, undo send; a default event length
-- S/MIME signing and encryption
 - Encrypting mail and files inside the server beyond volume encryption
 - Several API processes or replicas
 - Communication between UniHub servers
@@ -162,7 +164,8 @@ These items are not planned. Each one can come after 1.0, or never.
 - Collaborative documents and notes
 - Calls to and from ordinary phone numbers
 - Video calls and screen sharing
-- UniHub calls in Android Auto
+- A UniHub screen in Android Auto, to start calls from chats and contacts:
+  it needs the app from Google Play
 - Automated CI tests against self-hosted mail and calendar servers in
   containers
 - An AI assistant

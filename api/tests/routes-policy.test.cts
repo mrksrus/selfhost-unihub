@@ -82,12 +82,13 @@ test('the two live streams and the vCard export are the only routes that own the
   assert.throws(() => defineRoutes({ 'POST /api/chat/x': { auth: 'user', module: 'chat', restoreSection: null, response: 'upgrade', handler: async () => ({}) } }), /only a GET route takes a WebSocket/);
 });
 
-test('the public routes are exactly the ones a client needs before signing in, the download ticket and the providers\' sign-in navigations', () => {
+test('the public routes are exactly the ones a client needs before signing in, the password reset, the download ticket and the providers\' sign-in navigations', () => {
   const publicKeys = Object.keys(routes).filter(key => routes[key].auth === 'public').sort();
   assert.deepEqual(publicKeys, [
     'GET /api/auth/signup-mode', 'GET /api/backup/export', 'GET /api/files/tickets/:token', 'GET /api/oauth/google/callback', 'GET /api/oauth/google/go',
     'GET /api/oauth/microsoft/callback', 'GET /api/oauth/microsoft/go',
-    'GET /api/version', 'GET /health', 'POST /api/auth/2fa/login', 'POST /api/auth/invite/accept', 'POST /api/auth/invite/check', 'POST /api/auth/signin', 'POST /api/auth/signup',
+    'GET /api/version', 'GET /health', 'POST /api/auth/2fa/login', 'POST /api/auth/invite/accept', 'POST /api/auth/invite/check',
+    'POST /api/auth/password-reset/check', 'POST /api/auth/password-reset/complete', 'POST /api/auth/password-reset/request', 'POST /api/auth/signin', 'POST /api/auth/signup',
     'POST /api/oauth/google/go', 'POST /api/oauth/microsoft/go',
   ]);
 });
@@ -134,8 +135,8 @@ test('restore sections: every section has a write route, destructive settings lo
 test('CSRF: sign-in, sign-up and the providers\' sign-in page need no token, exactly the service-worker routes accept the background header', () => {
   const none = Object.keys(routes).filter(key => routes[key].csrf === 'none').sort();
   // A provider's sign-in page is a navigation of a browser that may have no UniHub session; its one-time link stands in.
-  assert.deepEqual(none, ['POST /api/auth/invite/accept', 'POST /api/auth/invite/check', 'POST /api/auth/signin', 'POST /api/auth/signup', 'POST /api/oauth/google/go',
-    'POST /api/oauth/microsoft/go']);
+  assert.deepEqual(none, ['POST /api/auth/invite/accept', 'POST /api/auth/invite/check', 'POST /api/auth/password-reset/check', 'POST /api/auth/password-reset/complete',
+    'POST /api/auth/password-reset/request', 'POST /api/auth/signin', 'POST /api/auth/signup', 'POST /api/oauth/google/go', 'POST /api/oauth/microsoft/go']);
   const header = Object.keys(routes).filter(key => routes[key].csrf === 'background-header').sort();
   assert.deepEqual(header, ['DELETE /api/recordings/uploads/:id', 'POST /api/mail/sync/background', 'POST /api/recordings/uploads/:id/chunk',
     'POST /api/recordings/uploads/:id/complete', 'POST /api/recordings/uploads/start']);
@@ -366,6 +367,10 @@ const NOT_DESTRUCTIVE: Readonly<Record<string, string>> = {
   'DELETE /api/chat/devices/:id/approval': 'drops a request to approve a device; no data',
   'DELETE /api/admin/microsoft': 'server configuration; mailboxes keep their mail and wait to sign in again',
   'DELETE /api/admin/google': 'server configuration; mailboxes keep their mail and wait to sign in again',
+  'DELETE /api/admin/server-mail': 'server configuration; nothing more is mailed, links already sent keep working',
+  'POST /api/auth/password-reset/check': 'reads whom a reset link is for',
+  'POST /api/auth/password-reset/complete': 'sets a new password and ends sessions, as a password change does; no data',
+  'POST /api/auth/password-reset/request': 'mails a password reset link; nothing is removed',
 };
 const removesData = (key: string) => {
   const [method, path] = key.split(' ');

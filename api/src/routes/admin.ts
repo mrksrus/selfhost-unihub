@@ -12,7 +12,7 @@ import { realtime } from '../services/realtime';
 import { hintEveryone } from '../services/address-books';
 import { endUserSessions, lockOwnSession } from '../services/sessions';
 import { addPerson, assertCallerManagesAdmins, assertKeepsAnAdmin, assertNotOwner, deleteUser, listPeople, transferOwnership } from '../services/user-lifecycle';
-import { ADMIN_ACCOUNT, assertMayChangeAdmin, assertMayChangeSignIn, renewSetupLink, revokeSetupLink } from '../services/invites';
+import { ADMIN_ACCOUNT, assertMayChangeAdmin, assertMayChangeSignIn, endLiveLink, invitationInput, mailSetupLink, renewSetupLink, revokeSetupLink } from '../services/invites';
 import { endPersonDevices, personDevices } from '../services/devices';
 import type { AddPersonResponse, EndDevicesResponse, PeopleResponse, PersonDevicesResponse, SetupLinkResponse } from '../contracts/organisation';
 import { asCaller, assertCaller } from '../services/caller-proof';
@@ -340,13 +340,22 @@ export = defineRoutes({
     if ((body as { role?: unknown })?.role === 'admin' && !await hasPermission(userId, 'admins.manage')) {
       return { error: 'Only the owner can make or remove administrators; nothing was changed.', code: 'ADMINS_MANAGE_REQUIRED', status: 403 };
     }
-    return confirmedChange(req, userId, body, res, 'users.manage', async () => ({ ...await addPerson(userId, body, req) } satisfies AddPersonResponse));
+    return confirmedChange(req, userId, body, res, 'users.manage', async () => {
+      const invitation = invitationInput(body);
+      const added = await addPerson(userId, body, req);
+      const mail = invitation.send && added.setup_link ? await mailSetupLink(userId, added.user.id, added.setup_link, invitation.note, req) : null;
+      return { ...added, mail } satisfies AddPersonResponse;
+    });
   } },
 
-  'POST /api/admin/users/:id/setup-link': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, body: { limit: 1024 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+  'POST /api/admin/users/:id/setup-link': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
     const target = await storedPerson(req);
     if ('refused' in target) return target.refused;
-    return confirmedChange(req, userId, body, res, 'users.manage', async () => ({ setup_link: await renewSetupLink(userId, target.id, req) } satisfies SetupLinkResponse));
+    return confirmedChange(req, userId, body, res, 'users.manage', async () => {
+      const invitation = invitationInput(body);
+      const link = await renewSetupLink(userId, target.id, req);
+      return { setup_link: link, mail: invitation.send ? await mailSetupLink(userId, target.id, link, invitation.note, req) : null } satisfies SetupLinkResponse;
+    });
   } },
 
   // Revokes a sign-up link; no data.
@@ -401,6 +410,7 @@ export = defineRoutes({
         await assertMayChangeSignIn(connection, targetId, userId);
         await assertCaller(connection);
         await connection.execute('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, targetId]);
+        await endLiveLink(targetId, connection);
         // Invalidate all sessions so the user must re-login
         await endUserSessions(targetId, connection);
         return true;

@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSecretMutation } from '@/hooks/use-secret-mutation';
 import { useAdminPolicies, useRetentionPreview, useTwoFactorPreview } from '@/hooks/use-organisation';
 import { useToast } from '@/hooks/use-toast';
 import { adminGroupsQueryKey, adminPoliciesQueryKey, adminPoliciesQueryKeyFor, adminUsersQueryKey, retentionWordTyped, saveAdminPolicies, shorterRetention, type AdminPolicy, type BinMinimum, type PolicyPreviewPerson, type PolicyScope } from '@/lib/admin-api';
 import { acknowledgePolicies, policiesQueryKey, type PolicyKey, type PolicyValues } from '@/lib/policies-api';
 import type { AppLockArea } from '@/lib/devices-api';
+import { serverMailQueryOptions } from '@/lib/server-mail-api';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AREA_LABELS, LOCKABLE_MODULES } from '@/components/app-lock/area-names';
@@ -13,7 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
-import { formatDay, formatDayTime, personName } from '@/components/admin/person-words';
+import { ROW_LINK, formatDay, formatDayTime, personName } from '@/components/admin/person-words';
+import { cn } from '@/lib/utils';
 import { RetentionPending, RetentionWarning } from '@/components/organisation/ChatRetention';
 
 // The rules of one scope (F13 on F1): Everyone, which is the installation,
@@ -44,6 +47,7 @@ const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
     rows: [
       { key: 'auth.two_factor', label: 'Two-factor authentication', description: 'Applies to administrators too. A person without it is reminded at every start.' },
       { key: 'auth.password_min_length', label: 'Shortest password', description: '' },
+      { key: 'auth.password_reset_email', label: 'Resetting a forgotten password by email', description: 'People ask with “Forgot password?” on the sign-in page and get a link at their sign-in address.' },
       { key: 'auth.session_max_days', label: 'Longest time signed in', description: 'Counted from the sign-in, also while in use. Three weeks without use always end a sign-in.' },
     ],
   },
@@ -269,6 +273,8 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
   const [undoing, setUndoing] = useState(false);
   const [typed, setTyped] = useState('');
   const query = useAdminPolicies(scope);
+  // The reset row says so while UniHub has no mail server to send the links from.
+  const serverMail = useQuery(serverMailQueryOptions).data;
   const group = !!scope;
   const requiresTwoFactor = draft['auth.two_factor'] === 'required';
   // Whom a newly required two-factor rule reaches, as the server counts it, asked when the save dialog opens.
@@ -372,6 +378,9 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
                 description={lines.length || policy.conflict ? <>
                   {lines.map(line => <span key={line} className="block">{line}</span>)}
                   {policy.conflict && <span className="block text-warning">Some people are in groups that disagree here. For them, this value applies.</span>}
+                  {row.key === 'auth.password_reset_email' && serverMail && !serverMail.settings && (
+                    <span className="block text-warning">Needs server mail: <Link to="/admin/server-mail" className={cn(ROW_LINK, 'underline underline-offset-2')}>Server settings › Server mail</Link>.</span>
+                  )}
                   {row.key === RETENTION_KEY && <RetentionPending pending={waits.data} saved={shortened} onUndo={() => setUndoing(true)} onApplied={() => setShortened(null)} />}
                 </> : undefined}>
                 {row.key === 'app_lock.required'

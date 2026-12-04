@@ -109,6 +109,7 @@ does not reset them:
 | Second-factor checks per user ID | 10 per 10 minutes |
 | Signup and setup-link requests per client IP | 10 per hour |
 | Wrong passwords confirming an admin action, per admin | 10 per 10 minutes |
+| Password reset requests per client IP, reset mails per person, server mails per recipient | 10, 3 and 6 per hour ([Server mail](SERVER_MAIL.md#limits)) |
 
 Success does not clear any budget. The admin confirmation budget is separate
 from sign-in and counts only wrong passwords: each confirmation holds an
@@ -328,6 +329,7 @@ Then sign in with the password and set up 2FA again.
 | DELETE | `/api/auth/sessions/:id` | Sign out one other session and close its live connections; `404 SESSION_NOT_FOUND` for an unknown or foreign id, `400 SESSION_CURRENT` for the calling session (use sign-out) |
 | POST | `/api/auth/invite/check` | Public: the person, the rules that will apply to them (their groups' included) and the rules revision of a setup link; `404 INVITE_INVALID` for any link that cannot be used |
 | POST | `/api/auth/invite/accept` | Public: set the password of a setup link (`password`, optional `full_name`, `device`, `rules_revision`) and sign in |
+| POST | `/api/auth/password-reset/request`, `/check`, `/complete` | Public: ask for a reset link by mail, check one, set the new password without signing in ([Server mail](SERVER_MAIL.md#password-reset-by-mail)) |
 
 A session stores the address and user agent it signed in from, for Settings >
 Security > Signed-in devices. It renews at most once a day, so "last active" is
@@ -335,7 +337,8 @@ known to the day.
 
 Passwords must be at least 12 characters, or the longer minimum of the
 person's `auth.password_min_length` policy: sign-up, a password change, an
-administrator's reset, Add person and a setup link all check it (`400`).
+administrator's reset, Add person, a setup link and a reset link all check it
+(`400`).
 Existing passwords keep working.
 
 ## Admin Endpoints
@@ -357,8 +360,8 @@ that follows any group or everyone, and manage a followed chat they are in
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/admin/users` | People, newest first, with role, status (`active`, `inactive`, `invited`, `not_set_up`), groups, 2FA (and the end of a running grace) and last use (`users.read`) |
-| POST | `/api/admin/users` | Add a person: email, name, role (`user`, or `admin` with `admins.manage`), groups, optionally an initial password; answers with the person and, without a password, a setup link; needs the admin's password (`users.manage`) |
-| POST | `/api/admin/users/:id/setup-link` | A new setup link for a person who has no password yet; replaces a live one (`users.manage`, admin's password) |
+| POST | `/api/admin/users` | Add a person: email, name, role (`user`, or `admin` with `admins.manage`), groups, optionally an initial password; answers with the person and, without a password, a setup link; needs the admin's password (`users.manage`). `send_mail` and `note` also mail the link ([Server mail](SERVER_MAIL.md#invitations-by-mail)) |
+| POST | `/api/admin/users/:id/setup-link` | A new setup link for a person who has no password yet; replaces a live one (`users.manage`, admin's password); `send_mail` and `note` as for Add person |
 | DELETE | `/api/admin/users/:id/setup-link` | Revoke the person's live setup link (`users.manage`) |
 | PUT | `/api/admin/users/:id/password` | Reset a user's password and delete their sessions; needs the admin's password (`current_password`) |
 | DELETE | `/api/admin/users/:id` | Delete user, their data and their uploaded files |
@@ -377,6 +380,8 @@ that follows any group or everyone, and manage a followed chat they are in
 | GET, PUT, DELETE | `/api/admin/microsoft` | The Microsoft 365 app registration without its secret; save or remove it with the admin's password (`server.settings`; [Microsoft 365](MICROSOFT_365.md#the-registration-on-the-server)) |
 | POST | `/api/admin/microsoft/test` | Ask Microsoft for an app token with the saved registration (`server.settings`) |
 | GET, PUT, DELETE | `/api/admin/google` | The Google OAuth client without its secret; save or remove it with the admin's password (`server.settings`; [Google](GOOGLE.md#the-oauth-client-on-the-server)) |
+| GET, PUT, DELETE | `/api/admin/server-mail` | The mail server UniHub sends from, without its password (`server.settings`); saving and removing are the owner's (`admins.manage`), with the password ([Server mail](SERVER_MAIL.md#routes)) |
+| POST | `/api/admin/server-mail/test` | Send the test mail to one's own address (`server.settings`) |
 | GET | `/api/admin/audit` | Activity log, newest first; `?before=<cursor>` for the next page |
 | GET | `/api/admin/instance-backup` | Instance backup: on or off (and what is missing), the read-only destination, the key's fingerprint, the schedule in force (`time_utc`, `keep`, `schedule_source`, `schedule_defaults`), next run, kept count and size, the latest runs and the restore command (`server.settings`) |
 | POST | `/api/admin/instance-backup/run` | "Back up now": `202` with the started run; `409 INSTANCE_BACKUP_OFF` or `INSTANCE_BACKUP_RUNNING`, `503 INSTANCE_BACKUP_NOT_READY` while the process does not run the background work yet (`server.settings`) |
@@ -423,7 +428,11 @@ removing the Microsoft 365 registration
 (`admin.microsoft_registration_changed`, never with the secret, and
 `admin.microsoft_registration_removed`) and the Google OAuth client
 (`admin.google_registration_changed`, never with the secret, and
-`admin.google_registration_removed`), everything
+`admin.google_registration_removed`), saving or removing server mail
+(`admin.server_mail_changed`, never with the password, and
+`admin.server_mail_removed`), a mailed setup link (`admin.invitation_mailed`),
+a password reset by mail (`auth.password_reset_requested`,
+`auth.password_reset_completed`), everything
 done on the administrator's path for a person (`admin.mail_account_added`,
 `_changed`, `_removed`, `_reset`; `admin.calendar_account_added`, `_changed`,
 `_removed`; `admin.backup_deleted`, `admin.bin_emptied`,
@@ -562,6 +571,10 @@ later; no change is forced. Adding a person works whatever the sign-up mode.
 - Links belong to the installation: backups never carry them and an instance
   restore deletes them, so a restore never brings back a way in; the
   administrator makes a new link.
+- With server mail set up, "Also send the link by email" mails the link to
+  the person's sign-in address, with an optional note; the link stays to
+  copy, and a failed mail changes nothing ([Server
+  mail](SERVER_MAIL.md#invitations-by-mail)).
 
 ### Deactivate, delete and devices
 
@@ -876,6 +889,7 @@ that request reads them.
 | `app_lock.screenshots` | `allowed`, `forbidden` | screenshots in the Android app (a secure window); Chat blocks them in any case |
 | `auth.two_factor` | `optional`, `required` | using UniHub without 2FA after a 7-day grace, and turning 2FA off ([Sign-in policies](#sign-in-policies)) |
 | `auth.password_min_length` | `12`, `14`, `16`, `20` | a shorter new password; existing passwords keep working |
+| `auth.password_reset_email` | `forbidden`, `allowed` | resetting a forgotten password through a mailed link: off until an administrator allows it, and only with server mail; it is never in the rules list, so allowing it shows no notice ([Sign-in policies](#sign-in-policies)) |
 | `auth.session_max_days` | `none`, `30`, `14`, `7`, `1` | a session older than that since its sign-in |
 | `modules.mail`, `modules.calendar`, `modules.contacts`, `modules.recordings`, `modules.chat` | `allowed`, `forbidden` | using the module at all: it is off and locked for the person and its data stays ([Modules](MODULES.md#administrator-policies)) |
 | `chat.presence`, `chat.read_receipts` | `user_choice`, `on`, `off` | nothing: `on` and `off` lock the person's `chat_presence` or `chat_read_receipts` switch ([Chat](CHAT.md#presence-and-read-receipts)) |
@@ -1165,6 +1179,15 @@ characters; sign-up uses Everyone's value.
 **Longest session** (`auth.session_max_days`): counted from the session's
 sign-in, on top of the 21-day idle expiry. It applies to existing sessions
 too: an older one ends at its next request (`401`).
+
+**Password reset by email** (`auth.password_reset_email`): forbidden by
+default. Allowed for Everyone and with server mail set up, the sign-in page
+offers "Forgot password?"; a group's rule can forbid it again for its
+members, who then get no mail and the same answer. It applies to
+administrators and the owner as well: the reset signs nobody in, so a second
+factor still guards their sign-in. Completing a link checks the rule again.
+The flow and its limits are in [Server
+mail](SERVER_MAIL.md#password-reset-by-mail).
 
 **Exempt routes.** The app lock gate ([App
 lock](APP_LOCK.md#required-by-the-administrator)) and the 2FA gate share one

@@ -19,6 +19,8 @@ import {
 } from '../auth';
 import { acknowledgeAtSignup, getSignupMode, signupRules } from '../services/settings';
 import { passwordMinimum } from '../services/sign-in-policies';
+import { passwordResetOffered } from '../services/password-reset';
+import { endLiveLink } from '../services/invites';
 import {
   generateTwoFactorSecret,
   verifyTotp,
@@ -128,9 +130,9 @@ export = defineRoutes({
   // SignupDataRules), so the form can list them before anyone signs up.
   'GET /api/auth/signup-mode': { auth: 'public', module: null, handler: async () => {
     try {
-      return { signup_mode: await getSignupMode(), ...await signupRules() };
+      return { signup_mode: await getSignupMode(), ...await signupRules(), password_reset: await passwordResetOffered() };
     } catch {
-      return { signup_mode: 'disabled', data_rules: [] };
+      return { signup_mode: 'disabled', data_rules: [], password_reset: false };
     }
   } },
 
@@ -574,6 +576,8 @@ export = defineRoutes({
 
       const newHash = await hashPassword(new_password);
       await db.execute('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, userId]);
+      // A reset link asked before this change stops working.
+      await endLiveLink(userId);
       await endUserSessions(userId);
       realtime.closeUser(userId);
       await recordAuditAfter({ action: 'auth.password_changed', actorId: userId, targetUserId: userId, req });

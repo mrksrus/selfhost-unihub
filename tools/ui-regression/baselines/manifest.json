@@ -47,12 +47,20 @@
       "bytes": 155886
     },
     "admin-policies-wide-dark.png": {
-      "sha256": "03d75c61a6c1794d7d0da837e14e97d87266809d0971c0e3df0a9d1c97f6447e",
-      "bytes": 143625
+      "sha256": "69f6e8c308d8e57f0971c86ec7eec54abc6f5704d9fd940865b1fc9f4342f3e9",
+      "bytes": 152587
     },
     "admin-policies-wide-light.png": {
-      "sha256": "37d9bf811ef522201f122e4427dfec6b4dbf857bf3e1e64b0ef69eb7e34255f9",
-      "bytes": 147100
+      "sha256": "d831802ee69a9e508ae79ddb3bcaad3109a81f547526a66489c945de3eb5fec5",
+      "bytes": 155907
+    },
+    "admin-server-mail-wide-dark.png": {
+      "sha256": "b78c773a1ddd09cf6357a8be24d2d405142e2e0abdc7cb014a078a6cf7d235df",
+      "bytes": 139596
+    },
+    "admin-server-mail-wide-light.png": {
+      "sha256": "08c90dce6109a4cc295af499d1e227b67d630813f6503b269d033a974c0e5fe9",
+      "bytes": 141490
     },
     "bin-phone-dark.png": {
       "sha256": "368ab0af0cef3b0f14868e91ee743795b4f19657eb06561b0aa30f87fc8140d1",
@@ -639,12 +647,12 @@
       "bytes": 44852
     },
     "group-policies-wide-dark.png": {
-      "sha256": "c31914c28d103f638799a08ab7e1d72996606037c1dd55866389901f7ae884d8",
-      "bytes": 161052
+      "sha256": "8920ccd74313bba6c9c72a2273b36e00affe97cfd249c486bced8a429ed4d049",
+      "bytes": 165993
     },
     "group-policies-wide-light.png": {
-      "sha256": "b0da08c8faf30200c0d0dc403b23499f3277be6727c65bae54051ce9c64429a9",
-      "bytes": 163300
+      "sha256": "14501bd7c0710dfd2a854d0995b0d6fb3ae48a62385ac2a67221f8b3288b99c6",
+      "bytes": 168896
     },
     "groups-wide-dark.png": {
       "sha256": "0992980b3f3df97f22914cdf263e7b034582c2a4d26bcee1404eb8c80d0db569",
@@ -806,6 +814,14 @@
       "sha256": "6e9a87d9bdb1f55b76d07c9ee08518de9d64bd6899493b48a61a61a8a9be0a12",
       "bytes": 50768
     },
+    "reset-password-phone-dark.png": {
+      "sha256": "0d6a6f3efbdce06a829201417e3d2496f88e9285322a3619adea67c51b25c7ee",
+      "bytes": 31318
+    },
+    "reset-password-phone-light.png": {
+      "sha256": "5936a624138d211de635048e190a5ec8db6ce840cc6b982b4046e215381e05c1",
+      "bytes": 33373
+    },
     "server-calendars-wide-dark.png": {
       "sha256": "68d67d0a4e2e2ddc39ba3ec01615cdc31ac0307e246777eaf2c038730e4ded3b",
       "bytes": 149323
@@ -815,20 +831,20 @@
       "bytes": 151441
     },
     "server-settings-phone-dark.png": {
-      "sha256": "33eb4268f86c3eae713c5792a5f4cb564ed37ebf7651038031a417622bd42d1e",
-      "bytes": 60860
+      "sha256": "eb0381b5b496acad72baa4698e38afbd61289e8282b9b15029d83a1c68286e2d",
+      "bytes": 46678
     },
     "server-settings-phone-light.png": {
-      "sha256": "22d15be1603a56b8ecf5b1926df378c13df8d82e1b95ba065e384975c8a3d594",
-      "bytes": 64521
+      "sha256": "70874cb5a4dbafb721973a1c029c75a36cd1db2f982df35f39b71091da78527a",
+      "bytes": 50061
     },
     "server-settings-wide-dark.png": {
-      "sha256": "579b5a1de0c08e1297e43ea15c546d995497c68da85dfe830077d60a2359d1b9",
-      "bytes": 141985
+      "sha256": "71a6a2f6c4119362ff93009fb013728e983e1d40a74c0ea4cba65a85359fc03c",
+      "bytes": 137792
     },
     "server-settings-wide-light.png": {
-      "sha256": "ce430e4af4debb63b694c5aaa83871da9c5479996c2f1ddf78545c61c90a28eb",
-      "bytes": 144962
+      "sha256": "e6172d79d1b5003c6e89f05e6a50052c0467e2d4c04d4a3b6a5a129e30e8a7de",
+      "bytes": 140868
     },
     "settings-app-lock-phone-dark.png": {
       "sha256": "bb4541e80707badd4bb3b434512d21718006a99a8e78a84d2de284130cec89ca",
@@ -2842,6 +2858,99 @@
         "mail-exchange-account-phone-light.png",
         "mail-exchange-add-wide-dark.png",
         "mail-exchange-add-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-02T12:50:43.441Z",
+      "reason": "0.39.0 server mail: the Server mail page and the reset-password page are new; Server settings gains the Server mail row and Policies the row that allows a password reset by email",
+      "source": {
+        "commit": "d9602a6b12509800f1cde7eec447b0c39551d155",
+        "branch": "feat/0.39.0-p2-screens",
+        "dirty": true,
+        "digest": "1f32019bc8ed0ff4659aab4d1b6364d185a5cc2a7b7ffc8646e8af20335bde15"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "admin-server-mail-wide-dark.png",
+        "admin-server-mail-wide-light.png",
+        "reset-password-phone-dark.png",
+        "reset-password-phone-light.png"
+      ],
+      "changed": [
+        "admin-policies-wide-dark.png",
+        "admin-policies-wide-light.png",
+        "group-policies-wide-dark.png",
+        "group-policies-wide-light.png",
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-04T08:41:03.437Z",
+      "reason": "Release merge: Server settings shows both the Google row of Mail providers and the Mail from UniHub section with Server mail",
+      "source": {
+        "commit": "8ad5beab23f0858ceadf66f69575443a2ae849a3",
+        "branch": "release/0.39.0",
+        "dirty": true,
+        "digest": "ba9f77094dffdbea2f1fe53f65fe93ea052807cc16361da083f33e4636cdc091"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
       ],
       "removed": []
     }

@@ -2,6 +2,7 @@ import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type { SignupMode } from '@/lib/admin-api';
 import type { InviteCheckRequest, InviteCheckResponse } from '../../api/src/contracts/organisation';
+import type { PasswordResetCheckResponse } from '../../api/src/contracts/server-mail';
 
 export type { InviteCheckResponse } from '../../api/src/contracts/organisation';
 
@@ -15,13 +16,15 @@ export type { InviteCheckResponse } from '../../api/src/contracts/organisation';
  * revision of those rules: sign-up sends it back, so the account confirms
  * only the rules it was shown. A newer revision opens the notice afterwards.
  */
-export async function fetchPublicSignupMode(): Promise<{ mode: SignupMode; dataRules: string[]; rulesRevision: number | null }> {
-  const response = await api.get<{ signup_mode?: SignupMode; data_rules?: string[]; rules_revision?: number }>('/auth/signup-mode');
+export async function fetchPublicSignupMode(): Promise<{ mode: SignupMode; dataRules: string[]; rulesRevision: number | null; passwordReset: boolean }> {
+  const response = await api.get<{ signup_mode?: SignupMode; data_rules?: string[]; rules_revision?: number; password_reset?: boolean }>('/auth/signup-mode');
   const revision = response.data?.rules_revision;
   return {
     mode: response.data?.signup_mode || 'disabled',
     dataRules: Array.isArray(response.data?.data_rules) ? response.data.data_rules.filter(rule => typeof rule === 'string') : [],
     rulesRevision: Number.isSafeInteger(revision) && (revision as number) > 0 ? (revision as number) : null,
+    // "Forgot password?" shows only where the server mails reset links.
+    passwordReset: response.data?.password_reset === true,
   };
 }
 
@@ -89,4 +92,25 @@ export async function checkInvite(token: string): Promise<InviteCheckResponse> {
     data_rules: Array.isArray(answer.data_rules) ? answer.data_rules.filter(rule => typeof rule === 'string') : [],
     rules_revision: Number.isSafeInteger(revision) && revision > 0 ? revision : 0,
   };
+}
+
+// ── Password reset by mail (/reset-password#<token>) ─────────────
+// The link's token travels like a setup link's. Completing it signs nobody
+// in: the person signs in afterwards, with their second factor.
+
+/** The server answers one 404 RESET_INVALID for a link that is unknown, used, replaced, expired or no longer allowed. */
+export const RESET_INVALID = 'RESET_INVALID';
+
+/** Asks for a reset link; the answer is the same whether the address has an account or not. */
+export async function requestPasswordReset(email: string) {
+  unwrap(await api.post('/auth/password-reset/request', { email }));
+}
+/** Whose password the link sets, and the shortest one they may choose. */
+export async function checkPasswordReset(token: string): Promise<PasswordResetCheckResponse> {
+  const answer = unwrap(await api.post<PasswordResetCheckResponse>('/auth/password-reset/check', { token }));
+  if (!answer?.email) throw new Error('The server did not answer with the reset link.');
+  return answer;
+}
+export async function completePasswordReset(token: string, password: string) {
+  unwrap(await api.post('/auth/password-reset/complete', { token, password }));
 }
