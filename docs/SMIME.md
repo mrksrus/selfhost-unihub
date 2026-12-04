@@ -363,6 +363,9 @@ and the server holds the key anyway.
 The lock stands beside the signature's badge, and the list marks an
 encrypted message with a small lock.
 
+A locked message offers no attachment: its encrypted original stays in the
+raw archive (and backups), not in the reader or the offline copy.
+
 A locked message opens later: right after a certificate is installed on its
 account (the account's locked messages, newest first, at most 500, one at a
 time, in the server process; a `mail.changed` hint follows), and otherwise
@@ -410,7 +413,10 @@ connection:
 encrypt, is valid now and chains to today's trust list: a colleague's from
 their mail account in UniHub, or one collected from a valid signature
 (above). The latest issued is used. Removing a trusted issuer therefore stops
-its certificates being used. `POST /api/mail/smime/recipients` tells the
+its certificates being used. A colleague's certificate from the
+organisation's own CA is used for encrypting only after an administrator adds
+that CA under **Trusted issuers** (or with **Trust this issuer**); until then
+the composer shows `none` for them. `POST /api/mail/smime/recipients` tells the
 composer per address `ok`, `none` or `expired` and nothing more.
 
 **In the composer.** The Security button offers **Encrypt this message**

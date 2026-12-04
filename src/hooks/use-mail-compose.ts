@@ -140,13 +140,15 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   const typedAddresses = useMemo(() => [...new Set(addressedRecipients(`${composeForm.to}, ${composeForm.cc}`).filter(looksLikeAddress).map(entry => recipientAddress(entry).toLowerCase()))].sort().join(' '),
     [composeForm.to, composeForm.cc]);
   const askedAddresses = useDebouncedValue(typedAddresses, 400);
-  const lookup = useQuery({ ...smimeRecipientsQueryOptions(fromAccountId, askedAddresses.split(' ')), enabled: encrypt && !!askedAddresses && (isComposeOpen || isReplying) }).data;
+  const lookupQuery = useQuery({ ...smimeRecipientsQueryOptions(fromAccountId, askedAddresses.split(' ')), enabled: encrypt && !!askedAddresses && (isComposeOpen || isReplying) });
+  const lookup = lookupQuery.data;
   // An answer counts only for the addresses the fields hold now; without one, nobody is named.
   const unencryptable = !encrypt ? [] : [
     ...(fromAccount && !fromAccount.smime?.can_encrypt ? [{ address: fromAccount.email_address, state: 'none' as const }] : []),
     ...(askedAddresses === typedAddresses ? lookup ?? [] : []).filter(recipient => recipient.state !== 'ok'),
   ];
   const recipientsChecked = !encrypt || !typedAddresses || (askedAddresses === typedAddresses && !!lookup);
+  const recipientsCheckFailed = !recipientsChecked && askedAddresses === typedAddresses && lookupQuery.isError;
   const [composeClosePromptOpen, setComposeClosePromptOpen] = useState(false);
   const [draftToDelete, setDraftToDelete] = useState<Email | null>(null);
   const [isAttachmentDragOver, setIsAttachmentDragOver] = useState(false);
@@ -1007,7 +1009,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     composeForm, updateComposeForm, fromAccountId, setFromAccount,
     smime: {
       offered: canSign || sign, sign, setSign,
-      encryptOffered: !!fromAccount?.smime?.can_encrypt || encrypt, encrypt, setEncrypt, unencryptable, recipientsChecked,
+      encryptOffered: !!fromAccount?.smime?.can_encrypt || encrypt, encrypt, setEncrypt, unencryptable, recipientsChecked, recipientsCheckFailed,
       sendSigned: () => sendAgainFor(compositionRef.current, true)(),
     },
     bodyFormat, switchBodyFormat, applyTemplate, saveAsTemplate, features,

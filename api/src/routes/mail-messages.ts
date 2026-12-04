@@ -116,7 +116,8 @@ export = {
       const inlineAttachments = attachments.filter(att => att.content_id);
       const regularAttachments = attachments.filter(att => !att.content_id);
 
-      parsedEmail.attachments = regularAttachments.map(att => ({
+      // A locked message's only file is its own ciphertext; the raw archive keeps it.
+      parsedEmail.attachments = email.smime_encryption === 'locked' ? [] : regularAttachments.map(att => ({
         id: att.id,
         filename: att.filename,
         content_type: att.content_type,
