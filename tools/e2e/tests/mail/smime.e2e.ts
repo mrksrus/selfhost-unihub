@@ -232,6 +232,7 @@ test('two people with certificates send encrypted mail: the provider cannot read
       await page.getByRole('button', { name: 'Security: this message is signed' }).click();
       await page.getByRole('switch', { name: 'Encrypt this message' }).click();
       await page.keyboard.press('Escape');
+      await page.getByRole('switch', { name: 'Encrypt this message' }).waitFor({ state: 'hidden' });
     };
     const sent = () => page.getByRole('textbox', { name: 'Subject' }).waitFor({ state: 'hidden', timeout: 60_000 });
     await page.goto(`${stack.url}/mail`);
@@ -241,7 +242,8 @@ test('two people with certificates send encrypted mail: the provider cannot read
     await encrypt();
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await shows(page.getByText(`No certificate to encrypt to for ${outside.sam}.`).first());
-    await page.getByRole('button', { name: 'Send signed, not encrypted' }).click();
+    // The refusal's own action, not the same one in the Security button.
+    await page.getByRole('status').filter({ hasText: 'Not sent: it cannot be encrypted for everyone' }).getByRole('button', { name: 'Send signed, not encrypted' }).click();
     await sent();
 
     await write(page, people.blair.mailbox, sealed, 'Sealed for Blair.');

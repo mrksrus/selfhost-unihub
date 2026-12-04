@@ -302,6 +302,8 @@ function smime(theme: typeof THEMES[number]) {
       await page.getByRole('button', { name: 'Security: this message is signed' }).click();
       await page.getByRole('switch', { name: 'Encrypt this message' }).click();
       await expect(page.getByRole('button', { name: 'Send signed, not encrypted' })).toBeVisible();
+      // The typed recipients are saved as a draft a moment later, which adds a line to the header.
+      await expect(page.getByText(/^Draft saved/)).toBeVisible();
       await settle();
       await expectBaseline(page, `composer-encrypt-wide-${theme}.png`);
     });
