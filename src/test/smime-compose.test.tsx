@@ -166,3 +166,15 @@ it('never names recipients from a lookup that answers late for an earlier addres
   expect(await screen.findByText('third@example.test', {}, { timeout: 5000 })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Send signed, not encrypted' })).toBeInTheDocument();
 }, 20_000);
+
+it('says the recipients could not be checked when the lookup fails, instead of checking for ever', async () => {
+  vi.mocked(api.post).mockImplementation(async (path: string) => {
+    if (path === '/mail/smime/recipients') throw new Error('offline');
+    return { data: { message: 'sent' } };
+  });
+  open();
+  fireEvent.click(await signed());
+  fireEvent.click(await encryptSwitch());
+  await to('first@example.test');
+  expect(await screen.findByText(/certificates could not be checked\. Sending tells you/, {}, { timeout: 5000 })).toBeVisible();
+}, 20_000);

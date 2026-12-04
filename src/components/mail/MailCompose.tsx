@@ -400,7 +400,7 @@ function FormatSwitch({ compose }: { compose: MailCompose }) {
 
 /** Signing and encryption (S/MIME), offered while the From account has a certificate; the icon shows the state. */
 function SecurityButton({ compose }: { compose: MailCompose }) {
-  const { sign, setSign, encrypt, setEncrypt, encryptOffered, unencryptable, recipientsChecked, sendSigned } = compose.smime;
+  const { sign, setSign, encrypt, setEncrypt, encryptOffered, unencryptable, recipientsChecked, recipientsCheckFailed, sendSigned } = compose.smime;
   const id = useId();
   const refused = unencryptable.length;
   const label = `Security: this message ${refused ? `cannot be encrypted for ${refused === 1 ? unencryptable[0].address : `${refused} people`}` : encrypt ? 'is signed and encrypted' : sign ? 'is signed' : 'is not signed'}`;
@@ -438,7 +438,9 @@ function SecurityButton({ compose }: { compose: MailCompose }) {
             </ul>
             <p className="pl-[1.375rem] text-muted-foreground">This server learns a certificate from signed mail whose issuer an administrator trusts.</p>
             <Button type="button" variant="outline" size="sm" className="ml-[1.375rem]" disabled={compose.isSending} onClick={sendSigned}>Send signed, not encrypted</Button>
-          </> : encrypt && !recipientsChecked ? <p className="text-muted-foreground">Checking the recipients' certificates…</p> : null}
+          </> : encrypt && !recipientsChecked ? <p className="text-muted-foreground">{recipientsCheckFailed
+            ? 'The recipients\' certificates could not be checked. Sending tells you if one is missing.'
+            : 'Checking the recipients\' certificates…'}</p> : null}
         </div>
       </PopoverContent>
     </Popover>
