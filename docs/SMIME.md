@@ -1,7 +1,9 @@
-# S/MIME: signed mail
+# S/MIME: signed and encrypted mail
 
 A mail account with an S/MIME certificate signs the messages it sends, and
-UniHub checks the signatures of the mail it receives. The administrator
+UniHub checks the signatures of the mail it receives. It can also encrypt a
+message to its recipients and opens encrypted mail sent to it
+([Encryption](#encryption)). The administrator
 installs certificates for the organisation in bulk; each person can add one
 for their own account. This page is the contract; what people see is in the
 [changelog](../CHANGELOG.md) and the screens are rows M-17 to M-21 of
@@ -9,7 +11,7 @@ for their own account. This page is the contract; what people see is in the
 
 Source: `api/src/security/openssl.ts` (the tool), `api/src/services/smime-certificates.ts`
 (certificates and the import), `smime-trust.ts` (trust), `smime-open.ts`
-(received mail), `smime-send.ts` (signing), `api/src/routes/smime.ts`,
+(received mail), `smime-send.ts` (signing and encrypting), `api/src/routes/smime.ts`,
 `api/src/contracts/smime.ts`.
 
 ## What a signature covers
@@ -59,7 +61,8 @@ certificate's name and address, never the display name of the From line),
 the issuer and until when the certificate is valid. These names come from a
 stranger's certificate and are shown as plain text only.
 `emails.smime_detail` holds them: `{ v: 1, reason?, signer?: { email, name,
-issuer, fingerprint256, not_after }, trust? }`.
+issuer, fingerprint256, not_after }, trust?, integrity? }` (`integrity`: see
+[Encryption](#encryption)).
 
 An unsigned received message from an address whose signed mail was seen
 within the last 90 days says "Not signed. Earlier mail from this address was
@@ -79,17 +82,17 @@ message that was already checked changes nothing:
   checked again, and only the state changes. Trusting an issuer therefore
   turns "sender not confirmed" into "Signed" the next time the message is
   opened.
+- A `locked` message whose account has a key now: decrypted from the raw
+  archive, and its body and attachments replaced (below).
 
 **Correspondents' certificates.** On a `valid` signature, every certificate
 of the message that names the From address and may encrypt is kept in
 `smime_peer_certificates`, shared by the organisation. Nothing is collected
-from an untrusted or mismatched signature. They are kept for encrypting to
-those people later; in this version they only feed the "earlier mail was
-signed" line.
+from an untrusted or mismatched signature. Everybody in the organisation can
+encrypt to them, and they feed the "earlier mail was signed" line.
 
-**Encrypted mail** (`application/pkcs7-mime` of any other type) is stored as
-any other message, with `smime_encryption = 'locked'`; the reader says
-"Encrypted. This version of UniHub cannot open encrypted mail yet."
+**Encrypted mail** (`application/pkcs7-mime` of any other type) is opened as
+[Encryption](#encryption) describes.
 
 ## Sending signed mail
 
@@ -118,8 +121,7 @@ to the mail server:
 The message then goes to the same transport, sign-in and TLS checks as any
 other. The Sent copy is the readable message, marked `sent`, with the
 Message-ID that was sent. A signature adds a few kilobytes; recipients
-without S/MIME see a small `smime.p7s` attachment. Asking to encrypt is
-refused with `400 SMIME_ENCRYPT_UNSUPPORTED`.
+without S/MIME see a small `smime.p7s` attachment.
 
 Server mail (setup links, password reset links) goes through the
 organisation's mail server on its own path and is never signed, refused or
@@ -159,17 +161,21 @@ S/MIME purposes), who installed it (`admin` or `person`) and its private key.
 - **Removed** with its mail account or its person (foreign keys), and by
   "Clear mail accounts". Disconnecting an account keeps them. Removing a
   certificate deletes the key at once; the .p12 file is then the only copy.
+  Encrypted mail not yet opened with that key can then no longer be read.
   Nothing goes to the bin.
 - **Expiry**: answers carry `expiry` (`valid`, `expiring` within 30 days,
-  `expired`). An expired certificate is not installed.
+  `expired`). An expired certificate is not installed, except by the
+  administrator's import with `install_expired`, to open older encrypted
+  mail.
 - **Renewal**: a certificate is *replaced* when a later-issued one on the same
   account names one of its addresses and can do everything it can. Installing
-  it answers `renewed`; the older one stays, marked **Replaced**, and never
-  signs, until someone removes it.
+  it answers `renewed`; the older one stays, marked **Replaced**, until
+  someone removes it. It still opens mail encrypted to it, and signs only
+  while the one that replaced it is not valid.
 
 ### A person's own certificate
 
-Settings › Mail › Signing (S/MIME) lists each account's certificates. **Add
+Settings › Mail › Signing and encryption (S/MIME) lists each account's certificates. **Add
 certificate** takes a .p12 or .pfx file and its password; the certificate
 must name the account's Email Address and be valid now. A person removes
 what they installed; an administrator's certificate is removed by an
@@ -277,8 +283,10 @@ through the pipe. Without the tool the server starts as usual, the S/MIME
 page says "OpenSSL is not available on this server", installing a
 certificate (the person's own and the administrator's import) answers
 `503 SMIME_UNAVAILABLE` while listing, removal, mail servers and issuers
-still work, arriving signed mail is `unchecked` and a signed send is refused. A memory-safety bug in OpenSSL would run as the API's
-unprivileged user: Alpine's security updates arrive with every image build.
+still work, arriving signed mail is `unchecked`, arriving encrypted mail stays
+`locked` and a signed or encrypted send is refused. A memory-safety bug in
+OpenSSL would run as the API's unprivileged user: Alpine's security updates
+arrive with every image build.
 
 ## Backups
 
@@ -286,7 +294,10 @@ unprivileged user: Alpine's security updates arrive with every image build.
   a restored message keeps its badge and a restored draft its choice. It never
   carries certificates or keys, nor the collected certificates: after a
   restore on another server the .p12 files are installed again. A restored
-  mail account counts as not signed in until it next syncs.
+  mail account counts as not signed in until it next syncs. Decrypted mail is
+  restored readable and a locked message stays locked until a key opens it.
+  The raw message in the archive is the encrypted original: another mail
+  program needs the .p12 file to read it.
 - **The instance backup** holds everything, keys as ciphertext, and needs the
   same `ENCRYPTION_KEY` to use them, as for every stored secret.
 
@@ -298,11 +309,12 @@ unprivileged user: Alpine's security updates arrive with every image build.
 | `POST /api/mail/accounts/:id/certificates` | the owner | `{ file_base64, password }`: installs their own .p12; answers `installed` or `renewed` |
 | `DELETE /api/mail/accounts/:id/certificates/:certificateId` | the owner | Removes one they installed |
 | `GET /api/admin/smime` | `users.manage` | Tool state and version, every certificate with person and account, the mail servers, the trusted issuers, unknown issuers of installed certificates |
-| `POST /api/admin/smime/import` | `users.manage` | `{ current_password, password, files: [{ name, data_base64, password?, install_anyway? }], sign_by_default }`, at most 50 files, 6 MB |
+| `POST /api/admin/smime/import` | `users.manage` | `{ current_password, password, files: [{ name, data_base64, password?, install_anyway? }], sign_by_default, install_expired? }`, at most 50 files, 6 MB |
 | `DELETE /api/admin/smime/certificates` | `users.manage` | `{ current_password, ids }`, at most 500 |
 | `PUT /api/admin/smime/mail-servers` | `server.settings` | `{ current_password, mail_servers }`: the whole list |
 | `POST /api/admin/smime/issuers` | `server.settings` | `{ current_password, certificate }`: a CA certificate, PEM or DER in base64 |
 | `DELETE /api/admin/smime/issuers/:fingerprint` | `server.settings` | `{ current_password }` |
+| `POST /api/mail/smime/recipients` | a person with Mail | `{ addresses }`, at most 100: per address in lower case `ok`, `none` or `expired`, nothing more |
 
 `GET /api/mail/accounts` carries `smime: { can_sign, can_encrypt, expires_at }`
 per account; the message answer carries `smime_signature`, `smime_encryption`,
@@ -320,8 +332,10 @@ their mail is being restored.
 | `SMIME_CERTIFICATE_NOT_FOUND`, `SMIME_ISSUER_NOT_FOUND` | 404 | |
 | `SMIME_NOT_AN_ISSUER`, `SMIME_TOO_MANY_ISSUERS` | 400 | Not a CA certificate; more than 50 issuers |
 | `SMIME_NO_CERTIFICATE` | 400 | A send to be signed without a usable certificate |
-| `SMIME_SIGN_FAILED` | 502 | Signing failed; nothing was sent |
-| `SMIME_INVALID`, `SMIME_ENCRYPT_UNSUPPORTED` | 400 | `smime` is not an object; encrypting was asked for |
+| `SMIME_SIGN_FAILED`, `SMIME_ENCRYPT_FAILED` | 502 | Signing or encrypting failed; nothing was sent |
+| `SMIME_BCC` | 400 | An encrypted send with Bcc recipients |
+| `SMIME_NO_RECIPIENT_CERTIFICATE` | 400 | An encrypted send to someone without a usable certificate; `details.addresses` names them |
+| `SMIME_INVALID`, `SMIME_RECIPIENTS_INVALID` | 400 | `smime` is not an object; the lookup's list is not up to 100 addresses |
 
 ## Limits
 
@@ -334,4 +348,92 @@ their mail is being restored.
 
 ## Encryption
 
-Encrypting and opening encrypted mail come in 0.39.3.
+**Received.** An encrypted message (`application/pkcs7-mime` that is not
+`signed-data`) is decrypted when it is imported, with each key of the
+account in turn, newest first: replaced and expired certificates too, which
+is why they are kept. It is then **stored readable** like any other message,
+so search, previews, notifications, conversations, attachments and offline
+copies work; the encrypted original stays in the raw archive. Anyone who can
+read the database or a backup can read it, as they can read all other mail,
+and the server holds the key anyway.
+
+| `emails.smime_encryption` | The reader shows | When |
+| --- | --- | --- |
+| `decrypted` | **Encrypted** | A key of the account opened it |
+| `locked` | "Encrypted for a certificate that is not installed on this account", with a link to the certificates in Settings | No key fits, or OpenSSL is missing |
+| `sent` | "Sent encrypted" | Your own Sent copy of a message UniHub encrypted |
+| `requested` | nothing (the composer's choice) | A draft that is to be encrypted |
+
+The lock stands beside the signature's badge, and the list marks an
+encrypted message with a small lock.
+
+A locked message offers no attachment: its encrypted original stays in the
+raw archive (and backups), not in the reader or the offline copy.
+
+A locked message opens later: right after a certificate is installed on its
+account (the account's locked messages, newest first, at most 500, one at a
+time, in the server process; a `mail.changed` hint follows), and otherwise
+when it is opened.
+
+Inside, one level down: a signed message is checked against the outer From
+address as above, and its signature state is the message's. An encrypted
+message inside is not decrypted again. `smime_detail.integrity` says whether
+the content can have been changed on the way:
+
+- `signed`: a `valid` or `unverified` signature inside covers it.
+- `authenticated`: it was encrypted with AES-GCM, which detects any change.
+- `none`: AES-CBC without a signature inside. Anyone can change such a
+  message on the way without breaking the decryption. The reader says so and
+  offers no "Load remote images".
+
+**The EFAIL rules.** Only a whole message is decrypted, never a part inside
+another message, and decrypted text is never joined with other parts.
+Decrypted HTML is shown in the same sandbox as all mail, with no request
+leaving it unless the person loads remote images, and that is not offered
+for `integrity: 'none'`. OpenSSL's output is used only when it ends with
+success: a failed decryption writes output before it fails. Each key is
+tried against its own certificate (`-recip`), never with `-debug_decrypt`.
+Nothing a sender can see depends on a decryption: no bounce, receipt, reply
+or fetch, and the mailbox owner sees one text for every failure.
+
+**Sending.** `POST /api/mail/send` and the draft routes take
+`smime: { encrypt: true }`, which also signs; a draft keeps it as
+`smime_encryption = 'requested'`. The message is signed as above, then
+encrypted with AES-256-CBC and RSA key transport, the set every S/MIME
+program reads, to every To and Cc recipient **and the sender**, so the copy
+the provider keeps in Sent (Gmail, Microsoft) can be read. Before any
+connection:
+
+- a Bcc recipient: `400 SMIME_BCC`. Every recipient of an encrypted message
+  is listed inside it, so Bcc would not stay hidden. Send to them
+  separately.
+- someone without a usable certificate, the sender's own account included
+  (it needs one that can encrypt):
+  `400 SMIME_NO_RECIPIENT_CERTIFICATE`, `details: { addresses }`. A scheduled
+  send ends `failed` with these words.
+- encrypting failed: `502 SMIME_ENCRYPT_FAILED`; nothing was sent.
+
+**Who can be encrypted to.** A certificate that names the address, may
+encrypt, is valid now and chains to today's trust list: a colleague's from
+their mail account in UniHub, or one collected from a valid signature
+(above). The latest issued is used. Removing a trusted issuer therefore stops
+its certificates being used. A colleague's certificate from the
+organisation's own CA is used for encrypting only after an administrator adds
+that CA under **Trusted issuers** (or with **Trust this issuer**); until then
+the composer shows `none` for them. `POST /api/mail/smime/recipients` tells the
+composer per address `ok`, `none` or `expired` and nothing more.
+
+**In the composer.** The Security button offers **Encrypt this message**
+while the From account has a certificate that can encrypt; switched on, the
+message is signed too. It starts on in a reply to or a forward of an
+encrypted message. Changing From to an account that cannot encrypt switches
+it off and says why. While it is on, the button names the recipients
+without a usable certificate once typing pauses, and the refusal of a send
+names them again; **Send signed, not encrypted** then sends the message
+signed, which is the person's decision and never the composer's. An entry
+without an address (an empty one, a name typed alone) is not a recipient:
+it is left out of the lookup and of what is sent.
+
+**Size.** Encrypting wraps the signed message in base64 once more: 25 MB of
+attachments become about 47 MB on the wire, so a provider's size limit is
+reached sooner, and its refusal is reported as for any send.

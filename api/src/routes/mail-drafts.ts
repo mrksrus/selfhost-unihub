@@ -126,8 +126,8 @@ export = {
         `INSERT INTO emails
           (id, user_id, mail_account_id, message_id, subject, from_address, from_name, to_addresses,
            cc_addresses, bcc_addresses, body_text, body_html, has_attachments, received_at, folder, is_read, is_draft,
-           in_reply_to, references_header, thread_key, smime_signature)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, UTC_TIMESTAMP(), ?, TRUE, TRUE, ?, ?, ?, ?)`,
+           in_reply_to, references_header, thread_key, smime_signature, smime_encryption)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, UTC_TIMESTAMP(), ?, TRUE, TRUE, ?, ?, ?, ?, ?)`,
         [
           draftId,
           userId,
@@ -146,6 +146,7 @@ export = {
           thread.references_header,
           thread.thread_key,
           smime.sign ? 'requested' : null,
+          smime.encrypt ? 'requested' : null,
         ]
         );
         await thread.adopt();
@@ -197,8 +198,9 @@ export = {
         params.push(draftRecipients(body.bcc));
       }
       if (body?.smime !== undefined) {
-        updates.push('smime_signature = ?');
-        params.push(smimeRequest(body.smime).sign ? 'requested' : null);
+        const smime = smimeRequest(body.smime);
+        updates.push('smime_signature = ?', 'smime_encryption = ?');
+        params.push(smime.sign ? 'requested' : null, smime.encrypt ? 'requested' : null);
       }
       if (body?.subject !== undefined) {
         updates.push('subject = ?');

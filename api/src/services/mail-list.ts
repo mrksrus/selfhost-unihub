@@ -127,7 +127,7 @@ async function mailListColumns(userId: string) {
           ${pendingFlagSql('read')} AS read_sync_pending,
           ${pendingFlagSql('star')} AS star_sync_pending,
           is_draft,
-          has_attachments,
+          (has_attachments AND NOT (smime_encryption <=> 'locked')) AS has_attachments,
           smime_signature,
           smime_encryption,
           received_at,
@@ -214,7 +214,7 @@ async function listMailThreads(userId: string, searchParams: URLSearchParams): P
   if (keys.length) {
     const [counted] = await db.execute<RowDataPacket[]>(`SELECT thread_key, COUNT(*) AS message_count,
         SUM(CASE WHEN ${EFFECTIVE_READ_SQL} = 0 THEN 1 ELSE 0 END) AS unread_count,
-        MAX(has_attachments) AS has_attachments, MAX(${EFFECTIVE_STAR_SQL}) AS is_starred
+        MAX(has_attachments AND NOT (smime_encryption <=> 'locked')) AS has_attachments, MAX(${EFFECTIVE_STAR_SQL}) AS is_starred
       FROM emails WHERE ${view.whereSql} AND thread_key IN (${placeholders(keys)}) GROUP BY thread_key`, [...view.params, ...keys]);
     for (const row of counted) inView.set(row.thread_key, row);
     const [whole] = await db.execute<RowDataPacket[]>(`SELECT thread_key, COUNT(*) AS total_count FROM emails

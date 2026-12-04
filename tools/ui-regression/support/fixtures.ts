@@ -249,6 +249,18 @@ const SIGNER = { email: 'grace@example.com', name: 'Grace Hopper', issuer: 'Exam
 /** The long-subject message from Grace Hopper as a signed one: `valid`, or signed under an issuer the server does not know. */
 export const signedEmail = (state: 'valid' | 'unverified') => ({ ...EMAILS[0], smime_signature: state, smime_encryption: null, smime_earlier_signed: false,
   smime_detail: { v: 1, trust: 'synthetic', signer: state === 'valid' ? SIGNER : { ...SIGNER, issuer: 'Hopper Family CA' }, ...(state === 'valid' ? {} : { reason: 'issuer_unknown' }) } });
+/**
+ * The same message as an encrypted one: opened with a valid signature inside (`signed`), opened without one and
+ * with a remote picture (`unsigned`), or one that no installed key opens (`locked`).
+ */
+export const encryptedEmail = (state: 'signed' | 'unsigned' | 'locked') => state === 'locked'
+  ? { ...EMAILS[0], body_text: '', body_html: null, has_attachments: false, attachments: [], smime_signature: null, smime_encryption: 'locked', smime_earlier_signed: false, smime_detail: null }
+  : state === 'signed' ? { ...signedEmail('valid'), smime_encryption: 'decrypted', smime_detail: { ...signedEmail('valid').smime_detail, integrity: 'signed' } }
+  : { ...EMAILS[0], smime_signature: null, smime_encryption: 'decrypted', smime_earlier_signed: false, smime_detail: { v: 1, integrity: 'none' },
+    body_html: '<p>Hi Ada,</p><p>The figures for Thursday are in the picture below.</p><p><img src="https://images.example.com/figures.png" alt="Figures" width="320" height="120"></p><p>Grace</p>' };
+/** POST /mail/smime/recipients: Grace has a certificate, Lee's has expired, nobody else has one. */
+export const smimeRecipients = (body: unknown) => ({ recipients: (body as { addresses: string[] }).addresses.map(address => ({ address,
+  state: address === 'grace@example.com' ? 'ok' : address === 'lee@partner.example.com' ? 'expired' : 'none' })) });
 
 // The choice fields of GET /calendar/calendars (api/src/contracts/tasks.ts,
 // 0.27): where new items go and what each calendar can take.

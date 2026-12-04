@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { deleteDraft, saveDraft, sendDraft, sendMessage, type AttachmentPayload, type DraftInput, type OutgoingMessage, type ReplyThreading } from '@/lib/mail-compose-api';
@@ -10,6 +11,9 @@ import { sharedContactsQueryOptions } from '@/lib/address-books-api';
 import { plainTextToHtml, sanitizeComposeHtml, sanitizeReturnTo, isComposeBodyEmpty, isComposeMeaningful, validateComposeAttachments } from '@/lib/mail-compose';
 import { composeBody, convertBody, htmlToPlainText, quoteOf, responseRecipients, responseSubject, signatureFor, type BodyParts, type ComposeFormat, type ResponseMode } from '@/lib/compose-body';
 import { formatWhen } from '@/lib/mail-times';
+import { addressedRecipients, looksLikeAddress, recipientAddress } from '@/lib/recipient-chips';
+import { smimeRecipientsQueryOptions } from '@/lib/smime-api';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useToast } from '@/hooks/use-toast';
 import { sendFailureToast } from '@/components/mail/send-failure-toast';
 import { scheduledSendToast } from '@/components/mail/scheduled-send-toast';
@@ -23,6 +27,8 @@ import {
 type RecipientField = 'to' | 'cc' | 'bcc';
 
 const EMPTY_COMPOSE_FORM: ComposeForm = { to: '', cc: '', bcc: '', subject: '', body: '' };
+/** A recipients field as it is sent: without empty entries and names typed without an address. */
+const sendable = (value: string) => addressedRecipients(value).join(', ');
 
 const fileToBase64 = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -121,11 +127,28 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   // person's own are kept, so a request to sign is never dropped silently:
   // without a certificate the server refuses the send and says why.
   const [signChoice, setSignChoice] = useState<boolean | null>(null);
-  const canSign = !!accounts.find(account => account.id === fromAccountId)?.smime?.can_sign;
+  // Encryption: the person's choice, a draft's stored one, and on for an answer to encrypted mail. It always signs.
+  const [encrypt, setEncryptChoice] = useState(false);
+  const fromAccount = accounts.find(account => account.id === fromAccountId);
+  const canSign = !!fromAccount?.smime?.can_sign;
   // Asked for only while a message is written from an account that can sign, so no page start pays for it.
   const signDefaults = useQuery({ ...mailAccountSettingsQueryOptions, enabled: (isComposeOpen || isReplying) && canSign }).data;
-  const sign = signChoice ?? (canSign && (signDefaults?.[fromAccountId ?? '']?.smime_sign?.value ?? false));
+  const sign = encrypt || (signChoice ?? (canSign && (signDefaults?.[fromAccountId ?? '']?.smime_sign?.value ?? false)));
   const setSign = (on: boolean) => { setSignChoice(on); markChanged(); };
+  const setEncrypt = (on: boolean) => { setEncryptChoice(on); markChanged(); };
+  // Whom the message cannot be encrypted to, asked once typing pauses. The server decides again when it sends.
+  const typedAddresses = useMemo(() => [...new Set(addressedRecipients(`${composeForm.to}, ${composeForm.cc}`).filter(looksLikeAddress).map(entry => recipientAddress(entry).toLowerCase()))].sort().join(' '),
+    [composeForm.to, composeForm.cc]);
+  const askedAddresses = useDebouncedValue(typedAddresses, 400);
+  const lookupQuery = useQuery({ ...smimeRecipientsQueryOptions(fromAccountId, askedAddresses.split(' ')), enabled: encrypt && !!askedAddresses && (isComposeOpen || isReplying) });
+  const lookup = lookupQuery.data;
+  // An answer counts only for the addresses the fields hold now; without one, nobody is named.
+  const unencryptable = !encrypt ? [] : [
+    ...(fromAccount && !fromAccount.smime?.can_encrypt ? [{ address: fromAccount.email_address, state: 'none' as const }] : []),
+    ...(askedAddresses === typedAddresses ? lookup ?? [] : []).filter(recipient => recipient.state !== 'ok'),
+  ];
+  const recipientsChecked = !encrypt || !typedAddresses || (askedAddresses === typedAddresses && !!lookup);
+  const recipientsCheckFailed = !recipientsChecked && askedAddresses === typedAddresses && lookupQuery.isError;
   const [composeClosePromptOpen, setComposeClosePromptOpen] = useState(false);
   const [draftToDelete, setDraftToDelete] = useState<Email | null>(null);
   const [isAttachmentDragOver, setIsAttachmentDragOver] = useState(false);
@@ -270,6 +293,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     setBodyFormat(draft.body_html || !draft.body_text ? 'rich' : 'plain');
     partsRef.current = {};
     setSignChoice(draft.smime_signature === 'requested');
+    setEncryptChoice(draft.smime_encryption === 'requested');
     setChosenAccountId(draft.mail_account_id);
     setIsReplying(false);
     setIsComposeOpen(true);
@@ -344,10 +368,12 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   // stays untouched, so its signature keeps following the account.
   const setFromAccount = (id: string) => {
     if (id === fromAccountId) return;
-    // Signing follows the new account; switched off, the person is told why.
+    // Signing and encryption follow the new account; switched off, the person is told why.
     const next = accounts.find(account => account.id === id);
-    if (sign && !next?.smime?.can_sign) toast({ title: 'This message will not be signed', description: `${next?.email_address ?? 'This account'} has no certificate to sign with.` });
+    const unsigned = sign && !next?.smime?.can_sign, unencrypted = encrypt && !next?.smime?.can_encrypt;
+    if (unsigned || unencrypted) toast({ title: `This message will not be ${unsigned ? 'signed' : 'encrypted'}`, description: `${next?.email_address ?? 'This account'} has no certificate to ${unsigned ? 'sign' : 'encrypt'} with.` });
     setSignChoice(null);
+    if (unencrypted) setEncryptChoice(false);
     setChosenAccountId(id);
     if (isComposeDirty || activeDraftId) markChanged();
     else revisionRef.current += 1;
@@ -412,6 +438,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     setIsReplying(false);
     setChosenAccountId(null);
     setSignChoice(null);
+    setEncryptChoice(false);
     richRangeRef.current = null;
     plainSelectionRef.current = null;
   };
@@ -448,6 +475,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     setIsComposeDirty(false);
     setChosenAccountId(email.mail_account_id);
     setSignChoice(null);
+    // What was encrypted on the way is not quoted in the clear unless the person says so.
+    setEncryptChoice(email.smime_encryption === 'decrypted' || email.smime_encryption === 'sent');
     setBodyFormat(defaultFormat);
     const recipients = responseRecipients(email, mode, accountById(email.mail_account_id)?.email_address);
     setComposeForm({
@@ -573,23 +602,23 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       toast({ title: '✓ Email sent successfully' });
       if (composition === compositionRef.current) closeComposeFlow({ force: true });
     },
-    onError: (error: Error, { composition }) => toast(sendFailureToast(error, sendAgainFor(composition))),
+    onError: (error: Error, { composition }) => toast(sendFailureToast(error, sendAgainFor(composition), sendAgainFor(composition, true))),
   });
 
   // What a save reads when it starts, after the saves before it have ended.
-  const latestRef = useRef({ composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId, sign });
+  const latestRef = useRef({ composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId, sign, encrypt });
   useLayoutEffect(() => {
-    latestRef.current = { composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId, sign };
+    latestRef.current = { composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId, sign, encrypt };
   });
 
-  const saveNow = useCallback(async (options: { includeAttachments?: boolean; quiet?: boolean },
+  const saveNow = useCallback(async (options: { includeAttachments?: boolean; quiet?: boolean; send?: boolean },
     owner: typeof draftRef.current) => {
     // A save that ends after its message was closed or replaced leaves the
     // message open now as it is; one that had not started yet (queued behind
     // another) does nothing, so it never saves the message opened since.
     const composition = owner.composition;
     if (draftRef.current !== owner || compositionRef.current !== composition) return null;
-    const { composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId, sign } = latestRef.current;
+    const { composeForm, composeAttachments, existingDraftAttachments, fromAccountId, attachmentsDirty, bodyFormat, replyToEmailId, sign, encrypt } = latestRef.current;
     if (!fromAccountId) {
       if (!options.quiet) toast({ title: 'Please select an account before saving a draft', variant: 'destructive' });
       return null;
@@ -616,15 +645,16 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       const includeAttachments = options.includeAttachments ?? attachmentsDirty;
       const payload: DraftInput = {
         account_id: fromAccountId,
-        to: composeForm.to,
-        cc: composeForm.cc,
-        bcc: composeForm.bcc,
+        // The draft that is sent holds recipients only; a draft being written keeps what was typed.
+        to: options.send ? sendable(composeForm.to) : composeForm.to,
+        cc: options.send ? sendable(composeForm.cc) : composeForm.cc,
+        bcc: options.send ? sendable(composeForm.bcc) : composeForm.bcc,
         subject: composeForm.subject,
         body: composeForm.body || (bodyFormat === 'rich' ? '<p></p>' : ''),
         isHtml: bodyFormat === 'rich',
         ...(bodyFormat === 'rich' ? { text: htmlToPlainText(composeForm.body) } : {}),
         ...(replyToEmailId ? { in_reply_to_email_id: replyToEmailId } : {}),
-        smime: { sign },
+        smime: { sign, encrypt },
       };
 
       if (includeAttachments) {
@@ -681,7 +711,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     }
   }, [queryClient, toast]);
 
-  const saveCurrentDraft = useCallback((options: { includeAttachments?: boolean; quiet?: boolean } = {}) => {
+  const saveCurrentDraft = useCallback((options: { includeAttachments?: boolean; quiet?: boolean; send?: boolean } = {}) => {
     // Belongs to the message open when it was asked for.
     const owner = draftRef.current;
     const start = () => saveNow(options, owner);
@@ -786,7 +816,8 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       toast({ title: 'Please select an account', variant: 'destructive' });
       return;
     }
-    if (!composeForm.to.trim() && !composeForm.cc.trim() && !composeForm.bcc.trim()) {
+    const to = sendable(composeForm.to), cc = sendable(composeForm.cc), bcc = sendable(composeForm.bcc);
+    if (!to && !cc && !bcc) {
       toast({ title: 'Add at least one recipient', variant: 'destructive' });
       return;
     }
@@ -817,11 +848,11 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       const owner = draftRef.current;
       if (owner.id) {
         try {
-          const savedDraft = await saveCurrentDraft({ includeAttachments: true, quiet: true });
+          const savedDraft = await saveCurrentDraft({ includeAttachments: true, quiet: true, send: true });
           if (closedMeanwhile()) return;
           await sendDraft(savedDraft?.id || owner.id!, key, threading);
         } catch (error) {
-          toast(sendFailureToast(error, sendAgainFor(composition)));
+          toast(sendFailureToast(error, sendAgainFor(composition), sendAgainFor(composition, true)));
           return;
         }
         toast({ title: '✓ Email sent successfully' });
@@ -837,16 +868,16 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
         key,
         composition,
         account_id: fromAccountId,
-        to: composeForm.to,
-        cc: composeForm.cc,
-        bcc: composeForm.bcc,
+        to,
+        cc,
+        bcc,
         subject: composeForm.subject.trim() || '(No subject)',
         body: composeForm.body || (bodyFormat === 'rich' ? '<p></p>' : ''),
         isHtml: bodyFormat === 'rich',
         ...(bodyFormat === 'rich' ? { text: htmlToPlainText(composeForm.body) } : {}),
         attachments: attachmentPayload,
         ...threading,
-        ...(sign ? { smime: { sign } } : {}),
+        ...(sign ? { smime: { sign, encrypt } } : {}),
       });
     } catch (error) {
       toast({
@@ -868,7 +899,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       toast({ title: 'Please select an account', variant: 'destructive' });
       return;
     }
-    if (!composeForm.to.trim() && !composeForm.cc.trim() && !composeForm.bcc.trim()) {
+    if (!sendable(composeForm.to) && !sendable(composeForm.cc) && !sendable(composeForm.bcc)) {
       toast({ title: 'Add at least one recipient', variant: 'destructive' });
       return;
     }
@@ -882,7 +913,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     const saveCurrent = async () => {
       for (let attempt = 0; attempt < 3; attempt++) {
         const revision = revisionRef.current;
-        const saved = await saveCurrentDraft({ includeAttachments: true, quiet: true });
+        const saved = await saveCurrentDraft({ includeAttachments: true, quiet: true, send: true });
         if (composition !== compositionRef.current) return { closed: true as const };
         const id = saved?.id ?? draftRef.current.id;
         if (!id) throw new Error('The draft could not be saved');
@@ -952,12 +983,14 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   // the one open. Another message opened since is never sent by it.
   const submitRef = useRef(submitCompose);
   submitRef.current = submitCompose;
-  function sendAgainFor(composition: number | undefined) {
+  function sendAgainFor(composition: number | undefined, signedOnly = false) {
     return () => {
       if (composition !== compositionRef.current) {
         toast({ title: 'Not sent again', description: 'That message is no longer open.' });
         return;
       }
+      // "Send signed, not encrypted": the choice lands before the send reads it.
+      if (signedOnly) flushSync(() => { setEncryptChoice(false); setSignChoice(true); markChanged(); });
       sendKeyRef.current = null;
       void submitRef.current();
     };
@@ -974,7 +1007,11 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   return {
     isComposeOpen, openCompose: startNewMessage, composeMode, isReplying,
     composeForm, updateComposeForm, fromAccountId, setFromAccount,
-    smime: { offered: canSign || sign, sign, setSign },
+    smime: {
+      offered: canSign || sign, sign, setSign,
+      encryptOffered: !!fromAccount?.smime?.can_encrypt || encrypt, encrypt, setEncrypt, unencryptable, recipientsChecked, recipientsCheckFailed,
+      sendSigned: () => sendAgainFor(compositionRef.current, true)(),
+    },
     bodyFormat, switchBodyFormat, applyTemplate, saveAsTemplate, features,
     rememberRichSelection, rememberPlainSelection,
     scheduledAt, scheduleSend, cancelScheduledSend,

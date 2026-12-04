@@ -633,6 +633,16 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     expectOnlyKnown(await touchViolations(page), []);
   });
 
+  // The lock of a message no installed certificate opens, with its link to the certificates.
+  test('An encrypted message that cannot be opened', async ({ page, open, settle }) => {
+    await withSmime(page, 'locked');
+    await open('/mail');
+    await page.getByRole('button', { name: /^Grace Hopper/ }).click();
+    await expect(page.getByRole('link', { name: 'Certificates in Settings' })).toBeVisible();
+    await settle();
+    expectOnlyKnown(await touchViolations(page, 'div:has(> [aria-label="Reader width"])'), []);
+  });
+
   // 0.30: the organisation's pages in a phone's hand.
   test.describe('as an administrator', () => {
     test.use({ admin: true });

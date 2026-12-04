@@ -76,7 +76,8 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
 
       {!loading && (
         <div className="border-t border-border pt-4">
-          <SafeEmailContent emailId={email.id} bodyHtml={email.body_html} bodyText={email.body_text} readingFormat={readingFormat} />
+          <SafeEmailContent emailId={email.id} bodyHtml={email.body_html} bodyText={email.body_text} readingFormat={readingFormat}
+            couldBeChanged={email.smime_detail?.integrity !== 'none' ? undefined : email.smime_signature ? 'unconfirmed' : 'unsigned'} />
         </div>
       )}
     </div>

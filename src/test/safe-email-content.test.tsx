@@ -39,6 +39,13 @@ describe('SafeEmailContent', () => {
     expect(screen.getByTitle('email-email-remote').getAttribute('srcdoc')).toContain("/api/mail/attachments/ data: http: https:");
   });
 
+  it('never offers remote images for a decrypted message without a signature inside', () => {
+    render(<SafeEmailContent emailId="sealed" bodyHtml='<p>Secret</p><img src="https://images.example/secret-in-the-address.png" />' bodyText={null} couldBeChanged="unsigned" />);
+    expect(screen.getByText(/Remote images stay blocked/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /remote images/i })).toBeNull();
+    expect(screen.getByTitle('email-sealed').getAttribute('srcdoc')).not.toContain('http: https:');
+  });
+
   it('can re-block images and resets consent and filtering after navigating back', () => {
     const body = '<img src="https://images.example/photo.png"><img src="https://images.example/pixel.gif">';
     const view = render(<SafeEmailContent emailId="a" bodyHtml={body} bodyText={null} />);

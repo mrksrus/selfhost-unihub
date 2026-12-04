@@ -6,6 +6,36 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.39.3 (unreleased)
+
+### Added
+
+- **Encrypted mail (S/MIME).** Mail encrypted to your certificate opens by
+  itself and is kept readable, so search, previews and notifications work;
+  mail that arrived before the certificate was installed opens once it is.
+  The reader shows a lock beside the signature, and the list marks encrypted
+  mail. A message that no installed certificate opens says so, with a link to
+  your certificates. One that was encrypted but not signed says that its
+  content could have been changed on the way, and never offers to load remote
+  images ([S/MIME](docs/SMIME.md#encryption)).
+- **Encrypt this message** in the composer's Security button, while the From
+  account has a certificate that can encrypt. An encrypted message is always
+  signed. The button names the recipients UniHub has no certificate for as you
+  type them; a send to someone without one is refused, naming them, and
+  **Send signed, not encrypted** sends it signed instead. A reply to or a
+  forward of encrypted mail starts encrypted. Bcc recipients cannot get
+  encrypted mail.
+- **Server settings › S/MIME certificates**: "Also install expired
+  certificates", to open older encrypted mail. They never sign.
+
+### Changed
+
+- **Settings › Mail › Signing (S/MIME)** is now **Signing and encryption
+  (S/MIME)**. Removing a certificate says that mail encrypted for it which
+  arrives later cannot be opened.
+- A recipient entry without an address (a name typed alone) is no longer
+  sent along with the message.
+
 ## 0.39.2
 
 S/MIME signing: an administrator installs the organisation's S/MIME

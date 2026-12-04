@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type R
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import {
-  Bold, Check, ChevronDown, Image as ImageIcon, Italic, LayoutTemplate, Link as LinkIcon, List, ListOrdered, ListTodo, Loader2, Palette, Paperclip,
+  Bold, Check, ChevronDown, Image as ImageIcon, Italic, LayoutTemplate, Link as LinkIcon, List, ListOrdered, ListTodo, Loader2, Lock, Palette, Paperclip,
   RemoveFormatting, Send, Shield, ShieldCheck, TriangleAlert, Underline, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -398,24 +398,50 @@ function FormatSwitch({ compose }: { compose: MailCompose }) {
   </>;
 }
 
-/** Signing (S/MIME), offered while the From account has a certificate that signs; the icon shows the state. */
+/** Signing and encryption (S/MIME), offered while the From account has a certificate; the icon shows the state. */
 function SecurityButton({ compose }: { compose: MailCompose }) {
-  const { sign, setSign } = compose.smime;
+  const { sign, setSign, encrypt, setEncrypt, encryptOffered, unencryptable, recipientsChecked, recipientsCheckFailed, sendSigned } = compose.smime;
   const id = useId();
-  const label = sign ? 'Security: this message is signed' : 'Security: this message is not signed';
+  const refused = unencryptable.length;
+  const label = `Security: this message ${refused ? `cannot be encrypted for ${refused === 1 ? unencryptable[0].address : `${refused} people`}` : encrypt ? 'is signed and encrypted' : sign ? 'is signed' : 'is not signed'}`;
+  const Icon = refused ? TriangleAlert : encrypt ? Lock : sign ? ShieldCheck : Shield;
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} title={label} className={sign ? 'bg-muted text-success hover:bg-muted hover:text-success' : undefined}>
-          {sign ? <ShieldCheck aria-hidden="true" /> : <Shield aria-hidden="true" />}
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={label} title={label}
+          className={refused ? 'bg-muted text-warning hover:bg-muted hover:text-warning' : sign ? 'bg-muted text-success hover:bg-muted hover:text-success' : undefined}>
+          <Icon aria-hidden="true" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] space-y-1">
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor={id} className="text-sm font-medium">Sign this message</Label>
-          <Switch id={id} checked={sign} onCheckedChange={setSign} />
+      <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] space-y-3 text-sm">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-4">
+            <Label htmlFor={id} className="text-sm font-medium">Sign this message</Label>
+            <Switch id={id} checked={sign} disabled={encrypt} onCheckedChange={setSign} />
+          </div>
+          <p className="text-muted-foreground">Recipients see that it comes from your address and was not changed on the way.</p>
         </div>
-        <p className="text-sm text-muted-foreground">Recipients see that it comes from your address and was not changed on the way.</p>
+        {encryptOffered && (
+          <div className="space-y-1 border-t border-border pt-3">
+            <div className="flex items-center justify-between gap-4">
+              <Label htmlFor={`${id}-encrypt`} className="text-sm font-medium">Encrypt this message</Label>
+              <Switch id={`${id}-encrypt`} checked={encrypt} onCheckedChange={setEncrypt} />
+            </div>
+            <p className="text-muted-foreground">Only the recipients and you can read it. An encrypted message is always signed.</p>
+          </div>
+        )}
+        <div role="status" className="space-y-2 empty:hidden">
+          {refused > 0 ? <>
+            <p className="flex items-start gap-1.5 font-medium text-warning"><TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />No certificate to encrypt for</p>
+            <ul className="space-y-0.5 break-all pl-[1.375rem]">
+              {unencryptable.map(recipient => <li key={recipient.address}>{recipient.address}{recipient.state === 'expired' && <span className="text-muted-foreground"> (expired)</span>}</li>)}
+            </ul>
+            <p className="pl-[1.375rem] text-muted-foreground">This server learns a certificate from signed mail whose issuer an administrator trusts.</p>
+            <Button type="button" variant="outline" size="sm" className="ml-[1.375rem]" disabled={compose.isSending} onClick={sendSigned}>Send signed, not encrypted</Button>
+          </> : encrypt && !recipientsChecked ? <p className="text-muted-foreground">{recipientsCheckFailed
+            ? 'The recipients\' certificates could not be checked. Sending tells you if one is missing.'
+            : 'Checking the recipients\' certificates…'}</p> : null}
+        </div>
       </PopoverContent>
     </Popover>
   );

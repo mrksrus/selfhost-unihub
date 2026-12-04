@@ -4,7 +4,7 @@
 // reduced motion.
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 export type { Page };
-import { createApiRouter, FIXED_NOW, MODULES_WITH_CHAT, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, signedEmail, type ApiRouter } from './fixtures.ts';
+import { createApiRouter, FIXED_NOW, MODULES_WITH_CHAT, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
 import { markBaselineUsed } from './used-baselines.mts';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -59,6 +59,8 @@ export const test = base.extend<Options & Fixtures>({
 
     await page.clock.setFixedTime(FIXED_NOW);
     await page.addInitScript(theme => {
+      // A message's sandboxed frame has no storage, and nothing to seed.
+      if (window !== window.top) return;
       // Seed only the first load of the tab, so a reload keeps what the test changed.
       if (sessionStorage.getItem('ui-regression:seeded')) return;
       sessionStorage.setItem('ui-regression:seeded', '1');
@@ -200,13 +202,22 @@ export async function customRepeat(page: Page) {
   await dialog.evaluate(element => element.scrollTo(0, 0));
 }
 
-/** The Work account has certificates and signs by default; the message from Grace Hopper is signed (`state`). */
-export async function withSmime(page: Page, state: 'valid' | 'unverified' = 'valid') {
+/**
+ * The Work account has certificates and signs by default; the message from Grace Hopper is signed (`valid`,
+ * `unverified`) or encrypted (`signed`, `unsigned`, `locked`). With `api`, the list's row says it is encrypted too.
+ */
+export async function withSmime(page: Page, state: 'valid' | 'unverified' | 'signed' | 'unsigned' | 'locked' = 'valid', api?: ApiRouter) {
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route(url => url.pathname === '/api/mail/accounts', route => route.fulfill(json(MAIL_ACCOUNTS_WITH_SMIME)));
   await page.route(url => url.pathname === '/api/mail/accounts/acct-work/certificates', route => route.fulfill(json(SMIME_ACCOUNT_CERTIFICATES)));
   await page.route(url => url.pathname === '/api/settings/values/mail-accounts', route => route.fulfill(json(MAIL_ACCOUNT_SETTINGS_WITH_SMIME)));
-  await page.route(url => url.pathname === '/api/mail/emails/mail-1', route => route.fulfill(json({ email: signedEmail(state) })));
+  const message = state === 'valid' || state === 'unverified' ? signedEmail(state) : encryptedEmail(state);
+  await page.route(url => url.pathname === '/api/mail/emails/mail-1', route => route.fulfill(json({ email: message })));
+  await page.route(url => url.pathname === '/api/mail/smime/recipients', route => route.fulfill(json(smimeRecipients(route.request().postDataJSON()))));
+  if (api) await page.route(url => url.pathname === '/api/mail/emails', route => {
+    const list = api.handle(new URL(route.request().url()), 'GET', null).body as { emails: { id: string }[] };
+    return route.fulfill(json({ ...list, emails: list.emails.map(row => row.id === 'mail-1' ? { ...row, smime_encryption: message.smime_encryption } : row) }));
+  });
 }
 /** Server › S/MIME certificates with seven files chosen, installed with the password: the result list and the accounts that wait. */
 export async function importCertificates(page: Page) {
