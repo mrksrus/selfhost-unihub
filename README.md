@@ -110,7 +110,7 @@ What UniHub protects today, and how:
 | What | How | Who can still read it |
 | --- | --- | --- |
 | Between your devices and your server | HTTPS from your reverse proxy (UniHub speaks plain HTTP inside the deployment); sign-in cookies are `HttpOnly`, `Secure` and `SameSite=Strict` in production | Your proxy and server |
-| Mail to and from other servers | IMAP and SMTP with strict TLS certificate checks, unless you confirm a specific certificate. No S/MIME or OpenPGP | Your mail provider and every server on the way |
+| Mail to and from other servers | IMAP and SMTP with strict TLS certificate checks, unless you confirm a specific certificate. S/MIME signs your mail and checks received signatures; it does not encrypt yet ([S/MIME](docs/SMIME.md)). No OpenPGP | Your mail provider and every server on the way |
 | Mail, contacts, calendars, tasks and recordings on the server | Stored as ordinary data in MariaDB and the uploads volume. Use disk or volume encryption on the host | Whoever runs the server or holds its disks |
 | Saved mail and calendar passwords, subscription addresses, authenticator keys, the push key | AES-256-GCM with your `ENCRYPTION_KEY` | Whoever holds the database and that key |
 | UniHub passwords | bcrypt | Nobody; only checked |

@@ -231,6 +231,12 @@ const ACTIONS: Record<string, string> = {
   // Asked on the sign-in page by someone not signed in: the entry names whose password, not who asked.
   'auth.password_reset_requested': 'Password reset by email requested for',
   'auth.password_reset_completed': 'Reset their password by email',
+  'admin.smime_import': 'Installed S/MIME certificates',
+  'admin.smime_certificate_removed': 'Removed an S/MIME certificate',
+  'admin.smime_issuer_added': 'Trusted a certificate issuer',
+  'admin.smime_issuer_removed': 'Stopped trusting a certificate issuer',
+  'mail.smime_certificate_installed': 'Installed an S/MIME certificate',
+  'mail.smime_certificate_removed': 'Removed an S/MIME certificate',
   // 0.29: devices.
   'device.removed': 'Signed out another device',
   // 0.30: people, groups, the owner.

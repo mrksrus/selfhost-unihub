@@ -201,8 +201,12 @@ async function remapFolderRefs(connection: SqlExecutor, userId: string, text: st
   return JSON.stringify([...new Set(kept)]);
 }
 
-// Threading headers and snooze state (0.24); older archives leave them as they are.
-const EMAIL_HEADER_COLUMNS = ['in_reply_to', 'references_header', 'thread_key', 'snoozed_until', 'snooze_returned_at'] as const;
+// Threading headers and snooze state (0.24), the S/MIME state; older archives leave them as they are.
+const EMAIL_HEADER_COLUMNS = ['in_reply_to', 'references_header', 'thread_key', 'snoozed_until', 'snooze_returned_at', 'smime_signature', 'smime_encryption', 'smime_detail'] as const;
+const SMIME_STATES: Readonly<Record<string, readonly string[]>> = {
+  smime_signature: ['valid', 'unverified', 'invalid', 'unchecked', 'requested', 'sent'],
+  smime_encryption: ['locked', 'decrypted', 'requested', 'sent'],
+};
 async function restoreEmailHeaders(connection: SqlExecutor, userId: string, emailId: string, row: BackupRow) {
   const present = EMAIL_HEADER_COLUMNS.filter(column => row[column] !== undefined);
   if (!present.length) return;
@@ -211,6 +215,8 @@ async function restoreEmailHeaders(connection: SqlExecutor, userId: string, emai
     if (raw == null || raw === '') return null;
     if (column === 'snoozed_until' || column === 'snooze_returned_at') return normalizeMysqlDateTime(raw as Parameters<typeof normalizeMysqlDateTime>[0]);
     if (column === 'thread_key') return typeof raw === 'string' && /^[0-9a-f]{64}$/.test(raw) ? raw : null;
+    if (SMIME_STATES[column]) return SMIME_STATES[column].includes(String(raw)) ? String(raw) : null;
+    if (column === 'smime_detail') { try { const json = JSON.stringify(JSON.parse(String(raw))); return json.length <= 65535 ? json : null; } catch { return null; } }
     return String(raw).slice(0, column === 'in_reply_to' ? 998 : 65535);
   };
   await connection.execute(`UPDATE emails SET ${present.map(column => `${column} = ?`).join(', ')} WHERE id = ? AND user_id = ?`,
@@ -805,16 +811,17 @@ async function importBackupForUser(userId: string, backup: ArchiveEnvelope, {
             continue;
           }
           const shouldRestoreCredentials = credentialsMode === 'restore';
+          // No restored account counts as signed in (last_synced_at) until its mail server accepts the restored login.
           await connection.execute(
             `UPDATE mail_accounts
              SET email_address = ?, display_name = ?, provider = ?, username = ?, imap_host = ?, imap_port = ?,
                  smtp_host = ?, smtp_port = ?, encrypted_password = CASE WHEN ? THEN ? ELSE encrypted_password END,
                  sync_fetch_limit = ?, allow_self_signed = ?,
-                 trusted_imap_fingerprint256 = ?, trusted_smtp_fingerprint256 = ?, is_active = COALESCE(?, is_active), last_synced_at = ?,
+                 trusted_imap_fingerprint256 = ?, trusted_smtp_fingerprint256 = ?, is_active = COALESCE(?, is_active), last_synced_at = NULL,
                  delete_emails_on_server = FALSE, server_delete_enabled_at = NULL,
                  server_delete_grace_until = NULL, server_delete_last_run_at = NULL
              WHERE id = ? AND user_id = ?`,
-            [row.email_address, row.display_name || null, row.provider || 'custom', row.username || row.email_address, row.imap_host || null, row.imap_port || 993, row.smtp_host || null, row.smtp_port || 587, shouldRestoreCredentials ? 1 : 0, row.encrypted_password || null, syncFetchLimit, row.allow_self_signed ? 1 : 0, row.trusted_imap_fingerprint256 || null, row.trusted_smtp_fingerprint256 || null, !policyAccepted ? 0 : shouldRestoreCredentials ? (row.is_active === false || row.is_active === 0 ? 0 : 1) : null, normalizeMysqlDateTime(row.last_synced_at), targetAccountId, userId]
+            [row.email_address, row.display_name || null, row.provider || 'custom', row.username || row.email_address, row.imap_host || null, row.imap_port || 993, row.smtp_host || null, row.smtp_port || 587, shouldRestoreCredentials ? 1 : 0, row.encrypted_password || null, syncFetchLimit, row.allow_self_signed ? 1 : 0, row.trusted_imap_fingerprint256 || null, row.trusted_smtp_fingerprint256 || null, !policyAccepted ? 0 : shouldRestoreCredentials ? (row.is_active === false || row.is_active === 0 ? 0 : 1) : null, targetAccountId, userId]
           );
         } else {
           await connection.execute(
@@ -822,9 +829,9 @@ async function importBackupForUser(userId: string, backup: ArchiveEnvelope, {
                (id, user_id, email_address, display_name, provider, username, imap_host, imap_port,
                 smtp_host, smtp_port, encrypted_password, sync_fetch_limit, delete_emails_on_server,
                 server_delete_enabled_at, server_delete_grace_until, server_delete_last_run_at,
-                allow_self_signed, trusted_imap_fingerprint256, trusted_smtp_fingerprint256, is_active, last_synced_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE, NULL, NULL, NULL, ?, ?, ?, ?, ?)`,
-            [targetAccountId, row.user_id, row.email_address, row.display_name || null, row.provider || 'custom', row.username || row.email_address, row.imap_host || null, row.imap_port || 993, row.smtp_host || null, row.smtp_port || 587, row.encrypted_password || null, syncFetchLimit, row.allow_self_signed ? 1 : 0, row.trusted_imap_fingerprint256 || null, row.trusted_smtp_fingerprint256 || null, row.is_active === false || row.is_active === 0 ? 0 : 1, normalizeMysqlDateTime(row.last_synced_at)]
+                allow_self_signed, trusted_imap_fingerprint256, trusted_smtp_fingerprint256, is_active)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE, NULL, NULL, NULL, ?, ?, ?, ?)`,
+            [targetAccountId, row.user_id, row.email_address, row.display_name || null, row.provider || 'custom', row.username || row.email_address, row.imap_host || null, row.imap_port || 993, row.smtp_host || null, row.smtp_port || 587, row.encrypted_password || null, syncFetchLimit, row.allow_self_signed ? 1 : 0, row.trusted_imap_fingerprint256 || null, row.trusted_smtp_fingerprint256 || null, row.is_active === false || row.is_active === 0 ? 0 : 1]
           );
         }
         // Windows are preserved (archives before 0.13.0: all mail, Trash 30 days).

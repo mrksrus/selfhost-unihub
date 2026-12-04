@@ -382,6 +382,8 @@ that follows any group or everyone, and manage a followed chat they are in
 | GET, PUT, DELETE | `/api/admin/google` | The Google OAuth client without its secret; save or remove it with the admin's password (`server.settings`; [Google](GOOGLE.md#the-oauth-client-on-the-server)) |
 | GET, PUT, DELETE | `/api/admin/server-mail` | The mail server UniHub sends from, without its password (`server.settings`); saving and removing are the owner's (`admins.manage`), with the password ([Server mail](SERVER_MAIL.md#routes)) |
 | POST | `/api/admin/server-mail/test` | Send the test mail to one's own address (`server.settings`) |
+| GET, POST, DELETE | `/api/admin/smime`, `/api/admin/smime/import`, `/api/admin/smime/certificates` | Server settings › S/MIME certificates: the installed certificates, the import of .p12 files by login and the confirmation of accounts that wait, removal in bulk; admin's password (`users.manage`; [S/MIME](SMIME.md#the-administrators-import)) |
+| PUT, POST, DELETE | `/api/admin/smime/mail-servers`, `/api/admin/smime/issuers[/:fingerprint]` | The organisation's mail servers and the trusted issuers; admin's password (`server.settings`) |
 | GET | `/api/admin/audit` | Activity log, newest first; `?before=<cursor>` for the next page |
 | GET | `/api/admin/instance-backup` | Instance backup: on or off (and what is missing), the read-only destination, the key's fingerprint, the schedule in force (`time_utc`, `keep`, `schedule_source`, `schedule_defaults`), next run, kept count and size, the latest runs and the restore command (`server.settings`) |
 | POST | `/api/admin/instance-backup/run` | "Back up now": `202` with the started run; `409 INSTANCE_BACKUP_OFF` or `INSTANCE_BACKUP_RUNNING`, `503 INSTANCE_BACKUP_NOT_READY` while the process does not run the background work yet (`server.settings`) |
@@ -432,7 +434,12 @@ removing the Microsoft 365 registration
 (`admin.server_mail_changed`, never with the password, and
 `admin.server_mail_removed`), a mailed setup link (`admin.invitation_mailed`),
 a password reset by mail (`auth.password_reset_requested`,
-`auth.password_reset_completed`), everything
+`auth.password_reset_completed`), S/MIME (`admin.smime_import` per
+installed certificate and once with the counts of the outcomes,
+`admin.smime_certificate_removed`, `admin.smime_mail_servers_changed`,
+`admin.smime_issuer_added`, `admin.smime_issuer_removed`, and a person's own
+`mail.smime_certificate_installed` and `mail.smime_certificate_removed`, with
+fingerprints, never a key, password or file), everything
 done on the administrator's path for a person (`admin.mail_account_added`,
 `_changed`, `_removed`, `_reset`; `admin.calendar_account_added`, `_changed`,
 `_removed`; `admin.backup_deleted`, `admin.bin_emptied`,
@@ -780,6 +787,7 @@ person's becomes empty.
 | `notify_folder_mode` | `except` (all folders except the listed ones), `only` (only the listed ones) | `except` |
 | `notify_folders` | up to 100 folder references: `role:<inbox\|sent\|drafts\|junk\|trash\|archive>` for a system folder, so the choice covers the account's own folder of that role, or `folder:<id>` for another folder | `role:junk`, `role:sent`, `role:drafts`, `role:trash`, `role:archive` |
 | `notify_detail` | `full` (sender and subject), `sender`, `none` (only "New email"); may carry a floor | `full` |
+| `smime_sign` | `true`, `false`: new messages from the account start signed ([S/MIME](SMIME.md#sending-signed-mail)); the administrator's import sets it unless its tick is off | `false` |
 
 Settings → Notifications shows these per mail account, with the account's
 folders as a picker (`GET /api/mail/folders?account_id=` lists each folder's

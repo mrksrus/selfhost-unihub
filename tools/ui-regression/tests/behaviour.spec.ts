@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, RICH_TASK, TASKS } from '../support/fixtures.ts';
 import { touchViolations } from '../support/geometry.ts';
 import { expectOnlyKnown, KNOWN_DEFECTS } from '../support/known-defects.ts';
-import { attachChatFiles, customRepeat, expect, pointerIsCoarse, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat } from '../support/test.ts';
+import { attachChatFiles, customRepeat, expect, pointerIsCoarse, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, withSmime } from '../support/test.ts';
 
 // Synthetic files for the composer's attachments.
 const SYNTHETIC_PDF = { name: 'quarterly-report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 synthetic') };
@@ -618,9 +618,31 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     expectOnlyKnown(await touchViolations(page), []);
   });
 
+  // S/MIME: the reader's badge with its details, and the certificates in Settings › Mail.
+  test('A signed message and Settings › Mail › Signing', async ({ page, open, settle }) => {
+    await withSmime(page);
+    await open('/mail');
+    await page.getByRole('button', { name: /^Grace Hopper/ }).click();
+    await page.getByRole('button', { name: 'Signed', exact: true }).click();
+    await settle();
+    // The reader covers the list on a phone: only what it shows is measured.
+    expectOnlyKnown(await touchViolations(page, 'div:has(> [aria-label="Reader width"])'), []);
+    await open('/settings?section=mail');
+    await expect(page.getByRole('list', { name: 'Certificates of ada@work.example.com' }).getByRole('listitem')).toHaveCount(2);
+    await settle();
+    expectOnlyKnown(await touchViolations(page), []);
+  });
+
   // 0.30: the organisation's pages in a phone's hand.
   test.describe('as an administrator', () => {
     test.use({ admin: true });
+
+    test('Server, S/MIME certificates with the result of an import', async ({ page, open, settle }) => {
+      await open('/admin/smime');
+      await importCertificates(page);
+      await settle();
+      expectOnlyKnown(await touchViolations(page), []);
+    });
 
     test('Server, People', async ({ page, open, settle }) => {
       await open('/admin/users');

@@ -141,6 +141,8 @@ test('MySQL restores colliding backup IDs without changing another user in every
   await connection.execute('ALTER TABLE calendar_events ADD COLUMN series_id CHAR(36) NULL, ADD COLUMN recurrence_id VARCHAR(64) NULL');
   // Upgrade 36: a point in progress and its due day.
   await connection.execute('ALTER TABLE calendar_event_subtasks ADD COLUMN in_progress TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN due_date DATE NULL');
+  // Upgrade 37: a message's S/MIME state.
+  await connection.execute('ALTER TABLE emails ADD COLUMN smime_signature VARCHAR(16) NULL, ADD COLUMN smime_encryption VARCHAR(16) NULL, ADD COLUMN smime_detail TEXT NULL');
   await connection.execute('ALTER TABLE recordings ADD COLUMN uid CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin NOT NULL DEFAULT uuid()');
   await connection.execute(`CREATE TEMPORARY TABLE calendar_overlay_restores (id CHAR(36) PRIMARY KEY, user_id CHAR(36) NOT NULL, calendar_id CHAR(36) NOT NULL,
     account_identity VARCHAR(500) NOT NULL DEFAULT '', uid VARCHAR(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_nopad_bin NULL, recurrence_id VARCHAR(64) NOT NULL DEFAULT '',

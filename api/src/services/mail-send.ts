@@ -12,6 +12,7 @@ import { log } from '../log';
 import { accountTlsOptions, mailLogin, toBooleanFlag } from './mail-host-policy';
 import { normalizeRecipients } from './mail-recipients';
 import { adoptReplies, boundReferences, messageIds, normalizeMessageId, resolveThreadKey, storedReferences } from './mail-threading';
+import { signedMessage } from './smime-send';
 
 interface SmtpAccount {
   id: string;
@@ -46,6 +47,8 @@ interface OutgoingEmail {
   references?: string[];
   /** The conversation of the message answered; the Sent copy joins it. */
   threadKey?: string | null;
+  /** Sign with the account's S/MIME certificate; refused, never sent unsigned, when it cannot. */
+  smime?: { sign: boolean };
 }
 
 /** What a reply carries: the threading headers it sends and the conversation its Sent copy joins. */
@@ -119,7 +122,7 @@ function dataPhaseWatcher() {
 
 // The account is looked up with its owner: a stored reference (a draft's
 // account) cannot send from another user's account.
-async function sendEmail({ userId, accountId }: { userId: string; accountId: string }, { subject, body, isHtml = false, text = null, attachments = [], inReplyTo = null, references = [], threadKey = null, ...recipients }: OutgoingEmail) {
+async function sendEmail({ userId, accountId }: { userId: string; accountId: string }, { subject, body, isHtml = false, text = null, attachments = [], inReplyTo = null, references = [], threadKey = null, smime, ...recipients }: OutgoingEmail) {
   // SMTP and the Sent copy get the same parsed recipients, names kept, whichever route sent.
   const to = normalizeRecipients(recipients.to);
   const cc = normalizeRecipients(recipients.cc);
@@ -133,6 +136,26 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
 
     const account = accounts[0];
     if (!toBooleanFlag(account.is_active) || account.disconnected_at) throw new Error('Mail account is inactive or disconnected');
+    const smtpAttachments = normalizeComposerAttachments(attachments).map(attachment => ({
+      filename: attachment.filename, contentType: attachment.contentType, content: attachment.content,
+    }));
+
+    if (!await isModuleEnabled(account.user_id, 'mail')) throw new Error('Mail module is disabled');
+    const message = {
+      from: { name: account.display_name || '', address: account.email_address },
+      to: to.length ? to : undefined,
+      cc: cc.length ? cc : undefined,
+      bcc: bcc.length ? bcc : undefined,
+      subject,
+      text: isHtml ? text || undefined : body,
+      html: isHtml ? body : undefined,
+      attachments: smtpAttachments.length > 0 ? smtpAttachments : undefined,
+      ...(inReplyTo ? { inReplyTo, references: references.length ? references : [inReplyTo] } : {}),
+      disableFileAccess: true,
+      disableUrlAccess: true,
+    };
+    // Signed before any connection: the finished message goes as it is, with the recipients (Bcc too) in the envelope.
+    const signed = smime?.sign ? await signedMessage(account.user_id, accountId, message) : null;
     const login = await mailLogin(account);
     if (!login) throw new Error('No password configured');
 
@@ -155,24 +178,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       logger: phase.logger,
       transactionLog: true,
     });
-    const smtpAttachments = normalizeComposerAttachments(attachments).map(attachment => ({
-      filename: attachment.filename, contentType: attachment.contentType, content: attachment.content,
-    }));
-
-    if (!await isModuleEnabled(account.user_id, 'mail')) throw new Error('Mail module is disabled');
-    const info = await transporter.sendMail({
-      from: { name: account.display_name || '', address: account.email_address },
-      to: to.length ? to : undefined,
-      cc: cc.length ? cc : undefined,
-      bcc: bcc.length ? bcc : undefined,
-      subject,
-      text: isHtml ? text || undefined : body,
-      html: isHtml ? body : undefined,
-      attachments: smtpAttachments.length > 0 ? smtpAttachments : undefined,
-      ...(inReplyTo ? { inReplyTo, references: references.length ? references : [inReplyTo] } : {}),
-      disableFileAccess: true,
-      disableUrlAccess: true,
-    }).catch((error: unknown) => {
+    const info = await transporter.sendMail(signed ? { envelope: signed.envelope, raw: signed.raw } : message).catch((error: unknown) => {
       if (Object.hasOwn(SMTP_REFUSED, account.provider ?? '') && (error as NodeJS.ErrnoException)?.code === 'EAUTH') {
         throw Object.assign(new Error(SMTP_REFUSED[account.provider!]), { status: 400, code: 'SMTP_SIGN_IN_REFUSED' });
       }
@@ -195,7 +201,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
     let commitAttempted = false;
     try {
       const emailId = crypto.randomUUID();
-      const messageId = info.messageId || `<${Date.now()}-${emailId}@unihub.local>`;
+      const messageId = signed?.messageId || info.messageId || `<${Date.now()}-${emailId}@unihub.local>`;
       staged = await stageAttachments({ userId: account.user_id, emailId, attachments: smtpAttachments });
       const sentReferences = inReplyTo ? (references.length ? references : [inReplyTo]) : [];
       const sentAt = new Date();
@@ -207,7 +213,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
           participants: [account.email_address, ...to, ...cc, ...bcc] });
         // Bcc stays in the sender's own copy only; SMTP never puts it in the message headers.
         await connection.execute(
-          'INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses, body_text, body_html, has_attachments, received_at, folder, is_read, in_reply_to, references_header, thread_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses, body_text, body_html, has_attachments, received_at, folder, is_read, in_reply_to, references_header, thread_key, smime_signature) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [
             emailId,
             account.user_id,
@@ -228,6 +234,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
             inReplyTo,
             storedReferences(sentReferences),
             sentThreadKey,
+            signed ? 'sent' : null,
           ]
         );
         await adoptReplies(connection, { userId: account.user_id, messageId, threadKey: sentThreadKey });
@@ -244,7 +251,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       console.error('Sent message delivered but local Sent copy failed:', sentCopyError);
     }
 
-    return { success: true, sent: true, messageId: info.messageId,
+    return { success: true, sent: true, messageId: signed?.messageId || info.messageId,
       sent_copy_state: sentCopyState, sent_copy_id: sentCopyId,
       ...(sentCopyError ? { sent_copy_error: sentCopyError,
         message: 'Message sent, but the local Sent copy failed. Do not resend the message.' } : {}) };

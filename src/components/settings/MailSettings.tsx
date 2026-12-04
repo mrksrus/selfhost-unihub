@@ -25,6 +25,7 @@ import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settin
 import { ADMIN_REASON } from '@/components/settings/setting-policy';
 import { settingsHref } from '@/components/settings/settings-sections';
 import { RichTextField } from '@/components/settings/RichTextField';
+import { SigningSection } from '@/components/settings/MailSmimeSettings';
 
 type ComposeFormat = UserSettingValues['compose_format'];
 
@@ -146,6 +147,7 @@ export default function MailSettings() {
 
       <TemplatesSection defaultFormat={values.compose_format} />
       <SignaturesSection senders={senders} loading={accountsQuery.isLoading} />
+      <SigningSection senders={senders} loading={accountsQuery.isLoading} />
 
       <SettingsSection title="Rules">
         <SettingsRow label="Sender rules" description="Move mail from a domain or sender into a folder as it arrives.">

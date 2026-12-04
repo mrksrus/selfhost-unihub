@@ -97,6 +97,8 @@ export const SETTINGS = {
     // By role, so the default covers each account's own Junk folder too.
     notify_folders: { scope: 'mail_account', kind: { type: 'list', item: FOLDER_REF, maxItems: 100, unique: true }, default: ['role:junk', 'role:sent', 'role:drafts', 'role:trash', 'role:archive'] },
     notify_detail: { scope: 'mail_account', kind: { type: 'enum', values: ['full', 'sender', 'none'] }, default: 'full', strictness: ['full', 'sender', 'none'] },
+    // New messages from this account start signed (S/MIME), once it has a certificate that signs.
+    smime_sign: { scope: 'mail_account', kind: { type: 'boolean' }, default: false },
   },
   calendar: {
     notify_enabled: { scope: 'calendar', kind: { type: 'boolean' }, default: true },

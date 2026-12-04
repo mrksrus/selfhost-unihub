@@ -22,6 +22,7 @@ import { attachMoveState } from './calendar-move-state';
 import { atLeast, calendarsWithAccess, presentReached } from './calendar-shares';
 import { attachAssignees } from './task-assign';
 import { seriesKeySql } from './calendar';
+import { smimeDetail } from './smime-open';
 
 interface Section { columns: string; table: string; order: string; filter?: string; limit?: number }
 interface OfflineMail extends Record<string, unknown> {
@@ -61,7 +62,7 @@ const SECTIONS = {
   calendarAccounts: { table: 'calendar_accounts', columns: 'id user_id provider account_email display_name is_active capabilities created_at updated_at', order: 'created_at, id' },
   mailAccounts: { table: 'mail_accounts', columns: 'id user_id email_address display_name is_active sync_mode sync_status last_synced_at created_at', order: 'created_at, id' },
   folders: { table: 'mail_folders', columns: 'id user_id mail_account_id slug display_name is_system position', order: 'position, slug' },
-  emails: { table: 'emails', columns: 'id user_id mail_account_id filing_account_id is_legacy remote_missing message_id subject from_address from_name to_addresses cc_addresses bcc_addresses body_text body_html folder is_read is_starred is_draft has_attachments received_at created_at thread_key snoozed_until',
+  emails: { table: 'emails', columns: 'id user_id mail_account_id filing_account_id is_legacy remote_missing message_id subject from_address from_name to_addresses cc_addresses bcc_addresses body_text body_html folder is_read is_starred is_draft has_attachments received_at created_at thread_key snoozed_until smime_signature smime_encryption smime_detail',
     filter: ' AND is_draft = FALSE', order: 'received_at DESC, id DESC', limit: OFFLINE_MAIL_LIMIT },
 };
 const groupByEvent = <T extends { event_id: string }>(rows: readonly T[]) => {
@@ -162,7 +163,7 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
   const emails = data.emails.map(row => ({ ...presentMailFiling(row), to_addresses: parseRecipients(row.to_addresses),
     cc_addresses: parseRecipients(row.cc_addresses), bcc_addresses: parseRecipients(row.bcc_addresses),
     is_read: !!row.is_read, is_starred: !!row.is_starred, is_draft: false, has_attachments: !!row.has_attachments,
-    attachments: attachmentsByEmail.get(row.id) || [] }));
+    smime_detail: smimeDetail(row.smime_detail), attachments: attachmentsByEmail.get(row.id) || [] }));
   // Company and the shared books the person sees now: a revoked book is gone from the next copy.
   const shared = modules.get('contacts') ? await offlineBooks(connection, userId) : { books: [], directory: [] };
   const local = new Set<unknown>(data.calendarAccounts.filter(row => row.provider === 'local').map(row => row.id));

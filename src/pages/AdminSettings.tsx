@@ -136,6 +136,12 @@ const AdminSettings = () => {
         </SettingsRow>
       </SettingsSection>
 
+      {can(user, 'users.manage') && <SettingsSection title="Mail security">
+        <SettingsRow label="S/MIME certificates" description="The certificates mail accounts sign with, and the issuers this server trusts.">
+          <Button asChild variant="outline"><Link to="/admin/smime">Open</Link></Button>
+        </SettingsRow>
+      </SettingsSection>}
+
       <SettingsSection title="Calls">
         <SettingsRow label={`Calls between networks: ${callsState}`}
           description={<span className="block max-w-prose">{callsWords}{' '}

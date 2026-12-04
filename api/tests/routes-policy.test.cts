@@ -371,6 +371,10 @@ const NOT_DESTRUCTIVE: Readonly<Record<string, string>> = {
   'POST /api/auth/password-reset/check': 'reads whom a reset link is for',
   'POST /api/auth/password-reset/complete': 'sets a new password and ends sessions, as a password change does; no data',
   'POST /api/auth/password-reset/request': 'mails a password reset link; nothing is removed',
+  // An S/MIME certificate is a credential like the account's password; no mail is removed and its .p12 file installs it again.
+  'DELETE /api/mail/accounts/:id/certificates/:certificateId': 'a credential; no mail',
+  'DELETE /api/admin/smime/certificates': 'credentials; no mail',
+  'DELETE /api/admin/smime/issuers/:fingerprint': 'server configuration; no data',
 };
 const removesData = (key: string) => {
   const [method, path] = key.split(' ');

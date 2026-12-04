@@ -46,6 +46,8 @@ export interface MailAccount {
   /** The account's signature (Settings, Mail): rich text and its plain version; null without one. */
   signature_html?: string | null;
   signature_text?: string | null;
+  /** What its S/MIME certificates allow; null without one. */
+  smime?: import('../../api/src/contracts/smime').SmimeAccountState | null;
   /** Sync mode only: days of mail kept in UniHub; null keeps all mail. */
   sync_window_days?: MailWindowDays;
   /** Sync mode only: days of trash and spam kept in UniHub; null keeps all. */
@@ -176,6 +178,11 @@ export interface Email {
   snooze_returned_at?: string | null;
   scheduled_send_at?: string | null;
   scheduled_send_status?: MailListRow['scheduled_send_status'];
+  /** S/MIME (contracts/smime.ts): the signature's state, 'locked' for encrypted mail, and the detail answer's signer and hint. */
+  smime_signature?: string | null;
+  smime_encryption?: string | null;
+  smime_detail?: import('../../api/src/contracts/smime').SmimeDetail | null;
+  smime_earlier_signed?: boolean;
 }
 
 

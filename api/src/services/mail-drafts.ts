@@ -27,6 +27,7 @@ interface DraftRow extends RowDataPacket {
   thread_key: string | null;
   body_html: string | null;
   body_text: string | null;
+  smime_signature: string | null;
 }
 const readFile = fs.promises.readFile;
 
@@ -251,6 +252,7 @@ async function sendStoredDraft(userId: string, draftId: string, replyTo?: unknow
     isHtml: !!draft.body_html || (!draft.body_text && attachments.length > 0),
     text: draft.body_html ? draft.body_text : null,
     attachments,
+    smime: { sign: draft.smime_signature === 'requested' },
     // The reply link the request names, else the one the draft kept.
     ...((await replyThreading(userId, replyTo)) ?? draftThreading(draft) ?? {}),
   });

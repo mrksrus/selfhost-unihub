@@ -155,7 +155,7 @@ test('contacts recovery: frozen 0.25.1 archive, schema 5 round trip with photos,
   await writeZip(await backup.buildBackupArchiveEntriesForUser(owner, 'contacts'), zip);
   const v5 = await backup.backupFromZipFile(zip);
   // The current writer; contacts are written as in schema 5.
-  assert.equal(v5.backup.version, 9);
+  assert.equal(v5.backup.version, 10);
   // One pair of files although two contacts share the picture.
   assert.deepEqual(v5.backup.files.map((file: FixtureValue) => file.id).sort(), [annPhoto.etag, (await rows('contact_photos', owner))[0].thumb_sha256].sort());
   assert.ok(v5.backup.files.every((file: FixtureValue) => file.kind === 'contact_photo' && file.sha256 === file.id));

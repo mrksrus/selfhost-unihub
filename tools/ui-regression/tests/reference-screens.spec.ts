@@ -33,8 +33,11 @@
 // (Wide) and a connected Google mailbox with its calendars (Phone).
 // And a list's board (Wide and Phone), "Assigned to me" (Phone) and the
 // assignee picker with its share offer (Wide).
-// Two hundred and forty pictures; see docs/UI_BASELINES.md.
-import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, type Page } from '../support/test.ts';
+// And S/MIME: the administrator's page (Wide and Phone), Settings -> Mail ->
+// Signing and the composer's Security button (Wide) and the reader's badge
+// (Wide and Phone).
+// Two hundred and fifty-eight pictures; see docs/UI_BASELINES.md.
+import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
 import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
 
 // The app lock's state is this browser's (a PIN record in IndexedDB
@@ -247,9 +250,124 @@ function chatRetention(viewport: 'wide' | 'phone', theme: string) {
   });
 }
 
+// S/MIME: the administrator's page after an import and at its installed
+// certificates (Wide) and the result list in a phone's hand, Settings › Mail ›
+// Signing and the composer's Security button (Wide), and the reader's badge
+// with its details open (Wide: signed; Phone: sender not confirmed).
+function smime(theme: typeof THEMES[number]) {
+  test.describe('S/MIME, wide', () => {
+    test.use(VIEWPORTS.wide);
+
+    test(`a signed message (wide, ${theme})`, async ({ page, open, settle }) => {
+      await withSmime(page);
+      await open('/mail');
+      await page.getByRole('button', { name: /^Grace Hopper/ }).click();
+      await page.getByRole('button', { name: 'Signed', exact: true }).click();
+      await expect(page.getByText('Example Corp Issuing CA')).toBeVisible();
+      await settle();
+      await expectBaseline(page, `mail-signed-wide-${theme}.png`);
+    });
+
+    test(`settings, mail signing (wide, ${theme})`, async ({ page, open, settle }) => {
+      await withSmime(page);
+      await open('/settings?section=mail');
+      await expect(page.getByRole('list', { name: 'Certificates of ada@work.example.com' }).getByRole('listitem')).toHaveCount(2);
+      await scrollToTop(page.getByRole('heading', { name: 'Signing (S/MIME)' }));
+      await settle();
+      await expectBaseline(page, `settings-mail-signing-wide-${theme}.png`);
+    });
+
+    test(`the composer's Security button (wide, ${theme})`, async ({ page, open, settle }) => {
+      await withSmime(page);
+      await open('/mail');
+      await page.getByRole('button', { name: 'Compose', exact: true }).click();
+      await page.getByRole('button', { name: 'Security: this message is signed' }).click();
+      await expect(page.getByRole('switch', { name: 'Sign this message' })).toBeChecked();
+      await settle();
+      await expectBaseline(page, `composer-security-wide-${theme}.png`);
+    });
+
+    test.describe('as an administrator', () => {
+      test.use({ admin: true });
+
+      test(`S/MIME certificates after an import (wide, ${theme})`, async ({ page, open, settle }) => {
+        await open('/admin/smime');
+        await importCertificates(page);
+        await settle();
+        await expectBaseline(page, `admin-smime-wide-${theme}.png`);
+      });
+
+      test(`S/MIME certificates, the accounts that wait (wide, ${theme})`, async ({ page, open, settle }) => {
+        await open('/admin/smime');
+        await importCertificates(page);
+        const waiting = page.getByRole('region', { name: 'Address not confirmed' });
+        await waiting.getByRole('checkbox', { name: 'Select all' }).click();
+        await waiting.getByRole('checkbox', { name: 'Robin Example, dana@example.org' }).click();
+        await expect(waiting.getByText('4 of 5 selected')).toBeVisible();
+        await scrollToTop(waiting.getByRole('heading', { name: 'Address not confirmed' }));
+        await settle();
+        await expectBaseline(page, `admin-smime-confirm-wide-${theme}.png`);
+      });
+
+      test(`S/MIME certificates, installed and trusted (wide, ${theme})`, async ({ page, open, settle }) => {
+        await open('/admin/smime');
+        const installed = page.getByRole('region', { name: 'Installed certificates' });
+        await installed.getByRole('checkbox', { name: 'Casey Example, casey@example.com' }).click();
+        await installed.getByRole('checkbox', { name: 'Alex Example, alex@example.com' }).first().click();
+        await scrollToTop(page.getByRole('heading', { name: 'Installed certificates' }));
+        await settle();
+        await expectBaseline(page, `admin-smime-installed-wide-${theme}.png`);
+      });
+    });
+  });
+
+  test.describe('S/MIME, phone', () => {
+    test.use(VIEWPORTS.phone);
+
+    test(`a signed message whose issuer is not known (phone, ${theme})`, async ({ page, open, settle }) => {
+      await withSmime(page, 'unverified');
+      await open('/mail');
+      await page.getByRole('button', { name: /^Grace Hopper/ }).click();
+      await page.getByRole('button', { name: 'Signed, sender not confirmed' }).click();
+      await expect(page.getByText('Hopper Family CA', { exact: true })).toBeVisible();
+      await settle();
+      await expectBaseline(page, `mail-signed-phone-${theme}.png`);
+    });
+
+    test.describe('as an administrator', () => {
+      test.use({ admin: true });
+
+      test(`the result of an import (phone, ${theme})`, async ({ page, open, settle }) => {
+        await open('/admin/smime');
+        await importCertificates(page);
+        await scrollToTop(page.getByRole('heading', { name: 'Result' }));
+        await settle();
+        await expectBaseline(page, `admin-smime-phone-${theme}.png`);
+      });
+
+      test(`the accounts that waited, after "Install for selected" (phone, ${theme})`, async ({ page, open, settle }) => {
+        await open('/admin/smime');
+        await importCertificates(page);
+        const waiting = page.getByRole('region', { name: 'Address not confirmed' });
+        await waiting.getByRole('checkbox', { name: 'Select all' }).click();
+        await waiting.getByRole('checkbox', { name: 'Robin Example, dana@example.org' }).click();
+        await waiting.getByRole('button', { name: 'Install for selected…' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Install for 4 accounts?' });
+        await dialog.getByLabel('Your password').fill('synthetic-password');
+        await dialog.getByRole('button', { name: 'Install', exact: true }).click();
+        await expect(waiting.getByText('0 of 1 selected')).toBeVisible();
+        await scrollToTop(waiting.getByRole('heading', { name: 'Address not confirmed' }));
+        await settle();
+        await expectBaseline(page, `admin-smime-confirm-phone-${theme}.png`);
+      });
+    });
+  });
+}
+
 for (const theme of THEMES) {
   test.describe(`${theme} default`, () => {
     test.use({ theme, colorScheme: theme });
+    smime(theme);
     for (const viewport of ['wide', 'phone'] as const) chatPassphraseAndSettings(viewport, theme);
     for (const viewport of ['wide', 'phone'] as const) calls(viewport, theme);
     for (const viewport of ['wide', 'phone'] as const) chatRetention(viewport, theme);

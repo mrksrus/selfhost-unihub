@@ -45,6 +45,9 @@ const AUDIT_ACTIONS = [
   'admin.server_mail_changed', 'admin.server_mail_removed', 'admin.invitation_mailed',
   'auth.password_reset_requested', 'auth.password_reset_completed',
   'chat.new_key',
+  // S/MIME certificates and trusted issuers (routes/smime.ts): fingerprints, never a key, a password or a file.
+  'admin.smime_import', 'admin.smime_certificate_removed', 'admin.smime_issuer_added', 'admin.smime_issuer_removed', 'admin.smime_mail_servers_changed',
+  'mail.smime_certificate_installed', 'mail.smime_certificate_removed',
 ] as const;
 type AuditAction = typeof AUDIT_ACTIONS[number];
 type AuditDetails = Record<string, string | number | boolean | null>;

@@ -169,7 +169,7 @@ describe('mail settings', () => {
 
   it('saves a signature as rich text with its plain version and shows it in the account row', async () => {
     mount('mail');
-    const row = (await screen.findByText('bo@example.test')).closest('div')!.parentElement!;
+    const row = (await within(screen.getByRole('region', { name: 'Signatures' })).findByText('bo@example.test')).closest('div')!.parentElement!;
     fireEvent.click(within(row).getByRole('button', { name: 'Add signature' }));
     const dialog = await screen.findByRole('dialog', { name: 'Signature' });
     const editor = within(dialog).getByRole('textbox', { name: 'Signature' });
@@ -190,7 +190,7 @@ describe('mail settings', () => {
       return put(path, body);
     });
     mount('mail');
-    const rowOf = async (address: string) => (await screen.findByText(address)).closest('div')!.parentElement!;
+    const rowOf = async (address: string) => (await within(screen.getByRole('region', { name: 'Signatures' })).findByText(address)).closest('div')!.parentElement!;
     fireEvent.click(within(await rowOf('alex@example.test')).getByRole('button', { name: 'Edit' }));
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Signature' })).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/mail/accounts/acc-a/signature', expect.anything()));

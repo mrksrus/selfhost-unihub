@@ -10,6 +10,7 @@ import { tasksForEmail } from '../services/email-tasks';
 import { isModuleEnabled } from '../services/module-settings';
 import { appLockRefusal } from '../services/devices';
 import { toBooleanFlag } from '../services/mail';
+import { checkOnOpening, smimeDetail } from '../services/smime-open';
 import { pendingFlagSql, EFFECTIVE_READ_SQL, EFFECTIVE_STAR_SQL, extractMailRouteId, routeError } from './mail-route-helpers';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
@@ -72,11 +73,14 @@ export = {
 
     try {
       const id = extractMailRouteId(req)!;
+      await checkOnOpening(userId, id);
       const [emails] = await db.execute<RowDataPacket[]>(
         `SELECT emails.*, ${EFFECTIVE_READ_SQL} AS effective_is_read,
           ${EFFECTIVE_STAR_SQL} AS effective_is_starred,
           ${pendingFlagSql('read')} AS read_sync_pending,
-          ${pendingFlagSql('star')} AS star_sync_pending FROM emails WHERE id = ? AND user_id = ?`,
+          ${pendingFlagSql('star')} AS star_sync_pending,
+          EXISTS (SELECT 1 FROM smime_peer_certificates p WHERE p.email = LOWER(emails.from_address)
+            AND p.last_seen_at > UTC_TIMESTAMP() - INTERVAL 90 DAY) AS earlier_signed FROM emails WHERE id = ? AND user_id = ?`,
         [id, userId]
       );
 
@@ -85,7 +89,7 @@ export = {
       }
 
       const email = emails[0];
-      const { effective_is_read, effective_is_starred, ...storedEmail } = email;
+      const { effective_is_read, effective_is_starred, earlier_signed, ...storedEmail } = email;
       // Parse JSON fields
       const parsedEmail: Record<string, unknown> = {
         ...presentMailFiling(storedEmail),
@@ -97,6 +101,9 @@ export = {
         read_sync_pending: !!email.read_sync_pending,
         star_sync_pending: !!email.star_sync_pending,
         is_draft: !!email.is_draft,
+        smime_detail: smimeDetail(email.smime_detail),
+        // A received message without S/MIME from an address whose signed mail was seen within 90 days.
+        smime_earlier_signed: !!Number(earlier_signed) && !email.is_draft && email.folder !== 'sent' && !email.smime_signature && !email.smime_encryption,
       };
 
       // Fetch attachments (exclude inline attachments from list - they're embedded in HTML)

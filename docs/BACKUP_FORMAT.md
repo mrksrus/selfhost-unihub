@@ -2,8 +2,8 @@
 
 **ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
-0.39.1 and later write account backups with data schema 9 and retain readers for schemas 1–8
-(0.32.0 to 0.39.0 wrote schema 8, 0.28.x to 0.31.x schema 7, 0.27.x schema 6, 0.26.x schema 5, 0.10.13 to 0.25.x schema 4). Every new
+0.39.2 and later write account backups with data schema 10 and retain readers for schemas 1–9
+(0.39.1 wrote schema 9, 0.32.0 to 0.39.0 schema 8, 0.28.x to 0.31.x schema 7, 0.27.x schema 6, 0.26.x schema 5, 0.10.13 to 0.25.x schema 4). Every new
 backup is an AES-encrypted ZIP file that other programs open with the recovery
 password (below); the `.unihub-backup` container of 0.27 and unencrypted ZIP
 archives of earlier releases still import. `manifest.json` is the version file.
@@ -358,6 +358,16 @@ personal backup ([Calendar](CALENDAR.md#backup-and-restore-alpha)). The
 readable `.ics` copy writes each series once, as stored, not a VEVENT per
 date; the dates' ToDo state and subtasks are in the backup itself.
 
+0.39.2 introduces schema 10 (upgrade step 37), which adds a message's S/MIME state to the Mail
+section: `smime_signature`, `smime_encryption` and `smime_detail` on
+`emails`. A restore accepts only the known states and valid JSON; anything
+else is restored as no state. Certificates, keys and correspondents'
+certificates are never archived ([S/MIME](SMIME.md#backups)). Nothing is
+converted (`backup-formats/v10.ts`): older archives carry no state and import
+unchanged. Applications that read only schemas 1–9 (0.39.1 and older) refuse a schema 10
+backup before restoring anything: "Unsupported backup data version: 10. This
+UniHub version reads versions 1, 2, 3, 4, 5, 6, 7, 8 and 9; a newer backup may
+need a newer UniHub release."
 0.39.1 introduces schema 9 (upgrade step 36) for team tasks. The Calendar
 section's `calendar_event_subtasks` carry `in_progress` and `due_date`; a
 restore writes them with the subtask, and a done subtask is never restored

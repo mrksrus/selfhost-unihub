@@ -102,6 +102,7 @@ can ring and be heard.
 | `api/src/services/access-policy.ts` | `canRunModule` (module enabled, background allowed, no restore of its section) and the per-user blocked-module map used by workers |
 | `api/src/services/module-lifecycle.ts` | `applyModuleChange`: what a saved module choice means for running work (the mail hook stops, cancels or resumes accounts and the IDLE session) and for open event streams |
 | `api/src/security/encryption.ts` | AES-256-GCM helpers |
+| `api/src/security/openssl.ts`; `services/smime-*.ts`, `routes/smime.ts` | S/MIME: the image's `openssl` command (keys only through a pipe, four calls at once), certificates and the administrator's import, trust, checking received signatures, signing sent mail ([S/MIME](SMIME.md)) |
 | `api/src/security/client-ip.ts`, `login-limits.ts` | Explicit proxy trust and separate IP/account attempt budgets |
 | `api/src/security/outbound-network.ts`, `caldav-transport.ts` | Checked-address connections (mail, CalDAV, subscriptions and the Exchange server) and same-origin CalDAV credentials |
 | `api/tests/` | Backend `node:test` coverage |

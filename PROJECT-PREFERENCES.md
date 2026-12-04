@@ -1360,6 +1360,49 @@ Evidence: `api/src/services/task-assign.ts`, `api/src/services/calendar-shares.t
 `src/components/todo/AssigneePicker.tsx`; tests
 `api/tests/task-assign-mysql-integration.test.cts`,
 `tools/e2e/tests/tasks/team-tasks.e2e.ts`; CHANGELOG 0.39.1.
+#### P-63 S/MIME
+
+Accepted, 2026-12-02 and 2026-12-03 (maintainer, for 0.39.2). Built in
+0.39.2 ([S/MIME](docs/SMIME.md)); encryption follows in 0.39.3.
+
+- **The tool.** S/MIME uses the `openssl` command from Alpine's own packages,
+  no npm package (P-54). Private keys reach it only through a pipe, never a
+  command line, the environment or a file.
+- **Who installs.** The administrator installs certificates for the
+  organisation: several .p12 files at once with one password, each finding
+  its accounts by the data in it. Each person can add one for their own
+  account. Other formats are converted by the administrator with the one
+  command in the guide.
+- **Matching.** A certificate installs by itself only on a mail account whose
+  login (Username) it names, that has signed in to its mail server since it
+  was added or restored, and whose mail server is on the organisation's list
+  on the S/MIME page. Every other account that names the address waits as
+  "Address not confirmed". The free-text Email Address is never enough on its
+  own, and no confirmation mail is sent.
+- **Administration in bulk.** The waiting accounts are one table with person,
+  login, Email Address and mail server; Select all, untick a few, one password
+  for the rest. Installed certificates are removed in bulk the same way. A
+  renewed certificate takes over signing; the old one stays, marked
+  "Replaced", until removed.
+- **Signing by default.** An account that gets a certificate from the
+  administrator signs new messages by default (a tick on the import, on); each
+  person can switch it off. A message that is to be signed is never sent
+  unsigned.
+- **Trust and the words.** Trusted issuers are the system's public
+  authorities plus those the administrator adds; never a person's click. A
+  signature reads "Signed", "Signed, sender not confirmed" or "Signature
+  invalid" (or "not checked" when the server could not check it). What is
+  shown under the badge is what OpenSSL verified. Revocation is not checked.
+- **Keys and backups.** Keys are stored encrypted like mail passwords. A
+  person's own backup never contains them; the .p12 files are installed again
+  after a restore. The instance backup holds them encrypted.
+- **Encrypted mail** received is decrypted when it arrives and kept readable
+  on the server, the encrypted original kept too (0.39.3).
+
+Evidence: `api/src/security/openssl.ts`, `api/src/services/smime-certificates.ts`,
+`smime-open.ts`, `smime-send.ts`, `api/src/routes/smime.ts`,
+`src/pages/AdminSmime.tsx`; tests `api/tests/smime-certificates-mysql-integration.test.cts`,
+`api/tests/smime-mail-mysql-integration.test.cts`, `tools/e2e/tests/mail/smime.e2e.ts`.
 
 ## Open decisions and conflicts
 
