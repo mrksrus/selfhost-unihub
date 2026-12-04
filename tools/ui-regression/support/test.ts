@@ -59,6 +59,8 @@ export const test = base.extend<Options & Fixtures>({
 
     await page.clock.setFixedTime(FIXED_NOW);
     await page.addInitScript(theme => {
+      // A message's sandboxed frame has no storage, and nothing to seed.
+      if (window !== window.top) return;
       // Seed only the first load of the tab, so a reload keeps what the test changed.
       if (sessionStorage.getItem('ui-regression:seeded')) return;
       sessionStorage.setItem('ui-regression:seeded', '1');

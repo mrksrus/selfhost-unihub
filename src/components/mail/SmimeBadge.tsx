@@ -33,26 +33,24 @@ export function SmimeBadge({ email }: { email: Email }) {
   const line = words && look && <><look.icon aria-hidden="true" className="h-4 w-4 shrink-0" /><span>{words.label}</span></>;
   const open = openFor === email.id;
   return (
-    <div className="space-y-1">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        {lock && (
-          <p className={cn(LINE, 'font-medium text-foreground')}>
-            <Lock aria-hidden="true" />
-            <span>{lock.label}{lock.locked && <>
-              {' '}<Link to="/settings?section=mail" className="rounded-sm font-normal text-accent underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:inline-block touch:py-3">Certificates in Settings</Link>
-            </>}</span>
-          </p>
-        )}
-        {words && look && (words.sentence || signer ? (
-          <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpenFor(open ? null : email.id)}
-            className={cn('-mx-1 inline-flex items-center gap-1.5 rounded-sm px-1 text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:py-3', look.className)}>
-            {line}<ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
-          </button>
-        ) : <p className={cn(LINE, look.className)}>{line}</p>)}
-      </div>
-      {lock?.unsigned && <p className={cn(LINE, 'text-warning')}><TriangleAlert aria-hidden="true" /><span>Not signed: its content could have been changed on the way.</span></p>}
+    <div>
+      {lock && (
+        <span className={cn(LINE, 'mr-4 inline-flex align-top font-medium text-foreground')}>
+          <Lock aria-hidden="true" />
+          <span>{lock.label}{lock.locked && <>
+            {' '}<Link to="/settings?section=mail" className="rounded-sm font-normal text-accent underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:inline-block touch:py-3">Certificates in Settings</Link>
+          </>}</span>
+        </span>
+      )}
+      {words && look && (words.sentence || signer ? (
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpenFor(open ? null : email.id)}
+          className={cn('-mx-1 inline-flex items-center gap-1.5 rounded-sm px-1 text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:py-3', lock && 'align-top', look.className)}>
+          {line}<ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
+        </button>
+      ) : <p className={cn(LINE, lock && 'inline-flex align-top', look.className)}>{line}</p>)}
+      {lock?.unsigned && <p className={cn(LINE, 'mt-1 text-warning')}><TriangleAlert aria-hidden="true" /><span>Not signed: its content could have been changed on the way.</span></p>}
       {open && words && (
-        <div id={id} className="max-w-prose space-y-1 border-l-2 border-border pl-3">
+        <div id={id} className="mt-1 max-w-prose space-y-1 border-l-2 border-border pl-3">
           {words.sentence && <p>{words.sentence}</p>}
           {signer && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 break-words">
