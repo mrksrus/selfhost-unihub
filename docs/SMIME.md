@@ -171,7 +171,7 @@ S/MIME purposes), who installed it (`admin` or `person`) and its private key.
 
 ### A person's own certificate
 
-Settings › Mail › Signing (S/MIME) lists each account's certificates. **Add
+Settings › Mail › Signing and encryption (S/MIME) lists each account's certificates. **Add
 certificate** takes a .p12 or .pfx file and its password; the certificate
 must name the account's Email Address and be valid now. A person removes
 what they installed; an administrator's certificate is removed by an
@@ -356,8 +356,12 @@ and the server holds the key anyway.
 | `emails.smime_encryption` | The reader shows | When |
 | --- | --- | --- |
 | `decrypted` | **Encrypted** | A key of the account opened it |
-| `locked` | "Encrypted for a certificate that is not installed on this account" | No key fits, or OpenSSL is missing |
-| `requested`, `sent` | nothing (the composer's choice) | A draft that is to be encrypted; your own Sent copy of an encrypted message |
+| `locked` | "Encrypted for a certificate that is not installed on this account", with a link to the certificates in Settings | No key fits, or OpenSSL is missing |
+| `sent` | "Sent encrypted" | Your own Sent copy of a message UniHub encrypted |
+| `requested` | nothing (the composer's choice) | A draft that is to be encrypted |
+
+The lock stands beside the signature's badge, and the list marks an
+encrypted message with a small lock.
 
 A locked message opens later: right after a certificate is installed on its
 account (the account's locked messages, newest first, at most 500, one at a
@@ -408,6 +412,17 @@ their mail account in UniHub, or one collected from a valid signature
 (above). The latest issued is used. Removing a trusted issuer therefore stops
 its certificates being used. `POST /api/mail/smime/recipients` tells the
 composer per address `ok`, `none` or `expired` and nothing more.
+
+**In the composer.** The Security button offers **Encrypt this message**
+while the From account has a certificate that can encrypt; switched on, the
+message is signed too. It starts on in a reply to or a forward of an
+encrypted message. Changing From to an account that cannot encrypt switches
+it off and says why. While it is on, the button names the recipients
+without a usable certificate once typing pauses, and the refusal of a send
+names them again; **Send signed, not encrypted** then sends the message
+signed, which is the person's decision and never the composer's. An entry
+without an address (an empty one, a name typed alone) is not a recipient:
+it is left out of the lookup and of what is sent.
 
 **Size.** Encrypting wraps the signed message in base64 once more: 25 MB of
 attachments become about 47 MB on the wire, so a provider's size limit is

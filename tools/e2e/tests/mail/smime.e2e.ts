@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, test } from '@e2e-dev/web';
 import type { Screen } from 'e2e';
 import { expect } from 'e2e';
-import { people, runId, signInPassword, stack } from '../support/env.ts';
+import { outside, people, runId, signInPassword, stack } from '../support/env.ts';
 import { ok, signIn } from '../support/api.ts';
 import { receive } from '../support/mail.ts';
 import { onlyOn, openMessage } from '../support/ui.ts';
@@ -161,32 +161,44 @@ test('an administrator confirms accounts in bulk, lists the mail server, renews 
   await expect(installed.getByRole('checkbox', { name: blair, exact: false })).toHaveCount(1);
 });
 
-test('a person whose account got a certificate sends signed mail, and the colleague reads it as signed', { session: 'blair', timeout: 420_000 }, async ({ app, screen, browser }: { app: App; screen: Screen; browser: unknown }) => {
-  await onlyOn(browser, 'desktop', 'phone');
+/** Alex's and Blair's mailboxes with a made-up certificate each, sign by default, and their issuer trusted. */
+async function certified() {
   const admin = await cleared();
-  const id = runId(), made = madeUp(id), subject = `Signed ${id}`;
+  const id = runId(), made = madeUp(id);
   const base64 = (path: string) => readFileSync(path).toString('base64');
   const { results } = ok(await admin('POST', '/api/admin/smime/import', { current_password: signInPassword, password: FILE_PASSWORD, sign_by_default: true,
     files: [{ name: 'alex.p12', data_base64: base64(made.alex) }, { name: 'blair.p12', data_base64: base64(made.blair), password: OTHER_PASSWORD }] }), 'install the certificates');
   expect(results.map((result: { outcome: string }) => result.outcome)).toEqual(['installed', 'installed']);
   ok(await admin('POST', '/api/admin/smime/issuers', { current_password: signInPassword, certificate: made.ca }), 'trust the issuer');
+  return { id, made };
+}
+
+/** A new message from Alex's mailbox in Alex's own browser, signed by default, written and not yet sent. */
+async function write(page: Awaited<ReturnType<typeof secondBrowser>>['page'], to: string, subject: string, text: string) {
+  await page.getByRole('button', { name: 'Compose', exact: true }).first().click();
+  const sender = page.getByRole('combobox', { name: 'From' });
+  if (!(await sender.textContent())?.includes(people.alex.mailbox)) {
+    await sender.click();
+    await page.getByRole('option', { name: people.alex.mailbox }).click();
+  }
+  await shows(page.getByRole('button', { name: 'Security: this message is signed' }));
+  await page.getByLabel('To', { exact: true }).fill(to);
+  await page.getByLabel('Subject').fill(subject);
+  await page.getByRole('textbox', { name: 'Message' }).click();
+  await page.keyboard.type(text);
+}
+
+test('a person whose account got a certificate sends signed mail, and the colleague reads it as signed', { session: 'blair', timeout: 420_000 }, async ({ app, screen, browser }: { app: App; screen: Screen; browser: unknown }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  const { id, made } = await certified();
+  const subject = `Signed ${id}`;
 
   // Alex writes in a browser of their own: the account signs by default, and the composer says so.
   const alex = await secondBrowser(people.alex as never);
   try {
     const page = alex.page;
     await page.goto(`${stack.url}/mail`);
-    await page.getByRole('button', { name: 'Compose', exact: true }).first().click();
-    const sender = page.getByRole('combobox', { name: 'From' });
-    if (!(await sender.textContent())?.includes(people.alex.mailbox)) {
-      await sender.click();
-      await page.getByRole('option', { name: people.alex.mailbox }).click();
-    }
-    await shows(page.getByRole('button', { name: 'Security: this message is signed' }));
-    await page.getByLabel('To', { exact: true }).fill(people.blair.mailbox);
-    await page.getByLabel('Subject').fill(subject);
-    await page.getByRole('textbox', { name: 'Message' }).click();
-    await page.keyboard.type('Signed for Blair.');
+    await write(page, people.blair.mailbox, subject, 'Signed for Blair.');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page.getByRole('textbox', { name: 'Subject' }).waitFor({ state: 'hidden', timeout: 60_000 });
   } finally {
@@ -206,4 +218,56 @@ test('a person whose account got a certificate sends signed mail, and the collea
   await expect(screen.getByText(`alex <${people.alex.mailbox}>`, { visible: true })).toBeVisible();
   await expect(screen.getByText(made.issuer, { exact: true, visible: true })).toBeVisible();
   await expect(screen.getByText('smime.p7s')).toHaveCount(0);
+});
+
+test('two people with certificates send encrypted mail: the provider cannot read it, the colleague can, and a reply starts encrypted', { session: 'blair', timeout: 480_000 }, async ({ app, screen, browser }: { app: App; screen: Screen; browser: unknown }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  const { id } = await certified();
+  const sealed = `Sealed ${id}`, open = `Not for everyone ${id}`;
+
+  const alex = await secondBrowser(people.alex as never);
+  try {
+    const page = alex.page;
+    const encrypt = async () => {
+      await page.getByRole('button', { name: 'Security: this message is signed' }).click();
+      await page.getByRole('switch', { name: 'Encrypt this message' }).click();
+      await page.keyboard.press('Escape');
+    };
+    const sent = () => page.getByRole('textbox', { name: 'Subject' }).waitFor({ state: 'hidden', timeout: 60_000 });
+    await page.goto(`${stack.url}/mail`);
+
+    // A correspondent outside has no certificate here: the send is refused, names them, and goes out signed when Alex says so.
+    await write(page, `${people.blair.mailbox}, ${outside.sam}`, open, 'Readable for both.');
+    await encrypt();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await shows(page.getByText(`No certificate to encrypt to for ${outside.sam}.`).first());
+    await page.getByRole('button', { name: 'Send signed, not encrypted' }).click();
+    await sent();
+
+    await write(page, people.blair.mailbox, sealed, 'Sealed for Blair.');
+    await encrypt();
+    await shows(page.getByRole('button', { name: 'Security: this message is signed and encrypted' }));
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await sent();
+  } finally {
+    await alex.browser.close();
+  }
+
+  // What the provider holds: the first message signed and readable, the second with no word of its text.
+  const readable = await receive(people.blair.mailbox, open);
+  expect(readable.contentType).toBe('multipart/signed');
+  expect(readable.text).toContain('Readable for both.');
+  const wire = await receive(people.blair.mailbox, sealed);
+  expect(wire.contentType).toMatch(/^application\/(x-)?pkcs7-mime$/);
+  expect(wire.raw).not.toContain('Sealed for Blair.');
+  expect(wire.text ?? '').not.toContain('Sealed');
+
+  // Blair's reader opens it: the lock beside the signature, the text, and a reply that starts encrypted.
+  await app.open('/mail');
+  await openMessage(screen, sealed, people.blair.mailbox);
+  await expect(screen.getByText('Encrypted', { exact: true, visible: true })).toBeVisible();
+  await expect(screen.getByRole('button', 'Signed', { exact: true, visible: true })).toBeVisible();
+  await expect(screen.getByText('Sealed for Blair.', { visible: true }).first()).toBeVisible();
+  await screen.getByRole('button', 'Reply', { visible: true }).first().tap();
+  await expect(screen.getByRole('button', 'Security: this message is signed and encrypted', { visible: true })).toBeVisible();
 });
