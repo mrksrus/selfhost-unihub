@@ -9,7 +9,10 @@ version-specific upgrade guidance. Preserve existing data and keys when upgradin
 
 No database upgrade and nothing to do. Personal backups stay at data schema
 10. Encrypted mail that arrived before opens once its certificate is
-installed ([S/MIME](SMIME.md#encryption)). What changed is in the
+installed ([S/MIME](SMIME.md#encryption)). Mail locked under 0.39.2 for an
+account whose certificate is already installed opens the next time it is
+read, or at the next certificate install; until then search and previews
+miss it. What changed is in the
 [changelog](../CHANGELOG.md#0393).
 
 ## 0.39.2 S/MIME signing
