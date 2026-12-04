@@ -74,7 +74,9 @@ have to allow: [Exchange on-premises](docs/EXCHANGE.md).
 
 ## 0.38.1
 
-Google sign-in: a Gmail or Google Workspace mailbox connects by signing in
+**EXPERIMENTAL: Google sign-in has not been tested against a real Google account yet.** It was built to Google's documentation and is proven only against a stand-in in the automated tests. Parts of it may not work as described here. Try it first with a mailbox and a calendar you can afford to disconnect, and please report what you find. An installation without a Google OAuth client is not affected.
+
+Google sign-in (experimental): a Gmail or Google Workspace mailbox connects by signing in
 at Google, with no password in UniHub, once an administrator has entered the
 server's OAuth client; its mail and its calendars come with the same
 sign-in. Microsoft 365 stays experimental. Two fixes to 0.38.0 ride along: a

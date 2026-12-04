@@ -119,7 +119,7 @@ calendars. Basic and Digest authentication are supported.
 | iCloud | Built in; needs an app-specific password |
 | Fastmail, Yahoo | Built in; need an app password |
 | mailbox.org, Posteo | Built in |
-| Gmail / Google Workspace | Add the mailbox with **Sign in with Google**; its calendars sync both ways, shared ones once ticked at Google ([Google](GOOGLE.md#calendars)). With an app password there is no CalDAV: paste the calendar's secret iCal address (Google Calendar → Settings → your calendar → Integrate calendar); read-only |
+| Gmail / Google Workspace | Add the mailbox with **Sign in with Google**; its calendars sync both ways, shared ones once ticked at Google (experimental, [Google](GOOGLE.md#calendars)). With an app password there is no CalDAV: paste the calendar's secret iCal address (Google Calendar → Settings → your calendar → Integrate calendar); read-only |
 | Microsoft 365 | No CalDAV. Add the mailbox with **Sign in with Microsoft**; its calendars sync both ways (experimental, [Microsoft 365](MICROSOFT_365.md)) |
 | Exchange on its own server | No CalDAV. Add the mailbox with the preset **Exchange (on-premises)** and type the Exchange address; its calendars, and colleagues' calendars added by address, sync both ways (experimental, [Exchange on-premises](EXCHANGE.md)). A published ICS link still works as a read-only subscription |
 | Outlook.com | No CalDAV. Publish the calendar in Outlook on the web (Settings → Calendar → Shared calendars) and paste the ICS link; read-only |
