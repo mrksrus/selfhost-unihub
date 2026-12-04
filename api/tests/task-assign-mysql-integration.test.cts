@@ -78,6 +78,11 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   assert.deepEqual(await codeOf(assign(blair, memo.id, { assignee_id: ids.member })), [400, 'TASK_NOT_ASSIGNABLE'], 'tasks off');
   assert.deepEqual(await codeOf(assign(blair, synced, { assignee_id: ids.member })), [400, 'TASK_NOT_ASSIGNABLE'], 'a provider\'s list');
   assert.deepEqual(await codeOf(status(blair, synced, 'in_progress')), [400, 'TASK_NOT_ASSIGNABLE']);
+  for (const provider of ['graph', 'ews']) {
+    await pool.execute('UPDATE calendar_accounts SET provider = ? WHERE id = ?', [provider, davAccount]);
+    assert.deepEqual(await codeOf(assign(blair, synced, { assignee_id: ids.member })), [400, 'TASK_NOT_ASSIGNABLE'], `a ${provider} list`);
+  }
+  await pool.execute("UPDATE calendar_accounts SET provider = 'caldav' WHERE id = ?", [davAccount]);
   assert.deepEqual(await refused(alex, 'GET', `/api/calendar/calendars/${team.id}/assignees?q=`), [403, 'CALENDAR_FORBIDDEN'], 'a reader lists nobody');
   assert.deepEqual(await refused(casey, 'GET', `/api/calendar/calendars/${team.id}/assignees?q=`), [404, 'CALENDAR_NOT_FOUND']);
   const candidates = async (q: string) => (await call(blair, 'GET', `/api/calendar/calendars/${team.id}/assignees?q=${q}`)).people.map((person: FixtureValue) => [person.email, person.sees, person.offer]);
