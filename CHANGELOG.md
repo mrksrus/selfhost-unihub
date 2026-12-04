@@ -6,7 +6,15 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## 0.39.3 (unreleased)
+## 0.39.3
+
+S/MIME encryption: encrypted mail arrives readable on every device once the
+account has its certificate. People encrypt to colleagues and correspondents
+whose certificate UniHub knows; an encrypted message is always signed and
+encrypted to the sender as well. A message that arrived locked opens when its
+key is installed. No database upgrade; personal backups stay at data schema
+10. The Android app needs no update. How it works:
+[S/MIME](docs/SMIME.md#encryption).
 
 ### Added
 
@@ -35,6 +43,12 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   arrives later cannot be opened.
 - A recipient entry without an address (a name typed alone) is no longer
   sent along with the message.
+- Interface pictures: eight are new (the composer with "Encrypt this
+  message" and the recipients without a certificate; an encrypted message,
+  one that no installed certificate opens and one that was not signed
+  inside), each in the dark and the light default. The S/MIME page shows
+  "Also install expired certificates", the composer's Security popover
+  "Encrypt this message", and Settings › Mail the new title.
 
 ## 0.39.2
 

@@ -6,7 +6,7 @@ message to its recipients and opens encrypted mail sent to it
 ([Encryption](#encryption)). The administrator
 installs certificates for the organisation in bulk; each person can add one
 for their own account. This page is the contract; what people see is in the
-[changelog](../CHANGELOG.md) and the screens are rows M-17 to M-21 of
+[changelog](../CHANGELOG.md) and the screens are rows M-17 to M-23 of
 [UI acceptance](UI_ACCEPTANCE.md).
 
 Source: `api/src/security/openssl.ts` (the tool), `api/src/services/smime-certificates.ts`
@@ -124,8 +124,8 @@ Message-ID that was sent. A signature adds a few kilobytes; recipients
 without S/MIME see a small `smime.p7s` attachment.
 
 Server mail (setup links, password reset links) goes through the
-organisation's mail server on its own path and is never signed, refused or
-held by S/MIME ([Server mail](SERVER_MAIL.md)).
+organisation's mail server on its own path and is never signed, encrypted,
+refused or held by S/MIME ([Server mail](SERVER_MAIL.md)).
 
 ## Trust
 

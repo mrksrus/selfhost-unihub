@@ -5,6 +5,13 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.39.3 S/MIME encryption
+
+No database upgrade and nothing to do. Personal backups stay at data schema
+10. Encrypted mail that arrived before opens once its certificate is
+installed ([S/MIME](SMIME.md#encryption)). What changed is in the
+[changelog](../CHANGELOG.md#0393).
+
 ## 0.39.2 S/MIME signing
 
 **Make a database backup first**, as before every upgrade. One automatic
