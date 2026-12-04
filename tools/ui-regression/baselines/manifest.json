@@ -71,20 +71,20 @@
       "bytes": 84178
     },
     "admin-smime-confirm-wide-dark.png": {
-      "sha256": "72200deb5a5a79e096e6ba1d84c043fe3f34f08ff5ac79603b44d0ee3509ca0c",
-      "bytes": 174192
+      "sha256": "8189c2aaef68c3e84a6a49795a4df14b71b3447d2860ae664a9cd01d5232387c",
+      "bytes": 174232
     },
     "admin-smime-confirm-wide-light.png": {
-      "sha256": "6b09de1d921dc732e0ae510371ca521edf459513a7769aff63c63178e8517916",
-      "bytes": 181348
+      "sha256": "0039b68c440a8be1c699ea4a4829f1d86047c879c234c637ae5c3d400ef9017f",
+      "bytes": 181388
     },
     "admin-smime-installed-wide-dark.png": {
-      "sha256": "147e4252cb992a6a7e037bba133bd9a2ee3488234a5a1b51e9598bdad2fbee7d",
-      "bytes": 187143
+      "sha256": "bcbd9e85be4ae581e75f80823ede8d58f9dde2d3a4ba6efaf938459575d02803",
+      "bytes": 187194
     },
     "admin-smime-installed-wide-light.png": {
-      "sha256": "a25163afd82c7bac6a39a7a730d60d061989b8d0ef1bed5d26fb002fd80245fc",
-      "bytes": 197447
+      "sha256": "0a3dfd9627e88c9db46021f3755216625aec63e65f4f0573e0f45807ce8db7e2",
+      "bytes": 197488
     },
     "admin-smime-phone-dark.png": {
       "sha256": "4e0717d446777796f4396816456d745406878f6ea4b74b6973e93097855c0c8f",
@@ -895,20 +895,20 @@
       "bytes": 151441
     },
     "server-settings-phone-dark.png": {
-      "sha256": "eb0381b5b496acad72baa4698e38afbd61289e8282b9b15029d83a1c68286e2d",
-      "bytes": 46678
+      "sha256": "2044c8dd62b9d2124b11ad31b0d711c74e7ab403d2291bdcd0abbb6188eef0ad",
+      "bytes": 46812
     },
     "server-settings-phone-light.png": {
-      "sha256": "70874cb5a4dbafb721973a1c029c75a36cd1db2f982df35f39b71091da78527a",
-      "bytes": 50061
+      "sha256": "9812ae40428ea22a8c0296cbbeae0d6824bcd05877774d49315e6f6f80fc3430",
+      "bytes": 50335
     },
     "server-settings-wide-dark.png": {
-      "sha256": "71a6a2f6c4119362ff93009fb013728e983e1d40a74c0ea4cba65a85359fc03c",
-      "bytes": 137792
+      "sha256": "28a50e26c1d3cbec15540f14612d834ddb90ce31ecdd75e04f7d1b06db749d19",
+      "bytes": 129939
     },
     "server-settings-wide-light.png": {
-      "sha256": "e6172d79d1b5003c6e89f05e6a50052c0467e2d4c04d4a3b6a5a129e30e8a7de",
-      "bytes": 140868
+      "sha256": "6a2218162cf08cd48dad1075abcd32616c652d00fcbaa747db798b14be0e5937",
+      "bytes": 133001
     },
     "settings-app-lock-phone-dark.png": {
       "sha256": "bb4541e80707badd4bb3b434512d21718006a99a8e78a84d2de284130cec89ca",
@@ -3264,6 +3264,52 @@
         "admin-smime-phone-light.png",
         "admin-smime-wide-dark.png",
         "admin-smime-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-04T17:52:46.049Z",
+      "reason": "Release merge: Server settings shows the Google row of Mail providers, Mail from UniHub with Server mail and Mail security with S/MIME certificates; the S/MIME page's Select all in its mixed state is the shared checkbox's accent dash, as in the task lists",
+      "source": {
+        "commit": "cebdd824382af42e7e1d291b5d0ad276de4b0e14",
+        "branch": "release/0.39.2",
+        "dirty": true,
+        "digest": "28cec5a25fd6f71339c9d0056232a81b0e1933b8508e36c07914facb7e758525"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "admin-smime-confirm-wide-dark.png",
+        "admin-smime-confirm-wide-light.png",
+        "admin-smime-installed-wide-dark.png",
+        "admin-smime-installed-wide-light.png",
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
       ],
       "removed": []
     }
