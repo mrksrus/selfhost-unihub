@@ -159,10 +159,11 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
   const links = modules.get('mail') ? await folderConnections(userId, connection) : new Map();
   // The lists offline show snoozed messages as the user's lists do online.
   const keepSnoozed = modules.get('mail') ? await keepsSnoozedInLists(userId, connection) : false;
+  // A locked message's only file is its own ciphertext, as in the reader online.
   const emails = data.emails.map(row => ({ ...presentMailFiling(row), to_addresses: parseRecipients(row.to_addresses),
     cc_addresses: parseRecipients(row.cc_addresses), bcc_addresses: parseRecipients(row.bcc_addresses),
-    is_read: !!row.is_read, is_starred: !!row.is_starred, is_draft: false, has_attachments: !!row.has_attachments,
-    smime_detail: smimeDetail(row.smime_detail), attachments: attachmentsByEmail.get(row.id) || [] }));
+    is_read: !!row.is_read, is_starred: !!row.is_starred, is_draft: false, has_attachments: !!row.has_attachments && row.smime_encryption !== 'locked',
+    smime_detail: smimeDetail(row.smime_detail), attachments: row.smime_encryption === 'locked' ? [] : attachmentsByEmail.get(row.id) || [] }));
   // Company and the shared books the person sees now: a revoked book is gone from the next copy.
   const shared = modules.get('contacts') ? await offlineBooks(connection, userId) : { books: [], directory: [] };
   const snapshot = { version: 1, userId, savedAt: new Date().toISOString(), modules: moduleStates,

@@ -196,6 +196,7 @@ test('S/MIME in mail: signatures checked and messages decrypted on arrival and o
   await pool.execute(`INSERT INTO smime_certificates (id, user_id, mail_account_id, fingerprint256, certificate, encrypted_key, not_before, not_after, can_sign, can_encrypt, source)
     VALUES (UUID(), ?, ?, SHA2(UUID(), 256), ?, ?, ?, ?, 1, 1, 'person')`,
   [account.user_id, account.id, blairLater.bundle.cert.toString(), encrypt(blairLater.bundle.keyPem), blairLater.bundle.cert.validFromDate, blairLater.bundle.cert.validToDate]);
+  assert.deepEqual((await open('Garbled')).body.email.attachments, [], 'a locked message offers no ciphertext to download');
   const later = (await open('Later key')).body.email;
   assert.deepEqual([later.body_text, later.smime_encryption], ['Later words\n', 'decrypted']);
   assert.equal((await install(blairLast)).status, 200);
