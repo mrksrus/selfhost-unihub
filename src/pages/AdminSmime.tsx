@@ -72,7 +72,7 @@ function dialogWords(asking: Asking) {
       : { title: `Install ${count(asking.files.length, 'file')}?`, action: 'Install',
         description: 'Each certificate is installed on the mail accounts of your mail servers whose login it names; the other accounts that name its address wait for your confirmation. The keys are stored encrypted and are never shown.' };
     case 'remove': return { title: `Remove ${count(asking.certificates.length, 'certificate')}?`, action: asking.certificates.length === 1 ? 'Remove certificate' : 'Remove certificates', destructive: true,
-      description: 'The keys are deleted from this server at once; the .p12 files are the only other copies. An account that loses the certificate it signs with signs with an older one if it has one, and otherwise no more.' };
+      description: 'The keys are deleted from this server at once; the .p12 files are the only other copies. An account that loses the certificate it signs with signs with an older one if it has one, and otherwise no more. Mail encrypted for a removed certificate that arrives later cannot be opened; mail already opened stays readable.' };
     case 'servers': return { title: 'Save the mail servers?', action: 'Save',
       description: asking.servers.length ? `From the next import on, certificates install by themselves on accounts that sign in to ${asking.servers.join(', ')}.` : 'No server will be listed: every certificate will wait for your confirmation.' };
     case 'trust': return { title: 'Trust this issuer?', action: 'Trust issuer', description: `Mail signed with a certificate from ${asking.name} shows as “Signed” on this server from now on.` };
@@ -90,6 +90,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
   const [files, setFiles] = useState<File[]>([]);
   const [password, setPassword] = useState('');
   const [signByDefault, setSignByDefault] = useState(true);
+  const [installExpired, setInstallExpired] = useState(false);
   const [results, setResults] = useState<ResultRow[] | null>(null);
   const [retryPasswords, setRetryPasswords] = useState<Record<number, string>>({});
   const [confirming, setConfirming] = useState<ReadonlySet<string>>(new Set());
@@ -119,7 +120,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
   const act = useSecretMutation({
     mutationFn: ({ asking, current_password }: { asking: Asking; current_password: string }): Promise<unknown> => {
       switch (asking.kind) {
-        case 'import': return importSmimeFiles({ current_password, password: asking.password, sign_by_default: asking.signByDefault, files: asking.files });
+        case 'import': return importSmimeFiles({ current_password, password: asking.password, sign_by_default: asking.signByDefault, install_expired: installExpired, files: asking.files });
         case 'remove': return removeSmimeCertificates(asking.certificates.map(certificate => certificate.id), current_password);
         case 'servers': return saveSmimeMailServers(asking.servers, current_password);
         case 'trust': return trustSmimeIssuer({ current_password, certificate: asking.certificate });
@@ -257,6 +258,9 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
         </SettingsRow>
         <SettingsRow label="Sign new messages by default on these accounts" htmlFor={`${id}-sign`} description="Each person can still switch signing off, for one message or for their account.">
           <Switch id={`${id}-sign`} checked={signByDefault} onCheckedChange={setSignByDefault} />
+        </SettingsRow>
+        <SettingsRow label="Also install expired certificates" htmlFor={`${id}-expired`} description="To open older encrypted mail. They never sign.">
+          <Switch id={`${id}-expired`} checked={installExpired} onCheckedChange={setInstallExpired} />
         </SettingsRow>
         <SettingsBlock className="flex justify-end">
           <Button onClick={() => void install()} disabled={!data.available || files.length === 0 || files.length > MAX_FILES}>Install…</Button>

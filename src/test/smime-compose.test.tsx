@@ -18,7 +18,8 @@ vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), 
 
 const account = (id: string, address: string, canSign: boolean) => ({ id, email_address: address, display_name: address, provider: 'custom', is_active: true, last_synced_at: null,
   smime: canSign ? { can_sign: true, can_encrypt: true, expires_at: '2027-06-01T00:00:00.000Z' } : null }) as MailAccount;
-const accounts = [account('signs', 'signs@example.test', true), account('asks', 'asks@example.test', true), account('plain', 'plain@example.test', false)];
+const accounts = [account('signs', 'signs@example.test', true), account('asks', 'asks@example.test', true), account('plain', 'plain@example.test', false),
+  { ...account('signonly', 'signonly@example.test', true), smime: { can_sign: true, can_encrypt: false, expires_at: '2027-06-01T00:00:00.000Z' } } as MailAccount];
 const signByDefault = { signs: true, asks: false };
 const draft: Email = {
   id: 'draft-1', mail_account_id: 'signs', subject: 'Plan', from_address: 'signs@example.test', from_name: null, to_addresses: ['sparks@example.test'],
@@ -114,3 +115,54 @@ it('opens a draft with the choice it was saved with, whatever the account\'s def
   await new Promise(resolve => setTimeout(resolve, 20));
   expect(security()).toHaveAccessibleName('Security: this message is not signed');
 });
+
+const encryptSwitch = () => screen.findByRole('switch', { name: 'Encrypt this message' }, { timeout: 5000 });
+const to = async (value: string) => fireEvent.change(await screen.findByLabelText('To'), { target: { value } });
+
+it('encryption follows a change of From: off with a reason where the account cannot encrypt, and not back on by itself', async () => {
+  open();
+  fireEvent.click(await signed());
+  fireEvent.click(await encryptSwitch());
+  await screen.findByRole('button', { name: 'Security: this message is signed and encrypted' }, { timeout: 5000 });
+  // Encrypted mail is always signed: the switch says so and cannot be turned off alone.
+  expect(screen.getByRole('switch', { name: 'Sign this message' })).toBeDisabled();
+  from('signonly');
+  await unsigned();
+  expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'This message will not be encrypted', description: 'signonly@example.test has no certificate to encrypt with.' }));
+  from('signs');
+  await signed();
+  expect(await send()).toMatchObject({ account_id: 'signs', smime: { sign: true, encrypt: false } });
+}, 20_000);
+
+it('never names recipients from a lookup that answers late for an earlier address list or account', async () => {
+  const answers: Record<string, (state: string) => void> = {};
+  vi.mocked(api.post).mockImplementation(async (path: string, body?: unknown) => {
+    if (path !== '/mail/smime/recipients') return { data: { message: 'sent' } };
+    const { addresses } = body as { addresses: string[] };
+    const state = await new Promise<string>(resolve => { answers[`${addresses.join(' ')} #${Object.keys(answers).length}`] = resolve; });
+    return { data: { recipients: addresses.map(address => ({ address, state })) } };
+  });
+  const asked = (key: string) => waitFor(() => expect(Object.keys(answers)).toContain(key), { timeout: 5000 });
+  open();
+  fireEvent.click(await signed());
+  fireEvent.click(await encryptSwitch());
+  await to('first@example.test');
+  await asked('first@example.test #0');
+  // Another recipient before the first answer; then another account before the second.
+  await to('second@example.test');
+  await asked('second@example.test #1');
+  from('asks');
+  await asked('second@example.test #2');
+  answers['second@example.test #2']('ok');
+  answers['first@example.test #0']('none');
+  answers['second@example.test #1']('expired');
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(security()).toHaveAccessibleName('Security: this message is signed and encrypted');
+  // An answer for what the fields hold now is shown, with the way out.
+  await to('second@example.test, third@example.test');
+  await asked('second@example.test third@example.test #3');
+  answers['second@example.test third@example.test #3']('none');
+  await screen.findByRole('button', { name: 'Security: this message cannot be encrypted for 2 people' }, { timeout: 5000 });
+  expect(await screen.findByText('third@example.test', {}, { timeout: 5000 })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Send signed, not encrypted' })).toBeInTheDocument();
+}, 20_000);

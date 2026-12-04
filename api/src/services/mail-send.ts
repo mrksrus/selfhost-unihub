@@ -150,7 +150,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       disableUrlAccess: true,
     };
     // Signed before any connection: the finished message goes as it is, with the recipients (Bcc too) in the envelope.
-    const signed = smime?.sign ? await signedMessage(account.user_id, accountId, message, !!smime.encrypt) : null;
+    const signed = smime?.sign || smime?.encrypt ? await signedMessage(account.user_id, accountId, message, !!smime.encrypt) : null;
     const login = await mailLogin(account);
     if (!login) throw new Error('No password configured');
 

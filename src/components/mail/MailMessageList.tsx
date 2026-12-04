@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { AlarmClock, AlarmClockOff, CheckCircle2, CheckSquare, ChevronLeft, ChevronRight, Inbox, ListTodo, Loader2, Mail, Paperclip, Plus, Square, Star, Trash2 } from 'lucide-react';
+import { AlarmClock, AlarmClockOff, CheckCircle2, CheckSquare, ChevronLeft, ChevronRight, Inbox, ListTodo, Loader2, Lock, Mail, Paperclip, Plus, Square, Star, Trash2 } from 'lucide-react';
 import type { Email, MailAccount, MailFlagKind, MailThreadSummary } from '@/lib/mail-api';
 import type { MailListView } from '@/hooks/use-mail-list-view';
 import type { MailListSelection } from '@/hooks/use-mail-list-selection';
@@ -164,6 +164,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                     </span>
                     <span className="mt-0.5 flex min-w-0 items-center gap-2 pl-4">
                       <span className={cn('min-w-0 flex-1 truncate', unread ? 'text-foreground' : 'text-muted-foreground')}>{email.subject || '(No subject)'}</span>
+                      {!!email.smime_encryption && <Lock aria-label="Encrypted" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
                       {!!(thread ? thread.has_attachments : email.has_attachments) && <Paperclip
  aria-label="Has attachments" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
                       {!!email.task_count && <ListTodo aria-label={email.task_count === 1 ? 'Has a task' : `Has ${email.task_count} tasks`} className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}

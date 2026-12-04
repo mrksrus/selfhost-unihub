@@ -268,7 +268,7 @@ function smime(theme: typeof THEMES[number]) {
       await withSmime(page);
       await open('/settings?section=mail');
       await expect(page.getByRole('list', { name: 'Certificates of ada@work.example.com' }).getByRole('listitem')).toHaveCount(2);
-      await scrollToTop(page.getByRole('heading', { name: 'Signing (S/MIME)' }));
+      await scrollToTop(page.getByRole('heading', { name: 'Signing and encryption (S/MIME)' }));
       await settle();
       await expectBaseline(page, `settings-mail-signing-wide-${theme}.png`);
     });
@@ -281,6 +281,31 @@ function smime(theme: typeof THEMES[number]) {
       await expect(page.getByRole('switch', { name: 'Sign this message' })).toBeChecked();
       await settle();
       await expectBaseline(page, `composer-security-wide-${theme}.png`);
+    });
+
+    test(`an encrypted message with a signature inside (wide, ${theme})`, async ({ page, api, open, settle }) => {
+      await withSmime(page, 'signed', api);
+      await open('/mail');
+      await expect(page.getByLabel('Encrypted', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: /^Grace Hopper/ }).click();
+      await page.getByRole('button', { name: 'Signed', exact: true }).click();
+      await expect(page.getByText('Example Corp Issuing CA')).toBeVisible();
+      await settle();
+      await expectBaseline(page, `mail-encrypted-wide-${theme}.png`);
+    });
+
+    test(`the composer's Security button with recipients that have no certificate (wide, ${theme})`, async ({ page, open, settle }) => {
+      await withSmime(page);
+      await open('/mail');
+      await page.getByRole('button', { name: 'Compose', exact: true }).click();
+      await page.getByLabel('To', { exact: true }).fill('Grace Hopper <grace@example.com>, dana.reed@example.org, lee@partner.example.com');
+      await page.getByRole('button', { name: 'Security: this message is signed' }).click();
+      await page.getByRole('switch', { name: 'Encrypt this message' }).click();
+      await expect(page.getByRole('button', { name: 'Send signed, not encrypted' })).toBeVisible();
+      // The typed recipients are saved as a draft a moment later, which adds a line to the header.
+      await expect(page.getByText(/^Draft saved/)).toBeVisible();
+      await settle();
+      await expectBaseline(page, `composer-encrypt-wide-${theme}.png`);
     });
 
     test.describe('as an administrator', () => {
@@ -328,6 +353,29 @@ function smime(theme: typeof THEMES[number]) {
       await expect(page.getByText('Hopper Family CA', { exact: true })).toBeVisible();
       await settle();
       await expectBaseline(page, `mail-signed-phone-${theme}.png`);
+    });
+
+    test(`an encrypted message that no installed certificate opens (phone, ${theme})`, async ({ page, open, settle }) => {
+      await withSmime(page, 'locked');
+      await open('/mail');
+      await page.getByRole('button', { name: /^Grace Hopper/ }).click();
+      await expect(page.getByRole('link', { name: 'Certificates in Settings' })).toBeVisible();
+      await settle();
+      await expectBaseline(page, `mail-encrypted-locked-phone-${theme}.png`);
+    });
+
+    test(`an encrypted message without a signature inside (phone, ${theme})`, async ({ page, open, settle }) => {
+      await withSmime(page, 'unsigned');
+      await open('/mail');
+      await page.getByRole('button', { name: /^Grace Hopper/ }).click();
+      await expect(page.getByText('Not signed: its content could have been changed on the way.')).toBeVisible();
+      // The dark theme opens mail in its reading view; the notice about pictures belongs to the original appearance.
+      const original = page.getByRole('button', { name: 'Original email appearance' });
+      if (await original.isVisible()) await original.click();
+      await expect(page.getByText(/^Remote images stay blocked/)).toBeVisible();
+      await expect(page.getByRole('button', { name: /remote images/i })).toHaveCount(0);
+      await settle();
+      await expectBaseline(page, `mail-encrypted-unsigned-phone-${theme}.png`);
     });
 
     test.describe('as an administrator', () => {

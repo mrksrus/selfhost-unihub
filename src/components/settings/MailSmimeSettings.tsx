@@ -16,7 +16,7 @@ import { LoadingState } from '@/components/ui/page-states';
 import { SettingsBlock, SettingsSection } from '@/components/settings/SettingsLayout';
 import { ADMIN_REASON } from '@/components/settings/setting-policy';
 
-// Settings › Mail › Signing (S/MIME): each account's certificates, the
+// Settings › Mail › Signing and encryption (S/MIME): each account's certificates, the
 // person's own .p12 for an account, and "sign by default". Whether an account
 // can sign and which certificate may be removed are the server's answers.
 
@@ -37,7 +37,7 @@ export function SigningSection({ senders, loading }: { senders: MailAccount[]; l
     onError: (error: Error) => toast({ title: 'Could not remove the certificate', description: error.message, variant: 'destructive' }),
   });
   return (
-    <SettingsSection title="Signing (S/MIME)" description="A signed message shows its recipients that it comes from your address and was not changed on the way. It needs a certificate for the account's address.">
+    <SettingsSection title="Signing and encryption (S/MIME)" description="A signed message shows its recipients that it comes from your address and was not changed on the way. It needs a certificate for the account's address; the same certificate opens mail that was encrypted for you.">
       {loading && <SettingsBlock><LoadingState compact label="Loading accounts…" /></SettingsBlock>}
       {!loading && senders.length === 0 && <SettingsBlock><p className="text-sm text-muted-foreground">Add a mail account to sign its messages.</p></SettingsBlock>}
       {senders.map(account => {
@@ -55,7 +55,8 @@ export function SigningSection({ senders, loading }: { senders: MailAccount[]; l
           <AlertDialogHeader>
             <AlertDialogTitle>Remove this certificate?</AlertDialogTitle>
             <AlertDialogDescription>
-              Its key is deleted from this server at once; your .p12 file is the only other copy. {editing?.account.email_address} signs no more messages with it.
+              Its key is deleted from this server at once; your .p12 file is the only other copy. {editing?.account.email_address} signs no more messages with it,
+              and mail encrypted for it that arrives later cannot be opened. Mail already opened stays readable.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

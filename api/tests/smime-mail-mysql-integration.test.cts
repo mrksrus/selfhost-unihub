@@ -213,6 +213,8 @@ test('S/MIME in mail: signatures checked and messages decrypted on arrival and o
   assert.equal(await draft(true), 'requested');
   const encrypted = ((await blair.request('PUT', `/api/mail/drafts/${draftId}`, { smime: { encrypt: true } })).body as FixtureValue).draft;
   assert.deepEqual([encrypted.smime_signature, encrypted.smime_encryption], ['requested', 'requested']);
+  // A stored request to encrypt alone is not sent unencrypted either.
+  await pool.execute('UPDATE emails SET smime_signature = NULL WHERE id = ?', [draftId]);
   const scheduled = await blair.request('POST', `/api/mail/drafts/${draftId}/schedule`, { send_at: new Date(Date.now() + 120_000).toISOString() });
   assert.equal(scheduled.status, 200, String(scheduled.body.error));
   await runDueScheduledSends(new Date(Date.now() + 300_000));

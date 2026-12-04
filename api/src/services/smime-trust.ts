@@ -57,7 +57,8 @@ async function trustList(executor: SqlExecutor = db) {
 
 /**
  * Whether a certificate chains to the trust list through the certificates it
- * came with. For the pages only: a message's signature is checked by OpenSSL.
+ * came with. It decides what the pages say and whose certificate mail is
+ * encrypted to; a message's signature is checked by OpenSSL.
  */
 function issuerKnown(cert: X509Certificate, chain: readonly X509Certificate[], anchors: readonly X509Certificate[]) {
   let current = cert;
