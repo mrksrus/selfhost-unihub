@@ -107,8 +107,7 @@ A message that is to be signed is never sent unsigned. Before any connection
 to the mail server:
 
 - the certificate that signs is the account's newest one that can sign and is
-  valid now (latest issued, then latest expiry); a replaced one signs only
-  while the one that replaced it is not valid (not yet, or no longer).
+  valid now (latest issued, then latest expiry), so never a replaced one.
   None: `400 SMIME_NO_CERTIFICATE`, "This account has no valid certificate to
   sign with". A scheduled send without one ends `failed` with these words.
 - the message is built once by nodemailer, its `Content-*` headers and body
@@ -168,10 +167,10 @@ S/MIME purposes), who installed it (`admin` or `person`) and its private key.
   administrator's import with `install_expired`, to open older encrypted
   mail.
 - **Renewal**: a certificate is *replaced* when a later-issued one on the same
-  account names one of its addresses and can do everything it can. Installing
-  it answers `renewed`; the older one stays, marked **Replaced**, until
-  someone removes it. It still opens mail encrypted to it, and signs only
-  while the one that replaced it is not valid.
+  account that is valid now names one of its addresses and can do everything
+  it can, so an expired or not-yet-valid one replaces nothing. Installing it
+  answers `renewed`; the older one stays, marked **Replaced**, until someone
+  removes it. It still opens mail encrypted to it, and never signs.
 
 ### A person's own certificate
 

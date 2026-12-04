@@ -76,9 +76,10 @@ async function store(bundle: Bundle, account: { id: string; user_id: string }, s
   return list.some(other => replaces(added, other)) ? 'renewed' : 'installed';
 }
 
-/** `newer` replaces `older`: the same account, a shared address, issued later (signing's order) and able to do all `older` can. */
+/** `newer` replaces `older`: the same account, a shared address, in date now, issued later (signing's order) and able to do all `older` can. */
 function replaces(newer: SmimeCertificate, older: SmimeCertificate) {
   if (newer.id === older.id || newer.mail_account_id !== older.mail_account_id || !newer.addresses.some(address => older.addresses.includes(address))) return false;
+  if (newer.expiry === 'expired' || Date.parse(newer.not_before) > Date.now()) return false;
   if ((older.can_sign && !newer.can_sign) || (older.can_encrypt && !newer.can_encrypt)) return false;
   // Fixed-width ISO dates and ids compare as text.
   return `${newer.not_before} ${newer.not_after} ${newer.id}` > `${older.not_before} ${older.not_after} ${older.id}`;

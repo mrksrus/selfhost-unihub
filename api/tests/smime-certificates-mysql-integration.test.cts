@@ -192,6 +192,15 @@ test('S/MIME certificates: own install, the import by login, renewal, bulk remov
     for (const secret of ['PRIVATE KEY', 'encrypted_key', '"secret"', 'other"', shared.slice(100, 140)]) assert.ok(!text.includes(secret), secret);
   }
 
+  // A later certificate that has since expired replaces nothing: the older one still signs and is not offered as "Replaced".
+  const lapsed = await account(ids.member, 'lapsed@example.org');
+  const older = (await own(blair, lapsed, { file_base64: file('lapsed@example.org'), password: 'secret' })).body.certificates[0];
+  const later = (await own(blair, lapsed, { file_base64: file('lapsed@example.org'), password: 'secret' })).body.certificates.find((row: FixtureValue) => row.id !== older.id);
+  await pool.execute('UPDATE smime_certificates SET not_before = UTC_TIMESTAMP() - INTERVAL 30 DAY WHERE id = ?', [older.id]);
+  await pool.execute('UPDATE smime_certificates SET not_before = UTC_TIMESTAMP() - INTERVAL 10 DAY, not_after = UTC_TIMESTAMP() - INTERVAL 1 DAY WHERE id = ?', [later.id]);
+  const lapsedList = (await call(blair, 'GET', `/api/mail/accounts/${lapsed}/certificates`)).body.certificates as FixtureValue[];
+  assert.deepEqual([lapsedList.find(row => row.id === older.id).replaced, (await signingCertificate(ids.member, lapsed))!.id], [false, older.id]);
+
   // Removed with the account and with the person.
   await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [accounts.caseyShared]);
   await pool.execute('DELETE FROM users WHERE id = ?', [ids.revoked]);
