@@ -7,8 +7,8 @@ version-specific upgrade guidance. Preserve existing data and keys when upgradin
 
 ## 0.38.1 Google sign-in
 
-No database upgrade and nothing to do. Google sign-in stays off until an
-administrator enters the server's OAuth client
+No database upgrade and nothing to do. Google sign-in is experimental and
+stays off until an administrator enters the server's OAuth client
 ([Setting up Google sign-in](GOOGLE_SETUP.md)). What changed is in the
 [changelog](../CHANGELOG.md#0381).
 

@@ -1,5 +1,7 @@
 # Setting up Google sign-in
 
+**EXPERIMENTAL: Google sign-in has not been tested against a real Google account yet.** It was built to Google's documentation and is proven only against a stand-in in the automated tests. Parts of it may not work as described here. Try it first with a mailbox and a calendar you can afford to disconnect, and please report what you find. An installation without a Google OAuth client is not affected. The steps below follow Google's documentation; a screen or a name may differ from what you see.
+
 This guide is for the administrator who sets UniHub up so that people can
 connect their Gmail or Google Workspace mailboxes by signing in at Google.
 You create an *OAuth client* for UniHub in the Google Cloud console, enter it

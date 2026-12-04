@@ -1,5 +1,7 @@
 # Google
 
+**EXPERIMENTAL: Google sign-in has not been tested against a real Google account yet.** It was built to Google's documentation and is proven only against a stand-in in the automated tests. Parts of it may not work as described here. Try it first with a mailbox and a calendar you can afford to disconnect, and please report what you find. An installation without a Google OAuth client is not affected.
+
 A Gmail or Google Workspace mailbox connects to UniHub by signing in at
 Google, with no password typed into UniHub. Its mail syncs over IMAP and is
 sent over SMTP, and its calendars sync both ways over Google's CalDAV, all
