@@ -235,6 +235,7 @@ const ACTIONS: Record<string, string> = {
   'admin.smime_certificate_removed': 'Removed an S/MIME certificate',
   'admin.smime_issuer_added': 'Trusted a certificate issuer',
   'admin.smime_issuer_removed': 'Stopped trusting a certificate issuer',
+  'admin.smime_mail_servers_changed': 'Changed the S/MIME mail servers',
   'mail.smime_certificate_installed': 'Installed an S/MIME certificate',
   'mail.smime_certificate_removed': 'Removed an S/MIME certificate',
   // 0.29: devices.
