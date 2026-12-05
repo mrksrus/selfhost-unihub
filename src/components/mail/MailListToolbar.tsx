@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { CheckCircle2, CheckSquare, FolderOpen, Mail, PenSquare, Search, Square, Star, Trash2, X, XCircle } from 'lucide-react';
+import { CheckCircle2, CheckSquare, FolderOpen, Mail, Search, Square, Star, Trash2, X, XCircle } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { MailAccount, MailFolder } from '@/lib/mail-api';
 import type { MailListView } from '@/hooks/use-mail-list-view';
@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/layout/PageShell';
-import { usePagePanel } from '@/components/layout/page-panel';
 import { cn } from '@/lib/utils';
 import type { MailFolderItem } from '@/components/mail/mail-page-model';
 
@@ -51,8 +50,6 @@ interface ToolbarProps {
   /** Folders the checked messages can move to. */
   moveTargets: MailFolderItem[];
   syncControl: ReactNode;
-  /** Compose moves into the header while the panel (which offers it) is folded away. */
-  onCompose: () => void;
   /** The checked messages are in a Download account's Trash and the rules allow deleting them for good. */
   canDeleteForGood?: boolean;
 }
@@ -65,17 +62,13 @@ const chip = (on: boolean) => cn('inline-flex h-8 shrink-0 items-center gap-1.5 
  * filter and search, or with the actions for checked messages.
  */
 export function MailListToolbar({ emailCount, selection, folderLabel, accountLabel, account, list, bulk,
-  moveTargets, syncControl, onCompose, canDeleteForGood = false }: ToolbarProps) {
+  moveTargets, syncControl, canDeleteForGood = false }: ToolbarProps) {
   const { selectedEmails, selectedIds } = selection;
   const [confirmForGood, setConfirmForGood] = useState(false);
   const selecting = selectedEmails.size > 0;
   const allSelected = emailCount > 0 && selectedEmails.size === emailCount;
-  const { folded } = usePagePanel();
   return (
-    <PageHeader title={folderLabel} scope={accountLabel} actions={<>
-      {folded && <Button size="sm" onClick={onCompose}><PenSquare aria-hidden="true" />Compose</Button>}
-      {syncControl}
-    </>}>
+    <PageHeader title={folderLabel} scope={accountLabel} actions={syncControl}>
       {(account || emailCount > 0) && <div className="flex min-h-12 flex-wrap items-center gap-2 px-4 pb-2 touch:gap-1.5 md:px-6">
         {emailCount > 0 && (
           <Button variant="ghost" size="icon-sm" className="shrink-0" onClick={selection.toggleAll}

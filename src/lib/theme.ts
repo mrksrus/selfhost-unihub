@@ -19,8 +19,8 @@ export interface Theme {
 export const DEFAULT_THEME = 'default';
 
 export const THEMES: readonly Theme[] = [
-  { id: 'default', label: 'Default', mode: 'dark', purpose: 'Black page, dark grey surfaces.' },
-  { id: 'oled', label: 'OLED black', mode: 'dark', purpose: 'True black everywhere; black pixels stay off.' },
+  { id: 'default', label: 'Default', mode: 'dark', purpose: 'Black page, dark grey cards.' },
+  { id: 'oled', label: 'OLED black', mode: 'dark', purpose: 'Black page, the darkest cards; most pixels stay off.' },
   { id: 'dim', label: 'Dim', mode: 'dark', purpose: 'Soft grey, no pure black or white, for dark rooms.' },
   { id: 'contrast', label: 'High contrast', mode: 'dark', purpose: 'Strong borders, brighter colours, thick focus outline.', minContrast: 7 },
   { id: 'colour-safe', label: 'Colour-safe', mode: 'dark', purpose: 'Warnings, errors and success tell apart with red-green colour blindness.' },

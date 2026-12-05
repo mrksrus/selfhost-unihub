@@ -254,7 +254,7 @@ const Contacts = () => {
     );
 
   return (
-    <PageShell panel={panel} panelLabel="Contact lists" panelId="contacts">
+    <PageShell panel={panel} panelLabel="Contact lists">
       <PageHeader title="Contacts" scope={bookId ? book?.name ?? 'Shared book' : CONTACT_VIEWS[view].label} className={active || bookContactOpen ? 'hidden lg:block' : undefined}
         actions={!bookId && <NarrowOnly><Button size="icon" aria-label="New contact" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" /></Button></NarrowOnly>}>
         <div className="flex h-12 items-center gap-2 px-4 md:px-6">

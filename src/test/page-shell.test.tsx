@@ -1,32 +1,78 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '@/lib/api';
+import { AppLockContext } from '@/hooks/use-app-lock';
+import AppLayout from '@/components/layout/AppLayout';
 import { PageHeader, PageShell, PanelHeader, PanelItem } from '@/components/layout/PageShell';
+import { fakeAppLock } from './helpers/app-lock';
+import { policiesAnswer, stubBrowserApis } from './helpers/data-safety';
 
-// matchMedia never matches in tests, so this is the wide layout: the panel is a column.
-function mount() {
+vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }), clearToasts: vi.fn() }));
+vi.mock('@/contexts/useAuth', () => ({ useAuth: () => ({ user: { id: 'user-ada', email: 'ada@example.com', full_name: 'Ada Example', timezone: 'UTC' }, loading: false, serverUnavailable: false, isOffline: false, retrySession: vi.fn(), signOut: vi.fn() }), useUserTimezone: () => 'UTC' }));
+const PAGES = [{ id: 'mail', label: 'Mail', module: 'mail', visible: true }, { id: 'contacts', label: 'Contacts', module: 'contacts', visible: true }, { id: 'today', label: 'Today', module: null, visible: true }];
+vi.mock('@/hooks/use-modules', async () => {
+  const { moduleForPath } = await vi.importActual<typeof import('@/lib/modules')>('@/lib/modules');
+  return { moduleForPath, useModules: () => ({ isPending: false, error: null, isEnabled: () => true, canAccess: () => true, canNavigate: () => true, pages: PAGES, modules: [] }) };
+});
+vi.mock('@/hooks/use-navigation-counts', () => ({ useNavigationCounts: () => ({}), useChatWaiting: () => false }));
+vi.mock('@/hooks/use-attention', () => ({ useAttentionItems: () => [] }));
+vi.mock('@/hooks/use-background-notification-checks', () => ({ useBackgroundNotificationChecks: vi.fn() }));
+vi.mock('@/hooks/use-calendar-notifications', () => ({ useCalendarNotifications: vi.fn() }));
+vi.mock('@/hooks/use-mail-notifications', () => ({ useMailNotifications: vi.fn() }));
+vi.mock('@/hooks/use-recording-uploads', () => ({ useRecordingUploadRunner: vi.fn() }));
+vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
+
+// matchMedia never matches in tests, so this is the wide layout: the sidebar with its names.
+function mount(path = '/contacts') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter>
-      <PageShell panel={<><PanelHeader title="Contacts" /><PanelItem>Favorites</PanelItem></>} panelLabel="Contact lists" panelId="test">
-        <PageHeader title="Contacts" scope="All contacts" />
-      </PageShell>
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <AppLockContext.Provider value={fakeAppLock()}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route path="/contacts" element={
+                <PageShell panel={<><PanelHeader title="Contacts" action={<button type="button">New</button>} /><PanelItem>Favorites</PanelItem></>} panelLabel="Contact lists">
+                  <PageHeader title="Contacts" scope="All contacts" />
+                </PageShell>} />
+              <Route path="/settings" element={
+                <PageShell panel={<PanelItem>Profile</PanelItem>} panelLabel="Settings sections" panelBeside><PageHeader title="Settings" scope="Profile" /></PageShell>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AppLockContext.Provider>
+    </QueryClientProvider>,
   );
 }
+const sidebar = () => screen.getAllByRole('navigation', { name: 'Main' })[0];
 
-afterEach(() => { cleanup(); localStorage.clear(); });
+beforeEach(() => {
+  stubBrowserApis();
+  vi.mocked(api.get).mockImplementation(async (path: string) => path === '/policies/effective' ? policiesAnswer() : { data: {} });
+});
+afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
 
-describe('PageShell panel', () => {
-  it('folds the panel away, remembers it after a remount and opens it from the scope, keeping keyboard focus', async () => {
+describe('the sidebar and a page\'s lists', () => {
+  it('shows the open page\'s lists under its entry, folds for every page, remembers it and keeps keyboard focus', async () => {
     mount();
-    expect(screen.getByRole('complementary', { name: 'Contact lists' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Hide panel' }));
-    expect(screen.queryByRole('complementary', { name: 'Contact lists' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'All contacts' })).toHaveFocus();
+    // The lists stand in the sidebar after the open page's entry; their action floats over the page instead.
+    const lists = await within(sidebar()).findByRole('complementary', { name: 'Contact lists' });
+    expect(within(sidebar()).getByRole('link', { name: 'Contacts' }).compareDocumentPosition(lists) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(sidebar()).getByRole('link', { name: 'Today' }).compareDocumentPosition(lists) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(within(lists).queryByRole('button', { name: 'New' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fold sidebar' }));
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unfold sidebar' })).toHaveFocus();
+    expect(localStorage.getItem('unihub:sidebar:folded')).toBe('true');
 
     cleanup();
     mount();
-    expect(screen.queryByRole('complementary', { name: 'Contact lists' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    // Folded, the scope opens the lists as a sheet; a choice closes it and focus returns to the scope.
     const scope = screen.getByRole('button', { name: 'All contacts' });
     scope.focus();
     fireEvent.click(scope);
@@ -34,11 +80,18 @@ describe('PageShell panel', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(scope).toHaveFocus());
 
-    fireEvent.click(scope);
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Contact lists' })).getByRole('button', { name: 'Keep panel open' }));
-    expect(screen.getByRole('complementary', { name: 'Contact lists' })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(localStorage.getItem('unihub:panel:test')).toBe('false');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Hide panel' })).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Unfold sidebar' }));
+    expect(within(sidebar()).getByRole('complementary', { name: 'Contact lists' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fold sidebar' })).toHaveFocus();
+    expect(localStorage.getItem('unihub:sidebar:folded')).toBe('false');
+  });
+
+  it('keeps a panel that stands beside the sidebar in view while the sidebar is folded', async () => {
+    localStorage.setItem('unihub:sidebar:folded', 'true');
+    mount('/settings');
+    const sections = await screen.findByRole('complementary', { name: 'Settings sections' });
+    expect(sidebar().contains(sections)).toBe(false);
+    expect(within(sidebar()).getByRole('link', { name: 'Contacts' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Profile', expanded: false })).not.toBeInTheDocument();
   });
 });

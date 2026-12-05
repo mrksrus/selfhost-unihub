@@ -5,9 +5,12 @@
 /* UniHub Design System - Professional Productivity Suite */
 
 @layer base {
-  /* Black, white and blue. Surfaces from back to front: background (page),
-     card (navigation rail, context panels, dialogs), muted (selected rows,
-     chips). Warning is the attention color (overdue, needs a decision);
+  /* Black, white and blue. A surface is told from the page by its tone, not
+     by a line: background (page and sidebar), card (a section, the reader, the
+     phone's bottom bar), popover (what floats: menus, dialogs, sheets,
+     notices), muted (one step above a card: pills, soft buttons, filled
+     fields, the selected entry). Borders are hairlines where a line is the
+     content. Warning is the attention color (overdue, needs a decision);
      destructive is reserved for actions that remove something. The .light
      and .dark classes also colour a nested element (the look swatches in
      Appearance settings). */
@@ -66,15 +69,17 @@
     color-scheme: dark;
     --background: 0 0% 0%;
     --foreground: 0 0% 100%;
-    --card: 220 6% 5%;
+    --card: 220 6% 9%;
     --card-foreground: 0 0% 100%;
-    --popover: 220 6% 8%;
+    --popover: 220 6% 12%;
     --popover-foreground: 0 0% 100%;
     --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 5% 10%;
+    --secondary: 220 6% 14%;
     --secondary-foreground: 0 0% 100%;
-    --muted: 220 6% 11%;
+    --muted: 220 6% 14%;
+    /* What `muted` is inside a floating surface, whose own tone is close to it. */
+    --raised: 220 6% 18%;
     --muted-foreground: 220 6% 66%;
     --accent: 221 83% 53%;
     --accent-foreground: 0 0% 100%;
@@ -84,10 +89,14 @@
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 0%;
     --info: 199 89% 48%;
-    --border: 220 6% 16%;
+    --border: 220 6% 18%;
     --input: 220 6% 24%;
     --ring: 213 94% 68%;
     --calendar-color: 213 94% 68%;
+  }
+  .dark .bg-popover {
+    --muted: var(--raised);
+    --secondary: var(--raised);
   }
 
   /* Looks: alternatives to the default palettes, chosen per device in
@@ -95,15 +104,16 @@
      little as it needs; the accent (src/lib/accent.ts) is written inline on
      <html> and wins over --primary, --accent, --ring and --calendar-color. */
 
-  /* OLED screens: black pixels are off, so every surface is black and the
-     borders carry the structure. */
+  /* OLED screens: black pixels are off, so the page stays true black and the
+     cards are the darkest grey that still shows on a dimmed phone. */
   .dark[data-theme="oled"] {
-    --card: 0 0% 0%;
-    --popover: 0 0% 0%;
-    --secondary: 0 0% 9%;
-    --muted: 0 0% 9%;
+    --card: 0 0% 8%;
+    --popover: 0 0% 11%;
+    --secondary: 0 0% 12%;
+    --muted: 0 0% 12%;
+    --raised: 0 0% 16%;
     --muted-foreground: 0 0% 68%;
-    --border: 0 0% 21%;
+    --border: 0 0% 16%;
     --input: 0 0% 30%;
   }
 
@@ -111,20 +121,21 @@
   .dark[data-theme="dim"] {
     --background: 220 8% 12%;
     --foreground: 220 10% 88%;
-    --card: 220 8% 15%;
+    --card: 220 8% 17%;
     --card-foreground: 220 10% 88%;
-    --popover: 220 8% 17%;
+    --popover: 220 8% 20%;
     --popover-foreground: 220 10% 88%;
-    --secondary: 220 7% 21%;
+    --secondary: 220 7% 23%;
     --secondary-foreground: 220 10% 88%;
-    --muted: 220 7% 21%;
+    --muted: 220 7% 23%;
+    --raised: 220 7% 24%;
     --muted-foreground: 220 8% 66%;
     --destructive: 0 76% 58%;
-    --border: 220 7% 25%;
+    --border: 220 7% 27%;
     --input: 220 7% 32%;
   }
 
-  /* Text at 7:1 or more, borders that cannot be missed, a thick outline on focus. */
+  /* Text at 7:1 or more, a border around every card and field, a thick outline on focus. */
   .dark[data-theme="contrast"] {
     --card: 0 0% 0%;
     --popover: 0 0% 0%;
@@ -132,6 +143,7 @@
     --primary-foreground: 0 0% 0%;
     --secondary: 0 0% 16%;
     --muted: 0 0% 16%;
+    --raised: 0 0% 16%;
     --muted-foreground: 0 0% 85%;
     --accent: 213 94% 68%;
     --accent-foreground: 0 0% 0%;
@@ -166,6 +178,14 @@
     --ring: 0 0% 0%;
     --calendar-color: 221 90% 38%;
   }
+  /* Tone alone does not separate surfaces here: every card, floating surface
+     and field (`rounded-field`) keeps a line around it. */
+  html[data-theme="contrast"] {
+    --accent-soft: 0.3;
+  }
+  html[data-theme="contrast"] :is(.bg-card, .bg-popover, .rounded-field) {
+    box-shadow: 0 0 0 1px hsl(var(--border));
+  }
   html[data-theme="contrast"] :focus-visible {
     outline: 3px solid hsl(var(--foreground));
     outline-offset: 2px;
@@ -196,13 +216,14 @@
   .dark[data-theme="neon"] {
     --background: 258 40% 6%;
     --foreground: 190 30% 94%;
-    --card: 258 35% 9%;
+    --card: 258 35% 11%;
     --card-foreground: 190 30% 94%;
-    --popover: 258 35% 11%;
+    --popover: 258 35% 14%;
     --popover-foreground: 190 30% 94%;
-    --secondary: 262 35% 17%;
+    --secondary: 262 35% 18%;
     --secondary-foreground: 190 30% 94%;
-    --muted: 262 35% 17%;
+    --muted: 262 35% 18%;
+    --raised: 262 35% 23%;
     --muted-foreground: 268 25% 74%;
     --destructive: 345 100% 64%;
     --destructive-foreground: 0 0% 0%;
@@ -217,6 +238,9 @@
     --calendar-color: 300 100% 70%;
     --shadow-md: 0 0 0 1px hsl(290 80% 40% / 0.5), 0 4px 16px hsl(290 100% 55% / 0.25);
     --shadow-lg: 0 0 0 1px hsl(290 80% 45% / 0.6), 0 8px 32px hsl(290 100% 60% / 0.35);
+  }
+  .dark[data-theme="neon"] .bg-card {
+    box-shadow: var(--shadow-md);
   }
 
   /* Warm paper and ink for long reading. */
@@ -283,8 +307,22 @@
     filter: blur(14px);
   }
 
+  /* The open page's pill in the sidebar and the bottom bar: the accent, thinned so the page's text stays legible on it. */
+  .bg-accent-soft {
+    background-color: hsl(var(--accent) / var(--accent-soft, 0.15));
+  }
+
   /* Mobile bottom nav clearance: bar height + safe area */
   .pb-mobile-nav {
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Reduced motion: sheets, dialogs and notices appear at once instead of sliding. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -358,7 +358,7 @@ const AdminSmime = () => {
   const allowed = can(user, 'users.manage');
   const query = useQuery({ ...smimeAdminQueryOptions, enabled: allowed });
   return (
-    <PageShell panel={<SettingsPanel active="admin-settings" />} panelLabel="Settings sections" panelId="settings">
+    <PageShell panel={<SettingsPanel active="admin-settings" />} panelLabel="Settings sections" panelBeside>
       <PageHeader title="Settings" scope="S/MIME certificates" />
       <PageBody>
         {!allowed ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>

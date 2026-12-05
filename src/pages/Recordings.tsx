@@ -359,7 +359,7 @@ const Recordings = () => {
   );
 
   return (
-    <PageShell panel={panel} panelLabel="Recording lists" panelId="recordings">
+    <PageShell panel={panel} panelLabel="Recording lists">
       <PageHeader title="Recordings" scope={scope}
         actions={!busy && !pendingAudio && <NarrowOnly>{recordAction(true)}</NarrowOnly>}>
         <div className="flex h-12 items-center gap-2 px-4 md:px-6">

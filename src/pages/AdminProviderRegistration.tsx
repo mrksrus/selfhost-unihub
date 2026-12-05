@@ -241,7 +241,7 @@ const AdminProviderRegistration = ({ provider }: { provider: SignInProvider }) =
   const google = useQuery({ ...googleRegistrationQueryOptions, enabled: allowed && provider === 'google' });
   const query = provider === 'microsoft' ? microsoft : google;
   return (
-    <PageShell panel={<SettingsPanel active="admin-settings" />} panelLabel="Settings sections" panelId="settings">
+    <PageShell panel={<SettingsPanel active="admin-settings" />} panelLabel="Settings sections" panelBeside>
       <PageHeader title="Settings" scope={name} />
       <PageBody width="reading">
         {!allowed ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>

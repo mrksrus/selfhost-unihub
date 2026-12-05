@@ -187,7 +187,7 @@ const AdminServerMail = () => {
   const allowed = can(user, 'server.settings');
   const query = useQuery({ ...serverMailQueryOptions, enabled: allowed });
   return (
-    <PageShell panel={<SettingsPanel active="admin-settings" />} panelLabel="Settings sections" panelId="settings">
+    <PageShell panel={<SettingsPanel active="admin-settings" />} panelLabel="Settings sections" panelBeside>
       <PageHeader title="Settings" scope="Server mail" />
       <PageBody width="reading">
         {!allowed ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>

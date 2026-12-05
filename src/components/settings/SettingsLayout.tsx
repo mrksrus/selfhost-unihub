@@ -4,21 +4,21 @@ import { PolicyNote } from '@/components/ui/policy-note';
 
 export { PolicyNote };
 
-/** A titled group of settings rows. Sections stack with space between them, never boxes. */
+/** A titled group of settings rows: the title on the page, the rows in one card. */
 export function SettingsSection({ title, description, action, children, className }: {
   title: string; description?: ReactNode; action?: ReactNode; children: ReactNode; className?: string;
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={cn('mb-10 last:mb-0', className)}>
-      <div className="mb-3 flex items-start justify-between gap-4">
+    <section aria-labelledby={id} className={cn('mb-8 last:mb-0', className)}>
+      <div className="mb-2.5 flex items-start justify-between gap-4 px-3.5">
         <div className="min-w-0">
           <h2 id={id} className="text-base font-semibold">{title}</h2>
           {description && <p className="mt-1 max-w-prose text-sm text-muted-foreground">{description}</p>}
         </div>
         {action && <div className="flex shrink-0 flex-wrap justify-end gap-2">{action}</div>}
       </div>
-      <div className="divide-y divide-border border-y border-border">{children}</div>
+      <div className="rounded-card bg-card p-1.5">{children}</div>
     </section>
   );
 }
@@ -35,7 +35,7 @@ export function SettingsRow({ label, description, htmlFor, children, tone = 'def
 }) {
   const Label = htmlFor ? 'label' : 'p';
   return (
-    <div className={cn('flex flex-col gap-3 py-4', !stack && 'sm:flex-row sm:items-center sm:justify-between sm:gap-6', className)}>
+    <div className={cn('flex min-h-[52px] flex-col gap-3 px-3.5 py-3', !stack && 'sm:flex-row sm:items-center sm:justify-between sm:gap-6', className)}>
       <div className="min-w-0">
         <Label htmlFor={htmlFor} className={cn('block text-sm font-medium', tone === 'destructive' && 'text-destructive')}>{label}</Label>
         {description && <div className="mt-0.5 text-sm text-muted-foreground">{description}</div>}
@@ -48,5 +48,5 @@ export function SettingsRow({ label, description, htmlFor, children, tone = 'def
 
 /** Content inside a section that is not a label and control pair (lists, forms, notes). */
 export function SettingsBlock({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('py-4', className)}>{children}</div>;
+  return <div className={cn('px-3.5 py-3', className)}>{children}</div>;
 }

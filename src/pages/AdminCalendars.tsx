@@ -42,7 +42,7 @@ const AdminCalendars = () => {
   const deleted = calendars.data?.filter(calendar => calendar.deleted_at) ?? [];
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-calendars" />} panelLabel="Settings sections" panelId="settings">
+    <PageShell panel={<SettingsPanel active="admin-calendars" />} panelLabel="Settings sections" panelBeside>
       <PageHeader title="Settings" scope="Calendars" />
       <PageBody width="reading">
         {!can(user, 'calendars.manage') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>

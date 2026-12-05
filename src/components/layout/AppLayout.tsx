@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ServerOff } from 'lucide-react';
 import OfflineBanner from '@/components/offline/OfflineBanner';
 import { Outlet, Navigate, useLocation } from 'react-router-dom';
@@ -10,7 +10,9 @@ import { useBackgroundNotificationChecks } from '@/hooks/use-background-notifica
 import { useCalendarNotifications } from '@/hooks/use-calendar-notifications';
 import { useMailNotifications } from '@/hooks/use-mail-notifications';
 import { useRecordingUploadRunner } from '@/hooks/use-recording-uploads';
-import NavRail from './NavRail';
+import AppSidebar from './AppSidebar';
+import { SidebarContext } from './page-panel';
+import { usePersistedFlag } from '@/hooks/use-persisted-flag';
 import BottomNav from './BottomNav';
 import GlobalCommandPalette from '@/components/GlobalCommandPalette';
 import { MailPeek } from '@/components/mail/MailPeek';
@@ -61,8 +63,8 @@ function TwoFactorGate({ children }: { children: ReactNode }) {
   );
 }
 
-// Global navigation only: the rail on wide windows, the bottom bar on phones.
-// Each page renders its own header and panel through PageShell.
+// Global navigation only: the sidebar on wide windows, the bottom bar on phones.
+// Each page renders its own header through PageShell and hands its panel to the sidebar.
 const AppLayout = () => {
   const { user, loading, serverUnavailable, retrySession } = useAuth();
   const lock = useAppLock();
@@ -73,6 +75,9 @@ const AppLayout = () => {
   useMailNotifications();
   useRecordingUploadRunner();
   const keptViewReady = useKeptView();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [folded, setFolded] = usePersistedFlag('unihub:sidebar:folded');
+  const sidebar = useMemo(() => ({ slot, folded }), [slot, folded]);
   const { pathname, search } = useLocation();
   useEffect(() => { if (!pathname.startsWith('/chat')) beforeChat.path = pathname + search; }, [pathname, search]);
 
@@ -107,11 +112,12 @@ const AppLayout = () => {
 
   return (
     <TwoFactorGate>
+    <SidebarContext.Provider value={sidebar}>
     {/* relative: screen-reader-only labels (position: absolute) in a page's scrolling panel stay clipped here instead of lengthening the document. */}
     <div className="relative flex h-dvh overflow-hidden bg-background">
       <PreferenceAccent />
       <div className="hidden md:block">
-        <NavRail />
+        <AppSidebar folded={folded} onFold={setFolded} slotRef={setSlot} />
       </div>
       {/* Phones: clears the status bar once, above the offline banner and every page header. */}
       <main className="flex min-h-0 min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top,0px)] md:pt-0">
@@ -131,6 +137,7 @@ const AppLayout = () => {
       <ChatCallLayer />
       <BottomNav />
     </div>
+    </SidebarContext.Provider>
     </TwoFactorGate>
   );
 };

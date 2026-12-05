@@ -155,7 +155,7 @@ const CalendarPage = () => {
   );
 
   return (
-    <PageShell panel={panel} panelLabel="Calendars" panelId="calendar">
+    <PageShell panel={panel} panelLabel="Calendars">
       {header}
       {binOpen ? <PageBody width="reading"><BinView key={binOf?.id ?? 'own'} module="calendar" calendar={binOf} /></PageBody> : (
         <PageBody width="full" className="md:py-5">
