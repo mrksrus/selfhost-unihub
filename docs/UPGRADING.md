@@ -7,7 +7,7 @@ version-specific upgrade guidance. Preserve existing data and keys when upgradin
 
 ## 0.39.3 S/MIME encryption
 
-No database upgrade and nothing to do. Personal backups stay at data schema
+No database upgrade and nothing to do; S/MIME stays experimental. Personal backups stay at data schema
 10. Encrypted mail that arrived before opens once its certificate is
 installed ([S/MIME](SMIME.md#encryption)). Mail locked under 0.39.2 for an
 account whose certificate is already installed opens the next time it is
@@ -27,7 +27,7 @@ Personal backups move to **data schema 10**: 0.39.1 and older refuse a backup
 made by 0.39.2, which still reads every older one
 ([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
 Nothing else is required: the image brings the `openssl` command S/MIME
-uses, and nothing signs until certificates are installed
+uses, S/MIME is experimental, and nothing signs until certificates are installed
 ([S/MIME](SMIME.md)). What changed is in the
 [changelog](../CHANGELOG.md#0392).
 

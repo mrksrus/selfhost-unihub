@@ -8,7 +8,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## 0.39.3
 
-S/MIME encryption: encrypted mail arrives readable on every device once the
+**EXPERIMENTAL: S/MIME has not been tested against Outlook, Thunderbird or a real organisation's certificates yet.** It was built to the S/MIME standards on OpenSSL and is proven only in the automated tests. Parts of it may not work as described here. Try it first on one account with a certificate you can replace, and please report what you find. A mail account without a certificate is not affected.
+
+S/MIME encryption (experimental): encrypted mail arrives readable on every device once the
 account has its certificate. People encrypt to colleagues and correspondents
 whose certificate UniHub knows; an encrypted message is always signed and
 encrypted to the sender as well. A message that arrived locked opens when its
@@ -52,7 +54,9 @@ key is installed. No database upgrade; personal backups stay at data schema
 
 ## 0.39.2
 
-S/MIME signing: an administrator installs the organisation's S/MIME
+**EXPERIMENTAL: S/MIME has not been tested against Outlook, Thunderbird or a real organisation's certificates yet.** It was built to the S/MIME standards on OpenSSL and is proven only in the automated tests. Parts of it may not work as described here. Try it first on one account with a certificate you can replace, and please report what you find. A mail account without a certificate is not affected.
+
+S/MIME signing (experimental): an administrator installs the organisation's S/MIME
 certificates in bulk from .p12 files; each installs on the mail accounts
 whose login it names, and the accounts that only name its address wait in
 one table to be confirmed. People sign their mail and see whether a received

@@ -1,5 +1,7 @@
 # S/MIME: signed and encrypted mail
 
+**EXPERIMENTAL: S/MIME has not been tested against Outlook, Thunderbird or a real organisation's certificates yet.** It was built to the S/MIME standards on OpenSSL and is proven only in the automated tests. Parts of it may not work as described here. Try it first on one account with a certificate you can replace, and please report what you find. A mail account without a certificate is not affected.
+
 A mail account with an S/MIME certificate signs the messages it sends, and
 UniHub checks the signatures of the mail it receives. It can also encrypt a
 message to its recipients and opens encrypted mail sent to it
