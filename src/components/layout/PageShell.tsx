@@ -63,7 +63,7 @@ export function PageShell({ panel, panelLabel = 'Page navigation', panelBeside =
         {collapsible && (
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
             <SheetContent side={phone ? 'bottom' : 'left'} aria-label={panelLabel} onCloseAutoFocus={restoreFocus}
-              className={cn('flex flex-col gap-0 p-0', phone ? 'max-h-[85dvh]' : 'w-[85vw] max-w-xs pt-[env(safe-area-inset-top,0px)]')}>
+              className={cn('flex flex-col gap-0 p-0', phone ? 'max-h-[85dvh] pb-[env(safe-area-inset-bottom,0px)]' : 'w-[85vw] max-w-xs pt-[env(safe-area-inset-top,0px)]')}>
               <SheetTitle className="sr-only">{panelLabel}</SheetTitle>
               <SheetDescription className="sr-only">Choose what this page shows.</SheetDescription>
               {panel}
