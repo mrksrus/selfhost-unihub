@@ -167,11 +167,11 @@ function lookTokens(mode: 'dark' | 'light', id: string): Record<string, string> 
 }
 
 describe('surfaces', () => {
-  it('text and muted text stay legible on a card, on the tone above it and on a floating surface, in every look', () => {
+  it('text and muted text stay legible on the page, on a card, on the tone above it and on a floating surface, in every look', () => {
     for (const theme of THEMES) {
       const tokens = lookTokens(theme.mode, theme.id);
       // Inside a floating surface `muted` is the raised tone (dark looks).
-      for (const surface of ['card', 'muted', 'popover', ...(theme.mode === 'dark' ? ['raised'] : [])]) {
+      for (const surface of ['background', 'card', 'muted', 'popover', ...(theme.mode === 'dark' ? ['raised'] : [])]) {
         for (const text of ['foreground', 'muted-foreground']) {
           expect(contrastRatio(tokens[text], tokens[surface]), `${text} on ${surface}, ${theme.mode} ${theme.id}`).toBeGreaterThanOrEqual(theme.minContrast ?? 4.5);
         }

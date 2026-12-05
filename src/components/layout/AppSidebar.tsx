@@ -37,7 +37,7 @@ function Entry({ icon: Icon, label, mini, active = false, count, dot }: { icon: 
       {dot && <span aria-hidden="true" className={cn('absolute h-2 w-2 rounded-full ring-2 ring-background', mini ? 'right-2.5 top-0.5' : '-right-0.5 -top-0.5', dot === 'quiet' ? 'bg-muted-foreground' : 'bg-warning')} />}
     </span>
     <span className={cn('truncate', mini ? 'max-w-full' : 'min-w-0 flex-1 text-left')}>{label}</span>
-    {!mini && !!count && <span aria-hidden="true" className="text-xs font-semibold tabular-nums text-accent">{shown}</span>}
+    {!mini && !!count && <span aria-hidden="true" className="text-xs font-semibold tabular-nums text-foreground">{shown}</span>}
   </>;
 }
 
