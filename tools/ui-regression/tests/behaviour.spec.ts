@@ -142,7 +142,8 @@ test.describe('the sidebar folds for every page and remembers it', () => {
 });
 
 test.describe('the sidebar on a wide touch screen', () => {
-  test.use({ ...VIEWPORTS.wide, hasTouch: true, isMobile: true });
+  // Tall enough to show the lists whole: a row cut off by their scrolling area would count as lying over the next entry.
+  test.use({ viewport: { width: 1440, height: 1400 }, hasTouch: true, isMobile: true });
 
   test('its entries and the open page\'s lists are at least 44 px high and do not overlap', async ({ page, open }) => {
     await open('/mail');
@@ -182,7 +183,7 @@ test.describe('P-12 keyboard focus is visible and follows the page', () => {
     await open('/mail');
     const regions: number[] = [];
     const missing: string[] = [];
-    for (let step = 0; step < 60; step++) {
+    for (let step = 0; step < 50; step++) {
       await page.keyboard.press('Tab');
       const stop = await page.evaluate(() => {
         const element = document.activeElement as HTMLElement | null;

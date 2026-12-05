@@ -40,7 +40,7 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
     <nav aria-label="Mail folders" className="min-h-0 flex-1 overflow-y-auto pb-3">
       <PanelGroup className="py-1">{builtins.map(renderFolder)}</PanelGroup>
       {custom.length > 0 && <PanelGroup className="py-1">
-        <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        <button type="button" className="flex w-full items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-muted-foreground touch:min-h-11 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-expanded={customOpen || !!query} onClick={() => setCustomOpen(!customOpen)}>
           {customOpen || query ? <ChevronDown aria-hidden="true" className="h-3 w-3" /> : <ChevronRight aria-hidden="true" className="h-3 w-3" />} Custom folders ({custom.length})
         </button>
