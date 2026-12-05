@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
@@ -40,15 +40,39 @@ const ROLE_WORDS: Record<Person['role'], string> = {
   user: 'Uses UniHub; manages nothing beyond their own data and the groups they are a manager of.',
 };
 
+const signInWords = (person: Person) => person.status === 'invited' ? 'Has no password yet. A setup link is waiting to be opened.'
+  : person.status === 'not_set_up' ? 'Has no password and no setup link: they cannot sign in.'
+  : person.status === 'inactive' ? 'Cannot sign in while the account is inactive.'
+  : person.two_factor_enabled ? 'Password and two-factor authentication.'
+  : person.two_factor_grace_ends_at ? `Password only. Two-factor authentication is required: they have until ${formatDay(person.two_factor_grace_ends_at)} to set it up.`
+  : 'Password only.';
+
+/** The person at a glance: a small card for each of the page's tabs, leading to it. `data` is what an administrator who manages people sees of their accounts and data. */
+export function PersonOverview({ person, data }: { person: Person; data?: string[] }) {
+  const devices = usePersonDevices(person.id).data;
+  const card = (title: string, tab: string, link: string, lines: ReactNode[]) => (
+    <section aria-label={title} className="rounded-card bg-card p-4">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <Link to={`?tab=${tab}`} aria-label={`${link}: ${title}`} className={`${ROW_LINK} shrink-0 text-xs text-muted-foreground hover:text-foreground`}>{link}</Link>
+      </div>
+      {lines.map((line, index) => <p key={index} className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{line}</p>)}
+    </section>
+  );
+  return (
+    <div className="mb-8 grid gap-3 sm:grid-cols-2">
+      {card('Sign-in', 'sign-in', 'Manage', [person.email, ROLE_LABELS[person.role], signInWords(person), person.last_active_at ? `Last active ${lastActiveLabel(person.last_active_at)}` : 'Never active'])}
+      {card('Devices', 'sign-in', 'All devices', !devices ? ['Loading…'] : devices.length ? devices.slice(0, 3).map(deviceLabel) : ['Not signed in anywhere.'])}
+      {card('Groups and rules', 'groups', 'Edit', person.groups.length ? person.groups.map(group => `${group.name}${group.role === 'manager' ? ' · manager' : ''}`) : ['In no group: only the rules for everyone apply.'])}
+      {data && card('Accounts and data', 'data', 'Manage', data)}
+    </div>
+  );
+}
+
 /** Email, role and how the person signs in. */
 export function PersonProfile({ person, actions }: { person: Person; actions: Actions }) {
   const able = actions.abilities(person);
-  const signIn = person.status === 'invited' ? 'Has no password yet. A setup link is waiting to be opened.'
-    : person.status === 'not_set_up' ? 'Has no password and no setup link: they cannot sign in.'
-    : person.status === 'inactive' ? 'Cannot sign in while the account is inactive.'
-    : person.two_factor_enabled ? 'Password and two-factor authentication.'
-    : person.two_factor_grace_ends_at ? `Password only. Two-factor authentication is required: they have until ${formatDay(person.two_factor_grace_ends_at)} to set it up.`
-    : 'Password only.';
+  const signIn = signInWords(person);
   return (
     <SettingsSection title="Profile and role">
       <SettingsRow label="Email"><span className="text-sm [overflow-wrap:anywhere]">{person.email}</span></SettingsRow>

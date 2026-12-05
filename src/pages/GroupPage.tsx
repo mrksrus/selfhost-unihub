@@ -24,11 +24,11 @@ import { groupMeta } from '@/components/organisation/GroupRow';
 import { PolicyEditor } from '@/components/organisation/PolicyEditor';
 import { RulesList } from '@/components/policies/PolicyNoticeDialog';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { Button } from '@/components/ui/button';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
+import { PageBody } from '@/components/layout/PageShell';
 
 // One group, on two routes. Server › Groups › a group (`admin`): members,
 // who manages, the group's rules, and deleting it. Your groups › a group:
@@ -93,8 +93,8 @@ const GroupPage = ({ admin = false }: { admin?: boolean }) => {
             {calendarsOn && (
               <SettingsSection title="Calendars" description="Every member sees a calendar of the group and adds subtasks to its events and tasks. The group's managers schedule in it, share it further and delete it."
                 action={<Button variant="outline" onClick={() => calendarActions.open({ action: 'new', groupId: id })}><Plus aria-hidden="true" />New calendar</Button>}>
-                {calendars.length === 0 ? <p className="py-4 text-sm text-muted-foreground">This group has no calendar yet.</p>
-                  : <ul aria-label="Calendars of the group" className="divide-y divide-border">{calendars.map(calendar => calendarActions.row(calendar, 'share_count' in calendar ? calendarMeta(calendar) : calendar.archived && 'Archived', { manage: true }))}</ul>}
+                {calendars.length === 0 ? <p className="px-3.5 py-3 text-sm text-muted-foreground">This group has no calendar yet.</p>
+                  : <ul aria-label="Calendars of the group" className="px-3.5">{calendars.map(calendar => calendarActions.row(calendar, 'share_count' in calendar ? calendarMeta(calendar) : calendar.archived && 'Archived', { manage: true }))}</ul>}
               </SettingsSection>
             )}
             {chat && query.data.can_manage && (
@@ -125,18 +125,16 @@ const GroupPage = ({ admin = false }: { admin?: boolean }) => {
     );
 
   return (
-    <PageShell panel={<SettingsPanel active={admin ? 'admin-groups' : 'groups'} />} panelLabel="Settings sections" panelBeside>
-      <PageHeader title="Settings" scope={`${admin ? 'Groups' : 'Your groups'}${group ? ` · ${group.name}` : ''}`}
-        back={<Button variant="ghost" size="icon" aria-label={admin ? 'Back to groups' : 'Back to your groups'} asChild><Link to={list}><ChevronLeft aria-hidden="true" /></Link></Button>}>
-        {editRules && group && (
-          <div className="px-4 pb-3 md:px-6">
-            <ChipGroup label="View">
-              <Chip selected={view === 'members'} onSelect={() => setParams({}, { replace: true })} count={group.member_count} countLabel="members">Members</Chip>
-              <Chip selected={view === 'rules'} onSelect={() => setParams({ view: 'rules' }, { replace: true })}>Rules</Chip>
-            </ChipGroup>
-          </div>
-        )}
-      </PageHeader>
+    <SettingsShell active={admin ? 'admin-groups' : 'groups'} title={`${admin ? 'Groups' : 'Your groups'}${group ? ` · ${group.name}` : ''}`}
+      back={<Button variant="ghost" size="icon" aria-label={admin ? 'Back to groups' : 'Back to your groups'} asChild><Link to={list}><ChevronLeft aria-hidden="true" /></Link></Button>}
+      header={editRules && group && (
+        <div className="px-4 pb-3 md:px-6">
+          <ChipGroup label="View">
+            <Chip selected={view === 'members'} onSelect={() => setParams({}, { replace: true })} count={group.member_count} countLabel="members">Members</Chip>
+            <Chip selected={view === 'rules'} onSelect={() => setParams({ view: 'rules' }, { replace: true })}>Rules</Chip>
+          </ChipGroup>
+        </div>
+      )}>
       <PageBody width="reading">{body}</PageBody>
       {calendarActions.dialogs}
       {newChat && chat && group && <NewGroupDialog engine={chat} follow={{ id, name: group.name }} onClose={() => setNewChat(false)} />}
@@ -144,7 +142,7 @@ const GroupPage = ({ admin = false }: { admin?: boolean }) => {
       <PasswordConfirmDialog open={deleting} onClose={() => setDeleting(false)} title={`Delete ${group?.name ?? 'this group'}?`}
         description="The group, its memberships and its rules are deleted. People who were in it keep their accounts and data; only the rules for everyone and of their other groups still apply to them, which may be looser."
         actionLabel="Delete group" destructive pending={remove.isPending} onConfirm={password => remove.mutate({ groupId: id, password })} />
-    </PageShell>
+    </SettingsShell>
   );
 };
 

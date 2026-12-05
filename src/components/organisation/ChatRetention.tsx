@@ -32,7 +32,7 @@ export function RetentionWarning({ days, preview, typed, onTyped }: { days: numb
   const found = preview.data;
   return (
     <div className="space-y-4" data-testid="retention-warning">
-      <div className="rounded-md border border-destructive/50 px-3 py-2 text-sm">
+      <div className="rounded-field bg-destructive/10 px-3 py-2 text-sm">
         <p className="font-medium" aria-live="polite">
           {preview.isError ? 'Could not count what this deletes.' : !found ? 'Counting what this deletes…'
             : found.messages + found.files === 0 ? `Nothing is older than ${days} days yet. Messages are deleted as they reach that age.`
@@ -76,7 +76,7 @@ export function RetentionPending({ pending, saved, onUndo, onApplied }: { pendin
   const waiting = pending?.waiting_from ? pending.waiting : 0;
   if (!waiting && !saved) return null;
   return (
-    <div role="status" data-testid="retention-pending" className="mt-2 space-y-2 rounded-md border border-warning/60 px-3 py-2 text-foreground">
+    <div role="status" data-testid="retention-pending" className="mt-2 space-y-2 rounded-field bg-warning/10 px-3 py-2 text-foreground">
       <p>
         {waiting ? `From ${formatDayTime(pending!.waiting_from!)}, old messages are deleted in ${count(waiting, 'chat')}.`
           : `From about ${formatDayTime(new Date(saved!.at + DAY).toISOString())}, messages older than ${saved!.days} days are deleted.`}

@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TodoPage from '@/pages/TodoPage';
-import GeneralSettings from '@/components/settings/GeneralSettings';
+import CalendarSettings from '@/components/settings/CalendarSettings';
 import { MoveListDialog, NewTaskDialog } from '@/components/todo/TaskDialogs';
 import { TaskRow } from '@/components/todo/TaskRow';
 import { useTaskActions, type TaskActions } from '@/hooks/use-task-actions';
@@ -772,7 +772,7 @@ describe('the default list and calendar in Settings', () => {
       }
       throw new Error(`unexpected GET ${path}`);
     });
-    mount(<GeneralSettings />);
+    mount(<CalendarSettings />);
     const list = await screen.findByRole('combobox', { name: 'New tasks go to' });
     await waitFor(() => expect(list).toHaveTextContent('Let UniHub choose'));
     expect(screen.getByText(/The list chosen before is no longer available; new tasks go to Home/)).toBeInTheDocument();

@@ -9,10 +9,10 @@ import { can } from '@/lib/permissions';
 import { formatDay } from '@/components/admin/person-words';
 import { GroupRow } from '@/components/organisation/GroupRow';
 import { SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
+import { PageBody } from '@/components/layout/PageShell';
 
 // Server › Shared books: every shared address book of the organisation, also
 // those not shared with the administrator, who manages each of them from its
@@ -38,14 +38,13 @@ const AdminAddressBooks = () => {
   const deleted = books.data?.filter(book => book.deleted_at) ?? [];
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-address-books" />} panelLabel="Settings sections" panelBeside>
-      <PageHeader title="Settings" scope="Shared books" />
+    <SettingsShell active="admin-address-books" title="Shared books">
       <PageBody width="reading">
         {!can(user, 'contacts.books.manage') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p> : (
           <>
             <div className="mb-4">
-              <h2 className="text-base font-semibold">Shared books</h2>
-              <p className="mt-1 max-w-prose text-sm text-muted-foreground">Every shared address book on this server, also those not shared with you. A book belongs to the organisation: it stays when its creator leaves, and you manage each of them from its page.</p>
+              <h2 className="sr-only">Shared books</h2>
+              <p className="max-w-prose text-sm text-muted-foreground">Every shared address book on this server, also those not shared with you. A book belongs to the organisation: it stays when its creator leaves, and you manage each of them from its page.</p>
             </div>
             {books.isLoading ? <LoadingState label="Loading the books…" />
               : books.error ? <ErrorState title="Could not load the books" error={books.error} onRetry={() => void books.refetch()} retrying={books.isFetching} />
@@ -53,7 +52,7 @@ const AdminAddressBooks = () => {
                 <>
                   {live.length === 0 ? <EmptyState icon={BookUser} title="No shared books yet" description="Anyone can make one in Contacts, under Shared, and share it with people or groups." />
                     : (
-                      <ul aria-label="Shared books" className="mb-10 divide-y divide-border border-y border-border">
+                      <ul aria-label="Shared books" className="mb-10 rounded-card bg-card p-1.5">
                         {live.map(book => <GroupRow key={book.id} to={`/contacts?book=${encodeURIComponent(book.id)}`} name={book.name} description={book.description} meta={meta(book)} />)}
                       </ul>
                     )}
@@ -71,7 +70,7 @@ const AdminAddressBooks = () => {
           </>
         )}
       </PageBody>
-    </PageShell>
+    </SettingsShell>
   );
 };
 

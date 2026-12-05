@@ -14,8 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { PageBody } from '@/components/layout/PageShell';
+import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 
@@ -151,15 +151,14 @@ const AdminInstanceBackup = () => {
         </SettingsSection>
         <SettingsSection title="Restore" description="Never from the web. On an empty installation, run in the image:">
           <SettingsBlock>
-            <pre className="overflow-x-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-xs"><code>{status.restore_command}</code></pre>
+            <pre className="overflow-x-auto rounded-field bg-muted p-3 font-mono text-xs"><code>{status.restore_command}</code></pre>
           </SettingsBlock>
         </SettingsSection>
       </>
     );
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-instance-backup" />} panelLabel="Settings sections" panelBeside>
-      <PageHeader title="Settings" scope="Instance backup" />
+    <SettingsShell active="admin-instance-backup" title="Instance backup">
       <PageBody width="reading">{body}</PageBody>
       <PasswordConfirmDialog open={editing} onClose={() => { if (!saveSchedule.isPending) setEditing(false); }} title="Change the schedule?"
         description="Whether the daily run is on, its time and how many backups the destination keeps. Nothing already written is deleted by a change; the oldest beyond the number goes after the next verified success."
@@ -167,7 +166,7 @@ const AdminInstanceBackup = () => {
         <ScheduleFields value={schedule} onChange={setSchedule} timeZone={user?.timezone} />
         {!scheduleValid && <p role="alert" className="text-sm text-destructive">Choose a time as hours and minutes and a number of backups between {KEEP_MIN} and {KEEP_MAX}.</p>}
       </PasswordConfirmDialog>
-    </PageShell>
+    </SettingsShell>
   );
 };
 

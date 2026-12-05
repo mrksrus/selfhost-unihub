@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 /** Whose data an action concerns: "For Alex Example (alex@example.com)". */
 export function TargetLine({ target }: { target: string }) {
   return (
-    <p className="flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm" data-testid="confirm-target">
+    <p className="flex items-start gap-2 rounded-field bg-muted px-3 py-2 text-sm" data-testid="confirm-target">
       <UserRound aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
       <span><span className="text-muted-foreground">For </span><span className="break-words font-medium">{target}</span></span>
     </p>

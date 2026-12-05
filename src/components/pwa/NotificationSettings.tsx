@@ -42,11 +42,11 @@ export default function NotificationSettings() {
   return <BrowserNotificationSettings />;
 }
 
-/** Inside an Android app from before 0.22.1, which cannot show notifications; the update is on the General page. */
+/** Inside an Android app from before 0.22.1, which cannot show notifications; the update is on the Offline reading page. */
 function AppUpdateNeeded() {
   return <SettingsSection title={SECTION_TITLE} description={SECTION_DESCRIPTION}>
-    <SettingsRow label="This device" description="Notifications need a newer app. The update is under Settings → General → App.">
-      <Button variant="outline" asChild><Link to={settingsHref('general')}>Open General</Link></Button>
+    <SettingsRow label="This device" description="Notifications need a newer app. The update is under Settings → Offline reading → App.">
+      <Button variant="outline" asChild><Link to={settingsHref('offline')}>Open Offline reading</Link></Button>
     </SettingsRow>
   </SettingsSection>;
 }

@@ -13,8 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { PageBody } from '@/components/layout/PageShell';
+import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { PolicyNote, SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import { formatDayTime } from '@/components/admin/person-words';
@@ -103,6 +103,7 @@ function ServerMail({ data }: { data: ServerMailResponse }) {
         </SettingsRow>
         <SettingsRow label="Password" htmlFor={`${id}-password`}
           description={stored?.password_unreadable ? <span className="text-warning">The saved password cannot be read with this server's ENCRYPTION_KEY. Enter the password again.</span>
+            : !form.username.trim() ? 'Enter a user name first: a password is only sent with one.'
             : stored?.has_password ? 'Saved. It is never shown again; leave the field empty to keep it.' : 'Stored encrypted and never shown again.'}>
           <Input id={`${id}-password`} type="password" className={field} autoComplete="off" placeholder={stored?.has_password ? 'Saved' : undefined} disabled={!owner || !form.username.trim()}
             value={form.password} onChange={event => set({ password: event.target.value })} />
@@ -124,7 +125,7 @@ function ServerMail({ data }: { data: ServerMailResponse }) {
           <SettingsRow label="UniHub's address in the links" htmlFor={`${id}-origin`}
             description={stored && !data.origins.includes(stored.public_origin)
               ? <span className="text-warning">The saved address, {stored.public_origin}, is no longer one of this server's. Save to use the one chosen here.</span>
-              : 'Every mailed link starts with it, whatever address the request came from.'}>
+              : `Every mailed link starts with it, whatever address the request came from.${data.origins.length < 2 ? ' This server has one address, so there is nothing to choose.' : ''}`}>
             <Select value={form.public_origin} onValueChange={public_origin => set({ public_origin })} disabled={!owner || data.origins.length < 2}>
               <SelectTrigger id={`${id}-origin`} className={`${field} font-mono text-xs`}><SelectValue /></SelectTrigger>
               <SelectContent>{data.origins.map(origin => <SelectItem key={origin} value={origin}>{origin}</SelectItem>)}</SelectContent>
@@ -140,7 +141,7 @@ function ServerMail({ data }: { data: ServerMailResponse }) {
       <SettingsSection title="Status">
         <SettingsRow label="Test mail" description={result
           ? <span role="status" className={result.sent ? 'text-success' : 'text-destructive'}>{result.sent ? `Sent to ${user?.email}. Look for it in that mailbox.` : result.message}</span>
-          : !stored ? 'Save the settings first.' : `A fixed text to your own address, ${user?.email}, with the saved settings.`}>
+          : !stored ? 'Save the settings first.' : changed ? 'Save the changes first: the test uses the saved settings.' : `A fixed text to your own address, ${user?.email}, with the saved settings.`}>
           <Button variant="outline" onClick={() => test.mutate()} disabled={!stored || changed || test.isPending}>
             {test.isPending && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}Send a test mail
           </Button>
@@ -187,8 +188,7 @@ const AdminServerMail = () => {
   const allowed = can(user, 'server.settings');
   const query = useQuery({ ...serverMailQueryOptions, enabled: allowed });
   return (
-    <PageShell panel={<SettingsPanel active="admin-settings" />} panelLabel="Settings sections" panelBeside>
-      <PageHeader title="Settings" scope="Server mail" />
+    <SettingsShell active="admin-settings" title="Server mail">
       <PageBody width="reading">
         {!allowed ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>
           : query.isLoading ? <LoadingState label="Loading server mail…" />
@@ -196,7 +196,7 @@ const AdminServerMail = () => {
           // Remounted when the stored settings change, so the fields follow a save or a removal.
           : <ServerMail key={query.data.settings?.changed_at ?? 'none'} data={query.data} />}
       </PageBody>
-    </PageShell>
+    </SettingsShell>
   );
 };
 

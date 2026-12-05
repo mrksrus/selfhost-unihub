@@ -64,7 +64,7 @@ function AddMembersDialog({ groupId, groupName, open, onClose }: { groupId: stri
           {candidates.error ? <p role="alert" className="py-3 text-sm text-destructive">{candidates.error.message}</p>
             : listed.length === 0 && !candidates.isLoading ? <p className="py-3 text-sm text-muted-foreground">{query.trim() ? 'Nobody active matches who is not in the group already.' : 'Everyone active is in this group already.'}</p>
             : (
-              <ul aria-label="People to add" className="divide-y divide-border">
+              <ul aria-label="People to add">
                 {listed.map(person => (
                   <li key={person.id} className="flex items-center gap-3 py-2 touch:py-3">
                     <Checkbox id={`candidate-${person.id}`} checked={picked.some(entry => entry.id === person.id)} onCheckedChange={checked => toggle(person, checked === true)} />
