@@ -225,7 +225,7 @@ describe('attachments in the wide composer', () => {
     const files = ['a.pdf', 'b.pdf'].map(name => new File(['synthetic'], name, { type: 'application/pdf' }));
     fireEvent.change(input, { target: { files } });
     const last = await screen.findByText('b.pdf');
-    await waitFor(() => expect(scrolled.mock.contexts).toContain(last.closest('.rounded')));
+    await waitFor(() => expect(scrolled.mock.contexts).toContain(last.parentElement?.parentElement));
     expect(scrolled).toHaveBeenLastCalledWith({ block: 'nearest' });
   });
 });
