@@ -224,10 +224,6 @@ const MailPage = () => {
     <PageShell panel={panel} panelLabel="Accounts and folders">
     <div className="relative flex h-full min-h-0 overflow-hidden">
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* At the foot of the list; an open message covers it wherever the reader takes the whole window. */}
-        <FloatingAction>
-          <Button onClick={compose.openCompose} aria-label="Compose"><PenSquare aria-hidden="true" /><span className="max-md:hidden">Compose</span></Button>
-        </FloatingAction>
         <MailListToolbar emailCount={emails.length}
           selection={selection} folderLabel={folderLabel} accountLabel={accountLabel} account={selectedAccount} list={list}
           bulk={bulk} moveTargets={movableFolders.filter(folder => folder.id !== selectedFolder)}
@@ -251,6 +247,10 @@ const MailPage = () => {
           list={list} selection={selection} accounts={accounts} flagRequests={flagRequests} requestFlag={requestFlag}
           onOpen={loadEmailForReader} onContextMenu={(email, x, y) => setContextMenuEmail({ email, x, y })}
           onAddAccount={accountEditor.openAdd} snooze={snooze} schedule={schedule} readOnly={readOnly} />
+        {/* At the foot of the list; an open message covers it wherever the reader takes the whole window. */}
+        <FloatingAction>
+          <Button onClick={compose.openCompose} aria-label="Compose"><PenSquare aria-hidden="true" /><span className="max-md:hidden">Compose</span></Button>
+        </FloatingAction>
       </div>
 
       {isReaderLoading && !selectedEmail && <MailReaderLoading onCancel={closeReader} />}

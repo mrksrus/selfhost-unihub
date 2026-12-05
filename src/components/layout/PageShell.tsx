@@ -59,7 +59,7 @@ export function PageShell({ panel, panelLabel = 'Page navigation', panelBeside =
             {panel}
           </aside>
         )}
-        {nested && sidebar.slot && createPortal(<aside aria-label={panelLabel} className="flex min-h-0 flex-1 flex-col">{panel}</aside>, sidebar.slot)}
+        {nested && sidebar.slot && createPortal(<aside aria-label={panelLabel} className="flex flex-col">{panel}</aside>, sidebar.slot)}
         {collapsible && (
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
             <SheetContent side={phone ? 'bottom' : 'left'} aria-label={panelLabel} onCloseAutoFocus={restoreFocus}

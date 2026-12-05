@@ -122,7 +122,7 @@ export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolea
       {/* The lists scroll in their place while the window is tall enough to keep the pages under them in view; below that everything scrolls together. */}
       <div className={cn('flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden p-0.5', mini && 'items-center')}>
         {all.slice(0, listsAfter).map(pageLink)}
-        {!mini && <div ref={slotRef} className="flex shrink-0 flex-col empty:hidden tall:min-h-0 tall:shrink" />}
+        {!mini && <div ref={slotRef} className="shrink-0 empty:hidden tall:min-h-0 tall:shrink tall:overflow-y-auto" />}
         {all.slice(listsAfter).map(pageLink)}
       </div>
       <div className={cn('flex shrink-0 flex-col gap-0.5 pt-2', mini && 'items-center')}>
