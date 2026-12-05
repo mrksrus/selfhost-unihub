@@ -796,7 +796,7 @@ for (const theme of THEMES) {
       test(`devices (wide, ${theme})`, async ({ page, open, settle }) => {
         await open('/settings?section=security');
         await expect(page.getByText('UniHub app 0.29.0 on Android')).toBeVisible();
-        await page.getByRole('heading', { name: 'Devices' }).scrollIntoViewIfNeeded();
+        await page.getByRole('heading', { name: 'Devices', exact: true }).scrollIntoViewIfNeeded();
         await settle();
         await expectBaseline(page, `devices-wide-${theme}.png`);
       });
