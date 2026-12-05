@@ -28,7 +28,7 @@ test('Settings on a phone: the list, its search, a section and Back', { session:
 
   await list.getByRole('link', /^Appearance/).tap();
   await expect(screen.getByRole('radiogroup', 'Theme', { exact: true })).toBeVisible();
-  await (browser as unknown as { goBack: () => Promise<unknown> }).goBack();
+  await (browser as unknown as { evaluate: (fn: () => void) => Promise<void> }).evaluate(() => history.back());
   await expect(browser).toHaveURL(/\/settings$/);
   await expect(list.getByRole('link', /^Appearance/)).toBeVisible();
 });
