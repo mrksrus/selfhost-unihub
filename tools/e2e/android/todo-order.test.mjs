@@ -232,10 +232,10 @@ test('[27-02] a Today task dropped in Later goes back to its place in Today', { 
       assert.deepEqual((await section(page, 'Today').getByRole('listitem').allTextContents()).slice(-2).map(text => text.match(pattern)?.[0]), today);
       assert.deepEqual((await section(page, 'Later').getByRole('listitem').allTextContents()).slice(0, 2).map(text => text.match(pattern)?.[0]), later);
 
-      // Hold Today 1's handle and drag it down onto Later 1, inside Later (both on screen: screenPoint fails otherwise).
-      await centre(section(page, 'Later').getByRole('heading', { name: 'Later' }));
+      // Hold Today 1's handle and drag it down onto Later's heading, inside Later. Today 1 goes to the top of the page's room first: on a small screen two tall rows and that heading are all that fits (screenPoint fails if one is off screen).
+      await row(page, 'Today', `${prefix} Today 1`).evaluate(element => element.scrollIntoView({ block: 'start' }));
       const from = await screenPoint(page, handle(page, `${prefix} Today 1`));
-      const into = await screenPoint(page, row(page, 'Later', `${prefix} Later 1`));
+      const into = await screenPoint(page, section(page, 'Later').getByRole('heading', { name: 'Later' }));
       finger(from, { x: from.x, y: into.y }, { steps: 8 });
       await sleep(2500);
       deviceScreenshot(`${evidence}/android-todo-order-section-drop.png`);
