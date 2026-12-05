@@ -361,7 +361,7 @@ const AdminUserDetail = () => {
     );
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-users" />} panelLabel="Settings sections" panelId="settings">
+    <PageShell panel={<SettingsPanel active="admin-users" />} panelLabel="Settings sections" panelBeside>
       <PageHeader title="Settings" scope={person ? `People · ${name}` : 'People'}
         back={<Button variant="ghost" size="icon" aria-label="Back to people" asChild><Link to="/admin/users"><ChevronLeft aria-hidden="true" /></Link></Button>} />
       <PageBody width="reading">{body}</PageBody>

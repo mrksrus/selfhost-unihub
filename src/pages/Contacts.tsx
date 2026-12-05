@@ -201,9 +201,11 @@ const Contacts = () => {
     ? (address: string) => navigate(`/mail?${new URLSearchParams({ action: 'compose', to: address, returnTo: `${location.pathname}${location.search}` })}`)
     : undefined;
 
+  // The floating action belongs to the lists of contacts; the duplicates, the merges and the bin have buttons of their own under it.
+  const addable = !bookId && LIST_VIEWS.includes(view);
   const panel = (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <PanelHeader title="Contacts" action={<Button size="sm" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" />New</Button>} />
+      <PanelHeader title="Contacts" action={addable && <Button size="sm" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" />New</Button>} />
       <PanelGroup>
         {(Object.keys(CONTACT_VIEWS) as ContactView[]).map(id => (id === 'all' || counts[id] > 0 || view === id) && (
           <PanelItem key={id} icon={CONTACT_VIEWS[id].icon} active={!bookId && view === id} onSelect={() => selectView(id)}
@@ -254,9 +256,9 @@ const Contacts = () => {
     );
 
   return (
-    <PageShell panel={panel} panelLabel="Contact lists" panelId="contacts">
+    <PageShell panel={panel} panelLabel="Contact lists">
       <PageHeader title="Contacts" scope={bookId ? book?.name ?? 'Shared book' : CONTACT_VIEWS[view].label} className={active || bookContactOpen ? 'hidden lg:block' : undefined}
-        actions={!bookId && <NarrowOnly><Button size="icon" aria-label="New contact" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" /></Button></NarrowOnly>}>
+        actions={addable && <NarrowOnly><Button size="icon" aria-label="New contact" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" /></Button></NarrowOnly>}>
         <div className="flex h-12 items-center gap-2 px-4 md:px-6">
           {selecting ? (
             <>

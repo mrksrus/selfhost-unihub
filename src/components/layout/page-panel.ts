@@ -1,27 +1,27 @@
 import { createContext, useContext, type RefObject } from 'react';
 
 interface PanelState {
-  /** The panel exists and opens as a sheet: on narrow windows, or folded away on wide ones. */
+  /** The panel exists and opens as a sheet: on narrow windows, or while the sidebar is folded. */
   collapsible: boolean;
   /** The sheet is showing. */
   isOpen: boolean;
   open: () => void;
-  /** Closes the sheet after a choice. Does nothing when the panel is a column. */
+  /** Closes the sheet after a choice. Does nothing when the panel is in view. */
   close: () => void;
-  /** Wide window with a panel: the column can be folded away. */
-  foldable: boolean;
-  /** The column is folded away (wide windows only); the panel then opens as a sheet. */
-  folded: boolean;
-  setFolded: (folded: boolean) => void;
-  /** The header's scope button (opens the sheet) and the panel header's fold button, for returning keyboard focus. */
+  /** The panel stands in the sidebar, under the open page. */
+  nested: boolean;
+  /** The page's column: where an action of the panel floats. */
+  page: HTMLElement | null;
+  /** The header's scope button (opens the sheet), for returning keyboard focus. */
   scopeRef: RefObject<HTMLButtonElement>;
-  foldRef: RefObject<HTMLButtonElement>;
 }
 
 export const PanelContext = createContext<PanelState>({
-  collapsible: false, isOpen: false, open: () => {}, close: () => {}, foldable: false, folded: false, setFolded: () => {},
-  scopeRef: { current: null }, foldRef: { current: null },
+  collapsible: false, isOpen: false, open: () => {}, close: () => {}, nested: false, page: null, scopeRef: { current: null },
 });
 
-/** Lets panel items close the sheet after a choice, and the panel header fold the column. */
+/** Lets panel items close the sheet after a choice, and the panel header place its action. */
 export const usePagePanel = () => useContext(PanelContext);
+
+/** The app's sidebar as a page sees it: the place under the open page for its lists (none while folded), and the fold. */
+export const SidebarContext = createContext<{ slot: HTMLElement | null; folded: boolean } | null>(null);

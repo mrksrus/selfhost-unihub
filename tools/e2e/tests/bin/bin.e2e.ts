@@ -129,7 +129,8 @@ test('[28-20] New event from the Calendar bin opens the dialog over the bin', { 
   await onlyOn(browser, 'desktop', 'phone');
   await app.open('/calendar?view=bin');
   await expect(screen.getByRole('button', 'Back to the calendar')).toBeVisible();
-  await (await openPanel(screen, browser, 'Calendars', 'Bin')).getByRole('button', 'New event', { exact: true }).tap();
+  // On desktop the panel's action floats over the page; on a phone the panel's sheet offers it.
+  await ((await isNarrow(browser)) ? await openPanel(screen, browser, 'Calendars', 'Bin') : screen).getByRole('button', 'New event', { exact: true }).tap();
   const dialog = screen.getByRole('dialog', 'New event');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', 'Cancel', { exact: true }).tap();

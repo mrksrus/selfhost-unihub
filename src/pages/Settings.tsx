@@ -77,7 +77,7 @@ const Settings = () => {
   const View = section === 'backup' || lockedArea ? null : SECTION_VIEWS[section];
 
   return (
-    <PageShell panel={<SettingsPanel active={section} />} panelLabel="Settings sections" panelId="settings">
+    <PageShell panel={<SettingsPanel active={section} />} panelLabel="Settings sections" panelBeside>
       <PageHeader title="Settings" scope={label} />
       <PageBody width="reading">
         {lockedArea && (lock.status === 'setup'

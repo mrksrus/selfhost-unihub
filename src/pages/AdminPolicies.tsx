@@ -26,7 +26,7 @@ const AdminPolicies = () => {
   const scope = requested && (group || groups.isLoading) ? { groupId: requested } : undefined;
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-policies" />} panelLabel="Settings sections" panelId="settings">
+    <PageShell panel={<SettingsPanel active="admin-policies" />} panelLabel="Settings sections" panelBeside>
       <PageHeader title="Settings" scope={group ? `Policies · ${group.name}` : 'Policies'} />
       <PageBody width="reading">
         {!can(user, 'server.settings') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p> : (

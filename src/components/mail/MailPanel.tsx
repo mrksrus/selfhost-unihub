@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FolderOpen, Inbox, Loader2, Pencil, PenSquare, Trash2, Users, X } from 'lucide-react';
+import { FolderOpen, Inbox, Loader2, Pencil, Trash2, Users, X } from 'lucide-react';
 import type { MailAccount } from '@/lib/mail-api';
 import { Button } from '@/components/ui/button';
 import { PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShell';
@@ -8,11 +8,11 @@ import { signInProvider } from '@/lib/sign-in-api';
 
 import { ALL_ACCOUNTS, LEGACY_ACCOUNT, getServerDeleteStatus } from '@/components/mail/mail-page-model';
 
-/** Mail's context panel: write, accounts, then folders. */
-export function MailPanel({ onCompose, children }: { onCompose: () => void; children: ReactNode }) {
+/** Mail's context panel: accounts, then folders. */
+export function MailPanel({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PanelHeader title="Mail" action={<Button size="sm" onClick={onCompose}><PenSquare aria-hidden="true" />Compose</Button>} />
+      <PanelHeader title="Mail" />
       {children}
     </div>
   );

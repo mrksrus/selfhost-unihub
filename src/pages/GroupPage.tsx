@@ -125,7 +125,7 @@ const GroupPage = ({ admin = false }: { admin?: boolean }) => {
     );
 
   return (
-    <PageShell panel={<SettingsPanel active={admin ? 'admin-groups' : 'groups'} />} panelLabel="Settings sections" panelId="settings">
+    <PageShell panel={<SettingsPanel active={admin ? 'admin-groups' : 'groups'} />} panelLabel="Settings sections" panelBeside>
       <PageHeader title="Settings" scope={`${admin ? 'Groups' : 'Your groups'}${group ? ` · ${group.name}` : ''}`}
         back={<Button variant="ghost" size="icon" aria-label={admin ? 'Back to groups' : 'Back to your groups'} asChild><Link to={list}><ChevronLeft aria-hidden="true" /></Link></Button>}>
         {editRules && group && (

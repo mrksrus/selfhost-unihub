@@ -159,6 +159,27 @@ describe('accent colours', () => {
   });
 });
 
+// A look's tokens as the browser resolves them from src/index.css: the mode's block, then the look's own.
+function lookTokens(mode: 'dark' | 'light', id: string): Record<string, string> {
+  const css = readFileSync(path.resolve(__dirname, '../index.css'), 'utf8');
+  const block = (selector: string) => Object.fromEntries([...css.split(`${selector} {`)[1].split('}')[0].matchAll(/--([\w-]+):\s*([^;]+);/g)].map(match => [match[1], match[2]]));
+  return { ...block(mode === 'dark' ? '  .dark' : ':root, .light'), ...(id === 'default' ? {} : block(`.${mode}[data-theme="${id}"]`)) };
+}
+
+describe('surfaces', () => {
+  it('text and muted text stay legible on the page, on a card, on the tone above it and on a floating surface, in every look', () => {
+    for (const theme of THEMES) {
+      const tokens = lookTokens(theme.mode, theme.id);
+      // Inside a floating surface `muted` is the raised tone (dark looks).
+      for (const surface of ['background', 'card', 'muted', 'popover', ...(theme.mode === 'dark' ? ['raised'] : [])]) {
+        for (const text of ['foreground', 'muted-foreground']) {
+          expect(contrastRatio(tokens[text], tokens[surface]), `${text} on ${surface}, ${theme.mode} ${theme.id}`).toBeGreaterThanOrEqual(theme.minContrast ?? 4.5);
+        }
+      }
+    }
+  });
+});
+
 // The production CSP (docker/nginx/security-headers.conf) allows scripts from
 // this origin only, so the pre-paint theme script must be a file (P-02).
 describe('pre-paint theme script', () => {

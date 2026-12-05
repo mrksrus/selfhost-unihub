@@ -1,10 +1,10 @@
 // Pinned interface behaviour from PROJECT-PREFERENCES.md, checked in the real
-// built frontend: content rows stay in view (P-07), context panels fold
-// independently and remember it (P-08), keyboard focus is visible and returns
+// built frontend: content rows stay in view (P-07), the sidebar folds for
+// every page and remembers it, keyboard focus is visible and returns
 // (P-12), the theme is painted before the app runs and follows the choice
 // (P-02), and touch targets are big enough and never overlap (P-11).
 import type { Page } from '@playwright/test';
-import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, RICH_TASK, TASKS } from '../support/fixtures.ts';
+import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, EMAILS, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, RICH_TASK, TASKS } from '../support/fixtures.ts';
 import { touchViolations } from '../support/geometry.ts';
 import { expectOnlyKnown, KNOWN_DEFECTS } from '../support/known-defects.ts';
 import { attachChatFiles, customRepeat, expect, pointerIsCoarse, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, withSmime } from '../support/test.ts';
@@ -96,35 +96,37 @@ test.describe('P-07 content rows stay in view', () => {
   });
 });
 
-test.describe('P-08 context panels fold independently and remember it', () => {
+test.describe('the sidebar folds for every page and remembers it', () => {
   test.use(VIEWPORTS.wide);
 
-  test('Mail panel folds, survives reload and page changes, and does not fold Contacts', async ({ page, open, settle }) => {
-    const mailPanel = page.getByRole('complementary', { name: 'Accounts and folders' });
+  test('the sidebar folds for every page and stays folded after a reload; the lists then open from the scope', async ({ page, open, settle }) => {
+    const sidebar = page.getByRole('navigation', { name: 'Main' });
+    const mailLists = page.getByRole('complementary', { name: 'Accounts and folders' });
     const scope = page.getByRole('button', { name: 'All accounts', exact: true }).and(page.locator('[aria-haspopup="dialog"]'));
     await open('/mail');
-    await expect(mailPanel).toBeVisible();
+    // The open page's lists stand in the sidebar, under its entry.
+    await expect(sidebar.getByRole('complementary', { name: 'Accounts and folders' })).toBeVisible();
+    await expect(scope).toHaveCount(0);
 
-    await mailPanel.getByRole('button', { name: 'Hide panel' }).click();
-    await expect(mailPanel).toHaveCount(0);
-    // P-12: "Hide panel" moves focus to the scope button that now opens the panel.
-    await expect(scope).toBeFocused();
-    expect(await page.evaluate(() => localStorage.getItem('unihub:panel:mail'))).toBe('true');
+    await sidebar.getByRole('button', { name: 'Fold sidebar' }).click();
+    await expect(mailLists).toHaveCount(0);
+    // P-12: focus stays on the fold button, which now unfolds.
+    await expect(sidebar.getByRole('button', { name: 'Unfold sidebar' })).toBeFocused();
+    expect((await sidebar.boundingBox())!.width).toBeLessThan(100);
 
     await page.reload();
     await settle();
-    await expect(mailPanel).toHaveCount(0);
+    await expect(mailLists).toHaveCount(0);
 
-    await page.getByRole('link', { name: 'Contacts' }).click();
+    await sidebar.getByRole('link', { name: 'Contacts' }).click();
     await settle();
-    await expect(page.getByRole('complementary', { name: 'Contact lists' })).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem('unihub:panel:contacts'))).toBeNull();
+    await expect(page.getByRole('heading', { name: 'Contacts', level: 1 })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Contact lists' })).toHaveCount(0);
 
-    await page.getByRole('link', { name: /^Mail/ }).click();
+    await sidebar.getByRole('link', { name: /^Mail/ }).click();
     await settle();
-    await expect(mailPanel).toHaveCount(0);
 
-    // Folded, the scope button opens the panel as a sheet; closing returns focus to it.
+    // Folded, the scope button opens the lists as a sheet; closing returns focus to it.
     await scope.click();
     const sheet = page.getByRole('dialog', { name: 'Accounts and folders' });
     await expect(sheet).toBeVisible();
@@ -132,12 +134,25 @@ test.describe('P-08 context panels fold independently and remember it', () => {
     await expect(sheet).toHaveCount(0);
     await expect(scope).toBeFocused();
 
-    // "Keep panel open" brings the column back and focus lands on its fold button.
-    await scope.click();
-    await sheet.getByRole('button', { name: 'Keep panel open' }).click();
-    await expect(mailPanel).toBeVisible();
-    await expect(mailPanel.getByRole('button', { name: 'Hide panel' })).toBeFocused();
-    expect(await page.evaluate(() => localStorage.getItem('unihub:panel:mail'))).toBe('false');
+    await sidebar.getByRole('button', { name: 'Unfold sidebar' }).click();
+    await expect(sidebar.getByRole('complementary', { name: 'Accounts and folders' })).toBeVisible();
+    await expect(sidebar.getByRole('button', { name: 'Fold sidebar' })).toBeFocused();
+    expect(await page.evaluate(() => localStorage.getItem('unihub:sidebar:folded'))).toBe('false');
+  });
+});
+
+test.describe('the sidebar on a wide touch screen', () => {
+  // Tall enough to show the lists whole: a row cut off by their scrolling area would count as lying over the next entry.
+  test.use({ viewport: { width: 1440, height: 1400 }, hasTouch: true, isMobile: true });
+
+  test('its entries and the open page\'s lists are at least 44 px high and do not overlap', async ({ page, open }) => {
+    await open('/mail');
+    expect(await pointerIsCoarse(page)).toBe(true);
+    const low = await page.locator('nav[aria-label="Main"] :is(a, aside button:not([aria-label]))').evaluateAll(entries => entries
+      .filter(entry => entry.getBoundingClientRect().height > 0 && entry.getBoundingClientRect().height < 44)
+      .map(entry => `${entry.textContent?.trim().slice(0, 40)}: ${Math.round(entry.getBoundingClientRect().height)} px`));
+    expect(low).toEqual([]);
+    expectOnlyKnown(await touchViolations(page, 'nav[aria-label="Main"]'), []);
   });
 });
 
@@ -164,11 +179,11 @@ test.describe('the page itself never scrolls', () => {
 test.describe('P-12 keyboard focus is visible and follows the page', () => {
   test.use(VIEWPORTS.wide);
 
-  test('Tab order runs rail, panel, page, and every stop shows a focus ring', async ({ page, open }) => {
+  test('Tab order runs sidebar, header, body, and every stop shows a focus ring', async ({ page, open }) => {
     await open('/mail');
     const regions: number[] = [];
     const missing: string[] = [];
-    for (let step = 0; step < 45; step++) {
+    for (let step = 0; step < 50; step++) {
       await page.keyboard.press('Tab');
       const stop = await page.evaluate(() => {
         const element = document.activeElement as HTMLElement | null;
@@ -176,7 +191,7 @@ test.describe('P-12 keyboard focus is visible and follows the page', () => {
         const style = getComputedStyle(element);
         const box = element.getBoundingClientRect();
         const ring = (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none';
-        const region = element.closest('nav[aria-label="Main"]') ? 0 : element.closest('aside') ? 1 : 2;
+        const region = element.closest('nav[aria-label="Main"]') ? 0 : element.closest('header') ? 1 : 2;
         const label = element.getAttribute('aria-label') || element.innerText?.trim().split('\n')[0] || element.getAttribute('placeholder') || element.tagName;
         return { ring, region, label: label.slice(0, 60), inView: box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < innerHeight };
       });
@@ -186,8 +201,8 @@ test.describe('P-12 keyboard focus is visible and follows the page', () => {
       if (!stop.inView) missing.push(`"${stop.label}" is focused outside the visible page`);
     }
     expect(missing).toEqual([]);
-    // Rail first, then the panel, then the page: the order follows the layout.
-    expect(regions.length).toBeGreaterThan(30);
+    // The sidebar with the open page's lists first, then the page's header, then its body: the order follows the layout.
+    expect(regions.length).toBeGreaterThan(40);
     expect(regions).toEqual([...regions].sort((a, b) => a - b));
     expect(new Set(regions)).toEqual(new Set([0, 1, 2]));
   });
@@ -296,6 +311,47 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     await open('/todo');
     expectOnlyKnown(await touchViolations(page), []);
   });
+
+  test('the bottom bar has five targets of at least 44 px that do not overlap', async ({ page, open }) => {
+    await open('/todo');
+    const boxes = await page.locator('nav[aria-label="Main"].fixed a').evaluateAll(links => links.map(link => { const box = link.getBoundingClientRect(); return [Math.round(box.width), Math.round(box.height)]; }));
+    expect(boxes).toHaveLength(5);
+    for (const [width, height] of boxes) expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+    expectOnlyKnown(await touchViolations(page, 'nav[aria-label="Main"].fixed'), []);
+  });
+
+  // Mail's own list: the conversation view with a second page, whose "Next" stands at the right edge.
+  for (const [name, screen, paths] of [['a short phone', { viewport: { width: 412, height: 560 } }, ['/recordings', '/mail']], ['a wide window', VIEWPORTS.wide, ['/mail']]] as const) {
+    test.describe(`at the end of a list, ${name}`, () => {
+      // A short screen, so the list runs under the floating action and has to end clear of it.
+      test.use(screen);
+      for (const path of paths) {
+        test(`the floating action covers no control of the last row (${path}, ${name})`, async ({ page, open }) => {
+          if (path === '/mail') {
+            const settings = { mail_threaded_view: { value: true, source: 'user', locked: false } };
+            startWith(page, { settings });
+            await page.route(url => url.pathname === '/api/settings/values', route => route.fulfill({ json: { settings } }));
+            const threads = Array.from({ length: 50 }, (_, i) => ({ thread_key: `t${i}`, latest: { ...EMAILS[i % EMAILS.length], id: `conversation-${i}`, thread_key: `t${i}` },
+              message_count: 1, unread_count: 0, total_count: 1, has_attachments: true, is_starred: false, participants: [{ address: 'grace@example.com', name: 'Grace Hopper' }] }));
+            await page.route(url => url.pathname === '/api/mail/threads', route => route.fulfill({ json: { threads, pagination: { total: null, limit: 50, offset: 0, page: 1, totalPages: null, hasMore: true, next_cursor: 'next' } } }));
+          }
+          await open(path);
+          if (path === '/mail') await expect(page.getByRole('navigation', { name: 'Conversation pages' })).toBeAttached();
+          const overlaps = await page.evaluate(() => {
+            const action = document.querySelector('[data-floating-action] > *')!.getBoundingClientRect();
+            const body = [...document.querySelectorAll('main .overflow-y-auto, main .overflow-auto')].find(list => list.scrollHeight > list.clientHeight);
+            if (!body) return ['the list does not reach the floating action'];
+            body.scrollTop = body.scrollHeight;
+            return [...body.querySelectorAll('button, a[href], svg[aria-label]')].filter(control => {
+              const box = control.getBoundingClientRect();
+              return box.width > 0 && box.right > action.left && box.left < action.right && box.bottom > action.top && box.top < action.bottom;
+            }).map(control => control.getAttribute('aria-label') || control.textContent || control.tagName);
+          });
+          expect(overlaps).toEqual([]);
+        });
+      }
+    });
+  }
 
   // Team tasks: the circle, the initials, the handle and the menu of a card and of a row, and the picker's sheet.
   for (const [name, path] of [['a board', '/todo?view=board&list=cal-launch'], ['a project\'s board by person', '/todo?view=board&project=team-checklist&by=person'],

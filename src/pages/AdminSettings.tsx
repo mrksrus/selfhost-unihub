@@ -226,7 +226,7 @@ const AdminSettings = () => {
   );
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-settings" />} panelLabel="Settings sections" panelId="settings">
+    <PageShell panel={<SettingsPanel active="admin-settings" />} panelLabel="Settings sections" panelBeside>
       <PageHeader title="Settings" scope="Server settings" />
       <PageBody width="reading">{body}</PageBody>
     </PageShell>
