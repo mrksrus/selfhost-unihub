@@ -23,7 +23,7 @@ const formatCertificateName = (value?: Record<string, string> | null) => {
 };
 
 const renderTrustSection = (label: 'IMAP' | 'SMTP', assessment?: MailHostAssessment, certificate?: MailHostCertificate) => (
-  <div className="rounded-md border border-border p-3 space-y-2">
+  <div className="rounded-row bg-muted p-3 space-y-2">
     <div className="flex items-center justify-between gap-3">
       <p className="font-medium">{label} server</p>
       <span className={certificate?.authorized ? 'text-success text-xs' : 'text-warning text-xs'}>
@@ -58,7 +58,7 @@ export function HostTrustDetails({ trust }: { trust: MailHostTrustResult }) {
   return (
     <>
       {trust.warnings.length > 0 && (
-        <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+        <div className="rounded-row bg-warning/10 p-3 text-sm">
           <p className="font-medium text-warning mb-2">Warnings</p>
           <ul className="list-disc pl-5 space-y-1">
             {trust.warnings.map((warning) => (
@@ -141,7 +141,7 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
           <MailSyncPolicyNotice account={editor.editingAccount} touch={touch} />
         )}
         {!editor.pendingHostTrust && editor.editingAccount && <MailAccountSyncWarnings account={editor.editingAccount}
-          className="rounded-md border border-warning/40 bg-warning/5 p-2.5" />}
+          className="rounded-row bg-warning/10 p-2.5" />}
         {editor.pendingHostTrust ? (
           <HostTrustConfirmation editor={editor} />
         ) : (

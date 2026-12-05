@@ -23,7 +23,7 @@ export function ContactRow({ contact, active, selected, onOpen, onToggleSelect, 
   const work = contact.organization.name || [contact.job_title, contact.organization.department].map(part => (part || '').trim()).filter(Boolean).join(', ');
   const secondary = [work, primaryDetail(contact)].map(part => (part || '').trim()).filter(Boolean).join(' · ');
   return (
-    <li className={cn('group flex items-center gap-3 rounded-md pl-1 pr-1 transition-colors', selected ? 'bg-accent/10' : active ? 'bg-muted' : 'hover:bg-muted/50')}>
+    <li className={cn('group flex items-center gap-3 rounded-row px-2 transition-colors', selected || active ? 'bg-accent-soft' : 'hover:bg-muted/50')}>
       {/* The avatar is the selection toggle, so rows stay one tap to open; with a mouse, Ctrl/Cmd+click and Shift+click on the row select too. */}
       {onToggleSelect ? (
         <button type="button" onClick={onToggleSelect} aria-pressed={selected} aria-label={`Select ${name}`}
@@ -41,7 +41,7 @@ export function ContactRow({ contact, active, selected, onOpen, onToggleSelect, 
       {onToggleFavorite && (
         <button type="button" onClick={onToggleFavorite} aria-pressed={contact.is_favorite}
           aria-label={contact.is_favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
-          className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-md touch:h-10 touch:w-10 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full touch:h-10 touch:w-10 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             contact.is_favorite ? 'text-warning' : 'text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100')}>
           <Star aria-hidden="true" className={cn('h-4 w-4 touch:h-[18px] touch:w-[18px]', contact.is_favorite && 'fill-current')} />
         </button>
@@ -76,7 +76,7 @@ export function ContactList({ contacts, activeId, selectedIds = NONE, onOpen, on
     <div className="space-y-3">
       {sections.map(section => (
         <section key={section.key} aria-label={section.key}>
-          <h2 className="px-2 pb-1 text-xs font-medium text-muted-foreground">{section.key}</h2>
+          <h2 className="px-3 pb-1 text-xs font-medium text-muted-foreground">{section.key}</h2>
           <ul>
             {section.contacts.map(contact => (
               <ContactRow key={contact.id} contact={contact} active={contact.id === activeId} selected={selectedIds.has(contact.id)} bookId={bookId}

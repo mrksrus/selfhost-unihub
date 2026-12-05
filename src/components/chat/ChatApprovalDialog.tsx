@@ -97,12 +97,12 @@ export function ChatApprovalDialog() {
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
-          <div className="rounded-md border border-border bg-muted/40 px-3 py-2.5">
+          <div className="rounded-row bg-muted px-3 py-2.5">
             <p className="break-words font-medium">{deviceLabel(request.device)}</p>
             <p className="text-muted-foreground">{request.signed_in_at ? `Signed in ${ago(request.signed_in_at)}.` : 'When it signed in is not known.'} Asked {ago(request.requested_at)}.</p>
           </div>
           {step === 'ask' && (
-            <p className="flex items-start gap-2.5 rounded-md border border-warning/50 bg-warning/10 px-3 py-2.5">
+            <p className="flex items-start gap-2.5 rounded-row bg-warning/10 px-3 py-2.5">
               <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
               <span>The name comes from that device and can be made up. Go by the code.</span>
             </p>

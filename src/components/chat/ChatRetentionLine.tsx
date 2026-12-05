@@ -11,7 +11,7 @@ export function ChatRetentionLine({ conversation: { retention_days: days, retent
   if (!days) return null;
   const waits = !!from && Date.parse(from) > Date.now();
   return (
-    <p className="shrink-0 border-b border-border px-4 py-1.5 text-xs text-muted-foreground">
+    <p className="shrink-0 px-4 py-1.5 text-xs text-muted-foreground">
       {waits ? <><span className="font-medium text-foreground">From {formatDayTime(from)}</span>, messages</> : 'Messages'} older than {days} days are deleted here
     </p>
   );

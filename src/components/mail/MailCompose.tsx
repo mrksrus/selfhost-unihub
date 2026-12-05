@@ -53,7 +53,7 @@ const INLINE_SELECT = `${INLINE_FIELD} focus:ring-inset focus:ring-offset-0`;
  */
 function FieldRow({ label, htmlFor, children, trailing }: { label: string; htmlFor?: string; children: ReactNode; trailing?: ReactNode }) {
   return (
-    <div className="relative flex min-h-11 items-center gap-2 border-b border-border px-4">
+    <div className="relative flex min-h-11 items-center gap-2 px-3.5">
       <Label htmlFor={htmlFor} className="w-14 shrink-0 text-sm font-normal text-muted-foreground">{label}</Label>
       <div className="min-w-0 flex-1">{children}</div>
       {trailing}
@@ -75,9 +75,9 @@ function RecipientChip({ entry, onRemove }: { entry: string; onRemove: () => voi
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button type="button" aria-label={valid ? entry : `${entry}, not an email address`}
-            className={cn('tap-area inline-flex h-8 max-w-full items-center rounded-full border px-3 text-sm',
+            className={cn('tap-area inline-flex h-8 max-w-full items-center rounded-full px-3 text-sm',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              valid ? 'border-border bg-muted/40 text-foreground' : 'border-destructive text-destructive')}
+              valid ? 'bg-muted text-foreground' : 'text-destructive ring-1 ring-inset ring-destructive')}
             onKeyDown={(event) => {
               if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); onRemove(); }
             }}>
@@ -191,7 +191,7 @@ function RecipientInput({ compose, field, inputId, autoFocus, inline = false, ch
         />
       </div>
       {showSuggestions && (
-        <div className="absolute left-0 right-0 top-full z-[80] mt-1 max-h-64 overflow-auto rounded-md border border-border bg-popover p-1 shadow-lg">
+        <div className="absolute left-0 right-0 top-full z-[80] mt-1 max-h-64 overflow-auto rounded-2xl bg-popover p-1 shadow-lg">
           {suggestions.map((suggestion) => (
             <button
               key={suggestion.key}
@@ -276,7 +276,8 @@ function PhoneComposeHeader({ compose, from, fromAddress }: { compose: MailCompo
   const [opened, setOpened] = useState(false);
   const expanded = opened || compose.composeForm.cc !== '' || compose.composeForm.bcc !== '';
   return (
-    <>
+    // The rows are one card; the message under it is the page, so most of the screen stays dark.
+    <div className="mx-2 rounded-row bg-card">
       <FieldRow label="To" htmlFor="compose-to">
         <RecipientInput compose={compose} field="to" inputId="compose-to" inline chips />
       </FieldRow>
@@ -292,7 +293,7 @@ function PhoneComposeHeader({ compose, from, fromAddress }: { compose: MailCompo
         </>
       ) : (
         <button type="button" aria-expanded={false} onClick={() => setOpened(true)}
-          className="flex min-h-11 w-full items-center gap-1 border-b border-border px-4 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+          className="flex min-h-11 w-full items-center gap-1 rounded-row px-3.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
           <span className="shrink-0 text-muted-foreground">Cc/Bcc, From:</span>
           <span className="truncate">{fromAddress || 'Select account'}</span>
         </button>
@@ -301,7 +302,7 @@ function PhoneComposeHeader({ compose, from, fromAddress }: { compose: MailCompo
         <Input id="compose-subject" className={INLINE_FIELD} value={compose.composeForm.subject}
           onChange={(e) => compose.updateComposeForm({ subject: e.target.value })} />
       </FieldRow>
-    </>
+    </div>
   );
 }
 
@@ -422,7 +423,7 @@ function SecurityButton({ compose }: { compose: MailCompose }) {
           <p className="text-muted-foreground">Recipients see that it comes from your address and was not changed on the way.</p>
         </div>
         {encryptOffered && (
-          <div className="space-y-1 border-t border-border pt-3">
+          <div className="space-y-1 pt-1">
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor={`${id}-encrypt`} className="text-sm font-medium">Encrypt this message</Label>
               <Switch id={`${id}-encrypt`} checked={encrypt} onCheckedChange={setEncrypt} />
@@ -521,8 +522,8 @@ function ComposeBodyEditor(props: {
     className={cn(hasStrip ? 'rounded-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0' : boxClassName, editorClassName)} />;
   if (!hasStrip) return textarea;
   return (
-    <div className={`rounded-md border border-input bg-background overflow-hidden ${editorClassName.includes('flex-1') ? 'flex flex-col min-h-0' : ''} ${boxClassName}`}>
-      <div className="flex items-center justify-end gap-1 border-b border-border bg-muted/30 px-2 py-1">
+    <div className={`rounded-field bg-muted overflow-hidden ${editorClassName.includes('flex-1') ? 'flex flex-col min-h-0' : ''} ${boxClassName}`}>
+      <div className="flex items-center justify-end gap-1 px-2 py-1">
         {attachments && <div className="mr-auto flex min-w-0 flex-1 items-center">{attachments}</div>}
         {features}
       </div>
@@ -555,9 +556,9 @@ function RichComposeEditor({ compose, editorId, editorRef, editorClassName = '',
   strip: ReactNode[] | null;
 }) {
   return (
-    <div className={`rounded-md border border-input bg-background overflow-hidden ${editorClassName.includes('flex-1') ? 'flex flex-col min-h-0' : ''} ${boxClassName}`}>
-      <RichToolbar compose={compose} editorRef={editorRef} attachments={attachments} features={features} className="flex-wrap border-b border-border bg-muted/30 px-2 py-1" />
-      {strip && <div className="flex items-center gap-1 border-b border-border bg-muted/30 px-2 py-1">{strip}</div>}
+    <div className={`rounded-field bg-muted overflow-hidden ${editorClassName.includes('flex-1') ? 'flex flex-col min-h-0' : ''} ${boxClassName}`}>
+      <RichToolbar compose={compose} editorRef={editorRef} attachments={attachments} features={features} className="flex-wrap px-2 py-1" />
+      {strip && <div className="flex items-center gap-1 px-2 py-1">{strip}</div>}
       <RichEditorArea compose={compose} editorId={editorId} editorRef={editorRef} className={`p-3 ${editorClassName}`} />
     </div>
   );
@@ -601,7 +602,7 @@ function RichToolbar({ compose, editorRef, attachments, features, className, scr
       </label>
       <select
         aria-label="Text size"
-        className="h-8 shrink-0 rounded-md border border-input bg-background px-2 text-xs touch:h-10"
+        className="h-8 shrink-0 rounded-full bg-muted px-3 text-xs touch:h-10"
         defaultValue=""
         onChange={(event) => {
           if (event.target.value) compose.applyComposeCommand(editorRef, 'fontSize', event.target.value);
@@ -719,12 +720,12 @@ function phoneComposeParts({ compose, editorRef, messageRef, onFocusMessage, onI
         <Label htmlFor="compose-body" className="sr-only">Message</Label>
         {rich
           ? <RichEditorArea compose={compose} editorId="compose-body" editorRef={editorRef} className="flex-1 px-4 py-3 [field-sizing:content]" />
-          : <PlainEditorArea compose={compose} editorId="compose-body" className="flex-1 rounded-none border-0 px-4 py-3 [field-sizing:content] focus-visible:ring-0 focus-visible:ring-offset-0" />}
+          : <PlainEditorArea compose={compose} editorId="compose-body" className="flex-1 rounded-none border-0 bg-transparent px-4 py-3 [field-sizing:content] focus-visible:ring-0 focus-visible:ring-offset-0" />}
       </div>
     ),
     toolbar: (
-      <div className="shrink-0 border-t border-border bg-muted/30">
-        {ownLine && <div className="flex items-center gap-1 border-b border-border px-2 py-1">{features}</div>}
+      <div className="shrink-0 bg-card">
+        {ownLine && <div className="flex items-center gap-1 px-2 py-1">{features}</div>}
         {rich
           ? <RichToolbar compose={compose} editorRef={editorRef} attachments={attachments} features={ownLine ? [] : features} scrolling className="px-2 py-1" />
           : <div className="flex items-center gap-1 px-2 py-1">
@@ -765,9 +766,9 @@ function AttachmentChip({ name, size, state, onRemove, onRetry }: {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button type="button" aria-label={`${name}, ${sizeText}, ${FILE_STATE_TEXT[state]}`} title={name}
-            className={cn('relative flex h-8 w-8 items-center justify-center rounded-md border bg-background pb-1 font-mono text-[10px] font-medium leading-none touch:h-10 touch:w-10',
+            className={cn('relative flex h-8 w-8 items-center justify-center rounded-lg border bg-background pb-1 font-mono text-[10px] font-medium leading-none touch:h-10 touch:w-10',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-              state === 'failed' ? 'border-destructive text-destructive' : 'border-border text-muted-foreground hover:text-foreground')}>
+              state === 'failed' ? 'border-destructive text-destructive' : 'border-transparent text-muted-foreground hover:text-foreground')}>
             {fileTypeLabel(name)}
             {state !== 'pending' && (
               <span aria-hidden="true" className={cn('absolute bottom-0.5 right-0.5 flex h-3 w-3 items-center justify-center rounded-full',
@@ -869,7 +870,7 @@ function ComposeAttachmentsSection({ compose, inputId, className }: { compose: M
             compose.addComposeFiles(e.dataTransfer.files);
           }
         }}
-        className={`rounded-lg border border-dashed p-3 transition-colors ${
+        className={`rounded-row border border-dashed p-3 transition-colors ${
           compose.isAttachmentDragOver ? 'border-accent bg-accent/5' : 'border-border'
         }`}
       >
@@ -893,7 +894,7 @@ function ComposeAttachmentsSection({ compose, inputId, className }: { compose: M
       {(compose.existingDraftAttachments.length > 0 || compose.composeAttachments.length > 0) && (
         <div ref={listRef} className="space-y-2">
           {compose.existingDraftAttachments.map((attachment) => (
-            <div key={attachment.id} className="flex items-center justify-between gap-2 rounded border border-border px-3 py-2">
+            <div key={attachment.id} className="flex items-center justify-between gap-2 rounded-row bg-muted px-3 py-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{attachment.filename}</p>
                 <p className="text-xs text-muted-foreground">{formatAttachmentSize(attachment.size_bytes)}</p>
@@ -911,7 +912,7 @@ function ComposeAttachmentsSection({ compose, inputId, className }: { compose: M
             </div>
           ))}
           {compose.composeAttachments.map(({ id, file }) => (
-            <div key={id} className="flex items-center justify-between gap-2 rounded border border-border px-3 py-2">
+            <div key={id} className="flex items-center justify-between gap-2 rounded-row bg-muted px-3 py-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{file.name}</p>
                 <p className="text-xs text-muted-foreground">{formatAttachmentSize(file.size)}</p>
@@ -956,7 +957,7 @@ function AddTaskFromDraft({ compose, onAddTask, icon = false }: { compose: MailC
  */
 export function MailInlineCompose({ compose, onAddTask, fill = false }: { compose: MailCompose; onAddTask?: () => void; fill?: boolean }) {
   return (
-    <div className={fill ? 'min-h-0 flex-1 bg-card' : 'max-h-[52vh] shrink-0 border-t border-border bg-card'}>
+    <div className={fill ? 'min-h-0 flex-1' : 'max-h-[52vh] shrink-0 border-t border-border'}>
       <div className="mx-auto flex h-full max-w-4xl flex-col p-4">
         <div className="mb-4 flex shrink-0 items-center justify-between">
           <h2 className="text-lg font-semibold">
@@ -993,7 +994,7 @@ export function MailInlineCompose({ compose, onAddTask, fill = false }: { compos
             </div>
             {!fill && <ComposeAttachmentsSection compose={compose} inputId="compose-attachments-inline" />}
           </div>
-          <div className={cn('flex shrink-0 items-center justify-end gap-3 border-t border-border pt-3', !fill && 'flex-wrap')}>
+          <div className={cn('flex shrink-0 items-center justify-end gap-3 pt-3', !fill && 'flex-wrap')}>
             <AddTaskFromDraft compose={compose} onAddTask={onAddTask} icon={fill} />
             <Button type="button" variant="secondary" onClick={() => saveDraftNow(compose)} disabled={compose.isDraftSaving || compose.isSending}>
               {compose.isDraftSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
@@ -1132,8 +1133,8 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
   );
   const footer = (
     // One row on phones (P-26): Add task as an icon, no Cancel (the close control does the same).
-    <div className={cn('flex shrink-0 items-center justify-end gap-3 border-t border-border bg-background',
-      isMobile ? 'px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]' : 'flex-wrap px-4 py-3')}>
+    <div className={cn('flex shrink-0 items-center justify-end gap-3',
+      isMobile ? 'bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]' : 'flex-wrap px-5 pb-5 pt-3')}>
       <AddTaskFromDraft compose={compose} onAddTask={onAddTask} icon={isMobile} />
       <Button type="button" variant="secondary" onClick={() => saveDraftNow(compose)} disabled={compose.isDraftSaving || compose.isSending}>
         {compose.isDraftSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
@@ -1165,9 +1166,9 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
         // The whole visible area, from the status bar down to the keyboard or the
         // home indicator (lib/visible-area.ts); the page's header and bottom bar are behind it.
         <DialogContent hideClose onEscapeKeyDown={keepDialogOpenWhileSuggesting}
-          className="inset-x-0 !flex w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none border-0 p-0 pt-[env(safe-area-inset-top,0px)] sm:rounded-none"
+          className="inset-x-0 !flex w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none border-0 bg-background p-0 pt-[env(safe-area-inset-top,0px)] sm:rounded-none"
           style={{ top: 'var(--visible-top, 0px)', height: 'var(--visible-height, 100dvh)', maxHeight: 'var(--visible-height, 100dvh)' }}>
-          <DialogHeader className="flex h-12 shrink-0 flex-row items-center gap-1 space-y-0 border-b border-border pl-1 pr-3 text-left">
+          <DialogHeader className="flex h-12 shrink-0 flex-row items-center gap-1 space-y-0 pl-1 pr-3 text-left">
             <DialogClose asChild>
               <Button type="button" variant="ghost" size="icon" aria-label="Close" title="Close">
                 <X aria-hidden="true" />
@@ -1193,14 +1194,14 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
         </DialogContent>
       ) : (
         <DialogContent className="sm:max-w-3xl max-h-[90dvh] !flex flex-col overflow-hidden p-0" onEscapeKeyDown={keepDialogOpenWhileSuggesting}>
-          <DialogHeader className="shrink-0 border-b border-border px-4 py-3 pr-10">
+          <DialogHeader className="shrink-0 px-5 pb-1 pt-5 pr-10">
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription className={hasStatus ? undefined : 'sr-only'}>
               {status ?? 'Compose email message'}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={compose.handleSendEmail} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="shrink-0 space-y-4 px-4 py-3">
+            <div className="shrink-0 space-y-4 px-5 py-3">
               <div className="space-y-2">
                 <Label>From</Label>
                 {from()}
@@ -1213,7 +1214,7 @@ export function MailComposeDialog({ compose, accounts, isMobile, onAddTask }: {
             </div>
             {/* The message is as tall as min(44vh, 420px) when the dialog has the room, and
                 gives way (down to its minimum) so the Attachments section stays in view. */}
-            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-3">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-3">
               <div className="flex min-h-[15rem] flex-col gap-2">
                 <Label htmlFor="compose-body">Message</Label>
                 <ComposeBodyEditor

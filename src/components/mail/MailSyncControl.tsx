@@ -58,7 +58,7 @@ function BackgroundSyncSwitch() {
   const update = useUpdateModule();
   const mail = modules.data?.find(module => module.id === 'mail');
   if (!mail || mail.backgroundSupported === false) return null;
-  return <div className="flex items-start justify-between gap-3 border-t border-border pt-3">
+  return <div className="flex items-start justify-between gap-3 pt-3">
     <div className="min-w-0 space-y-0.5">
       <label htmlFor="mail-background-sync" className="text-sm font-medium">
         Background sync
@@ -120,7 +120,7 @@ function PanelBody({ accounts, jobs, jobsError, operations, operationsError, syn
     {offline && <p className="text-xs text-muted-foreground">You are offline. Sync status and actions return when you reconnect.</p>}
     {jobsError && <p role="alert" className="text-xs">Mail sync status is unavailable. An accepted sync may still be running.</p>}
     <section aria-label="Accounts">
-      <ul className="divide-y divide-border">
+      <ul>
         {accounts.map(account => {
           const job = jobs.find(item => item.account_id === account.id);
           const status = accountStatus(account, job);

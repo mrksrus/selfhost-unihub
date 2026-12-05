@@ -244,4 +244,4 @@ export const DragHandle = forwardRef<HTMLButtonElement, DragHandleProps>(functio
 });
 
 /** The classes a row takes while it is dragged: lifted above its neighbours, its own background, nothing collapsed. */
-export const draggingRowClass = 'relative z-10 bg-background shadow-md ring-1 ring-border';
+export const draggingRowClass = 'relative z-10 rounded-row bg-muted shadow-md';

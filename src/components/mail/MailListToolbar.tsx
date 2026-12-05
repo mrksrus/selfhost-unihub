@@ -20,7 +20,7 @@ export function MailLegacyRecovery({ accounts, folders, selectedIds, onRecover }
   const [recoveryAccount, setRecoveryAccount] = useState('');
   const [recoveryFolder, setRecoveryFolder] = useState('inbox');
   return (
-    <div className="border-b border-border px-4 py-3 space-y-2 text-sm md:px-6">
+    <div className="mx-4 mb-2 space-y-2 rounded-row bg-card p-3.5 text-sm md:mx-6">
       <p>These messages retain their original folders. Some need a receiving account; others await a successful server check. Select messages to recover them. Their original mail source is preserved.</p>
       {selectedIds.length > 0 && <div className="flex flex-wrap gap-2">
         <Select value={recoveryAccount} onValueChange={value => { setRecoveryAccount(value); setRecoveryFolder('inbox'); }}>
@@ -54,8 +54,8 @@ interface ToolbarProps {
   canDeleteForGood?: boolean;
 }
 
-const chip = (on: boolean) => cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm touch:h-10 touch:px-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-  on ? 'border-transparent bg-muted text-foreground' : 'border-border text-muted-foreground hover:text-foreground');
+const chip = (on: boolean) => cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm touch:h-10 touch:px-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+  on ? 'bg-foreground text-background' : 'bg-muted text-foreground hover:bg-muted/70');
 
 /**
  * The page header of Mail: folder and account, then a row with the unread

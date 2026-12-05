@@ -82,7 +82,7 @@ const InviteAccept = () => {
               <p className="text-sm text-muted-foreground">Your administrator added you as <span className="font-medium text-foreground [overflow-wrap:anywhere]">{check.data.email}</span>. Choose a password to sign in.</p>
             </div>
             {check.data.data_rules.length > 0 && (
-              <section aria-labelledby="invite-rules" className="space-y-2 border-y border-border py-4">
+              <section aria-labelledby="invite-rules" className="space-y-2 rounded-row bg-muted p-4">
                 <h2 id="invite-rules" className="text-sm font-medium">Rules that apply to you here</h2>
                 <RulesList rules={check.data.data_rules} className="text-sm text-muted-foreground" />
               </section>

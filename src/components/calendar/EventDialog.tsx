@@ -85,7 +85,7 @@ function ReadText({ label, text }: { label: string; text: string }) {
   return text ? (
     <div className="space-y-2">
       <p className="text-sm font-medium leading-none">{label}</p>
-      <p className="whitespace-pre-wrap break-words rounded-md border border-input px-3 py-2 text-sm"><LinkedText text={text} /></p>
+      <p className="whitespace-pre-wrap break-words rounded-field bg-muted px-3 py-2 text-sm"><LinkedText text={text} /></p>
     </div>
   ) : null;
 }
@@ -263,7 +263,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
           )}
         </DialogHeader>
         {editing && editing.attendees.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 rounded-row bg-muted px-3 py-2 text-sm">
             <span className="mr-auto text-muted-foreground">Your reply</span>
             <Button size="sm" variant="outline" disabled={actions.rsvp.isPending} onClick={() => actions.rsvp.mutate({ id: editing.id, status: 'accepted' })}>Accept</Button>
             <Button size="sm" variant="outline" disabled={actions.rsvp.isPending} onClick={() => actions.rsvp.mutate({ id: editing.id, status: 'tentative' })}>Maybe</Button>
@@ -345,7 +345,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
               <legend className="text-sm font-medium">{maxReminders === 1 ? `Reminder (${accountOf(form.calendar_id)?.provider === 'ews' ? 'Exchange' : 'Microsoft 365'} keeps one)` : reached ? 'Your reminders (up to 3)' : 'Reminders (up to 3)'}</legend>
               <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
                 {REMINDER_OPTIONS.map(option => (
-                  <label key={option.value} className="flex items-center gap-2 text-sm">
+                  <label key={option.value} className="flex items-center gap-2 text-sm touch:min-h-11">
                     <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--accent))]" checked={form.reminders.includes(option.value)}
                       disabled={maxReminders > 1 && !form.reminders.includes(option.value) && form.reminders.length >= 3}
                       onChange={event => setForm(prev => ({ ...prev, reminders: event.target.checked

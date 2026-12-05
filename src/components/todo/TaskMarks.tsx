@@ -38,7 +38,7 @@ const givenTo = (person: Person) => `Given to ${person.name}${person.sees === fa
 export function Initials({ person, className }: { person: Person; className?: string }) {
   return (
     <Avatar className={cn('h-6 w-6', className)}>
-      <AvatarFallback className={cn('select-none text-[10px] font-medium', person.sees === false ? 'bg-transparent text-muted-foreground/60 ring-1 ring-inset ring-border' : 'bg-muted text-foreground')}>
+      <AvatarFallback className={cn('select-none text-[10px] font-medium', person.sees === false ? 'bg-transparent text-muted-foreground/60 ring-1 ring-inset ring-border' : 'bg-foreground/10 text-foreground')}>
         {initialsOf(person.name)}
       </AvatarFallback>
     </Avatar>

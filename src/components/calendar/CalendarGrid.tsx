@@ -5,6 +5,7 @@ import { formatEventTime, type CalendarEvent } from '@/lib/calendar-api';
 import type { CalendarView } from '@/hooks/use-calendar-view';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { SectionCard } from '@/components/ui/section-card';
 import { isRepeating } from '@/components/calendar/repeat';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -28,7 +29,7 @@ function Pill({ event, timezone, onOpen }: { event: CalendarEvent; timezone: str
   return (
     <button type="button" onClick={(click) => { click.stopPropagation(); onOpen(event); }}
       title={`${event.title}, ${timeRange(event, timezone)}`}
-      className="flex w-full min-w-0 items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-left text-[11px] leading-4 hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex w-full min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[11px] leading-4 hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       style={{ backgroundColor: `${event.color}26`, boxShadow: `inset 2px 0 0 ${event.color}` }}>
       {!event.all_day && <span className="shrink-0 tabular-nums text-muted-foreground">{formatEventTime(event.start_time, 'HH:mm', timezone)}</span>}
       <span className={cn('min-w-0 truncate', event.todo_status === 'done' && 'line-through opacity-70')}>{event.title}</span>
@@ -41,7 +42,7 @@ export function EventLine({ event, timezone, onOpen }: { event: CalendarEvent; t
   return (
     <li>
       <button type="button" onClick={() => onOpen(event)}
-        className="grid w-full grid-cols-[5.5rem_3px_1fr] items-stretch gap-3 border-b border-border py-2.5 text-left touch:py-3 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        className="grid w-full grid-cols-[5.5rem_3px_1fr] items-stretch gap-3 rounded-row px-3 py-2.5 text-left touch:py-3 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <span className="pt-0.5 text-sm tabular-nums text-muted-foreground">
           {event.all_day ? 'All day' : <>{formatEventTime(event.start_time, 'HH:mm', timezone)}<span className="block text-xs">{formatEventTime(event.end_time, 'HH:mm', timezone)}</span></>}
         </span>
@@ -77,7 +78,7 @@ export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProp
     const list = byDay.get(dayKey(selectedDate)) || [];
     return list.length === 0
       ? <DayEmpty date={selectedDate} onNew={onNew} />
-      : <ul className="border-t border-border">{list.map(event => <EventLine key={event.id} event={event} timezone={timezone} onOpen={onOpen} />)}</ul>;
+      : <ul className="rounded-card bg-card p-1.5">{list.map(event => <EventLine key={event.id} event={event} timezone={timezone} onOpen={onOpen} />)}</ul>;
   }
 
   const days = viewMode === 'week'
@@ -88,9 +89,10 @@ export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProp
   const limit = month ? 3 : 8;
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border">
-      <div aria-hidden="true" className="grid grid-cols-7 border-b border-border bg-card text-xs text-muted-foreground">
-        {weekdays.map(day => <div key={day} className="px-2 py-1.5">{day}</div>)}
+    // One card; the lines between the days are the grid itself.
+    <div className="overflow-hidden rounded-card bg-card">
+      <div aria-hidden="true" className="grid grid-cols-7 border-b border-border text-xs text-muted-foreground">
+        {weekdays.map(day => <div key={day} className="px-3 py-2.5">{day}</div>)}
       </div>
       <div className="grid grid-cols-7">
         {days.map((day, index) => {
@@ -102,12 +104,12 @@ export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProp
               className={cn('flex cursor-pointer flex-col gap-0.5 border-border p-1 transition-colors',
                 index % 7 !== 6 && 'border-r', index < days.length - 7 && 'border-b',
                 month ? 'min-h-[5.5rem] md:min-h-[6.75rem]' : 'min-h-[14rem]',
-                selected ? 'bg-muted/70' : 'hover:bg-muted/30', outside && 'text-muted-foreground/60')}>
+                selected ? 'bg-muted' : 'hover:bg-muted/40', outside && 'text-muted-foreground/60')}>
               <button type="button" onClick={(click) => { click.stopPropagation(); selectDay(day); }}
                 aria-label={`${format(day, 'EEEE d MMMM')}${list.length ? `, ${list.length} ${list.length === 1 ? 'event' : 'events'}` : ''}`}
                 aria-pressed={selected} aria-current={isToday(day) ? 'date' : undefined}
 
-                className={cn('mb-0.5 flex h-6 min-w-6 items-center justify-center self-start rounded-full px-1.5 text-xs tabular-nums touch:h-7 touch:min-w-7 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                className={cn('tap-area mb-0.5 flex h-6 min-w-6 items-center justify-center self-start rounded-full px-1.5 text-xs tabular-nums touch:mb-1.5 touch:h-9 touch:min-w-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   isToday(day) ? 'bg-accent font-semibold text-accent-foreground' : selected ? 'font-semibold text-foreground' : '')}>
                 {!month ? format(day, 'EEE d') : format(day, 'd')}
               </button>
@@ -131,7 +133,7 @@ export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProp
 
 function DayEmpty({ date, onNew }: { date: Date; onNew: (date: Date) => void }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-y border-border py-3 text-sm text-muted-foreground">
+    <div className="flex items-center justify-between gap-3 rounded-card bg-card py-3 pl-4 pr-3 text-sm text-muted-foreground">
       Nothing on {format(date, 'EEEE d MMMM')}.
       <Button variant="ghost" size="sm" onClick={() => onNew(date)}><Plus aria-hidden="true" />Add event</Button>
     </div>
@@ -142,14 +144,12 @@ function DayEmpty({ date, onNew }: { date: Date; onNew: (date: Date) => void }) 
 export function SelectedDay({ date, events, timezone, onOpen, onNew }: { date: Date; events: CalendarEvent[]; timezone: string | null; onOpen: (event: CalendarEvent) => void; onNew: (date: Date) => void }) {
   const list = useMemo(() => groupByDay(events).get(dayKey(date)) || [], [events, date]);
   return (
-    <section aria-label={format(date, 'EEEE d MMMM')}>
-      <div className="mb-1 flex items-center justify-between gap-2 border-b border-border pb-2">
-        <h2 className="text-sm font-medium">{isToday(date) ? 'Today' : format(date, 'EEEE')}<span className="ml-1.5 font-normal text-muted-foreground">{format(date, 'd MMMM')}</span></h2>
-        <Button variant="ghost" size="sm" className="-mr-2 h-8" onClick={() => onNew(date)}><Plus aria-hidden="true" />Add</Button>
-      </div>
+    <SectionCard label={format(date, 'EEEE d MMMM')} className="self-start"
+      title={<>{isToday(date) ? 'Today' : format(date, 'EEEE')}<span className="ml-1.5 font-normal text-muted-foreground">{format(date, 'd MMMM')}</span></>}
+      action={<Button variant="ghost" size="sm" className="-mr-1.5 h-8" onClick={() => onNew(date)}><Plus aria-hidden="true" />Add</Button>}>
       {list.length === 0
-        ? <p className="py-2.5 text-sm text-muted-foreground">Nothing scheduled.</p>
+        ? <p className="px-3 py-2.5 text-sm text-muted-foreground">Nothing scheduled.</p>
         : <ul>{list.map(event => <EventLine key={event.id} event={event} timezone={timezone} onOpen={onOpen} />)}</ul>}
-    </section>
+    </SectionCard>
   );
 }

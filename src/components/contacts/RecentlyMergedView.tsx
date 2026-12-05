@@ -20,12 +20,12 @@ export function RecentlyMergedView({ actions }: { actions: ContactActions }) {
   return (
     <div>
       <p className="mb-4 text-sm text-muted-foreground">Undo puts the merged contacts back as they were. Entries leave this list after 30 days.</p>
-      <ul className="-mx-2 divide-y divide-border">
+      <ul className="rounded-card bg-card p-1.5">
         {merges.map(merge => {
           const undone = !!merge.undone_at;
           const names = merge.merged.map(entry => entry.display_name || 'No name').join(', ');
           return (
-            <li key={merge.id} className="flex items-center gap-3 px-2 py-3">
+            <li key={merge.id} className="flex items-center gap-3 px-3 py-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{merge.survivor_name || 'No name'}</p>
                 <p className="truncate text-xs text-muted-foreground">{undone ? 'Undone' : `Folded in ${names}`}</p>

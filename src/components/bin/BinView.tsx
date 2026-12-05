@@ -212,7 +212,7 @@ export function BinView({ module, showSettingsLink = true, book, calendar }: { m
       {groups.length === 0 ? (
         <EmptyState icon={Trash2} title="The bin is empty" description={of ? `${of.what} deleted from ${of.name} wait here before they are gone for good.` : module ? `Deleted ${moduleLabel(module).toLowerCase()} items wait here before they are gone for good.` : 'Deleted contacts, events, tasks and recordings wait here before they are gone for good.'} />
       ) : (
-        <ul ref={list} tabIndex={-1} aria-label="Deleted items" className="-mx-2 divide-y divide-border outline-none">
+        <ul ref={list} tabIndex={-1} aria-label="Deleted items" className="rounded-card bg-card p-1.5 outline-none">
           {groups.map(group => {
             const lead = group[0];
             const Icon = ICONS[lead.item_type];
@@ -222,7 +222,7 @@ export function BinView({ module, showSettingsLink = true, book, calendar }: { m
             // request's id limit.
             const ids = [lead.id];
             return (
-              <li key={lead.group_id ?? lead.id} className="flex items-start gap-3 px-2 py-3">
+              <li key={lead.group_id ?? lead.id} className="flex items-start gap-3 px-3 py-3">
                 <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <p className="break-words text-sm font-medium">
@@ -249,7 +249,7 @@ export function BinView({ module, showSettingsLink = true, book, calendar }: { m
         </ul>
       )}
       {query.isFetchNextPageError && !invalidCursor && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-2 py-3 text-sm">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-2 py-3 text-sm">
           <span className="text-destructive">Could not load older items. {query.error?.message}</span>
           <Button variant="outline" size="sm" onClick={() => void query.fetchNextPage({ cancelRefetch: false })} disabled={query.isFetching}>Try again</Button>
         </div>
@@ -257,7 +257,7 @@ export function BinView({ module, showSettingsLink = true, book, calendar }: { m
       {/* Waits while the bin is being read again after a change (a restore, Undo, a delete): a next
           page must not cancel that refresh and extend the stale pages. */}
       {query.hasNextPage && !query.isFetchNextPageError && (
-        <div className="flex justify-center border-t border-border px-2 py-3">
+        <div className="flex justify-center px-2 py-3">
           <Button variant="outline" size="sm" onClick={() => void query.fetchNextPage({ cancelRefetch: false })} disabled={query.isFetching}>
             {query.isFetchingNextPage && <Loader2 aria-hidden="true" className="animate-spin" />}Show older items
           </Button>

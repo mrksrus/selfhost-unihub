@@ -8,6 +8,7 @@ import { addDays, endOfDay, format, startOfDay } from 'date-fns';
 import { Check, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { api } from '@/lib/api';
+import { SectionCard } from '@/components/ui/section-card';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
@@ -30,13 +31,10 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 
 function Section({ title, link, children }: { title: string; link?: { to: string; label: string }; children: ReactNode }) {
   return (
-    <section aria-label={title} className="mb-8 last:mb-0">
-      <div className="mb-1 flex items-baseline justify-between border-b border-border pb-2">
-        <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
-        {link && <Link to={link.to} className="text-sm font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">{link.label}</Link>}
-      </div>
+    <SectionCard label={title} title={title} className="mb-4 last:mb-0"
+      action={link && <Link to={link.to} className="rounded-sm text-sm font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{link.label}</Link>}>
       {children}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -44,7 +42,7 @@ function Section({ title, link, children }: { title: string; link?: { to: string
 function Slot({ event, timezone, label, now }: { event: CalendarEvent; timezone: string | null; label: string; now?: boolean }) {
   return (
     <Link to={`/calendar?event=${encodeURIComponent(event.id)}`}
-      className="grid grid-cols-[4.5rem_3px_1fr] items-stretch gap-3 border-b border-border py-2.5 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+      className="grid grid-cols-[4.5rem_3px_1fr] items-stretch gap-3 rounded-row px-3 py-2.5 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
       <span className={cn('pt-0.5 text-sm tabular-nums', now ? 'font-semibold text-accent' : 'text-muted-foreground')}>{label}</span>
       <span aria-hidden="true" className="rounded-full" style={{ backgroundColor: event.color || 'hsl(var(--calendar-color))' }} />
       <span className="min-w-0">
@@ -57,7 +55,7 @@ function Slot({ event, timezone, label, now }: { event: CalendarEvent; timezone:
   );
 }
 
-const Note = ({ children }: { children: ReactNode }) => <p className="border-b border-border py-2.5 pl-[5.25rem] text-sm text-muted-foreground">{children}</p>;
+const Note = ({ children }: { children: ReactNode }) => <p className="py-2.5 pl-24 pr-3 text-sm text-muted-foreground">{children}</p>;
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -142,9 +140,9 @@ const Dashboard = () => {
         {!showCalendar && !showTasks && !showMail ? (
           <p className="text-muted-foreground">Calendar, ToDo and Mail are hidden or turned off. Choose what to show in Settings.</p>
         ) : (
-          <div className="grid grid-cols-1 gap-x-14 lg:grid-cols-[1.15fr_1fr]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.15fr_1fr] lg:items-start">
             {showCalendar && (
-              <div>
+              <div className="min-w-0">
                 <Section title="Schedule" link={{ to: '/calendar', label: 'Calendar' }}>
                   {calendarLocked ? <LockedNotice area="calendar" description="Unlock to see today's events here." />
                     : todayEventsQuery.isLoading ? <LoadingState compact label="Loading today's events…" />
@@ -167,18 +165,18 @@ const Dashboard = () => {
                 )}
               </div>
             )}
-            <div>
+            <div className="min-w-0">
               {showTasks && (
                 <Section title="Tasks" link={{ to: '/todo', label: 'All tasks' }}>
                   {calendarLocked ? <LockedNotice area="calendar" description="Unlock to see open tasks here." />
                     : taskEventsQuery.isLoading ? <LoadingState compact label="Loading tasks…" />
                     : taskEventsQuery.error ? <ErrorState title="Could not load tasks" error={taskEventsQuery.error} onRetry={() => void taskEventsQuery.refetch()} retrying={taskEventsQuery.isFetching} />
-                    : shownTasks.length === 0 ? <p className="py-2.5 text-sm text-muted-foreground">No open tasks.</p>
+                    : shownTasks.length === 0 ? <p className="px-3 py-2.5 text-sm text-muted-foreground">No open tasks.</p>
                     : <ul>
                       {shownTasks.map(task => {
                         const late = overdueTasks.includes(task);
                         return (
-                          <li key={task.id} className="flex items-start gap-3 border-b border-border py-2.5">
+                          <li key={task.id} className="flex items-start gap-3 px-3 py-2.5">
                             <button type="button" aria-label={`Mark ${task.title} done`}
                               disabled={actions.setStatus.isPending && actions.setStatus.variables?.id === task.id}
                               onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: 'done' })}
@@ -202,11 +200,11 @@ const Dashboard = () => {
                   {mailLocked ? <LockedNotice area="mail" description="Unlock to see unread mail here." />
                     : unreadEmailsQuery.isLoading ? <LoadingState compact label="Loading unread mail…" />
                     : unreadEmailsQuery.error ? <ErrorState title="Could not load unread mail" error={unreadEmailsQuery.error} onRetry={() => void unreadEmailsQuery.refetch()} retrying={unreadEmailsQuery.isFetching} />
-                    : !unread?.emails.length ? <p className="py-2.5 text-sm text-muted-foreground">Inbox is caught up.</p>
+                    : !unread?.emails.length ? <p className="px-3 py-2.5 text-sm text-muted-foreground">Inbox is caught up.</p>
                     : <ul>
                       {unread.emails.map(email => (
                         <li key={email.id}>
-                          <Link to={`/mail?email=${email.id}`} className="flex items-start gap-3 border-b border-border py-2.5 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                          <Link to={`/mail?email=${email.id}`} className="flex items-start gap-3 rounded-row px-3 py-2.5 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                             <span className="min-w-0 flex-1">
                               <span className="block truncate">{email.subject || '(No subject)'}</span>
                               <span className="block truncate text-sm text-muted-foreground">{email.from_name || email.from_address}</span>

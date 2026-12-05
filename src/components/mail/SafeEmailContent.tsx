@@ -66,7 +66,7 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
   }, [bodyText, bodyHtml]);
   if (bodyHtml && !original) {
     return <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 p-3">
+      <div className="flex items-center justify-between gap-3 rounded-row bg-muted p-3">
         <span className="text-sm text-muted-foreground">{readingLabel}</span>
         <Button type="button" size="sm" variant="outline" onClick={() => setOriginal(true)}>Original email appearance</Button>
       </div>
@@ -80,12 +80,12 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
       <div className="space-y-3">
         <Button type="button" size="sm" variant="outline" onClick={() => setOriginal(false)}>{readingLabel}</Button>
         {prepared.remoteImages > 0 && couldBeChanged && (
-          <p className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+          <p className="rounded-row bg-muted p-3 text-sm text-muted-foreground">
             {`Remote images stay blocked: ${couldBeChanged === 'unsigned' ? 'this message was encrypted but not signed' : 'the signature inside this encrypted message is not confirmed'}, so its content could have been changed on the way.`}
           </p>
         )}
         {prepared.remoteImages > 0 && !couldBeChanged && (
-          <div className="space-y-3 rounded-md border border-border bg-muted/40 p-3">
+          <div className="space-y-3 rounded-row bg-muted p-3">
             <p className="text-sm text-muted-foreground">
               {allowRemoteContent ? 'Remote images are allowed for this visit to this message.' : 'Remote images are blocked for this email.'}
               {' '}Loading images can reveal your IP address and open time to their servers.
@@ -106,7 +106,7 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
           srcDoc={srcDoc}
           sandbox="allow-popups allow-popups-to-escape-sandbox"
           referrerPolicy="no-referrer"
-          className="h-[min(70dvh,720px)] min-h-[320px] w-full border border-border rounded-md bg-background"
+          className="h-[min(70dvh,720px)] min-h-[320px] w-full rounded-row bg-background"
         />
       </div>
     );

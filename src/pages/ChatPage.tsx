@@ -8,7 +8,7 @@ import { useCallSetup } from '@/hooks/use-call-setup';
 import { usePolicy } from '@/hooks/use-policies';
 import { beforeChat, navigationPages } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
+import { FloatingAction, PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
 import { ChatPassphraseGate } from '@/components/chat/ChatPassphraseGate';
@@ -25,6 +25,9 @@ import type { ChatEngine } from '@/lib/chat/types';
  * two on a narrow one. Everything shown comes from the engine of the
  * signed-in person; a conversation the engine does not list is not opened.
  */
+// A line above the list of chats that says what this device still lacks.
+const NOTE = 'mx-4 mb-2 flex shrink-0 items-center justify-between gap-3 rounded-row bg-card px-3.5 py-2 text-xs text-muted-foreground md:mx-6';
+
 export default function ChatPage() {
   const engine = useChatEngine();
   const snapshot = useChatSnapshot(engine);
@@ -47,7 +50,7 @@ export default function ChatPage() {
   const active = activeId ? conversations.find(conversation => conversation.id === activeId) ?? null : null;
   // A chat starts at a colleague: their entry in the company directory has Message.
   const directory = canAccess('/contacts');
-  const newChat = directory && <Button asChild size="sm"><Link to="/contacts?book=company"><Plus aria-hidden="true" />New chat</Link></Button>;
+  const newChat = directory && <Button aria-label="New chat" onClick={() => navigate('/contacts?book=company')}><Plus aria-hidden="true" /><span className="max-md:hidden">New chat</span></Button>;
   const [newGroup, setNewGroup] = useState(false);
   // Android shows a call only as a banner until UniHub may use full-screen call screens; nothing else on the phone says so.
   const fullScreen = useCallSetup()?.find(check => check.id === 'full_screen' && !check.ok);
@@ -65,7 +68,7 @@ export default function ChatPage() {
 
   return (
     <PageShell>
-      <PageHeader title="Chat" className={activeId && readiness.state !== 'waiting' ? 'hidden lg:block' : undefined} actions={readiness.state === 'ready' || deferred ? <><Button variant="outline" size="sm" onClick={() => setNewGroup(true)}><Users aria-hidden="true" />New group</Button>{newChat}</>
+      <PageHeader title="Chat" className={activeId && readiness.state !== 'waiting' ? 'hidden lg:block' : undefined} actions={readiness.state === 'ready' || deferred ? <Button variant="outline" size="sm" onClick={() => setNewGroup(true)}><Users aria-hidden="true" />New group</Button>
         : readiness.state === 'waiting' && <Button variant="outline" size="sm" onClick={leave}>Not now</Button>} />
       {newGroup && engine && <NewGroupDialog engine={engine} onClose={() => setNewGroup(false)} />}
       {!engine || !snapshot || readiness.state === 'starting' ? <PageBody width="reading"><LoadingState label="Opening Chat…" /></PageBody>
@@ -74,32 +77,34 @@ export default function ChatPage() {
         : readiness.state !== 'ready' && !deferred ? <PageBody width="reading"><ChatPassphraseGate engine={engine} readiness={readiness} newKeyRefused={snapshot.new_key_refused} onLater={readiness.state === 'waiting' ? undefined : () => setLater(engine)} /></PageBody>
         : conversations.length === 0 && !activeId && !deferred ? (
           <PageBody width="reading">
-            <EmptyState icon={MessageCircle} title="No chats yet" action={newChat || undefined}
+            <EmptyState icon={MessageCircle} title="No chats yet" action={directory ? <Button asChild><Link to="/contacts?book=company"><Plus aria-hidden="true" />New chat</Link></Button> : undefined}
               description={`${directory ? 'Open a colleague in the company directory and choose Message.' : 'A chat starts when a colleague writes to you.'} Only the two of you can read what you write.`} />
           </PageBody>
         ) : (
           <div className="flex min-h-0 flex-1">
-            <div className={cn('min-h-0 min-w-0 flex-col lg:flex lg:w-80 lg:shrink-0 lg:border-r lg:border-border', activeId ? 'hidden' : 'flex flex-1')}>
+            <div className={cn('relative min-h-0 min-w-0 flex-col lg:flex lg:w-[22rem] lg:shrink-0', activeId ? 'hidden' : 'flex flex-1')}>
               {deferred && (
-                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+                <div className={NOTE}>
                   <p>Your earlier messages are not on this device yet.</p>
                   <Button variant="outline" size="sm" className="shrink-0" onClick={() => setLater(null)}>Enter passphrase</Button>
                 </div>
               )}
               {fullScreen && callsAllowed && (
-                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+                <div className={NOTE}>
                   <p>Calls show only as a banner on the lock screen.</p>
                   <Button variant="outline" size="sm" className="shrink-0" onClick={fullScreen.fix}>Allow…</Button>
                 </div>
               )}
               {snapshot.restore && (
-                <p role="status" className="shrink-0 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+                <p role="status" className={NOTE}>
                   Getting your earlier messages… {snapshot.restore.done.toLocaleString('en')}{snapshot.restore.total !== null && ` of ${snapshot.restore.total.toLocaleString('en')}`}
                 </p>
               )}
               <ChatSearch engine={engine} conversations={conversations}>
                 <ConversationList conversations={conversations} activeId={activeId} />
+                {newChat && <div aria-hidden="true" className="h-24" />}
               </ChatSearch>
+              {newChat && <FloatingAction>{newChat}</FloatingAction>}
             </div>
             {active ? (
               <ChatThread key={active.id} engine={engine} conversation={active} draft={drafts.current.get(active.id) ?? ''} onDraft={text => { drafts.current.set(active.id, text); }} />

@@ -246,7 +246,7 @@ export function CategoryField({ categories, draft, onChange, onDraftChange, onRe
       {categories.length > 0 && (
         <ul aria-label="Categories" className="flex flex-wrap gap-2">
           {categories.map(category => (
-            <li key={category} className="flex min-w-0 max-w-full items-center gap-1 rounded-full border border-border py-0.5 pl-3 pr-1 text-sm">
+            <li key={category} className="flex min-w-0 max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pl-3 pr-1 text-sm">
               <span className="min-w-0 break-words">{category}</span>
               <Button type="button" variant="ghost" size="icon-xs" className="shrink-0 rounded-full text-muted-foreground" aria-label={`Remove category ${category}`}
                 onClick={() => onChange(categories.filter(entry => entry !== category))}><X aria-hidden="true" /></Button>

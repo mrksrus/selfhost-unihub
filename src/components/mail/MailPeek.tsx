@@ -120,14 +120,14 @@ function MailPeekPanel({ emailId, docked }: { emailId: string; docked: boolean }
             {...({ inert: docked ? '' : undefined } as object)}
             style={drag ? { transform: `translateY(${drag.offset}px)`, transition: 'none' } : undefined}
             // z-[45]: above the page and the phone's bottom bar (z-40), below dialogs and menus (z-50) opened from it.
-            className={cn('fixed z-[45] flex flex-col bg-card shadow-lg outline-none transition-transform duration-200',
+            className={cn('fixed z-[45] flex flex-col bg-popover shadow-lg outline-none transition-transform duration-200',
               phone
-                ? 'inset-x-0 bottom-0 h-[calc(100dvh-2.5rem-env(safe-area-inset-top,0px))] rounded-t-2xl border-t border-border data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom'
-                : 'inset-y-0 right-0 w-full max-w-xl border-l border-border data-[state=open]:animate-in data-[state=open]:slide-in-from-right',
+                ? 'inset-x-0 bottom-0 h-[calc(100dvh-2.5rem-env(safe-area-inset-top,0px))] rounded-t-[28px] data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom'
+                : 'inset-y-0 right-0 w-full max-w-xl data-[state=open]:animate-in data-[state=open]:slide-in-from-right',
               docked && 'invisible')}>
             <DialogPrimitive.Title className="sr-only">Email</DialogPrimitive.Title>
             <DialogPrimitive.Description className="sr-only">The email this item came from. Set it aside to keep working on the page.</DialogPrimitive.Description>
-            <div className="shrink-0 border-b border-border touch-none" onPointerDown={dragStart} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd}>
+            <div className="shrink-0 touch-none" onPointerDown={dragStart} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd}>
               {phone && <div aria-hidden="true" className="mx-auto mt-2 h-1 w-9 rounded-full bg-muted-foreground/40" />}
               <div className="flex h-12 items-center gap-1 px-2">
                 <Button variant="ghost" size="icon" aria-label="Set aside" title="Set aside and keep working on the page" onClick={setAside}>
@@ -167,8 +167,9 @@ function MailPeekPanel({ emailId, docked }: { emailId: string; docked: boolean }
 
       {docked && (
         <div role="region" aria-label="Email set aside"
-          className={cn('fixed z-40 flex items-center gap-2 rounded-xl border border-border bg-card py-1 pl-3 pr-1 shadow-lg',
-            phone ? 'inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))]' : 'bottom-4 right-4 w-80')}>
+          className={cn('fixed z-40 flex items-center gap-2 rounded-full bg-popover py-1 pl-4 pr-1 shadow-lg',
+            // Clear of the page's floating action: beside it on a phone, above it on a wide window.
+            phone ? 'left-3 right-[5.5rem] bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))]' : 'bottom-24 right-6 w-80')}>
           <button type="button" onClick={() => expandMailPeek()} className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md">
             <Mail aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 truncate">{subject}</span>

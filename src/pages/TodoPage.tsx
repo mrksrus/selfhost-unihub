@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -11,10 +11,14 @@ import { calendarApi, calendarQueryKeys, type CalendarEvent } from '@/lib/calend
 import { isOfflineMode } from '@/lib/offline';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
+import { FloatingAction, PageBody, PageHeader, PageShell, PanelGroup, PanelItem } from '@/components/layout/PageShell';
+import { SidebarContext } from '@/components/layout/page-panel';
+import { NARROW_QUERY, PHONE_QUERY, useMediaQuery } from '@/hooks/use-mobile';
+import { cn } from '@/lib/utils';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 import { SortableList } from '@/components/ui/sortable-list';
 import { TaskRow } from '@/components/todo/TaskRow';
+import { SectionCard } from '@/components/ui/section-card';
 import { AssignedToMe } from '@/components/todo/AssignedToMe';
 import { TaskBoard } from '@/components/todo/TaskBoard';
 import { assignedTo, movingTo, onceInLater, orderTasks, taskSection } from '@/lib/tasks';
@@ -68,6 +72,10 @@ const TodoPage = () => {
   const title = pages.find(page => page.id === 'todo')?.label ?? 'ToDo';
   const [params, setParams] = useSearchParams();
   const view: View = isView(params.get('view')) ? params.get('view') as View : 'open';
+  // Where the sidebar shows a page's lists, ToDo's stand there; elsewhere they are chips in the header.
+  const sidebar = useContext(SidebarContext);
+  const listsInSidebar = !useMediaQuery(NARROW_QUERY) && !!sidebar && !sidebar.folded;
+  const phone = useMediaQuery(PHONE_QUERY);
   const byPerson = params.get('by') === 'person';
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
@@ -133,6 +141,7 @@ const TodoPage = () => {
   const tasks = useMemo(() => listed.filter(task => !calendarId || task.calendar_id === calendarId), [listed, calendarId]);
   const groups = useMemo(() => groupTasks(tasks, timezone), [tasks, timezone]);
   const assigned = useMemo(() => assignedTo(tasks, user?.id, timezone), [tasks, user?.id, timezone]);
+  const assignedCount = Object.values(assigned).reduce((sum, items) => sum + items.length, 0);
   // A board shows one list, or one project: a task whose subtasks are the cards.
   const project = view === 'board' ? listed.find(task => task.id === params.get('project')) : undefined;
   const boardList = project ? listOf(project) : calendars.find(calendar => calendar.id === calendarId) ?? (calendars.length === 1 ? calendars[0] : undefined);
@@ -161,27 +170,31 @@ const TodoPage = () => {
       { id: 'undated', label: 'No date', tasks: groups.undated },
     ].filter(section => section.tasks.length)
     : [{ id: listView, tasks: groups[listView] }];
+  // On a wide window what is due stands beside what is not; the reading order stays Overdue, Today, Later, No date.
+  const later = sections.filter(section => section.id === 'later' || section.id === 'undated');
+  const columns = later.length && later.length < sections.length ? [sections.filter(section => !later.includes(section)), later] : [sections];
   const total = sections.reduce((sum, section) => sum + section.tasks.length, 0);
 
+  const listName = (calendar: typeof calendars[number]) => <>{calendar.name}{calendar.owner_kind === 'user' && isReached(calendar) && ` · ${ownerName(calendar)}`}</>;
   // Views and lists stay in sight on every window size; nothing folds away.
   const filters = (
     <div className="space-y-2 px-4 pb-3 md:px-6">
       <ChipGroup label="View">
-        {(Object.keys(VIEWS) as View[]).map(id => (
+        {(Object.keys(VIEWS) as View[]).filter(id => id !== 'assigned' || !listsInSidebar).map(id => (
           <Chip key={id} icon={VIEWS[id].icon} selected={view === id} onSelect={() => selectView(id)}
-            count={id === 'done' || id === 'board' ? null : id === 'assigned' ? Object.values(assigned).reduce((sum, items) => sum + items.length, 0) : groups[id].length}
+            count={id === 'done' || id === 'board' ? null : id === 'assigned' ? assignedCount : groups[id].length}
             countTone={id === 'overdue' ? 'warning' : 'default'} countLabel={id === 'assigned' ? 'given to you' : 'tasks'}>
             {VIEWS[id].label}
           </Chip>
         ))}
       </ChipGroup>
-      {calendars.length > 1 && (
+      {calendars.length > 1 && !listsInSidebar && (
         <ChipGroup label="List">
           <Chip icon={CalendarDays} selected={!calendarId} onSelect={() => selectList(null)}>All lists</Chip>
           {calendars.map(calendar => (
             <Chip key={calendar.id} color={calendar.color} selected={calendarId === calendar.id} onSelect={() => selectList(calendar.id)}
               count={openCount(calendar.id)} countLabel="open tasks">
-              {calendar.name}{calendar.owner_kind === 'user' && isReached(calendar) && ` · ${ownerName(calendar)}`}
+              {listName(calendar)}
             </Chip>
           ))}
         </ChipGroup>
@@ -219,13 +232,27 @@ const TodoPage = () => {
     );
   };
 
-  return (
-    <PageShell>
-      <PageHeader title={title} actions={<Button size="sm" onClick={() => setCreating(true)} aria-label="New task"><Plus aria-hidden="true" /><span className="hidden sm:inline">New task</span></Button>}>
-        {filters}
-      </PageHeader>
+  const lists = listsInSidebar && (
+    <PanelGroup>
+      {calendars.length > 1 && <>
+        <PanelItem icon={CalendarDays} active={!calendarId} onSelect={() => selectList(null)}>All lists</PanelItem>
+        {calendars.map(calendar => (
+          <PanelItem key={calendar.id} color={calendar.color} active={calendarId === calendar.id} onSelect={() => selectList(calendar.id)}
+            count={openCount(calendar.id)} countLabel="open tasks">{listName(calendar)}</PanelItem>
+        ))}
+      </>}
+      <PanelItem icon={VIEWS.assigned.icon} active={view === 'assigned'} onSelect={() => selectView(view === 'assigned' ? 'open' : 'assigned')}
+        count={assignedCount} countLabel="given to you">{VIEWS.assigned.label}</PanelItem>
+    </PanelGroup>
+  );
 
-      <PageBody width={view === 'board' ? 'full' : 'reading'}>
+  return (
+    <PageShell panel={lists || undefined} panelLabel="Task lists">
+      {/* On a phone the rows' handle and menu stand where a floating action would: New task stays in the top bar there. */}
+      <PageHeader title={title} actions={phone && <Button size="icon" onClick={() => setCreating(true)} aria-label="New task"><Plus aria-hidden="true" /></Button>}>{filters}</PageHeader>
+      {!phone && <FloatingAction><Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />New task</Button></FloatingAction>}
+
+      <PageBody width={view === 'board' ? 'full' : columns.length > 1 ? 'wide' : 'reading'}>
         {hiddenTask && (
           <p className="mb-4 text-sm text-muted-foreground">
             This task is in a list hidden from ToDo.{' '}
@@ -247,12 +274,19 @@ const TodoPage = () => {
               title={view === 'done' ? 'Nothing done yet' : view === 'open' ? 'No open tasks' : `Nothing in ${VIEWS[view].label}`}
               description={view === 'open' ? 'Create a task here, or turn on tasks for a calendar in Calendar.' : undefined}
               action={view === 'done' ? undefined : <Button variant="outline" onClick={() => setCreating(true)}><Plus aria-hidden="true" />New task</Button>} />
-          ) : sections.map(section => (
-            <section key={section.id} aria-label={section.label ?? VIEWS[view].label} className="mb-6 last:mb-0">
-              {section.label && <h2 className={section.tone === 'warning' ? 'mb-1 text-sm font-medium text-warning' : 'mb-1 text-sm font-medium text-muted-foreground'}>{section.label}</h2>}
-              {rows(section)}
-            </section>
-          ))}
+          ) : (
+            <div className={cn('space-y-4', columns.length > 1 && 'xl:grid xl:grid-cols-2 xl:items-start xl:gap-4 xl:space-y-0')}>
+              {columns.map((column, index) => (
+                <div key={index} className="space-y-4">
+                  {column.map(section => (
+                    <SectionCard key={section.id} label={section.label ?? VIEWS[view].label} title={section.label} count={section.label ? section.tasks.length : undefined} tone={section.tone}>
+                      {rows(section)}
+                    </SectionCard>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
       </PageBody>
       <NewTaskDialog open={creating} onOpenChange={setCreating} actions={actions} timezone={timezone} calendars={writable} />
       <EditTaskDialog task={editing} onClose={() => setEditing(null)} actions={actions} timezone={timezone} list={editing ? listOf(editing) : undefined} />

@@ -18,7 +18,7 @@ export function ChatCallEntry({ item, peer, chat, starter }: { item: ChatThreadC
   const Icon = missed ? PhoneMissed : mine ? PhoneOutgoing : PhoneIncoming;
   return (
     <li id={`chat-message-${item.id}`} className={cn('flex py-1.5', mine ? 'justify-end' : 'justify-start')}>
-      <div className="flex max-w-full items-center gap-3 rounded-2xl border border-border py-1.5 pl-3 pr-1.5 text-sm">
+      <div className="flex max-w-full items-center gap-3 rounded-2xl bg-muted py-1.5 pl-3 pr-1.5 text-sm">
         <Icon aria-hidden="true" className={cn('h-4 w-4 shrink-0', missed ? 'text-destructive' : 'text-muted-foreground')} />
         <div className="min-w-0">
           <p className="font-medium">{callEntryLine(call, mine, !!chat)}</p>

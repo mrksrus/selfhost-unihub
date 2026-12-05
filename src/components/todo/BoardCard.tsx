@@ -61,7 +61,7 @@ export function BoardCard({ card, drag, list, timezone, menuMoved, onState, onAs
   const reasonId = `card-${card.id}-locked`;
   return (
     <li ref={drag.setNodeRef} style={drag.style} {...drag.card}
-      className={cn('group rounded-md border border-border bg-background p-3', drag.handle && 'cursor-grab', drag.dragging && 'border-dashed [&>*]:invisible', drag.overlay && 'cursor-grabbing shadow-lg ring-1 ring-accent')}>
+      className={cn('group rounded-row bg-muted p-3', drag.handle && 'cursor-grab', drag.dragging && 'bg-transparent outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:invisible', drag.overlay && 'cursor-grabbing shadow-lg ring-1 ring-accent')}>
       <div className="grid grid-cols-[auto_1fr_auto] gap-x-3">
         <StateCircle state={state} title={card.title} reason={card.locked ?? undefined} onToggle={() => onState(done ? 'open' : 'done')} />
         {onEdit
@@ -70,7 +70,7 @@ export function BoardCard({ card, drag, list, timezone, menuMoved, onState, onAs
         <div className="relative -my-1 -mr-1 flex items-start touch:gap-x-1">
           {/* A mouse grips the whole card, so there the handle takes no room from the title and shows only under keyboard focus. */}
           {drag.handle && <DragHandle {...drag.handle} label={`Move ${card.title}`}
-            className="[@media(hover:hover)]:absolute [@media(hover:hover)]:right-8 [@media(hover:hover)]:bg-background [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100" />}
+            className="[@media(hover:hover)]:absolute [@media(hover:hover)]:right-8 [@media(hover:hover)]:bg-muted [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100" />}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button ref={menuButton} variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`More actions for ${card.title}`}><MoreHorizontal aria-hidden="true" /></Button>

@@ -46,7 +46,7 @@ const InstallPrompt = () => {
 
   return (
     <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-4 right-4 z-50 md:bottom-5 md:left-auto md:right-5 md:w-[360px]">
-      <div className="rounded-lg border border-border bg-card p-3 shadow-lg">
+      <div className="rounded-row bg-popover p-3 shadow-lg">
         <div className="flex items-start gap-3">
           <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
             {view === 'android' ? <Smartphone className="h-4 w-4" /> : <Download className="h-4 w-4" />}

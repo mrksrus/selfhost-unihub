@@ -15,7 +15,7 @@ export function AttentionList({ items, onNavigate, className }: { items: Attenti
     );
   }
   return (
-    <ul className={cn('divide-y divide-border', className)}>
+    <ul className={className}>
       {items.map(item => (
         <li key={item.id} className="py-3 first:pt-1 last:pb-1">
           <div className="flex items-start gap-3">

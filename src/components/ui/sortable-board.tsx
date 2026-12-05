@@ -131,14 +131,14 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
 function Column<T>({ column, ids, over, sorts, children }: { column: BoardColumn<T>; ids: string[]; over: boolean; sorts: boolean; children: ReactNode }) {
   const { setNodeRef } = useDroppable({ id: COLUMN + column.id });
   return (
-    <section aria-label={column.label} className="flex min-w-0 flex-col">
-      <h2 className="mb-2 flex min-h-7 items-center gap-2 px-2 text-sm font-medium">
+    <section aria-label={column.label} className="flex min-w-0 flex-col rounded-card bg-card p-2">
+      <h2 className="flex min-h-9 items-center gap-2 px-2.5 pb-1 text-sm font-semibold">
         {column.heading ?? <>{column.label}<span className="text-xs font-normal tabular-nums text-muted-foreground">{column.items.length}</span></>}
       </h2>
       <SortableContext items={ids} strategy={sorts ? verticalListSortingStrategy : keepPlaces}>
-        <ul ref={setNodeRef} className={cn('flex-1 space-y-2 rounded-lg bg-muted/40 p-2', over && 'ring-2 ring-inset ring-accent')}>
+        <ul ref={setNodeRef} className={cn('flex-1 space-y-2 rounded-row', over && 'ring-2 ring-accent ring-offset-4 ring-offset-card')}>
           {children}
-          {!column.items.length && <li className="px-1 py-2 text-sm text-muted-foreground">Nothing here</li>}
+          {!column.items.length && <li className="px-2.5 py-2 text-sm text-muted-foreground">Nothing here</li>}
         </ul>
       </SortableContext>
       {column.footer}

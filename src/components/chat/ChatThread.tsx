@@ -151,14 +151,14 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
   const viewed = viewing && items?.some(item => item.kind === 'message' && item.id === viewing.messageId && item.files.some(file => file.id === viewing.file.id)) ? viewing : null;
 
   return (
-    <section aria-label={`Chat with ${peer.name}`} className={phone ? 'fixed inset-x-0 z-50 flex flex-col bg-background pt-[env(safe-area-inset-top,0px)]' : 'relative flex min-h-0 min-w-0 flex-1 flex-col'}
+    <section aria-label={`Chat with ${peer.name}`} className={phone ? 'fixed inset-x-0 z-50 flex flex-col bg-background pt-[env(safe-area-inset-top,0px)]' : 'relative mx-3 mb-3 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card bg-card lg:ml-1'}
       style={phone ? { top: 'var(--visible-top, 0px)', height: 'var(--visible-height, 100dvh)' } : undefined}
       onDragOver={event => { if (peer.can_write && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true); } }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
       onDrop={event => { setDragging(false); if (!peer.can_write || !event.dataTransfer.files.length) return; event.preventDefault(); attach.current([...event.dataTransfer.files]); field.current?.focus(); }}>
-      {dragging && <p aria-hidden="true" className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-accent bg-background/90 text-sm font-medium">Drop the files to attach them</p>}
+      {dragging && <p aria-hidden="true" className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-row border-2 border-dashed border-accent bg-background/90 text-sm font-medium">Drop the files to attach them</p>}
       {/* As high as its lines need: a chat can say more under its name. */}
-      <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-border px-2 py-1.5 lg:px-4">
+      <header className="flex min-h-14 shrink-0 items-center gap-3 px-2 py-1.5 md:px-4 md:pt-3">
         <Button asChild variant="ghost" size="icon" className="lg:hidden"><Link to="/chat" aria-label="Back to chats"><ArrowLeft aria-hidden="true" /></Link></Button>
         <PeerAvatar peer={peer} group={!!group} />
         <div className="min-w-0 flex-1">
@@ -184,7 +184,7 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
         </div>
       </header>
       {callChat && <ChatCallBar chat={callChat} />}
-      {conversation.catching_up && <p role="status" className="shrink-0 border-b border-border px-4 py-1.5 text-xs text-muted-foreground">Catching up on the messages since you were last here…</p>}
+      {conversation.catching_up && <p role="status" className="shrink-0 px-4 py-1.5 text-xs text-muted-foreground">Catching up on the messages since you were last here…</p>}
       <ChatRetentionLine conversation={conversation} />
 
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 md:px-4"
@@ -231,7 +231,7 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
       {peer.can_write
         ? <ChatComposer peerName={peer.name} mode={mode} draft={draft} people={group ? members?.filter(member => member.active && member.user_id !== user?.id) : undefined} onDraft={onDraft} onSend={send} onCancel={() => setMode(null)} fieldRef={field} attachRef={attach} />
         // The server's words: the person is deactivated, has Chat off, has not set up Chat yet or is not signed in to Chat on any device.
-        : <p className="shrink-0 border-t border-border px-4 py-3 text-sm text-muted-foreground max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">{peer.reason ?? `${peer.name} cannot be written to now.`}</p>}
+        : <p className="shrink-0 px-4 py-3 text-sm text-muted-foreground max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">{peer.reason ?? `${peer.name} cannot be written to now.`}</p>}
 
       <AlertDialog open={!!deleting} onOpenChange={open => { if (!open) setDeleting(null); }}>
         <AlertDialogContent onCloseAutoFocus={focusAfterClose}>

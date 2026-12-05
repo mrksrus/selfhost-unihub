@@ -45,7 +45,7 @@ function PeoplePicker({ engine, picked, onPicked, already = [] }: { engine: Chat
           : candidates.isLoading ? <p role="status" className="py-3 text-sm text-muted-foreground">Searching…</p>
           : listed.length === 0 ? <p className="py-3 text-sm text-muted-foreground">{query.trim() ? 'Nobody you can add matches.' : 'There is nobody you can add.'}</p>
           : (
-            <ul aria-label="People to add" className="divide-y divide-border">
+            <ul aria-label="People to add">
               {listed.map(person => (
                 <li key={person.id} className="flex items-center gap-3 py-2 touch:py-3">
                   <Checkbox id={`chat-person-${person.id}`} checked={picked.some(entry => entry.id === person.id)}
@@ -161,7 +161,7 @@ export function AddPeopleDialog({ engine, conversationId, chatName, already, ret
       run={async () => { await engine.addMembers(conversationId, picked.map(person => person.id)); onClose(); }}>
       <PeoplePicker engine={engine} picked={picked} onPicked={setPicked} already={already} />
       {shorter.length > 0 && (
-        <p role="status" className="shrink-0 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+        <p role="status" className="shrink-0 rounded-row bg-warning/10 px-3 py-2 text-sm">
           For {shorter.filter(person => person.retention_days === days).map(nameOf).join(' and ')}, chat messages are deleted after {days} days. Once they are in this chat, it will delete messages older than {days} days for everyone, starting 24 hours after they are added.
         </p>
       )}

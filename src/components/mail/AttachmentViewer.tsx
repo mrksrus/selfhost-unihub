@@ -232,8 +232,8 @@ function ViewerContent({ attachments, initialId }: { attachments: EmailAttachmen
   const showPdfControls = kind === 'pdf' && pdfPages !== null;
   return (
     <DialogContent onKeyDown={onKeyDown}
-      className="flex h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden border-0 p-0 sm:h-[90dvh] sm:w-[calc(100vw-2rem)] sm:max-w-5xl sm:rounded-lg sm:border [&>button:last-child]:hidden">
-      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-background px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:flex-nowrap sm:px-3 sm:pt-2">
+      className="flex h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden border-0 p-0 sm:h-[90dvh] sm:w-[calc(100vw-2rem)] sm:max-w-5xl [&>button:last-child]:hidden">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:flex-nowrap sm:px-3 sm:pt-2">
         <div className="order-1 min-w-0 flex-1 pl-1">
           <DialogTitle className="truncate text-sm font-medium leading-5">{attachment.filename}</DialogTitle>
           <DialogDescription className="truncate text-xs text-muted-foreground">
@@ -313,7 +313,7 @@ function TextPreview({ blob, html, fileLine, download }: { blob: Blob; html: boo
     return (
       <div className="flex h-full flex-col gap-2 p-2 sm:p-4">
         <p className="text-xs text-muted-foreground">Shown without scripts, remote images or working links.</p>
-        <iframe title="Attachment content" sandbox="" srcDoc={srcDoc} referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 rounded-md border border-border bg-background" />
+        <iframe title="Attachment content" sandbox="" srcDoc={srcDoc} referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 rounded-row bg-background" />
       </div>
     );
   }

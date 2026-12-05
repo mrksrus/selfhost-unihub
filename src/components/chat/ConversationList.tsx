@@ -24,15 +24,15 @@ export function PeerAvatar({ peer, group = false, small = false, className }: { 
 /** The person's conversations as rows, the latest activity first (the engine's order). */
 export function ConversationList({ conversations, activeId }: { conversations: ChatConversationSummary[]; activeId: string | null }) {
   return (
-    <ul aria-label="Chats" className="p-2">
+    <ul aria-label="Chats" className="px-2 pb-2 md:px-3">
       {conversations.map(conversation => {
         const { peer, unread } = conversation;
         const active = conversation.id === activeId;
         return (
           <li key={conversation.id}>
             <Link to={chatHref(conversation.id)} aria-current={active ? 'page' : undefined}
-              className={cn('flex items-center gap-3 rounded-md px-2 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:py-2.5',
-                active ? 'bg-muted' : 'hover:bg-muted/50')}>
+              className={cn('flex items-center gap-3 rounded-row px-3 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:py-2.5',
+                active ? 'bg-accent-soft' : 'hover:bg-muted/50')}>
               <PeerAvatar peer={peer} group={!!conversation.group} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2">

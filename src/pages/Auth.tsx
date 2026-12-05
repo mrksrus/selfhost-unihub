@@ -279,7 +279,7 @@ const Auth = () => {
                         placeholder="you@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className={errors.email ? 'border-destructive' : ''}
+                        className={errors.email ? 'ring-1 ring-destructive' : ''}
                         required
                       />
                       {errors.email && (
@@ -294,7 +294,7 @@ const Auth = () => {
                         placeholder="••••••••"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className={errors.password ? 'border-destructive' : ''}
+                        className={errors.password ? 'ring-1 ring-destructive' : ''}
                         required
                       />
                       {errors.password && (
@@ -346,7 +346,7 @@ const Auth = () => {
                         placeholder="you@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className={errors.email ? 'border-destructive' : ''}
+                        className={errors.email ? 'ring-1 ring-destructive' : ''}
                         disabled={signupMode === 'disabled'}
                         required
                       />
@@ -362,7 +362,7 @@ const Auth = () => {
                         placeholder="••••••••"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className={errors.password ? 'border-destructive' : ''}
+                        className={errors.password ? 'ring-1 ring-destructive' : ''}
                         disabled={signupMode === 'disabled'}
                         required
                       />
