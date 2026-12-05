@@ -71,6 +71,10 @@ export default {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+        // A card, a row inside it, a field. Buttons, pills and sidebar entries are fully round.
+        card: "22px",
+        row: "16px",
+        field: "14px",
       },
       boxShadow: {
         sm: "var(--shadow-sm)",
@@ -83,5 +87,7 @@ export default {
     tailwindcssAnimate,
     // `touch:` applies on touch screens (coarse pointers): bigger tap targets without changing the mouse layout.
     plugin(({ addVariant }) => addVariant("touch", "@media (pointer: coarse)")),
+    // `tall:` a window high enough for the sidebar to keep the pages under a long list in view.
+    plugin(({ addVariant }) => addVariant("tall", "@media (min-height: 760px)")),
   ],
 } satisfies Config;

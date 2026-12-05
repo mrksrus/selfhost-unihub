@@ -1,81 +1,76 @@
-import { useCallback, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
-import { PanelContext, usePagePanel } from '@/components/layout/page-panel';
+import { useCallback, useContext, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { PanelContext, SidebarContext, usePagePanel } from '@/components/layout/page-panel';
 import { Link } from 'react-router-dom';
-import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { emitAppEvent } from '@/lib/app-events';
-import { NARROW_QUERY, useMediaQuery } from '@/hooks/use-mobile';
-import { usePersistedFlag } from '@/hooks/use-persisted-flag';
+import { NARROW_QUERY, PHONE_QUERY, useMediaQuery } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 
-// The frame every page uses. Global navigation (rail or bottom bar) belongs to
-// the app layout; everything here belongs to the page:
+// The frame every page uses. Global navigation (sidebar or bottom bar) belongs
+// to the app layout; everything here belongs to the page:
 //
-//   wide:    [context panel][header row / body]
-//   narrow:  [header = top bar with scope button][body], panel opens as a sheet
+//   wide:    the panel stands in the sidebar under the open page; [header / body]
+//   narrow:  [header with scope button][body], the panel opens as a sheet
 //
-// A page with scope (mail accounts and folders, task lists, settings sections)
-// passes it as `panel`. New features add their own panel instead of a second
-// sidebar inside the page. On wide windows the panel can be folded away from
-// its header; it then opens as a sheet like on narrow windows, and the choice
-// is remembered in this browser per `panelId`.
+// A page with scope (mail accounts and folders, task lists) passes it as
+// `panel`. New features add their own panel instead of a second sidebar inside
+// the page. While the sidebar is folded the panel opens as a sheet, as on
+// narrow windows.
 
 interface PageShellProps {
   /** Scope for this page: lists, accounts, folders, sections. */
   panel?: ReactNode;
   /** Accessible name of the panel, e.g. "Accounts and folders". */
   panelLabel?: string;
-  /** Remembers whether the panel is folded away: pages sharing a panel share the id. */
-  panelId?: string;
+  /** The panel is a column of its own beside the sidebar, which keeps showing the pages (Settings, Admin). */
+  panelBeside?: boolean;
   children: ReactNode;
 }
 
-export function PageShell({ panel, panelLabel = 'Page navigation', panelId = 'page', children }: PageShellProps) {
+export function PageShell({ panel, panelLabel = 'Page navigation', panelBeside = false, children }: PageShellProps) {
   const narrow = useMediaQuery(NARROW_QUERY);
-  const [storedFolded, storeFolded] = usePersistedFlag(`unihub:panel:${panelId}`);
+  const phone = useMediaQuery(PHONE_QUERY);
+  const sidebar = useContext(SidebarContext);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const foldable = !!panel && !narrow;
-  const folded = foldable && storedFolded;
-  const collapsible = !!panel && (narrow || folded);
+  const [page, setPage] = useState<HTMLElement | null>(null);
+  // A page rendered without the app's sidebar keeps its panel beside it too.
+  const beside = panelBeside || !sidebar;
+  const collapsible = !!panel && (narrow || (!beside && sidebar.folded));
+  const nested = !!panel && !collapsible && !beside;
   const open = useCallback(() => setSheetOpen(true), []);
   const close = useCallback(() => setSheetOpen(false), []);
   const scopeRef = useRef<HTMLButtonElement>(null);
-  const foldRef = useRef<HTMLButtonElement>(null);
-  const setFolded = useCallback((next: boolean) => {
-    flushSync(() => { storeFolded(next); setSheetOpen(false); });
-    // "Hide panel" left with the column; the scope button now opens the panel.
-    if (next) scopeRef.current?.focus();
-  }, [storeFolded]);
-  // The sheet has no trigger of its own: return focus to the scope button that
-  // opened it, or, once "Keep panel open" removed that button, to the column's fold button.
+  // The sheet has no trigger of its own: return focus to the scope button that opened it.
   const restoreFocus = useCallback((event: Event) => {
     event.preventDefault();
-    (scopeRef.current ?? foldRef.current)?.focus();
+    scopeRef.current?.focus();
   }, []);
-  const state = useMemo(() => ({ collapsible, isOpen: sheetOpen, open, close, foldable, folded, setFolded, scopeRef, foldRef }),
-    [collapsible, sheetOpen, open, close, foldable, folded, setFolded]);
+  const state = useMemo(() => ({ collapsible, isOpen: collapsible && sheetOpen, open, close, nested, page, scopeRef }),
+    [collapsible, sheetOpen, open, close, nested, page]);
 
   return (
     <PanelContext.Provider value={state}>
       <div className="flex h-full min-h-0 w-full">
-        {foldable && !folded && (
-          <aside aria-label={panelLabel} className="flex w-64 shrink-0 flex-col border-r border-border bg-card min-h-0">
+        {panel && !collapsible && beside && (
+          <aside aria-label={panelLabel} className="flex min-h-0 w-72 shrink-0 flex-col py-2 pl-2">
             {panel}
           </aside>
         )}
+        {nested && sidebar.slot && createPortal(<aside aria-label={panelLabel} className="flex flex-col">{panel}</aside>, sidebar.slot)}
         {collapsible && (
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-            <SheetContent side="left" aria-label={panelLabel} onCloseAutoFocus={restoreFocus}
-              className="flex w-[85vw] max-w-xs flex-col gap-0 bg-card p-0 pt-[env(safe-area-inset-top,0px)]">
+            <SheetContent side={phone ? 'bottom' : 'left'} aria-label={panelLabel} onCloseAutoFocus={restoreFocus}
+              className={cn('flex flex-col gap-0 p-0', phone ? 'max-h-[85dvh] pb-[env(safe-area-inset-bottom,0px)]' : 'w-[85vw] max-w-xs pt-[env(safe-area-inset-top,0px)]')}>
               <SheetTitle className="sr-only">{panelLabel}</SheetTitle>
               <SheetDescription className="sr-only">Choose what this page shows.</SheetDescription>
               {panel}
             </SheetContent>
           </Sheet>
         )}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+        <div ref={setPage} className="group/page relative flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
       </div>
     </PanelContext.Provider>
   );
@@ -84,36 +79,38 @@ export function PageShell({ panel, panelLabel = 'Page navigation', panelId = 'pa
 interface PageHeaderProps {
   title: ReactNode;
   /**
-   * Where the page is looking ("All accounts", "Overdue"). On narrow windows it
-   * becomes the button that opens the panel.
+   * Where the page is looking ("All accounts", "Overdue"). While the panel is
+   * a sheet it becomes the button that opens it.
    */
   scope?: ReactNode;
   /** Buttons on the right. Keep to the page's own actions. */
   actions?: ReactNode;
   /** A second row: filters, search, tabs. */
   children?: ReactNode;
-  /** A link back (e.g. from a reader), shown before the title. */
+  /** A link back (e.g. from a reader), shown before the title; the header is then one compact row. */
   back?: ReactNode;
   /** Hide the global search button on phones (when the page has its own search first). */
   hideSearch?: boolean;
   className?: string;
 }
 
-/** Page title row. On phones it is the top bar. */
+/** The page's large title with its scope under it; on phones it is the top bar. */
 export function PageHeader({ title, scope, actions, children, back, hideSearch = false, className }: PageHeaderProps) {
   const panel = usePagePanel();
   return (
-    <header className={cn('shrink-0 border-b border-border bg-background', className)}>
-      <div className="flex h-14 min-w-0 items-center gap-2 px-4 md:px-6">
+    <header className={cn('shrink-0 bg-background', className)}>
+      <div className={cn('flex min-w-0 gap-2 px-4 md:px-6', back ? 'h-14 items-center' : 'items-start pb-1 pt-3 md:pt-5')}>
         {back}
-        <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight max-md:max-w-[50%] max-md:shrink-0">{title}</h1>
-        {scope && (panel.collapsible ? (
-          <button ref={panel.scopeRef} type="button" onClick={panel.open} aria-haspopup="dialog" aria-expanded={panel.isOpen}
-            className="inline-flex h-8 min-w-0 max-w-[50%] shrink items-center gap-1 rounded-full bg-muted px-3 touch:h-10 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="truncate">{scope}</span>
-            <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-          </button>
-        ) : <span className="min-w-0 truncate text-sm text-muted-foreground">{scope}</span>)}
+        <div className={cn('flex min-w-0', back ? 'items-center gap-2' : 'flex-col items-start gap-1')}>
+          <h1 className={cn('max-w-full truncate tracking-tight', back ? 'text-lg font-semibold' : 'text-[26px] font-bold leading-8')}>{title}</h1>
+          {scope && (panel.collapsible ? (
+            <button ref={panel.scopeRef} type="button" onClick={panel.open} aria-haspopup="dialog" aria-expanded={panel.isOpen}
+              className="inline-flex h-8 min-w-0 max-w-full shrink items-center gap-1 rounded-full bg-muted px-3 touch:h-10 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <span className="truncate">{scope}</span>
+              <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            </button>
+          ) : <span className="max-w-full truncate text-sm text-muted-foreground">{scope}</span>)}
+        </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {!hideSearch && (
             <Button variant="ghost" size="icon" className="md:hidden" aria-label="Search"
@@ -137,50 +134,64 @@ const widths = {
   full: 'max-w-none',
 } as const;
 
-/** The scrolling area below the header. Leaves room for the phone bottom bar. */
+/** The scrolling area below the header. Leaves room for the phone bottom bar and, under its last row, for a floating action. */
 export function PageBody({ children, width = 'wide', className, padded = true }: {
   children: ReactNode; width?: keyof typeof widths; className?: string; padded?: boolean;
 }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-mobile-nav md:pb-0">
-      <div className={cn('w-full', widths[width], padded && 'px-4 py-5 md:px-6 md:py-6', className)}>{children}</div>
+      <div className={cn('w-full group-has-[[data-floating-action]]/page:pb-24', widths[width], padded && 'px-4 py-5 md:px-6 md:py-6', className)}>{children}</div>
     </div>
   );
 }
 
-/** Shows its content only while the panel is a sheet: for header copies of actions the panel already offers. */
+/**
+ * The page's one main action (Compose, New task). It stands at the bottom
+ * right of the nearest positioned column, above the bottom bar on phones.
+ * Leave it out where a text is being written.
+ */
+export function FloatingAction({ children }: { children: ReactNode }) {
+  return (
+    <div data-floating-action className="pointer-events-none absolute bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-4 z-30 md:bottom-6 md:right-6 [&>*]:pointer-events-auto [&>button]:h-14 [&>button]:min-w-14 [&>button]:rounded-[20px] [&>button]:px-[18px] [&>button]:text-[15px] [&>button]:font-semibold [&>button]:shadow-lg [&>button_svg]:size-5">
+      {children}
+    </div>
+  );
+}
+
+/** An action that belongs to the panel, floating over the page's column. */
+function PageAction({ children }: { children: ReactNode }) {
+  const { page } = usePagePanel();
+  return page ? createPortal(<FloatingAction>{children}</FloatingAction>, page) : null;
+}
+
+/** The panel's main action while the panel is a sheet: it floats over the page, as the panel header's does while the panel is in the sidebar. */
 export function NarrowOnly({ children }: { children: ReactNode }) {
-  return usePagePanel().collapsible ? <>{children}</> : null;
+  return usePagePanel().collapsible ? <PageAction>{children}</PageAction> : null;
 }
 
 /**
- * The top row of a context panel: its name, one main action and, on wide
- * windows, the button that folds the column away or brings it back. Leaves
- * room for the sheet's close button.
+ * The top row of a context panel: its name and one main action. In the sidebar
+ * the open page's entry is the name, and the action floats over the page.
+ * Leaves room for the sheet's close button.
  */
 export function PanelHeader({ title, action }: { title: ReactNode; action?: ReactNode }) {
   const panel = usePagePanel();
-  const foldLabel = panel.folded ? 'Keep panel open' : 'Hide panel';
+  if (panel.nested) return action ? <PageAction>{action}</PageAction> : null;
   return (
     <div className={cn('flex h-14 shrink-0 items-center gap-2 px-4', panel.collapsible && 'pr-12')}>
-      <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{title}</h2>
+      <h2 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{title}</h2>
       {action}
-      {panel.foldable && (
-        <Button ref={panel.foldRef} variant="ghost" size="icon-sm" className="-mr-2 text-muted-foreground" aria-label={foldLabel} title={foldLabel}
-          onClick={() => panel.setFolded(!panel.folded)}>
-          {panel.folded ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
-        </Button>
-      )}
     </div>
   );
 }
 
 /** A group of panel entries with an optional small heading. */
 export function PanelGroup({ label, action, children, className }: { label?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+  const { nested } = usePagePanel();
   return (
-    <div className={cn('px-2 py-2', className)}>
+    <div className={cn(nested ? 'py-1' : 'px-2 py-1.5', className)}>
       {(label || action) && (
-        <div className="flex min-h-7 items-center justify-between gap-2 px-2 pb-1">
+        <div className={cn('flex min-h-7 items-center justify-between gap-2 pb-1 pr-3.5', nested ? 'pl-10' : 'pl-3.5')}>
           {label && <h2 className="text-xs font-medium text-muted-foreground">{label}</h2>}
           {action}
         </div>
@@ -216,8 +227,10 @@ interface PanelItemProps {
 export function PanelItem({ children, active = false, icon: Icon, color, count, countTone = 'default', countLabel, description, href, onSelect, trailing, title }: PanelItemProps) {
   const panel = usePagePanel();
   const className = cn(
-    'flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm touch:py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-    active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+    'flex w-full min-w-0 items-center gap-2.5 rounded-[17px] px-3.5 py-[7px] text-left text-sm touch:py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    // Under the open page's entry: the icons line up with the page names.
+    panel.nested && 'pl-10',
+    active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
   );
   const content = <>
     {Icon && <Icon aria-hidden="true" className={cn('h-4 w-4 shrink-0', active && 'text-accent')} />}

@@ -37,7 +37,7 @@ const AdminGroups = () => {
   const newGroup = can(user, 'groups.manage') && <Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />New group</Button>;
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-groups" />} panelLabel="Settings sections" panelId="settings">
+    <PageShell panel={<SettingsPanel active="admin-groups" />} panelLabel="Settings sections" panelBeside>
       <PageHeader title="Settings" scope="Groups" />
       <PageBody width="reading">
         {!can(user, 'users.read') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p> : (

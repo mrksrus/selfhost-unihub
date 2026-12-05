@@ -4,7 +4,7 @@ import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
 
 /** Your groups, as a page of its own for people who manage one (Settings panel and More). */
 const MyGroupsPage = () => (
-  <PageShell panel={<SettingsPanel active="groups" />} panelLabel="Settings sections" panelId="settings">
+  <PageShell panel={<SettingsPanel active="groups" />} panelLabel="Settings sections" panelBeside>
     <PageHeader title="Settings" scope="Your groups" />
     <PageBody width="reading"><MyGroups /></PageBody>
   </PageShell>

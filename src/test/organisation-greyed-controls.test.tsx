@@ -115,7 +115,7 @@ describe('greyed controls with the server\'s reason', () => {
 });
 
 describe('navigation follows permissions', () => {
-  const panel = (user: User) => mountSignedIn(<PageShell panel={<SettingsPanel active="general" />} panelLabel="Settings sections" panelId="settings"><p>page</p></PageShell>, { user: signInAs(user) });
+  const panel = (user: User) => mountSignedIn(<PageShell panel={<SettingsPanel active="general" />} panelLabel="Settings sections" panelBeside><p>page</p></PageShell>, { user: signInAs(user) });
   const SERVER = ['Server settings', 'Policies', 'Instance backup', 'People', 'Groups'];
 
   it('the Settings panel lists the Server pages a permission opens, and Your groups for a manager', { timeout: 20_000 }, async () => {

@@ -119,7 +119,7 @@ const AdminUsers = () => {
     );
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-users" />} panelLabel="Settings sections" panelId="settings">
+    <PageShell panel={<SettingsPanel active="admin-users" />} panelLabel="Settings sections" panelBeside>
       <PageHeader title="Settings" scope="People" />
       <PageBody width="wide">
         {!can(user, 'users.read') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p> : (

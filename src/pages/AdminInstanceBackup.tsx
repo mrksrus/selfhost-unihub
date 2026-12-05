@@ -158,7 +158,7 @@ const AdminInstanceBackup = () => {
     );
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-instance-backup" />} panelLabel="Settings sections" panelId="settings">
+    <PageShell panel={<SettingsPanel active="admin-instance-backup" />} panelLabel="Settings sections" panelBeside>
       <PageHeader title="Settings" scope="Instance backup" />
       <PageBody width="reading">{body}</PageBody>
       <PasswordConfirmDialog open={editing} onClose={() => { if (!saveSchedule.isPending) setEditing(false); }} title="Change the schedule?"

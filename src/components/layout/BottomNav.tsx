@@ -31,7 +31,7 @@ const BottomNav = () => {
   return (
     <nav
       aria-label="Main"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid auto-cols-fr grid-flow-col border-t border-border bg-card/95 backdrop-blur"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid auto-cols-fr grid-flow-col bg-card"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0)' }}
     >
       {navItems.map((item) => {
@@ -50,15 +50,18 @@ const BottomNav = () => {
             to={item.href}
             aria-label={count || needs || waiting ? [item.name, count ? `${count} unread` : '', needs, waiting ? 'not on this device yet' : ''].filter(Boolean).join(', ') : undefined}
             className={cn(
-              'relative flex min-w-0 flex-col items-center justify-center gap-1 px-1 pb-2 pt-2.5 text-[11px] font-medium touch:gap-0.5 transition-colors',
-              'text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-              isActive && 'text-accent'
+              'flex h-[4.25rem] min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+              isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
             )}
           >
-            <item.icon aria-hidden="true" className="h-6 w-6 shrink-0 touch:h-7 touch:w-7" />
+            {/* The open page's icon stands in a pill. */}
+            <span className={cn('relative flex h-8 w-[60px] shrink-0 items-center justify-center rounded-full', isActive && 'bg-accent-soft')}>
+              <item.icon aria-hidden="true" className="h-6 w-6" />
+              {count > 0 && <span aria-hidden="true" className="absolute -top-0.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold tabular-nums text-accent-foreground">{count > 99 ? '99+' : count}</span>}
+              {(dot || waiting) && <span aria-hidden="true" className={cn('absolute right-3.5 top-0.5 h-2 w-2 rounded-full ring-2 ring-card', waiting ? 'bg-muted-foreground' : 'bg-warning')} />}
+            </span>
             <span className="max-w-full truncate">{item.name}</span>
-            {count > 0 && <span aria-hidden="true" className="absolute left-1/2 top-1 ml-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold tabular-nums text-accent-foreground">{count > 99 ? '99+' : count}</span>}
-            {(dot || waiting) && <span aria-hidden="true" className={cn('absolute left-1/2 top-2 ml-2 h-2 w-2 rounded-full ring-2 ring-card', waiting ? 'bg-muted-foreground' : 'bg-warning')} />}
           </NavLink>
         );
       })}

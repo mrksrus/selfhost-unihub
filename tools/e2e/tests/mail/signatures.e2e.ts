@@ -20,7 +20,7 @@ describe('per-account signature', { serial: true, session: 'admin' }, () => {
     ok(await pageApi(browser, 'PUT', `/api/mail/accounts/${(await mailAccount(browser, mailbox)).id}/signature`, { html: '', text: '' }), 'clear the signature');
     await app.open('/settings?section=mail');
     // The row's button ("Add signature") does not name its account; the row does.
-    await browser.locator(`xpath=//p[normalize-space()="${mailbox}"]/ancestor::div[contains(@class,"py-4")][1]//button`).tap();
+    await browser.locator(`xpath=//section[.//h2[normalize-space()="Signatures"]]//p[normalize-space()="${mailbox}"]/../..//button`).tap();
     const field = screen.getByRole('textbox', 'Signature');
     await field.tap();
     await field.press('Control+b');
