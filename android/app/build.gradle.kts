@@ -80,5 +80,5 @@ dependencies {
     // JVM tests of code without Android classes (PushCrypto), run by scripts/build-apk.sh.
     testImplementation("junit:junit:4.13.2")
     // The real org.json for those tests (contact cards); Android's own is a stub there.
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20260814")
 }
