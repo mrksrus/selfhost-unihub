@@ -281,6 +281,8 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
           </div>
         </div>
       )}
+      {/* Room for the floating Compose under the list's end, as a page body leaves it. */}
+      <div aria-hidden="true" className="h-24" />
     </div>
   );
 }

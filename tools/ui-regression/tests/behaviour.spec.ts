@@ -4,7 +4,7 @@
 // (P-12), the theme is painted before the app runs and follows the choice
 // (P-02), and touch targets are big enough and never overlap (P-11).
 import type { Page } from '@playwright/test';
-import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, RICH_TASK, TASKS } from '../support/fixtures.ts';
+import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, EMAILS, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, RICH_TASK, TASKS } from '../support/fixtures.ts';
 import { touchViolations } from '../support/geometry.ts';
 import { expectOnlyKnown, KNOWN_DEFECTS } from '../support/known-defects.ts';
 import { attachChatFiles, customRepeat, expect, pointerIsCoarse, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, withSmime } from '../support/test.ts';
@@ -320,24 +320,38 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     expectOnlyKnown(await touchViolations(page, 'nav[aria-label="Main"].fixed'), []);
   });
 
-  test.describe('at the end of a list', () => {
-    // A short screen, so the list runs under the floating action and has to end clear of it.
-    test.use({ viewport: { width: 412, height: 560 } });
-    test('the floating action covers no control of the last row', async ({ page, open }) => {
-      await open('/recordings');
-      const overlaps = await page.evaluate(() => {
-        const action = document.querySelector('[data-floating-action] > *')!.getBoundingClientRect();
-        const body = document.querySelector('main .overflow-y-auto')!;
-        if (body.scrollHeight <= body.clientHeight) return ['the list does not reach the floating action'];
-        body.scrollTop = body.scrollHeight;
-        return [...body.querySelectorAll('button, a[href]')].filter(control => {
-          const box = control.getBoundingClientRect();
-          return box.width > 0 && box.right > action.left && box.left < action.right && box.bottom > action.top && box.top < action.bottom;
-        }).map(control => control.getAttribute('aria-label') || control.textContent || control.tagName);
-      });
-      expect(overlaps).toEqual([]);
+  // Mail's own list: the conversation view with a second page, whose "Next" stands at the right edge.
+  for (const [name, screen, paths] of [['a short phone', { viewport: { width: 412, height: 560 } }, ['/recordings', '/mail']], ['a wide window', VIEWPORTS.wide, ['/mail']]] as const) {
+    test.describe(`at the end of a list, ${name}`, () => {
+      // A short screen, so the list runs under the floating action and has to end clear of it.
+      test.use(screen);
+      for (const path of paths) {
+        test(`the floating action covers no control of the last row (${path}, ${name})`, async ({ page, open }) => {
+          if (path === '/mail') {
+            const settings = { mail_threaded_view: { value: true, source: 'user', locked: false } };
+            startWith(page, { settings });
+            await page.route(url => url.pathname === '/api/settings/values', route => route.fulfill({ json: { settings } }));
+            const threads = Array.from({ length: 50 }, (_, i) => ({ thread_key: `t${i}`, latest: { ...EMAILS[i % EMAILS.length], id: `conversation-${i}`, thread_key: `t${i}` },
+              message_count: 1, unread_count: 0, total_count: 1, has_attachments: true, is_starred: false, participants: [{ address: 'grace@example.com', name: 'Grace Hopper' }] }));
+            await page.route(url => url.pathname === '/api/mail/threads', route => route.fulfill({ json: { threads, pagination: { total: null, limit: 50, offset: 0, page: 1, totalPages: null, hasMore: true, next_cursor: 'next' } } }));
+          }
+          await open(path);
+          if (path === '/mail') await expect(page.getByRole('navigation', { name: 'Conversation pages' })).toBeAttached();
+          const overlaps = await page.evaluate(() => {
+            const action = document.querySelector('[data-floating-action] > *')!.getBoundingClientRect();
+            const body = [...document.querySelectorAll('main .overflow-y-auto, main .overflow-auto')].find(list => list.scrollHeight > list.clientHeight);
+            if (!body) return ['the list does not reach the floating action'];
+            body.scrollTop = body.scrollHeight;
+            return [...body.querySelectorAll('button, a[href], svg[aria-label]')].filter(control => {
+              const box = control.getBoundingClientRect();
+              return box.width > 0 && box.right > action.left && box.left < action.right && box.bottom > action.top && box.top < action.bottom;
+            }).map(control => control.getAttribute('aria-label') || control.textContent || control.tagName);
+          });
+          expect(overlaps).toEqual([]);
+        });
+      }
     });
-  });
+  }
 
   // Team tasks: the circle, the initials, the handle and the menu of a card and of a row, and the picker's sheet.
   for (const [name, path] of [['a board', '/todo?view=board&list=cal-launch'], ['a project\'s board by person', '/todo?view=board&project=team-checklist&by=person'],
