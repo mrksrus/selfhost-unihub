@@ -26,7 +26,7 @@ import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog'
 import { personAbilities, usePersonActions } from '@/components/admin/PersonActions';
 import { PolicyNote } from '@/components/ui/policy-note';
 import { PersonAccount, PersonDevices, PersonDirectory, PersonGroups, PersonOverview, PersonProfile } from '@/components/admin/PersonOrganisation';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
 import { usePeople } from '@/hooks/use-organisation';
 import { can } from '@/lib/permissions';
 import { AdminCalendarAccountDialog, AdminMailAccountDialog } from '@/components/admin/AdminAccountDialogs';
@@ -66,8 +66,7 @@ type AccountDialog<A> = { open: boolean; account: A | null; generation: number }
 const CLOSED = { open: false, account: null, generation: 0 };
 /** A mail server the administrator may trust: the fields of the refused request, to send again with the fingerprints. */
 type HostTrustAsk = { userId: string; generation: number; account: AdminMailAccount | null; fields: Parameters<typeof updateAdminMailAccount>[2]; trust: MailHostTrustResult };
-// A tab without the bar behind the row: the open one is the filled pill.
-const TAB = 'shrink-0 data-[state=active]:bg-muted data-[state=active]:shadow-none';
+const TAB = 'inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:h-10';
 const BIN_KINDS: Record<BinItem['item_type'], string> = { contact: 'contact', event: 'event', task: 'task', recording: 'recording', calendar: 'calendar' };
 
 function mailMeta(account: AdminMailAccount) {
@@ -124,7 +123,7 @@ const AdminUserDetail = () => {
   const refreshAccounts = (userId: string) => { void client.invalidateQueries({ queryKey: adminUserQueryKeys.accounts(userId) }); };
   const refreshBackups = (userId: string) => { void client.invalidateQueries({ queryKey: adminUserQueryKeys.backups(userId) }); };
   const refreshBin = (userId: string) => { void client.invalidateQueries({ queryKey: adminUserQueryKeys.bin(userId) }); };
-  // What was confirmed often removes the row whose button opened the dialog: focus then goes to the open tab instead of nowhere.
+  // What was confirmed often removes the row whose button opened the dialog: focus then goes to the open tab's link instead of nowhere.
   const acted = useRef(false);
   const done = (title: string, generation: number, refresh: () => void) => { acted.current = true; refresh(); closeConfirm(generation); toast({ title }); };
   // The server knows no such person (400 INVALID_USER_ID, 404 USER_NOT_FOUND): deleted meanwhile, or a stale link. Back to the list.
@@ -230,8 +229,8 @@ const AdminUserDetail = () => {
   const olderItems = binQuery.hasNextPage;
   const binCount = (module: BinModule) => binItems.filter(item => item.module === module).length;
   const nothingAtAll = accountsQuery.data && backupsQuery.data && binQuery.data && accountsQuery.data.mail_accounts.length === 0 && accountsQuery.data.calendar_accounts.length === 0 && backupsQuery.data.length === 0 && binItems.length === 0;
-  // The page in tabs; the open one is in the address, so a reload and Back keep it.
-  const [params, setParams] = useSearchParams();
+  // The page in tabs, each an address of its own, so a reload and Back keep the open one.
+  const [params] = useSearchParams();
   const tabs = [['overview', 'Overview'], ['sign-in', 'Sign-in and devices'], ['groups', 'Groups and rules'], ...(manage ? [['data', 'Accounts and data']] : [])];
   const closing = !!person && actions.abilities(person).manage && !actions.abilities(person).self;
   const asked = params.get('tab') ?? '';
@@ -245,22 +244,25 @@ const AdminUserDetail = () => {
     : usersQuery.error ? <ErrorState title="Could not load the account" error={usersQuery.error} onRetry={() => void usersQuery.refetch()} retrying={usersQuery.isFetching} />
     : !person ? <ErrorState title="No such account" error="The account may have been deleted." />
     : (
-      <Tabs value={tab} onValueChange={value => setParams(value === 'overview' ? {} : { tab: value })}>
-        <TabsList aria-label={`About ${name}`} className="mb-5 flex h-auto w-full justify-start gap-1 overflow-x-auto bg-transparent p-0 touch:h-auto">
-          {tabs.map(([value, label]) => <TabsTrigger key={value} value={value} className={TAB}>{label}</TabsTrigger>)}
-          {closing && <TabsTrigger value="account" className={`${TAB} ml-auto text-destructive data-[state=active]:text-destructive`}>Deactivate or delete</TabsTrigger>}
-        </TabsList>
-        <TabsContent value="overview" className="mt-0">
+      <>
+        <nav aria-label={`About ${name}`} className="mb-5 flex gap-1 overflow-x-auto">
+          {tabs.map(([value, label]) => (
+            <Link key={value} to={{ search: value === 'overview' ? '' : `?tab=${value}` }} aria-current={tab === value ? 'page' : undefined}
+              className={cn(TAB, tab === value ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground')}>{label}</Link>
+          ))}
+          {closing && <Link to={{ search: '?tab=account' }} aria-current={tab === 'account' ? 'page' : undefined} className={cn(TAB, 'ml-auto text-destructive', tab === 'account' && 'bg-muted')}>Deactivate or delete</Link>}
+        </nav>
+        {tab === 'overview' && <>
           <PersonOverview person={person} data={manage ? dataLines : undefined} />
           <PersonDirectory key={person.id} person={person} />
-        </TabsContent>
-        <TabsContent value="sign-in" className="mt-0">
+        </>}
+        {tab === 'sign-in' && <>
           <PersonProfile person={person} actions={actions} />
           <PersonDevices person={person} />
-        </TabsContent>
-        <TabsContent value="groups" className="mt-0"><PersonGroups person={person} /></TabsContent>
-        <TabsContent value="account" className="mt-0"><PersonAccount person={person} actions={actions} /></TabsContent>
-        {manage && <TabsContent value="data" className="mt-0">
+        </>}
+        {tab === 'groups' && <PersonGroups person={person} />}
+        {tab === 'account' && <PersonAccount person={person} actions={actions} />}
+        {tab === 'data' && <>
         <p className={`${dataLock ? 'mb-2' : 'mb-8'} max-w-prose text-sm text-muted-foreground`}>
           What you do below is done for {name} as if they did it, with your password, and recorded in the activity log. A rule that forbids them an action does not apply to you.
         </p>
@@ -380,8 +382,8 @@ const AdminUserDetail = () => {
             </SettingsRow>
           ))}
         </SettingsSection>
-        </TabsContent>}
-      </Tabs>
+        </>}
+      </>
     );
 
   return (
@@ -391,7 +393,7 @@ const AdminUserDetail = () => {
       {actions.dialogs}
       <PasswordConfirmDialog open={!!confirm && confirm.userId === id} onClose={() => setConfirm(null)} title={confirm?.title ?? ''} description={confirm?.description ?? ''} target={target}
         actionLabel={confirm?.action ?? ''} destructive={confirm?.destructive} pending={pending} onConfirm={password => { if (confirm?.userId === id) confirm.run(password, confirm.generation); }}
-        onCloseAutoFocus={event => { if (!acted.current) return; acted.current = false; event.preventDefault(); document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(); }} />
+        onCloseAutoFocus={event => { if (!acted.current) return; acted.current = false; event.preventDefault(); document.querySelector<HTMLElement>('main nav [aria-current="page"]')?.focus(); }} />
       <AdminMailAccountDialog open={mailDialog.open} account={mailDialog.account} onClose={() => setMailDialog(CLOSED)} pending={saveMail.isPending} target={target}
         onSubmit={(fields, password) => saveMail.mutate({ userId: id, generation: mailDialog.generation, account: mailDialog.account, fields, password })} />
       <AdminCalendarAccountDialog open={calendarDialog.open} account={calendarDialog.account} onClose={() => setCalendarDialog(CLOSED)} pending={saveCalendar.isPending} target={target}

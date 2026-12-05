@@ -210,7 +210,7 @@ describe('Server › People', () => {
 
 describe('Server › People › a person', () => {
   const mountPerson = (id: string, tab: string, user: User = SERVER_OWNER) => mountSignedIn(<AdminUserDetail />, { user: signInAs(user), path: `/admin/users/${id}?tab=${tab}`, routePath: '/admin/users/:id' });
-  const openTab = async (name: string) => { fireEvent.mouseDown(await screen.findByRole('tab', { name }), { button: 0 }); };
+  const openTab = async (name: string) => { fireEvent.click(await screen.findByRole('link', { name })); };
 
   it('shows the role in words, the sign-in state, and the groups with who manages', { timeout: 20_000 }, async () => {
     mountPerson('user-alex', 'sign-in');

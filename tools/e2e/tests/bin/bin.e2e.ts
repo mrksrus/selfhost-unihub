@@ -159,7 +159,7 @@ test('[28-20] the administrator deletes a grouped item of blair\'s bin for good:
   const admin = await signIn('admin');
   const { users } = ok(await admin<{ users: { id: string; email: string }[] }>('GET', '/api/admin/users'), 'users');
   const blairId = users.find((user) => user.email === people.blair.email)!.id;
-  await app.open(`/admin/users/${blairId}`);
+  await app.open(`/admin/users/${blairId}?tab=data`);
   await screen.getByRole('button', `Delete ${name} for good`).tap();
   const confirm = screen.getByRole('dialog', `Delete ${name} for good?`);
   await expect(confirm).toContainText(`3 items of ${people.blair.name} are deleted for good`);

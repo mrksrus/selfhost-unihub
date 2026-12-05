@@ -29,7 +29,7 @@ test('[30-07] the owner signs out one device of a person, then all; each is refu
     }
     expect((await laptop('GET', '/api/auth/me')).status).toBe(200);
 
-    await app.open(`/admin/users/${person.id}`);
+    await app.open(`/admin/users/${person.id}?tab=sign-in`);
     await screen.getByRole('button', 'Sign out Firefox on Linux').tap();
     const one = screen.getByRole('dialog', 'Sign out Firefox on Linux?');
     // Not without the owner's own password.

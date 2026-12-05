@@ -54,7 +54,7 @@ export function PersonOverview({ person, data }: { person: Person; data?: string
     <section aria-label={title} className="rounded-card bg-card p-4">
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-semibold">{title}</h2>
-        <Link to={`?tab=${tab}`} aria-label={`${link}: ${title}`} className={`${ROW_LINK} shrink-0 text-xs text-muted-foreground hover:text-foreground`}>{link}</Link>
+        <Link to={`?tab=${tab}`} aria-label={`${link}: ${title}`} className={`${ROW_LINK} shrink-0 text-right text-xs text-muted-foreground hover:text-foreground touch:min-w-10`}>{link}</Link>
       </div>
       {lines.map((line, index) => <p key={index} className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{line}</p>)}
     </section>
