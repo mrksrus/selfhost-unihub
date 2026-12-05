@@ -15,6 +15,9 @@ read, or at the next certificate install; until then search and previews
 miss it. What changed is in the
 [changelog](../CHANGELOG.md#0393).
 
+- **Android app.** No update needed. The app window is now 0.39.3 back to
+  0.39.0; the 0.38.2 app leaves it.
+
 ## 0.39.2 S/MIME signing
 
 **Make a database backup first**, as before every upgrade. One automatic
