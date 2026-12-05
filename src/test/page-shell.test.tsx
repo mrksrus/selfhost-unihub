@@ -37,6 +37,7 @@ function mount(path = '/contacts') {
                 <PageShell panel={<><PanelHeader title="Contacts" action={<button type="button">New</button>} /><PanelItem>Favorites</PanelItem></>} panelLabel="Contact lists">
                   <PageHeader title="Contacts" scope="All contacts" />
                 </PageShell>} />
+              <Route path="/mail" element={<PageShell panel={<PanelItem>Inbox</PanelItem>} panelLabel="Folders"><PageHeader title="Mail" /></PageShell>} />
               <Route path="/settings" element={
                 <PageShell panel={<PanelItem>Profile</PanelItem>} panelLabel="Settings sections" panelBeside><PageHeader title="Settings" scope="Profile" /></PageShell>} />
             </Route>
@@ -84,6 +85,16 @@ describe('the sidebar and a page\'s lists', () => {
     expect(within(sidebar()).getByRole('complementary', { name: 'Contact lists' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Fold sidebar' })).toHaveFocus();
     expect(localStorage.getItem('unihub:sidebar:folded')).toBe('false');
+  });
+
+  it('keeps keyboard focus on a sidebar link that opens a page listed below the open one', async () => {
+    mount('/mail');
+    const link = within(sidebar()).getByRole('link', { name: 'Contacts' });
+    link.focus();
+    fireEvent.click(link); // what Enter on a link does
+    expect(await screen.findByRole('heading', { name: 'Contacts' })).toBeInTheDocument();
+    expect(within(sidebar()).getByRole('complementary', { name: 'Contact lists' })).toBeInTheDocument();
+    expect(link).toHaveFocus();
   });
 
   it('keeps a panel that stands beside the sidebar in view while the sidebar is folded', async () => {
