@@ -82,7 +82,10 @@ async function ensureBrowserSubscription(registration: ServiceWorkerRegistration
   let subscription = await registration.pushManager.getSubscription();
   const existingKey = subscription?.options.applicationServerKey;
   if (subscription && existingKey && String(new Uint8Array(existingKey)) !== String(publicKey)) { await subscription.unsubscribe(); subscription = null; }
-  return subscription || registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
+  return subscription || registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey }).catch(() => {
+    // The browser's own reason ("Registration failed - push service error") does not say what to do.
+    throw new Error('This browser could not turn on notifications. Check the browser’s and the system’s notification settings, then try again.');
+  });
 }
 export async function enablePushSubscription(userId: string, permission: NotificationPermission | 'unsupported') {
   const generation = identityGeneration;
