@@ -392,7 +392,7 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
 
   test('Recordings', async ({ page, open }) => {
     await open('/recordings');
-    expectOnlyKnown(await touchViolations(page), [KNOWN_DEFECTS.recordingTagTargets]);
+    expectOnlyKnown(await touchViolations(page), []);
   });
 
   test('Contacts list and detail', async ({ page, open }) => {

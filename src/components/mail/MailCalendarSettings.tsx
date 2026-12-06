@@ -169,7 +169,7 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
   const addColleague = () => { if (colleague.trim() && !busy) change.mutate({ enabled: true, shared: [...shared, colleague.trim()] }, { onSuccess: () => setColleague('') }); };
 
   return (
-    <section className="rounded-md border border-border p-3 space-y-3" aria-labelledby={`mail-calendar-${account.id}`}>
+    <section className="rounded-row bg-muted p-3 space-y-3" aria-labelledby={`mail-calendar-${account.id}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2 min-w-0">
           <CalendarDays className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" aria-hidden />
@@ -370,7 +370,7 @@ export function MailCalendarAddOption({ form, onChange }: { form: AccountFormSta
   const exchange = form.provider === 'exchange';
   const subscriptionHint = calendarSubscriptionHints[form.provider] || null;
   return (
-    <div className="rounded-md border border-border p-3 space-y-3">
+    <div className="rounded-row bg-muted p-3 space-y-3">
       <label className="flex items-start gap-3 text-sm">
         <Checkbox
           checked={form.try_calendar_sync}

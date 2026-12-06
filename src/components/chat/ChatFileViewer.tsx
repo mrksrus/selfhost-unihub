@@ -44,8 +44,8 @@ function Content({ engine, messageId, file }: { engine: ChatEngine; messageId: s
   const size = formatBytes(file.size);
 
   return (
-    <DialogContent className="flex h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden border-0 p-0 sm:h-[90dvh] sm:w-[calc(100vw-2rem)] sm:max-w-5xl sm:rounded-lg sm:border [&>button:last-child]:hidden">
-      <header className="flex items-center gap-1 border-b border-border bg-background px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-3 sm:pt-2">
+    <DialogContent className="flex h-[100dvh] w-screen max-w-none flex-col gap-0 overflow-hidden border-0 p-0 sm:h-[90dvh] sm:w-[calc(100vw-2rem)] sm:max-w-5xl [&>button:last-child]:hidden">
+      <header className="flex items-center gap-1 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-3 sm:pt-2">
         <div className="min-w-0 flex-1 pl-1">
           <DialogTitle className="truncate text-sm font-medium leading-5">{file.name}</DialogTitle>
           <DialogDescription className="truncate text-xs text-muted-foreground">{size}{pages && `, page ${pages.current} of ${pages.total}`}</DialogDescription>

@@ -46,7 +46,7 @@ export function MailModeImpactPanel({ account, review, typedAddress, onTypedAddr
   ].filter(([count]) => Number(count) > 0) as [number, string][] : [];
 
   return <section aria-labelledby="mail-mode-impact-title" aria-live="polite"
-    className="space-y-3 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm">
+    className="space-y-3 rounded-row bg-warning/10 p-3 text-sm">
     <h3 id="mail-mode-impact-title" className="font-medium">Before you save</h3>
     {review.switchingToSync && <p className="text-muted-foreground">
       Sync makes the server the source of truth. Mail that is no longer on the server is removed from UniHub, including its files.

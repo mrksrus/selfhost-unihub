@@ -70,26 +70,26 @@ export function ChatMessage({ engine, message, found, onOpenFile, turn, named, a
         </p>
       )}
       <div className={cn('group flex max-w-full items-center gap-1', mine && 'flex-row-reverse')}>
-        <div className={cn('min-w-0 max-w-[min(100%,36rem)] rounded-2xl px-3 py-2 text-sm', gone ? 'border border-border text-muted-foreground' : mine ? 'bg-accent/15' : 'bg-muted', message.mentions_me && !gone && 'ring-1 ring-inset ring-accent', found && 'ring-2 ring-accent')}>
+        <div className={cn('min-w-0 max-w-[min(100%,36rem)] rounded-2xl px-3 py-2 text-sm', gone ? 'text-muted-foreground ring-1 ring-inset ring-border' : mine ? 'bg-primary text-primary-foreground' : 'bg-muted', message.mentions_me && !gone && 'ring-1 ring-inset ring-accent', found && 'ring-2 ring-foreground')}>
           <span className="sr-only">{mine ? 'You' : `${message.sender_name}${message.former_colleague ? ', former colleague' : ''}`}: </span>
           {gone ? <p>{message.deleted ? 'Message deleted' : 'This message could not be read.'}</p> : <>
             {message.reply_to && (
-              <p className="mb-1.5 border-l-2 border-accent pl-2 text-xs">
+              <p className={cn('mb-1.5 border-l-2 pl-2 text-xs', mine ? 'border-primary-foreground/60' : 'border-accent')}>
                 <span className="block font-medium">{quotedOwn ? 'You' : message.reply_to.sender_name}</span>
-                <span className="block truncate text-muted-foreground">{message.reply_to.text === null ? 'Message deleted' : message.reply_to.text || 'Files'}</span>
+                <span className={cn('block truncate', !mine && 'text-muted-foreground')}>{message.reply_to.text === null ? 'Message deleted' : message.reply_to.text || 'Files'}</span>
               </p>
             )}
             {message.files.length > 0 && <MessageFiles engine={engine} messageId={message.id} files={message.files} onOpen={onOpenFile} />}
             {message.text && <p className="whitespace-pre-wrap break-words">
               {textParts(message.text!, mentions).map((part, index) => part.mention
-                ? part.mention.me ? <mark key={index} className="rounded-sm bg-accent px-1 font-medium text-accent-foreground">{part.text}</mark>
-                  : <span key={index} className="font-medium text-accent">{part.text}</span>
+                ? part.mention.me ? <mark key={index} className={cn('rounded-sm px-1 font-medium', mine ? 'bg-primary-foreground text-primary' : 'bg-accent text-accent-foreground')}>{part.text}</mark>
+                  : <span key={index} className={mine ? 'font-semibold' : 'font-medium text-accent'}>{part.text}</span>
                 : part.href
-                ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className="rounded-sm text-accent underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:py-3">{part.text}</a>
+                ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className={cn('rounded-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:-my-3 touch:py-3', !mine && 'text-accent')}>{part.text}</a>
                 : part.text)}
             </p>}
           </>}
-          <p className="mt-0.5 text-right text-[11px] tabular-nums text-muted-foreground">
+          <p className={cn('mt-0.5 text-right text-[11px] tabular-nums', (!mine || gone) && 'text-muted-foreground')}>
             {message.edited && !gone && 'edited '}<time dateTime={message.created_at}>{time}</time>
           </p>
         </div>

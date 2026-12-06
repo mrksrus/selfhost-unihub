@@ -12,7 +12,7 @@ export function EmailTasks({ tasks, timezone }: { tasks: EmailTaskSummary[]; tim
   if (tasks.length === 0) return null;
   const listName = (id: string | null) => calendars.find(calendar => calendar.id === id)?.name;
   return (
-    <section aria-label="Tasks" className="border-t border-border pt-4">
+    <section aria-label="Tasks">
       <div className="mb-1 flex items-center gap-2">
         <ListTodo aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-medium">{tasks.length === 1 ? 'Task' : 'Tasks'}</span>

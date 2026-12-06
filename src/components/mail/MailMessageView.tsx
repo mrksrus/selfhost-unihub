@@ -69,13 +69,13 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
 
       {!loading && email.tasks && <EmailTasks tasks={email.tasks} timezone={timezone} />}
 
-      {loading && <LoadingState label="Loading email…" compact className="border-t border-border" />}
+      {loading && <LoadingState label="Loading email…" compact />}
 
       {!loading && email.attachments && <AttachmentList attachments={email.attachments} onOpen={openAttachment} />}
       {!onOpenAttachment && email.attachments && <AttachmentViewer attachments={email.attachments} openId={openId} onClose={() => setViewing(null)} />}
 
       {!loading && (
-        <div className="border-t border-border pt-4">
+        <div className="pt-2">
           <SafeEmailContent emailId={email.id} bodyHtml={email.body_html} bodyText={email.body_text} readingFormat={readingFormat}
             couldBeChanged={email.smime_detail?.integrity !== 'none' ? undefined : email.smime_signature ? 'unconfirmed' : 'unsigned'} />
         </div>

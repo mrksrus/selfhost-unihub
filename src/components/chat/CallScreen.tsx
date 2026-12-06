@@ -56,7 +56,7 @@ export function CallBody({ calls, call, name, connected, dialog, onAnswer, onOpe
                 <span aria-hidden="true" className={cn('relative flex h-12 w-12 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground ring-2 ring-offset-2 ring-offset-background',
                   member.speaking ? 'ring-accent' : 'ring-transparent')}>
                   <span className={cn(rung && 'opacity-50')}>{initials(member.name)}</span>
-                  {muted && <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-foreground"><MicOff className="h-3 w-3" /></span>}
+                  {muted && <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-background text-foreground"><MicOff className="h-3 w-3" /></span>}
                 </span>
                 <span className={cn('line-clamp-2 max-w-full leading-tight [overflow-wrap:anywhere]', rung && 'text-muted-foreground')}>{own ? 'You' : member.name}</span>
                 {rung ? <span className="-mt-1 leading-tight text-muted-foreground">ringing…</span> : <span className="sr-only">{muted ? ', muted' : member.speaking ? ', speaking' : ''}</span>}

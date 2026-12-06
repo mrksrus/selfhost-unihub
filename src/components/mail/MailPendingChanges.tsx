@@ -135,7 +135,7 @@ export function MailPendingChanges({ operations, unavailable, focusAttention }: 
         <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-warning" />
         {attention.length > 0 ? `${plural(attention.length, 'change needs', 'changes need')} your attention` : 'Changes not applied'}
       </h3>
-      <ul className="divide-y divide-border">{problems.map(row)}</ul>
+      <ul>{problems.map(row)}</ul>
     </section>}
     {waiting.length > 0 && <Collapsible>
       <CollapsibleTrigger className="group flex w-full items-center gap-1 rounded-sm py-1 text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -144,7 +144,7 @@ export function MailPendingChanges({ operations, unavailable, focusAttention }: 
       </CollapsibleTrigger>
       <CollapsibleContent>
         <p className="py-1 text-muted-foreground">Mail already shows what you asked for while UniHub waits for the provider.</p>
-        <ul className="max-h-48 divide-y divide-border overflow-y-auto">{waiting.map(row)}</ul>
+        <ul className="max-h-48 overflow-y-auto">{waiting.map(row)}</ul>
       </CollapsibleContent>
     </Collapsible>}
   </div>;

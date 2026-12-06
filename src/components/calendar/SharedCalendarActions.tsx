@@ -155,7 +155,7 @@ export function useSharedCalendarActions() {
             )}
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="shared-calendar-color" className="font-normal">Color</Label>
-              <input id="shared-calendar-color" type="color" className="h-8 w-14 cursor-pointer rounded border border-input bg-transparent touch:h-10" value={form.color}
+              <input id="shared-calendar-color" type="color" className="h-8 w-14 cursor-pointer rounded-field bg-transparent touch:h-10" value={form.color}
                 onChange={event => setForm(prev => ({ ...prev, color: event.target.value }))} />
             </div>
             <DialogFooter className="gap-2 sm:gap-0">

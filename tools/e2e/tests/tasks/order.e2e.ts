@@ -289,6 +289,8 @@ test('[27-02] a task dropped on another section goes back to its place; at its o
     expect(await sectionOrder('Later')).toEqual([`${prefix} Later 1`, `${prefix} Later 2`]);
     expect(await stored()).toEqual(before);
 
+    // The list is brought to the middle of the window first: near the window's edge a drag scrolls the page, and the box measured here would no longer be where the list is.
+    await browser.evaluate(() => { document.querySelector('section[aria-label="Today"] ul')?.scrollIntoView({ block: 'center' }); return null; });
     const box = await screen.getByRole('region', 'Today').getByRole('list').first().boundingBox();
     if (!box) throw new Error('the Today list has no box');
     // Let go beside the list (room for that on the wide layout only): back as well, although the row itself only moves up and down.

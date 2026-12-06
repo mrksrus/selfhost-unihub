@@ -27,7 +27,7 @@ export function RecordingRow({ recording, playing, exporting, activeTag, onPlay,
     formatBytes(recording.size_bytes), recording.source === 'recorded' ? 'recorded here' : 'imported'].filter(Boolean);
   const details = recording.description || (recording.category === 'music' && recording.metadata?.chords) || recording.tags.length > 0;
   return (
-    <li className="grid grid-cols-[auto_1fr_auto] gap-x-3 border-b border-border py-3">
+    <li className="grid grid-cols-[auto_1fr_auto] gap-x-3 px-3 py-3">
       <PlayButton title={recording.title} playing={playing} onToggle={onPlay} />
       <div className="min-w-0">
         <p className="break-words font-medium">{recording.title}</p>
@@ -53,13 +53,13 @@ export function RecordingRow({ recording, playing, exporting, activeTag, onPlay,
           {playing && <RecordingPlayer id={recording.id} autoPlay />}
           {recording.description && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{recording.description}</p>}
           {recording.category === 'music' && recording.metadata?.chords && (
-            <pre className="whitespace-pre-wrap rounded-md bg-muted p-3 font-mono text-sm">{recording.metadata.chords}</pre>
+            <pre className="whitespace-pre-wrap rounded-row bg-muted p-3 font-mono text-sm">{recording.metadata.chords}</pre>
           )}
           {recording.tags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5 touch:gap-2">
               {recording.tags.map(tag => (
                 <button key={tag} type="button" onClick={() => onTag(tag)} aria-pressed={activeTag === tag}
-                  className={cn('rounded-full px-2.5 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  className={cn('inline-flex h-6 items-center rounded-full px-2.5 text-xs touch:h-10 touch:px-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     activeTag === tag ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}>
                   {tag}
                 </button>
@@ -87,7 +87,7 @@ interface DeviceRowProps {
 export function DeviceRecordingRow({ item, bytesUploaded, canContinue, canDiscard, onContinue, onRetry, onDownload, onDiscard }: DeviceRowProps) {
   const status = storedRecordingStatus(item, bytesUploaded);
   return (
-    <li className="border-b border-border py-3">
+    <li className="px-3 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{item.details.title}</p>

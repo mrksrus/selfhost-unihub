@@ -69,9 +69,9 @@ function ValueRow({ href, icon, label, value, lines, onClick, trailing }: {
       </span>
     </>
   );
-  const rowClass = 'flex min-w-0 flex-1 items-start gap-3 rounded-md px-2 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  const rowClass = 'flex min-w-0 flex-1 items-start gap-3 rounded-row px-2.5 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
   return (
-    <li className="group flex items-center gap-1 rounded-md hover:bg-muted/50">
+    <li className="group flex items-center gap-1 rounded-row pr-1 hover:bg-foreground/5">
       {href ? <a href={href} onClick={onClick} className={rowClass} rel={href.startsWith('http') ? 'noopener noreferrer' : undefined} target={href.startsWith('http') ? '_blank' : undefined}>{body}</a>
         : <div className={rowClass}>{body}</div>}
       {trailing}
@@ -80,11 +80,16 @@ function ValueRow({ href, icon, label, value, lines, onClick, trailing }: {
   );
 }
 
+/** The open contact beside its list: a card on a wide window, the page itself below that. */
+export function ContactPane({ children }: { children: ReactNode }) {
+  return <aside aria-label="Contact" className="min-h-0 flex-1 overflow-y-auto pb-mobile-nav md:pb-0 lg:mb-3 lg:mr-3 lg:w-[27rem] lg:flex-none lg:rounded-card lg:bg-card">{children}</aside>;
+}
+
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="mb-5">
-      <h3 className="mb-0.5 px-2 text-xs font-medium text-muted-foreground">{title}</h3>
-      <ul className="-mx-2">{children}</ul>
+      <h3 className="mb-1.5 px-2 text-xs font-medium text-muted-foreground">{title}</h3>
+      <ul className="-mx-1 rounded-row bg-card p-1 lg:bg-muted">{children}</ul>
     </section>
   );
 }
@@ -100,7 +105,7 @@ function KeptProperties({ id, count, bookId }: { id: string; count: number; book
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="mb-5">
       <CollapsibleTrigger asChild>
-        <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-row px-2 py-2 text-left text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <ChevronDown aria-hidden="true" className={cn('h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
           Other details kept from imports ({count})
         </button>
@@ -193,7 +198,7 @@ export function ContactDetail({ contact, onEmail, onBack, onEdit, onDelete, onTo
           {contact.categories.length > 0 && (
             <ul aria-label="Categories" className="mt-2 flex flex-wrap gap-1.5">
               {contact.categories.map(category => (
-                <li key={category} className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{category}</li>
+                <li key={category} className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{category}</li>
               ))}
             </ul>
           )}
@@ -206,7 +211,7 @@ export function ContactDetail({ contact, onEmail, onBack, onEdit, onDelete, onTo
         <section aria-label="Groups" className="mb-5 px-2">
           <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">Groups</h3>
           <ul className="flex flex-wrap gap-1.5">
-            {groups.map(group => <li key={group.id} className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{group.name}</li>)}
+            {groups.map(group => <li key={group.id} className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{group.name}</li>)}
           </ul>
         </section>
       )}

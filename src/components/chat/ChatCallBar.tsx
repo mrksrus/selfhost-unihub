@@ -11,7 +11,7 @@ export function ChatCallBar({ chat }: { chat: CallChat }) {
   const { call } = chat;
   if (!call || !to || to.here) return null;
   return (
-    <div className="flex shrink-0 items-center gap-3 border-b border-border bg-accent/10 py-1.5 pl-4 pr-2 lg:pr-4">
+    <div className="flex shrink-0 items-center gap-3 bg-accent-soft py-1.5 pl-4 pr-2 lg:pr-4">
       <Phone aria-hidden="true" className="h-4 w-4 shrink-0 text-accent" />
       <p role="status" className="min-w-0 flex-1 text-sm">
         <span className="font-medium">Call going on</span>

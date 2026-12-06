@@ -16,7 +16,7 @@ import { BinView } from '@/components/bin/BinView';
 import { ROW_LINK } from '@/components/admin/person-words';
 import { BOOK_WORDS } from '@/components/contacts/book-words';
 import { BookShareDialog } from '@/components/contacts/BookShareDialog';
-import { ContactDetail } from '@/components/contacts/ContactDetail';
+import { ContactDetail, ContactPane } from '@/components/contacts/ContactDetail';
 import { ContactEditor, type ContactEditorTarget } from '@/components/contacts/ContactEditor';
 import { ContactImportDialog } from '@/components/contacts/ContactImportDialog';
 import { ContactList } from '@/components/contacts/ContactList';
@@ -148,7 +148,7 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
                 </div>
               )}
             </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-y border-border py-3">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-row bg-card px-3.5 py-3">
               {edits && (
                 <ChipGroup label="View">
                   <Chip selected={view === 'contacts'} onSelect={() => showView('contacts')}>Contacts</Chip>
@@ -171,11 +171,11 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
         </PageBody>
       </div>
       {active && (
-        <aside aria-label="Contact" className="min-h-0 flex-1 overflow-y-auto pb-mobile-nav md:pb-0 lg:w-[26rem] lg:flex-none lg:border-l lg:border-border">
+        <ContactPane>
           <ContactDetail contact={active} book={book} onEmail={onEmail} onBack={() => openContact(null)} colleagueId={company ? active.id : undefined}
             note={company ? COMPANY_ENTRY : edits ? undefined : READ_ONLY} groups={company ? directory.data?.find(entry => entry.user_id === active.id)?.groups : undefined}
             onEdit={edits ? () => setEditor({ kind: 'edit', contact: active }) : undefined} onDelete={edits ? () => confirmDelete(active) : undefined} />
-        </aside>
+        </ContactPane>
       )}
 
       {edits && <ContactEditor target={editor} onClose={() => setEditor(null)} actions={actions} book={book} />}

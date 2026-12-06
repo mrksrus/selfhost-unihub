@@ -112,7 +112,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
 
   return (
     <li id={`task-${task.id}`} ref={sortable?.setNodeRef} style={sortable?.style}
-      className={cn('group grid grid-cols-[auto_1fr_auto] gap-x-3 border-b border-border py-3', dragging && draggingRowClass)}>
+      className={cn('group grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-row px-3 py-3', dragging && draggingRowClass)}>
       <StateCircle state={state} title={task.title} disabled={busy} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
         onToggle={() => actions.setStatus.mutate({ id: task.id, todo_status: done ? null : 'done' })} />
       <div className="min-w-0">

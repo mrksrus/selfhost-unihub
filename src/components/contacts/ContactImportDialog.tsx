@@ -150,7 +150,7 @@ export function ContactImportDialog({ open, onClose, onImported, book }: { open:
                 ))}
                 {conflicting.length > 0 && <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => setShowConflicts(value => !value)}>{showConflicts ? 'Hide conflicts' : `Review conflicts (${conflicting.length})`}</Button>}
               </div>
-              <ul className="divide-y divide-border">
+              <ul>
                 {decided.map(group => (
                   <li key={group.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                     <span className="min-w-0 flex-1">
@@ -227,7 +227,7 @@ export function ContactImportDialog({ open, onClose, onImported, book }: { open:
           <DialogDescription>{step.kind === 'summary' ? `What ${fileName} would change.` : step.kind === 'done' ? 'Finished.' : 'From a vCard or CSV file.'}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-2">{body()}</div>
-        <DialogFooter className="gap-2 border-t border-border px-6 py-4 sm:gap-0">
+        <DialogFooter className="gap-2 px-6 py-4 sm:gap-0">
           {step.kind === 'summary' ? (
             <>
               <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>

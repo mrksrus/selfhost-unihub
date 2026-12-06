@@ -30,6 +30,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
+import { SectionCard } from '@/components/ui/section-card';
 import { NarrowOnly, PageBody, PageHeader, PageShell, PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShell';
 import { RecordingFields } from '@/components/recordings/RecordingFields';
 import { DeviceRecordingRow, RecordingRow } from '@/components/recordings/RecordingRows';
@@ -345,13 +346,13 @@ const Recordings = () => {
         ))}
       </PanelGroup>
       {allTags.length > 0 && (
-        <PanelGroup label="Tags" className="border-t border-border pt-3">
+        <PanelGroup label="Tags">
           {allTags.map(tag => (
             <PanelItem key={tag} icon={Tag} active={tagFilter === tag} onSelect={() => setFilter('tag', tagFilter === tag ? null : tag)}>{tag}</PanelItem>
           ))}
         </PanelGroup>
       )}
-      <PanelGroup className="border-t border-border pt-3">
+      <PanelGroup>
         <PanelItem icon={Upload} onSelect={() => fileInputRef.current?.click()}>Import audio file</PanelItem>
         <PanelItem icon={Trash2} active={binView} onSelect={() => show({ view: 'bin' })}>Bin</PanelItem>
       </PanelGroup>
@@ -372,7 +373,7 @@ const Recordings = () => {
 
       <PageBody width="reading">
         {busy && (
-          <section aria-label="Recorder" className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-3">
+          <section aria-label="Recorder" className="mb-4 flex flex-wrap items-center gap-3 rounded-card bg-card px-4 py-3">
             <span aria-hidden="true" className={capture.state === 'recording' ? 'h-2.5 w-2.5 rounded-full bg-destructive motion-safe:animate-pulse' : 'h-2.5 w-2.5 rounded-full bg-muted-foreground'} />
             <span className="text-sm font-medium">{capture.state === 'recording' ? 'Recording' : 'Paused'}</span>
             <span className="font-mono text-sm tabular-nums text-muted-foreground" aria-live="off">{capture.elapsedSeconds > 0 ? formatDuration(capture.elapsedSeconds) : '0:00'}</span>
@@ -386,7 +387,7 @@ const Recordings = () => {
         )}
 
         {pendingAudio && (
-          <section aria-labelledby="new-recording-heading" className="mb-8 space-y-4 rounded-lg border border-border p-4">
+          <section aria-labelledby="new-recording-heading" className="mb-4 space-y-4 rounded-card bg-card p-4">
             <h2 id="new-recording-heading" className="text-base font-semibold">{pendingAudio.source === 'recorded' ? 'Save the recording' : 'Save the imported audio'}</h2>
             {pendingAudioUrl && <audio controls className="w-full" src={pendingAudioUrl} />}
             <RecordingFields id="recording" value={details} onChange={setDetails} />
@@ -401,10 +402,9 @@ const Recordings = () => {
         )}
 
         {otherStoredRecordings.length > 0 && (
-          <section aria-labelledby="device-recordings-heading" className="mb-8">
-            <h2 id="device-recordings-heading" className="text-sm font-medium">On this device</h2>
-            <p className="mb-1 text-xs text-muted-foreground">Not on the server yet. Uploads continue in the background.</p>
-            <ul className="border-t border-border">
+          <SectionCard label="On this device" title="On this device" className="mb-4">
+            <p className="mb-1 px-3 text-xs text-muted-foreground">Not on the server yet. Uploads continue in the background.</p>
+            <ul>
               {otherStoredRecordings.map(item => (
                 <DeviceRecordingRow key={item.id} item={item} bytesUploaded={storedProgress[item.id] ?? item.bytesUploaded}
                   canContinue={!pendingAudio && !busy && !starting} canDiscard={item.state !== 'queued' || canDiscardQueuedRecordings()}
@@ -412,7 +412,7 @@ const Recordings = () => {
                   onDownload={() => void downloadStoredRecording(item)} onDiscard={() => { setDiscardUnconfirmed(false); setDiscardTarget(item); }} />
               ))}
             </ul>
-          </section>
+          </SectionCard>
         )}
 
         {!deviceStorageAvailable && (
@@ -427,9 +427,8 @@ const Recordings = () => {
               description={filtered ? 'Try another search, category or tag.' : 'Record with the microphone, or import an audio file.'}
               action={!filtered && !busy && !pendingAudio ? <Button variant="outline" onClick={() => fileInputRef.current?.click()}><Upload aria-hidden="true" />Import audio file</Button> : undefined} />
           ) : (
-            <section aria-label="Library">
-              {(otherStoredRecordings.length > 0 || pendingAudio) && <h2 className="mb-1 text-sm font-medium">Library</h2>}
-              <ul className="border-t border-border">
+            <SectionCard label="Library" title={(otherStoredRecordings.length > 0 || pendingAudio) && 'Library'}>
+              <ul>
                 {recordings.map(recording => (
                   <RecordingRow key={recording.id} recording={recording} playing={playingId === recording.id} exporting={exportingId === recording.id} activeTag={tagFilter}
                     onPlay={() => setPlayingId(playingId === recording.id ? null : recording.id)}
@@ -438,7 +437,7 @@ const Recordings = () => {
                     onTag={tag => setFilter('tag', tagFilter === tag ? null : tag)} />
                 ))}
               </ul>
-            </section>
+            </SectionCard>
           )}
       </PageBody>
 
