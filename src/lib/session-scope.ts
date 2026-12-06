@@ -19,8 +19,3 @@ export const SessionScopeContext = createContext<SessionScope>(OPEN_SCOPE);
 export function useSessionScope() {
   return useContext(SessionScopeContext);
 }
-
-/** A callback that does nothing once the session it was created in has ended. */
-export function whileSession<A extends unknown[]>(scope: SessionScope, callback: (...args: A) => void) {
-  return (...args: A) => { if (!scope.ended) callback(...args); };
-}

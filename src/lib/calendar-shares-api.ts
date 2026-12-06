@@ -4,7 +4,7 @@
 // person's own events (calendar-api.ts); `permission` on each calendar only
 // says what to offer, the server decides. The query client is per session,
 // so nothing here crosses accounts.
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type {
@@ -77,7 +77,3 @@ export const calendarSharesQueryOptions = (id: string) => queryOptions({
   queryFn: ({ signal }) => calendarSharesApi.shares(id, signal),
 });
 
-/** After shares, memberships or shared calendars changed. */
-export function invalidateCalendarShareQueries(client: QueryClient) {
-  return client.invalidateQueries({ queryKey: calendarSharesQueryKeys.all });
-}

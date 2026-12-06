@@ -229,11 +229,6 @@ export function confirmedFields<K extends keyof CalendarEvent>(event: CalendarEv
   return fields;
 }
 
-/** A whole task as the server answered it (a fresh single-event read), laid over the lists that hold it. */
-export function writeTaskEvent(client: QueryClient, event: CalendarEvent) {
-  writeTaskFields(client, event.id, event);
-}
-
 /** Changes a task's subtasks in every cached list that holds it, as the server confirmed them. */
 export function writeTaskSubtasks(client: QueryClient, eventId: string, update: (subtasks: readonly CalendarSubtask[]) => CalendarSubtask[]) {
   const writes = writesFor(client);

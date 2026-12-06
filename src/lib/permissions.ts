@@ -13,11 +13,6 @@ export function can(user: WithPermissions, permission: Permission) {
   return !!user?.permissions?.includes(permission);
 }
 
-/** Whether any Server page is open to the person. */
-export function canSeeServer(user: WithPermissions) {
-  return can(user, 'users.read') || can(user, 'server.settings') || can(user, 'storage.read') || can(user, 'audit.read');
-}
-
 /** Whether the person manages at least one group (My groups), as /api/auth/me reported it. */
 export function managesGroups(user: { manages_groups?: boolean | null } | null | undefined) {
   return !!user?.manages_groups;
