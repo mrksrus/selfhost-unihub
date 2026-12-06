@@ -9,8 +9,8 @@ import { invalidateCalendarQueries } from '@/lib/calendar-api';
 import { invalidateContactQueries } from '@/lib/contacts-api';
 import { invalidateBookQueries } from '@/lib/address-books-api';
 import { recordingsQueryKeys } from '@/lib/recordings-api';
+import { plural } from '@/lib/utils';
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /** The lists a restored item returns to. */
 export function refreshAfterRestore(client: QueryClient, modules: Iterable<BinModule | undefined>) {

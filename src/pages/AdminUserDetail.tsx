@@ -26,14 +26,13 @@ import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog'
 import { personAbilities, usePersonActions } from '@/components/admin/PersonActions';
 import { PolicyNote } from '@/components/ui/policy-note';
 import { PersonAccount, PersonDevices, PersonDirectory, PersonGroups, PersonOverview, PersonProfile } from '@/components/admin/PersonOrganisation';
-import { cn } from '@/lib/utils';
+import { cn, plural } from '@/lib/utils';
 import { usePeople } from '@/hooks/use-organisation';
 import { can } from '@/lib/permissions';
 import { AdminCalendarAccountDialog, AdminMailAccountDialog } from '@/components/admin/AdminAccountDialogs';
 
 // The person's own list labels sections from the server's capabilities; here the ids and status words are shown as written, in sentence case.
 const sentenceCase = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 // Server › People › a person: who they are here (role, groups, devices, the
 // account itself; 0.30), then their mail and calendar accounts, backups, bin

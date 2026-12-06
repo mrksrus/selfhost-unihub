@@ -17,6 +17,7 @@ import { COMPANY, companyContacts, listDirectory } from './directory';
 import { publishBooksChanged } from './realtime';
 import { attachContactPhoto, photoPath, withContactPhotoLock, writePhotoFiles } from './contact-photos';
 import { recordDraft } from './contacts-import';
+import { utcIso as iso } from './sql';
 
 // Shared address books (F4): a book belongs to the organisation, its
 // creator manages it through a grant, and administrators with
@@ -33,7 +34,6 @@ const COPY_MAX = 1000;
 
 const book = (id: string) => ({ kind: 'address_book' as const, id });
 const hidden = () => notFound('BOOK_NOT_FOUND', 'Address book not found');
-const iso = (value: unknown) => (value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`)).toISOString();
 
 /** 404 for an id that is no book the person can see, 403 for less than `permission`; answers their level. Company is read-only for everyone. */
 async function assertBook(userId: string, bookId: string, permission: BookPermission, executor: SqlExecutor = db): Promise<BookPermission> {

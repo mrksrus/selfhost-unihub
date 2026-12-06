@@ -6,8 +6,8 @@ import { useSessionScope } from '@/lib/session-scope';
 import { useBinActions } from '@/hooks/use-bin-actions';
 import { contactsApi, contactsQueryKeys, ContactVersionConflict, invalidateContactQueries, MergeRefused, type AutoMergeResult, type BulkContactChange, type ContactInput, type ExportFormat, type MergeRequest } from '@/lib/contacts-api';
 import { saveFile } from '@/lib/platform';
+import { plural } from '@/lib/utils';
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /**
  * Every change to contacts, with its feedback. Saving a contact answers through the editor itself (it shows conflicts inline).

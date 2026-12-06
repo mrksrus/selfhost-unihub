@@ -15,8 +15,8 @@ import type { MailAccount } from '@/lib/mail-api';
 import type { MailPurgePreview } from '@/components/mail/mail-page-model';
 import { usePolicy } from '@/hooks/use-policies';
 import { PolicyNote } from '@/components/ui/policy-note';
+import { plural } from '@/lib/utils';
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 function describePreview(preview: MailPurgePreview) {
   const parts = [plural(preview.email_count, 'email'), plural(preview.attachment_count, 'attachment'), plural(preview.raw_count, 'raw message')];

@@ -10,7 +10,7 @@ import type {
 import crypto from 'node:crypto';
 import { db } from '../state';
 import { badRequest, conflict, notFound } from '../http/errors';
-import { escapeLike } from './sql';
+import { escapeLike, placeholders } from './sql';
 import { withTransaction } from './transactions';
 import { nameKey, valueKey } from './contact-keys';
 
@@ -419,7 +419,6 @@ function presentContact(row: ContactRow, values: readonly ValueRow[], keptCount:
   } as ContactRecord;
 }
 
-const placeholders = (items: readonly unknown[]) => items.map(() => '?').join(', ');
 
 /** Whose contacts: a person's (their id) or a shared address book's. */
 type ContactOwner = string | { bookId: string };

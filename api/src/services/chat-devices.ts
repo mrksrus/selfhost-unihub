@@ -18,6 +18,7 @@ import { assertCan, conversationPeople } from './access';
 import { normalizeKeys } from './notification-rules';
 import { recordAudit } from './audit';
 import { publishChatDevice } from './realtime';
+import { utcIso } from './sql';
 
 // Chat accounts, chat devices and key packages (F5, F14). A chat device is
 // one F5 device of the person that enrolled for chat; it is keyed by the
@@ -50,7 +51,6 @@ function bytes(value: unknown, min: number, max: number, code: string): string {
   return value;
 }
 const object = (value: unknown) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
-const utcIso = (value: unknown) => (value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`)).toISOString();
 
 // --- The history key and its backup ---------------------------------------------------
 

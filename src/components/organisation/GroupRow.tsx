@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
+import { plural } from '@/lib/utils';
 
 /** A group in a list: the whole row opens it. Name and description on the left, its numbers on the right. */
 export function GroupRow({ to, name, description, meta }: { to: string; name: string; description?: ReactNode; meta: ReactNode }) {
@@ -19,7 +20,6 @@ export function GroupRow({ to, name, description, meta }: { to: string; name: st
   );
 }
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** "5 members, 1 manager, own rules". */
 export function groupMeta(group: { member_count: number; manager_count: number; has_policies: boolean }) {

@@ -6,7 +6,7 @@ import { FILING_ACCOUNT_SQL } from './mail-folder-reconciliation';
 import { folderMembershipSql, pendingMoveSql, pendingFlagSql, EFFECTIVE_READ_SQL, EFFECTIVE_STAR_SQL } from './mail-folder-view';
 import { presentMailFiling } from './mail-filing';
 import { toBooleanFlag } from './mail-host-policy';
-import { escapeLike } from './sql';
+import { escapeLike, placeholders } from './sql';
 import { EMAIL_TASK_COUNT_SQL } from './email-tasks';
 import { isModuleEnabled } from './module-settings';
 import { badRequest, notFound } from '../http/errors';
@@ -164,7 +164,6 @@ function parseCursor(value: string | null) {
   return { receivedAt: new Date(Number(match[1])), id: match[2] };
 }
 const cursorOf = (row: RowDataPacket) => `${new Date(row.received_at).getTime()}.${row.id}`;
-const placeholders = (values: readonly unknown[]) => values.map(() => '?').join(', ');
 
 /**
  * One row per conversation in the view, newest first: the conversation's

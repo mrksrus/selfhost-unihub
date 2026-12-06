@@ -29,6 +29,7 @@ import { withContactPhotoLock } from './contact-photos';
 import { alreadyBack, putInBin, parsePayload, lockBinOwner } from './bin';
 import type { BinKind, BinRow } from './bin';
 import type { BinRestored } from '../contracts/bin';
+import { placeholders } from './sql';
 
 const UNDO_DAYS = 30;
 const MERGE_MAX = 50;
@@ -77,7 +78,6 @@ interface SurvivorBefore extends ContactSnapshot {
   added_dismissals: [string, string][];
 }
 
-const placeholders = (items: readonly unknown[]) => items.map(() => '?').join(', ');
 
 // Times travel through JSON as ISO text and go back as Dates (sessions are UTC).
 function toStored(row: RowDataPacket): StoredRow {

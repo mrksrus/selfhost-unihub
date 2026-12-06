@@ -15,6 +15,7 @@ import { isOfflineMode } from '@/lib/offline';
 import { useAndroidAppUpdate } from '@/lib/install-prompt';
 import { downloadFromServer } from '@/lib/platform';
 import { useAfterStart } from '@/lib/start-phase';
+import { plural } from '@/lib/utils';
 
 // Everything that waits for the user's decision, collected in one place (the
 // bell on the rail, the dot on More on phones) instead of a banner per page.
@@ -35,7 +36,6 @@ export interface AttentionItem {
   onDismiss?: () => void;
 }
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 // Other views refresh these queries through live events; the tray only observes.
 const OBSERVE = { staleTime: 30_000, refetchInterval: 5 * 60_000, refetchIntervalInBackground: false, retry: false } as const;
 
