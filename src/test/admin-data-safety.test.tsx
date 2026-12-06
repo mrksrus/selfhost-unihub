@@ -514,6 +514,8 @@ describe('Admin → Users → a person', () => {
     fireEvent.change(within(confirm).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Delete for good' }));
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/admin/users/user-alex/bin/bin-1', { current_password: 'admin-pw' }));
+    // The row is gone with its button: focus goes to the open tab, not to Admin's list beside the page.
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Accounts and data' })).toHaveFocus());
   });
 
   // A group (a calendar with its events, a merge) is one row; deleting it for good must reach every member, not only the one that names it.

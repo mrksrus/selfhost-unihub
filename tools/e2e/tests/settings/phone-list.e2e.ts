@@ -3,10 +3,13 @@ import { expect } from 'e2e';
 import { onlyOn } from '../support/ui.ts';
 
 // Settings on a phone: the list is the page, its search narrows it, an entry
-// opens its section, and Back (the header's arrow, or the device's) returns to the list.
+// opens its section, and Back (the header's arrow, or the device's) returns to the list
+// and from the list to where the person was.
 test('Settings on a phone: the list, its search, a section and Back', { session: 'alex', tags: ['smoke'] }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'phone', 'android-app');
-  await app.open('/settings');
+  await app.open('/more');
+  await screen.getByRole('link', 'Settings', { exact: true }).tap();
+  const back = () => (browser as unknown as { evaluate: (fn: () => void) => Promise<void> }).evaluate(() => history.back());
   const list = screen.getByRole('navigation', 'Settings', { exact: true });
   await expect(list.getByRole('link', /^Profile/)).toBeVisible();
   await expect(list.getByRole('link', /^Mail and rules/)).toContainText(/\d+ accounts?/);
@@ -28,7 +31,10 @@ test('Settings on a phone: the list, its search, a section and Back', { session:
 
   await list.getByRole('link', /^Appearance/).tap();
   await expect(screen.getByRole('radiogroup', 'Theme', { exact: true })).toBeVisible();
-  await (browser as unknown as { evaluate: (fn: () => void) => Promise<void> }).evaluate(() => history.back());
+  await back();
   await expect(browser).toHaveURL(/\/settings$/);
   await expect(list.getByRole('link', /^Appearance/)).toBeVisible();
+  // The arrow went back and added no step: the list's Back leaves Settings.
+  await back();
+  await expect(browser).toHaveURL(/\/more$/);
 });

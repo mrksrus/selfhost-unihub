@@ -74,6 +74,8 @@ export function settingsSectionFrom(params: URLSearchParams, available: (id: Set
 }
 
 export const settingsHref = (id: SettingsSectionId) => `/settings?section=${id}`;
+/** Link state from the phone's list, or from a section, into the page under it: that page's Back then returns instead of adding a step. */
+export const FROM_ABOVE = { fromAbove: true };
 
 /** The open Settings or Admin page's title: a section that repeats it does not show its own. */
 export const PageTitleContext = createContext('');

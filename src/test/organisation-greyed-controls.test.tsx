@@ -6,7 +6,7 @@ import SecuritySettings from '@/components/settings/SecuritySettings';
 import OfflineSettings from '@/components/offline/OfflineSettings';
 import ChatSettings from '@/components/settings/ChatSettings';
 import ModuleGuard from '@/components/modules/ModuleGuard';
-import { AdminPanel, SettingsPanel } from '@/components/settings/SettingsPanel';
+import { AdminPanel, SettingsPanel, SettingsShell } from '@/components/settings/SettingsPanel';
 import { PageShell } from '@/components/layout/PageShell';
 import More from '@/pages/More';
 import type { User } from '@/contexts/auth-context';
@@ -135,6 +135,10 @@ describe('navigation follows permissions', () => {
     cleanup();
     panel(none);
     for (const name of SERVER) expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+    cleanup();
+    // On an Admin address the page then stands alone: no empty list beside it.
+    mountSignedIn(<SettingsShell active="admin-users" title="People"><p>page</p></SettingsShell>, { user: signInAs(none) });
+    expect(screen.queryByRole('complementary', { name: 'Admin pages' })).not.toBeInTheDocument();
     cleanup();
 
     // People and Groups without the server's settings: only what users.read opens.

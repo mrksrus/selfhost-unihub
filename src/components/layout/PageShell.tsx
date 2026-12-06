@@ -152,7 +152,7 @@ export function PageBody({ children, width = 'wide', className, padded = true }:
  */
 export function FloatingAction({ children }: { children: ReactNode }) {
   return (
-    <div data-floating-action className="pointer-events-none absolute bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-4 z-30 md:bottom-6 md:right-6 [&>*]:pointer-events-auto [&>button]:h-14 [&>button]:min-w-14 [&>button]:rounded-[20px] [&>button]:px-[18px] [&>button]:text-[15px] [&>button]:font-semibold [&>button]:shadow-lg [&>button_svg]:size-5">
+    <div data-floating-action className="pointer-events-none absolute bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-4 z-30 md:bottom-6 md:right-6 [&>*]:pointer-events-auto [&>:is(a,button)]:h-14 [&>:is(a,button)]:min-w-14 [&>:is(a,button)]:rounded-[20px] [&>:is(a,button)]:px-[18px] [&>:is(a,button)]:text-[15px] [&>:is(a,button)]:font-semibold [&>:is(a,button)]:shadow-lg [&>:is(a,button)_svg]:size-5">
       {children}
     </div>
   );

@@ -128,7 +128,7 @@ export function ChatPassphraseGate({ engine, readiness, onLater, newKeyRefused }
           <p><span className="font-medium text-foreground">Forgot it?</span> If another of your devices still shows your chats, set a new passphrase there under Settings › Chat. Nothing is lost that way.</p>
           {inChat.length ? <>
             <p>A new key cannot be started while a device of yours is in Chat: {deviceNames(inChat)}. If one of them is lost, sign it out first.</p>
-            <Button asChild variant="outline" size="sm"><Link to={settingsHref('security')}>Settings › Security › Devices</Link></Button>
+            <Button asChild variant="outline" size="sm"><Link to={settingsHref('security')}>Settings › Security and devices</Link></Button>
           </> : <>
             <p>If none does, you can start a new key. Earlier messages that no device of yours holds are then lost.</p>
             <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setNewKey(true)}>Start a new key…</Button>

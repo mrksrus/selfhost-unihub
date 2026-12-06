@@ -298,7 +298,7 @@ const Contacts = () => {
         )
       ) : (
         <div className="flex min-h-0 flex-1">
-          <div className={cn('relative min-h-0 flex-1 flex-col', active ? 'hidden lg:flex' : 'flex')}>
+          <div className={cn('relative min-h-0 min-w-0 flex-1 flex-col', active ? 'hidden lg:flex' : 'flex')}>
             <PageBody width="reading">{list}</PageBody>
             {addable && <FloatingAction><Button aria-label="New contact" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" /><span className="max-md:hidden">New contact</span></Button></FloatingAction>}
           </div>
