@@ -472,7 +472,7 @@ left `pending` or `unknown` means the change may have happened, as an error
 answer does not prove nothing was written before it.
 Entries older than 365 days are deleted by the hourly session cleanup. The
 log is server-local: backups and restores do not carry it. Admins read it in
-Settings > Server settings > Activity.
+Admin > Server settings > Activity.
 
 Safety checks:
 
@@ -546,10 +546,16 @@ so do the other administrators' rows.
 
 ## People
 
-Server > People lists everyone with their role, status, groups, 2FA and last
-use, and filters by group. A person's page holds their profile and role,
-their groups, their company directory entry, their devices, deactivate and
-delete, and the [administrator's path](#the-administrators-path-for-a-person).
+Admin is its own entry in the sidebar and one row on the phone's More page,
+with its pages in three groups, each for whoever has its permission: People
+(People, Groups, Policies), Shared (Shared books, Calendars) and Server
+(Server settings, Instance backup). Admin > People lists everyone with their
+role, status, groups, 2FA and last use, and filters by group. A person's page
+is in tabs, each an address (`?tab=`): Overview (small cards that lead to
+the other tabs, and the company directory entry), Sign-in and devices
+(profile, role and devices), Groups and rules, Accounts and data (their accounts, backups and bin, for whoever manages
+people) and "Deactivate or delete", with the
+[administrator's path](#the-administrators-path-for-a-person).
 
 ### Add person and setup links
 
@@ -645,7 +651,7 @@ that group, as an offer or at once
 ([Calendar](CALENDAR.md#change-of-owner-and-archive)).
 
 They cannot create or delete groups, name or remove managers, change rules,
-restore a deleted group calendar or open the Server pages. A member sees their groups and each group's managers.
+restore a deleted group calendar or open the Admin pages. A member sees their groups and each group's managers.
 A group someone cannot see is `404 GROUP_NOT_FOUND`; one they may see but
 not manage is `403 GROUP_FORBIDDEN`.
 
@@ -675,7 +681,7 @@ in a book, its bin and the routes are in
 
 **The directory correction.** A person fills in their phone, job title and
 department under Settings › Profile. An administrator with `users.manage`
-corrects them on the person's page under Server › People; only the changed
+corrects them on the person's page under Admin › People; only the changed
 fields are sent, and the activity log records `admin.directory_changed`.
 Members cannot change another person's entry.
 
@@ -744,22 +750,22 @@ stricter. See [Data-safety policies](#data-safety-policies).
 
 | Key | Allowed values | Default | Settings page |
 | --- | --- | --- | --- |
-| `email_link_behavior` | `mailto`, `internal` | `mailto` | General |
-| `default_start_page` | `mail`, `calendar`, `todo`, `contacts`, `recordings`, `music`, `chat`, `dashboard` | `mail` | General |
+| `email_link_behavior` | `mailto`, `internal` | `mailto` | Mail and rules |
+| `default_start_page` | `mail`, `calendar`, `todo`, `contacts`, `recordings`, `music`, `chat`, `dashboard` | `mail` | Pages and modules |
 | `accent_color` | `blue`, `indigo`, `violet`, `pink`, `teal`, `green` (src/lib/accent.ts) | `blue` | Appearance |
-| `week_start` | `monday`, `sunday`, `saturday` | `monday` | General, Calendar |
-| `default_event_reminder` | minutes before a new event: `0`, `5`, `15`, `30`, `60`, `120`, `1440`, or `null` for none | `0` | General, Calendar |
-| `default_task_list_id` | the id of one of the user's own UniHub lists (a local calendar) with ToDo on and not read-only; empty means UniHub's choice: the oldest such list (remapped on restore with the calendars) | empty | General, ToDo |
-| `default_calendar_id` | the id of one of the user's calendars that can take new events: not read-only, not a subscription, its account's sync not paused; server calendars included; empty means UniHub's choice: the first such calendar in list order (remapped on restore with the calendars) | empty | General, Calendar |
+| `week_start` | `monday`, `sunday`, `saturday` | `monday` | Calendar and ToDo |
+| `default_event_reminder` | minutes before a new event: `0`, `5`, `15`, `30`, `60`, `120`, `1440`, or `null` for none | `0` | Calendar and ToDo |
+| `default_task_list_id` | the id of one of the user's own UniHub lists (a local calendar) with ToDo on and not read-only; empty means UniHub's choice: the oldest such list (remapped on restore with the calendars) | empty | Calendar and ToDo |
+| `default_calendar_id` | the id of one of the user's calendars that can take new events: not read-only, not a subscription, its account's sync not paused; server calendars included; empty means UniHub's choice: the first such calendar in list order (remapped on restore with the calendars) | empty | Calendar and ToDo |
 | `reminder_notification_detail` | `full` (title and time), `none` (only "Event reminder"); may carry a floor | `full` | Notifications |
-| `default_mail_account_id` | the id of one of the user's active, connected mail accounts; empty means the first account (remapped on restore) | empty | Mail |
-| `compose_format` | `rich`, `plain` | `rich` | Mail |
-| `compose_templates`, `compose_scheduled_send`, `compose_format_switch` | `true`, `false`: the optional compose features, whose button the composer shows only while on | `false` | Mail |
-| `reading_format` | `theme` (the dark theme's reading view, the original in light), `simplified`, `original`, `auto` (decided from the message) | `theme` | Mail |
-| `mail_threaded_view` | `true`, `false` | `false` | Mail |
-| `mail_preview_lines` | `0` to `5` | `1` | Mail |
-| `snooze_choices` | a list from `1h`, `3h`, `tomorrow`, `1d`, `2d`, `next_week`, `1w`, `2w`, `1mo`, each at most once | `1h`, `1d`, `1w` | Mail |
-| `snoozed_messages` | `hide` (out of the lists until due), `keep` (stays in its folder, marked); a view rule applied at once ([Snooze](MAIL_SYNC.md#snooze)) | `hide` | Mail |
+| `default_mail_account_id` | the id of one of the user's active, connected mail accounts; empty means the first account (remapped on restore) | empty | Mail and rules |
+| `compose_format` | `rich`, `plain` | `rich` | Mail and rules |
+| `compose_templates`, `compose_scheduled_send`, `compose_format_switch` | `true`, `false`: the optional compose features, whose button the composer shows only while on | `false` | Mail and rules |
+| `reading_format` | `theme` (the dark theme's reading view, the original in light), `simplified`, `original`, `auto` (decided from the message) | `theme` | Mail and rules |
+| `mail_threaded_view` | `true`, `false` | `false` | Mail and rules |
+| `mail_preview_lines` | `0` to `5` | `1` | Mail and rules |
+| `snooze_choices` | a list from `1h`, `3h`, `tomorrow`, `1d`, `2d`, `next_week`, `1w`, `2w`, `1mo`, each at most once | `1h`, `1d`, `1w` | Mail and rules |
+| `snoozed_messages` | `hide` (out of the lists until due), `keep` (stays in its folder, marked); a view rule applied at once ([Snooze](MAIL_SYNC.md#snooze)) | `hide` | Mail and rules |
 | `bin_retention` | how long the bin keeps a deleted item: `7`, `30`, `90` days or `forever`; while deleting from the bin for good is forbidden, never below the administrator's minimum (its `floor`) | `30` | Bin |
 | `contacts_phone_books_off` | a list of shared book ids and `company` that stay off the person's phones ("On my phones" on each book, [Contacts](CONTACTS.md#where-shared-books-appear)); unknown ids are ignored | empty | Contacts |
 | `chat_presence` | `true`, `false`: others see a dot while a UniHub page of the person is open, and the person sees theirs; locked by `chat.presence` | `true` | Chat |
@@ -858,7 +864,7 @@ the subscription of this browser or phone). They say "Saved on this device".
 
 ## Data-safety policies
 
-Administrators set them in Settings > Server > Policies, for Everyone (the
+Administrators set them in Admin > Policies, for Everyone (the
 installation) or for one group. They are rules on actions (F13 on F1),
 resolved by `services/settings.ts` (`resolvePolicy`, `assertAllowed`) from the
 installation's `policy.<key>` rows and those of the person's groups, else the

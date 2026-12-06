@@ -146,8 +146,8 @@ grows past its ceiling.
 | Path | Purpose |
 | --- | --- |
 | `src/App.tsx` | Main router |
-| `src/pages/` | One file per page; it composes the page's panel, header and body |
-| `src/components/layout/` | App shell: `NavRail` (desktop), `BottomNav` (phones), `PageShell` with `PageHeader`, `PageBody` and the context-panel parts, and the attention list |
+| `src/pages/` | One file per page; it composes the page's lists, header and body |
+| `src/components/layout/` | App shell: `AppSidebar` (wide windows), `BottomNav` (phones), `PageShell` with `PageHeader`, `PageBody`, the lists' parts and `FloatingAction`, and the attention list |
 | `src/components/<feature>/` | Feature views (mail, calendar, todo, contacts, recordings, settings) |
 | `src/contexts/AuthContext.tsx` | Session validation, cross-tab account changes, CSRF, and offline viewing identity |
 | `src/components/SessionQueryProvider.tsx` | Private query cache lifetime tied to the signed-in account |
@@ -179,11 +179,14 @@ Main routes:
 - `/admin/users`
 - `/admin/settings`
 
-Pages use one layout. On wide windows a page has an optional context panel
-(folders, lists, sections) next to its content, which can be folded away from
-its header (remembered in the browser per page); on narrow windows, or while
-folded, the panel opens as a sheet from the scope button in the page header,
-and on phones the header is the top bar. A page's view, filters and open item live in the address
+Pages use one layout. On wide windows one sidebar navigates, and a page's
+lists (folders, lists, calendars) stand in it under the page's entry:
+`PageShell` draws the `panel` a page hands it into the sidebar through a
+portal. Settings and Admin keep their sections in a column of their own beside
+the sidebar (`panelBeside`). The sidebar folds to icons for every page at once
+(remembered in the browser) and is always folded below 1024 px; the lists then
+open as a sheet from the scope pill in the page header, and on phones the
+header is the top bar. A page's view, filters and open item live in the address
 (`?view=`, `?section=`, `?contact=`), so links from Today, notifications and
 the command palette open the same state. Links ending in `?action=new` open
 the page's form for a new item.
@@ -751,7 +754,7 @@ See [Backup and Restore Guide](BACKUP_RESTORE.md).
 ## Service Worker and PWA
 
 The frontend uses vite-plugin-pwa for an installable shell and a prompted update
-flow: a waiting update appears in the attention list (rail and More) with a
+flow: a waiting update appears in the attention list (the sidebar and More) with a
 Reload action, not as a separate banner. The client overrides the plugin's automatic reload callback: worker
 activation is shared, but each tab must explicitly request its own refresh.
 Native worker activation/controller events complete the requesting tab's update,
@@ -916,5 +919,5 @@ checks. Settings/auth/recovery remain core functions. This is an internal catalo
 not a dynamic plugin or microservice system.
 
 Each user's module order is a separate `module_order` setting. The API returns
-modules in that order, and the navigation rail, mobile bar and More page follow it. See
+modules in that order, and the sidebar, mobile bar and More page follow it. See
 [Modules](MODULES.md).

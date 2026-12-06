@@ -56,8 +56,9 @@ not verbatim, and dated by the release they first shipped in.
 Accepted, in source. Pinned 2026-10-16.
 
 UniHub's identity is a black page, white text and one blue accent, with dark
-grey surfaces behind the rail, panels and dialogs. Semantic colours carry
-meaning and are never reused for decoration: warning is attention (overdue,
+grey cards and floating surfaces on it
+([P-71](#p-71-cards-without-borders-the-looks-keep-their-reasons)). Semantic
+colours carry meaning and are never reused for decoration: warning is attention (overdue,
 needs a decision), destructive is reserved for actions that remove something,
 success and info keep their roles. Feature views use the semantic CSS variables
 through Tailwind classes and never hard-coded colours.
@@ -114,10 +115,11 @@ Accepted, in source. Pinned 2026-10-16.
 
 Inter for interface text, JetBrains Mono where fixed-width helps (chords, code,
 tabular data). Headings and actions are plain sentence case. Hierarchy comes
-from spacing, size and alignment; borders, cards, gradients and motion appear
-only where they mark a real distinction. Interface text is kept short; the
-maintainer asked for unnecessary UI text to be removed (0.19.x). Within that,
-copy says what happens ("Save draft", "Delete"), keeps one name for one action
+from spacing, size, alignment and tone; cards group content
+([P-71](#p-71-cards-without-borders-the-looks-keep-their-reasons)), and
+borders, gradients and motion appear only where they mark a real
+distinction. Interface text is kept short; the maintainer asked for
+unnecessary UI text to be removed (0.19.x). Within that, copy says what happens ("Save draft", "Delete"), keeps one name for one action
 through a flow, and errors say what went wrong and what to do.
 
 The two fonts ship with the app and load from its own origin, never from a
@@ -141,27 +143,52 @@ stays in the feature component.
 Evidence: `src/components/ui/`, `src/components/ui/button-variants.ts`,
 `src/components/ui/chips.tsx`, `src/components/ui/page-states.tsx`.
 
+#### P-71 Cards without borders; the looks keep their reasons
+
+Accepted 2026-12-02, changed 2026-12-05 (maintainer, for 0.40.0). Built in
+0.40.0. Amends P-01 (where the grey surfaces are), P-03 (OLED black's reason),
+P-04 (cards group; borders are not the default separator) and P-07 (rows, not
+cards).
+
+A surface is told from the page by its tone, not by a line: sections, the
+reader, an open chat and dialogs are rounded cards; pills and round buttons;
+hairlines only where a line is the content (a grid, a table). OLED black keeps
+a true black page and gets the darkest grey cards (8 %). High contrast keeps a
+border around every card and field; Colour-safe keeps its colours. Rows still
+show everything they hold and never fold
+([P-07](#p-07-content-rows-stay-in-view-nothing-folds-data-away)); a row is
+not a card of its own, except a task on a board.
+
+Evidence: `src/index.css` (the looks, `--raised`), `tailwind.config.ts` (the
+`card`, `row` and `field` radii), `src/lib/theme.ts`,
+`src/test/appearance-settings.test.tsx` (text on a card, on `muted` and on a
+floating surface in every look), the `todo-wide-*` pictures in every look.
+
 ### Layout and navigation
 
-#### P-06 One shell: rail or bottom bar, then the page's own header, panel and body
+#### P-70 One sidebar, a bottom bar on phones
 
-Accepted, in source. Pinned 2026-10-16.
+Accepted 2026-12-02, changed 2026-12-05 (maintainer, for 0.40.0). Built in
+0.40.0. Supersedes P-06 and P-08.
 
-Global navigation is the 72 px rail on wide windows (pages in the user's order,
-then Search, Attention, Settings, account) and a bottom bar on phones (the first
-four pages in the user's order, then More). Every page renders through
-`PageShell`: an optional context panel for scope (accounts and folders, lists,
-calendars, settings sections), a `PageHeader` that becomes the top bar on
-phones, and a scrolling `PageBody` with `reading` (text, single list), `wide`
-(lists with columns, dashboards) or `full` width. A new feature adds its own
-panel instead of a second sidebar inside the page. Layout follows window width
-only, never touch capability: phone layout below 768 px, panel-as-sheet below
-1024 px, mail split view from 1280 px.
+Global navigation is one labelled sidebar on wide windows: Search, the pages
+in the person's order, then Admin, Settings and the account, with the open
+page's lists or folders nested under it. It folds to icons with short names,
+for every page at once, remembered in the browser; below 1024 px it is folded
+and the lists open as a sheet from the pill in the title. Phones have a bottom
+bar with the first four pages and More; the open page stands in a pill.
+Settings and Admin keep a column of their own beside the sidebar, so the pages
+stay in view; on a phone `/settings` is the list and a section opens with
+Back. Every page still renders through `PageShell` and hands its lists to the
+shell; no page draws a second sidebar. A page has at most one floating main
+action. Layout follows the window's width only, never touch capability: phone
+layout below 768 px, folded sidebar below 1024 px, mail split view from
+1280 px.
 
-Evidence: `src/components/layout/AppLayout.tsx`, `NavRail.tsx`, `BottomNav.tsx`,
-`PageShell.tsx`, `src/hooks/use-mobile.tsx` (`PHONE_QUERY`, `NARROW_QUERY`),
-`src/lib/navigation.ts` (`BOTTOM_NAV_PAGES`), `src/pages/More.tsx`,
-`docs/MODULES.md` (page order and visibility).
+Evidence: `src/components/layout/AppSidebar.tsx`, `AppLayout.tsx`
+(`unihub:sidebar:folded`), `BottomNav.tsx`, `PageShell.tsx` (the lists'
+portal, `panelBeside`, `FloatingAction`), `src/hooks/use-mobile.tsx`,
+`src/test/page-shell.test.tsx`, `tools/ui-regression/tests/behaviour.spec.ts`.
 
 #### P-07 Content rows stay in view; nothing folds data away
 
@@ -172,8 +199,10 @@ Tasks, songs and recordings are rows with everything they hold in view: title,
 when, description, the source email, subtasks, chords, tags, the player for the
 one playing. Rows are never collapsible, and collapsing is not offered as an
 option. Pages scroll instead. Views and lists are chosen with chip rows in the
-header, shown in full, not hidden behind a disclosure. Prefer rows to cards, one
-main action per row, the rest in the row's menu.
+header, shown in full, not hidden behind a disclosure. A content item is a
+row, not a card of its own
+([P-71](#p-71-cards-without-borders-the-looks-keep-their-reasons)), with one
+main action per row and the rest in the row's menu.
 
 Maintainer's reasoning: collapsing only hides data that needs to be seen, and a
 scrollable page works better without it on both desktop and phone.
@@ -183,25 +212,20 @@ window size; nothing folds away"), `src/components/todo/TaskRow.tsx`,
 `src/pages/Music.tsx` (`SongRow`), `src/components/recordings/RecordingRows.tsx`,
 `src/components/ui/chips.tsx`, CHANGELOG 0.20.0 (collapsed panels removed).
 
-#### P-08 Context panels fold independently and remember it per browser and page
+#### P-72 Settings in groups, Admin beside it
 
-Accepted, in source. Pinned 2026-10-16 (requested for 0.21.1).
+Accepted 2026-12-02, changed 2026-12-05 (maintainer, for 0.40.0). Built in
+0.40.0.
 
-This is a different thing from P-07. The *context panel* of a page (mail
-accounts and folders, contact lists, calendars, recording lists, settings
-sections) can be folded away from its header on wide windows. Folded, it opens
-as a sheet from the scope button in the page title, exactly as on phones. The
-choice is stored in the browser under the page's `panelId` and survives
-reloads and moving between pages; pages that share a panel share the id. Folding
-one page's panel does not fold another's.
+Settings has four groups (You, This device, Apps, Your data) with a search and
+each entry's current value; what needs attention stands in a strip on top.
+Admin is its own entry with People, Shared and Server; a person's page is in
+tabs. A locked module's value is not shown.
 
-Maintainer's reasoning: with the reader open, a fixed mail sidebar makes the
-desktop view busy; the panel must be collapsible again and must not flip back
-after a reload or a visit to another page.
-
-Evidence: `src/components/layout/PageShell.tsx` (`usePersistedFlag` with
-`unihub:panel:<id>`, `PanelHeader` fold button), `src/test/page-shell.test.tsx`,
-CHANGELOG 0.21.1 "Changed".
+Evidence: `src/components/settings/settings-sections.ts`, `settings-values.ts`,
+`SettingsPanel.tsx`, `src/pages/AdminUserDetail.tsx`,
+`src/test/app-lock-settings-page.test.tsx`,
+`tools/e2e/tests/settings/phone-list.e2e.ts`.
 
 #### P-09 The mail reader is a resizable column, remembered per machine
 
@@ -223,7 +247,7 @@ Evidence: `src/components/mail/MailReader.tsx` (`unihub:mail:reader-width`,
 Accepted, in source. Pinned 2026-10-16.
 
 Per device (browser storage, never sent to the server): theme mode, the look for
-each mode, the panel fold per page, the mail reader share, the last task list
+each mode, the sidebar's fold, the mail reader share, the last task list
 used from an email, the install-prompt state, offline snapshots. A copy of the
 accent is kept on the device only so a reload does not flash blue before the
 preference loads.
@@ -284,14 +308,14 @@ CHANGELOG 0.21.1 "Changed", CHANGELOG 0.20.0 (item 7).
 Accepted, in source. Pinned 2026-10-16.
 
 Every interactive element shows a focus ring (`focus-visible:ring-ring`; High
-contrast adds a 3 px outline). Closing the panel sheet returns focus to the
-scope button that opened it, or to the fold button when "Keep panel open" removed
-the scope button. "Hide panel" moves focus to the scope button. Search opens
-with Ctrl/Cmd K. Dialog close controls are reachable and, on touch screens, 40
-px. Escape in the composer closes an open recipient list before it closes the
+contrast adds a 3 px outline). Closing the lists' sheet returns focus to the
+scope pill that opened it. The sidebar's fold button keeps focus when it
+folds or unfolds the sidebar, and a sidebar link keeps it when it opens a
+page. Search opens with Ctrl/Cmd K. Dialog close controls are reachable and,
+on touch screens, 40 px. Escape in the composer closes an open recipient list before it closes the
 dialog.
 
-Evidence: `src/components/layout/PageShell.tsx` (`restoreFocus`, `setFolded`),
+Evidence: `src/components/layout/PageShell.tsx` (`restoreFocus`), `AppSidebar.tsx`,
 `src/test/page-shell.test.tsx`, `src/index.css` (`html[data-theme="contrast"] :focus-visible`),
 `src/components/GlobalCommandPalette.tsx`, `src/components/ui/sheet.tsx`,
 `src/components/ui/dialog.tsx`, `src/components/mail/MailCompose.tsx`
@@ -1410,16 +1434,10 @@ Open proposals do not override accepted decisions.
 
 ### Proposed
 
-- **S-01 Leftover template stylesheet.** `src/App.css` still carries the Vite
-  starter's `.logo` spin, `.card` and `.read-the-docs` rules. They are unused by
-  UniHub's identity and could be removed in a cleanup release.
 - **S-02 Hard-coded fallback colour.** `src/components/mail/EmailTaskDialog.tsx`
   falls back to `#3b82f6` for a task without a list colour. P-01 prefers the
   `--calendar-color` variable; the saved event colour still needs a concrete
   value, so this needs a small decision on what to store.
-- **S-03 Sheet motion.** `src/components/ui/sheet.tsx` animates open and close
-  over 500 ms and 300 ms without a `motion-reduce:` variant. P-13 suggests
-  shortening and respecting reduced motion.
 - **S-05 Recipient group parsing.** A hand-typed address group such as
   `Team: Alice;` followed by a named address merges "Alice" into the next
   display name when a draft is saved twice. No address is lost; left as is in
@@ -1455,18 +1473,15 @@ Open proposals do not override accepted decisions.
 
 ### Open verification gaps
 
-- **UIR-2, confirmed browser defect.** Recording tag buttons lack the accepted
-  touch height. [UI baselines](docs/UI_BASELINES.md#known-defects-in-the-pinned-code)
-  records the exact regression exception. Fixing it should remove the exception
-  and update affected pictures, not weaken P-11. (UIR-1, ToDo rows overflowing
-  with long source-email subjects, was fixed on 2026-10-19.)
+None open.
 
-- **C-02 Reader over the peek on phones.** After 0.20.0 the mail reader
-  covering the peek panel on phones was noted as a follow-up. Whether 0.21.x
-  resolved it is not verified in source for this pinning. P-15 states the
-  intended behavior; a runtime check at phone width is listed in
-  docs/UI_ACCEPTANCE.md (scenario M-08).
 ## Resolved conflicts
+
+- **C-02 Reader over the peek on phones, checked 0.40.0.** The mail reader
+  covering the peek panel on phones, noted after 0.20.0, was checked in a
+  browser at phone width with synthetic data: the full-screen reader covers
+  the set-aside bar while it is open and gives it back after Back
+  (docs/UI_ACCEPTANCE.md, scenario M-08).
 
 - **S-04 Visual baseline tooling implemented 2026-10-16.**
   [UI baselines](docs/UI_BASELINES.md) documents the isolated runner, twelve
@@ -1493,6 +1508,51 @@ Open proposals do not override accepted decisions.
 
 When a decision above is replaced, move its old text here with its ID, the
 date it was superseded and a pointer to the replacement.
+
+- **P-06 and P-08 as pinned 2026-10-16: a rail with context panels that fold
+  per page.** Superseded 2026-12-02 by the maintainer's choice of one sidebar
+  ([P-70](#p-70-one-sidebar-a-bottom-bar-on-phones)), built in 0.40.0. The
+  old text:
+
+> #### P-06 One shell: rail or bottom bar, then the page's own header, panel and body
+>
+> Accepted, in source. Pinned 2026-10-16.
+>
+> Global navigation is the 72 px rail on wide windows (pages in the user's order,
+> then Search, Attention, Settings, account) and a bottom bar on phones (the first
+> four pages in the user's order, then More). Every page renders through
+> `PageShell`: an optional context panel for scope (accounts and folders, lists,
+> calendars, settings sections), a `PageHeader` that becomes the top bar on
+> phones, and a scrolling `PageBody` with `reading` (text, single list), `wide`
+> (lists with columns, dashboards) or `full` width. A new feature adds its own
+> panel instead of a second sidebar inside the page. Layout follows window width
+> only, never touch capability: phone layout below 768 px, panel-as-sheet below
+> 1024 px, mail split view from 1280 px.
+>
+> Evidence: `src/components/layout/AppLayout.tsx`, `NavRail.tsx`, `BottomNav.tsx`,
+> `PageShell.tsx`, `src/hooks/use-mobile.tsx` (`PHONE_QUERY`, `NARROW_QUERY`),
+> `src/lib/navigation.ts` (`BOTTOM_NAV_PAGES`), `src/pages/More.tsx`,
+> `docs/MODULES.md` (page order and visibility).
+
+> #### P-08 Context panels fold independently and remember it per browser and page
+>
+> Accepted, in source. Pinned 2026-10-16 (requested for 0.21.1).
+>
+> This is a different thing from P-07. The *context panel* of a page (mail
+> accounts and folders, contact lists, calendars, recording lists, settings
+> sections) can be folded away from its header on wide windows. Folded, it opens
+> as a sheet from the scope button in the page title, exactly as on phones. The
+> choice is stored in the browser under the page's `panelId` and survives
+> reloads and moving between pages; pages that share a panel share the id. Folding
+> one page's panel does not fold another's.
+>
+> Maintainer's reasoning: with the reader open, a fixed mail sidebar makes the
+> desktop view busy; the panel must be collapsible again and must not flip back
+> after a reload or a visit to another page.
+>
+> Evidence: `src/components/layout/PageShell.tsx` (`usePersistedFlag` with
+> `unihub:panel:<id>`, `PanelHeader` fold button), `src/test/page-shell.test.tsx`,
+> CHANGELOG 0.21.1 "Changed".
 
 - **P-48 as accepted 2026-11-21: the server never passes the sound, video
   follows.** Superseded 2026-11-22 by the maintainer's rule that calls
