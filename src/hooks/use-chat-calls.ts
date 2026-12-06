@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '@/contexts/useAuth';
-import { useAppLock } from '@/hooks/use-app-lock';
 import { useModules } from '@/hooks/use-modules';
 import { useUserSettings } from '@/hooks/use-settings';
 import { onAppEvent } from '@/lib/app-events';
@@ -46,9 +45,8 @@ export function useChatCalls(): { calls: ChatCalls; call: CallView | null } | nu
 export function useHandCallsToApp() {
   const { user } = useAuth();
   const { isEnabled } = useModules();
-  const lock = useAppLock();
   const hidden = useRef(false);
-  hidden.current = useUserSettings().values.chat_notification_detail === 'none' || lock.locked('chat');
+  hidden.current = useUserSettings().values.chat_notification_detail === 'none';
   const id = user && isEnabled('chat') && callSupport() === 'app' ? user.id : null;
 
   useEffect(() => {

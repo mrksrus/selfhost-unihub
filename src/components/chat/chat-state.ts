@@ -27,7 +27,7 @@ export function useChatMembers(engine: ChatEngine, conversationId: string): Chat
   return useEngineStore(engine, () => engine.members(conversationId));
 }
 
-/** The person's devices by name, as Settings › Security › Devices lists them. */
+/** The person's devices by name, as Settings › Security and devices lists them. */
 export const deviceNames = (devices: ChatDeviceName[]) => devices.map(deviceLabel).join(', ');
 
 /** The longest message the server takes. */

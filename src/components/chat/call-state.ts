@@ -127,6 +127,8 @@ export function useCallScreen(held: { calls: ChatCalls; call: CallView | null } 
   const name = call && !lock.locked('chat') ? call.peer.name : null;
   const caller = call && callerOf(call, name);
   const title = caller ? `${caller} is calling` : 'Incoming call';
+  // The notification follows the person's detail alone, not the app lock: the name even while Chat is locked.
+  const ringer = call && callerOf(call, call.peer.name);
   const ringing = call?.state === 'ringing';
   const sound = call?.sound;
   // Whether this call's sound ever flowed: a failure before that is one of connecting, not of a lost connection.
@@ -143,12 +145,12 @@ export function useCallScreen(held: { calls: ChatCalls; call: CallView | null } 
     // For a page that is not in front, where the person allowed notifications. Browsers that take none from a page (Android's) refuse here.
     try {
       if (document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        notice = new Notification(quiet ? 'Incoming call' : title, { tag: 'unihub-call', requireInteraction: true });
+        notice = new Notification(quiet || !ringer ? 'Incoming call' : `${ringer} is calling`, { tag: 'unihub-call', requireInteraction: true });
         notice.onclick = () => { window.focus(); };
       }
     } catch { /* The dialog and the title remain. */ }
     return () => { document.title = before; notice?.close(); };
-  }, [ringing, title, quiet]);
+  }, [ringing, title, quiet, ringer]);
   useEffect(() => {
     if (!call) return;
     if (call.state === 'active') setConnectedId(call.id);

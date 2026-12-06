@@ -2,7 +2,7 @@
 // Blair writes to the administrator, sealing the message's start to each of
 // the administrator's chat devices as the page does (the app's key is its
 // push key). The app opens it and shows the text at the level 'full', the
-// sender at 'sender', and nothing under an app lock on Chat. A tap opens the
+// sender at 'sender', and the text under an app lock on Chat too. A tap opens the
 // conversation, whose window refuses screenshots; Mail's does not.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,7 +42,7 @@ async function until(check, what, timeoutMs = 30_000) {
   throw new Error(`${what} did not happen`);
 }
 
-test('a chat message shows its text at "full", the sender at "sender", nothing under the Chat lock; a tap opens the chat in a secure window', { timeout: 900_000 }, async () => {
+test('a chat message shows its text at "full", also under the Chat lock, and the sender at "sender"; a tap opens the chat in a secure window', { timeout: 900_000 }, async () => {
   const [admin, , blair] = await people();
   const ids = await seededIds();
   const blairName = (await ok(blair('GET', '/api/auth/me'), 'Blair')).user.full_name;
@@ -101,17 +101,16 @@ test('a chat message shows its text at "full", the sender at "sender", nothing u
     const sender = await waitForNotification(n => n.title === blairName);
     assert.equal(sender.text, 'New message');
 
-    // The app lock on Chat, locked: the lock is checked before the preview is opened.
+    // The app lock on Chat, locked: the detail decides, so the text still shows.
     await level('full');
     adb('shell', 'am', 'start', '-n', `${PACKAGE}/.MainActivity`);
     await sleep(2500);
     const locked = await appLockMessage(page, 'configure', { scope: ['chat'], relockAfterMs: 0, onDeviceLock: true, blockScreenshots: false });
     assert.equal(locked.ok, true, JSON.stringify(locked));
     await home();
-    await send(`Secret ${run}`);
-    const hidden = await waitForNotification(n => n.title === 'New message');
-    assert.equal(hidden.text, '');
-    assert.equal(shownNotifications().some(n => `${n.title} ${n.text}`.includes('Secret')), false);
+    const behindLock = `Behind the lock ${run}`;
+    await send(behindLock);
+    assert.equal((await waitForNotification(n => n.text === behindLock)).title, blairName);
   } finally {
     await ok(admin('PUT', '/api/settings/values', { values: { chat_notification_detail: 'full' } }), 'level full').catch(() => {});
     await bridgeMessage(page, 'notifications', 'disable').catch(() => {});

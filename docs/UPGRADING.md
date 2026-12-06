@@ -5,6 +5,21 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.1 Notifications show what you chose
+
+No database upgrade and nothing to do on the server; personal backups stay at
+data schema 10. With the app lock on, notifications now show what each
+person's detail setting allows
+([App lock](APP_LOCK.md#while-unihub-is-locked)). What changed is in the
+[changelog](../CHANGELOG.md#0401).
+
+- **Android app.** Update to the 0.40.1 app (offered under Settings →
+  Offline reading → App) for the notification change on the phone. Older
+  apps keep showing only the generic text ("New Email", "Incoming call")
+  while their app lock is on. The app window is now 0.40.1 back to 0.39.2;
+  the 0.39.1 app leaves it
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.40.0 The new look
 
 No database upgrade and nothing to do; personal backups stay at data schema

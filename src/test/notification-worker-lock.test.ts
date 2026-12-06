@@ -8,10 +8,9 @@ import { deleteLockRecords } from '@/lib/app-lock/db';
 import { noteActive, noteHidden, writeTimelineConfig } from '@/lib/app-lock/timeline';
 import type { AppLockArea } from '../../api/src/contracts/devices';
 
-// The service worker hides a notification's text while this person's app
-// lock covers its module and no tab counts as open: it reads the timeline
-// the page writes (lib/app-lock/timeline.ts) from the same IndexedDB. This
-// runs the worker's real source against the page's real writes.
+// The app lock hides no notification text in the service worker: the
+// server rendered the person's level. This runs the worker's real source
+// against the page's real lock writes.
 
 let source = '';
 beforeAll(() => {
@@ -47,59 +46,13 @@ async function lock(scope: AppLockArea[], { hiddenAgoMs }: { hiddenAgoMs: number
 }
 
 describe('notifications while the app lock is on', () => {
-  it('a locked module’s notification names nothing; another module’s keeps its text', async () => {
-    await lock(['mail'], { hiddenAgoMs: 2 * 60_000 });
-    const { shown, context } = await worker();
+  it('a locked module’s notification and a recording upload notice keep their text', async () => {
+    await lock(['app'], { hiddenAgoMs: 5 * 60_000 });
+    const { shown, context, self } = await worker();
     expect(await context.deliverNotification(mail())).toBe(true);
     expect(await context.deliverNotification(reminder())).toBe(true);
-    expect(shown[0]).toMatchObject({ title: 'UniHub', options: { body: 'You have a new notification. Unlock UniHub to see it.', data: { url: 'https://unihub.test/mail' } } });
-    expect(JSON.stringify(shown[0])).not.toContain('Quarterly');
-    expect(shown[1]).toMatchObject({ title: 'Dentist at 10', options: { body: 'Event is starting now' } });
-  });
-
-  it('shows the text while a tab is open or within the relock time', async () => {
-    await lock(['mail'], { hiddenAgoMs: null });
-    const open = await worker();
-    await open.context.deliverNotification(mail());
-    expect(open.shown[0].options.body).toBe('Dana Example: Quarterly figures');
-    await lock(['mail'], { hiddenAgoMs: 20_000 });
-    const recent = await worker();
-    await recent.context.deliverNotification(mail());
-    expect(recent.shown[0].options.body).toBe('Dana Example: Quarterly figures');
-  });
-
-  it('the whole-app lock also covers notices without a module; a module lock does not', async () => {
-    const notice = () => push({ kind: 'session', title: 'Your session ends soon', body: 'Open UniHub to stay signed in.' });
-    await lock(['mail'], { hiddenAgoMs: 5 * 60_000 });
-    const modules = await worker();
-    await modules.context.deliverNotification(notice());
-    expect(modules.shown[0].title).toBe('Your session ends soon');
-    await lock(['app'], { hiddenAgoMs: 5 * 60_000 });
-    const app = await worker();
-    await app.context.deliverNotification(notice());
-    await app.context.deliverNotification(reminder());
-    expect(app.shown.map(notification => notification.title)).toEqual(['UniHub', 'UniHub']);
-  });
-
-  it('the server’s module wins over the kind; a local reminder carries its own', async () => {
-    await lock(['calendar'], { hiddenAgoMs: 5 * 60_000 });
-    const { shown, context } = await worker();
-    await context.deliverNotification(push({ kind: 'test', module: 'calendar', title: 'Private event', body: 'Details' }));
-    expect(shown[0].title).toBe('UniHub');
-  });
-
-  it('another person’s lock does not change this person’s notifications, and a page that never locked shows everything', async () => {
-    await writeTimelineConfig('blair', { scope: ['app'], relockAfterMs: 0, onDeviceLock: false, method: 'pin' });
-    const { shown, context } = await worker();
-    await context.deliverNotification(mail());
-    expect(shown[0].options.body).toBe('Dana Example: Quarterly figures');
-  });
-
-  it('a recording upload notice leaves out the recording’s title while Recordings is locked', async () => {
-    await lock(['recordings'], { hiddenAgoMs: 5 * 60_000 });
-    const { self } = await worker();
-    expect(await self.unihubWithBoundUser('alex', async bound => bound)).toBe(false);
-    await lock(['mail'], { hiddenAgoMs: 5 * 60_000 });
+    expect(shown.map(({ title, options }) => [title, options.body])).toEqual([['New Email', 'Dana Example: Quarterly figures'], ['Dentist at 10', 'Event is starting now']]);
     expect(await self.unihubWithBoundUser('alex', async bound => bound)).toBe(true);
+    expect(await self.unihubWithBoundUser('blair', async bound => bound)).toBe(false);
   });
 });

@@ -21,13 +21,16 @@ function worker() {
 }
 const payload = { version: 1, userId: 'user-1', dedupeKey: 'reminder:e1:2026-09-06T12:00:00.000Z:0', kind: 'reminder', title: 'At-start reminder', url: '/calendar', reminderMinutes: 0 };
 
-test('push works without window clients; sequential duplicate does not double-deliver', async () => {
+test('push works without window clients; a repeated push is shown again quietly under its tag, and a failing one as the generic notice', async () => {
   const fixture: FixtureValue = worker();
-  const dispatch = () => new Promise((resolve, reject) => fixture.listeners.push({ data: { json: () => payload }, waitUntil: (promise: FixtureValue) => promise.then(resolve, reject) }));
+  const dispatch = (data = { json: () => payload }) => new Promise((resolve, reject) => fixture.listeners.push({ data, waitUntil: (promise: FixtureValue) => promise.then(resolve, reject) }));
   await Promise.all([dispatch(), dispatch()]);
-  assert.equal(fixture.shown.length, 1);
   assert.equal(fixture.delivered.size, 1);
-  assert.equal(fixture.shown[0].options.data.url, 'https://unihub.test/calendar');
+  assert.deepEqual(fixture.shown.map((notification: FixtureValue) => [notification.title, notification.options.tag, notification.options.data.url]),
+    [['At-start reminder', payload.dedupeKey, 'https://unihub.test/calendar'], ['At-start reminder', payload.dedupeKey, 'https://unihub.test/calendar']]);
+  fixture.context.readStore = async () => { throw new Error('Storage refused'); };
+  await dispatch();
+  assert.equal(fixture.shown.at(-1).options.tag, 'unihub-generic');
 });
 test('failed display is not recorded delivered; account mismatch cannot expose previous user', async () => {
   const fixture = worker();
@@ -139,15 +142,14 @@ test('recording upload notices name a recording only for the bound account, afte
   assert.deepEqual(seen, [false, true, false]);
 });
 
-test('a chat message shows the preview sealed to this browser; one that cannot be opened shows the sender text; a locked Chat shows neither', async () => {
+test('a chat message shows the preview sealed to this browser; one that cannot be opened shows the sender text', async () => {
   const webPush = require('web-push');
   const fixture: FixtureValue = worker();
   const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']) as CryptoKeyPair;
   const key = { privateKey: pair.privateKey, publicKey: new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)), auth: crypto.getRandomValues(new Uint8Array(16)) };
   const sealTo = (to: { publicKey: Uint8Array; auth: Uint8Array }, text: string) =>
     webPush.encrypt(Buffer.from(to.publicKey).toString('base64url'), Buffer.from(to.auth).toString('base64url'), text, 'aes128gcm').cipherText.toString('base64url');
-  const keysRead: string[] = [];
-  fixture.context.readPreviewKey = async (userId: string) => { keysRead.push(userId); return key; };
+  fixture.context.readPreviewKey = async () => key;
   let n = 0;
   const chat = (preview?: string) => ({ version: 1, userId: 'user-1', dedupeKey: `chat:m${++n}`, kind: 'chat', module: 'chat', title: 'Alex Example', body: 'New message',
     url: '/chat?conversation=c1', tag: 'chat:c1', ...(preview === undefined ? {} : { preview }) });
@@ -167,13 +169,4 @@ test('a chat message shows the preview sealed to this browser; one that cannot b
   fixture.context.readPreviewKey = async () => undefined;
   await fixture.context.deliverNotification(chat(sealTo(key, 'no key in this browser')));
   assert.deepEqual(shown(), ['Alex Example', 'New message']);
-
-  // The app lock covers Chat and is not open: the lock text, and the preview key is not even read.
-  fixture.context.readPreviewKey = async (userId: string) => { keysRead.push(userId); return key; };
-  keysRead.length = 0;
-  fixture.context.readLockTimeline = async () => ({ v: 1, scope: ['chat'], relockAfterMs: 60_000, lastActiveAt: null });
-  await fixture.context.deliverNotification(chat(sealTo(key, 'Lunch at noon?')));
-  assert.deepEqual(shown(), ['UniHub', 'You have a new notification. Unlock UniHub to see it.']);
-  assert.deepEqual(keysRead, []);
-  assert.doesNotMatch(JSON.stringify(fixture.shown.at(-1)), /Lunch|Alex/);
 });

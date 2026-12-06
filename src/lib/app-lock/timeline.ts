@@ -1,8 +1,6 @@
 // When this person last used UniHub in this browser, and what the lock
 // covers: the `timeline` record of unihub-lock-v1 (db.ts). Every tab of the
-// person writes it; the service worker reads it to hide notification text of
-// a locked module (workers/sw-custom.ts keeps a copy of `isOpen` and
-// `covers`, since it cannot import page code; keep them equal).
+// person writes it.
 //
 // - an unlocked, visible tab notes `lastActiveAt` every HEARTBEAT_MS
 // - an unlocked tab going to the background notes `hiddenAt`
@@ -32,7 +30,7 @@ export interface TimelineRecord {
   lockedAt: number | null;
 }
 
-/** Whether a lock with this scope covers `area`. A notification kind without a module is covered by the whole-app lock only. */
+/** Whether a lock with this scope covers `area`; `null` (no module) is covered by the whole-app lock only. */
 export function covers(scope: readonly AppLockArea[], area: AppLockArea | null) {
   return scope.includes('app') || (area !== null && area !== 'app' && scope.includes(area));
 }

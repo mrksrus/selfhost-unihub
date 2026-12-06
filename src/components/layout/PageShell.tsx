@@ -102,7 +102,8 @@ export function PageHeader({ title, scope, actions, children, back, hideSearch =
       <div className={cn('flex min-w-0 gap-2 px-4 md:px-6', back ? 'h-14 items-center' : 'items-start pb-1 pt-3 md:pt-5')}>
         {back}
         <div className={cn('flex min-w-0', back ? 'items-center gap-2' : 'flex-col items-start gap-1')}>
-          <h1 className={cn('max-w-full truncate tracking-tight', back ? 'text-lg font-semibold' : 'text-[26px] font-bold leading-8')}>{title}</h1>
+          {/* Beside Back the pill gives way first: the title is a short area name there. */}
+          <h1 className={cn('max-w-full truncate tracking-tight', back ? 'text-lg font-semibold' : 'text-[26px] font-bold leading-8', back && scope && 'shrink-0')}>{title}</h1>
           {scope && (panel.collapsible ? (
             <button ref={panel.scopeRef} type="button" onClick={panel.open} aria-haspopup="dialog" aria-expanded={panel.isOpen}
               className="inline-flex h-8 min-w-0 max-w-full shrink items-center gap-1 rounded-full bg-muted px-3 touch:h-10 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

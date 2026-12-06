@@ -69,7 +69,7 @@ const AppLayout = () => {
   const { user, loading, serverUnavailable, retrySession } = useAuth();
   const lock = useAppLock();
   // These stay mounted while the app is locked: an upload must not stop, and
-  // notifications keep being checked (the lock hides their content elsewhere).
+  // notifications keep being checked.
   useBackgroundNotificationChecks();
   useCalendarNotifications();
   useMailNotifications();

@@ -945,7 +945,7 @@ class MainActivity : Activity() {
         if (data.optString("type") == "callSetup") return@runOnUiThread callSetup(server, data.optString("fix"), reply)
         when (data.optString("action")) {
             // A call the open page heard of first; the module ignores one it knows.
-            "ring", "end" -> CallMessage.fromPage(data)?.let { Calls.receive(this, server, it, AppLock.hides(this, server, "chat")) }
+            "ring", "end" -> CallMessage.fromPage(data)?.let { Calls.receive(this, server, it) }
             "place" -> {
                 val group = data.has("conversationId")
                 val peer = data.optString(if (group) "conversationId" else "userId").takeIf { CallMessage.ID.matches(it) } ?: return@runOnUiThread

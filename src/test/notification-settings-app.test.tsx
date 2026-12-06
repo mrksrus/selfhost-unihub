@@ -197,4 +197,23 @@ describe('notifications in the Android app', () => {
     expect(turnOn()).toBeDisabled();
     expect(screen.getByText(/3 weeks/)).toBeInTheDocument();
   });
+
+  it('says to check the notification settings when the browser’s push service refuses', async () => {
+    useUserAgent(DESKTOP);
+    const registration = { pushManager: { getSubscription: async () => null, subscribe: () => Promise.reject(new DOMException('Registration failed - push service error', 'AbortError')) } };
+    vi.stubGlobal('isSecureContext', true);
+    vi.stubGlobal('PushManager', class {});
+    vi.stubGlobal('Notification', { permission: 'granted', requestPermission: async () => 'granted' });
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve(registration), addEventListener() {} } });
+    vi.mocked(api.get).mockResolvedValue({ data: { publicKey: 'AQAB' } });
+    try {
+      mount();
+      await act(async () => { fireEvent.click(turnOn()); });
+      expect(await screen.findByText(/Check the browser’s and the system’s notification settings/)).toBeInTheDocument();
+      expect(screen.queryByText(/push service error/)).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
 });

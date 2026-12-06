@@ -38,13 +38,14 @@ and the Settings row says so.
 
 ## While UniHub is locked
 
-- **Notifications carry no content.** The server sends each device the
-  least of the person's notification detail and that device's lock: a device
-  whose lock covers a notification's module and that has not been unlocked
-  recently gets the generic text ("New Email", "Event reminder"), decided
-  again at every send. The service worker and the Android app check the lock
-  once more before they show a notification. Tapping one asks for the unlock
-  before its page opens.
+- **Notifications show what you chose.** The lock does not change a
+  notification: your detail setting, capped by the administrator's policy,
+  decides alone, for mail, calendar, tasks, chat previews and the caller's
+  name on a call. The phone's own setting to hide sensitive content on the
+  lock screen still applies. Only a device short of a lock the administrator
+  requires gets the generic text ("New Email", "Event reminder") for that
+  module ([below](#required-by-the-administrator)). Tapping a notification
+  asks for the unlock before its page opens.
 - **The recent-apps picture is hidden** in the Android app: the app covers
   the page with the UniHub mark whenever it goes to the background with the
   lock on, and from Android 13 it also turns the recents screenshot off.
@@ -52,10 +53,10 @@ and the Settings row says so.
   is then secure (FLAG_SECURE), also with the lock off. Whatever the policy,
   the Android app (0.33 or later) keeps its window secure while Chat is open.
   Browsers cannot block screenshots.
-- **A call rings over the lock** and can be answered there. While Chat is
-  locked, the ring and the call's notifications say "Incoming call" and
-  "Missed call" without the caller's name. Answering does not unlock: only
-  the call's screen shows, and "Open chat" asks for the unlock as always.
+- **A call rings over the lock** and can be answered there, with the
+  caller's name as your Chat detail allows. Answering does not unlock: only
+  the call's screen shows, without the name, and "Open chat" asks for the
+  unlock as always.
   In the Android app the call screen also shows over the phone's lock
   screen ([Chat](CHAT.md#calls)).
 - **The offline copy is locked too.** Starting UniHub without a connection

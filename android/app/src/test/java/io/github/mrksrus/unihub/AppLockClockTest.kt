@@ -32,7 +32,6 @@ class AppLockClockTest {
         clock.screenOff(10)
         assertFalse(clock.returned(10 * minute))
         assertFalse(clock.locked)
-        assertFalse(clock.hides("mail", 10 * minute))
     }
 
     @Test
@@ -199,34 +198,6 @@ class AppLockClockTest {
         assertTrue(clock.locked)
         assertTrue(clock.freshProcess)
         assertNull(clock.authenticatedAt)
-    }
-
-    @Test
-    fun notificationsHideWhatTheLockCovers() {
-        val modules = unlocked(config(setOf("mail", "contacts"), relockAfterMs = minute))
-        assertFalse("shown and unlocked", modules.hides("mail", 2_000))
-        modules.stopped(2_000, false)
-        assertFalse("away 30 s", modules.hides("mail", 32_000))
-        assertTrue("away 90 s", modules.hides("mail", 92_000))
-        assertFalse("calendar is not locked", modules.hides("calendar", 92_000))
-        assertFalse("account notices belong to no module", modules.hides(null, 92_000))
-
-        val app = unlocked(config(setOf("app")))
-        app.lockNow()
-        assertTrue(app.hides(null, 2_000))
-        assertTrue(app.hides("calendar", 2_000))
-
-        // A process the notification service started: no unlock yet.
-        assertTrue(AppLockClock(config(setOf("mail"))).hides("mail", 0))
-    }
-
-    @Test
-    fun theScreenTurningOffHidesNotificationsAtOnce() {
-        val clock = unlocked(config(setOf("mail"), relockAfterMs = 15 * minute, onDeviceLock = true))
-        clock.stopped(2_000, false)
-        assertFalse(clock.hides("mail", 3_000))
-        clock.screenOff(3_000)
-        assertTrue(clock.hides("mail", 3_001))
     }
 
     @Test

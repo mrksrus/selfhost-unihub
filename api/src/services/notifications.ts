@@ -7,7 +7,7 @@ import type { DeviceLockState } from './devices';
 import crypto from 'crypto';
 import { db } from '../state';
 import { CHAT_MANIFEST } from '../modules/chat';
-import { appLockShortfall, currentDevice, deviceLockFor, lockCovers, ringsForCalls } from './devices';
+import { appLockShortfall, currentDevice, deviceLockFor, ringsForCalls } from './devices';
 import { ApiError, badRequest } from '../http/errors';
 import { isModuleBackgroundEnabled } from './module-settings';
 import { getActiveRestoreSectionsByUser } from './restore-locks';
@@ -140,12 +140,10 @@ async function deviceStatus(userId: string, endpoint: unknown) {
 // - Filters and rendering run again before each delivery (currentPayload), so
 //   a message filed to Junk or read, a calendar switched off, or a stricter
 //   level chosen after the notification was queued is honoured.
-// - Each device is then sent the least of that level and its own lock
-//   (contentHidden): a device whose app lock covers the kind's module and
-//   that does not count as unlocked now, or one short of the lock the
-//   person's policies require, gets the kind's 'none' text. This is decided
-//   at every send, from the device's state then; only the person's text is
-//   stored, never one device's.
+// - The device's own app lock hides nothing: the level decides. Only a
+//   device short of the lock the person's policies require gets the kind's
+//   'none' text (contentHidden), decided at every send from the device's
+//   state then; only the person's text is stored, never one device's.
 // A kind declares its module, its source, its filters and level, its
 // renderings per level and its expiry; a new kind is one entry. Kinds without
 // private content (test, session, recording) keep their fixed text and only
@@ -507,29 +505,26 @@ interface DeliveryDevice {
   requirement: Pick<AppLockRequiredDetails, 'required' | 'max_background'>;
   twoFactorRefused?: boolean;
 }
-// Whether the device is sent a kind's 'none' text: its lock covers the kind's
-// module and it does not count as unlocked at `now`, or the policies require a
-// lock for that module and the device falls short, as the request boundary
-// then refuses the module's routes. A kind without a module is covered by the
-// whole-app lock only. A delivery whose device has no record fails closed.
-function contentHidden(module: KindSpec['module'] | undefined, device: DeliveryDevice, now: number) {
+// Whether the device is sent a kind's 'none' text: the policies require a
+// lock for the kind's module and the device falls short, as the request
+// boundary then refuses the module's routes. A kind without a module is
+// covered by a whole-app requirement only. A delivery whose device has no
+// record fails closed.
+function contentHidden(module: KindSpec['module'] | undefined, device: DeliveryDevice) {
   // Refused every route until they set up 2FA, the person is sent no content either.
   if (!device.lock || device.twoFactorRefused) return true;
   const area = module ?? 'app';
-  const applied = device.lock.lock_applied;
-  const open = !!device.lock.open_until && device.lock.open_until.getTime() > now;
-  if (lockCovers(applied, area) && !open) return true;
   const required = device.requirement.required.includes('app') || device.requirement.required.includes(area);
-  return required && appLockShortfall(applied, device.requirement);
+  return required && appLockShortfall(device.lock.lock_applied, device.requirement);
 }
 // The payload a queued notification is delivered with now, or null when it
 // no longer applies. A source kind is filtered and rendered again. `stored`
 // is the person's text; `sent` is what the device shows, the kind's 'none'
-// text when its lock hides content (without a device, the person's text).
-async function currentPayload(row: EventRow, payload: NotificationPayload, connection: SqlExecutor, device: DeliveryDevice | null = null, now = Date.now()):
+// text when it is hidden there (without a device, the person's text).
+async function currentPayload(row: EventRow, payload: NotificationPayload, connection: SqlExecutor, device: DeliveryDevice | null = null):
   Promise<{ stored: NotificationPayload; sent: NotificationPayload } | null> {
   const kind = kindOf(row.kind);
-  const hidden = !!device && contentHidden(kind?.module, device, now);
+  const hidden = !!device && contentHidden(kind?.module, device);
   if (!kind) return { stored: payload, sent: hidden ? { ...payload, title: 'UniHub', body: '' } : payload };
   if (!isSourceKind(kind)) {
     if (kind.current && !await kind.current(row, payload, connection)) return null;
@@ -791,7 +786,7 @@ async function deliverBatch(connection: SqlExecutor, now: Date, rows: DueDeliver
     const moduleId = kindOf(row.kind)?.module;
     if (moduleId && !await isModuleBackgroundEnabled(row.user_id, moduleId, connection)) continue;
     const queued = jsonValue(row.payload);
-    // Filtered and rendered again: settings, the device's lock and the
+    // Filtered and rendered again: settings, the device's lock report and the
     // policies may have changed since it was queued, also while an earlier
     // send of this batch waited on its transport, so all are read per send.
     const device = { id: row.device_id, lock: (await deviceLockFor([row.device_id], connection)).get(row.device_id), requirement: await appLockRequirementFor(row.user_id, connection),

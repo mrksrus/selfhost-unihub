@@ -65,16 +65,9 @@ describe('local calendar reminders', () => {
     }
   });
 
-  it('while the app lock covers Calendar, shows only that a reminder is due and names the module for the service worker', async () => {
+  it('while the app lock covers Calendar, still shows what the reminder level allows', async () => {
     mount(fakeAppLock({ status: 'locked', scope: ['calendar'] }));
     await waitFor(() => expect(showNotification).toHaveBeenCalledTimes(2));
-    expect(showNotification).toHaveBeenCalledWith('Event reminder', expect.objectContaining({ body: '', data: expect.objectContaining({ eventId: 'e-1', module: 'calendar' }) }));
-    expect(showNotification).toHaveBeenCalledWith('ToDo reminder', expect.objectContaining({ body: '' }));
-  });
-
-  it('a lock on another module leaves reminders as they are', async () => {
-    mount(fakeAppLock({ status: 'locked', scope: ['mail'] }));
-    await waitFor(() => expect(showNotification).toHaveBeenCalledTimes(2));
-    expect(showNotification).toHaveBeenCalledWith('Dentist at 10', expect.objectContaining({ data: expect.objectContaining({ module: 'calendar' }) }));
+    expect(showNotification).toHaveBeenCalledWith('Dentist at 10', expect.objectContaining({ body: 'Event is starting now', data: expect.objectContaining({ eventId: 'e-1', module: 'calendar' }) }));
   });
 });

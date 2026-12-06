@@ -1,13 +1,12 @@
 import { isOnline } from '@/lib/platform';
 import { onAppEvent } from '@/lib/app-events';
 import { useModules } from '@/hooks/use-modules';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/useAuth';
 import { calendarApi, calendarQueryKeys } from '@/lib/calendar-api';
 import { calendarSettingsQueryOptions, selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import { pushEnabledForUser, showNotification } from '@/utils/service-worker';
-import { useAppLock } from '@/hooks/use-app-lock';
 import { useAfterStart } from '@/lib/start-phase';
 
 export const useCalendarNotifications = () => {
@@ -29,11 +28,6 @@ export const useCalendarNotifications = () => {
   // otherwise show the event before the person's level arrived.
   const { data: detail } = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('reminder_notification_detail'), enabled: !!user && active });
   const { data: calendarSettings } = useQuery({ ...calendarSettingsQueryOptions, enabled: !!user && active });
-  // While the app lock covers Calendar here, a reminder names nothing, as
-  // the server's does; the service worker checks the device's lock again.
-  const calendarLocked = useAppLock().locked('calendar');
-  const lockedRef = useRef(calendarLocked);
-  useEffect(() => { lockedRef.current = calendarLocked; }, [calendarLocked]);
   useEffect(() => {
     if (!user?.id || !active) return;
     const refresh = (detail: unknown) => {
@@ -60,7 +54,7 @@ export const useCalendarNotifications = () => {
         timers.push(window.setTimeout(() => {
           if (isOnline()
  || !pushEnabledForUser(user.id)) return;
-          const { title, body } = detail === 'none' || lockedRef.current
+          const { title, body } = detail === 'none'
             ? { title: event.is_todo_only ? 'ToDo reminder' : 'Event reminder', body: '' }
             : { title: event.title, body: minutes === 0 ? 'Event is starting now' : `Event starts in ${minutes} minutes` };
           void showNotification(title, { body, data: {

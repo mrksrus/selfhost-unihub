@@ -28,9 +28,6 @@ class AppLockClock(config: Config = Config.OFF) {
     ) {
         val on get() = scope.isNotEmpty()
 
-        /** Whether this config locks [module]; null is content of no module (account notices), which only the whole app covers. */
-        fun covers(module: String?) = APP in scope || (module != null && module in scope)
-
         companion object {
             const val APP = "app"
             val OFF = Config(emptySet(), 60_000L, true)
@@ -46,10 +43,6 @@ class AppLockClock(config: Config = Config.OFF) {
 
     /** No unlock happened in this process yet. */
     var freshProcess = true
-        private set
-
-    /** The activity is shown (between its start and stop). */
-    var shown = false
         private set
 
     /** The last unlock in this process (elapsed time), or null. */
@@ -84,7 +77,6 @@ class AppLockClock(config: Config = Config.OFF) {
     }
 
     fun stopped(now: Long, changingConfigurations: Boolean) {
-        shown = false
         if (changingConfigurations) return
         // A mark only explains a stop that follows it at once; an older one
         // (a screen that never stopped the activity) does not cover this absence.
@@ -112,7 +104,6 @@ class AppLockClock(config: Config = Config.OFF) {
      * call locked.
      */
     fun returned(now: Long): Boolean {
-        shown = true
         if (stoppedAt == null && screenOffAt == null) {
             // Back from a hand-off that did not stop the activity (a dialog over it).
             handOffAt = null
@@ -141,17 +132,6 @@ class AppLockClock(config: Config = Config.OFF) {
     /** The page locked itself ("Lock now", a sign-out). */
     fun lockNow() {
         if (config.on) locked = true
-    }
-
-    /**
-     * Whether a notification of [module] must hide its content now: it is
-     * covered by the lock and the app is locked, or would lock if the person
-     * opened it now.
-     */
-    fun hides(module: String?, now: Long): Boolean {
-        if (!config.covers(module)) return false
-        if (locked) return true
-        return !shown && away(now).due
     }
 
     /** How long the app has been away now (null while shown and nothing is pending). */

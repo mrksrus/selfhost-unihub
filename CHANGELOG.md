@@ -6,6 +6,32 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.1
+
+Notifications show what your detail setting allows, also with the app lock
+on, chat previews and the caller's name included, and a clearer message when
+the browser refuses notifications. No database upgrade; personal backups stay
+at data schema 10. Update the Android app to get the notification change
+there.
+
+### Fixed
+
+- **Notifications with the app lock on** show the sender, subject, event or
+  message preview as far as your detail setting allows (capped by the
+  administrator's policy), and an incoming call names its caller. The lock no
+  longer reduces them to "New Email" or "Incoming call"; the phone's own
+  setting to hide sensitive content on the lock screen still applies
+  ([App lock](docs/APP_LOCK.md#while-unihub-is-locked)). In the Android app
+  this needs the 0.40.1 app.
+- **A browser always shows a notification it is sent**: a repeated one, or
+  one that fails while it is prepared, no longer shows nothing, which can
+  make a browser stop delivering notifications.
+- **Turning notifications on** in a browser whose push service refuses says
+  to check the browser's and the system's notification settings, instead of
+  "Registration failed - push service error".
+- **Admin on a narrow phone**: a person's page shows the whole "Admin" title
+  beside the "People · name" pill.
+
 ## 0.40.0
 
 The new look: one sidebar with your pages and the open page's lists, cards

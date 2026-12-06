@@ -191,7 +191,7 @@ test('the dispatcher routes each due delivery to the transport of its target kin
   assert.deepEqual(settled.map(call => [...call.values]), [['pending', outcomes.later.nextAttempt, 'Push service 503', 'later', 'sub-later'], ['failed', now, 'Push service 403', 'dead', 'sub-dead']]);
 });
 
-test('each device is sent the content its own app lock allows, and every payload names its module', async () => {
+test('a device\'s own app lock hides nothing, a device without a record fails closed, and every payload names its module', async () => {
   const now = new Date();
   const lock = (scope: string[]) => JSON.stringify({ scope, relock_after: '60', on_device_lock: true, method: 'pin' });
   const past = new Date(now.getTime() - 60000), future = new Date(now.getTime() + 600000);
@@ -222,14 +222,14 @@ test('each device is sent the content its own app lock allows, and every payload
   assert.equal(await service.testInternals.deliverPending(connection, now), rows.length);
   const hidden = ['Recording not uploaded yet', 'Open UniHub on the device that recorded it to finish.'];
   assert.deepEqual(JSON.parse(JSON.stringify(sends)), [
-    { device: 'locked', kind: 'recording', module: 'recordings', title: hidden[0], body: hidden[1] },
+    { device: 'locked', kind: 'recording', module: 'recordings', title: payload.title, body: payload.body },
     { device: 'unlocked', kind: 'recording', module: 'recordings', title: payload.title, body: payload.body },
     { device: 'mail-only', kind: 'recording', module: 'recordings', title: payload.title, body: payload.body },
-    { device: 'whole-app', kind: 'recording', module: 'recordings', title: hidden[0], body: hidden[1] },
+    { device: 'whole-app', kind: 'recording', module: 'recordings', title: payload.title, body: payload.body },
     { device: 'no-lock', kind: 'recording', module: 'recordings', title: payload.title, body: payload.body },
     // A channel whose device has no record fails closed.
     { device: 'removed', kind: 'recording', module: 'recordings', title: hidden[0], body: hidden[1] },
-    // An account notice has no module and no private text: the whole-app lock leaves its fixed text.
+    // An account notice has no module and no private text: it keeps its fixed text.
     { device: 'whole-app', kind: 'test', module: null, title: 'UniHub notifications are working', body: 'Sent to this device.' },
   ]);
   assert.equal(writes.some(call => call.sql.startsWith('UPDATE notification_events')), false, 'no device text is written to the shared payload');

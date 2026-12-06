@@ -142,7 +142,7 @@ the server served.
 
 A **chat device** is one of the person's devices (a browser profile, an
 installed web app or an Android app installation, as listed under Settings ›
-Security › Devices) that enrolled for Chat.
+Security and devices) that enrolled for Chat.
 
 - **Enrolment is silent.** The first UniHub page that starts with Chat on
   makes the device's MLS keys, 100 key packages (one-time keys others use to
@@ -162,7 +162,7 @@ Security › Devices) that enrolled for Chat.
   "Start a new key", enrolling, its own device and key packages, and the
   three routes it joins by. Every new device waits, also before its person
   set Chat up. The rest of UniHub works.
-  Settings › Security › Devices marks it "Waiting for Chat"
+  Settings › Security and devices marks it "Waiting for Chat"
   (`chat_waiting`).
 - **How a device joins.** Three ways, nothing else:
   - The first passphrase (setting Chat up), or "Start a new key", chosen on
@@ -230,8 +230,8 @@ Security › Devices) that enrolled for Chat.
   current group if it is in it, otherwise makes a new one, and sends again
   from its outbox. So no message is encrypted for a device after it was
   removed, or for a person after they left.
-- **Removing a device.** Signing a device out under Settings › Security ›
-  Devices (yourself or an administrator), the hourly clean-up of devices
+- **Removing a device.** Signing a device out under Settings › Security and
+  devices (yourself or an administrator), the hourly clean-up of devices
   unused for 30 days without a session, and an instance restore remove the
   device's record and with it its chat device. Its session ends at once, so
   the server serves it nothing more; the next message in each chat goes to
@@ -590,10 +590,10 @@ administrator's `notifications.detail`:
   other people: in a browser to the preview key that browser made at
   enrolment, in the Android app to the app's notification key. The server
   sends each device only its own preview, and only at `full`.
-- **The lock first.** A device whose app lock covers Chat and that is not
-  unlocked now, or a person whose time to set up required two-factor
-  sign-in has ended, gets the `none` text and no preview. The service worker
-  and the Android app check the lock again before they open a preview.
+- **Not the app lock.** The app lock does not hide a preview: the detail
+  decides. A device short of a lock the administrator requires on Chat, or a
+  person whose time to set up required two-factor sign-in has ended, gets the
+  `none` text and no preview.
 - **Fallback.** A preview the device cannot open, and an app or browser
   that does not know previews, show "New message".
 - **One per chat.** Each chat has one notification, replaced (and sounding
@@ -856,8 +856,7 @@ notifies them of does not stop the ring.
 **Which phones ring.** The `call` notification goes only to an Android app
 whose device reported the capability `calls: true` in its lock report
 (`PUT /api/devices/current/lock`); its title is the caller's name (a group
-call's "<starter> in <chat>"), or "Incoming call" at the detail `none` or on
-a device whose lock hides Chat. When the call stops ringing, the phones
+call's "<starter> in <chat>"), or "Incoming call" at the detail `none`. When the call stops ringing, the phones
 that rang get a second `call` message (`event: 'end'`) with a dedupe key of
 its own; the phone that answered gets none. Browsers and older apps ring
 only in an open page and get the missed-call notification. The app's side
