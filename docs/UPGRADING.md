@@ -16,7 +16,9 @@ person's detail setting allows
 - **Android app.** Update to the 0.40.1 app (offered under Settings →
   Offline reading → App) for the notification change on the phone. Older
   apps keep showing only the generic text ("New Email", "Incoming call")
-  while their app lock is on.
+  while their app lock is on. The app window is now 0.40.1 back to 0.39.2;
+  the 0.39.1 app leaves it
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 
 ## 0.40.0 The new look
 
