@@ -56,9 +56,11 @@ export async function resetLock(browser: unknown) {
 
 /** Removes the PIN and timeline records of everyone in this browser. */
 export async function clearLockRecords(browser: unknown) {
-  await (browser as Page).evaluate(() => new Promise<void>((resolve) => {
+  // Blocked while the page holds the database open; the delete is done only on success.
+  await (browser as Page).evaluate(() => new Promise<void>((resolve, reject) => {
     const request = indexedDB.deleteDatabase('unihub-lock-v1');
-    request.onsuccess = request.onerror = request.onblocked = () => resolve();
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
   }));
 }
 
