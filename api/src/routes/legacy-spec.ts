@@ -39,7 +39,6 @@ const BODY_LIMIT_BY_ROUTE: Readonly<Record<string, number>> = {
   'POST /api/mail/accounts': 50000,
   'PUT /api/mail/accounts/:id': 50000,
   // Bulk operations and sync need more space (100 emails * ~36 chars UUID + JSON overhead)
-  'POST /api/mail/emails/bulk-update': 50000,
   'POST /api/mail/emails/bulk-delete': 50000,
   'POST /api/mail/emails/bulk-move': 50000,
   'POST /api/mail/sync': 50000,

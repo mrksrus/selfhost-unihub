@@ -184,26 +184,4 @@ export = {
       return routeError(error, 'Failed to move emails');
     }
   },
-
-  'POST /api/mail/emails/bulk-update': async (req: Request, userId: string | null, body: Input) => {
-    if (!userId) return { error: 'Unauthorized', status: 401 };
-
-    try {
-      const { email_ids, is_read, is_starred } = body;
-      if (!Array.isArray(email_ids) || email_ids.length === 0) {
-        return { error: 'Email IDs array required', status: 400 };
-      }
-
-      const changes: Record<string, number> = {};
-      if (typeof is_read === 'boolean') changes.read = Number(is_read);
-      if (typeof is_starred === 'boolean') changes.star = Number(is_starred);
-      if (!Object.keys(changes).length) {
-        return { error: 'At least one field (is_read or is_starred) required', status: 400 };
-      }
-      return await mailWritebacks.mutateMessages(userId, email_ids, changes, undefined, operationOptions(req));
-    } catch (error) {
-      console.error('[BULK] Update error:', error);
-      return routeError(error, 'Failed to update emails');
-    }
-  },
 };

@@ -763,7 +763,6 @@ conflict response.
 | PUT | `/api/mail/emails/:id/star` | Set starred state |
 | POST | `/api/mail/emails/bulk-delete` | Move selected messages to `trash`; with `?permanent=true`, delete UniHub's copy of messages in a Download account's Trash for good (policy `bin.delete`; 409 `MAIL_STILL_DOWNLOADING` until the folder is read to the end) |
 | POST | `/api/mail/emails/bulk-move` | Move selected messages to another app folder |
-| POST | `/api/mail/emails/bulk-update` | Bulk read/star updates |
 | GET | `/api/mail/unread-counts` | Unread counts by folder and optionally account |
 | GET | `/api/mail/attachments/:id` | Authenticated attachment download |
 | POST | `/api/mail/drafts` | Create an app-local draft; answers the draft and `uploaded` (see below) |

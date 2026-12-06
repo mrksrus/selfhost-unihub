@@ -28,7 +28,6 @@ test('every explicit body limit names a key in the route table, so none is silen
 });
 
 test('exact keys win over parameters, and the most literal pattern wins among parameterized keys', () => {
-  assert.equal(resolve('POST', '/api/mail/emails/bulk-update'), 'POST /api/mail/emails/bulk-update');
   assert.equal(resolve('POST', '/api/mail/emails/bulk-delete'), 'POST /api/mail/emails/bulk-delete');
   assert.equal(resolve('POST', '/api/mail/sender-rules/backfill'), 'POST /api/mail/sender-rules/backfill');
   assert.equal(resolve('POST', '/api/recordings/uploads/start'), 'POST /api/recordings/uploads/start');
