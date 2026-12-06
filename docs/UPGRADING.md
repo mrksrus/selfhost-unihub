@@ -5,6 +5,15 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.0 The new look
+
+No database upgrade and nothing to do; personal backups stay at data schema
+10. Settings has new sections: Install and App (version, change server) are
+now under Settings → Offline reading, and an old `?section=general` address
+opens Pages and modules. Older notes below that point to Settings → General
+or Settings → Modules mean these sections. What changed is in the
+[changelog](../CHANGELOG.md#0400).
+
 ## 0.39.3 S/MIME encryption
 
 No database upgrade and nothing to do; S/MIME stays experimental. Personal backups stay at data schema

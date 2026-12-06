@@ -40,7 +40,7 @@ them at the next refresh, and they cannot be offered a calendar. The
 calendars themselves keep working for everyone else, also a person's own
 calendar they shared, and its series keep growing only after Calendar is on
 again ([Calendar](CALENDAR.md#shared-group-and-organisation-calendars)).
-Server › Calendars and a group page's Calendars need the administrator's own
+Admin › Calendars and a group page's Calendars need the administrator's own
 Calendar on; the page says so.
 
 Chat (0.33.0, [Chat](CHAT.md)) is on for everyone after the upgrade and has

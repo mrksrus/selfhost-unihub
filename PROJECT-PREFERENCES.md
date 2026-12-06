@@ -146,7 +146,7 @@ Evidence: `src/components/ui/`, `src/components/ui/button-variants.ts`,
 #### P-71 Cards without borders; the looks keep their reasons
 
 Accepted 2026-12-02, changed 2026-12-05 (maintainer, for 0.40.0). Built in
-0.40.0. Amends P-01 (where the grey surfaces are), P-03 (OLED black's reason),
+0.40.0. Amends P-01 (where the grey surfaces are), P-03 (OLED black keeps its black page and gets the darkest cards),
 P-04 (cards group; borders are not the default separator) and P-07 (rows, not
 cards).
 

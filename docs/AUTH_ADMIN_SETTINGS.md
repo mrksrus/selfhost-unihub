@@ -265,7 +265,7 @@ cannot take over or remove an account. Activating an account needs no
 password. The same rule applies to all of them: a missing password is `400`
 (`ADMIN_PASSWORD_REQUIRED`), a wrong one `403` (`ADMIN_PASSWORD_INCORRECT`, not
 `401`, which the browser treats as an expired session), and after 10 wrong
-passwords in 10 minutes an admin gets `429` with `Retry-After`. In **Server >
+passwords in 10 minutes an admin gets `429` with `Retry-After`. In **Admin >
 People** each of these actions asks for it, as do adding a person, a setup
 link, signing a person's devices out, handing on ownership, deleting a group
 and saving a group's rules. The same holds for every change on
@@ -280,7 +280,7 @@ PASSWORD_REQUIRED`, `403 PASSWORD_INCORRECT`, `429` after too many wrong ones.
 ### Admin reset
 
 `POST /api/admin/users/:id/2fa/reset` with `{ "current_password": "..." }` is
-for a user who lost both the authenticator and the recovery codes. In **Server >
+for a user who lost both the authenticator and the recovery codes. In **Admin >
 People**, accounts with 2FA show a **2FA** badge and a **Reset 2FA** action.
 
 - the admin confirms with their own password; a wrong one returns `403` (not
@@ -396,7 +396,7 @@ that follows any group or everyone, and manage a followed chat they are in
 | GET, PUT | `/api/admin/users/:id/directory` | Read or correct the person's company directory entry (`users.manage`) |
 | GET | `/api/admin/address-books` | Every shared address book, deleted ones too, with its creator (`contacts.books.manage`) |
 | POST | `/api/admin/address-books/:id/restore` | Restore a deleted book with its contacts and shares (`contacts.books.manage`) |
-| GET | `/api/admin/calendars` | Server › Calendars: every calendar no person owns, deleted ones too, and every person's calendar shared with someone, by name and counts (`calendars.manage`) |
+| GET | `/api/admin/calendars` | Admin › Calendars: every calendar no person owns, deleted ones too, and every person's calendar shared with someone, by name and counts (`calendars.manage`) |
 | POST | `/api/admin/calendars/:id/restore` | Restore a deleted group or organisation calendar with its events and shares (`calendars.manage`) |
 | POST | `/api/admin/calendars/:id/hand-over` | Hand a calendar over at once to a person, the organisation or its owner's bin; admin's password (`calendars.manage`) |
 | PUT | `/api/admin/calendars/:id/archive` | Archive or unarchive a calendar; admin's password (`calendars.manage`) |
@@ -540,7 +540,7 @@ OWNER_PROTECTED`, checked in the transaction that writes with the owner's row
 locked. Otherwise an administrator could sign in as the owner and so make or
 remove administrators. An administrator may still sign the owner's devices
 out: that ends sessions only, and the owner signs in again with their own
-password and second factor. In Server > People the owner's row greys those
+password and second factor. In Admin > People the owner's row greys those
 actions out with the reason, and for an administrator who is not the owner
 so do the other administrators' rows.
 
@@ -579,7 +579,7 @@ later; no change is forced. Adding a person works whatever the sign-up mode.
   the password; setting it signs them in with that revision of the rules
   confirmed, as sign-up does. It counts against the sign-up budgets.
 - Until then the person has no password (`password_hash` is empty) and
-  cannot sign in. Server > People shows them as **Invited** while a link is
+  cannot sign in. Admin > People shows them as **Invited** while a link is
   live and **Not set up** without one.
 - Links belong to the installation: backups never carry them and an instance
   restore deletes them, so a restore never brings back a way in; the
@@ -625,7 +625,7 @@ person's data stays. The activity log records `admin.device_removed` or
 
 Groups are flat: a person can be in several, as a member or a manager.
 **Everyone** is the built-in group of every active person; it has no row, and
-its rules are the installation's (Server > Policies, Everyone). Groups and
+its rules are the installation's (Admin > Policies, Everyone). Groups and
 their members are `services/groups.ts`'s; who may read or manage a group is
 answered by the access service (`services/access.ts`), checked before any
 change and again in the transaction that writes it.
@@ -671,7 +671,7 @@ save does ([Data-safety policies](#data-safety-policies)).
 
 ## Shared books and the directory
 
-**Server › Shared books** lists every shared address book with its creator,
+**Admin › Shared books** lists every shared address book with its creator,
 also books nobody shared with the administrator, and under **Deleted** the
 deleted ones with **Restore**. It needs `contacts.books.manage` (the owner
 and administrators), which also lets them open and manage any book. A book
@@ -687,7 +687,7 @@ Members cannot change another person's entry.
 
 ## Shared calendars
 
-**Server › Calendars** lists the organisation's and the groups' calendars
+**Admin › Calendars** lists the organisation's and the groups' calendars
 (New calendar for the organisation or a group, name and colour, Share, Hand
 over, Archive or Unarchive, Delete), every person's calendar that is shared
 with someone by its name and numbers only (Hand over, Archive or
@@ -910,8 +910,8 @@ that request reads them.
 | `chat.retention_days` | none, `365`, `180`, `90`, `30` | nothing: chat messages older than that are deleted, also while `bin.delete` is forbidden; a chat follows the shortest among its active members, starting 24 hours after its time got shorter; `GET /api/admin/chat/retention-preview` counts what a value would delete, and only the owner ends the wait early ([Chat](CHAT.md#retention)) |
 | `chat.attachment_max_mb` | `100`, `50`, `25`, `10` | sending a larger file in a chat; default `50` |
 | `chat.reach` | `organisation`, `own_groups` | adding someone to a group chat who shares no organisation group with the member (`own_groups`, the default); administrators add anyone; a 1:1 chat stays open between any two people ([Chat](CHAT.md#group-chats)) |
-| `chat.calls` | `allowed`, `forbidden` | starting a call to or from the person; a call going on is not ended ([Chat](CHAT.md#calls)). Server › Policies has it as "Calls" in the Chat group, for Everyone and for a group. The person's "Call" buttons stay, greyed, with the reason; someone who calls them is refused with "Calls are off for <name>.", and their button for that person is greyed with it until the page is loaded again |
-| `calendar.reach` | `own_groups`, `organisation` | sharing a calendar or task list with a person who shares no organisation group with the member (`own_groups`, the default), and so giving them tasks, which needs a person to see the list; administrators share with anyone; groups still need membership and Everyone an administrator. Server › Policies has it in the group "Calendar and ToDo". It applies to shares and assignments made from now on; nobody loses a calendar or a task ([Calendar](CALENDAR.md#team-tasks-assigning-projects-and-boards)) |
+| `chat.calls` | `allowed`, `forbidden` | starting a call to or from the person; a call going on is not ended ([Chat](CHAT.md#calls)). Admin › Policies has it as "Calls" in the Chat group, for Everyone and for a group. The person's "Call" buttons stay, greyed, with the reason; someone who calls them is refused with "Calls are off for <name>.", and their button for that person is greyed with it until the page is loaded again |
+| `calendar.reach` | `own_groups`, `organisation` | sharing a calendar or task list with a person who shares no organisation group with the member (`own_groups`, the default), and so giving them tasks, which needs a person to see the list; administrators share with anyone; groups still need membership and Everyone an administrator. Admin › Policies has it in the group "Calendar and ToDo". It applies to shares and assignments made from now on; nobody loses a calendar or a task ([Calendar](CALENDAR.md#team-tasks-assigning-projects-and-boards)) |
 | `pages.music` | `allowed`, `forbidden` | the Music page alone; recordings keep working |
 | `notifications.detail` | `full`, `sender`, `none` | more detail than that in notifications: the floor of each mail account's `notify_detail` and of `chat_notification_detail`; `none` also floors reminders (a reminder has no sender, so `sender` leaves them full) |
 | `contacts.phone_sync` | `allowed`, `forbidden` | UniHub contacts in the Android app's phone contacts: the app's contacts sync is told Contacts is off (`403 MODULE_DISABLED` with the policy), so the phone removes them at its next sync; they stay in UniHub, and changes made on the phone since its last sync are lost |
@@ -1217,7 +1217,7 @@ stays open too, because older apps read any other `403` as a refused change.
 ### The administrator's path for a person
 
 A rule that forbids a person something never makes it impossible: an
-administrator does it for them on Server > People > the person, with their own
+administrator does it for them on Admin > People > the person, with their own
 password, and the activity log records it with the person as the account
 concerned (routes in [Admin Endpoints](#admin-endpoints)). Each route calls the
 service of the person's own route with the person's id and the administrator

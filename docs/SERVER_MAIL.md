@@ -57,7 +57,7 @@ never with the mail server's own text.
 
 ## Invitations by mail
 
-**Add person** and **New setup link** (Server › People) have "Also send the
+**Add person** and **New setup link** (Admin › People) have "Also send the
 link by email", with an optional note of up to 1,000 characters that stands
 in the mail above the link. Both already ask for the administrator's
 password. The mail goes to the person's sign-in address once the person and
@@ -75,7 +75,7 @@ links](AUTH_ADMIN_SETTINGS.md#add-person-and-setup-links)): once, for 7 days.
 
 **Off until an administrator allows it.** The policy
 `auth.password_reset_email` ("Resetting a forgotten password by email",
-Server › Policies › Sign-in) is forbidden by default. Everyone's rule allows
+Admin › Policies › Sign-in) is forbidden by default. Everyone's rule allows
 it; a group's rule can only forbid it again. While server mail is missing the
 row says "Needs server mail" with a link. Allowing it shows nobody the rules
 notice: it takes nothing away. It applies to administrators and the owner

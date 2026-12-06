@@ -17,7 +17,7 @@ The new look. No database upgrade; the Android app needs no update.
   Settings and your account. The open page's folders, lists or calendars
   stand under it. One button folds the sidebar to icons for every page, and
   UniHub remembers it in this browser; below 1024 px it is always folded and
-  the lists open from the pill beside the title.
+  the lists open from the pill under the title.
 - **Cards instead of lines.** Sections, the mail reader, an open chat and
   dialogs are rounded cards told from the page by their tone; buttons and
   chips are round. OLED black keeps a black page with the darkest cards, and

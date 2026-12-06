@@ -327,7 +327,7 @@ Without a grant:
 - A manager of a group manages that group's calendars.
 - Administrators (`calendars.manage`: administrators and the owner of the
   installation) manage organisation and group calendars. A person's calendar
-  shared with someone they see only by name and counts under Server ›
+  shared with someone they see only by name and counts under Admin ›
   Calendars, where they hand it over or archive it; its content only through
   a share of their own. A person's calendar nobody shares is out of their
   reach.
@@ -371,7 +371,7 @@ a group or Everyone) and the group calendars of the groups they manage, each
 with `permission`, `owner_kind`, `owner`, `group`, `archived`, the person's
 `view` and a pending `offer`. A calendar offered to the person and not shared
 with them is listed too, at `freebusy` with its offer and nothing else, until
-they answer. Administrators find every other calendar under Server ›
+they answer. Administrators find every other calendar under Admin ›
 Calendars only. The events of reached calendars the person has on are in
 `GET /api/calendar/events`, ToDo, search, the offline copy and the widgets.
 
@@ -391,7 +391,7 @@ events.
 ### Group and organisation calendars
 
 - **Creating.** An administrator makes an organisation calendar, or a group
-  calendar for any group (Server › Calendars); a group's manager makes one for
+  calendar for any group (Admin › Calendars); a group's manager makes one for
   their group (the group's page, Calendars). A group may have several. A
   group calendar starts with a `contribute` share to the group, so every
   member sees it and adds subtasks; a manager raises or lowers that share and
@@ -405,7 +405,7 @@ events.
   calendar, an administrator an organisation calendar
   (`DELETE /api/calendar/shared-calendars/:id`). It is hidden at once and
   deleted nothing for good; administrators restore it with its events and
-  shares under Server › Calendars › Deleted. After the shared bins' time (as
+  shares under Admin › Calendars › Deleted. After the shared bins' time (as
   for [a book's bin](CONTACTS.md#deleting-a-book-and-each-books-bin): 30
   days, or longer while a bin minimum applies) the hourly purge deletes it
   with its events, bin and shares.
@@ -472,7 +472,7 @@ no owner change.
   enough. Never an administrator's calendar, never to the organisation,
   never archive.
 - **Administrators** (`calendars.manage`, with their password) hand over at
-  once any calendar on Server › Calendars to an active person, to the
+  once any calendar on Admin › Calendars to an active person, to the
   organisation, or into its owner's bin
   (`POST /api/admin/calendars/:id/hand-over` with `to`: a person's id,
   `organisation` or `bin`), and archive or unarchive it
@@ -692,7 +692,7 @@ person's restore lock itself.
 | PUT, DELETE | `/api/calendar/shared-calendars/:id` | Name and default colour (manage); delete a group or organisation calendar (a manager of its group, or `calendars.manage`) |
 | POST, DELETE | `/api/calendar/calendars/:id/hand-over` | Offer (`to`; a group's manager also `now`); withdraw or decline |
 | POST | `/api/calendar/calendars/:id/hand-over/accept` | The recipient accepts |
-| GET | `/api/admin/calendars` | Server › Calendars: every calendar no person owns (deleted ones too) and every person's calendar shared with someone, by name and counts (`calendars.manage`) |
+| GET | `/api/admin/calendars` | Admin › Calendars: every calendar no person owns (deleted ones too) and every person's calendar shared with someone, by name and counts (`calendars.manage`) |
 | POST | `/api/admin/calendars/:id/restore` | A deleted group or organisation calendar back with its events and shares (`calendars.manage`) |
 | POST | `/api/admin/calendars/:id/hand-over` | At once to a person, `organisation` or `bin`, with the administrator's password (`calendars.manage`) |
 | PUT | `/api/admin/calendars/:id/archive` | `archived: true \| false`, with the administrator's password (`calendars.manage`) |

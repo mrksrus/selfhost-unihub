@@ -459,7 +459,7 @@ starts one.
   the messages it deletes. A file stays when its uploader is deleted
   ([People who leave](#people-who-leave)). Rows go first and files after,
   through the file removal gate ([Data recovery](DATA_RECOVERY.md)).
-- **Storage.** Server › Storage counts each file toward its uploader under
+- **Storage.** Admin › Server settings › Storage counts each file toward its uploader under
   "Chat files"; a deleted person's files count as "former colleagues".
   There is no quota.
 - **A reverse proxy** in front of UniHub must let 101 MB bodies through on
@@ -479,7 +479,7 @@ deleted on this device.
 
 An administrator can have chat messages deleted after a time: the policy
 `chat.retention_days` (kept, the default, or 365, 180, 90 or 30 days), for
-everyone and per organisation group on Server › Policies
+everyone and per organisation group on Admin › Policies
 ([policies](AUTH_ADMIN_SETTINGS.md#data-safety-policies)). Shorter is
 stricter, so a group's rule holds for its members when it is shorter.
 Settings › Chat tells each person how long their messages are kept.

@@ -396,7 +396,7 @@ to Everyone.
 - **Administrators** (the permission `contacts.books.manage`: administrators
   and the owner) manage every book without a grant. Their Contacts page lists
   only the books shared with them or made by them; every other book is under
-  Server › Shared books ([Auth and admin](AUTH_ADMIN_SETTINGS.md#shared-books-and-the-directory)).
+  Admin › Shared books ([Auth and admin](AUTH_ADMIN_SETTINGS.md#shared-books-and-the-directory)).
 - **Sharing.** A manager gives a person, a group or Everyone read or edit.
   An administrator shares with anyone. A member shares only with the groups
   they belong to and the active people in those groups, never with
@@ -440,7 +440,7 @@ offered.
 
 **Deleting a book** (manage) hides it everywhere at once and deletes
 nothing for good. Administrators restore it, with its contacts and shares,
-under Server › Shared books › Deleted.
+under Admin › Shared books › Deleted.
 
 **A contact deleted from a book** goes to that book's own bin, never to a
 person's. Everyone who may edit the book lists it (`GET /api/bin?book=<id>`;
@@ -476,7 +476,7 @@ it shows changes. The shapes are in `api/src/contracts/directory.ts`.
 - A person reads and edits their own entry under Settings › Profile
   (`GET` and `PUT /api/directory/me`), also with Contacts off.
 - An administrator (`users.manage`) corrects anyone's entry on the person's
-  page under Server › People (`GET` and `PUT /api/admin/users/:id/directory`),
+  page under Admin › People (`GET` and `PUT /api/admin/users/:id/directory`),
   recorded in the activity log as `admin.directory_changed`.
 - Nobody writes through the book: every write route answers
   `403 BOOK_FORBIDDEN` for `company`.
