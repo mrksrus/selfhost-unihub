@@ -4,7 +4,6 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useModules } from '@/hooks/use-modules';
 import { addressBooksApi, addressBooksQueryKeys, addressBooksQueryOptions, bookContactsQueryOptions, COMPANY_BOOK } from '@/lib/address-books-api';
 import { bookBinQueryOptions } from '@/lib/bin-api';
-import { directoryQueryOptions } from '@/lib/directory-api';
 import { can } from '@/lib/permissions';
 
 // Shared address books and the company directory for the Contacts page,
@@ -28,16 +27,6 @@ export function useAddressBooks() {
 export function useBookContacts(bookId: string | undefined) {
   const { on } = useContactsOn();
   return useQuery({ ...bookContactsQueryOptions(bookId ?? ''), enabled: on && !!bookId });
-}
-
-/** One contact of a book with its kept properties. */
-export function useBookContact(bookId: string | undefined, contactId: string | undefined) {
-  const { on } = useContactsOn();
-  return useQuery({
-    queryKey: addressBooksQueryKeys.contact(bookId ?? '', contactId ?? ''),
-    queryFn: ({ signal }) => addressBooksApi.contact(bookId!, contactId!, signal),
-    enabled: on && !!bookId && !!contactId,
-  });
 }
 
 /** A book's shares, for those who manage it. */
@@ -65,12 +54,6 @@ export function useShareCandidates(bookId: string | undefined, query: string, en
 export function useBookBin(bookId: string | undefined, edits: boolean) {
   const { on, online } = useContactsOn();
   return useInfiniteQuery({ ...bookBinQueryOptions(bookId ?? ''), enabled: on && online && !!bookId && bookId !== COMPANY_BOOK && edits });
-}
-
-/** The company directory with each person's groups. */
-export function useDirectory() {
-  const { on } = useContactsOn();
-  return useQuery({ ...directoryQueryOptions, enabled: on });
 }
 
 /** Server › Shared books: every book, deleted ones included. */
