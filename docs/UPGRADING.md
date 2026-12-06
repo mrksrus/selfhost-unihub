@@ -5,6 +5,19 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.2 A smaller, cleaner codebase
+
+No database upgrade; personal backups stay at data schema 10. What changed is
+in the [changelog](../CHANGELOG.md#0402).
+
+- **Android app.** Apps older than 0.39.2 are no longer supported: update
+  them from the server's app download. Until then an app from 0.24.3 to
+  0.25.1 shows its UniHub contacts empty on the phone; nothing is lost on the
+  server.
+- **Operators.** Nothing to do, unless you still use `mail-rollout.js`: it
+  is gone. An account it left on hold is released when its owner turns
+  Mail's Background sync off and on again, or reconnects the account.
+
 ## 0.40.1 Notifications show what you chose
 
 No database upgrade and nothing to do on the server; personal backups stay at

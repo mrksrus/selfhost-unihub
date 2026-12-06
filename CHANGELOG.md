@@ -6,6 +6,30 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.2
+
+A smaller, cleaner codebase: code nothing used any more and tests that
+proved the same thing twice are gone. UniHub does what it did in 0.40.1,
+with two exceptions for very old installations below. No database upgrade;
+personal backups stay at data schema 10. The Android apps from 0.39.2 need
+no update.
+
+### Removed
+
+- **Android apps older than 0.39.2** are no longer supported. An app from
+  0.23.0 on refuses to connect and points to the server's app download;
+  update it from there. On a phone still running an app from 0.24.3 to
+  0.25.1, the UniHub contacts look empty until the app is updated: the
+  phone's copies lose the values that came from UniHub, nothing is lost on
+  the server, and the updated app brings them back at its first sync. The
+  contacts API no longer answers or accepts those apps' old flat fields
+  (`first_name`, `email` … `phone3`, `company`)
+  ([Contacts](docs/CONTACTS.md#the-old-android-apps-33-fields)).
+- **The `mail-rollout` operator command** of the 0.11 upgrade
+  (`/app/api/mail-rollout.js`). A mail account it left on hold is released
+  when its owner turns Mail's Background sync off and on again, or reconnects
+  the account.
+
 ## 0.40.1
 
 Notifications show what your detail setting allows, also with the app lock
