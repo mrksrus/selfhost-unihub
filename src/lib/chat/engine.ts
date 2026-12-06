@@ -260,7 +260,7 @@ class Engine implements ChatEngine {
     if (this.stopped) return;
     this.problem = error instanceof MlsUnavailableError || (error instanceof Error && /browser storage/.test(error.message))
       ? { state: 'unsupported', reason: error.message }
-      : { state: 'failed', reason: error instanceof AppLockRequired ? error.requirement.reason ?? 'Chat needs the app lock on this device. Set it up under Settings › Security.' : reason(error) };
+      : { state: 'failed', reason: error instanceof AppLockRequired ? error.requirement.reason ?? 'Chat needs the app lock on this device. Set it up under Settings › Security and devices.' : reason(error) };
     this.changed();
   }
 

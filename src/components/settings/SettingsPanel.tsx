@@ -40,7 +40,7 @@ export function SettingsStrip({ area, className }: { area: 'settings' | 'admin';
         <li key={line.id} className="flex items-center gap-2.5 px-2 py-1.5 text-[13px] leading-snug">
           <line.icon aria-hidden="true" className="h-4 w-4 shrink-0 text-warning" />
           <span className="min-w-0 flex-1">{line.title}</span>
-          <Button size="sm" variant="outline" className="shrink-0" asChild><Link to={line.href}>{line.action}</Link></Button>
+          <Button size="sm" variant="outline" className="shrink-0" asChild><Link to={line.href} state={FROM_ABOVE}>{line.action}</Link></Button>
         </li>
       ))}
     </ul>
@@ -155,7 +155,7 @@ export function SettingsShell({ active, title, back, actions, header, children }
   const { user } = useAuth();
   const navigate = useNavigate();
   const fromAbove = !!(useLocation().state as { fromAbove?: boolean } | null)?.fromAbove;
-  const toList = <Button variant="ghost" size="icon" aria-label={up ? 'Back to Mail and rules' : 'Back to Settings'} asChild><Link to={up ? settingsHref(up) : '/settings'}
+  const toList = <Button variant="ghost" size="icon" aria-label={up ? 'Back to Mail and rules' : 'Back to Settings'} asChild><Link to={up ? settingsHref(up) : '/settings'} replace={!fromAbove}
     onClick={fromAbove ? event => { event.preventDefault(); navigate(-1); } : undefined}><ChevronLeft aria-hidden="true" /></Link></Button>;
   // Someone with no Admin permission has no list to show beside the page's refusal.
   const adminPanel = SERVER_PAGES.some(page => can(user, page.permission)) ? <AdminPanel active={active} /> : undefined;

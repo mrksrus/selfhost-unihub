@@ -29,6 +29,12 @@ test('Settings on a phone: the list, its search, a section and Back', { session:
   await expect(browser).toHaveURL(/\/settings$/);
   await expect(list.getByRole('link', /^Profile/)).toBeVisible();
 
+  // The list's own strip opens a section the same way: its arrow goes back too.
+  await screen.getByRole('list', 'Needs your attention', { exact: true }).getByRole('link', 'Set up', { exact: true }).tap();
+  await expect(browser).toHaveURL(/\/settings\?section=security$/);
+  await screen.getByRole('link', 'Back to Settings', { exact: true }).tap();
+  await expect(browser).toHaveURL(/\/settings$/);
+
   await list.getByRole('link', /^Appearance/).tap();
   await expect(screen.getByRole('radiogroup', 'Theme', { exact: true })).toBeVisible();
   await back();

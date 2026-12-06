@@ -186,7 +186,7 @@ test.describe('the page itself never scrolls', () => {
     // What of the lists the window shows before any scrolling.
     const shown = await lists.evaluate(element => {
       const box = element.getBoundingClientRect(), frame = element.closest('nav')!.querySelector(':scope > .overflow-y-auto')!.getBoundingClientRect();
-      return Math.min(box.bottom, frame.bottom) - box.top;
+      return Math.min(box.bottom, element.parentElement!.getBoundingClientRect().bottom, frame.bottom) - box.top;
     });
     expect(shown).toBeGreaterThanOrEqual(400);
   });
