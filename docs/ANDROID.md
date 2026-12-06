@@ -432,9 +432,8 @@ page until it has shown its lock screen, and asks the phone.
   lock setting that names Chat: the page then gives them the setting without
   Chat, so they lock the other modules, and says "Update the UniHub app to
   lock Chat."
-- **Notifications.** While the lock covers a notification's module, the app
-  shows only the kind's generic text, whatever the server sent; it takes the
-  module from the payload, or from the kind for servers before 0.29.
+- **Notifications** show what the server sent, also while the lock covers
+  their module: the person's detail decides ([App lock](APP_LOCK.md#while-unihub-is-locked)).
 - **Contacts sync** keeps working while the device falls short of a required
   lock: its requests carry `X-Background-Sync: 1`, as every request of the
   app's own does, and the contacts routes stay open to them. Should an
@@ -517,8 +516,8 @@ group calls and answers them. From bridge level 6 the app also places one:
 `conversationId` in place of `userId`, and the call screen's page starts or
 joins the chat's call. In an older app those buttons are greyed: "Update
 the UniHub app to start group calls." The "started a call" notification
-(`call_started`) is an ordinary one in the Chat channel, "Call started"
-while UniHub's lock hides it, and only opens the chat. A phone that cannot
+(`call_started`) is an ordinary one in the Chat channel and only opens the
+chat. A phone that cannot
 take a group call's ring (a mobile call, Telecom refusing) reports it
 failed, which changes nothing for the call: the person's other devices go
 on ringing, and they can join from the chat afterwards. When Telecom takes
@@ -553,8 +552,8 @@ with the sound through the car. This needs nothing of its own in the app
 (Android 11 and later, as every call) and has not yet been checked in a real
 car.
 
-- **While UniHub's lock hides Chat**, the car shows "Incoming call" without
-  the caller's name, as the phone does.
+- **At the Chat detail `none`**, the car shows "Incoming call" without the
+  caller's name, as the phone does.
 - **With the phone unlocked and another app in front**, an answer from the
   car is not answered at the server yet: the call waits for "Open UniHub to
   talk" on the phone (see "What does not work" above).

@@ -63,12 +63,12 @@ test('chat notifications: levels, the floor, previews per device, locked devices
   await send(alex, conversation, message(g1, { replaces: first.id, previews }));
   assert.deepEqual(await delivered(), {});
 
-  // ── A device whose app lock covers Chat and is not open gets "New message" without a preview ──
+  // ── A device whose app lock covers Chat still gets its preview: the detail decides, not the lock ──
   await call(blairLaptop, 'PUT', '/api/devices/current/lock', { applied: { scope: ['chat'], relock_after: '60', on_device_lock: true, method: 'pin' },
     capabilities: { lock: 'pin', secure_window: false, recents_hidden: false, device_lock_signal: false } });
   await send(alex, conversation, message(g1, { previews }));
   sent = await delivered();
-  assert.deepEqual([shown(sent.desk), shown(sent.laptop)], [['Alex Manager', 'New message', sealed.desk], ['New message', '', null]]);
+  assert.deepEqual([shown(sent.desk), shown(sent.laptop)], [['Alex Manager', 'New message', sealed.desk], ['Alex Manager', 'New message', sealed.laptop]]);
 
   // ── The person's level: 'sender' shows the name without a preview, 'none' neither ──
   for (const [level, expected] of [['sender', ['Alex Manager', 'New message', null]], ['none', ['New message', '', null]]] as const) {

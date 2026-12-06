@@ -425,7 +425,7 @@ export type DeviceLockAuthentication = 'ok' | 'cancelled' | 'lockout' | 'unavail
 export interface DeviceLockConfig {
   /** The person the lock is for; the app keeps its configuration per server and person. */
   userId: string;
-  /** What the lock covers ([] off, ['app'] the whole app): the app hides notification text of a locked module with it. */
+  /** What the lock covers ([] off, ['app'] the whole app). */
   scope: AppLockArea[];
   relockAfterMs: number;
   onDeviceLock: boolean;

@@ -94,15 +94,6 @@
     <string name="app_lock_pin_in_page">This phone has no screen lock. Unlock with your UniHub PIN in the page.</string>
     <string name="app_lock_gone">The page changed. Try again.</string>
     <string name="app_lock_invalid">The app does not understand this app lock request. Update the app.</string>
-    <!-- What a notification of a locked module shows: the server's generic texts (render.none). -->
-    <string name="notification_locked_mail">New Email</string>
-    <string name="notification_locked_snooze">Snoozed email is back</string>
-    <string name="notification_locked_calendar">New Calendar Event</string>
-    <string name="notification_locked_todo">New ToDo</string>
-    <string name="notification_locked_reminder">Reminder</string>
-    <string name="notification_locked_chat">New message</string>
-    <string name="notification_locked_call_missed">Missed call</string>
-    <string name="notification_locked_call_started">Call started</string>
     <!-- Home-screen widgets (Widgets.kt). -->
     <string name="widget_agenda_name">Calendar</string>
     <string name="widget_tasks_name">ToDo</string>

@@ -1,8 +1,7 @@
-// 0.29.0: notifications while Mail is locked in the Android app. A mail that
-// arrives shows only "New Email" (the server renders nothing for a locked
-// device, and the app shows only the kind's text whatever it gets); tapping it
-// asks for the lock first, then opens the message. A notification of no module
-// (the server's test notification) keeps its text: only Mail is locked.
+// Notifications while Mail is locked in the Android app. A mail that arrives
+// shows its sender and subject (the person's detail decides, not the app
+// lock); tapping it asks for the lock first, then opens the message. A
+// notification of no module (the server's test notification) keeps its text.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -55,7 +54,7 @@ before(async () => {
 
 after(resetAppLock);
 
-test('[29-05] with Mail locked, a new mail shows only "New Email"; the tap asks first, then opens it; other notifications keep their text', { timeout: 1_200_000 }, async () => {
+test('[29-05] with Mail locked, a new mail shows its sender and subject; the tap asks first, then opens it; other notifications keep their text', { timeout: 1_200_000 }, async () => {
   const api = await stackSession();
   const { device, page } = await openApp();
   try {
@@ -80,8 +79,7 @@ test('[29-05] with Mail locked, a new mail shows only "New Email"; the tap asks 
     const subject = `Locked mail ${Date.now().toString(36)}`;
     await deliver(subject);
     const { found } = await waitForNotification(n => n.title === 'New Email');
-    assert.equal(found.text, '', 'no sender or subject');
-    assert.equal(shownNotifications().some(n => `${n.title} ${n.text}`.includes(subject) || n.text.includes('sam@example.org')), false);
+    assert.equal(found.text, `Sam Example: ${subject}`, 'the detail setting decides, not the app lock');
 
     // Not Mail: the server's test notification keeps its text.
     const sent = await api('POST', '/api/notifications/test', { endpoint: enabled.state.endpoint });

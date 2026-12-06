@@ -161,13 +161,6 @@ object AppLock {
 
     // ── Notifications ──────────────────────────────────────────────────
 
-    /** Whether a notification of [module] from [server] shows only its generic text now. */
-    @Synchronized
-    fun hides(context: Context, server: String, module: String?): Boolean {
-        attach(context, server)
-        return clock.hides(module, now())
-    }
-
     /** The module of a notification: the payload's (servers from 0.29), or its kind's. */
     fun moduleOf(payload: JSONObject): String? {
         payload.optString("module").takeIf { it.isNotEmpty() }?.let { return it }

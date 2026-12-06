@@ -139,15 +139,14 @@ test('recording upload notices name a recording only for the bound account, afte
   assert.deepEqual(seen, [false, true, false]);
 });
 
-test('a chat message shows the preview sealed to this browser; one that cannot be opened shows the sender text; a locked Chat shows neither', async () => {
+test('a chat message shows the preview sealed to this browser; one that cannot be opened shows the sender text', async () => {
   const webPush = require('web-push');
   const fixture: FixtureValue = worker();
   const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']) as CryptoKeyPair;
   const key = { privateKey: pair.privateKey, publicKey: new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)), auth: crypto.getRandomValues(new Uint8Array(16)) };
   const sealTo = (to: { publicKey: Uint8Array; auth: Uint8Array }, text: string) =>
     webPush.encrypt(Buffer.from(to.publicKey).toString('base64url'), Buffer.from(to.auth).toString('base64url'), text, 'aes128gcm').cipherText.toString('base64url');
-  const keysRead: string[] = [];
-  fixture.context.readPreviewKey = async (userId: string) => { keysRead.push(userId); return key; };
+  fixture.context.readPreviewKey = async () => key;
   let n = 0;
   const chat = (preview?: string) => ({ version: 1, userId: 'user-1', dedupeKey: `chat:m${++n}`, kind: 'chat', module: 'chat', title: 'Alex Example', body: 'New message',
     url: '/chat?conversation=c1', tag: 'chat:c1', ...(preview === undefined ? {} : { preview }) });
@@ -167,13 +166,4 @@ test('a chat message shows the preview sealed to this browser; one that cannot b
   fixture.context.readPreviewKey = async () => undefined;
   await fixture.context.deliverNotification(chat(sealTo(key, 'no key in this browser')));
   assert.deepEqual(shown(), ['Alex Example', 'New message']);
-
-  // The app lock covers Chat and is not open: the lock text, and the preview key is not even read.
-  fixture.context.readPreviewKey = async (userId: string) => { keysRead.push(userId); return key; };
-  keysRead.length = 0;
-  fixture.context.readLockTimeline = async () => ({ v: 1, scope: ['chat'], relockAfterMs: 60_000, lastActiveAt: null });
-  await fixture.context.deliverNotification(chat(sealTo(key, 'Lunch at noon?')));
-  assert.deepEqual(shown(), ['UniHub', 'You have a new notification. Unlock UniHub to see it.']);
-  assert.deepEqual(keysRead, []);
-  assert.doesNotMatch(JSON.stringify(fixture.shown.at(-1)), /Lunch|Alex/);
 });

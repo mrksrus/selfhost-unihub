@@ -18,8 +18,7 @@ import { areaLabel, LOCKABLE_MODULES, RELOCK_LABELS, RELOCK_ORDER, relockAllowed
 
 // Settings → App lock (0.29, F5/F8). Everything here applies to this device:
 // the server keeps the choice with the device record so it can enforce the
-// administrator's requirement and hide notification text while the device is
-// locked; the PIN or fingerprint itself never leaves the device. A choice
+// administrator's requirement; the PIN or fingerprint itself never leaves the device. A choice
 // below the administrator's requirement is checked and greyed with the
 // server's reason. Turning the lock on asks for the method once; turning it
 // off or weakening it asks for the unlock first.

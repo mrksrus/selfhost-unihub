@@ -842,7 +842,7 @@ table (a lint fence keeps its SQL there).
 | GET | `/api/devices` | The person's devices with a live session, the current one first |
 | GET | `/api/devices/current` | This device, its app lock settings, whether it meets the required lock, and the screenshot policy |
 | PUT | `/api/devices/current/lock` | What the device locks now and what it can do (`applied`, `capabilities`) |
-| POST | `/api/devices/current/lock-state` | `open`, `background` or `locked`, for notification content |
+| POST | `/api/devices/current/lock-state` | `open`, `background` or `locked`; still accepted, notifications no longer depend on it |
 | DELETE | `/api/devices/:id` | Sign another device out: its sessions and push channels go with it |
 
 Removing a device needs no policy key: it deletes no data, only a sign-in.

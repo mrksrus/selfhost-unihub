@@ -109,7 +109,7 @@ export async function saveDeviceSettings(values: Partial<DeviceSettingValues>): 
 // ── Reports ──────────────────────────────────────────────────────
 // What this device enforces, and whether it is open now. The server takes
 // the device's word (a modified page can lie) and uses it for the required
-// lock and to hide notification text while the device is locked.
+// lock.
 
 /** PUT /api/devices/current/lock. */
 export async function reportDeviceLock(report: DeviceLockReport) {

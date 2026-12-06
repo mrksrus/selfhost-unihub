@@ -590,10 +590,10 @@ administrator's `notifications.detail`:
   other people: in a browser to the preview key that browser made at
   enrolment, in the Android app to the app's notification key. The server
   sends each device only its own preview, and only at `full`.
-- **The lock first.** A device whose app lock covers Chat and that is not
-  unlocked now, or a person whose time to set up required two-factor
-  sign-in has ended, gets the `none` text and no preview. The service worker
-  and the Android app check the lock again before they open a preview.
+- **Not the app lock.** The app lock does not hide a preview: the detail
+  decides. A device short of a lock the administrator requires on Chat, or a
+  person whose time to set up required two-factor sign-in has ended, gets the
+  `none` text and no preview.
 - **Fallback.** A preview the device cannot open, and an app or browser
   that does not know previews, show "New message".
 - **One per chat.** Each chat has one notification, replaced (and sounding
@@ -856,8 +856,7 @@ notifies them of does not stop the ring.
 **Which phones ring.** The `call` notification goes only to an Android app
 whose device reported the capability `calls: true` in its lock report
 (`PUT /api/devices/current/lock`); its title is the caller's name (a group
-call's "<starter> in <chat>"), or "Incoming call" at the detail `none` or on
-a device whose lock hides Chat. When the call stops ringing, the phones
+call's "<starter> in <chat>"), or "Incoming call" at the detail `none`. When the call stops ringing, the phones
 that rang get a second `call` message (`event: 'end'`) with a dedupe key of
 its own; the phone that answered gets none. Browsers and older apps ring
 only in an open page and get the missed-call notification. The app's side

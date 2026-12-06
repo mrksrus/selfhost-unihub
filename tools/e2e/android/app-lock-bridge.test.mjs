@@ -9,8 +9,8 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PACKAGE, adb, answerPromptWithPin, appLockMessage, bridgeMessage, dismissFirstRunOffers, enrollFingerprint, lockCoverShown, openApp, resetAppLock, screenShare,
-  setDevicePin, shownNotifications, sleep, sleepScreen, stackSession, touch, touchFinger, unlockKeyguard, unlockPromptShown, waitForUnlockPrompt, windowIsSecure,
+  PACKAGE, adb, answerPromptWithPin, appLockMessage, dismissFirstRunOffers, enrollFingerprint, lockCoverShown, openApp, resetAppLock, screenShare,
+  setDevicePin, sleep, sleepScreen, touch, touchFinger, unlockKeyguard, unlockPromptShown, waitForUnlockPrompt, windowIsSecure,
 } from '../support/android.mjs';
 
 const sdk = Number(adb('shell', 'getprop', 'ro.build.version.sdk').trim());
@@ -276,53 +276,6 @@ test('[29-06] blocked screenshots make the window secure, also with the lock off
     }
   } finally {
     await page.evaluate(() => document.getElementById('app-lock-red')?.remove()).catch(() => {});
-    await device.close();
-  }
-});
-
-test('a notification of a locked app shows only its generic text; unlocked, its text', { timeout: 900_000 }, async () => {
-  // Notifications on without Android's questions: allowed, and allowed in the background.
-  if (sdk >= 33) adb('shell', 'pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS');
-  adb('shell', 'cmd', 'deviceidle', 'whitelist', `+${PACKAGE}`);
-  const api = await stackSession();
-  const { device, page } = await openUnlocked();
-  /** Asks the server for its test notification ("UniHub notifications are working", no module) and waits for it on the phone. */
-  async function testNotification(endpoint, arrived) {
-    const sent = await api('POST', '/api/notifications/test', { endpoint });
-    assert.equal(sent.status, 200, JSON.stringify(sent.data));
-    for (let i = 0; i < 60; i++) {
-      // Not the connection's own ongoing notification.
-      const shown = shownNotifications().filter(n => n.title !== '' && !/^Connected to/.test(n.title));
-      if (shown.some(arrived)) return shown;
-      await sleep(2000);
-    }
-    throw new Error(`no such notification arrived: ${JSON.stringify(shownNotifications())}`);
-  }
-  try {
-    const enabled = await bridgeMessage(page, 'notifications', 'enable', {}, { timeoutMs: 120_000 });
-    assert.equal(enabled.ok, true, JSON.stringify(enabled));
-    const endpoint = enabled.state.endpoint;
-
-    // The whole app locked, the app in the background: what any notification may show.
-    await configure(page, { scope: ['app'], relockAfterMs: 0 });
-    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
-    await sleep(2000);
-    const locked = await testNotification(endpoint, () => true);
-    assert.deepEqual(locked.map(n => n.title), ['New notification'], JSON.stringify(locked));
-    assert.equal(locked.some(n => /working|through the server/.test(`${n.title} ${n.text}`)), false, 'no content while locked');
-
-    // Unlocked and the lock off: the notification says what it is. The server sends one test per 30 s.
-    await leaveAndReturn(500);
-    if ((await state(page)).due) {
-      await appLockMessage(page, 'release');
-      await unlockWithFinger(page);
-    }
-    await configure(page, { scope: [] });
-    await sleep(31_000);
-    const open = await testNotification(endpoint, n => n.title === 'UniHub notifications are working');
-    assert.ok(open.some(n => n.text === 'This notification was sent through the server to this device.'), JSON.stringify(open));
-  } finally {
-    await bridgeMessage(page, 'notifications', 'disable').catch(() => {});
     await device.close();
   }
 });

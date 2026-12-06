@@ -10,8 +10,9 @@ const crypto = (require('node:crypto') as typeof import('node:crypto'));
 const { createBackupRuntime } = require('./helpers/isolated-backup-runtime.cts');
 
 // Notification privacy per device (F5, F6) through the real request handler
-// and database: each device reports its app lock and whether it is open, and
-// the dispatcher sends it the kind's content only while that lock allows it.
+// and database: each device reports its app lock; the lock hides nothing, the
+// person's level decides, unless the device falls short of a lock the
+// policies require.
 // alex has a phone (the Android transport), a laptop and a tablet (Web Push);
 // blair has a browser. Every send re-reads the device's state.
 test('Notification privacy per device: app lock, open window, policies, other people and removed devices', { skip: !process.env.MYSQL_TEST_HOST, timeout: 240000 }, async () => {
@@ -179,20 +180,16 @@ test('Notification privacy per device: app lock, open window, policies, other pe
     await ack(first);
 
     // The phone locks Mail and has not reported it is open: its notification
-    // carries no sender or subject. The laptop and tablet still get them, and
-    // the stored copy keeps the person's text, not the phone's.
+    // still shows what the person's level allows.
     await phone('PUT', '/devices/current/lock', lockReport(['mail']));
+    await phone('POST', '/devices/current/lock-state', { state: 'locked' });
     const locked = await mail('Medical results');
     const lockedOnPhone = await onPhone(locked);
-    assert.deepEqual(text(lockedOnPhone), hidden);
-    assert.doesNotMatch(JSON.stringify(lockedOnPhone), /Medical|Robin/, 'nothing hidden is in any field');
-    assert.equal(lockedOnPhone.module, 'mail');
+    assert.deepEqual([...text(lockedOnPhone), lockedOnPhone.module], [...full('Medical results'), 'mail']);
     browsers = onBrowsers(locked);
     assert.deepEqual([text(browsers.laptop), text(browsers.tablet)], [full('Medical results'), full('Medical results')]);
-    assert.deepEqual(text(await storedPayload(locked)), full('Medical results'), 'the shared payload holds no device\'s text');
     await ack(locked);
 
-    // A Mail lock leaves another module's content alone.
     const calendarEventId = crypto.randomUUID();
     await pool.execute<ResultSetHeader>("INSERT INTO calendar_events (id, user_id, title, start_time, end_time) VALUES (?, ?, 'Dentist appointment', UTC_TIMESTAMP() + INTERVAL 1 DAY, UTC_TIMESTAMP() + INTERVAL 25 HOUR)", [calendarEventId, ids.alex]);
     const calendar = await notifications.enqueueCalendarNotification({ userId: ids.alex, eventId: calendarEventId });
@@ -202,32 +199,12 @@ test('Notification privacy per device: app lock, open window, policies, other pe
     onBrowsers(calendar);
     await ack(calendar);
 
-    // The state is read again at every send: a notification sent while the
-    // phone was locked and not acknowledged comes again with the content once
-    // the phone reports it is open.
-    const resent = await mail('Lab follow-up');
-    assert.deepEqual(text(await onPhone(resent)), hidden);
-    onBrowsers(resent);
-    const opened = await phone('POST', '/devices/current/lock-state', { state: 'open' });
-    assert.ok(new Date(opened.open_until).getTime() > Date.now());
-    await pool.execute('UPDATE notification_deliveries SET available_at = UTC_TIMESTAMP() - INTERVAL 1 SECOND WHERE event_id = ?', [resent]);
-    await pass();
-    assert.deepEqual(text(await onPhone(resent)), full('Lab follow-up'), 'the resend is rendered for the device as it is now');
-    await ack(resent);
-    // Locking again hides the next one.
-    await phone('POST', '/devices/current/lock-state', { state: 'locked' });
-    const relocked = await mail('Travel plans');
-    assert.deepEqual(text(await onPhone(relocked)), hidden);
-    onBrowsers(relocked);
-    await ack(relocked);
-
-    // The laptop locks the whole app: Mail and Recordings are covered. The
-    // phone's Mail lock does not cover a recording, so it still gets the name.
+    // The laptop locks the whole app: it still gets the content, a recording's name too.
     await laptop('PUT', '/devices/current/lock', lockReport(['app']));
     const appLocked = await mail('Contract draft');
-    assert.deepEqual(text(await onPhone(appLocked)), hidden);
+    assert.deepEqual(text(await onPhone(appLocked)), full('Contract draft'));
     browsers = onBrowsers(appLocked);
-    assert.deepEqual([text(browsers.laptop), text(browsers.tablet)], [hidden, full('Contract draft')]);
+    assert.deepEqual([text(browsers.laptop), text(browsers.tablet)], [full('Contract draft'), full('Contract draft')]);
     await ack(appLocked);
     const uploadId = crypto.randomUUID();
     await pool.execute<ResultSetHeader>(`INSERT INTO recording_uploads (id, user_id, title, content_type, total_bytes, bytes_received, temp_path, expires_at)
@@ -241,8 +218,7 @@ test('Notification privacy per device: app lock, open window, policies, other pe
     await ack(recording);
     browsers = onBrowsers(recording);
     assert.equal(browsers.laptop.module, 'recordings');
-    assert.doesNotMatch(JSON.stringify(browsers.laptop), /Board meeting/, 'the whole-app lock hides the recording\'s name');
-    assert.match(browsers.tablet.body, /Board meeting/);
+    assert.match(browsers.laptop.body, /Board meeting/);
     // An account notice has no module; its fixed text carries nothing private.
     const notice = await notifications.enqueueEvent({ userId: ids.alex, dedupeKey: 'test:notification-lock', kind: 'test', title: 'UniHub notifications are working',
       body: 'This notification was sent through the server to this device.', url: '/settings', expiresAt: new Date(Date.now() + 3600000) });
@@ -256,8 +232,6 @@ test('Notification privacy per device: app lock, open window, policies, other pe
     // while an earlier send of the same pass waits on its push service applies
     // to the sends after it. The laptop's send comes first and the policy is
     // saved during it; the tablet, without a lock, is then sent no content.
-    await tablet('POST', '/devices/current/lock-state', { state: 'open' });
-    await laptop('POST', '/devices/current/lock-state', { state: 'open' });
     const raceAccount = crypto.randomUUID(), raceEmail = crypto.randomUUID();
     await pool.execute<ResultSetHeader>("INSERT INTO mail_accounts (id, user_id, email_address, provider) VALUES (?, ?, ?, 'imap')", [raceAccount, ids.alex, `${raceAccount.slice(0, 8)}@example.test`]);
     await pool.execute<ResultSetHeader>("INSERT INTO emails (id, user_id, mail_account_id, subject, from_name, from_address, to_addresses, folder, is_read) VALUES (?, ?, ?, 'Quarterly figures', 'Robin Example', 'robin@example.test', '[]', 'inbox', FALSE)",
@@ -282,14 +256,12 @@ test('Notification privacy per device: app lock, open window, policies, other pe
     assert.deepEqual([text(browsers.laptop), text(browsers.tablet)], [full('Quarterly figures'), hidden], 'the policy saved during the laptop\'s send applies to the tablet\'s');
     await pool.execute("DELETE FROM setting_policies WHERE setting_key = 'policy.app_lock.required'");
 
-    // A policy requires a Mail lock. The tablet has none: even open, it gets
-    // no mail content, but other modules' content still. The laptop's open
-    // whole-app lock meets the policy, so it gets the content.
+    // A policy requires a Mail lock. The tablet has none: it gets no mail
+    // content, but other modules' content still. The phone's Mail lock and the
+    // laptop's whole-app lock meet the policy, so they get the content.
     await pool.execute("INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES ('installation', '', 'policy.app_lock.required', '[\"mail\"]', FALSE)");
-    await tablet('POST', '/devices/current/lock-state', { state: 'open' });
-    await laptop('POST', '/devices/current/lock-state', { state: 'open' });
     const required = await mail('Payroll');
-    assert.deepEqual(text(await onPhone(required)), hidden);
+    assert.deepEqual(text(await onPhone(required)), full('Payroll'));
     browsers = onBrowsers(required);
     assert.deepEqual([text(browsers.laptop), text(browsers.tablet)], [full('Payroll'), hidden]);
     await ack(required);

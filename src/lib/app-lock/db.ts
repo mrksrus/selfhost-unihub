@@ -1,6 +1,4 @@
-// The app lock's records in this browser: IndexedDB `unihub-lock-v1`, so the
-// service worker can read the timeline too (workers/sw-custom.ts opens the
-// same database read-only and keeps the same upgrade).
+// The app lock's records in this browser: IndexedDB `unihub-lock-v1`.
 //
 // - `pins`: the UniHub PIN's hash and its attempt counts (pin.ts)
 // - `timeline`: what the lock covers and when this person last used UniHub

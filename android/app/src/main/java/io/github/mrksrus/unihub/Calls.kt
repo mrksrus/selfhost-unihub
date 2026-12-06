@@ -101,13 +101,13 @@ object Calls {
     private const val RINGS_WHILE_CLOSED = true
 
     /** Hands a `call` message to Telecom. Any thread. */
-    fun receive(context: Context, origin: String, message: CallMessage, locked: Boolean) {
+    fun receive(context: Context, origin: String, message: CallMessage) {
         val app = context.applicationContext
         main.post {
             if (!message.ring) {
                 CallService.stopRinging(message.id)
             } else if (supported(app)) {
-                val name = if (locked || message.name.isEmpty()) app.getString(R.string.call_incoming) else message.name
+                val name = if (message.name.isEmpty()) app.getString(R.string.call_incoming) else message.name
                 CallService.ring(app, origin, message.id, name)
             }
         }

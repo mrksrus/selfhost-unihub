@@ -314,7 +314,7 @@ object AppNotifications {
         if (!firstTime(context, "${device.user}:$dedupe")) return true
         // A call rings through Android's call handling; it never shows as a notification, not even one it cannot read.
         if (payload.optString("kind") == "call") {
-            CallMessage.parse(payload)?.let { call -> Calls.receive(context, origin, call, AppLock.hides(context, origin, "chat")) }
+            CallMessage.parse(payload)?.let { call -> Calls.receive(context, origin, call) }
             return true
         }
         val tag = payload.optString("tag").takeIf { it.isNotEmpty() && it.length <= 128 } ?: dedupe
@@ -329,13 +329,10 @@ object AppNotifications {
         val kind = payload.optString("kind")
         val channel = channelFor(kind)
         if (AppLock.moduleOf(payload) == "calendar") Widgets.refreshSoon(context)
-        // The app lock covers this notification's module and the app is
-        // locked, or would lock if opened now: only the kind's generic text,
-        // whatever the server sent (it may not know the phone locked yet).
-        val locked = AppLock.hides(context, origin, AppLock.moduleOf(payload))
-        val title = if (locked) lockedTitle(context, kind) else payload.optString("title").take(120).ifEmpty { "UniHub" }
-        // A chat message's text comes only sealed to this phone's keys; the lock is checked before it is opened.
-        val text = if (locked) "" else (PushCrypto.openPreview(device.keys, payload.optString("preview")) ?: payload.optString("body")).take(400)
+        // The server rendered the person's detail level; the app lock hides nothing here.
+        val title = payload.optString("title").take(120).ifEmpty { "UniHub" }
+        // A chat message's text comes only sealed to this phone's keys.
+        val text = (PushCrypto.openPreview(device.keys, payload.optString("preview")) ?: payload.optString("body")).take(400)
         // Private: a lock screen set to hide sensitive content shows this
         // instead. Android ignores an app's own lock screen setting for its
         // channels (they keep "no override"), so the phone's setting decides.
@@ -369,18 +366,6 @@ object AppNotifications {
             // Notifications are not allowed (Android 13+ permission withdrawn): nothing to show.
         }
         return true
-    }
-
-    private fun lockedTitle(context: Context, kind: String) = when (kind) {
-        "mail" -> context.getString(R.string.notification_locked_mail)
-        "snooze" -> context.getString(R.string.notification_locked_snooze)
-        "calendar" -> context.getString(R.string.notification_locked_calendar)
-        "todo" -> context.getString(R.string.notification_locked_todo)
-        "reminder" -> context.getString(R.string.notification_locked_reminder)
-        "chat" -> context.getString(R.string.notification_locked_chat)
-        "call_missed" -> context.getString(R.string.notification_locked_call_missed)
-        "call_started" -> context.getString(R.string.notification_locked_call_started)
-        else -> context.getString(R.string.notification_hidden)
     }
 
     // Only paths on the server, as the service worker allows (workers/sw-custom.ts).
