@@ -66,6 +66,7 @@ type AccountDialog<A> = { open: boolean; account: A | null; generation: number }
 const CLOSED = { open: false, account: null, generation: 0 };
 /** A mail server the administrator may trust: the fields of the refused request, to send again with the fingerprints. */
 type HostTrustAsk = { userId: string; generation: number; account: AdminMailAccount | null; fields: Parameters<typeof updateAdminMailAccount>[2]; trust: MailHostTrustResult };
+const openTab = (strip: HTMLElement | null) => strip?.querySelector<HTMLElement>('[aria-current="page"]');
 const TAB = 'inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:h-10';
 const BIN_KINDS: Record<BinItem['item_type'], string> = { contact: 'contact', event: 'event', task: 'task', recording: 'recording', calendar: 'calendar' };
 
@@ -235,6 +236,9 @@ const AdminUserDetail = () => {
   const closing = !!person && actions.abilities(person).manage && !actions.abilities(person).self;
   const asked = params.get('tab') ?? '';
   const tab = tabs.some(([value]) => value === asked) || (asked === 'account' && closing) ? asked : 'overview';
+  const tabStrip = useRef<HTMLElement>(null);
+  // On a phone the tabs are wider than the screen: the open one must not start off its edge.
+  useEffect(() => { openTab(tabStrip.current)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [tab, person?.id]);
   const dataLines = [
     accountsQuery.data && plural(accountsQuery.data.mail_accounts.length, 'mail account'), accountsQuery.data && plural(accountsQuery.data.calendar_accounts.length, 'calendar account'),
     backupsQuery.data && `${plural(backupsQuery.data.length, 'backup')} on this server`, binQuery.data && `${binItems.length}${olderItems ? ' or more' : ''} in the bin`,
@@ -245,7 +249,7 @@ const AdminUserDetail = () => {
     : !person ? <ErrorState title="No such account" error="The account may have been deleted." />
     : (
       <>
-        <nav aria-label={`About ${name}`} className="mb-5 flex gap-1 overflow-x-auto">
+        <nav ref={tabStrip} aria-label={`About ${name}`} className="mb-5 flex gap-1 overflow-x-auto">
           {tabs.map(([value, label]) => (
             <Link key={value} to={{ search: value === 'overview' ? '' : `?tab=${value}` }} aria-current={tab === value ? 'page' : undefined}
               className={cn(TAB, tab === value ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground')}>{label}</Link>
@@ -393,7 +397,7 @@ const AdminUserDetail = () => {
       {actions.dialogs}
       <PasswordConfirmDialog open={!!confirm && confirm.userId === id} onClose={() => setConfirm(null)} title={confirm?.title ?? ''} description={confirm?.description ?? ''} target={target}
         actionLabel={confirm?.action ?? ''} destructive={confirm?.destructive} pending={pending} onConfirm={password => { if (confirm?.userId === id) confirm.run(password, confirm.generation); }}
-        onCloseAutoFocus={event => { if (!acted.current) return; acted.current = false; event.preventDefault(); document.querySelector<HTMLElement>('main nav [aria-current="page"]')?.focus(); }} />
+        onCloseAutoFocus={event => { if (!acted.current) return; acted.current = false; event.preventDefault(); openTab(tabStrip.current)?.focus(); }} />
       <AdminMailAccountDialog open={mailDialog.open} account={mailDialog.account} onClose={() => setMailDialog(CLOSED)} pending={saveMail.isPending} target={target}
         onSubmit={(fields, password) => saveMail.mutate({ userId: id, generation: mailDialog.generation, account: mailDialog.account, fields, password })} />
       <AdminCalendarAccountDialog open={calendarDialog.open} account={calendarDialog.account} onClose={() => setCalendarDialog(CLOSED)} pending={saveCalendar.isPending} target={target}
