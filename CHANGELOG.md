@@ -6,9 +6,14 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## 0.40.0 (unreleased)
+## 0.40.0
 
-The new look. No database upgrade; the Android app needs no update.
+The new look: one sidebar with your pages and the open page's lists, cards
+instead of lines, Settings in groups with a search and each entry's current
+value, Admin as its own place, a person's page in tabs, and your own chat
+messages in your accent colour. Nothing moves yet: dragging, Undo and a
+Move-to sheet follow in 0.40.x. No database upgrade; personal backups stay at
+data schema 10. The Android app needs no update.
 
 ### Changed
 

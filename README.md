@@ -53,7 +53,7 @@ Outlook, Apple, WhatsApp and the rest.
 
 ## What you can do
 
-Built and released today (0.39):
+Built and released today (0.40):
 
 | Feature | What to expect |
 | --- | --- |
@@ -74,6 +74,7 @@ Planned, one theme per version ([Road to 1.0](docs/ROADMAP.md); nothing below is
 
 | Version | Planned |
 | --- | --- |
+| 0.40.x | Moving things: drag between sections and onto lists, mail onto folders, Undo, a Move-to sheet on phones and the shortcut list. |
 | 1.0 | Stabilisation, a security review and a documented threat model; stable formats for the whole 1.x line. |
 
 Not planned before 1.0: calls to ordinary phone numbers or SMS, chat
