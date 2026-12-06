@@ -58,8 +58,9 @@ job per script), `android-16-servers` (the real-server pairings over four
 emulators, `--part k/4`), `upgrade` (one job per previous release), `e2e`
 (one job per target; desktop in four: the scheduled-send and snooze files,
 which wait on server timers, each alone, and every other file split in two
-by turns) and `android-e2e` (the flows under `tools/e2e/android/`) start
-together. `android-e2e` runs the stack in its local mode from the pull
+by turns) and `android-e2e` (the flows under `tools/e2e/android/` over four
+emulators, the files split by their measured times) start together.
+`android-e2e` runs the stack in its local mode from the pull
 request's source, with only the nginx `mime.types` read from the image under
 test, and runs each file that fails again on its own, up to twice; the run
 summary lists every attempt and its logs are kept 3 days. Its only caches are npm's downloads and one
