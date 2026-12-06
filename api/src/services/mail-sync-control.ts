@@ -13,7 +13,9 @@ import { toBooleanFlag } from './mail-host-policy';
 import { durableScheduler, dropEndedForegroundJobs, foregroundJobs, foregroundJobsOf, giveForegroundTurns, normalizeMailAccountId } from './mail-durable-jobs';
 import { mailDeleteStopRequests } from './mail-server-delete';
 import { publishMailJob } from './realtime';
-import { USER_PAUSES } from './mail-engine/rollout';
+
+// The pauses a person's own choice (Mail off, background off) sets and lifts.
+const USER_PAUSES = ['Mail module disabled', 'Mail background paused'];
 
 interface SyncOptions extends Record<string, unknown> { background?: boolean; followUp?: boolean }
 

@@ -1445,46 +1445,7 @@ image as a separate step. If you keep your own MySQL configuration, replace
 
 ### Staged Sync-account cutover
 
-The image includes `/app/api/mail-rollout.js` for an operator-controlled canary.
-This is a maintenance procedure, not a second provider writer or a repair of
-failed operations. It currently requires **all active mail accounts to be in
-Sync mode**; Download-mode server-deletion workers need a separate maintenance
-procedure and the command refuses that cohort rather than pretending to hold it.
-
-1. Preserve the consistent recovery point above. Stop the old application/API
-   and its provider workers; verify their processes have exited. Keep only its
-   database available. Do not run this against a live old writer.
-2. Run a one-shot container from the **target image**, with the existing deployment
-   database connection, encryption/backup keys and uploads mount, on the same
-   private database network. Override its entrypoint with `node`; do not start
-   `/app/start.sh`. After independently verifying the writers are stopped, set
-   `UNIHUB_MAIL_ROLLOUT_MAINTENANCE=1` and execute:
-   `node /app/api/mail-rollout.js prepare CANARY_ACCOUNT_UUID`.
-   Use the exact existing mail-account UUID, not a user ID or email address.
-3. Prepare runs the normal schema migrations without starting HTTP/provider
-   workers, places deployment holds on the other active accounts, and releases
-   only the selected canary. It preserves account credentials/modes, existing
-   recovery pauses, and all operation, attempt and job records. Check the returned
-   per-account status, then start the new application normally. A hold replaces
-   a user-liftable module pause (the module setting is still enforced live).
-   Account settings changes, reconnects, module toggles and restores keep an
-   existing hold; only `release` clears it.
-4. Exercise the authorized canary through real API/browser/provider workflows.
-   While maintenance is in progress, do not change account connection or module
-   settings, add accounts, or permit another operator to resume held accounts.
-   Ordinary foreground message operations cannot bypass the deployment hold.
-5. After a passing canary, release each next account explicitly using
-   `node /app/api/mail-rollout.js release ACCOUNT_UUID` in the running target
-   container and verify its progress before releasing another. This does not
-   classify pending provider actions as successful; it only re-queues read-only
-   sync streams that were paused while the account was held. It will
-   not clear a restore/disconnect/module pause or reconnect an inactive account.
-   `node /app/api/mail-rollout.js status` is read-only.
-
-If the canary fails, leave the remaining accounts held and stop promotion. A
-successful migration or maintenance command is not successful mail acceptance.
-Follow the journal-preserving rollback instructions above; never restore an old
-pending queue and start its writer blindly.
+The `mail-rollout` operator command for this cutover was removed in 0.40.2.
 
 After upgrading, refresh the browser/PWA and verify provider-confirmed flag changes,
 a MOVE out and back, fresh incoming mail, operation settlement and retained message

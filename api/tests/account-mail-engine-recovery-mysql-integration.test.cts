@@ -307,4 +307,17 @@ test('MySQL 8 mail-engine migration, identity, durable recovery and restore safe
     assert.deepEqual(await rows(pool,'SELECT id,state,dispatched FROM mail_writebacks ORDER BY id'),intents);
     await assert.rejects(runtime.resumeAccount({userId:other,accountId:account,reasons},pool),/Mail account not found/);
   });
+  await t.test('a hold the removed rollout command left goes with the person\'s pause and resume, and with a reconnect', async () => {
+    const reasons=['Mail module disabled','Mail background paused'];
+    const reason=async()=>(await one(pool,'SELECT paused_reason FROM mail_engine_accounts WHERE mail_account_id=?',[account])).paused_reason;
+    const hold=()=>pool.execute<ResultSetHeader>("UPDATE mail_engine_accounts SET paused_reason='Deployment canary hold' WHERE mail_account_id=?",[account]);
+    await hold();
+    await runtime.pauseAccount({userId:owner,accountId:account,reason:'Mail module disabled'},pool);
+    assert.equal(await reason(),'Mail module disabled');
+    await runtime.resumeAccount({userId:owner,accountId:account,reasons},pool);
+    assert.equal(await reason(),null);
+    await hold();
+    await runtime.resumeAccount({userId:owner,accountId:account},pool);
+    assert.equal(await reason(),null);
+  });
 });

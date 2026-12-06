@@ -9,7 +9,7 @@
 // LOGOUT/close.
 //
 // Eligibility is recomputed from the database every pollMs (a backstop for
-// every lifecycle change: account add/reconnect, settings, canary hold/release,
+// every lifecycle change: account add/reconnect, settings,
 // restore, recovery pauses). Paths that must stop the socket at once call
 // stopAccount(): stopMailAccountWork (disconnect, purge, settings change,
 // module off) and the background toggle.
@@ -322,7 +322,7 @@ function createIdleSupervisor(overrides: Overrides = {}) {
 }
 
 // One row per eligible account: active, connected, no pause of any kind
-// (module, settings, recovery, canary hold), a mapped INBOX, mail module and
+// (module, settings, recovery), a mapped INBOX, mail module and
 // background sync on, no mail restore running. Both modes import new INBOX mail.
 async function defaultListEligible() {
   const { db } = require('../state') as typeof import('../state');

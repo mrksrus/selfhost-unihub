@@ -158,7 +158,6 @@ test('module toggle: background off drops read work without fencing; disable sti
   await applyModuleChange('owner', state(false, false), state(true, true));
   assert.deepEqual(cancels, []);
   assert.deepEqual(resumes, [{ userId: 'owner', accountId: 'A', resumeStreams: true, reasons: REASONS }]);
-  assert.ok(resumes.every(input => !input.reasons.includes('Deployment canary hold')));
   // An unchanged choice, or a change to another module, runs no mail work.
   await applyModuleChange('owner', state(true, true), [...state(true, true), { id: 'contacts', enabled: false, background: true }]);
   assert.deepEqual([stops.length, cancels.length, resumes.length], [2, 0, 1]);

@@ -383,7 +383,7 @@ to a mailbox-wide EXPUNGE) are never used. Server deletion likewise issues
 INBOX mail is imported within seconds instead of at the next 30-second tick.
 
 - **Eligible:** the account is active, connected and not paused for any reason
-  (module, settings change, recovery, deployment canary hold), it has a mapped
+  (module, settings change, recovery), it has a mapped
   INBOX (after its first folder discovery), the user's Mail module and
   background sync are on, no mail restore is running, and its mode is Sync or
   Download (both import new INBOX mail). A server that does not advertise IDLE
@@ -425,8 +425,8 @@ INBOX mail is imported within seconds instead of at the next 30-second tick.
   and keeps 30-second polling for everyone).
 - **Lifecycle:** the supervisor starts after the first periodic pass at API
   startup and recomputes eligibility every 60 seconds. That one database pass is
-  the backstop for every change (account add or reconnect, settings, canary hold
-  or release, restore, recovery pauses) instead of hooks in every route. Paths
+  the backstop for every change (account add or reconnect, settings, restore,
+  recovery pauses) instead of hooks in every route. Paths
   that must close the socket at once do so directly: `stopMailAccountWork`
   (disconnect, purge, settings change, module off) and turning background sync
   off. SIGTERM/SIGINT close all sessions on the same path that ends the live
