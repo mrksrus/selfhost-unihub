@@ -1,10 +1,9 @@
-import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/useAuth';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useModules } from '@/hooks/use-modules';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useToast } from '@/hooks/use-toast';
-import { calendarBinQueryOptions } from '@/lib/bin-api';
 import { calendarQueryKeys, invalidateCalendarQueries, type CalendarCalendar } from '@/lib/calendar-api';
 import { calendarSharesApi, calendarSharesQueryKeys, calendarSharesQueryOptions, type CalendarShare, type CalendarView } from '@/lib/calendar-shares-api';
 import { can } from '@/lib/permissions';
@@ -91,12 +90,6 @@ export function useCalendarOffer() {
     onError,
   });
   return { accept, end };
-}
-
-/** A calendar's Deleted view, for those who may edit it. */
-export function useCalendarBin(calendarId: string | undefined, edits: boolean) {
-  const { online } = useCalendarOn();
-  return useInfiniteQuery({ ...calendarBinQueryOptions(calendarId ?? ''), enabled: online && !!calendarId && edits });
 }
 
 /** Server › Calendars: organisation and group calendars and every shared person's calendar, by name and counts. */
