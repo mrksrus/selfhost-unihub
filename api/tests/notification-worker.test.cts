@@ -21,13 +21,16 @@ function worker() {
 }
 const payload = { version: 1, userId: 'user-1', dedupeKey: 'reminder:e1:2026-09-06T12:00:00.000Z:0', kind: 'reminder', title: 'At-start reminder', url: '/calendar', reminderMinutes: 0 };
 
-test('push works without window clients; sequential duplicate does not double-deliver', async () => {
+test('push works without window clients; a repeated push is shown again quietly under its tag, and a failing one as the generic notice', async () => {
   const fixture: FixtureValue = worker();
-  const dispatch = () => new Promise((resolve, reject) => fixture.listeners.push({ data: { json: () => payload }, waitUntil: (promise: FixtureValue) => promise.then(resolve, reject) }));
+  const dispatch = (data = { json: () => payload }) => new Promise((resolve, reject) => fixture.listeners.push({ data, waitUntil: (promise: FixtureValue) => promise.then(resolve, reject) }));
   await Promise.all([dispatch(), dispatch()]);
-  assert.equal(fixture.shown.length, 1);
   assert.equal(fixture.delivered.size, 1);
-  assert.equal(fixture.shown[0].options.data.url, 'https://unihub.test/calendar');
+  assert.deepEqual(fixture.shown.map((notification: FixtureValue) => [notification.title, notification.options.tag, notification.options.data.url]),
+    [['At-start reminder', payload.dedupeKey, 'https://unihub.test/calendar'], ['At-start reminder', payload.dedupeKey, 'https://unihub.test/calendar']]);
+  fixture.context.readStore = async () => { throw new Error('Storage refused'); };
+  await dispatch();
+  assert.equal(fixture.shown.at(-1).options.tag, 'unihub-generic');
 });
 test('failed display is not recorded delivered; account mismatch cannot expose previous user', async () => {
   const fixture = worker();

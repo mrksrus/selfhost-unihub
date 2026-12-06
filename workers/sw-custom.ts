@@ -162,19 +162,20 @@ async function bindAuthenticatedUser(userId: unknown) {
     return currentUser === userId;
   } finally { clearTimeout(timeout); }
 }
-async function deliverNotification(payload: Payload | null | undefined) {
+async function deliverNotification(payload: Payload | null | undefined, showRepeat = false) {
   if (!payload || payload.version !== 1 || typeof payload.userId !== 'string' || typeof payload.dedupeKey !== 'string' || payload.dedupeKey.length > 512) return false;
   const activeUser = await readStore('meta', 'userId');
   if (activeUser !== payload.userId) return false;
   const key = `${activeUser}:${payload.dedupeKey}`;
-  if (await readStore('delivered', key)) return false;
+  const repeated = !!await readStore('delivered', key);
+  if (repeated && !showRepeat) return false;
   const preview = await chatPreview(activeUser, payload.preview);
   await notificationScope.registration.showNotification(String(payload.title || 'UniHub').slice(0, 120), {
     body: (preview || String(payload.body || '')).slice(0, 400),
     icon: '/icons/icon-192x192.png', badge: '/icons/icon-72x72.png',
     // A payload tag groups notices that replace each other, such as reminders
     // about one recording upload. Each new chat message in a conversation alerts again.
-    tag: typeof payload.tag === 'string' && payload.tag && payload.tag.length <= 128 ? payload.tag : payload.dedupeKey, renotify: payload.kind === 'chat',
+    tag: typeof payload.tag === 'string' && payload.tag && payload.tag.length <= 128 ? payload.tag : payload.dedupeKey, renotify: !repeated && payload.kind === 'chat',
     data: { url: notificationTargetUrl(payload), userId: activeUser, eventId: payload.eventId, emailId: payload.emailId },
   });
   // Suppression and failures never acknowledge delivery. Shared worker storage deduplicates tabs and transports.
@@ -197,18 +198,19 @@ async function deliverGenericNotification() {
   });
   return true;
 }
+// A push always shows something: a repeated one again, quietly under its tag,
+// and one that fails while it is prepared the generic notice.
 async function deliverPush(payload: Payload | null | undefined) {
-  if (await deliverNotification(payload)) return true;
-  // A repeated push for a notification already shown is not shown again.
-  if (typeof payload?.userId === 'string' && typeof payload?.dedupeKey === 'string' && await readStore('delivered', `${payload.userId}:${payload.dedupeKey}`)) return false;
+  try {
+    if (await deliverNotification(payload, true)) return true;
+  } catch (error) { console.error('[SW] Push delivery failed:', (error as Error).name); }
   return deliverGenericNotification();
 }
 notificationScope.addEventListener('push', event => {
   event.waitUntil(enqueueDelivery(async () => {
     let payload = null;
     try { payload = event.data?.json(); } catch { /* Shown as a generic notice. */ }
-    try { return await deliverPush(payload); }
-    catch (error) { console.error('[SW] Push delivery failed:', (error as Error).name); throw error; }
+    return deliverPush(payload);
   }));
 });
 notificationScope.addEventListener('message', event => {
