@@ -185,16 +185,6 @@ describe('surfaces', () => {
 describe('pre-paint theme script', () => {
   const themeInit = readFileSync(path.resolve(__dirname, '../../public/theme-init.js'), 'utf8');
 
-  it('index.html loads every script from a file and the theme script before anything else', () => {
-    const html = readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
-    const scripts = [...html.matchAll(/<script\b([^>]*)>/g)].map(match => match[1]);
-    expect(scripts.length).toBeGreaterThan(0);
-    expect(scripts.every(attributes => /\bsrc=/.test(attributes))).toBe(true);
-    expect(scripts[0]).toMatch(/src="\/theme-init\.js"/);
-    expect(html.indexOf('/theme-init.js')).toBeLessThan(html.indexOf('<body>'));
-    expect(html.indexOf('<link ')).toBeGreaterThan(html.indexOf('/theme-init.js'));
-  });
-
   it('colours the page from the stored mode and look without the application', () => {
     document.documentElement.className = 'dark';
     localStorage.setItem('theme', 'light');

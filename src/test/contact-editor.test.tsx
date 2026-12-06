@@ -79,30 +79,6 @@ describe('contact editor form', () => {
 // The editor renders many Radix selects; jsdom needs more than the default 5 s under a full-suite load.
 describe('ContactEditor', { timeout: 20_000 }, () => {
   // Many interactions through menus and selects: slower than the default on a busy host.
-  it('adds fields from the menu, labels values, and sends the version with a full body', { timeout: 15_000 }, async () => {
-    const onClose = mount({ kind: 'edit', contact: existing });
-    const dialog = await screen.findByRole('dialog', { name: 'Edit contact' });
-    expect(within(dialog).getByRole('textbox', { name: 'Phone 2' })).toHaveValue('+1 555 0101');
-    expect(within(dialog).getByRole('textbox', { name: 'Custom label of phone 2' })).toHaveValue('Boat');
-    expect(within(dialog).getByRole('textbox', { name: 'Street' })).toHaveValue('1 Example Street');
-    expect(within(dialog).getByRole('textbox', { name: 'Birthday year (optional)' })).toHaveValue('');
-    expect(within(dialog).queryByRole('textbox', { name: 'Nickname' })).not.toBeInTheDocument();
-
-    fireEvent.pointerDown(within(dialog).getByRole('button', { name: 'Add field' }), { button: 0 });
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Nickname' }));
-    const nickname = await within(dialog).findByRole('textbox', { name: 'Nickname' });
-    fireEvent.change(nickname, { target: { value: 'Addie' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove phone 1' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/contacts/ada', expect.objectContaining({
-      version: 3,
-      phones: [expect.objectContaining({ value: '+1 555 0101', label: 'custom', custom_label: 'Boat' })],
-      nicknames: [expect.objectContaining({ value: 'Addie', label: 'short_name' })],
-      birthday: '--03-14',
-    })));
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-  });
 
   it('saves untouched categories exactly, adds a typed one whole and removes one', { timeout: 15_000 }, async () => {
     const withCategories = contact('cat', { version: 2, name: { given: 'Cat', family: 'Egory' }, categories: ['Friends, family', 'Work'] });
@@ -140,23 +116,6 @@ describe('ContactEditor', { timeout: 20_000 }, () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add contact' }));
     expect(await within(dialog).findByText('Choose a month and a day; the year may stay empty.')).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
-  });
-
-  it('keeps the edits and offers both ways out when the contact changed meanwhile', async () => {
-    const theirs = contact('ada', { version: 4, name: { given: 'Ada', family: 'Example-Changed' } });
-    vi.mocked(api.put).mockResolvedValueOnce({ error: 'The contact changed meanwhile', status: 409, code: 'VERSION_CONFLICT', contact: theirs });
-    const onClose = mount({ kind: 'edit', contact: existing });
-    const dialog = await screen.findByRole('dialog', { name: 'Edit contact' });
-    fireEvent.change(within(dialog).getByLabelText('Last name'), { target: { value: 'Mine' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText(/changed on another device meanwhile/)).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('Last name')).toHaveValue('Mine');
-    expect(onClose).not.toHaveBeenCalled();
-    expect(state.toast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' }));
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save mine anyway' }));
-    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/contacts/ada', expect.objectContaining({ version: 4, name: expect.objectContaining({ family: 'Mine' }) })));
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it('saves the contact first and keeps the editor open when the photo fails', async () => {

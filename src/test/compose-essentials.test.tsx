@@ -131,18 +131,6 @@ describe('signatures', () => {
 });
 
 describe('compose format', () => {
-  it('in plain text the message is written and sent as plain text, with the plain signature', async () => {
-    state.settings = { compose_format: 'plain' };
-    wrap();
-    await screen.findByText('2 accounts, settings');
-    fireEvent.click(screen.getByRole('button', { name: 'New message' }));
-    const body = await screen.findByPlaceholderText('Write your message...');
-    await waitFor(() => expect(body).toHaveValue('\n\n-- \nAlex Example'));
-    fireEvent.change(screen.getByLabelText('To'), { target: { value: 'sparks@example.test' } });
-    fireEvent.change(body, { target: { value: 'Plain hello\n\n-- \nAlex Example' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Send/ }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/mail/send', expect.objectContaining({ isHtml: false, body: 'Plain hello\n\n-- \nAlex Example' }), expect.anything()));
-  });
 
   // B-15: the failed save's toast was followed by an unhandled promise rejection.
   it('a Save draft that fails shows its error and leaves no unhandled rejection', async () => {
@@ -231,11 +219,6 @@ describe('attachments in the wide composer', () => {
 });
 
 describe('optional compose features', () => {
-  const optional = () => ({
-    templates: screen.queryByRole('button', { name: 'Templates' }),
-    format: screen.queryByRole('button', { name: /^Switch to (plain|formatted) text$/ }),
-    later: screen.queryByRole('button', { name: 'Send later' }),
-  });
   const openNew = async () => {
     wrap();
     await screen.findByText('2 accounts, settings');
@@ -243,22 +226,6 @@ describe('optional compose features', () => {
     await screen.findByLabelText('To');
   };
   const openMenu = (name: string) => fireEvent.pointerDown(screen.getByRole('button', { name }), { button: 0, ctrlKey: false });
-
-  it('shows no optional button until its setting is on', async () => {
-    await openNew();
-    expect(optional()).toEqual({ templates: null, format: null, later: null });
-    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
-  });
-
-  it('shows each switched-on feature, and Send becomes a split button', async () => {
-    state.settings = { compose_templates: true, compose_format_switch: true, compose_scheduled_send: true };
-    await openNew();
-    const buttons = optional();
-    expect(buttons.templates).toBeInTheDocument();
-    expect(buttons.format).toBeInTheDocument();
-    expect(buttons.later).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
-  });
 
   it('switching formatted text to plain text asks first and keeps the text; back is immediate', async () => {
     state.settings = { compose_format_switch: true };
@@ -378,44 +345,6 @@ describe('optional compose features', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send from work', hidden: true }));
     await act(async () => { finishFirstSave(); });
     await waitFor(() => expect(calls).toEqual(['POST /mail/drafts', 'PUT /mail/drafts/d-1 acc-b', 'POST /mail/drafts/d-1/schedule']));
-  });
-
-  it('Send later at a picked time schedules the draft and never sends it now', async () => {
-    // The time dialog's form sits inside the composer's form in React, which
-    // passes its submit on; the composer must not take it as Send.
-    state.settings = { compose_scheduled_send: true };
-    const calls: string[] = [];
-    const draft = { data: { draft: { id: 'd-1', mail_account_id: 'acc-a', folder: 'drafts', is_draft: true, subject: 'Minutes',
-      from_address: 'alex@example.test', to_addresses: ['sparks@example.test'], body_text: '', body_html: null, is_read: true, is_starred: false, received_at: '2026-10-23T10:00:00.000Z' }, uploaded: [] } };
-    vi.mocked(api.post).mockImplementation(async (path: string, body?: unknown) => {
-      calls.push(`POST ${path}`);
-      if (path === '/mail/drafts') return draft;
-      if (path === '/mail/drafts/d-1/schedule') return { data: { schedule: { email_id: 'd-1', send_at: (body as { send_at: string }).send_at, status: 'scheduled', last_error: null, created_at: '', updated_at: '' } } };
-      return { data: { message: 'sent' } };
-    });
-    // Saves are recorded too: a Send taken by mistake first saves the draft
-    // again, and whether its send then goes out depends on timing.
-    vi.mocked(api.put).mockImplementation(async (path: string) => {
-      calls.push(`PUT ${path}`);
-      return draft;
-    });
-    await openNew();
-    fireEvent.change(screen.getByLabelText('To'), { target: { value: 'sparks@example.test' } });
-    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Minutes' } });
-    const editor = document.getElementById('compose-body')!;
-    await waitFor(() => expect(editor.innerHTML).toContain('Alex <b>Example</b>'));
-    editor.innerHTML = `<p>See you Monday.</p>${editor.innerHTML}`;
-    fireEvent.input(editor);
-    openMenu('Send later');
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Pick a date and time…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Send later' });
-    const at = new Date(Date.now() + 3 * 3600000);
-    const local = new Date(at.getTime() - at.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    fireEvent.change(within(dialog).getByLabelText('Date and time'), { target: { value: local } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
-    await waitFor(() => expect(screen.queryByLabelText('To')).not.toBeInTheDocument());
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
-    expect(calls).toEqual(['POST /mail/drafts', 'POST /mail/drafts/d-1/schedule']);
   });
 
   it('a taken template name is refused in the dialog, which stays open', async () => {

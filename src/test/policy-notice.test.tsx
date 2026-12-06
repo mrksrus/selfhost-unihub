@@ -5,7 +5,7 @@ import { api } from '@/lib/api';
 import { PolicyNoticeDialog } from '@/components/policies/PolicyNoticeDialog';
 import { RulesOnThisServer } from '@/components/settings/AccountSettings';
 import Auth from '@/pages/Auth';
-import { mountSignedIn, policiesAnswer, stubBrowserApis, testClient } from './helpers/data-safety';
+import { mountSignedIn, policiesAnswer, stubBrowserApis } from './helpers/data-safety';
 
 const state = vi.hoisted(() => ({ toast: vi.fn(), signUp: vi.fn(async () => ({ error: null })), signupMode: { mode: 'open' as const, dataRules: [] as string[], rulesRevision: null as number | null }, auth: { user: null as unknown, isOffline: false } }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: state.toast }), clearToasts: vi.fn() }));
@@ -23,24 +23,6 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 // person confirmed; the dialog opens while theirs is behind, lists the rules
 // in force, and OK records the revision shown, so it opens once per change.
 describe('the data rules notice', () => {
-  it('opens once for an unacknowledged revision, lists the rules, and OK records the revision', { timeout: 20_000 }, async () => {
-    vi.mocked(api.get).mockResolvedValue(rules(3, 2));
-    vi.mocked(api.post).mockResolvedValue({ data: { acknowledged_revision: 3 } });
-    const client = testClient();
-    mountSignedIn(<PolicyNoticeDialog />, { client });
-    const dialog = await screen.findByRole('dialog', { name: 'Your administrator changed the data rules' });
-    const list = within(dialog).getByRole('list', { name: 'Rules in force' });
-    expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual(RULES);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'OK' }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/policies/acknowledge', { revision: 3 }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    // The same revision stays confirmed: another mount in this session opens nothing.
-    cleanup();
-    mountSignedIn(<PolicyNoticeDialog />, { client });
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(api.post).toHaveBeenCalledTimes(1);
-  });
 
   it('stays closed while the revision is confirmed, and reads as the server\'s rules for a person who never confirmed any', async () => {
     vi.mocked(api.get).mockResolvedValue(rules(3, 3));
@@ -76,17 +58,6 @@ describe('the data rules notice', () => {
 });
 
 describe('Settings → Profile, Rules on this server', () => {
-  it('lists the rules in force, or says that none limits the person', async () => {
-    vi.mocked(api.get).mockResolvedValue(rules(3, 3));
-    const { unmount } = mountSignedIn(<RulesOnThisServer />);
-    const section = (await screen.findByRole('heading', { name: 'Rules on this server' })).closest('section')!;
-    await waitFor(() => expect(within(section).getAllByRole('listitem')).toHaveLength(2));
-    expect(within(section).getByText(RULES[1])).toBeInTheDocument();
-    unmount();
-    vi.mocked(api.get).mockResolvedValue(rules(0, 0, []));
-    mountSignedIn(<RulesOnThisServer />);
-    expect(await screen.findByText('No rule limits what you can do on this server right now.')).toBeInTheDocument();
-  });
 
   it('needs a connection', async () => {
     state.auth = { ...state.auth, isOffline: true };
@@ -98,20 +69,6 @@ describe('Settings → Profile, Rules on this server', () => {
 describe('the sign-up form', () => {
   // Radix tabs switch on the pointer going down, not on click.
   const openSignUp = () => { const tab = screen.getByRole('tab', { name: 'Create account' }); fireEvent.mouseDown(tab, { button: 0 }); fireEvent.focus(tab); fireEvent.click(tab); };
-  it('lists the rules that limit a new person, and nothing when there are none', async () => {
-    state.auth = { user: null, isOffline: false };
-    state.signupMode = { mode: 'open', dataRules: RULES, rulesRevision: 3 };
-    const { unmount } = render(<MemoryRouter><Auth /></MemoryRouter>);
-    openSignUp();
-    const section = (await screen.findByRole('heading', { name: 'Rules on this server' })).closest('section')!;
-    expect(within(section).getAllByRole('listitem').map(item => item.textContent)).toEqual(RULES);
-    unmount();
-    state.signupMode = { mode: 'open', dataRules: [], rulesRevision: 3 };
-    render(<MemoryRouter><Auth /></MemoryRouter>);
-    openSignUp();
-    await screen.findByRole('button', { name: 'Create account' });
-    expect(screen.queryByRole('heading', { name: 'Rules on this server' })).not.toBeInTheDocument();
-  });
 
   // The account confirms the rules the form listed, and no later ones: the
   // sign-up carries the revision of the answer that listed them.

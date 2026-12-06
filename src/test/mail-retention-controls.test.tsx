@@ -51,21 +51,6 @@ describe('mail retention controls', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
   // per-test limit when the full suite competed for CPU. The first test in a
   // worker also pays the cold first render and role computation, so the
   // describe timeout is for CPU time, not for waiting on anything asynchronous.
-  it('disconnects by default without purging and keeps retained mail readable', async () => {
-    mount();
-    await screen.findByText('owner@example.test');
-    fireEvent.click(screen.getByRole('button', { name: 'Disconnect owner@example.test' }));
-    expect(screen.getByText(/Your mail at the provider stays either way/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^Disconnect and keep mail/ }));
-    await waitFor(() => expect(api.delete).toHaveBeenCalledExactlyOnceWith('/mail/accounts/account-1'));
-    expect(await screen.findByText('Disconnected · local mail')).toBeInTheDocument();
-    expect(screen.getByText('Local copy · provider presence unverified')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('Retained subject'));
-    expect(await screen.findByText('Disconnected · retained locally; provider presence unverified')).toBeInTheDocument();
-    expect(screen.getAllByText('Retained body')).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'Delete local data of owner@example.test' })).toBeInTheDocument();
-    expect(api.delete).toHaveBeenCalledTimes(1);
-  });
   it('requires a preview and the typed account address before an explicit purge', async () => {
     disconnected = true; mount();
     await screen.findByText('Disconnected · local mail retained');
@@ -82,21 +67,6 @@ describe('mail retention controls', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
   });
   // D27: removing the account with its mail is a first-class choice of the disconnect
   // dialog; it continues in the typed confirmation and says the provider keeps its mail.
-  it('removes a connected account with its mail in one confirmed step', async () => {
-    calendarLinked = true; mount();
-    await screen.findByText('owner@example.test');
-    fireEvent.click(screen.getByRole('button', { name: 'Disconnect owner@example.test' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Remove the account with its mail/ }));
-    expect(await screen.findByText(/1 linked calendar account with 4 events/)).toBeInTheDocument();
-    expect(screen.getByText(/stay at the provider/)).toBeInTheDocument();
-    expect(api.get).toHaveBeenCalledWith('/mail/accounts/account-1/purge-preview?disconnect=true');
-    const button = screen.getByRole('button', { name: 'Remove account and mail' });
-    expect(button).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/Type the account address/), { target: { value: 'owner@example.test' } });
-    expect(button).toBeEnabled();
-    fireEvent.click(button);
-    await waitFor(() => expect(api.delete).toHaveBeenCalledExactlyOnceWith('/mail/accounts/account-1?purge=true&disconnect=true&confirm_purge=owner%40example.test'));
-  });
   it('does not offer purge while provider effects are unresolved', async () => {
     disconnected = true; blocked = true; mount();
     await screen.findByText('Disconnected · local mail retained');

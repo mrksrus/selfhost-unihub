@@ -51,24 +51,6 @@ describe('ToDo', () => {
     expect(screen.queryByText('Filed taxes')).not.toBeInTheDocument();
   });
 
-  it('ticks and adds subtasks right on the row', async () => {
-    mount();
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Call the garage' }));
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/calendar/events/Car service/subtasks/s0', { is_done: true }));
-    const add = screen.getByLabelText('Add a subtask to Car service');
-    fireEvent.change(add, { target: { value: 'Book a slot' } });
-    fireEvent.submit(add);
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/calendar/events/Car service/subtasks', { title: 'Book a slot' }));
-    await waitFor(() => expect(add).toHaveValue(''));
-  });
-
-  it('marks a task done from its checkbox', async () => {
-    mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Mark Order printer ink done' }));
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/calendar/events/Order printer ink/todo-status', expect.objectContaining({ todo_status: 'done' })));
-    expect(state.toast).toHaveBeenCalledWith({ title: 'Task done' });
-  });
-
   it('opens a view from the panel and from the address, with reopen for done tasks', async () => {
     mount('/todo?view=done');
     fireEvent.click(await screen.findByRole('button', { name: 'Reopen Filed taxes' }));

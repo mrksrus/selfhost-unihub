@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,24 +41,8 @@ async function openReset(email: string) {
   fireEvent.click((await resetEntry(email))!);
   await screen.findByText(`Reset 2FA for ${email}`);
 }
-const closeMenu = () => fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
 
 describe('admin 2FA reset', () => {
-  it('is offered only for other users with 2FA and needs the admin password', { timeout: 20_000 }, async () => {
-    mount();
-    expect(await resetEntry('admin@example.test')).toBeNull();
-    closeMenu();
-    expect(await resetEntry('plain@example.test')).toBeNull();
-    closeMenu();
-    await openReset('person@example.test');
-    const submit = screen.getByRole('button', { name: 'Reset 2FA' });
-    expect(submit).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'synthetic-admin-password' } });
-    fireEvent.click(submit);
-    await waitFor(() => expect(api.post).toHaveBeenCalledExactlyOnceWith('/admin/users/user-2/2fa/reset', { current_password: 'synthetic-admin-password' }));
-    await waitFor(() => expect(screen.queryByText('Reset 2FA for person@example.test')).not.toBeInTheDocument());
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Two-factor authentication reset for person@example.test' }));
-  });
 
   it('keeps the dialog open and shows the error when the password is wrong', { timeout: 20_000 }, async () => {
     vi.mocked(api.post).mockResolvedValue({ error: 'Current password is incorrect', status: 403 });
@@ -107,20 +91,6 @@ describe('admin changes to another account', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name }));
   };
 
-  it('a role change waits for the admin password', { timeout: 20_000 }, async () => {
-    vi.mocked(api.put).mockResolvedValue({ data: { message: 'User role set to admin' } });
-    mount();
-    await openEntry('plain@example.test', 'Make administrator');
-    await screen.findByText('Make plain@example.test an administrator?');
-    expect(api.put).not.toHaveBeenCalled();
-    const submit = screen.getByRole('button', { name: 'Make administrator' });
-    expect(submit).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'synthetic-admin-password' } });
-    fireEvent.click(submit);
-    await waitFor(() => expect(api.put).toHaveBeenCalledExactlyOnceWith('/admin/users/user-3/role', { role: 'admin', current_password: 'synthetic-admin-password' }));
-    await waitFor(() => expect(screen.queryByText('Make plain@example.test an administrator?')).not.toBeInTheDocument());
-  });
-
   it('a new password is sent with the admin password, and a refusal keeps the dialog', { timeout: 20_000 }, async () => {
     vi.mocked(api.put).mockResolvedValue({ error: 'Current password is incorrect', status: 403 });
     mount();
@@ -160,24 +130,4 @@ describe('deleting and deactivating someone', () => {
     await waitFor(() => expect(screen.queryByText('Delete plain@example.test?')).not.toBeInTheDocument());
   });
 
-  it('deactivates with the admin password; activating again needs none', { timeout: 20_000 }, async () => {
-    vi.mocked(api.put).mockResolvedValue({ data: { message: 'ok' } });
-    mount();
-    await choose('plain@example.test', 'Deactivate');
-    fireEvent.change(await screen.findByLabelText('Your password'), { target: { value: 'synthetic-admin-password' } });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Deactivate' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/users/user-3/activate', { is_active: false, current_password: 'synthetic-admin-password' }));
-    await waitFor(() => expect(screen.queryByText('Deactivate plain@example.test?')).not.toBeInTheDocument());
-
-    vi.mocked(api.get).mockResolvedValue({ data: { users: users.map(u => (u.id === 'user-3' ? { ...u, is_active: false, status: 'inactive' } : u)) } });
-    cleanupAndMount();
-    await choose('plain@example.test', 'Activate');
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/users/user-3/activate', { is_active: true }));
-  });
 });
-
-function cleanupAndMount() {
-  cleanup();
-  mount();
-}

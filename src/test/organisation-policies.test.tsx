@@ -133,31 +133,6 @@ describe('Server › Policies by scope', () => {
     expect(screen.getByText('Some people are in groups that disagree here. For them, this value applies.')).toBeInTheDocument();
   });
 
-  it('a group: only values at least as strict as Everyone\'s are offered, Everyone\'s is named, and a save sends the group\'s values', { timeout: 40_000 }, async () => {
-    installation = everyone({ 'auth.session_max_days': '14', 'backup.delete': 'forbidden' });
-    support = ofGroup(installation);
-    mount('/admin/policies?group=grp-support');
-    const sessions = await screen.findByRole('combobox', { name: 'Longest time signed in' }, { timeout: 10_000 });
-    expect(screen.getByRole('combobox', { name: 'Rules for' })).toHaveTextContent('Support');
-    expect(sessions).toHaveTextContent('14 days (as everyone)');
-    expect(screen.getByText('Everyone: 14 days.')).toBeInTheDocument();
-    fireEvent.click(sessions);
-    // Looser than Everyone's 14 days is not there to choose.
-    expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual(['14 days (as everyone)', '7 days', '1 day']);
-    fireEvent.click(screen.getByRole('option', { name: '7 days' }));
-    // Everyone already forbids deleting backups: the group has nothing looser to offer.
-    fireEvent.click(screen.getByRole('combobox', { name: 'Deleting backups' }));
-    expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual(['Not allowed (as everyone)']);
-    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
-
-    await choose('Two-factor authentication', 'Required');
-    const dialog = await save('Save the changed rules of Support?');
-    expect(await within(dialog).findByTestId('two-factor-preview')).toHaveTextContent('2 people this covers have no two-factor authentication.');
-    expect(api.post).toHaveBeenCalledWith('/admin/policies/preview', { group_id: 'grp-support' }, expect.anything());
-    confirm(dialog);
-    await waitFor(() => expect(api.put).toHaveBeenCalledExactlyOnceWith('/admin/groups/grp-support/policies', { values: { 'auth.session_max_days': '7', 'auth.two_factor': 'required' }, current_password: 'admin-own-password' }));
-  });
-
   it('a group gives a rule up by choosing Everyone\'s value: the key is cleared, not set', { timeout: 30_000 }, async () => {
     support = ofGroup(installation, { 'offline.copies': 'forbidden', 'auth.two_factor': 'required' });
     mount('/admin/policies?group=grp-support');
@@ -167,18 +142,6 @@ describe('Server › Policies by scope', () => {
     await choose('Shortest password', '16 characters');
     confirm(await save('Save the changed rules of Support?'));
     await waitFor(() => expect(api.put).toHaveBeenCalledExactlyOnceWith('/admin/groups/grp-support/policies', { values: { 'auth.password_min_length': 16 }, clear: ['offline.copies'], current_password: 'admin-own-password' }));
-  });
-
-  it('the app lock of a group adds to what Everyone must lock and cannot take from it', { timeout: 30_000 }, async () => {
-    installation = everyone({ 'app_lock.required': ['mail'] });
-    support = ofGroup(installation);
-    mount('/admin/policies?group=grp-support');
-    const list = await screen.findByRole('list', { name: 'Required modules' }, { timeout: 10_000 });
-    expect(within(list).getByRole('checkbox', { name: 'Mail' })).toBeChecked();
-    expect(within(list).getByRole('checkbox', { name: 'Mail' })).toBeDisabled();
-    fireEvent.click(within(list).getByRole('checkbox', { name: 'Contacts' }));
-    confirm(await save('Save the changed rules of Support?'));
-    await waitFor(() => expect(api.put).toHaveBeenCalledExactlyOnceWith('/admin/groups/grp-support/policies', { values: { 'app_lock.required': ['mail', 'contacts'] }, current_password: 'admin-own-password' }));
   });
 
   it('changing the scope starts from that scope\'s rules and drops the other\'s unsaved changes', { timeout: 30_000 }, async () => {

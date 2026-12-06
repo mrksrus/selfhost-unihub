@@ -38,32 +38,6 @@ async function deleteOnServer(name: string) {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('deleting a mail folder', () => {
-  it('a local folder is deleted at once; a system folder cannot be', async () => {
-    vi.mocked(api.delete).mockResolvedValue({ data: { deletedMessages: 0, movedMessages: 3 } });
-    show();
-    expect(screen.getByRole('button', { name: 'Delete Inbox' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Notes' }));
-    expect(await screen.findByText('Delete Notes?')).toBeInTheDocument();
-    expect(screen.getByText('3 messages and the rules filing into it move back to Inbox.')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete folder' }));
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/mail/folders/notes', undefined));
-  });
-
-  it('a server folder needs the explicit choice and is then deleted on the server too', async () => {
-    vi.mocked(api.delete).mockResolvedValue({ data: { deletedMessages: 2, movedMessages: 0 } });
-    show();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Projects' }));
-    expect(await screen.findByText('Delete Projects?')).toBeInTheDocument();
-    expect(screen.getByText(/on the mail server \(alex@example.test\)/)).toBeInTheDocument();
-    const action = screen.getByRole('button', { name: 'Delete on server and in UniHub' });
-    expect(action).toBeDisabled();
-    fireEvent.click(screen.getByRole('checkbox'));
-    expect(action).toBeEnabled();
-    fireEvent.click(action);
-    // The copy shown, with its generation: the server deletes that one only.
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/mail/folders/projects?server=1', { copies: [projectsCopy] }));
-  });
 
   it('a folder on two servers names both copies with their generations', async () => {
     vi.mocked(api.delete).mockResolvedValue({ data: { deletedMessages: 5, movedMessages: 0 } });

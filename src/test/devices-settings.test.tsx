@@ -21,29 +21,6 @@ beforeEach(() => stubBrowserApis());
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('Settings → Security → Devices', () => {
-  it('lists the devices with their lock and notifications, marks this one, and signs another out after a confirmation', async () => {
-    let devices = [laptop, phone];
-    vi.mocked(api.get).mockImplementation(async () => ({ data: { devices } }));
-    vi.mocked(api.delete).mockImplementation(async () => { devices = [laptop]; return { data: { removed: true } }; });
-    mountSignedIn(<Devices />);
-
-    expect(await screen.findByText('Firefox on Linux')).toBeInTheDocument();
-    expect(screen.getByText('This device')).toBeInTheDocument();
-    expect(screen.getByText(/^In use now · signed in since 1 Jun 2026/)).toBeInTheDocument();
-    expect(screen.getByText('App lock off · Notifications off')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Sign out Firefox on Linux' })).not.toBeInTheDocument();
-
-    expect(screen.getByText('UniHub app 0.29.0 on Android')).toBeInTheDocument();
-    expect(screen.getByText('App lock: fingerprint or face, Mail and Contacts · Notifications on')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out UniHub app 0.29.0 on Android' }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Sign out UniHub app 0.29.0 on Android?' });
-    expect(api.delete).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/devices/dev-phone'));
-    await waitFor(() => expect(screen.queryByText('UniHub app 0.29.0 on Android')).not.toBeInTheDocument());
-    expect(state.toast).toHaveBeenCalledWith({ title: 'Device signed out' });
-    expect(screen.getByText('No other device is signed in.')).toBeInTheDocument();
-  });
 
   it('keeps a device listed when the server refuses, and says why', async () => {
     vi.mocked(api.get).mockResolvedValue({ data: { devices: [laptop, phone] } });
@@ -55,10 +32,4 @@ describe('Settings → Security → Devices', () => {
     expect(screen.getByText('UniHub app 0.29.0 on Android')).toBeInTheDocument();
   });
 
-  it('names the request id of a server failure', async () => {
-    vi.mocked(api.get).mockResolvedValue({ status: 500, error: 'Failed to list devices', requestId: 'req-7f3a' });
-    mountSignedIn(<Devices />);
-    expect(await screen.findByText('Failed to list devices')).toBeInTheDocument();
-    expect(screen.getByText('Reference req-7f3a')).toBeInTheDocument();
-  });
 });

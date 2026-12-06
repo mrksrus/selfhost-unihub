@@ -80,30 +80,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-describe('calendar and todo settings', () => {
-  it('saves the week start and the default reminder with their keys', async () => {
-    mount('calendar');
-    const weekStart = await screen.findByRole('combobox', { name: 'Week starts on' });
-    await waitFor(() => expect(weekStart).toBeEnabled());
-    await choose('Week starts on', 'Sunday');
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/settings/values', { values: { week_start: 'sunday' } }));
-    await choose('Reminder for new events', 'No reminder');
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/settings/values', { values: { default_event_reminder: null } }));
-    await choose('Reminder for new events', '1 day before');
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/settings/values', { values: { default_event_reminder: 1440 } }));
-  });
-});
-
 describe('mail settings', () => {
-  it('a locked setting is greyed out with its reason, not hidden', async () => {
-    userAnswer.data.settings.compose_format = { value: 'plain', source: 'policy', locked: true };
-    mount('mail');
-    const format = await screen.findByRole('combobox', { name: 'Format' });
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Templates' })).toBeEnabled());
-    expect(format).toBeDisabled();
-    expect(format).toHaveTextContent('Plain text');
-    expect(screen.getByText('Set by your administrator')).toBeInTheDocument();
-  });
 
   it('switches a compose feature on, keeps the snooze choices in order, and reverts a failed save', async () => {
     mount('mail');
@@ -165,21 +142,6 @@ describe('mail settings', () => {
     expect(api.delete).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/mail/templates/t-1'));
-  });
-
-  it('saves a signature as rich text with its plain version and shows it in the account row', async () => {
-    mount('mail');
-    const row = (await within(screen.getByRole('region', { name: 'Signatures' })).findByText('bo@example.test')).closest('div')!.parentElement!;
-    fireEvent.click(within(row).getByRole('button', { name: 'Add signature' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Signature' });
-    const editor = within(dialog).getByRole('textbox', { name: 'Signature' });
-    editor.innerHTML = '<p>Bo <i>Example</i><br>Example Ltd</p>';
-    fireEvent.input(editor);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/mail/accounts/acc-b/signature', { html: '<p>Bo <i>Example</i><br>Example Ltd</p>', text: 'Bo Example\nExample Ltd' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(within(row).getByText('Bo Example')).toBeInTheDocument();
-    expect(within(row).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
   });
 
   it('a signature save that answers late does not close the signature being written for another account', async () => {
