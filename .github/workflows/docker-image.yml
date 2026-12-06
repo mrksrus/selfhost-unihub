@@ -1115,6 +1115,7 @@ jobs:
       # Parts 1 to 3 by the files' measured times (calls alone takes as long
       # as each other part); part 4 runs every file they do not list.
       ANDROID_PART_1: calls
+      # contacts and app-lock-required need PREVIOUS_APP: keep them in part 2.
       ANDROID_PART_2: contacts app-lock-required contacts-books contacts-policy widgets chat-device
       ANDROID_PART_3: app-lock-bridge app-lock app-lock-notifications admin-signout
       UNIHUB_E2E_STATE: ${{ github.workspace }}/.e2e-state
@@ -1258,6 +1259,7 @@ jobs:
             files=$(cd tools/e2e && ls android/*.test.mjs | grep -v -x -F $(printf -- '-e android/%s.test.mjs ' $ANDROID_PART_1 $ANDROID_PART_2 $ANDROID_PART_3))
           else
             list="ANDROID_PART_$PART"; files=$(printf 'android/%s.test.mjs ' ${!list})
+            for f in $files; do [ -f "tools/e2e/$f" ] || { echo "No $f in tools/e2e (part $PART)" >&2; exit 1; }; done
           fi
           [ -n "$files" ] || { echo "No files in part $PART" >&2; exit 1; }
           tools/e2e/android.sh up --no-build
