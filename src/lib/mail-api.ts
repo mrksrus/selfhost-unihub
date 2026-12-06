@@ -262,15 +262,6 @@ export function invalidateMailQueries(client: QueryClient) {
   return client.invalidateQueries({ predicate: (query) => MAIL_QUERY_ROOTS.has(String(query.queryKey[0])) });
 }
 
-// Flag writes do not change folders or account settings. In particular, never
-// invalidate writebacks from a writeback poll: that creates a second poll and
-// can repeat the whole mail refetch cycle for every completed operation.
-const MAIL_FLAG_COUNT_ROOTS = new Set(['mail-unread-counts', 'mail-accounts', 'mail-accounts-count', 'email-count', 'stats', 'dashboard-unread-mail']);
-
-export function invalidateMailFlagViews(client: QueryClient) {
-  return client.invalidateQueries({ predicate: query => query.queryKey[0] === 'emails' || query.queryKey[0] === 'mail-email' || query.queryKey[0] === 'mail-thread' || MAIL_FLAG_COUNT_ROOTS.has(String(query.queryKey[0])) });
-}
-
 const MAIL_COUNT_ROOTS = new Set(['mail-unread-counts', 'dashboard-unread-mail', 'email-count', 'stats']);
 
 /**
@@ -333,10 +324,6 @@ export function recordMailFlagEdit(client: QueryClient, id: string, kind: MailFl
   state.edits.set(`${kind}:${id}`, { revision: ++state.revision, pending, patch });
   showRequestedFlagInMailLists(client, [id], patch);
 }
-export function mailFlagRevision(client: QueryClient, id: string, kind: MailFlagKind) {
-  return editsFor(client).edits.get(`${kind}:${id}`)?.revision ?? 0;
-}
-
 export function showRequestedFlagInMailLists(client: QueryClient, ids: string[], patch: MailFlagPatch) {
   const selectedIds = new Set(ids);
   // Only list-shaped entries are patched (message lists and conversation
@@ -351,10 +338,6 @@ export function showRequestedFlagInMailLists(client: QueryClient, ids: string[],
 }
 const isMessageList = (data: unknown): data is MailListResponse => Array.isArray((data as MailListResponse | undefined)?.emails);
 const isThreadList = (data: unknown): data is MailThreadListResponse => Array.isArray((data as MailThreadListResponse | undefined)?.threads);
-export function showRequestedReadInMailLists(client: QueryClient, ids: string[], isRead: boolean) {
-  showRequestedFlagInMailLists(client, ids, { is_read: isRead });
-}
-
 export interface MailUnreadCountChange { folder: string; accountId: string; delta: number }
 
 /** Moves cached unread counts with a requested change, so folder counts agree with the rows at once. */
