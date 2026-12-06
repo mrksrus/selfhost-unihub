@@ -8,7 +8,7 @@ const signIn = vi.fn(async () => ({ error: null as Error | null }));
 vi.mock('@/contexts/useAuth', () => ({
   useAuth: () => ({ user: null, loading: false, signIn, signUp: vi.fn(), verifyTwoFactorLogin: vi.fn() }),
 }));
-vi.mock('@/lib/auth-api', () => ({ fetchPublicSignupMode: vi.fn(async () => ({ mode: 'disabled', dataRules: [], rulesRevision: null })) }));
+vi.mock('@/lib/auth-api', () => ({ fetchPublicSignupMode: vi.fn(async () => ({ mode: 'disabled', dataRules: [], rulesRevision: null, passwordReset: true })) }));
 
 beforeEach(() => signIn.mockClear());
 
@@ -35,5 +35,12 @@ describe('the sign-in form', () => {
     fill('person@example.com', 'a-long-enough-password');
     await waitFor(() => expect(signIn).toHaveBeenCalledWith('person@example.com', 'a-long-enough-password'));
     expect(screen.queryByText('Please enter a valid email address')).not.toBeInTheDocument();
+  });
+
+  it('Back to sign in from the reset form puts focus in the first field', async () => {
+    render(<MemoryRouter><Auth /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Forgot password?' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }));
+    expect(screen.getByLabelText('Email')).toHaveFocus();
   });
 });
