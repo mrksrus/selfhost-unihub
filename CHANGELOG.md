@@ -27,8 +27,8 @@ no update.
   ([Contacts](docs/CONTACTS.md#the-old-android-apps-33-fields)).
 - **The `mail-rollout` operator command** of the 0.11 upgrade
   (`/app/api/mail-rollout.js`). A mail account it left on hold is released
-  when its owner turns Mail's Background sync off and on again, or reconnects
-  the account.
+  when its owner turns the Mail module off and on again, or reconnects the
+  account.
 
 ## 0.40.1
 

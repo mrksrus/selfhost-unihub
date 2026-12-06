@@ -16,8 +16,8 @@ in the [changelog](../CHANGELOG.md#0402).
   server. The app window is now 0.40.2 back to 0.39.3; the 0.39.2 app
   leaves it ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 - **Operators.** Nothing to do, unless you still use `mail-rollout.js`: it
-  is gone. An account it left on hold is released when its owner turns
-  Mail's Background sync off and on again, or reconnects the account.
+  is gone. An account it left on hold is released when its owner turns the
+  Mail module off and on again, or reconnects the account.
 
 ## 0.40.1 Notifications show what you chose
 
