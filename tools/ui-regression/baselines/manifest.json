@@ -23,100 +23,100 @@
   },
   "baselines": {
     "admin-google-wide-dark.png": {
-      "sha256": "0fdbcfa00319819179be2329e3010a082620daa3fa1bbcc45e15eba257aeb4c8",
-      "bytes": 173092
+      "sha256": "4cee25b3a94595818fc48247fb967d02b890b612b1e2bff53a1a826361a55eed",
+      "bytes": 153040
     },
     "admin-google-wide-light.png": {
-      "sha256": "51b575cdfbb91761e5ede5b89ce5414804cfd5f92fca22d0b32bbf3643925ffa",
-      "bytes": 174557
+      "sha256": "75761d8b37b711c5677fb0c144e308a618a77ac612459ee03d2e8ea5279fedde",
+      "bytes": 154260
     },
     "admin-microsoft-wide-dark.png": {
-      "sha256": "aa372d67541eb1e219f463449615d043f85c537c958f2c42c83480efd4701ee0",
-      "bytes": 187275
+      "sha256": "74792a8f73f28d6e4bbf8e76ebda64289afe4567ba7669e1f1ebe939ca49a9ee",
+      "bytes": 166883
     },
     "admin-microsoft-wide-light.png": {
-      "sha256": "fbf1b28f0f92607a70925a4b6737758f2c7b4cd62c534663cb43ffaafc0cb841",
-      "bytes": 188491
+      "sha256": "abf11d5a54de17605711b0fc3c3dccfc1b0036ea705a0f54eef3f88508c9cc4a",
+      "bytes": 168222
     },
     "admin-policies-app-lock-wide-dark.png": {
-      "sha256": "f6f6e485ce990599229de6c883f88d36182621fe4951b7f18e9a1cf967e45629",
-      "bytes": 164963
+      "sha256": "996c70202f144fb1d3adbdea7d0c66f03c284acfc43890cd86e32cee66260fb6",
+      "bytes": 150876
     },
     "admin-policies-app-lock-wide-light.png": {
-      "sha256": "c2b0f266444d4dc5ad752f42a9abe71e39c0461840c2e6c9c4fa89a800694fa7",
-      "bytes": 165347
+      "sha256": "1b169c7f8668cfce23cf13120e3887c9da9aa50a3669d16e13128c43d409010d",
+      "bytes": 150881
     },
     "admin-policies-wide-dark.png": {
-      "sha256": "a988b4f3034e8c0ec88dfdf23a42ebac586aafd7172e033e2e67aed244a40208",
-      "bytes": 171003
+      "sha256": "a4bb389fcc419ada863b612b9172f0a86387879998c7d553eb10d90eb71c132c",
+      "bytes": 150062
     },
     "admin-policies-wide-light.png": {
-      "sha256": "8b6440299a7c60b5068a3a5d987673578d42362916cf149138cd464847a039a3",
-      "bytes": 171681
+      "sha256": "7f6558e4dea5168e0c6af1ff3790793f7bc331dbf35a8d0a3a1eed72d201cefd",
+      "bytes": 150864
     },
     "admin-server-mail-wide-dark.png": {
-      "sha256": "25c90ae75c9da0a7cd34d3c4784c788f55ac73123cc10ddac22ef6a3b73f9837",
-      "bytes": 161864
+      "sha256": "273b6828deb5e221225d4ca4140a96be2c075fde43a37ad8ef1d979c84fe681d",
+      "bytes": 140362
     },
     "admin-server-mail-wide-light.png": {
-      "sha256": "d8c6b6d06f5599eff924c996bba908bb9a5ff6ae9750304aa19fe19ebc0b05db",
-      "bytes": 162798
+      "sha256": "2880f4752dafa8d78a4cfa89a49916e99ce9ca375c963b3ecb14caa571b9cde4",
+      "bytes": 141202
     },
     "admin-smime-confirm-phone-dark.png": {
-      "sha256": "2e710e13aec3d21e9f92ddbcdab70d63ed89b27a1976d562c68674b4801c01f2",
-      "bytes": 77962
+      "sha256": "83f87fef601579028b0aea73718efd3fb9cf7d9b544ab8bcf960572c7f4a2864",
+      "bytes": 76880
     },
     "admin-smime-confirm-phone-light.png": {
-      "sha256": "352cf14df4daf689a12e5940350c4c645619d4472f7eac7a28df8b63530481a5",
-      "bytes": 78593
+      "sha256": "ee0d7bfac07b1f80735e7886bd0e4e6d2e097581d7ec4bbc4fd6af295e875ab7",
+      "bytes": 77298
     },
     "admin-smime-confirm-wide-dark.png": {
-      "sha256": "dd320daaed87a9cfbe943fdfbee2c42e92f323c4b747e74287f2ab6fbb51a479",
-      "bytes": 187844
+      "sha256": "daabc89c2526467ff5c23eb7711ba6e5e6b3e695fa3629fe1e8b72f1a7a35aa0",
+      "bytes": 173350
     },
     "admin-smime-confirm-wide-light.png": {
-      "sha256": "8d14d03071143fe5cca1622eb224435b6fa51a1b5802bcabb25bafd8a5ef3995",
-      "bytes": 189968
+      "sha256": "953da2e8304712d071868800073d6277cc07e695fd0823bbbe1c6cf0eef57dbe",
+      "bytes": 175613
     },
     "admin-smime-installed-wide-dark.png": {
-      "sha256": "04786f304bbaaa0c13aeca10fa15de1857bf9ada9b1d2ee78a53207d6206e291",
-      "bytes": 198808
+      "sha256": "010c6cefccc7c6f8d1d6a5521dde65f6e211959924b6208d0070b91b997eb000",
+      "bytes": 176612
     },
     "admin-smime-installed-wide-light.png": {
-      "sha256": "a554b75b10991e59000bd502606034d1cf688b994393b824cb0fa8902d0d8a66",
-      "bytes": 200945
+      "sha256": "1a8634662cdab0d1eac1daadd87c248ec47ad7b0fdf4b036e31d257983b3fdfb",
+      "bytes": 178914
     },
     "admin-smime-phone-dark.png": {
-      "sha256": "ac2a9be1547a464b4bbf90fe592dd4daa88b50f89ad7a8bba0ef8a0b598c89a5",
-      "bytes": 86883
+      "sha256": "aa4b12ca61a8614dd9a7feb8ef491ca3c163d1fd15282a6495ae388e3173de0a",
+      "bytes": 86533
     },
     "admin-smime-phone-light.png": {
-      "sha256": "d3a577754662e1e2907d79124c7dbe0f9f94828d6d7581d5afa7fd89bbd41f26",
-      "bytes": 87640
+      "sha256": "9277bcb1f7acfd548754d0686a925f0e710677372299d5eccb61c519e964a97b",
+      "bytes": 87104
     },
     "admin-smime-wide-dark.png": {
-      "sha256": "40a4872c4729c5239fe9e193377a0878378e3ba63775f822a3ffbd946e60b94a",
-      "bytes": 162580
+      "sha256": "9ee7adabdc3f0c9a10be053435c25e0538b567927162e3941df79613dbf58989",
+      "bytes": 143052
     },
     "admin-smime-wide-light.png": {
-      "sha256": "7192fb74d77f67d4a534a00ad991960e8863ec58f746d527fbfbd997af5bae2b",
-      "bytes": 163628
+      "sha256": "3c6aa4882cf463c058a213734b4056d121c5e178a060913d531877e2505dcd02",
+      "bytes": 144728
     },
     "bin-phone-dark.png": {
-      "sha256": "c3c98efe6170bf73ac956a1d2b79c1bc04239ceec8377bc87f83b49050181cd0",
-      "bytes": 66084
+      "sha256": "163af8482c874d2a824bc828f5560a27b31aaea772a622209482f19b620b28cb",
+      "bytes": 67823
     },
     "bin-phone-light.png": {
-      "sha256": "6c93c22eb09e28e61bb7aee991d82de3e322465615003ba8c62270650089c2da",
-      "bytes": 65712
+      "sha256": "c400626c5705859eacc27e6c1f937ae1843206a9640c3d91c24577904a396a01",
+      "bytes": 67361
     },
     "bin-wide-dark.png": {
-      "sha256": "24570e37aa3d92b8de835407d1c24edc5a46261f09c0c215aea8d411ed3d2e0b",
-      "bytes": 146101
+      "sha256": "811710dd9e38202608e49d7b48a40acb03f9e64fde0865a76e237f8f9de292a7",
+      "bytes": 169474
     },
     "bin-wide-light.png": {
-      "sha256": "4ce103e0f3ff83448931fb7490c8e95d5b5bbef167a05822fad2a7b4065ec868",
-      "bytes": 146161
+      "sha256": "1a9dfa04e54350388d921c685d58fbedc84a9c59cac83ddf847d5b921cbd45e2",
+      "bytes": 169142
     },
     "book-phone-dark.png": {
       "sha256": "55469ffae72da166cbf9050d3ccd0718dbcb26b69916a0dd5abe604219ee4cc2",
@@ -127,12 +127,12 @@
       "bytes": 63820
     },
     "book-share-wide-dark.png": {
-      "sha256": "4e1a2f34d6030af3c34c271b9d4a50041d64c9942cbfc5fdf0553a49f3aec803",
-      "bytes": 136263
+      "sha256": "7ddc4e05041f11bfd13fa78f73823b8b833d71d8b6aedd104318663eb8608bdb",
+      "bytes": 136095
     },
     "book-share-wide-light.png": {
-      "sha256": "506474c7dcef064f99245b58353f76aa121c13cbb4432b69a8c2f775d596a4c5",
-      "bytes": 137811
+      "sha256": "f0c3a9515b3d1f1d7b0297aed6c669f3238779171378b65a928c4f68aec796a2",
+      "bytes": 137849
     },
     "book-wide-dark.png": {
       "sha256": "e98dda38616a77526cf93515cfe6997432094e668e2da1d2a6a6ffa755546642",
@@ -159,12 +159,12 @@
       "bytes": 111351
     },
     "calendar-share-wide-dark.png": {
-      "sha256": "cb3f6e62077911a9efe2bfaf56c79cd654a82b0de4e480cdf3515a68f455589a",
-      "bytes": 134319
+      "sha256": "3c778ef6e8a73b06263374fd335757ccc3c9ae3d79dfd7c67c0afa88db67de59",
+      "bytes": 134231
     },
     "calendar-share-wide-light.png": {
-      "sha256": "c2004a7cad8f8e28df20bf3bf9560deac14e749e720324aa35e273f6f222e05c",
-      "bytes": 134917
+      "sha256": "aa7e3e08d06d3a5eb7ef46fbc3454eb2781e17b7d06712631ca901aa552bca8e",
+      "bytes": 134935
     },
     "calendar-shared-wide-dark.png": {
       "sha256": "397e860ba883b41332a026590ee27015ffe00eea8a58316edfb3b1072149b3df",
@@ -503,36 +503,36 @@
       "bytes": 142718
     },
     "chat-retention-dialog-phone-dark.png": {
-      "sha256": "688d9f8aeb7567ff8763fb69ce238d11cd855da7301588a1166595eb7e730fc9",
-      "bytes": 66689
+      "sha256": "f11dbac5270f23a39560664f56e74024eab41250581fd0b917e72cdc78438cd6",
+      "bytes": 66032
     },
     "chat-retention-dialog-phone-light.png": {
-      "sha256": "ea4778eb3c4826a4806e974cdd978421f360ea5baf024187bc9c09020a748e28",
-      "bytes": 66791
+      "sha256": "71e5194fe873c66669360e224e9b62b5beeea634ce843a747b0037495ad4d59d",
+      "bytes": 66000
     },
     "chat-retention-dialog-wide-dark.png": {
-      "sha256": "8be6763eafeb7158bf38b919e84cca2dea68c265bbd4c1e1ef11f6d755aa9f83",
-      "bytes": 157974
+      "sha256": "b3fb87774f42507ec4e785f9d9bf1b209aae91c8dc96b426f7188b1d58dc49aa",
+      "bytes": 142753
     },
     "chat-retention-dialog-wide-light.png": {
-      "sha256": "82f6e1e939256841dcec7506729249b783369cb20d1a5181e7110ebe52093a7c",
-      "bytes": 159278
+      "sha256": "8342bea2b9302056a12f0948cf856ea41445c4daffb58bc5160b78bf9e4af3e3",
+      "bytes": 143393
     },
     "chat-retention-pending-phone-dark.png": {
-      "sha256": "2215e3b1ca5631195d7c85d99e88c0a0ffd24ffa3cab509162c530e36f103c35",
-      "bytes": 81960
+      "sha256": "dcd3b66ed19dcf654ade42e861333ff0839ae6a7473576b24195160621ef2b70",
+      "bytes": 81446
     },
     "chat-retention-pending-phone-light.png": {
-      "sha256": "ec56a534ca76514bf19c5775a7353d530e993a48901f869a8377281f6f345303",
-      "bytes": 81925
+      "sha256": "b1e2ce1ba1f92b847ab28c64fb6c7ca9bf89d4d8cd68ad3a932e1afea6882dfe",
+      "bytes": 81384
     },
     "chat-retention-pending-wide-dark.png": {
-      "sha256": "fad44bfedc4496417c0c786ee1742a9edab9e8d838abee7d62cd6dded955685a",
-      "bytes": 189790
+      "sha256": "2694ab1753a61e1057ec5008f80692fb57d27c6c128cd23c4868fc494cf21b1d",
+      "bytes": 169678
     },
     "chat-retention-pending-wide-light.png": {
-      "sha256": "d15eba4eb23b3d4f770ead7bbfe6f34a6e9cee946adb51b86e54b959d77529b8",
-      "bytes": 189832
+      "sha256": "9683904815306a37b58ae295c82189724a96ee5fe8db8582fb5abd3fc9320e95",
+      "bytes": 170017
     },
     "chat-search-phone-dark.png": {
       "sha256": "43b47b2270a6bdb6d15729e44867c62586c572ba071e94caa854564277bd9d6c",
@@ -679,12 +679,12 @@
       "bytes": 140824
     },
     "devices-wide-dark.png": {
-      "sha256": "fabf90b3a0dffa5bfb97a94975c081308e8855255d3202b088aa9fcafeb876c6",
-      "bytes": 141904
+      "sha256": "62b7e119330759386d187f3374b7ebff55369bc34321a9fd1a2340350544e7cd",
+      "bytes": 168588
     },
     "devices-wide-light.png": {
-      "sha256": "719eadac4e6d3eee6c3763a51296cb233b62b8029824d4ffe14d25c284d312a9",
-      "bytes": 143071
+      "sha256": "3a263804af03aa87827c9b6a78aeadd45d5c473668cb61a088b1de9b1f4ff256",
+      "bytes": 170042
     },
     "event-contribute-phone-dark.png": {
       "sha256": "d783ffab3e141121bbc2da3ed3c68b358770acfe7c17f0e37fea603b3719c484",
@@ -703,20 +703,20 @@
       "bytes": 45035
     },
     "group-policies-wide-dark.png": {
-      "sha256": "cb7a2c1ce8f9fac267cf9c4219ce08eeea10760569b19f60c080a410cd74dd31",
-      "bytes": 181789
+      "sha256": "60999de38d5b07d7e11ba965c433191d48d46fe60fc1c967b7d3f0be5e8664a9",
+      "bytes": 161455
     },
     "group-policies-wide-light.png": {
-      "sha256": "45cf75f1736eb0fee4d4cc2a5f4e5f7a23cc7753e53976f6b8a4270867d7badc",
-      "bytes": 182940
+      "sha256": "dd179877bbb09d679896a3ded462b49b7b8e15129e22b141467ddc56763a1d12",
+      "bytes": 162669
     },
     "groups-wide-dark.png": {
-      "sha256": "571c48e51db11a0a5d23baa003f1ae1d27226cc562cabdce43666d0d879612a3",
-      "bytes": 112160
+      "sha256": "95eb5357aa085fe1067aa252cf0ea6aa99ff9928616c0fb189b3929e368454fc",
+      "bytes": 90783
     },
     "groups-wide-light.png": {
-      "sha256": "463fd1cf2791895a58bf3aa255dae208a10247037077de34aec910876d138128",
-      "bytes": 113179
+      "sha256": "525a20c2fba35f0dc34351d9477a750dc95af2b4c92160acc2a2fdc210a50bc0",
+      "bytes": 90779
     },
     "invite-phone-dark.png": {
       "sha256": "ab7b21485ae665cff22340a75c36f75629de9f612b6295cd25a7421260583bb2",
@@ -879,28 +879,36 @@
       "bytes": 111743
     },
     "people-wide-dark.png": {
-      "sha256": "e3ffa89540660c92c46006871a08e4952a935022bbc581767d216af1ded7a4bd",
-      "bytes": 156654
+      "sha256": "e77e317f639c3ca48074cc2e8afaf082e531b861a01fefef32a2b3d8bdc63e9c",
+      "bytes": 136427
     },
     "people-wide-light.png": {
-      "sha256": "96decac0d235b7e3e70bff330d56eb92cc47caa386fbe8b65e2f0841785407e6",
-      "bytes": 158647
+      "sha256": "493bf5910ac582fcc9212f0412973d4f63fbbb17c7ae91832a54c678fcaa0175",
+      "bytes": 136296
     },
     "person-leaving-calendars-wide-dark.png": {
-      "sha256": "7647d050f17e2c0063f73a6593a13833fa2cc068c94ca33abbb46f367584d8f3",
-      "bytes": 145140
+      "sha256": "9befe607baf802eea286fcfcac7a5217ec8fe53cffa3cd03e7eca3b40956fcbe",
+      "bytes": 113702
     },
     "person-leaving-calendars-wide-light.png": {
-      "sha256": "70217e8cc899a860506e12ff86f63910aae696915f7877e7c1bea17422ffde61",
-      "bytes": 146787
+      "sha256": "1311d8f66c530b2b92664a9a8deb2936466037595013e8c7fea4ef00bd1e1f65",
+      "bytes": 115359
+    },
+    "person-overview-wide-dark.png": {
+      "sha256": "5871ec2cc778b0e789d43d2697aedf3f27e53cacb81a8cb51064a3e4225a9f3c",
+      "bytes": 131633
+    },
+    "person-overview-wide-light.png": {
+      "sha256": "c5c8264fec3868cc97713b20ebe00cb5e10763e74383a1e18caee572e7c9cb68",
+      "bytes": 131802
     },
     "person-wide-dark.png": {
-      "sha256": "2cf4c01766b9c3fc3827e5aaef7ea2908fcaaacb816ca2fb8d2f5d475362e0a6",
-      "bytes": 168273
+      "sha256": "8c38900cc02faa2b33131dc005feaea884fd9e31399166d8e2391db0d22ab2d2",
+      "bytes": 133579
     },
     "person-wide-light.png": {
-      "sha256": "42b53ee10524729624c4d36df011ba8799c449f0836323f442c426715ab6f8d5",
-      "bytes": 169197
+      "sha256": "78a3ce697f69192e9a4ba9453b240cd9598e98cc2c41714e5c10b2ed0dfbada5",
+      "bytes": 134672
     },
     "recordings-phone-dark.png": {
       "sha256": "a5f7c6e963cfba65b5b3f1e6eb1484e74e05a4fa2ac8b2c79cbacced6de11f05",
@@ -919,100 +927,108 @@
       "bytes": 34180
     },
     "server-calendars-wide-dark.png": {
-      "sha256": "d0c0091b85dd90749afefef7b7039d049291f2d29a4e9dda6268513d94251918",
-      "bytes": 157360
+      "sha256": "5a208c76988dbf6c48d8523c95617b9465008137229a4015beea3e7d55376710",
+      "bytes": 144656
     },
     "server-calendars-wide-light.png": {
-      "sha256": "1ddde99d82af16aeee39a2d1246ada3e4a74f2456a687d0f61858dc9fc34e759",
-      "bytes": 159050
+      "sha256": "053ea895a07fb871d5fb1d7c99699739cff9c9700b6627d1acd11f48834998e5",
+      "bytes": 145697
     },
     "server-settings-phone-dark.png": {
-      "sha256": "7bc3efa43907a0d08d7242d3b492d9dbfbd46bcb552fd24f49aa29ebb1bdec57",
-      "bytes": 50954
+      "sha256": "41271404182ecff5101fd8089d0000892653825eb70a9df4bbb21ffa07ed8e9d",
+      "bytes": 50015
     },
     "server-settings-phone-light.png": {
-      "sha256": "3fd9d95fb79afb75b416c7b9f17c7478e3e2827fcad5af86200baf58962e28f7",
-      "bytes": 51819
+      "sha256": "3011b91caeb21bb6ee27e2eb396abf3bed9878c980d1070c2d2e6b820838d8b7",
+      "bytes": 50661
     },
     "server-settings-wide-dark.png": {
-      "sha256": "5f1f68d9fef8ced9979958b59176a94199b65204d06e1086ea2aaa4e5c228558",
-      "bytes": 147643
+      "sha256": "e134822e5f147b23a1c3a2df16c6ce23557507148018b0649badec4a4d069ce7",
+      "bytes": 135441
     },
     "server-settings-wide-light.png": {
-      "sha256": "da693715441dd0a58765bf22057bfa5c1af347668ada0b918930dd60ee08d3ca",
-      "bytes": 148342
+      "sha256": "92eefadd571eb9192e393fe1135e77f15675fca660c05345a03d2c8096d7f9c5",
+      "bytes": 135942
     },
     "settings-app-lock-phone-dark.png": {
-      "sha256": "1e62f60ceebf98d9e63c9c148b7275d7c85dbbaad174f98f8c3180c7dd534e23",
-      "bytes": 59264
+      "sha256": "69b69a311428ac1b5edb738807dea82e207c873f9d4346b01579885eff04f501",
+      "bytes": 57192
     },
     "settings-app-lock-phone-light.png": {
-      "sha256": "9248a726666da16f0c657f5452e727d78dcb436b82cf73a5058ddfb1d55fb051",
-      "bytes": 59465
+      "sha256": "16282c3ef8f4827a312f02c089e9e5120b8b76a4d09cf232ffd468bccacaebe4",
+      "bytes": 57216
     },
     "settings-app-lock-wide-dark.png": {
-      "sha256": "abb1007feab734e85e4923c56ace9c1250dde5b1f570e607e235968622aff27d",
-      "bytes": 145366
+      "sha256": "9f42fc2add0ed959c4e954a8baeb62b86916c3b97c544ab6a8a5191ef72d23ff",
+      "bytes": 174921
     },
     "settings-app-lock-wide-light.png": {
-      "sha256": "13e5e36f86a74317fbd6348f02ad4dbc55bce4236b4b943e8ce044a301d58ca7",
-      "bytes": 145796
+      "sha256": "ec226f9783bbfdb05a4794bc0623a8d1f1823404a368c527e3fdd8337bdd9309",
+      "bytes": 175132
     },
     "settings-appearance-wide-dark.png": {
-      "sha256": "80a6b9abe805cb5f9566e8bf3860aa781dcb59639ecccc55d1c123bc81ea116f",
-      "bytes": 124804
+      "sha256": "a1875f0de5d68f28f8bc866700037038afa946e19eb1b615f1c4e7d315508c72",
+      "bytes": 151418
     },
     "settings-appearance-wide-light.png": {
-      "sha256": "e8ae40c24c1f26c08d3b4f6197e5311956ac4cafe23a8eebc470717f3c451fec",
-      "bytes": 116107
+      "sha256": "9aafe064c460983a36a7995c4da1d9b8dce5faa5f3603ebe39f5cfcb66c495f4",
+      "bytes": 142454
     },
     "settings-backup-wide-dark.png": {
-      "sha256": "913ebcf693ecd56a16a2e81ec4500b8c5b4498028fff7f4a8cfd7c77c7045ac6",
-      "bytes": 170408
+      "sha256": "d4d445941a3051ca2f59a209f7af77e67b7e0799a47203534de7b9f22e8701ef",
+      "bytes": 195355
     },
     "settings-backup-wide-light.png": {
-      "sha256": "2afc8c7d63eddaddebb5b2cd70cc360306fad86eefa5a72b93f8f4ebe5138cd0",
-      "bytes": 172546
+      "sha256": "85317ff07d3756e4f55b43de1fd17b10c35786cf9972ed28c19b82afc38278ea",
+      "bytes": 197329
     },
     "settings-chat-phone-dark.png": {
-      "sha256": "9a2b49d0836806ed9006cfc64e34bb2c2fb6b368040cbf451312d3f749ae20a2",
-      "bytes": 65971
+      "sha256": "3ee818e4bd51312e876294dacc2b6d9f43fadd52e696a056bbd32ca419b3ad64",
+      "bytes": 67243
     },
     "settings-chat-phone-light.png": {
-      "sha256": "a1a7349eb57c88cf91da5fd7ad3ce6e9a6d24b38d5fb90997ec11608879419a0",
-      "bytes": 66784
+      "sha256": "b59177c3e3f4ff7f5c7a42aeaa5246da3803600135753fa8e571e381eeb6a10c",
+      "bytes": 67770
     },
     "settings-chat-wide-dark.png": {
-      "sha256": "2f9ecc3c2ee475fa53c1520aeed29f4656c45dc21ce8500e5541ef85b7b42408",
-      "bytes": 144228
+      "sha256": "1b56ac22bbca060bcdbd477d16cdc5bfcf4e5077928e27d0b495eb60a8ff12d7",
+      "bytes": 175544
     },
     "settings-chat-wide-light.png": {
-      "sha256": "c6b25c9e62cff20da3e6fb6f552019ed44d886c3382b627ac165d2562378ce04",
-      "bytes": 145358
+      "sha256": "f0447df5b15ed5824857ecb16a1c2639e346b5e5a54b001171fbc8daaf1dd29b",
+      "bytes": 176633
+    },
+    "settings-list-phone-dark.png": {
+      "sha256": "50aa5cc71b3e7566b1226c78da765062bb4817338434cc64395a75b6139d2791",
+      "bytes": 53072
+    },
+    "settings-list-phone-light.png": {
+      "sha256": "c7ba85944e314aed7192791d380eba92a53b0a8922091233692e19611c24dff2",
+      "bytes": 52850
     },
     "settings-mail-signing-wide-dark.png": {
-      "sha256": "26f18af89dd3d9271dceb9917be9fa5c4bde520e8d49d4595aa42a3014ffe0c2",
-      "bytes": 152198
+      "sha256": "012517e6bf67859f9a7c5a9bcbd657f54e664d54f8339fb8115d9f21366abd72",
+      "bytes": 177466
     },
     "settings-mail-signing-wide-light.png": {
-      "sha256": "6a6893d05b0cf35bbd94a068a2a64738874853e1a40489e94b12d4371256eee2",
-      "bytes": 153908
+      "sha256": "38797ce9ec29157cd394f7b3d747c7bcb963742c88bb263331d3576496236701",
+      "bytes": 179347
     },
     "settings-pages-wide-dark.png": {
-      "sha256": "dfe5ad4115536e30815b55b3aeeb9e7c6393d2e356ba8913ba2b11d7b0653b31",
-      "bytes": 131474
+      "sha256": "f63c3ab5f9ba834a1bfeef161c9ad288dea2ec34732b75bf9aceeba07493d9c5",
+      "bytes": 160464
     },
     "settings-pages-wide-light.png": {
-      "sha256": "ac2f66a7b3a8e73cffdc5c5c5f635e903143a75c7a7645b2a84d4d6164448082",
-      "bytes": 133514
+      "sha256": "4ae71b90514f32a8ecb5a508a038174cc535d8c0b801a2b560738f5d684a55eb",
+      "bytes": 162020
     },
     "shared-books-wide-dark.png": {
-      "sha256": "a946e770ee4f610a205d5a7638df71214dd73052bb91a7db10de9f9a973d03ed",
-      "bytes": 138637
+      "sha256": "cfbadc55509df2d7efb44296bfa3812a3a6ac536d4c7b9a98f2adafc3bb922af",
+      "bytes": 116709
     },
     "shared-books-wide-light.png": {
-      "sha256": "2d9c8f6089a4766f7b8ff15dacab0ee12a28281c517f310b0c57224e9ad35ed3",
-      "bytes": 139945
+      "sha256": "a4086cc49df3f1f51689bdc0e131373ff911f314b40feaf3c1734070435d91ea",
+      "bytes": 117316
     },
     "sidebar-folded-wide-dark.png": {
       "sha256": "4e1906aa987f556ee328e2de5ab5cbb486225d2a6f3c060b44d5324186095e06",
@@ -2899,145 +2915,6 @@
       "removed": []
     },
     {
-      "date": "2026-12-02T17:33:34.423Z",
-      "reason": "0.38.1 Google screens: new pictures of the Google registration, the add dialog with Sign in with Google (wide) and a connected Google mailbox with its calendars (phone); Server settings gains the Google row and the three Microsoft 365 pictures the experimental line. Content within the accepted Microsoft 365 design, for the integrator's decision.",
-      "source": {
-        "commit": "265e08c5d2bdd4d21c00caf74c1637b6a6b6d106",
-        "branch": "feat/0.38.1-p3-screens",
-        "dirty": true,
-        "digest": "91d81e5d279e2c51552989daf09b96a3a4ee9d69e7290a279736bfdd41a986d0"
-      },
-      "render": {
-        "playwright": "1.64.0",
-        "browser": "chromium-headless-shell 156.0.8078.4",
-        "browserArgs": [
-          "--font-render-hinting=none",
-          "--disable-lcd-text",
-          "--force-color-profile=srgb",
-          "--disable-gpu",
-          "--disable-skia-runtime-opts",
-          "--num-raster-threads=1",
-          "--disable-partial-raster"
-        ],
-        "platform": "linux-x64",
-        "fonts": {
-          "@fontsource/inter": "5.3.0",
-          "@fontsource/jetbrains-mono": "5.3.0"
-        },
-        "fontconfig": "isolated",
-        "deviceScaleFactor": 1
-      },
-      "host": {
-        "node": "v26.12.1",
-        "ci": false
-      },
-      "added": [
-        "admin-google-wide-dark.png",
-        "admin-google-wide-light.png",
-        "mail-google-account-phone-dark.png",
-        "mail-google-account-phone-light.png",
-        "mail-google-add-wide-dark.png",
-        "mail-google-add-wide-light.png"
-      ],
-      "changed": [
-        "admin-microsoft-wide-dark.png",
-        "admin-microsoft-wide-light.png",
-        "mail-microsoft-add-wide-dark.png",
-        "mail-microsoft-add-wide-light.png",
-        "mail-microsoft-sign-in-again-phone-dark.png",
-        "mail-microsoft-sign-in-again-phone-light.png",
-        "server-settings-phone-dark.png",
-        "server-settings-phone-light.png",
-        "server-settings-wide-dark.png",
-        "server-settings-wide-light.png"
-      ],
-      "removed": []
-    },
-    {
-      "date": "2026-12-03T13:51:05.632Z",
-      "reason": "0.38.2 screens: the add dialog with the Exchange (on-premises) preset and its Exchange address, and an Exchange mailbox's Calendar section in its on state with the calendars of colleagues; four new pictures, none changed",
-      "source": {
-        "commit": "2c0b0d23d2a94aaf5f898c800183951e58f2ea75",
-        "branch": "feat/0.38.2-p3-screens",
-        "dirty": true,
-        "digest": "c68e10011d9d7f96462fadc02cc35904491a800d7519ca0ddcdde899d984128b"
-      },
-      "render": {
-        "playwright": "1.64.0",
-        "browser": "chromium-headless-shell 156.0.8078.4",
-        "browserArgs": [
-          "--font-render-hinting=none",
-          "--disable-lcd-text",
-          "--force-color-profile=srgb",
-          "--disable-gpu",
-          "--disable-skia-runtime-opts",
-          "--num-raster-threads=1",
-          "--disable-partial-raster"
-        ],
-        "platform": "linux-x64",
-        "fonts": {
-          "@fontsource/inter": "5.3.0",
-          "@fontsource/jetbrains-mono": "5.3.0"
-        },
-        "fontconfig": "isolated",
-        "deviceScaleFactor": 1
-      },
-      "host": {
-        "node": "v26.12.1",
-        "ci": false
-      },
-      "added": [
-        "mail-exchange-account-phone-dark.png",
-        "mail-exchange-account-phone-light.png",
-        "mail-exchange-add-wide-dark.png",
-        "mail-exchange-add-wide-light.png"
-      ],
-      "changed": [],
-      "removed": []
-    },
-    {
-      "date": "2026-12-03T13:59:02.121Z",
-      "reason": "0.38.2 screens: the add dialog with the Exchange (on-premises) preset and its Exchange address, and an Exchange mailbox's Calendar section in its on state with the calendars of colleagues; the four new pictures framed on the calendar block, none of the earlier pictures changed",
-      "source": {
-        "commit": "2c0b0d23d2a94aaf5f898c800183951e58f2ea75",
-        "branch": "feat/0.38.2-p3-screens",
-        "dirty": true,
-        "digest": "c68e10011d9d7f96462fadc02cc35904491a800d7519ca0ddcdde899d984128b"
-      },
-      "render": {
-        "playwright": "1.64.0",
-        "browser": "chromium-headless-shell 156.0.8078.4",
-        "browserArgs": [
-          "--font-render-hinting=none",
-          "--disable-lcd-text",
-          "--force-color-profile=srgb",
-          "--disable-gpu",
-          "--disable-skia-runtime-opts",
-          "--num-raster-threads=1",
-          "--disable-partial-raster"
-        ],
-        "platform": "linux-x64",
-        "fonts": {
-          "@fontsource/inter": "5.3.0",
-          "@fontsource/jetbrains-mono": "5.3.0"
-        },
-        "fontconfig": "isolated",
-        "deviceScaleFactor": 1
-      },
-      "host": {
-        "node": "v26.12.1",
-        "ci": false
-      },
-      "added": [],
-      "changed": [
-        "mail-exchange-account-phone-dark.png",
-        "mail-exchange-account-phone-light.png",
-        "mail-exchange-add-wide-dark.png",
-        "mail-exchange-add-wide-light.png"
-      ],
-      "removed": []
-    },
-    {
       "date": "2026-12-02T12:50:43.441Z",
       "reason": "0.39.0 server mail: the Server mail page and the reset-password page are new; Server settings gains the Server mail row and Policies the row that allows a password reset by email",
       "source": {
@@ -3081,48 +2958,6 @@
         "admin-policies-wide-light.png",
         "group-policies-wide-dark.png",
         "group-policies-wide-light.png",
-        "server-settings-phone-dark.png",
-        "server-settings-phone-light.png",
-        "server-settings-wide-dark.png",
-        "server-settings-wide-light.png"
-      ],
-      "removed": []
-    },
-    {
-      "date": "2026-12-04T08:41:03.437Z",
-      "reason": "Release merge: Server settings shows both the Google row of Mail providers and the Mail from UniHub section with Server mail",
-      "source": {
-        "commit": "8ad5beab23f0858ceadf66f69575443a2ae849a3",
-        "branch": "release/0.39.0",
-        "dirty": true,
-        "digest": "ba9f77094dffdbea2f1fe53f65fe93ea052807cc16361da083f33e4636cdc091"
-      },
-      "render": {
-        "playwright": "1.64.0",
-        "browser": "chromium-headless-shell 156.0.8078.4",
-        "browserArgs": [
-          "--font-render-hinting=none",
-          "--disable-lcd-text",
-          "--force-color-profile=srgb",
-          "--disable-gpu",
-          "--disable-skia-runtime-opts",
-          "--num-raster-threads=1",
-          "--disable-partial-raster"
-        ],
-        "platform": "linux-x64",
-        "fonts": {
-          "@fontsource/inter": "5.3.0",
-          "@fontsource/jetbrains-mono": "5.3.0"
-        },
-        "fontconfig": "isolated",
-        "deviceScaleFactor": 1
-      },
-      "host": {
-        "node": "v26.12.1",
-        "ci": false
-      },
-      "added": [],
-      "changed": [
         "server-settings-phone-dark.png",
         "server-settings-phone-light.png",
         "server-settings-wide-dark.png",
@@ -3188,6 +3023,61 @@
         "todo-phone-light.png",
         "todo-wide-dark.png",
         "todo-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-02T17:33:34.423Z",
+      "reason": "0.38.1 Google screens: new pictures of the Google registration, the add dialog with Sign in with Google (wide) and a connected Google mailbox with its calendars (phone); Server settings gains the Google row and the three Microsoft 365 pictures the experimental line. Content within the accepted Microsoft 365 design, for the integrator's decision.",
+      "source": {
+        "commit": "265e08c5d2bdd4d21c00caf74c1637b6a6b6d106",
+        "branch": "feat/0.38.1-p3-screens",
+        "dirty": true,
+        "digest": "91d81e5d279e2c51552989daf09b96a3a4ee9d69e7290a279736bfdd41a986d0"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "admin-google-wide-dark.png",
+        "admin-google-wide-light.png",
+        "mail-google-account-phone-dark.png",
+        "mail-google-account-phone-light.png",
+        "mail-google-add-wide-dark.png",
+        "mail-google-add-wide-light.png"
+      ],
+      "changed": [
+        "admin-microsoft-wide-dark.png",
+        "admin-microsoft-wide-light.png",
+        "mail-microsoft-add-wide-dark.png",
+        "mail-microsoft-add-wide-light.png",
+        "mail-microsoft-sign-in-again-phone-dark.png",
+        "mail-microsoft-sign-in-again-phone-light.png",
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
       ],
       "removed": []
     },
@@ -3291,6 +3181,90 @@
       "removed": []
     },
     {
+      "date": "2026-12-03T13:51:05.632Z",
+      "reason": "0.38.2 screens: the add dialog with the Exchange (on-premises) preset and its Exchange address, and an Exchange mailbox's Calendar section in its on state with the calendars of colleagues; four new pictures, none changed",
+      "source": {
+        "commit": "2c0b0d23d2a94aaf5f898c800183951e58f2ea75",
+        "branch": "feat/0.38.2-p3-screens",
+        "dirty": true,
+        "digest": "c68e10011d9d7f96462fadc02cc35904491a800d7519ca0ddcdde899d984128b"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "mail-exchange-account-phone-dark.png",
+        "mail-exchange-account-phone-light.png",
+        "mail-exchange-add-wide-dark.png",
+        "mail-exchange-add-wide-light.png"
+      ],
+      "changed": [],
+      "removed": []
+    },
+    {
+      "date": "2026-12-03T13:59:02.121Z",
+      "reason": "0.38.2 screens: the add dialog with the Exchange (on-premises) preset and its Exchange address, and an Exchange mailbox's Calendar section in its on state with the calendars of colleagues; the four new pictures framed on the calendar block, none of the earlier pictures changed",
+      "source": {
+        "commit": "2c0b0d23d2a94aaf5f898c800183951e58f2ea75",
+        "branch": "feat/0.38.2-p3-screens",
+        "dirty": true,
+        "digest": "c68e10011d9d7f96462fadc02cc35904491a800d7519ca0ddcdde899d984128b"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "mail-exchange-account-phone-dark.png",
+        "mail-exchange-account-phone-light.png",
+        "mail-exchange-add-wide-dark.png",
+        "mail-exchange-add-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
       "date": "2026-12-03T16:16:27.377Z",
       "reason": "S/MIME certificates page: organisation mail servers, the accounts that wait with Select all and Install for selected, installed certificates as a selectable table with Expired and Replaced filters and Remove selected (bulk administration, 0.39.2)",
       "source": {
@@ -3336,52 +3310,6 @@
         "admin-smime-phone-light.png",
         "admin-smime-wide-dark.png",
         "admin-smime-wide-light.png"
-      ],
-      "removed": []
-    },
-    {
-      "date": "2026-12-04T17:52:46.049Z",
-      "reason": "Release merge: Server settings shows the Google row of Mail providers, Mail from UniHub with Server mail and Mail security with S/MIME certificates; the S/MIME page's Select all in its mixed state is the shared checkbox's accent dash, as in the task lists",
-      "source": {
-        "commit": "cebdd824382af42e7e1d291b5d0ad276de4b0e14",
-        "branch": "release/0.39.2",
-        "dirty": true,
-        "digest": "28cec5a25fd6f71339c9d0056232a81b0e1933b8508e36c07914facb7e758525"
-      },
-      "render": {
-        "playwright": "1.64.0",
-        "browser": "chromium-headless-shell 156.0.8078.4",
-        "browserArgs": [
-          "--font-render-hinting=none",
-          "--disable-lcd-text",
-          "--force-color-profile=srgb",
-          "--disable-gpu",
-          "--disable-skia-runtime-opts",
-          "--num-raster-threads=1",
-          "--disable-partial-raster"
-        ],
-        "platform": "linux-x64",
-        "fonts": {
-          "@fontsource/inter": "5.3.0",
-          "@fontsource/jetbrains-mono": "5.3.0"
-        },
-        "fontconfig": "isolated",
-        "deviceScaleFactor": 1
-      },
-      "host": {
-        "node": "v26.12.1",
-        "ci": false
-      },
-      "added": [],
-      "changed": [
-        "admin-smime-confirm-wide-dark.png",
-        "admin-smime-confirm-wide-light.png",
-        "admin-smime-installed-wide-dark.png",
-        "admin-smime-installed-wide-light.png",
-        "server-settings-phone-dark.png",
-        "server-settings-phone-light.png",
-        "server-settings-wide-dark.png",
-        "server-settings-wide-light.png"
       ],
       "removed": []
     },
@@ -3439,6 +3367,94 @@
         "composer-security-wide-light.png",
         "settings-mail-signing-wide-dark.png",
         "settings-mail-signing-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-04T08:41:03.437Z",
+      "reason": "Release merge: Server settings shows both the Google row of Mail providers and the Mail from UniHub section with Server mail",
+      "source": {
+        "commit": "8ad5beab23f0858ceadf66f69575443a2ae849a3",
+        "branch": "release/0.39.0",
+        "dirty": true,
+        "digest": "ba9f77094dffdbea2f1fe53f65fe93ea052807cc16361da083f33e4636cdc091"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-04T17:52:46.049Z",
+      "reason": "Release merge: Server settings shows the Google row of Mail providers, Mail from UniHub with Server mail and Mail security with S/MIME certificates; the S/MIME page's Select all in its mixed state is the shared checkbox's accent dash, as in the task lists",
+      "source": {
+        "commit": "cebdd824382af42e7e1d291b5d0ad276de4b0e14",
+        "branch": "release/0.39.2",
+        "dirty": true,
+        "digest": "28cec5a25fd6f71339c9d0056232a81b0e1933b8508e36c07914facb7e758525"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "admin-smime-confirm-wide-dark.png",
+        "admin-smime-confirm-wide-light.png",
+        "admin-smime-installed-wide-dark.png",
+        "admin-smime-installed-wide-light.png",
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
       ],
       "removed": []
     },
@@ -4002,6 +4018,121 @@
       "removed": []
     },
     {
+      "date": "2026-12-05T19:55:28.896Z",
+      "reason": "0.40 B3 Soft: P2 Settings and Admin (chosen 2026-12-02)",
+      "source": {
+        "commit": "3c19f665a57f6421bf0304bd5be3900054880d31",
+        "branch": "feat/0.40.0-p2-settings",
+        "dirty": false,
+        "digest": "9f97ec6277c18025e088f0c1a5e4d7800fb57730195f9ed578e8fa6b2405619d"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "person-overview-wide-dark.png",
+        "person-overview-wide-light.png",
+        "settings-list-phone-dark.png",
+        "settings-list-phone-light.png"
+      ],
+      "changed": [
+        "admin-google-wide-dark.png",
+        "admin-google-wide-light.png",
+        "admin-microsoft-wide-dark.png",
+        "admin-microsoft-wide-light.png",
+        "admin-policies-app-lock-wide-dark.png",
+        "admin-policies-app-lock-wide-light.png",
+        "admin-policies-wide-dark.png",
+        "admin-policies-wide-light.png",
+        "admin-server-mail-wide-dark.png",
+        "admin-server-mail-wide-light.png",
+        "admin-smime-confirm-phone-dark.png",
+        "admin-smime-confirm-phone-light.png",
+        "admin-smime-confirm-wide-dark.png",
+        "admin-smime-confirm-wide-light.png",
+        "admin-smime-installed-wide-dark.png",
+        "admin-smime-installed-wide-light.png",
+        "admin-smime-phone-dark.png",
+        "admin-smime-phone-light.png",
+        "admin-smime-wide-dark.png",
+        "admin-smime-wide-light.png",
+        "bin-phone-dark.png",
+        "bin-phone-light.png",
+        "bin-wide-dark.png",
+        "bin-wide-light.png",
+        "book-share-wide-dark.png",
+        "book-share-wide-light.png",
+        "calendar-share-wide-dark.png",
+        "calendar-share-wide-light.png",
+        "chat-retention-dialog-phone-dark.png",
+        "chat-retention-dialog-phone-light.png",
+        "chat-retention-dialog-wide-dark.png",
+        "chat-retention-dialog-wide-light.png",
+        "chat-retention-pending-phone-dark.png",
+        "chat-retention-pending-phone-light.png",
+        "chat-retention-pending-wide-dark.png",
+        "chat-retention-pending-wide-light.png",
+        "devices-wide-dark.png",
+        "devices-wide-light.png",
+        "group-policies-wide-dark.png",
+        "group-policies-wide-light.png",
+        "groups-wide-dark.png",
+        "groups-wide-light.png",
+        "people-wide-dark.png",
+        "people-wide-light.png",
+        "person-leaving-calendars-wide-dark.png",
+        "person-leaving-calendars-wide-light.png",
+        "person-wide-dark.png",
+        "person-wide-light.png",
+        "server-calendars-wide-dark.png",
+        "server-calendars-wide-light.png",
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png",
+        "settings-app-lock-phone-dark.png",
+        "settings-app-lock-phone-light.png",
+        "settings-app-lock-wide-dark.png",
+        "settings-app-lock-wide-light.png",
+        "settings-appearance-wide-dark.png",
+        "settings-appearance-wide-light.png",
+        "settings-backup-wide-dark.png",
+        "settings-backup-wide-light.png",
+        "settings-chat-phone-dark.png",
+        "settings-chat-phone-light.png",
+        "settings-chat-wide-dark.png",
+        "settings-chat-wide-light.png",
+        "settings-mail-signing-wide-dark.png",
+        "settings-mail-signing-wide-light.png",
+        "settings-pages-wide-dark.png",
+        "settings-pages-wide-light.png",
+        "shared-books-wide-dark.png",
+        "shared-books-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
       "date": "2026-12-05T20:13:15.344Z",
       "reason": "0.40 B3 Soft: P3 pages (chosen 2026-12-02)",
       "source": {
@@ -4238,6 +4369,56 @@
         "todo-wide-light-contrast.png",
         "todo-wide-light-paper.png",
         "todo-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-06T00:39:18.459Z",
+      "reason": "0.40 B3 Soft: P2 and P3 merged (chosen 2026-12-02)",
+      "source": {
+        "commit": "be5d14ae653c0f6833852f6270895fb99e194485",
+        "branch": "t3/7721e90f-p3-merge",
+        "dirty": true,
+        "digest": "91f2f368ea8d9aa7c9272cb50703819c245440be2448e9f7f243656b55d95a98"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "bin-phone-dark.png",
+        "bin-phone-light.png",
+        "bin-wide-dark.png",
+        "bin-wide-light.png",
+        "book-share-wide-dark.png",
+        "book-share-wide-light.png",
+        "calendar-share-wide-dark.png",
+        "calendar-share-wide-light.png",
+        "settings-app-lock-phone-dark.png",
+        "settings-app-lock-phone-light.png",
+        "settings-app-lock-wide-dark.png",
+        "settings-app-lock-wide-light.png"
       ],
       "removed": []
     }

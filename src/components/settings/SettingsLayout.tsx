@@ -1,6 +1,7 @@
-import { useId, type ReactNode } from 'react';
+import { useContext, useId, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { PolicyNote } from '@/components/ui/policy-note';
+import { PageTitleContext } from '@/components/settings/settings-sections';
 
 export { PolicyNote };
 
@@ -9,12 +10,14 @@ export function SettingsSection({ title, description, action, children, classNam
   title: string; description?: ReactNode; action?: ReactNode; children: ReactNode; className?: string;
 }) {
   const id = useId();
+  // The page's header already says it.
+  const repeated = useContext(PageTitleContext) === title;
   return (
     <section aria-labelledby={id} className={cn('mb-8 last:mb-0', className)}>
       <div className="mb-2.5 flex items-start justify-between gap-4 px-3.5">
         <div className="min-w-0">
-          <h2 id={id} className="text-base font-semibold">{title}</h2>
-          {description && <p className="mt-1 max-w-prose text-sm text-muted-foreground">{description}</p>}
+          <h2 id={id} className={repeated ? 'sr-only' : 'text-base font-semibold'}>{title}</h2>
+          {description && <p className={cn('max-w-prose text-sm text-muted-foreground', !repeated && 'mt-1')}>{description}</p>}
         </div>
         {action && <div className="flex shrink-0 flex-wrap justify-end gap-2">{action}</div>}
       </div>

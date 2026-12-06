@@ -12,10 +12,10 @@ import { can } from '@/lib/permissions';
 import { formatDay } from '@/components/admin/person-words';
 import { calendarMeta, useSharedCalendarActions } from '@/components/calendar/SharedCalendarActions';
 import { SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
+import { PageBody } from '@/components/layout/PageShell';
 
 // Server › Calendars: the calendars of the organisation and of its groups,
 // which administrators make and manage, and every person's calendar that is
@@ -42,16 +42,15 @@ const AdminCalendars = () => {
   const deleted = calendars.data?.filter(calendar => calendar.deleted_at) ?? [];
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-calendars" />} panelLabel="Settings sections" panelBeside>
-      <PageHeader title="Settings" scope="Calendars" />
+    <SettingsShell active="admin-calendars" title="Calendars">
       <PageBody width="reading">
         {!can(user, 'calendars.manage') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>
           : !calendarOn ? <p className="text-sm text-muted-foreground">Calendar is switched off for your account. Switch it on under Settings › Pages and modules to manage calendars here.</p> : (
           <>
-            <div className="mb-4 flex items-start justify-between gap-4">
+            <div className="mb-4 flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <h2 className="text-base font-semibold">Calendars</h2>
-                <p className="mt-1 max-w-prose text-sm text-muted-foreground">Calendars of the organisation and of its groups. They belong to nobody in person, so they stay when people leave. A group's calendar is also managed by the group's managers.</p>
+                <h2 className="sr-only">Calendars</h2>
+                <p className="max-w-prose text-sm text-muted-foreground">Calendars of the organisation and of its groups. They belong to nobody in person, so they stay when people leave. A group's calendar is also managed by the group's managers.</p>
               </div>
               <Button onClick={() => actions.open({ action: 'new', groupId: null, groups: groups.data ?? [] })}><Plus aria-hidden="true" />New calendar</Button>
             </div>
@@ -60,10 +59,10 @@ const AdminCalendars = () => {
               : (
                 <>
                   {shared.length === 0 ? <EmptyState icon={CalendarDays} title="No organisation or group calendars yet" description="Make one for everyone, or for a group whose members plan together." />
-                    : <ul aria-label="Organisation and group calendars" className="mb-10 divide-y divide-border border-y border-border">{shared.map(calendar => actions.row(calendar, calendarMeta(calendar), { manage: true, admin: true }))}</ul>}
+                    : <ul aria-label="Organisation and group calendars" className="mb-10 rounded-card bg-card px-5 py-1.5">{shared.map(calendar => actions.row(calendar, calendarMeta(calendar), { manage: true, admin: true }))}</ul>}
                   {personal.length > 0 && (
                     <SettingsSection title="Shared by people" description="A person's calendar is listed while it is shared with someone, by its name and numbers; its events stay closed to you. You can hand it to someone else or archive it, and its owner is told.">
-                      <ul aria-label="Calendars shared by people" className="divide-y divide-border">{personal.map(calendar => actions.row(calendar, calendarMeta(calendar), { admin: true }))}</ul>
+                      <ul aria-label="Calendars shared by people" className="px-3.5">{personal.map(calendar => actions.row(calendar, calendarMeta(calendar), { admin: true }))}</ul>
                     </SettingsSection>
                   )}
                   {deleted.length > 0 && (
@@ -81,7 +80,7 @@ const AdminCalendars = () => {
         )}
       </PageBody>
       {actions.dialogs}
-    </PageShell>
+    </SettingsShell>
   );
 };
 

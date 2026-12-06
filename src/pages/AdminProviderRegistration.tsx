@@ -19,8 +19,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { PageBody } from '@/components/layout/PageShell';
+import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import { ROW_LINK, formatDay } from '@/components/admin/person-words';
@@ -139,7 +139,7 @@ function Registration({ provider, data }: { provider: SignInProvider; data: Data
           <SettingsBlock className="space-y-2">
             <div className="flex items-stretch gap-2">
               {/* Whole on a phone too, and selected whole by one press, so it can be copied by hand where the clipboard is refused. */}
-              <p aria-label={`Address to enter at ${at}`} className="flex min-h-10 min-w-0 flex-1 select-all items-center break-all rounded-md border border-input bg-muted/40 px-3 py-2 font-mono text-xs">{redirectUri}</p>
+              <p aria-label={`Address to enter at ${at}`} className="flex min-h-10 min-w-0 flex-1 select-all items-center break-all rounded-field bg-muted px-3 py-2 font-mono text-xs">{redirectUri}</p>
               <Button type="button" variant="outline" onClick={() => void copyText(redirectUri).then(setCopied)}>
                 {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{copied ? 'Copied' : 'Copy'}
               </Button>
@@ -223,7 +223,7 @@ function Registration({ provider, data }: { provider: SignInProvider; data: Data
           : `People sign in at ${at} through this registration from now on. The secret is stored encrypted and is not shown again.`}
         actionLabel={asking === 'remove' ? 'Remove registration' : 'Save registration'}
         onConfirm={password => (asking === 'remove' ? remove : save).mutate(password)}>
-        {signInAgain && <p role="alert" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+        {signInAgain && <p role="alert" className="rounded-field bg-warning/10 px-3 py-2 text-sm">
           {asking === 'remove' ? `The ${mailboxes(data.accounts)} stop syncing and sending until a registration with the same client ID is entered again.`
             : `The client ID changed: the ${mailboxes(data.accounts)} will have to sign in again. Their mail is kept.`}
         </p>}
@@ -241,8 +241,7 @@ const AdminProviderRegistration = ({ provider }: { provider: SignInProvider }) =
   const google = useQuery({ ...googleRegistrationQueryOptions, enabled: allowed && provider === 'google' });
   const query = provider === 'microsoft' ? microsoft : google;
   return (
-    <PageShell panel={<SettingsPanel active="admin-settings" />} panelLabel="Settings sections" panelBeside>
-      <PageHeader title="Settings" scope={name} />
+    <SettingsShell active="admin-settings" title={name}>
       <PageBody width="reading">
         {!allowed ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>
           : query.isLoading ? <LoadingState label={`Loading the ${name} registration…`} />
@@ -250,7 +249,7 @@ const AdminProviderRegistration = ({ provider }: { provider: SignInProvider }) =
           // Remounted when the provider or the stored registration changes, so the fields follow a save or a removal.
           : <Registration key={`${provider}-${query.data.registration?.changed_at ?? 'none'}`} provider={provider} data={query.data} />}
       </PageBody>
-    </PageShell>
+    </SettingsShell>
   );
 };
 

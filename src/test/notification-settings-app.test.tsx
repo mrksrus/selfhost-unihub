@@ -176,7 +176,7 @@ describe('notifications in the Android app', () => {
     const app = fakeApp();
     mount();
     expect(screen.getByText(/Notifications need a newer app/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open General' })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('link', { name: 'Open Offline reading' })).toHaveAttribute('href', '/settings?section=offline');
     expect(screen.queryByRole('button', { name: 'Turn on' })).not.toBeInTheDocument();
     expect(app.sent).toHaveLength(0);
   });

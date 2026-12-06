@@ -209,18 +209,20 @@ describe('Server › People', () => {
 });
 
 describe('Server › People › a person', () => {
-  const mountPerson = (id: string, user: User = SERVER_OWNER) => mountSignedIn(<AdminUserDetail />, { user: signInAs(user), path: `/admin/users/${id}`, routePath: '/admin/users/:id' });
+  const mountPerson = (id: string, tab: string, user: User = SERVER_OWNER) => mountSignedIn(<AdminUserDetail />, { user: signInAs(user), path: `/admin/users/${id}?tab=${tab}`, routePath: '/admin/users/:id' });
+  const openTab = async (name: string) => { fireEvent.click(await screen.findByRole('link', { name })); };
 
   it('shows the role in words, the sign-in state, and the groups with who manages', { timeout: 20_000 }, async () => {
-    mountPerson('user-alex');
+    mountPerson('user-alex', 'sign-in');
     expect(await screen.findByText(/^Password only\. Two-factor authentication is required: they have until (20 June|June 20) to set it up\.$/, {}, { timeout: 10_000 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Make administrator' })).toBeEnabled();
-    expect(screen.getByRole('switch', { name: 'Support: manager' })).toBeChecked();
+    await openTab('Groups and rules');
+    expect(await screen.findByRole('switch', { name: 'Support: manager' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Finance: manager' })).not.toBeChecked();
   });
 
   it('adds the person to a group, names them manager and removes them, each through its own route', { timeout: 30_000 }, async () => {
-    mountPerson('user-blair');
+    mountPerson('user-blair', 'groups');
     fireEvent.pointerDown(await screen.findByRole('button', { name: 'Add to group' }, { timeout: 10_000 }), { button: 0, ctrlKey: false });
     // Only the groups the person is not in yet are offered.
     expect(screen.queryByRole('menuitem', { name: 'Support' })).not.toBeInTheDocument();
@@ -234,13 +236,13 @@ describe('Server › People › a person', () => {
 
   it('a refused group change shows the server\'s sentence', { timeout: 20_000 }, async () => {
     vi.mocked(api.put).mockResolvedValue({ error: 'These rules cannot hold together for Blair Example: new accounts use Sync, which Support does not allow.', status: 400, code: 'POLICY_CONFLICT' });
-    mountPerson('user-blair');
+    mountPerson('user-blair', 'groups');
     fireEvent.click(await screen.findByRole('switch', { name: 'Support: manager' }, { timeout: 10_000 }));
     await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not change the groups', description: expect.stringContaining('cannot hold together for Blair Example'), variant: 'destructive' })));
   });
 
   it('lists the person\'s devices and signs one out, then all, with the administrator\'s password', { timeout: 30_000 }, async () => {
-    mountPerson('user-alex');
+    mountPerson('user-alex', 'sign-in');
     expect(await screen.findByText('UniHub app 0.30.0 on Android', {}, { timeout: 10_000 })).toBeInTheDocument();
     expect(screen.getByText('Firefox on Linux')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sign out UniHub app 0.30.0 on Android' }));
@@ -262,7 +264,7 @@ describe('Server › People › a person', () => {
   });
 
   it('the owner hands ownership to an active administrator with their password; nobody else is offered it', { timeout: 30_000 }, async () => {
-    mountPerson('user-admin');
+    mountPerson('user-admin', 'sign-in');
     fireEvent.click(await screen.findByRole('button', { name: 'Hand over ownership…' }, { timeout: 10_000 }));
     const dialog = await screen.findByRole('dialog', { name: 'Hand over ownership?' });
     typePassword(dialog);
@@ -277,10 +279,12 @@ describe('Server › People › a person', () => {
   });
 
   it('for an administrator, the owner\'s page offers no hand-over and greys Deactivate and Delete with the reason', { timeout: 20_000 }, async () => {
-    mountPerson('user-admin', { ...ADMIN, id: 'user-grace', email: 'grace@example.com' });
+    mountPerson('user-admin', 'account', { ...ADMIN, id: 'user-grace', email: 'grace@example.com' });
     expect(await screen.findByText('The owner cannot be deactivated or deleted. They hand ownership to another administrator first.', {}, { timeout: 10_000 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Deactivate' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Delete person' })).toBeDisabled();
+    await openTab('Sign-in and devices');
+    expect(await screen.findByRole('heading', { name: 'Profile and role' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hand over ownership…' })).not.toBeInTheDocument();
   });
 });

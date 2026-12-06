@@ -86,7 +86,7 @@ test.describe('P-07 content rows stay in view', () => {
     // The page allows pinch zoom, so anything wider than the screen (even a
     // hidden label) makes the phone's browser widen the layout, and the bottom
     // bar leaves the screen.
-    for (const path of ['/todo', '/mail', '/recordings', '/settings?section=appearance']) {
+    for (const path of ['/todo', '/mail', '/recordings', '/settings', '/settings?section=appearance']) {
       test(`${path} keeps the layout at the screen width (phone)`, async ({ page, open }) => {
         await open(path);
         const { layout, content } = await page.evaluate(() => ({ layout: window.innerWidth, content: document.documentElement.scrollWidth }));
@@ -667,6 +667,13 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     expectOnlyKnown(await touchViolations(page), []);
   });
 
+  test('Settings, the list with what waits', async ({ page, open, settle }) => {
+    await open('/settings');
+    await expect(page.getByRole('link', { name: /^Security and devices/ })).toContainText('devices');
+    await settle();
+    expectOnlyKnown(await touchViolations(page), []);
+  });
+
   test('Settings, Security with Devices', async ({ page, open, settle }) => {
     await open('/settings?section=security');
     await expect(page.getByText('UniHub app 0.29.0 on Android')).toBeVisible();
@@ -719,6 +726,10 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
 
     test('Server, a person', async ({ page, open, settle }) => {
       await open('/admin/users/user-alex');
+      await expect(page.getByRole('link', { name: 'Edit: Groups and rules' })).toBeVisible();
+      await settle();
+      expectOnlyKnown(await touchViolations(page), []);
+      await page.getByRole('link', { name: 'Groups and rules', exact: true }).click();
       await expect(page.getByRole('switch', { name: 'Support: manager' })).toBeVisible();
       await settle();
       expectOnlyKnown(await touchViolations(page), []);

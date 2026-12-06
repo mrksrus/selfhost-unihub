@@ -25,7 +25,8 @@ export function MailLinkFields({ id, value, onChange }: { id: string; value: Mai
         <Checkbox id={id} checked={ready && value.send} disabled={!ready} onCheckedChange={checked => onChange({ ...value, send: checked === true })} />
         <label htmlFor={id} className={ready ? 'text-sm' : 'text-sm text-muted-foreground'}>Also send the link by email</label>
       </div>
-      {serverMail && !ready && <PolicyNote reason="Server mail is not set up (Server settings › Server mail)." className="mt-0" />}
+      {!ready && (serverMail || !can(user, 'server.settings')) && <PolicyNote className="mt-0"
+        reason={serverMail ? 'Server mail is not set up (Server settings › Server mail).' : 'Only someone who manages Server settings can have UniHub mail the link.'} />}
       {ready && value.send && (
         <div className="space-y-2">
           <Label htmlFor={`${id}-note`}>Note in the mail (optional)</Label>
@@ -50,11 +51,11 @@ export function SetupLinkBlock({ link, mail = null, email }: { link: SetupLink; 
   return (
     <div className="space-y-3">
       {mail?.sent && <p role="status" className="text-sm text-success">Sent to {email ?? 'their address'} by email.</p>}
-      {mail && !mail.sent && <p role="alert" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">The mail could not be sent. {mail.message} Copy the link and send it yourself.</p>}
+      {mail && !mail.sent && <p role="alert" className="rounded-field bg-warning/10 px-3 py-2 text-sm">The mail could not be sent. {mail.message} Copy the link and send it yourself.</p>}
       <div className="flex items-stretch gap-2">
         {/* Selected whole on focus, so it can be copied by hand where the clipboard is refused. */}
         <input readOnly aria-label="Setup link" value={url} onFocus={event => event.currentTarget.select()}
-          className="h-10 min-w-0 flex-1 rounded-md border border-input bg-muted/40 px-3 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          className="h-10 min-w-0 flex-1 rounded-field bg-muted px-3 font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
         <Button type="button" variant="outline" onClick={() => void copyText(url).then(setCopied)}>
           {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{copied ? 'Copied' : 'Copy link'}
         </Button>

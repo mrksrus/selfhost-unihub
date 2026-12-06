@@ -5,8 +5,8 @@ import { can } from '@/lib/permissions';
 import { PolicyEditor } from '@/components/organisation/PolicyEditor';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { PageBody } from '@/components/layout/PageShell';
+import { SettingsShell } from '@/components/settings/SettingsPanel';
 
 // Server › Policies: the rules of Everyone (the installation) or, chosen at
 // the top, of one group (0.30). The group's own page shows the same editor
@@ -26,8 +26,7 @@ const AdminPolicies = () => {
   const scope = requested && (group || groups.isLoading) ? { groupId: requested } : undefined;
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-policies" />} panelLabel="Settings sections" panelBeside>
-      <PageHeader title="Settings" scope={group ? `Policies · ${group.name}` : 'Policies'} />
+    <SettingsShell active="admin-policies" title={group ? `Policies · ${group.name}` : 'Policies'}>
       <PageBody width="reading">
         {!can(user, 'server.settings') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p> : (
           <>
@@ -47,7 +46,7 @@ const AdminPolicies = () => {
           </>
         )}
       </PageBody>
-    </PageShell>
+    </SettingsShell>
   );
 };
 
