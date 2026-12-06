@@ -8,7 +8,6 @@ const { PassThrough } = (require('node:stream') as typeof import('node:stream'))
 const {
   isRequestBodyTooLarge,
   parseBody,
-  parseRawBody,
   parseRawBodyToFile,
 } = require('../dist/src/http/request') as typeof import('../src/http/request');
 

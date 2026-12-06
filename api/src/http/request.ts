@@ -60,41 +60,6 @@ async function parseBody(req: IncomingMessage, maxSize = 1000) {
   });
 }
 
-async function parseRawBody(req: IncomingMessage, maxSize = 1000) {
-  return new Promise<Buffer | null>((resolve) => {
-    const chunks: Buffer[] = [];
-    let currentSize = 0;
-    let tooLarge = false;
-    let settled = false;
-
-    const settle = (value: Buffer | null) => {
-      if (settled) return;
-      settled = true;
-      resolve(value);
-    };
-
-    req.on('data', chunk => {
-      if (settled || tooLarge) return;
-      currentSize += chunk.length;
-      if (currentSize > maxSize) {
-        tooLarge = true;
-        req.pause();
-        settle(null);
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => {
-      if (settled) return;
-      if (tooLarge || currentSize > maxSize) { settle(null); return; }
-      settle(Buffer.concat(chunks));
-    });
-    req.on('error', () => {
-      settle(null);
-    });
-  });
-}
-
 async function parseRawBodyToFile(req: IncomingMessage, targetPath: string, maxSize: number) {
   await fs.promises.mkdir(path.dirname(targetPath), { recursive: true });
 
@@ -199,7 +164,6 @@ export {
   getRequestContentLength,
   isRequestBodyTooLarge,
   parseBody,
-  parseRawBody,
   parseRawBodyToFile,
   uploadSpoolRoot,
   sweepStaleSpool,
