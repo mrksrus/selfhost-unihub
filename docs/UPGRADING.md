@@ -13,7 +13,8 @@ in the [changelog](../CHANGELOG.md#0402).
 - **Android app.** Apps older than 0.39.2 are no longer supported: update
   them from the server's app download. Until then an app from 0.24.3 to
   0.25.1 shows its UniHub contacts empty on the phone; nothing is lost on the
-  server.
+  server. The app window is now 0.40.2 back to 0.39.3; the 0.39.2 app
+  leaves it ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 - **Operators.** Nothing to do, unless you still use `mail-rollout.js`: it
   is gone. An account it left on hold is released when its owner turns
   Mail's Background sync off and on again, or reconnects the account.
