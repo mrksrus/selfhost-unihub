@@ -107,7 +107,7 @@ export function ChatApprovalDialog() {
               <span>The name comes from that device and can be made up. Go by the code.</span>
             </p>
           )}
-          {step === 'dropped' && <p>Sign it out if you do not know it. If you did not sign in there yourself, someone else knows your password: change it under Settings › Security.</p>}
+          {step === 'dropped' && <p>Sign it out if you do not know it. If you did not sign in there yourself, someone else knows your password: change it under Settings › Security and devices.</p>}
           {step !== 'ended' && <p role="alert" className="text-destructive empty:hidden">{error}</p>}
         </div>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
