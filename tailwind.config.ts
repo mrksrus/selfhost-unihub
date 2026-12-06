@@ -88,6 +88,6 @@ export default {
     // `touch:` applies on touch screens (coarse pointers): bigger tap targets without changing the mouse layout.
     plugin(({ addVariant }) => addVariant("touch", "@media (pointer: coarse)")),
     // `tall:` a window high enough for the sidebar to keep the pages under a long list in view.
-    plugin(({ addVariant }) => addVariant("tall", "@media (min-height: 760px)")),
+    plugin(({ addVariant }) => addVariant("tall", "@media (min-height: 1000px)")),
   ],
 } satisfies Config;

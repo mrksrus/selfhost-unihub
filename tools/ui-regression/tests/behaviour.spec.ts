@@ -174,6 +174,22 @@ test.describe('the page itself never scrolls', () => {
     await expect(page.getByRole('navigation', { name: 'Mail folders' }).getByText('Label 39')).toBeAttached();
     expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(await page.evaluate(() => innerHeight));
   });
+
+  test('Mail with three accounts shows its folders in more than a sliver of the sidebar', async ({ page, open, api }) => {
+    await page.route(url => url.pathname === '/api/mail/accounts', async route => {
+      const { accounts } = api.handle(new URL(route.request().url()), 'GET', null).body as { accounts: object[] };
+      await route.fulfill({ json: { accounts: [...accounts, { ...accounts[0], id: 'acct-club', email_address: 'ada@club.example.net', display_name: 'Club' }] } });
+    });
+    await open('/mail');
+    const lists = page.getByRole('complementary', { name: 'Accounts and folders' });
+    await expect(lists.getByText('Club', { exact: true })).toBeVisible();
+    // What of the lists the window shows before any scrolling.
+    const shown = await lists.evaluate(element => {
+      const box = element.getBoundingClientRect(), frame = element.closest('nav')!.querySelector(':scope > .overflow-y-auto')!.getBoundingClientRect();
+      return Math.min(box.bottom, frame.bottom) - box.top;
+    });
+    expect(shown).toBeGreaterThanOrEqual(400);
+  });
 });
 
 test.describe('P-12 keyboard focus is visible and follows the page', () => {
