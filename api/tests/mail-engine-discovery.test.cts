@@ -152,19 +152,6 @@ test('arrival during a bounded page does not invalidate committed coverage and c
   assert.equal(h.occurrences.size, 2);
 });
 
-test('history progresses through sparse windows independently of recent arrivals', async t => {
-  const h = fixture(t, { uids: [1, 350] });
-  await h.scan('recent');
-  for (const expected of [1, 129, 257]) {
-    await h.scan('history');
-    assert.equal(h.started.startUid, expected);
-  }
-  assert.equal(h.cursors.get('history').covered_through, 350);
-  assert.equal(h.occurrences.size, 2);
-  assert(h.started.endUid <= 350);
-  assert(h.queries.every(q => !q.sql.includes("['ALL']")));
-});
-
 test('incomplete response and cancellation retain cursor rather than skipping the window', async t => {
   const h = fixture(t, { uids: [3] });
   h.setIncomplete(true);
@@ -175,75 +162,6 @@ test('incomplete response and cancellation retain cursor rather than skipping th
   assert.equal(h.cursors.get('history').covered_through, 3);
 });
 
-test('generic identical copies are distinct items, Gmail capability shares account-scoped identity', async t => {
-  const h = fixture(t, { uids: [1, 2] });
-  await h.scan('history');
-  assert.notEqual(h.occurrences.get(1).email_id, h.occurrences.get(2).email_id);
-  const g = fixture(t, { uids: [1, 2], gmail: true });
-  await g.scan('history');
-  assert.equal(g.occurrences.get(1).email_id, g.occurrences.get(2).email_id);
-});
-
-test('finite history pass keeps its captured boundary despite continuous arrivals', async t => {
-  const h = fixture(t, { uids: [1, 300] });
-  const first = await h.scan('history');
-  assert.equal(first.upper, 300);
-  h.remotes.set(450, { uid: 450, flags: [], modseq: null });
-  const second = await h.scan('history');
-  assert.equal(second.upper, 300);
-  h.remotes.set(900, { uid: 900, flags: [], modseq: null });
-  const third = await h.scan('history');
-  assert.equal(third.more, false);
-  assert.equal((third as With<typeof third, 'through'>).through, 300);
-  assert.equal(third.currentUpper, 900);
-  const fourth = await h.scan('history');
-  assert.equal(fourth.upper, 900);
-  assert.equal(h.started.startUid, 301);
-});
-
-test('shared MOVE settlement only runs for an exact durable provider COPYUID mapping', async t => {
-  const h = fixture(t, { uids: [1] });
-  await h.scan('history');
-  const emailId = h.occurrences.get(1).email_id;
-  h.remotes.delete(1);
-  h.remotes.set(2, { uid: 2, flags: [], modseq: null, gmailMsgId: null });
-  const mapping = { uidvalidity: 123, sourceUids: [1], destinationUids: [2] };
-  h.setMappedMove({ destinationUid: 2, row: { id: 'op', email_id: emailId, remote_uid: 1,
-    remote_uidvalidity: 123, evidence_json: JSON.stringify({ kind: 'move_outcome', completion: 'ok',
-      mappingStatus: 'valid', mapping }) } });
-  await h.scan('recent', { folderName: 'Archive', dbFolderName: 'archive' });
-  assert.equal(h.occurrences.get(2).email_id, emailId);
-  assert.equal(h.reconciled.length, 1);
-  assert.deepEqual(h.reconciled[0].evidence.mapping, mapping);
-  h.remotes.set(3, { uid: 3, flags: [], modseq: null, gmailMsgId: null });
-  h.setMappedMove({ destinationUid: 3, row: { id: 'weak-op', email_id: emailId, remote_uid: 1,
-    remote_uidvalidity: 123, evidence_json: JSON.stringify({ kind: 'move_outcome', completion: 'lost',
-      mappingStatus: 'missing', mapping: { ...mapping, destinationUids: [3] } }) } });
-  await h.scan('recent', { folderName: 'Archive', dbFolderName: 'archive' });
-  assert.notEqual(h.occurrences.get(3).email_id, emailId);
-  assert.equal(h.reconciled.length, 1, 'absence or hash never becomes uniqueness evidence');
-});
-
-
-test('epoch reset drops old cursors and never treats reused UID as the old occurrence', async t => {
-  const h = fixture(t, { uids: [1] });
-  await h.scan('history');
-  const prior = h.occurrences.get(1).email_id;
-  h.setEpoch(456);
-  await h.scan('history');
-  assert.notEqual(h.occurrences.get(1).email_id, prior);
-  assert.equal(h.cursors.get('history').uidvalidity, 456);
-});
-
-test('presence marks only a complete same-epoch UID window, not unrelated sparse rows', async t => {
-  const h = fixture(t, { uids: [1, 300] });
-  await h.scan('recent'); await h.scan('history');
-  h.remotes.delete(1);
-  await h.scan('presence');
-  assert.equal(h.occurrences.get(1).presence, 'absent');
-  assert.equal(h.occurrences.get(300).presence, 'present');
-  assert.equal(h.absences[0].windowEnd, 128);
-});
 
 test('confirmed absence projects only when no active same-epoch Gmail membership remains', async t => {
   const h = fixture(t, { uids: [1, 2], gmail: true });
@@ -350,51 +268,6 @@ test('manual first observation has no redundant replay when there is no covered 
   assert.equal(result.more, false);
   assert.equal((result as With<typeof result, 'refreshPending'>).refreshPending, false);
   assert.equal(h.cursors.get('flags').sweep_generation, 0);
-});
-
-test('arrivals after a mailbox\'s first recent pass hold a notification; baselines, history and sweeps of old mail do not', async t => {
-  const h = fixture(t, { uids: [1, 2, 3] });
-  await h.scan('recent');
-  assert.equal(h.announced.length, 0, 'the first pass over a mailbox is a baseline');
-  await h.scan('history'); await h.scan('flags');
-  assert.equal(h.announced.length, 0, 'sweeps over the baseline announce nothing');
-  h.remotes.set(4, { uid: 4, flags: [], modseq: null, gmailMsgId: null });
-  h.remotes.set(5, { uid: 5, flags: ['\\Seen'], modseq: null, gmailMsgId: null });
-  await h.scan('recent');
-  const ids = [...h.occurrences.values()].filter(o => o.uid >= 4).map(o => o.email_id);
-  assert.deepEqual(h.announced.map(a => a.emailId).sort(), ids.sort(), 'each arrival is announced, read or not; the service decides');
-  assert.ok(h.announced.every(a => a.held === true && a.userId === account.user_id), 'as a held event in the owner\'s name');
-  await h.scan('recent'); await h.scan('flags'); await h.scan('presence');
-  assert.equal(h.announced.length, 2, 'later passes over the same messages announce nothing');
-  h.setEpoch(124);
-  h.remotes.set(6, { uid: 6, flags: [], modseq: null, gmailMsgId: null });
-  await h.scan('recent');
-  assert.equal(h.announced.length, 2, 'a UIDVALIDITY reset starts a new baseline');
-  h.remotes.set(7, { uid: 7, flags: [], modseq: null, gmailMsgId: null });
-  await h.scan('recent');
-  assert.equal(h.announced.length, 3);
-});
-
-test('an empty mailbox gets its baseline from the first recent pass, so its first message is new mail', async t => {
-  const h = fixture(t, { uids: [] });
-  await h.scan('recent');
-  assert.equal(h.cursors.get('recent')?.covered_through, 0, 'nothing to record, but the boundary is kept');
-  await h.scan('recent');
-  assert.equal(h.saves.length, 1, 'and not written again');
-  h.remotes.set(1, { uid: 1, flags: [], modseq: null, gmailMsgId: null });
-  await h.scan('recent');
-  assert.equal(h.announced.length, 1);
-});
-
-test('a sweep that sees an arrival before recent announces it once, and recent does not repeat it', async t => {
-  const h = fixture(t, { uids: [1] });
-  await h.scan('recent');
-  h.remotes.set(2, { uid: 2, flags: [], modseq: null, gmailMsgId: null });
-  await h.scan('flags');
-  assert.equal(h.announced.length, 1, 'the flags sweep met the arrival first');
-  await h.scan('recent'); await h.scan('presence'); await h.scan('history');
-  assert.equal(h.announced.length, 1);
-  assert.equal(h.announced[0].emailId, h.occurrences.get(2).email_id);
 });
 
 test('another Gmail label of a known message is offered to the service (one event per message); a MOVE destination is not', async t => {

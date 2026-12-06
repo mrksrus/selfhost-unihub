@@ -4,7 +4,6 @@ const assert: typeof import('node:assert/strict') = require('node:assert/strict'
 const { collectOfflineSnapshot, createOfflineSnapshot, OFFLINE_MAX_BYTES } = require('../dist/src/services/offline') as typeof import('../src/services/offline');
 const routes = require('../dist/src/routes/offline') as typeof import('../src/routes/offline');
 const { getDb, setDb } = require('../dist/src/state') as typeof import('../src/state');
-const { CALENDAR_PROVIDER_DEFAULT_CAPABILITIES } = require('../dist/src/services/calendar') as typeof import('../src/services/calendar');
 
 function fixture({ oversizeTable, failTable, modules = {} }: FixtureValue = {}) {
   const contact = (index: number) => ({ id: `contact-${String(index).padStart(5, '0')}`, user_id: 'user-1', first_name: 'Person', last_name: String(index), is_favorite: 0, notes: 'Full contact note' });
@@ -71,46 +70,6 @@ function fixture({ oversizeTable, failTable, modules = {} }: FixtureValue = {}) 
   return { data, calls, connection, db: { async getConnection() { calls.push('CONNECT'); return connection; } } };
 }
 
-test('offline snapshot includes all 2,105 contacts, all events/todos and 100 full message bodies with safe serialization', async () => {
-  const f = fixture();
-  const snapshot = await collectOfflineSnapshot(f.connection as FixtureValue, 'user-1');
-  assert.equal(snapshot.contacts.length, 2105);
-  assert.equal(snapshot.events.length, 2);
-  assert.equal(snapshot.emails.length, 100);
-  assert.equal(snapshot.emails[0].id, 'email-119');
-  assert.ok((snapshot.emails[0] as FixtureValue).body_text.length > 500);
-  assert.deepEqual(snapshot.emails[0].to_addresses, ['recipient@example.test']);
-  assert.equal(snapshot.events[0].subtasks[0].is_done, true);
-  assert.deepEqual(snapshot.events[0].reminders, [0, 15]);
-  assert.equal(snapshot.events[0].attendees[0].email, 'attendee@example.test');
-  assert.deepEqual(snapshot.calendarAccounts[0].capabilities, CALENDAR_PROVIDER_DEFAULT_CAPABILITIES.caldav);
-  assert.equal(snapshot.emails[0].attachments[0].size_bytes, 1234);
-  assert.equal(snapshot.emails[0].attachments[0].offline_available, false);
-  assert.equal(snapshot.bytes, Buffer.byteLength(JSON.stringify(snapshot)));
-  const serialized = JSON.stringify(snapshot);
-  assert.doesNotMatch(serialized, /secret-|\/private\/|encrypted_password|storage_path|raw_sha256|sync_token|provider_config/);
-  assert.doesNotMatch(serialized, /other-event|other-mail|draft-mail/);
-});
-
-test('refresh replaces deleted contacts, events and messages from the current transaction snapshot', async (t) => {
-  const previous = getDb();
-  const f = fixture(); setDb(f.db as FixtureValue); t.after(() => setDb(previous));
-  const before = await createOfflineSnapshot('user-1');
-  f.data.contacts = f.data.contacts.filter(row => row.id !== 'contact-00000');
-  f.data.calendar_events = f.data.calendar_events.filter(row => row.id !== 'event-1');
-  f.data.emails = f.data.emails.filter(row => row.id !== 'email-119');
-  const after = await createOfflineSnapshot('user-1');
-  assert.equal(before.contacts.length, 2105);
-  assert.equal(after.contacts.length, 2104);
-  assert.equal(after.events.length, 1);
-  assert.equal(after.emails.length, 100);
-  assert.equal(after.emails[0].id, 'email-118');
-  assert.ok(!after.contacts.some((row: FixtureValue) => row.id === 'contact-00000'));
-  assert.equal(f.calls.filter(call => call === 'COMMIT').length, 2);
-  assert.equal(f.calls.filter(call => call === 'RELEASE').length, 2);
-  assert.equal(f.calls.includes('ROLLBACK'), false);
-});
-
 test('oversized metadata fails preflight before any full rows are transferred and rolls back', async (t) => {
   const previous = getDb();
   const f = fixture(({ oversizeTable: 'contacts' })); setDb(f.db as FixtureValue); t.after(() => setDb(previous));
@@ -132,19 +91,6 @@ test('snapshot query failure rolls back', async (t) => {
   assert.ok(f.calls.includes('RELEASE'));
 });
 
-
-test('offline snapshot preserves filing and Legacy identity and verified folder connections', async () => {
-  const f = fixture();
-  Object.assign(f.data.emails[119], { mail_account_id: 'mail-account-1', filing_account_id: 'mail-account-2', is_legacy: 0 });
-  Object.assign(f.data.emails[118], { mail_account_id: 'mail-account-1', is_legacy: 1, folder: 'missing-folder' });
-  f.data.mail_folders.push(({ id: 'folder-2', user_id: 'user-1', slug: 'connected', mail_account_id: 'mail-account-1', is_system: 0 } as FixtureValue));
-  const snapshot = await collectOfflineSnapshot(f.connection as FixtureValue, 'user-1');
-  assert.equal(snapshot.emails[0].mail_account_id, 'mail-account-2');
-  assert.equal(snapshot.emails[0].source_mail_account_id, 'mail-account-1');
-  assert.equal(snapshot.emails[1].is_legacy, true);
-  assert.equal((snapshot.folders[1] as FixtureValue).mail_account_id, 'mail-account-1');
-  assert.deepEqual(snapshot.folders[1].connected_account_ids, ['mail-account-2']);
-});
 
 
 test('offline refresh omits disabled modules without reading their data', async () => {

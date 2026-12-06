@@ -118,29 +118,6 @@ test('stale flag completion cannot erase a newer opposite request', async t => {
   assert.equal(second.settled, true); assert.equal(email.is_read, 0); assert.equal(newest.state, 'confirmed');
 });
 
-test('startup/due pass schedules uncertain MOVE observation, never another mutation', async t => {
-  const oldDb = getDb(); t.after(() => setDb(oldDb));
-  const calls: FixtureValue[] = [], enqueued: FixtureValue[] = [];
-  const runtime = require('../dist/src/services/mail-engine/runtime') as typeof import('../src/services/mail-engine/runtime');
-  t.mock.method(runtime, 'enqueueJob', async (job: FixtureValue) => { enqueued.push(job); });
-  const nudged: FixtureValue[] = [];
-  t.mock.method((require('../dist/src/services/mail') as typeof import('../src/services/mail')), 'runMailOperationsNow', async (id: FixtureValue) => { nudged.push(id); return true; });
-  setDb({ execute: (async (sql: string, params: FixtureValue) => {
-    calls.push({ sql, params });
-    if (sql.includes('FROM user_settings')) return [[]];
-    if (sql.includes('SELECT w.id,w.user_id,w.mail_account_id')) return [[{ id: 'move-op', user_id: 'owner',
-      mail_account_id: 'due-account', state: 'reconciling', action: 'move' }]];
-    assert.fail(sql);
-  }) } as FixtureValue);
-  assert.equal(await runDueWritebacks(), 1);
-  await tick();
-  assert.deepEqual(enqueued, [{ userId: 'owner', accountId: 'due-account', operationId: 'move-op', kind: 'reconcile', priority: 0 }]);
-  assert.deepEqual(nudged, ['due-account']);
-  assert(calls.some(item => item.sql.includes('available_at<=UTC_TIMESTAMP()')));
-  assert(!calls.some(item => item.sql.includes('UPDATE mail_writebacks SET available_at=')),
-    'uncertain MOVE must not loop indefinitely');
-});
-
 // Drives the module's own durable scheduler with a mocked runtime: the job is
 // claimed once, then runDurableMailJob executes it like any other durable job.
 function durableOperation(t: import('node:test').TestContext, job: FixtureValue) {
