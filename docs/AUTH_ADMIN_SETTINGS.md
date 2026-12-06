@@ -369,7 +369,7 @@ that follows any group or everyone, and manage a followed chat they are in
 | PUT | `/api/admin/users/:id/activate` | Activate/deactivate user; deactivating needs the admin's password |
 | POST | `/api/admin/users/:id/2fa/reset` | Turn off another user's 2FA and delete their sessions; needs the admin's password |
 | POST | `/api/admin/owner/transfer` | `{ "user_id", "current_password" }`: hand ownership to an active administrator (`owner.transfer`) |
-| GET | `/api/admin/users/:id/devices` | The person's devices, as Settings > Security > Devices lists one's own (`users.read`) |
+| GET | `/api/admin/users/:id/devices` | The person's devices, as Settings › Security and devices lists one's own (`users.read`) |
 | DELETE | `/api/admin/users/:id/devices/:deviceId`, `/api/admin/users/:id/devices` | Sign one of the person's devices out, or all of them; admin's password (`users.manage`) |
 | GET, POST | `/api/admin/groups` | Every group with its counts and whether it sets rules (`users.read`); create one (`groups.manage`) |
 | DELETE | `/api/admin/groups/:id` | Delete a group, its memberships and its rules; admin's password (`groups.manage`) |

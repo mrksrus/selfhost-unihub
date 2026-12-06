@@ -745,6 +745,10 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
       await expect(page.getByRole('link', { name: 'Edit: Groups and rules' })).toBeVisible();
       await settle();
       expectOnlyKnown(await touchViolations(page), []);
+      // On a narrow phone the area title beside Back stays whole; the "People · name" pill gives way.
+      await page.setViewportSize({ width: 360, height: 800 });
+      expect(await page.getByRole('heading', { level: 1, name: 'Admin' }).evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await page.setViewportSize(VIEWPORTS.phone.viewport);
       await page.getByRole('link', { name: 'Groups and rules', exact: true }).click();
       await expect(page.getByRole('switch', { name: 'Support: manager' })).toBeVisible();
       await settle();

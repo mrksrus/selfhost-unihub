@@ -142,7 +142,7 @@ the server served.
 
 A **chat device** is one of the person's devices (a browser profile, an
 installed web app or an Android app installation, as listed under Settings ›
-Security › Devices) that enrolled for Chat.
+Security and devices) that enrolled for Chat.
 
 - **Enrolment is silent.** The first UniHub page that starts with Chat on
   makes the device's MLS keys, 100 key packages (one-time keys others use to
@@ -162,7 +162,7 @@ Security › Devices) that enrolled for Chat.
   "Start a new key", enrolling, its own device and key packages, and the
   three routes it joins by. Every new device waits, also before its person
   set Chat up. The rest of UniHub works.
-  Settings › Security › Devices marks it "Waiting for Chat"
+  Settings › Security and devices marks it "Waiting for Chat"
   (`chat_waiting`).
 - **How a device joins.** Three ways, nothing else:
   - The first passphrase (setting Chat up), or "Start a new key", chosen on
@@ -230,8 +230,8 @@ Security › Devices) that enrolled for Chat.
   current group if it is in it, otherwise makes a new one, and sends again
   from its outbox. So no message is encrypted for a device after it was
   removed, or for a person after they left.
-- **Removing a device.** Signing a device out under Settings › Security ›
-  Devices (yourself or an administrator), the hourly clean-up of devices
+- **Removing a device.** Signing a device out under Settings › Security and
+  devices (yourself or an administrator), the hourly clean-up of devices
   unused for 30 days without a session, and an instance restore remove the
   device's record and with it its chat device. Its session ends at once, so
   the server serves it nothing more; the next message in each chat goes to

@@ -169,7 +169,7 @@ export function PersonGroups({ person }: { person: Person }) {
   );
 }
 
-/** Where the person is signed in, as their own Settings › Security shows it; an administrator signs a device out with their password. */
+/** Where the person is signed in, as their own Settings › Security and devices shows it; an administrator signs a device out with their password. */
 export function PersonDevices({ person }: { person: Person }) {
   const { user } = useAuth();
   const { toast } = useToast();
