@@ -89,7 +89,7 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
               : shares.error ? <ErrorState title={`Could not load who has this ${noun}`} error={shares.error} onRetry={() => void shares.refetch()} retrying={shares.isFetching} />
               : shares.data?.length === 0 ? <p className="py-2 text-sm text-muted-foreground">Nobody yet.</p>
               : (
-                <ul className="mt-1 divide-y divide-border">
+                <ul className="mt-1">
                   {(shares.data ?? []).map(share => {
                     const at = order.indexOf(share.permission as L);
                     // Lowering is always allowed; a raise only within the person's reach.
@@ -122,7 +122,7 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
               : candidates.isLoading ? <p role="status" className="py-3 text-sm text-muted-foreground">Searching…</p>
               : found.length === 0 ? <p className="py-3 text-sm text-muted-foreground">{needle ? 'Nobody and no group you can share with matches.' : `Everyone you can share with has this ${noun} already.`}</p>
               : (
-                <ul aria-label="People and groups to add" className="mt-1 divide-y divide-border">
+                <ul aria-label="People and groups to add" className="mt-1">
                   {found.map(entry => (
                     <li key={principalKey(entry.principal)} className="flex items-center gap-3 py-2">
                       <Who name={entry.name} detail={entry.detail} />

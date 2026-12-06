@@ -6,7 +6,7 @@ import { ChevronRight } from 'lucide-react';
 export function GroupRow({ to, name, description, meta }: { to: string; name: string; description?: ReactNode; meta: ReactNode }) {
   return (
     <li>
-      <Link to={to} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3.5 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+      <Link to={to} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-row px-3.5 py-3.5 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[minmax(0,1fr)_auto_auto]">
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium">{name}</span>
           {description && <span className="block truncate text-sm text-muted-foreground">{description}</span>}

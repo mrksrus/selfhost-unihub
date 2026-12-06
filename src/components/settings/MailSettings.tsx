@@ -91,6 +91,16 @@ export default function MailSettings() {
             </SelectContent>
           </Select>
         </SettingsRow>
+        <SettingsRow label="Email addresses" description="When you click an email address." htmlFor="email-links" lock={lock('email_link_behavior')}>
+          <Select value={values.email_link_behavior} disabled={disabled('email_link_behavior')}
+            onValueChange={value => change({ email_link_behavior: value as UserSettingValues['email_link_behavior'] })}>
+            <SelectTrigger id="email-links" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="internal">Write in UniHub</SelectItem>
+              <SelectItem value="mailto">Open the device mail app</SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingsRow>
       </SettingsSection>
 
       <SettingsSection title="Optional compose features" description="The composer shows a feature’s button only while it is switched on here.">

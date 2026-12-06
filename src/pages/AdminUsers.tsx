@@ -16,8 +16,8 @@ import { Chip, ChipGroup } from '@/components/ui/chips';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PolicyMenuItem } from '@/components/ui/policy-note';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { PageBody } from '@/components/layout/PageShell';
+import { SettingsShell } from '@/components/settings/SettingsPanel';
 
 // Server › People: everyone with an account on this server, one row each.
 // The row opens the person's page; its menu holds the quick account changes.
@@ -63,10 +63,10 @@ const AdminUsers = () => {
             {count(NO_GROUP) > 0 && <Chip selected={active === NO_GROUP} onSelect={() => setFilter(NO_GROUP)} count={count(NO_GROUP)} countLabel="people">No group</Chip>}
           </ChipGroup>
         )}
-        <div aria-hidden="true" className={cn('hidden border-b border-border pb-2 text-xs text-muted-foreground', COLUMNS)}>
+        <div aria-hidden="true" className={cn('hidden px-5 pb-2 text-xs text-muted-foreground', COLUMNS)}>
           <span>Name</span><span>Role</span><span>Groups</span><span>Sign-in</span><span>Last active</span><span />
         </div>
-        <ul aria-label="People" className="divide-y divide-border border-b border-border max-md:border-t">
+        <ul aria-label="People" className="rounded-card bg-card px-5 py-1.5">
           {shown.map(person => {
             const able = actions.abilities(person);
             const state = signInState(person);
@@ -119,15 +119,14 @@ const AdminUsers = () => {
     );
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-users" />} panelLabel="Settings sections" panelBeside>
-      <PageHeader title="Settings" scope="People" />
+    <SettingsShell active="admin-users" title="People">
       <PageBody width="wide">
         {!can(user, 'users.read') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p> : (
           <>
-            <div className="mb-4 flex items-start justify-between gap-4">
+            <div className="mb-4 flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <h2 className="text-base font-semibold">People</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{data ? `${data.length} ${data.length === 1 ? 'person' : 'people'} on this server.` : 'Everyone with an account on this server.'}</p>
+                <h2 className="sr-only">People</h2>
+                <p className="text-sm text-muted-foreground">{data ? `${data.length} ${data.length === 1 ? 'person' : 'people'} on this server.` : 'Everyone with an account on this server.'}</p>
               </div>
               {can(user, 'users.manage') && <Button onClick={() => setAdding(true)}><UserPlus aria-hidden="true" />Add person</Button>}
             </div>
@@ -141,7 +140,7 @@ const AdminUsers = () => {
         else toast({ title: `${personName(answer.user)} added`, description: 'They can sign in with the password you set.' });
       }} />
       {actions.dialogs}
-    </PageShell>
+    </SettingsShell>
   );
 };
 

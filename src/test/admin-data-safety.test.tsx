@@ -375,7 +375,7 @@ describe('Admin → Users → a person', () => {
       if (path === '/policies/effective') return policiesAnswer();
       throw new Error(`unexpected GET ${path}`);
     });
-    mountSignedIn(<Routes><Route path="/admin/users/:id" element={<AdminUserDetail />} /><Route path="/admin/users" element={<p>The list of users</p>} /></Routes>, { user: ADMIN, path: '/admin/users/user-alex' });
+    mountSignedIn(<Routes><Route path="/admin/users/:id" element={<AdminUserDetail />} /><Route path="/admin/users" element={<p>The list of users</p>} /></Routes>, { user: ADMIN, path: '/admin/users/user-alex?tab=data' });
     expect(await screen.findByText('The list of users', {}, { timeout: 10_000 })).toBeInTheDocument();
     expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'This person no longer exists' }));
     cleanup();
@@ -395,7 +395,7 @@ describe('Admin → Users → a person', () => {
     vi.mocked(api.post).mockResolvedValueOnce({ error: 'Only an administrator can do this; nothing was changed.', status: 403, code: 'ADMIN_REQUIRED' } as never);
     const retrySession = vi.fn(async () => {});
     mountSignedIn(<Routes><Route path="/admin/users/:id" element={<AdminUserDetail />} /><Route path="/settings" element={<p>Settings home</p>} /></Routes>,
-      { user: ADMIN, path: '/admin/users/user-alex', auth: { retrySession } });
+      { user: ADMIN, path: '/admin/users/user-alex?tab=data', auth: { retrySession } });
     fireEvent.click(await screen.findByRole('button', { name: 'Add calendar account' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add a calendar account' });
     fireEvent.change(within(dialog).getByLabelText('Address'), { target: { value: 'https://dav.example.org/' } });
@@ -411,7 +411,7 @@ describe('Admin → Users → a person', () => {
     const get = vi.mocked(api.get).getMockImplementation()!;
     vi.mocked(api.get).mockImplementation(async (path: string) => path === '/admin/users'
       ? { data: { users: USERS.map(entry => entry.id === 'user-alex' ? { ...entry, role: 'admin' as const } : entry) } } : get(path));
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     expect(await screen.findAllByText(/Only the owner can deactivate, activate or delete another administrator, or change their password, two-factor authentication, setup link or data\./)).not.toHaveLength(0);
     for (const button of [...await screen.findAllByRole('button', { name: 'Delete all' }), screen.getByRole('button', { name: 'Add mail account' }), screen.getByRole('button', { name: 'Empty bin' })]) expect(button).toBeDisabled();
   });
@@ -419,10 +419,10 @@ describe('Admin → Users → a person', () => {
   it('a confirmation opened for one person closes when the page moves to another', { timeout: 20_000 }, async () => {
     let navigate!: NavigateFunction;
     function Page() { navigate = useNavigate(); return <AdminUserDetail />; }
-    mountSignedIn(<Page />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<Page />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     fireEvent.click((await screen.findAllByRole('button', { name: 'Delete all' }))[0]);
     expect(await screen.findByRole('dialog')).toHaveTextContent('Delete all contacts of Alex Example?');
-    await act(async () => navigate('/admin/users/user-blair'));
+    await act(async () => navigate('/admin/users/user-blair?tab=data'));
     await screen.findByText(/People · Blair Example/);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
@@ -433,7 +433,7 @@ describe('Admin → Users → a person', () => {
     function Page() { navigate = useNavigate(); return <AdminUserDetail />; }
     let answerAlex!: (value: unknown) => void;
     vi.mocked(api.post).mockImplementation((path: string) => path === '/admin/users/user-alex/mail-accounts' ? new Promise(resolve => { answerAlex = resolve; }) as never : Promise.resolve({ data: {} }) as never);
-    mountSignedIn(<Page />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<Page />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     fireEvent.click(await screen.findByRole('button', { name: 'Add mail account' }));
     const alexDialog = await screen.findByRole('dialog', { name: 'Add a mail account' });
     fireEvent.change(within(alexDialog).getByLabelText('Email address'), { target: { value: 'alex-new@mail.example.com' } });
@@ -444,7 +444,7 @@ describe('Admin → Users → a person', () => {
     fireEvent.click(within(alexDialog).getByRole('button', { name: 'Add account' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/users/user-alex/mail-accounts', expect.objectContaining({ email_address: 'alex-new@mail.example.com' })));
     // Alex's request is still running when the page moves to Blair and a form opens for them.
-    await act(async () => navigate('/admin/users/user-blair'));
+    await act(async () => navigate('/admin/users/user-blair?tab=data'));
     await screen.findByText(/People · Blair Example/);
     fireEvent.click(screen.getByRole('button', { name: 'Add mail account' }));
     const blairDialog = await screen.findByRole('dialog', { name: 'Add a mail account' });
@@ -475,7 +475,7 @@ describe('Admin → Users → a person', () => {
       if (path === '/policies/effective') return policiesAnswer();
       throw new Error(`unexpected GET ${path}`);
     });
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     // Nothing of theirs but a backup: the sections say so with their name.
     expect(await screen.findByText('Alex Example has no mail accounts.')).toBeInTheDocument();
     expect(screen.getByText('Alex Example has no calendar accounts.')).toBeInTheDocument();
@@ -494,14 +494,14 @@ describe('Admin → Users → a person', () => {
   });
 
   it('says when a person has nothing at all on this server', async () => {
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-blair', routePath: '/admin/users/:id' });
+    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-blair?tab=data', routePath: '/admin/users/:id' });
     expect(await screen.findByText(/Blair Example has no mail or calendar accounts, no backups on this server and nothing in their bin yet/)).toHaveAttribute('role', 'status');
     expect(screen.getByText('The bin of Blair Example is empty.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Empty bin' })).toBeDisabled();
   });
 
   it('shows the person\'s bin, a group as one row, and deletes one item for good with the administrator\'s password', { timeout: 20_000 }, async () => {
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
     // The calendar and its event are one row, named by the calendar.
     expect(screen.getByText('Garden club')).toBeInTheDocument();
@@ -518,7 +518,7 @@ describe('Admin → Users → a person', () => {
 
   // A group (a calendar with its events, a merge) is one row; deleting it for good must reach every member, not only the one that names it.
   it('deletes a grouped item for good member by member, with the password confirmed once', { timeout: 20_000 }, async () => {
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Garden club for good' }, { timeout: 10_000 }));
     const confirm = await screen.findByRole('dialog', { name: 'Delete Garden club for good?' });
     expect(confirm).toHaveTextContent('2 items of Alex Example are deleted for good');
@@ -533,7 +533,7 @@ describe('Admin → Users → a person', () => {
 
   it('a member refused after another was deleted: the notice counts both, shows the server\'s sentence, and the bin is read again', { timeout: 20_000 }, async () => {
     vi.mocked(api.delete).mockResolvedValueOnce({ data: { deleted: 1 } }).mockResolvedValueOnce({ status: 409, error: 'A restore of this person is running.', code: 'RESTORE_IN_PROGRESS' } as never);
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     const binReads = () => vi.mocked(api.get).mock.calls.filter(([path]) => path === '/admin/users/user-alex/bin').length;
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Garden club for good' }, { timeout: 10_000 }));
     const before = binReads();
@@ -564,7 +564,7 @@ describe('Admin → Users → a person', () => {
 
   it('the bin shows its newest page with "Show older items", which appends the next page and goes on the last', { timeout: 20_000 }, async () => {
     pagedBin();
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
     expect(screen.queryByText('Garden club')).not.toBeInTheDocument();
     expect(screen.getByText('1 item shown')).toBeInTheDocument();
@@ -578,7 +578,7 @@ describe('Admin → Users → a person', () => {
 
   it('the bin reloads from the newest items when the server no longer accepts the cursor, with its sentence', { timeout: 20_000 }, async () => {
     pagedBin(INVALID);
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
     const before = binReads();
     fireEvent.click(screen.getByRole('button', { name: 'Show older items' }));
@@ -590,7 +590,7 @@ describe('Admin → Users → a person', () => {
 
   it('no longer an administrator in the middle of a group delete: the notice says what went, not "Nothing was changed"', { timeout: 20_000 }, async () => {
     vi.mocked(api.delete).mockResolvedValueOnce({ data: { deleted: 1 } }).mockResolvedValueOnce({ status: 403, error: 'Only an administrator may do this.', code: 'ADMIN_REQUIRED' } as never);
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Garden club for good' }, { timeout: 10_000 }));
     const confirm = await screen.findByRole('dialog', { name: 'Delete Garden club for good?' });
     fireEvent.change(within(confirm).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
@@ -606,7 +606,7 @@ describe('Admin → Users → a person', () => {
     vi.mocked(api.delete).mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }) as never);
     const mounted = render(
       <AuthContext.Provider value={{ user: ADMIN, isOffline: false } as unknown as AuthContextType}>
-        <SessionQueryProvider privateSession><MemoryRouter initialEntries={['/admin/users/user-alex']}><Routes><Route path="/admin/users/:id" element={<AdminUserDetail />} /></Routes></MemoryRouter></SessionQueryProvider>
+        <SessionQueryProvider privateSession><MemoryRouter initialEntries={['/admin/users/user-alex?tab=data']}><Routes><Route path="/admin/users/:id" element={<AdminUserDetail />} /></Routes></MemoryRouter></SessionQueryProvider>
       </AuthContext.Provider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Garden club for good' }, { timeout: 10_000 }));
@@ -636,7 +636,7 @@ describe('Admin → Users → a person', () => {
       // The read after the delete: held until the test lets it answer, without Grace (another newer item remains on the first page).
       return new Promise(resolve => { refetched = () => resolve({ data: { items: [{ ...BIN_ITEMS[0], id: 'bin-0', title: 'Ada Lovelace' }], retention: '30', next_cursor: 'cursor-1' } }); }) as never;
     });
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Grace Hopper for good' }, { timeout: 10_000 }));
     const confirm = await screen.findByRole('dialog', { name: 'Delete Grace Hopper for good?' });
     fireEvent.change(within(confirm).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
@@ -661,7 +661,7 @@ describe('Admin → Users → a person', () => {
       certificates: { imap: { fingerprint256: 'AA:BB', authorized: false, subject: { CN: 'imap.example.com' } }, smtp: { fingerprint256: 'CC:DD', authorized: false, subject: { CN: 'smtp.example.com' } } } };
     vi.mocked(api.post).mockResolvedValueOnce({ error: 'Review mail server authenticity before continuing.', status: 409, requiresHostTrustConfirmation: true, mailHostTrust: trust } as never)
       .mockResolvedValueOnce({ data: { account: MAIL_ACCOUNT } });
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     fireEvent.click(await screen.findByRole('button', { name: 'Add mail account' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add a mail account' });
     fireEvent.change(within(dialog).getByLabelText('Email address'), { target: { value: 'new@mail.example.com' } });
@@ -685,7 +685,7 @@ describe('Admin → Users → a person', () => {
   });
 
   it('removes a mail account with its mail after the administrator\'s password, and adds one with the person\'s fields', { timeout: 20_000 }, async () => {
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex', routePath: '/admin/users/:id' });
+    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
     await screen.findByText('alex@mail.example.com');
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Actions for alex@mail.example.com' }), { button: 0, ctrlKey: false });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove with its mail' }));

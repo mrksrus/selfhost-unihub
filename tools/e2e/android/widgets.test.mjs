@@ -136,7 +136,10 @@ test('[32-08..32-11] both widgets on the home screen: a tick reaches the server,
     await waitForUnlockPrompt();
     await answerPromptWithPin();
     await page.getByLabel('Ask again').selectOption({ label: 'Every time UniHub opens' }, { timeout: 5000 }).catch(async () => {
-      await touch(page, page.getByRole('combobox', { name: 'Ask again' }));
+      // The control may stand under the bottom bar: a touch there would reach the bar.
+      const again = page.getByRole('combobox', { name: 'Ask again' });
+      await again.evaluate(element => element.scrollIntoView({ block: 'center' }));
+      await touch(page, again);
       await touch(page, page.getByRole('option', { name: 'Every time UniHub opens' }));
     });
     await sleep(2000);

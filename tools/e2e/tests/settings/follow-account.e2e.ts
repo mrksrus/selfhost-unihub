@@ -15,7 +15,7 @@ test('[24-09] a preference follows the account to another device, not to another
   const blair = await signIn('blair');
   ok(await blair('PUT', '/api/settings/values', { values: { email_link_behavior: 'mailto' } }), 'blair default');
   try {
-    await app.open('/settings');
+    await app.open('/settings?section=mail');
     const control = screen.getByLabel('Email addresses', { exact: true });
     await expect(control).toContainText(choices.mailto);
     await control.tap();
@@ -30,7 +30,7 @@ test('[24-09] a preference follows the account to another device, not to another
     await screen.getByLabel('Password').fill(alex.password);
     await screen.getByRole('button', 'Sign in').tap();
     await expect(browser).toHaveURL(/\/(mail|dashboard)/);
-    await app.open('/settings');
+    await app.open('/settings?section=mail');
     await expect(screen.getByLabel('Email addresses', { exact: true })).toContainText(choices.internal);
 
     const { settings } = ok(await blair<{ settings: Record<string, { value: unknown }> }>('GET', '/api/settings/values'), 'blair settings');

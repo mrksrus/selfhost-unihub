@@ -113,7 +113,7 @@ export default function AccountSettings() {
         </SettingsRow>
         <SettingsRow label="Time zone" description="Used for calendar and task dates and times." htmlFor="profile-timezone">
           <select id="profile-timezone" value={timezone} onChange={event => setTimezone(event.target.value)}
-            className="h-10 w-full rounded-md sm:w-64 border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+            className="h-10 w-full rounded-field bg-muted px-3 sm:w-64 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
             <option value={DEVICE_TIME_ZONE}>Use this device's time zone</option>
             {/* A saved zone this browser does not list (such as UTC) still shows as chosen. */}
             {(timezone && !timeZones.includes(timezone) ? [timezone, ...timeZones] : timeZones).map(zone => <option key={zone} value={zone}>{zone}</option>)}

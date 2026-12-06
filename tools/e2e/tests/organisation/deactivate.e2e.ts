@@ -24,7 +24,7 @@ test('[30-08] a deactivated person cannot sign in and keeps their data, group an
     const contact = ok(await before<{ contact: { id: string } }>('POST', '/api/contacts', { name: { given: 'Kept', family: 'Contact' }, emails: ['kept.contact@example.com'] }), 'a contact of theirs').contact;
     const book = ok(await before<{ book: { id: string; name: string } }>('POST', '/api/address-books', { name: `${group.name} book` }), 'a shared book of theirs').book;
 
-    await app.open(`/admin/users/${person.id}`);
+    await app.open(`/admin/users/${person.id}?tab=account`);
     await screen.getByRole('button', 'Deactivate', { exact: true }).tap();
     const dialog = screen.getByRole('dialog', `Deactivate ${person.email}?`);
     await expect(dialog.getByText(book.name, { exact: true })).toBeVisible();
@@ -70,7 +70,7 @@ test('[32-12] the calendars a leaving person shares: left as it is or handed to 
     for (const calendar of [rota, plans]) await share(theirs, calendar.id, { kind: 'user', id: alexId }, 'edit');
     const alexHas = async (id: string) => (await calendarsOf(alex)).find((entry) => entry.id === id);
 
-    await app.open(`/admin/users/${person.id}`);
+    await app.open(`/admin/users/${person.id}?tab=account`);
     await screen.getByRole('button', 'Deactivate', { exact: true }).tap();
     const deactivate = screen.getByRole('dialog', `Deactivate ${person.email}?`);
     await expect(deactivate.getByRole('combobox', new RegExp(`^${plans.name}`))).toContainText('Leave it as it is');

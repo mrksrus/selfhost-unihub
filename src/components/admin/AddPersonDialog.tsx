@@ -113,7 +113,7 @@ export function AddPersonDialog({ open, onClose, onAdded }: { open: boolean; onC
               </div>
             )}
           </fieldset>
-          <div className="space-y-2 border-t border-border pt-4">
+          <div className="space-y-2 pt-2">
             <Label htmlFor="add-person-own">Your password</Label>
             <Input id="add-person-own" type="password" autoComplete="current-password" value={form.own} onChange={event => set({ own: event.target.value })} />
           </div>

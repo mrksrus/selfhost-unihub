@@ -45,8 +45,8 @@ function RichEditor({ id, value, onChange, placeholder, className, editorRef, ar
     read();
   };
   return (
-    <div className={cn('overflow-hidden rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background', className)}>
-      <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1 border-b border-border bg-muted/30 px-2 py-1">
+    <div className={cn('overflow-hidden rounded-field bg-muted focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background', className)}>
+      <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1 bg-foreground/5 px-2 py-1">
         {COMMANDS.map(({ command, title, icon: Icon }) => (
           <Button key={command} type="button" variant="ghost" size="icon-sm" title={title} aria-label={title} onMouseDown={event => event.preventDefault()} onClick={() => apply(command)}>
             <Icon className="h-4 w-4" />

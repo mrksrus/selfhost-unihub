@@ -16,7 +16,7 @@ export function MyGroups() {
         : query.error ? <SettingsBlock><ErrorState title="Could not load your groups" error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>
         : !query.data?.length ? <SettingsBlock><p className="text-sm text-muted-foreground">You are in no group. The rules for everyone apply to you.</p></SettingsBlock>
         : (
-          <ul aria-label="Your groups" className="divide-y divide-border">
+          <ul aria-label="Your groups">
             {query.data.map(group => (
               <GroupRow key={group.id} to={`/groups/${encodeURIComponent(group.id)}`} name={group.name} description={group.description}
                 meta={group.role === 'manager' ? `You manage it, ${group.member_count} ${group.member_count === 1 ? 'member' : 'members'}` : 'Member'} />

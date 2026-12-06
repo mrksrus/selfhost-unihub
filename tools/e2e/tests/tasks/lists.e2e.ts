@@ -80,7 +80,7 @@ test('[27-06] the default task list and calendar from Settings are preselected a
   const list = await createList(browser, listName);
   const created: string[] = [];
   try {
-    await app.open('/settings');
+    await app.open('/settings?section=calendar');
     await screen.getByLabel('New tasks go to', { exact: true }).tap();
     await screen.getByRole('option', new RegExp(listName)).tap();
     await expect(screen.getByLabel('New tasks go to', { exact: true })).toContainText(listName);
@@ -135,7 +135,7 @@ test('[27-06] a deleted default list falls back to UniHub’s choice and Setting
   const created: string[] = [];
   try {
     ok(await pageApi(browser, 'DELETE', `/api/calendar/calendars/${list.id}`), 'delete the list');
-    await app.open('/settings');
+    await app.open('/settings?section=calendar');
     await expect(screen.getByLabel('New tasks go to', { exact: true })).toContainText('Let UniHub choose');
     await expect(screen.getByText(/The list chosen before is no longer available; new tasks go to /)).toBeVisible();
     const fallback = (await calendars(browser)).find(calendar => calendar.default_for_tasks)!;

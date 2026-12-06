@@ -12,8 +12,8 @@ import { GroupDialog } from '@/components/organisation/GroupDialog';
 import { GroupRow, groupMeta } from '@/components/organisation/GroupRow';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { PageBody } from '@/components/layout/PageShell';
+import { SettingsShell } from '@/components/settings/SettingsPanel';
 
 // Server › Groups: Everyone first (every active person; its rules are the
 // Policies page), then the groups an administrator made. A group gathers
@@ -37,15 +37,14 @@ const AdminGroups = () => {
   const newGroup = can(user, 'groups.manage') && <Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />New group</Button>;
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-groups" />} panelLabel="Settings sections" panelBeside>
-      <PageHeader title="Settings" scope="Groups" />
+    <SettingsShell active="admin-groups" title="Groups">
       <PageBody width="reading">
         {!can(user, 'users.read') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p> : (
           <>
-            <div className="mb-4 flex items-start justify-between gap-4">
+            <div className="mb-4 flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <h2 className="text-base font-semibold">Groups</h2>
-                <p className="mt-1 max-w-prose text-sm text-muted-foreground">People who share rules. A group can only make a rule stricter than it is for everyone, and its managers add and remove its members.</p>
+                <h2 className="sr-only">Groups</h2>
+                <p className="max-w-prose text-sm text-muted-foreground">People who share rules. A group can only make a rule stricter than it is for everyone, and its managers add and remove its members.</p>
               </div>
               {newGroup}
             </div>
@@ -53,7 +52,7 @@ const AdminGroups = () => {
               : groups.error ? <ErrorState title="Could not load groups" error={groups.error} onRetry={() => void groups.refetch()} retrying={groups.isFetching} />
               : (
                 <>
-                  <ul aria-label="Groups" className="divide-y divide-border border-y border-border">
+                  <ul aria-label="Groups" className="rounded-card bg-card p-1.5">
                     <GroupRow to="/admin/policies" name="Everyone" description="Every active person. Its rules are the Policies page."
                       meta={active === undefined ? 'All active people' : `${active} ${active === 1 ? 'person' : 'people'}`} />
                     {groups.data!.map(group => <GroupRow key={group.id} to={`/admin/groups/${encodeURIComponent(group.id)}`} name={group.name} description={group.description} meta={groupMeta(group)} />)}
@@ -67,7 +66,7 @@ const AdminGroups = () => {
         )}
       </PageBody>
       <GroupDialog open={creating} pending={create.isPending} onClose={() => setCreating(false)} onSubmit={input => create.mutate(input)} />
-    </PageShell>
+    </SettingsShell>
   );
 };
 
