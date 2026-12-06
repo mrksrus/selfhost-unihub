@@ -303,8 +303,7 @@ Route files not yet declared with specs (`calendar`, `mail-*` except
 `recordings`, `backup`) export plain handlers that `routes/legacy-spec.ts`
 wraps with the derived policy (public keys, body limits, `getModuleForPath`,
 a restore-section prefix table, the background-header keys, and the
-data-safety policies in `POLICIES_BY_ROUTE`);
-`route-spec.test.cts` pins that derivation. To add a route, declare it in its
+data-safety policies in `POLICIES_BY_ROUTE`). To add a route, declare it in its
 feature file with `defineRoutes()`; the invariants refuse a missing module,
 restore section or admin level at startup.
 
@@ -568,9 +567,8 @@ Startup behavior:
 A refusal in steps 1 to 3a is thrown from `initDatabase`; `api/server.ts`
 logs it and exits 1, so the container restarts instead of serving nothing.
 `database.ts` exports the migration list as `MIGRATIONS` and
-`LATEST_MIGRATION_ID`; `api/tests/database-migration-list.test.cts` checks ids,
-names, inventory `introducedIn` bounds and the schema file's header without a
-database.
+`LATEST_MIGRATION_ID`; startup refuses non-increasing ids and an inventory
+`introducedIn` beyond the applied schema.
 
 The numbered upgrades in `database.ts` are the only schema path: since 0.19.2
 step 15 also owns the notification tables and the mail list indexes, which

@@ -8,8 +8,8 @@ import { SERVER_DELETE_VALUES } from '../services/mail-folder-delete';
 
 // Route files not yet declared with specs export plain handlers; their policy
 // comes from the tables below, which are the lookups request-handler.ts used
-// before specs existed. route-spec.test.cts pins the derivation to them. A file
-// converted to defineRoutes() removes its entries here.
+// before specs existed. A file converted to defineRoutes() removes its entries
+// here.
 // The widest function type: these files declare their own request, user id and
 // body types, which the boundary used to cast away as a whole.
 type LegacyHandler = (...args: never[]) => unknown;
