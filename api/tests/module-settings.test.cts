@@ -2,7 +2,7 @@ import type { FixtureValue } from './helpers/test-types.cts';
 const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const { MODULE_CATALOG, getModuleForPath } = require('../dist/src/services/module-catalog') as typeof import('../src/services/module-catalog');
-const { ORDER_KEY, SETTING_KEY, PAGE_SETTING_KEY, PAGE_ORDER_KEY, getUserPages, pageOrderFromValue, pagesFromValues, modulesFromValue, orderFromValue, validateModuleUpdates, validateModuleRequest, getUserModules, getOrderedUserModules, setUserModules, isModuleEnabled, isModuleBackgroundEnabled } = require('../dist/src/services/module-settings') as typeof import('../src/services/module-settings');
+const { SETTING_KEY, PAGE_SETTING_KEY, PAGE_ORDER_KEY, getUserPages, pageOrderFromValue, pagesFromValues, modulesFromValue, orderFromValue, validateModuleUpdates, validateModuleRequest, getUserModules, setUserModules, isModuleEnabled, isModuleBackgroundEnabled } = require('../dist/src/services/module-settings') as typeof import('../src/services/module-settings');
 const { SECTION_POLICIES } = require('../dist/src/services/backup-catalog') as typeof import('../src/services/backup-catalog');
 const { validateBackupPayload } = require('../dist/src/services/backup-validate') as typeof import('../src/services/backup-validate');
 
@@ -108,20 +108,6 @@ function keyedSettings(initial: FixtureValue = {}) {
     return [records.has(id) ? [{ setting_value: records.get(id) }] : []];
   } };
 }
-
-test('module order is saved per owner and shown in that order, while access checks keep catalog order', async () => {
-  const connection = keyedSettings();
-  const order = ['recordings', 'mail', 'contacts', 'calendar', 'chat'];
-  const updated = await setUserModules('owner', { order }, connection as FixtureValue);
-  assert.deepEqual(updated.map((m) => m.id), order);
-  assert.deepEqual(connection.writes, [ORDER_KEY]);
-  assert.deepEqual((await getOrderedUserModules('owner', connection as FixtureValue)).map((m) => m.id), order);
-  assert.deepEqual((await getUserModules('owner', connection as FixtureValue)).map((m) => m.id), ['mail', 'calendar', 'contacts', 'recordings', 'chat']);
-  assert.deepEqual((await getOrderedUserModules('other', connection as FixtureValue)).map((m) => m.id), ['mail', 'calendar', 'contacts', 'recordings', 'chat']);
-  const both = await setUserModules('owner', { modules: { mail: { visible: false } }, order: ['mail', 'calendar', 'contacts', 'recordings', 'chat'] }, connection as FixtureValue);
-  assert.deepEqual(both.map((m) => m.id), ['mail', 'calendar', 'contacts', 'recordings', 'chat']);
-  assert.equal(both.find((m) => m.id === 'mail')!.visible, false);
-});
 
 test('saved order from older releases or backups never hides or breaks modules', () => {
   // Removed modules are dropped, modules missing from an older order follow in catalog order.

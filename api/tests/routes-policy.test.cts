@@ -466,7 +466,7 @@ test('a route declares only keys that can refuse, only on a user route (destruct
     /unknown policy accounts.admin_manage/);
 });
 
-// Limits declared by converted route files; the derived ones are pinned by route-spec.test.cts.
+// Limits declared by converted route files.
 test('credential routes keep their explicit body limits in the production table', () => {
   for (const key of ['PUT /api/admin/users/:id/password', 'POST /api/auth/signin', 'POST /api/auth/signup', 'PUT /api/auth/password']) {
     assert.equal(routes[key].body?.limit, 4096, key);

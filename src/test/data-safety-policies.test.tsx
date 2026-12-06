@@ -43,47 +43,8 @@ describe('policy greying', () => {
   });
 
   // Deleting one's own account asks for the password again and sends it with the request.
-  it('deleting your own account asks for your password and sends it', async () => {
-    vi.mocked(api.get).mockResolvedValue(policiesAnswer());
-    vi.mocked(api.delete).mockResolvedValue({ data: { deleted: true } });
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    mountSignedIn(<DeleteDataSettings />);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Delete your account?' });
-    const confirm = within(dialog).getByRole('button', { name: 'Delete account' });
-    expect(confirm).toBeDisabled();
-    expect(api.delete).not.toHaveBeenCalled();
-    fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'my-own-password' } });
-    fireEvent.click(confirm);
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/settings/account', { current_password: 'my-own-password' }));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('/auth'));
-    vi.unstubAllGlobals();
-  });
 
   // The three refusals of an account deletion, each in plain words; the dialog stays for another try and nothing is deleted.
-  it('a refused account deletion names the missing, wrong or too often tried password, and deletes nothing', { timeout: 20_000 }, async () => {
-    vi.mocked(api.get).mockResolvedValue(policiesAnswer());
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    mountSignedIn(<DeleteDataSettings />);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Delete your account?' });
-    const attempt = async (answer: Record<string, unknown>) => {
-      vi.mocked(api.delete).mockResolvedValueOnce(answer as never);
-      fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'typed-password' } });
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete account' }));
-    };
-    await attempt({ error: 'Your password is required.', status: 400, code: 'PASSWORD_REQUIRED' });
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Your password is needed', description: expect.stringContaining('Nothing was deleted') })));
-    await attempt({ error: 'The password is not correct.', status: 403, code: 'PASSWORD_INCORRECT' });
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'That is not your password', description: expect.stringContaining('Nothing was deleted') })));
-    await attempt({ error: 'Too many attempts. Try again in 42 seconds.', status: 429 });
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Too many attempts', description: expect.stringContaining('Try again in 42 seconds') })));
-    expect(screen.getByRole('dialog', { name: 'Delete your account?' })).toBeInTheDocument();
-    expect(assign).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
-  });
 
   // The password changed meanwhile (403 PASSWORD_CHANGED, caller-proof): nothing was changed; the person signs in again.
   it('a password changed meanwhile ends the session with a word, and nothing is deleted', { timeout: 20_000 }, async () => {

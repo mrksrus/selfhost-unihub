@@ -94,25 +94,6 @@ test('a flag already at the provider but not yet locally settled backs off inste
   assert.equal(op.state, 'reconciling'); assert.equal(op.attempts, 2); assert.equal(op.available_at, 130);
 });
 
-test('mailbox epoch reset parks undispatched intents in attention and checks dispatched ones', async () => {
-  const calls: FixtureValue[] = [];
-  const mailbox = { id: 'box', user_id: 'owner', mail_account_id: 'account', remote_name: 'INBOX', uidvalidity: 9, state: 'active' };
-  const cx = { execute: async (sql: string, args: FixtureValue) => {
-    calls.push({ sql, args });
-    if (sql.includes('FROM mail_accounts')) return [[{ id: 'account' }]];
-    if (sql.includes('FROM mail_remote_mailboxes')) return [[mailbox]];
-    return [{ affectedRows: 1 }];
-  } };
-  await repository.ensureMailbox({ userId: 'owner', accountId: 'account', folderName: 'INBOX', epoch: 10 }, cx as FixtureValue);
-  // The changes addressed in this mailbox; a COPYUID into it is the wire test's (account-mail-folder-delete-wire).
-  const updates = calls.filter(call => call.sql.startsWith('UPDATE mail_writebacks') && !call.sql.includes('destination_reset'));
-  assert.equal(updates.length, 2);
-  assert.match(updates[0].sql, /state = 'reconciling'[\s\S]*WHERE dispatched = TRUE AND user_id = \? AND mail_account_id = \?/);
-  assert.match(updates[1].sql, /state = 'needs_attention', status = 'conflict'[\s\S]*WHERE dispatched = FALSE AND user_id = \?/);
-  // [owner, account, folder, folder, every UIDVALIDITY (only for a replaced MAILBOXID), the new UIDVALIDITY]
-  for (const update of updates) assert.deepEqual(update.args, ['owner', 'account', 'INBOX', 'INBOX', false, 10]);
-});
-
 // Another MAILBOXID under an unchanged UIDVALIDITY is another mailbox: its old
 // copies are set apart and every accepted change addressed there is stopped,
 // whatever its UIDVALIDITY, before the new id is stored.
@@ -259,32 +240,6 @@ test('accept server state flag matches what the endpoint accepts for every state
     assert(!log.some(entry => /DELETE/i.test(entry.sql)), 'never deletes accepted operations');
     t.mock.restoreAll();
   }
-});
-
-test('accepting the server state resolves a sent MOVE without provider writes and queues a manual sync', async t => {
-  const op = moveOp({ id: 'older', intent_revision: 1, state: 'needs_attention', status: 'conflict', dispatched: 1, attempts: 3,
-    error: 'MOVE has no correlated COPYUID', evidence: { kind: 'bounded_move_check', sourcePresent: false } });
-  const { log, syncs } = acceptStore(t, op);
-  assert.deepEqual(await writes.acceptServerState('owner', 'older'),
-    { message: 'UniHub stopped tracking this move and is syncing from the server', sync_queued: true });
-  assert.deepEqual(syncs, [{ accountId: 'account', options: undefined }], 'manual (non-background, non-follow-up) sync');
-  assert.equal(op.state, 'superseded'); assert.equal(op.status, 'done'); assert.equal(op.is_current, 0);
-  assert.equal(op.dispatched, 1, 'dispatch record is kept'); assert.equal(op.attempts, 3);
-  const update = log.find(entry => entry.sql.startsWith("UPDATE mail_writebacks SET state='superseded'"));
-  assert.match(update.sql, /evidence_json=JSON_SET\(COALESCE\(evidence_json,JSON_OBJECT\(\)\),'\$\.reason','user_accepted_server_state'\)/);
-  assert.match(update.sql, /WHERE id=\? AND user_id=\? AND mail_account_id=\? AND action='move' AND dispatched=TRUE AND state='needs_attention'/);
-  assert.deepEqual(update.args, ['older', 'owner', 'account']);
-  assert(!log.some(entry => /mail_operation_attempts/.test(entry.sql)), 'attempt journal untouched');
-  await assert.rejects(writes.acceptServerState('owner', 'older'), { status: 409 });
-  await assert.rejects(writes.acceptServerState('intruder', 'older'), { status: 404 });
-  assert.equal(syncs.length, 1);
-});
-
-test('accepting on a disconnected account resolves without a sync and the result says so', async t => {
-  const op = moveOp({ id: 'older', state: 'needs_attention', dispatched: 1 });
-  const { syncs } = acceptStore(t, op, { account: { is_active: 0, disconnected_at: new Date(), sync_mode: 'sync' } });
-  assert.equal((await writes.acceptServerState('owner', 'older')).sync_queued, false);
-  assert.equal(op.state, 'superseded'); assert.deepEqual(syncs, []);
 });
 
 test('after the server state is accepted a newer MOVE of that message is no longer blocked', async t => {

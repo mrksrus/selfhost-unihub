@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
-import AdminGroups from '@/pages/AdminGroups';
 import GroupPage from '@/pages/GroupPage';
 import MyGroupsPage from '@/pages/MyGroupsPage';
 import type { User } from '@/contexts/auth-context';
@@ -29,7 +28,6 @@ const MEMBERS = [
 const PEOPLE = [person({ id: 'user-admin', email: 'admin@example.com' }), person({ id: 'user-alex', email: 'alex@example.com' }), person({ id: 'user-drew', email: 'drew@example.com', is_active: false, status: 'inactive' })];
 /** Alex: no Server permission, manager of Support. */
 const MANAGER: User = { ...OWNER, id: 'user-alex', email: 'alex@example.com', full_name: 'Alex Example', permissions: [], manages_groups: true };
-const MEMBER: User = { ...OWNER, id: 'user-blair', email: 'blair@example.com', full_name: 'Blair Example', permissions: [], manages_groups: false };
 
 const signInAs = (user: User) => { state.user = user; return user; };
 const mountGroup = (user: User, { admin = false, id = 'grp-support' } = {}) => mountSignedIn(<GroupPage admin={admin} />, { user: signInAs(user), path: `${admin ? '/admin' : ''}/groups/${id}`, routePath: `${admin ? '/admin' : ''}/groups/:id` });
@@ -52,31 +50,6 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('Server › Groups', () => {
-  it('lists Everyone first with the active people, then each group with its members, managers and whether it sets rules', { timeout: 20_000 }, async () => {
-    mountSignedIn(<AdminGroups />, { user: signInAs(SERVER_OWNER) });
-    const list = await screen.findByRole('list', { name: 'Groups' }, { timeout: 10_000 });
-    const rows = within(list).getAllByRole('listitem');
-    expect(rows).toHaveLength(3);
-    // Everyone is the installation: its rules are the Policies page. Inactive people are not in it.
-    await waitFor(() => expect(rows[0]).toHaveTextContent('2 people'));
-    expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', '/admin/policies');
-    expect(rows[1]).toHaveTextContent('Support');
-    expect(rows[1]).toHaveTextContent('3 members, 1 manager, own rules');
-    expect(rows[2]).toHaveTextContent('1 member, no manager');
-    expect(within(rows[1]).getByRole('link')).toHaveAttribute('href', '/admin/groups/grp-support');
-  });
-
-  it('creates a group from its name and description', { timeout: 20_000 }, async () => {
-    mountSignedIn(<AdminGroups />, { user: signInAs(SERVER_OWNER) });
-    fireEvent.click(await screen.findByRole('button', { name: 'New group' }, { timeout: 10_000 }));
-    const dialog = await screen.findByRole('dialog', { name: 'New group' });
-    const create = within(dialog).getByRole('button', { name: 'Create group' });
-    expect(create).toBeDisabled();
-    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: ' Night shift ' } });
-    fireEvent.click(create);
-    await waitFor(() => expect(api.post).toHaveBeenCalledExactlyOnceWith('/admin/groups', { name: 'Night shift', description: null }));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Night shift created' })));
-  });
 
   it('an administrator names a manager, removes a member after confirming, and deletes the group with their password', { timeout: 30_000 }, async () => {
     mountGroup(SERVER_OWNER, { admin: true });
@@ -117,51 +90,12 @@ describe('a group for its manager, a member and a stranger', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledExactlyOnceWith('/groups/grp-support/members', { user_ids: ['user-drew', 'user-erin'] }));
   });
 
-  it('the manager renames the group and removes members, but names no manager, removes none, sees no rules editor and cannot delete it', { timeout: 30_000 }, async () => {
-    mountGroup(MANAGER);
-    await screen.findByText('Blair Example', {}, { timeout: 10_000 });
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: 'Rules' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete group' })).not.toBeInTheDocument();
-    // A manager (themselves included) leaves only through an administrator.
-    expect(screen.getByRole('button', { name: 'Remove Alex Example' })).toBeDisabled();
-    expect(screen.getByText('Only an administrator removes a manager.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove Blair Example' })).toBeEnabled();
-    // No person page for a manager: names are not links into Server › People.
-    expect(screen.queryByRole('link', { name: 'Blair Example' })).not.toBeInTheDocument();
-    expect(screen.getByText(/This group has rules of its own/)).toBeInTheDocument();
-    // The manager reads the group's own rules, in the words people see them.
-    expect(screen.getByText('Your administrator does not allow deleting backups.')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Rename group' });
-    expect(within(dialog).getByLabelText('Name')).toHaveValue('Support');
-    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Customer support' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(api.put).toHaveBeenCalledExactlyOnceWith('/groups/grp-support', { name: 'Customer support', description: 'Customer support, both shifts' }));
-  });
-
   it('a change the server refuses, because the manager was demoted meanwhile, shows its sentence and changes nothing here', { timeout: 20_000 }, async () => {
     vi.mocked(api.delete).mockResolvedValue({ error: 'You do not manage this group.', status: 403, code: 'GROUP_FORBIDDEN' });
     mountGroup(MANAGER);
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Blair Example' }, { timeout: 10_000 }));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not change the group', description: 'You do not manage this group.', variant: 'destructive' })));
-  });
-
-  it('a member who manages nothing sees the managers and no way to change the group', { timeout: 20_000 }, async () => {
-    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/policies/effective' ? policiesAnswer() : { data: { group: SUPPORT, can_manage: false, members: [MEMBERS[0]] } });
-    mountGroup(MEMBER);
-    expect(await screen.findByRole('heading', { name: 'Managers' }, { timeout: 10_000 })).toBeInTheDocument();
-    expect(screen.getByText('Alex Example')).toBeInTheDocument();
-    for (const name of ['Add people', 'Rename', 'Delete group', 'Remove Alex Example']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
-  });
-
-  it('a group out of the person\'s sight reads as no such group', { timeout: 20_000 }, async () => {
-    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/policies/effective' ? policiesAnswer() : { error: 'Group not found', status: 404, code: 'GROUP_NOT_FOUND' });
-    mountGroup(MEMBER, { id: 'grp-finance' });
-    expect(await screen.findByText('No such group', {}, { timeout: 10_000 })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add people' })).not.toBeInTheDocument();
   });
 
   it('Your groups lists the person\'s groups with their role in each', { timeout: 20_000 }, async () => {

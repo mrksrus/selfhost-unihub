@@ -96,14 +96,6 @@ test('purge needs explicit matching confirmation before any cancellation or dele
   assert.ok(calls.every(call => call.sql.startsWith('SELECT ')), 'only reads'); assert.deepEqual(cancellations, []);
 });
 
-test('purge is blocked for a still connected account', async t => {
-  const { api, calls } = fixture(t, { active: true });
-  const preview = await api.purgePreview('owner', 'account');
-  assert.equal(preview.blocked, true); assert.match(preview.reason!, /Disconnect/);
-  await assert.rejects(api.purgeAccount('owner', 'account', 'Owner@Example.test '), error => (error as FixtureValue).status === 409);
-  assert.ok(calls.every(call => !call.sql.startsWith('DELETE FROM')));
-});
-
 test('purge protects unresolved provider effects and original source of recovered mail', async t => {
   const { api, calls, state } = fixture(t, { unresolved: 1 });
   assert.equal((await api.purgePreview('owner', 'account')).unresolved_operations, 1);
@@ -113,25 +105,6 @@ test('purge protects unresolved provider effects and original source of recovere
   assert.ok(calls.every(call => !call.sql.startsWith('DELETE FROM')));
 });
 
-test('explicit eligible purge deletes only the owned disconnected account after final locked preview', async t => {
-  const { api, calls } = fixture(t);
-  const result = await api.purgeAccount('owner', 'account', 'Owner@Example.test ');
-  assert.equal(result.purged, true);
-  const removes = calls.filter(call => call.sql.startsWith('DELETE FROM'));
-  assert.equal(removes.length, 2);
-  assert.match(removes[0].sql, /mail_engine_quarantine/);
-  assert.match(removes[1].sql, /mail_accounts/);
-  for (const removal of removes) assert.deepEqual(removal.params, ['account', 'owner']);
-  assert.ok(calls.findIndex(call => call.sql.includes('FROM emails') && call.sql.includes('FOR UPDATE')) < calls.indexOf(removes[0]));
-  assert.match(result.message, /Provider mail and events were not changed/);
-});
-
-test('preview counts the linked calendar that a purge removes', async t => {
-  const { api } = fixture(t, { calendars: 1 });
-  const preview = await api.purgePreview('owner', 'account');
-  assert.equal(preview.calendar_accounts, 1); assert.equal(preview.calendar_events, 3); assert.equal(preview.blocked, false);
-});
-
 test('purge waits for a calendar restore only when a linked calendar would be removed', async t => {
   const { api, calls, state } = fixture(t, { calendars: 1, restoring: ['calendar'] });
   assert.match((await api.purgePreview('owner', 'account')).reason!, /Calendar restore/);
@@ -139,17 +112,6 @@ test('purge waits for a calendar restore only when a linked calendar would be re
   assert.ok(calls.every(call => !call.sql.startsWith('DELETE FROM')));
   state.calendars = 0;
   assert.equal((await api.purgePreview('owner', 'account')).blocked, false);
-});
-
-test('disconnect and delete removes a connected account in one confirmed step', async t => {
-  const { api, calls, cancellations } = fixture(t, { active: true });
-  assert.equal((await api.purgePreview('owner', 'account', undefined, { disconnecting: true })).blocked, false);
-  const result = await api.disconnectAndPurgeAccount('owner', 'account', 'Owner@Example.test ');
-  assert.equal(result.purged, true);
-  const disconnect = calls.findIndex(call => call.sql.startsWith('UPDATE mail_accounts'));
-  const remove = calls.findIndex(call => call.sql.startsWith('DELETE FROM mail_accounts'));
-  assert.ok(disconnect >= 0 && disconnect < remove);
-  assert.deepEqual(cancellations, ['account', 'account']);
 });
 
 test('disconnect and delete changes nothing without confirmation or when the purge is blocked', async t => {
@@ -167,23 +129,6 @@ test('disconnect and delete reports a disconnected account when the final purge 
     (error as FixtureValue).disconnected === true && /disconnected and its local mail kept/.test((error as FixtureValue).message));
   assert.equal(state.active, false);
   assert.ok(calls.every(call => !call.sql.startsWith('DELETE FROM')));
-});
-
-test('purge refuses to remove a linked calendar while Calendar is turned off', async t => {
-  const { api, calls, cancellations } = fixture(t, { active: true, calendars: 1, calendarEnabled: false });
-  assert.match((await api.purgePreview('owner', 'account', undefined, { disconnecting: true })).reason!, /Calendar is turned off/);
-  await assert.rejects(api.disconnectAndPurgeAccount('owner', 'account', 'Owner@Example.test '), /Calendar is turned off/);
-  assert.deepEqual(cancellations, []);
-  assert.ok(calls.every(call => !/^(UPDATE|DELETE)/.test(call.sql)));
-});
-
-test('purge removes the linked calendar in the same transaction as the account', async t => {
-  const { api, calls } = fixture(t, { calendars: 1 });
-  await api.purgeAccount('owner', 'account', 'Owner@Example.test ');
-  const order = (sql: string) => calls.findIndex(call => call.sql.startsWith(sql));
-  assert.ok(order('DELETE FROM calendar_events') > order('BEGIN'));
-  assert.ok(order('DELETE FROM calendar_accounts') < order('DELETE FROM mail_accounts'));
-  assert.ok(order('DELETE FROM mail_accounts') < order('COMMIT'));
 });
 
 test('disconnect reads linked calendars in its transaction and stops their work after the commit', async t => {

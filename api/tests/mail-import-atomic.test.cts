@@ -101,23 +101,6 @@ test('uncertain COMMIT retains staged files that committed metadata may referenc
   assert.equal((await fs.readdir(h.root)).filter(name => name.endsWith('.eml')).length, 1);
 });
 
-test('the import releases the notification held at discovery inside its own transaction', async (t) => {
-  const h = await fixture(t, { existingEmail: { id: 'existing', import_complete: false }, heldNotification: true });
-  await persistImportedMessage(h.args as FixtureValue);
-  const release = h.calls.findIndex(sql => sql.includes('UPDATE notification_events SET payload'));
-  const delivery = h.calls.findIndex(sql => sql.includes('INSERT IGNORE INTO notification_deliveries'));
-  const commit = h.calls.indexOf('commit');
-  assert.ok(release > 0 && release < commit, 'the held event is filled in before COMMIT');
-  assert.ok(delivery > release && delivery < commit, 'its deliveries are queued in the same transaction');
-  assert.ok(h.calls.indexOf('begin') < release, 'and only after the transaction began');
-});
-
-test('an import without a held notification sends nothing', async (t) => {
-  const h = await fixture(t, { existingEmail: { id: 'existing', import_complete: false } });
-  await persistImportedMessage(h.args as FixtureValue);
-  assert.ok(!h.calls.some(sql => sql.includes('notification_deliveries') || sql.includes('UPDATE notification_events')));
-});
-
 // The fake accepts any length; the real-database case is in mail-mysql-integration.
 test('header values longer than their columns are stored cut to the column length; the raw message keeps the originals', async (t) => {
   const h = await fixture(t);

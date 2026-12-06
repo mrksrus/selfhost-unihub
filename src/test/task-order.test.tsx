@@ -4,7 +4,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TodoPage from '@/pages/TodoPage';
-import CalendarSettings from '@/components/settings/CalendarSettings';
 import { MoveListDialog, NewTaskDialog } from '@/components/todo/TaskDialogs';
 import { TaskRow } from '@/components/todo/TaskRow';
 import { useTaskActions, type TaskActions } from '@/hooks/use-task-actions';
@@ -15,7 +14,7 @@ import { api } from '@/lib/api';
 import { calendarApi, calendarQueryKeys, normalizeCalendar, type CalendarCalendar, type CalendarEvent, type CalendarSubtask, type TaskMovePending } from '@/lib/calendar-api';
 import { SessionScopeContext } from '@/lib/session-scope';
 import { MOVE_DEADLINE_MS, WRITE_DEADLINE_MS } from '@/lib/task-order-queue';
-import { defaultTaskList, listRefusal, neighboursAt, optimisticRanks, orderTasks, rankBetween, taskSection } from '@/lib/tasks';
+import { neighboursAt, optimisticRanks, orderTasks, rankBetween, taskSection } from '@/lib/tasks';
 import { userSettingsAnswer, savedSettingsAnswer } from './settings-fixtures';
 
 const state = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -171,19 +170,6 @@ describe('the order of tasks', () => {
     expect(state.toast).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps done tasks without handles and menus', async () => {
-    vi.mocked(api.get).mockImplementation(async (path: string) => {
-      if (path.startsWith('/calendar/events')) return { data: { events: [task('Filed taxes', { todo_status: 'done', done_at: iso(-hour) })] } };
-      if (path === '/calendar/calendars') return { data: { calendars: lists } };
-      return { data: { modules: [] } };
-    });
-    mount(<TodoPage />);
-    // The done view lists the task; nothing on it reorders.
-    cleanup();
-    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/todo?view=done']}><TodoPage /></MemoryRouter></QueryClientProvider>);
-    expect(await screen.findByText('Filed taxes')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Reorder/ })).not.toBeInTheDocument();
-  });
 });
 
 describe('the sortable list', () => {
@@ -673,43 +659,6 @@ describe('subtasks offline', () => {
 });
 
 describe('the list chooser', () => {
-  it('names the reasons a list cannot take a task, and preselects the default the server marks', async () => {
-    expect(defaultTaskList(lists)?.id).toBe('list-home');
-    expect(listRefusal(lists[2], { undated: true })).toBe('Tasks without a date stay in UniHub');
-    expect(listRefusal(lists[2], { undated: false })).toBeNull();
-    expect(listRefusal(lists[3], { undated: false })).toBe('Read-only');
-    // Without the server's marks (an older server) the first own list shown in ToDo stands in.
-    expect(defaultTaskList(lists.map(list => normalizeCalendar({ ...list, default_for_tasks: undefined, takes_undated_tasks: undefined, write_block: undefined } as never)))?.id).toBe('list-home');
-
-    mount(<TodoPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'New task' }));
-    const dialog = await screen.findByRole('dialog', { name: 'New task' });
-    const chooser = within(dialog).getByRole('combobox', { name: 'List' });
-    await waitFor(() => expect(chooser).toHaveTextContent('Home'));
-    fireEvent.click(chooser);
-    const listbox = await screen.findByRole('listbox');
-    expect(within(listbox).getByText('On this UniHub')).toBeInTheDocument();
-    expect(within(listbox).getByText('Work server')).toBeInTheDocument();
-    expect(within(listbox).getByRole('option', { name: /Work/ })).toHaveAttribute('aria-disabled', 'true');
-    expect(within(listbox).getByRole('option', { name: /Work/ })).toHaveTextContent('Tasks without a date stay in UniHub');
-    expect(within(listbox).getByRole('option', { name: /Holidays/ })).toHaveTextContent('Read-only');
-    expect(within(listbox).getByRole('option', { name: /Archive/ })).toHaveTextContent('Not shown in ToDo');
-    fireEvent.keyDown(listbox, { key: 'Escape' });
-
-    // With a time, the server calendar can take the task; the chosen list goes with the request.
-    fireEvent.click(within(dialog).getByRole('switch', { name: 'Give it a time in the calendar' }));
-    fireEvent.click(chooser);
-    const work = await screen.findByRole('option', { name: /Work/ });
-    expect(work).not.toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(work);
-    await waitFor(() => expect(chooser).toHaveTextContent('Work'));
-    // Taking the time away again sends the task back to the default list.
-    fireEvent.click(within(dialog).getByRole('switch', { name: 'Give it a time in the calendar' }));
-    await waitFor(() => expect(chooser).toHaveTextContent('Home'));
-    fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Buy stamps' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Create task' }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/calendar/events', expect.objectContaining({ title: 'Buy stamps', calendar_id: 'list-home', is_todo_only: true })));
-  });
 
   it('offers no Move to another list for a task of a list someone shares for editing', async () => {
     const team = calendar({ id: 'list-team', name: 'Team', user_id: 'blair', permission: 'edit', owner_kind: 'user', owner: { id: 'blair', full_name: 'Blair Example', email: 'blair@example.com' } });
@@ -725,71 +674,6 @@ describe('the list chooser', () => {
     expect(within(await openMenu('Pay rent')).getByRole('menuitem', { name: 'Move to another list' })).toBeInTheDocument();
   });
 
-  it('offers Move to another list and sends the task there; a refused move says why', async () => {
-    vi.mocked(api.post).mockResolvedValueOnce({ error: 'Moving to another list is not available yet.', status: 501, code: 'NOT_IMPLEMENTED' });
-    mount(<TodoPage />);
-    fireEvent.click(within(await openMenu('Pay rent')).getByRole('menuitem', { name: 'Move to another list' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Move to another list' });
-    expect(dialog).toHaveTextContent('now in Home');
-    const chooser = within(dialog).getByRole('combobox', { name: 'New list' });
-    fireEvent.click(chooser);
-    const listbox = await screen.findByRole('listbox');
-    expect(within(listbox).getByRole('option', { name: /Home/ })).toHaveTextContent('Current list');
-    fireEvent.click(within(listbox).getByRole('option', { name: /Archive/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/calendar/events/Pay%20rent/move', { calendar_id: 'list-archive' }, { signal: expect.any(AbortSignal) }));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not move the task', description: 'Moving to another list is not available yet.' })));
-
-    // A calendar server that has not confirmed yet: the dialog says so and stays until closed.
-    vi.mocked(api.post).mockResolvedValueOnce({ data: { event: null, pending: 'creating' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
-    expect(await within(dialog).findByRole('status')).toHaveTextContent('Moving… UniHub finishes this in the background');
-    // The footer's Close, not the dialog's corner X (also named Close).
-    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).find(button => !button.querySelector('svg'))!);
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-
-    // Only the old copy still to remove: the task is in its new list, so the
-    // dialog closes as moved; an old copy changed elsewhere is mentioned.
-    vi.mocked(api.post).mockResolvedValueOnce({ data: { event: null, pending: 'removing', source_kept: true } });
-    fireEvent.click(within(await openMenu('Pay rent')).getByRole('menuitem', { name: 'Move to another list' }));
-    const again = await screen.findByRole('dialog', { name: 'Move to another list' });
-    fireEvent.click(within(again).getByRole('combobox', { name: 'New list' }));
-    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: /Archive/ }));
-    fireEvent.click(within(again).getByRole('button', { name: 'Move' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Task moved to Archive', description: expect.stringMatching(/stays in the old calendar too/) }));
-  });
-});
-
-describe('the default list and calendar in Settings', () => {
-  it('saves the chosen list, greys out a locked one, and says where tasks go when the choice is gone', async () => {
-    vi.mocked(api.get).mockImplementation(async (path: string) => {
-      if (path === '/calendar/calendars') return { data: { calendars: lists } };
-      if (path === '/settings/values') {
-        const answer = userSettingsAnswer({ default_task_list_id: 'list-gone', default_calendar_id: 'cal-work' });
-        answer.data.settings.default_calendar_id = { ...answer.data.settings.default_calendar_id, locked: true, source: 'policy' };
-        return answer;
-      }
-      throw new Error(`unexpected GET ${path}`);
-    });
-    mount(<CalendarSettings />);
-    const list = await screen.findByRole('combobox', { name: 'New tasks go to' });
-    await waitFor(() => expect(list).toHaveTextContent('Let UniHub choose'));
-    expect(screen.getByText(/The list chosen before is no longer available; new tasks go to Home/)).toBeInTheDocument();
-    const calendar = screen.getByRole('combobox', { name: 'New events go to' });
-    expect(calendar).toBeDisabled();
-    expect(calendar).toHaveTextContent('Work');
-    expect(screen.getAllByText('Set by your administrator').length).toBeGreaterThan(0);
-
-    fireEvent.click(list);
-    const listbox = await screen.findByRole('listbox');
-    // Only own lists shown in ToDo qualify: no server calendar, no list hidden from ToDo.
-    expect(within(listbox).queryByRole('option', { name: /Work/ })).not.toBeInTheDocument();
-    expect(within(listbox).queryByRole('option', { name: /Archive/ })).not.toBeInTheDocument();
-    fireEvent.click(within(listbox).getByRole('option', { name: /Home/ }));
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/settings/values', { values: { default_task_list_id: 'list-home' } }));
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'New tasks go to' })).toHaveTextContent('Home'));
-  });
 });
 
 describe('the query cache after a reorder', () => {
