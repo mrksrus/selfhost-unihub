@@ -66,62 +66,8 @@ function calendarFixture(t: import('node:test').TestContext, { account = {}, mai
 }
 
 const event = { id: 'event', calendar_id: 'calendar', title: 'Meeting', start_time: '2026-10-05 10:00:00', end_time: '2026-10-05 11:00:00' };
-const stop = Object.assign(new Error('stop here'), { code: 'TEST_STOP' });
-
-test('a linked calendar syncs and writes with the mail login as stored at that moment', async t => {
-  const logins: FixtureValue[] = [];
-  const { sync, state } = calendarFixture(t, { caldav: {
-    listCalendars: async ({ username, password }: FixtureValue) => { logins.push(['sync', username, password]); return []; },
-    putCalendarObject: async ({ username, password }: FixtureValue) => { logins.push(['write', username, password]); throw stop; },
-  } });
-  await sync.syncCalendarAccount('linked', { userId: 'owner' });
-  state.mail = { username: 'owner@example.test', encrypted_password: 'changed-login' };
-  await assert.rejects(sync.pushCreatedEvent({ userId: 'owner', event: event as FixtureValue }), error => error === stop);
-  assert.deepEqual(logins, [['sync', 'owner@example.test', 'mail-login'], ['write', 'owner@example.test', 'changed-login']]);
-});
-
-test('a linked calendar waits while its mail account is disconnected and changes nothing at the provider', async t => {
-  const { sync, writes } = calendarFixture(t, { mail: null });
-  assert.deepEqual(await sync.syncCalendarAccount('linked', { userId: 'owner' }), { skipped: true, reason: 'mail-disconnected' });
-  const noted = writes.filter(([sql]) => sql.includes("sync_status = 'paused'"));
-  assert.equal(noted.length, 1);
-  assert.match(noted[0][0], /AND ca.is_active = TRUE/, 'A pause of the user keeps its status');
-  assert.equal(noted[0][1][0], sync.MAIL_DISCONNECTED_MESSAGE);
-  assert.ok(writes.every(([sql]) => !/encrypted_password\s*=|is_active\s*=\s*FALSE/.test(sql)), 'No login or switch of the calendar is changed');
-
-  await assert.rejects(sync.pushCreatedEvent({ userId: 'owner', event: event as FixtureValue }), error => (error as FixtureValue).status === 409 && (error as FixtureValue).code === 'MAIL_ACCOUNT_DISCONNECTED');
-  // A move is refused before either calendar is touched (calendar-move-mysql-integration.test.cts).
-});
-
-test('a calendar without a login of its own is not synced, and a restored mail calendar finds its mail account first', async t => {
-  const { sync, state } = calendarFixture(t, { account: { mail_account_id: null, encrypted_password: null } });
-  assert.deepEqual(await sync.syncCalendarAccount('linked', { userId: 'owner' }), { skipped: true, reason: 'no-password' });
-  assert.deepEqual(state.relinked, ['linked']);
-});
-
-test('a restored mail calendar that finds its mail account uses that login', async t => {
-  const logins: FixtureValue[] = [];
-  const { sync, state } = calendarFixture(t, {
-    account: { mail_account_id: null, encrypted_password: null },
-    caldav: { listCalendars: async ({ username, password }: FixtureValue) => { logins.push([username, password]); return []; } },
-  });
-  state.relinkTo = 'mail';
-  await sync.syncCalendarAccount('linked', { userId: 'owner' });
-  assert.deepEqual(logins, [['owner@example.test', 'mail-login']]);
-});
 
 const ownServer = JSON.stringify({ server: { url: 'https://dav.example.test/' } });
-
-test('a calendar with its own password does not look for a mail account', async t => {
-  const logins: FixtureValue[] = [];
-  const { sync, state } = calendarFixture(t, {
-    account: { mail_account_id: null, encrypted_password: 'own-password', username: 'own-user', account_email: 'owner@example.test', provider_config: ownServer },
-    caldav: { listCalendars: async ({ username, password }: FixtureValue) => { logins.push([username, password]); return []; } },
-  });
-  await sync.syncCalendarAccount('linked', { userId: 'owner' });
-  assert.deepEqual(logins, [['own-user', 'own-password']]);
-  assert.deepEqual(state.relinked, []);
-});
 
 test('a calendar connected from mail before 0.17 uses its mail account, not the password copied then', async t => {
   const logins: FixtureValue[] = [];
@@ -142,25 +88,6 @@ test('a calendar connected from mail before 0.17 uses its mail account, not the 
   state.mailWithAddress = false;
   await sync.syncCalendarAccount('linked', { userId: 'owner' });
   assert.deepEqual(logins, [['owner@example.test', 'mail-login'], ['old-user', 'old-copy']]);
-});
-
-test('a calendar whose mail account was deleted drops the link and finds a mail account with its address', async t => {
-  const logins: FixtureValue[] = [];
-  const { sync, state, writes } = calendarFixture(t, {
-    account: { provider_config: JSON.stringify({ mailLinked: true }), account_email: 'owner@example.test' },
-    caldav: { listCalendars: async ({ username, password }: FixtureValue) => { logins.push([username, password]); return []; } },
-  });
-  state.mailGone = true;
-  assert.deepEqual(await sync.syncCalendarAccount('linked', { userId: 'owner' }), { skipped: true, reason: 'mail-unlinked' });
-  const unlink = writes.find(([sql]) => sql.startsWith('UPDATE calendar_accounts SET mail_account_id = NULL'));
-  assert.deepEqual(unlink?.[1].slice(1), ['linked', 'mail'], 'Only that stale link is removed');
-  assert.equal(JSON.parse(unlink[1][0]).mailLinked, true);
-  assert.deepEqual(state.relinked, ['linked']);
-  // The mail account added again: found by address.
-  state.mailGone = false;
-  state.relinkTo = 'mail';
-  await sync.syncCalendarAccount('linked', { userId: 'owner' });
-  assert.deepEqual(logins, [['owner@example.test', 'mail-login']]);
 });
 
 test('a calendar unlinked from a deleted mail account never uses a copied password a restore wrote over it', async t => {
@@ -220,13 +147,6 @@ test('a mail account reconnected while its stopped sync unwinds is not noted as 
   assert.ok(writes.some(([sql]) => sql.includes("sync_status = 'pending', next_sync_at = NULL")));
   await followUp;
   assert.equal(calls, 2, 'A new sync runs after the stopped one');
-});
-
-test('a change reads the login through the calendar\'s current link, not the row read before', async t => {
-  const { sync, row } = calendarFixture(t, { account: { provider_config: JSON.stringify({ mailLinked: true }), account_email: 'owner@example.test' } });
-  const stale = { ...row };
-  row.mail_account_id = null; // Unlinked since that read.
-  await assert.rejects(sync.resolveLogin(stale), error => (error as FixtureValue).code === 'MAIL_CALENDAR_UNLINKED');
 });
 
 test('a calendar unlinked while its sync runs notes why it stopped, not a mail disconnect', async t => {

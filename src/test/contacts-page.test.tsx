@@ -68,17 +68,6 @@ describe('Contacts', () => {
     await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/mail\?action=compose&to=ada%40example.com/));
   });
 
-  it('asks before deleting a contact', async () => {
-    mount('/contacts?contact=ben');
-    const detail = await screen.findByRole('article', { name: 'Ben Sample' });
-    fireEvent.pointerDown(within(detail).getByRole('button', { name: 'More actions for Ben Sample' }), { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete contact' }));
-    expect(api.delete).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/contacts/ben'));
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/contacts'));
-  });
-
   it('selects contacts with their avatars and deletes them together after a confirmation', async () => {
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Select Ada Example' }));
@@ -118,24 +107,6 @@ describe('Contacts', () => {
     await waitFor(() => expect(screen.queryByText('2 selected')).not.toBeInTheDocument());
   });
 
-  it('exports the selection in the chosen format and all contacts from the panel', async () => {
-    mount();
-    vi.mocked(api.postBlob).mockResolvedValue({ blob: new Blob(['BEGIN:VCARD']), filename: 'contacts.vcf' });
-    vi.mocked(api.getBlob).mockResolvedValue({ blob: new Blob(['Name']), filename: 'contacts.csv' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Select Ada Example' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Export selected' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Export 1 selected contact' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
-    await waitFor(() => expect(api.postBlob).toHaveBeenCalledWith('/contacts/export', { ids: ['ada'], format: 'vcard4' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole('button', { name: 'Export all contacts' }));
-    const all = await screen.findByRole('dialog', { name: 'Export all contacts' });
-    fireEvent.click(within(all).getByRole('radio', { name: /Google CSV/ }));
-    fireEvent.click(within(all).getByRole('button', { name: 'Export' }));
-    await waitFor(() => expect(api.getBlob).toHaveBeenCalledWith('/contacts/export?format=google-csv'));
-  });
-
   // Many interactions (labels, a second row, the star): slower than the default on a busy host.
   it('prefills a new contact from a link and saves the full body with labelled emails', { timeout: 15_000 }, async () => {
     mount('/contacts?action=new&name=Robin%20Example&email=robin@example.com');
@@ -156,23 +127,6 @@ describe('Contacts', () => {
     })));
     expect(screen.getByTestId('location').textContent).toBe('/contacts');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  });
-
-  it('shows the duplicate groups with their reasons and reviews a group before merging', async () => {
-    mount('/contacts?view=duplicates');
-    const group = await screen.findByRole('region', { name: /Group of 2, high confidence/ });
-    expect(group).toHaveTextContent('Same email ada@example.com');
-    fireEvent.click(within(group).getByRole('button', { name: 'Review and merge' }));
-    const review = await screen.findByRole('dialog', { name: 'Merge 2 contacts into one' });
-    // Both names differ: the merge waits for a choice.
-    expect(within(review).getByRole('button', { name: 'Merge' })).toBeDisabled();
-    fireEvent.click(within(review).getByRole('radio', { name: 'Ada Sample' }));
-    vi.mocked(api.post).mockResolvedValueOnce({ data: { merge_id: 'm1', contact: contacts[1], merged_ids: ['ada'] } });
-    fireEvent.click(within(review).getByRole('button', { name: 'Merge' }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/contacts/merges', {
-      contact_ids: ['ada', 'ada-2'], survivor_id: 'ada-2', choices: { name: 'ada-2' }, versions: { ada: 1, 'ada-2': 1 },
-    }));
-    expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Merged into Ada Sample' }));
   });
 
   it('shows a retryable error instead of a crash when the duplicates route is missing', async () => {

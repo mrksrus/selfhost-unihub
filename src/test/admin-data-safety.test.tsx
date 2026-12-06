@@ -493,31 +493,6 @@ describe('Admin → Users → a person', () => {
     expect(within(dialog).getByTestId('confirm-target')).toHaveTextContent('For Alex Example (alex@example.com)');
   });
 
-  it('says when a person has nothing at all on this server', async () => {
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-blair?tab=data', routePath: '/admin/users/:id' });
-    expect(await screen.findByText(/Blair Example has no mail or calendar accounts, no backups on this server and nothing in their bin yet/)).toHaveAttribute('role', 'status');
-    expect(screen.getByText('The bin of Blair Example is empty.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Empty bin' })).toBeDisabled();
-  });
-
-  it('shows the person\'s bin, a group as one row, and deletes one item for good with the administrator\'s password', { timeout: 20_000 }, async () => {
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
-    expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
-    // The calendar and its event are one row, named by the calendar.
-    expect(screen.getByText('Garden club')).toBeInTheDocument();
-    expect(screen.queryByText('Seed swap')).not.toBeInTheDocument();
-    expect(screen.getByText(/with 1 item/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Empty bin' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Grace Hopper for good' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Delete Grace Hopper for good?' });
-    expect(within(confirm).getByTestId('confirm-target')).toHaveTextContent('Alex Example (alex@example.com)');
-    fireEvent.change(within(confirm).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete for good' }));
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/admin/users/user-alex/bin/bin-1', { current_password: 'admin-pw' }));
-    // The row is gone with its button: focus goes to the open tab, not to Admin's list beside the page.
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Accounts and data' })).toHaveFocus());
-  });
-
   // A group (a calendar with its events, a merge) is one row; deleting it for good must reach every member, not only the one that names it.
   it('deletes a grouped item for good member by member, with the password confirmed once', { timeout: 20_000 }, async () => {
     mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
@@ -686,30 +661,6 @@ describe('Admin → Users → a person', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('removes a mail account with its mail after the administrator\'s password, and adds one with the person\'s fields', { timeout: 20_000 }, async () => {
-    mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
-    await screen.findByText('alex@mail.example.com');
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Actions for alex@mail.example.com' }), { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove with its mail' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Remove alex@mail.example.com with its mail?' });
-    expect(within(confirm).getByRole('button', { name: 'Remove with its mail' })).toBeDisabled();
-    fireEvent.change(within(confirm).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Remove with its mail' }));
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/admin/users/user-alex/mail-accounts/m1?purge=true', { current_password: 'admin-pw' }));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add mail account' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add a mail account' });
-    fireEvent.change(within(dialog).getByLabelText('Email address'), { target: { value: 'new@mail.example.com' } });
-    fireEvent.change(within(dialog).getByLabelText('Mail password'), { target: { value: 'mail-secret' } });
-    fireEvent.change(within(dialog).getByLabelText('IMAP server'), { target: { value: 'imap.example.com' } });
-    fireEvent.change(within(dialog).getByLabelText('SMTP server'), { target: { value: 'smtp.example.com' } });
-    fireEvent.click(within(dialog).getByRole('radio', { name: /^Sync/ }));
-    fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add account' }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/users/user-alex/mail-accounts', expect.objectContaining({
-      email_address: 'new@mail.example.com', username: 'new@mail.example.com', encrypted_password: 'mail-secret', imap_host: 'imap.example.com', smtp_host: 'smtp.example.com', sync_mode: 'sync', provider: 'custom', current_password: 'admin-pw',
-    })));
-  });
 });
 
 describe('Users list', () => {

@@ -148,7 +148,8 @@ test('a person connects a Microsoft 365 mailbox by signing in, uses its mail and
   // The notice's link opens the account, which says what waits; signing in again as the same person brings it back.
   await app.open(`/mail?account=${account.id}`);
   const edit = screen.getByRole('dialog', 'Edit Mail Account');
-  await expect(edit).toContainText('waits for you to sign in at Microsoft again');
+  // The dialog can open before the account's waiting state and the sign-in check reach it.
+  await expect(edit).toContainText('waits for you to sign in at Microsoft again', { timeout: 30_000 });
   await expect(edit).toContainText(`Sign in as ${address}: another account is refused.`);
   await edit.getByRole('button', 'Sign in again').tap();
   await throughMicrosoft(screen, address);

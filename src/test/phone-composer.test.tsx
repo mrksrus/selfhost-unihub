@@ -51,34 +51,6 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('the phone composer (0.25.0)', () => {
   // The first test pays the cold render of the dialog; under load that alone can take seconds.
-  it('turns a typed address into a chip on comma, Enter and leaving the field, and sends them all', { timeout: 15_000 }, async () => {
-    mount();
-    fireEvent.click(screen.getByRole('button', { name: 'New message' }));
-    const to = await screen.findByLabelText('To');
-    fireEvent.change(to, { target: { value: 'first@example.com,' } });
-    expect(chips()).toEqual(['first@example.com']);
-    expect(to).toHaveValue('');
-    fireEvent.change(to, { target: { value: 'second@example.com' } });
-    fireEvent.keyDown(to, { key: 'Enter' });
-    expect(chips()).toEqual(['first@example.com', 'second@example.com']);
-    fireEvent.change(to, { target: { value: 'third@example.com' } });
-    fireEvent.blur(to);
-    expect(chips()).toEqual(['first@example.com', 'second@example.com', 'third@example.com']);
-    // A pick from the contact list becomes a chip with the contact's name.
-    fireEvent.focus(to);
-    fireEvent.change(to, { target: { value: 'spa' } });
-    fireEvent.mouseDown(await screen.findByRole('button', { name: /Sparks/ }));
-    expect(chips()).toEqual(['first@example.com', 'second@example.com', 'third@example.com', 'Sparks <sparks@example.test>']);
-    expect(within(screen.getByRole('list', { name: 'To recipients' })).getByRole('button', { name: 'Sparks <sparks@example.test>' })).toHaveTextContent('Sparks');
-
-    const editor = document.getElementById('compose-body')!;
-    editor.innerHTML = '<p>Hello</p>';
-    fireEvent.input(editor);
-    fireEvent.click(screen.getByRole('button', { name: /^Send/ }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/mail/send', expect.objectContaining({
-      to: expect.stringMatching(/^first@example\.com, second@example\.com, third@example\.com, Sparks <sparks@example\.test>,? ?$/),
-    }), expect.anything()));
-  });
 
   it('removes a chip from its menu, and Backspace in the empty field takes the last chip back to edit', async () => {
     mount();

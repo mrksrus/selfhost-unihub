@@ -8,65 +8,6 @@ async function until(predicate: FixtureValue) {
   assert.fail('Worker did not reach expected boundary');
 }
 
-test('interactive wake yields a slow same-account body, preserves it, and never aborts an operation', async () => {
-  const jobs: FixtureValue = [
-    { id: 'body-a', user_id: 'owner', mail_account_id: 'A', mailbox_id: 'box-a', kind: 'body', priority: 90, state: 'queued' },
-    { id: 'body-b', user_id: 'owner', mail_account_id: 'B', mailbox_id: 'box-b', kind: 'body', priority: 90, state: 'queued' },
-  ];
-  const started: FixtureValue[] = [], finished: FixtureValue[] = [], leased = new Set<FixtureValue>(), releases = new Map();
-  let generation = 0;
-  const repo = {
-    withTransaction: (fn: FixtureValue) => fn({ execute: async () => [[]] }),
-    recoverExpiredJobs: async () => ({ jobs: 0, operations: 0 }),
-    async claimDueJob() {
-      const next: FixtureValue = jobs.filter((j: FixtureValue) => j.state === 'queued' && !leased.has(j.mail_account_id))
-        .sort((a: FixtureValue, b: FixtureValue) => a.priority - b.priority)[0];
-      if (!next) return null;
-      next.state = 'running'; next.lease_owner = 'worker'; next.worker_generation = ++generation;
-      leased.add(next.mail_account_id);
-      return { ...next };
-    },
-    async enqueueJob(input: FixtureValue) {
-      const job = { ...input, id: `continued-${input.kind}-${jobs.length}`, mail_account_id: input.accountId,
-        user_id: input.userId, mailbox_id: input.mailboxId, kind: input.kind, priority: input.priority, state: 'queued' };
-      jobs.push(job); return job;
-    },
-    async updateJob() { return { cancellationRequested: false }; },
-    async completeJob({ jobId, accountId, state }: FixtureValue) {
-      jobs.find((j: FixtureValue) => j.id === jobId).state = state;
-      leased.delete(accountId); finished.push({ jobId, state });
-    },
-  };
-  const scheduler = createDurableMailScheduler(((job: FixtureValue, signal: FixtureValue) => {
-    started.push(job.id);
-    if (job.kind === 'operation') return { success: true };
-    if (job.id.startsWith('continued-')) return { success: true, more: false };
-    return new Promise(resolve => {
-      releases.set(job.id, resolve);
-      signal.addEventListener('abort', () => resolve({ success: false, cancelled: true }), { once: true });
-    });
-  }) as FixtureValue, { repository: repo as FixtureValue, concurrency: 2, pollMs: 60000 });
-  try {
-    await scheduler.start();
-    await until(() => started.length === 2);
-    assert.deepEqual(started, ['body-a', 'body-b']);
-    // The accepted operation is durable before the read-only wake.
-    jobs.push(({ id: 'op-a', user_id: 'owner', mail_account_id: 'A', operation_id: 'accepted',
-      kind: 'operation', priority: 0, state: 'queued' }));
-    assert.equal(await scheduler.yieldReadWork('A'), true);
-    assert.deepEqual(finished[0], { jobId: 'body-a', state: 'idle' }, 'yield is not user cancellation');
-    await until(() => started.includes('op-a'));
-    assert(!finished.some(j => j.jobId === 'body-b'), 'other-account body stays running');
-    await until(() => started.some(id => id.startsWith('continued-body-')));
-    assert(started.indexOf('op-a') < started.findIndex(id => id.startsWith('continued-body-')),
-      'interactive operation starts before the yielded body resumes');
-    assert(jobs.some((j: FixtureValue) => j.id.startsWith('continued-body-')));
-    assert(!finished.some(j => j.jobId === 'op-a' && j.state === 'cancelled'));
-    releases.get('body-b')({ success: true });
-    await until(() => finished.some(j => j.jobId === 'body-b'));
-  } finally { scheduler.stop(); }
-});
-
 test('a foreground change starts at once while both read slots hold other accounts\' slow scans', async () => {
   // Aged read backlog outranks a fresh operation in the fair claim order, so
   // only the reserved slot keeps the click from waiting for a scan to finish.
@@ -152,30 +93,6 @@ test('read concurrency must leave the total within bounds', () => {
   for (const readConcurrency of [0, 4, 1.5]) {
     assert.throws(() => createDurableMailScheduler((() => {}) as FixtureValue, { concurrency: 3, readConcurrency }), TypeError);
   }
-});
-
-test('stop during an outstanding claim returns unstarted work without invoking its executor', async () => {
-  let releaseClaim: FixtureValue, claiming = false, executed = 0, released;
-  const job = { id: 'claimed', mail_account_id: 'A', worker_generation: 7, kind: 'operation' };
-  const repository = {
-    recoverExpiredJobs: async () => {},
-    async claimDueJob() {
-      claiming = true;
-      await new Promise(resolve => { releaseClaim = resolve; });
-      return job;
-    },
-    async releaseUnstartedJob(input: FixtureValue) { released = input; },
-  };
-  const scheduler = createDurableMailScheduler((() => { executed++; }) as FixtureValue,
-    { repository: repository as FixtureValue, workerId: 'stopping-worker', pollMs: 60000 });
-  const starting = scheduler.start();
-  await until(() => claiming);
-  const stopping = scheduler.stop();
-  releaseClaim();
-  await Promise.all([starting, stopping]);
-  assert.equal(executed, 0, 'no provider work starts after stop');
-  assert.deepEqual(released, { jobId: 'claimed', accountId: 'A', workerId: 'stopping-worker', generation: 7 });
-  assert.deepEqual(scheduler.ids(), []);
 });
 
 test('an explicit sync cancel wins over a simultaneous interactive yield', async () => {

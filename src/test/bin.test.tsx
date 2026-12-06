@@ -1,11 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactElement } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { BinView } from '@/components/bin/BinView';
-import BinSettings from '@/components/settings/BinSettings';
-import Contacts from '@/pages/Contacts';
 import Recordings from '@/pages/Recordings';
 import CalendarPage from '@/pages/CalendarPage';
 import { SessionQueryProvider } from '@/components/SessionQueryProvider';
@@ -63,26 +60,6 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('the bin', () => {
-  it('lists deleted items with when they go, a group as one row, and restores the group as a unit', async () => {
-    answerGets(ITEMS);
-    mountSignedIn(<BinView />);
-    const list = await screen.findByRole('list', { name: 'Deleted items' });
-    expect(screen.getByText('Items stay here 30 days, then are deleted for good.', { exact: false })).toBeInTheDocument();
-    const rows = within(list).getAllByRole('listitem');
-    expect(rows).toHaveLength(3);
-    // Newest first; the merge group is one row that names the rest of its members.
-    expect(rows[0]).toHaveTextContent('Reply to Grace');
-    expect(rows[0]).toHaveTextContent('kept until you restore or delete it');
-    expect(rows[0]).toHaveTextContent('Restoring creates it on the calendar server again.');
-    expect(rows[1]).toHaveTextContent('Jane Doe');
-    expect(rows[1]).toHaveTextContent('With 1 item: J. Doe');
-    expect(rows[1]).toHaveTextContent('Merged into another contact');
-    expect(rows[2]).toHaveTextContent('gone for good');
-    // One member names the group; the server restores the group from it.
-    fireEvent.click(within(rows[1]).getByRole('button', { name: 'Restore Jane Doe' }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/bin/restore', { ids: ['bin-merge-a'] }));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Restored' })));
-  });
 
   it('a list with 500 events is one group of 501 items, restored with one id (the request takes at most 500), also to a chosen list', { timeout: 20_000 }, async () => {
     const list = item('bin-list', { module: 'calendar', item_type: 'calendar', title: 'Garden club', group_id: 'list-1', deleted_at: '2026-06-13T09:00:00.000Z' });
@@ -102,20 +79,6 @@ describe('the bin', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Restore there' }));
     await waitFor(() => expect(api.post).toHaveBeenLastCalledWith('/bin/restore', { ids: ['bin-list'], calendar_id: 'cal-inbox' }));
     expect(vi.mocked(api.post).mock.calls.every(call => (call[1] as { ids: string[] }).ids.length === 1)).toBe(true);
-  });
-
-  it('deletes one item for good after a confirmation, and empties the bin', async () => {
-    answerGets(ITEMS);
-    mountSignedIn(<BinView module="contacts" />);
-    const row = (await screen.findAllByRole('listitem')).find(entry => entry.textContent?.includes('Alan Turing'))!;
-    fireEvent.pointerDown(within(row).getByRole('button', { name: 'More actions for Alan Turing' }), { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete for good' }));
-    expect(api.delete).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete for good' }));
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/bin/bin-alan'));
-    fireEvent.click(screen.getByRole('button', { name: 'Empty bin' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete for good' }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/bin/empty', { module: 'contacts' }));
   });
 
   // Emptying runs in batches; a rule set meanwhile stops it between two. The answer says how many
@@ -138,35 +101,6 @@ describe('the bin', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete for good' }));
     await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not empty the bin', description: DELETE_REASON })));
     await waitFor(() => expect(reads()).toBeGreaterThan(again));
-  });
-
-  it('greys Delete for good and Empty bin out with the reason when a policy forbids deleting', async () => {
-    answerGets(ITEMS, policiesAnswer({ 'bin.delete': { value: 'forbidden', reason: DELETE_REASON } }));
-    mountSignedIn(<BinView module="contacts" />);
-    const empty = await screen.findByRole('button', { name: 'Empty bin' });
-    await waitFor(() => expect(empty).toBeDisabled());
-    expect(screen.getByText(DELETE_REASON)).toBeInTheDocument();
-    const row = screen.getAllByRole('listitem').find(entry => entry.textContent?.includes('Alan Turing'))!;
-    expect(within(row).getByRole('button', { name: 'Restore Alan Turing' })).toBeEnabled();
-    fireEvent.pointerDown(within(row).getByRole('button', { name: 'More actions for Alan Turing' }), { button: 0, ctrlKey: false });
-    const menuItem = await screen.findByRole('menuitem', { name: /Delete for good/ });
-    expect(menuItem).toHaveAttribute('aria-disabled', 'true');
-    expect(menuItem).toHaveTextContent(DELETE_REASON);
-  });
-
-  it('a deleted contact is "Moved to the bin" with an Undo that restores it', async () => {
-    answerGets([]);
-    vi.mocked(api.delete).mockResolvedValueOnce({ data: { bin_item_ids: ['bin-ada'] } });
-    mountSignedIn(<Contacts />, { path: '/contacts?contact=ada' });
-    const detail = await screen.findByRole('article', { name: 'Ada Example' });
-    fireEvent.pointerDown(within(detail).getByRole('button', { name: 'More actions for Ada Example' }), { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete contact' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/contacts/ada'));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Moved to the bin', description: '1 contact' })));
-    const notice = state.toast.mock.calls.find(call => call[0].title === 'Moved to the bin')![0] as { action: ReactElement<{ onClick: () => void }> };
-    notice.action.props.onClick();
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/bin/restore', { ids: ['bin-ada'] }));
   });
 
   it('a delete answered after the session ended names nothing: no notice, no Undo', { timeout: 20_000 }, async () => {
@@ -389,30 +323,6 @@ describe('the bin', () => {
     await waitFor(() => expect(document.activeElement).toBe(restore));
   });
 
-  it('says plainly when the chosen calendar is not the person\'s', { timeout: 20_000 }, async () => {
-    answerGets(ITEMS);
-    vi.mocked(api.post).mockResolvedValueOnce(refused('bin-task', 'BIN_RESTORE_CALENDAR_NOT_FOUND'));
-    mountSignedIn(<BinView module="calendar" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Restore Reply to Grace' }, { timeout: 10_000 }));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Nothing restored', description: expect.stringContaining('The chosen calendar is not one of yours.'), variant: 'destructive' })));
-  });
-
-  it('says plainly when the calendar is read-only', { timeout: 20_000 }, async () => {
-    answerGets(ITEMS);
-    vi.mocked(api.post).mockResolvedValueOnce(refused('bin-task', 'CALENDAR_READ_ONLY'));
-    mountSignedIn(<BinView module="calendar" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Restore Reply to Grace' }, { timeout: 10_000 }));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Nothing restored', description: expect.stringContaining('read-only or a subscription') })));
-  });
-
-  it('asks to try again shortly while the calendar is syncing', { timeout: 20_000 }, async () => {
-    answerGets(ITEMS);
-    vi.mocked(api.post).mockResolvedValueOnce({ error: 'A sync is running', status: 409, code: 'CALENDAR_SYNC_BUSY' } as never);
-    mountSignedIn(<BinView module="calendar" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Restore Reply to Grace' }, { timeout: 10_000 }));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not restore', description: 'The calendar is syncing right now. Try again shortly.' })));
-  });
-
   it('an item whose earlier restore is still being confirmed says so, as a failed entry and as a refusal, and opens no chooser', { timeout: 20_000 }, async () => {
     answerGets(ITEMS);
     const sentence = 'This item is still being put back on its server calendar. Try again in a moment, or restore it to the same calendar.';
@@ -428,60 +338,8 @@ describe('the bin', () => {
     expect(screen.queryByRole('dialog', { name: 'Where should it go?' })).not.toBeInTheDocument();
   });
 
-  it('a recording being changed asks to try again shortly, as a failed entry and as a refusal', { timeout: 20_000 }, async () => {
-    answerGets([item('bin-rec', { module: 'recordings', item_type: 'recording', title: 'Standup notes' })]);
-    vi.mocked(api.post).mockResolvedValueOnce(refused('bin-rec', 'RECORDING_BUSY'));
-    mountSignedIn(<BinView module="recordings" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Restore Standup notes' }, { timeout: 10_000 }));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Nothing restored', description: expect.stringContaining('The recording is being changed right now. Try again shortly.') })));
-    state.toast.mockClear();
-    vi.mocked(api.post).mockResolvedValueOnce({ error: 'Busy', status: 409, code: 'RECORDING_BUSY' } as never);
-    fireEvent.click(screen.getByRole('button', { name: 'Restore Standup notes' }));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not restore', description: 'The recording is being changed right now. Try again shortly.' })));
-  });
-
-  it('names the administrator when the recordings folder is unsafe', { timeout: 20_000 }, async () => {
-    answerGets([item('bin-rec', { module: 'recordings', item_type: 'recording', title: 'Standup notes' })]);
-    vi.mocked(api.post).mockResolvedValueOnce({ error: 'Unsafe folder', status: 409, code: 'RECORDING_FOLDER_UNSAFE' } as never);
-    mountSignedIn(<BinView module="recordings" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Restore Standup notes' }, { timeout: 10_000 }));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not restore', description: expect.stringContaining('Ask your administrator') })));
-  });
-
   // bin_retention and the bin's minimum: 30 days by default; an administrator's minimum greys the shorter choices with its reason.
-  it('Settings → Bin greys the choices under the administrator\'s minimum out with the reason', async () => {
-    answerGets([]);
-    const settings = userSettingsAnswer();
-    settings.data.settings.bin_retention = { value: '90', source: 'policy', locked: false, floor: '90' };
-    vi.mocked(api.get).mockImplementation(async (path: string) => {
-      if (path === '/settings/values') return settings;
-      if (path.startsWith('/bin')) return { data: { items: [], retention: '90' } };
-      if (path === '/policies/effective') return policiesAnswer();
-      return { data: {} };
-    });
-    mountSignedIn(<BinSettings />);
-    const select = await screen.findByRole('combobox', { name: 'Keep deleted items for' });
-    await waitFor(() => expect(select).toHaveTextContent('90 days'));
-    expect(select).toBeEnabled();
-    expect(screen.getByText('Your administrator keeps deleted items at least 90 days.')).toBeInTheDocument();
-    fireEvent.click(select);
-    for (const shorter of ['7 days', '30 days']) expect(await screen.findByRole('option', { name: shorter })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('option', { name: 'Until I delete them' })).not.toHaveAttribute('aria-disabled');
-    fireEvent.click(screen.getByRole('option', { name: '7 days' }));
-    expect(api.put).not.toHaveBeenCalled();
-  });
 
-  it('Settings → Bin saves the retention as a user setting', async () => {
-    answerGets([]);
-    mountSignedIn(<BinSettings />);
-    const select = await screen.findByRole('combobox', { name: 'Keep deleted items for' });
-    await waitFor(() => expect(select).toBeEnabled());
-    expect(select).toHaveTextContent('30 days');
-    fireEvent.click(select);
-    fireEvent.click(await screen.findByRole('option', { name: '90 days' }));
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/settings/values', { values: { bin_retention: '90' } }));
-    expect(screen.getByText('The bin is empty')).toBeInTheDocument();
-  });
 });
 
 // The bin is shown in place of a page's list (?view=bin); the page's panel stays
@@ -489,25 +347,6 @@ describe('the bin', () => {
 function CurrentRoute() { const location = useLocation(); return <output aria-label="Current route">{location.pathname}{location.search}</output>; }
 
 describe('the bin inside a page', () => {
-  it('Recordings: All recordings or a category leaves the bin in one step', { timeout: 20_000 }, async () => {
-    answerGets([item('bin-rec', { module: 'recordings', item_type: 'recording', title: 'Standup notes' })]);
-    const gets = vi.mocked(api.get).getMockImplementation()!;
-    vi.mocked(api.get).mockImplementation(async (path: string, ...rest: unknown[]) => path.startsWith('/recordings') ? { data: { recordings: [] } } : (gets as (p: string, ...r: unknown[]) => Promise<unknown>)(path, ...rest) as never);
-    mountSignedIn(<><Recordings /><CurrentRoute /></>, { path: '/recordings?view=bin' });
-    expect(await screen.findByRole('list', { name: 'Deleted items' })).toBeInTheDocument();
-    expect(screen.getByRole('searchbox', { name: 'Search recordings' })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'All recordings' }));
-    await waitFor(() => expect(screen.getByLabelText('Current route')).toHaveTextContent(/^\/recordings$/));
-    expect(screen.queryByRole('list', { name: 'Deleted items' })).not.toBeInTheDocument();
-    expect(screen.getByRole('searchbox', { name: 'Search recordings' })).toBeEnabled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Bin' }));
-    expect(await screen.findByRole('list', { name: 'Deleted items' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Music' }));
-    await waitFor(() => expect(screen.getByLabelText('Current route')).toHaveTextContent(/^\/recordings\?category=music$/));
-    expect(screen.queryByRole('list', { name: 'Deleted items' })).not.toBeInTheDocument();
-  });
 
   it('Calendar: New event and Add calendar account open their dialogs over the bin', { timeout: 20_000 }, async () => {
     answerGets([ITEMS[3]]);

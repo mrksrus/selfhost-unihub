@@ -134,6 +134,7 @@ test('a warm start of each page stays within the start budget', { timeout: 900_0
     await sendMail({ from: outside.sam, to: [address], subject, text: 'A message for the start budget.' });
     await receive(address, subject);
     await addMailAccount(page, address);
+    const added = Date.now();
     await expect.poll(async () => (await emailsWithSubject(page, 'inbox', subject)).length, { timeout: 120_000 }).toBeGreaterThan(0);
     const event = `Budget event ${run}`;
     const noon = new Date(); noon.setUTCHours(12, 0, 0, 0);
@@ -142,6 +143,8 @@ test('a warm start of each page stays within the start budget', { timeout: 900_0
     ok(await pageApi(page, 'POST', '/api/calendar/events', { title: task, is_todo_only: true, reminders: null }), 'a task');
     const family = `Budget ${run}`;
     await createContact(page, { name: { given: 'Rowan', family }, emails: [`rowan.${run}@example.com`] });
+    // The server's 30-second mail check reloads the mail list once after a new account; let it pass before measuring.
+    await page.waitForTimeout(Math.max(0, added + 40_000 - Date.now()));
 
     await page.addInitScript(probe);
     const pages = {

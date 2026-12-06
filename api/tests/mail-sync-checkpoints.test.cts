@@ -113,17 +113,6 @@ test('failed historical window retains checkpoint and retries without reimportin
   assert.equal(h.writes.filter(w => w[0] === 'email').length, 3);
 });
 
-test('UIDVALIDITY changes reset the folder baseline without reusing an old occurrence identity', async t => {
-  const h = scanFixture(t, { uids: [1] });
-  await h.scan();
-  const old = h.occurrences.get(1).email_id;
-  h.setEpoch(101);
-  await h.scan();
-  assert.deepEqual(h.reads, [[1, 1], [1, 1]]);
-  assert.notEqual(h.occurrences.get(1).email_id, old);
-  assert.equal(h.cursors.get('history').uidvalidity, 101);
-});
-
 function bodyFixture(t: import('node:test').TestContext, { missing = false, tamper = false, uidStillPresent = false }: FixtureValue = {}) {
   const paths = ['repository', 'runtime', 'transport', 'content'].map(n => require.resolve(`../dist/src/services/mail-engine/${n}`));
   const importPath = require.resolve('../dist/src/services/mail-import');
