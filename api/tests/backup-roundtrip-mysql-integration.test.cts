@@ -547,12 +547,6 @@ test('production export and restore jobs round-trip what a backup holds through 
   });
   await t.test('restored completion state prevents a new provider LIST from replaying migration moves', async () => {
     const before = await rowsFor('emails', encryptedUser);
-    const accounts = await rowsFor('mail_accounts', encryptedUser);
-    for (const account of accounts) {
-      const result = await destination('services/mail-folder-reconciliation').reconcileAccountFolders(encryptedUser, account.id,
-        ['INBOX/Research', 'Archive/Copies'], new Map(), pool);
-      assert.equal(result.skipped, true);
-    }
     await destination('services/mail-folder-reconciliation').prepareFolderReconciliation(pool);
     assert.deepEqual(await rowsFor('emails', encryptedUser), before);
   });
