@@ -118,6 +118,22 @@ describe('ContactEditor', { timeout: 20_000 }, () => {
     expect(api.post).not.toHaveBeenCalled();
   });
 
+  it('keeps the edits and offers both ways out when the contact changed meanwhile', async () => {
+    const theirs = contact('ada', { version: 4, name: { given: 'Ada', family: 'Example-Changed' } });
+    vi.mocked(api.put).mockResolvedValueOnce({ error: 'The contact changed meanwhile', status: 409, code: 'VERSION_CONFLICT', contact: theirs });
+    const onClose = mount({ kind: 'edit', contact: existing });
+    const dialog = await screen.findByRole('dialog', { name: 'Edit contact' });
+    fireEvent.change(within(dialog).getByLabelText('Last name'), { target: { value: 'Mine' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText(/changed on another device meanwhile/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Last name')).toHaveValue('Mine');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(state.toast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' }));
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save mine anyway' }));
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/contacts/ada', expect.objectContaining({ version: 4, name: expect.objectContaining({ family: 'Mine' }) })));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
   it('saves the contact first and keeps the editor open when the photo fails', async () => {
     vi.mocked(api.uploadBlob).mockResolvedValueOnce({ error: 'This picture could not be read. JPEG, PNG, WebP, HEIC, AVIF and GIF work.', status: 400 });
     globalThis.URL.createObjectURL ??= () => 'blob:preview';

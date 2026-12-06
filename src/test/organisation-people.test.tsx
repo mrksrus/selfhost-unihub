@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
+import AdminUsers from '@/pages/AdminUsers';
 import AdminUserDetail from '@/pages/AdminUserDetail';
 import type { User } from '@/contexts/auth-context';
 import { SERVER_OWNER, mountSignedIn, person, policiesAnswer, stubBrowserApis } from './helpers/data-safety';
@@ -31,12 +32,17 @@ const GROUPS = [
   { ...SUPPORT, description: null, member_count: 2, manager_count: 1, has_policies: true },
   { ...FINANCE, description: null, member_count: 1, manager_count: 0, has_policies: false },
 ];
+const LINK = { url: 'https://unihub.example.com/invite#synthetic-token-0123456789', expires_at: '2026-06-22T09:30:00.000Z' };
 const DEVICES = [
   { id: 'dev-phone', kind: 'android', app_version: '0.30.0', user_agent: 'Mozilla/5.0 (Linux; Android 16; Pixel 8a; wv) UniHubAndroid/0.30.0 (30000)', created_at: '2026-05-20T18:00:00.000Z', last_seen_at: '2026-06-15T07:10:00.000Z', lock: null, notifications: true },
   { id: 'dev-laptop', kind: 'web', app_version: null, user_agent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0', created_at: '2026-05-02T09:00:00.000Z', last_seen_at: '2026-06-14T09:00:00.000Z', lock: null, notifications: false },
 ];
 
 function signInAs(user: User) { state.user = user; return user; }
+const openMenu = async (email: string) => {
+  fireEvent.pointerDown(await screen.findByRole('button', { name: `Actions for ${email}` }, { timeout: 10_000 }), { button: 0, ctrlKey: false });
+  return screen.findByRole('menu');
+};
 const typePassword = (scope: HTMLElement, value = 'admin-own-password') => fireEvent.change(within(scope).getByLabelText('Your password'), { target: { value } });
 
 beforeEach(() => {
@@ -56,6 +62,26 @@ beforeEach(() => {
   vi.mocked(api.delete).mockResolvedValue({ data: { ended: 1 } });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+describe('Server › People', () => {
+  it('a person without a password gets a new setup link with the administrator\'s password, and a live link can be revoked', { timeout: 30_000 }, async () => {
+    // The server knew no origin for the request: the link is a path, completed with this page's origin.
+    vi.mocked(api.post).mockResolvedValue({ data: { setup_link: { ...LINK, url: '/invite#synthetic-token-0123456789' } } });
+    mountSignedIn(<AdminUsers />, { user: signInAs(SERVER_OWNER) });
+    fireEvent.click(within(await openMenu('casey@example.com')).getByRole('menuitem', { name: 'New setup link' }));
+    const confirm = await screen.findByRole('dialog', { name: 'New setup link for casey@example.com?' });
+    expect(within(confirm).getByTestId('confirm-target')).toHaveTextContent('Casey Example (casey@example.com)');
+    typePassword(confirm);
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Create link' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledExactlyOnceWith('/admin/users/user-casey/setup-link', { current_password: 'admin-own-password' }));
+    const shown = await screen.findByRole('dialog', { name: 'Setup link for Casey Example' });
+    expect(within(shown).getByRole('textbox', { name: 'Setup link' })).toHaveValue(`${window.location.origin}/invite#synthetic-token-0123456789`);
+    fireEvent.click(within(shown).getByRole('button', { name: 'Done' }));
+
+    fireEvent.click(within(await openMenu('casey@example.com')).getByRole('menuitem', { name: 'Revoke setup link' }));
+    await waitFor(() => expect(api.delete).toHaveBeenCalledExactlyOnceWith('/admin/users/user-casey/setup-link'));
+  });
+});
 
 describe('Server › People › a person', () => {
   const mountPerson = (id: string, tab: string, user: User = SERVER_OWNER) => mountSignedIn(<AdminUserDetail />, { user: signInAs(user), path: `/admin/users/${id}?tab=${tab}`, routePath: '/admin/users/:id' });
