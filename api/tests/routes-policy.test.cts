@@ -13,7 +13,7 @@ const auth = require('../dist/src/auth') as typeof import('../src/auth');
 const { getDb, setDb } = require('../dist/src/state') as typeof import('../src/state');
 const { handleRequest } = require('../dist/src/request-handler') as typeof import('../src/request-handler');
 const { MODULE_CATALOG } = require('../dist/src/services/module-catalog') as typeof import('../src/services/module-catalog');
-const { defineRoutes, mergeRouteTables, assertRouteTable, destructivePolicies, routePolicies } = require('../dist/src/http/route') as typeof import('../src/http/route');
+const { defineRoutes, mergeRouteTables, assertRouteTable, routePolicies } = require('../dist/src/http/route') as typeof import('../src/http/route');
 const { POLICIES } = require('../dist/src/services/settings') as typeof import('../src/services/settings');
 
 const csrf = 'c'.repeat(64);
@@ -420,22 +420,22 @@ test('each destructive route names the policies of what it removes', () => {
   for (const key of DESTRUCTIVE) assert.deepEqual(routePolicies(routes[key], none), expected[key], key);
   // Removing a mail account, and deleting UniHub's copy of its mail only when asked.
   const remove = routes['DELETE /api/mail/accounts/:id'];
-  assert.deepEqual(destructivePolicies(remove, new URLSearchParams('purge=true&confirm_purge=x')), ['accounts.remove', 'accounts.reset'], 'purge a disconnected account');
-  assert.deepEqual(destructivePolicies(remove, new URLSearchParams('purge=true&disconnect=true')), ['accounts.remove', 'accounts.reset'], 'disconnect and purge');
-  assert.deepEqual(destructivePolicies(remove, new URLSearchParams('purge=false')), ['accounts.remove']);
+  assert.deepEqual(routePolicies(remove, new URLSearchParams('purge=true&confirm_purge=x')), ['accounts.remove', 'accounts.reset'], 'purge a disconnected account');
+  assert.deepEqual(routePolicies(remove, new URLSearchParams('purge=true&disconnect=true')), ['accounts.remove', 'accounts.reset'], 'disconnect and purge');
+  assert.deepEqual(routePolicies(remove, new URLSearchParams('purge=false')), ['accounts.remove']);
   // Deleting a folder at the provider too, for each value the route reads as
   // "server" (its first value, decoded), and for none it reads as local.
   const { SERVER_DELETE_VALUES } = require('../dist/src/services/mail-folder-delete') as typeof import('../src/services/mail-folder-delete');
   assert.deepEqual([...SERVER_DELETE_VALUES].sort(), ['1', 'true']);
   const folder = routes['DELETE /api/mail/folders/:slug'];
   for (const query of ['server=true', 'server=1', 'server=%74rue', 'server=1&server=0', 'x=1&server=true']) {
-    assert.deepEqual(destructivePolicies(folder, new URLSearchParams(query)), ['mail.provider_delete'], query);
+    assert.deepEqual(routePolicies(folder, new URLSearchParams(query)), ['mail.provider_delete'], query);
   }
   for (const query of ['', 'server=false', 'server=0', 'server=TRUE', 'server=', 'server=0&server=1', 'servers=1']) {
-    assert.deepEqual(destructivePolicies(folder, new URLSearchParams(query)), [], query);
+    assert.deepEqual(routePolicies(folder, new URLSearchParams(query)), [], query);
   }
   // Deleting a Download account's Trash for good, as the route reads it (the first value).
-  assert.deepEqual(destructivePolicies(routes['POST /api/mail/emails/bulk-delete'], new URLSearchParams('permanent=true')), ['bin.delete']);
+  assert.deepEqual(routePolicies(routes['POST /api/mail/emails/bulk-delete'], new URLSearchParams('permanent=true')), ['bin.delete']);
   assert.deepEqual(routePolicies(routes['POST /api/mail/accounts'], none), ['accounts.add']);
   assert.deepEqual(routePolicies(routes['POST /api/backup/import'], none), ['backup.restore']);
 });
