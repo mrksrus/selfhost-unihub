@@ -1,5 +1,5 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BellOff, ChevronLeft, ChevronRight, Search, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { PageHeader, PageShell, PanelHeader } from '@/components/layout/PageShell';
 import { usePagePanel } from '@/components/layout/page-panel';
 import { useVisibleAttention } from '@/components/layout/visible-attention';
-import { ADMIN_GROUPS, MY_GROUPS_PAGE, PageTitleContext, SETTINGS_GROUPS, SETTINGS_SECTIONS, settingsHref } from '@/components/settings/settings-sections';
+import { ADMIN_GROUPS, FROM_ABOVE, MY_GROUPS_PAGE, PageTitleContext, SETTINGS_GROUPS, SETTINGS_SECTIONS, settingsHref } from '@/components/settings/settings-sections';
 import { useNotificationsBlocked, useSettingsValues } from '@/components/settings/settings-values';
 
 type Icon = typeof Search;
@@ -61,7 +61,7 @@ function Group({ label, page, children }: { label: string; page: boolean; childr
 function Entry({ href, icon: EntryIcon, active = false, value, page, children }: { href: string; icon: Icon; active?: boolean; value?: string; page: boolean; children: ReactNode }) {
   const panel = usePagePanel();
   return (
-    <Link to={href} aria-current={active ? 'page' : undefined} onClick={panel.close}
+    <Link to={href} state={page ? FROM_ABOVE : undefined} aria-current={active ? 'page' : undefined} onClick={panel.close}
       className={cn('flex min-w-0 items-center gap-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         page ? 'min-h-[52px] rounded-row px-3.5 text-[15px] hover:bg-muted/50' : 'rounded-[17px] px-3.5 py-[7px] text-sm touch:py-3',
         !page && (active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'))}>
@@ -152,7 +152,10 @@ export function SettingsShell({ active, title, back, actions, header, children }
   const admin = active.startsWith('admin-');
   const onListPage = useMediaQuery(PHONE_QUERY) && !admin;
   const up = SETTINGS_SECTIONS.find(section => section.id === active)?.within;
-  const toList = <Button variant="ghost" size="icon" aria-label={up ? 'Back to Mail and rules' : 'Back to Settings'} asChild><Link to={up ? settingsHref(up) : '/settings'}><ChevronLeft aria-hidden="true" /></Link></Button>;
+  const navigate = useNavigate();
+  const fromAbove = !!(useLocation().state as { fromAbove?: boolean } | null)?.fromAbove;
+  const toList = <Button variant="ghost" size="icon" aria-label={up ? 'Back to Mail and rules' : 'Back to Settings'} asChild><Link to={up ? settingsHref(up) : '/settings'}
+    onClick={fromAbove ? event => { event.preventDefault(); navigate(-1); } : undefined}><ChevronLeft aria-hidden="true" /></Link></Button>;
   return (
     <PageShell panel={onListPage ? undefined : admin ? <AdminPanel active={active} /> : <SettingsPanel active={active} />} panelLabel={admin ? 'Admin pages' : 'Settings sections'} panelBeside>
       <Header area={admin ? 'Admin' : 'Settings'} title={title} back={back ?? (onListPage ? toList : undefined)} actions={actions}>{header}</Header>

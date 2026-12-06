@@ -23,7 +23,7 @@ import { Switch } from '@/components/ui/switch';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { ADMIN_REASON } from '@/components/settings/setting-policy';
-import { settingsHref } from '@/components/settings/settings-sections';
+import { FROM_ABOVE, settingsHref } from '@/components/settings/settings-sections';
 import { RichTextField } from '@/components/settings/RichTextField';
 import { SigningSection } from '@/components/settings/MailSmimeSettings';
 
@@ -161,7 +161,7 @@ export default function MailSettings() {
 
       <SettingsSection title="Rules">
         <SettingsRow label="Sender rules" description="Move mail from a domain or sender into a folder as it arrives.">
-          <Button variant="outline" asChild><Link to={settingsHref('mail-rules')}>Open rules</Link></Button>
+          <Button variant="outline" asChild><Link to={settingsHref('mail-rules')} state={FROM_ABOVE}>Open rules</Link></Button>
         </SettingsRow>
       </SettingsSection>
     </>
