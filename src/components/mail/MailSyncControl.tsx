@@ -7,7 +7,7 @@ import type { MailSyncJob } from '@/hooks/use-mail-sync-jobs';
 import { groupWritebacks } from '@/hooks/use-mail-writebacks';
 import { useUpdateModule, type ModulePreference } from '@/hooks/use-modules';
 import { isOfflineMode } from '@/lib/offline';
-import { cn } from '@/lib/utils';
+import { cn, plural } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
@@ -20,7 +20,6 @@ import { MailAccountSyncWarnings, MailSyncPolicyNotice } from '@/components/mail
 export type SyncPanelFocus = 'default' | 'cancel' | 'attention' | 'decision';
 
 const activeJob = (job?: MailSyncJob) => job?.state === 'queued' || job?.state === 'running';
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 const ago = (value: string | null | undefined) => {
   const date = value ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? formatDistanceToNowStrict(date, { addSuffix: true }) : null;

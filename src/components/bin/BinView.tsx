@@ -21,10 +21,10 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { settingsHref } from '@/components/settings/settings-sections';
+import { plural } from '@/lib/utils';
 
 const ICONS: Record<BinItem['item_type'], typeof UserRound> = { contact: UserRound, event: CalendarDays, task: CheckCircle2, recording: Mic, calendar: CalendarRange };
 const KINDS: Record<BinItem['item_type'], string> = { contact: 'contact', event: 'event', task: 'task', recording: 'recording', calendar: 'calendar' };
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 const formatDay = (iso: string) => {
   const date = new Date(iso);

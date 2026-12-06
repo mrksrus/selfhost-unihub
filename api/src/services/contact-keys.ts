@@ -29,7 +29,6 @@ const emailKey = (value: string) => bounded(fullEmailKey(value));
 // A web address without its scheme and trailing slash, so http/https and
 // "example.org/" compare equal.
 const fullUrlKey = (value: string) => value.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/\/+$/, '');
-const urlKey = (value: string) => bounded(fullUrlKey(value));
 
 const fullTextKey = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -92,5 +91,5 @@ function nameKey(parts: NameParts) {
   return bounded(nameTokens(parts).join(' '));
 }
 
-export { valueKey, fullValueKey, valueIdentity, phoneKey, emailKey, urlKey, nameKey, nameTokens, orderedNameTokens, foldName, KEY_MAX };
+export { valueKey, fullValueKey, valueIdentity, phoneKey, emailKey, nameKey, nameTokens, orderedNameTokens, foldName, KEY_MAX };
 export type { NameParts };

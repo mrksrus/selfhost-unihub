@@ -141,58 +141,6 @@ class ContactMergeTest {
         settled(merged)
     }
 
-    /**
-     * 26-09: a contact the 0.25 app synced (format "2", 3+3 fields) holds on
-     * the phone what that app kept as the phone's own: a fourth number,
-     * labels, an address, a birthday, a middle name. The first sync with the
-     * full model sends them to UniHub, adds nothing twice and takes nothing
-     * away; a number UniHub got meanwhile (a 0.25-era merge) is not added again.
-     */
-    @Test
-    fun theFirstFullSyncAfterTheUpdateSendsWhatOnlyThePhoneHadWithoutDuplicates() {
-        val phoneV2 = LegacyState.decode("""["Ada","Example",["+1 555 0100","+15550101","+15550102","+15550103"],["ada@example.com"],"Example Labs",""]""")!!
-        val serverV2 = LegacyState.decodeServer("""["Ada","Example",["+15550100","+15550101","+15550102"],["ada@example.com"],"Example Labs","","print"]""")!!.first
-        val (phoneBase, serverBase) = ContactState.upgrade(phoneV2, serverV2)
-        // As the phone holds it: the 0.25 app labelled UniHub's values mobile and other.
-        val onPhone = ContactCard(
-            given = "Ada", family = "Example", middle = "M.", organization = "Example Labs",
-            birthday = PartialDate(null, 12, 10),
-            phones = listOf(Value("+1 555 0100", "mobile"), Value("+15550101", "mobile"), Value("+15550102", "work"), Value("+15550103", "home")),
-            emails = listOf(Value("ada@example.com", "other")),
-            addresses = listOf(Address(street = "1 Example Street").let { Value(it.formatted(), "home", address = it) }),
-        )
-        // The server after its upgrade: the migrated values without labels, and
-        // the fourth number from a merge in UniHub.
-        val onServer = ContactCard(
-            given = "Ada", family = "Example", organization = "Example Labs",
-            phones = listOf("+15550100", "+15550101", "+15550102", "+1 (555) 0103").mapIndexed { i, number -> Value(number, id = "v-$i") },
-            emails = listOf(Value("ada@example.com", id = "v-9")),
-        )
-        val merged = merge(onPhone, phoneBase.card, onServer, serverBase.card)
-        assertEquals(listOf("+15550100" to "", "+15550101" to "", "+15550102" to "work", "+1 (555) 0103" to "home"), merged.server.phones.map { it.value to it.label })
-        assertEquals(listOf("v-0", "v-1", "v-2", "v-3"), merged.server.phones.map { it.id })
-        assertEquals("", merged.server.emails.single().label)
-        assertEquals("M.", merged.server.middle)
-        assertEquals(PartialDate(null, 12, 10), merged.server.birthday)
-        assertEquals("1 Example Street", merged.server.addresses.single().address?.street)
-        // The phone keeps what it had, nothing twice.
-        assertSame(onPhone, merged.phone)
-        assertEquals(4, merged.phone.phones.size)
-        settled(merged)
-    }
-
-    @Test
-    fun theUpgradeKeepsAChangeMadeInUniHubToASharedField() {
-        val v2 = LegacyCard("Ada", "Example", listOf("+15550100"), listOf("ada@example.com"), "Example Labs", "")
-        val (phoneBase, serverBase) = ContactState.upgrade(v2, v2)
-        val onPhone = ContactCard(given = "Ada", family = "Example", organization = "Example Labs", phones = listOf(Value("+15550100", "mobile")), emails = listOf(Value("ada@example.com", "other")))
-        val onServer = onPhone.copy(family = "Lovelace", phones = emptyList(), emails = listOf(Value("ada@example.com")))
-        val merged = merge(onPhone, phoneBase.card, onServer, serverBase.card)
-        assertEquals("Lovelace", merged.phone.family)
-        // Removed in UniHub, so removed on the phone.
-        assertEquals(emptyList<Value>(), merged.phone.phones)
-    }
-
     @Test
     fun aSecondLongWebAddressAddedOnThePhoneReachesUniHub() {
         val start = "https://example.com/" + "a".repeat(300)

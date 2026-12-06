@@ -12,6 +12,7 @@ import { recordAudit } from './audit';
 import { checkPeoplePolicies, deleteGroupPolicies, groupRules, groupsWithPolicies, lockRules } from './settings';
 import { applyPolicyChange } from './module-lifecycle';
 import { publishBooksChanged, publishCalendarShares } from './realtime';
+import { utcIso as iso } from './sql';
 
 // The organisation's groups and their members (F3) have one owner: this
 // service (a lint fence keeps their SQL here). Who may do what with a group
@@ -75,7 +76,6 @@ const assertGroup = (userId: string, groupId: string, permission: 'read' | 'mana
   return access().assertCan(userId, { kind: 'group', id: groupId }, permission, executor);
 };
 
-const iso = (value: unknown) => (value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`)).toISOString();
 
 async function summaries(where: string, params: string[], executor: SqlExecutor = db): Promise<(GroupSummary & { role?: GroupRole })[]> {
   const [rows] = await executor.execute<RowDataPacket[]>(`SELECT g.id, g.name, g.description,

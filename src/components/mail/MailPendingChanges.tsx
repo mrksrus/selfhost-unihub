@@ -8,9 +8,9 @@ import { mailQueryKeys, type MailWriteback } from '@/lib/mail-api';
 import { groupWritebacks, writebackLifecycle } from '@/hooks/use-mail-writebacks';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { plural } from '@/lib/utils';
 
 const actionLabels = { read: 'Read status change', star: 'Star change', move: 'Folder move' };
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 const reasons = {
   moved: 'the message was moved on the server, perhaps by another app, and UniHub has not found it yet.',

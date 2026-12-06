@@ -279,7 +279,7 @@ treatment.
 | `body` | `limit` in bytes (default 16 KiB, `DEFAULT_BODY_LIMIT`) and `kind`: `'json'` (default), `'backup-upload'` (spooled to a file when the content type is an archive), `'upload'` (the raw body of any type, spooled to a private file under `UPLOAD_SPOOL_ROOT`, default `/app/uploads/spool`; the handler receives `{ path, size, contentType, mediaType }`, an empty body is refused with `UPLOAD_EMPTY`, and the file is removed when the handler returns, throws or the client disconnects) or `'none'` (not read). |
 | `csrf` | `'token'` (default: cookie/header pair), `'background-header'` (the service worker's `X-Background-Sync: 1` also passes) or `'none'` (sign-in and sign-up, which issue the token). The bearer-without-cookie rule is global. |
 | `response` | `'json'` (default), `'stream'`: the handler writes and owns the response and returns nothing; a refusal before that is an ordinary JSON error. `GET /api/events` and `GET /api/notifications/android/stream`. Or `'upgrade'`, GET only: the only routes a WebSocket handshake reaches ([Call media sockets](#call-media-sockets)). |
-| `destructive` | F13: the data-safety policies (the `policy` entries of `settings-registry.ts`) of what the route removes or resets, each for every request or only when named query parameters have given values (`destructivePolicies()` resolves them for a request). Removing a mail account names `accounts.remove`, plus `accounts.reset` with `purge=true`; a calendar account `accounts.remove`; Settings → Delete data `data.clear` (clearing calendar or mail also `accounts.remove`, mail also `accounts.reset`); deleting one's own account `account.delete`; deleting backups `backup.delete`; deleting a mail folder at the provider as well (`server=1` or `true`, the values the route reads, from one constant) `mail.provider_delete`; deleting contacts, a contact's photo, events, tasks, a local calendar or a recording for good, and messages in a Download account's Trash (`permanent=true`), `bin.delete`. Only on `POST`/`PUT`/`DELETE` of `'user'` routes: an administrator acts on a person's data through the admin path, which a person's policy never stops. |
+| `destructive` | F13: the data-safety policies (the `policy` entries of `settings-registry.ts`) of what the route removes or resets, each for every request or only when named query parameters have given values (`routePolicies()` resolves them for a request). Removing a mail account names `accounts.remove`, plus `accounts.reset` with `purge=true`; a calendar account `accounts.remove`; Settings → Delete data `data.clear` (clearing calendar or mail also `accounts.remove`, mail also `accounts.reset`); deleting one's own account `account.delete`; deleting backups `backup.delete`; deleting a mail folder at the provider as well (`server=1` or `true`, the values the route reads, from one constant) `mail.provider_delete`; deleting contacts, a contact's photo, events, tasks, a local calendar or a recording for good, and messages in a Download account's Trash (`permanent=true`), `bin.delete`. Only on `POST`/`PUT`/`DELETE` of `'user'` routes: an administrator acts on a person's data through the admin path, which a person's policy never stops. |
 | `appLock` | 0.29.0: `'exempt'` keeps a signed-in route open to a device that falls short of the app lock the person's policies require; `'background-sync'` does so only for requests with `X-Background-Sync: 1` (the Android app's contacts sync). Every other signed-in route is refused with 403 `APP_LOCK_REQUIRED` while the device is short: a module's route while its module or the whole app is required, a route of no module while anything is. The exempt routes are pinned with their reasons in `routes-policy.test.cts` ([App lock](APP_LOCK.md#required-by-the-administrator)). |
 | `appLockModules` | 0.29.0: further modules whose data the route shows or changes, locked like its own (`GET`/`PUT /api/mail/accounts/:id/calendar` count as Calendar). |
 | `requires` | F13: the policies of the other actions a policy can forbid, declared the same way: adding a mail or calendar account (`accounts.add`), creating a backup (`backup.create`), importing or restoring one (`backup.restore`). A rule that depends on the body (a mail mode, the provider-delete switch of a new or changed mail account, turning a linked calendar on or off) cannot be declared on the spec; it comes with its service check in 0.28 C2, and nothing enforces it before. |
@@ -303,8 +303,7 @@ Route files not yet declared with specs (`calendar`, `mail-*` except
 `recordings`, `backup`) export plain handlers that `routes/legacy-spec.ts`
 wraps with the derived policy (public keys, body limits, `getModuleForPath`,
 a restore-section prefix table, the background-header keys, and the
-data-safety policies in `POLICIES_BY_ROUTE`);
-`route-spec.test.cts` pins that derivation. To add a route, declare it in its
+data-safety policies in `POLICIES_BY_ROUTE`). To add a route, declare it in its
 feature file with `defineRoutes()`; the invariants refuse a missing module,
 restore section or admin level at startup.
 
@@ -568,9 +567,8 @@ Startup behavior:
 A refusal in steps 1 to 3a is thrown from `initDatabase`; `api/server.ts`
 logs it and exits 1, so the container restarts instead of serving nothing.
 `database.ts` exports the migration list as `MIGRATIONS` and
-`LATEST_MIGRATION_ID`; `api/tests/database-migration-list.test.cts` checks ids,
-names, inventory `introducedIn` bounds and the schema file's header without a
-database.
+`LATEST_MIGRATION_ID`; startup refuses non-increasing ids and an inventory
+`introducedIn` beyond the applied schema.
 
 The numbered upgrades in `database.ts` are the only schema path: since 0.19.2
 step 15 also owns the notification tables and the mail list indexes, which

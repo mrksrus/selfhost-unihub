@@ -247,15 +247,10 @@ function matching(declarations: readonly PolicyDeclaration[] | undefined, query:
     }) ? [entry.policy] : []);
 }
 
-/** The destructive policies one request of the route is subject to. */
-function destructivePolicies(spec: Pick<RoutePolicy, 'destructive'>, query: URLSearchParams): PolicyKey[] {
-  return matching(spec.destructive, query);
-}
-
 /** Every policy one request of the route is subject to, destructive first, each once. */
 function routePolicies(spec: Pick<RoutePolicy, 'destructive' | 'requires'>, query: URLSearchParams): PolicyKey[] {
   return [...new Set([...matching(spec.destructive, query), ...matching(spec.requires, query)])];
 }
 
-export { defineRoutes, mergeRouteTables, assertRouteTable, destructivePolicies, routePolicies, DEFAULT_BODY_LIMIT, MUTATING_METHODS };
+export { defineRoutes, mergeRouteTables, assertRouteTable, routePolicies, DEFAULT_BODY_LIMIT, MUTATING_METHODS };
 export type { UploadBody, RouteSpec, RouteTable, RoutePolicy, RouteAuth, RouteBodyKind, RouteCsrf, RouteResponseMode, RouteGates, PublicRouteSpec, UserRouteSpec, PolicyDeclaration };

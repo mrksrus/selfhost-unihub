@@ -6,7 +6,6 @@
 // on its return, how long it was away. Whether that is long enough to lock is
 // the provider's decision (timeline.ts), the same rule for every tab.
 import type { DeviceLock, DeviceLockConfig, DeviceLockEvent } from '@/lib/platform';
-import { pinSupport } from '@/lib/app-lock/pin';
 
 /**
  * On the root element while the tab is in the background with a lock on: the
@@ -77,6 +76,3 @@ export function createWebDeviceLock(): DeviceLock {
     capabilities: { secureWindow: false, hideRecents: false, deviceLockSignal: false },
   };
 }
-
-/** Why the PIN cannot be used here, or null. */
-export const webPinUnavailable = () => pinSupport().reason;

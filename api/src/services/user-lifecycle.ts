@@ -25,6 +25,7 @@ import { joinGroups, membershipsByUser, underRulesLock } from './groups';
 import { assertMayChangeAdmin, assertPasswordLength, createSetupLink, peopleWithLiveLinks } from './invites';
 import { twoFactorRequirement } from './sign-in-policies';
 import { lastActiveByUser } from './devices';
+import { utcIso as iso } from './sql';
 
 type DeleteActor = 'self' | 'admin';
 interface DeleteUserResult { files: { removed: number; failed: number; deferred?: boolean } }
@@ -196,7 +197,6 @@ async function removeUserFiles(userId: string, files: Set<string>, recordingPath
 // --- People (0.30): the list, Add person, the owner ------------------------------
 
 const UUID_LIST_MAX = 50;
-const iso = (value: unknown) => (value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`)).toISOString();
 
 /** GET /api/admin/users (users.read): everyone, newest first, with status, groups and last use. */
 async function listPeople(onlyId: string | null = null): Promise<Person[]> {

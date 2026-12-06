@@ -19,11 +19,9 @@ async function pauseMailRestore(connection: SqlExecutor, userId: string) {
   // not remove them before the user confirms the account's policy again.
   await connection.execute(`UPDATE mail_accounts SET is_active = FALSE, delete_emails_on_server = FALSE,
     server_delete_enabled_at = NULL, server_delete_grace_until = NULL, sync_policy_confirmed_at = NULL WHERE user_id = ?`, [userId]);
-  // A canary hold survives; is_active = FALSE already forces revalidation
-  // before the operator can release it.
   await connection.execute(`UPDATE mail_engine_accounts SET generation = generation + 1,
-    paused_reason = IF(paused_reason <=> ?, paused_reason, 'Restore requires provider identity revalidation'),
-    lease_owner = NULL, lease_until = NULL WHERE user_id = ?`, [(require('./mail-engine/rollout') as typeof import('./mail-engine/rollout')).HOLD_REASON, userId]);
+    paused_reason = 'Restore requires provider identity revalidation',
+    lease_owner = NULL, lease_until = NULL WHERE user_id = ?`, [userId]);
   await connection.execute(`UPDATE mail_engine_jobs SET state = 'paused', cancellation_requested = TRUE,
     lease_owner = NULL, lease_until = NULL, error = 'Restore requires provider identity revalidation'
     WHERE user_id = ? AND state IN ('queued','running','error')`, [userId]);

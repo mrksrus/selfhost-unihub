@@ -9,7 +9,7 @@ import { Check, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { api } from '@/lib/api';
 import { SectionCard } from '@/components/ui/section-card';
-import { cn } from '@/lib/utils';
+import { cn, plural } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
@@ -27,7 +27,6 @@ type EmailSummary = {
   received_at: string;
 };
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 function Section({ title, link, children }: { title: string; link?: { to: string; label: string }; children: ReactNode }) {
   return (

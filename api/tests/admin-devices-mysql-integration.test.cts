@@ -23,7 +23,7 @@ test('an administrator lists a person\'s devices and signs one or all of them ou
   // Blair on a second device, with a contact of her own.
   const phone = api.client();
   assert.equal((await phone.request('POST', '/api/auth/signin', { email: 'blair@example.test', password, device: { key: crypto.randomBytes(32).toString('base64url'), kind: 'web' } })).status, 200);
-  assert.equal((await blair.request('POST', '/api/contacts', { first_name: 'Kept' })).status < 300, true);
+  assert.equal((await blair.request('POST', '/api/contacts', { name: { given: 'Kept' } })).status < 300, true);
   const devicesOf = async () => (await admin.request('GET', `/api/admin/users/${ids.member}/devices`)).body.devices as FixtureValue[];
   const listed = await devicesOf();
   assert.equal(listed.length, 2);

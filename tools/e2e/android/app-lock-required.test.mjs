@@ -1,20 +1,15 @@
 // 0.29.0 app lock under the administrator's policies, in the Android app:
 // - a required lock shows the "required" prompt, and turning it on opens Mail
 // - blocked screenshots make the app's window secure
-// - an app below bridge level 3 gets the page's PIN and the update hint, and
-//   the phone's UniHub contacts stay while the device falls short
 // Every policy change is acknowledged for all three people first (the rules
 // notice is due for everyone, setPolicies).
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  APP_LOCK_POLICIES_OFF as OFF, PACKAGE, adb, enrollFingerprint, navigate, openApp, resetAppLock, screenNodes, screenShare, setDevicePin, setPolicies, sleep,
+  APP_LOCK_POLICIES_OFF as OFF, enrollFingerprint, navigate, openApp, resetAppLock, screenShare, setDevicePin, setPolicies, sleep,
   touch, touchFinger, waitForUnlockPrompt, windowIsSecure,
 } from '../support/android.mjs';
 
-const previousApk = process.env.UNIHUB_E2E_PREVIOUS_APK;
-const repo = new URL('../../..', import.meta.url).pathname;
-const candidateApk = process.env.UNIHUB_E2E_CANDIDATE_APK ?? `${repo}android/app/build/outputs/apk/debug/app-debug.apk`;
 // Whatever an earlier file or test left, and nothing for the next file.
 before(async () => {
   await resetAppLock();
@@ -64,47 +59,5 @@ test('[29-12] blocked screenshots make the app\'s window secure, also without a 
     assert.ok(await page.evaluate(() => document.title !== undefined));
   } finally {
     await device.close();
-  }
-});
-
-test('an app without the native lock gets the page\'s PIN and the update hint; its phone contacts stay', { timeout: 1_200_000 }, async t => {
-  if (!previousApk) { t.skip('UNIHUB_E2E_PREVIOUS_APK names no earlier app'); return; }
-  adb('shell', `run-as ${PACKAGE} rm -f shared_prefs/app_lock.xml`);
-  adb('install', '-r', '-d', previousApk);
-  try {
-    // Contacts on the phone first, while nothing is required.
-    adb('shell', 'pm', 'grant', PACKAGE, 'android.permission.READ_CONTACTS');
-    adb('shell', 'pm', 'grant', PACKAGE, 'android.permission.WRITE_CONTACTS');
-    const rawContacts = () => (adb('shell', 'content', 'query', '--uri', 'content://com.android.contacts/raw_contacts', '--projection', '_id',
-      '--where', `"account_type='${PACKAGE}' AND deleted=0"`).match(/^Row:/gm) ?? []).length;
-    const { device } = await openApp();
-    await device.close();
-    adb('shell', 'am', 'start', '-n', `${PACKAGE}/.MainActivity`, '-a', `${PACKAGE}.SHOW_CONTACTS`);
-    for (let i = 0; i < 60 && rawContacts() === 0; i++) {
-      // Dialog buttons show in capitals on newer Android versions.
-      const button = screenNodes().find(node => /^show contacts$/i.test(node.text));
-      if (button) adb('shell', 'input', 'tap', `${button.x}`, `${button.y}`);
-      adb('shell', 'requestsync', '-t', PACKAGE, '-a', 'com.android.contacts', '-f');
-      await sleep(3000);
-    }
-    const before = rawContacts();
-    assert.ok(before > 0, 'the seeded contacts are on the phone');
-
-    await setPolicies({ ...OFF, 'app_lock.required': ['contacts'] });
-    const { device: old, page } = await openApp();
-    try {
-      await page.getByText(/Update the UniHub app to unlock with your fingerprint/).first().waitFor({ timeout: 60_000 });
-    } finally {
-      await old.close();
-    }
-    // Syncs under the requirement: the contacts routes are exempt, nothing leaves the phone.
-    for (let i = 0; i < 3; i++) {
-      adb('shell', 'requestsync', '-t', PACKAGE, '-a', 'com.android.contacts', '-f');
-      await sleep(15_000);
-    }
-    assert.equal(rawContacts(), before, 'the phone\'s UniHub contacts stay');
-  } finally {
-    await setPolicies(OFF);
-    adb('install', '-r', '-d', candidateApk);
   }
 });

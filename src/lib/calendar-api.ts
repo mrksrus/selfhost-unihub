@@ -21,9 +21,6 @@ export interface TaskMoveCancelled { event: CalendarEvent | null; cancelled: boo
 export const WRITE_TIMEOUT = 'WRITE_TIMEOUT';
 export const isWriteTimeout = (error: unknown) => error instanceof CalendarRequestError && error.code === WRITE_TIMEOUT;
 
-/** A write refused because the item is still being moved to another calendar (409 CALENDAR_MOVE_PENDING). */
-export const isMovePending = (error: unknown) => error instanceof CalendarRequestError && error.code === 'CALENDAR_MOVE_PENDING';
-
 /** What a refused write tells the person; `reload` when the lists must be fetched again first. */
 export interface WriteRefusal { title: string; description: string; reload?: boolean }
 

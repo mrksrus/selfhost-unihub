@@ -17,13 +17,11 @@
 # on the phone (as a contacts app would), another user signs in, the session
 # ends, and the app moves to another server; both sides must follow each time.
 #
-# Then the same with the full contact model (servers listing contacts-vcard,
-# 0.26.0 on): the stub server upgrades under contacts synced with the 3+3
-# fields (by the previous release's app, when given), and the phone's own
-# data must reach it without duplicates; every kind and label goes both
-# ways, photos come to the phone, merges in UniHub (twelve at once) leave the
-# phone without "too many deletions", and an edit in UniHub during a sync is
-# not overwritten. CI runs it on every emulator
+# The stub has the full contact model (it lists contacts-vcard, 0.26.0 on).
+# Then the phone's own data must reach it without duplicates; every kind and
+# label goes both ways, photos come to the phone, merges in UniHub (twelve at
+# once) leave the phone without "too many deletions", and an edit in UniHub
+# during a sync is not overwritten. CI runs it on every emulator
 # (.github/workflows/docker-image.yml).
 set -euo pipefail
 
@@ -42,10 +40,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The full contact model as the stub keeps it (api/src/contracts/contacts.ts):
-# the server's fields plus the 3+3 projection it keeps answering.
+# The full contact model as the stub keeps it (api/src/contracts/contacts.ts),
+# with the 3+3 fields as shorthands this test reads and writes (project, apply_flat).
 cat > "$work/model.py" <<'PY'
-import itertools, re
+import itertools, re, uuid
 LISTS = ('emails', 'phones', 'addresses', 'urls', 'impp', 'related', 'nicknames')
 FULL_KEYS = ('version', 'name', 'organization', 'birthday', 'anniversary', 'kept_properties', 'categories') + LISTS
 _ids = itertools.count(1)
@@ -109,11 +107,27 @@ def upgrade(c):
             'phones': [c[k] for k in ('phone', 'phone2', 'phone3') if c.get(k)]}
     c['version'] = 0
     return write(c, body, 'm')
+
+def apply_flat(c, before):
+    """The test's edit of the 3+3 shorthands, applied to the model by their places."""
+    for key, group, field in (('first_name', 'name', 'given'), ('last_name', 'name', 'family'), ('company', 'organization', 'name')):
+        if c.get(key) != before.get(key):
+            c[group][field] = c.get(key) or None
+    for kind, slots in (('emails', ('email', 'email2', 'email3')), ('phones', ('phone', 'phone2', 'phone3'))):
+        for i, slot in enumerate(slots):
+            if c.get(slot) == before.get(slot):
+                continue
+            if i < len(c[kind]):
+                c[kind][i] = dict(c[kind][i], value=c[slot]) if c.get(slot) else None
+            elif c.get(slot):
+                c[kind].append({'id': 't-' + uuid.uuid4().hex[:8], 'value': c[slot], 'label': '', 'custom_label': None, 'preferred': False})
+        c[kind] = [v for v in c[kind] if v]
+    c['version'] += 1
+    return project(c)
 PY
 
 # The stub reads the signed-in user and the contacts from files, so each step
-# below changes the server by writing them. With "1" in the file full, it is
-# a server with the full model.
+# below changes the server by writing them.
 cat > "$work/stub.py" <<'PY'
 import hashlib, json, os, sys, threading, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -126,8 +140,6 @@ def read(name):
         return f.read().strip()
 lock = threading.Lock()
 created = [0]
-FIELDS = ('first_name', 'last_name', 'email', 'email2', 'email3', 'phone', 'phone2', 'phone3', 'company', 'job_title', 'notes')
-def full(): return read('full') == '1'
 
 class Stub(BaseHTTPRequestHandler):
     def answer(self, status, body, headers=()):
@@ -169,7 +181,7 @@ class Stub(BaseHTTPRequestHandler):
             self.answer(200, read('goto'), [set_session] + rotate if user else [])
         elif not url.path.startswith('/api/'):
             self.answer(404, 'not found')
-        elif url.path == '/api/version' and full():
+        elif url.path == '/api/version':
             self.answer(200, json.dumps({'app': 'unihub', 'server': '0.26.0', 'protocol': 1, 'minApp': '0.21.0', 'features': ['contacts-vcard'], 'android': None}),
                         [('Content-Type', 'application/json')])
         elif not signed_in:
@@ -195,10 +207,10 @@ class Stub(BaseHTTPRequestHandler):
                 listing = {'contacts': [], 'has_more': True, 'offset': offset}
             if mode == 'no-has-more':
                 listing = {'contacts': page[:1], 'offset': offset}
-            if full() and 'merged' in query.get('include', [''])[0].split(','):
+            if 'merged' in query.get('include', [''])[0].split(','):
                 listing['merged'] = json.loads(read('merged.json'))
             self.answer(200, json.dumps(listing), [('Content-Type', 'application/json')])
-        elif full() and url.path.startswith('/api/contacts/') and url.path.endswith('/photo'):
+        elif url.path.startswith('/api/contacts/') and url.path.endswith('/photo'):
             path = os.path.join(state, 'photos', url.path.split('/')[3])
             if not os.path.exists(path):
                 return self.answer(404, json.dumps({'error': 'This contact has no photo', 'code': 'PHOTO_NOT_FOUND'}), [('Content-Type', 'application/json')])
@@ -227,36 +239,16 @@ class Stub(BaseHTTPRequestHandler):
         length = int(self.headers.get('Content-Length') or 0)
         raw = self.rfile.read(length) if length else b''
         parts = url.path.split('/')
-        photo = full() and len(parts) == 5 and parts[4] == 'photo'
+        photo = len(parts) == 5 and parts[4] == 'photo'
         body = {} if photo else json.loads(raw or b'{}')
         with open(os.path.join(state, 'bodies'), 'a') as f:
             f.write(json.dumps({'method': method, 'path': url.path, 'body': body}) + '\n')
         with lock:
             path = os.path.join(state, 'contacts.json')
             contacts = json.loads(read('contacts.json'))
-            if full():
-                answer = self.write_full(method, url, parts, body, raw, contacts)
-                if answer is None:
-                    return
-            elif method == 'POST' and url.path == '/api/contacts':
-                if not (body.get('first_name') or '').strip():
-                    return self.answer(400, json.dumps({'error': 'First name is required'}), [('Content-Type', 'application/json')])
-                created[0] += 1
-                contact = {'id': 'n-%d' % created[0], 'user_id': 'u', 'avatar_url': None, 'is_favorite': 0}
-                contact.update({k: body.get(k) or None for k in FIELDS})
-                contacts.append(contact)
-                answer = {'contact': contact}
-            elif method == 'PUT' and len(parts) == 4:
-                found = [c for c in contacts if c['id'] == parts[3]]
-                for c in found:
-                    c.update({k: body.get(k) or None for k in FIELDS})
-                    c['first_name'] = (body.get('first_name') or '').strip()
-                answer = {'contact': found[0]} if found else {}
-            elif method == 'DELETE' and len(parts) == 4:
-                contacts = [c for c in contacts if c['id'] != parts[3]]
-                answer = {'message': 'Contact deleted'}
-            else:
-                return self.answer(404, json.dumps({'error': 'Not found'}))
+            answer = self.write_full(method, url, parts, body, raw, contacts)
+            if answer is None:
+                return
             with open(path + '.tmp', 'w') as f:
                 json.dump(contacts, f)
             os.replace(path + '.tmp', path)
@@ -264,9 +256,8 @@ class Stub(BaseHTTPRequestHandler):
             f.write('%s %s\n' % (method, url.path))
         self.answer(200, json.dumps(answer), [('Content-Type', 'application/json')])
 
-    # Like the contacts API with the full model: a 3+3 body is refused (the
-    # app must not send one there), a PUT needs the current version, and the
-    # contact named in the file conflict changes in UniHub during its write.
+    # Like the contacts API: a 3+3 body is refused, a PUT needs the current
+    # version, and the contact named in the file conflict changes in UniHub during its write.
     def write_full(self, method, url, parts, body, raw, contacts):
         json_type = [('Content-Type', 'application/json')]
         if len(parts) == 5 and parts[4] == 'photo':
@@ -285,7 +276,7 @@ class Stub(BaseHTTPRequestHandler):
             found[0]['version'] += 1
             return {'contact': found[0]}
         if method in ('POST', 'PUT') and not any(k in body for k in model.FULL_KEYS):
-            self.answer(400, json.dumps({'error': 'A 3+3 body sent to a server with the full model'}), json_type)
+            self.answer(400, json.dumps({'error': 'A 3+3 body sent to the server'}), json_type)
             return None
         if method == 'POST' and url.path == '/api/contacts':
             created[0] += 1
@@ -337,11 +328,16 @@ contact() { # id first last phone email company notes
 echo test-session > "$work/state/session"
 : > "$work/state/goto"
 echo csrf-1 > "$work/state/csrf"
-: > "$work/state/full"
 : > "$work/state/conflict"
 echo '[]' > "$work/state/merged.json"
 mkdir "$work/state/photos"
-set_server() { echo "$1" > "$work/state/user"; printf '[%s]\n' "$2" > "$work/state/contacts.json"; : > "$work/state/mode"; : > "$work/state/renew"; }
+# Contacts given by their 3+3 shorthands (contact, flat3) become full ones.
+full_from_flat() {
+  python3 -c 'import json, sys
+sys.path.insert(0, sys.argv[2]); import model
+json.dump([model.upgrade(c) for c in json.load(open(sys.argv[1])) if isinstance(c, dict)], open(sys.argv[1], "w"))' "$work/state/contacts.json" "$work"
+}
+set_server() { echo "$1" > "$work/state/user"; printf '[%s]\n' "$2" > "$work/state/contacts.json"; full_from_flat; : > "$work/state/mode"; : > "$work/state/renew"; }
 # How /api/contacts misbehaves: error (HTTP 500), empty-more, no-has-more.
 set_mode() { echo "$1" > "$work/state/mode"; }
 
@@ -480,6 +476,10 @@ phone_add_email() { # raw contact, address
   adb shell content insert --uri $contacts_uri/data --bind raw_contact_id:i:$1 \
     --bind mimetype:s:vnd.android.cursor.item/email_v2 --bind data1:s:"$2" --bind data2:i:1
 }
+phone_add_note() { # raw contact: a note of the phone's own, which UniHub does not keep
+  adb shell content insert --uri $contacts_uri/data --bind raw_contact_id:i:$1 \
+    --bind mimetype:s:vnd.android.cursor.item/note --bind data1:s:"'a note of the phone 9d4b'"
+}
 raw_for() { # the UniHub contact on the phone with this UniHub ID
   adb shell content query --uri $contacts_uri/raw_contacts --projection _id \
     --where "\"account_type='$package' AND sourceid='$1' AND deleted=0\"" | first_id
@@ -523,11 +523,16 @@ expect_server() { # expression, what it means
   done
   fail "UniHub does not have $2: $(cat "$work/state/contacts.json")"
 }
-server_edit() { # Python statements changing `contacts`
+server_edit() { # Python statements changing `contacts` by their 3+3 shorthands
   python3 -c 'import json, sys
+sys.path.insert(0, sys.argv[3]); import model
 contacts = json.load(open(sys.argv[1])); by = {c["id"]: c for c in contacts}
+before = {c["id"]: json.loads(json.dumps(c)) for c in contacts}
 exec(sys.argv[2])
-json.dump(contacts, open(sys.argv[1], "w"))' "$work/state/contacts.json" "$1"
+for c in contacts:
+    if "version" not in c: model.upgrade(c)
+    elif before[c["id"]] != c: model.apply_flat(c, before[c["id"]])
+json.dump(contacts, open(sys.argv[1], "w"))' "$work/state/contacts.json" "$1" "$work"
 }
 
 sdk="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
@@ -576,7 +581,7 @@ if [[ -n "$previous" ]]; then
     leave_app
     converted() {
       adb shell content query --uri content://com.android.contacts/raw_contacts --projection sync1 \
-        --where "\"account_type='$package' AND deleted=0 AND sync1='2'\"" 2>/dev/null | grep -c '^Row' || true
+        --where "\"account_type='$package' AND deleted=0 AND sync1='3'\"" 2>/dev/null | grep -c '^Row' || true
     }
     for _ in $(seq 1 40); do [[ "$(converted)" == 2 ]] && break; sleep 1; done
     [[ "$(converted)" == 2 ]] || fail "the update did not take over the previous app's contacts ($(converted) of 2)"
@@ -635,6 +640,7 @@ server_check 'len(contacts) == 3' || fail "the added contact reached UniHub more
 echo 'An edit on the phone reaches UniHub and keeps the note'
 ada="$(raw_for c-ada)"
 [[ -n "$ada" ]] || fail 'no phone contact for Ada'
+phone_add_note "$ada"
 phone_set_family "$ada" Phoned
 phone_add_number "$ada" '+1 555 0105'
 sync_now
@@ -650,6 +656,7 @@ expect_name +15550102 '' 'deleted on the phone'
 echo 'A phone contact of someone already in UniHub joins them'
 joined="$(phone_add Ada '' '+1 555-0100')"
 phone_add_email "$joined" ada@example.org
+phone_add_note "$joined"
 sync_now
 expect_server 'len(contacts) == 2 and by["c-ada"]["email2"] == "ada@example.org"' 'the address of the joined contact, and no duplicate'
 for _ in $(seq 1 20); do [[ "$(raws_for c-ada)" == 2 ]] && break; sleep 1; done
@@ -705,8 +712,7 @@ eve="$(raw_for "$eve_id")"
 (( $(phone_data_count "$eve" vnd.android.cursor.item/phone_v2) == 1 )) || fail "bringing Eve back duplicated her number ($(phone_data_count "$eve" vnd.android.cursor.item/phone_v2))"
 
 echo 'Signing out keeps what the phone has not sent yet, and what UniHub does not hold'
-adb shell content insert --uri $contacts_uri/data --bind raw_contact_id:i:$eve \
-  --bind mimetype:s:vnd.android.cursor.item/postal-address_v2 --bind data1:s:"'1 Example Street'"
+phone_add_note "$eve"
 server_edit "contacts.append(json.loads('$(contact c-zed '"Zed"' '"Copy"' '"+15550108"' null null null)'))"
 sync_now
 expect_name +15550108 'Zed Copy' 'a contact only UniHub changed'
@@ -721,9 +727,8 @@ back_to_app
 leave_app
 expect_name +15550108 '' 'signed out'
 expect_name +15550106 'Fay Pending' 'not sent yet when the session ended'
-expect_name +15550104 'Eve Phone' 'with a postal address only the phone holds'
-# Ada's phone contacts carry labels chosen on the phone ("Other", "Home").
-expect_name +15550100 'Adelaide Phoned' 'with labels only the phone holds'
+expect_name +15550104 'Eve Phone' 'with a note only the phone holds'
+expect_name +15550100 'Adelaide Phoned' 'with a note only the phone holds'
 echo user-1 > "$work/state/user"
 cp "$work/state/before-sign-out.json" "$work/state/contacts.json"
 server_edit 'by["c-ada"]["last_name"] = "Again"'
@@ -736,7 +741,7 @@ grep -q '^POST' "$work/state/writes" || fail 'no contact was added in UniHub'
 [[ "$(raws_for c-ada)" == 2 ]] || fail "Ada is on the phone $(raws_for c-ada) times after signing in again, expected her 2 phone contacts"
 for _ in $(seq 1 20); do [[ "$(raws_for "$eve_id")" == 1 ]] && break; sleep 1; done
 [[ "$(raws_for "$eve_id")" == 1 ]] || fail "Eve is on the phone $(raws_for "$eve_id") times after signing in again"
-(( $(phone_data_count "$eve" vnd.android.cursor.item/postal-address_v2) == 1 )) || fail "Eve's postal address was lost"
+(( $(phone_data_count "$eve" vnd.android.cursor.item/note) == 1 )) || fail "Eve's own note was lost"
 
 echo 'A sync from Android with the app closed (the periodic one) renews the session'
 kill_app
@@ -816,7 +821,7 @@ set_mode error
 back_to_app
 expect_postponed 'second user, listing fails'
 expect_name +15550102 '' "the first user's copy after the second signed in"
-# Ada's phone contacts carry labels only the phone holds: they stay, as the first user's.
+# Ada's phone contacts hold a note only the phone keeps: they stay, as the first user's.
 expect_name +15550100 'Ada Later' "the first user's contact with the phone's own labels"
 set_mode ''
 back_to_app
@@ -853,8 +858,7 @@ expect_name +15550103 '' 'moved to another server'
 if adb logcat -d -b crash | grep -q "Process: $package"; then fail 'the app crashed'; fi
 fi
 
-# ── The full contact model (servers listing contacts-vcard, 0.26.0 on) ──
-set_full() { echo "$1" > "$work/state/full"; }
+# ── Every kind of the full contact model ──
 # Python statements changing `contacts` (full model); a changed contact gets
 # its next version and its 3+3 projection, as the server writes it.
 server_edit_full() {
@@ -915,8 +919,7 @@ flat3() { # id first last phone1 phone2 phone3 email notes
 # A small synthetic picture (a 128 px gradient).
 photo_b64='/9j/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCACAAIADASIAAhEBAxEB/8QAFwABAQEBAAAAAAAAAAAAAAAAAQIFBv/EABUQAQEAAAAAAAAAAAAAAAAAAAEA/8QAGQEBAQEBAQEAAAAAAAAAAAAAAwIBBgQF/8QAFhEBAQEAAAAAAAAAAAAAAAAAAAER/9oADAMBAAIRAxEAPwDmgkJCoLqtfNlSFQSFQU6WVIVBIVBZpZUhUEhUFOklSFQSFQWaWVIVBIVBTpJUhUEhUFOllSFQSEhZpJWYFQSFQXo1zkqQqCQqCnSSpCoJCoLNLKkKgkJCnSSgKgkJCnSygJCoJCzSSgJCoJCnSygJCoJCzSyswKgkJC9GublASFQSFOklASFQSFmllASFQSFOklASFQSFmllASFQSFOllASFQSFOklASFQSFmllZgSFQSF6Nc3KAkKgkKdLKAkKgkLNJKAkKgkKdLKAkKgkKdJKAkJCoLNLKAkJCoKdJKkKgkKgs0srMCQqCQvRrm5QEhIVBTpZQEhIVBZpJUhUEhUFOllSFQSFQU6SVIVBIVBZpZUhUEhUFOllSFQSFQWaSVlhUEhUF6Nc3KkKgkKgp0sqQqCQqCzSSpCoJCoKdLKkKgkKgp0sqQqCQqCzSSpCoJCQp0soCoJCQs0krMCoJCoL0a5uVIVBIVBTpZUhUEhIU6WUBUEhIWaSUBIVBIU6WUBIVBIWaSUBIVBIU6WUBIVBIWaSVmBIVBIT65yUBIVBIWaSUBIVBIU6WUBIVBIWaSUBIVBIU6WUBIVBIWaSUBIVBIU6WUBISFQWaWV//Z'
 
-echo 'The full model: a server upgrading under contacts the 3+3 sync linked'
-set_full ''
+echo "The full model: the phone's own data reaches UniHub without duplicates"
 : > "$work/state/conflict"
 echo '[]' > "$work/state/merged.json"
 set_server user-1 "$(flat3 c-ada Ada Example +15550100 +15550101 +15550102 ada@example.com 'private note 7f3a'),$(flat3 c-ben Ben Sample +15550110 +15550111 +15550112 ben@example.com '')"
@@ -926,8 +929,8 @@ connect_full() {
   tap_button 'Show UniHub contacts on this phone?' android:id/button1
   for _ in $(seq 1 20); do has_account && break; sleep 1; done
   has_account || fail 'no UniHub account after accepting'
-  expect_name +15550100 'Ada Example' 'first sync, 3+3'
-  expect_name +15550110 'Ben Sample' 'first sync, 3+3'
+  expect_name +15550100 'Ada Example' 'first sync'
+  expect_name +15550110 'Ben Sample' 'first sync'
 }
 if [[ -n "$updated" ]]; then
   echo '  with the previous release'
@@ -936,10 +939,21 @@ else
   fresh_install "$apk"
 fi
 connect_full
+if [[ -n "$updated" ]]; then
+  adb install -r "$apk" >/dev/null || fail 'the update did not install'
+  adb logcat -c -b all
+  back_to_app
+  leave_app
+fi
+for _ in $(seq 1 20); do [[ "$(full_rows)" == 2 ]] && break; sleep 1; done
 ada="$(raw_for c-ada)"
 [[ -n "$ada" ]] || fail 'no phone contact for Ada'
-# What the 3+3 sync keeps as the phone's own: a fourth number with its label,
-# an address, a birthday, a middle name, a web address, the phone's note.
+: > "$work/state/writes"
+: > "$work/state/bodies"
+# A merge in UniHub gives Ada a fourth number, written differently, while the
+# phone gets it with a label, together with an address, a birthday, a middle
+# name, a web address and the phone's own note.
+server_edit_full 'by["c-ada"]["phones"].append({"id": "m-0113", "value": "+1 (555) 0113", "label": "", "custom_label": None, "preferred": False})'
 phone_insert "$ada" phone_v2 --bind data1:s:"'+1 555 0113'" --bind data2:i:3
 phone_insert "$ada" postal-address_v2 --bind data4:s:"'1 Example Street'" --bind data7:s:Springfield --bind data2:i:1
 phone_insert "$ada" contact_event --bind data1:s:--12-10 --bind data2:i:3
@@ -948,25 +962,6 @@ phone_insert "$ada" contact_event --bind data1:s:--12-10 --bind data2:i:3
 phone_insert "$ada" website --bind data1:s:example.com/ada --bind data2:i:1
 phone_insert "$ada" note --bind data1:s:"'a note of the phone 5c2e'"
 adb shell content update --uri $contacts_uri/data --bind data5:s:M. --where "\"raw_contact_id=$ada AND mimetype='vnd.android.cursor.item/name'\""
-sync_now
-sleep 8
-server_check 'by["c-ada"]["phone3"] == "+15550102" and len(contacts) == 2' || fail "the 3+3 sync changed UniHub: $(cat "$work/state/contacts.json")"
-if [[ -n "$updated" ]]; then
-  adb install -r "$apk" >/dev/null || fail 'the update did not install'
-  adb logcat -c -b all
-fi
-# The server upgrades (step 22), and a 0.25-era merge in UniHub already gave
-# Ada the phone's fourth number, written differently.
-python3 -c 'import json, sys
-sys.path.insert(0, sys.argv[2]); import model
-contacts = [model.upgrade(c) for c in json.load(open(sys.argv[1]))]
-for c in contacts:
-    if c["id"] == "c-ada":
-        c["phones"].append({"id": "m-0113", "value": "+1 (555) 0113", "label": "", "custom_label": None, "preferred": False})
-json.dump(contacts, open(sys.argv[1], "w"))' "$work/state/contacts.json" "$work"
-: > "$work/state/writes"
-: > "$work/state/bodies"
-set_full 1
 back_to_app
 leave_app
 sync_now
@@ -977,12 +972,11 @@ server_check 'sorted(p["value"] for p in by["c-ada"]["phones"]) == ["+1 (555) 01
 server_check '[p["label"] for p in by["c-ada"]["phones"] if p["id"] == "m-0113"] == ["work"]' || fail "the phone's label of the fourth number did not reach UniHub"
 server_check 'by["c-ada"]["notes"] == "private note 7f3a" and len(contacts) == 2' || fail "UniHub's note or contacts changed: $(cat "$work/state/contacts.json")"
 grep -q '5c2e' "$work/state/bodies" && fail "the phone's own note was sent to UniHub"
-grep -q '"first_name"' "$work/state/bodies" && fail 'a 3+3 body was sent to a server with the full model'
+grep -q '"first_name"' "$work/state/bodies" && fail 'a 3+3 body was sent'
 grep -q 'c-ben' "$work/state/writes" && fail "Ben was written although neither side changed him: $(cat "$work/state/writes")"
-for _ in $(seq 1 20); do [[ "$(full_rows)" == 2 ]] && break; sleep 1; done
-[[ "$(full_rows)" == 2 && "$(unihub_rows)" == 2 && "$(unlinked_rows)" == 0 ]] || fail "after the upgrade: $(full_rows) in the full format, $(unihub_rows) UniHub contacts, $(unlinked_rows) unlinked"
+[[ "$(full_rows)" == 2 && "$(unihub_rows)" == 2 && "$(unlinked_rows)" == 0 ]] || fail "$(full_rows) in the full format, $(unihub_rows) UniHub contacts, $(unlinked_rows) unlinked"
 expect_phone "$ada" 'len(of("phone_v2")) == 4 and len(of("postal-address_v2")) == 1' 'four numbers and one address for Ada, none twice'
-grep -q '^POST' "$work/state/writes" && fail "the upgrade added a contact in UniHub: $(cat "$work/state/writes")"
+grep -q '^POST' "$work/state/writes" && fail "a contact was added in UniHub: $(cat "$work/state/writes")"
 
 echo 'The full model: every kind UniHub keeps reaches the phone with its labels'
 server_edit_full 'by["c-ada"].update({

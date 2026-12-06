@@ -6,74 +6,12 @@ import {
   getMailSyncState,
   cancelMailAccountSync,
 } from '../services/mail';
-import { startMailSyncInBackground, routeError } from './mail-route-helpers';
+import { routeError } from './mail-route-helpers';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
-interface Input { account_id?: string; min_age_ms?: unknown }
-
-const BACKGROUND_MAIL_SYNC_MIN_AGE_MS = 10 * 60 * 1000;
-
-function isMailSyncFresh(lastSyncedAt: string | number | Date | null | undefined, minAgeMs = BACKGROUND_MAIL_SYNC_MIN_AGE_MS) {
-  if (!lastSyncedAt) return false;
-  const lastSyncedAtMs = new Date(lastSyncedAt).getTime();
-  if (!Number.isFinite(lastSyncedAtMs)) return false;
-  return Date.now() - lastSyncedAtMs < minAgeMs;
-}
+interface Input { account_id?: string }
 
 export = {
-  'POST /api/mail/sync/background': async (req: Request, userId: string | null, body: Input) => {
-    if (!userId) return { error: 'Unauthorized', status: 401 };
-
-    try {
-      const accountId = String(body?.account_id || '').trim();
-      const requestedMinAgeMs = Number(body?.min_age_ms);
-      const minAgeMs = Number.isFinite(requestedMinAgeMs)
-        ? Math.max(BACKGROUND_MAIL_SYNC_MIN_AGE_MS, requestedMinAgeMs)
-        : BACKGROUND_MAIL_SYNC_MIN_AGE_MS;
-
-      const params = [userId];
-      let query = `
-        SELECT id, email_address, last_synced_at
-        FROM mail_accounts
-        WHERE user_id = ? AND is_active = TRUE`;
-
-      if (accountId) {
-        query += ' AND id = ?';
-        params.push(accountId);
-      }
-
-      const [accounts] = await db.execute<RowDataPacket[]>(query, params);
-      if (accountId && accounts.length === 0) {
-        return { error: 'Account not found', status: 404 };
-      }
-
-      const started = [];
-      const skipped = [];
-      const alreadyRunning = [];
-
-      for (const account of accounts) {
-        if (isMailSyncFresh(account.last_synced_at, minAgeMs)) {
-          skipped.push(account.id);
-          continue;
-        }
-
-        const didStart = await startMailSyncInBackground(account.id, account.id, { background: true });
-        if (didStart === null) {
-          skipped.push(account.id);
-        } else if (didStart) {
-          started.push(account.id);
-        } else {
-          alreadyRunning.push(account.id);
-        }
-      }
-
-      return { started, skipped, alreadyRunning: Array.from(new Set(alreadyRunning)) };
-    } catch (error) {
-      console.error('[SYNC] Background sync trigger error:', error);
-      return routeError(error, 'Failed to start background mail sync');
-    }
-  },
-
   'GET /api/mail/sync/status': async (req: Request, userId: string | null) => {
     if (!userId) return { error: 'Unauthorized', status: 401 };
     const accountId = new URL(req.url, 'http://localhost').searchParams.get('account_id');

@@ -8,8 +8,8 @@ import { SERVER_DELETE_VALUES } from '../services/mail-folder-delete';
 
 // Route files not yet declared with specs export plain handlers; their policy
 // comes from the tables below, which are the lookups request-handler.ts used
-// before specs existed. route-spec.test.cts pins the derivation to them. A file
-// converted to defineRoutes() removes its entries here.
+// before specs existed. A file converted to defineRoutes() removes its entries
+// here.
 // The widest function type: these files declare their own request, user id and
 // body types, which the boundary used to cast away as a whole.
 type LegacyHandler = (...args: never[]) => unknown;
@@ -39,7 +39,6 @@ const BODY_LIMIT_BY_ROUTE: Readonly<Record<string, number>> = {
   'POST /api/mail/accounts': 50000,
   'PUT /api/mail/accounts/:id': 50000,
   // Bulk operations and sync need more space (100 emails * ~36 chars UUID + JSON overhead)
-  'POST /api/mail/emails/bulk-update': 50000,
   'POST /api/mail/emails/bulk-delete': 50000,
   'POST /api/mail/emails/bulk-move': 50000,
   'POST /api/mail/sync': 50000,
@@ -62,10 +61,8 @@ function restoreSectionFor(method: string, pathname: string) {
 }
 
 // Routes the service worker calls with X-Background-Sync: 1 instead of a CSRF
-// token: a non-blocking mail sync while the app window is closed, and
-// finishing a recording upload saved on the device.
+// token: finishing a recording upload saved on the device.
 const BACKGROUND_HEADER_CSRF_KEYS: ReadonlySet<string> = new Set([
-  'POST /api/mail/sync/background',
   'POST /api/recordings/uploads/start',
   'POST /api/recordings/uploads/:id/chunk',
   'POST /api/recordings/uploads/:id/complete',

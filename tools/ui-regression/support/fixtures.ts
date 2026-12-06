@@ -345,9 +345,6 @@ const contact = <T extends object>(id: string, given: string, family: string | n
     name: { ...emptyName, given, family }, organization, job_title: null, birthday: null, anniversary: null, notes: null, is_favorite: false,
     emails, phones, addresses: [], urls: [], impp: [], related: [], nicknames: [], categories: [], photo: null, kept_properties: 0,
     created_at: STAMP, updated_at: STAMP,
-    first_name: given, last_name: family, company: organization.name,
-    email: emails[0]?.value ?? null, email2: emails[1]?.value ?? null, email3: emails[2]?.value ?? null,
-    phone: phones[0]?.value ?? null, phone2: phones[1]?.value ?? null, phone3: phones[2]?.value ?? null,
   }, fields);
 };
 export const CONTACTS = [

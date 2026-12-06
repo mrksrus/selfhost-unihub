@@ -33,6 +33,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PolicyNote } from '@/components/ui/policy-note';
 import { Switch } from '@/components/ui/switch';
+import { plural } from '@/lib/utils';
 
 // One shared address book, or the company directory, inside the Contacts
 // page: its contacts as the person's own are shown, what the person may do
@@ -42,7 +43,6 @@ import { Switch } from '@/components/ui/switch';
 
 const READ_ONLY = 'You can read this book. Whoever manages it, or an administrator, decides who may change it.';
 const COMPANY_ENTRY = 'From the company directory. Each person changes their own entry under Settings › Profile.';
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 type Confirm = { title: string; description: string; action: string; run: () => void };
 

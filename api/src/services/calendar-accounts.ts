@@ -93,11 +93,6 @@ function looksLikeIcsFeed(url: unknown, provider: ReturnType<typeof caldav.match
   try { return /\.ics$/i.test(new URL(String(url).trim()).pathname); } catch { return false; }
 }
 
-async function loadSerializedAccount(userId: string, accountId: string) {
-  const [rows] = await db.execute<(RowDataPacket & AccountRow)[]>('SELECT * FROM calendar_accounts WHERE id = ? AND user_id = ?', [accountId, userId]);
-  return rows[0] ? serializeCalendarAccount(rows[0]) : null;
-}
-
 // existing: an account with the same login that is taken over in place, so
 // its calendars, events and their ToDo state are kept. One linked to a mail
 // account stores no password. Written on the change's connection
@@ -782,5 +777,4 @@ export {
   relinkRestoredCalendar,
   restoredCalendarMail,
   restoredMailCalendar,
-  loadSerializedAccount,
 };

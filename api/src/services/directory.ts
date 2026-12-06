@@ -96,7 +96,6 @@ function asContact(entry: DirectoryEntry & { created_at: string; updated_at: str
     phones: entry.phone ? [{ value: entry.phone, label: 'work', custom_label: null, preferred: false }] : [],
     addresses: [], urls: [], impp: [], related: [], nicknames: [], categories: [], photo: null, kept_properties: 0,
     created_at: entry.created_at, updated_at: entry.updated_at,
-    first_name: name, last_name: null, email: entry.email, email2: null, email3: null, phone: entry.phone, phone2: null, phone3: null, company: null,
   };
 }
 

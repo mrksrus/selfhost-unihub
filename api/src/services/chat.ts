@@ -20,6 +20,7 @@ import { resolvePolicy, settingValues, userSettingValuesOf } from './settings';
 import { publishChatChanged, publishChatPresence, realtime } from './realtime';
 import { enqueueFromSource, processNotificationJobs } from './notifications';
 import { deleteMessageFiles, tieAttachments } from './chat-attachments';
+import { placeholders } from './sql';
 
 // Conversations, groups, messages, marks, the personal archive and presence.
 // The server stores and hands out opaque bytes; what it decides is
@@ -59,7 +60,6 @@ const count = (value: string | null, fallback: number, max: number) => {
   return Math.min(number, max);
 };
 const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && new Set([...a, ...b]).size === a.length;
-const placeholders = (items: readonly unknown[]) => items.map(() => '?').join(', ');
 const stale = (current: unknown) => conflict('CHAT_GROUP_STALE', 'The chat\'s devices changed. Read it again.',
   { current_group_id: current ? String(current) : null } satisfies ChatGroupStaleDetails);
 const messageNotFound = () => notFound('CHAT_MESSAGE_NOT_FOUND', 'Message not found');

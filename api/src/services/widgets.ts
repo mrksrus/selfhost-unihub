@@ -7,6 +7,7 @@ import { seriesKeySql } from './calendar';
 import { reachedCalendars, viewsOfCalendars } from './calendar-shares';
 import { settingValues } from './settings';
 import { attachRanks, compareRanked } from './task-order';
+import { utcIso as iso } from './sql';
 
 // The Android widgets' one answer (contracts/widgets.ts): the next 14 days
 // and the open tasks of the calendars the person has on, their own and those
@@ -17,7 +18,6 @@ import { attachRanks, compareRanked } from './task-order';
 const LIMIT = 50;
 const AGENDA_DAYS = 14;
 
-const iso = (value: unknown) => (value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`)).toISOString();
 
 function zoneOrNull(zone: unknown) {
   if (typeof zone !== 'string' || !zone || zone.length > 64) return null;

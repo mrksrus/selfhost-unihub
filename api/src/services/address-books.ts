@@ -17,6 +17,7 @@ import { COMPANY, companyContacts, listDirectory } from './directory';
 import { publishBooksChanged } from './realtime';
 import { attachContactPhoto, photoPath, withContactPhotoLock, writePhotoFiles } from './contact-photos';
 import { recordDraft } from './contacts-import';
+import { utcIso as iso } from './sql';
 
 // Shared address books (F4): a book belongs to the organisation, its
 // creator manages it through a grant, and administrators with
@@ -33,7 +34,6 @@ const COPY_MAX = 1000;
 
 const book = (id: string) => ({ kind: 'address_book' as const, id });
 const hidden = () => notFound('BOOK_NOT_FOUND', 'Address book not found');
-const iso = (value: unknown) => (value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`)).toISOString();
 
 /** 404 for an id that is no book the person can see, 403 for less than `permission`; answers their level. Company is read-only for everyone. */
 async function assertBook(userId: string, bookId: string, permission: BookPermission, executor: SqlExecutor = db): Promise<BookPermission> {
@@ -312,7 +312,8 @@ async function withAlsoIn(userId: string, contact: ContactDetail): Promise<Conta
 
 /** For /api/search: matching entries of Company and the visible books, each naming its book. */
 async function searchBooks(userId: string, q: string, limit: number) {
-  const company = (await companyContacts({ q, limit })).contacts.map(contact => ({ book: { id: COMPANY, name: 'Company' }, contact }));
+  const company = (await companyContacts({ q, limit })).contacts.map(contact => ({ book: { id: COMPANY, name: 'Company' },
+    contact: { id: contact.id, display_name: contact.display_name, email: contact.emails[0]?.value ?? null, phone: contact.phones[0]?.value ?? null, company: null } }));
   const books = await visible(userId, 'address_book');
   if (!books.length) return company;
   const search = contactSearchCondition(q);

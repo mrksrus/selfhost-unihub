@@ -65,7 +65,7 @@ async function cleared(servers = [stack.providerHost]) {
     const api = await signIn(person);
     await expect.poll(async () => {
       const account = ok(await api('GET', '/api/mail/accounts'), 'read the mail accounts').accounts.find((entry: { email_address: string }) => entry.email_address === people[person].mailbox);
-      if (!account.last_synced_at) await api('POST', '/api/mail/sync/background', { account_id: account.id });
+      if (!account.last_synced_at) await api('POST', '/api/mail/sync', { account_id: account.id });
       return !!account.last_synced_at;
     }, { timeout: 120_000 }).toBe(true);
   }

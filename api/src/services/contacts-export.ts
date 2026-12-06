@@ -16,6 +16,7 @@ import { loadContacts } from './contacts';
 import { contactPhotoFile } from './contact-photos';
 import { writeVCards } from './contacts-vcard-write';
 import { writeGoogleCsv, writeOutlookCsv } from './contacts-csv';
+import { placeholders } from './sql';
 
 const EXPORT_FORMATS: readonly ExportFormat[] = ['vcard4', 'vcard3', 'google-csv', 'outlook-csv'];
 const CHUNK = 1000;
@@ -30,7 +31,6 @@ function exportFormat(value: unknown): ExportFormat {
   return value as ExportFormat;
 }
 
-const placeholders = (items: readonly unknown[]) => items.map(() => '?').join(', ');
 const json = (value: unknown) => (typeof value === 'string' ? JSON.parse(value) : value ?? null);
 
 // The stored full photo of a contact; a missing file leaves the card without one.

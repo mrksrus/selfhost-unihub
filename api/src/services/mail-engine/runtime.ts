@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../../state';
 import { withTransaction, ownAccount } from './repository';
 import { bool } from './repository-identity';
-import { HOLD_REASON } from './rollout';
 import { READ_ONLY_KINDS, MUTATION_KINDS, MANUAL_REFRESH_KINDS, sqlList } from './job-kinds';
 import { WAITING, SETTLED, sqlStates } from './operation-states';
 
@@ -169,9 +168,8 @@ async function requestCancellation({ userId, accountId, jobId }: JobOwner & { jo
     return changed.affectedRows === 1;
   });
 }
-// An operator canary hold outranks every other pause: the stop still fences
-// workers, but only releaseRollout may clear the hold. Absorbed reasons stay
-// enforced by is_active/disconnected_at and live module checks.
+// A pause replaces the earlier reason; absorbed reasons stay enforced by
+// is_active/disconnected_at and live module checks.
 // What a pause replaced, for takeBackPause: the earlier pause (`prior`, null
 // without one) and the jobs it stopped, with the state each had.
 interface PausedState { prior: string | null; jobs: { id: string; state: 'queued' | 'running' }[] }
@@ -184,8 +182,8 @@ async function pauseAccount({ userId, accountId, reason }: JobOwner & { reason: 
     const [jobs] = await cx.execute<(RowDataPacket & { id: string; state: 'queued' | 'running' })[]>(
       "SELECT id, state FROM mail_engine_jobs WHERE mail_account_id = ? AND state IN ('queued','running') ORDER BY id FOR UPDATE", [accountId]);
     await cx.execute(`INSERT INTO mail_engine_accounts (mail_account_id,user_id,paused_reason) VALUES (?,?,?)
-      ON DUPLICATE KEY UPDATE paused_reason = IF(paused_reason <=> ?, paused_reason, VALUES(paused_reason)),
-        generation = generation + 1, lease_owner = NULL, lease_until = NULL`, [accountId, userId, reason, HOLD_REASON]);
+      ON DUPLICATE KEY UPDATE paused_reason = VALUES(paused_reason),
+        generation = generation + 1, lease_owner = NULL, lease_until = NULL`, [accountId, userId, reason]);
     await cx.execute("UPDATE mail_engine_jobs SET state='paused', lease_owner=NULL, lease_until=NULL WHERE mail_account_id=? AND state IN ('queued','running')", [accountId]);
     return { prior: (before?.paused_reason as string | null | undefined) ?? null, jobs: jobs.map(job => ({ id: job.id, state: job.state })) };
   });
@@ -246,7 +244,7 @@ async function takeBackPause({ userId, accountId, reason, prior, jobs = [] }: Jo
     return true;
   });
 }
-// Explicit authenticated reconnect (all reasons but a canary hold), or permitted
+// Explicit authenticated reconnect (every reason), or permitted
 // user interaction (only named module pauses). Never resume archived provider
 // writes as jobs.
 async function resumeAccount({ userId, accountId, resumeStreams = true, reasons = null }: JobOwner & { resumeStreams?: boolean; reasons?: readonly string[] | null }, executor: EngineExecutor = db) {
@@ -271,9 +269,9 @@ async function resumeAccount({ userId, accountId, resumeStreams = true, reasons 
           AND kind IN (${sqlList(READ_ONLY_KINDS)})`, [accountId, userId]);
       return { resumed: resumed.affectedRows, retired: 0 };
     }
-    await cx.execute(`UPDATE mail_engine_accounts SET paused_reason = IF(paused_reason <=> ?, paused_reason, NULL),
+    await cx.execute(`UPDATE mail_engine_accounts SET paused_reason = NULL,
       generation = generation + 1, lease_owner = NULL, lease_until = NULL WHERE mail_account_id = ? AND user_id = ?`,
-    [HOLD_REASON, accountId, userId]);
+    [accountId, userId]);
     const readOnly = `operation_id IS NULL AND kind IN (${sqlList(READ_ONLY_KINDS)})`;
     const [retired] = await cx.execute<ResultSetHeader>(`UPDATE mail_engine_jobs SET state = 'cancelled', cancellation_requested = TRUE,
       lease_owner = NULL, lease_until = NULL, completed_at = UTC_TIMESTAMP(),

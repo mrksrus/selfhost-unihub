@@ -480,7 +480,7 @@ export interface DeviceLock {
    * app could not see itself).
    */
   release(unlocked: boolean): Promise<void>;
-  /** Locks now ("Lock now", a relock, sign-out): the app hides notification text at once. */
+  /** Locks now ("Lock now", a relock, sign-out): the app counts as locked until the next unlock. */
   lock(): Promise<void>;
   /** Calls `listener` for each DeviceLockEvent. Returns the unsubscribe function. */
   subscribe(listener: (event: DeviceLockEvent) => void): () => void;

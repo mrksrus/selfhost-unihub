@@ -19,6 +19,7 @@ import { toMysqlDatetime, parseDatetimeToMillis, replaceEventAttendees } from '.
 import { fenceTaskLocks, calendarAdmission } from './calendar-move-state';
 import { binLocalEvents, binSeries } from './bin-calendar';
 import { calendarWrite, lockEventWrite, setOwnReminders } from './calendar-shares';
+import { placeholders } from './sql';
 
 type Row = RowDataPacket & CalendarEvent;
 interface SeriesRow { id: string; calendar_id: string; ics: string }
@@ -34,7 +35,6 @@ const WEEK_STARTS: Readonly<Record<string, string>> = { monday: 'MO', sunday: 'S
 
 const unsupported = (part: string) => badRequest('RRULE_UNSUPPORTED', `This repeat rule is not offered (${part}).`);
 const pad = (value: number) => String(value).padStart(2, '0');
-const placeholders = (items: readonly unknown[]) => items.map(() => '?').join(', ');
 const utcKey = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 // A recurrence key (calendar-ical.ts recurrenceKey: a date, or a UTC time) as a time.
 const keyMs = (key: string) => key.length === 8 ? Date.UTC(+key.slice(0, 4), +key.slice(4, 6) - 1, +key.slice(6, 8))

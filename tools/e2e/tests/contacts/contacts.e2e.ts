@@ -43,7 +43,7 @@ test('[23-09] a long contact note saves whole', { session: 'alex', timeout: 240_
 
 // 26-02 (web part; the phone's contacts store is tools/e2e/android/contacts.test.mjs):
 // a contact with 5 numbers and 4 emails, each labelled, is saved from the editor
-// and shown with its labels; the old apps' 3+3 projection holds the first three.
+// and shown with its labels.
 test('[26-02] a contact with 5 numbers and 4 emails keeps every value and label', { session: 'alex', timeout: 300_000 }, async ({ app, screen, browser }) => {
   const target = await targetOf(browser);
   const id = runId();
@@ -75,9 +75,6 @@ test('[26-02] a contact with 5 numbers and 4 emails keeps every value and label'
   expect(saved!.phones.map((entry) => [entry.value, entry.label, entry.preferred])).toEqual(
     phones.map((phone, i) => [phone.value, phone.label.toLowerCase(), i === 1]));
   expect(saved!.emails.map((entry) => [entry.value, entry.label])).toEqual(emails.map((email) => [email.value, email.label.toLowerCase()]));
-  // What an Android app of 0.24.3 to 0.25.1 reads: the first three of each, by position.
-  expect([saved!.phone, saved!.phone2, saved!.phone3]).toEqual(phones.slice(0, 3).map((phone) => phone.value));
-  expect([saved!.email, saved!.email2, saved!.email3]).toEqual(emails.slice(0, 3).map((email) => email.value));
 
   await app.open(`/contacts?contact=${saved!.id}`);
   const detail = screen.getByRole('article', `Many${id} Values ${target}`);

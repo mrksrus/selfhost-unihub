@@ -109,7 +109,7 @@ try {
   await seedSource(source, second.session, second.id, secrets, providers);
   const secondAdmin = await signUp('drill-second-admin@example.test', 'Drill Second Admin');
   await owner.json('PUT', `/api/admin/users/${secondAdmin.id}/role`, { role: 'admin', current_password: admin.password });
-  await secondAdmin.session.json('POST', '/api/contacts', { first_name: 'Admin', last_name: 'Contact', email: 'admin.contact@example.test' });
+  await secondAdmin.session.json('POST', '/api/contacts', { name: { given: 'Admin', family: 'Contact' }, emails: ['admin.contact@example.test'] });
   state(source, 'seed', { DRILL_ADMIN_ID: ownerId });
   const forced = async (session: Session) => (await session.json<{ download_mail: { forced: boolean } }>('GET', '/api/backup/capabilities')).download_mail.forced;
   assert.equal(await forced(second.session), true, 'The installation policy applies on the source');

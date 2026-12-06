@@ -98,7 +98,6 @@ test('MySQL offline queries match application schema, include every contact and 
   assert.equal(snapshot.contacts.length, 2105);
   const withValues = snapshot.contacts.find((row: FixtureValue) => row.id === contactIds[0]) as FixtureValue;
   assert.deepEqual(withValues.emails.map((email: FixtureValue) => [email.value, email.label]), [['first@example.test', 'work'], ['second@example.test', ''], ['third@example.test', ''], ['fourth@example.test', 'home']]);
-  assert.deepEqual([withValues.email, withValues.email2, withValues.email3], ['first@example.test', 'second@example.test', 'third@example.test'], 'the 3+3 projection for the offline search');
   assert.equal(withValues.photo, null);
   assert.doesNotMatch(JSON.stringify(snapshot.contacts), /other@example\.test|Other user/);
   assert.equal(snapshot.events.length, 1);

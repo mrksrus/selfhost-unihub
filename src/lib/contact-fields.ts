@@ -51,17 +51,6 @@ export function labelText(value: Pick<LabelledValue, 'label' | 'custom_label'>, 
 
 export type AnyLabel = EmailLabel | PhoneLabel | AddressLabel | UrlLabel | ImppLabel | RelatedLabel | NicknameLabel;
 
-/** The display name as the server derives it, for contacts built in the page before they are saved. */
-export function deriveDisplayName(contact: Pick<Contact, 'name' | 'organization' | 'emails' | 'phones'>) {
-  const { name } = contact;
-  return (name.display || '').trim()
-    || [name.given, name.middle, name.family].map(part => (part || '').trim()).filter(Boolean).join(' ')
-    || (contact.organization.name || '').trim()
-    || contact.emails.find(entry => entry.value.trim())?.value.trim()
-    || contact.phones.find(entry => entry.value.trim())?.value.trim()
-    || '';
-}
-
 export const contactName = (contact: Pick<Contact, 'display_name'>) => contact.display_name.trim() || 'No name';
 
 export function contactInitials(contact: Pick<Contact, 'display_name' | 'name' | 'emails' | 'phones'>) {

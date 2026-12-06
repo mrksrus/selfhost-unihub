@@ -19,6 +19,7 @@ import * as calendarSync from './calendar-sync';
 import * as calendarMove from './calendar-move';
 import * as caldav from './caldav';
 import { newObjectHref } from './calendar-source';
+import { placeholders } from './sql';
 
 // Events, tasks and local calendars in the bin (bin.ts).
 //
@@ -74,7 +75,6 @@ const JSON_COLUMNS = new Set(['reminders', 'source_email_json']);
 const ID_PATTERN = /^[0-9a-f-]{36}$/i;
 const GONE_NOTE = 'The list it was in is gone; restored to your default list.';
 
-const placeholders = (items: readonly unknown[]) => items.map(() => '?').join(', ');
 const toStored = (row: RowDataPacket): Stored => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, value instanceof Date ? value.toISOString() : value]));
 function sqlValue(column: string, value: unknown) {
   if (value == null) return null;

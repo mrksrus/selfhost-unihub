@@ -306,7 +306,6 @@ this policy remain inactive with a warning.
 | Periodic INBOX follow-up | `api/src/services/background-work.ts` interval | every 30 seconds: one `recent` job for the account's INBOX; every 5 minutes while the account's IDLE session is healthy |
 | Periodic folder discovery | same interval | at most every 5 minutes (or after a failed pass): folder LIST plus per-folder `recent`/`flags`/`history`/`presence` jobs |
 | Manual sync | `POST /api/mail/sync` | immediate, complete folder discovery and fan-out |
-| Service worker sync | `POST /api/mail/sync/background` | starts at most one sync if data is stale |
 | Writeback follow-up | provider operation worker | ordinary (throttled) sync after an unsettled flag/move |
 | Sync policy (`prune`) | presence sweep, folder discovery, mode switch, window change, policy confirmation | local only: retention, proven absence, Gmail merge (see 0.13.0 above) |
 
@@ -384,7 +383,7 @@ to a mailbox-wide EXPUNGE) are never used. Server deletion likewise issues
 INBOX mail is imported within seconds instead of at the next 30-second tick.
 
 - **Eligible:** the account is active, connected and not paused for any reason
-  (module, settings change, recovery, deployment canary hold), it has a mapped
+  (module, settings change, recovery), it has a mapped
   INBOX (after its first folder discovery), the user's Mail module and
   background sync are on, no mail restore is running, and its mode is Sync or
   Download (both import new INBOX mail). A server that does not advertise IDLE
@@ -426,8 +425,8 @@ INBOX mail is imported within seconds instead of at the next 30-second tick.
   and keeps 30-second polling for everyone).
 - **Lifecycle:** the supervisor starts after the first periodic pass at API
   startup and recomputes eligibility every 60 seconds. That one database pass is
-  the backstop for every change (account add or reconnect, settings, canary hold
-  or release, restore, recovery pauses) instead of hooks in every route. Paths
+  the backstop for every change (account add or reconnect, settings, restore,
+  recovery pauses) instead of hooks in every route. Paths
   that must close the socket at once do so directly: `stopMailAccountWork`
   (disconnect, purge, settings change, module off) and turning background sync
   off. SIGTERM/SIGINT close all sessions on the same path that ends the live
@@ -763,7 +762,6 @@ conflict response.
 | PUT | `/api/mail/emails/:id/star` | Set starred state |
 | POST | `/api/mail/emails/bulk-delete` | Move selected messages to `trash`; with `?permanent=true`, delete UniHub's copy of messages in a Download account's Trash for good (policy `bin.delete`; 409 `MAIL_STILL_DOWNLOADING` until the folder is read to the end) |
 | POST | `/api/mail/emails/bulk-move` | Move selected messages to another app folder |
-| POST | `/api/mail/emails/bulk-update` | Bulk read/star updates |
 | GET | `/api/mail/unread-counts` | Unread counts by folder and optionally account |
 | GET | `/api/mail/attachments/:id` | Authenticated attachment download |
 | POST | `/api/mail/drafts` | Create an app-local draft; answers the draft and `uploaded` (see below) |
@@ -782,7 +780,6 @@ conflict response.
 | POST | `/api/mail/writebacks/:id/cancel` | Discard an unsent change or a stopped read/star change |
 | POST | `/api/mail/writebacks/:id/accept-server-state` | Stop tracking a sent MOVE in attention and run a manual sync |
 | POST | `/api/mail/sync` | Manual sync for one account |
-| POST | `/api/mail/sync/background` | Non-blocking background sync trigger |
 | POST | `/api/mail/send` | Send mail through SMTP |
 
 `GET /api/mail/emails` supports `folder`, `account_id`, `is_read`,

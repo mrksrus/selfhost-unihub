@@ -9,6 +9,7 @@ import { badRequest, conflict, forbidden, notFound, ApiError } from '../http/err
 import { withTransaction } from './transactions';
 import { getActiveRestoreSections, getActiveRestoreSectionsByUser } from './restore-locks';
 import { isModuleEnabled } from './module-settings';
+import { utcIso as iso, placeholders } from './sql';
 
 // The bin (0.28, D13, P-31): what a person deletes in UniHub that has no
 // trash of its own at a provider. Contacts, events and tasks (also those of a
@@ -117,8 +118,6 @@ const alreadyBack = () => conflict('BIN_ITEM_ALREADY_BACK', 'This item is alread
 const MODULE_OF: Readonly<Record<BinItemType, BinModule>> = { contact: 'contacts', event: 'calendar', task: 'calendar', calendar: 'calendar', recording: 'recordings' };
 // Module ids and recovery sections coincide (module-catalog.ts).
 const sectionOf = (module: BinModule) => module;
-const placeholders = (items: readonly unknown[]) => items.map(() => '?').join(', ');
-const iso = (value: Date | string) => (value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`)).toISOString();
 
 function parsePayload<T>(row: Pick<BinRow, 'payload'>): T | null {
   try { return JSON.parse(String(row.payload)) as T; } catch { return null; }

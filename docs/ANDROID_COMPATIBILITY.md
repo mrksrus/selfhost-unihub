@@ -28,15 +28,14 @@ apps in today's window read `app` from the handshake, and the 0.22.1 app also
 `android-notifications`), so the server must keep answering `app: "unihub"`,
 keep listing that feature while such an app is in the window, and `minApp`
 must not refuse the oldest app in the window. From 0.26.0 the app also looks
-for `contacts-vcard`: only then does it sync every contact field, with
-version-checked writes, photos and merges; without it (0.24.3 to 0.25.1
-servers) it syncs the 3+3 fields as those apps do. From 0.26.0 the server
-keeps the 3+3 projection and applies the old apps' flat writes as a diff (a
-fourth number and labels stay). The 0.25.1 app, the last one that needs it,
-left the window with 0.27.2, but the bridge stays: retiring it is a separate
-compatibility decision, not a side effect of the window moving. Removing
-support for an app is a product decision: change the window and `minApp`
-together, on purpose.
+for `contacts-vcard` and syncs contacts only with a server that lists it.
+Since 0.40.2 `minApp` is 0.39.2: an app from 0.23.0 below it refuses to
+connect and points to the server's app download; an older app does not read
+it and gets the page's own "Update the UniHub app" hints. The server no longer
+answers or accepts the 3+3 contact fields of the apps up to 0.25.1
+([Contacts](CONTACTS.md#the-old-android-apps-33-fields)). Removing support for
+an app is a product decision: change the window and `minApp` together, on
+purpose.
 
 ## Checks
 
@@ -110,11 +109,6 @@ notification, refuse screenshots while Chat is open and can lock Chat
 In all four apps Android's download manager starts only from download
 tickets and the public app update, never with the session cookie (it follows
 redirects by itself, so the server keeps both endpoints free of redirects).
-The pages of servers before 0.28 pass a backup address
-that needs the session (`/api/backup/jobs/<id>/download`): each app
-fetches exactly that address inside its own process with the WebView's
-cookie and saves it to Downloads, and refuses any other address that needs
-the session; the cookie never goes to the download manager or another app.
 All four apps speak bridge level 6; all four lock with the
 phone's own unlock ([App lock](APP_LOCK.md)), and the page offers the UniHub
 PIN only to apps below level 3, which have left the window. All four hand a

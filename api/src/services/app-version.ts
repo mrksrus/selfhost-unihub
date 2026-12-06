@@ -12,12 +12,13 @@ import packageJson = require('../../package.json');
 // - MIN_APP is the oldest app version this server still serves. Raise it only
 //   once no supported app needs what is being removed ("expand, then contract").
 const PROTOCOL = 1;
-const MIN_APP = '0.21.0';
+// The oldest app of the support window it was raised to (android/support-window.json); scripts/android-support-window.mts checks it refuses no app in the window.
+const MIN_APP = '0.39.2';
 // android-notifications (0.22.1): POST /api/notifications/android/devices,
 // GET /api/notifications/android/stream and POST /api/notifications/android/ack.
 // contacts-vcard (0.26.0): the full contact model (api/src/contracts/contacts.ts)
 // with version-checked writes, contact photos and GET /api/contacts?include=merged.
-// The 0.26 app syncs every contact field only while this is listed, else the 3+3 fields.
+// The app syncs contacts only while this is listed.
 // contacts-books (0.31.0): the shared address books and Company on the phone,
 // read-only (GET /api/address-books/phone and each book's contacts).
 // calendar-widgets (0.32.0): GET /api/widgets for the home-screen widgets.

@@ -14,6 +14,7 @@ import { deliver, invitationMail } from './server-mail';
 import { assertCaller } from './caller-proof';
 import { acknowledgeAtSignup, getEffectivePolicies } from './settings';
 import { withTransaction } from './transactions';
+import { utcIso as iso } from './sql';
 
 // Setup links (0.30, Add person): an administrator adds a person, who sets
 // their own password through a link. The link carries 32 random bytes in its
@@ -32,7 +33,6 @@ const hashOf = (token: string) => crypto.createHash('sha256').update(token).dige
 // so neither kind passes as the other, and only for a person with a password.
 const resetHashOf = (token: string) => hashOf(`reset:${token}`);
 const resetInvalid = () => notFound('RESET_INVALID', 'This link is not valid any more. Ask for a new one on the sign-in page.');
-const iso = (value: unknown) => (value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`)).toISOString();
 
 async function assertPasswordLength(userId: string, password: string, executor: SqlExecutor = db) {
   const minimum = await passwordMinimum(userId, executor);

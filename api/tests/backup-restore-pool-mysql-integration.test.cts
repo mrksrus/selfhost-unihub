@@ -61,7 +61,7 @@ test('a restore whose rows requests wait for with every other connection still f
       return { status: response.status, body: result };
     };
     await call('POST', '/auth/signin', { email: 'restorer@example.test', password });
-    const contact = (await call('POST', '/contacts', { first_name: 'Archived', last_name: 'Person' })).body.contact;
+    const contact = (await call('POST', '/contacts', { name: { given: 'Archived', family: 'Person' } })).body.contact;
     const exported = (await call('POST', '/backup/jobs', { sections: ['contacts'] })).body.job;
     assert.equal((await until(15000, async () => (await call('GET', `/backup/jobs/${exported.id}`)).body.job.status, status => status === 'ready')), 'ready');
     // Every archive is encrypted; its first download follows the password reveal. The server key unlocks it here.
@@ -95,14 +95,15 @@ test('a restore whose rows requests wait for with every other connection still f
       };
       return connection;
     };
-    const edits = Array.from({ length: WAITERS }, (_, index) => call('PUT', `/contacts/${contact.id}`, { first_name: `Edited ${index}` }));
+    const edits = Array.from({ length: WAITERS }, (_, index) => call('PUT', `/contacts/${contact.id}`, { name: { given: `Edited ${index}` }, version: contact.version }));
     await allParked;
     assert.equal((await call('POST', `/backup/restore-jobs/${jobId}/start`, {})).status, 202);
     const settled = await until(15000, jobStatus, job => ['completed', 'failed'].includes(job.status));
     assert.ok(!expired, 'the requests waited for the restore\'s row with every other connection');
     assert.equal(settled.status, 'completed', `the restore finished while requests waited for its rows (${settled.status}${settled.error ? `: ${settled.error}` : ''})`);
     const answers = await Promise.all(edits);
-    assert.deepEqual(answers.map(answer => answer.status), Array(WAITERS).fill(200));
+    // The restore moved the contact's version on, so each waiting edit is answered as stale.
+    assert.deepEqual(answers.map(answer => answer.status), Array(WAITERS).fill(409));
   } finally {
     (pool as FixtureValue).getConnection = getConnection;
     // A stuck restore moves again once the waiting requests are interrupted.

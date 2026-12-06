@@ -5,4 +5,10 @@ function escapeLike(value: unknown) {
   return String(value || '').replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
 }
 
-export { escapeLike };
+// One `?` per item, for a parameterized IN (...).
+const placeholders = (items: readonly unknown[]) => items.map(() => '?').join(', ');
+
+// A DATETIME as the pool reads it (a Date, or text in UTC) as an ISO time.
+const utcIso = (value: unknown) => (value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`)).toISOString();
+
+export { escapeLike, placeholders, utcIso };

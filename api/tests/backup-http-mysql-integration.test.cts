@@ -58,7 +58,7 @@ test('authenticated HTTP encrypted backup download, upload and restore work afte
     for (const [request,name] of [[source,'source'],[destination,'destination']] as const) { await request('POST','/auth/signin',{email:`${name}@example.test`,password}); await request('GET','/auth/me'); }
     assert.equal((await source('GET','/backup/capabilities')).enabled,true);
     await source('POST','/backup/jobs',{sections:['unknown-module']},400);
-    const contact = await source('POST','/contacts',{first_name:'Grüße',last_name:'Recovery',email:'saved@example.test'});
+    const contact = await source('POST','/contacts',{name:{given:'Grüße',family:'Recovery'},emails:['saved@example.test']});
     await destination('GET', '/contacts').then(result => assert.equal(result.contacts.length, 0));
     await source('PUT', '/modules', { modules: { recordings: { enabled: false }, mail: { visible: false, background: false } } });
     await source('PUT', '/modules', { order: ['contacts', 'mail', 'calendar'] }, 400);
@@ -87,7 +87,7 @@ test('authenticated HTTP encrypted backup download, upload and restore work afte
     await destination('POST',`/backup/restore-jobs/${restoreId}/start`,{},202);
     await wait(() => destination('GET',`/backup/restore-jobs/${restoreId}`),'completed');
     const contacts = (await destination('GET','/contacts')).contacts;
-    assert.equal(contacts.length,1); assert.equal(contacts[0].first_name,'Grüße'); assert.notEqual(contacts[0].id,contact.contact.id);
+    assert.equal(contacts.length,1); assert.equal(contacts[0].name.given,'Grüße'); assert.notEqual(contacts[0].id,contact.contact.id);
     const prefs = await destination('GET', '/modules');
     assert.deepEqual(prefs.modules.map((module: FixtureValue) => module.id), ['contacts', 'recordings', 'mail', 'calendar', 'chat'], 'Module order restored');
     assert.equal(prefs.modules.find((module: FixtureValue) => module.id === 'recordings').enabled, false, 'Disabled module preference restored');

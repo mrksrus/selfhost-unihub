@@ -46,8 +46,8 @@ CSRF is skipped for:
 - routes whose spec declares `csrf: 'none'`: `POST /api/auth/signin` and
   `POST /api/auth/signup`, which issue the token
 - routes whose spec declares `csrf: 'background-header'` when
-  `X-Background-Sync: 1` is present: `POST /api/mail/sync/background` and the
-  recording upload routes (the service worker finishing an upload)
+  `X-Background-Sync: 1` is present: the recording upload routes (the service
+  worker finishing an upload)
 - requests whose session was verified from an `Authorization: Bearer` header
   and that carry no `auth-token` cookie at all
 

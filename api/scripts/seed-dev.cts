@@ -133,14 +133,14 @@ async function seedContacts(db: SqlExecutor, userId: string, n: number) {
     const email = `${first}.${last}`.toLowerCase() + '@' + pick(DOMAINS);
     people.push({ name: `${first} ${last}`, email });
     // Through the contact store, which writes the values and the uid.
-    const draft = contacts.legacyDraft({
-      first_name: first, last_name: last, email,
-      email2: chance(0.2) ? `${first.toLowerCase()}@example.org` : null, email3: null,
-      phone: chance(0.8) ? `+1 555 01${String(int(0, 99)).padStart(2, '0')}` : null, phone2: null, phone3: null,
-      company: pick(COMPANIES), job_title: chance(0.5) ? pick(['Engineer', 'Designer', 'Manager', 'Accountant', 'Teacher']) : null,
-      notes: chance(0.2) ? 'Synthetic contact created by seed-dev.' : null,
+    const value = (kind: 'email' | 'phone', text: string | null) => text ? [{ kind, label: '', custom_label: null, value: text, preferred: false }] : [];
+    await contacts.insertContact(db, userId, {
+      display_name: null, first_name: first, last_name: last, middle_name: null, name_prefix: null, name_suffix: null,
+      company: pick(COMPANIES), department: null, job_title: chance(0.5) ? pick(['Engineer', 'Designer', 'Manager', 'Accountant', 'Teacher']) : null,
+      birthday: null, anniversary: null, notes: chance(0.2) ? 'Synthetic contact created by seed-dev.' : null, is_favorite: chance(0.15),
+      values: [...value('email', email), ...value('email', chance(0.2) ? `${first.toLowerCase()}@example.org` : null),
+        ...value('phone', chance(0.8) ? `+1 555 01${String(int(0, 99)).padStart(2, '0')}` : null)],
     });
-    await contacts.insertContact(db, userId, { ...draft, is_favorite: chance(0.15) });
   }
   counts.contacts = (counts.contacts || 0) + n;
   return people;

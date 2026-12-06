@@ -121,7 +121,6 @@ test('contact duplicates and merges: detection, merge review, Merge all, undo, p
     [1, ['Clients', 'Fair 2026'], 'Example AG', { year: 1990, month: 4, day: 1 }, true]);
   assert.equal(survivor.notes, 'Met at the fair\n\nPrefers email');
   assert.equal(survivor.photo.etag, sha('anna2'), 'the chosen photo');
-  assert.deepEqual([survivor.email, survivor.email2, survivor.email3], ['anna@example.com', 'a1@example.com', 'a2@example.com'], 'old apps see the survivor\'s places');
   assert.deepEqual([survivor.uid, survivor.version], [anna.uid, annaBefore.version + 1]);
   const survivorDetail = await detail(anna.id);
   assert.deepEqual(survivorDetail.properties.map((property: FixtureValue) => [property.name, property.value]), [['X-SHARED', 'same'], ['X-ONLY-B', 'kept from b']]);
@@ -223,7 +222,6 @@ test('contact duplicates and merges: detection, merge review, Merge all, undo, p
   const slots2 = await create({ name: { given: 'Olga', family: 'Slot' }, emails: ['o2@example.net', 'O1@Example.net', 'more@example.net', 'last@example.net'] });
   const slotted = (await call(owner, 'POST', '/api/contacts/merges', { contact_ids: [slots1.id, slots2.id], versions: versions(slots1, slots2) })).contact;
   assert.deepEqual(slotted.emails.map((email: FixtureValue) => email.value), ['o1@example.net', 'o2@example.net', 'more@example.net', 'last@example.net']);
-  assert.deepEqual([slotted.email, slotted.email2, slotted.email3], ['o1@example.net', 'o2@example.net', 'more@example.net'], 'no place moved; one free place filled');
   const [slotRows] = await pool.execute<RowDataPacket[]>("SELECT value, legacy_slot FROM contact_values WHERE contact_id = ? AND kind = 'email' ORDER BY position", [slots1.id]);
   assert.deepEqual(slotRows.map(row => [row.value, row.legacy_slot]), [['o1@example.net', 1], ['o2@example.net', 2], ['more@example.net', 3], ['last@example.net', null]]);
   // Merges of the same second have no order among themselves: this one is found by its survivor.
