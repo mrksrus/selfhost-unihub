@@ -14,6 +14,9 @@ opens Pages and modules. Older notes below that point to Settings → General
 or Settings → Modules mean these sections. What changed is in the
 [changelog](../CHANGELOG.md#0400).
 
+- **Android app.** No update needed. The app window is now 0.40.0 back to
+  0.39.1; the 0.39.0 app leaves it.
+
 ## 0.39.3 S/MIME encryption
 
 No database upgrade and nothing to do; S/MIME stays experimental. Personal backups stay at data schema
