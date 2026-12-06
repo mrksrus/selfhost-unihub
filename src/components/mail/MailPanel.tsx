@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FolderOpen, Inbox, Loader2, Pencil, PenSquare, Trash2, Users, X } from 'lucide-react';
+import { FolderOpen, Inbox, Loader2, Pencil, Trash2, Users, X } from 'lucide-react';
 import type { MailAccount } from '@/lib/mail-api';
 import { Button } from '@/components/ui/button';
 import { PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShell';
@@ -8,11 +8,11 @@ import { signInProvider } from '@/lib/sign-in-api';
 
 import { ALL_ACCOUNTS, LEGACY_ACCOUNT, getServerDeleteStatus } from '@/components/mail/mail-page-model';
 
-/** Mail's context panel: write, accounts, then folders. */
-export function MailPanel({ onCompose, children }: { onCompose: () => void; children: ReactNode }) {
+/** Mail's context panel: accounts, then folders. */
+export function MailPanel({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PanelHeader title="Mail" action={<Button size="sm" onClick={onCompose}><PenSquare aria-hidden="true" />Compose</Button>} />
+      <PanelHeader title="Mail" />
       {children}
     </div>
   );
@@ -68,9 +68,9 @@ export function MailAccountList({ accounts, loading, selectedAccount, legacyCoun
             <PanelItem key={account.id} icon={Inbox} active={selectedAccount === account.id} onSelect={() => onSelect(account.id)}
               description={<AccountState account={account} />}
               trailing={<span className="flex gap-0.5 touch:gap-4">
-                <Button variant="ghost" size="icon-xs" className="bg-card" aria-label={`Edit ${account.email_address}`}
+                <Button variant="ghost" size="icon-xs" className="bg-muted" aria-label={`Edit ${account.email_address}`}
                   onClick={() => onEdit(account)}><Pencil aria-hidden="true" /></Button>
-                <Button variant="ghost" size="icon-xs" className="bg-card text-destructive hover:text-destructive"
+                <Button variant="ghost" size="icon-xs" className="bg-muted text-destructive hover:text-destructive"
                   disabled={!!(account.disconnected_at ? resetPolicy.lock : removePolicy.lock)}
                   title={(account.disconnected_at ? resetPolicy.lock : removePolicy.lock) ?? (account.disconnected_at ? 'Delete local data' : 'Disconnect account')}
                   aria-label={account.disconnected_at ? `Delete local data of ${account.email_address}` : `Disconnect ${account.email_address}`}

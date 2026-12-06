@@ -25,11 +25,11 @@ const MODES: { id: CalendarViewMode; label: string }[] = [{ id: 'day', label: 'D
 
 function ModeSwitch({ value, onChange, className }: { value: CalendarViewMode; onChange: (mode: CalendarViewMode) => void; className?: string }) {
   return (
-    <div role="radiogroup" aria-label="Calendar view" className={cn('inline-flex rounded-md bg-muted p-0.5', className)}>
+    <div role="radiogroup" aria-label="Calendar view" className={cn('inline-flex rounded-full bg-muted p-0.5', className)}>
       {MODES.map(mode => (
         <button key={mode.id} type="button" role="radio" aria-checked={value === mode.id} onClick={() => onChange(mode.id)}
-          className={cn('h-7 rounded-[5px] px-3 text-sm touch:h-9 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            value === mode.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+          className={cn('h-8 rounded-full px-3.5 text-sm touch:h-9 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            value === mode.id ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground')}>
           {mode.label}
         </button>
       ))}
@@ -155,7 +155,7 @@ const CalendarPage = () => {
   );
 
   return (
-    <PageShell panel={panel} panelLabel="Calendars" panelId="calendar">
+    <PageShell panel={panel} panelLabel="Calendars">
       {header}
       {binOpen ? <PageBody width="reading"><BinView key={binOf?.id ?? 'own'} module="calendar" calendar={binOf} /></PageBody> : (
         <PageBody width="full" className="md:py-5">
@@ -166,7 +166,7 @@ const CalendarPage = () => {
               <CalendarGrid view={view} events={events} timezone={timezone} onOpen={event => setDialog({ kind: 'edit', event })} onNew={newEvent} />
             </div>
           ) : (
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
               <CalendarGrid view={view} events={events} timezone={timezone} onOpen={event => setDialog({ kind: 'edit', event })} onNew={newEvent} />
               <SelectedDay date={view.selectedDate} events={events} timezone={timezone} onOpen={event => setDialog({ kind: 'edit', event })} onNew={newEvent} />
             </div>

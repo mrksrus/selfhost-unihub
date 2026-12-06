@@ -21,9 +21,10 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-state
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { NarrowOnly, PageBody, PageHeader, PageShell, PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShell';
+import { cn } from '@/lib/utils';
+import { FloatingAction, PageBody, PageHeader, PageShell, PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShell';
 import { ContactList } from '@/components/contacts/ContactList';
-import { ContactDetail } from '@/components/contacts/ContactDetail';
+import { ContactDetail, ContactPane } from '@/components/contacts/ContactDetail';
 import { ContactEditor, type ContactEditorTarget } from '@/components/contacts/ContactEditor';
 import { BulkEditDialog } from '@/components/contacts/BulkEditDialog';
 import { DuplicatesView } from '@/components/contacts/DuplicatesView';
@@ -201,9 +202,11 @@ const Contacts = () => {
     ? (address: string) => navigate(`/mail?${new URLSearchParams({ action: 'compose', to: address, returnTo: `${location.pathname}${location.search}` })}`)
     : undefined;
 
+  // The floating action belongs to the lists of contacts; the duplicates, the merges and the bin have buttons of their own under it.
+  const addable = !bookId && LIST_VIEWS.includes(view);
   const panel = (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <PanelHeader title="Contacts" action={<Button size="sm" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" />New</Button>} />
+      <PanelHeader title="Contacts" />
       <PanelGroup>
         {(Object.keys(CONTACT_VIEWS) as ContactView[]).map(id => (id === 'all' || counts[id] > 0 || view === id) && (
           <PanelItem key={id} icon={CONTACT_VIEWS[id].icon} active={!bookId && view === id} onSelect={() => selectView(id)}
@@ -212,7 +215,7 @@ const Contacts = () => {
           </PanelItem>
         ))}
       </PanelGroup>
-      <PanelGroup label="Shared" className="border-t border-border pt-3">
+      <PanelGroup label="Shared">
         {books.map(entry => (
           <PanelItem key={entry.id} icon={entry.id === COMPANY_BOOK ? Building2 : BookUser} active={bookId === entry.id} onSelect={() => selectBook(entry.id)}
             count={entry.contact_count} countLabel="contacts">{entry.name}</PanelItem>
@@ -220,7 +223,7 @@ const Contacts = () => {
         {booksQuery.error && <p className="px-2 py-1.5 text-xs text-muted-foreground">Shared books could not be loaded.</p>}
         <PanelItem icon={Plus} onSelect={() => setCreatingBook(true)}>New book</PanelItem>
       </PanelGroup>
-      <PanelGroup label="Files" className="border-t border-border pt-3">
+      <PanelGroup label="Files">
         <PanelItem icon={Upload} onSelect={() => setImporting(true)}>Import contacts</PanelItem>
         <PanelItem icon={Download} onSelect={() => setExporting([])}>Export all contacts</PanelItem>
       </PanelGroup>
@@ -254,9 +257,8 @@ const Contacts = () => {
     );
 
   return (
-    <PageShell panel={panel} panelLabel="Contact lists" panelId="contacts">
-      <PageHeader title="Contacts" scope={bookId ? book?.name ?? 'Shared book' : CONTACT_VIEWS[view].label} className={active || bookContactOpen ? 'hidden lg:block' : undefined}
-        actions={!bookId && <NarrowOnly><Button size="icon" aria-label="New contact" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" /></Button></NarrowOnly>}>
+    <PageShell panel={panel} panelLabel="Contact lists">
+      <PageHeader title="Contacts" scope={bookId ? book?.name ?? 'Shared book' : CONTACT_VIEWS[view].label} className={active || bookContactOpen ? 'hidden lg:block' : undefined}>
         <div className="flex h-12 items-center gap-2 px-4 md:px-6">
           {selecting ? (
             <>
@@ -296,15 +298,16 @@ const Contacts = () => {
         )
       ) : (
         <div className="flex min-h-0 flex-1">
-          <div className={active ? 'hidden min-h-0 flex-1 flex-col lg:flex' : 'flex min-h-0 flex-1 flex-col'}>
+          <div className={cn('relative min-h-0 min-w-0 flex-1 flex-col', active ? 'hidden lg:flex' : 'flex')}>
             <PageBody width="reading">{list}</PageBody>
+            {addable && <FloatingAction><Button aria-label="New contact" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" /><span className="max-md:hidden">New contact</span></Button></FloatingAction>}
           </div>
           {active && (
-            <aside aria-label="Contact" className="min-h-0 flex-1 overflow-y-auto pb-mobile-nav md:pb-0 lg:w-[26rem] lg:flex-none lg:border-l lg:border-border">
+            <ContactPane>
               <ContactDetail contact={active} onEmail={emailInUniHub} onBack={() => openContact(null)} colleagueId={colleagueId}
                 copyTo={{ books: editableBooks, onCopy: id => copyToBook.mutate({ target: editableBooks.find(entry => entry.id === id)!, ids: [active.id] }) }}
                 onEdit={() => setEditor({ kind: 'edit', contact: active })} onDelete={() => confirmDelete(active)} onToggleFavorite={() => toggleFavorite(active)} />
-            </aside>
+            </ContactPane>
           )}
         </div>
       )}

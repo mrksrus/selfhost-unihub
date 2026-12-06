@@ -6,6 +6,7 @@ import StartRedirect from '@/pages/StartRedirect';
 import ModuleGuard from '@/components/modules/ModuleGuard';
 import ModuleSettings from '@/components/settings/ModuleSettings';
 import BottomNav from '@/components/layout/BottomNav';
+import AppSidebar from '@/components/layout/AppSidebar';
 import { PAGES_QUERY_KEY, useModules, type ModulePreference, type PagePreference } from '@/hooks/use-modules';
 import { defaultPages, knownModules } from '@/lib/modules';
 import { api } from '@/lib/api';
@@ -66,9 +67,10 @@ describe('pages', () => {
 
   it('shows and hides pages of one module separately but enables them together', () => {
     const pages = defaultPages(defaults).map(page => page.id === 'todo' || page.id === 'today' ? { ...page, visible: false } : page);
-    renderWithClient(<BottomNav />, defaults, '/mail', pages);
-    expect(within(screen.getByRole('navigation')).getAllByRole('link').map(link => link.textContent))
-      .toEqual(['Mail', 'Calendar', 'Contacts', 'Recordings', 'More']);
+    renderWithClient(<><AppSidebar folded={false} onFold={() => {}} slotRef={() => {}} /><BottomNav /></>, defaults, '/mail', pages);
+    const [sidebar, bar] = screen.getAllByRole('navigation', { name: 'Main' });
+    expect(within(sidebar).getAllByRole('link').map(link => link.textContent)).toEqual(['Mail', 'Calendar', 'Contacts', 'Recordings', 'Music', 'Settings']);
+    expect(within(bar).getAllByRole('link').map(link => link.textContent)).toEqual(['Mail', 'Calendar', 'Contacts', 'Recordings', 'More']);
     cleanup();
     const recordingsOff = defaults.map(item => item.id === 'recordings' ? { ...item, enabled: false } : item);
     function Probe() { const { canNavigate, canAccess } = useModules(); return <p>{[canNavigate('/music'), canAccess('/music'), canNavigate('/dashboard'), canNavigate('/todo'), canAccess('/todo')].join(' ')}</p>; }
@@ -83,9 +85,10 @@ describe('pages', () => {
       policies: { ...defaultPolicies(), 'pages.music': { value: 'forbidden', source: 'policy', allowed: false, reason: 'Your administrator turned the Music page off.' } } };
     client.setQueryData(policiesQueryKey, answer);
     function Probe() { const { canNavigate, canAccess } = useModules(); return <p>{[canNavigate('/music'), canNavigate('/recordings'), canAccess('/recordings')].join(' ')}</p>; }
-    render(<QueryClientProvider client={client}><MemoryRouter><Probe /><BottomNav /></MemoryRouter></QueryClientProvider>);
+    render(<QueryClientProvider client={client}><MemoryRouter><Probe /><AppSidebar folded={false} onFold={() => {}} slotRef={() => {}} /></MemoryRouter></QueryClientProvider>);
     expect(screen.getByText('false true true')).toBeInTheDocument();
     expect(within(screen.getByRole('navigation')).queryByRole('link', { name: 'Music' })).toBeNull();
+    expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Recordings' })).toBeInTheDocument();
   });
 
   it('opens a hidden start page, and falls back to the first shown page when its module is disabled', async () => {

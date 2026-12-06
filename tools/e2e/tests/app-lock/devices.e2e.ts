@@ -16,7 +16,7 @@ test('a second browser of alex is listed, can be signed out, and is never blair\
   const second = await signIn('alex', { fresh: true, userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0 e2e-second' });
   await app.open('/settings?section=security');
   await expect(screen.getByRole('heading', 'Devices', { exact: true })).toBeVisible();
-  await expect(screen.getByText('This device', { exact: true })).toBeVisible();
+  await expect(screen.getByRole('region', 'Devices', { exact: true }).getByText('This device', { exact: true })).toBeVisible();
   const row = screen.getByText('Firefox on Linux', { exact: true }).first();
   await expect(row).toBeVisible();
 

@@ -11,8 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { LoadingState } from '@/components/ui/page-states';
 import { useToast } from '@/hooks/use-toast';
 import { KeyRound, Loader2 } from 'lucide-react';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { PageBody } from '@/components/layout/PageShell';
+import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { AuditLog } from '@/components/settings/AuditLog';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { ROW_LINK } from '@/components/admin/person-words';
@@ -226,10 +226,9 @@ const AdminSettings = () => {
   );
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-settings" />} panelLabel="Settings sections" panelId="settings">
-      <PageHeader title="Settings" scope="Server settings" />
+    <SettingsShell active="admin-settings" title="Server settings">
       <PageBody width="reading">{body}</PageBody>
-    </PageShell>
+    </SettingsShell>
   );
 };
 

@@ -5,10 +5,12 @@ import { useAppLock } from '@/hooks/use-app-lock';
 import { LockScreen } from '@/components/app-lock/LockScreen';
 import { AppLockRequiredPrompt } from '@/components/app-lock/AppLockRequiredPrompt';
 import { LoadingState } from '@/components/ui/page-states';
+import { PHONE_QUERY, useMediaQuery } from '@/hooks/use-mobile';
 import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { SettingsPanel, SettingsShell } from '@/components/settings/SettingsPanel';
 import { SETTINGS_SECTIONS, settingsSectionFrom } from '@/components/settings/settings-sections';
-import GeneralSettings from '@/components/settings/GeneralSettings';
+import { BIN_MODULES } from '@/components/settings/settings-values';
+import CalendarSettings from '@/components/settings/CalendarSettings';
 import AppearanceSettings from '@/components/settings/AppearanceSettings';
 import AccountSettings from '@/components/settings/AccountSettings';
 import SecuritySettings from '@/components/settings/SecuritySettings';
@@ -16,6 +18,7 @@ import AppLockSettings from '@/components/settings/AppLockSettings';
 import NotificationSettings from '@/components/pwa/NotificationSettings';
 import { NotificationChoices } from '@/components/settings/NotificationChoices';
 import OfflineSettings from '@/components/offline/OfflineSettings';
+import InstallSettings from '@/components/pwa/InstallSettings';
 import ModuleSettings from '@/components/settings/ModuleSettings';
 import MailSettings from '@/components/settings/MailSettings';
 import MailRuleSettings from '@/components/settings/MailRuleSettings';
@@ -25,26 +28,28 @@ import BinSettings from '@/components/settings/BinSettings';
 
 const BackupSettings = lazy(() => import('@/components/settings/BackupSettings'));
 
-// The Bin lists deleted items of these modules (Mail keeps its Trash folders).
-const BIN_MODULES = ['calendar', 'contacts', 'recordings'] as const;
-
 // This device first, then what is announced per account and calendar.
 function NotificationsSection() {
   return <><NotificationSettings /><NotificationChoices /></>;
 }
 
+// Reading without a connection, and the app that does it best.
+function OfflineSection() {
+  return <><OfflineSettings /><InstallSettings /></>;
+}
+
 const SECTION_VIEWS = {
-  general: GeneralSettings,
   appearance: AppearanceSettings,
   account: AccountSettings,
   security: SecuritySettings,
   'app-lock': AppLockSettings,
   notifications: NotificationsSection,
-  offline: OfflineSettings,
+  offline: OfflineSection,
   pages: ModuleSettings,
   mail: MailSettings,
   'mail-rules': MailRuleSettings,
   chat: ChatSettings,
+  calendar: CalendarSettings,
   bin: BinSettings,
   delete: DeleteDataSettings,
 } as const;
@@ -53,12 +58,14 @@ const Settings = () => {
   const [params] = useSearchParams();
   const { isEnabled } = useModules();
   const lock = useAppLock();
+  const phone = useMediaQuery(PHONE_QUERY);
+  // On a phone the list is the page and a section opens from it; wide windows show the list beside the section and start on Profile.
   const section = settingsSectionFrom(params, id => {
     const module = SETTINGS_SECTIONS.find(entry => entry.id === id)?.module;
     return !module || isEnabled(module);
-  });
+  }) ?? (phone ? null : 'account');
   const entry = SETTINGS_SECTIONS.find(entry => entry.id === section);
-  const label = entry?.label;
+  const label = entry?.label ?? 'Settings';
   // A section of a locked module asks for the unlock in place; Backup and
   // restore and Delete data reach every module, so they ask while any lock is
   // on, and the Bin while a module it holds items of is locked.
@@ -74,11 +81,16 @@ const Settings = () => {
   useEffect(() => { if (section === 'backup' && !lockedArea) setBackupVisited(true); }, [section, lockedArea]);
   const backupShown = section === 'backup' && !lockedArea;
 
-  const View = section === 'backup' || lockedArea ? null : SECTION_VIEWS[section];
+  const View = !section || section === 'backup' || lockedArea ? null : SECTION_VIEWS[section];
 
+  if (!section) return (
+    <PageShell>
+      <PageHeader title="Settings" />
+      <PageBody width="reading"><SettingsPanel page /></PageBody>
+    </PageShell>
+  );
   return (
-    <PageShell panel={<SettingsPanel active={section} />} panelLabel="Settings sections" panelId="settings">
-      <PageHeader title="Settings" scope={label} />
+    <SettingsShell active={section} title={label}>
       <PageBody width="reading">
         {lockedArea && (lock.status === 'setup'
           ? <AppLockRequiredPrompt area={lockedArea} variant="inline" />
@@ -93,7 +105,7 @@ const Settings = () => {
           </div>
         )}
       </PageBody>
-    </PageShell>
+    </SettingsShell>
   );
 };
 

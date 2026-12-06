@@ -30,7 +30,7 @@ export function DirectoryEntryForm({ id, entry, pending, saveLabel, onSave }: {
     if (changed.length && !pending) onSave(Object.fromEntries(changed.map(field => [field.key, values[field.key].trim() || null])));
   };
   return (
-    <form onSubmit={submit} className="divide-y divide-border">
+    <form onSubmit={submit}>
       {FIELDS.map(field => (
         <SettingsRow key={field.key} label={field.label} htmlFor={`${id}-${field.key}`}>
           <Input id={`${id}-${field.key}`} className="w-full sm:w-64" maxLength={field.max} autoComplete={field.autoComplete} type={field.key === 'phone' ? 'tel' : 'text'}

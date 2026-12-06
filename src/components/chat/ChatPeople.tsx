@@ -96,7 +96,7 @@ export function ChatPeople({ engine, conversation, members, open, onClose }: Pro
       {/* The focus goes to the panel, not into the name field: on a phone that would open the keyboard over the people. */}
       <SheetContent ref={panel} className="flex w-full flex-col gap-0 p-0 sm:max-w-sm" onCloseAutoFocus={event => { event.preventDefault(); opener.current?.focus(); }}
         onOpenAutoFocus={event => { opener.current = document.activeElement as HTMLElement | null; event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}>
-        <SheetHeader className="shrink-0 space-y-1 border-b border-border py-3 pl-4 pr-12 text-left">
+        <SheetHeader className="shrink-0 space-y-1 py-3 pl-4 pr-12 text-left">
           <SheetTitle className="truncate text-base">{conversation.name}</SheetTitle>
           <SheetDescription>{group.member_count} {group.member_count === 1 ? 'person' : 'people'}{follows && `, follows ${follows}`}</SheetDescription>
         </SheetHeader>
@@ -116,7 +116,7 @@ export function ChatPeople({ engine, conversation, members, open, onClose }: Pro
               {manager && !follows && <Button variant="outline" size="sm" disabled={!members} onClick={() => setAdding(true)}><UserPlus aria-hidden="true" />Add people</Button>}
             </div>
             {members ? (
-              <ul aria-labelledby="chat-people-heading" className="mt-1 divide-y divide-border">
+              <ul aria-labelledby="chat-people-heading" className="mt-1">
                 {members.map(member => (
                   <li key={member.user_id} className="flex items-center gap-3 py-2">
                     <PeerAvatar peer={member} />

@@ -39,7 +39,7 @@ The standard deployment is one app container and one MariaDB container. Nginx se
 | Area | Start here |
 | --- | --- |
 | Routes and page entry points | src/App.tsx, then the feature in src/pages/ |
-| Shared layout and navigation | src/components/layout/ (NavRail, BottomNav, PageShell), src/components/GlobalCommandPalette.tsx |
+| Shared layout and navigation | src/components/layout/ (AppSidebar, BottomNav, PageShell), src/components/GlobalCommandPalette.tsx |
 | UI primitives, tokens, and theme | src/components/ui/, src/index.css, tailwind.config.ts, src/components/theme/ |
 | Browser API calls and state | src/lib/, src/hooks/, src/contexts/AuthContext.tsx, src/components/SessionQueryProvider.tsx |
 | Offline and PWA behavior | src/lib/offline.ts, src/lib/pwa-update.ts, src/utils/service-worker.ts, workers/sw-custom.ts |

@@ -156,7 +156,7 @@ test('[28-12] the admin adds a mail account for alex with their password; alex h
   const alexId = users.find((user) => user.email === people.alex.email)!.id;
   const address = `alex.admin.${Date.now().toString(36)}@mail.test`;
   await createProviderMailbox(address);
-  await app.open(`/admin/users/${alexId}`);
+  await app.open(`/admin/users/${alexId}?tab=data`);
   await screen.getByRole('button', 'Add mail account').tap();
   const dialog = screen.getByRole('dialog', 'Add a mail account');
   // Every dialog of this path names the person it acts for.

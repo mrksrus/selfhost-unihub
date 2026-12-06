@@ -14,7 +14,7 @@ export function AttachmentList({ attachments, onOpen }: { attachments: EmailAtta
   const download = useAttachmentDownload();
   if (attachments.length === 0) return null;
   return (
-    <section aria-label="Attachments" className="border-t border-border pt-4">
+    <section aria-label="Attachments">
       <div className="mb-3 flex items-center gap-2">
         <Paperclip aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-medium text-foreground">Attachments ({attachments.length})</span>
@@ -23,9 +23,9 @@ export function AttachmentList({ attachments, onOpen }: { attachments: EmailAtta
         {attachments.map(attachment => {
           const save = (event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); void download(attachment); };
           return (
-            <li key={attachment.id} className="flex items-center gap-2 rounded-lg border border-border transition-colors hover:bg-muted/50">
+            <li key={attachment.id} className="flex items-center gap-2 rounded-row bg-muted transition-colors hover:bg-muted/70">
               <button type="button" onClick={onOpen ? () => onOpen(attachment) : save}
-                className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-row p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                 <Paperclip aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-foreground">{attachment.filename}</span>

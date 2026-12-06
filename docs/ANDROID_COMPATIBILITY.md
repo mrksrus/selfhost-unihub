@@ -154,7 +154,7 @@ the emulator.
 0.21.1 to 0.21.3 close on Android 12 (API 31) and newer: the app set the status
 bar icon colour before its window existed (CHANGELOG 0.21.4; the emulators
 confirm it on 16 and 17, not on 12 to 15). Users of those apps install the
-current app from the install card or Settings → General → Install in the
+current app from the install card or Settings → Offline reading → Install in the
 browser; it installs over the old one, and a server saved on Android 10 or 11
 is kept. Releases before 0.21.0 have no app.
 

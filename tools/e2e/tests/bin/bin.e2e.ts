@@ -129,7 +129,8 @@ test('[28-20] New event from the Calendar bin opens the dialog over the bin', { 
   await onlyOn(browser, 'desktop', 'phone');
   await app.open('/calendar?view=bin');
   await expect(screen.getByRole('button', 'Back to the calendar')).toBeVisible();
-  await (await openPanel(screen, browser, 'Calendars', 'Bin')).getByRole('button', 'New event', { exact: true }).tap();
+  // On desktop the panel's action floats over the page; on a phone the panel's sheet offers it.
+  await ((await isNarrow(browser)) ? await openPanel(screen, browser, 'Calendars', 'Bin') : screen).getByRole('button', 'New event', { exact: true }).tap();
   const dialog = screen.getByRole('dialog', 'New event');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', 'Cancel', { exact: true }).tap();
@@ -158,7 +159,7 @@ test('[28-20] the administrator deletes a grouped item of blair\'s bin for good:
   const admin = await signIn('admin');
   const { users } = ok(await admin<{ users: { id: string; email: string }[] }>('GET', '/api/admin/users'), 'users');
   const blairId = users.find((user) => user.email === people.blair.email)!.id;
-  await app.open(`/admin/users/${blairId}`);
+  await app.open(`/admin/users/${blairId}?tab=data`);
   await screen.getByRole('button', `Delete ${name} for good`).tap();
   const confirm = screen.getByRole('dialog', `Delete ${name} for good?`);
   await expect(confirm).toContainText(`3 items of ${people.blair.name} are deleted for good`);

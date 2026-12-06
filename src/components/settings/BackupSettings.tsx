@@ -528,7 +528,7 @@ export default function BackupSettings({ active }: { active: boolean }) {
         )}
 
         {shownResult && (
-          <div className="space-y-2 border-l-2 border-border pl-4 text-sm" aria-label="Backup review">
+          <div className="space-y-2 rounded-row bg-muted/50 p-3.5 text-sm" aria-label="Backup review">
             <p className="font-medium">
               {shownResult.valid ? 'The backup checks out' : 'The backup cannot be restored'}
               <span className="font-normal text-muted-foreground"> · {shownResult.dry_run ? 'review only, nothing restored yet' : 'restored'}</span>
@@ -561,7 +561,7 @@ export default function BackupSettings({ active }: { active: boolean }) {
           const title = restoreTitle(job);
           const meta = [RESTORE_STATUS[job.status], formatWhen(job.completed_at || job.started_at || job.created_at), job.archive_size ? formatBytes(job.archive_size) : null].filter(Boolean).join(' · ');
           return (
-            <div key={job.id} className={cn('space-y-2 py-4', selectedRestoreJobId === job.id && '-mx-3 rounded-md bg-muted/40 px-3')}>
+            <div key={job.id} className={cn('space-y-2 py-4', selectedRestoreJobId === job.id && '-mx-3 rounded-row bg-muted/50 px-3')}>
               <div className="flex items-start gap-3">
                 <button type="button" className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-pressed={selectedRestoreJobId === job.id} onClick={() => selectRestoreJob(job)}>
@@ -634,7 +634,7 @@ export default function BackupSettings({ active }: { active: boolean }) {
         </DialogHeader>
         {recoveryPassword ? (
           <div className="space-y-3">
-            <p className="select-all break-all rounded-md border border-border bg-muted/40 p-3 font-mono text-sm" aria-label="Recovery password">{recoveryPassword}</p>
+            <p className="select-all break-all rounded-field bg-muted p-3 font-mono text-sm" aria-label="Recovery password">{recoveryPassword}</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={copyRecoveryPassword}>
                 <Copy aria-hidden="true" />Copy

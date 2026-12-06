@@ -3,6 +3,8 @@ import { ChevronDown, ChevronRight, FolderCog, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PanelGroup, PanelItem } from '@/components/layout/PageShell';
+import { usePagePanel } from '@/components/layout/page-panel';
+import { cn } from '@/lib/utils';
 
 type Folder = { id: string; label: string; icon: ComponentType<{ className?: string }> };
 type Props = {
@@ -18,6 +20,7 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
   unreadByFolder, onSelect, onManage }: Props) {
   const [search, setSearch] = useState('');
   const [customOpen, setCustomOpen] = useState(true);
+  const { nested } = usePagePanel();
   const query = search.trim().toLocaleLowerCase();
   const visible = folders.filter(folder => !query || folder.label.toLocaleLowerCase().includes(query));
   const isSystem = (folder: Folder) => folder.id === 'all' || folder.id === 'snoozed' || systemIds.includes(folder.id);
@@ -29,8 +32,8 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
       {folder.label}
     </PanelItem>
   );
-  return <section className="flex min-h-0 flex-1 flex-col border-t border-border" aria-label="Mailbox folders">
-    <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
+  return <section className="flex min-h-0 flex-1 flex-col" aria-label="Mailbox folders">
+    <div className={cn('flex items-center justify-between gap-2 pb-1 pr-3.5 pt-2', nested ? 'pl-10' : 'pl-5')}>
       <div className="min-w-0"><h2 className="text-xs font-medium text-muted-foreground">Folders</h2>
         <p className="truncate text-xs text-muted-foreground/80" title={accountLabel}>{accountLabel}</p></div>
       <Button variant="ghost" size="icon-xs" className="shrink-0" onClick={onManage} aria-label="Manage folders"><FolderCog aria-hidden="true" /></Button>
@@ -40,7 +43,7 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
     <nav aria-label="Mail folders" className="min-h-0 flex-1 overflow-y-auto pb-3">
       <PanelGroup className="py-1">{builtins.map(renderFolder)}</PanelGroup>
       {custom.length > 0 && <PanelGroup className="py-1">
-        <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        <button type="button" className="flex w-full items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-muted-foreground touch:min-h-11 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-expanded={customOpen || !!query} onClick={() => setCustomOpen(!customOpen)}>
           {customOpen || query ? <ChevronDown aria-hidden="true" className="h-3 w-3" /> : <ChevronRight aria-hidden="true" className="h-3 w-3" />} Custom folders ({custom.length})
         </button>

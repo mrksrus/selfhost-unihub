@@ -98,7 +98,7 @@ export function ChatPassphraseGate({ engine, readiness, onLater, newKeyRefused }
 
       {choosing && (
         <div className="space-y-3 text-sm">
-          <p className="flex items-start gap-2.5 rounded-md border border-warning/50 bg-warning/10 px-3 py-2.5">
+          <p className="flex items-start gap-2.5 rounded-row bg-warning/10 px-3 py-2.5">
             <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
             <span>Without the passphrase and without another signed-in device, a lost device means lost history. Nobody else can restore it: not your organisation, not an administrator.</span>
           </p>
@@ -117,18 +117,18 @@ export function ChatPassphraseGate({ engine, readiness, onLater, newKeyRefused }
       </div>
 
       {waiting && (
-        <div className="space-y-3 border-t border-border pt-4">
+        <div className="space-y-3 pt-2">
           <h3 className="text-sm font-medium">Or approve on another device</h3>
           <AskForApproval engine={engine} readiness={readiness} />
         </div>
       )}
 
       {!choosing && (
-        <div className="space-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
+        <div className="space-y-2 pt-2 text-sm text-muted-foreground">
           <p><span className="font-medium text-foreground">Forgot it?</span> If another of your devices still shows your chats, set a new passphrase there under Settings › Chat. Nothing is lost that way.</p>
           {inChat.length ? <>
             <p>A new key cannot be started while a device of yours is in Chat: {deviceNames(inChat)}. If one of them is lost, sign it out first.</p>
-            <Button asChild variant="outline" size="sm"><Link to={settingsHref('security')}>Settings › Security › Devices</Link></Button>
+            <Button asChild variant="outline" size="sm"><Link to={settingsHref('security')}>Settings › Security and devices</Link></Button>
           </> : <>
             <p>If none does, you can start a new key. Earlier messages that no device of yours holds are then lost.</p>
             <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setNewKey(true)}>Start a new key…</Button>

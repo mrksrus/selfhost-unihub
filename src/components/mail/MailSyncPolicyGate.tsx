@@ -106,7 +106,7 @@ export function MailSyncPolicyNotice({ account, touch, autoFocus, className }: {
   const [open, setOpen] = useState(false);
   const removals = account.sync_policy_pending_removals ?? 0;
   const titleId = `mail-sync-policy-${account.id}`;
-  return <div role="group" aria-labelledby={titleId} className={cn('space-y-2 rounded-md border border-warning/40 bg-warning/5 p-2.5 text-xs', className)}>
+  return <div role="group" aria-labelledby={titleId} className={cn('space-y-2 rounded-row bg-warning/10 p-2.5 text-xs', className)}>
     <p id={titleId} tabIndex={-1} data-autofocus={autoFocus ? '' : undefined}
       className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <span aria-hidden="true" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-warning" />

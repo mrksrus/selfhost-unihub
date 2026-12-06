@@ -56,7 +56,7 @@ function emptyText(list: MailListView, account: string | null, folder: string, f
   return { title: folder === ALL_MAIL ? `No mail in ${accountLabel}` : `No mail in ${folderLabel}`, description: undefined };
 }
 
-const chip = 'rounded border border-border px-1.5 text-xs text-muted-foreground';
+const chip = 'rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground';
 
 /** A draft's scheduled send, as the server last reported it, with what can be done about it. */
 function ScheduledSendState({ email, schedule, readOnly }: { email: Email; schedule?: MailSchedule; readOnly: boolean }) {
@@ -127,8 +127,8 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
             return (
               <li
                 key={email.id}
-                className={cn('group flex items-start gap-1 border-b border-border py-2.5 pl-2 pr-4 transition-colors md:pl-4 md:pr-6',
-                  selected ? 'bg-accent/10' : 'hover:bg-muted/40')}
+                className={cn('group mx-2 flex items-start gap-1 rounded-row py-2 pl-1 pr-3 transition-colors md:mx-3 md:pl-2 md:pr-4',
+                  selected ? 'bg-accent-soft' : 'hover:bg-muted/50')}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   onContextMenu(email, e.clientX, e.clientY);
@@ -198,7 +198,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
 
       {/* Search / filter results indicator */}
       {(list.searchQuery.trim() || list.showUnreadOnly) && emails.length > 0 && !threads && (
-        <div className="border-t border-border p-4 text-center text-sm text-muted-foreground">
+        <div className="p-4 text-center text-sm text-muted-foreground">
           {list.searchQuery.trim() && (
             <>Found {list.totalMatching} result{list.totalMatching !== 1 ? 's' : ''} for "{list.searchQuery}"{list.showUnreadOnly ? ' (unread only)' : ''}</>
           )}
@@ -210,7 +210,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
 
       {/* Conversation pages follow the cursor each page returns; their total is not counted. */}
       {threads && (list.page > 1 || list.hasNextPage) && (
-        <nav aria-label="Conversation pages" className="flex items-center justify-between gap-2 border-t border-border p-4">
+        <nav aria-label="Conversation pages" className="flex items-center justify-between gap-2 p-4">
           <Button variant="ghost" size="sm" className="gap-1" onClick={list.previousPage} disabled={list.page === 1}>
             <ChevronLeft aria-hidden="true" className="h-4 w-4" />Previous
           </Button>
@@ -223,7 +223,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
 
       {/* Pagination */}
       {!threads && list.totalPages > 1 && (
-        <div className="border-t border-border p-4">
+        <div className="p-4">
           <Pagination>
             <PaginationContent>
               <PaginationItem>
@@ -281,6 +281,8 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
           </div>
         </div>
       )}
+      {/* Room for the floating Compose under the list's end, as a page body leaves it. */}
+      <div aria-hidden="true" className="h-24" />
     </div>
   );
 }
@@ -312,11 +314,11 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
         onClick={() => onClose()}
       />
       <div
-        className="fixed z-50 bg-popover border border-border rounded-md shadow-lg p-1 min-w-[200px]"
+        className="fixed z-50 min-w-[200px] rounded-2xl bg-popover p-1.5 shadow-lg"
         style={{ left: target.x, top: target.y }}
       >
         <button
-          className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-sm flex items-center gap-2"
+          className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2"
           onClick={() => {
             if (!target.email.is_read) {
               requestFlag(target.email, 'read', true);
@@ -330,7 +332,7 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
           {target.email.is_read ? 'Mark as Unread' : 'Mark as Read'}
         </button>
         <button
-          className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-sm flex items-center gap-2"
+          className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2"
           onClick={() => {
             requestFlag(target.email, 'star', !target.email.is_starred);
             onClose();
@@ -340,32 +342,32 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
           {target.email.is_starred ? 'Unstar' : 'Star'}
         </button>
         <button
-          className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-sm flex items-center gap-2"
+          className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2"
           onClick={() => { onAddTask(target.email); onClose(); }}
         >
           <ListTodo className="h-4 w-4" />
           Add task
         </button>
         {!draft && (isSnoozed(target.email) ? onUnsnooze && (
-          <button className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-sm flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none" {...offline}
+          <button className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none" {...offline}
             onClick={() => { onUnsnooze(target.email); onClose(); }}>
             <AlarmClockOff className="h-4 w-4" />
             Unsnooze
           </button>
         ) : onSnooze && (
-          <button className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-sm flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none" {...offline}
+          <button className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none" {...offline}
             onClick={() => { onSnooze(target.email); onClose(); }}>
             <AlarmClock className="h-4 w-4" />
             Snooze…
           </button>
         ))}
-        <div className="border-t border-border my-1" />
+        <div className="my-1 h-px bg-border" />
         {movableFolders
           .filter((folder) => folder.id !== target.email.folder)
           .map((folder) => (
             <button
               key={`context-move-${folder.id}`}
-              className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-sm flex items-center gap-2"
+              className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2"
               onClick={() => {
                 bulk.move([target.email.id], folder.id, undefined, folder.label);
                 onClose();
@@ -376,7 +378,7 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
             </button>
           ))}
         <button
-          className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-sm flex items-center gap-2 text-destructive"
+          className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2 text-destructive"
           onClick={() => {
             if (draft) {
               onDeleteDraft(target.email);

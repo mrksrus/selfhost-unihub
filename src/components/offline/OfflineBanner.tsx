@@ -82,7 +82,7 @@ export default function OfflineBanner() {
 
   if (online && !isOffline) return null;
   return (
-    <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-muted px-4 py-2 text-sm">
+    <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-muted px-4 py-2 text-sm">
       <CloudOff aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1">
         Offline, read-only.{savedAt && <span className="text-muted-foreground"> Saved {new Date(savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.</span>}

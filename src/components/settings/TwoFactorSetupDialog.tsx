@@ -11,7 +11,7 @@ import { TotpQrCode } from '@/components/settings/TotpQrCode';
 
 export function RecoveryCodes({ codes }: { codes: string[] }) {
   return (
-    <ul aria-label="Recovery codes" className="grid grid-cols-2 gap-2 rounded-md border border-border p-3 font-mono text-sm">
+    <ul aria-label="Recovery codes" className="grid grid-cols-2 gap-2 rounded-field bg-muted p-3 font-mono text-sm">
       {codes.map(code => <li key={code}>{code}</li>)}
     </ul>
   );
@@ -64,7 +64,7 @@ export function TwoFactorSetupDialog({ setup, onClose, onEnabled }: { setup: Two
                 <div className="w-full min-w-0 space-y-3">
                   <div className="space-y-2">
                     <p className="text-sm font-medium">Setup key</p>
-                    <p className="break-all rounded-md bg-muted px-3 py-2 font-mono text-sm">{setup.secret}</p>
+                    <p className="break-all rounded-field bg-muted px-3 py-2 font-mono text-sm">{setup.secret}</p>
                   </div>
                   <Button variant="outline" asChild className="w-full sm:w-auto"><a href={setup.otpauth_uri}>Open in authenticator app</a></Button>
                 </div>

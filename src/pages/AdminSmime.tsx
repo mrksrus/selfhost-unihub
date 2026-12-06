@@ -15,8 +15,8 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { PageBody } from '@/components/layout/PageShell';
+import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import { SmimeAccountTable, type AccountLine } from '@/components/admin/SmimeAccountTable';
@@ -241,7 +241,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
 
       <SettingsSection className={FORM} title="Install certificates" description="Each .p12 or .pfx file is installed on the mail accounts whose login its certificate names. Installing asks for your password.">
         <SettingsBlock>
-          <div className="flex flex-wrap items-center gap-3 rounded-md border border-dashed border-input px-3 py-3"
+          <div className="flex flex-wrap items-center gap-3 rounded-field border border-dashed border-input px-3 py-3"
             onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); choose(event.dataTransfer.files); }}>
             <input ref={picker} type="file" multiple accept=".p12,.pfx,application/x-pkcs12" className="sr-only" tabIndex={-1} aria-label="Certificate files"
               onChange={event => { choose(event.target.files); event.target.value = ''; }} />
@@ -268,7 +268,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
         {results && (
           <SettingsBlock>
             <h3 id={`${id}-results`} className="mb-2 text-sm font-medium">Result</h3>
-            <ul aria-labelledby={`${id}-results`} className="divide-y divide-border">
+            <ul aria-labelledby={`${id}-results`}>
               {results.map((row, index) => (
                 <li key={index} className="py-3 first:pt-0 last:pb-0">
                   <p className="break-all font-mono text-xs text-muted-foreground">{row.name}</p>
@@ -345,7 +345,7 @@ function Certificates({ data }: { data: SmimeAdminResponse }) {
         title={words?.title ?? ''} description={words?.description ?? ''} actionLabel={words?.action ?? ''}
         onConfirm={current_password => { if (asking) act.mutate({ asking, current_password }); }}
         onCloseAutoFocus={event => { const to = focusAfter.current?.current; focusAfter.current = null; if (to) { event.preventDefault(); to.focus(); } }}>
-        {named && <ul aria-label="Selected accounts" className="max-h-40 overflow-y-auto rounded-md border border-border px-3 py-2 text-sm">
+        {named && <ul aria-label="Selected accounts" className="max-h-40 overflow-y-auto rounded-field bg-muted px-3 py-2 text-sm">
           {named.map((who, index) => <li key={index} className="break-words">{who}</li>)}
         </ul>}
       </PasswordConfirmDialog>
@@ -358,15 +358,14 @@ const AdminSmime = () => {
   const allowed = can(user, 'users.manage');
   const query = useQuery({ ...smimeAdminQueryOptions, enabled: allowed });
   return (
-    <PageShell panel={<SettingsPanel active="admin-settings" />} panelLabel="Settings sections" panelId="settings">
-      <PageHeader title="Settings" scope="S/MIME certificates" />
+    <SettingsShell active="admin-settings" title="S/MIME certificates">
       <PageBody>
         {!allowed ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>
           : query.isLoading ? <LoadingState label="Loading the certificates…" />
           : query.error || !query.data ? <ErrorState title="Could not load the certificates" error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
           : <Certificates key={user?.id} data={query.data} />}
       </PageBody>
-    </PageShell>
+    </SettingsShell>
   );
 };
 

@@ -228,7 +228,7 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
       )}
       {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
       {conflict && (
-        <div role="alert" className="space-y-2 rounded-md border border-warning/60 px-3 py-2 text-sm">
+        <div role="alert" className="space-y-2 rounded-row bg-warning/10 px-3 py-2 text-sm">
           <p>This contact was changed on another device meanwhile. Your changes are not saved yet.</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => { setSaved(conflict); setForm(formOf(conflict)); setConflict(null); }}>Load their version</Button>
@@ -245,10 +245,10 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
     <Dialog open={!!target} onOpenChange={closeUnlessBusy}>
       {isMobile ? (
         // The whole visible area, like the phone composer: a title bar with Close and Save, the fields scrolling beneath.
-        <DialogContent hideClose className="inset-x-0 !flex w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none border-0 p-0 pt-[env(safe-area-inset-top,0px)] sm:rounded-none"
+        <DialogContent hideClose className="inset-x-0 !flex w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none border-0 bg-background p-0 pt-[env(safe-area-inset-top,0px)] sm:rounded-none"
           style={{ top: 'var(--visible-top, 0px)', height: 'var(--visible-height, 100dvh)', maxHeight: 'var(--visible-height, 100dvh)' }}>
           <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
-            <DialogHeader className="flex h-12 shrink-0 flex-row items-center gap-1 space-y-0 border-b border-border pl-1 pr-2 text-left">
+            <DialogHeader className="flex h-12 shrink-0 flex-row items-center gap-1 space-y-0 pl-1 pr-2 text-left">
               <DialogClose asChild>
                 <Button type="button" variant="ghost" size="icon" aria-label="Close" disabled={pending}><X aria-hidden="true" /></Button>
               </DialogClose>
@@ -269,7 +269,7 @@ export function ContactEditor({ target, onClose, actions, onSaved, book }: {
           </DialogHeader>
           <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-2">{fields}</div>
-            <DialogFooter className="gap-2 border-t border-border px-6 py-4 sm:gap-0">
+            <DialogFooter className="gap-2 px-6 py-4 sm:gap-0">
               <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>Cancel</Button>
               <Button type="submit" disabled={pending}>
                 {pending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{saveLabel}

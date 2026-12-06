@@ -8,16 +8,6 @@ import { expect } from '@playwright/test';
 export interface KnownDefect { id: string; summary: string; matches: RegExp; expectedViolations?: string[] }
 
 export const KNOWN_DEFECTS = {
-  recordingTagTargets: {
-    id: 'UIR-2',
-    summary: 'Recordings: tag buttons stay 20 px tall on touch screens with no 44 px tap area (P-11).',
-    matches: /^button ("garden" tap area 60×20|"ideas" tap area 50×20|"sketch" tap area 57×20) px is under 40 px$/,
-    expectedViolations: [
-      'button "garden" tap area 60×20 px is under 40 px',
-      'button "ideas" tap area 50×20 px is under 40 px',
-      'button "sketch" tap area 57×20 px is under 40 px',
-    ],
-  },
   calendarCheckboxes: {
     id: 'UIR-3',
     summary: 'Calendar panel: the plain checkbox of a calendar row is 16 px and has no tap area of its own; the label around it makes the 44 px row the target (P-11). In the released code before the check first opened the panel (0.32).',

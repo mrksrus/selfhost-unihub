@@ -32,14 +32,14 @@ export function ProviderSignInNote({ provider, editor, account, available, conve
 
   if (available === undefined) return <p role="status" className="text-sm text-muted-foreground">Checking the {name} sign-in…</p>;
   if (!available) return (
-    <p className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+    <p className="rounded-row bg-muted p-3 text-sm">
       {name} sign-in is not set up on this server.{' '}
       {can(user, 'server.settings') ? <>{setUp} under <Link to={settings} className={LINK}>{settingsName}</Link>.</>
         : provider === 'google' ? 'Your administrator has to set up Google first, under Server settings, Google.' : `An administrator sets it up under ${settingsName}.`}
     </p>
   );
   return (
-    <div className={again ? 'space-y-2 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm' : 'space-y-2 text-sm'}>
+    <div className={again ? 'space-y-2 rounded-row bg-warning/10 p-3 text-sm' : 'space-y-2 text-sm'}>
       {account && !convert && <p className="break-words"><span className="text-muted-foreground">Mailbox </span><span className="font-medium">{account.email_address}</span></p>}
       {again && <p>{account.disconnected_at ? 'Disconnected. Sign in again to go on syncing and sending.'
         : `This mailbox waits for you to sign in at ${name} again. Your mail is kept, and changes you made meanwhile are applied afterwards.`}</p>}

@@ -6,7 +6,7 @@ import SecuritySettings from '@/components/settings/SecuritySettings';
 import OfflineSettings from '@/components/offline/OfflineSettings';
 import ChatSettings from '@/components/settings/ChatSettings';
 import ModuleGuard from '@/components/modules/ModuleGuard';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { AdminPanel, SettingsPanel, SettingsShell } from '@/components/settings/SettingsPanel';
 import { PageShell } from '@/components/layout/PageShell';
 import More from '@/pages/More';
 import type { User } from '@/contexts/auth-context';
@@ -115,20 +115,30 @@ describe('greyed controls with the server\'s reason', () => {
 });
 
 describe('navigation follows permissions', () => {
-  const panel = (user: User) => mountSignedIn(<PageShell panel={<SettingsPanel active="general" />} panelLabel="Settings sections" panelId="settings"><p>page</p></PageShell>, { user: signInAs(user) });
+  const panel = (user: User, list = <AdminPanel active="admin-users" />) => mountSignedIn(<PageShell panel={list} panelLabel="Admin pages" panelBeside><p>page</p></PageShell>, { user: signInAs(user) });
   const SERVER = ['Server settings', 'Policies', 'Instance backup', 'People', 'Groups'];
 
-  it('the Settings panel lists the Server pages a permission opens, and Your groups for a manager', { timeout: 20_000 }, async () => {
+  it('Admin lists the pages a permission opens, and Settings lists Your groups for a manager', { timeout: 20_000 }, async () => {
     answer(policiesAnswer());
     const view = panel(ADMIN);
     for (const name of SERVER) expect(await screen.findByRole('link', { name })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Your groups' })).not.toBeInTheDocument();
     view.unmount();
+    panel(ADMIN, <SettingsPanel active="account" />);
+    expect(await screen.findByRole('link', { name: 'Profile' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Your groups' })).not.toBeInTheDocument();
+    cleanup();
 
-    // A role name grants nothing by itself: no permissions from the server, no Server pages.
-    panel({ ...OWNER, role: 'admin', permissions: [], manages_groups: true });
+    // A role name grants nothing by itself: no permissions from the server, no Admin pages.
+    const none = { ...OWNER, role: 'admin' as const, permissions: [], manages_groups: true };
+    panel(none, <SettingsPanel active="account" />);
     expect(await screen.findByRole('link', { name: 'Your groups' })).toHaveAttribute('href', '/groups');
+    cleanup();
+    panel(none);
     for (const name of SERVER) expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+    cleanup();
+    // On an Admin address the page then stands alone: no empty list beside it.
+    mountSignedIn(<SettingsShell active="admin-users" title="People"><p>page</p></SettingsShell>, { user: signInAs(none) });
+    expect(screen.queryByRole('complementary', { name: 'Admin pages' })).not.toBeInTheDocument();
     cleanup();
 
     // People and Groups without the server's settings: only what users.read opens.
@@ -155,15 +165,17 @@ describe('navigation follows permissions', () => {
     expect(screen.getByRole('option', { name: 'Nothing, just “New message”' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('the phone\'s More page lists the same pages by the same permissions', { timeout: 20_000 }, async () => {
+  it('the phone\'s More page has one Admin row, for whoever has a permission, leading to the first page it opens', { timeout: 20_000 }, async () => {
     answer(policiesAnswer());
     const view = mountSignedIn(<More />, { user: signInAs(ADMIN) });
-    const pages = await screen.findByRole('navigation', { name: 'More pages' });
-    for (const name of SERVER) expect(within(pages).getByRole('link', { name })).toBeInTheDocument();
+    expect(within(await screen.findByRole('navigation', { name: 'More pages' })).getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin/users');
     view.unmount();
+    mountSignedIn(<More />, { user: signInAs({ ...OWNER, permissions: ['calendars.manage'] }) });
+    expect(within(await screen.findByRole('navigation', { name: 'More pages' })).getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin/calendars');
+    cleanup();
     mountSignedIn(<More />, { user: signInAs({ ...OWNER, permissions: [], manages_groups: true }) });
     const own = await screen.findByRole('navigation', { name: 'More pages' });
-    expect(within(own).getByRole('link', { name: 'Your groups' })).toBeInTheDocument();
-    for (const name of SERVER) expect(within(own).queryByRole('link', { name })).not.toBeInTheDocument();
+    expect(within(own).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+    expect(within(own).queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
   });
 });

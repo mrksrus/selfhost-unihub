@@ -36,7 +36,8 @@
 // And S/MIME: the administrator's page (Wide and Phone), Settings -> Mail ->
 // Signing and the composer's Security button (Wide) and the reader's badge
 // (Wide and Phone).
-// Two hundred and fifty-eight pictures; see docs/UI_BASELINES.md.
+// And ToDo in every other look and the folded sidebar (Wide).
+// See docs/UI_BASELINES.md.
 import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
 import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
 
@@ -412,6 +413,19 @@ function smime(theme: typeof THEMES[number]) {
   });
 }
 
+// One screen in every look that is not its mode's default: cards told from the page, borders in both High contrast looks.
+for (const [theme, look] of [['dark', 'oled'], ['dark', 'dim'], ['dark', 'contrast'], ['dark', 'colour-safe'], ['dark', 'neon'], ['light', 'paper'], ['light', 'contrast'], ['light', 'colour-safe']] as const) {
+  test.describe(`${theme} ${look}`, () => {
+    test.use({ ...VIEWPORTS.wide, theme, colorScheme: theme });
+
+    test(`todo (wide, ${theme} ${look})`, async ({ page, open }) => {
+      await page.addInitScript(([mode, id]) => localStorage.setItem(`unihub:theme:${mode}`, id), [theme, look]);
+      await open('/todo');
+      await expectBaseline(page, `todo-wide-${theme}-${look}.png`);
+    });
+  });
+}
+
 for (const theme of THEMES) {
   test.describe(`${theme} default`, () => {
     test.use({ theme, colorScheme: theme });
@@ -434,6 +448,12 @@ for (const theme of THEMES) {
       test(`todo (wide, ${theme})`, async ({ page, open }) => {
         await open('/todo');
         await expectBaseline(page, `todo-wide-${theme}.png`);
+      });
+
+      test(`the folded sidebar (wide, ${theme})`, async ({ page, open }) => {
+        await page.addInitScript(() => localStorage.setItem('unihub:sidebar:folded', 'true'));
+        await open('/mail');
+        await expectBaseline(page, `sidebar-folded-wide-${theme}.png`);
       });
 
       test(`todo row picked up (wide, ${theme})`, async ({ page, open, settle }) => {
@@ -663,7 +683,7 @@ for (const theme of THEMES) {
       });
 
       test(`deactivate a person who shares calendars (wide, ${theme})`, async ({ page, open, settle }) => {
-        await open('/admin/users/user-blair');
+        await open('/admin/users/user-blair?tab=account');
         await page.getByRole('button', { name: 'Deactivate', exact: true }).click();
         await expect(page.getByRole('combobox', { name: /^Support rota/ })).toBeVisible();
         await settle();
@@ -724,10 +744,17 @@ for (const theme of THEMES) {
           await expectBaseline(page, `people-wide-${theme}.png`);
         });
 
-        test(`a person (wide, ${theme})`, async ({ page, open, settle }) => {
+        test(`a person, the overview (wide, ${theme})`, async ({ page, open, settle }) => {
           await open('/admin/users/user-alex');
-          await expect(page.getByText('UniHub app 0.29.0 on Android')).toBeVisible();
-          await expect(page.getByRole('switch', { name: 'Support: manager' })).toBeChecked();
+          await expect(page.getByRole('region', { name: 'Devices' }).getByText('UniHub app 0.29.0 on Android')).toBeVisible();
+          await expect(page.getByRole('region', { name: 'Accounts and data' }).getByText(/in the bin$/)).toBeVisible();
+          await settle();
+          await expectBaseline(page, `person-overview-wide-${theme}.png`);
+        });
+
+        test(`a person, sign-in and devices (wide, ${theme})`, async ({ page, open, settle }) => {
+          await open('/admin/users/user-alex?tab=sign-in');
+          await expect(page.getByRole('button', { name: 'Sign out UniHub app 0.29.0 on Android' })).toBeVisible();
           await settle();
           await expectBaseline(page, `person-wide-${theme}.png`);
         });
@@ -769,7 +796,7 @@ for (const theme of THEMES) {
       test(`devices (wide, ${theme})`, async ({ page, open, settle }) => {
         await open('/settings?section=security');
         await expect(page.getByText('UniHub app 0.29.0 on Android')).toBeVisible();
-        await page.getByRole('heading', { name: 'Devices' }).scrollIntoViewIfNeeded();
+        await page.getByRole('heading', { name: 'Devices', exact: true }).scrollIntoViewIfNeeded();
         await settle();
         await expectBaseline(page, `devices-wide-${theme}.png`);
       });
@@ -905,6 +932,14 @@ for (const theme of THEMES) {
         await customRepeat(page);
         await settle();
         await expectBaseline(page, `event-repeat-phone-${theme}.png`);
+      });
+
+      // Settings on a phone is its list: the search, what waits, and the entries in their groups with their values.
+      test(`settings list (phone, ${theme})`, async ({ page, open, settle }) => {
+        await open('/settings');
+        await expect(page.getByRole('link', { name: /^Mail and rules/ })).toContainText('accounts');
+        await settle();
+        await expectBaseline(page, `settings-list-phone-${theme}.png`);
       });
 
       // 0.29: the lock in a phone's hand, and the set-up the administrator requires.

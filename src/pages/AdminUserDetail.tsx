@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSecretMutation } from '@/hooks/use-secret-mutation';
 import { useSessionScope } from '@/lib/session-scope';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Loader2, LockKeyhole, MoreHorizontal, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useToast } from '@/hooks/use-toast';
@@ -19,13 +19,14 @@ import type { BackupJob } from '@/lib/backup-api';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
-import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
-import { SettingsPanel } from '@/components/settings/SettingsPanel';
+import { PageBody } from '@/components/layout/PageShell';
+import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import { personAbilities, usePersonActions } from '@/components/admin/PersonActions';
 import { PolicyNote } from '@/components/ui/policy-note';
-import { PersonAccount, PersonDevices, PersonDirectory, PersonGroups, PersonProfile } from '@/components/admin/PersonOrganisation';
+import { PersonAccount, PersonDevices, PersonDirectory, PersonGroups, PersonOverview, PersonProfile } from '@/components/admin/PersonOrganisation';
+import { cn } from '@/lib/utils';
 import { usePeople } from '@/hooks/use-organisation';
 import { can } from '@/lib/permissions';
 import { AdminCalendarAccountDialog, AdminMailAccountDialog } from '@/components/admin/AdminAccountDialogs';
@@ -65,6 +66,8 @@ type AccountDialog<A> = { open: boolean; account: A | null; generation: number }
 const CLOSED = { open: false, account: null, generation: 0 };
 /** A mail server the administrator may trust: the fields of the refused request, to send again with the fingerprints. */
 type HostTrustAsk = { userId: string; generation: number; account: AdminMailAccount | null; fields: Parameters<typeof updateAdminMailAccount>[2]; trust: MailHostTrustResult };
+const openTab = (strip: HTMLElement | null) => strip?.querySelector<HTMLElement>('[aria-current="page"]');
+const TAB = 'inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:h-10';
 const BIN_KINDS: Record<BinItem['item_type'], string> = { contact: 'contact', event: 'event', task: 'task', recording: 'recording', calendar: 'calendar' };
 
 function mailMeta(account: AdminMailAccount) {
@@ -121,7 +124,9 @@ const AdminUserDetail = () => {
   const refreshAccounts = (userId: string) => { void client.invalidateQueries({ queryKey: adminUserQueryKeys.accounts(userId) }); };
   const refreshBackups = (userId: string) => { void client.invalidateQueries({ queryKey: adminUserQueryKeys.backups(userId) }); };
   const refreshBin = (userId: string) => { void client.invalidateQueries({ queryKey: adminUserQueryKeys.bin(userId) }); };
-  const done = (title: string, generation: number, refresh: () => void) => { refresh(); closeConfirm(generation); toast({ title }); };
+  // What was confirmed often removes the row whose button opened the dialog: focus then goes to the open tab's link instead of nowhere.
+  const acted = useRef(false);
+  const done = (title: string, generation: number, refresh: () => void) => { acted.current = true; refresh(); closeConfirm(generation); toast({ title }); };
   // The server knows no such person (400 INVALID_USER_ID, 404 USER_NOT_FOUND): deleted meanwhile, or a stale link. Back to the list.
   const personGone = (error: unknown) => hasCode(error, 'USER_NOT_FOUND') || hasCode(error, 'INVALID_USER_ID');
   const GONE = { title: 'This person no longer exists', description: 'The account was deleted or never existed.' };
@@ -225,18 +230,43 @@ const AdminUserDetail = () => {
   const olderItems = binQuery.hasNextPage;
   const binCount = (module: BinModule) => binItems.filter(item => item.module === module).length;
   const nothingAtAll = accountsQuery.data && backupsQuery.data && binQuery.data && accountsQuery.data.mail_accounts.length === 0 && accountsQuery.data.calendar_accounts.length === 0 && backupsQuery.data.length === 0 && binItems.length === 0;
+  // The page in tabs, each an address of its own, so a reload and Back keep the open one.
+  const [params] = useSearchParams();
+  const tabs = [['overview', 'Overview'], ['sign-in', 'Sign-in and devices'], ['groups', 'Groups and rules'], ...(manage ? [['data', 'Accounts and data']] : [])];
+  const closing = !!person && actions.abilities(person).manage && !actions.abilities(person).self;
+  const asked = params.get('tab') ?? '';
+  const tab = tabs.some(([value]) => value === asked) || (asked === 'account' && closing) ? asked : 'overview';
+  const tabStrip = useRef<HTMLElement>(null);
+  // On a phone the tabs are wider than the screen: the open one must not start off its edge.
+  useEffect(() => { openTab(tabStrip.current)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [tab, person?.id]);
+  const dataLines = [
+    accountsQuery.data && plural(accountsQuery.data.mail_accounts.length, 'mail account'), accountsQuery.data && plural(accountsQuery.data.calendar_accounts.length, 'calendar account'),
+    backupsQuery.data && `${plural(backupsQuery.data.length, 'backup')} on this server`, binQuery.data && `${binItems.length}${olderItems ? ' or more' : ''} in the bin`,
+  ].filter((line): line is string => !!line);
   const body = !admin ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>
     : usersQuery.isLoading ? <LoadingState label="Loading the account…" />
     : usersQuery.error ? <ErrorState title="Could not load the account" error={usersQuery.error} onRetry={() => void usersQuery.refetch()} retrying={usersQuery.isFetching} />
     : !person ? <ErrorState title="No such account" error="The account may have been deleted." />
     : (
       <>
-        <PersonProfile person={person} actions={actions} />
-        <PersonGroups person={person} />
-        <PersonDevices person={person} />
-        <PersonDirectory key={person.id} person={person} />
-        <PersonAccount person={person} actions={actions} />
-        {manage && <>
+        <nav ref={tabStrip} aria-label={`About ${name}`} className="mb-5 flex gap-1 overflow-x-auto">
+          {tabs.map(([value, label]) => (
+            <Link key={value} to={{ search: value === 'overview' ? '' : `?tab=${value}` }} aria-current={tab === value ? 'page' : undefined}
+              className={cn(TAB, tab === value ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground')}>{label}</Link>
+          ))}
+          {closing && <Link to={{ search: '?tab=account' }} aria-current={tab === 'account' ? 'page' : undefined} className={cn(TAB, 'ml-auto text-destructive', tab === 'account' && 'bg-muted')}>Deactivate or delete</Link>}
+        </nav>
+        {tab === 'overview' && <>
+          <PersonOverview person={person} data={manage ? dataLines : undefined} />
+          <PersonDirectory key={person.id} person={person} />
+        </>}
+        {tab === 'sign-in' && <>
+          <PersonProfile person={person} actions={actions} />
+          <PersonDevices person={person} />
+        </>}
+        {tab === 'groups' && <PersonGroups person={person} />}
+        {tab === 'account' && <PersonAccount person={person} actions={actions} />}
+        {tab === 'data' && <>
         <p className={`${dataLock ? 'mb-2' : 'mb-8'} max-w-prose text-sm text-muted-foreground`}>
           What you do below is done for {name} as if they did it, with your password, and recorded in the activity log. A rule that forbids them an action does not apply to you.
         </p>
@@ -361,13 +391,13 @@ const AdminUserDetail = () => {
     );
 
   return (
-    <PageShell panel={<SettingsPanel active="admin-users" />} panelLabel="Settings sections" panelId="settings">
-      <PageHeader title="Settings" scope={person ? `People · ${name}` : 'People'}
-        back={<Button variant="ghost" size="icon" aria-label="Back to people" asChild><Link to="/admin/users"><ChevronLeft aria-hidden="true" /></Link></Button>} />
+    <SettingsShell active="admin-users" title={person ? `People · ${name}` : 'People'}
+      back={<Button variant="ghost" size="icon" aria-label="Back to people" asChild><Link to="/admin/users"><ChevronLeft aria-hidden="true" /></Link></Button>}>
       <PageBody width="reading">{body}</PageBody>
       {actions.dialogs}
       <PasswordConfirmDialog open={!!confirm && confirm.userId === id} onClose={() => setConfirm(null)} title={confirm?.title ?? ''} description={confirm?.description ?? ''} target={target}
-        actionLabel={confirm?.action ?? ''} destructive={confirm?.destructive} pending={pending} onConfirm={password => { if (confirm?.userId === id) confirm.run(password, confirm.generation); }} />
+        actionLabel={confirm?.action ?? ''} destructive={confirm?.destructive} pending={pending} onConfirm={password => { if (confirm?.userId === id) confirm.run(password, confirm.generation); }}
+        onCloseAutoFocus={event => { if (!acted.current) return; acted.current = false; event.preventDefault(); openTab(tabStrip.current)?.focus(); }} />
       <AdminMailAccountDialog open={mailDialog.open} account={mailDialog.account} onClose={() => setMailDialog(CLOSED)} pending={saveMail.isPending} target={target}
         onSubmit={(fields, password) => saveMail.mutate({ userId: id, generation: mailDialog.generation, account: mailDialog.account, fields, password })} />
       <AdminCalendarAccountDialog open={calendarDialog.open} account={calendarDialog.account} onClose={() => setCalendarDialog(CLOSED)} pending={saveCalendar.isPending} target={target}
@@ -377,7 +407,7 @@ const AdminUserDetail = () => {
         actionLabel="Trust and save" pending={saveMail.isPending} onConfirm={password => { if (hostTrust?.userId === id) trustAndSave(hostTrust, password); }}>
         {hostTrust && <div className="max-h-[40dvh] space-y-3 overflow-y-auto"><HostTrustDetails trust={hostTrust.trust} /></div>}
       </PasswordConfirmDialog>
-    </PageShell>
+    </SettingsShell>
   );
 };
 

@@ -66,7 +66,7 @@ export function WhenDialog({ open, onOpenChange, title, description, choices = [
           <DialogDescription className={description ? undefined : 'sr-only'}>{description ?? 'Choose a time.'}</DialogDescription>
         </DialogHeader>
         {choices.length > 0 && (
-          <ul className="-mx-2 divide-y divide-border rounded-md border border-border" aria-label="Usual times">
+          <ul className="-mx-2 rounded-row bg-muted" aria-label="Usual times">
             {choices.map(choice => (
               <li key={choice.id}>
                 <button type="button" onClick={() => pick(choice.at)}

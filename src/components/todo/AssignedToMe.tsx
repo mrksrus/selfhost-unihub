@@ -9,6 +9,7 @@ import { ROW_LINK } from '@/components/admin/person-words';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/ui/page-states';
+import { SectionCard } from '@/components/ui/section-card';
 import { StateCircle } from '@/components/todo/TaskMarks';
 
 const SECTIONS: { id: TaskSection; label: string; tone?: 'warning' }[] = [
@@ -23,7 +24,7 @@ function SubtaskItem({ task, subtask, list, actions, timezone }: Required<Assign
   const state = subtaskState(subtask);
   const due = subtask.due_date ? dueDay(subtask.due_date, timezone) : null;
   return (
-    <li className="grid grid-cols-[auto_1fr_auto] gap-x-3 border-b border-border py-3">
+    <li className="grid grid-cols-[auto_1fr_auto] gap-x-3 px-3 py-3">
       <StateCircle state={state} title={subtask.title} onToggle={() => actions.setSubtaskState(task.id, subtask.id, 'done')} />
       <div className="min-w-0">
         <p className="break-words font-medium">{subtask.title}</p>
@@ -60,13 +61,12 @@ export function AssignedToMe({ sections, taskRow, listOf, actions, timezone }: {
   const shown = SECTIONS.filter(section => sections[section.id].length);
   if (!shown.length) return <EmptyState icon={UserCheck} title="Nothing is given to you" description="Tasks and subtasks colleagues give you show up here." />;
   return shown.map(section => (
-    <section key={section.id} aria-label={section.label} className="mb-6 last:mb-0">
-      <h2 className={cn('mb-1 text-sm font-medium', section.tone === 'warning' ? 'text-warning' : 'text-muted-foreground')}>{section.label}</h2>
+    <SectionCard key={section.id} label={section.label} title={section.label} count={sections[section.id].length} tone={section.tone} className="mb-4 last:mb-0">
       <ul>
         {sections[section.id].map(({ task, subtask }) => subtask
           ? <SubtaskItem key={subtask.id} task={task} subtask={subtask} list={listOf(task)} actions={actions} timezone={timezone} />
           : taskRow(task))}
       </ul>
-    </section>
+    </SectionCard>
   ));
 }

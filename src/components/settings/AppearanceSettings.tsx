@@ -14,10 +14,10 @@ const THEMES = [{ value: 'dark', label: 'Dark', icon: Moon }, { value: 'light', 
 function ThemeSwitch() {
   const { theme, setTheme } = useTheme();
   return (
-    <div role="radiogroup" aria-label="Theme" className="inline-flex rounded-md bg-muted p-0.5">
+    <div role="radiogroup" aria-label="Theme" className="inline-flex rounded-full bg-muted p-0.5">
       {THEMES.map(({ value, label, icon: Icon }) => (
         <button key={value} type="button" role="radio" aria-checked={theme === value} onClick={() => setTheme(value)}
-          className={cn('inline-flex h-8 items-center gap-1.5 rounded-[5px] px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:h-10',
+          className={cn('inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:h-10',
             theme === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
           <Icon aria-hidden="true" className="h-4 w-4" />{label}
         </button>
@@ -57,7 +57,7 @@ function LookPicker({ mode }: { mode: ThemeMode }) {
         const selected = looks[mode] === theme.id;
         return (
           <button key={theme.id} type="button" role="radio" aria-checked={selected} onClick={() => setLook(mode, theme.id)}
-            className={cn('flex flex-col gap-2 rounded-lg border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+            className={cn('flex flex-col gap-2 rounded-row border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               selected ? 'border-foreground' : 'border-border hover:border-muted-foreground')}>
             <LookSwatch theme={theme} accent={accent} />
             <span className="flex items-center justify-between gap-2 px-0.5 text-sm font-medium">

@@ -243,7 +243,7 @@ export function MergeReviewDialog({ group, contacts, onClose, actions, onMerged 
             </section>
           )}
         </div>
-        <DialogFooter className="flex-col gap-2 border-t border-border px-6 py-4 sm:flex-row sm:justify-between sm:gap-2">
+        <DialogFooter className="flex-col gap-2 px-6 py-4 sm:flex-row sm:justify-between sm:gap-2">
           <div className="flex flex-wrap gap-2 touch:gap-3">
             <Button type="button" variant="outline" onClick={keepApart} disabled={pending}>Not the same person</Button>
             <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>Skip</Button>

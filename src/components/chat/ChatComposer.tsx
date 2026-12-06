@@ -20,7 +20,7 @@ function Attached({ file, onRemove }: { file: ChatFileToSend; onRemove: () => vo
   const picture = pictureType(file.blob);
   const src = useObjectUrl(picture ? file.blob : null, picture ?? '');
   return (
-    <li className="relative flex h-14 max-w-48 shrink-0 items-center gap-2 overflow-hidden rounded-md border border-border bg-muted/50 pr-9 text-xs">
+    <li className="relative flex h-14 max-w-48 shrink-0 items-center gap-2 overflow-hidden rounded-row bg-muted pr-9 text-xs">
       {src ? <img src={src} alt="" className="h-14 w-14 object-cover" /> : <FileText aria-hidden="true" className="ml-2.5 h-5 w-5 shrink-0 text-muted-foreground" />}
       <span className="min-w-0">
         <span className="block truncate font-medium">{file.name}</span>
@@ -155,7 +155,7 @@ export function ChatComposer({ peerName, mode, draft, people, onDraft, onSend, o
   };
 
   return (
-    <form onSubmit={submit} className="shrink-0 border-t border-border px-3 py-2 max-md:pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] md:px-4">
+    <form onSubmit={submit} className="shrink-0 px-3 py-2 md:pb-3 max-md:pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] md:px-4">
       <div className="mx-auto max-w-3xl">
       {mode && (
         <div className="mb-2 flex items-center gap-2 border-l-2 border-accent pl-3 text-xs">
@@ -197,11 +197,11 @@ export function ChatComposer({ peerName, mode, draft, people, onDraft, onSend, o
           </div>
         )}
         {offered.length > 0 && (
-          <ul id="chat-mention-list" role="listbox" aria-label="People to mention" className="absolute bottom-full left-0 z-10 mb-1 max-h-56 w-72 max-w-full overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md">
+          <ul id="chat-mention-list" role="listbox" aria-label="People to mention" className="absolute bottom-full left-0 z-10 mb-1 max-h-56 w-72 max-w-full overflow-y-auto rounded-2xl bg-popover p-1 text-popover-foreground shadow-md">
             {offered.map((person, index) => (
               // The field keeps the focus: a tap takes the person without closing the keyboard.
               <li key={person.user_id} id={`chat-mention-${index}`} role="option" aria-selected={index === active} onPointerDown={event => event.preventDefault()} onClick={() => mention(person)}
-                className={cn('flex min-h-9 cursor-pointer items-center rounded-sm px-2 text-sm touch:min-h-11', index === active && 'bg-accent text-accent-foreground')}>
+                className={cn('flex min-h-9 cursor-pointer items-center rounded-[10px] px-2 text-sm touch:min-h-11', index === active && 'bg-accent text-accent-foreground')}>
                 <span className="truncate">{person.name}</span>
               </li>
             ))}
@@ -218,7 +218,7 @@ export function ChatComposer({ peerName, mode, draft, people, onDraft, onSend, o
           }}
           {...(people && !editing ? { role: 'combobox', 'aria-expanded': offered.length > 0, 'aria-autocomplete': 'list' as const, 'aria-haspopup': 'listbox' as const } : {})}
           aria-controls={offered.length ? 'chat-mention-list' : undefined} aria-activedescendant={offered.length ? `chat-mention-${active}` : undefined}
-          aria-label={`Message to ${peerName}`} placeholder="Write a message" className="max-h-40 min-h-10 resize-none touch:min-h-11" />
+          aria-label={`Message to ${peerName}`} placeholder="Write a message" className="max-h-40 min-h-10 resize-none rounded-[20px] touch:min-h-11" />
         <Button type="submit" size="icon" className="shrink-0" disabled={!ready} aria-label={editing ? 'Save change' : 'Send'}>
           {editing ? <Check aria-hidden="true" /> : <SendHorizontal aria-hidden="true" />}
         </Button>

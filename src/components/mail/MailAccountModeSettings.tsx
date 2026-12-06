@@ -94,8 +94,8 @@ export function MailAccountModeSettings(props: Props) {
         const selected = props.mode === option.value;
         const lock = modeLock(option.value);
         return <label key={option.value}
-          className={cn('flex gap-3 rounded-md border p-3 text-sm transition-colors motion-reduce:transition-none focus-within:ring-2 focus-within:ring-ring',
-            lock ? 'cursor-not-allowed opacity-60' : 'cursor-pointer', selected ? 'border-accent bg-accent/10' : 'border-border', !lock && !selected && 'hover:bg-muted/50')}>
+          className={cn('flex gap-3 rounded-row p-3 text-sm transition-colors motion-reduce:transition-none focus-within:ring-2 focus-within:ring-ring',
+            lock ? 'cursor-not-allowed opacity-60' : 'cursor-pointer', selected ? 'bg-accent-soft ring-1 ring-inset ring-accent' : 'bg-muted', !lock && !selected && 'hover:bg-muted/70')}>
           <input type="radio" name="mail-account-mode" value={option.value} checked={selected} disabled={!!lock || (!!presetMode && !selected)}
             onChange={() => props.onModeChange(option.value)}
             aria-describedby={`mail-mode-${option.value}-details`}
@@ -121,7 +121,7 @@ export function MailAccountModeSettings(props: Props) {
         hint="Older trash and spam leaves UniHub, not the server." onChange={props.onTrashWindowChange} />
     </div> : props.saveDownloadFirst ? <p className="text-sm text-muted-foreground">
       Save Download mode first. Server deletion stays off; you can turn it on afterward in these settings.
-    </p> : <label className={cn('flex items-start gap-3 rounded-md border border-border p-3 text-sm', deleteLock && 'opacity-60')}>
+    </p> : <label className={cn('flex items-start gap-3 rounded-row bg-muted p-3 text-sm', deleteLock && 'opacity-60')}>
       <Checkbox checked={props.deleteOnServer} disabled={!!deleteLock} onCheckedChange={checked => props.onDeleteChange(checked === true)} />
       <span><span className="font-medium">Delete emails on server after download</span>
         <span className="block text-muted-foreground">Off by default. When on, UniHub waits 10 minutes before deleting imported server copies. Switching modes turns this off.</span>

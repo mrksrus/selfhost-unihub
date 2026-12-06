@@ -75,6 +75,7 @@ const Auth = () => {
   // Offered only where the server mails reset links; open while the person asks for one.
   const [resetOffered, setResetOffered] = useState(false);
   const [forgot, setForgot] = useState(false);
+  const [returned, setReturned] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -269,17 +270,18 @@ const Auth = () => {
                         Use a different account
                       </Button>
                     </form>
-                  ) : forgot ? <ForgotPassword address={email} onBack={() => setForgot(false)} /> : (
+                  ) : forgot ? <ForgotPassword address={email} onBack={() => { setForgot(false); setReturned(true); }} /> : (
                     <form onSubmit={handleSignIn} className="space-y-4">
                     <div className="space-y-2">
                       <Label htmlFor="signin-email">Email</Label>
                       <Input
                         id="signin-email"
                         type="email"
+                        autoFocus={returned}
                         placeholder="you@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className={errors.email ? 'border-destructive' : ''}
+                        className={errors.email ? 'ring-1 ring-destructive' : ''}
                         required
                       />
                       {errors.email && (
@@ -294,7 +296,7 @@ const Auth = () => {
                         placeholder="••••••••"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className={errors.password ? 'border-destructive' : ''}
+                        className={errors.password ? 'ring-1 ring-destructive' : ''}
                         required
                       />
                       {errors.password && (
@@ -346,7 +348,7 @@ const Auth = () => {
                         placeholder="you@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className={errors.email ? 'border-destructive' : ''}
+                        className={errors.email ? 'ring-1 ring-destructive' : ''}
                         disabled={signupMode === 'disabled'}
                         required
                       />
@@ -362,7 +364,7 @@ const Auth = () => {
                         placeholder="••••••••"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className={errors.password ? 'border-destructive' : ''}
+                        className={errors.password ? 'ring-1 ring-destructive' : ''}
                         disabled={signupMode === 'disabled'}
                         required
                       />

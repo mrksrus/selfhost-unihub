@@ -16,7 +16,7 @@ type Filter = 'all' | DuplicateConfidence;
 /** A member whose full record is not in the page's list yet (it was just created elsewhere). */
 function MemberFallback({ member, onOpen }: { member: DuplicateMember; onOpen: () => void }) {
   return (
-    <li className="flex items-center gap-3 rounded-md pl-1 pr-1 hover:bg-muted/50">
+    <li className="flex items-center gap-3 rounded-row px-2 hover:bg-muted/50">
       <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground touch:h-10 touch:w-10">{member.display_name.charAt(0).toUpperCase() || '?'}</span>
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <span className="block truncate text-sm font-medium">{member.display_name || 'No name'}</span>
@@ -81,7 +81,7 @@ export function DuplicatesView({ contacts, activeId, selectedIds, actions, onOpe
         const reasons = [...new Set(group.reasons.map(reasonText))];
         const needsChoice = group.conflicts.length > 0;
         return (
-          <section key={group.id} aria-label={`Group of ${group.members.length}, ${CONFIDENCE_TEXT[group.confidence].toLowerCase()}`} className="rounded-lg border border-border p-1">
+          <section key={group.id} aria-label={`Group of ${group.members.length}, ${CONFIDENCE_TEXT[group.confidence].toLowerCase()}`} className="rounded-card bg-card p-1.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1 pt-2 text-xs">
               <span className={cn('font-medium', group.confidence === 'high' ? 'text-foreground' : 'text-muted-foreground')}>{CONFIDENCE_TEXT[group.confidence]}</span>
               {needsChoice && <span className="font-medium text-warning">Needs your choice</span>}

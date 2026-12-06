@@ -62,7 +62,7 @@ export function SmimeAccountTable({ label, stateHeading, lines, selected, onSele
   };
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-3">
         <div className="flex items-center gap-3">
           <Checkbox id={`${id}-all`} disabled={open.length === 0} checked={chosen === 0 ? false : chosen === open.length ? true : 'indeterminate'} onCheckedChange={() => set(open, chosen < open.length)} />
           <label htmlFor={`${id}-all`} className="text-sm font-medium">Select all</label>
@@ -70,11 +70,11 @@ export function SmimeAccountTable({ label, stateHeading, lines, selected, onSele
         <p ref={statusRef} tabIndex={-1} role="status" className="text-sm text-muted-foreground">{chosen} of {open.length} selected{elsewhere > 0 && `, and ${elsewhere} more that this filter does not show`}</p>
         <div className="ml-auto">{action}</div>
       </div>
-      <div aria-hidden="true" className="hidden gap-3 border-t border-border py-2 text-sm text-muted-foreground lg:flex">
+      <div aria-hidden="true" className="hidden gap-3 px-3.5 py-2 text-sm text-muted-foreground lg:flex">
         <span className={BOX} />
         <div className={cn('flex-1', COLUMNS)}><span>Person</span><span>Login</span><span>Email Address</span><span>Mail server</span><span>{stateHeading}</span></div>
       </div>
-      <ul aria-label={label} className="divide-y divide-border border-y border-border">
+      <ul aria-label={label} className="px-3.5">
         {lines.map(line => {
           const cells = (
             <>

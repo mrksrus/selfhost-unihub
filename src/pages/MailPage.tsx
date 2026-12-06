@@ -9,7 +9,7 @@ import type { TaskSource } from '@/lib/email-tasks';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useUserTimezone } from '@/contexts/useAuth';
-import { NARROW_QUERY, useIsMobile, useMediaQuery } from '@/hooks/use-mobile';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
 import { useMailAccountSelection, useRememberedMailAccount } from '@/hooks/use-mail-account-selection';
 import { useMailFolderView } from '@/hooks/use-mail-folder-view';
@@ -28,7 +28,7 @@ import { useMailSnooze } from '@/hooks/use-mail-snooze';
 import { useMailSchedule } from '@/hooks/use-mail-schedule';
 import { useOfflineReadOnly } from '@/hooks/use-offline-read-only';
 import { MailAccountList, MailPanel } from '@/components/mail/MailPanel';
-import { PageShell } from '@/components/layout/PageShell';
+import { FloatingAction, PageShell } from '@/components/layout/PageShell';
 import MailFolderNavigation from '@/components/mail/MailFolderNavigation';
 import { MailLegacyRecovery, MailListToolbar } from '@/components/mail/MailListToolbar';
 import { MailContextMenu, MailMessageList } from '@/components/mail/MailMessageList';
@@ -54,7 +54,6 @@ const MailPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const isMobile = useIsMobile();
-  const narrow = useMediaQuery(NARROW_QUERY);
   const { accountId: activeMailAccountId, queryAccount: selectedAccount, selectAccount: setSelectedAccount } = useMailAccountSelection();
   const { data: accounts = [], isLoading: accountsLoading, isSuccess: accountsKnown } = useMailAccounts();
   const folderView = useMailFolderView(selectedAccount, accounts);
@@ -194,7 +193,7 @@ const MailPage = () => {
     : false;
 
   const panel = (
-    <MailPanel onCompose={compose.openCompose}>
+    <MailPanel>
       <MailAccountList accounts={accounts} loading={accountsLoading} selectedAccount={selectedAccount} legacyCount={folderView.legacyCount}
         addAccount={<Button variant="ghost" size="icon-xs" aria-label="Add mail account" title={addAccountPolicy.lock ?? 'Add mail account'} disabled={!!addAccountPolicy.lock}
           onClick={accountEditor.openAdd}>
@@ -222,12 +221,12 @@ const MailPage = () => {
   );
 
   return (
-    <PageShell panel={panel} panelLabel="Accounts and folders" panelId="mail">
+    <PageShell panel={panel} panelLabel="Accounts and folders">
     <div className="relative flex h-full min-h-0 overflow-hidden">
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <MailListToolbar emailCount={emails.length}
           selection={selection} folderLabel={folderLabel} accountLabel={accountLabel} account={selectedAccount} list={list}
-          bulk={bulk} moveTargets={movableFolders.filter(folder => folder.id !== selectedFolder)} onCompose={compose.openCompose}
+          bulk={bulk} moveTargets={movableFolders.filter(folder => folder.id !== selectedFolder)}
           canDeleteForGood={selectedFolder === 'trash' && !deleteForGoodPolicy.lock && selectedIds.length > 0 && selectedIds.every(id => {
             const email = emails.find(item => item.id === id);
             return !!email && accounts.some(account => account.id === email.mail_account_id && account.sync_mode === 'download');
@@ -248,14 +247,11 @@ const MailPage = () => {
           list={list} selection={selection} accounts={accounts} flagRequests={flagRequests} requestFlag={requestFlag}
           onOpen={loadEmailForReader} onContextMenu={(email, x, y) => setContextMenuEmail({ email, x, y })}
           onAddAccount={accountEditor.openAdd} snooze={snooze} schedule={schedule} readOnly={readOnly} />
+        {/* At the foot of the list; an open message covers it wherever the reader takes the whole window. */}
+        <FloatingAction>
+          <Button onClick={compose.openCompose} aria-label="Compose"><PenSquare aria-hidden="true" /><span className="max-md:hidden">Compose</span></Button>
+        </FloatingAction>
       </div>
-
-      {narrow && !selectedEmail && (
-        <Button onClick={compose.openCompose} aria-label="Compose"
-          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-4 z-30 h-14 w-14 rounded-2xl shadow-lg md:bottom-6 md:right-6 [&_svg]:size-5">
-          <PenSquare aria-hidden="true" />
-        </Button>
-      )}
 
       {isReaderLoading && !selectedEmail && <MailReaderLoading onCancel={closeReader} />}
 

@@ -15,7 +15,7 @@ import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settin
 
 type Editing = { id?: string; rule: RuleInput } | null;
 
-const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
+const selectClass = 'h-10 w-full rounded-field bg-muted px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
 
 function lastSeen(value: string | null) {
   if (!value) return null;

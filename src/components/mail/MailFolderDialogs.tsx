@@ -152,7 +152,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
           </div>
           <div className="space-y-2 max-h-[360px] overflow-y-auto">
             {folders.map((folder) => (
-              <div key={folder.slug} className="flex items-center gap-2 rounded-md border border-border px-3 py-2">
+              <div key={folder.slug} className="flex items-center gap-2 rounded-row bg-muted px-3 py-2">
                 {editingFolderSlug === folder.slug ? (
                   <Input
                     value={editingFolderName}
@@ -227,7 +227,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
           </AlertDialogDescription>
         </AlertDialogHeader>
         {onServer && (
-          <label className="flex items-start gap-3 rounded-md border border-border p-3 text-sm">
+          <label className="flex items-start gap-3 rounded-row bg-muted p-3 text-sm">
             <Checkbox checked={deleteOnServer} onCheckedChange={value => setDeleteOnServer(value === true)} className="mt-0.5" />
             <span>Delete it on the mail server as well, with its messages</span>
           </label>
@@ -268,7 +268,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
                 : 'It stays in UniHub for the servers that still have it.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <ul className="divide-y divide-border rounded-md border border-border text-sm" aria-label="Result on each mail server">
+        <ul className="rounded-row bg-muted text-sm" aria-label="Result on each mail server">
           {partlyDeleted?.details.copies.map(copy => (
             <li key={`${copy.account_id}:${copy.email_address}`} className="px-3 py-2">
               <p className="truncate font-medium">{copy.email_address}</p>

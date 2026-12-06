@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { PeerAvatar } from '@/components/chat/ConversationList';
 import { chatHref, listTime } from '@/components/chat/chat-state';
 
-const ROW = 'flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:py-2.5';
+const ROW = 'flex items-center gap-3 rounded-row px-3 py-2 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:py-2.5';
 
 /** The line of a hit with the match marked; a long line starts shortly before it. */
 function Line({ result: { line, match: [from, to] } }: { result: ChatSearchResult }) {
@@ -47,13 +47,13 @@ export function ChatSearch({ engine, conversations, children }: { engine: ChatEn
 
   return (
     <>
-      <div role="search" className="relative shrink-0 border-b border-border p-2" onKeyDown={onKeyDown}>
-        <Search aria-hidden="true" className="pointer-events-none absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <div role="search" className="relative shrink-0 px-4 pb-2 md:px-6" onKeyDown={onKeyDown}>
+        <Search aria-hidden="true" className="pointer-events-none absolute left-7 top-[calc(50%-0.25rem)] md:left-9 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input ref={field} type="search" autoComplete="off" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search chats and messages" aria-label="Search chats and messages" className="h-9 pl-9 touch:h-10" />
       </div>
       <div ref={box} className="min-h-0 flex-1 overflow-y-auto pb-mobile-nav md:pb-0" onKeyDown={onKeyDown}>
         {!searching ? children : (
-          <div role="region" aria-label="Search results" className="p-2">
+          <div role="region" aria-label="Search results" className="px-2 pb-2 md:px-3">
             {results.length === 0 && <p role="status" className="px-2 py-3 text-sm text-muted-foreground">Nothing in your chats matches.</p>}
             {chats.length > 0 && <>
               <h3 className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">Chats</h3>

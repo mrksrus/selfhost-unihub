@@ -23,1068 +23,1124 @@
   },
   "baselines": {
     "admin-google-wide-dark.png": {
-      "sha256": "4118688393d4659d91357e0011125e4b8e4eb31895c43b5cae3b11b5c6154a5f",
-      "bytes": 156468
+      "sha256": "4cee25b3a94595818fc48247fb967d02b890b612b1e2bff53a1a826361a55eed",
+      "bytes": 153040
     },
     "admin-google-wide-light.png": {
-      "sha256": "ec588921dca36c9acd3e0b9e18931473130358b14f7bd859fe99c1814438919d",
-      "bytes": 158699
+      "sha256": "75761d8b37b711c5677fb0c144e308a618a77ac612459ee03d2e8ea5279fedde",
+      "bytes": 154260
     },
     "admin-microsoft-wide-dark.png": {
-      "sha256": "940d22a5935dcb7fd8319128014c14af94e3a350218d8f10dd047f67f5faaa1d",
-      "bytes": 170253
+      "sha256": "74792a8f73f28d6e4bbf8e76ebda64289afe4567ba7669e1f1ebe939ca49a9ee",
+      "bytes": 166883
     },
     "admin-microsoft-wide-light.png": {
-      "sha256": "fe6f11fc0d1b64e5742d26fc0fa9fa51438461326410ace9195d48c8ca8b6005",
-      "bytes": 173789
+      "sha256": "abf11d5a54de17605711b0fc3c3dccfc1b0036ea705a0f54eef3f88508c9cc4a",
+      "bytes": 168222
     },
     "admin-policies-app-lock-wide-dark.png": {
-      "sha256": "2e2b0bb47924e4fdcd501c8fed16178d2e79a0a304d2170091d4a0ec394ad2b8",
-      "bytes": 153283
+      "sha256": "996c70202f144fb1d3adbdea7d0c66f03c284acfc43890cd86e32cee66260fb6",
+      "bytes": 150876
     },
     "admin-policies-app-lock-wide-light.png": {
-      "sha256": "1e3d50a029f9061aabe41d9c600fa8d87e553b63d7ac9cb6f89574d7ee6937b2",
-      "bytes": 155886
+      "sha256": "1b169c7f8668cfce23cf13120e3887c9da9aa50a3669d16e13128c43d409010d",
+      "bytes": 150881
     },
     "admin-policies-wide-dark.png": {
-      "sha256": "69f6e8c308d8e57f0971c86ec7eec54abc6f5704d9fd940865b1fc9f4342f3e9",
-      "bytes": 152587
+      "sha256": "a4bb389fcc419ada863b612b9172f0a86387879998c7d553eb10d90eb71c132c",
+      "bytes": 150062
     },
     "admin-policies-wide-light.png": {
-      "sha256": "d831802ee69a9e508ae79ddb3bcaad3109a81f547526a66489c945de3eb5fec5",
-      "bytes": 155907
+      "sha256": "7f6558e4dea5168e0c6af1ff3790793f7bc331dbf35a8d0a3a1eed72d201cefd",
+      "bytes": 150864
     },
     "admin-server-mail-wide-dark.png": {
-      "sha256": "b78c773a1ddd09cf6357a8be24d2d405142e2e0abdc7cb014a078a6cf7d235df",
-      "bytes": 139596
+      "sha256": "273b6828deb5e221225d4ca4140a96be2c075fde43a37ad8ef1d979c84fe681d",
+      "bytes": 140362
     },
     "admin-server-mail-wide-light.png": {
-      "sha256": "08c90dce6109a4cc295af499d1e227b67d630813f6503b269d033a974c0e5fe9",
-      "bytes": 141490
+      "sha256": "2880f4752dafa8d78a4cfa89a49916e99ce9ca375c963b3ecb14caa571b9cde4",
+      "bytes": 141202
     },
     "admin-smime-confirm-phone-dark.png": {
-      "sha256": "89480725ed5a72ba85cdc2d212c1f27df2ce077b56f09b90b0a1e42006332cd9",
-      "bytes": 79294
+      "sha256": "83f87fef601579028b0aea73718efd3fb9cf7d9b544ab8bcf960572c7f4a2864",
+      "bytes": 76880
     },
     "admin-smime-confirm-phone-light.png": {
-      "sha256": "42863b5b7c6272580779177e5dd04623b309216b23831bea5120ae294cf0f2b8",
-      "bytes": 84171
+      "sha256": "ee0d7bfac07b1f80735e7886bd0e4e6d2e097581d7ec4bbc4fd6af295e875ab7",
+      "bytes": 77298
     },
     "admin-smime-confirm-wide-dark.png": {
-      "sha256": "526a93a0b68295ea2a9ef14af8691f58c657d3f1276f2b5a625bbf011c38df30",
-      "bytes": 174235
+      "sha256": "daabc89c2526467ff5c23eb7711ba6e5e6b3e695fa3629fe1e8b72f1a7a35aa0",
+      "bytes": 173350
     },
     "admin-smime-confirm-wide-light.png": {
-      "sha256": "18619452902db790a93af4906852ffbef1e0a5db8e7170ad61cc3905f3f5dfbb",
-      "bytes": 181393
+      "sha256": "953da2e8304712d071868800073d6277cc07e695fd0823bbbe1c6cf0eef57dbe",
+      "bytes": 175613
     },
     "admin-smime-installed-wide-dark.png": {
-      "sha256": "bcbd9e85be4ae581e75f80823ede8d58f9dde2d3a4ba6efaf938459575d02803",
-      "bytes": 187194
+      "sha256": "010c6cefccc7c6f8d1d6a5521dde65f6e211959924b6208d0070b91b997eb000",
+      "bytes": 176612
     },
     "admin-smime-installed-wide-light.png": {
-      "sha256": "0a3dfd9627e88c9db46021f3755216625aec63e65f4f0573e0f45807ce8db7e2",
-      "bytes": 197488
+      "sha256": "1a8634662cdab0d1eac1daadd87c248ec47ad7b0fdf4b036e31d257983b3fdfb",
+      "bytes": 178914
     },
     "admin-smime-phone-dark.png": {
-      "sha256": "4e0717d446777796f4396816456d745406878f6ea4b74b6973e93097855c0c8f",
-      "bytes": 87587
+      "sha256": "aa4b12ca61a8614dd9a7feb8ef491ca3c163d1fd15282a6495ae388e3173de0a",
+      "bytes": 86533
     },
     "admin-smime-phone-light.png": {
-      "sha256": "78897f87857e24a66a8ebc94dfe2866b24a18ca55c45fa488de79ede9b574e31",
-      "bytes": 91361
+      "sha256": "9277bcb1f7acfd548754d0686a925f0e710677372299d5eccb61c519e964a97b",
+      "bytes": 87104
     },
     "admin-smime-wide-dark.png": {
-      "sha256": "fe6eaff96605cc441490d53c4bb2e847b0c00d1868b5a1016c078eb6e41fb025",
-      "bytes": 147879
+      "sha256": "9ee7adabdc3f0c9a10be053435c25e0538b567927162e3941df79613dbf58989",
+      "bytes": 143052
     },
     "admin-smime-wide-light.png": {
-      "sha256": "9563aa60aa1b1bbfa44c5f154c8aeea507896cd881aff218651918d718842a60",
-      "bytes": 150556
+      "sha256": "3c6aa4882cf463c058a213734b4056d121c5e178a060913d531877e2505dcd02",
+      "bytes": 144728
     },
     "bin-phone-dark.png": {
-      "sha256": "368ab0af0cef3b0f14868e91ee743795b4f19657eb06561b0aa30f87fc8140d1",
-      "bytes": 69514
+      "sha256": "163af8482c874d2a824bc828f5560a27b31aaea772a622209482f19b620b28cb",
+      "bytes": 67823
     },
     "bin-phone-light.png": {
-      "sha256": "117ce7e2ecec332931bb62b4de87d2aca0d7e3554f5e3a8cf7626354ae84649e",
-      "bytes": 72994
+      "sha256": "c400626c5705859eacc27e6c1f937ae1843206a9640c3d91c24577904a396a01",
+      "bytes": 67361
     },
     "bin-wide-dark.png": {
-      "sha256": "09289ffdff7bccbc7bb3b3a6955be8f52e99819b9943b5eab8fbeb1633ea7bec",
-      "bytes": 133066
+      "sha256": "811710dd9e38202608e49d7b48a40acb03f9e64fde0865a76e237f8f9de292a7",
+      "bytes": 169474
     },
     "bin-wide-light.png": {
-      "sha256": "613b4f75fbab9f38a8d1e664701fc010ece795b60dac7192dc85f035cdf94ebb",
-      "bytes": 134418
+      "sha256": "1a9dfa04e54350388d921c685d58fbedc84a9c59cac83ddf847d5b921cbd45e2",
+      "bytes": 169142
     },
     "book-phone-dark.png": {
-      "sha256": "5883ca37ca14338439ba15970d32ad24677622e4234ea5b2f5e0cb7c905cb88f",
-      "bytes": 60502
+      "sha256": "55469ffae72da166cbf9050d3ccd0718dbcb26b69916a0dd5abe604219ee4cc2",
+      "bytes": 62809
     },
     "book-phone-light.png": {
-      "sha256": "cd4fbbc575b4436a403944b892f0ac21a3c64be6e6656d1bbe933ac483fc386a",
-      "bytes": 62496
+      "sha256": "d448c710cb02cbde7cce333a9e33bf5aa58e9f9c044217fef0dc40f30ccdfff5",
+      "bytes": 63820
     },
     "book-share-wide-dark.png": {
-      "sha256": "82c6279842d74fc03b4a98f6a1b20013406f8bfbfef833706f6cacfaf950fa3a",
-      "bytes": 123556
+      "sha256": "e48cf757ab55145bec5fae5c1f586e08b03fe2be30fd845853d1a905bf6334ce",
+      "bytes": 137438
     },
     "book-share-wide-light.png": {
-      "sha256": "9bcd0788ab3c25265e88e132d2db377ac0dfdc4769c6937080b08bcc12b07c1b",
-      "bytes": 127122
+      "sha256": "6e57a5929155b470e2a8c71b33b2f21a47ea1e92d1a25ab283b19b425ec25d38",
+      "bytes": 139057
     },
     "book-wide-dark.png": {
-      "sha256": "428fb1db2868ec02412a6a0cbe060cfd7ce042c8cae39f8eba4f052e449e9364",
-      "bytes": 126633
+      "sha256": "a3c8e2cfb88884abab3adaa5bd9c41cc17dd360a1d659bbd27b1444f82a0eec6",
+      "bytes": 136851
     },
     "book-wide-light.png": {
-      "sha256": "539250c1a7bc524e98b5088d149e484dc229f1f396307b16991fc609134b354c",
-      "bytes": 128474
+      "sha256": "41509f506cd49f64b53ab963738ab5d88ea7cb483d44951da51d194847e93d2e",
+      "bytes": 137288
     },
     "calendar-hand-over-wide-dark.png": {
-      "sha256": "0c0c04f396acbc8359d92602f6258215022f09ee517f382345d95eb5ed995c45",
-      "bytes": 91364
+      "sha256": "9f47f46b52e41cb69e8088251a660bb55ab94a28511b773f164f7135462c3c00",
+      "bytes": 94768
     },
     "calendar-hand-over-wide-light.png": {
-      "sha256": "e2c6cca7b84fd64b33b660913c67048f17b4f31ff40fd68cae82b528d179c92a",
-      "bytes": 96280
+      "sha256": "5e09e2f4725e44df403225a147e396821607c4c5e18eba07f1cf58afa1a8b7f4",
+      "bytes": 96334
     },
     "calendar-offer-wide-dark.png": {
-      "sha256": "221d64d6eda891e66ce578759f281b127ead82f369f16119c0818a160cadf31b",
-      "bytes": 119959
+      "sha256": "d822355732e451970c29ec475c47cc56ada249cdfc984073ee1badd80e15f743",
+      "bytes": 111759
     },
     "calendar-offer-wide-light.png": {
-      "sha256": "17694bb5680b2bf4c4a984ca6af89c731ffab7e54088c8c3326f81d53f6a6ba7",
-      "bytes": 121567
+      "sha256": "0fd262cc7e5def36d5b4f80f184d5eb3ea665300427ee2ff2a5e8abd2075383b",
+      "bytes": 113044
     },
     "calendar-share-wide-dark.png": {
-      "sha256": "58f5dfd4ad50cb50d85c9a59eead80e484819e0c183b4fe9a2769cebd517fcbc",
-      "bytes": 127399
+      "sha256": "9dec1045cd7d79cfe19ed5245101b4c45f7d17eff0595149e652b1dbed99dcca",
+      "bytes": 135722
     },
     "calendar-share-wide-light.png": {
-      "sha256": "24e1959dd152de13bee076fc7f20a7bf239856c97947f51b7c6f6e900fc45e67",
-      "bytes": 134114
+      "sha256": "6871057cce166b8dbea3cfbc78bfa32f904f053cb18803082899dd0e45b882e3",
+      "bytes": 136579
     },
     "calendar-shared-wide-dark.png": {
-      "sha256": "1e67a129b87689769a0bd81387321f681a0f739046756aef7402ba1ef4df7792",
-      "bytes": 104276
+      "sha256": "4c292708a6fff1ef600dc14574453eb80aae249adad95a8f6c9a1d5d7960c633",
+      "bytes": 105527
     },
     "calendar-shared-wide-light.png": {
-      "sha256": "5887397363dd63835e27bca6971b0eebe249704fa30166e16fc0f2e0ce5426d3",
-      "bytes": 105512
+      "sha256": "063159a4cce79bdbf4b2bd4198b95473dd89f721ee477ea0e3f693949f5bacb3",
+      "bytes": 107024
     },
     "call-active-phone-dark.png": {
-      "sha256": "52be81ad9ac59f993cbb3611141f7e6ce54cda3e59e48be6c482aebcc46ae3ba",
-      "bytes": 41821
+      "sha256": "6d0d36bb50357913fa3a8382fdbff75b883f5ec1053de05f4a8ba210f1be1434",
+      "bytes": 42512
     },
     "call-active-phone-light.png": {
-      "sha256": "803035a7e0bc88b218f2768da560e9c415c2a397e90c6e0beafe9458197b20b5",
-      "bytes": 44247
+      "sha256": "db4551ad0d9b9d8aa03339920063102af694006313ef6004556c08c89a05d7aa",
+      "bytes": 44600
     },
     "call-active-wide-dark.png": {
-      "sha256": "d649b6095430c7f85a1cd8e6f3424362d5649f15dfb2730285b23607cc9c9446",
-      "bytes": 85369
+      "sha256": "e64f296af4ba53fd82281187a779973558efee5f1269df5a41f7a4b585ddce29",
+      "bytes": 92800
     },
     "call-active-wide-light.png": {
-      "sha256": "ba1660031a378b549d81763a3eb107c56aa9d67cf0537ba0a3aff9545b4381fa",
-      "bytes": 88594
+      "sha256": "8198b6f58fcc1ff6959d621c7827a9317bfb2505949f0aaf1b934dc47e08a728",
+      "bytes": 96123
     },
     "call-calling-phone-dark.png": {
-      "sha256": "d510ef9e3520be7fdbfce404a91e6558d46751aace399e59ac5659700ff284ff",
-      "bytes": 42920
+      "sha256": "67a1b6035817a41ee2a7126b55d37344021c6e0a740363101e747c953e636927",
+      "bytes": 43592
     },
     "call-calling-phone-light.png": {
-      "sha256": "1f05adb94b996316fd8f3df4f145bf80b922569223129f68a55821eef7e2b600",
-      "bytes": 45423
+      "sha256": "37b4cd0d137e06a5f629282a8a9d08b4cf2d41808bad998a94f2d7012c06a631",
+      "bytes": 45801
     },
     "call-calling-wide-dark.png": {
-      "sha256": "57e342c183c9d172aaef20fab713341a3e136d0c42cf6f914532b0babc278330",
-      "bytes": 85255
+      "sha256": "a7043b11688942ab277d5e70acd3ce675c60dcb338891a6b5854e50e88a75e65",
+      "bytes": 92153
     },
     "call-calling-wide-light.png": {
-      "sha256": "6ae96e8db42733757ca453d91aaa6e3654710ee3466dae25ab25e23d596117da",
-      "bytes": 88686
+      "sha256": "0e878d69ee61b1b604cda40da67fd7d6095400a6e7e48e77f5d6cc3267ae2218",
+      "bytes": 95666
     },
     "call-ended-phone-dark.png": {
-      "sha256": "af5ba9e30075cfc796cf2dda4363c7368f96cf584254cacaafd12ab8e6e27217",
-      "bytes": 42790
+      "sha256": "2982effbe0f670b05f5649a8cc3f39a1aefd40e457a858a3c5f3faaca140a6f7",
+      "bytes": 46605
     },
     "call-ended-phone-light.png": {
-      "sha256": "c14e8cffcdacd96da2f6f6eaa69807c5c16a1ef557b5617dcf2d1ce63c632eeb",
-      "bytes": 47116
+      "sha256": "41775479b9c4e6975f2e4ef380823a7d33d6030c014f83972cca800a9d932726",
+      "bytes": 48495
     },
     "call-ended-wide-dark.png": {
-      "sha256": "70d60b273b9e56d68234890c222203b8cc3d73bc95840b95cfd3433d35a0e989",
-      "bytes": 92156
+      "sha256": "f45afd325e9ee0cd958d099d929fb7e287f0221872b940f8c7ddcd680764f0e2",
+      "bytes": 101406
     },
     "call-ended-wide-light.png": {
-      "sha256": "5c080b02b8fcdcd39c7c3ee98d2baeaef922c8360748b1f9b0bd163c87ced274",
-      "bytes": 98332
+      "sha256": "da956380b18d73a4bd73c9b729df5dc67ea7b631af5acceebb90627ec78719c4",
+      "bytes": 104687
     },
     "call-group-2-phone-dark.png": {
-      "sha256": "fe58b9fd5e7d667cdbd0e51e9df13f47408f7091d41db7b1ca8df183d2713b3c",
-      "bytes": 45519
+      "sha256": "4a3adf330ffe624d25730793c0fd9553f5635359d41adb1f449a413005b59695",
+      "bytes": 47451
     },
     "call-group-2-phone-light.png": {
-      "sha256": "5ac7e2251785d84ca14897ab52dd1feb2f00ed0e9a8fc56c407f43269b1a2935",
-      "bytes": 48764
+      "sha256": "d555ba98a963c363a61a46cb855bf6a921f118c19f6ad7c8275b3e5eefea14d1",
+      "bytes": 49193
     },
     "call-group-2-wide-dark.png": {
-      "sha256": "948cdcbb1e22a4659241b7e9b2bd6fec9990cbac44dfc99e24f85be843e8ebde",
-      "bytes": 89603
+      "sha256": "d93ec98d6e094bfc7d5f280ba7ce4dd67b80db145210fe7a9af7320b022ee2cd",
+      "bytes": 97465
     },
     "call-group-2-wide-light.png": {
-      "sha256": "f38dc3635c9d558aaaf3b3d06b6bbf08dbec86902e85828e26cd1cd73a283713",
-      "bytes": 93293
+      "sha256": "025f26495272904a9a6662b2b2497ec1c4781c3eb5cadb812ca24d665daba601",
+      "bytes": 100956
     },
     "call-group-5-phone-dark.png": {
-      "sha256": "cf7cf5b41e2c1bb91e72d04d3722da9a6f438ecfa352cf9f466f5d5356d9deff",
-      "bytes": 47590
+      "sha256": "76df6454d260ab667c9c4af0364346afc0a51b4998d6afc3018879393fe0cea1",
+      "bytes": 52316
     },
     "call-group-5-phone-light.png": {
-      "sha256": "0780a4fe4fb315cdebdec063e167286ae7d9886723215df5e2e9137c22e17818",
-      "bytes": 50308
+      "sha256": "fb0d1f107ad47620a34fc78a9047c4292274bf122277edfa8e59e088203f8f9e",
+      "bytes": 53404
     },
     "call-group-5-wide-dark.png": {
-      "sha256": "8126c4c84a37d7fb60148c5cc11914f4855ed6fcd6f52cd7f1970f20bfb90e22",
-      "bytes": 99574
+      "sha256": "3e3f9bd023d1a2b6201681bce130acdde89e2bd6fb3aa796e7a60b223608529a",
+      "bytes": 108317
     },
     "call-group-5-wide-light.png": {
-      "sha256": "71725cfb2c6dde5d82ab5cc802081a80594929e6fb9c0eae5156832acd536409",
-      "bytes": 103710
+      "sha256": "13e6ef47753d864c9990ba6cfea09267a17c369728c8ad2aa899017de90b0694",
+      "bytes": 111545
     },
     "call-group-8-phone-dark.png": {
-      "sha256": "e7b3ad4c6e670b830c052a274bd8a40ea7dc367abc4381eddb28a8e164cd8d63",
-      "bytes": 48602
+      "sha256": "644853b2c9520a813499668af6d3733eb7ce36fae5e463cfaad651a261e09b87",
+      "bytes": 52616
     },
     "call-group-8-phone-light.png": {
-      "sha256": "1733539ff54c3102fe848ee8c075c8633aee22243474ee06633b668227d50c32",
-      "bytes": 52819
+      "sha256": "94c72b53707f9949a9b40a3f177a0e3fece4e30358f91253ed610bbf28563624",
+      "bytes": 53836
     },
     "call-group-8-wide-dark.png": {
-      "sha256": "61dd9187e59c32d4d2050c849c97d6c595276d85395fe29c4b3e3b557d5b3315",
-      "bytes": 98934
+      "sha256": "4434e656052f871d19ce1f1fc402179efd8d3fca0700e03644d2e1a4630676e8",
+      "bytes": 109241
     },
     "call-group-8-wide-light.png": {
-      "sha256": "9746ca5ac518629897b6a15be271cc701ffc029b2a5611dd383637fadb4d02fa",
-      "bytes": 104132
+      "sha256": "b709b9d96b99d847b968cd3f5d0d9c3f72e0bded707a2107211c0d21a8e55274",
+      "bytes": 112246
     },
     "call-group-ringing-phone-dark.png": {
-      "sha256": "34d819426098a1162a2000b419fe9c2a4d98b2c6be26a1cc862a816ceb9b8b8e",
-      "bytes": 47509
+      "sha256": "6b336b9cd1eadea55565731cedfd107cc25a3939d4f09c418501c90ba3405f7b",
+      "bytes": 48678
     },
     "call-group-ringing-phone-light.png": {
-      "sha256": "2d432971a8874e66a5186974ea44b833fa6e5743880009b0e32dc7cf888e0b81",
-      "bytes": 50624
+      "sha256": "fb45498e357d8af5d39d81dcacaff9aa39392e1e2749a1fafd8896fec2b8346d",
+      "bytes": 51072
     },
     "call-group-ringing-wide-dark.png": {
-      "sha256": "9c47de3669b6134ec018bd2520ae5708fa49956e5ba2ace554bb5297660a7936",
-      "bytes": 87333
+      "sha256": "f71a0121b9a4dae1f7d6ecd16dbb92d41a217543586ecbf5e2fa4786b9fa2fd5",
+      "bytes": 94581
     },
     "call-group-ringing-wide-light.png": {
-      "sha256": "1a547368e0c23a706cc948f5b4e1ed99c97940ec3297b6a3d073f4e51a2b291a",
-      "bytes": 90961
+      "sha256": "11987395ec1f27cff83dcd86d3063d37dcae983106eac4cb9ce87c39cbbabbf9",
+      "bytes": 98237
     },
     "call-page-phone-dark.png": {
-      "sha256": "a988e8f5a9da13ad5890e20358d167f935167964091ba6afb66f5bf3040d10ce",
-      "bytes": 14129
+      "sha256": "48e0ff1e8777a4d767da98cdeadb8a7f48608633259b92ff35ae51c8f45fd07a",
+      "bytes": 15274
     },
     "call-page-phone-light.png": {
-      "sha256": "9173ddee5c521e3611df51c6c12a79e4f26b71bcb240100573cf913d339c666f",
-      "bytes": 14631
+      "sha256": "c5b5d4c816e1115cb409c74c1bcc81a126d04f5fdb92d85ddebf9a794d68526b",
+      "bytes": 15826
     },
     "call-reconnecting-phone-dark.png": {
-      "sha256": "58323c533b4e85d9b346ce4eb43a50a896518ebcba22ef0a5fc32e44064f4ef2",
-      "bytes": 41435
+      "sha256": "f7f01f8de857a66a96e8050d535562ab8d3f92e91268c2ccb3f88d555ea4e4fb",
+      "bytes": 44519
     },
     "call-reconnecting-phone-light.png": {
-      "sha256": "98d871375d6797a09b5bb3381064ba42596a550797d9b4ee1645d2d979a47470",
-      "bytes": 43496
+      "sha256": "cc47190f4831c7abeb72aae2b5f0a2a21a487193fe7d78e74746e41bf8c96435",
+      "bytes": 46502
     },
     "call-reconnecting-wide-dark.png": {
-      "sha256": "7a5e979bd7d5278d047bc7e3f20e57b0b9567503c36230870318e3f6dffe3435",
-      "bytes": 88462
+      "sha256": "380528eda36f778f2c99dc6d37095c7724f0c91b7f7bffd439b51ec4dcdaf6fc",
+      "bytes": 95446
     },
     "call-reconnecting-wide-light.png": {
-      "sha256": "9b807e52c8ad646a87cd8f88bdfeb0508e719a81765319e274fc966b5fd13cf4",
-      "bytes": 91477
+      "sha256": "5c2a100bebcc10214bd41700d373aa38457db7761011d4ae84569fdeccd5c8a5",
+      "bytes": 98751
     },
     "call-ringing-phone-dark.png": {
-      "sha256": "6a2d518401a4f49c54102d557c3cafc185f14fd4da38084f90ed570bade8c452",
-      "bytes": 45513
+      "sha256": "99defb291a7656d6322c61d77cdc9ac9081494584a8af0d81d3de3d1de45ea75",
+      "bytes": 46594
     },
     "call-ringing-phone-light.png": {
-      "sha256": "97cafbcf1312d0999b279ed37b070e08e62be00c56338e6e65a64fac3c6625eb",
-      "bytes": 48517
+      "sha256": "989e1d6791cfaf4209c290fc87d9db041ac60b22a1c59ce9fb8c0fef7096298c",
+      "bytes": 49092
     },
     "call-ringing-wide-dark.png": {
-      "sha256": "09738d0b2706dddc85bcbe40fb8c7006bc078700ea7949d4cb91840fd923b89a",
-      "bytes": 85207
+      "sha256": "e737e5804247e4224048326032be9e5cf9bc2670717a456eeb8a742ea2dee75f",
+      "bytes": 92511
     },
     "call-ringing-wide-light.png": {
-      "sha256": "32cce718ea51a94c53a992e832e61a78a75e8f9a406c24ba238581a08e14d096",
-      "bytes": 88766
+      "sha256": "c0df780487fd0a5afc1d27dac43a78df007911f14d2769754e6b7c20faadac4f",
+      "bytes": 96204
     },
     "chat-approval-phone-dark.png": {
-      "sha256": "75ea3de2b6929b70ccf7e5f59465c6fc0b2706f6d38bf788e2567aa62e8b7062",
-      "bytes": 56138
+      "sha256": "19962b863448fdb583e4469b887c30f5edb02a92c6f8f1797105e6a048b409e6",
+      "bytes": 60412
     },
     "chat-approval-phone-light.png": {
-      "sha256": "3e3f82f4114747d3888269954afbe73d12197f4c9590cfcc4f59950492d619c1",
-      "bytes": 59763
+      "sha256": "5640b7f26ea794d15c5c344376eb399684da809a2dcee41495b5225a0609b518",
+      "bytes": 62125
     },
     "chat-approval-wide-dark.png": {
-      "sha256": "8ff95b85ec854444a73a42ab78176c89fa92dc3d01565253a849a9f2150bc01c",
-      "bytes": 110086
+      "sha256": "019cbac6145ddb21afc1b374db060290097042f44abd8e52b8082ec053e67773",
+      "bytes": 117708
     },
     "chat-approval-wide-light.png": {
-      "sha256": "31dbd955bd67e82995af37ddcfbd72dff60e0b80649dcd7f34f29668af49dfc6",
-      "bytes": 114896
+      "sha256": "660ce3f5451a9e5dc3a9884de54763542b358825f49c13b851b81ae434bfbb39",
+      "bytes": 120982
     },
     "chat-call-bar-full-phone-dark.png": {
-      "sha256": "152ce1d73ca01db718101f0096e2fc98a26daa70f24518cb8be7ef7d26c0e426",
-      "bytes": 46357
-    },
-    "chat-call-bar-full-phone-light.png": {
-      "sha256": "16ecc65f16975af997b216ef26bd2b39147a22e39f7a7ee8eb73487a546fb6ad",
-      "bytes": 47611
-    },
-    "chat-call-bar-full-wide-dark.png": {
-      "sha256": "0ba07d93788dfbe9f99636ca32771aeeb3aa23581f0fd02c7deb501869ffeb3a",
-      "bytes": 126562
-    },
-    "chat-call-bar-full-wide-light.png": {
-      "sha256": "54dda1cedd791b199655f09d592c6bb6e56bb53e1ca7ef9fb6352977d411b16b",
-      "bytes": 127651
-    },
-    "chat-call-bar-phone-dark.png": {
-      "sha256": "d9cc8ec8f7cd6ae2598c46d164669c1d60f16bf4874a2039d57b76a77ab054a8",
-      "bytes": 45879
-    },
-    "chat-call-bar-phone-light.png": {
-      "sha256": "d90eb7dbb48dfb935502d42e233550f0b7c4471111691a0aeff25ac515ef6659",
-      "bytes": 47094
-    },
-    "chat-call-bar-wide-dark.png": {
-      "sha256": "2b17ec1c1b7628d3628cd13b45d9e7eb1b26d4e1d32e169d96552518233e9ca2",
-      "bytes": 125743
-    },
-    "chat-call-bar-wide-light.png": {
-      "sha256": "5b8684522daf418b61149be160f0cf4ca14316139a64395f4f5d6cf042c0c7dc",
-      "bytes": 126980
-    },
-    "chat-calls-phone-dark.png": {
-      "sha256": "1740873062f43ff678d5617b74e2922b69b152ac853dfec932b1b4021d28335c",
-      "bytes": 47998
-    },
-    "chat-calls-phone-light.png": {
-      "sha256": "85fc4b275a0c25e903812725fe221c483ffb4e7a8c3a31297bee52bcdc4679d1",
-      "bytes": 48830
-    },
-    "chat-calls-wide-dark.png": {
-      "sha256": "f7db931360d82f4cde15bea24caabb6e16728f06c0caa1a270c244679a95fd3f",
-      "bytes": 128149
-    },
-    "chat-calls-wide-light.png": {
-      "sha256": "a536aef061b060712f7376748f21a0005ee3bb1d83620b065b96215a4f55922b",
-      "bytes": 129564
-    },
-    "chat-earlier-wide-dark.png": {
-      "sha256": "a7896e6e3cc0ce731122f8899cc13a8e55258a2d6a7fb54346f83a65cddb04e9",
-      "bytes": 145383
-    },
-    "chat-earlier-wide-light.png": {
-      "sha256": "72665f45d72a5ae0e9e40f25271a8c23e4f093961167bfff2818691b2d0a9b08",
-      "bytes": 146633
-    },
-    "chat-files-phone-dark.png": {
-      "sha256": "81a777810be6f3ca5ae4490381526f53a128fd8d4ad67f0f5948c6efbef3c4ca",
-      "bytes": 46836
-    },
-    "chat-files-phone-light.png": {
-      "sha256": "baa4ca13485b35001505aec2b145665da9d481be4f2156092baf63c14df18050",
-      "bytes": 47029
-    },
-    "chat-files-wide-dark.png": {
-      "sha256": "94a55792357b77f05a84fc4e25d7c240bd75f8c9aaee0c352bca5ddff509874b",
-      "bytes": 127029
-    },
-    "chat-files-wide-light.png": {
-      "sha256": "956d19e722719f72be63a4400086c0b3825a4291828f2d4b4bec095d90b9dcde",
-      "bytes": 128020
-    },
-    "chat-group-phone-dark.png": {
-      "sha256": "df3f28bef8ef65f6e2a66e6f937f2bc264b7c045fa01ddf22fe9c6bdb65149e9",
-      "bytes": 69308
-    },
-    "chat-group-phone-light.png": {
-      "sha256": "4e1622a3c78fd20dd3c508067a08cdee2e464e4e4991b15dffe8fc359af44256",
-      "bytes": 70269
-    },
-    "chat-group-wide-dark.png": {
-      "sha256": "d9ba94e2fb1ca1440f419900f71c80696d872db6ee76b0869d00c342311af007",
-      "bytes": 149454
-    },
-    "chat-group-wide-light.png": {
-      "sha256": "fe988127da2672983dd424dfea5830f9b5e11c487a0fb63b21645e2787c2d7af",
-      "bytes": 150307
-    },
-    "chat-list-phone-dark.png": {
-      "sha256": "97f6d9c47f9bbf1009466a03a697e885e1f15399c32ad0d64acd2bbe5ab3febd",
-      "bytes": 65407
-    },
-    "chat-list-phone-light.png": {
-      "sha256": "64241ff6b35c0c367df8b23e0ddc3640a0b49181d14d922c28c3cae0451009db",
-      "bytes": 68742
-    },
-    "chat-passphrase-choose-phone-dark.png": {
-      "sha256": "725a4c86970d057a390e698114aa477b50efbd3da1a5f9cd66ade56b03730a1c",
-      "bytes": 58378
-    },
-    "chat-passphrase-choose-phone-light.png": {
-      "sha256": "bbad4d97f425c3e33c31dafe1ccc259e804618242748b40c4325083d65d69e5c",
-      "bytes": 61538
-    },
-    "chat-passphrase-choose-wide-dark.png": {
-      "sha256": "396bdb9aef350d84858faba20654f58fb9acffcb194ced543a5cac6d37a4a17f",
-      "bytes": 85334
-    },
-    "chat-passphrase-choose-wide-light.png": {
-      "sha256": "e9224aeacdbad3b05a36a8b985c189edc6594645448cda547491d00c0b5f6126",
-      "bytes": 87527
-    },
-    "chat-passphrase-enter-phone-dark.png": {
-      "sha256": "a6ab6408b4c68d010813a58888ae41194407fab5879993849b62e68271cb8d97",
-      "bytes": 47624
-    },
-    "chat-passphrase-enter-phone-light.png": {
-      "sha256": "d20601c73d37ce230e57f14d1639cc1846b733c76d9d923a2fae2dbe9e7e599f",
-      "bytes": 49525
-    },
-    "chat-passphrase-enter-wide-dark.png": {
-      "sha256": "9c11cdad25359668c0803436c040e4d57967a9f6bc7c52ae0f386bb8e1284b1d",
-      "bytes": 69949
-    },
-    "chat-passphrase-enter-wide-light.png": {
-      "sha256": "35b5011a775f4e626a71eeee819c76556dca6d74fed0df6045c1efb10745df32",
-      "bytes": 70984
-    },
-    "chat-people-phone-dark.png": {
-      "sha256": "14d0d63d97c6722fdbf9cda33c7e23fafe8ebf3ab8f890925da5e3251691253e",
-      "bytes": 49920
-    },
-    "chat-people-phone-light.png": {
-      "sha256": "4bc6f8e17efa4d2c0af83fc1304816f5571f336ba41b846826ed50ffc28fdaa4",
-      "bytes": 53667
-    },
-    "chat-people-wide-dark.png": {
-      "sha256": "09d17d9b4c02f26c949f31df442b9601758926fc366f629d5b5e03eceeb4b526",
-      "bytes": 156492
-    },
-    "chat-people-wide-light.png": {
-      "sha256": "3ae7f77be17964457985f440f3ccc2c578f8fb1468438823f4ac4686bc86d8fd",
-      "bytes": 160574
-    },
-    "chat-recorder-phone-dark.png": {
-      "sha256": "567b182e73a39aeee5ae3aa82f41535154054d2d19bf7634c477fe0fe60cdd88",
-      "bytes": 46460
-    },
-    "chat-recorder-phone-light.png": {
-      "sha256": "0c80a63aaed28e59b7a69b3759352fafb01a9cecd6f745153f447ee8c3410f10",
-      "bytes": 46656
-    },
-    "chat-recorder-wide-dark.png": {
-      "sha256": "d43b54f390c80003ab657fb8f204596cb93d6e80e759b00c2d19968b807d1d16",
-      "bytes": 126584
-    },
-    "chat-recorder-wide-light.png": {
-      "sha256": "a338b9331affbecb88c01488e80fb29935caed85127d54c6627bf17e1426f9ec",
-      "bytes": 127537
-    },
-    "chat-retention-dialog-phone-dark.png": {
-      "sha256": "a91ca69a6af7b0c188c913fd84a2384958f3791bba98bd1ee77aa74d77abe4b7",
-      "bytes": 63322
-    },
-    "chat-retention-dialog-phone-light.png": {
-      "sha256": "950f388dab4c588d689e9c0bac9693e8505a5a009f746ab24556a0ac7fa11d34",
-      "bytes": 67172
-    },
-    "chat-retention-dialog-wide-dark.png": {
-      "sha256": "60a3fbdf97b3304ce6474b0294a44eedd35feca411d4bd545ef572b2548abc39",
-      "bytes": 148711
-    },
-    "chat-retention-dialog-wide-light.png": {
-      "sha256": "0f226f6d876a729ec0e02a43a855d241845e128ad029ffc3531faf607fbf7506",
-      "bytes": 153309
-    },
-    "chat-retention-pending-phone-dark.png": {
-      "sha256": "4a515bc7a9ed539fcfb927be88b64ec95f1d8d788d537981050f4261fb09c28d",
-      "bytes": 76051
-    },
-    "chat-retention-pending-phone-light.png": {
-      "sha256": "98f51e8416f32bd78e0e34d854ed0e857758b7a46f99b9f0e9a774e55783116a",
-      "bytes": 81428
-    },
-    "chat-retention-pending-wide-dark.png": {
-      "sha256": "b2e629a7248859e6b88d10dfbd3108c36d640986db63760aedddbde1fd54c7fe",
-      "bytes": 171476
-    },
-    "chat-retention-pending-wide-light.png": {
-      "sha256": "dcd8ddc9ee29ad06810084b5398ceecc3117aa8c96e3f4fb6534b46fe3567d24",
-      "bytes": 176252
-    },
-    "chat-search-phone-dark.png": {
-      "sha256": "fea7ce67e4778516787022b129acd07be39a1d7921838e875e693d9371b37f60",
-      "bytes": 50962
-    },
-    "chat-search-phone-light.png": {
-      "sha256": "03bb90bd0c10895e4cc00c57a69f322c7dd66d5fb46e111f4d70e8dee70b5e98",
-      "bytes": 54016
-    },
-    "chat-search-wide-dark.png": {
-      "sha256": "d4874b531fd7d5e6745080464c662d366321137c6280de3c0a437a1d71f0b8da",
-      "bytes": 135640
-    },
-    "chat-search-wide-light.png": {
-      "sha256": "0450392e2e2cee6eee16405d154355e9ab718f411bb9f4895b338b8e8e44168c",
-      "bytes": 137275
-    },
-    "chat-thread-phone-dark.png": {
-      "sha256": "c04a833b7e72a64460b21ec7ca4afbda38e8443fce8a763e9fd27270dd6fef95",
-      "bytes": 61715
-    },
-    "chat-thread-phone-light.png": {
-      "sha256": "784180b1ae15ee191b7f49246bea06ee9e0035a540b1a6ca96cb606bb2da8bcd",
-      "bytes": 63719
-    },
-    "chat-waiting-alone-phone-dark.png": {
-      "sha256": "0ff5228d137c392ae2998307ba294b8700104edc99ced4443edd6b90a0ace1ab",
-      "bytes": 51376
-    },
-    "chat-waiting-alone-phone-light.png": {
-      "sha256": "1694f24ccb9bf154e4b405dfa31443b9741dc8ea951f40e4ab913c8705bf3045",
-      "bytes": 54012
-    },
-    "chat-waiting-alone-wide-dark.png": {
-      "sha256": "f575594fe22f69998eb261a9507d1c2eb9b609ce725428af27613400e58a86a4",
-      "bytes": 72856
-    },
-    "chat-waiting-alone-wide-light.png": {
-      "sha256": "d0418244a23c08a214269b37f332869445b85f628e6648658aaf5ef004ba8ffb",
-      "bytes": 74003
-    },
-    "chat-waiting-code-phone-dark.png": {
-      "sha256": "03bffbe09b95472deaa2195b4a397b130c28141599d246e2b04c7c83bb4cd0ca",
-      "bytes": 68567
-    },
-    "chat-waiting-code-phone-light.png": {
-      "sha256": "228a6190ad4206a7cf3dc1bdc56259278f602fe0900a39aea8eec1293f28b557",
-      "bytes": 73190
-    },
-    "chat-waiting-code-wide-dark.png": {
-      "sha256": "1537dda5d6e50349bd842ccffe06aa6be1c7b6e854946e7c415b1fe3981823c4",
-      "bytes": 96174
-    },
-    "chat-waiting-code-wide-light.png": {
-      "sha256": "312d68cd56cf503cba49f41f00e11f3beb5db2ec095b62ab40f3f24516168874",
-      "bytes": 98674
-    },
-    "chat-waiting-phone-dark.png": {
-      "sha256": "02043c047ddf46b3f998ecd26c500595feeab933860b46df50df3744c766711c",
-      "bytes": 68083
-    },
-    "chat-waiting-phone-light.png": {
-      "sha256": "bd6d3348aa388fc5527372824ba7e7226634c4913219783d0f6fb34ef83ad978",
-      "bytes": 73149
-    },
-    "chat-waiting-wide-dark.png": {
-      "sha256": "483799c870c081464a791058a9153d1a7ee96e6f3804cadbf51a69209ddb8174",
-      "bytes": 96281
-    },
-    "chat-waiting-wide-light.png": {
-      "sha256": "4eff5500b8c1265c8f62e1806619dc5783d5a7dd92f4a057096d2ef8c8df3dd5",
-      "bytes": 99430
-    },
-    "chat-wide-dark.png": {
-      "sha256": "94041a19472a76febe264d6800cb82745b638b9c213b8eab4c36c272822224a6",
-      "bytes": 138880
-    },
-    "chat-wide-light.png": {
-      "sha256": "d5a265b43eba9b252b2b359565062cce4b53d233c1c3b0b632297c503c36b654",
-      "bytes": 140807
-    },
-    "company-entry-phone-dark.png": {
-      "sha256": "e26268da61f4eb330ca87e8006e99db1f5acd00919148f5809fdc68e2e544785",
-      "bytes": 45367
-    },
-    "company-entry-phone-light.png": {
-      "sha256": "eb3679cf8b59c4bd8293caf5d04c9c73f01be382d4780eaed2cc03cc018e3917",
-      "bytes": 46813
-    },
-    "composer-encrypt-wide-dark.png": {
-      "sha256": "0b531a66ccb3f6da1bbf2ce37307187096759bdf74625e3b7b9c771bb2b970af",
-      "bytes": 141951
-    },
-    "composer-encrypt-wide-light.png": {
-      "sha256": "0f959895c2b69a29750316ac94d570ccb8fcf6b7e843e02eccaa1ede7b12d381",
-      "bytes": 145979
-    },
-    "composer-phone-dark.png": {
-      "sha256": "434bd2f9e2529bdc972654ac3716f26958c6e8747598c4d3ec637b89972a902d",
-      "bytes": 23093
-    },
-    "composer-phone-light.png": {
-      "sha256": "bc68f5b760c1d09b89dd460a616bce63748164e29b1abf28bfa8e861b84086b9",
-      "bytes": 24198
-    },
-    "composer-security-wide-dark.png": {
-      "sha256": "42a3d1412a131e209dfb317bf99f2c78a5889986b586e485cbd798a066e59236",
-      "bytes": 120858
-    },
-    "composer-security-wide-light.png": {
-      "sha256": "5ddcd26638daa1e73e2354c751eb6db00da86747c0074d5b14dafd0a882d943f",
-      "bytes": 122671
-    },
-    "contact-detail-phone-dark.png": {
-      "sha256": "6604d00492f8c18ebec242940adfddee8ee3e26ec47d9acc5d4f36988a943e63",
-      "bytes": 58485
-    },
-    "contact-detail-phone-light.png": {
-      "sha256": "f46e7662cf908008d8a168f752a62bd73fb4e5f06c8705e5e1f7ef99487add86",
-      "bytes": 60547
-    },
-    "contact-detail-wide-dark.png": {
-      "sha256": "1a3b4ab52ba6cc3a7bd6d92d40ea9068a381d454ac1e0041da237ae05bd3b803",
-      "bytes": 135483
-    },
-    "contact-detail-wide-light.png": {
-      "sha256": "fc522b1c7fee41c2dbb1b37b6c0de43719eecf7c9efbf98a7c2ebbd83fab4aa4",
-      "bytes": 136370
-    },
-    "contact-editor-phone-dark.png": {
-      "sha256": "b8d1ce4a58c223f85572c90f781f16be22bce578399b2ed6b2d0162312001df4",
-      "bytes": 48750
-    },
-    "contact-editor-phone-light.png": {
-      "sha256": "8611aad31d1b847e317256c21297c7a9715b4b912a638eac06ae474b5c12457b",
-      "bytes": 52910
-    },
-    "contact-editor-wide-dark.png": {
-      "sha256": "24e6cf7d63c136fd7a90513f9f50ac3444500960fc3196da671aca76ec8bfb59",
-      "bytes": 124978
-    },
-    "contact-editor-wide-light.png": {
-      "sha256": "e7e0647cbb48466aaf72e22dffc928817b134fe552d094ca7f772e3dcb4f687a",
-      "bytes": 128601
-    },
-    "devices-wide-dark.png": {
-      "sha256": "b91deed175f039c4f28579bfea70dc406649fff7058efe69b0ff4a7caa2b40e6",
-      "bytes": 128247
-    },
-    "devices-wide-light.png": {
-      "sha256": "06c05658bf6ca643ef9ffafa28a7560fca34000af9cec54dd536fcf8cd56555d",
-      "bytes": 130245
-    },
-    "event-contribute-phone-dark.png": {
-      "sha256": "00d1a2ea4a549e4a19c54b497d29c8e72c17bb8900ffb2e024c606ca1e0aa628",
-      "bytes": 48042
-    },
-    "event-contribute-phone-light.png": {
-      "sha256": "edbe63b0ddab6ec9f2e14100c5760285264cd46bbd76c294f76355f17590c40f",
-      "bytes": 51448
-    },
-    "event-repeat-phone-dark.png": {
-      "sha256": "29164d14c31c01fbf3403aabcaa503f8debc3d8da7bf5d529c2a32bb56f03fb8",
-      "bytes": 41423
-    },
-    "event-repeat-phone-light.png": {
-      "sha256": "d2781f4e95e14d96d7b1da5044755417a1dcba3aa4b2a9d154265aced4c1b1a8",
-      "bytes": 44852
-    },
-    "group-policies-wide-dark.png": {
-      "sha256": "8920ccd74313bba6c9c72a2273b36e00affe97cfd249c486bced8a429ed4d049",
-      "bytes": 165993
-    },
-    "group-policies-wide-light.png": {
-      "sha256": "14501bd7c0710dfd2a854d0995b0d6fb3ae48a62385ac2a67221f8b3288b99c6",
-      "bytes": 168896
-    },
-    "groups-wide-dark.png": {
-      "sha256": "0992980b3f3df97f22914cdf263e7b034582c2a4d26bcee1404eb8c80d0db569",
-      "bytes": 101379
-    },
-    "groups-wide-light.png": {
-      "sha256": "a952fc8323da5fcf797fcbd294c1447498b2d0ca673119b7047a5a597a03a6ed",
-      "bytes": 101935
-    },
-    "invite-phone-dark.png": {
-      "sha256": "897315652a4ec3265644620fae8a1858a72aafd6628cb9630103c0818cd56d20",
-      "bytes": 49833
-    },
-    "invite-phone-light.png": {
-      "sha256": "e4e52b23b961b07a554919cd487f45b8781bba566069854147533db9dd021ba8",
-      "bytes": 52833
-    },
-    "lock-app-phone-dark.png": {
-      "sha256": "939dfc129f35d298d59c82d2651f7eb13ae124ab149662be05556be789bf890d",
-      "bytes": 13309
-    },
-    "lock-app-phone-light.png": {
-      "sha256": "e520f4c16ad8d4ff10e64124131d358ba23222b147d5cbeb6ce6cfeee11f644d",
-      "bytes": 13616
-    },
-    "lock-module-wide-dark.png": {
-      "sha256": "83a901bde2a3f943eddbd96fdaad7c6730fa783c043a4a57f4d4480f57178bef",
-      "bytes": 32532
-    },
-    "lock-module-wide-light.png": {
-      "sha256": "7c337bff5c3ba48b705114c54c3e6175b8b6807334c1b2072365a8c5cb88139b",
-      "bytes": 32536
-    },
-    "lock-required-phone-dark.png": {
-      "sha256": "714f2a74f6c30051bb151a242ad34f0ea68c1bb43d899d2f28a3149db99a9de2",
-      "bytes": 33710
-    },
-    "lock-required-phone-light.png": {
-      "sha256": "f864b3a75e7d58f1648b1593a99cd23f7871f9c74b1a38d6d2440b07f303233b",
-      "bytes": 35981
-    },
-    "mail-encrypted-locked-phone-dark.png": {
-      "sha256": "425784795ea0ed13dc2d38dc2194a26faefc12f2fed85e853a070b32281a44d3",
-      "bytes": 52349
-    },
-    "mail-encrypted-locked-phone-light.png": {
-      "sha256": "3b82299eddfcf3ef267e029740a6f8d0f4a1a63fc53dc2566a766daa23f9622f",
-      "bytes": 58849
-    },
-    "mail-encrypted-unsigned-phone-dark.png": {
-      "sha256": "2548fd1865207a963911412b8d258d8fb1c477496384cec8b9022077354d061b",
-      "bytes": 71334
-    },
-    "mail-encrypted-unsigned-phone-light.png": {
-      "sha256": "8204ed7474727de833d8a9e398790a95d9eedcba92f04dc5adb883a9fd24e8ca",
-      "bytes": 77477
-    },
-    "mail-encrypted-wide-dark.png": {
-      "sha256": "0ed63b6a8aa4fccf80250f546648a3ed5b3717ef550b74eb64088f5f6002001f",
-      "bytes": 225820
-    },
-    "mail-encrypted-wide-light.png": {
-      "sha256": "12e9cb6e7a20d92b8d041b7f97d9556ce6e7903a1cb8a24e4106fd7b2e5cc294",
-      "bytes": 234055
-    },
-    "mail-exchange-account-phone-dark.png": {
-      "sha256": "d1d2850ea8a4029de6545fb1f7cb659ed473e816c71678dc3de005418d5e643f",
-      "bytes": 73039
-    },
-    "mail-exchange-account-phone-light.png": {
-      "sha256": "c87dbb3793ea43ad1a60571a3ea8e877fab5706d9b094b60c01f2edb340be4bd",
-      "bytes": 78953
-    },
-    "mail-exchange-add-wide-dark.png": {
-      "sha256": "3c0b1cfbfc83a4556ae845ccc34699e4e2839fd5e7bee5b25ded76068e2018fe",
-      "bytes": 143185
-    },
-    "mail-exchange-add-wide-light.png": {
-      "sha256": "2a6040530bf077518a3e6ee9b8a8d5b4430bc9c43429abbf156a7cdbdf8b3404",
-      "bytes": 146277
-    },
-    "mail-google-account-phone-dark.png": {
-      "sha256": "a589220f8eef495fc4a5b07697c75b271079b5853fb146610ecb1ad27d0ee65f",
-      "bytes": 75983
-    },
-    "mail-google-account-phone-light.png": {
-      "sha256": "c4d1bcc5dbbc9669aa4e9b3879430f323f5fad9b040af241c0cd435640828844",
-      "bytes": 81000
-    },
-    "mail-google-add-wide-dark.png": {
-      "sha256": "bd4e42bbd8f6a26ffcc9324d7fc38e99c52a75c1e24acb40ac959f4995f4301b",
-      "bytes": 181717
-    },
-    "mail-google-add-wide-light.png": {
-      "sha256": "33916dbbdf73268d703e79714d5088972ce52e4a72ce6daded96ebffd62b4f4c",
-      "bytes": 185853
-    },
-    "mail-microsoft-add-wide-dark.png": {
-      "sha256": "33a7bba6f154c0df8f4baea6db5fda4a770bdcdac24f6f1527d5ce8cadcf7140",
-      "bytes": 179101
-    },
-    "mail-microsoft-add-wide-light.png": {
-      "sha256": "0dad425a580e5ac0bf70252849c89301b7a4d575500bf5014dd5ee65968a8380",
-      "bytes": 183700
-    },
-    "mail-microsoft-sign-in-again-phone-dark.png": {
-      "sha256": "0ad90ec86414791e681521e127c9f49c2d6ac52841999b729f4211517e3bfd68",
-      "bytes": 75365
-    },
-    "mail-microsoft-sign-in-again-phone-light.png": {
-      "sha256": "f2d7629a577ed082d32e564f7dd655c6e71fcba980cfd501297423e020467497",
-      "bytes": 79582
-    },
-    "mail-reader-wide-dark.png": {
-      "sha256": "1f24aa99d3b156f46fb8ad11480d4b3f98cd1b3166db3340ae7d2b671f7e4de4",
-      "bytes": 211562
-    },
-    "mail-reader-wide-light.png": {
-      "sha256": "5a388bfa04851728abc23763837a8f96be5711bc84eed46e535be82fff2dd208",
-      "bytes": 220321
-    },
-    "mail-signed-phone-dark.png": {
-      "sha256": "e4d299912c8ac17d54cec13a1ffdb7edf00e56faa63717a6f0403dddc8db6f35",
-      "bytes": 78443
-    },
-    "mail-signed-phone-light.png": {
-      "sha256": "dbf91a1b66b0782d7e320d88cdb077317409ea0847e690f217fa5e28cae50138",
-      "bytes": 86451
-    },
-    "mail-signed-wide-dark.png": {
-      "sha256": "da2d85d93c929bd9f1ee6e6f7f9ea129a1c2860443ea16be9aa80386a9d34284",
-      "bytes": 223050
-    },
-    "mail-signed-wide-light.png": {
-      "sha256": "f311eb2cf2d5d5f9f598577d4f9ce43eaab9b8551b464bd911a85b7490f98555",
-      "bytes": 231040
-    },
-    "merge-review-phone-dark.png": {
-      "sha256": "e46797cddb1dffe3856048a38fbeb5606505ed877f26d3abb28a47b090ae826f",
-      "bytes": 62400
-    },
-    "merge-review-phone-light.png": {
-      "sha256": "3beba3002c6c020ff99f547a091b91cbfeedd1440338070f3c9097b02415f5df",
-      "bytes": 66815
-    },
-    "merge-review-wide-dark.png": {
-      "sha256": "66e4f60fbf9debfbc872a0c93e22d77b5ffc32ff23a9628c00e7b26b92b5cba6",
-      "bytes": 98968
-    },
-    "merge-review-wide-light.png": {
-      "sha256": "399447fe07d02a40ce0558e5e864bd9910e48f1154aa1ab1edcc2317df0fe356",
-      "bytes": 102733
-    },
-    "new-task-phone-dark.png": {
-      "sha256": "11c084e797d864c8e6dcfe5da38423f5dcd5eba3f7615d802c2bec63d575532c",
-      "bytes": 45499
-    },
-    "new-task-phone-light.png": {
-      "sha256": "43cde108ca3f739d23424e87227f4f97cadbadcac7ca2d7d4d28e341e0531ced",
+      "sha256": "0ff18cd5e383b1aeac36198ce667be134d814ef6c0720d22e120ee00f8d0e14e",
       "bytes": 47727
     },
+    "chat-call-bar-full-phone-light.png": {
+      "sha256": "22a7fb7035405cab73876e886a0525b1d55691d2d8b6076dfe6fca082383cdc8",
+      "bytes": 48095
+    },
+    "chat-call-bar-full-wide-dark.png": {
+      "sha256": "bbfe393dd07e3d41e04b442b7c3ebf7d867cea9a6ca8acd9d8ad7b3e212cdc24",
+      "bytes": 140931
+    },
+    "chat-call-bar-full-wide-light.png": {
+      "sha256": "97fd75ced498fe2efb0d1a470a2ff404736dc1b5903c517909e09cd5a24efea9",
+      "bytes": 142832
+    },
+    "chat-call-bar-phone-dark.png": {
+      "sha256": "a85363fc5cd90e6371e49377d456b926eccbc89212e17dce3bc85f16d542b6f7",
+      "bytes": 47262
+    },
+    "chat-call-bar-phone-light.png": {
+      "sha256": "48c5737d20886bdddf0ff510415b8dfb9fe06d6706511e09bff91a413fd09fd2",
+      "bytes": 47538
+    },
+    "chat-call-bar-wide-dark.png": {
+      "sha256": "97ec4f2de0c51036dca50f8a059bd11cd01f4fa27c6979462ce40e3335c76a5c",
+      "bytes": 140270
+    },
+    "chat-call-bar-wide-light.png": {
+      "sha256": "12e22d4dd42cf77f927cefc4c2e9c7f13a264c63b437a44e45cff211180b60f7",
+      "bytes": 142253
+    },
+    "chat-calls-phone-dark.png": {
+      "sha256": "d9c2f271de5694575f076c8ba8dffab6594f31f15a36d6e4437567a34b46ae77",
+      "bytes": 48226
+    },
+    "chat-calls-phone-light.png": {
+      "sha256": "4b789d8e835ac8a97977456047fc93e5a244560bc92b3d6439f7ab3a123a6101",
+      "bytes": 48304
+    },
+    "chat-calls-wide-dark.png": {
+      "sha256": "1f060eb6ed0eafe08a0f640f67f2de8e82fae64e42cbf4049a07ab0740988b6d",
+      "bytes": 140943
+    },
+    "chat-calls-wide-light.png": {
+      "sha256": "f18173e2e6b1f29a781d367e2f2bf9346a2878ae2106875f7676706c1c2c1ab7",
+      "bytes": 143202
+    },
+    "chat-earlier-wide-dark.png": {
+      "sha256": "869b3cd0d5f45f2fef67c0a9b4a9cf3dd38ffafae9087cf52219f3b4019f5256",
+      "bytes": 156598
+    },
+    "chat-earlier-wide-light.png": {
+      "sha256": "a9164f8e98e2e5f936332d1b562b22422c510dba138e5813d6a5c69be2b51f73",
+      "bytes": 158864
+    },
+    "chat-files-phone-dark.png": {
+      "sha256": "178cbc337f020929c4f5347a65944ea1e1fa35c95f3efd33534ecb9508de9b34",
+      "bytes": 49112
+    },
+    "chat-files-phone-light.png": {
+      "sha256": "dcab5bd767ef6fe64b692b8f1e657288cd41322a078d0528e300338bf33eb54a",
+      "bytes": 48948
+    },
+    "chat-files-wide-dark.png": {
+      "sha256": "d6785903ef82cbf24e5fc095a9c9c15cad01c7be087166bbf79abb860efa618e",
+      "bytes": 140919
+    },
+    "chat-files-wide-light.png": {
+      "sha256": "ab8f3f604f71fb0fc1afa427041c1c5091727155dbc85aea47e8981928278efd",
+      "bytes": 142914
+    },
+    "chat-group-phone-dark.png": {
+      "sha256": "870ee2aee998fd7856ccce60061aa524ffb68e048622b6bda2925c3928b09f00",
+      "bytes": 70550
+    },
+    "chat-group-phone-light.png": {
+      "sha256": "ed1567fde1ba6130c071af37ba9bc7d6e81c3bfd5a5f2c0db5503f77b3c23293",
+      "bytes": 71035
+    },
+    "chat-group-wide-dark.png": {
+      "sha256": "14046ff6f4f971a1c7add76a163948d23efe0248bf718cbd539fb0800def0dc7",
+      "bytes": 159989
+    },
+    "chat-group-wide-light.png": {
+      "sha256": "c6dd6b69b49882609331327f355626e6ab9c21abf03f2ca33887c5ed53a6aa0b",
+      "bytes": 161593
+    },
+    "chat-list-phone-dark.png": {
+      "sha256": "78e88f35e88a96a01b791cc0535fc8dc9bf388e3f409095e64480816f9aa5026",
+      "bytes": 65850
+    },
+    "chat-list-phone-light.png": {
+      "sha256": "bd823529aa548796ecc5e42e53c68af80e465335a2a800a013d41ff22d8442e3",
+      "bytes": 69507
+    },
+    "chat-passphrase-choose-phone-dark.png": {
+      "sha256": "98946f0c8d8b4d7de5257c049677a4ea16225b8f9afef5ca4a17c85c4f03744c",
+      "bytes": 59765
+    },
+    "chat-passphrase-choose-phone-light.png": {
+      "sha256": "d6ee4a2b1b961bba9ecc94c1dc0f9d55a78358b6cd7f639c02dbf4113275b4c8",
+      "bytes": 62689
+    },
+    "chat-passphrase-choose-wide-dark.png": {
+      "sha256": "77f4d2097d36eb67ced186d046f86e3320da79268095c64d76af5c12c1a93cd6",
+      "bytes": 96215
+    },
+    "chat-passphrase-choose-wide-light.png": {
+      "sha256": "89e911d72ca71c08d20fe157c4d668f8f7aa7deeae91ce7ba8f46d2eeac671ef",
+      "bytes": 98646
+    },
+    "chat-passphrase-enter-phone-dark.png": {
+      "sha256": "3991d531d69ea1740201aed5f18b155464e721ba6a49d27563b1c7a1fc2afceb",
+      "bytes": 49820
+    },
+    "chat-passphrase-enter-phone-light.png": {
+      "sha256": "d0538297311bc5e7a9d19872a40d09e3ca3bfd570f07058b3f2934933eed8025",
+      "bytes": 51335
+    },
+    "chat-passphrase-enter-wide-dark.png": {
+      "sha256": "74d25088f333dbec106c5b818acd4ab496256bee9122c48a14258f337cb60d65",
+      "bytes": 80793
+    },
+    "chat-passphrase-enter-wide-light.png": {
+      "sha256": "28865e84295c44b619725c3db0498ca921660ffa05736ef1891d745c2c40c2d5",
+      "bytes": 81929
+    },
+    "chat-people-phone-dark.png": {
+      "sha256": "4a0cc4ecf219df51483f84e9d56dfa6a88a79d9161107f0664faada801c27938",
+      "bytes": 55415
+    },
+    "chat-people-phone-light.png": {
+      "sha256": "e87d06cb27fb78fa2fc23fd6492e27e88683535445570edf81a94b3c1cde38cb",
+      "bytes": 54598
+    },
+    "chat-people-wide-dark.png": {
+      "sha256": "49b6436e2013dad374deae5e23666a72be1a9c8fc2556da3b809d6b5bd6eccbf",
+      "bytes": 167462
+    },
+    "chat-people-wide-light.png": {
+      "sha256": "6437e60b5f8fdf4680ef1a299c52ad52636a08afdf46e6245dc1c114491bacab",
+      "bytes": 168835
+    },
+    "chat-recorder-phone-dark.png": {
+      "sha256": "56d5d9d3c951d92a68a93f69796f89b74270d90da101bae91aebef77c8287529",
+      "bytes": 48556
+    },
+    "chat-recorder-phone-light.png": {
+      "sha256": "86414c65647fdcfdd1981ebcfa947324805e01de2b41fb17280d89f631e0ea95",
+      "bytes": 48418
+    },
+    "chat-recorder-wide-dark.png": {
+      "sha256": "d3f04fce0cb8fd271f68eeaeab215789fb0724b8356d4f8c4730ba3d74c6d517",
+      "bytes": 140502
+    },
+    "chat-recorder-wide-light.png": {
+      "sha256": "9e1452dda40eb197fffc83c1635ad74476754ba2457f39f78b8180e01efe07da",
+      "bytes": 142718
+    },
+    "chat-retention-dialog-phone-dark.png": {
+      "sha256": "c79e037e53bc90d5916ce8b534014d35bad67e4659dad7b840f4a0d516971e6c",
+      "bytes": 67995
+    },
+    "chat-retention-dialog-phone-light.png": {
+      "sha256": "267511c269abb17a1b2ce0ff5efde8fe873a7d85cf6aa9fc8b28ad8271ea4dc6",
+      "bytes": 68531
+    },
+    "chat-retention-dialog-wide-dark.png": {
+      "sha256": "e57b59d7d49ab85d1444114c10ebfb45c237f45956ecaa1abe82aa6ce191c0ff",
+      "bytes": 143006
+    },
+    "chat-retention-dialog-wide-light.png": {
+      "sha256": "78abdb8f90a1e51e66cb5afdd103db8c58ef5fa0d47e575793de97876e328c7c",
+      "bytes": 144278
+    },
+    "chat-retention-pending-phone-dark.png": {
+      "sha256": "dcd3b66ed19dcf654ade42e861333ff0839ae6a7473576b24195160621ef2b70",
+      "bytes": 81446
+    },
+    "chat-retention-pending-phone-light.png": {
+      "sha256": "b1e2ce1ba1f92b847ab28c64fb6c7ca9bf89d4d8cd68ad3a932e1afea6882dfe",
+      "bytes": 81384
+    },
+    "chat-retention-pending-wide-dark.png": {
+      "sha256": "2694ab1753a61e1057ec5008f80692fb57d27c6c128cd23c4868fc494cf21b1d",
+      "bytes": 169678
+    },
+    "chat-retention-pending-wide-light.png": {
+      "sha256": "9683904815306a37b58ae295c82189724a96ee5fe8db8582fb5abd3fc9320e95",
+      "bytes": 170017
+    },
+    "chat-search-phone-dark.png": {
+      "sha256": "43b47b2270a6bdb6d15729e44867c62586c572ba071e94caa854564277bd9d6c",
+      "bytes": 52061
+    },
+    "chat-search-phone-light.png": {
+      "sha256": "41c0db2360bbba85bcc072de6f77f1107da6a1b7f9df3bd43ec57f7991990a72",
+      "bytes": 55324
+    },
+    "chat-search-wide-dark.png": {
+      "sha256": "b018a4a4fbeb03014feeac154d6221445b58a850672a3c39956b515195cca45a",
+      "bytes": 145457
+    },
+    "chat-search-wide-light.png": {
+      "sha256": "a4d895b8035bf05d4c87e40105a43c046f5dbd81339e666dc96580d0d03fc6d0",
+      "bytes": 147544
+    },
+    "chat-thread-phone-dark.png": {
+      "sha256": "0bc104a65039c7eaf04674f18f348ea12fdda364043ba6091de97ba7a3ed5dc6",
+      "bytes": 63753
+    },
+    "chat-thread-phone-light.png": {
+      "sha256": "9692a310658c48e3fd34506db7e297a8870cb373a93a50621eb37a15e28855f5",
+      "bytes": 64223
+    },
+    "chat-waiting-alone-phone-dark.png": {
+      "sha256": "26ac0dd06f2d2df5c7a4555d2515707cacd7ca9bf98c2b834b571916f3fbf5c6",
+      "bytes": 53009
+    },
+    "chat-waiting-alone-phone-light.png": {
+      "sha256": "6210f730d38356cc9f4a3be6a52ec2e94b372f5fc9c917ac1bb64d9216283b4c",
+      "bytes": 55318
+    },
+    "chat-waiting-alone-wide-dark.png": {
+      "sha256": "3de4a629db17775c3712fd9d455518243e5d7dc387f929a1e824e532f1f9de3a",
+      "bytes": 83558
+    },
+    "chat-waiting-alone-wide-light.png": {
+      "sha256": "68894b673ba7a589ec68c6d1f764c2a5ea8336afde847acd6fdb9e11c83759a3",
+      "bytes": 85063
+    },
+    "chat-waiting-code-phone-dark.png": {
+      "sha256": "d34970d5567c4627822e267eee3117fcaee3845db1431d7e81aaa994553b55ee",
+      "bytes": 70157
+    },
+    "chat-waiting-code-phone-light.png": {
+      "sha256": "ac5236f68ae242c3bc77cad490cb87cc12307d3582e21aba36d4e1377a29a5a8",
+      "bytes": 74088
+    },
+    "chat-waiting-code-wide-dark.png": {
+      "sha256": "96d9a50d6576244a205e1316464a26201fe1145c47abfb0bacd349b03fe0125e",
+      "bytes": 107972
+    },
+    "chat-waiting-code-wide-light.png": {
+      "sha256": "a0164369623b573fda0e0f927d4a175a5a74cd39bd5b34b4640181c360e368d4",
+      "bytes": 110739
+    },
+    "chat-waiting-phone-dark.png": {
+      "sha256": "4069acbc07fad1505fceae9e10b786041009be93089b3020be8aef4b91e4fd1e",
+      "bytes": 72214
+    },
+    "chat-waiting-phone-light.png": {
+      "sha256": "0330bd4b6148f728dae1c14d3afa95ad293466c66313d8614bd3b14f8b86f3e5",
+      "bytes": 76515
+    },
+    "chat-waiting-wide-dark.png": {
+      "sha256": "a82e28f1e5141d5f16420f04009a0906908671b11315ada79eccd902fe667b55",
+      "bytes": 107757
+    },
+    "chat-waiting-wide-light.png": {
+      "sha256": "dd77c1aab8696340f1e9c36a40ba870f76e9afbcab1519e3876b534d3597ddad",
+      "bytes": 111074
+    },
+    "chat-wide-dark.png": {
+      "sha256": "6194414ddbb7a2ae222d301cf2e36da1a88bde53870899c2ae69cf95058531c5",
+      "bytes": 152528
+    },
+    "chat-wide-light.png": {
+      "sha256": "9d868d92e1a99d3f089b191de3c551c01336035f90a4b2dd8b971404cc214956",
+      "bytes": 154544
+    },
+    "company-entry-phone-dark.png": {
+      "sha256": "4510d70c186acd4a0d58ebfa6ceb063ee738bb8e25b93cb1a7c20cf0f7ca7d57",
+      "bytes": 45761
+    },
+    "company-entry-phone-light.png": {
+      "sha256": "df4e29520746f9e9e1d550e9b7250233cc98941fb14f24a47d635200796b1efa",
+      "bytes": 46861
+    },
+    "composer-encrypt-wide-dark.png": {
+      "sha256": "d766dc4f65981a305fa6c5097a00bf72ea1ffa1d2001b73fa83186b1c2a51808",
+      "bytes": 145603
+    },
+    "composer-encrypt-wide-light.png": {
+      "sha256": "f5b1e03a009018258fecb5cc7c85605991340f7958e646f5fd056168f80f4c94",
+      "bytes": 148676
+    },
+    "composer-phone-dark.png": {
+      "sha256": "8078a55b587c88aeb18fa35962d3a9a1c20284102123a8551738ffa2eeefae2c",
+      "bytes": 25347
+    },
+    "composer-phone-light.png": {
+      "sha256": "5705085009488b87724a8622f62b79b32d4a71f735604d8035c2af4a03ec7d31",
+      "bytes": 25527
+    },
+    "composer-security-wide-dark.png": {
+      "sha256": "73f6e63d62b1bb5e6c6293a2097cbbb45d239a6ee584b3f49fe932577d8b3197",
+      "bytes": 124142
+    },
+    "composer-security-wide-light.png": {
+      "sha256": "dc6a42a5e95472ea55a031af39e28ed0069003971d75ba5bfba717a51b386a36",
+      "bytes": 127031
+    },
+    "contact-detail-phone-dark.png": {
+      "sha256": "5d507fdf8acfb60b2ece9b2874f2073b4fad96ac7dfd34dfc268748882b3fada",
+      "bytes": 59216
+    },
+    "contact-detail-phone-light.png": {
+      "sha256": "acbff23c5137a54d9735f887153d5eac21d7dfb445e1eb4f30f12831a70d003e",
+      "bytes": 59502
+    },
+    "contact-detail-wide-dark.png": {
+      "sha256": "a5091e7e2d5226baab1d039128b655e09df8d74f49ccd02ee6c3b28de30fb057",
+      "bytes": 144528
+    },
+    "contact-detail-wide-light.png": {
+      "sha256": "25e3ccade326de9609ded35b37b9e9a85ecff7c29558e563dee1771329203ddd",
+      "bytes": 146328
+    },
+    "contact-editor-phone-dark.png": {
+      "sha256": "767a9abf19fbc71844913204ead16fe479d47d29f35ad8d2ac3cbb2a8e910c71",
+      "bytes": 53725
+    },
+    "contact-editor-phone-light.png": {
+      "sha256": "00eb8b9e25ef441c5e695bc17a43136d0d98fbd9d182195997b48852021a38d4",
+      "bytes": 54364
+    },
+    "contact-editor-wide-dark.png": {
+      "sha256": "e3b4ad2143b9b825ad619ca1c726f95fccff09c1e2ae5a3ee95e87361b629d26",
+      "bytes": 140994
+    },
+    "contact-editor-wide-light.png": {
+      "sha256": "0a751bb84a0df0ffbc263d0370bf7f50ec7b30183c7a261bb650d9152928a982",
+      "bytes": 141816
+    },
+    "devices-wide-dark.png": {
+      "sha256": "62b7e119330759386d187f3374b7ebff55369bc34321a9fd1a2340350544e7cd",
+      "bytes": 168588
+    },
+    "devices-wide-light.png": {
+      "sha256": "3a263804af03aa87827c9b6a78aeadd45d5c473668cb61a088b1de9b1f4ff256",
+      "bytes": 170042
+    },
+    "event-contribute-phone-dark.png": {
+      "sha256": "d783ffab3e141121bbc2da3ed3c68b358770acfe7c17f0e37fea603b3719c484",
+      "bytes": 49924
+    },
+    "event-contribute-phone-light.png": {
+      "sha256": "a1ed22ce734be43f722066a678c9a1149a792459b3298d1f027c1324c13f3284",
+      "bytes": 49860
+    },
+    "event-repeat-phone-dark.png": {
+      "sha256": "7df7f9c4857bce566d58d06d9bac569a9e9779829ba3c5c141d6f56e67ac5eb8",
+      "bytes": 44605
+    },
+    "event-repeat-phone-light.png": {
+      "sha256": "84622fd416315cf08e52acd04a00cfd15dfc178271619e02c9194c3914fe21aa",
+      "bytes": 45035
+    },
+    "group-policies-wide-dark.png": {
+      "sha256": "60999de38d5b07d7e11ba965c433191d48d46fe60fc1c967b7d3f0be5e8664a9",
+      "bytes": 161455
+    },
+    "group-policies-wide-light.png": {
+      "sha256": "dd179877bbb09d679896a3ded462b49b7b8e15129e22b141467ddc56763a1d12",
+      "bytes": 162669
+    },
+    "groups-wide-dark.png": {
+      "sha256": "95eb5357aa085fe1067aa252cf0ea6aa99ff9928616c0fb189b3929e368454fc",
+      "bytes": 90783
+    },
+    "groups-wide-light.png": {
+      "sha256": "525a20c2fba35f0dc34351d9477a750dc95af2b4c92160acc2a2fdc210a50bc0",
+      "bytes": 90779
+    },
+    "invite-phone-dark.png": {
+      "sha256": "ab7b21485ae665cff22340a75c36f75629de9f612b6295cd25a7421260583bb2",
+      "bytes": 52371
+    },
+    "invite-phone-light.png": {
+      "sha256": "c5b07c933ea4fb50423e6e9628a2b9b925c2d920be86c75b6a31e2fabe43e8bf",
+      "bytes": 53917
+    },
+    "lock-app-phone-dark.png": {
+      "sha256": "8e01d371597d8a9f0d5235ac31e3a34cc55fff785b67acd99c0ec0c75c01d1fa",
+      "bytes": 14587
+    },
+    "lock-app-phone-light.png": {
+      "sha256": "7bd57c4c3b587d06545bc993d450763b385d3c194a65c1419d2a0737ed28b6b5",
+      "bytes": 14720
+    },
+    "lock-module-wide-dark.png": {
+      "sha256": "9619b7c182c0f3eb77ed673f7ef05d5359d5e6a312832bcfad912c21b794e0b7",
+      "bytes": 43227
+    },
+    "lock-module-wide-light.png": {
+      "sha256": "50e63129d268d8fc90a07b283b1de78764991891b62d351aa426ff3bc161e323",
+      "bytes": 43342
+    },
+    "lock-required-phone-dark.png": {
+      "sha256": "83e2517900e3a85c6c7fdef861c7d9eb848c12c12f081aff2f84870a866f551d",
+      "bytes": 34588
+    },
+    "lock-required-phone-light.png": {
+      "sha256": "9d7c732a15d5260b8d0fe838b4e01a462471cd8d1a315b6aff7e6e214355bfc6",
+      "bytes": 36641
+    },
+    "mail-encrypted-locked-phone-dark.png": {
+      "sha256": "3e11ecb6ca5f9bfaa85dd0c96eb8f0f6c7cf7acccaab0d0f5aaa1863ba75429c",
+      "bytes": 53845
+    },
+    "mail-encrypted-locked-phone-light.png": {
+      "sha256": "ad88a4ffedaa56e2f7be5851c291246cb67e358647ad3e52163718549582e3b1",
+      "bytes": 58721
+    },
+    "mail-encrypted-unsigned-phone-dark.png": {
+      "sha256": "b66ffe0b3796f62fe63aaa3bbb4be9c0192d1fd5f8080fd669ee3794b30be25e",
+      "bytes": 77781
+    },
+    "mail-encrypted-unsigned-phone-light.png": {
+      "sha256": "02cda06b058f8648f9b8a78b857c9a6a43a26673cb6b2d529d07a0b64588c867",
+      "bytes": 81477
+    },
+    "mail-encrypted-wide-dark.png": {
+      "sha256": "c7cf160f4276d8e3c25f7f232fa8a4af8f0320aceed9c26bafe9aaae585aa618",
+      "bytes": 242432
+    },
+    "mail-encrypted-wide-light.png": {
+      "sha256": "4cd5d35c85e60a633448cd0f7693308e177b52ae106af780ad0f6549908f94db",
+      "bytes": 245434
+    },
+    "mail-exchange-account-phone-dark.png": {
+      "sha256": "23f5c4528f5173a3547b1f7c64e92104d45e6e7c90b4aaf174d4771106d5a443",
+      "bytes": 77775
+    },
+    "mail-exchange-account-phone-light.png": {
+      "sha256": "dfb1c7f9176ce958808a81025f240540918954928ce8b6f6ac5c8ef93a6d2bd4",
+      "bytes": 77784
+    },
+    "mail-exchange-add-wide-dark.png": {
+      "sha256": "a46b2b6b9820be0d88fcfcc4ad21fa9be8896106d7f3787762b18b04aa2f6ab2",
+      "bytes": 153160
+    },
+    "mail-exchange-add-wide-light.png": {
+      "sha256": "385f1dcf2b0c5a1b2a2e8eccbb10f08b4cb7d37b8812531d746537d029bdf9a2",
+      "bytes": 157637
+    },
+    "mail-google-account-phone-dark.png": {
+      "sha256": "5c5ab20bda8de5e3beab2a765bbc00f31eeffa8e755cf5a4dc41cb25f7e8db47",
+      "bytes": 80782
+    },
+    "mail-google-account-phone-light.png": {
+      "sha256": "ad3fcb8df436c2a2f221643fbab56aa88493bec68ce81c6be17487b8af377468",
+      "bytes": 81334
+    },
+    "mail-google-add-wide-dark.png": {
+      "sha256": "2676a4c102d9bf71bd04f3a36777e0290de46dbf1944dc3562f579bc525ecdf9",
+      "bytes": 192696
+    },
+    "mail-google-add-wide-light.png": {
+      "sha256": "7f344bd47cf60784d2975ed90662d07104ce11dddd109cbf001c9fb513e9ff86",
+      "bytes": 197395
+    },
+    "mail-microsoft-add-wide-dark.png": {
+      "sha256": "eb222b095814bb61ba61b14222c568d0bad2175fbd79dd234f6ab7f7d402400b",
+      "bytes": 190823
+    },
+    "mail-microsoft-add-wide-light.png": {
+      "sha256": "fde57f70f27d1f1abb60619bc7388ee4dcc9f42246407b55da92b44895926c08",
+      "bytes": 195910
+    },
+    "mail-microsoft-sign-in-again-phone-dark.png": {
+      "sha256": "fe55de42ffda42d8a6009558daa86027d7d74b783799dcd339383a13e9f27128",
+      "bytes": 80023
+    },
+    "mail-microsoft-sign-in-again-phone-light.png": {
+      "sha256": "03a28dd482623bd7842c39ccce86e17693854cd8ac8783ab69590692e0b20204",
+      "bytes": 80251
+    },
+    "mail-reader-wide-dark.png": {
+      "sha256": "776bbcb8be8345dd0572061f7c19ee680708d66db26e0eff116db7e08f4076bf",
+      "bytes": 216555
+    },
+    "mail-reader-wide-light.png": {
+      "sha256": "676de31b0998308979b042d39514aeae51d02c192a0bae7968f72e62a35ed912",
+      "bytes": 219447
+    },
+    "mail-signed-phone-dark.png": {
+      "sha256": "8178daf805b640c7cd7cb4fef4a4c8ff307976c116bfb84195310a182b4bf5c9",
+      "bytes": 86597
+    },
+    "mail-signed-phone-light.png": {
+      "sha256": "98f8c966140afa317d1a6b29e0480a0d20f2b647a1afcf60a146968160ec1bca",
+      "bytes": 94010
+    },
+    "mail-signed-wide-dark.png": {
+      "sha256": "2e449de680939761d22a4832af0e5cbe431d4232d9a42a2350195c8733431ffc",
+      "bytes": 241503
+    },
+    "mail-signed-wide-light.png": {
+      "sha256": "1074c34e6a5d3171335bdb4fe5de2b61fa8fbbcb787a53144cc29152dd7d70a5",
+      "bytes": 244502
+    },
+    "merge-review-phone-dark.png": {
+      "sha256": "e9bb32d4199b8031c1224ca059ce939ce4830245df3da99063f37f13e03cddf0",
+      "bytes": 64340
+    },
+    "merge-review-phone-light.png": {
+      "sha256": "67126383e6c29d02d89098701783742553869eded96f17e9ef2b22a9163c0269",
+      "bytes": 63885
+    },
+    "merge-review-wide-dark.png": {
+      "sha256": "9fa5a2a75fdcf38d857d1d23fd6900675ea150b091044609d501f2b2546549f8",
+      "bytes": 100401
+    },
+    "merge-review-wide-light.png": {
+      "sha256": "d2e31a8e753c1ce2b9393f260839edc11c74be834bb1a0e337b772b54f7b8af3",
+      "bytes": 101232
+    },
+    "new-task-phone-dark.png": {
+      "sha256": "adc9e05afb64269a72ea5779a48c16f16fa4f658cd99d66650037d8cc9c5ba25",
+      "bytes": 50866
+    },
+    "new-task-phone-light.png": {
+      "sha256": "6c6f0687fab04df14e9bd56f3e2de18568730743181cbd335555ab6eb2881df4",
+      "bytes": 51034
+    },
     "new-task-wide-dark.png": {
-      "sha256": "a5951d4ebbab7ceae2632fad60b45e49093b690917edf2e231da8cfe6d318a52",
-      "bytes": 112445
+      "sha256": "2a52f64e0784cf2052cf3026e40261394856c8599cd15c280844759124f41c7e",
+      "bytes": 109532
     },
     "new-task-wide-light.png": {
-      "sha256": "f45278f82a55b3b6fd540ff1c446e88515bd07b3f7a99db8148c995f05157dc6",
-      "bytes": 117947
+      "sha256": "dd6041182a059ae83107fb4eb8f3e4dd6de3ffaaf9d95bd478908865061c3dd3",
+      "bytes": 111743
     },
     "people-wide-dark.png": {
-      "sha256": "0e7e40d8d8a36c02b1606b89564b33c87dd89103cf01cf3718a151c36e059560",
-      "bytes": 147931
+      "sha256": "e77e317f639c3ca48074cc2e8afaf082e531b861a01fefef32a2b3d8bdc63e9c",
+      "bytes": 136427
     },
     "people-wide-light.png": {
-      "sha256": "8659d83e6a321c60dfe346e47e51108fd975caf516376bcd7a2b501bdcc76e7a",
-      "bytes": 150419
+      "sha256": "493bf5910ac582fcc9212f0412973d4f63fbbb17c7ae91832a54c678fcaa0175",
+      "bytes": 136296
     },
     "person-leaving-calendars-wide-dark.png": {
-      "sha256": "eee6e26fa6d548b2e775f834e8391e8438dfb4f203dbf494f1eb0b3cf4d6e623",
-      "bytes": 133781
+      "sha256": "df5a1c768f93fd8f8acb58151861e0ccae677726d029aacfdb683156ec2f8f25",
+      "bytes": 113810
     },
     "person-leaving-calendars-wide-light.png": {
-      "sha256": "9cc24c81a4697e24e5b95dca06d3cb1811f28935b171a4e37673e1b4c74af388",
-      "bytes": 137535
+      "sha256": "f22c12174d5f3435fbcdf2b1f49e5aae8b0016eb8890d3897b661aff251c5e13",
+      "bytes": 115445
+    },
+    "person-overview-wide-dark.png": {
+      "sha256": "5871ec2cc778b0e789d43d2697aedf3f27e53cacb81a8cb51064a3e4225a9f3c",
+      "bytes": 131633
+    },
+    "person-overview-wide-light.png": {
+      "sha256": "c5c8264fec3868cc97713b20ebe00cb5e10763e74383a1e18caee572e7c9cb68",
+      "bytes": 131802
     },
     "person-wide-dark.png": {
-      "sha256": "f758b81254c2314d7baadcdc256802943bfb098ec0c95c5ff51a6ffc09b4d02a",
-      "bytes": 148718
+      "sha256": "8c38900cc02faa2b33131dc005feaea884fd9e31399166d8e2391db0d22ab2d2",
+      "bytes": 133579
     },
     "person-wide-light.png": {
-      "sha256": "bcc4a1417a6566391907c5f1fe095d60f146601c4919a576adecbd789bab43f5",
-      "bytes": 151588
+      "sha256": "78a3ce697f69192e9a4ba9453b240cd9598e98cc2c41714e5c10b2ed0dfbada5",
+      "bytes": 134672
     },
     "recordings-phone-dark.png": {
-      "sha256": "30b8530f865fd11b7e05379b33d2bb208fef68a34c36933b94d1f77df017952b",
-      "bytes": 48752
+      "sha256": "a5f7c6e963cfba65b5b3f1e6eb1484e74e05a4fa2ac8b2c79cbacced6de11f05",
+      "bytes": 53625
     },
     "recordings-phone-light.png": {
-      "sha256": "6e9a87d9bdb1f55b76d07c9ee08518de9d64bd6899493b48a61a61a8a9be0a12",
-      "bytes": 50768
+      "sha256": "1332c3ecd36e2eb34c02883875e882b9b6d0dc2057266491759de31c16274489",
+      "bytes": 54197
     },
     "reset-password-phone-dark.png": {
-      "sha256": "0d6a6f3efbdce06a829201417e3d2496f88e9285322a3619adea67c51b25c7ee",
-      "bytes": 31318
+      "sha256": "a0557b12927c0703d19db0d52c3f4d3de7584ee08233b32f5d2d2c2ef5404d2d",
+      "bytes": 32290
     },
     "reset-password-phone-light.png": {
-      "sha256": "5936a624138d211de635048e190a5ec8db6ce840cc6b982b4046e215381e05c1",
-      "bytes": 33373
+      "sha256": "51e0101b8fb6240b88d897952207925d8b40422d6924bc851097f01819162ae3",
+      "bytes": 34180
     },
     "server-calendars-wide-dark.png": {
-      "sha256": "68d67d0a4e2e2ddc39ba3ec01615cdc31ac0307e246777eaf2c038730e4ded3b",
-      "bytes": 149323
+      "sha256": "5a208c76988dbf6c48d8523c95617b9465008137229a4015beea3e7d55376710",
+      "bytes": 144656
     },
     "server-calendars-wide-light.png": {
-      "sha256": "ccbd95dd7710f863e5ca0224e76c1d4077a155bba5e78b81d24e2998c4b5685c",
-      "bytes": 151441
+      "sha256": "053ea895a07fb871d5fb1d7c99699739cff9c9700b6627d1acd11f48834998e5",
+      "bytes": 145697
     },
     "server-settings-phone-dark.png": {
-      "sha256": "2044c8dd62b9d2124b11ad31b0d711c74e7ab403d2291bdcd0abbb6188eef0ad",
-      "bytes": 46812
+      "sha256": "41271404182ecff5101fd8089d0000892653825eb70a9df4bbb21ffa07ed8e9d",
+      "bytes": 50015
     },
     "server-settings-phone-light.png": {
-      "sha256": "9812ae40428ea22a8c0296cbbeae0d6824bcd05877774d49315e6f6f80fc3430",
-      "bytes": 50335
+      "sha256": "3011b91caeb21bb6ee27e2eb396abf3bed9878c980d1070c2d2e6b820838d8b7",
+      "bytes": 50661
     },
     "server-settings-wide-dark.png": {
-      "sha256": "28a50e26c1d3cbec15540f14612d834ddb90ce31ecdd75e04f7d1b06db749d19",
-      "bytes": 129939
+      "sha256": "e134822e5f147b23a1c3a2df16c6ce23557507148018b0649badec4a4d069ce7",
+      "bytes": 135441
     },
     "server-settings-wide-light.png": {
-      "sha256": "6a2218162cf08cd48dad1075abcd32616c652d00fcbaa747db798b14be0e5937",
-      "bytes": 133001
+      "sha256": "92eefadd571eb9192e393fe1135e77f15675fca660c05345a03d2c8096d7f9c5",
+      "bytes": 135942
     },
     "settings-app-lock-phone-dark.png": {
-      "sha256": "bb4541e80707badd4bb3b434512d21718006a99a8e78a84d2de284130cec89ca",
-      "bytes": 58264
+      "sha256": "69b69a311428ac1b5edb738807dea82e207c873f9d4346b01579885eff04f501",
+      "bytes": 57192
     },
     "settings-app-lock-phone-light.png": {
-      "sha256": "5e2063b4429dbd054f5c2c19285a02533809bc8468c3431d42d69b6d85af2591",
-      "bytes": 60803
+      "sha256": "16282c3ef8f4827a312f02c089e9e5120b8b76a4d09cf232ffd468bccacaebe4",
+      "bytes": 57216
     },
     "settings-app-lock-wide-dark.png": {
-      "sha256": "f8989fb80b796176f841c46a95203af8c598aef6578bb81c90f65038df689012",
-      "bytes": 128370
+      "sha256": "9f42fc2add0ed959c4e954a8baeb62b86916c3b97c544ab6a8a5191ef72d23ff",
+      "bytes": 174921
     },
     "settings-app-lock-wide-light.png": {
-      "sha256": "e286f00fb49a06510db7de14ec50006eb40b9387e35356f1669e562ec8cef852",
-      "bytes": 130633
+      "sha256": "ec226f9783bbfdb05a4794bc0623a8d1f1823404a368c527e3fdd8337bdd9309",
+      "bytes": 175132
     },
     "settings-appearance-wide-dark.png": {
-      "sha256": "18f9ac9facc8bfe9a5a6630f3c205605a56985500bea4e71771f3a29c22802fb",
-      "bytes": 112882
+      "sha256": "a1875f0de5d68f28f8bc866700037038afa946e19eb1b615f1c4e7d315508c72",
+      "bytes": 151418
     },
     "settings-appearance-wide-light.png": {
-      "sha256": "4807e0dea6f1801567ce3c316e629dfb2b06e61377b2bb2a21bdadbc95e36905",
-      "bytes": 105699
+      "sha256": "9aafe064c460983a36a7995c4da1d9b8dce5faa5f3603ebe39f5cfcb66c495f4",
+      "bytes": 142454
     },
     "settings-backup-wide-dark.png": {
-      "sha256": "fc8ca240c13b7ef4b00041ba1d4351020bcf1a2ac04c6d41e21729f363368999",
-      "bytes": 154895
+      "sha256": "d4d445941a3051ca2f59a209f7af77e67b7e0799a47203534de7b9f22e8701ef",
+      "bytes": 195355
     },
     "settings-backup-wide-light.png": {
-      "sha256": "92362f007d92f53df1a5d2788f6a6dc9ae03bb9bb5956ab5d43665fa7292f516",
-      "bytes": 160642
+      "sha256": "85317ff07d3756e4f55b43de1fd17b10c35786cf9972ed28c19b82afc38278ea",
+      "bytes": 197329
     },
     "settings-chat-phone-dark.png": {
-      "sha256": "8711a5a04e4fd12db78bf1f6c8d9a6cf4c5abb4a707751dc6ab4c51926023cf1",
-      "bytes": 66271
+      "sha256": "3ee818e4bd51312e876294dacc2b6d9f43fadd52e696a056bbd32ca419b3ad64",
+      "bytes": 67243
     },
     "settings-chat-phone-light.png": {
-      "sha256": "37da95c8a463d1035afee196548bee4f1dc1c49d9aae736bc5283cd678870c42",
-      "bytes": 70306
+      "sha256": "b59177c3e3f4ff7f5c7a42aeaa5246da3803600135753fa8e571e381eeb6a10c",
+      "bytes": 67770
     },
     "settings-chat-wide-dark.png": {
-      "sha256": "1715652a913a9f70a6aa52de7ca8a531ca04400be664ef1da8b5f3a260d4234f",
-      "bytes": 127729
+      "sha256": "1b56ac22bbca060bcdbd477d16cdc5bfcf4e5077928e27d0b495eb60a8ff12d7",
+      "bytes": 175544
     },
     "settings-chat-wide-light.png": {
-      "sha256": "9528f5f9ffad23ba146233c0c0149adff9e35e63a98b8374a43de446b7295c84",
-      "bytes": 130821
+      "sha256": "f0447df5b15ed5824857ecb16a1c2639e346b5e5a54b001171fbc8daaf1dd29b",
+      "bytes": 176633
+    },
+    "settings-list-phone-dark.png": {
+      "sha256": "50aa5cc71b3e7566b1226c78da765062bb4817338434cc64395a75b6139d2791",
+      "bytes": 53072
+    },
+    "settings-list-phone-light.png": {
+      "sha256": "c7ba85944e314aed7192791d380eba92a53b0a8922091233692e19611c24dff2",
+      "bytes": 52850
     },
     "settings-mail-signing-wide-dark.png": {
-      "sha256": "94c5dbf92a9be5ad024070b5b1c30adfbfa9652cc62aea2dd87c2a2c28a6255f",
-      "bytes": 138101
+      "sha256": "012517e6bf67859f9a7c5a9bcbd657f54e664d54f8339fb8115d9f21366abd72",
+      "bytes": 177466
     },
     "settings-mail-signing-wide-light.png": {
-      "sha256": "22e0ea10d65762353984d134a794e704e169456d491a8c9a3c782e100cb0dfa1",
-      "bytes": 142583
+      "sha256": "38797ce9ec29157cd394f7b3d747c7bcb963742c88bb263331d3576496236701",
+      "bytes": 179347
     },
     "settings-pages-wide-dark.png": {
-      "sha256": "037a9e0fa8fc03f7875540db3e7cda27f2ce7f7108c9412e6024219096acdbac",
-      "bytes": 119052
+      "sha256": "f63c3ab5f9ba834a1bfeef161c9ad288dea2ec34732b75bf9aceeba07493d9c5",
+      "bytes": 160464
     },
     "settings-pages-wide-light.png": {
-      "sha256": "51ec64444e0fa658c8f8aeff62799ce6ddf639af77aeb9eff00767e3228174a3",
-      "bytes": 122827
+      "sha256": "4ae71b90514f32a8ecb5a508a038174cc535d8c0b801a2b560738f5d684a55eb",
+      "bytes": 162020
     },
     "shared-books-wide-dark.png": {
-      "sha256": "4ee8ecd8a5ff7d333420d3e51e939a67748ad2206e4faa0e842442df128bdfe5",
-      "bytes": 127872
+      "sha256": "cfbadc55509df2d7efb44296bfa3812a3a6ac536d4c7b9a98f2adafc3bb922af",
+      "bytes": 116709
     },
     "shared-books-wide-light.png": {
-      "sha256": "54ad0e22c633fb66b86aad71e03e31b939033ee39477c536dac5fb47dd979e58",
-      "bytes": 128887
+      "sha256": "a4086cc49df3f1f51689bdc0e131373ff911f314b40feaf3c1734070435d91ea",
+      "bytes": 117316
+    },
+    "sidebar-folded-wide-dark.png": {
+      "sha256": "4e1906aa987f556ee328e2de5ab5cbb486225d2a6f3c060b44d5324186095e06",
+      "bytes": 106966
+    },
+    "sidebar-folded-wide-light.png": {
+      "sha256": "0ed93090827f26a798e6a4345a72f1159a682ddc3791e0f247ac178f8842b7d4",
+      "bytes": 110719
     },
     "todo-assigned-phone-dark.png": {
-      "sha256": "6fdc900bdbaaf4b813d4bc0b84be6ca5079c03fb354a29e9bdfa34cebd623aaf",
-      "bytes": 62956
+      "sha256": "fde23aab55d8b86b21a3d3e242b9de4ad17e89776fd11864c421abe7f1a17af5",
+      "bytes": 69177
     },
     "todo-assigned-phone-light.png": {
-      "sha256": "0464fd029e731d6708a4ec4a31d746d7717d53649d093a211cb09059fca01c79",
-      "bytes": 67315
+      "sha256": "03a0ef7277a78dee2f392c07d0d819856175f281402ab4fe7296d7485a3c46e6",
+      "bytes": 69193
     },
     "todo-assignee-picker-wide-dark.png": {
-      "sha256": "b708984af439f9b705b325413b793d36774e1484ec8438b51a01587638d848d4",
-      "bytes": 103205
+      "sha256": "b7bf4787f30bfb546f2ff295a269b1f64492b03995827e1cfc9ac65353051a86",
+      "bytes": 119702
     },
     "todo-assignee-picker-wide-light.png": {
-      "sha256": "e3c915f3ef7a67946cdb03bced152a61501f4277cda176fc862d5374d8029f4b",
-      "bytes": 106983
+      "sha256": "514fa11c3163830197a9539ba7d9f01e8268893f12705eabfad1e8a13aa4314e",
+      "bytes": 121072
     },
     "todo-board-phone-dark.png": {
-      "sha256": "451d76b5b47eb1c54fb8c2abadc37fe636da2609f486b66352bfd9f52075e10f",
-      "bytes": 57738
+      "sha256": "a58dbf4f3591960e0d98b1a7714d340c86421fd30c1cf8777691cf3c330338cc",
+      "bytes": 62883
     },
     "todo-board-phone-light.png": {
-      "sha256": "e1a439e29f0d8a033788285f49df9bfa2448d103aba3146694ace012eaa88761",
-      "bytes": 62298
+      "sha256": "27e9c88bdd104c2ee4662e4bd6417283fffed90d31c0fb3bfc00bfcb54de61de",
+      "bytes": 62968
     },
     "todo-board-wide-dark.png": {
-      "sha256": "b4f620b9e60b79c450b546ffe3efc00883b2929ee11854536ab43664de6e11e8",
-      "bytes": 90653
+      "sha256": "2e3b6c78c5f996aa6870cd5b6a75e260bfb2cb7967a73204723ba29b221b17ae",
+      "bytes": 108010
     },
     "todo-board-wide-light.png": {
-      "sha256": "805dd3186d8e058c973c62e7dbc28a4c452e4602cadce27e6578f9f9ffeac10c",
-      "bytes": 95393
+      "sha256": "bac95dacbabefd656193aee4a6425ec06620095b3ba81eb6d4fe0622abbd7807",
+      "bytes": 108867
     },
     "todo-drag-phone-dark.png": {
-      "sha256": "d2c6569f81f163356301d5e654e9e5ef4eb1a7a8da9d943b23b16f3fd8c53687",
-      "bytes": 68888
+      "sha256": "7ef8d02c52794b5baa2e93e061c4ae5ca84cca75400356f4de182a49b4043554",
+      "bytes": 70732
     },
     "todo-drag-phone-light.png": {
-      "sha256": "efb63d4e0c812bc68cbc86b6f9b0c5164768372c2449f19bc0f0c6b68ae7dfb6",
-      "bytes": 74108
+      "sha256": "93d4803635d04496bc12af671e9628bcf32a92143fd5e3ec9751009a43727e8e",
+      "bytes": 70945
     },
     "todo-drag-wide-dark.png": {
-      "sha256": "ef2b778e22e5dbb0e16bc2b4daa79dd1e14dba07065bf6f9757f339719c4a887",
-      "bytes": 104831
+      "sha256": "b19183732db755339a064b872e5a3c27c215c9901bc0efb00d1da89540d72e1f",
+      "bytes": 119734
     },
     "todo-drag-wide-light.png": {
-      "sha256": "d162cd90d3a8ba13b8877bee05ae34225bff15761e080af6a34fb912579be6fe",
-      "bytes": 109993
+      "sha256": "6d0f3c0a0bc324feb31a147d51b716f45e706a63fe3b09c499fb6cbd2dfc97fb",
+      "bytes": 120966
     },
     "todo-phone-dark.png": {
-      "sha256": "ad1b8bfea4e25550a155cc9dd467b09ecf78dce22cd72a15f9364c7f5285ff14",
-      "bytes": 67799
+      "sha256": "26c61b82171ea4457f053c3356c001b4039c74a2c52675eef59edab1cfc9ad00",
+      "bytes": 68072
     },
     "todo-phone-light.png": {
-      "sha256": "d23cd9176797b0337c12d6d71aeae84f60fdc03b24a18168ec90b51144bbe720",
-      "bytes": 72665
+      "sha256": "0ce05ef6f861d9e6486540b91d4598d4f908b844f457427391c36f2834976bd6",
+      "bytes": 68282
+    },
+    "todo-wide-dark-colour-safe.png": {
+      "sha256": "5723d72a81cff714a6fcacb509f948e3c9cc1fde19de91fccf1e12b1b418d262",
+      "bytes": 117042
+    },
+    "todo-wide-dark-contrast.png": {
+      "sha256": "9eff9c1b73c7a987d432eb91d652a63b7df927bdb870a195e713f9fd49928321",
+      "bytes": 110246
+    },
+    "todo-wide-dark-dim.png": {
+      "sha256": "7e0ac0ec312eecb7704b91c9fc36dbe2bc011c2ddf7507e48500ad430e2c62dd",
+      "bytes": 118717
+    },
+    "todo-wide-dark-neon.png": {
+      "sha256": "2441217ae666031c030f87b069359b91ac1ff53f3418b11a809e56170dd19d73",
+      "bytes": 143690
+    },
+    "todo-wide-dark-oled.png": {
+      "sha256": "77de0b6a6ff1a8f6acd34f458c98759c1d31ac5bc9c0bf8589a05ddefaa8520d",
+      "bytes": 105606
     },
     "todo-wide-dark.png": {
-      "sha256": "6e7b37fd84abc50c5d05964309a477805b5ea920bc8e7df6aadab59f5e39657a",
-      "bytes": 103532
+      "sha256": "8ede76be58308dc28d2fd053a0276d0d5a48999362ad1feee0ccf04ecf2b6b5d",
+      "bytes": 117002
+    },
+    "todo-wide-light-colour-safe.png": {
+      "sha256": "b4edf22aa95f5c492f4ddd447e29cf27bdf78b2d55ed1e1e523e4a61aa68af5a",
+      "bytes": 117916
+    },
+    "todo-wide-light-contrast.png": {
+      "sha256": "98735053a5e40182f084c8ce423152005911c79d550c585623e789f8c6bcd9de",
+      "bytes": 111047
+    },
+    "todo-wide-light-paper.png": {
+      "sha256": "4a349d316a9d7d47046b43c2b98bbcac038c5c011dfcd8f54dbc17414cb062ad",
+      "bytes": 119692
     },
     "todo-wide-light.png": {
-      "sha256": "50af43b56b2a71ca8d3528267ca84f487920a7af84d91ee96df6e87cd314b94f",
-      "bytes": 108172
+      "sha256": "6192ae3ffc1dcbb68e0f657abc51cf5147729166624e2ab884071ab17e089e75",
+      "bytes": 117907
     },
     "two-factor-required-phone-dark.png": {
-      "sha256": "541a343a30a4f9f355e3ae608a528187b12078c281b58279673016a3a6de44f9",
-      "bytes": 30799
+      "sha256": "85c881f1b578aa5bed09b9c4410181425ee9b6960c6c84c8e6d327c34d7b65b8",
+      "bytes": 32007
     },
     "two-factor-required-phone-light.png": {
-      "sha256": "4d465e0a642bc349c692a75c9af6e6b5c256154fdbd6600e0028e81f42988d38",
-      "bytes": 33289
+      "sha256": "87c31960ec098222d301cc192484b8805629a1e3a2a72bd759ded7a47b5c24e0",
+      "bytes": 34217
     }
   },
   "approvals": [
@@ -2859,145 +2915,6 @@
       "removed": []
     },
     {
-      "date": "2026-12-02T17:33:34.423Z",
-      "reason": "0.38.1 Google screens: new pictures of the Google registration, the add dialog with Sign in with Google (wide) and a connected Google mailbox with its calendars (phone); Server settings gains the Google row and the three Microsoft 365 pictures the experimental line. Content within the accepted Microsoft 365 design, for the integrator's decision.",
-      "source": {
-        "commit": "265e08c5d2bdd4d21c00caf74c1637b6a6b6d106",
-        "branch": "feat/0.38.1-p3-screens",
-        "dirty": true,
-        "digest": "91d81e5d279e2c51552989daf09b96a3a4ee9d69e7290a279736bfdd41a986d0"
-      },
-      "render": {
-        "playwright": "1.64.0",
-        "browser": "chromium-headless-shell 156.0.8078.4",
-        "browserArgs": [
-          "--font-render-hinting=none",
-          "--disable-lcd-text",
-          "--force-color-profile=srgb",
-          "--disable-gpu",
-          "--disable-skia-runtime-opts",
-          "--num-raster-threads=1",
-          "--disable-partial-raster"
-        ],
-        "platform": "linux-x64",
-        "fonts": {
-          "@fontsource/inter": "5.3.0",
-          "@fontsource/jetbrains-mono": "5.3.0"
-        },
-        "fontconfig": "isolated",
-        "deviceScaleFactor": 1
-      },
-      "host": {
-        "node": "v26.12.1",
-        "ci": false
-      },
-      "added": [
-        "admin-google-wide-dark.png",
-        "admin-google-wide-light.png",
-        "mail-google-account-phone-dark.png",
-        "mail-google-account-phone-light.png",
-        "mail-google-add-wide-dark.png",
-        "mail-google-add-wide-light.png"
-      ],
-      "changed": [
-        "admin-microsoft-wide-dark.png",
-        "admin-microsoft-wide-light.png",
-        "mail-microsoft-add-wide-dark.png",
-        "mail-microsoft-add-wide-light.png",
-        "mail-microsoft-sign-in-again-phone-dark.png",
-        "mail-microsoft-sign-in-again-phone-light.png",
-        "server-settings-phone-dark.png",
-        "server-settings-phone-light.png",
-        "server-settings-wide-dark.png",
-        "server-settings-wide-light.png"
-      ],
-      "removed": []
-    },
-    {
-      "date": "2026-12-03T13:51:05.632Z",
-      "reason": "0.38.2 screens: the add dialog with the Exchange (on-premises) preset and its Exchange address, and an Exchange mailbox's Calendar section in its on state with the calendars of colleagues; four new pictures, none changed",
-      "source": {
-        "commit": "2c0b0d23d2a94aaf5f898c800183951e58f2ea75",
-        "branch": "feat/0.38.2-p3-screens",
-        "dirty": true,
-        "digest": "c68e10011d9d7f96462fadc02cc35904491a800d7519ca0ddcdde899d984128b"
-      },
-      "render": {
-        "playwright": "1.64.0",
-        "browser": "chromium-headless-shell 156.0.8078.4",
-        "browserArgs": [
-          "--font-render-hinting=none",
-          "--disable-lcd-text",
-          "--force-color-profile=srgb",
-          "--disable-gpu",
-          "--disable-skia-runtime-opts",
-          "--num-raster-threads=1",
-          "--disable-partial-raster"
-        ],
-        "platform": "linux-x64",
-        "fonts": {
-          "@fontsource/inter": "5.3.0",
-          "@fontsource/jetbrains-mono": "5.3.0"
-        },
-        "fontconfig": "isolated",
-        "deviceScaleFactor": 1
-      },
-      "host": {
-        "node": "v26.12.1",
-        "ci": false
-      },
-      "added": [
-        "mail-exchange-account-phone-dark.png",
-        "mail-exchange-account-phone-light.png",
-        "mail-exchange-add-wide-dark.png",
-        "mail-exchange-add-wide-light.png"
-      ],
-      "changed": [],
-      "removed": []
-    },
-    {
-      "date": "2026-12-03T13:59:02.121Z",
-      "reason": "0.38.2 screens: the add dialog with the Exchange (on-premises) preset and its Exchange address, and an Exchange mailbox's Calendar section in its on state with the calendars of colleagues; the four new pictures framed on the calendar block, none of the earlier pictures changed",
-      "source": {
-        "commit": "2c0b0d23d2a94aaf5f898c800183951e58f2ea75",
-        "branch": "feat/0.38.2-p3-screens",
-        "dirty": true,
-        "digest": "c68e10011d9d7f96462fadc02cc35904491a800d7519ca0ddcdde899d984128b"
-      },
-      "render": {
-        "playwright": "1.64.0",
-        "browser": "chromium-headless-shell 156.0.8078.4",
-        "browserArgs": [
-          "--font-render-hinting=none",
-          "--disable-lcd-text",
-          "--force-color-profile=srgb",
-          "--disable-gpu",
-          "--disable-skia-runtime-opts",
-          "--num-raster-threads=1",
-          "--disable-partial-raster"
-        ],
-        "platform": "linux-x64",
-        "fonts": {
-          "@fontsource/inter": "5.3.0",
-          "@fontsource/jetbrains-mono": "5.3.0"
-        },
-        "fontconfig": "isolated",
-        "deviceScaleFactor": 1
-      },
-      "host": {
-        "node": "v26.12.1",
-        "ci": false
-      },
-      "added": [],
-      "changed": [
-        "mail-exchange-account-phone-dark.png",
-        "mail-exchange-account-phone-light.png",
-        "mail-exchange-add-wide-dark.png",
-        "mail-exchange-add-wide-light.png"
-      ],
-      "removed": []
-    },
-    {
       "date": "2026-12-02T12:50:43.441Z",
       "reason": "0.39.0 server mail: the Server mail page and the reset-password page are new; Server settings gains the Server mail row and Policies the row that allows a password reset by email",
       "source": {
@@ -3041,48 +2958,6 @@
         "admin-policies-wide-light.png",
         "group-policies-wide-dark.png",
         "group-policies-wide-light.png",
-        "server-settings-phone-dark.png",
-        "server-settings-phone-light.png",
-        "server-settings-wide-dark.png",
-        "server-settings-wide-light.png"
-      ],
-      "removed": []
-    },
-    {
-      "date": "2026-12-04T08:41:03.437Z",
-      "reason": "Release merge: Server settings shows both the Google row of Mail providers and the Mail from UniHub section with Server mail",
-      "source": {
-        "commit": "8ad5beab23f0858ceadf66f69575443a2ae849a3",
-        "branch": "release/0.39.0",
-        "dirty": true,
-        "digest": "ba9f77094dffdbea2f1fe53f65fe93ea052807cc16361da083f33e4636cdc091"
-      },
-      "render": {
-        "playwright": "1.64.0",
-        "browser": "chromium-headless-shell 156.0.8078.4",
-        "browserArgs": [
-          "--font-render-hinting=none",
-          "--disable-lcd-text",
-          "--force-color-profile=srgb",
-          "--disable-gpu",
-          "--disable-skia-runtime-opts",
-          "--num-raster-threads=1",
-          "--disable-partial-raster"
-        ],
-        "platform": "linux-x64",
-        "fonts": {
-          "@fontsource/inter": "5.3.0",
-          "@fontsource/jetbrains-mono": "5.3.0"
-        },
-        "fontconfig": "isolated",
-        "deviceScaleFactor": 1
-      },
-      "host": {
-        "node": "v26.12.1",
-        "ci": false
-      },
-      "added": [],
-      "changed": [
         "server-settings-phone-dark.png",
         "server-settings-phone-light.png",
         "server-settings-wide-dark.png",
@@ -3148,6 +3023,61 @@
         "todo-phone-light.png",
         "todo-wide-dark.png",
         "todo-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-02T17:33:34.423Z",
+      "reason": "0.38.1 Google screens: new pictures of the Google registration, the add dialog with Sign in with Google (wide) and a connected Google mailbox with its calendars (phone); Server settings gains the Google row and the three Microsoft 365 pictures the experimental line. Content within the accepted Microsoft 365 design, for the integrator's decision.",
+      "source": {
+        "commit": "265e08c5d2bdd4d21c00caf74c1637b6a6b6d106",
+        "branch": "feat/0.38.1-p3-screens",
+        "dirty": true,
+        "digest": "91d81e5d279e2c51552989daf09b96a3a4ee9d69e7290a279736bfdd41a986d0"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "admin-google-wide-dark.png",
+        "admin-google-wide-light.png",
+        "mail-google-account-phone-dark.png",
+        "mail-google-account-phone-light.png",
+        "mail-google-add-wide-dark.png",
+        "mail-google-add-wide-light.png"
+      ],
+      "changed": [
+        "admin-microsoft-wide-dark.png",
+        "admin-microsoft-wide-light.png",
+        "mail-microsoft-add-wide-dark.png",
+        "mail-microsoft-add-wide-light.png",
+        "mail-microsoft-sign-in-again-phone-dark.png",
+        "mail-microsoft-sign-in-again-phone-light.png",
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
       ],
       "removed": []
     },
@@ -3251,6 +3181,90 @@
       "removed": []
     },
     {
+      "date": "2026-12-03T13:51:05.632Z",
+      "reason": "0.38.2 screens: the add dialog with the Exchange (on-premises) preset and its Exchange address, and an Exchange mailbox's Calendar section in its on state with the calendars of colleagues; four new pictures, none changed",
+      "source": {
+        "commit": "2c0b0d23d2a94aaf5f898c800183951e58f2ea75",
+        "branch": "feat/0.38.2-p3-screens",
+        "dirty": true,
+        "digest": "c68e10011d9d7f96462fadc02cc35904491a800d7519ca0ddcdde899d984128b"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "mail-exchange-account-phone-dark.png",
+        "mail-exchange-account-phone-light.png",
+        "mail-exchange-add-wide-dark.png",
+        "mail-exchange-add-wide-light.png"
+      ],
+      "changed": [],
+      "removed": []
+    },
+    {
+      "date": "2026-12-03T13:59:02.121Z",
+      "reason": "0.38.2 screens: the add dialog with the Exchange (on-premises) preset and its Exchange address, and an Exchange mailbox's Calendar section in its on state with the calendars of colleagues; the four new pictures framed on the calendar block, none of the earlier pictures changed",
+      "source": {
+        "commit": "2c0b0d23d2a94aaf5f898c800183951e58f2ea75",
+        "branch": "feat/0.38.2-p3-screens",
+        "dirty": true,
+        "digest": "c68e10011d9d7f96462fadc02cc35904491a800d7519ca0ddcdde899d984128b"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "mail-exchange-account-phone-dark.png",
+        "mail-exchange-account-phone-light.png",
+        "mail-exchange-add-wide-dark.png",
+        "mail-exchange-add-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
       "date": "2026-12-03T16:16:27.377Z",
       "reason": "S/MIME certificates page: organisation mail servers, the accounts that wait with Select all and Install for selected, installed certificates as a selectable table with Expired and Replaced filters and Remove selected (bulk administration, 0.39.2)",
       "source": {
@@ -3296,52 +3310,6 @@
         "admin-smime-phone-light.png",
         "admin-smime-wide-dark.png",
         "admin-smime-wide-light.png"
-      ],
-      "removed": []
-    },
-    {
-      "date": "2026-12-04T17:52:46.049Z",
-      "reason": "Release merge: Server settings shows the Google row of Mail providers, Mail from UniHub with Server mail and Mail security with S/MIME certificates; the S/MIME page's Select all in its mixed state is the shared checkbox's accent dash, as in the task lists",
-      "source": {
-        "commit": "cebdd824382af42e7e1d291b5d0ad276de4b0e14",
-        "branch": "release/0.39.2",
-        "dirty": true,
-        "digest": "28cec5a25fd6f71339c9d0056232a81b0e1933b8508e36c07914facb7e758525"
-      },
-      "render": {
-        "playwright": "1.64.0",
-        "browser": "chromium-headless-shell 156.0.8078.4",
-        "browserArgs": [
-          "--font-render-hinting=none",
-          "--disable-lcd-text",
-          "--force-color-profile=srgb",
-          "--disable-gpu",
-          "--disable-skia-runtime-opts",
-          "--num-raster-threads=1",
-          "--disable-partial-raster"
-        ],
-        "platform": "linux-x64",
-        "fonts": {
-          "@fontsource/inter": "5.3.0",
-          "@fontsource/jetbrains-mono": "5.3.0"
-        },
-        "fontconfig": "isolated",
-        "deviceScaleFactor": 1
-      },
-      "host": {
-        "node": "v26.12.1",
-        "ci": false
-      },
-      "added": [],
-      "changed": [
-        "admin-smime-confirm-wide-dark.png",
-        "admin-smime-confirm-wide-light.png",
-        "admin-smime-installed-wide-dark.png",
-        "admin-smime-installed-wide-light.png",
-        "server-settings-phone-dark.png",
-        "server-settings-phone-light.png",
-        "server-settings-wide-dark.png",
-        "server-settings-wide-light.png"
       ],
       "removed": []
     },
@@ -3403,6 +3371,94 @@
       "removed": []
     },
     {
+      "date": "2026-12-04T08:41:03.437Z",
+      "reason": "Release merge: Server settings shows both the Google row of Mail providers and the Mail from UniHub section with Server mail",
+      "source": {
+        "commit": "8ad5beab23f0858ceadf66f69575443a2ae849a3",
+        "branch": "release/0.39.0",
+        "dirty": true,
+        "digest": "ba9f77094dffdbea2f1fe53f65fe93ea052807cc16361da083f33e4636cdc091"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-04T17:52:46.049Z",
+      "reason": "Release merge: Server settings shows the Google row of Mail providers, Mail from UniHub with Server mail and Mail security with S/MIME certificates; the S/MIME page's Select all in its mixed state is the shared checkbox's accent dash, as in the task lists",
+      "source": {
+        "commit": "cebdd824382af42e7e1d291b5d0ad276de4b0e14",
+        "branch": "release/0.39.2",
+        "dirty": true,
+        "digest": "28cec5a25fd6f71339c9d0056232a81b0e1933b8508e36c07914facb7e758525"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "admin-smime-confirm-wide-dark.png",
+        "admin-smime-confirm-wide-light.png",
+        "admin-smime-installed-wide-dark.png",
+        "admin-smime-installed-wide-light.png",
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
       "date": "2026-12-04T21:06:50.911Z",
       "reason": "Release merge: the S/MIME page's Select all in its mixed state is the shared checkbox's accent dash, with the encryption work's Address not confirmed rows",
       "source": {
@@ -3439,6 +3495,1016 @@
       "changed": [
         "admin-smime-confirm-wide-dark.png",
         "admin-smime-confirm-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-05T13:25:27.543Z",
+      "reason": "0.40 B3 Soft: P1 foundation (chosen 2026-12-02)",
+      "source": {
+        "commit": "0a40579c8e525167286a80d90ae9ca135be16590",
+        "branch": "feat/0.40.0-p1-foundation",
+        "dirty": false,
+        "digest": "e890690a19c3e045bf85c7b2a3b2fbfdf59409470d4a3848404e1f92cf09db43"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "sidebar-folded-wide-dark.png",
+        "sidebar-folded-wide-light.png",
+        "todo-wide-dark-colour-safe.png",
+        "todo-wide-dark-contrast.png",
+        "todo-wide-dark-dim.png",
+        "todo-wide-dark-neon.png",
+        "todo-wide-dark-oled.png",
+        "todo-wide-light-colour-safe.png",
+        "todo-wide-light-contrast.png",
+        "todo-wide-light-paper.png"
+      ],
+      "changed": [
+        "admin-google-wide-dark.png",
+        "admin-google-wide-light.png",
+        "admin-microsoft-wide-dark.png",
+        "admin-microsoft-wide-light.png",
+        "admin-policies-app-lock-wide-dark.png",
+        "admin-policies-app-lock-wide-light.png",
+        "admin-policies-wide-dark.png",
+        "admin-policies-wide-light.png",
+        "admin-server-mail-wide-dark.png",
+        "admin-server-mail-wide-light.png",
+        "admin-smime-confirm-phone-dark.png",
+        "admin-smime-confirm-phone-light.png",
+        "admin-smime-confirm-wide-dark.png",
+        "admin-smime-confirm-wide-light.png",
+        "admin-smime-installed-wide-dark.png",
+        "admin-smime-installed-wide-light.png",
+        "admin-smime-phone-dark.png",
+        "admin-smime-phone-light.png",
+        "admin-smime-wide-dark.png",
+        "admin-smime-wide-light.png",
+        "bin-phone-dark.png",
+        "bin-phone-light.png",
+        "bin-wide-dark.png",
+        "bin-wide-light.png",
+        "book-phone-dark.png",
+        "book-phone-light.png",
+        "book-share-wide-dark.png",
+        "book-share-wide-light.png",
+        "book-wide-dark.png",
+        "book-wide-light.png",
+        "calendar-hand-over-wide-dark.png",
+        "calendar-hand-over-wide-light.png",
+        "calendar-offer-wide-dark.png",
+        "calendar-offer-wide-light.png",
+        "calendar-share-wide-dark.png",
+        "calendar-share-wide-light.png",
+        "calendar-shared-wide-dark.png",
+        "calendar-shared-wide-light.png",
+        "call-active-phone-dark.png",
+        "call-active-phone-light.png",
+        "call-active-wide-dark.png",
+        "call-active-wide-light.png",
+        "call-calling-phone-dark.png",
+        "call-calling-phone-light.png",
+        "call-calling-wide-dark.png",
+        "call-calling-wide-light.png",
+        "call-ended-phone-dark.png",
+        "call-ended-phone-light.png",
+        "call-ended-wide-dark.png",
+        "call-ended-wide-light.png",
+        "call-group-2-phone-dark.png",
+        "call-group-2-phone-light.png",
+        "call-group-2-wide-dark.png",
+        "call-group-2-wide-light.png",
+        "call-group-5-phone-dark.png",
+        "call-group-5-phone-light.png",
+        "call-group-5-wide-dark.png",
+        "call-group-5-wide-light.png",
+        "call-group-8-phone-dark.png",
+        "call-group-8-phone-light.png",
+        "call-group-8-wide-dark.png",
+        "call-group-8-wide-light.png",
+        "call-group-ringing-phone-dark.png",
+        "call-group-ringing-phone-light.png",
+        "call-group-ringing-wide-dark.png",
+        "call-group-ringing-wide-light.png",
+        "call-page-phone-dark.png",
+        "call-page-phone-light.png",
+        "call-reconnecting-phone-dark.png",
+        "call-reconnecting-phone-light.png",
+        "call-reconnecting-wide-dark.png",
+        "call-reconnecting-wide-light.png",
+        "call-ringing-phone-dark.png",
+        "call-ringing-phone-light.png",
+        "call-ringing-wide-dark.png",
+        "call-ringing-wide-light.png",
+        "chat-approval-phone-dark.png",
+        "chat-approval-phone-light.png",
+        "chat-approval-wide-dark.png",
+        "chat-approval-wide-light.png",
+        "chat-call-bar-full-phone-dark.png",
+        "chat-call-bar-full-phone-light.png",
+        "chat-call-bar-full-wide-dark.png",
+        "chat-call-bar-full-wide-light.png",
+        "chat-call-bar-phone-dark.png",
+        "chat-call-bar-phone-light.png",
+        "chat-call-bar-wide-dark.png",
+        "chat-call-bar-wide-light.png",
+        "chat-calls-phone-dark.png",
+        "chat-calls-phone-light.png",
+        "chat-calls-wide-dark.png",
+        "chat-calls-wide-light.png",
+        "chat-earlier-wide-dark.png",
+        "chat-earlier-wide-light.png",
+        "chat-files-phone-dark.png",
+        "chat-files-phone-light.png",
+        "chat-files-wide-dark.png",
+        "chat-files-wide-light.png",
+        "chat-group-phone-dark.png",
+        "chat-group-phone-light.png",
+        "chat-group-wide-dark.png",
+        "chat-group-wide-light.png",
+        "chat-list-phone-dark.png",
+        "chat-list-phone-light.png",
+        "chat-passphrase-choose-phone-dark.png",
+        "chat-passphrase-choose-phone-light.png",
+        "chat-passphrase-choose-wide-dark.png",
+        "chat-passphrase-choose-wide-light.png",
+        "chat-passphrase-enter-phone-dark.png",
+        "chat-passphrase-enter-phone-light.png",
+        "chat-passphrase-enter-wide-dark.png",
+        "chat-passphrase-enter-wide-light.png",
+        "chat-people-phone-dark.png",
+        "chat-people-phone-light.png",
+        "chat-people-wide-dark.png",
+        "chat-people-wide-light.png",
+        "chat-recorder-phone-dark.png",
+        "chat-recorder-phone-light.png",
+        "chat-recorder-wide-dark.png",
+        "chat-recorder-wide-light.png",
+        "chat-retention-dialog-phone-dark.png",
+        "chat-retention-dialog-phone-light.png",
+        "chat-retention-dialog-wide-dark.png",
+        "chat-retention-dialog-wide-light.png",
+        "chat-retention-pending-phone-dark.png",
+        "chat-retention-pending-phone-light.png",
+        "chat-retention-pending-wide-dark.png",
+        "chat-retention-pending-wide-light.png",
+        "chat-search-phone-dark.png",
+        "chat-search-phone-light.png",
+        "chat-search-wide-dark.png",
+        "chat-search-wide-light.png",
+        "chat-thread-phone-dark.png",
+        "chat-thread-phone-light.png",
+        "chat-waiting-alone-phone-dark.png",
+        "chat-waiting-alone-phone-light.png",
+        "chat-waiting-alone-wide-dark.png",
+        "chat-waiting-alone-wide-light.png",
+        "chat-waiting-code-phone-dark.png",
+        "chat-waiting-code-phone-light.png",
+        "chat-waiting-code-wide-dark.png",
+        "chat-waiting-code-wide-light.png",
+        "chat-waiting-phone-dark.png",
+        "chat-waiting-phone-light.png",
+        "chat-waiting-wide-dark.png",
+        "chat-waiting-wide-light.png",
+        "chat-wide-dark.png",
+        "chat-wide-light.png",
+        "company-entry-phone-dark.png",
+        "company-entry-phone-light.png",
+        "composer-encrypt-wide-dark.png",
+        "composer-encrypt-wide-light.png",
+        "composer-phone-dark.png",
+        "composer-phone-light.png",
+        "composer-security-wide-dark.png",
+        "composer-security-wide-light.png",
+        "contact-detail-phone-dark.png",
+        "contact-detail-phone-light.png",
+        "contact-detail-wide-dark.png",
+        "contact-detail-wide-light.png",
+        "contact-editor-phone-dark.png",
+        "contact-editor-phone-light.png",
+        "contact-editor-wide-dark.png",
+        "contact-editor-wide-light.png",
+        "devices-wide-dark.png",
+        "devices-wide-light.png",
+        "event-contribute-phone-dark.png",
+        "event-contribute-phone-light.png",
+        "event-repeat-phone-dark.png",
+        "event-repeat-phone-light.png",
+        "group-policies-wide-dark.png",
+        "group-policies-wide-light.png",
+        "groups-wide-dark.png",
+        "groups-wide-light.png",
+        "invite-phone-dark.png",
+        "invite-phone-light.png",
+        "lock-app-phone-dark.png",
+        "lock-app-phone-light.png",
+        "lock-module-wide-dark.png",
+        "lock-module-wide-light.png",
+        "lock-required-phone-dark.png",
+        "lock-required-phone-light.png",
+        "mail-encrypted-locked-phone-dark.png",
+        "mail-encrypted-locked-phone-light.png",
+        "mail-encrypted-unsigned-phone-dark.png",
+        "mail-encrypted-unsigned-phone-light.png",
+        "mail-encrypted-wide-dark.png",
+        "mail-encrypted-wide-light.png",
+        "mail-exchange-account-phone-dark.png",
+        "mail-exchange-account-phone-light.png",
+        "mail-exchange-add-wide-dark.png",
+        "mail-exchange-add-wide-light.png",
+        "mail-google-account-phone-dark.png",
+        "mail-google-account-phone-light.png",
+        "mail-google-add-wide-dark.png",
+        "mail-google-add-wide-light.png",
+        "mail-microsoft-add-wide-dark.png",
+        "mail-microsoft-add-wide-light.png",
+        "mail-microsoft-sign-in-again-phone-dark.png",
+        "mail-microsoft-sign-in-again-phone-light.png",
+        "mail-reader-wide-dark.png",
+        "mail-reader-wide-light.png",
+        "mail-signed-phone-dark.png",
+        "mail-signed-phone-light.png",
+        "mail-signed-wide-dark.png",
+        "mail-signed-wide-light.png",
+        "merge-review-phone-dark.png",
+        "merge-review-phone-light.png",
+        "merge-review-wide-dark.png",
+        "merge-review-wide-light.png",
+        "new-task-phone-dark.png",
+        "new-task-phone-light.png",
+        "new-task-wide-dark.png",
+        "new-task-wide-light.png",
+        "people-wide-dark.png",
+        "people-wide-light.png",
+        "person-leaving-calendars-wide-dark.png",
+        "person-leaving-calendars-wide-light.png",
+        "person-wide-dark.png",
+        "person-wide-light.png",
+        "recordings-phone-dark.png",
+        "recordings-phone-light.png",
+        "reset-password-phone-dark.png",
+        "reset-password-phone-light.png",
+        "server-calendars-wide-dark.png",
+        "server-calendars-wide-light.png",
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png",
+        "settings-app-lock-phone-dark.png",
+        "settings-app-lock-phone-light.png",
+        "settings-app-lock-wide-dark.png",
+        "settings-app-lock-wide-light.png",
+        "settings-appearance-wide-dark.png",
+        "settings-appearance-wide-light.png",
+        "settings-backup-wide-dark.png",
+        "settings-backup-wide-light.png",
+        "settings-chat-phone-dark.png",
+        "settings-chat-phone-light.png",
+        "settings-chat-wide-dark.png",
+        "settings-chat-wide-light.png",
+        "settings-mail-signing-wide-dark.png",
+        "settings-mail-signing-wide-light.png",
+        "settings-pages-wide-dark.png",
+        "settings-pages-wide-light.png",
+        "shared-books-wide-dark.png",
+        "shared-books-wide-light.png",
+        "todo-assigned-phone-dark.png",
+        "todo-assigned-phone-light.png",
+        "todo-assignee-picker-wide-dark.png",
+        "todo-assignee-picker-wide-light.png",
+        "todo-board-phone-dark.png",
+        "todo-board-phone-light.png",
+        "todo-board-wide-dark.png",
+        "todo-board-wide-light.png",
+        "todo-drag-phone-dark.png",
+        "todo-drag-phone-light.png",
+        "todo-drag-wide-dark.png",
+        "todo-drag-wide-light.png",
+        "todo-phone-dark.png",
+        "todo-phone-light.png",
+        "todo-wide-dark.png",
+        "todo-wide-light.png",
+        "two-factor-required-phone-dark.png",
+        "two-factor-required-phone-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-05T16:15:12.905Z",
+      "reason": "0.40 B3 Soft: P1 foundation (chosen 2026-12-02), review fixes",
+      "source": {
+        "commit": "8810ddfb82bf93946f2b669bbbf2f80fee314859",
+        "branch": "feat/0.40.0-p1-foundation",
+        "dirty": false,
+        "digest": "a25a3102bbfa9d787e72c3e0021a71dc9c571efb9728984ccd63b9e51a9518e6"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "admin-google-wide-dark.png",
+        "admin-google-wide-light.png",
+        "admin-microsoft-wide-dark.png",
+        "admin-microsoft-wide-light.png",
+        "admin-policies-app-lock-wide-dark.png",
+        "admin-policies-app-lock-wide-light.png",
+        "admin-policies-wide-dark.png",
+        "admin-policies-wide-light.png",
+        "admin-server-mail-wide-dark.png",
+        "admin-server-mail-wide-light.png",
+        "admin-smime-confirm-phone-dark.png",
+        "admin-smime-confirm-phone-light.png",
+        "admin-smime-confirm-wide-dark.png",
+        "admin-smime-confirm-wide-light.png",
+        "admin-smime-installed-wide-dark.png",
+        "admin-smime-installed-wide-light.png",
+        "admin-smime-wide-dark.png",
+        "admin-smime-wide-light.png",
+        "bin-wide-dark.png",
+        "bin-wide-light.png",
+        "book-share-wide-dark.png",
+        "book-share-wide-light.png",
+        "book-wide-dark.png",
+        "book-wide-light.png",
+        "calendar-hand-over-wide-dark.png",
+        "calendar-hand-over-wide-light.png",
+        "calendar-offer-wide-dark.png",
+        "calendar-offer-wide-light.png",
+        "calendar-share-wide-dark.png",
+        "calendar-share-wide-light.png",
+        "calendar-shared-wide-dark.png",
+        "calendar-shared-wide-light.png",
+        "call-active-wide-dark.png",
+        "call-active-wide-light.png",
+        "call-calling-wide-dark.png",
+        "call-calling-wide-light.png",
+        "call-ended-wide-dark.png",
+        "call-ended-wide-light.png",
+        "call-group-2-wide-dark.png",
+        "call-group-2-wide-light.png",
+        "call-group-5-wide-dark.png",
+        "call-group-5-wide-light.png",
+        "call-group-8-wide-dark.png",
+        "call-group-8-wide-light.png",
+        "call-group-ringing-wide-dark.png",
+        "call-group-ringing-wide-light.png",
+        "call-reconnecting-wide-dark.png",
+        "call-reconnecting-wide-light.png",
+        "call-ringing-wide-dark.png",
+        "call-ringing-wide-light.png",
+        "chat-approval-wide-dark.png",
+        "chat-approval-wide-light.png",
+        "chat-call-bar-full-wide-dark.png",
+        "chat-call-bar-full-wide-light.png",
+        "chat-call-bar-wide-dark.png",
+        "chat-call-bar-wide-light.png",
+        "chat-calls-wide-dark.png",
+        "chat-calls-wide-light.png",
+        "chat-earlier-wide-dark.png",
+        "chat-earlier-wide-light.png",
+        "chat-files-wide-dark.png",
+        "chat-files-wide-light.png",
+        "chat-group-wide-dark.png",
+        "chat-group-wide-light.png",
+        "chat-passphrase-choose-wide-dark.png",
+        "chat-passphrase-choose-wide-light.png",
+        "chat-passphrase-enter-wide-dark.png",
+        "chat-passphrase-enter-wide-light.png",
+        "chat-people-wide-dark.png",
+        "chat-people-wide-light.png",
+        "chat-recorder-wide-dark.png",
+        "chat-recorder-wide-light.png",
+        "chat-retention-dialog-wide-dark.png",
+        "chat-retention-dialog-wide-light.png",
+        "chat-retention-pending-wide-dark.png",
+        "chat-retention-pending-wide-light.png",
+        "chat-search-wide-dark.png",
+        "chat-search-wide-light.png",
+        "chat-waiting-alone-wide-dark.png",
+        "chat-waiting-alone-wide-light.png",
+        "chat-waiting-code-wide-dark.png",
+        "chat-waiting-code-wide-light.png",
+        "chat-waiting-wide-dark.png",
+        "chat-waiting-wide-light.png",
+        "chat-wide-dark.png",
+        "chat-wide-light.png",
+        "composer-encrypt-wide-dark.png",
+        "composer-encrypt-wide-light.png",
+        "composer-security-wide-dark.png",
+        "composer-security-wide-light.png",
+        "contact-detail-wide-dark.png",
+        "contact-detail-wide-light.png",
+        "contact-editor-wide-dark.png",
+        "contact-editor-wide-light.png",
+        "devices-wide-dark.png",
+        "devices-wide-light.png",
+        "event-contribute-phone-dark.png",
+        "event-contribute-phone-light.png",
+        "group-policies-wide-dark.png",
+        "group-policies-wide-light.png",
+        "groups-wide-dark.png",
+        "groups-wide-light.png",
+        "mail-encrypted-wide-dark.png",
+        "mail-encrypted-wide-light.png",
+        "mail-exchange-add-wide-dark.png",
+        "mail-exchange-add-wide-light.png",
+        "mail-google-add-wide-dark.png",
+        "mail-google-add-wide-light.png",
+        "mail-microsoft-add-wide-dark.png",
+        "mail-microsoft-add-wide-light.png",
+        "mail-reader-wide-dark.png",
+        "mail-reader-wide-light.png",
+        "mail-signed-wide-dark.png",
+        "mail-signed-wide-light.png",
+        "merge-review-wide-dark.png",
+        "merge-review-wide-light.png",
+        "new-task-wide-dark.png",
+        "new-task-wide-light.png",
+        "people-wide-dark.png",
+        "people-wide-light.png",
+        "person-leaving-calendars-wide-dark.png",
+        "person-leaving-calendars-wide-light.png",
+        "person-wide-dark.png",
+        "person-wide-light.png",
+        "server-calendars-wide-dark.png",
+        "server-calendars-wide-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png",
+        "settings-app-lock-phone-dark.png",
+        "settings-app-lock-phone-light.png",
+        "settings-app-lock-wide-dark.png",
+        "settings-app-lock-wide-light.png",
+        "settings-appearance-wide-dark.png",
+        "settings-appearance-wide-light.png",
+        "settings-backup-wide-dark.png",
+        "settings-backup-wide-light.png",
+        "settings-chat-wide-dark.png",
+        "settings-chat-wide-light.png",
+        "settings-mail-signing-wide-dark.png",
+        "settings-mail-signing-wide-light.png",
+        "settings-pages-wide-dark.png",
+        "settings-pages-wide-light.png",
+        "shared-books-wide-dark.png",
+        "shared-books-wide-light.png",
+        "todo-assigned-phone-dark.png",
+        "todo-assigned-phone-light.png",
+        "todo-assignee-picker-wide-dark.png",
+        "todo-assignee-picker-wide-light.png",
+        "todo-board-wide-dark.png",
+        "todo-board-wide-light.png",
+        "todo-drag-phone-dark.png",
+        "todo-drag-phone-light.png",
+        "todo-drag-wide-dark.png",
+        "todo-drag-wide-light.png",
+        "todo-phone-dark.png",
+        "todo-phone-light.png",
+        "todo-wide-dark-colour-safe.png",
+        "todo-wide-dark-contrast.png",
+        "todo-wide-dark-dim.png",
+        "todo-wide-dark-neon.png",
+        "todo-wide-dark-oled.png",
+        "todo-wide-dark.png",
+        "todo-wide-light-colour-safe.png",
+        "todo-wide-light-contrast.png",
+        "todo-wide-light-paper.png",
+        "todo-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-05T19:55:28.896Z",
+      "reason": "0.40 B3 Soft: P2 Settings and Admin (chosen 2026-12-02)",
+      "source": {
+        "commit": "3c19f665a57f6421bf0304bd5be3900054880d31",
+        "branch": "feat/0.40.0-p2-settings",
+        "dirty": false,
+        "digest": "9f97ec6277c18025e088f0c1a5e4d7800fb57730195f9ed578e8fa6b2405619d"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "person-overview-wide-dark.png",
+        "person-overview-wide-light.png",
+        "settings-list-phone-dark.png",
+        "settings-list-phone-light.png"
+      ],
+      "changed": [
+        "admin-google-wide-dark.png",
+        "admin-google-wide-light.png",
+        "admin-microsoft-wide-dark.png",
+        "admin-microsoft-wide-light.png",
+        "admin-policies-app-lock-wide-dark.png",
+        "admin-policies-app-lock-wide-light.png",
+        "admin-policies-wide-dark.png",
+        "admin-policies-wide-light.png",
+        "admin-server-mail-wide-dark.png",
+        "admin-server-mail-wide-light.png",
+        "admin-smime-confirm-phone-dark.png",
+        "admin-smime-confirm-phone-light.png",
+        "admin-smime-confirm-wide-dark.png",
+        "admin-smime-confirm-wide-light.png",
+        "admin-smime-installed-wide-dark.png",
+        "admin-smime-installed-wide-light.png",
+        "admin-smime-phone-dark.png",
+        "admin-smime-phone-light.png",
+        "admin-smime-wide-dark.png",
+        "admin-smime-wide-light.png",
+        "bin-phone-dark.png",
+        "bin-phone-light.png",
+        "bin-wide-dark.png",
+        "bin-wide-light.png",
+        "book-share-wide-dark.png",
+        "book-share-wide-light.png",
+        "calendar-share-wide-dark.png",
+        "calendar-share-wide-light.png",
+        "chat-retention-dialog-phone-dark.png",
+        "chat-retention-dialog-phone-light.png",
+        "chat-retention-dialog-wide-dark.png",
+        "chat-retention-dialog-wide-light.png",
+        "chat-retention-pending-phone-dark.png",
+        "chat-retention-pending-phone-light.png",
+        "chat-retention-pending-wide-dark.png",
+        "chat-retention-pending-wide-light.png",
+        "devices-wide-dark.png",
+        "devices-wide-light.png",
+        "group-policies-wide-dark.png",
+        "group-policies-wide-light.png",
+        "groups-wide-dark.png",
+        "groups-wide-light.png",
+        "people-wide-dark.png",
+        "people-wide-light.png",
+        "person-leaving-calendars-wide-dark.png",
+        "person-leaving-calendars-wide-light.png",
+        "person-wide-dark.png",
+        "person-wide-light.png",
+        "server-calendars-wide-dark.png",
+        "server-calendars-wide-light.png",
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png",
+        "settings-app-lock-phone-dark.png",
+        "settings-app-lock-phone-light.png",
+        "settings-app-lock-wide-dark.png",
+        "settings-app-lock-wide-light.png",
+        "settings-appearance-wide-dark.png",
+        "settings-appearance-wide-light.png",
+        "settings-backup-wide-dark.png",
+        "settings-backup-wide-light.png",
+        "settings-chat-phone-dark.png",
+        "settings-chat-phone-light.png",
+        "settings-chat-wide-dark.png",
+        "settings-chat-wide-light.png",
+        "settings-mail-signing-wide-dark.png",
+        "settings-mail-signing-wide-light.png",
+        "settings-pages-wide-dark.png",
+        "settings-pages-wide-light.png",
+        "shared-books-wide-dark.png",
+        "shared-books-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-05T20:13:15.344Z",
+      "reason": "0.40 B3 Soft: P3 pages (chosen 2026-12-02)",
+      "source": {
+        "commit": "93fef2591d73170e2b31bf66fe7b79d2e70a6154",
+        "branch": "feat/0.40.0-p3-pages",
+        "dirty": false,
+        "digest": "1e10292e5fe53b4515c5d9216e9522697f903622f3976a03bf8a83dd080c70de"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "bin-phone-dark.png",
+        "bin-phone-light.png",
+        "bin-wide-dark.png",
+        "bin-wide-light.png",
+        "book-phone-dark.png",
+        "book-phone-light.png",
+        "book-share-wide-dark.png",
+        "book-share-wide-light.png",
+        "book-wide-dark.png",
+        "book-wide-light.png",
+        "calendar-hand-over-wide-dark.png",
+        "calendar-hand-over-wide-light.png",
+        "calendar-offer-wide-dark.png",
+        "calendar-offer-wide-light.png",
+        "calendar-share-wide-dark.png",
+        "calendar-share-wide-light.png",
+        "calendar-shared-wide-dark.png",
+        "calendar-shared-wide-light.png",
+        "call-active-phone-dark.png",
+        "call-active-phone-light.png",
+        "call-active-wide-dark.png",
+        "call-active-wide-light.png",
+        "call-calling-phone-dark.png",
+        "call-calling-phone-light.png",
+        "call-calling-wide-dark.png",
+        "call-calling-wide-light.png",
+        "call-ended-phone-dark.png",
+        "call-ended-phone-light.png",
+        "call-ended-wide-dark.png",
+        "call-ended-wide-light.png",
+        "call-group-2-phone-dark.png",
+        "call-group-2-phone-light.png",
+        "call-group-2-wide-dark.png",
+        "call-group-2-wide-light.png",
+        "call-group-5-phone-dark.png",
+        "call-group-5-phone-light.png",
+        "call-group-5-wide-dark.png",
+        "call-group-5-wide-light.png",
+        "call-group-8-phone-dark.png",
+        "call-group-8-phone-light.png",
+        "call-group-8-wide-dark.png",
+        "call-group-8-wide-light.png",
+        "call-group-ringing-phone-dark.png",
+        "call-group-ringing-phone-light.png",
+        "call-group-ringing-wide-dark.png",
+        "call-group-ringing-wide-light.png",
+        "call-reconnecting-phone-dark.png",
+        "call-reconnecting-phone-light.png",
+        "call-reconnecting-wide-dark.png",
+        "call-reconnecting-wide-light.png",
+        "call-ringing-phone-dark.png",
+        "call-ringing-phone-light.png",
+        "call-ringing-wide-dark.png",
+        "call-ringing-wide-light.png",
+        "chat-approval-phone-dark.png",
+        "chat-approval-phone-light.png",
+        "chat-approval-wide-dark.png",
+        "chat-approval-wide-light.png",
+        "chat-call-bar-full-phone-dark.png",
+        "chat-call-bar-full-phone-light.png",
+        "chat-call-bar-full-wide-dark.png",
+        "chat-call-bar-full-wide-light.png",
+        "chat-call-bar-phone-dark.png",
+        "chat-call-bar-phone-light.png",
+        "chat-call-bar-wide-dark.png",
+        "chat-call-bar-wide-light.png",
+        "chat-calls-phone-dark.png",
+        "chat-calls-phone-light.png",
+        "chat-calls-wide-dark.png",
+        "chat-calls-wide-light.png",
+        "chat-earlier-wide-dark.png",
+        "chat-earlier-wide-light.png",
+        "chat-files-phone-dark.png",
+        "chat-files-phone-light.png",
+        "chat-files-wide-dark.png",
+        "chat-files-wide-light.png",
+        "chat-group-phone-dark.png",
+        "chat-group-phone-light.png",
+        "chat-group-wide-dark.png",
+        "chat-group-wide-light.png",
+        "chat-list-phone-dark.png",
+        "chat-list-phone-light.png",
+        "chat-passphrase-choose-phone-dark.png",
+        "chat-passphrase-choose-phone-light.png",
+        "chat-passphrase-choose-wide-dark.png",
+        "chat-passphrase-choose-wide-light.png",
+        "chat-passphrase-enter-phone-dark.png",
+        "chat-passphrase-enter-phone-light.png",
+        "chat-passphrase-enter-wide-dark.png",
+        "chat-passphrase-enter-wide-light.png",
+        "chat-people-phone-dark.png",
+        "chat-people-phone-light.png",
+        "chat-people-wide-dark.png",
+        "chat-people-wide-light.png",
+        "chat-recorder-phone-dark.png",
+        "chat-recorder-phone-light.png",
+        "chat-recorder-wide-dark.png",
+        "chat-recorder-wide-light.png",
+        "chat-search-phone-dark.png",
+        "chat-search-phone-light.png",
+        "chat-search-wide-dark.png",
+        "chat-search-wide-light.png",
+        "chat-thread-phone-dark.png",
+        "chat-thread-phone-light.png",
+        "chat-waiting-alone-phone-dark.png",
+        "chat-waiting-alone-phone-light.png",
+        "chat-waiting-alone-wide-dark.png",
+        "chat-waiting-alone-wide-light.png",
+        "chat-waiting-code-phone-dark.png",
+        "chat-waiting-code-phone-light.png",
+        "chat-waiting-code-wide-dark.png",
+        "chat-waiting-code-wide-light.png",
+        "chat-waiting-phone-dark.png",
+        "chat-waiting-phone-light.png",
+        "chat-waiting-wide-dark.png",
+        "chat-waiting-wide-light.png",
+        "chat-wide-dark.png",
+        "chat-wide-light.png",
+        "company-entry-phone-dark.png",
+        "company-entry-phone-light.png",
+        "composer-encrypt-wide-dark.png",
+        "composer-encrypt-wide-light.png",
+        "composer-phone-dark.png",
+        "composer-phone-light.png",
+        "composer-security-wide-dark.png",
+        "composer-security-wide-light.png",
+        "contact-detail-phone-dark.png",
+        "contact-detail-phone-light.png",
+        "contact-detail-wide-dark.png",
+        "contact-detail-wide-light.png",
+        "contact-editor-phone-dark.png",
+        "contact-editor-phone-light.png",
+        "contact-editor-wide-dark.png",
+        "contact-editor-wide-light.png",
+        "event-contribute-phone-dark.png",
+        "event-contribute-phone-light.png",
+        "invite-phone-dark.png",
+        "invite-phone-light.png",
+        "mail-encrypted-locked-phone-dark.png",
+        "mail-encrypted-locked-phone-light.png",
+        "mail-encrypted-unsigned-phone-dark.png",
+        "mail-encrypted-unsigned-phone-light.png",
+        "mail-encrypted-wide-dark.png",
+        "mail-encrypted-wide-light.png",
+        "mail-exchange-account-phone-dark.png",
+        "mail-exchange-account-phone-light.png",
+        "mail-exchange-add-wide-dark.png",
+        "mail-exchange-add-wide-light.png",
+        "mail-google-account-phone-dark.png",
+        "mail-google-account-phone-light.png",
+        "mail-google-add-wide-dark.png",
+        "mail-google-add-wide-light.png",
+        "mail-microsoft-add-wide-dark.png",
+        "mail-microsoft-add-wide-light.png",
+        "mail-microsoft-sign-in-again-phone-dark.png",
+        "mail-microsoft-sign-in-again-phone-light.png",
+        "mail-reader-wide-dark.png",
+        "mail-reader-wide-light.png",
+        "mail-signed-phone-dark.png",
+        "mail-signed-phone-light.png",
+        "mail-signed-wide-dark.png",
+        "mail-signed-wide-light.png",
+        "merge-review-phone-dark.png",
+        "merge-review-phone-light.png",
+        "merge-review-wide-dark.png",
+        "merge-review-wide-light.png",
+        "new-task-phone-dark.png",
+        "new-task-phone-light.png",
+        "new-task-wide-dark.png",
+        "new-task-wide-light.png",
+        "recordings-phone-dark.png",
+        "recordings-phone-light.png",
+        "settings-app-lock-phone-dark.png",
+        "settings-app-lock-phone-light.png",
+        "settings-app-lock-wide-dark.png",
+        "settings-app-lock-wide-light.png",
+        "sidebar-folded-wide-dark.png",
+        "sidebar-folded-wide-light.png",
+        "todo-assigned-phone-dark.png",
+        "todo-assigned-phone-light.png",
+        "todo-assignee-picker-wide-dark.png",
+        "todo-assignee-picker-wide-light.png",
+        "todo-board-phone-dark.png",
+        "todo-board-phone-light.png",
+        "todo-board-wide-dark.png",
+        "todo-board-wide-light.png",
+        "todo-drag-phone-dark.png",
+        "todo-drag-phone-light.png",
+        "todo-drag-wide-dark.png",
+        "todo-drag-wide-light.png",
+        "todo-phone-dark.png",
+        "todo-phone-light.png",
+        "todo-wide-dark-colour-safe.png",
+        "todo-wide-dark-contrast.png",
+        "todo-wide-dark-dim.png",
+        "todo-wide-dark-neon.png",
+        "todo-wide-dark-oled.png",
+        "todo-wide-dark.png",
+        "todo-wide-light-colour-safe.png",
+        "todo-wide-light-contrast.png",
+        "todo-wide-light-paper.png",
+        "todo-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-06T00:39:18.459Z",
+      "reason": "0.40 B3 Soft: P2 and P3 merged (chosen 2026-12-02)",
+      "source": {
+        "commit": "be5d14ae653c0f6833852f6270895fb99e194485",
+        "branch": "t3/7721e90f-p3-merge",
+        "dirty": true,
+        "digest": "91f2f368ea8d9aa7c9272cb50703819c245440be2448e9f7f243656b55d95a98"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "bin-phone-dark.png",
+        "bin-phone-light.png",
+        "bin-wide-dark.png",
+        "bin-wide-light.png",
+        "book-share-wide-dark.png",
+        "book-share-wide-light.png",
+        "calendar-share-wide-dark.png",
+        "calendar-share-wide-light.png",
+        "settings-app-lock-phone-dark.png",
+        "settings-app-lock-phone-light.png",
+        "settings-app-lock-wide-dark.png",
+        "settings-app-lock-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-06T03:56:16.040Z",
+      "reason": "0.40 B3 Soft: review fixes after P1 to P3",
+      "source": {
+        "commit": "52e4bbf22b98bc444456742ff6d17eabe8940496",
+        "branch": "fix/0.40.0-screens",
+        "dirty": true,
+        "digest": "645492bb9adde895a52754828adddbc0687618bce2c6dd67bfbd0774b75d0ceb"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "book-share-wide-dark.png",
+        "book-share-wide-light.png",
+        "book-wide-dark.png",
+        "book-wide-light.png",
+        "calendar-hand-over-wide-dark.png",
+        "calendar-hand-over-wide-light.png",
+        "calendar-offer-wide-dark.png",
+        "calendar-offer-wide-light.png",
+        "calendar-share-wide-dark.png",
+        "calendar-share-wide-light.png",
+        "calendar-shared-wide-dark.png",
+        "calendar-shared-wide-light.png",
+        "chat-retention-dialog-phone-dark.png",
+        "chat-retention-dialog-phone-light.png",
+        "chat-retention-dialog-wide-dark.png",
+        "chat-retention-dialog-wide-light.png",
+        "chat-waiting-code-phone-dark.png",
+        "chat-waiting-code-phone-light.png",
+        "chat-waiting-code-wide-dark.png",
+        "chat-waiting-code-wide-light.png",
+        "chat-waiting-phone-dark.png",
+        "chat-waiting-phone-light.png",
+        "chat-waiting-wide-dark.png",
+        "chat-waiting-wide-light.png",
+        "composer-encrypt-wide-dark.png",
+        "composer-encrypt-wide-light.png",
+        "composer-security-wide-dark.png",
+        "composer-security-wide-light.png",
+        "contact-detail-wide-dark.png",
+        "contact-detail-wide-light.png",
+        "contact-editor-wide-dark.png",
+        "contact-editor-wide-light.png",
+        "mail-encrypted-wide-dark.png",
+        "mail-encrypted-wide-light.png",
+        "mail-exchange-add-wide-dark.png",
+        "mail-exchange-add-wide-light.png",
+        "mail-google-add-wide-dark.png",
+        "mail-google-add-wide-light.png",
+        "mail-microsoft-add-wide-dark.png",
+        "mail-microsoft-add-wide-light.png",
+        "mail-reader-wide-dark.png",
+        "mail-reader-wide-light.png",
+        "mail-signed-wide-dark.png",
+        "mail-signed-wide-light.png",
+        "merge-review-wide-dark.png",
+        "merge-review-wide-light.png",
+        "person-leaving-calendars-wide-dark.png",
+        "person-leaving-calendars-wide-light.png"
       ],
       "removed": []
     }

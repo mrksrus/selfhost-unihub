@@ -1,19 +1,19 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, LogOut, Settings } from 'lucide-react';
+import { ChevronRight, LogOut, Settings, ShieldCheck } from 'lucide-react';
 import { useModules } from '@/hooks/use-modules';
 import { useAppLock } from '@/hooks/use-app-lock';
 import { useChatWaiting, useNavigationCounts } from '@/hooks/use-navigation-counts';
 import { useAuth } from '@/contexts/useAuth';
 import { BOTTOM_NAV_PAGES, navigationPages } from '@/lib/navigation';
-import { can, managesGroups } from '@/lib/permissions';
-import { MY_GROUPS_PAGE, SERVER_PAGES } from '@/components/settings/settings-sections';
+import { can } from '@/lib/permissions';
+import { SERVER_PAGES } from '@/components/settings/settings-sections';
 import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
 import { AttentionList } from '@/components/layout/AttentionList';
 import { useVisibleAttention } from '@/components/layout/visible-attention';
 
-const rowClass = 'flex items-center gap-3 px-1 py-3.5 text-[15px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const rowClass = 'flex min-h-[52px] items-center gap-3 rounded-row px-3.5 text-[15px] hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-/** Phone: pages that do not fit in the bottom bar, decisions waiting, settings, the Server pages and sign out. */
+/** Phone: pages that do not fit in the bottom bar, decisions waiting, Settings, Admin and sign out. */
 const More = () => {
   const { pages, canNavigate } = useModules();
   const { user, signOut } = useAuth();
@@ -29,9 +29,8 @@ const More = () => {
         note: page.id === 'chat' && chatWaiting ? 'Not on this device yet' : undefined };
     }),
     { title: 'Settings', href: '/settings', icon: Settings },
-    ...(managesGroups(user) ? [{ title: MY_GROUPS_PAGE.label, href: MY_GROUPS_PAGE.href, icon: MY_GROUPS_PAGE.icon }] : []),
-    // The Server pages the person's permissions open.
-    ...SERVER_PAGES.filter(page => can(user, page.permission)).map(page => ({ title: page.label, href: page.href, icon: page.icon })),
+    // Admin opens on the first of its pages the person's permissions open.
+    ...SERVER_PAGES.filter(page => can(user, page.permission)).slice(0, 1).map(page => ({ title: 'Admin', href: page.href, icon: ShieldCheck })),
   ];
 
   return (
@@ -44,7 +43,7 @@ const More = () => {
             <AttentionList items={attention} />
           </section>
         )}
-        <nav aria-label="More pages" className="divide-y divide-border border-y border-border">
+        <nav aria-label="More pages" className="rounded-card bg-card p-1.5">
           {links.filter(item => canNavigate(item.href)).map((item) => (
             <Link key={item.href} to={item.href} className={rowClass}>
               <item.icon aria-hidden="true" className="h-5 w-5 text-muted-foreground" />

@@ -66,7 +66,7 @@ export function TwoFactorReminder() {
   if (state !== 'reminder' || closed) return <>{dialog}</>;
   const close = () => { setClosed(true); try { if (user) sessionStorage.setItem(closedKey(user.id), '1'); } catch { /* closed for this page only */ } };
   return (
-    <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-muted px-4 py-2 text-sm">
+    <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-muted px-4 py-2 text-sm">
       <ShieldAlert aria-hidden="true" className="h-4 w-4 shrink-0 text-warning" />
       <span className="min-w-0 flex-1 basis-56">
         Your administrator requires two-factor authentication.

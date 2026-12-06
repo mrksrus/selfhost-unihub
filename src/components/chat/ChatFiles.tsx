@@ -76,7 +76,7 @@ function Voice({ engine, messageId, file }: FileProps) {
     else audio.current?.pause();
   };
   return (
-    <div className="relative flex w-64 max-w-full items-center gap-2.5 overflow-hidden rounded-lg bg-background/60 py-1.5 pl-1.5 pr-3">
+    <div className="relative flex w-64 max-w-full items-center gap-2.5 overflow-hidden rounded-row bg-background/80 py-1.5 pl-1.5 pr-3 text-foreground">
       {unplayable ? (
         <Button type="button" variant="outline" size="icon" className="shrink-0 rounded-full" disabled={progress !== null} aria-label={`Save the voice message, ${clock(length)}`}
           onClick={() => { if (blob) save(blob, file.name); else void fetch(false).then(got => { if (got) save(got, file.name); }); }}>
@@ -116,7 +116,7 @@ function FileRow({ engine, messageId, file, onOpen }: FileProps & { onOpen?: () 
   );
   const icon = <FileText aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />;
   return (
-    <div className="relative flex w-72 max-w-full items-center gap-1 overflow-hidden rounded-lg bg-background/60 py-1 pl-2.5 pr-1">
+    <div className="relative flex w-72 max-w-full items-center gap-1 overflow-hidden rounded-row bg-background/80 py-1 pl-2.5 pr-1 text-foreground">
       {onOpen ? <button type="button" onClick={onOpen} aria-label={`Open ${file.name}`} className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{icon}{words}</button>
         : <span className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5">{icon}{words}</span>}
       <HandOverButtons name={file.name} disabled={progress !== null} onPick={target => void fetch(false).then(got => { if (got) save(got, file.name, target); })} />

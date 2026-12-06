@@ -9,7 +9,7 @@ const dayButton = /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} [A-Z][a-z]+
 // are used by the calendar's week and by a new event.
 test('[24-11] the calendar uses the chosen week start and default event reminder', { session: 'admin' }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop', 'android-app');
-  await app.open('/settings');
+  await app.open('/settings?section=calendar');
   try {
     await screen.getByLabel('Week starts on', { exact: true }).tap();
     await screen.getByRole('option', 'Sunday', { exact: true }).tap();

@@ -31,7 +31,7 @@ function SongRow({ recording, playing, onPlay, saving, onSave }: {
   const [draft, setDraft] = useState(chords);
   const edit = () => { setDraft(chords); setEditing(true); };
   return (
-    <li className="grid grid-cols-[auto_1fr] gap-x-3 border-b border-border py-3">
+    <li className="grid grid-cols-[auto_1fr] gap-x-3 px-3 py-3">
       <PlayButton title={recording.title} playing={playing} onToggle={onPlay} />
       <div className="min-w-0">
         <p className="break-words font-medium">{recording.title}</p>
@@ -54,7 +54,7 @@ function SongRow({ recording, playing, onPlay, saving, onSave }: {
           </form>
         ) : (
           <div className="relative">
-            <pre className="whitespace-pre-wrap rounded-md bg-muted py-3 pl-3 pr-11 font-mono text-sm">{chords}</pre>
+            <pre className="whitespace-pre-wrap rounded-row bg-muted py-3 pl-3 pr-11 font-mono text-sm">{chords}</pre>
             <Button variant="ghost" size="icon-sm" className="absolute right-1 top-1 text-muted-foreground" aria-label={`Edit chords for ${recording.title}`} onClick={edit}>
               <Pencil aria-hidden="true" />
             </Button>
@@ -123,7 +123,7 @@ const Music = () => {
               description={musicRecordings.length === 0 ? 'Set a recording\'s category to Music to see it here.' : undefined}
               action={musicRecordings.length === 0 ? <Button asChild variant="outline"><Link to="/recordings">Open Recordings</Link></Button> : undefined} />
           ) : (
-            <ul className="border-t border-border">
+            <ul className="rounded-card bg-card p-1.5">
               {list.map(recording => (
                 <SongRow key={recording.id} recording={recording} playing={playingId === recording.id}
                   onPlay={() => setPlayingId(playingId === recording.id ? null : recording.id)} saving={saveChords.isPending}

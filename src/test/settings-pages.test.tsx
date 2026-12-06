@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import type { MailAccount, MailFolder } from '@/lib/mail-api';
 import type { MailTemplate } from '@/lib/mail-essentials-api';
 import { DEFAULT_CALENDAR_SETTINGS, DEFAULT_MAIL_ACCOUNT_SETTINGS, defaultsResolved, type MailAccountSettingValues, type UserSettings } from '@/lib/settings-api';
-import GeneralSettings from '@/components/settings/GeneralSettings';
+import CalendarSettings from '@/components/settings/CalendarSettings';
 import MailSettings from '@/components/settings/MailSettings';
 import { NotificationChoices } from '@/components/settings/NotificationChoices';
 import { folderRef, toggleFolder } from '@/lib/notification-folders';
@@ -39,8 +39,8 @@ const mailSettings = (values: Partial<MailAccountSettingValues> = {}) => default
 let userAnswer: { data: { settings: UserSettings } };
 let mailAccountAnswer: Record<string, ReturnType<typeof mailSettings>>;
 
-function mount(view: 'general' | 'mail' | 'notifications', client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) {
-  const View = view === 'general' ? GeneralSettings : view === 'mail' ? MailSettings : NotificationChoices;
+function mount(view: 'calendar' | 'mail' | 'notifications', client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) {
+  const View = view === 'calendar' ? CalendarSettings : view === 'mail' ? MailSettings : NotificationChoices;
   return render(<QueryClientProvider client={client}><MemoryRouter><View /></MemoryRouter></QueryClientProvider>);
 }
 const option = async (combobox: string, name: string | RegExp) => {
@@ -80,9 +80,9 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-describe('general settings', () => {
+describe('calendar and todo settings', () => {
   it('saves the week start and the default reminder with their keys', async () => {
-    mount('general');
+    mount('calendar');
     const weekStart = await screen.findByRole('combobox', { name: 'Week starts on' });
     await waitFor(() => expect(weekStart).toBeEnabled());
     await choose('Week starts on', 'Sunday');

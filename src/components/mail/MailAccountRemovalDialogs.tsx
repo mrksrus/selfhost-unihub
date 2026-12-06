@@ -33,7 +33,7 @@ function RemovalChoice({ title, children, destructive = false, disabled, lock, o
 }) {
   return (
     <button type="button" disabled={disabled || !!lock} onClick={onClick}
-      className="flex w-full flex-col items-start gap-0.5 rounded-md border border-border px-3 py-2.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
+      className="flex w-full flex-col items-start gap-0.5 rounded-row bg-muted px-3 py-2.5 text-left hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
       <span className={destructive ? 'text-sm font-medium text-destructive' : 'text-sm font-medium'}>{title}</span>
       <span className="text-sm text-muted-foreground">{children}</span>
       {lock && <PolicyNote reason={lock} />}

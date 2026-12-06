@@ -8,15 +8,30 @@ import { Switch } from '@/components/ui/switch';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { DragHandle, SortableList, draggingRowClass } from '@/components/ui/sortable-list';
-import { PolicyNote, SettingsSection } from '@/components/settings/SettingsLayout';
+import { PolicyNote, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
+import { ADMIN_REASON } from '@/components/settings/setting-policy';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { usePolicies } from '@/hooks/use-policies';
+import { useUserSettings } from '@/hooks/use-settings';
+import type { UserSettingValues } from '@/lib/settings-api';
 import { moduleLock, pageLock, policyLock } from '@/lib/policies-api';
 
+const START_PAGES: { value: UserSettingValues['default_start_page']; label: string; path: string }[] = [
+  { value: 'mail', label: 'Mail', path: '/mail' },
+  { value: 'calendar', label: 'Calendar', path: '/calendar' },
+  { value: 'todo', label: 'ToDo', path: '/todo' },
+  { value: 'contacts', label: 'Contacts', path: '/contacts' },
+  { value: 'recordings', label: 'Recordings', path: '/recordings' },
+  { value: 'music', label: 'Music', path: '/music' },
+  { value: 'chat', label: 'Chat', path: '/chat' },
+  { value: 'dashboard', label: 'Today', path: '/dashboard' },
+];
 const pageId = (page: PagePreference) => page.id;
 const pageName = (page: PagePreference) => page.label;
 
 export default function ModuleSettings() {
-  const { modules, pages, isPending, error, refetch, isFetching } = useModules();
+  const { modules, pages, canAccess, isPending, error, refetch, isFetching } = useModules();
+  const start = useUserSettings();
   const update = useUpdateModule();
   const updatePage = useUpdatePage();
   const reorder = useReorderPages();
@@ -37,8 +52,22 @@ export default function ModuleSettings() {
   return (
     <>
       {failure && <p role="alert" className="mb-4 text-sm text-destructive">{failure.message}</p>}
+      <SettingsSection title="Start">
+        <SettingsRow label="Start page" description="The page UniHub opens on. Saved with your account, so every device follows." htmlFor="start-page" lock={start.settings.default_start_page.locked ? ADMIN_REASON : undefined}>
+          <Select value={start.values.default_start_page} disabled={start.unavailable || start.settings.default_start_page.locked}
+            onValueChange={value => start.change({ default_start_page: value as UserSettingValues['default_start_page'] })}>
+            <SelectTrigger id="start-page" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {/* The Music page can be taken away on its own while Recordings stay: it is then no start page to choose. */}
+              {START_PAGES.filter(page => (canAccess(page.path) && !(page.value === 'music' && policyLock(policies['pages.music']))) || page.value === start.values.default_start_page).map(page => (
+                <SelectItem key={page.value} value={page.value}>{page.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+      </SettingsSection>
       <SettingsSection title="Pages" description="Drag a page by its handle, or use its menu. On phones, the first four are in the bottom bar and the rest under More.">
-        <SortableList items={pages} getId={pageId} getName={pageName} label="Pages" disabled={reorder.isPending} aria-label="Pages" className="divide-y divide-border"
+        <SortableList items={pages} getId={pageId} getName={pageName} label="Pages" disabled={reorder.isPending} aria-label="Pages" className="px-3.5"
           onReorder={({ order }) => reorder.mutate(order.map(page => page.id))}>
           {(page, row, index) => {
             const Icon = pageLink(page.id).icon;
@@ -81,7 +110,7 @@ export default function ModuleSettings() {
         {modules.map(module => {
           const lock = moduleLock(policies, module.id);
           return (
-          <div key={module.id} className="flex flex-wrap items-center justify-between gap-4 py-4">
+          <div key={module.id} className="flex flex-wrap items-center justify-between gap-4 px-3.5 py-3">
             <div className="min-w-32 flex-1">
               <h3 className="text-sm font-medium">{module.label}</h3>
               {pages.filter(page => page.module === module.id).length > 1 && (
