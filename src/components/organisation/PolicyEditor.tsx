@@ -399,8 +399,9 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
         </SettingsSection>
       ))}
       {changed.length > 0 && (
-        <div className="sticky -mx-4 bg-background px-4 py-3 max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:bottom-0 md:-mx-6 md:px-6" role="region" aria-label="Unsaved changes">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        // The page already ends above the phone's bottom bar, 4 px short of it: the strip covers that gap as well.
+        <div className="sticky -mx-4 bg-background px-4 pb-2 max-md:-bottom-1 md:bottom-0 md:-mx-6 md:px-6" role="region" aria-label="Unsaved changes">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-popover px-4 py-3 shadow-lg">
             <p className="text-sm">{changed.length === 1 ? '1 rule changed' : `${changed.length} rules changed`}</p>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setDraft({})} disabled={save.isPending}>Discard</Button>
