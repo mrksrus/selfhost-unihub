@@ -22,7 +22,7 @@ its own connection to the server (no push service; see
   **Open in app**. The app needs Android 10 or newer; phones that report an
   older version are not offered it. On a computer the card offers only the web
   app, as before.
-- **Settings → General → Install** offers the same at any time. On a computer it
+- **Settings → Offline reading → Install** offers the same at any time. On a computer it
   links the download and says to open UniHub on the phone.
 - Downloading counts as installing: the card stops appearing in that browser.
   **Later**, **No** and the once-a-day rule work as described in
@@ -47,7 +47,7 @@ its own connection to the server (no push service; see
   The app has its own session, separate from the phone's browser, which lasts
   like any device's: 21 days from the last use.
 - If the server cannot be reached, the app offers **Retry** and **Change
-  server**. Inside the app, Settings → General → App shows the app version,
+  server**. Inside the app, Settings → Offline reading → App shows the app version,
   the server, an update when the server carries a newer app, and **Change
   server**.
 

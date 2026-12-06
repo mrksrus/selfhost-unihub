@@ -2,7 +2,7 @@
 
 ## Save this device for offline use
 
-Open **Settings → General → Offline reading → Enable offline reading** while signed in and connected. Wait for the saved timestamp and counts before relying on the snapshot. This stores the latest **100 non-draft emails across all accounts**, including full text/HTML bodies, plus **all contacts and calendar entries** (including to-dos, attendees and subtasks, and each task's place in your order).
+Open **Settings → Offline reading → Enable offline reading** while signed in and connected. Wait for the saved timestamp and counts before relying on the snapshot. This stores the latest **100 non-draft emails across all accounts**, including full text/HTML bodies, plus **all contacts and calendar entries** (including to-dos, attendees and subtasks, and each task's place in your order).
 
 Company and the shared address books you see are saved too, each with its contacts, within the same budget; a book no longer shared with you leaves at the next refresh. A device that never connects again keeps its last copy.
 
@@ -41,7 +41,7 @@ Separate from offline reading, every signed-in browser and app keeps the lists i
 
 ## Black, white and blue
 
-New installations default to **Dark**: black page backgrounds, white text and blue accents. **Settings → General → Appearance** also provides Light and System, saved on this browser. Each theme has alternative **looks** (OLED black, Dim, High contrast, Colour-safe, Neon; Paper, High contrast, Colour-safe for light), also saved on this browser (`unihub:theme:dark` / `unihub:theme:light`); the accent colour is an account preference and applies on top of any look. Existing calendar colors remain user data; newly created calendar defaults use blue. Success/warning/destructive colors remain meaningful.
+New installations default to **Dark**: black page backgrounds, white text and blue accents. **Settings → Appearance** also provides Light and System, saved on this browser. Each theme has alternative **looks** (OLED black, Dim, High contrast, Colour-safe, Neon; Paper, High contrast, Colour-safe for light), also saved on this browser (`unihub:theme:dark` / `unihub:theme:light`); the accent colour is an account preference and applies on top of any look. Existing calendar colors remain user data; newly created calendar defaults use blue. Success/warning/destructive colors remain meaningful.
 
 Dark mode displays HTML mail in a readable text view by default. **Original email appearance** opens the existing sandboxed HTML view for messages whose formatting matters. Remote-content permission is scoped to that message. HTML email artwork may have its own white backgrounds in the original view.
 

@@ -6,6 +6,40 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.0 (unreleased)
+
+The new look. No database upgrade; the Android app needs no update.
+
+### Changed
+
+- **One sidebar.** On wide windows the icon rail and each page's panel are
+  one labelled sidebar: Search, your pages with their counts, then Admin,
+  Settings and your account. The open page's folders, lists or calendars
+  stand under it. One button folds the sidebar to icons for every page, and
+  UniHub remembers it in this browser; below 1024 px it is always folded and
+  the lists open from the pill beside the title.
+- **Cards instead of lines.** Sections, the mail reader, an open chat and
+  dialogs are rounded cards told from the page by their tone; buttons and
+  chips are round. OLED black keeps a black page with the darkest cards, and
+  both High contrast looks keep a border around every card and field.
+- **One main action per page** (Compose, New chat, New task, New event, New
+  contact, Record) floats at the bottom right and never covers the last row.
+  On phones the open page stands in a pill in the bottom bar, and the top bar
+  is the page's large title.
+- **Your own chat messages** are in your accent colour.
+- **Settings in groups.** You, This device, Apps and Your data, with a
+  search, each entry's current value and a strip on top when something needs
+  you (notifications blocked here, two-factor authentication off). "General"
+  is split: the start page is under Pages and modules, email links under Mail
+  and rules, the calendar and task defaults in the new Calendar and ToDo, and
+  the app (install, version, change server) under Offline reading. Old links
+  still open the right section. On a phone, Settings opens as its list.
+- **Admin is its own entry** in the sidebar and on More, with People, Shared
+  and Server. A person's page is in tabs: Overview, Sign-in and devices,
+  Groups and rules, Accounts and data, and Deactivate or delete.
+- Reduced motion now stops every animation, sheets included. Recording tags
+  and the calendar's day buttons are bigger on touch screens.
+
 ## 0.39.3
 
 **EXPERIMENTAL: S/MIME has not been tested against Outlook, Thunderbird or a real organisation's certificates yet.** It was built to the S/MIME standards on OpenSSL and is proven only in the automated tests. Parts of it may not work as described here. Try it first on one account with a certificate you can replace, and please report what you find. A mail account without a certificate is not affected.
