@@ -50,7 +50,7 @@ export default function ChatPage() {
   const active = activeId ? conversations.find(conversation => conversation.id === activeId) ?? null : null;
   // A chat starts at a colleague: their entry in the company directory has Message.
   const directory = canAccess('/contacts');
-  const newChat = directory && <Button aria-label="New chat" onClick={() => navigate('/contacts?book=company')}><Plus aria-hidden="true" /><span className="max-md:hidden">New chat</span></Button>;
+  const newChat = directory && <Button aria-label="New chat" asChild><Link to="/contacts?book=company"><Plus aria-hidden="true" /><span className="max-md:hidden">New chat</span></Link></Button>;
   const [newGroup, setNewGroup] = useState(false);
   // Android shows a call only as a banner until UniHub may use full-screen call screens; nothing else on the phone says so.
   const fullScreen = useCallSetup()?.find(check => check.id === 'full_screen' && !check.ok);
