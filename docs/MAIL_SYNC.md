@@ -306,7 +306,6 @@ this policy remain inactive with a warning.
 | Periodic INBOX follow-up | `api/src/services/background-work.ts` interval | every 30 seconds: one `recent` job for the account's INBOX; every 5 minutes while the account's IDLE session is healthy |
 | Periodic folder discovery | same interval | at most every 5 minutes (or after a failed pass): folder LIST plus per-folder `recent`/`flags`/`history`/`presence` jobs |
 | Manual sync | `POST /api/mail/sync` | immediate, complete folder discovery and fan-out |
-| Service worker sync | `POST /api/mail/sync/background` | starts at most one sync if data is stale |
 | Writeback follow-up | provider operation worker | ordinary (throttled) sync after an unsettled flag/move |
 | Sync policy (`prune`) | presence sweep, folder discovery, mode switch, window change, policy confirmation | local only: retention, proven absence, Gmail merge (see 0.13.0 above) |
 
@@ -781,7 +780,6 @@ conflict response.
 | POST | `/api/mail/writebacks/:id/cancel` | Discard an unsent change or a stopped read/star change |
 | POST | `/api/mail/writebacks/:id/accept-server-state` | Stop tracking a sent MOVE in attention and run a manual sync |
 | POST | `/api/mail/sync` | Manual sync for one account |
-| POST | `/api/mail/sync/background` | Non-blocking background sync trigger |
 | POST | `/api/mail/send` | Send mail through SMTP |
 
 `GET /api/mail/emails` supports `folder`, `account_id`, `is_read`,

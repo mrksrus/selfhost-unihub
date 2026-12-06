@@ -5,7 +5,6 @@ import { db } from '../state';
 import { CLIENT_KEY_PATTERN } from '../services/mail-engine/repository';
 import { clientError } from '../http/errors';
 import { normalizeMailFolderSlug, ensureDefaultMailFoldersForUser } from '../services/mail';
-import { startMailSyncInBackground } from '../services/mail-account-changes';
 import { pendingFlagSql, EFFECTIVE_READ_SQL, EFFECTIVE_STAR_SQL } from '../services/mail-folder-view';
 
 async function validateUserMailFolder(userId: string, folderSlug: unknown) {
@@ -46,7 +45,6 @@ export {
   pendingFlagSql,
   EFFECTIVE_READ_SQL,
   EFFECTIVE_STAR_SQL,
-  startMailSyncInBackground,
   validateUserMailFolder,
   routeError,
   extractMailRouteId,

@@ -61,10 +61,8 @@ function restoreSectionFor(method: string, pathname: string) {
 }
 
 // Routes the service worker calls with X-Background-Sync: 1 instead of a CSRF
-// token: a non-blocking mail sync while the app window is closed, and
-// finishing a recording upload saved on the device.
+// token: finishing a recording upload saved on the device.
 const BACKGROUND_HEADER_CSRF_KEYS: ReadonlySet<string> = new Set([
-  'POST /api/mail/sync/background',
   'POST /api/recordings/uploads/start',
   'POST /api/recordings/uploads/:id/chunk',
   'POST /api/recordings/uploads/:id/complete',

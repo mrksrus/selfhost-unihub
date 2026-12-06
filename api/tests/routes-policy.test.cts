@@ -132,7 +132,7 @@ test('CSRF: sign-in, sign-up and the providers\' sign-in page need no token, exa
   assert.deepEqual(none, ['POST /api/auth/invite/accept', 'POST /api/auth/invite/check', 'POST /api/auth/password-reset/check', 'POST /api/auth/password-reset/complete',
     'POST /api/auth/password-reset/request', 'POST /api/auth/signin', 'POST /api/auth/signup', 'POST /api/oauth/google/go', 'POST /api/oauth/microsoft/go']);
   const header = Object.keys(routes).filter(key => routes[key].csrf === 'background-header').sort();
-  assert.deepEqual(header, ['DELETE /api/recordings/uploads/:id', 'POST /api/mail/sync/background', 'POST /api/recordings/uploads/:id/chunk',
+  assert.deepEqual(header, ['DELETE /api/recordings/uploads/:id', 'POST /api/recordings/uploads/:id/chunk',
     'POST /api/recordings/uploads/:id/complete', 'POST /api/recordings/uploads/start']);
 });
 

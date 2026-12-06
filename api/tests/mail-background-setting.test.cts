@@ -125,31 +125,6 @@ test('background off: a due-scan operation job pauses without connecting; a clic
   });
 });
 
-test('service-worker background trigger uses background admission and reports a disabled setting as skipped', async t => {
-  const routePath = require.resolve('../dist/src/routes/mail');
-  const servicePath = require.resolve('../dist/src/services/mail');
-  const oldRoute = require.cache[routePath], oldService = require.cache[servicePath], oldDb = getDb();
-  t.after(() => { setDb(oldDb); if (oldRoute) require.cache[routePath] = oldRoute; else delete require.cache[routePath];
-    if (oldService) require.cache[servicePath] = oldService; else delete require.cache[servicePath]; });
-  t.after(require('./helpers/mail-service-modules.cts').evictMailRouteModules());
-  const calls: FixtureValue[] = [];
-  require.cache[servicePath] = { id: servicePath, filename: servicePath, loaded: true, exports: {
-    scheduleMailAccountSync: async (id: FixtureValue, options: FixtureValue) => {
-      calls.push([id, options]);
-      return id === 'off' ? { started: false, skipped: true, promise: Promise.resolve({ success: false, skipped: true }) }
-        : { started: true, promise: Promise.resolve({ success: true }) };
-    },
-  } } as NodeJS.Module;
-  setDb({ execute: (async (sql: string) => {
-    if (sql.includes('FROM mail_accounts')) return [[{ id: 'off', last_synced_at: null }, { id: 'on', last_synced_at: null }]];
-    assert.fail(sql);
-  }) } as FixtureValue);
-  const routes = require('../dist/src/routes/mail') as RouteTable<typeof import('../src/routes/mail')>;
-  const result = await routes['POST /api/mail/sync/background']({ url: '/api/mail/sync/background' } as FixtureValue, 'owner', {});
-  assert.deepEqual(calls, [['off', { background: true }], ['on', { background: true }]]);
-  assert.deepEqual([result.started, result.skipped, result.alreadyRunning], [['on'], ['off'], []]);
-});
-
 test('module toggle: background off drops read work without fencing; disable still stops; enable never lifts other pauses', async t => {
   const { applyModuleChange } = require('../dist/src/services/module-lifecycle') as typeof import('../src/services/module-lifecycle');
   const { durableScheduler } = require('../dist/src/services/mail-durable-jobs') as typeof import('../src/services/mail-durable-jobs');
