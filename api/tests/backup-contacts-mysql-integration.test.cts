@@ -88,13 +88,6 @@ test('contacts recovery: frozen 0.25.1 archive, schema 5 round trip with photos,
         assert.deepEqual(values.map(value => value.legacy_slot), values.map((_, index) => index + 1), 'each in its old apps\' place');
       }
     }
-    // Old apps see the values in the three places an upgraded database gives them (legacy_slot).
-    for (const listed of (await contacts.listContacts(userId, {})).contacts as FixtureValue[]) {
-      const source = expected.contacts.find((row: FixtureValue) => `urn:uuid:${row.id}` === listed.uid);
-      const padded = (kind: string) => [0, 1, 2].map(index => slots(source, kind)[index] ?? null);
-      assert.deepEqual([listed.email, listed.email2, listed.email3], padded('email'));
-      assert.deepEqual([listed.phone, listed.phone2, listed.phone3], padded('phone'));
-    }
   }
   await assertV4(reader);
   const once = await contactState(reader);

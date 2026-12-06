@@ -17,12 +17,8 @@ import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.ContactsContract
-import android.provider.ContactsContract.CommonDataKinds.Email
 import android.provider.ContactsContract.CommonDataKinds.Im
-import android.provider.ContactsContract.CommonDataKinds.Organization
-import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.CommonDataKinds.Photo
-import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import android.provider.ContactsContract.RawContacts
 import android.util.Log
 import io.github.mrksrus.unihub.AppSession.Current
@@ -45,10 +41,9 @@ import java.io.IOException
  * signs in and out with the app. Removing the account (Android settings,
  * changing server, uninstalling) removes its contacts from the phone.
  *
- * A server that lists `contacts-vcard` in GET /api/version (0.26.0 on) gets
+ * The server must list `contacts-vcard` in GET /api/version (0.26.0 on):
  * the full model (FullReconcile: every kind Android has, labels, photos,
- * version-checked writes, merges). Older servers get the 3+3 fields the apps
- * up to 0.25.1 sync (Reconcile, LegacyCard).
+ * version-checked writes, merges). An older server is not synced.
  *
  * A server that also lists `contacts-books` sends the shared address books
  * the person keeps on their phones, Company included. They come one way
@@ -74,17 +69,12 @@ object ContactsSync {
     private const val PREFS = "contacts"
     private const val KEY_OFFERED = "offered"
     private const val KEY_CHECKED = "checked:"
-    private const val KEY_PRINT_KEY = "printKey"
     private const val PERIOD_SECONDS = 6 * 60 * 60L
     private const val PAGE = 2000
     // Bounds one sync; the server lists at most 2000 per page.
     private const val MAX_CONTACTS = 100_000
-    // Values longer than this are cut; the server keeps 255 characters.
-    private const val MAX_VALUE = 1000
     // Operations per transaction; a contact's rows always share one.
     private const val BATCH = 300
-    // Marks a phone contact the 3+3 sync linked (SYNC1); 0.22.0 kept a hash there.
-    private const val FORMAT = "2"
     // Marks one the full model linked (SYNC1): SYNC2 and SYNC3 hold ContactState.
     private const val FORMAT_FULL = "3"
     // GET /api/version lists it on servers with the full contact model.
@@ -251,8 +241,11 @@ object ContactsSync {
                 manager.setUserData(account, KEY_USER, user)
             }
             val features = features(context, origin, session, current)
-            val full = FEATURE_VCARD in features
-            when (val listing = fetch(context, origin, session, current, full)) {
+            if (FEATURE_VCARD !in features) {
+                Log.w(TAG, "Sync skipped: the server is older than the app supports")
+                return
+            }
+            when (val listing = fetch(context, origin, session, current)) {
                 is Listing.Gone -> {
                     current.check()
                     clear(manager, account, provider, result, listing.why)
@@ -260,12 +253,11 @@ object ContactsSync {
                 is Listing.Complete -> {
                     current.check()
                     makeVisible(account, provider)
-                    val server = Server(context, origin, session, current, printKey(context), full)
-                    val sent = if (full) FullReconcile(server, user, account, provider, result, extras).run(listing)
-                    else Reconcile(server, user, account, provider, result, extras).run(listing.contacts)
-                    Log.i(TAG, "Synced ${listing.contacts.size} contacts (${if (full) "every field" else "3+3 fields"}): ${result.stats.numInserts} added, ${result.stats.numUpdates} changed, ${result.stats.numDeletes} removed on the phone; $sent")
+                    val server = Server(context, origin, session, current)
+                    val sent = FullReconcile(server, user, account, provider, result, extras).run(listing)
+                    Log.i(TAG, "Synced ${listing.contacts.size} contacts: ${result.stats.numInserts} added, ${result.stats.numUpdates} changed, ${result.stats.numDeletes} removed on the phone; $sent")
                     // A server without them (or one gone back to an older version) leaves none on the phone.
-                    val books = if (full && FEATURE_BOOKS in features) fetchBooks(server) else emptyList()
+                    val books = if (FEATURE_BOOKS in features) fetchBooks(server) else emptyList()
                     Log.i(TAG, syncBooks(books, server, account, provider, result))
                 }
             }
@@ -321,16 +313,6 @@ object ContactsSync {
         ops.flush()
     }
 
-    // A key of this installation for fingerprints of server contacts (Server
-    // print), so a contact's notes cannot be guessed from what the phone keeps.
-    private fun printKey(context: Context): ByteArray {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        prefs.getString(KEY_PRINT_KEY, null)?.let { return android.util.Base64.decode(it, android.util.Base64.NO_WRAP) }
-        val key = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
-        prefs.edit().putString(KEY_PRINT_KEY, android.util.Base64.encodeToString(key, android.util.Base64.NO_WRAP)).commit()
-        return key
-    }
-
     /**
      * The features the server lists (`contacts-vcard`, `contacts-books`,
      * `calendar-widgets` for Widgets). A
@@ -346,19 +328,19 @@ object ContactsSync {
     }
 
     private sealed interface Listing {
-        /** [merged]: contacts merged away in the last 30 days, with their survivor (full model only). */
+        /** [merged]: contacts merged away in the last 30 days, with their survivor. */
         class Complete(val contacts: List<ServerContact>, val merged: Map<String, String> = emptyMap()) : Listing
         class Gone(val why: String) : Listing
     }
 
     // Complete or an exception: a page without has_more, or an empty page
     // that claims more, is not a listing to delete by.
-    private fun fetch(context: Context, origin: String, session: String, current: Current, full: Boolean): Listing {
+    private fun fetch(context: Context, origin: String, session: String, current: Current): Listing {
         val contacts = LinkedHashMap<String, ServerContact>()
         val merged = HashMap<String, String>()
         var offset = 0
         while (true) {
-            val page = get(context, origin, "/api/contacts?limit=$PAGE&offset=$offset" + if (full) "&include=merged" else "", session, current)
+            val page = get(context, origin, "/api/contacts?limit=$PAGE&offset=$offset&include=merged", session, current)
             if (page.status == 401) return Listing.Gone("the session ended")
             if (page.status == 403 && page.json()?.optString("code") == "MODULE_DISABLED") return Listing.Gone("the Contacts module is off")
             page.expectOk()
@@ -368,10 +350,8 @@ object ContactsSync {
             for (index in 0 until rows.length()) {
                 ServerContact.from(rows.getJSONObject(index))?.let { contacts[it.id] = it }
             }
-            if (full) {
-                val away = json.optJSONArray("merged") ?: throw org.json.JSONException("No merged contacts listed")
-                for (index in 0 until away.length()) away.getJSONObject(index).let { merged[it.getString("id")] = it.getString("into") }
-            }
+            val away = json.optJSONArray("merged") ?: throw org.json.JSONException("No merged contacts listed")
+            for (index in 0 until away.length()) away.getJSONObject(index).let { merged[it.getString("id")] = it.getString("into") }
             if (!more) break
             if (rows.length() == 0) throw org.json.JSONException("An empty page with more to come")
             offset += rows.length()
@@ -382,88 +362,46 @@ object ContactsSync {
 
     /**
      * A contact on the server: its whole answer, to send back what the phone
-     * does not change (notes, categories); the 3+3 fields every server
-     * answers; and, from servers with the full model, the card, version and
-     * photo etag.
+     * does not change (notes, categories), with its card, version and photo
+     * etag.
      */
-    private class ServerContact(val id: String, val json: JSONObject, val legacy: LegacyCard) {
-        // The full model, read only where a server has it.
+    private class ServerContact(val id: String, val json: JSONObject) {
         val card: ContactCard by lazy { ContactCard.fromJson(json) }
         val version: Long? get() = if (json.has("version") && !json.isNull("version")) json.optLong("version") else null
         val photo: String get() = json.optJSONObject("photo")?.optString("etag").orEmpty()
 
-        /**
-         * A fingerprint of everything an old server keeps of the contact, notes
-         * included, so the phone notices a change it does not share without
-         * keeping the notes. Keyed per installation (printKey).
-         */
-        fun print(key: ByteArray): String {
-            val mac = javax.crypto.Mac.getInstance("HmacSHA256")
-            mac.init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"))
-            val fields = JSONArray(FIELDS.map { if (json.isNull(it)) JSONObject.NULL else json.optString(it) })
-            return mac.doFinal(fields.toString().toByteArray()).joinToString("") { "%02x".format(it) }
-        }
-
         companion object {
-            // What PUT /api/contacts/:id writes on a 3+3 server.
-            val FIELDS = listOf("first_name", "last_name", "email", "email2", "email3", "phone", "phone2", "phone3", "company", "job_title", "notes")
-
-            private fun JSONObject.text(name: String): String =
-                if (isNull(name)) "" else optString(name).trim().take(MAX_VALUE)
-
             fun from(json: JSONObject): ServerContact? {
-                val id = json.text("id").takeIf { it.isNotEmpty() } ?: return null
-                return ServerContact(id, json, LegacyCard(
-                    json.text("first_name"),
-                    json.text("last_name"),
-                    listOf("phone", "phone2", "phone3").map { json.text(it) }.filter { it.isNotEmpty() }.distinct(),
-                    listOf("email", "email2", "email3").map { json.text(it) }.filter { it.isNotEmpty() }.distinct(),
-                    json.text("company"),
-                    json.text("job_title"),
-                ))
+                val id = if (json.isNull("id")) "" else json.optString("id").trim()
+                return if (id.isEmpty()) null else ServerContact(id, json)
             }
         }
     }
 
     // ── Writing to the server ──────────────────────────────────────────
-    // The contacts API (api/src/routes/contacts.ts), so the app works with
-    // servers from 0.22.0 on. A PUT replaces the whole contact; it gets the
-    // server's own notes (and categories) back unchanged. With the full model
-    // a PUT names the version it was merged with, and a contact changed in
+    // The contacts API (api/src/routes/contacts.ts). A PUT replaces the whole
+    // contact; it gets the server's own notes (and categories) back unchanged
+    // and names the version it was merged with, and a contact changed in
     // UniHub meanwhile is refused (409) and merged again at the next sync.
-    // Deletions, and every write to a 3+3 server, have no conditional form:
-    // they are sent only if the contact is still as listed a few seconds
-    // before (unchanged()), so an edit made in UniHub in that moment can be
-    // overwritten, as between two open web pages.
+    // Deletions have no conditional form: they are sent only if the contact is
+    // still as listed a few seconds before (unchanged()), so an edit made in
+    // UniHub in that moment can be overwritten, as between two open web pages.
 
-    private class Server(val context: Context, val origin: String, val session: String, val current: Current, val key: ByteArray, val full: Boolean) {
+    private class Server(val context: Context, val origin: String, val session: String, val current: Current) {
         private var fresh: MutableMap<String, String>? = null
         private var freshAt = 0L
 
-        // What tells a changed contact: its version, or on a 3+3 server its print.
-        private fun mark(contact: ServerContact) = if (full) "v${contact.version}" else contact.print(key)
+        // What tells a changed contact: its version.
+        private fun mark(contact: ServerContact) = "v${contact.version}"
 
         /** Whether the server still has the contact as listed (read again at most every FRESH_MS). */
         fun unchanged(contact: ServerContact): Boolean {
             val now = android.os.SystemClock.elapsedRealtime()
-            val known = fresh?.takeIf { now - freshAt <= FRESH_MS } ?: when (val listing = fetch(context, origin, session, current, full)) {
+            val known = fresh?.takeIf { now - freshAt <= FRESH_MS } ?: when (val listing = fetch(context, origin, session, current)) {
                 is Listing.Complete -> listing.contacts.associate { it.id to mark(it) }.toMutableMap()
                 is Listing.Gone -> throw IOException(listing.why)
             }.also { fresh = it; freshAt = now }
             return known[contact.id] == mark(contact)
-        }
-
-        /** The contact as the server saved it, or null when the server refused this one (it is tried again next sync). */
-        fun save(existing: ServerContact?, card: LegacyCard): ServerContact? {
-            val body = JSONObject()
-                .put("first_name", card.first)
-                .put("last_name", card.last.ifEmpty { null })
-                .put("company", card.company.ifEmpty { null })
-                .put("job_title", card.title.ifEmpty { null })
-                .put("notes", existing?.json?.opt("notes").takeUnless { it == JSONObject.NULL })
-            listOf("phone", "phone2", "phone3").forEachIndexed { index, field -> body.put(field, card.phones.getOrNull(index)) }
-            listOf("email", "email2", "email3").forEachIndexed { index, field -> body.put(field, card.emails.getOrNull(index)) }
-            return saved(if (existing == null) send("POST", "/api/contacts", body) else send("PUT", "/api/contacts/" + Uri.encode(existing.id), body))
         }
 
         /**
@@ -553,236 +491,6 @@ object ContactsSync {
 
     // ── Both sides together ────────────────────────────────────────────
 
-    private class Reconcile(
-        val server: Server,
-        val user: String,
-        val account: Account,
-        val provider: ContentProviderClient,
-        val result: SyncResult,
-        val extras: Bundle,
-    ) {
-        private val batch = Batch(provider, server.current)
-        private val remote = LinkedHashMap<String, ServerContact>()
-        // Server contacts that have a contact on the phone.
-        private val covered = HashSet<String>()
-        // Who is who in UniHub (LegacyCard.identity), to join a new phone contact to.
-        private val identities = HashMap<String, String>()
-        private var created = 0
-        private var updated = 0
-        private var deleted = 0
-
-        private fun print(contact: ServerContact) = contact.print(server.key)
-
-        // Whether UniHub changed the contact since the last sync, notes included.
-        private fun changedInUniHub(row: Row, contact: ServerContact) =
-            row.serverBase(contact)?.sameAs(contact.legacy) != true || (!row.legacy && row.serverPrint != print(contact))
-
-        fun run(contacts: List<ServerContact>): String {
-            contacts.forEach { remote[it.id] = it }
-            // Another user's contacts that were not sent yet stay untouched.
-            val rows = readRows(account, provider).filter { it.owner == null || it.owner == user }
-            val unlinked = ArrayList<Row>()
-
-            // Deleted on the phone: deleted in UniHub too, unless UniHub
-            // changed the contact since (then it comes back) or another
-            // contact on the phone still stands for it.
-            val live = rows.filter { !it.deleted && it.source != null }.groupingBy { it.source!! }.eachCount()
-            val deletions = ArrayList<Pair<Row, ServerContact>>()
-            for (row in rows.filter { it.deleted }) {
-                val contact = row.source?.let { remote[it] }
-                when {
-                    contact == null || (live[contact.id] ?: 0) > 0 -> batch += deleteRow(account, row.id)
-                    changedInUniHub(row, contact) -> restore(row, contact)
-                    else -> deletions += row to contact
-                }
-                batch.flushIfFull()
-            }
-            deleteOnServer(deletions)
-
-            for (row in rows.filter { !it.deleted }) {
-                val contact = row.source?.let { remote[it] }
-                when {
-                    contact != null -> merge(row, contact, link = false)
-                    // Deleted in UniHub: gone from the phone too, unless the
-                    // phone changed it since; then it goes back as new. What
-                    // UniHub does not keep (a photo, say) goes with it.
-                    row.source != null && !row.changedOnPhone() -> {
-                        batch.checked(listOf(assertUnchanged(account, row), deleteRow(account, row.id)))
-                        result.stats.numDeletes++
-                    }
-                    else -> unlinked += row
-                }
-                batch.flushIfFull()
-            }
-
-            // New on the phone (saved to the UniHub account or moved there
-            // from the phone's own contacts): the same person in UniHub is
-            // joined, anyone else is added. A contact is recognised by all its
-            // numbers and addresses, and also as it was sent (with the first
-            // name UniHub requires, cut to its lengths), so a creation whose
-            // answer was lost is not repeated.
-            remote.values.forEach(::index)
-            for (row in unlinked) {
-                val card = row.card()
-                val named = card.withFirstName()
-                val match = (named.identity() + named.forServer().identity()).firstNotNullOfOrNull { identities[it] }?.let { remote[it] }
-                when {
-                    // Nothing UniHub keeps (only an address, say): it stays the phone's own.
-                    card.isEmpty -> if (row.owner == null) batch += updateRow(account, row.id) { put(RawContacts.SYNC4, user) }
-                    match != null -> merge(row, match, link = true)
-                    else -> create(row, card)
-                }
-                batch.flushIfFull()
-            }
-
-            // New in UniHub.
-            for (contact in remote.values) {
-                if (contact.id in covered || contact.legacy.isEmpty) continue
-                insertRow(contact)
-                batch.flushIfFull()
-            }
-            batch.flush()
-            return "to UniHub $created added, $updated changed, $deleted deleted"
-        }
-
-        private fun index(contact: ServerContact) = contact.legacy.identity().forEach { identities.putIfAbsent(it, contact.id) }
-
-        /** Merges one phone contact with its UniHub contact and writes what changed on each side. */
-        private fun merge(row: Row, contact: ServerContact, link: Boolean) {
-            covered += contact.id
-            val phone = row.card()
-            // A contact the full model synced (the server went back to an
-            // older version) merges as a joined one: nothing is removed.
-            val joined = link || row.format == FORMAT_FULL
-            val phoneBase = if (joined) LegacyCard() else row.phoneBase(contact)
-            val serverBase = if (joined) LegacyCard() else row.serverBase(contact)
-            // Without the last sync's state (a copy written by 0.22.0 whose
-            // contact changed since, or a damaged record) UniHub's version wins.
-            val merged = if (phoneBase == null || serverBase == null) LegacyMerged(contact.legacy, contact.legacy)
-            else LegacyMerge.merge(phone, phoneBase, contact.legacy, serverBase)
-            val phoneChanges = !merged.phone.sameAs(phone)
-            val serverChanges = !merged.server.sameAs(contact.legacy)
-            if (!joined && !phoneChanges && !serverChanges && row.owner == user && row.serverPrint == print(contact) &&
-                phoneBase?.sameAs(phone) == true && serverBase?.sameAs(contact.legacy) == true
-            ) return
-            // Changed in UniHub since it was listed: the next sync merges that first.
-            if (serverChanges && !server.unchanged(contact)) {
-                result.stats.numSkippedEntries++
-                return
-            }
-
-            // The phone first, and only if nobody edited the contact since it
-            // was read; the server after. Should the server's write fail, the
-            // next sync finds the same changes again.
-            val phoneOps = ArrayList<ContentProviderOperation>()
-            if (phoneChanges) {
-                phoneOps += assertUnchanged(account, row)
-                phoneOps += writeLegacyCard(account, row, merged.phone)
-            }
-            var saved = contact
-            if (serverChanges) {
-                if (phoneOps.isNotEmpty() && !batch.applyAlone(phoneOps)) return
-                phoneOps.clear()
-                saved = server.save(contact, merged.server) ?: run { result.stats.numSkippedEntries++; return }
-                remote[saved.id] = saved
-                index(saved)
-                updated++
-            }
-            val state = updateRow(account, row.id) { link(saved, merged.phone) }
-            if (phoneOps.isEmpty()) batch += state else if (!batch.applyAlone(phoneOps + state)) return
-            if (phoneChanges) result.stats.numUpdates++
-        }
-
-        /** A contact new on the phone becomes a new UniHub contact. */
-        private fun create(row: Row, card: LegacyCard) {
-            val saved = server.save(null, card.withFirstName().forServer()) ?: run { result.stats.numSkippedEntries++; return }
-            remote[saved.id] = saved
-            index(saved)
-            covered += saved.id
-            created++
-            // At once: a later failure in this sync must not lose the link.
-            batch += updateRow(account, row.id) { link(saved, card) }
-            batch.flush()
-        }
-
-        /** Undoes a deletion on the phone, with UniHub's changes since. */
-        private fun restore(row: Row, contact: ServerContact) {
-            covered += contact.id
-            val merged = row.serverBase(contact)?.let { LegacyMerge.merge(row.card(), row.card(), contact.legacy, it) } ?: LegacyMerged(contact.legacy, contact.legacy)
-            val ops = arrayListOf(assertUnchanged(account, row), updateRow(account, row.id) { put(RawContacts.DELETED, 0) })
-            ops += writeLegacyCard(account, row, merged.phone)
-            ops += updateRow(account, row.id) { link(contact, merged.phone) }
-            if (batch.applyAlone(ops)) result.stats.numInserts++
-        }
-
-        /**
-         * Many deletions at once are not passed on unasked: Android then asks
-         * the person to delete them in UniHub or to undo them on the phone
-         * (SyncResult.tooManyDeletions).
-         */
-        private fun deleteOnServer(deletions: List<Pair<Row, ServerContact>>) {
-            if (deletions.isEmpty()) return
-            if (extras.getBoolean(ContentResolver.SYNC_EXTRAS_DISCARD_LOCAL_DELETIONS)) {
-                Log.i(TAG, "Undoing ${deletions.size} deletions on the phone")
-                deletions.forEach { (row, contact) -> restore(row, contact) }
-                return
-            }
-            // A joined contact has more than one phone contact; deleting it deletes all.
-            val contacts = deletions.map { it.second }.distinctBy { it.id }
-            if (!extras.getBoolean(ContentResolver.SYNC_EXTRAS_OVERRIDE_TOO_MANY_DELETIONS) &&
-                contacts.size >= MANY_DELETIONS && contacts.size * 4 >= remote.size
-            ) {
-                Log.w(TAG, "${contacts.size} contacts deleted on the phone: waiting for confirmation")
-                result.tooManyDeletions = true
-                result.stats.numDeletes = contacts.size.toLong()
-                covered += contacts.map { it.id }
-                return
-            }
-            for (contact in contacts) {
-                val rows = deletions.filter { it.second.id == contact.id }.map { it.first }
-                // Changed in UniHub since it was listed: it comes back instead.
-                if (!server.unchanged(contact)) {
-                    rows.forEach { restore(it, contact) }
-                    continue
-                }
-                if (!server.delete(contact.id)) {
-                    covered += contact.id
-                    result.stats.numSkippedEntries++
-                    continue
-                }
-                remote.remove(contact.id)
-                deleted++
-                rows.forEach { batch += deleteRow(account, it.id) }
-                batch.flushIfFull()
-            }
-        }
-
-        private fun insertRow(contact: ServerContact) {
-            val first = batch.size
-            batch += ContentProviderOperation.newInsert(syncUri(RawContacts.CONTENT_URI, account))
-                .withValue(RawContacts.ACCOUNT_NAME, account.name)
-                .withValue(RawContacts.ACCOUNT_TYPE, account.type)
-                .withValues(ContentValues().apply { link(contact, contact.legacy) })
-                .build()
-            for (values in legacyDataRows(contact.legacy)) {
-                batch += ContentProviderOperation.newInsert(syncUri(ContactsContract.Data.CONTENT_URI, account))
-                    .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, first)
-                    .withValues(values).build()
-            }
-            result.stats.numInserts++
-        }
-
-        // A phone contact's link to its UniHub contact and the state both sides had after this sync.
-        private fun ContentValues.link(contact: ServerContact, phone: LegacyCard) {
-            put(RawContacts.SOURCE_ID, contact.id)
-            put(RawContacts.SYNC1, FORMAT)
-            put(RawContacts.SYNC2, LegacyState.encode(phone))
-            put(RawContacts.SYNC3, LegacyState.encode(contact.legacy, print(contact)))
-            put(RawContacts.SYNC4, user)
-            put(RawContacts.DIRTY, 0)
-        }
-    }
-
     /**
      * The full model (servers with `contacts-vcard`): every kind both sides
      * keep (ContactPhone), merged per kind (ContactMerge), written with the
@@ -812,7 +520,7 @@ object ContactsSync {
 
         // Whether UniHub changed the contact since the last sync, notes included.
         private fun changedInUniHub(row: Row, contact: ServerContact): Boolean {
-            if (row.format != FORMAT_FULL) return row.serverBase(contact)?.sameAs(contact.legacy) != true || (!row.legacy && row.serverPrint != contact.print(server.key))
+            if (row.format != FORMAT_FULL) return true
             val state = row.serverState ?: return true
             return state.version != contact.version || !ContactPhone.same(state.card, contact.card) || state.photo != contact.photo
         }
@@ -912,7 +620,8 @@ object ContactsSync {
         private fun merge(row: Row, contact: ServerContact, link: Boolean) {
             covered += contact.id
             val phone = row.full
-            val bases = if (link) ContactState(ContactCard()) to ContactState(ContactCard()) else row.fullBases(contact)
+            // A contact an older app's 3+3 sync linked is joined as if new, so neither side loses a value.
+            val bases = if (link || row.format != FORMAT_FULL) ContactState(ContactCard()) to ContactState(ContactCard()) else row.fullBases()
             // Without the last sync's state (a damaged record) UniHub's version wins.
             val merged = if (bases == null) MergedContact(contact.card.forPhone(), contact.card)
             else ContactMerge.merge(phone.card, bases.first.card, contact.card, bases.second.card)
@@ -969,7 +678,7 @@ object ContactsSync {
          */
         private fun intoSurvivor(row: Row, survivor: ServerContact) {
             val phone = row.full
-            val step = ContactPlan.survivorStep(phone.card, phone.photo, row.fullBases(null), survivor.card, survivor.photo)
+            val step = ContactPlan.survivorStep(phone.card, phone.photo, row.fullBases(), survivor.card, survivor.photo)
             var now = survivor
             val outcome = ContactPlan.intoSurvivor(step, object : ContactPlan.SurvivorSides {
                 override fun save(card: ContactCard): Boolean {
@@ -1016,7 +725,7 @@ object ContactsSync {
         private fun restore(row: Row, contact: ServerContact) {
             covered += contact.id
             val phone = row.full
-            val bases = row.fullBases(contact)
+            val bases = row.fullBases()
             val merged = bases?.let { ContactMerge.merge(phone.card, phone.card, contact.card, it.second.card) } ?: MergedContact(contact.card.forPhone(), contact.card)
             val ops = arrayListOf(assertUnchanged(account, row), updateRow(account, row.id) { put(RawContacts.DELETED, 0) })
             ops += writeFullCard(account, row, merged.phone)
@@ -1346,9 +1055,8 @@ object ContactsSync {
     // contact's ID in SOURCE_ID and the state of both sides after the last
     // sync in SYNC2 (phone) and SYNC3 (server), so a sync can tell who
     // changed what. SYNC4 is the UniHub user it belongs to. SYNC1 tells the
-    // format: "3" the full model (ContactState), "2" the 3+3 fields
-    // (LegacyState); copies written by 0.22.0 and 0.22.1 have only a hash of
-    // the server's contact there.
+    // format: "3" the full model (ContactState). Older apps' 3+3 sync wrote
+    // "2" or a hash; such a contact counts as changed on both sides.
 
     private fun syncUri(uri: Uri, account: Account): Uri = uri.buildUpon()
         .appendQueryParameter(ContactsContract.CALLER_IS_SYNCADAPTER, "true")
@@ -1369,61 +1077,19 @@ object ContactsSync {
         val data = ArrayList<PhoneData>()
         var starred = false
 
-        // ── As the 3+3 sync sees it ──
-        var nameRow: Long? = null
-        var first = ""
-        var last = ""
-        var orgRow: Long? = null
-        var company = ""
-        var title = ""
-        val phones = ArrayList<Pair<Long, String>>()
-        val emails = ArrayList<Pair<Long, String>>()
-        // Anything the 3+3 fields do not hold: a photo, an address, a middle
-        // name, a label, a department, a second name or company.
-        var own = false
-
-        private val legacyPhoneState by lazy { LegacyState.decode(sync2) }
-        private val legacyServerState by lazy { LegacyState.decodeServer(sync3) }
-        val serverPrint get() = legacyServerState?.second
-
-        fun card() = LegacyCard(first, last, phones.map { it.second }, emails.map { it.second }, company, title)
-
-        // 0.22.0 and 0.22.1 wrote read-only copies of the server's contact:
-        // while that contact has not changed, both sides were the same.
-        val legacy get() = legacyServerState == null && format != null && format.length == 64
-        private fun legacyBase(contact: ServerContact) = contact.legacy.takeIf { LegacyState.hash(it) == format }
-
-        fun phoneBase(contact: ServerContact): LegacyCard? = if (legacy) legacyBase(contact) else legacyPhoneState
-        fun serverBase(contact: ServerContact): LegacyCard? = if (legacy) legacyBase(contact) else legacyServerState?.first
-
-        /** Whether the phone changed it since the last sync. A 0.22.0 copy was read-only. */
-        fun changedOnPhone(): Boolean = !legacy && legacyPhoneState?.sameAs(card()) != true
-
         /** Holds nothing beyond its UniHub contact, so removing it loses nothing. */
-        fun isCopy(): Boolean = if (format == FORMAT_FULL) !full.phoneOnly && !changedOnPhoneFull()
-        else !own && !changedOnPhone() && (legacy || legacyServerState?.first?.sameAs(card()) == true)
+        fun isCopy(): Boolean = format == FORMAT_FULL && !full.phoneOnly && !changedOnPhoneFull()
 
-        // ── As the full model sees it ──
         val full by lazy { ContactPhone.read(data, starred) }
         val phoneState by lazy { if (format == FORMAT_FULL) ContactState.decode(sync2) else null }
         val serverState by lazy { if (format == FORMAT_FULL) ContactState.decode(sync3) else null }
 
-        /**
-         * Both sides' states of the last sync for the full model. A contact the
-         * 3+3 sync linked starts from its six fields (ContactState.upgrade); a
-         * 0.22.0 copy from the contact it copied, while unchanged.
-         */
-        fun fullBases(contact: ServerContact?): Pair<ContactState, ContactState>? {
-            if (format == FORMAT_FULL) return phoneState?.let { phone -> serverState?.let { phone to it } }
-            if (legacy) return contact?.let(::legacyBase)?.let { ContactState.upgrade(it, it) }
-            val phone = legacyPhoneState ?: return null
-            val server = legacyServerState?.first ?: return null
-            return ContactState.upgrade(phone, server)
-        }
+        /** Both sides' states of the last sync. */
+        fun fullBases(): Pair<ContactState, ContactState>? =
+            phoneState?.let { phone -> serverState?.let { phone to it } }
 
-        /** Whether the phone changed it since the last sync (the 3+3 fields for a contact that sync linked). */
+        /** Whether the phone changed it since the last sync. */
         fun changedOnPhoneFull(): Boolean {
-            if (format != FORMAT_FULL) return changedOnPhone()
             val state = phoneState ?: return true
             return !ContactPhone.same(state.card, full.card) || state.photo != full.photo
         }
@@ -1469,43 +1135,7 @@ object ContactsSync {
             arrayOf(account.name, account.type, FORMAT_BOOK),
             null,
         )?.use { c -> while (c.moveToNext()) rows[c.getLong(0)]?.starred = c.getInt(1) != 0 }
-        rows.values.forEach(::readLegacy)
         return rows.values.toList()
-    }
-
-    // What the 3+3 sync shares of a phone contact, and whether it holds more.
-    private fun readLegacy(row: Row) {
-        val shared = setOf(StructuredName.CONTENT_ITEM_TYPE, Phone.CONTENT_ITEM_TYPE, Email.CONTENT_ITEM_TYPE, Organization.CONTENT_ITEM_TYPE)
-        for (data in row.data) {
-            fun text(n: Int) = data.columns["data$n"]?.trim()?.take(MAX_VALUE).orEmpty()
-            val id = data.id ?: continue
-            when (data.mime) {
-                // GIVEN_NAME is data2, FAMILY_NAME data3; prefix, middle, suffix and phonetic parts data4 to data9.
-                StructuredName.CONTENT_ITEM_TYPE -> if (row.nameRow == null) {
-                    row.nameRow = id; row.first = text(2); row.last = text(3)
-                    if ((4..9).any { text(it).isNotEmpty() }) row.own = true
-                } else row.own = true
-                // A label other than the one the sync gives (TYPE data2, LABEL data3) is the phone's own.
-                Phone.CONTENT_ITEM_TYPE -> text(1).takeIf { it.isNotEmpty() }?.let {
-                    row.phones += id to it
-                    if (text(2) != Phone.TYPE_MOBILE.toString() || text(3).isNotEmpty()) row.own = true
-                }
-                Email.CONTENT_ITEM_TYPE -> text(1).takeIf { it.isNotEmpty() }?.let {
-                    row.emails += id to it
-                    if (text(2) != Email.TYPE_OTHER.toString() || text(3).isNotEmpty()) row.own = true
-                }
-                // COMPANY is data1, TITLE data4; type, label, department and the rest are the phone's own.
-                Organization.CONTENT_ITEM_TYPE -> if (row.orgRow == null) {
-                    row.orgRow = id; row.company = text(1); row.title = text(4)
-                    if (text(2) != Organization.TYPE_WORK.toString() || text(3).isNotEmpty() || (5..9).any { text(it).isNotEmpty() }) row.own = true
-                } else row.own = true
-                // Group memberships are the contacts app's bookkeeping, and an
-                // empty row (a photo row without a picture) holds nothing.
-                else -> if (data.mime !in shared && data.mime != ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE &&
-                    ((1..9).any { text(it).isNotEmpty() } || data.columns["data14"] != null || data.columns["data15"] != null || data.picture != null)
-                ) row.own = true
-            }
-        }
     }
 
     private fun deleteRow(account: Account, id: Long): ContentProviderOperation =
@@ -1524,42 +1154,6 @@ object ContactsSync {
             .withSelection("${RawContacts._ID} = ?", arrayOf(row.id.toString()))
             .withValue(RawContacts.VERSION, row.version)
             .build()
-
-    /**
-     * Turns the phone contact into [card] (3+3 fields), touching only what
-     * differs: labels the person chose, other numbers' order and everything
-     * those fields do not hold stay as they are.
-     */
-    private fun writeLegacyCard(account: Account, row: Row, card: LegacyCard): List<ContentProviderOperation> = buildList {
-        val data = syncUri(ContactsContract.Data.CONTENT_URI, account)
-        fun update(id: Long, values: ContentValues) =
-            ContentProviderOperation.newUpdate(data).withSelection("${ContactsContract.Data._ID} = ?", arrayOf(id.toString())).withValues(values).build()
-        fun insert(values: ContentValues) =
-            ContentProviderOperation.newInsert(data).withValue(ContactsContract.Data.RAW_CONTACT_ID, row.id).withValues(values).build()
-        fun delete(id: Long) =
-            ContentProviderOperation.newDelete(data).withSelection("${ContactsContract.Data._ID} = ?", arrayOf(id.toString())).build()
-
-        if (card.first != row.first || card.last != row.last) {
-            val name = nameValues(card)
-            val existing = row.nameRow
-            if (existing != null) add(update(existing, name)) else if (card.first.isNotEmpty() || card.last.isNotEmpty()) add(insert(name))
-        }
-        if (card.company != row.company || card.title != row.title) {
-            val organization = organizationValues(card)
-            val existing = row.orgRow
-            // The type the person chose stays; a new row is a work one.
-            if (existing != null) add(update(existing, organization.apply { remove(Organization.TYPE) }))
-            else if (card.company.isNotEmpty() || card.title.isNotEmpty()) add(insert(organization))
-        }
-        fun entries(have: List<Pair<Long, String>>, want: List<String>, key: (String) -> String, values: (String) -> ContentValues) {
-            val wanted = want.map(key).toSet()
-            val present = have.map { key(it.second) }.toSet()
-            have.filter { key(it.second) !in wanted }.forEach { add(delete(it.first)) }
-            want.filter { key(it) !in present }.distinctBy(key).forEach { add(insert(values(it))) }
-        }
-        entries(row.phones, card.phones, LegacyCard::phoneKey, ::phoneValues)
-        entries(row.emails, card.emails, LegacyCard::emailKey, ::emailValues)
-    }
 
     /** Turns the phone contact into [card] (the full model): ContactPhone.changes as provider operations. */
     private fun writeFullCard(account: Account, row: Row, card: ContactCard): List<ContentProviderOperation> {
@@ -1591,30 +1185,8 @@ object ContactsSync {
         }
     }
 
-    private fun legacyDataRows(card: LegacyCard): List<ContentValues> = buildList {
-        if (card.first.isNotEmpty() || card.last.isNotEmpty()) add(nameValues(card))
-        card.phones.forEach { add(phoneValues(it)) }
-        card.emails.forEach { add(emailValues(it)) }
-        if (card.company.isNotEmpty() || card.title.isNotEmpty()) add(organizationValues(card))
-    }
-
     private fun data(mime: String, fill: ContentValues.() -> Unit) =
         ContentValues().apply { put(ContactsContract.Data.MIMETYPE, mime); fill() }
-
-    // Android puts the display name together from the parts.
-    private fun nameValues(card: LegacyCard) = data(StructuredName.CONTENT_ITEM_TYPE) {
-        put(StructuredName.GIVEN_NAME, card.first.ifEmpty { null })
-        put(StructuredName.FAMILY_NAME, card.last.ifEmpty { null })
-    }
-
-    // UniHub's vCard export up to 0.25 called every number a mobile number.
-    private fun phoneValues(number: String) = data(Phone.CONTENT_ITEM_TYPE) { put(Phone.NUMBER, number); put(Phone.TYPE, Phone.TYPE_MOBILE) }
-    private fun emailValues(address: String) = data(Email.CONTENT_ITEM_TYPE) { put(Email.ADDRESS, address); put(Email.TYPE, Email.TYPE_OTHER) }
-    private fun organizationValues(card: LegacyCard) = data(Organization.CONTENT_ITEM_TYPE) {
-        put(Organization.COMPANY, card.company.ifEmpty { null })
-        put(Organization.TITLE, card.title.ifEmpty { null })
-        put(Organization.TYPE, Organization.TYPE_WORK)
-    }
 
     /** Operations applied in transactions of up to BATCH; a contact's rows always share one. */
     private class Batch(val provider: ContentProviderClient, val current: Current?) {

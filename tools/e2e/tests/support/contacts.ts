@@ -12,8 +12,6 @@ export interface ContactRecord {
   emails: Labelled[]; phones: Labelled[]; addresses: (Labelled & { street: string | null; locality: string | null; country: string | null })[];
   categories: string[]; nicknames: Labelled[]; notes: string | null; is_favorite: boolean;
   photo: { etag: string } | null; kept_properties: number;
-  // The 3+3 projection the old Android apps read (P-21).
-  email: string | null; email2: string | null; email3: string | null; phone: string | null; phone2: string | null; phone3: string | null; company: string | null;
 }
 
 /** Six digits unique to this run, so a number never matches an earlier run's contact. */

@@ -312,7 +312,8 @@ async function withAlsoIn(userId: string, contact: ContactDetail): Promise<Conta
 
 /** For /api/search: matching entries of Company and the visible books, each naming its book. */
 async function searchBooks(userId: string, q: string, limit: number) {
-  const company = (await companyContacts({ q, limit })).contacts.map(contact => ({ book: { id: COMPANY, name: 'Company' }, contact }));
+  const company = (await companyContacts({ q, limit })).contacts.map(contact => ({ book: { id: COMPANY, name: 'Company' },
+    contact: { id: contact.id, display_name: contact.display_name, email: contact.emails[0]?.value ?? null, phone: contact.phones[0]?.value ?? null, company: null } }));
   const books = await visible(userId, 'address_book');
   if (!books.length) return company;
   const search = contactSearchCondition(q);

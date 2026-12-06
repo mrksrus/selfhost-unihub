@@ -272,7 +272,7 @@ try {
     assert.deepEqual(after, before);
   });
   await step('Writes work after the upgrade', async () => {
-    await owner.json('POST', '/api/contacts', { first_name: 'Neo', last_name: 'After', email: 'neo.after@example.test' });
+    await owner.json('POST', '/api/contacts', { name: { given: 'Neo', family: 'After' }, emails: ['neo.after@example.test'] });
     await owner.json('POST', '/api/calendar/events', { title: 'After the upgrade', start_time: '2030-06-01T08:00:00.000Z', end_time: '2030-06-01T09:00:00.000Z' }, { expected: [200, 201] });
     const { event: task } = await owner.json<{ event: Row }>('POST', '/api/calendar/events', { title: 'New task after the upgrade', is_todo_only: true }, { expected: [200, 201] });
     await owner.json('POST', `/api/calendar/events/${task.id}/subtasks`, { title: 'First step' }, { expected: [200, 201] });

@@ -394,8 +394,8 @@ object ContactMerge {
      * - Lists merge value by value (by the value's identity, ValueKind.key): each side's
      *   additions and removals reach the other, and so do label changes; a
      *   label both sides changed takes UniHub's. A value both sides added (a
-     *   contact joined for the first time, or the first sync after updating
-     *   from the 3+3 app) is kept once, with UniHub's label unless UniHub has
+     *   contact joined for the first time, also one an older app's 3+3 sync
+     *   linked) is kept once, with UniHub's label unless UniHub has
      *   none. A value the server already has is never added again.
      *
      * A contact seen for the first time on both sides merges against empty
@@ -516,32 +516,6 @@ data class ContactState(val card: ContactCard, val photo: String = "", val versi
             } catch (_: org.json.JSONException) {
                 null
             }
-        }
-
-        /**
-         * The states of a contact the 3+3 app synced (format "2"), for the
-         * first sync with the full model. The six fields it shared keep their
-         * state: the names, organisation, job title, and the numbers and
-         * addresses both sides had (labelled as that app wrote them on the
-         * phone: mobile and other). Everything that was the phone's own (a
-         * fourth number, labels, addresses, birthdays, a middle name, the
-         * photo, ...) starts from an empty state on both sides, as when a
-         * contact is joined, so the phone's values go to UniHub and nothing
-         * is added twice.
-         */
-        fun upgrade(phone: LegacyCard, server: LegacyCard): Pair<ContactState, ContactState> {
-            val sharedPhones = server.phones.map(LegacyCard::phoneKey).toSet()
-            val sharedEmails = server.emails.map(LegacyCard::emailKey).toSet()
-            val phoneBase = ContactCard(
-                given = phone.first, family = phone.last, organization = phone.company, title = phone.title,
-                phones = phone.phones.filter { LegacyCard.phoneKey(it) in sharedPhones }.map { Value(it, "mobile") },
-                emails = phone.emails.filter { LegacyCard.emailKey(it) in sharedEmails }.map { Value(it, "other") },
-            )
-            val serverBase = ContactCard(
-                given = server.first, family = server.last, organization = server.company, title = server.title,
-                phones = server.phones.map { Value(it) }, emails = server.emails.map { Value(it) },
-            )
-            return ContactState(phoneBase) to ContactState(serverBase)
         }
     }
 }

@@ -166,8 +166,8 @@ test('a user backup is an encrypted ZIP other programs open, with readable mail,
       audioByTitle.set(title, audio);
       await insert('recordings', { id, user_id: users.source, title, original_filename: 'tone.WAV', content_type: 'audio/wav', size_bytes: audio.length, storage_path: audioPath, source: 'recorded', category: 'none' });
     }
-    await source('POST', '/contacts', { first_name: 'Zoë', last_name: 'Example', email: 'zoe@example.test' });
-    await source('POST', '/contacts', { first_name: 'Ana', last_name: 'Example', email: 'ana@example.test' });
+    await source('POST', '/contacts', { name: { given: 'Zoë', family: 'Example' }, emails: ['zoe@example.test'] });
+    await source('POST', '/contacts', { name: { given: 'Ana', family: 'Example' }, emails: ['ana@example.test'] });
     // A local calendar with an event, a finished ToDo and its subtasks.
     const localAccount = crypto.randomUUID(), calendarId = crypto.randomUUID(), eventId = crypto.randomUUID(), taskId = crypto.randomUUID();
     await insert('calendar_accounts', { id: localAccount, user_id: users.source, provider: 'local', display_name: 'UniHub', is_active: 1 });
@@ -376,7 +376,7 @@ test('a user backup is an encrypted ZIP other programs open, with readable mail,
     // The vCard copy holds the contacts the snapshot holds, also when one is
     // deleted while the archive is written (R1 F3): the deletion lands just
     // before the vCard records are read.
-    await source('POST', '/contacts', { first_name: 'Deleted', last_name: 'Meanwhile', email: 'meanwhile@example.test' });
+    await source('POST', '/contacts', { name: { given: 'Deleted', family: 'Meanwhile' }, emails: ['meanwhile@example.test'] });
     const [[meanwhile]] = await pool.execute<RowDataPacket[]>("SELECT id FROM contacts WHERE user_id = ? AND first_name = 'Deleted'", [users.source]);
     const contactsExport = runtime('services/contacts-export');
     const readCards = contactsExport.exportContacts;

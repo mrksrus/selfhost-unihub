@@ -4,10 +4,6 @@
 // through Android's own contacts provider (what the Phone app reads) and the
 // API, with synthetic contacts of the seeded admin:
 //
-// - 26-09: an update from the 0.25.1 app (UNIHUB_E2E_PREVIOUS_APK, signed like
-//   the installed debug app) keeps the synced contacts without duplicates and
-//   sends what only the phone had; before it, the 0.25.1 app against this
-//   server keeps its 3+3 behaviour (a fourth and fifth number survive its write).
 // - 26-02: a contact with five numbers and four emails shows with its labels.
 // - 26-10 (agent part): photos both ways.
 // - 26-07: "Merge all" of twelve groups leaves one contact each, without
@@ -18,9 +14,6 @@ import { PACKAGE, adb, contactsOn, contactsUri, openApp, query, rawsFor, request
 
 const instance = Number(process.env.UNIHUB_E2E_INSTANCE ?? '1');
 const base = process.env.UNIHUB_E2E_URL ?? `http://127.0.0.1:${8087 + instance}`;
-const repo = new URL('../../..', import.meta.url).pathname;
-const candidateApk = process.env.UNIHUB_E2E_CANDIDATE_APK ?? `${repo}android/app/build/outputs/apk/debug/app-debug.apk`;
-const previousApk = process.env.UNIHUB_E2E_PREVIOUS_APK;
 const run = Date.now().toString(36).slice(-5);
 const tag = `E2e${run}`;
 // A small synthetic picture (a 128 px gradient).
@@ -103,13 +96,6 @@ async function meteredNetwork() {
   return null;
 }
 
-/** Installs an app over the current one (same signing key) and signs in. */
-async function install(apk) {
-  adb('install', '-r', '-d', apk);
-  const { device } = await openApp();
-  await device.close();
-}
-
 before(signIn);
 
 after(async () => {
@@ -118,60 +104,6 @@ after(async () => {
   const ids = (await ours()).map(c => c.id);
   if (ids.length) await api('POST', '/api/contacts/bulk-delete', { ids });
   requestSync();
-});
-
-test('[26-09] the update from the 0.25.1 app keeps the synced contacts, sends what only the phone had and adds nothing twice', { timeout: 1_500_000 }, async t => {
-  if (!previousApk) { t.skip('UNIHUB_E2E_PREVIOUS_APK names no 0.25.1 app'); return; }
-  const phones = ['+15550200', '+15550201', '+15550202', '+15550203', '+15550204'];
-  const ada = await create({
-    name: { given: 'Ada', family: tag }, organization: { name: 'Example Labs' }, notes: 'private note 7f3a',
-    phones: phones.map((n, i) => v(n, ['mobile', 'home', 'work', 'pager', 'car'][i])),
-    emails: [v(`ada.${run}@example.com`, 'work')],
-  });
-  await create({ name: { given: 'Ben', family: tag }, phones: [v('+15550210', 'mobile')] });
-
-  // The 0.25.1 app, with contacts on: it sees the 3+3 projection.
-  await install(previousApk);
-  await contactsOn();
-  let adaRaw;
-  await until(() => { adaRaw = rawsFor(ada.id)[0]; return adaRaw?.sync1 === '2'; }, 'the 0.25.1 app synced Ada (format 2)');
-  assert.equal(of(dataOf(adaRaw._id), 'phone_v2').length, 3, 'the 0.25.1 app holds three numbers');
-
-  // Its write keeps the fourth and fifth number and every label (P-21).
-  const name = of(dataOf(adaRaw._id), 'name')[0];
-  adb('shell', 'content', 'update', '--uri', `${contactsUri}/data`, '--bind', `data3:s:${tag}x`, '--where', `"_id=${name._id}"`);
-  await until(async () => (await contact(ada.id)).name.family === `${tag}x`, "the 0.25.1 app's edit in UniHub");
-  const afterOldApp = await contact(ada.id);
-  assert.deepEqual(afterOldApp.phones.map(p => [p.value, p.label]), phones.map((n, i) => [n, ['mobile', 'home', 'work', 'pager', 'car'][i]]));
-  assert.equal(afterOldApp.notes, 'private note 7f3a');
-
-  // What that app keeps as the phone's own: an address, a birthday, a number
-  // UniHub does not have, and UniHub's fifth number written another way.
-  insertData(adaRaw._id, 'postal-address_v2', { data4: '1 Example Street', data7: 'Springfield', data2: 1 });
-  insertData(adaRaw._id, 'contact_event', { data1: '--12-10', data2: 3 });
-  insertData(adaRaw._id, 'phone_v2', { data1: '+15550205', data2: 3 });
-  insertData(adaRaw._id, 'phone_v2', { data1: '+1 555 0204', data2: 9 });
-  await sleep(15_000);
-  requestSync();
-  await sleep(15_000);
-  assert.equal((await contact(ada.id)).addresses.length, 0, 'the 0.25.1 app does not send the address');
-
-  // The update.
-  const before = (await ours()).length;
-  await install(candidateApk);
-  await contactsOn();
-  await until(() => rawsFor(ada.id)[0]?.sync1 === '3', 'the first sync with every field (format 3)');
-  await until(async () => (await contact(ada.id)).addresses.length === 1, "Ada's address in UniHub");
-  const now = await contact(ada.id);
-  assert.deepEqual(now.birthday, { year: null, month: 12, day: 10 });
-  assert.equal(now.addresses[0].street, '1 Example Street');
-  assert.deepEqual(now.phones.map(p => p.value).sort(), [...phones, '+15550205'].sort(), 'six numbers, none twice');
-  assert.equal(now.phones.find(p => p.value === '+15550205').label, 'work');
-  assert.equal(now.phones.find(p => p.value === '+15550204').label, 'car', "UniHub's label of a number both had stays");
-  assert.equal(now.notes, 'private note 7f3a');
-  assert.equal((await ours()).length, before, 'no contact added in UniHub');
-  assert.equal(rawsFor(ada.id).length, 1, 'Ada is on the phone once');
-  await until(() => of(dataOf(rawsFor(ada.id)[0]._id), 'phone_v2').length === 6, "the phone's six numbers");
 });
 
 test('[26-02] a contact with five numbers and four emails shows with its labels, and every kind goes both ways', { timeout: 900_000 }, async () => {

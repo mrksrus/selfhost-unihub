@@ -1,6 +1,7 @@
 // The contact store (F12): the one place that reads and writes contacts with
 // their labelled values and kept properties, checks the input contract (D17)
-// and answers the 3+3 projection old apps read (P-21). Routes, the import,
+// and keeps the old apps' 3+3 places that the restore of an older backup
+// format writes through (P-21). Routes, the import,
 // merges and restore call it; none of them writes contact_values itself.
 import type { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
@@ -52,10 +53,6 @@ const ADDRESS_PARTS = ['po_box', 'extended', 'street', 'locality', 'region', 'po
 const ADDRESS_PART_NAMES: Readonly<Record<typeof ADDRESS_PARTS[number], string>> = {
   po_box: 'Post office box', extended: 'Extended address', street: 'Street', locality: 'City', region: 'Region', postal_code: 'Postal code', country: 'Country',
 };
-const LEGACY_FIELD_NAMES: Readonly<Record<string, string>> = {
-  first_name: 'First name', last_name: 'Last name', email: 'Email', email2: 'Second email', email3: 'Third email',
-  phone: 'Phone', phone2: 'Second phone', phone3: 'Third phone', company: 'Company', job_title: 'Job title', notes: 'Notes',
-};
 
 type AddressPart = typeof ADDRESS_PARTS[number];
 interface ValueDraft extends Partial<Record<AddressPart, string | null>> {
@@ -99,12 +96,7 @@ interface KeptPropertyDraft {
   source_version?: string | null;
 }
 type LegacyFields = Record<keyof LegacyContactFields | 'job_title' | 'notes', string | null>;
-// A flat body is `whole` when it names first_name, as every 3+3 app and the
-// 0.25 page send it (an absent field is empty, as in 0.25); without
-// first_name it changes only the fields it carries.
-type ParsedBody =
-  | { shape: 'full'; draft: ContactDraft; version: number | null; clearKept: boolean }
-  | { shape: 'legacy'; fields: LegacyFields; whole: boolean; present: ReadonlySet<string>; favorite: boolean | null };
+type ParsedBody = { draft: ContactDraft; version: number | null; clearKept: boolean };
 
 const invalid = (message: string) => badRequest('INVALID_CONTACT', message);
 // A lone UTF-16 surrogate cannot be stored as utf8mb4 (MariaDB would answer 500).
@@ -233,26 +225,15 @@ function fullDraft(input: Record<string, unknown>): ContactDraft {
   };
 }
 
-function legacyFields(input: Record<string, unknown>): LegacyFields {
-  return Object.fromEntries(Object.entries(LEGACY_FIELD_NAMES).map(([field, label]) => [field,
-    textInput(input[field], label, field.startsWith('phone') ? VALUE_LIMITS.phone : field.startsWith('email') ? VALUE_LIMITS.email : field === 'notes' ? NOTES_MAX_BYTES : TEXT_MAX,
-      { notes: field === 'notes' })])) as LegacyFields;
-}
-
-// The two shapes of a create or update body. Unknown top-level keys are
-// ignored (as in 0.23); a body holding keys of both shapes is refused.
+// A create or update body. Unknown top-level keys are ignored (as in 0.23);
+// the flat fields of the apps before 0.26 are refused, so a PUT of them
+// cannot empty a contact.
 function parseContactBody(body: unknown, { create }: { create: boolean }): ParsedBody {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalid('Contact fields are required');
   const input = body as Record<string, unknown>;
   const keys = Object.keys(input).filter(key => input[key] !== undefined);
-  const full = keys.some(key => FULL_KEYS.has(key));
-  if (full && keys.some(key => LEGACY_KEYS.has(key))) throw invalid('Send either the contact fields or the older flat fields, not both');
-  if (!full) {
-    const fields = legacyFields(input);
-    // Unchanged for hand-written 0.23 clients (D17).
-    if (create && !fields.first_name) throw invalid('First name is required');
-    return { shape: 'legacy', fields, whole: keys.includes('first_name'), present: new Set(keys),
-      favorite: typeof input.is_favorite === 'boolean' ? input.is_favorite : null };
+  if (!keys.some(key => FULL_KEYS.has(key)) || keys.some(key => LEGACY_KEYS.has(key))) {
+    throw invalid('Send the contact fields (name, emails, phones, …); the older flat fields are no longer accepted. Update the UniHub app.');
   }
   const draft = fullDraft(input);
   if (create && !draft.display_name && !draft.first_name && !draft.last_name && !draft.middle_name && !draft.company
@@ -265,7 +246,7 @@ function parseContactBody(body: unknown, { create }: { create: boolean }): Parse
     version = input.version as number;
   }
   if (input.kept_properties !== undefined && input.kept_properties !== 'clear') throw invalid('kept_properties can only be "clear"');
-  return { shape: 'full', draft, version, clearKept: input.kept_properties === 'clear' };
+  return { draft, version, clearKept: input.kept_properties === 'clear' };
 }
 
 // If-Match: "3", W/"3" or 3.
@@ -415,7 +396,6 @@ function presentContact(row: ContactRow, values: readonly ValueRow[], keptCount:
     photo: photo ? { etag: photo.sha256, width: Number(photo.width), height: Number(photo.height) } : null,
     kept_properties: keptCount,
     created_at: iso(row.created_at), updated_at: iso(row.updated_at),
-    ...legacyProjection(row, values),
   } as ContactRecord;
 }
 
@@ -801,16 +781,6 @@ async function applyLegacyUpdate(cx: SqlExecutor, owner: ContactOwner, id: strin
   await insertRows(cx, `contact_values (id, contact_id, ${column}, kind, position, label, value, value_key, legacy_slot)`, rows);
 }
 
-// A flat create: each value keeps the place it was sent in.
-function legacyDraft(fields: LegacyFields): ContactDraft {
-  return {
-    display_name: null, first_name: fields.first_name || '', last_name: fields.last_name, middle_name: null, name_prefix: null, name_suffix: null,
-    company: fields.company, department: null, job_title: fields.job_title, birthday: null, anniversary: null, notes: fields.notes,
-    values: (['email', 'phone'] as const).flatMap(kind => LEGACY_SLOTS[kind].flatMap((field, index) => fields[field]
-      ? [{ kind, label: '', custom_label: null, value: fields[field]!, preferred: false, legacy_slot: index + 1 }] : [])),
-  };
-}
-
 // ── Route operations ───────────────────────────────────────────────────
 
 // A book's write runs `check` in its transaction first (the access service
@@ -818,8 +788,7 @@ function legacyDraft(fields: LegacyFields): ContactDraft {
 type WriteCheck = (cx: SqlExecutor) => Promise<unknown>;
 
 async function createContact(owner: ContactOwner, body: unknown, check?: WriteCheck) {
-  const parsed = parseContactBody(body, { create: true });
-  const draft = parsed.shape === 'full' ? parsed.draft : legacyDraft(parsed.fields);
+  const { draft } = parseContactBody(body, { create: true });
   if (typeof owner !== 'string') draft.is_favorite = false;
   const id = await withTransaction(async cx => { await check?.(cx); return insertContact(cx, owner, draft); });
   return (await loadContacts(db, owner, [id]))[0];
@@ -827,16 +796,10 @@ async function createContact(owner: ContactOwner, body: unknown, check?: WriteCh
 
 async function updateContact(owner: ContactOwner, id: string, body: unknown, ifMatch: unknown, check?: WriteCheck) {
   const parsed = parseContactBody(body, { create: false });
-  if (parsed.shape === 'full') {
-    const expectedVersion = parsed.version ?? versionFromHeader(ifMatch);
-    if (expectedVersion === null) throw badRequest('VERSION_REQUIRED', 'Send the contact version (version or If-Match) with a full update');
-    if (typeof owner !== 'string') parsed.draft.is_favorite = false;
-    await withTransaction(async cx => { await check?.(cx); await replaceContact(cx, owner, id, parsed.draft, { expectedVersion, clearKept: parsed.clearKept }); });
-  } else {
-    // If-Match binds a flat body too: a stale one is refused before anything changes.
-    const expectedVersion = versionFromHeader(ifMatch);
-    await withTransaction(async cx => { await check?.(cx); await applyLegacyUpdate(cx, owner, id, parsed.fields, { ...parsed, favorite: typeof owner === 'string' ? parsed.favorite : null, expectedVersion }); });
-  }
+  const expectedVersion = parsed.version ?? versionFromHeader(ifMatch);
+  if (expectedVersion === null) throw badRequest('VERSION_REQUIRED', 'Send the contact version (version or If-Match) with a full update');
+  if (typeof owner !== 'string') parsed.draft.is_favorite = false;
+  await withTransaction(async cx => { await check?.(cx); await replaceContact(cx, owner, id, parsed.draft, { expectedVersion, clearKept: parsed.clearKept }); });
   const [contact] = await loadContacts(db, owner, [id]);
   if (!contact) throw notFound('CONTACT_NOT_FOUND', 'Contact not found');
   return contact;
@@ -885,7 +848,6 @@ export {
   applyLegacyUpdate,
   writeValues,
   writeKeptProperties,
-  legacyDraft,
   uidHash,
   newUid,
   draftNameKey,

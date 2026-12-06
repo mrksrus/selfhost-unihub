@@ -2,14 +2,8 @@
 // Android's download manager by a backup-archive ticket, without the session
 // cookie: the download manager is another app. The stack's nginx log
 // (tools/e2e/stack.sh) shows each ticket request and whether a Cookie header
-// came. A page of a server before 0.28 passes the backup's address that
-// needs the session (/api/backup/jobs/<id>/download; the 0.28 server answers
-// it to a session as 0.27 did): the app fetches exactly that one inside its
-// own process and saves it to Downloads, never through the download manager.
-// Any other address needing the session is refused and never fetched.
-// Run against the stack of a 0.27.x checkout (UNIHUB_E2E_INSTANCE pointing at
-// it), the same case is the real pairing of this app with an older server; the
-// ticket part needs a 0.28 server and runs only there.
+// came. An address needing the session, also the backup download pages of
+// servers before 0.28 passed, is refused and never fetched.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -31,7 +25,7 @@ const download = (page, url, name) => page.evaluate(([url, name]) => window.UniH
 
 const listDownloads = () => adb('shell', 'ls', '/sdcard/Download/').split('\n').map(line => line.trim()).filter(Boolean);
 
-test('[28-17] a backup downloads in the app through its ticket, without the session cookie; a 0.27 page\'s backup address is saved by the app itself, any other session address is refused', { timeout: 900_000 }, async () => {
+test('[28-17] a backup downloads in the app through its ticket, without the session cookie; an address needing the session is refused', { timeout: 900_000 }, async () => {
   let { device, page } = await openApp();
   // The WebView may replace its page target (a reload) while the case runs:
   // a step that finds it gone takes the current signed-in page and runs again.
@@ -62,36 +56,9 @@ test('[28-17] a backup downloads in the app through its ticket, without the sess
     const otherPath = `/api/backup/jobs/${id}`;
     const before = listDownloads();
     const accessBefore = readFileSync(`${stackState()}/log/nginx-access.log`, 'utf8').length;
-    // Any other address needing the session is refused.
+    // Addresses needing the session are refused, a 0.27 page's backup download included.
     await onPage(current => download(current, otherPath, `refused-${id}.zip`));
-
-    // A page before 0.28 passes the session download (use-mail-account-backup,
-    // BackupSettings in 0.27.x): the app saves it itself.
-    const legacyName = `legacy-${id}.zip`;
-    await onPage(current => download(current, sessionPath, legacyName));
-    let legacy = null;
-    for (let attempt = 0; attempt < 120 && !legacy; attempt++) {
-      await answerSlowDialogs();
-      legacy = listDownloads().find(name => !before.includes(name) && !name.startsWith('.pending') && name.startsWith(`legacy-${id}`)) ?? null;
-      if (!legacy) await sleep(1000);
-    }
-    assert.ok(legacy, `the 0.27 page's backup is in Downloads (${listDownloads().join(', ')})`);
-    saved.push(legacy);
-    let legacySha = '';
-    for (let attempt = 0; attempt < 60 && legacySha !== job.file_sha256; attempt++) {
-      legacySha = adb('shell', 'sha256sum', `'/sdcard/Download/${legacy}'`).trim().split(/\s+/)[0];
-      if (legacySha !== job.file_sha256) await sleep(1000);
-    }
-    assert.equal(legacySha, job.file_sha256, 'the app saved the stored archive');
-
-    const server = await onPage(current => current.evaluate(async () => (await (await fetch('/api/version')).json()).server));
-    console.log(`server ${server}`);
-    if (Number(String(server).split('.')[1]) < 28) {
-      const access = readFileSync(`${stackState()}/log/nginx-access.log`, 'utf8').slice(accessBefore).split('\n');
-      assertSessionDownload(access, sessionPath, otherPath);
-      assert.ok(!listDownloads().some(name => name.startsWith('refused-')), 'nothing was saved for the refused address');
-      return;
-    }
+    await onPage(current => download(current, sessionPath, `refused-session-${id}.zip`));
 
     const ticket = await onPage(current => api(current, 'POST', '/api/files/tickets', { kind: 'backup-archive', id }));
     assert.equal(ticket.status, 200, JSON.stringify(ticket.body));
@@ -125,26 +92,11 @@ test('[28-17] a backup downloads in the app through its ticket, without the sess
     assert.equal(sha, job.file_sha256, 'the downloaded archive is the stored one');
     deviceScreenshot(`${evidence}/android-backup-download.png`);
 
-    assertSessionDownload(readFileSync(`${stackState()}/log/nginx-access.log`, 'utf8').slice(accessBefore).split('\n'), sessionPath, otherPath);
-    assert.ok(!listDownloads().some(name => name.startsWith('refused-')), 'nothing was saved for it');
+    const access = readFileSync(`${stackState()}/log/nginx-access.log`, 'utf8').slice(accessBefore).split('\n');
+    for (const path of [sessionPath, otherPath]) assert.ok(!access.some(line => line.includes(`"GET ${path} `)), `the app did not fetch ${path}`);
+    assert.ok(!listDownloads().some(name => name.startsWith('refused-')), 'nothing was saved for them');
   } finally {
     for (const name of saved) adb('shell', 'rm', '-f', `'/sdcard/Download/${name}'`);
     await device.close();
   }
 });
-
-// The session download came from the app's own process (its user agent), not
-// from Android's download manager, which would send the WebView's; the
-// refused address never reached the server.
-function assertSessionDownload(access, sessionPath, otherPath) {
-  const fetched = access.filter(line => line.includes(`"GET ${sessionPath} `));
-  console.log(`session download requests: ${JSON.stringify(fetched)}`);
-  assert.equal(fetched.length, 1, 'the app fetched the session download once');
-  assert.match(fetched[0], /" 200 \d+ /, 'and got the archive');
-  // The app's own requests say only UniHubAndroid/<version> (<code>); the
-  // WebView's agent, which the download manager would send, starts with
-  // Mozilla and names the bridge.
-  assert.match(fetched[0], /"UniHubAndroid\/[^" ]+ \(\d+\)" "[^"]*"$/, 'from its own process');
-  assert.ok(!fetched[0].includes('UniHubBridge'), 'not from the download manager');
-  assert.ok(!access.some(line => line.includes(`"GET ${otherPath} `)), 'the app did not fetch the other session address');
-}

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 
 interface SmokeUser { id: string; email: string; role: string }
-interface SmokeItem { id: string; email: string; title: string; notes: string; size_bytes: number }
+interface SmokeItem { id: string; emails?: { value: string }[]; title: string; notes: string; size_bytes: number }
 interface SmokeJob { id: string; status: string; error?: string; archive_available: boolean; file_size: number; file_sha256: string }
 interface RequestOptions { expected?: number; authenticated?: boolean; headers?: Record<string, string>; binary?: boolean; rawBody?: boolean }
 interface JsonResult<T> { response: Response; data: T }
@@ -204,7 +204,7 @@ try {
   // Personal backups are off by default; the administrator turns them on for everyone.
   await primary.request('PUT', '/api/admin/policies', { values: { 'backup.create': 'allowed', 'backup.restore': 'allowed' }, current_password: password });
   const contactEmail = `ci-backup-${crypto.randomUUID()}@example.test`;
-  const contact = await primary.request<{ contact: SmokeItem }>('POST', '/api/contacts', { first_name: 'CI Grüße', last_name: 'Backup', email: contactEmail, notes: 'Preserve this contact\nAnd its second line' });
+  const contact = await primary.request<{ contact: SmokeItem }>('POST', '/api/contacts', { name: { given: 'CI Grüße', family: 'Backup' }, emails: [contactEmail], notes: 'Preserve this contact\nAnd its second line' });
   contactId = contact.data.contact.id;
   const sourceContacts = (await primary.request<{ contacts: SmokeItem[] }>('GET', '/api/contacts')).data.contacts;
   const sourceRecordings = (await primary.request<{ recordings: SmokeItem[] }>('GET', '/api/recordings')).data.recordings;
@@ -237,7 +237,7 @@ try {
   const restoredRecordings = (await other.request<{ recordings: SmokeItem[] }>('GET', '/api/recordings')).data.recordings;
   assert.equal(restoredContacts.length, sourceContacts.length);
   assert.equal(restoredRecordings.length, sourceRecordings.length);
-  const restoredContact = restoredContacts.find(item => item.email === contactEmail);
+  const restoredContact = restoredContacts.find(item => item.emails?.[0]?.value === contactEmail);
   assert(restoredContact && restoredContact.id !== contactId);
   assert.equal(restoredContact.notes, contact.data.contact.notes);
   const restoredRecording = restoredRecordings.find(item => item.title === completed.data.recording.title);

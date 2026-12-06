@@ -62,7 +62,7 @@ email) a `UniHubAndroid` object that takes JSON messages:
 | Message | What the app does |
 | --- | --- |
 | `saveFileStart`, `saveFileChunk`, `saveFileEnd`, `saveFileAbort` | Saves a file the page made (an attachment, an export, a recording) to Downloads, in pieces of 1.5 MB that the app confirms one by one. A WebView cannot download `blob:` links. From bridge level 4 (0.34.0) `saveFileStart` takes a `target`: `save` (Downloads, also when it names none), or `open` and `share`, which hand the finished file to Android's Open with or Share sheet as [below](#files-for-other-apps); any other target is refused. |
-| `download` | Downloads a file the server streams (backups, the app update) with Android's download manager, which never gets the app's session. From the 0.28.0 app the request it starts with must be a [download ticket](#files-for-other-apps) URL or the public app update (`/downloads/unihub.apk` exactly: no query, fragment, user info or encoded alias) of the server's own address; a page of a server before 0.28 passes a backup address that needs the session (`/api/backup/jobs/<id>/download` exactly), which the app fetches inside its own process with the WebView's cookie and saves to Downloads through MediaStore (`FileActions.saveLegacyBackup`), never through the download manager; anything else is refused with "Could not save the file". The download manager follows redirects without asking the app, so this check covers the first request only and relies on those two endpoints never redirecting, which they do not; a redirect would still carry no cookie, and an update is installed only when it is signed by the installed app's signers. Earlier apps add the session cookie to the ticket URL; the server ignores it. For the app update (`/downloads/unihub.apk`) the app opens Android's installer itself when the download completes, at once while it is on screen, otherwise from its "UniHub update downloaded" notification or when it is next opened (`AppUpdate.kt`). Opened from the download manager's own notification, Android would count the download manager as the source and refuse it. Android asks once to allow UniHub to install apps (`REQUEST_INSTALL_PACKAGES`). The installer gets only a copy in the app's cache that is this app, signed with the installed app's key, in a version not older than the installed one (`UpdateCheck.kt`); anything else is deleted, also from Downloads, and the app says that nothing was installed. |
+| `download` | Downloads a file the server streams (backups, the app update) with Android's download manager, which never gets the app's session. From the 0.28.0 app the request it starts with must be a [download ticket](#files-for-other-apps) URL or the public app update (`/downloads/unihub.apk` exactly: no query, fragment, user info or encoded alias) of the server's own address; anything else is refused with "Could not save the file". The download manager follows redirects without asking the app, so this check covers the first request only and relies on those two endpoints never redirecting, which they do not; a redirect would still carry no cookie, and an update is installed only when it is signed by the installed app's signers. Earlier apps add the session cookie to the ticket URL; the server ignores it. For the app update (`/downloads/unihub.apk`) the app opens Android's installer itself when the download completes, at once while it is on screen, otherwise from its "UniHub update downloaded" notification or when it is next opened (`AppUpdate.kt`). Opened from the download manager's own notification, Android would count the download manager as the source and refuse it. Android asks once to allow UniHub to install apps (`REQUEST_INSTALL_PACKAGES`). The installer gets only a copy in the app's cache that is this app, signed with the installed app's key, in a version not older than the installed one (`UpdateCheck.kt`); anything else is deleted, also from Downloads, and the app says that nothing was installed. |
 | `fileAction` (`action`: `open`, `save`, `share`; `url`, `name`, `mime`, with an `id`) | "Open with…", "Save to Downloads" and "Share" for a server file, by a [download ticket](#files-for-other-apps) URL; answers with the same `id` and `ok` or an `error` once Android has the file. From bridge level 2 (0.25.0). |
 | `changeServer` | Forgets the server and shows the connect screen. |
 | `theme` | Colours the status and navigation bars like the page (UniHub's own light/dark setting, not the phone's). |
@@ -178,9 +178,8 @@ From 0.22.0 the app can keep the signed-in user's UniHub contacts in the
 phone's own contacts, so the Phone app's caller name, WhatsApp, Messages and
 other apps find them. From 0.22.3 this works both ways. From 0.26.0 the app
 syncs every field both sides have with a server that lists `contacts-vcard`
-in `GET /api/version` (0.26.0 and newer). With an older server it syncs the
-3+3 fields of the apps up to 0.25.1 (below), and it switches by itself when
-that server is updated.
+in `GET /api/version` (0.26.0 and newer). From 0.40.2 the app does not sync
+contacts with an older server; the apps up to 0.40.1 synced its 3+3 fields.
 
 - **Turning it on.** Once signed in, with at least one contact, the app asks
   once per server: **Show contacts** or **Not now**. Android then asks for
@@ -211,9 +210,7 @@ that server is updated.
   description, symbol, office and phonetic name, a second organisation, events
   other than the birthday and anniversary, the phone's own notes, group
   memberships and ringtones, and a value too long for UniHub (a number over 64
-  characters, for example). With an older server also everything beyond the
-  3+3 fields: a fourth number, labels, addresses, birthdays, a middle name or a
-  photo. Removing the UniHub account removes these with it (see Removal). A
+  characters, for example). Removing the UniHub account removes these with it (see Removal). A
   contact added on the phone with only a postal address, say, stays the
   phone's own until it gets a name, organisation, email or number.
 - **Both ways.** The contacts belong to a "UniHub" account on the phone, named
@@ -241,9 +238,7 @@ that server is updated.
   value. If the phone had changed the merged-away contact since the last
   sync, that change goes to the contact it was merged into first. These are
   UniHub's deletions, so they never ask "Too many deletions". Undoing a merge
-  brings the contact back to the phone. The apps up to 0.25.1 see a merged
-  contact as deleted, and one they had changed comes back as a new contact,
-  which then shows as a duplicate in UniHub.
+  brings the contact back to the phone.
 - **Deleting.** A contact deleted on the phone is deleted in UniHub, unless
   UniHub changed it since the last sync, even only its note; then it comes
   back with the change.
@@ -315,17 +310,10 @@ that server is updated.
   ones. The sync reads `GET /api/address-books/phone`, then each book's
   `GET /api/address-books/<id>/contacts` and its photos. An app before 0.31.0
   shows no books; a 0.31.0 app with an older server shows none either.
-- **Updating to 0.26.0.** Contacts the earlier app synced stay linked; nothing
-  is added again. At the first sync with a 0.26.0 server, what that app kept
-  as the phone's own (a fourth number, labels, addresses, birthdays, a middle
-  name, the photo) goes to UniHub, and what UniHub has beyond the 3+3 fields
-  comes to the phone. A number UniHub already has (from a merge, say) is not
-  added twice, and where both sides have the same value UniHub's label wins
-  unless it has none. The app's state of each contact moves from format "2"
-  to "3" then.
-- **Updating from 0.22.0 or 0.22.1.** The read-only copies those versions
-  wrote become ordinary synced contacts at the first sync after the update.
-  Nothing is sent to UniHub for them until they are edited on the phone.
+- **Updating from an app before 0.26.0.** From 0.40.2 a contact the old
+  3+3 sync linked is joined at the first sync as if it were new: each side
+  keeps what the other lacks, a value both have stays once, and nothing is
+  removed.
 
 Android keeps the contacts on the phone and other apps with the contacts
 permission can read them (WhatsApp, for example, uploads phone numbers to find
@@ -733,9 +721,8 @@ server with its notes kept, a phone contact joined to the same person in
 UniHub, many deletions waiting for an answer (undone, then confirmed), a
 contact not yet sent surviving a sign-out, a sync started by Android with the
 app closed, another user, a session that ended, signing in again and moving
-to another server. Then the stub server takes the full model (`contacts-vcard`)
-under contacts the 3+3 sync linked: the phone's own address, birthday, middle
-name, web address and fourth number reach it without duplicates (also a number
+to another server. Then the phone's own address, birthday, middle name, web
+address and fourth number reach it without duplicates (also a number
 it already had, written differently), every kind and label goes both ways,
 a photo comes to the phone and goes again, an edit in UniHub during a write is
 not overwritten (409), "Merge all" of twelve groups leaves the phone without
@@ -745,9 +732,7 @@ release's app, both parts start there and update to the candidate. CI runs it
 on every emulator after the support window.
 
 `tools/e2e/android/contacts.test.mjs` runs the debug app against a real
-server (the e2e stack): the update from the 0.25.1 app (given as
-`UNIHUB_E2E_PREVIOUS_APK`, signed like the installed app) with that app's 3+3
-writes keeping a fifth number and its labels, a contact with five numbers and
+server (the e2e stack): a contact with five numbers and
 four emails shown with its labels and every kind going both ways, photos both
 ways (the debug build's `TestContactPhoto` sets a phone photo, which adb
 cannot), and "Merge all" of twelve groups plus an undo.

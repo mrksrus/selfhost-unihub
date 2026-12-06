@@ -12,7 +12,7 @@ const value = (entry: string | Partial<LabelledValue>, index: number): LabelledV
   typeof entry === 'string' ? { id: `v${index}`, value: entry, label: '', custom_label: null, preferred: false }
     : { id: `v${index}`, value: '', label: '', custom_label: null, preferred: false, ...entry };
 
-/** A contact record; `display_name` and the legacy projection follow the given parts unless overridden. */
+/** A contact record; `display_name` follows the given parts unless overridden. */
 export function contact(id: string, patch: Patch = {}): Contact {
   const name = { display: null, given: null, family: null, middle: null, prefix: null, suffix: null, ...patch.name };
   const organization = { name: null, department: null, ...patch.organization };
@@ -23,9 +23,6 @@ export function contact(id: string, patch: Patch = {}): Contact {
     id, uid: `urn:uuid:${id}`, version: 1, display_name: display, name, organization, job_title: null, birthday: null, anniversary: null, notes: null,
     is_favorite: false, emails, phones, addresses: [], urls: [], impp: [], related: [], nicknames: [], categories: [], photo: null, kept_properties: 0,
     created_at: '2026-06-01T09:00:00.000Z', updated_at: '2026-06-01T09:00:00.000Z',
-    first_name: name.given || '', last_name: name.family, company: organization.name,
-    email: emails[0]?.value ?? null, email2: emails[1]?.value ?? null, email3: emails[2]?.value ?? null,
-    phone: phones[0]?.value ?? null, phone2: phones[1]?.value ?? null, phone3: phones[2]?.value ?? null,
   };
   return { ...base, ...patch, emails, phones, name, organization, display_name: patch.display_name ?? display };
 }

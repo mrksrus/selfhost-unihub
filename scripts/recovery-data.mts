@@ -104,11 +104,11 @@ export async function seedSource(source: Installation, owner: Session, ownerId: 
   await owner.json('PUT', '/api/auth/profile', { full_name: 'Grüße Fresh Install', timezone: 'Europe/Vienna' });
   await owner.json('PUT', '/api/settings/preferences', { accent_color: 'teal', default_start_page: 'calendar', email_link_behavior: 'internal' });
   for (const contact of [
-    { first_name: 'Zoë', last_name: 'Example', email: 'zoe@example.test', email2: 'second@example.test', phone: '+43 12345', company: 'Example GmbH', notes: 'Unicode: Grüße\nSecond line' },
-    { first_name: 'Ana', last_name: 'Sample', email: 'ana@example.test', notes: '' },
+    { name: { given: 'Zoë', family: 'Example' }, emails: ['zoe@example.test', 'second@example.test'], phones: ['+43 12345'], organization: { name: 'Example GmbH' }, notes: 'Unicode: Grüße\nSecond line' },
+    { name: { given: 'Ana', family: 'Sample' }, emails: ['ana@example.test'], notes: '' },
   ]) {
     const { contact: created } = await owner.json<{ contact: Row }>('POST', '/api/contacts', contact);
-    if (contact.first_name === 'Zoë') await owner.json('PUT', `/api/contacts/${created.id}/favorite`, { is_favorite: true });
+    if (contact.name.given === 'Zoë') await owner.json('PUT', `/api/contacts/${created.id}/favorite`, { is_favorite: true });
   }
   // A contact in the vCard model (0.26), with a photo the server converts.
   const { contact: mia } = await owner.json<{ contact: Row }>('POST', '/api/contacts', { name: { given: 'Mia', family: 'Ørsted', prefix: 'Dr.' },
@@ -157,7 +157,7 @@ export async function seedSource(source: Installation, owner: Session, ownerId: 
  */
 export async function seedBin(owner: Session) {
   const binned: string[] = [];
-  const { contact: goneContact } = await owner.json<{ contact: Row }>('POST', '/api/contacts', { first_name: 'Del', last_name: 'Binned', email: 'del.binned@example.test' });
+  const { contact: goneContact } = await owner.json<{ contact: Row }>('POST', '/api/contacts', { name: { given: 'Del', family: 'Binned' }, emails: ['del.binned@example.test'] });
   binned.push(...(await owner.json<{ bin_item_ids: string[] }>('DELETE', `/api/contacts/${goneContact.id}`)).bin_item_ids);
   const { event: goneEvent } = await owner.json<{ event: Row }>('POST', '/api/calendar/events', { title: 'Cancelled meeting', start_time: '2030-03-04T10:00:00.000Z',
     end_time: '2030-03-04T11:00:00.000Z', location: 'Graz' }, { expected: [200, 201] });

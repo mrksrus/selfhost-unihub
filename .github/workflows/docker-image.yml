@@ -1115,7 +1115,6 @@ jobs:
       # Parts 1 to 3 by the files' measured times (calls alone takes as long
       # as each other part); part 4 runs every file they do not list.
       ANDROID_PART_1: calls
-      # contacts and app-lock-required need PREVIOUS_APP: keep them in part 2.
       ANDROID_PART_2: contacts app-lock-required contacts-books contacts-policy widgets chat-device
       ANDROID_PART_3: app-lock-bridge app-lock app-lock-notifications admin-signout
       UNIHUB_E2E_STATE: ${{ github.workspace }}/.e2e-state
@@ -1125,9 +1124,6 @@ jobs:
       # The MariaDB tarball of docs/DEVELOPMENT.md (scripts/local-db.sh).
       MARIADB_VERSION: 11.8.10
       MARIADB_SHA256: 15ca40274597af84fa8f89f8248b37740c5a712c003df80b4c7b32a4486e2027
-      # The app the contacts update case (26-09) starts from, built only for
-      # the part that runs it.
-      PREVIOUS_APP: ${{ matrix.part == 2 && '0.25.1' || '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -1207,20 +1203,9 @@ jobs:
             echo "UNIHUB_DB_HOME=$RUNNER_TEMP/mariadb"
           } >> "$GITHUB_ENV"
 
-      # Debug builds as tools/e2e/android.sh builds them, both in this job so
-      # they share the runner's debug key (26-09 updates the installed app).
-      # The candidate's stays where the stack offers it.
-      - name: Build the debug apps
-        run: |
-          build() { (cd "$1/android" && ./gradlew -q --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process assembleDebug); }
-          build .
-          [ -n "$PREVIOUS_APP" ] || exit 0
-          git worktree add --detach "$RUNNER_TEMP/src-$PREVIOUS_APP" "v$PREVIOUS_APP"
-          build "$RUNNER_TEMP/src-$PREVIOUS_APP"
-          mkdir -p "$RUNNER_TEMP/apps"
-          cp "$RUNNER_TEMP/src-$PREVIOUS_APP/android/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/apps/unihub-$PREVIOUS_APP-debug.apk"
-          git worktree remove --force "$RUNNER_TEMP/src-$PREVIOUS_APP"
-          echo "UNIHUB_E2E_PREVIOUS_APK=$RUNNER_TEMP/apps/unihub-$PREVIOUS_APP-debug.apk" >> "$GITHUB_ENV"
+      # The debug build as tools/e2e/android.sh builds it; it stays where the stack offers it.
+      - name: Build the debug app
+        run: (cd android && ./gradlew -q --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process assembleDebug)
 
       - name: Start the end-to-end stack
         run: tools/e2e/stack.sh up

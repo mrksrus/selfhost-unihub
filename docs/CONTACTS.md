@@ -68,7 +68,7 @@ need `X-CSRF-Token`. Another person's contact, photo, merge or import answers
 | GET | `/api/contacts` | List: `q`, `group` (`all`, `name_only`, `number_or_email_only`), `limit` (1 to 2000), `offset`, `include=merged` |
 | GET | `/api/contacts/:id` | One contact with its kept properties listed (`properties`) |
 | POST | `/api/contacts` | Create |
-| PUT | `/api/contacts/:id` | Replace (full body) or apply an old app's flat body as a change |
+| PUT | `/api/contacts/:id` | Replace (full body) |
 | DELETE | `/api/contacts/:id` | Move to the bin |
 | PUT | `/api/contacts/:id/favorite` | Favourite on or off |
 | POST | `/api/contacts/bulk-delete` | Move up to 5,000 to the bin, as one group |
@@ -95,10 +95,8 @@ browser gets 404 there and offers its update; it can no longer run the old
 merge, which deleted for good without undo.
 
 A list row and a written contact carry the model (`name`, `organization`,
-`emails`, `phones`, `addresses`, …, `photo`, `version`, `kept_properties`) and
-the deprecated 3+3 fields that the Android apps up to 0.25.1 read
-(`first_name`, `last_name`, `email` to `email3`, `phone` to `phone3`,
-`company`). `display_name` is the written display name, else the name parts,
+`emails`, `phones`, `addresses`, …, `photo`, `version`, `kept_properties`).
+`display_name` is the written display name, else the name parts,
 else the organisation, an email or a number.
 
 ### Search
@@ -167,42 +165,18 @@ Three cases behave differently from 0.22.4 since 0.23.0, on purpose: a value
 of only whitespace is empty, a number is stored as its text, and `true`,
 `false`, objects and arrays are refused.
 
-### The old Android apps (3+3 bridge)
+### The old Android apps (3+3 fields)
 
-The Android apps 0.24.3 to 0.25.1 know three emails and three phone numbers
-per contact and send the whole contact back on every change. 0.26.0 keeps
-them working (P-21) without letting them remove what they cannot see:
+The Android apps 0.24.3 to 0.25.1 knew three emails and three phone numbers
+per contact. Since 0.40.2 the API neither answers those flat fields
+(`first_name`, `last_name`, `email`…`phone3`, `company`) nor accepts a body
+made of them: a create or update without any of the contact fields, or with a
+flat field, is refused with `INVALID_CONTACT` and changes nothing.
 
-- Each contact has up to three places per kind for them (`legacy_slot`). The
-  list's `email` to `email3` and `phone` to `phone3` show the values in those
-  places. Upgrade step 22 put the three 0.25 values there; a value added
-  later takes a free place when an old app can hold it (a phone number of at
-  most 50 UTF-16 units, an email of at most 255, not equal to one it already
-  holds by the app's own key: digits and `+` for numbers, trimmed lower case
-  for emails).
-- A **flat body** (only `first_name`, `last_name`, `email`…`phone3`,
-  `company`, `job_title`, `notes`) is applied as a change, never as a
-  replacement. Names, company, title and notes are set as given (company sets
-  the organisation and keeps the department). Emails and phones change only
-  through the places: a value sent back as the app shows it, or as the app
-  formats or cuts it, stays as stored with its label; a place the body no
-  longer names is removed; a new value is added there without a label.
-  Values outside the places (the fourth and later, those an old app cannot
-  hold) and every label are never changed or removed by an old app. Sending
-  the same body again changes nothing. A body mixing the flat and the full
-  shape is refused; a flat create still needs a first name.
-- **Known limitations, as in 0.25.1.** An old app writes without a version,
-  so an edit made in UniHub in the few seconds between its listing and its
-  write can still be overwritten. A value an old app cannot hold but that
-  0.25.1 had already shown it in its three fields keeps its place; the app's
-  next whole write clears it, as it did on 0.25.1. Labels, addresses,
-  birthdays and photos stay on the phone for those apps, as before. The 0.26
-  app uses the full API with versions (see [Android](ANDROID.md)).
-
-The flat fields are deprecated. The last 3+3 app (0.25.1) left the support
-window with 0.28.0; the server keeps the 3+3 projection and the flat writes
-until a separate compatibility decision retires them ([Android
-compatibility](ANDROID_COMPATIBILITY.md)).
+Each contact still keeps up to three places per kind (`legacy_slot`): a new
+email or number takes a free place when one of those apps could hold it. The
+restore of a backup older than format 5 writes its fixed 3+3 fields through
+them ([Backup format](BACKUP_FORMAT.md)).
 
 ## Import
 

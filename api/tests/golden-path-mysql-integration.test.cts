@@ -37,11 +37,11 @@ test('a fresh server: the admin signs in, opens sign-up, and two people each see
   assert.equal((await person.request('GET', '/api/admin/users')).status, 403, 'a person is not an admin');
 
   // State-changing requests need the CSRF token that came with the session.
-  const created = await person.request('POST', '/api/contacts', { first_name: 'Ada', email: 'ada@example.test' });
+  const created = await person.request('POST', '/api/contacts', { name: { given: 'Ada' }, emails: ['ada@example.test'] });
   assert.equal(created.status, 200, String(created.body.error));
-  const theirs = await admin.request('POST', '/api/contacts', { first_name: 'Grace', email: 'grace@example.test' });
+  const theirs = await admin.request('POST', '/api/contacts', { name: { given: 'Grace' }, emails: ['grace@example.test'] });
   assert.equal(theirs.status, 200, String(theirs.body.error));
-  const names = async (client: typeof admin) => ((await client.request('GET', '/api/contacts')).body.contacts as FixtureValue[]).map(contact => contact.first_name);
+  const names = async (client: typeof admin) => ((await client.request('GET', '/api/contacts')).body.contacts as FixtureValue[]).map(contact => contact.name.given);
   assert.deepEqual(await names(person), ['Ada']);
   assert.deepEqual(await names(admin), ['Grace']);
 

@@ -97,7 +97,7 @@ test('app lock policy: the admin sets it, the gate refuses a device short of it 
     await phone.signIn('alex@example.test', 'android');
     await blair.signIn('blair@example.test');
     await casey.signIn('casey@example.test');
-    const contact = (await laptop('POST', '/contacts', { first_name: 'Robin', email: 'robin@example.test' })).contact;
+    const contact = (await laptop('POST', '/contacts', { name: { given: 'Robin' }, emails: ['robin@example.test'] })).contact;
     assert.ok(contact?.id);
     // A message of alex's with a task made from it: Calendar data inside a Mail answer.
     const account = crypto.randomUUID(), email = crypto.randomUUID();
@@ -192,8 +192,8 @@ test('app lock policy: the admin sets it, the gate refuses a device short of it 
     await refused(phone, 'GET', '/contacts', whole);
     const listed = await phone('GET', '/contacts?limit=50', undefined, 200, nativeHeaders);
     assert.deepEqual(listed.contacts.map((row: FixtureValue) => row.id), [contact.id]);
-    const added = (await phone('POST', '/contacts', { first_name: 'Sasha', phone: '+1 555 0100' }, 200, nativeHeaders)).contact;
-    await phone('PUT', `/contacts/${added.id}`, { first_name: 'Sasha', last_name: 'Doe', phone: '+1 555 0100' }, 200, nativeHeaders);
+    const added = (await phone('POST', '/contacts', { name: { given: 'Sasha' }, phones: ['+1 555 0100'] }, 200, nativeHeaders)).contact;
+    await phone('PUT', `/contacts/${added.id}`, { name: { given: 'Sasha', family: 'Doe' }, phones: ['+1 555 0100'], version: added.version }, 200, nativeHeaders);
     await open(phone, 'GET', `/contacts/${contact.id}/photo?size=full`, undefined, nativeHeaders);
     await phone('DELETE', `/contacts/${added.id}`, undefined, 200, nativeHeaders);
     await refused(phone, 'GET', `/contacts/${contact.id}`, whole, undefined, nativeHeaders);
@@ -210,7 +210,7 @@ test('app lock policy: the admin sets it, the gate refuses a device short of it 
     const restoreId = crypto.randomUUID();
     await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restoreId, ids.alex, JSON.stringify(['contacts'])]);
     for (const headers of [{}, nativeHeaders]) {
-      assert.equal((await phone('POST', '/contacts', { first_name: 'Kim' }, 409, headers)).code, 'RESTORE_IN_PROGRESS');
+      assert.equal((await phone('POST', '/contacts', { name: { given: 'Kim' } }, 409, headers)).code, 'RESTORE_IN_PROGRESS');
     }
     await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
 

@@ -109,11 +109,10 @@ export interface Contact {
 }
 
 /**
- * @deprecated The 3+3 projection for the Android apps 0.24.3 to 0.25.1 and
- * hand-written 0.23 clients (P-21): the first three emails and phones by
- * position, the given and family name and the organisation. The last 3+3 app
- * left the support window with 0.28.0; this stays until a separate
- * compatibility decision retires it (ANDROID_COMPATIBILITY.md).
+ * The 3+3 fields of the Android apps 0.24.3 to 0.25.1 (P-21): the first three
+ * emails and phones by their places, the given and family name and the
+ * organisation. The API no longer reads or answers them; the restore of a
+ * backup older than format 5 still writes through them.
  */
 export interface LegacyContactFields {
   first_name: string;
@@ -127,8 +126,8 @@ export interface LegacyContactFields {
   company: string | null;
 }
 
-/** A contact as the contacts API answers it: the model plus the legacy projection. */
-export type ContactRecord = Contact & LegacyContactFields;
+/** A contact as the contacts API answers it. */
+export type ContactRecord = Contact;
 
 /** GET /api/contacts/:id: the contact with its kept properties listed. */
 export interface ContactDetail extends ContactRecord {
@@ -210,15 +209,6 @@ export interface ContactInput {
   categories?: (string | number)[];
   kept_properties?: 'clear';
 }
-
-/**
- * @deprecated The flat body of the 3+3 clients. A PUT applies it as a diff:
- * names, company, title and notes are set as given; emails and phones
- * missing from the body are removed from the first three, new ones are
- * added there, and every value from the fourth on keeps its place and label.
- * A body mixing both shapes is refused.
- */
-export type LegacyContactInput = Partial<Record<keyof LegacyContactFields | 'job_title' | 'notes', string | number | null>>;
 
 /** POST /api/contacts/bulk-update: one field for many contacts; null clears it. */
 export interface BulkContactUpdate {
