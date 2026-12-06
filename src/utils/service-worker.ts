@@ -2,7 +2,6 @@ import { api } from '@/lib/api';
 import { emitAppEvent } from '@/lib/app-events';
 
 
-export const NOTIFICATION_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 export const BACKGROUND_NOTIFICATION_SYNC_TAG = 'unihub-notification-check';
 export const MAIL_PERIODIC_SYNC_TAG = 'check-emails-periodic';
 export const CALENDAR_PERIODIC_SYNC_TAG = 'check-calendar-periodic';
@@ -146,7 +145,3 @@ export async function showNotification(title: string, options: NotificationOptio
     version: 1, userId: data.userId, dedupeKey: data.dedupeKey, kind: data.kind || 'reminder', module: data.module, title, body: options.body, url: data.url, eventId: data.eventId,
   } });
 }
-// Compatibility for installed clients; background delivery now uses server push.
-export async function registerPeriodicSync(_tag: string, _interval?: number) { return false; }
-export async function registerBackgroundSync(_tag: string) { return false; }
-export async function requestBackgroundNotificationCheck(_reason?: string) { return false; }
