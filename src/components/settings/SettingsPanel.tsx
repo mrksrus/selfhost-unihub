@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { PageHeader, PageShell, PanelHeader } from '@/components/layout/PageShell';
 import { usePagePanel } from '@/components/layout/page-panel';
 import { useVisibleAttention } from '@/components/layout/visible-attention';
-import { ADMIN_GROUPS, FROM_ABOVE, MY_GROUPS_PAGE, PageTitleContext, SETTINGS_GROUPS, SETTINGS_SECTIONS, settingsHref } from '@/components/settings/settings-sections';
+import { ADMIN_GROUPS, FROM_ABOVE, MY_GROUPS_PAGE, PageTitleContext, SERVER_PAGES, SETTINGS_GROUPS, SETTINGS_SECTIONS, settingsHref } from '@/components/settings/settings-sections';
 import { useNotificationsBlocked, useSettingsValues } from '@/components/settings/settings-values';
 
 type Icon = typeof Search;
@@ -152,12 +152,15 @@ export function SettingsShell({ active, title, back, actions, header, children }
   const admin = active.startsWith('admin-');
   const onListPage = useMediaQuery(PHONE_QUERY) && !admin;
   const up = SETTINGS_SECTIONS.find(section => section.id === active)?.within;
+  const { user } = useAuth();
   const navigate = useNavigate();
   const fromAbove = !!(useLocation().state as { fromAbove?: boolean } | null)?.fromAbove;
   const toList = <Button variant="ghost" size="icon" aria-label={up ? 'Back to Mail and rules' : 'Back to Settings'} asChild><Link to={up ? settingsHref(up) : '/settings'}
     onClick={fromAbove ? event => { event.preventDefault(); navigate(-1); } : undefined}><ChevronLeft aria-hidden="true" /></Link></Button>;
+  // Someone with no Admin permission has no list to show beside the page's refusal.
+  const adminPanel = SERVER_PAGES.some(page => can(user, page.permission)) ? <AdminPanel active={active} /> : undefined;
   return (
-    <PageShell panel={onListPage ? undefined : admin ? <AdminPanel active={active} /> : <SettingsPanel active={active} />} panelLabel={admin ? 'Admin pages' : 'Settings sections'} panelBeside>
+    <PageShell panel={onListPage ? undefined : admin ? adminPanel : <SettingsPanel active={active} />} panelLabel={admin ? 'Admin pages' : 'Settings sections'} panelBeside>
       <Header area={admin ? 'Admin' : 'Settings'} title={title} back={back ?? (onListPage ? toList : undefined)} actions={actions}>{header}</Header>
       <PageTitleContext.Provider value={title}>{children}</PageTitleContext.Provider>
     </PageShell>
