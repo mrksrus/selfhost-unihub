@@ -5,6 +5,15 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.3 Moving things
+
+No database upgrade and nothing to do on the server; personal backups stay at
+data schema 10. What changed is in the [changelog](../CHANGELOG.md#0403).
+
+- **Android app.** Update to the 0.40.3 app (offered under Settings →
+  Offline reading → App) for the tick when a swiped mail row starts to count;
+  older apps swipe the same, without the tick.
+
 ## 0.40.2 A smaller, cleaner codebase
 
 No database upgrade; personal backups stay at data schema 10. What changed is

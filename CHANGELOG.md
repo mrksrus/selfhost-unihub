@@ -6,6 +6,45 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.3
+
+Moving things: drag a task to another day or list and mail onto a folder,
+with Undo after every move and delete; on a phone, swipe a message. No
+database upgrade; personal backups stay at data schema 10. Update the Android
+app for the tick when a swiped row starts to count.
+
+### Added
+
+- **Drag a task to Today, Later or No date** in ToDo's Open view and it takes
+  that date: due today (its time kept while still ahead, otherwise all day),
+  another time from the usual dialog, or no date where its list allows it.
+  The row's menu has **Do today** and **No date** for the same
+  ([Calendar](docs/CALENDAR.md#moving-a-task-to-another-date-section)).
+- **Drag a task onto a list** under ToDo in the sidebar to move it there.
+- **Drag mail onto a folder** in the sidebar; ticked messages go together.
+- **Undo** in the notice after every move and delete, for 8 seconds. For mail
+  on a Sync account the mail server moves it back
+  ([Download and Sync](docs/MAIL_MODES.md#durable-provider-changes)).
+- **Actions on the row under the mouse**: a task's Do today, Move to another
+  time and Assign…; a message's Read or Unread, Move and Delete.
+- **"Move to" as a sheet on a phone**, with a search, for mail and for a
+  task's list.
+- **The list of keyboard shortcuts**: press `?`, or search "Keyboard
+  shortcuts".
+- **A task opens beside the board** on a window 1280 px or wider; the board
+  stays in view.
+- **"Assigned to"** in the task form opened from an email.
+- **Swipe a message row on a phone**: left marks it read or unread, right
+  moves it to Trash with Undo. Settings › Mail › Swipe chooses Read or unread,
+  Delete or Add task for each direction; the choice travels with your account
+  ([settings](docs/AUTH_ADMIN_SETTINGS.md#user-scope)). The 0.40.3 Android app ticks once
+  when the row has gone far enough to act.
+
+### Known limits
+
+- Undo moves a message back only to a folder other than Trash: after moving a
+  message out of Trash, Undo leaves it where it is.
+
 ## 0.40.2
 
 A smaller, cleaner codebase: code nothing used any more and tests that
