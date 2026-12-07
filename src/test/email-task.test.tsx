@@ -106,6 +106,40 @@ describe('a task from an email', () => {
     expect(localStorage.getItem('email-task-list')).toBe('list-pay');
   });
 
+  it('gives the task to the chosen person once it exists; a refused assignment keeps the task and says why', async () => {
+    Element.prototype.scrollIntoView ??= () => {};
+    const answers = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (path: string, ...rest: unknown[]) => {
+      if (path === '/calendar/calendars') return { data: { calendars: lists.map(list => ({ ...list, takes_assignees: list.account_provider === 'local' })) } };
+      if (path.includes('/assignees')) return { data: { people: [{ id: 'grace', full_name: 'Grace Hopper', email: 'grace@example.test', sees: true, offer: null }] } };
+      return (answers as (...args: unknown[]) => Promise<never>)(path, ...rest);
+    });
+    const add = async (onClose: () => void) => {
+      wrap(<EmailTaskDialog email={email} onClose={onClose} timezone="UTC" />);
+      const dialog = await screen.findByRole('dialog', { name: 'Add task' });
+      fireEvent.click(await within(dialog).findByRole('radio', { name: 'Payments' }));
+      fireEvent.click(within(dialog).getByLabelText('Assigned to'));
+      fireEvent.click(await screen.findByRole('option', { name: /Grace Hopper/ }));
+      await waitFor(() => expect(within(dialog).getByLabelText('Assigned to')).toHaveTextContent('Grace Hopper'));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Add task' }));
+    };
+    const closed = vi.fn();
+    await add(closed);
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/calendar/events/task-new/assignee', { assignee_id: 'grace' }));
+    // The task was created without a person; the person follows in a request of its own.
+    expect(vi.mocked(api.post).mock.calls.find(call => call[0] === '/calendar/events')![1]).not.toHaveProperty('assignee_id');
+    await waitFor(() => expect(state.toast).toHaveBeenLastCalledWith({ title: 'Given to Grace Hopper' }));
+    expect(closed).toHaveBeenCalled();
+    cleanup();
+
+    vi.mocked(api.put).mockResolvedValueOnce({ error: 'Grace Hopper no longer sees this list.', status: 403 });
+    const closedAgain = vi.fn();
+    await add(closedAgain);
+    await waitFor(() => expect(state.toast).toHaveBeenLastCalledWith({ title: 'Could not assign the task', description: 'Grace Hopper no longer sees this list.', variant: 'destructive' }));
+    expect(state.toast).toHaveBeenCalledWith({ title: 'Task added to Payments' });
+    expect(closedAgain).toHaveBeenCalled();
+  });
+
   it('creates a new list in the local account and uses it; without a day the task waits under No date', async () => {
     wrap(<EmailTaskDialog email={email} onClose={() => {}} timezone="UTC" />);
     const dialog = await screen.findByRole('dialog', { name: 'Add task' });

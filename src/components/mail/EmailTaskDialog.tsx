@@ -4,6 +4,7 @@ import { Loader2, Mail, Paperclip, Plus } from 'lucide-react';
 import { calendarApi, calendarQueryKeys, EVENT_COLOR_OPTIONS, formatEventTime, invalidateCalendarQueries, localDatetimeToIso, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import { localCalendars, quickDays, rememberTaskList, rememberedTaskList, taskLists, taskTimes, taskTitleFromEmail, type TaskSource } from '@/lib/email-tasks';
 import { useToast } from '@/hooks/use-toast';
+import { useTaskActions, type AssignTo } from '@/hooks/use-task-actions';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chips';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -11,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { AssigneeField } from '@/components/todo/AssigneePicker';
 
 type When = 'none' | 'today' | 'tomorrow' | 'pick';
 const NEW_LIST = 'new';
@@ -24,18 +26,20 @@ interface Props {
   onCreated?: (task: CalendarEvent) => void;
 }
 
-const emptyForm = { title: '', list: '', newList: '', when: 'none' as When, day: '', time: '', remind: true, note: '' };
-
-
+/** Who the task is given to once it exists; `share` when the list is shared with them first. */
+type Assignee = (NonNullable<AssignTo> & { share?: boolean }) | null;
+const emptyForm = { title: '', list: '', newList: '', when: 'none' as When, day: '', time: '', remind: true, note: '', assignee: null as Assignee };
 
 /**
  * Makes a task from an email: a title taken from the subject, the list it goes
- * to (or a new one), and optionally a day with a reminder. The task keeps the
- * email, so the ToDo and Calendar pages lead back to it.
+ * to (or a new one), optionally a day with a reminder, and who it is given
+ * to. The task keeps the email, so the ToDo and Calendar pages lead back to
+ * it; the person it is given to sees the task, never the email.
  */
 export function EmailTaskDialog({ email, onClose, timezone, onCreated }: Props) {
   const client = useQueryClient();
   const { toast } = useToast();
+  const { assign } = useTaskActions();
   const calendars = useQuery({ queryKey: calendarQueryKeys.calendars, queryFn: ({ signal }) => calendarApi.fetchCalendars(signal), enabled: !!email });
   const lists = taskLists(calendars.data ?? []);
   const [form, setForm] = useState(emptyForm);
@@ -51,6 +55,7 @@ export function EmailTaskDialog({ email, onClose, timezone, onCreated }: Props) 
     if (remembered) setForm(prev => ({ ...prev, list: remembered }));
   }
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm(prev => ({ ...prev, [key]: value }));
+  const chosenList = lists.find(list => list.id === form.list);
   const days = quickDays(timezone);
   const dated = form.when !== 'none';
   const chosenDay = form.when === 'today' ? days.today : form.when === 'tomorrow' ? days.tomorrow : form.when === 'pick' ? form.day : '';
@@ -62,13 +67,13 @@ export function EmailTaskDialog({ email, onClose, timezone, onCreated }: Props) 
     onSuccess: (list: CalendarCalendar) => {
       client.setQueryData<CalendarCalendar[]>(calendarQueryKeys.calendars, previous => [...(previous ?? []), { ...list, account_provider: 'local' }]);
       void client.invalidateQueries({ queryKey: calendarQueryKeys.calendars });
-      setForm(prev => ({ ...prev, list: list.id, newList: '' }));
+      setForm(prev => ({ ...prev, list: list.id, newList: '', assignee: null }));
     },
     onError: (error: Error) => toast({ title: 'Could not create the list', description: error.message, variant: 'destructive' }),
   });
 
   const create = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (_assignee: Assignee) => {
       if (!email) throw new Error('No email');
       const times = chosenDay ? taskTimes(chosenDay, form.time) : null;
       return calendarApi.createEvent({
@@ -82,12 +87,14 @@ export function EmailTaskDialog({ email, onClose, timezone, onCreated }: Props) 
           : { is_todo_only: true, reminders: null }),
       });
     },
-    onSuccess: task => {
+    onSuccess: (task, assignee) => {
       const list = lists.find(entry => entry.id === task.calendar_id);
       if (task.calendar_id) rememberTaskList(task.calendar_id);
       void invalidateCalendarQueries(client);
       void client.invalidateQueries({ queryKey: ['emails'] });
       toast({ title: list ? `Task added to ${list.name}` : 'Task added' });
+      // The task exists first; a refused assignment leaves it, unassigned, and says why.
+      if (assignee) assign.mutate({ id: task.id, person: assignee, share: assignee.share });
       onCreated?.(task);
       onClose();
     },
@@ -107,7 +114,7 @@ export function EmailTaskDialog({ email, onClose, timezone, onCreated }: Props) 
     if (!form.title.trim()) { toast({ title: 'Add a title', variant: 'destructive' }); return; }
     if (form.list === NEW_LIST) { submitNewList(); return; }
     if (form.when === 'pick' && !form.day) { toast({ title: 'Choose a day', variant: 'destructive' }); return; }
-    create.mutate();
+    create.mutate(form.assignee);
   };
 
   const received = email ? formatEventTime(email.received_at, 'd MMM yyyy', timezone) : '';
@@ -141,7 +148,7 @@ export function EmailTaskDialog({ email, onClose, timezone, onCreated }: Props) 
               <Label id="email-task-list-label">List</Label>
               <div role="radiogroup" aria-labelledby="email-task-list-label" className="flex flex-wrap gap-2">
                 {lists.map(list => (
-                  <Chip key={list.id} selected={form.list === list.id} color={list.color} onSelect={() => { set('list', list.id); set('newList', ''); }}>{list.name}</Chip>
+                  <Chip key={list.id} selected={form.list === list.id} color={list.color} onSelect={() => { if (list.id !== form.list) set('assignee', null); set('list', list.id); set('newList', ''); }}>{list.name}</Chip>
                 ))}
                 {localAccount && (
                   <Chip selected={form.list === NEW_LIST} onSelect={() => set('list', NEW_LIST)} icon={Plus} className="border-dashed">New list</Chip>
@@ -182,6 +189,13 @@ export function EmailTaskDialog({ email, onClose, timezone, onCreated }: Props) 
               )}
               <p className="text-xs text-muted-foreground">{dated ? 'Shows in the calendar on that day.' : 'Without a day it waits under No date.'}</p>
             </div>
+
+            {chosenList && (
+              <div className="space-y-2">
+                <Label htmlFor="email-task-assignee">Assigned to</Label>
+                <AssigneeField id="email-task-assignee" list={chosenList} value={form.assignee} onChange={(person, share) => set('assignee', person && { ...person, share })} />
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="email-task-note">Note</Label>

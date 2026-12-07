@@ -38,7 +38,8 @@
 // (Wide and Phone).
 // And ToDo in every other look and the folded sidebar (Wide).
 // And a task's row under the mouse, a task open beside its board and the
-// list of keyboard shortcuts (Wide), and the "Move to" sheet (Phone).
+// list of keyboard shortcuts (Wide), and the "Move to" sheet and a task from
+// an email given to someone (Phone).
 // See docs/UI_BASELINES.md.
 import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
 import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
@@ -894,6 +895,19 @@ for (const theme of THEMES) {
         await page.getByRole('button', { name: 'Move selected' }).click();
         await expect(page.getByRole('dialog', { name: 'Move to' })).toBeVisible();
         await expectBaseline(page, `mail-move-sheet-phone-${theme}.png`);
+      });
+
+      test(`a task from an email, given to someone (phone, ${theme})`, async ({ page, open, settle }) => {
+        await open('/mail');
+        await page.getByRole('button', { name: /^Alan Turing/ }).click();
+        await page.getByRole('button', { name: 'Add task' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Add task' });
+        await dialog.getByLabel('Assigned to').click();
+        await page.getByRole('dialog', { name: 'Assigned to' }).getByRole('option', { name: /Blair Example/ }).click();
+        await expect(dialog.getByLabel('Assigned to')).toContainText('Blair Example');
+        await settle();
+        await dialog.evaluate(element => element.scrollTo(0, 0));
+        await expectBaseline(page, `mail-task-assigned-phone-${theme}.png`);
       });
 
       test(`todo (phone, ${theme})`, async ({ page, open }) => {
