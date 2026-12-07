@@ -202,7 +202,9 @@ async function signedInPage(device, { email, password }) {
           }
         }
       // The whole-app lock screen and the required prompt replace the pages, so a locked start stays on /.
-      } else if (path !== '/' || await current.getByText(/^(UniHub is locked|Your administrator requires the app lock|Set up the app lock again)$/).first().isVisible()) {
+      // A link can open a page such as /mail before the app finds it has no session and moves to /auth: ask the server.
+      } else if ((path !== '/' || await current.getByText(/^(UniHub is locked|Your administrator requires the app lock|Set up the app lock again)$/).first().isVisible())
+        && await current.evaluate(() => fetch('/api/auth/me').then(r => r.ok))) {
         await answerSlowDialogs();
         await dismissFirstRunOffers({ waitMs: signIns > 0 ? 10_000 : 0 });
         return { device, page: current };
