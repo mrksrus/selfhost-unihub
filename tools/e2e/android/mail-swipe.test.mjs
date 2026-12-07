@@ -83,6 +83,16 @@ test('a swipe left marks a message read and a swipe right moves it to Trash with
     await until(async () => [await listed('inbox'), await listed('trash')], [[], [true]], 'a swipe right moves the message to Trash');
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await until(async () => [await listed('inbox'), await listed('trash')], [[true], []], 'Undo moves it back to the inbox');
+
+    // A long press opens the row's menu and selects none of the row's text.
+    await openInbox();
+    await answerSlowDialogs();
+    await dismissFirstRunOffers();
+    const held = await screenPoint(page, row);
+    adb('shell', 'input', 'swipe', `${Math.round(width / 2)}`, `${held.y}`, `${Math.round(width / 2)}`, `${held.y}`, '1200');
+    const star = page.locator('div.fixed.z-50').getByRole('button', { name: 'Star', exact: true });
+    await star.waitFor({ timeout: 15_000 });
+    assert.equal(await page.evaluate(() => document.getSelection()?.toString() ?? ''), '', 'a long press selects no text of the row');
   } catch (error) {
     try {
       deviceScreenshot(`${evidence}/android-mail-swipe.png`);

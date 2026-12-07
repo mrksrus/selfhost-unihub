@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useUserSettings } from '@/hooks/use-settings';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
+import { useModules } from '@/hooks/use-modules';
 import { useToast } from '@/hooks/use-toast';
 import { mailQueryKeys, type MailAccount } from '@/lib/mail-api';
 import { createMailTemplate, deleteMailTemplate, fetchMailTemplates, mailTemplatesKey, saveMailSignature, updateMailTemplate, type MailTemplate, type MailTemplateRequest } from '@/lib/mail-essentials-api';
@@ -52,6 +53,7 @@ const activeSenders = (accounts: MailAccount[] | undefined) => (accounts ?? []).
 export default function MailSettings() {
   const { settings, values, change, unavailable, error, refetch, refetching } = useUserSettings();
   const accountsQuery = useMailAccounts();
+  const tasksOn = useModules().isEnabled('calendar');
   const senders = activeSenders(accountsQuery.data);
   const lock = (key: keyof UserSettingValues) => settings[key].locked ? ADMIN_REASON : undefined;
   const disabled = (key: keyof UserSettingValues) => unavailable || settings[key].locked;
@@ -141,7 +143,8 @@ export default function MailSettings() {
               <SelectContent>
                 <SelectItem value="read">Read or unread</SelectItem>
                 <SelectItem value="delete">Delete</SelectItem>
-                <SelectItem value="task">Add task</SelectItem>
+                {/* A stored Add task stays shown, as doing nothing, while Calendar and ToDo are off. */}
+                {(tasksOn || values[key] === 'task') && <SelectItem value="task" disabled={!tasksOn}>{tasksOn ? 'Add task' : 'Nothing while Calendar and ToDo are off'}</SelectItem>}
               </SelectContent>
             </Select>
           </SettingsRow>

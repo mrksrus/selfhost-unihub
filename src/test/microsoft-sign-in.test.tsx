@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MailAccountDialog } from '@/components/mail/MailAccountDialog';
 import { useMailAccountEditor } from '@/hooks/use-mail-account-editor';
+import { useMailAccounts } from '@/hooks/use-mail-queries';
 import { api } from '@/lib/api';
 import type { MailAccount } from '@/lib/mail-api';
 import { AuthContext, type AuthContextType } from '@/contexts/auth-context';
@@ -184,6 +185,31 @@ describe('signing in at Microsoft from the mail account dialog', () => {
     expect(path).toBe('/mail/accounts/m1');
     // As it goes over the wire: a field the server would refuse for this mailbox is not in it.
     for (const field of ['email_address', 'username', 'imap_host', 'smtp_host', 'encrypted_password', 'is_active']) expect(JSON.parse(JSON.stringify(body))).not.toHaveProperty(field);
+  });
+
+  it('an open dialog follows the account when the server marks it as waiting, and keeps what was typed', async () => {
+    let listed = { ...mailbox, is_active: true };
+    const answers = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (path: string, ...rest) => path === '/mail/accounts' ? { data: { accounts: [listed] } } : answers(path, ...rest));
+    function Page() {
+      const editor = useMailAccountEditor();
+      const account = useMailAccounts().data?.[0];
+      return <>
+        {account && <button type="button" onClick={() => editor.startEdit(account)}>Edit account</button>}
+        <MailAccountDialog editor={editor} trigger={<button type="button">Add account</button>} />
+      </>;
+    }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(<QueryClientProvider client={client}><AuthContext.Provider value={{ ...session } as unknown as AuthContextType}><MemoryRouter><Page /></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit account' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Display Name'), { target: { value: 'Alex at work' } });
+    expect(within(dialog).queryByText(/waits for you to sign in at Microsoft again/)).toBeNull();
+
+    listed = { ...listed, is_active: false };
+    await act(async () => { await client.invalidateQueries({ queryKey: ['mail-accounts'] }); });
+    expect(await within(dialog).findByText(/waits for you to sign in at Microsoft again/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Display Name')).toHaveValue('Alex at work');
   });
 
   it('Back from Microsoft forgets the sign-in the tab left for', () => {

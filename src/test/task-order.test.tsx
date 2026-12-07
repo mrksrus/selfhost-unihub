@@ -267,6 +267,21 @@ describe('a task moved to another date section', () => {
     expect(api.put).toHaveBeenCalledTimes(1);
   });
 
+  it('takes the handles and Do today away when the network drops on an open page, and gives them back when it returns', async () => {
+    serverEvents = [task('Standup', { start_time: iso(30 * hour), end_time: iso(31 * hour) }), ...undated];
+    mount(<TodoPage />);
+    expect(await screen.findByRole('button', { name: 'Do Standup today' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reorder Standup' })).toBeInTheDocument();
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      act(() => { window.dispatchEvent(new Event('offline')); });
+      expect(screen.queryByRole('button', { name: 'Do Standup today' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Reorder Standup' })).not.toBeInTheDocument();
+    } finally { online.mockRestore(); }
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(screen.getByRole('button', { name: 'Reorder Standup' })).toBeInTheDocument();
+  });
+
   it('Undo of a tick sends the state the task showed, not an edit mark only an editor may set', async () => {
     serverEvents = undated.map(event => event.id === 'Pay rent' ? { ...event, todo_status: 'changed' as const } : event);
     mount(<TodoPage />);
@@ -275,6 +290,22 @@ describe('a task moved to another date section', () => {
     await waitFor(() => expect(lastNotice().title).toBe('Task done'));
     await act(async () => { lastNotice().action!.props.onClick(); });
     expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Pay rent/todo-status', expect.objectContaining({ todo_status: null }));
+  });
+
+  it('Undo of a new time puts the earlier date back, then the state the task showed instead of the Moved mark', async () => {
+    const standup = task('Standup', { start_time: iso(30 * hour), end_time: iso(31 * hour), todo_status: 'changed' });
+    serverEvents = [standup, ...undated];
+    answerWrites();
+    mount(<TodoPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Move Standup to another time' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Move to another time' });
+    fireEvent.change(within(dialog).getByLabelText('New start'), { target: { value: '2026-06-20T09:00' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(lastNotice().title).toBe('Task moved'));
+    expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Standup/todo-status', expect.objectContaining({ todo_status: 'time_moved' }));
+    await act(async () => { lastNotice().action!.props.onClick(); });
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Standup/todo-status', expect.objectContaining({ todo_status: 'changed' })));
+    expect(api.put).toHaveBeenCalledWith('/calendar/events/Standup', expect.objectContaining({ start_time: standup.start_time, end_time: standup.end_time }));
   });
 
   it('changes nothing for a drop beside the sections, offers No date only where the list takes it, and puts the task back when the server refuses', async () => {
@@ -618,7 +649,7 @@ describe('placements that overlap', () => {
     const { client } = mount(<TodoPage />);
     const section = await screen.findByRole('region', { name: 'No date' });
     const subtaskTitles = () => within(within(section).getByRole('list', { name: 'Subtasks' })).getAllByRole('checkbox').map(box => box.getAttribute('aria-label'));
-    fireEvent.click(screen.getByRole('button', { name: 'Move Book a slot up' }));
+    fireEvent.click(within(await openMenu('Book a slot')).getByRole('menuitem', { name: 'Move up' }));
     await waitFor(() => expect(subtaskTitles()).toEqual(['Book a slot', 'Call the garage']));
     // Meanwhile another task changed in the cache (another device's answer, a tick, a rename).
     const key = calendarQueryKeys.list({ includeTodos: true, respectAutoTodo: true });
@@ -1140,7 +1171,7 @@ describe('a move not confirmed yet', () => {
     // What stays in UniHub keeps working: the done state, the subtasks, the order.
     expect(within(section).getByRole('button', { name: 'Mark Pay rent done' })).toBeEnabled();
     expect(within(section).getByRole('checkbox', { name: 's0' })).toBeEnabled();
-    expect(within(section).getByRole('button', { name: 'Rename s0' })).toBeInTheDocument();
+    expect(within(section).getByRole('button', { name: 'More actions for s0' })).toBeInTheDocument();
     expect(within(section).getByRole('button', { name: 'Reorder s0' })).toBeInTheDocument();
     const menu = await openMenu('Pay rent');
     const reason = within(menu).getByRole('menuitem', { name: 'Still being moved to Archive' });

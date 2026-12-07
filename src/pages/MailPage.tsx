@@ -28,6 +28,7 @@ import { useMailWritebacks } from '@/hooks/use-mail-writebacks';
 import { useMailSnooze } from '@/hooks/use-mail-snooze';
 import { useMailSchedule } from '@/hooks/use-mail-schedule';
 import { useOfflineReadOnly } from '@/hooks/use-offline-read-only';
+import { useModules } from '@/hooks/use-modules';
 import { MailAccountList, MailPanel } from '@/components/mail/MailPanel';
 import { FloatingAction, PageShell } from '@/components/layout/PageShell';
 import MailFolderNavigation from '@/components/mail/MailFolderNavigation';
@@ -81,6 +82,8 @@ const MailPage = () => {
   const deleteForGoodPolicy = usePolicy('bin.delete');
   const [contextMenuEmail, setContextMenuEmail] = useState<{ email: Email; x: number; y: number } | null>(null);
   const [taskEmail, setTaskEmail] = useState<TaskSource | null>(null);
+  // Tasks live in Calendar and ToDo: with that module off there is nowhere to add one.
+  const addTask = useModules().isEnabled('calendar') ? setTaskEmail : undefined;
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
   const { jobs: syncJobs, requestSync, syncingAccountIds, requestCancel, cancellingAccountIds } = useMailSyncJobs(accounts);
   const writebacks = useMailWritebacks(refreshSettledEmail);
@@ -268,7 +271,7 @@ const MailPage = () => {
           list={list} selection={selection} accounts={accounts} flagRequests={flagRequests} requestFlag={requestFlag}
           onOpen={loadEmailForReader} onContextMenu={(email, x, y) => setContextMenuEmail({ email, x, y })}
           onAddAccount={accountEditor.openAdd} snooze={snooze} schedule={schedule} readOnly={readOnly} draggable={dropTargets.length > 0}
-          bulk={bulk} movableFolders={movableFolders} onDeleteDraft={compose.setDraftToDelete} onAddTask={setTaskEmail} />
+          bulk={bulk} movableFolders={movableFolders} onDeleteDraft={compose.setDraftToDelete} onAddTask={addTask} />
         {/* At the foot of the list; an open message covers it wherever the reader takes the whole window. */}
         <FloatingAction>
           <Button onClick={compose.openCompose} aria-label="Compose"><PenSquare aria-hidden="true" /><span className="max-md:hidden">Compose</span></Button>
@@ -279,7 +282,7 @@ const MailPage = () => {
 
       {contextMenuEmail && (
         <MailContextMenu target={contextMenuEmail} onClose={() => setContextMenuEmail(null)} requestFlag={requestFlag}
-          movableFolders={movableFolders} bulk={bulk} onDeleteDraft={compose.setDraftToDelete} onAddTask={setTaskEmail}
+          movableFolders={movableFolders} bulk={bulk} onDeleteDraft={compose.setDraftToDelete} onAddTask={addTask}
           onSnooze={setSnoozeTarget} onUnsnooze={snooze.unsnooze} readOnly={readOnly} />
       )}
       <MoveSheet open={moveSheet && selectedIds.length > 0} onClose={() => setMoveSheet(false)} find="Find a folder" targets={sheetTargets} onPick={pickFromSheet}
@@ -312,11 +315,11 @@ const MailPage = () => {
           onReply={() => compose.startResponse(selectedEmail, 'reply')}
           onReplyAll={() => compose.startResponse(selectedEmail, 'replyAll')}
           onForward={() => compose.startResponse(selectedEmail, 'forward')}
-          onAddTask={() => setTaskEmail(selectedEmail)} timezone={timezone}
+          onAddTask={addTask && (() => addTask(selectedEmail))} timezone={timezone}
           snooze={{ choices: snoozeChoices(snoozeTimes), onSnooze: at => snooze.snooze(selectedEmail, at), onUnsnooze: () => snooze.unsnooze(selectedEmail),
             pending: snooze.isPending(selectedEmail.id), readOnly, keep: snooze.keep }}
           thread={threadedView ? thread.data ?? null : null}
-          inlineCompose={!isMobile && compose.isReplying && <MailInlineCompose compose={compose} onAddTask={addTaskFromDraft} />} />
+          inlineCompose={!isMobile && compose.isReplying && <MailInlineCompose compose={compose} onAddTask={addTask && addTaskFromDraft} />} />
       )}
 
       <MailFolderDialogs open={folderDialogOpen} onOpenChange={setFolderDialogOpen} activeMailAccountId={activeMailAccountId}
@@ -324,7 +327,7 @@ const MailPage = () => {
 
       <MailComposeDialogs compose={compose} />
 
-      <MailComposeDialog compose={compose} accounts={accounts} isMobile={isMobile} onAddTask={addTaskFromDraft} />
+      <MailComposeDialog compose={compose} accounts={accounts} isMobile={isMobile} onAddTask={addTask && addTaskFromDraft} />
 
     </div>
     </PageShell>
