@@ -32,7 +32,7 @@ interface Props {
   onReplyAll: () => void;
   onForward: () => void;
   /** Opens the dialog that makes a task from this message. */
-  onAddTask: () => void;
+  onAddTask?: () => void;
   timezone: string | null;
   /** Desktop inline reply editor, shown below the message. */
   inlineCompose: ReactNode;
@@ -101,7 +101,7 @@ export function MailReader({ email, loading = false, accounts, location, backLab
             <Button size="sm" className="bg-foreground text-background hover:bg-foreground/90" onClick={onReply} disabled={loading}><Reply />Reply</Button>
             <Button variant="outline" size="sm" onClick={onReplyAll} disabled={loading}><ReplyAll />Reply all</Button>
             <Button variant="outline" size="sm" onClick={onForward} disabled={loading}><Forward />Forward</Button>
-            <Button variant="outline" size="sm" onClick={onAddTask} disabled={loading}><ListTodo />Add task</Button>
+            {onAddTask && <Button variant="outline" size="sm" onClick={onAddTask} disabled={loading}><ListTodo />Add task</Button>}
             {accounts.find(account => account.id === email.mail_account_id)?.disconnected_at && <span className="text-xs text-muted-foreground">Disconnected · retained locally; provider presence unverified</span>}
             {email.remote_missing && <span className="text-xs text-muted-foreground">Local copy · provider presence unverified</span>}
           </div>

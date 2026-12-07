@@ -242,7 +242,8 @@ own for it:
   another list waits; No date also where a drop on No date would be refused.
 - A task moves to another section only for a person who edits it ("Can edit"
   or more) and while no list move of it waits; any other task reorders
-  within its section. A drop counts only with the pointer inside a section
+  within its section. Offline, also when the connection drops on an open
+  page, there are no handles and no Do today. A drop counts only with the pointer inside a section
   or on a list; the keyboard's arrows move into the next section too.
 - Empty Today, Later and No date sections stay drawn while the list can be
   reordered, as a low card ("Drop here to do it today").
@@ -255,7 +256,9 @@ own for it:
   does ([Moving events](#sharing)); a list lights up only where the move can
   work.
 - The notice's Undo writes the earlier date fields back, reminders included;
-  the task comes back at its date's place, not its hand place. Undo after a
+  the task comes back at its date's place, not its hand place. After "Move
+  to another time" it then sets the state the task showed before, so the
+  "Moved" mark goes too. Undo after a
   move to another list moves it back, and while the calendar server has not
   confirmed the move the notice offers "Cancel move" instead.
 
@@ -782,7 +785,9 @@ the email still exists, so the task keeps its context after the email is
 removed by the user or by Sync policy. There is no foreign key: a
 calendar-only restore does not depend on mail. The mail side shows the link
 too: `GET /api/mail/emails/:id` returns `tasks` and the list returns
-`task_count`.
+`task_count`. With Calendar and ToDo off for the person, Mail offers no Add
+task (menu, reader, draft, swipe); a swipe set to Add task then does nothing
+and keeps its setting.
 
 Lists in the ToDo page are the user's local calendars; **New list** in the
 dialog creates one. A task with a day appears in that calendar and is

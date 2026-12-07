@@ -8,7 +8,7 @@ import { useModules } from '@/hooks/use-modules';
 import { useTaskActions } from '@/hooks/use-task-actions';
 import { useNotificationEventLink } from '@/hooks/use-notification-event-link';
 import { calendarApi, calendarQueryKeys, type CalendarEvent } from '@/lib/calendar-api';
-import { isOfflineMode } from '@/lib/offline';
+import { useOfflineReadOnly } from '@/hooks/use-offline-read-only';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
 import { FloatingAction, PageBody, PageHeader, PageShell, PanelGroup, PanelItem } from '@/components/layout/PageShell';
@@ -164,7 +164,8 @@ const TodoPage = () => {
   const calendarColor = (task: CalendarEvent) => calendars.length > 1 ? calendars.find(calendar => calendar.id === task.calendar_id)?.color : undefined;
   const openCount = (id: string) => listed.filter(task => active(task) && task.calendar_id === id).length;
   // Reordering needs a server to keep it: not offline, and not while the list is still loading.
-  const reorderable = !isOfflineMode() && !tasksQuery.isPending;
+  const readOnly = useOfflineReadOnly();
+  const reorderable = !readOnly && !tasksQuery.isPending;
   const cancelMove = (task: CalendarEvent) => actions.cancelMove.mutate({ id: task.id, from: calendars.find(calendar => calendar.id === task.calendar_id)?.name, to: movingTo(task, calendars) ?? undefined });
 
   // Opening a board is a step Back returns from; the other choices replace each other.

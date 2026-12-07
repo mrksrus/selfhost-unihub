@@ -6,6 +6,29 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.4
+
+Fixes for moving things. No database upgrade; personal backups stay at data
+schema 10. The Android apps need no update.
+
+### Fixed
+
+- Undo after "Move to another time" also takes away a task's "Moved" label.
+- A message moved out of Trash offers no Undo; before, the button did nothing.
+- ToDo notices the connection dropping on an open page: no dragging and no
+  Do today while offline, as in Mail.
+- With Calendar and ToDo turned off, Mail no longer offers Add task, whose
+  save the server refused; a swipe set to Add task does nothing meanwhile.
+- A long press on a mail row on a touch screen no longer selects a word of
+  its subject.
+- A swipe on a mail row on a busy phone no longer springs back now and then
+  although it crossed a third of the row.
+- The mail account dialog shows when the account starts waiting for a
+  sign-in at Microsoft or Google again while it is open.
+- A subtask's row is tidied: Move up, Move down, Rename and Delete are in its
+  ⋯ menu only, the handle is on the left, and its due day, person and menu
+  line up with the task's above. Nothing shifts under the mouse any more.
+
 ## 0.40.3
 
 Moving things: drag a task to another day or list and mail onto a folder,

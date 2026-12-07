@@ -15,6 +15,8 @@ import { userSettingsAnswer } from './settings-fixtures';
 // outcome, the Snoozed view lists and unsnoozes, and the conversation list
 // pages by cursor without ever showing another account's late page.
 
+// The Mail page asks which modules are on (Add task needs Calendar and ToDo).
+vi.mock('@/contexts/useAuth', async original => ({ ...await original<object>(), useAuth: () => ({ user: { id: 'owner' } }) }));
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn(), getBlob: vi.fn() } }));
 const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }));

@@ -136,8 +136,8 @@ export function useMailBulkActions({ emails, selectedEmail, selectedFolder, requ
     }
     return { emailIds, restoreFolders };
   };
-  // Where each moved message is now, for its Undo; one this list does not hold has no way back from here.
-  const movedFrom = (emailIds: string[], folder: string) => Object.fromEntries(emailIds.flatMap(id => { const from = findEmail(id)?.folder; return from && from !== folder ? [[id, from]] : []; }));
+  // Where each moved message is now, for its Undo; one this list does not hold, or one out of Trash, has no way back from here.
+  const movedFrom = (emailIds: string[], folder: string) => Object.fromEntries(emailIds.flatMap(id => { const from = findEmail(id)?.folder; return from && from !== folder && from !== 'trash' ? [[id, from]] : []; }));
 
   return {
     setRead: (emailIds: string[], is_read: boolean) =>
