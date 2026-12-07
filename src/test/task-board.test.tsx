@@ -221,10 +221,13 @@ describe('the board', () => {
     vi.mocked(api.put).mockResolvedValue({ data: { event: task('Order prints', { sort_rank: 200, todo_status: 'in_progress' }) } });
     const { unmount } = mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Write copy' }));
-    expect(await screen.findByRole('complementary', { name: 'Write copy' })).toHaveFocus();
-    // Another card's task takes its place.
+    const first = await screen.findByRole('complementary', { name: 'Write copy' });
+    expect(first).toHaveFocus();
+    fireEvent.change(within(first).getByRole('textbox', { name: 'Add a subtask to Write copy' }), { target: { value: 'Draft the intro' } });
+    // Another card's task takes its place, without the first one's typed subtask.
     fireEvent.click(screen.getByRole('button', { name: 'Order prints' }));
     const panel = await screen.findByRole('complementary', { name: 'Order prints' });
+    expect(within(panel).getByRole('textbox', { name: 'Add a subtask to Order prints' })).toHaveValue('');
     expect(screen.queryByRole('complementary', { name: 'Write copy' })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.pointerDown(within(panel).getByRole('button', { name: 'State: To do' }), { button: 0, ctrlKey: false });

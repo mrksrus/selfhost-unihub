@@ -310,7 +310,7 @@ const TodoPage = () => {
                       paused={reorderable ? null : 'Moving cards needs a connection.'} onEdit={besideBoard ? task => setBeside(task.id) : setEditing} openId={besideTask?.id} onBoard={openBoard}
                       listBoard={`/todo?view=board&list=${encodeURIComponent(boardList.id)}`} doneView={`/todo?view=done&list=${encodeURIComponent(boardList.id)}`} />
                   </div>
-                  {besideTask && <TaskPanel {...shared(besideTask)} onClose={closeBeside} />}
+                  {besideTask && <TaskPanel key={besideTask.id} {...shared(besideTask)} onClose={closeBeside} />}
                 </div>
               )
           ) : view === 'assigned' ? <AssignedToMe sections={assigned} taskRow={task => <TaskRow key={task.id} {...shared(task)} />} listOf={listOf} actions={actions} timezone={timezone} />

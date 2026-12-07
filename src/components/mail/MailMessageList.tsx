@@ -155,7 +155,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
               <MailRowGrip key={email.id} id={email.id} disabled={!draggable}>{grip => (
               <SwipeRow disabled={!swipes} left={swipeAction(swipeLeft, email, draft)} right={swipeAction(swipeRight, email, draft)} onArmed={hapticTick}>{swipe => (
               <li ref={grip.ref} onMouseDown={grip.onMouseDown} {...swipe.row}
-                className={cn('group relative mx-2 rounded-row md:mx-3', swipes && 'touch-pan-y')}
+                className={cn('group relative mx-2 rounded-row md:mx-3', swipes && 'touch-pan-y touch-pinch-zoom')}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   onContextMenu(email, e.clientX, e.clientY);
