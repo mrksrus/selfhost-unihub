@@ -2,7 +2,7 @@ import { test } from '@e2e-dev/web';
 import { expect, type Screen } from 'e2e';
 import { ok, pageApi, signIn } from '../support/api.ts';
 import { runId } from '../support/env.ts';
-import { centreOf, longPressDrag, mouseDrag, onlyOn, targetOf } from '../support/ui.ts';
+import { boxCentre, centreOf, dragByHandle, longPressDrag, mouseDrag, onlyOn, targetOf } from '../support/ui.ts';
 
 // The hand order of tasks (0.27, D31): within a date section the order is the
 // person's own, kept on the server (PUT /api/calendar/events/:id/position) and
@@ -223,93 +223,66 @@ test('[27-01] a task moved to another time goes back to its date order', { sessi
   }
 });
 
-/**
- * A mouse drag by a handle that proves it picked the row up (the announcement)
- * before it moves on, so the drop's announcement afterwards is this drag's own,
- * not an earlier drag's that the live region still holds.
- */
-async function announcedMouseDrag(browser: { mouse: { move: (x: number, y: number) => Promise<void>; down: () => Promise<void>; up: () => Promise<void> } }, screen: Screen, name: string, from: { x: number; y: number }, to: { x: number; y: number }, steps = 12) {
-  await browser.mouse.move(from.x, from.y);
-  await browser.mouse.down();
-  await browser.mouse.move(from.x, from.y + 8);
-  await expect(screen.getByRole('status').filter({ hasText: `Picked up ${name},` })).toHaveCount(1);
-  for (let step = 1; step <= steps; step++) {
-    await browser.mouse.move(Math.round(from.x + (to.x - from.x) * step / steps), Math.round(from.y + (to.y - from.y) * step / steps));
-  }
-  await browser.mouse.up();
-}
-
-// D31: a drag stays within its section. A task dropped on another section (or
-// outside its own list) goes back to its place, nothing is stored; a drop at
-// the bottom edge of its own section still places it last. With the real
-// pointer (the mouse sensor) on every target; the touch sensor shares the
-// drop rule. (Found by the Android e2e on a real finger, 8e189d2.)
-test('[27-02] a task dropped on another section goes back to its place; at its own section\'s edge it is placed', { session: 'admin', timeout: 240_000 }, async ({ app, screen, browser }) => {
+// A task dragged to another date section takes that section's date: to Today
+// it is due today (its time while still ahead, else all day), and stands at
+// its date's place there. Undo writes the earlier date back; "Do today" in the
+// row's menu does what the drop does. Let go beside the sections, nothing
+// changes. The mouse on the wide layout, the held handle on a phone.
+test('[27-02] a task dragged to Today is due today; Undo puts it back; a drop beside the sections changes nothing', { session: 'admin', timeout: 240_000 }, async ({ app, screen, browser }) => {
   const prefix = `Section ${runId()}`;
   await app.open('/todo');
   const { user } = ok(await pageApi<{ user: { timezone: string | null } }>(browser, 'GET', '/api/auth/me'), 'who am I');
   // Today is the person's day: too close to its end, the tasks would turn into tomorrow's mid-test.
   const [hour, minute] = new Intl.DateTimeFormat('en-GB', { timeZone: user.timezone ?? undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
   test.skip(24 * 60 - (hour * 60 + minute) < 40, 'less than 40 minutes of today left');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: user.timezone ?? undefined }).format(new Date());
   const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
   const tasks: Task[] = [];
-  for (const [title, start, end] of [[`${prefix} Today 1`, at(10), at(130)], [`${prefix} Today 2`, at(11), at(131)], [`${prefix} Later 1`, at(3 * 1440), at(3 * 1440 + 30)], [`${prefix} Later 2`, at(3 * 1440 + 60), at(3 * 1440 + 90)]]) {
+  for (const [title, start, end] of [[`${prefix} Today 1`, at(10), at(130)], [`${prefix} Later 1`, at(3 * 1440), at(3 * 1440 + 30)], [`${prefix} Later 2`, at(3 * 1440 + 60), at(3 * 1440 + 90)]]) {
     const { event } = ok(await pageApi<{ event: Task }>(browser, 'POST', '/api/calendar/events', { title, is_todo_only: false, start_time: start, end_time: end, reminders: null }), `create ${title}`);
     tasks.push(event);
   }
-  const pattern = new RegExp(`${prefix} (Today|Later) \\d`);
-  const sectionOrder = async (name: string) => {
-    const titles: string[] = [];
-    for (const item of await screen.getByRole('region', name).getByRole('listitem').filter({ hasText: prefix }).all()) titles.push(((await item.textContent()) ?? '').match(pattern)?.[0] ?? '');
-    return titles;
-  };
-  const stored = async () => {
-    const { events } = ok(await pageApi<{ events: Task[] }>(browser, 'GET', '/api/calendar/events?include_todos=true'), 'list');
-    return tasks.map(task => events.find(event => event.id === task.id)).map(event => [event?.sort_rank ?? null, event?.hand_ordered ?? null]);
+  const section = (name: string) => screen.getByRole('region', name);
+  const shown = (name: string, title: string) => section(name).getByRole('listitem').filter({ hasText: title });
+  const dayOf = async (id: string) => {
+    const { events } = ok(await pageApi<{ events: (Task & { start_time: string; is_todo_only: boolean })[] }>(browser, 'GET', '/api/calendar/events?include_todos=true'), 'list');
+    const event = events.find(entry => entry.id === id)!;
+    return new Intl.DateTimeFormat('en-CA', { timeZone: user.timezone ?? undefined }).format(new Date(event.start_time));
   };
   try {
     await app.open('/todo');
-    const todayRow = (title: string) => screen.getByRole('region', 'Today').getByRole('listitem').filter({ hasText: title });
-    const laterRow = (title: string) => screen.getByRole('region', 'Later').getByRole('listitem').filter({ hasText: title });
-    await expect(laterRow(`${prefix} Later 2`)).toBeVisible();
-    expect(await sectionOrder('Today')).toEqual([`${prefix} Today 1`, `${prefix} Today 2`]);
-    expect(await sectionOrder('Later')).toEqual([`${prefix} Later 1`, `${prefix} Later 2`]);
-    const before = await stored();
+    await expect(shown('Later', `${prefix} Later 2`)).toBeVisible();
+    const laterDay = await dayOf(tasks[1].id);
 
-    // Today 1 dragged down and let go on the Later section (its heading, right
-    // below Today's list): back to its place, nothing stored. The drop point is
-    // measured first, so the scroll that brings it into view cannot move the handle after it was measured.
-    const into = await centreOf(screen.getByRole('region', 'Later').getByRole('heading', 'Later'));
-    await todayRow(`${prefix} Today 1`).hover();
-    const from = await centreOf(handle(screen, `${prefix} Today 1`));
-    await announcedMouseDrag(browser, screen, `${prefix} Today 1`, from, { x: from.x, y: into.y });
-    await expect(screen.getByRole('status').filter({ hasText: `Dropped outside Today. ${prefix} Today 1 is back at position` })).toHaveCount(1);
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    expect(await sectionOrder('Today')).toEqual([`${prefix} Today 1`, `${prefix} Today 2`]);
-    expect(await sectionOrder('Later')).toEqual([`${prefix} Later 1`, `${prefix} Later 2`]);
-    expect(await stored()).toEqual(before);
-
-    // The list is brought to the middle of the window first: near the window's edge a drag scrolls the page, and the box measured here would no longer be where the list is.
-    await browser.evaluate(() => { document.querySelector('section[aria-label="Today"] ul')?.scrollIntoView({ block: 'center' }); return null; });
-    const box = await screen.getByRole('region', 'Today').getByRole('list').first().boundingBox();
-    if (!box) throw new Error('the Today list has no box');
-    // Let go beside the list (room for that on the wide layout only): back as well, although the row itself only moves up and down.
     if (await targetOf(browser) === 'desktop') {
-      await todayRow(`${prefix} Today 1`).hover();
-      const grip = await centreOf(handle(screen, `${prefix} Today 1`));
-      await announcedMouseDrag(browser, screen, `${prefix} Today 1`, grip, { x: box.x + box.width + 150, y: grip.y + 60 });
-      await expect(screen.getByRole('status').filter({ hasText: `Dropped outside Today. ${prefix} Today 1 is back at position` })).toHaveCount(1);
+      // Let go above the sections (in the header, beside the chips): it stays where it was.
+      await shown('Later', `${prefix} Later 1`).hover();
+      await dragByHandle(browser, screen, `${prefix} Later 1`, async () => {
+        const box = (await section('Later').boundingBox())!;
+        return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y - 40) };
+      });
+      await expect(screen.getByRole('status').filter({ hasText: `${prefix} Later 1 stays in Later.` })).toHaveCount(1);
       await new Promise(resolve => setTimeout(resolve, 1500));
-      expect(await sectionOrder('Today')).toEqual([`${prefix} Today 1`, `${prefix} Today 2`]);
-      expect(await stored()).toEqual(before);
+      expect(await dayOf(tasks[1].id)).toBe(laterDay);
+      await shown('Later', `${prefix} Later 1`).hover();
     }
 
-    // Let go just inside the bottom edge of Today: placed last there.
-    await todayRow(`${prefix} Today 1`).hover();
-    const again = await centreOf(handle(screen, `${prefix} Today 1`));
-    await mouseDrag(browser, again, { x: again.x, y: box.y + box.height - 6 });
-    await expect.poll(() => sectionOrder('Today')).toEqual([`${prefix} Today 2`, `${prefix} Today 1`]);
-    await expect.poll(async () => (await stored())[0][1], { timeout: 15_000 }).toBe(true);
+    // Onto the rows of Today: due today, there after a reload too.
+    await dragByHandle(browser, screen, `${prefix} Later 1`, () => boxCentre(shown('Today', `${prefix} Today 1`)));
+    await expect(shown('Today', `${prefix} Later 1`)).toBeVisible();
+    await expect.poll(() => dayOf(tasks[1].id), { timeout: 15_000 }).toBe(today);
+    await screen.getByRole('button', 'Undo', { exact: true }).tap();
+    await expect(shown('Later', `${prefix} Later 1`)).toBeVisible();
+    await expect.poll(() => dayOf(tasks[1].id), { timeout: 15_000 }).toBe(laterDay);
+
+    // The row's menu does the same.
+    await shown('Later', `${prefix} Later 2`).getByRole('button', `More actions for ${prefix} Later 2`).tap();
+    await screen.getByRole('menuitem', 'Do today', { exact: true }).tap();
+    await expect(shown('Today', `${prefix} Later 2`)).toBeVisible();
+    await expect.poll(() => dayOf(tasks[2].id), { timeout: 15_000 }).toBe(today);
+    await browser.reload();
+    await expect(shown('Today', `${prefix} Later 2`)).toBeVisible();
+    await expect(shown('Later', `${prefix} Later 1`)).toBeVisible();
   } finally {
     await removeAll(browser, tasks);
   }

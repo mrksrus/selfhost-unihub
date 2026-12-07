@@ -99,12 +99,6 @@ const ToastDescription = React.forwardRef<
 ));
 ToastDescription.displayName = ToastPrimitives.Description.displayName;
 
-/** A notice's Undo (or another way back): it stays 8 seconds rather than 5, and hovering or focusing it pauses it. */
-const undoNotice = (altText: string, onClick: () => void, label = "Undo") => ({
-  duration: 8000,
-  action: <ToastAction altText={altText} onClick={onClick}>{label}</ToastAction>,
-});
-
 type ToastProps = React.ComponentPropsWithoutRef<typeof Toast>;
 
 type ToastActionElement = React.ReactElement<typeof ToastAction>;
@@ -119,5 +113,4 @@ export {
   ToastDescription,
   ToastClose,
   ToastAction,
-  undoNotice,
 };

@@ -1,8 +1,8 @@
-// 27-02 (emulator half), 27-01, D31 (0.27.0): in the app, the ToDo sections
-// stay (Overdue, Today, Later, No date) and within a section the order is the
+// 27-02 (emulator half), 27-01 (0.27.0): in the app, the ToDo sections stay
+// (Overdue, Today, Later, No date) and within a section the order is the
 // person's own, kept on the server. A finger reorders a task only after a
-// 250 ms hold on its ≡ handle; a swipe on the list scrolls the page, and a drop
-// outside the task's section puts it back. Move up and Move down in the row's
+// 250 ms hold on its ≡ handle; a swipe on the list scrolls the page, and a
+// drop on Today makes the task due today. Move up and Move down in the row's
 // menu are the path without dragging. Real Android touches (`adb shell input`)
 // through the real WebView: the web e2e tests (tests/tasks/order.e2e.ts) send
 // touch events from inside the page, which cannot show whether a finger
@@ -201,7 +201,7 @@ function minutesLeftToday(timeZone) {
   return 24 * 60 - (hour * 60 + minute);
 }
 
-test('[27-02] a Today task dropped in Later goes back to its place in Today', { timeout: 900_000 }, async t => {
+test('[27-02] a Later task held by its handle and dragged onto Today is due today; Undo puts it back', { timeout: 900_000 }, async t => {
   const { device, page } = await openApp();
   const timeZone = await page.evaluate(async () => (await (await fetch('/api/auth/me')).json()).user?.timezone ?? null);
   // Today is the person's day: too close to its end, the tasks would turn into tomorrow's mid-test.
@@ -209,6 +209,7 @@ test('[27-02] a Today task dropped in Later goes back to its place in Today', { 
   const prefix = `Section ${run}`;
   const pattern = new RegExp(`${prefix} (Today|Later) \\d`);
   const at = minutes => new Date(Date.now() + minutes * 60_000).toISOString();
+  const dayOf = iso => new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? undefined }).format(new Date(iso));
   // The last tasks of today and the first of tomorrow, so the two sections
   // meet at them whatever else is due today: the dev seed's tasks and events
   // of the day (08:00 to 19:30 UTC) stay in Today until they end, and would
@@ -216,40 +217,32 @@ test('[27-02] a Today task dropped in Later goes back to its place in Today', { 
   const endOfDay = minutesLeftToday(timeZone);
   const tasks = await createTasks(page, [
     { title: `${prefix} Today 1`, is_todo_only: false, start_time: at(endOfDay - 20), end_time: at(endOfDay - 10) },
-    { title: `${prefix} Today 2`, is_todo_only: false, start_time: at(endOfDay - 19), end_time: at(endOfDay - 9) },
     { title: `${prefix} Later 1`, is_todo_only: false, start_time: at(endOfDay + 5), end_time: at(endOfDay + 35) },
-    { title: `${prefix} Later 2`, is_todo_only: false, start_time: at(endOfDay + 65), end_time: at(endOfDay + 95) },
   ]);
+  const stored = async () => ok(await pageApi(page, 'GET', `/api/calendar/events/${tasks[1].id}`), 'read the dragged task').event;
   try {
     await withEvidence('section', async () => {
-      await openTodo(page, `${prefix} Later 2`);
-      const today = [`${prefix} Today 1`, `${prefix} Today 2`], later = [`${prefix} Later 1`, `${prefix} Later 2`];
-      assert.deepEqual(await shownOrder(page, 'Today', pattern), today);
-      assert.deepEqual(await shownOrder(page, 'Later', pattern), later);
-      const storedBefore = await storedOrder(page, tasks);
+      await openTodo(page, `${prefix} Later 1`);
+      assert.deepEqual((await section(page, 'Today').getByRole('listitem').allTextContents()).slice(-1).map(text => text.match(pattern)?.[0]), [`${prefix} Today 1`]);
+      assert.deepEqual((await section(page, 'Later').getByRole('listitem').allTextContents()).slice(0, 1).map(text => text.match(pattern)?.[0]), [`${prefix} Later 1`]);
 
-      // Nothing else between them: Today ends with this run's tasks and Later starts with them.
-      assert.deepEqual((await section(page, 'Today').getByRole('listitem').allTextContents()).slice(-2).map(text => text.match(pattern)?.[0]), today);
-      assert.deepEqual((await section(page, 'Later').getByRole('listitem').allTextContents()).slice(0, 2).map(text => text.match(pattern)?.[0]), later);
-
-      // Hold Today 1's handle and drag it down onto Later's heading, inside Later. Today 1 goes to the top of the page's room first: on a small screen two tall rows and that heading are all that fits (screenPoint fails if one is off screen).
+      // Hold Later 1's handle and drag it up onto Today 1, the last row of Today. Today 1 goes to the top of the page's room first, so both fit on the screen (screenPoint fails if one is off screen).
       await row(page, 'Today', `${prefix} Today 1`).evaluate(element => element.scrollIntoView({ block: 'start' }));
-      const from = await screenPoint(page, handle(page, `${prefix} Today 1`));
-      const into = await screenPoint(page, section(page, 'Later').getByRole('heading', { name: 'Later' }));
-      finger(from, { x: from.x, y: into.y }, { steps: 8 });
+      const from = await screenPoint(page, handle(page, `${prefix} Later 1`));
+      const onto = await screenPoint(page, row(page, 'Today', `${prefix} Today 1`));
+      finger(from, { x: from.x, y: onto.y }, { steps: 8 });
       await sleep(2500);
       deviceScreenshot(`${evidence}/android-todo-order-section-drop.png`);
-      // The drag ran and ended outside Today: the list announced it (its live region keeps the last announcement).
-      const announced = await page.evaluate(() => [...document.querySelectorAll('[role="status"]')].map(node => node.textContent ?? ''));
-      assert.ok(announced.some(text => text.startsWith(`Dropped outside Today. ${prefix} Today 1 is back at position`)), `the drop was announced as outside Today: ${JSON.stringify(announced)}`);
-      // It cannot leave its section: Later did not take it, it is still in Today with its date.
-      assert.deepEqual(await shownOrder(page, 'Later', pattern), later, 'Later did not take the task');
-      const shownToday = await shownOrder(page, 'Today', pattern);
-      assert.deepEqual([...shownToday].sort(), today, 'both tasks are still in Today');
-      const { event } = ok(await pageApi(page, 'GET', `/api/calendar/events/${tasks[0].id}`), 'read the dragged task');
-      assert.equal(new Date(event.start_time).getTime(), new Date(tasks[0].start_time).getTime(), 'its date is unchanged');
-      assert.deepEqual(shownToday, today, 'Today keeps its tasks in their order');
-      assert.deepEqual(await storedOrder(page, tasks), storedBefore, 'the server order is unchanged');
+      await row(page, 'Today', `${prefix} Later 1`).waitFor({ timeout: 20_000 });
+      let event;
+      for (const end = Date.now() + 20_000; Date.now() < end; await sleep(500)) { event = await stored(); if (dayOf(event.start_time) === dayOf(new Date().toISOString())) break; }
+      assert.equal(dayOf(event.start_time), dayOf(new Date().toISOString()), 'it is due today at the server');
+
+      // The notice's Undo writes the earlier date back.
+      await page.getByRole('button', { name: 'Undo', exact: true }).click();
+      await row(page, 'Later', `${prefix} Later 1`).waitFor({ timeout: 20_000 });
+      for (const end = Date.now() + 20_000; Date.now() < end; await sleep(500)) { event = await stored(); if (event.start_time && new Date(event.start_time).getTime() === new Date(tasks[1].start_time).getTime()) break; }
+      assert.equal(new Date(event.start_time).getTime(), new Date(tasks[1].start_time).getTime(), 'its earlier date is back');
     });
   } finally {
     await removeTasks(page, tasks);

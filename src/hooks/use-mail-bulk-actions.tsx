@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { undoNotice } from '@/components/ui/toast';
 import { useToast } from '@/hooks/use-toast';
+import { undoNotice } from '@/components/ui/undo-notice';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { deleteMailForGood, invalidateMailMoveViews, mailQueryKeys, showRequestedMoveInMailCaches, type Email, type MailFlagKind, type MovedEmail } from '@/lib/mail-api';
 import { acceptMailCommand, newMailCommand, UnknownMailAcceptance } from '@/lib/mail-operations';
