@@ -10,6 +10,8 @@ import { closeMailPeek, openMailPeek } from '@/lib/mail-peek';
 import { setOfflineMode } from '@/lib/offline';
 import { AuthContext, type AuthContextType } from '@/contexts/auth-context';
 import { MailPeek } from '@/components/mail/MailPeek';
+import { Toaster } from '@/components/ui/toaster';
+import { SessionScopeContext } from '@/lib/session-scope';
 import { applyMailPageWaitBudget, MAIL_PAGE_TEST_TIMEOUT } from '@/test/helpers/mail-page-budget';
 
 vi.mock('@/lib/api', () => ({
@@ -295,3 +297,92 @@ describe('MailPage UI regressions', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
     expect(queryClient.getQueryData(mailQueryKeys.detail('email-2'))).toMatchObject({ id: 'email-2', is_read: true });
   });
 });
+
+describe('moving mail by dragging it onto a folder', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
+  const second: Email = { ...inboxEmail, id: 'email-3', subject: 'Second subject', is_read: true };
+  // The rows stand right of the folders; each folder is a 40 px line of the sidebar.
+  const measured = () => {
+    const original = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      const element = this as Element;
+      const nav = element.closest('nav[aria-label="Mail folders"]');
+      const row = element.closest('li');
+      const index = nav ? Array.from(nav.querySelectorAll('button')).findIndex(button => element.contains(button)) : row?.parentElement ? Array.from(row.parentElement.children).indexOf(row) : -1;
+      const [left, width, height] = nav ? [0, 250, 40] : [300, 600, 80];
+      const top = Math.max(0, index) * height;
+      return { x: left, y: top, top, left, width, height: index < 0 ? 0 : height, right: left + width, bottom: top + height, toJSON() { return this; } } as DOMRect;
+    };
+    return () => { Element.prototype.getBoundingClientRect = original; };
+  };
+  const folderAt = (name: string) => {
+    const buttons = Array.from(screen.getByRole('navigation', { name: 'Mail folders' }).querySelectorAll('button'));
+    return { x: 100, y: buttons.findIndex(button => button.textContent?.startsWith(name)) * 40 + 20 };
+  };
+  // The pill under the pointer also names the message: the row is the one in the list.
+  const drag = (subject: string, to: { x: number; y: number }) => {
+    const row = within(screen.getByRole('list', { name: /^Inbox,/ })).getByText(subject);
+    fireEvent.mouseDown(row, { clientX: 500, clientY: 30, button: 0 });
+    fireEvent.mouseMove(document, { clientX: 500, clientY: 36 });
+    fireEvent.mouseMove(document, { clientX: to.x, clientY: to.y });
+    fireEvent.mouseUp(document, { clientX: to.x, clientY: to.y });
+  };
+  const moves = () => vi.mocked(api.post).mock.calls.filter(call => call[0] === '/mail/emails/bulk-move').map(call => call[1]);
+  beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); setOfflineMode(false); });
+  afterEach(() => { cleanup(); });
+
+  it('moves the row itself or every ticked row, only onto folders Move offers, and Undo on a Sync account moves it back', async () => {
+    const restore = measured();
+    try {
+      renderMailPage([inboxEmail, second], '/mail', { sync_mode: 'sync' });
+      render(<Toaster />);
+      vi.mocked(api.post).mockResolvedValue({ data: { sync_pending: true } });
+      await screen.findByText('Second subject');
+      // The open folder and the views that are no folder take nothing.
+      for (const name of ['Inbox', 'Snoozed', 'Starred']) { drag('Inbox subject', folderAt(name)); await act(async () => {}); }
+      expect(moves()).toEqual([]);
+
+      drag('Inbox subject', folderAt('Sent'));
+      await waitFor(() => expect(moves()).toEqual([{ email_ids: ['email-1'], folder: 'sent', account_id: undefined }]));
+      expect(await screen.findByText('Moved to Sent')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(moves().at(-1)).toEqual({ email_ids: ['email-1'], folder: 'inbox', account_id: undefined }));
+      // The server has not moved it back yet: the notice does not say it has.
+      expect(await screen.findByText('Moving back')).toBeInTheDocument();
+      expect(screen.getByText('Waiting for the server')).toBeInTheDocument();
+    } finally { restore(); }
+  });
+
+  it('carries every ticked message, and shows no notice of an answer that arrives after the account changed', async () => {
+    const restore = measured();
+    try {
+      const scope = { ended: false };
+      setupApi([inboxEmail, second]);
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+      const page = render(
+        <SessionScopeContext.Provider value={scope}>
+          <QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/mail']}><MailPage /></MemoryRouter></QueryClientProvider>
+        </SessionScopeContext.Provider>,
+      );
+      render(<Toaster />);
+      const answer = deferred<{ data: { sync_pending: boolean } }>();
+      vi.mocked(api.post).mockReturnValueOnce(answer.promise as never);
+      await screen.findByText('Second subject');
+      fireEvent.click(screen.getByRole('button', { name: 'Select Inbox subject' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Select Second subject' }));
+      drag('Second subject', folderAt('Trash'));
+      await waitFor(() => expect(api.post).toHaveBeenCalledWith('/mail/emails/bulk-delete', { email_ids: ['email-1', 'email-3'] }, expect.any(Object)));
+      // Signed out and in as someone else before the answer: nothing of it, and no Undo, shows.
+      scope.ended = true;
+      page.unmount();
+      await act(async () => { answer.resolve({ data: { sync_pending: false } }); });
+      expect(screen.queryByText(/Moved 2 messages to Trash/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    } finally { restore(); }
+  });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return { promise, resolve };
+}

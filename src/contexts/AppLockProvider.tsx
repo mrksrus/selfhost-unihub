@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/useAuth';
+import { clearToasts } from '@/hooks/use-toast';
 import { AppLockContext, NO_APP_LOCK, type AppLockArea, type AppLockValue } from '@/hooks/use-app-lock';
 import { AppLockController, type AppLockSnapshot } from '@/lib/app-lock/controller';
 import { covers } from '@/lib/app-lock/timeline';
@@ -50,6 +51,10 @@ function SignedInAppLock({ userId, children }: { userId: string; children: React
 
   // After the page shows the outcome of a check (a lock screen or an open
   // view), the Android app lifts its cover; on the web the blur goes.
+  // A lock takes the notices with it: they can name private data, and an Undo must not run behind the lock screen.
+  const status = snapshot?.status;
+  useEffect(() => { if (status === 'locked') clearToasts(); }, [status]);
+
   const checks = snapshot?.checks;
   const settled = !!snapshot && snapshot.status !== 'checking';
   useEffect(() => {

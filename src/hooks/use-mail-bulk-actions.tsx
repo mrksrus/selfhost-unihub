@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ToastAction } from '@/components/ui/toast';
 import { useToast } from '@/hooks/use-toast';
+import { undoNotice } from '@/components/ui/undo-notice';
+import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { deleteMailForGood, invalidateMailMoveViews, mailQueryKeys, showRequestedMoveInMailCaches, type Email, type MailFlagKind, type MovedEmail } from '@/lib/mail-api';
 import { acceptMailCommand, newMailCommand, UnknownMailAcceptance } from '@/lib/mail-operations';
 import { ALL_MAIL, bulkKey } from '@/components/mail/mail-page-model';
@@ -22,8 +23,10 @@ const messages = (count: number) => count === 1 ? '' : `${count} messages `;
 /**
  * Read/star/move/trash for one or more messages. A move or trash shows at
  * once and is rolled back if UniHub rejects it; the server-change list in the
- * sync control carries the provider outcome. An identical request is not sent
- * again while it is in flight; `*Pending` report that for the toolbar.
+ * sync control carries the provider outcome. Its Undo is a second move back
+ * to where each message was, by id, on Sync accounts too: the server orders
+ * it after the first and never sends it on a guess. An identical request is
+ * not sent again while it is in flight; `*Pending` report that for the toolbar.
  */
 export function useMailBulkActions({ emails, selectedEmail, selectedFolder, requestFlag, clearSelection, onMovedAway }: BulkOptions) {
   const { toast } = useToast();
@@ -55,15 +58,31 @@ export function useMailBulkActions({ emails, selectedEmail, selectedFolder, requ
     return undo;
   };
 
-  const bulkMove = useMutation({
-    mutationFn: async ({ emailIds, folder, accountId }: { emailIds: string[]; folder: string; accountId?: string; folderLabel?: string }) => {
+  // Back to the folder each message came from; Trash is never a way back.
+  const moveBack = (restoreFolders: Record<string, string>) => {
+    const byFolder = Object.entries(restoreFolders).reduce<Record<string, string[]>>((acc, [emailId, folder]) => {
+      if (!folder || folder === 'trash') return acc;
+      acc[folder] = [...(acc[folder] || []), emailId];
+      return acc;
+    }, {});
+    Object.entries(byFolder).forEach(([folder, emailIds]) => {
+      runBulk('move', { emailIds, folder, undoing: true }, bulkMove.mutateAsync);
+    });
+  };
+  const undoMove = (restoreFolders: Record<string, string>, what: string) => undoNotice(`Undo: move ${what} back`, () => moveBack(restoreFolders));
+
+  // Session mutations: an answer after an account switch shows no notice, so its Undo can never run in the next session.
+  const bulkMove = useSessionMutation({
+    mutationFn: async ({ emailIds, folder, accountId }: { emailIds: string[]; folder: string; accountId?: string; folderLabel?: string; restoreFolders?: Record<string, string>; undoing?: boolean }) => {
       const response = await acceptMailCommand(newMailCommand('POST', '/mail/emails/bulk-move', { email_ids: emailIds, folder, account_id: accountId }));
       return response;
     },
     onMutate: ({ emailIds, folder }) => showMove(emailIds, folder),
     onSuccess: (data, variables) => {
-      toast({ title: `Moved ${messages(variables.emailIds.length)}to ${variables.folderLabel ?? variables.folder}`,
-        description: data?.sync_pending !== false ? 'Waiting for the server' : undefined });
+      const description = data?.sync_pending !== false ? 'Waiting for the server' : undefined;
+      if (variables.undoing) { toast({ title: description ? 'Moving back' : 'Moved back', description }); return; }
+      toast({ title: `Moved ${messages(variables.emailIds.length)}to ${variables.folderLabel ?? variables.folder}`, description,
+        ...(Object.keys(variables.restoreFolders ?? {}).length ? undoMove(variables.restoreFolders!, variables.emailIds.length === 1 ? 'the message' : 'the messages') : {}) });
     },
     onError: (error: Error, _variables, undo) => {
       undo?.();
@@ -72,36 +91,14 @@ export function useMailBulkActions({ emails, selectedEmail, selectedFolder, requ
     onSettled: () => { void invalidateMailMoveViews(queryClient); },
   });
 
-  const bulkDelete = useMutation({
+  const bulkDelete = useSessionMutation({
     mutationFn: async ({ emailIds }: { emailIds: string[]; restoreFolders: Record<string, string> }) => {
       const response = await acceptMailCommand(newMailCommand('POST', '/mail/emails/bulk-delete', { email_ids: emailIds }));
       return { count: emailIds.length, pending: response.sync_pending !== false };
     },
     onMutate: ({ emailIds }) => showMove(emailIds, 'trash'),
     onSuccess: ({ count, pending }, variables) => {
-      toast({
-        title: `Moved ${messages(count)}to Trash`,
-        description: pending ? 'Waiting for the server' : undefined,
-        // A local (Download) move can be undone at once; a provider move is a
-        // second MOVE, which the sync panel handles deliberately.
-        action: pending ? undefined : (
-          <ToastAction
-            altText="Undo move to trash"
-            onClick={() => {
-              const byFolder = Object.entries(variables.restoreFolders).reduce<Record<string, string[]>>((acc, [emailId, folder]) => {
-                if (!folder || folder === 'trash') return acc;
-                acc[folder] = [...(acc[folder] || []), emailId];
-                return acc;
-              }, {});
-              Object.entries(byFolder).forEach(([folder, emailIds]) => {
-                runBulk('move', { emailIds, folder }, bulkMove.mutateAsync);
-              });
-            }}
-          >
-            Undo
-          </ToastAction>
-        ),
-      });
+      toast({ title: `Moved ${messages(count)}to Trash`, description: pending ? 'Waiting for the server' : undefined, ...undoMove(variables.restoreFolders, 'out of Trash') });
     },
     onError: (error: Error, _variables, undo) => {
       undo?.();
@@ -139,14 +136,17 @@ export function useMailBulkActions({ emails, selectedEmail, selectedFolder, requ
     }
     return { emailIds, restoreFolders };
   };
+  // Where each moved message is now, for its Undo; one this list does not hold has no way back from here.
+  const movedFrom = (emailIds: string[], folder: string) => Object.fromEntries(emailIds.flatMap(id => { const from = findEmail(id)?.folder; return from && from !== folder ? [[id, from]] : []; }));
 
   return {
     setRead: (emailIds: string[], is_read: boolean) =>
       runBulk('read', { emailIds, is_read }, ({ is_read: value }) => requestBulkFlags(emailIds, 'read', value)),
     star: (emailIds: string[]) =>
       runBulk('star', { emailIds, is_starred: true }, ({ is_starred }) => requestBulkFlags(emailIds, 'star', is_starred)),
+    // A recovery from Legacy (accountId) has no folder to go back to.
     move: (emailIds: string[], folder: string, accountId?: string, folderLabel?: string) =>
-      runBulk('move', { emailIds, folder, ...(accountId === undefined ? {} : { accountId }), ...(folderLabel === undefined ? {} : { folderLabel }) }, bulkMove.mutateAsync),
+      runBulk('move', { emailIds, folder, ...(accountId === undefined ? { restoreFolders: movedFrom(emailIds, folder) } : { accountId }), ...(folderLabel === undefined ? {} : { folderLabel }) }, bulkMove.mutateAsync),
     trash: (emailIds: string[]) => runBulk('delete', trashPayload(emailIds), bulkDelete.mutateAsync),
     deleteForGood: (emailIds: string[]) => runBulk('delete-for-good', { emailIds }, bulkDeleteForGood.mutateAsync),
     readPending: (emailIds: string[], is_read: boolean) => bulkPending.has(bulkKey('read', { emailIds, is_read })),

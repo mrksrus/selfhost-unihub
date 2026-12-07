@@ -220,3 +220,33 @@ export async function mouseDrag(browser: { mouse: { move: (x: number, y: number)
   }
   await browser.mouse.up();
 }
+
+type Box = { boundingBox: () => Promise<{ x: number; y: number; width: number; height: number } | null> };
+/** The centre of a node as it stands now, without scrolling it into view (a drag in progress must not scroll). */
+export async function boxCentre(target: Box): Promise<ViewportPoint> {
+  const box = await target.boundingBox();
+  if (!box) throw new Error('The node has no box');
+  return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+}
+
+/**
+ * A drag by a ≡ handle named "Reorder <name>" to a point measured once the
+ * drag has begun (empty date sections show only then): the mouse on the wide
+ * layout, after the pick-up is announced; a finger held 400 ms on a phone,
+ * with the point measured before.
+ */
+export async function dragByHandle(browser: unknown, screen: Screen, name: string, to: () => Promise<ViewportPoint>) {
+  const from = await centreOf(screen.getByRole('button', `Reorder ${name}`));
+  if (await targetOf(browser) !== 'desktop') {
+    await longPressDrag(browser, from, await to());
+    return;
+  }
+  const mouse = (browser as { mouse: { move: (x: number, y: number) => Promise<void>; down: () => Promise<void>; up: () => Promise<void> } }).mouse;
+  await mouse.move(from.x, from.y);
+  await mouse.down();
+  await mouse.move(from.x, from.y + 8);
+  await expect(screen.getByRole('status').filter({ hasText: `Picked up ${name},` })).toHaveCount(1);
+  const target = await to();
+  for (let step = 1; step <= 12; step++) await mouse.move(Math.round(from.x + (target.x - from.x) * step / 12), Math.round(from.y + (target.y - from.y) * step / 12));
+  await mouse.up();
+}

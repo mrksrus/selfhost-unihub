@@ -14,7 +14,7 @@ import { api } from '@/lib/api';
 import { calendarApi, calendarQueryKeys, normalizeCalendar, type CalendarCalendar, type CalendarEvent, type CalendarSubtask, type TaskMovePending } from '@/lib/calendar-api';
 import { SessionScopeContext } from '@/lib/session-scope';
 import { MOVE_DEADLINE_MS, WRITE_DEADLINE_MS } from '@/lib/task-order-queue';
-import { neighboursAt, optimisticRanks, orderTasks, rankBetween, taskSection } from '@/lib/tasks';
+import { neighboursAt, optimisticRanks, orderTasks, rankBetween, taskSection, todayFor } from '@/lib/tasks';
 import { userSettingsAnswer, savedSettingsAnswer } from './settings-fixtures';
 
 const state = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -170,6 +170,115 @@ describe('the order of tasks', () => {
     expect(state.toast).toHaveBeenCalledTimes(2);
   });
 
+});
+
+describe('a task moved to another date section', () => {
+  // Sections stand under each other, 300 px apart; a row is 50 px high under its section's 40 px heading.
+  const measured = () => {
+    const original = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      const element = this as Element;
+      const section = element.closest('section');
+      const sectionTop = section ? Array.from(document.querySelectorAll('section')).indexOf(section) * 300 : 0;
+      const row = element.closest('li');
+      const top = row?.parentElement ? sectionTop + 40 + Array.from(row.parentElement.children).indexOf(row) * 50 : sectionTop;
+      const height = row ? 50 : section ? 280 : 0;
+      return { x: 0, y: top, top, left: 0, width: 400, height, right: 400, bottom: top + height, toJSON() { return this; } } as DOMRect;
+    };
+    return () => { Element.prototype.getBoundingClientRect = original; };
+  };
+  const answerWrites = () => vi.mocked(api.put).mockImplementation(async (path: string, body: unknown) => {
+    const id = decodeURIComponent(path.split('/')[3]);
+    return { data: { event: { ...serverEvents.find(event => event.id === id)!, ...(body as object) } } };
+  });
+  const lastNotice = () => state.toast.mock.calls.at(-1)![0] as { title: string; action?: { props: { onClick: () => void } } };
+  const titles = (name: string) => within(screen.getByRole('region', { name })).queryAllByRole('listitem').map(item => item.querySelector('p')?.textContent);
+
+  it('keeps the time of day while it is still ahead, else makes the task all day today, also one without a date', () => {
+    const now = new Date('2026-06-15T10:00:00Z');
+    expect(todayFor(task('ahead', { start_time: '2026-06-17T14:00:00Z', end_time: '2026-06-17T15:30:00Z' }), 'UTC', now))
+      .toEqual({ is_todo_only: false, all_day: false, start_time: '2026-06-15T14:00:00.000Z', end_time: '2026-06-15T15:30:00.000Z' });
+    const allDay = { is_todo_only: false, all_day: true, start_time: '2026-06-15T00:00:00.000Z', end_time: '2026-06-15T23:59:00.000Z' };
+    expect(todayFor(task('passed', { start_time: '2026-06-12T08:00:00Z', end_time: '2026-06-12T09:00:00Z' }), 'UTC', now)).toEqual(allDay);
+    expect(todayFor(task('undated', { is_todo_only: true }), 'UTC', now)).toEqual(allDay);
+    // The day and the time are the person's: 08:00 in Berlin is 06:00 UTC, so 07:30 in Berlin on 15 June is past at 10:00 UTC.
+    expect(todayFor(task('berlin', { start_time: '2026-06-10T05:30:00Z', end_time: '2026-06-10T06:00:00Z' }), 'Europe/Berlin', now))
+      .toMatchObject({ all_day: true, start_time: '2026-06-14T22:00:00.000Z' });
+  });
+
+  it('takes a task from Overdue to Today with the keyboard, says so, keeps focus on its handle, and Undo writes the earlier date back', async () => {
+    const restore = measured();
+    try {
+      const overdue = task('Pay bill', { start_time: iso(-3 * hour), end_time: iso(-2 * hour), sort_rank: 50, hand_ordered: true });
+      serverEvents = [overdue, ...undated];
+      answerWrites();
+      mount(<TodoPage />);
+      expect(await screen.findByRole('region', { name: 'Overdue' })).toBeInTheDocument();
+      // Nothing is due today: the section stays drawn as a place to drop on.
+      expect(screen.getByRole('region', { name: 'Today' })).toHaveTextContent('Drop here to do it today');
+      const handle = screen.getByRole('button', { name: 'Reorder Pay bill' });
+      handle.focus();
+      await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
+      await waitFor(() => expect(screen.getByText('Picked up Pay bill, position 1 of 1 in Overdue.')).toBeInTheDocument());
+      await act(async () => { fireEvent.keyDown(handle, { code: 'ArrowDown', key: 'ArrowDown' }); });
+      await waitFor(() => expect(screen.getByText('Pay bill is over Today.')).toBeInTheDocument());
+      await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
+      await waitFor(() => expect(screen.getByText('Pay bill moved to Today.')).toBeInTheDocument());
+      // 07:00 has passed: all day today, so it does not land in Overdue again.
+      expect(api.put).toHaveBeenCalledWith('/calendar/events/Pay bill', { is_todo_only: false, all_day: true, start_time: '2026-06-15T00:00:00.000Z', end_time: '2026-06-15T23:59:00.000Z' });
+      await waitFor(() => expect(titles('Today')).toEqual(['Pay bill']));
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reorder Pay bill' })));
+      expect(lastNotice().title).toBe('Pay bill is due today');
+
+      serverEvents = serverEvents.map(event => event.id === 'Pay bill' ? { ...event, all_day: true, start_time: '2026-06-15T00:00:00.000Z', end_time: '2026-06-15T23:59:00.000Z' } : event);
+      await act(async () => { lastNotice().action!.props.onClick(); });
+      expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Pay bill', { is_todo_only: false, all_day: false, start_time: overdue.start_time, end_time: overdue.end_time });
+      await waitFor(() => expect(titles('Overdue')).toEqual(['Pay bill']));
+      expect(lastNotice()).toEqual({ title: 'Moved back' });
+    } finally { restore(); }
+  });
+
+  it('Undo of a tick sends the state the task showed, not an edit mark only an editor may set', async () => {
+    serverEvents = undated.map(event => event.id === 'Pay rent' ? { ...event, todo_status: 'changed' as const } : event);
+    mount(<TodoPage />);
+    const section = await screen.findByRole('region', { name: 'No date' });
+    fireEvent.click(within(section).getByRole('button', { name: 'Mark Pay rent done' }));
+    await waitFor(() => expect(lastNotice().title).toBe('Task done'));
+    await act(async () => { lastNotice().action!.props.onClick(); });
+    expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Pay rent/todo-status', expect.objectContaining({ todo_status: null }));
+  });
+
+  it('changes nothing for a drop beside the sections, offers No date only where the list takes it, and puts the task back when the server refuses', async () => {
+    const restore = measured();
+    try {
+      serverEvents = [task('Standup', { calendar_id: 'cal-work', start_time: iso(30 * hour), end_time: iso(31 * hour) }), ...undated];
+      mount(<TodoPage />);
+      const handle = await screen.findByRole('button', { name: 'Reorder Standup' });
+      // Let go to the right of every section: no section and no other place takes it.
+      fireEvent.mouseDown(handle, { clientX: 380, clientY: 65, button: 0 });
+      fireEvent.mouseMove(document, { clientX: 380, clientY: 71 });
+      fireEvent.mouseMove(document, { clientX: 700, clientY: 400 });
+      fireEvent.mouseUp(document, { clientX: 700, clientY: 400 });
+      await waitFor(() => expect(screen.getByText('Standup stays in Later.')).toBeInTheDocument());
+      expect(api.put).not.toHaveBeenCalled();
+
+      // A calendar server keeps dated tasks only: No date is greyed with the reason.
+      let menu = await openMenu('Standup');
+      expect(within(menu).getByRole('menuitem', { name: 'No date' })).toHaveAttribute('aria-disabled', 'true');
+      expect(within(menu).getByRole('menuitem', { name: 'Tasks without a date stay in UniHub' })).toBeInTheDocument();
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+
+      // Do today, refused: shown in Today at once, then back in Later with the server's words.
+      const answer = deferred<{ error: string; code: string; status: number }>();
+      vi.mocked(api.put).mockReturnValueOnce(answer.promise as never);
+      menu = await openMenu('Standup');
+      fireEvent.click(within(menu).getByRole('menuitem', { name: 'Do today' }));
+      await waitFor(() => expect(titles('Today')).toEqual(['Standup']));
+      await act(async () => { answer.resolve({ error: 'The calendar server refused the change.', code: 'CALDAV_WRITE_FAILED', status: 502 }); });
+      await waitFor(() => expect(titles('Later')).toEqual(['Standup']));
+      expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'The calendar server refused the change.' }));
+    } finally { restore(); }
+  });
 });
 
 describe('the sortable list', () => {
@@ -755,7 +864,7 @@ describe('ordering writes in one queue', () => {
     serverEvents = serverEvents.map(event => event.id === 'Call Sam' ? { ...event, todo_status: 'done' as const } : event);
     act(() => probeActions.setStatus.mutate({ id: 'Call Sam', todo_status: 'done' }));
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith({ title: 'Task done' }));
+    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Task done' })));
     expect(data().find(event => event.id === 'Call Sam')!.todo_status).toBe('done');
     await waitFor(() => expect(listCalls()).toBeGreaterThan(fetched));
     await waitFor(() => expect(client.isFetching()).toBe(0));
@@ -1072,8 +1181,8 @@ describe('a move not confirmed yet', () => {
     fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: /Archive/ }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
     expect(await within(dialog).findByRole('status')).toHaveTextContent('Moving…');
-    // The row is marked meanwhile, from the move's own answer.
-    expect(markers(screen.getByRole('region', { name: 'No date' }))).toEqual(['Moving to Archive…']);
+    // The row is marked meanwhile, from the move's own answer (behind the dialog, hidden from a screen reader while it is open).
+    expect(markers(screen.getByRole('region', { name: 'No date', hidden: true }))).toEqual(['Moving to Archive…']);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel move' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(state.toast).toHaveBeenLastCalledWith({ title: 'Move cancelled', description: cancelledNotice });

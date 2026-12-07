@@ -4,7 +4,7 @@ import { emailsWithSubject, ok, pageApi, setSettings } from '../support/api.ts';
 import { outside, people, runId, stack } from '../support/env.ts';
 import { sendMail } from '../support/mail.ts';
 import { deleteObject, icsValue, listObjects, makeCalendar } from '../support/caldav.ts';
-import { onlyOn, openMessage } from '../support/ui.ts';
+import { boxCentre, dragByHandle, onlyOn, openMessage } from '../support/ui.ts';
 
 // Where a new task goes (0.27): the list chooser in the new-task dialog, the
 // default task list and calendar from Settings, and the email dialog's start;
@@ -311,6 +311,42 @@ test('[27-07] the move dialog greys out lists that cannot take the task, and the
   } finally {
     for (const taskId of created) await pageApi(browser, 'DELETE', `/api/calendar/events/${taskId}`);
     await server.remove();
+    await pageApi(browser, 'DELETE', `/api/calendar/calendars/${list.id}`);
+  }
+});
+
+// A task dragged by its handle onto another of the person's lists in the
+// sidebar moves there, as "Move to another list" does; the notice's Undo moves
+// it back. Lists that cannot take it (a server calendar for a task without a
+// date) take no drop.
+test('[27-07] a task dragged onto a list in the sidebar moves there, and Undo moves it back', { session: 'admin', timeout: 180_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop');
+  const listName = `Shelf ${runId()}`;
+  await app.open('/todo');
+  const list = await createList(browser, listName);
+  const title = `Return book ${runId()}`;
+  const { event } = ok(await pageApi<{ event: { id: string; calendar_id: string } }>(browser, 'POST', '/api/calendar/events', { title, is_todo_only: true, reminders: null }), 'create task');
+  const listOf = async () => ok(await pageApi<{ events: { id: string; calendar_id: string }[] }>(browser, 'GET', '/api/calendar/events?include_todos=true'), 'list').events.find(entry => entry.id === event.id)?.calendar_id;
+  const sidebarList = (name: string) => screen.getByRole('complementary', 'Task lists').getByRole('button', new RegExp(`^${name}`));
+  try {
+    await app.open('/todo');
+    const row = screen.getByRole('region', 'No date').getByRole('listitem').filter({ hasText: title });
+    await expect(row).toBeVisible();
+    const server = (await calendars(browser)).find(calendar => calendar.account_provider === 'caldav' && !calendar.write_block && calendar.auto_todo_enabled);
+    if (server) {
+      await row.hover();
+      await dragByHandle(browser, screen, title, () => boxCentre(sidebarList(server.name)));
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      expect(await listOf()).toBe(event.calendar_id);
+    }
+    await row.hover();
+    await dragByHandle(browser, screen, title, () => boxCentre(sidebarList(listName)));
+    await expect(screen.getByText(`Task moved to ${listName}`, { exact: true })).toBeVisible();
+    await expect.poll(listOf, { timeout: 15_000 }).toBe(list.id);
+    await screen.getByRole('button', 'Undo', { exact: true }).tap();
+    await expect.poll(listOf, { timeout: 15_000 }).toBe(event.calendar_id);
+  } finally {
+    await pageApi(browser, 'DELETE', `/api/calendar/events/${event.id}`);
     await pageApi(browser, 'DELETE', `/api/calendar/calendars/${list.id}`);
   }
 });

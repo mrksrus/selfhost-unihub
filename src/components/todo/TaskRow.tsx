@@ -1,7 +1,7 @@
 import { useContext, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, ChevronUp, Loader2, MapPin, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { formatEventTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
-import { TEAM_LISTS_ONLY, dueDay, isOverdue, progressOf, subtaskState, taskState, taskWhen } from '@/lib/tasks';
+import { TEAM_LISTS_ONLY, dueDay, isOverdue, listRefusal, progressOf, subtaskState, taskSection, taskState, taskWhen } from '@/lib/tasks';
 import type { TaskActions } from '@/hooks/use-task-actions';
 import { useAfterMenu } from '@/hooks/use-after-menu';
 import { useSourceEmailUnlink } from '@/hooks/use-source-email-unlink';
@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import { DragHandle, SortableList, draggingRowClass, type SortableRow } from '@/components/ui/sortable-list';
+import type { BoardCardDrag } from '@/components/ui/sortable-board';
 import { AssigneePicker } from '@/components/todo/AssigneePicker';
 import { AssigneeMark, StateCircle } from '@/components/todo/TaskMarks';
 import { SourceEmailBlock } from '@/components/todo/SourceEmail';
@@ -43,8 +44,8 @@ interface Props {
   onMoveList?: (task: CalendarEvent) => void;
   /** Color of the task's calendar, shown as a dot. */
   calendarColor?: string;
-  /** The row's drag state from its SortableList; absent where nothing is reordered (Done, offline). */
-  sortable?: SortableRow;
+  /** The row's drag state from the sections' drag area; absent where nothing is reordered (Done, offline). */
+  drag?: BoardCardDrag;
   order?: RowOrder;
   /** Whether the order can be changed at all (not offline, list loaded); subtasks follow it. */
   canReorder?: boolean;
@@ -79,7 +80,7 @@ export function TaskProgress({ task }: { task: CalendarEvent }) {
  * done; the ≡ handle (shown on hover with a mouse, always on touch screens)
  * drags it within its section; the remaining actions sit in the row's menu.
  */
-export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, calendarColor, sortable, order, canReorder = true, movingTo = null, onCancelMove, level, listOwner, list, onBoard }: Props) {
+export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, calendarColor, drag, order, canReorder = true, movingTo = null, onCancelMove, level, listOwner, list, onBoard }: Props) {
   const unlink = useSourceEmailUnlink();
   const me = useContext(AuthContext)?.user?.id;
   // Below edit the task itself is read-only: a contributor adds subtasks and
@@ -108,11 +109,17 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
   // The first subtask is added from the menu; a task with subtasks always offers the next one.
   const [addingSubtask, setAddingSubtask] = useState(false);
   const subtasks = task.subtasks.length > 0 || (addingSubtask && !done);
-  const dragging = sortable?.dragging ?? false;
+  const dragging = drag?.dragging ?? false;
+  // Do today and No date change the day as a drop on a section does; a list from a calendar server keeps dated tasks only.
+  const dates = edits && canReorder;
+  const undatedReason = list && listRefusal(list, { undated: true });
+  const undatedReasonId = `task-${task.id}-undated`;
 
   return (
-    <li id={`task-${task.id}`} ref={sortable?.setNodeRef} style={sortable?.style}
-      className={cn('group grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-row px-3 py-3', dragging && draggingRowClass)}>
+    // While it is moved, the row keeps its place as an outline and its copy under the pointer keeps its content; the
+    // outlined row stays in the accessibility tree (opacity, not visibility), as its handle holds the keyboard's focus.
+    <li id={drag?.overlay ? undefined : `task-${task.id}`} ref={drag?.setNodeRef} style={drag?.style}
+      className={cn('group grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-row px-3 py-3', dragging && 'outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:opacity-0', drag?.overlay && draggingRowClass)}>
       <StateCircle state={state} title={task.title} disabled={busy} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
         onToggle={() => actions.setStatus.mutate({ id: task.id, todo_status: done ? null : 'done' })} />
       <div className="min-w-0">
@@ -137,9 +144,11 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
       </div>
       {/* The initials, the handle and the menu keep a gap on touch screens so their tap areas never overlap (P-11). */}
       <div className="-my-1 -mr-1 flex items-start touch:gap-x-1">
-        {!done && sortable && <DragHandle {...sortable.handle} label={`Reorder ${task.title}`} revealOnHover dragging={dragging} />}
+        {!done && drag?.handle && <DragHandle {...drag.handle} label={`Reorder ${task.title}`} revealOnHover dragging={dragging} />}
+        {/* The copy shows the handle that holds the focus underneath it. */}
+        {drag?.overlay && <DragHandle label="" tabIndex={-1} dragging className="ring-2 ring-ring" />}
         {task.assignee && <AssigneeMark person={task.assignee} onOpen={!done && list && (edits || mine) ? setPicker : undefined} />}
-        {!done && (edits || mine || sortable || (contributes && task.subtasks.length === 0) || boards) && (
+        {!done && (edits || mine || drag || (contributes && task.subtasks.length === 0) || boards) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button ref={menuButton} variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`More actions for ${task.title}`}>
@@ -171,8 +180,13 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
                 <DropdownMenuItem disabled={order.index >= order.count - 1} onClick={order.down}>Move down</DropdownMenuItem>
               </>}
               {edits && <>
-                {(!task.is_todo_only || onMoveList) && <DropdownMenuSeparator />}
+                {(!task.is_todo_only || onMoveList || dates) && <DropdownMenuSeparator />}
+                {dates && taskSection(task, timezone) !== 'today' && <DropdownMenuItem disabled={moving} aria-describedby={moving ? movingReasonId : undefined} onClick={() => actions.doToday(task, timezone)}>Do today</DropdownMenuItem>}
                 {!task.is_todo_only && <DropdownMenuItem disabled={moving} aria-describedby={moving ? movingReasonId : undefined} onClick={() => onMove(task)}>Move to another time</DropdownMenuItem>}
+                {dates && !task.is_todo_only && <>
+                  {undatedReason && <DropdownMenuItem id={undatedReasonId} disabled className="max-w-64 whitespace-normal">{undatedReason}</DropdownMenuItem>}
+                  <DropdownMenuItem disabled={moving || !!undatedReason} aria-describedby={moving ? movingReasonId : undatedReason ? undatedReasonId : undefined} onClick={() => actions.noDate(task)}>No date</DropdownMenuItem>
+                </>}
                 {onMoveList && <DropdownMenuItem disabled={moving} aria-describedby={moving ? movingReasonId : undefined} onClick={() => onMoveList(task)}>Move to another list</DropdownMenuItem>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: 'cancelled' })}>Cancel task</DropdownMenuItem>

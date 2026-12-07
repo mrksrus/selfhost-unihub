@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
+import { undoNotice } from '@/components/ui/undo-notice';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { calendarApi, calendarQueryKeys, writeRefusal, type CalendarCalendar, type CalendarEvent, type CalendarSubtask, type NewCalendarEvent, type SubtaskUpdate, type TaskAssignee, type TaskMove, type TaskMoveCancelled } from '@/lib/calendar-api';
 import { useSessionScope } from '@/lib/session-scope';
-import { neighboursAt, type TaskState } from '@/lib/tasks';
+import { DATE_FIELDS, STATE_LABELS, neighboursAt, taskState, todayFor, type TaskDate, type TaskState } from '@/lib/tasks';
 import { MOVE_DEADLINE_MS, cancelledMoveNotice, confirmedFields, isCurrentWrite, issueWrite, markDeleted, queueTaskWrite, refreshTasks, subtaskKey, taskKey, writeTaskFields, writeTaskRanks, writeTaskSubtasks } from '@/lib/task-order-queue';
 
 export type NewTask = NewCalendarEvent;
@@ -64,11 +65,13 @@ export function useTaskActions() {
   // a refusal puts back what was there, unless a newer write touched the task.
   const showTask = (id: string, shown: Partial<CalendarEvent>) => {
     const sequence = issueWrite(client, taskKey(id));
-    const known = client.getQueriesData<CalendarEvent[]>({ queryKey: calendarQueryKeys.all }).flatMap(([, events]) => events ?? []).find(task => task.id === id);
+    const known = cachedTask(id);
     writeTaskFields(client, id, shown);
     // An answer from an older server lacks a field: nothing (null) was there.
     return { sequence, before: known && Object.fromEntries(Object.keys(shown).map(key => [key, known[key as keyof CalendarEvent] ?? null])) as Partial<CalendarEvent> };
   };
+  const cachedTask = (id: string) => client.getQueriesData<CalendarEvent[]>({ queryKey: calendarQueryKeys.all }).flatMap(([, events]) => events ?? []).find(task => task.id === id);
+  const dateOf = (task: Partial<CalendarEvent>): TaskDate => Object.fromEntries(DATE_FIELDS.filter(key => key in task).map(key => [key, task[key]]));
   const refused = (title: string) => (error: Error, { id }: { id: string }, context?: { sequence: number; before?: Partial<CalendarEvent> }) => {
     if (context?.before && isCurrentWrite(client, taskKey(id), context.sequence)) writeTaskFields(client, id, context.before);
     failed(title)(error);
@@ -97,20 +100,43 @@ export function useTaskActions() {
   });
 
   const setStatus = useSessionMutation({
-    mutationFn: ({ id, todo_status, start_time, end_time }: { id: string; todo_status: CalendarEvent['todo_status']; start_time?: string; end_time?: string }) =>
+    mutationFn: ({ id, todo_status, start_time, end_time }: { id: string; todo_status: CalendarEvent['todo_status']; start_time?: string; end_time?: string; undoing?: boolean }) =>
       calendarApi.updateTodoStatus(id, { todo_status, start_time, end_time }),
     // To do, In progress and Done show at once; a cancellation or a new time waits for the answer.
-    onMutate: ({ id, todo_status, start_time }): { sequence: number; before?: Partial<CalendarEvent> } => start_time || (todo_status && todo_status !== 'done' && todo_status !== 'in_progress')
-      ? issueTask({ id }) : showTask(id, { todo_status, done_at: todo_status === 'done' ? new Date().toISOString() : null }),
-    onSuccess: (event, { id, todo_status, start_time, end_time }, { sequence }) => {
+    onMutate: ({ id, todo_status, start_time }): { sequence: number; before?: Partial<CalendarEvent>; earlier?: CalendarEvent } => ({ earlier: cachedTask(id), ...(start_time || (todo_status && todo_status !== 'done' && todo_status !== 'in_progress')
+      ? issueTask({ id }) : showTask(id, { todo_status, done_at: todo_status === 'done' ? new Date().toISOString() : null })) }),
+    onSuccess: (event, { id, todo_status, start_time, end_time, undoing }, { sequence, earlier }) => {
       if (isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, [...STATUS_FIELDS, ...(start_time || end_time ? TIME_FIELDS : [])]));
       refresh();
-      if (todo_status === 'done') toast({ title: 'Task done' });
-      else if (todo_status === 'cancelled') toast({ title: 'Task cancelled' });
-      else if (todo_status === 'time_moved') toast({ title: 'Task moved' });
+      // Undo sets the earlier state back, or for a new time writes the earlier day back.
+      const title = undoing ? 'Undone' : todo_status === 'done' ? 'Task done' : todo_status === 'cancelled' ? 'Task cancelled' : start_time ? 'Task moved' : `Moved to ${STATE_LABELS[taskState({ todo_status })]}`;
+      toast({ title, ...(undoing || !earlier ? {} : undoNotice(`Undo: ${title.toLowerCase()}`, () => start_time
+        ? setDate.mutate({ id, date: dateOf(earlier), undoing: true })
+        // The state it showed: an edit mark (changed, time moved) is the giver's to set, and the tick replaced it anyway.
+        : setStatus.mutate({ id, todo_status: earlier.todo_status === 'changed' || earlier.todo_status === 'time_moved' ? null : earlier.todo_status ?? null, undoing: true }))) });
     },
     onError: refused('Could not update the task'),
   });
+
+  /**
+   * Changes a task's day (a drop on a date section, Do today, No date, an
+   * Undo). It shows at once, waits its turn behind a placement of the task,
+   * and a refusal puts the task back; a new day stands at its date's place.
+   */
+  const setDate = useSessionMutation({
+    mutationFn: ({ id, date }: { id: string; date: TaskDate; title?: string; undoing?: boolean }) =>
+      queueTaskWrite(client, scope, { kind: 'move', id }, () => calendarApi.updateEvent(id, date)),
+    onMutate: ({ id, date }) => showTask(id, { ...date, sort_rank: undefined, hand_ordered: false }),
+    onSuccess: ({ event }, { id, date, title = 'The task', undoing }, { sequence, before }) => {
+      if (event && isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, [...DATE_FIELDS, ...TIME_FIELDS]));
+      toast(undoing ? { title: 'Moved back' } : { title: date.is_todo_only ? `${title} has no date now` : `${title} is due today`,
+        ...(before ? undoNotice(`Undo: give ${title} its earlier date`, () => setDate.mutate({ id, date: dateOf(before), undoing: true })) : {}) });
+    },
+    onError: refused('Could not move the task'),
+  });
+  /** Today for the task (lib/tasks todayFor); No date takes its reminders too, which would still fire. */
+  const doToday = (task: CalendarEvent, timezone: string | null) => setDate.mutate({ id: task.id, title: task.title, date: todayFor(task, timezone) });
+  const noDate = (task: CalendarEvent) => setDate.mutate({ id: task.id, title: task.title, date: { is_todo_only: true, reminders: null } });
 
   /** Gives a task to a person or to nobody; with `share`, the list is shared with them first. `handBack`: its assignee gives it back. */
   const assign = useSessionMutation({
@@ -160,15 +186,18 @@ export function useTaskActions() {
 
   /** Moves a task to another list or calendar; the lists are fetched again once the queue is empty. */
   const moveToList = useSessionMutation({
-    mutationFn: ({ id, calendarId }: { id: string; calendarId: string; list?: CalendarCalendar }) =>
+    mutationFn: ({ id, calendarId }: { id: string; calendarId: string; list?: CalendarCalendar; undoing?: boolean }) =>
       queueTaskWrite(client, scope, { kind: 'move', id }, signal => calendarApi.moveTask(id, calendarId, signal), MOVE_DEADLINE_MS),
-    onMutate: issueTask,
-    onSuccess: (result: TaskMove, { id, list }, { sequence }) => {
+    onMutate: ({ id }) => ({ ...issueTask({ id }), from: client.getQueryData<CalendarCalendar[]>(calendarQueryKeys.calendars)?.find(list => list.id === cachedTask(id)?.calendar_id) }),
+    onSuccess: (result: TaskMove, { id, list, undoing }, { sequence, from }) => {
       // The answer carries the task as it is now: in its new list, or still in the old one with its move marked (move_pending).
       if (result.event && isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(result.event, MOVE_FIELDS));
-      if (result.pending === 'creating') toast({ title: 'Moving…', description: 'The calendar server has not confirmed yet. UniHub finishes this in the background.' });
-      else toast({ title: list ? `Task moved to ${list.name}` : 'Task moved',
-        ...(result.sourceKept ? { description: 'Its old copy was changed in another app meanwhile, so it stays in the old calendar too.' } : {}) });
+      // A move the calendar server has not confirmed is taken back by cancelling it; a finished one by moving the task back.
+      if (result.pending === 'creating') toast({ title: 'Moving…', description: 'The calendar server has not confirmed yet. UniHub finishes this in the background.',
+        ...undoNotice('Cancel the move', () => cancelMove.mutate({ id, from: from?.name, to: list?.name }), 'Cancel move') });
+      else toast({ title: undoing ? 'Moved back' : list ? `Task moved to ${list.name}` : 'Task moved',
+        ...(result.sourceKept ? { description: 'Its old copy was changed in another app meanwhile, so it stays in the old calendar too.' } : {}),
+        ...(undoing || !from ? {} : undoNotice(`Undo: move the task back to ${from.name}`, () => moveToList.mutate({ id, calendarId: from.id, list: from, undoing: true }))) });
     },
     onError: failed('Could not move the task'),
   });
@@ -227,8 +256,11 @@ export function useTaskActions() {
       failed('Could not update the subtask')(error);
     },
   });
-  const setSubtaskState = (eventId: string, subtaskId: string, state: TaskState) =>
-    updateSubtask.mutate({ eventId, subtaskId, update: { state }, shown: { state, is_done: state === 'done' } });
+  /** `from`: the state a board card had, which its notice's Undo sets back. */
+  const setSubtaskState = (eventId: string, subtaskId: string, state: TaskState, from?: TaskState): void =>
+    updateSubtask.mutate({ eventId, subtaskId, update: { state }, shown: { state, is_done: state === 'done' } }, { onSuccess: () => {
+      if (from && from !== state) toast({ title: `Moved to ${STATE_LABELS[state]}`, ...undoNotice(`Undo: back to ${STATE_LABELS[from]}`, () => setSubtaskState(eventId, subtaskId, from)) });
+    } });
   const assignSubtask = (eventId: string, subtaskId: string, person: AssignTo, share?: boolean) =>
     updateSubtask.mutate({ eventId, subtaskId, update: { assignee_id: person?.id ?? null, ...(share ? { share: 'contribute' as const } : {}) }, shown: { assignee: shownAssignee(person) } },
       { onSuccess: () => { if (share && person) toast({ title: `The list is now shared with ${person.name}` }); } });
@@ -256,7 +288,7 @@ export function useTaskActions() {
     reorderSubtasks.mutate({ eventId: task.id, subtaskIds: ids });
   };
 
-  return { create, update, setStatus, assign, place, placeTask, moveTask, moveToList, cancelMove, addSubtask, updateSubtask, setSubtaskState, assignSubtask, deleteSubtask, reorderSubtasks, moveSubtask };
+  return { create, update, setStatus, setDate, doToday, noDate, assign, place, placeTask, moveTask, moveToList, cancelMove, addSubtask, updateSubtask, setSubtaskState, assignSubtask, deleteSubtask, reorderSubtasks, moveSubtask };
 }
 
 export type TaskActions = ReturnType<typeof useTaskActions>;

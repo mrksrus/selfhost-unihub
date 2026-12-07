@@ -95,7 +95,7 @@ describe('the board', () => {
       const handle = screen.getByRole('button', { name: 'Move Write copy' });
       handle.focus();
       await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
-      await waitFor(() => expect(screen.getByText('Picked up Write copy in To do.')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('Picked up Write copy, position 1 of 2 in To do.')).toBeInTheDocument());
       await act(async () => { fireEvent.keyDown(handle, { code: 'ArrowRight', key: 'ArrowRight' }); });
       await waitFor(() => expect(screen.getByText('Write copy is over In progress.')).toBeInTheDocument());
       await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
@@ -109,6 +109,54 @@ describe('the board', () => {
       await waitFor(async () => expect(await cards('To do')).toEqual(['Write copy', 'Order prints']));
       expect(await cards('In progress')).toEqual(['Design poster']);
       expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'You cannot change this calendar.' }));
+      // Back in its old column it is a new element again, and its handle takes the focus there too.
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Write copy' })));
+    } finally { restore(); }
+  });
+
+  it('keeps focus on a card moved from its menu when the move is refused, and follows a ticked card to Done', async () => {
+    const answer = deferred<{ error: string; code: string; status: number }>();
+    vi.mocked(api.put).mockReturnValueOnce(answer.promise as never);
+    mount();
+    await fromMenu('Write copy', 'Move to In progress');
+    expect(await cards('In progress')).toEqual(['Write copy', 'Design poster']);
+    await act(async () => { answer.resolve({ error: 'You cannot change this calendar.', code: 'CALENDAR_FORBIDDEN', status: 403 }); });
+    await waitFor(async () => expect(await cards('To do')).toEqual(['Write copy', 'Order prints']));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More actions for Write copy' })));
+
+    // The server keeps the tick, so the lists fetched after it show it too.
+    const done = task('Order prints', { todo_status: 'done', done_at: STAMP });
+    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/calendar/calendars'
+      ? { data: { calendars: [list('team', 'Team')] } } : { data: { events: tasks.map(entry => entry.id === done.id ? done : entry) } });
+    vi.mocked(api.put).mockResolvedValueOnce({ data: { event: done } });
+    const circle = screen.getByRole('button', { name: 'Mark Order prints done' });
+    circle.focus();
+    fireEvent.click(circle);
+    await waitFor(async () => expect(await cards('Done')).toEqual([expect.stringContaining('Order prints')]));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reopen Order prints' })));
+  });
+
+  it('keeps focus on the handle of a card dropped with the keyboard on another person', async () => {
+    const restore = measured();
+    try {
+      const ben = { id: 'ben', name: 'Ben Example', sees: true };
+      let events = [task('Write copy'), task('Order prints', { assignee: ben })];
+      vi.mocked(api.get).mockImplementation(async (path: string) => path === '/calendar/calendars'
+        ? { data: { calendars: [list('team', 'Team')] } } : { data: { events } });
+      vi.mocked(api.put).mockImplementation(async () => {
+        events = [task('Write copy', { assignee: ben }), events[1]];
+        return { data: { event: events[0] } };
+      });
+      mount(undefined, '/todo?view=board&list=team&by=person');
+      const handle = await screen.findByRole('button', { name: 'Move Write copy' });
+      handle.focus();
+      await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
+      await waitFor(() => expect(screen.getByText('Picked up Write copy, position 1 of 1 in Nobody.')).toBeInTheDocument());
+      await act(async () => { fireEvent.keyDown(handle, { code: 'ArrowRight', key: 'ArrowRight' }); });
+      await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
+      await waitFor(() => expect(screen.getByText('Write copy moved to Ben Example.')).toBeInTheDocument());
+      await waitFor(async () => expect(await cards('Ben Example')).toEqual(expect.arrayContaining([expect.stringContaining('Write copy')])));
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Write copy' })));
     } finally { restore(); }
   });
 
@@ -137,7 +185,7 @@ describe('the board', () => {
       const handle = await screen.findByRole('button', { name: 'Move Book room' });
       handle.focus();
       await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
-      await waitFor(() => expect(screen.getByText('Picked up Book room in To do.')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('Picked up Book room, position 1 of 2 in To do.')).toBeInTheDocument());
       await act(async () => { fireEvent.keyDown(handle, { code: 'ArrowDown', key: 'ArrowDown' }); });
       await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
       await waitFor(() => expect(screen.getByText('Book room stays in To do.')).toBeInTheDocument());
