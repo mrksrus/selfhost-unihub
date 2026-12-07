@@ -112,7 +112,8 @@ export function useTaskActions() {
       const title = undoing ? 'Undone' : todo_status === 'done' ? 'Task done' : todo_status === 'cancelled' ? 'Task cancelled' : start_time ? 'Task moved' : `Moved to ${STATE_LABELS[taskState({ todo_status })]}`;
       toast({ title, ...(undoing || !earlier ? {} : undoNotice(`Undo: ${title.toLowerCase()}`, () => start_time
         ? setDate.mutate({ id, date: dateOf(earlier), undoing: true })
-        : setStatus.mutate({ id, todo_status: earlier.todo_status ?? null, undoing: true }))) });
+        // The state it showed: an edit mark (changed, time moved) is the giver's to set, and the tick replaced it anyway.
+        : setStatus.mutate({ id, todo_status: earlier.todo_status === 'changed' || earlier.todo_status === 'time_moved' ? null : earlier.todo_status ?? null, undoing: true }))) });
     },
     onError: refused('Could not update the task'),
   });

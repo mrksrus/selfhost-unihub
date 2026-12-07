@@ -238,6 +238,16 @@ describe('a task moved to another date section', () => {
     } finally { restore(); }
   });
 
+  it('Undo of a tick sends the state the task showed, not an edit mark only an editor may set', async () => {
+    serverEvents = undated.map(event => event.id === 'Pay rent' ? { ...event, todo_status: 'changed' as const } : event);
+    mount(<TodoPage />);
+    const section = await screen.findByRole('region', { name: 'No date' });
+    fireEvent.click(within(section).getByRole('button', { name: 'Mark Pay rent done' }));
+    await waitFor(() => expect(lastNotice().title).toBe('Task done'));
+    await act(async () => { lastNotice().action!.props.onClick(); });
+    expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Pay rent/todo-status', expect.objectContaining({ todo_status: null }));
+  });
+
   it('changes nothing for a drop beside the sections, offers No date only where the list takes it, and puts the task back when the server refuses', async () => {
     const restore = measured();
     try {
