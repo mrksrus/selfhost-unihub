@@ -4,7 +4,7 @@ import { emailsWithSubject, ok, pageApi, setSettings } from '../support/api.ts';
 import { outside, people, runId, stack } from '../support/env.ts';
 import { sendMail } from '../support/mail.ts';
 import { deleteObject, icsValue, listObjects, makeCalendar } from '../support/caldav.ts';
-import { boxCentre, dragByHandle, onlyOn, openMessage } from '../support/ui.ts';
+import { boxCentre, dragByHandle, isNarrow, onlyOn, openMessage } from '../support/ui.ts';
 
 // Where a new task goes (0.27): the list chooser in the new-task dialog, the
 // default task list and calendar from Settings, and the email dialog's start;
@@ -184,19 +184,28 @@ async function serverCalendars(browser: unknown, names: string[]) {
   };
 }
 
-async function openMoveDialog(screen: Screen, title: string) {
+/** "Move to another list" with its lists in view: the dialog's chooser on a wide window, the "Move to" sheet on a phone. */
+async function openMoveDialog(screen: Screen, browser: unknown, title: string) {
   await screen.getByRole('button', `More actions for ${title}`, { visible: true }).first().tap();
   await screen.getByRole('menuitem', 'Move to another list').tap();
+  if (await isNarrow(browser)) return screen.getByRole('dialog', 'Move to');
   const dialog = screen.getByRole('dialog', 'Move to another list');
   await dialog.getByRole('combobox', 'New list').tap();
   return dialog;
 }
 
-async function moveInUi(screen: Screen, title: string, listName: string) {
-  const dialog = await openMoveDialog(screen, title);
+/** On a phone one tap on a list moves the task; on a wide window the choice is confirmed with Move. */
+async function moveInUi(screen: Screen, browser: unknown, title: string, listName: string) {
+  const dialog = await openMoveDialog(screen, browser, title);
   await screen.getByRole('option', new RegExp(`^${listName}`)).tap();
-  await dialog.getByRole('button', 'Move', { exact: true }).tap();
+  if (!await isNarrow(browser)) await dialog.getByRole('button', 'Move', { exact: true }).tap();
   await expect(dialog).toBeHidden();
+}
+
+/** Leaves the open chooser or sheet without moving anything. */
+async function closeMoveDialog(screen: Screen, browser: { keyboard: { press: (key: string) => Promise<void> } }) {
+  await browser.keyboard.press('Escape');
+  if (!await isNarrow(browser)) await screen.getByRole('button', 'Cancel', { exact: true }).tap();
 }
 
 // 27-07 (agent part): "Move to another list" from a UniHub list to a CalDAV
@@ -243,7 +252,7 @@ test('[27-07] a task moved between a UniHub list and CalDAV calendars exists onc
     };
     for (const [target, at] of [[a, 'a'], [b, 'b'], [list, null]] as const) {
       await app.open('/todo');
-      await moveInUi(screen, title, target.name);
+      await moveInUi(screen, browser, title, target.name);
       await expect.poll(async () => (await tasksTitled(browser, title))[0]?.calendar_id).toBe(target.id);
       await assertOnce(target.id, at);
     }
@@ -278,12 +287,11 @@ test('[27-07] the move dialog greys out lists that cannot take the task, and the
     const undated = ok(await pageApi<{ event: Task }>(browser, 'POST', '/api/calendar/events', { title: `Someday ${id}`, calendar_id: list.id, is_todo_only: true, reminders: null }), 'undated').event;
     created.push(undated.id);
     await app.open('/todo');
-    await openMoveDialog(screen, undated.title);
+    await openMoveDialog(screen, browser, undated.title);
     const noDate = screen.getByRole('option', new RegExp(`^${calendar.name}`));
     await expect(noDate).toHaveAttribute('aria-disabled', 'true');
     await expect(noDate).toContainText('Tasks without a date stay in UniHub');
-    await browser.keyboard.press('Escape');
-    await screen.getByRole('button', 'Cancel', { exact: true }).tap();
+    await closeMoveDialog(screen, browser);
     const refused = await pageApi<{ code: string }>(browser, 'POST', `/api/calendar/events/${undated.id}/move`, { calendar_id: calendar.id });
     expect([refused.status, refused.data.code]).toEqual([400, 'CALENDAR_TODO_REMOTE']);
 
@@ -295,12 +303,11 @@ test('[27-07] the move dialog greys out lists that cannot take the task, and the
     ok(await pageApi(browser, 'PUT', `/api/calendar/accounts/${server.accountId}`, { is_active: false }), 'pause the account');
     try {
       await app.open('/todo');
-      await openMoveDialog(screen, dated.title);
+      await openMoveDialog(screen, browser, dated.title);
       const paused = screen.getByRole('option', new RegExp(`^${calendar.name}`));
       await expect(paused).toHaveAttribute('aria-disabled', 'true');
       await expect(paused).toContainText('Sync is paused');
-      await browser.keyboard.press('Escape');
-      await screen.getByRole('button', 'Cancel', { exact: true }).tap();
+      await closeMoveDialog(screen, browser);
       const blocked = await pageApi<{ code: string }>(browser, 'POST', `/api/calendar/events/${dated.id}/move`, { calendar_id: calendar.id });
       expect([blocked.status, blocked.data.code]).toEqual([409, 'CALENDAR_SYNC_PAUSED']);
     } finally {

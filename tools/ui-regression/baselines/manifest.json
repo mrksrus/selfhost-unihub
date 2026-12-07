@@ -627,8 +627,8 @@
       "bytes": 145603
     },
     "composer-encrypt-wide-light.png": {
-      "sha256": "f5b1e03a009018258fecb5cc7c85605991340f7958e646f5fd056168f80f4c94",
-      "bytes": 148676
+      "sha256": "ca995a9d41372d4ed90df958fc13a8a254dc0166425c8c1fc770fbd274bc1798",
+      "bytes": 148659
     },
     "composer-phone-dark.png": {
       "sha256": "8078a55b587c88aeb18fa35962d3a9a1c20284102123a8551738ffa2eeefae2c",
@@ -643,8 +643,8 @@
       "bytes": 124142
     },
     "composer-security-wide-light.png": {
-      "sha256": "dc6a42a5e95472ea55a031af39e28ed0069003971d75ba5bfba717a51b386a36",
-      "bytes": 127031
+      "sha256": "faf0df112e4169d0cb6dca74fc9b123c1ecf0f4d98b6b2b84a9972709fa03a10",
+      "bytes": 127000
     },
     "contact-detail-phone-dark.png": {
       "sha256": "5d507fdf8acfb60b2ece9b2874f2073b4fad96ac7dfd34dfc268748882b3fada",
@@ -771,8 +771,8 @@
       "bytes": 242432
     },
     "mail-encrypted-wide-light.png": {
-      "sha256": "4cd5d35c85e60a633448cd0f7693308e177b52ae106af780ad0f6549908f94db",
-      "bytes": 245434
+      "sha256": "951e94e97ef6e97665de1bc208524bd31907cc7c6125f403a4b645d0486f0044",
+      "bytes": 245430
     },
     "mail-exchange-account-phone-dark.png": {
       "sha256": "23f5c4528f5173a3547b1f7c64e92104d45e6e7c90b4aaf174d4771106d5a443",
@@ -787,8 +787,8 @@
       "bytes": 153160
     },
     "mail-exchange-add-wide-light.png": {
-      "sha256": "385f1dcf2b0c5a1b2a2e8eccbb10f08b4cb7d37b8812531d746537d029bdf9a2",
-      "bytes": 157637
+      "sha256": "d7c1df0e34ca514c40f05842dc1eccc276720568e056f0a9bde72b35e94b49e6",
+      "bytes": 157601
     },
     "mail-google-account-phone-dark.png": {
       "sha256": "5c5ab20bda8de5e3beab2a765bbc00f31eeffa8e755cf5a4dc41cb25f7e8db47",
@@ -803,16 +803,16 @@
       "bytes": 192696
     },
     "mail-google-add-wide-light.png": {
-      "sha256": "7f344bd47cf60784d2975ed90662d07104ce11dddd109cbf001c9fb513e9ff86",
-      "bytes": 197395
+      "sha256": "f41cb1d2bd07ffb774a4ca28d913d773d8ce56dd1d39427847ebafe44951b9bd",
+      "bytes": 197354
     },
     "mail-microsoft-add-wide-dark.png": {
       "sha256": "eb222b095814bb61ba61b14222c568d0bad2175fbd79dd234f6ab7f7d402400b",
       "bytes": 190823
     },
     "mail-microsoft-add-wide-light.png": {
-      "sha256": "fde57f70f27d1f1abb60619bc7388ee4dcc9f42246407b55da92b44895926c08",
-      "bytes": 195910
+      "sha256": "e5c9a3092100a18f7ef94feaa7e88a82a17ac41f35dba699f31e1adea8469f17",
+      "bytes": 195863
     },
     "mail-microsoft-sign-in-again-phone-dark.png": {
       "sha256": "fe55de42ffda42d8a6009558daa86027d7d74b783799dcd339383a13e9f27128",
@@ -822,13 +822,21 @@
       "sha256": "03a28dd482623bd7842c39ccce86e17693854cd8ac8783ab69590692e0b20204",
       "bytes": 80251
     },
+    "mail-move-sheet-phone-dark.png": {
+      "sha256": "7965d036b9ad43bc486b4e6778032daf80ee7a5675d36cdc4dd9ab09b21bc3f0",
+      "bytes": 55041
+    },
+    "mail-move-sheet-phone-light.png": {
+      "sha256": "1dc28a2243f437baef53c27c24c9481de351f88a09abf12d7c292558cf81afc7",
+      "bytes": 57915
+    },
     "mail-reader-wide-dark.png": {
       "sha256": "776bbcb8be8345dd0572061f7c19ee680708d66db26e0eff116db7e08f4076bf",
       "bytes": 216555
     },
     "mail-reader-wide-light.png": {
-      "sha256": "676de31b0998308979b042d39514aeae51d02c192a0bae7968f72e62a35ed912",
-      "bytes": 219447
+      "sha256": "aa6dbdb1c815f832a244fd2b46136752e07b0baa978e8f7aa1703369cd38f4c8",
+      "bytes": 219418
     },
     "mail-signed-phone-dark.png": {
       "sha256": "8178daf805b640c7cd7cb4fef4a4c8ff307976c116bfb84195310a182b4bf5c9",
@@ -843,8 +851,24 @@
       "bytes": 241503
     },
     "mail-signed-wide-light.png": {
-      "sha256": "1074c34e6a5d3171335bdb4fe5de2b61fa8fbbcb787a53144cc29152dd7d70a5",
-      "bytes": 244502
+      "sha256": "b76c1e169a5e5c199bc85c8f940966e24070daca86e6e394177fc27fec47e50e",
+      "bytes": 244496
+    },
+    "mail-swipe-delete-phone-dark.png": {
+      "sha256": "49292585347e393acdaab9f3d7b8eaf93733b46a0e87808d7edda400271cb734",
+      "bytes": 73539
+    },
+    "mail-swipe-delete-phone-light.png": {
+      "sha256": "1fbbb68b96321ed01ddb55a7694d72f0ca3b650bc953c250f8f4ef28de894a24",
+      "bytes": 76889
+    },
+    "mail-task-assigned-phone-dark.png": {
+      "sha256": "556eb768efa644f54d640fe3e0cea78c0e32496e3d461b47ef886e1ba2401430",
+      "bytes": 42541
+    },
+    "mail-task-assigned-phone-light.png": {
+      "sha256": "f1611b50ca70fcb22289cd256285044c5b9347f0b9231085bf6d5e874ce0113d",
+      "bytes": 42446
     },
     "merge-review-phone-dark.png": {
       "sha256": "e9bb32d4199b8031c1224ca059ce939ce4830245df3da99063f37f13e03cddf0",
@@ -1014,6 +1038,14 @@
       "sha256": "38797ce9ec29157cd394f7b3d747c7bcb963742c88bb263331d3576496236701",
       "bytes": 179347
     },
+    "settings-mail-swipe-phone-dark.png": {
+      "sha256": "67e9d545bab2f5cc9b666478ce13179ea145a714daab5eec55e11ebccddf0c18",
+      "bytes": 50804
+    },
+    "settings-mail-swipe-phone-light.png": {
+      "sha256": "f63a11282752267d0277bcc48eb37c71e5d51e65b223b21d52a9474e05c0dc99",
+      "bytes": 51689
+    },
     "settings-pages-wide-dark.png": {
       "sha256": "f63c3ab5f9ba834a1bfeef161c9ad288dea2ec34732b75bf9aceeba07493d9c5",
       "bytes": 160464
@@ -1030,13 +1062,21 @@
       "sha256": "a4086cc49df3f1f51689bdc0e131373ff911f314b40feaf3c1734070435d91ea",
       "bytes": 117316
     },
+    "shortcuts-wide-dark.png": {
+      "sha256": "16b643f6007b0b27d88712a46190d1dea0bc2949f28cee0688158a1868e02f71",
+      "bytes": 128563
+    },
+    "shortcuts-wide-light.png": {
+      "sha256": "80680474f4a0e1b0de420a5aca3cff02d51e67caa0cac1cdd7c994118fa70940",
+      "bytes": 130363
+    },
     "sidebar-folded-wide-dark.png": {
       "sha256": "4e1906aa987f556ee328e2de5ab5cbb486225d2a6f3c060b44d5324186095e06",
       "bytes": 106966
     },
     "sidebar-folded-wide-light.png": {
-      "sha256": "0ed93090827f26a798e6a4345a72f1159a682ddc3791e0f247ac178f8842b7d4",
-      "bytes": 110719
+      "sha256": "a2f8bb1b57838a998a66c59a2d3bb7288b2692745e85056b9d462a683cb00289",
+      "bytes": 110662
     },
     "todo-assigned-phone-dark.png": {
       "sha256": "fde23aab55d8b86b21a3d3e242b9de4ad17e89776fd11864c421abe7f1a17af5",
@@ -1061,6 +1101,14 @@
     "todo-board-phone-light.png": {
       "sha256": "27e9c88bdd104c2ee4662e4bd6417283fffed90d31c0fb3bfc00bfcb54de61de",
       "bytes": 62968
+    },
+    "todo-board-task-wide-dark.png": {
+      "sha256": "b598060ca1d61b88e882afd24d3f5d0d0f9f8dcb7726f5fd15498a80c2a75671",
+      "bytes": 153397
+    },
+    "todo-board-task-wide-light.png": {
+      "sha256": "8f636270ae6f963b90193e15b1a5b8396e2c81dcd61a5f128203f9270f7aa532",
+      "bytes": 154225
     },
     "todo-board-wide-dark.png": {
       "sha256": "2e3b6c78c5f996aa6870cd5b6a75e260bfb2cb7967a73204723ba29b221b17ae",
@@ -1093,6 +1141,14 @@
     "todo-phone-light.png": {
       "sha256": "0ce05ef6f861d9e6486540b91d4598d4f908b844f457427391c36f2834976bd6",
       "bytes": 68282
+    },
+    "todo-row-actions-wide-dark.png": {
+      "sha256": "63be269ff47d1222a45ce37002acd3545db7b2b9458f324d58fcb8d553c5d30f",
+      "bytes": 118592
+    },
+    "todo-row-actions-wide-light.png": {
+      "sha256": "7003b50c2f8dd4f772fb3dac6cf8ee30bcdf7945bc7fa293ba218f6b838c9a24",
+      "bytes": 119652
     },
     "todo-wide-dark-colour-safe.png": {
       "sha256": "5723d72a81cff714a6fcacb509f948e3c9cc1fde19de91fccf1e12b1b418d262",
@@ -4547,6 +4603,68 @@
         "todo-drag-phone-light.png",
         "todo-drag-wide-dark.png",
         "todo-drag-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-07T08:12:43.210Z",
+      "reason": "New pictures for surfaces the maintainer decided to add: row actions under the mouse on a task row, a task opened beside its board, the list of keyboard shortcuts, \"Move to\" as a sheet on a phone, \"Assigned to\" in the task form of an email, the band behind a swiped mail row and the Swipe section of the Mail settings. Nine existing wide Mail pictures in the light look change only in the edge and shadow of the Compose button, by a few colour levels that show no difference at twice the size: a mail row is now a row inside its swipe frame. Captured by the builder for the maintainer's review of the pull request.",
+      "source": {
+        "commit": "ce3679772546c3ac9cc4ad7d6ea7949a69a41cd5",
+        "branch": "feat/0.40.3-p2-surfaces",
+        "dirty": true,
+        "digest": "26f64f50027e6a583089880d12646b8484b4d8b9f75412088c5044a2eabd4040"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "mail-move-sheet-phone-dark.png",
+        "mail-move-sheet-phone-light.png",
+        "mail-swipe-delete-phone-dark.png",
+        "mail-swipe-delete-phone-light.png",
+        "mail-task-assigned-phone-dark.png",
+        "mail-task-assigned-phone-light.png",
+        "settings-mail-swipe-phone-dark.png",
+        "settings-mail-swipe-phone-light.png",
+        "shortcuts-wide-dark.png",
+        "shortcuts-wide-light.png",
+        "todo-board-task-wide-dark.png",
+        "todo-board-task-wide-light.png",
+        "todo-row-actions-wide-dark.png",
+        "todo-row-actions-wide-light.png"
+      ],
+      "changed": [
+        "composer-encrypt-wide-light.png",
+        "composer-security-wide-light.png",
+        "mail-encrypted-wide-light.png",
+        "mail-exchange-add-wide-light.png",
+        "mail-google-add-wide-light.png",
+        "mail-microsoft-add-wide-light.png",
+        "mail-reader-wide-light.png",
+        "mail-signed-wide-light.png",
+        "sidebar-folded-wide-light.png"
       ],
       "removed": []
     }

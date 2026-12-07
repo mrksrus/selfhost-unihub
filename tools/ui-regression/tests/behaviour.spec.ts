@@ -379,6 +379,17 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     });
   }
 
+  test('Mail, the "Move to" sheet', async ({ page, open }) => {
+    await open('/mail');
+    await page.getByRole('button', { name: /^Select Re: Design review/ }).click();
+    await page.getByRole('button', { name: 'Move selected' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Move to' });
+    const heights = await sheet.getByRole('option').evaluateAll(rows => rows.map(row => Math.round(row.getBoundingClientRect().height)));
+    expect(heights.length).toBeGreaterThan(3);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    expectOnlyKnown(await touchViolations(page, '[role="dialog"]'), []);
+  });
+
   test('ToDo, the assignee picker', async ({ page, open, settle }) => {
     await teamTasks(page);
     await open('/todo?view=board&list=cal-launch');
@@ -654,6 +665,15 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
   test('Settings, Mail', async ({ page, open }) => {
     await open('/settings?section=mail');
     await expect(page.getByRole('heading', { name: 'Signatures' })).toBeVisible();
+    expectOnlyKnown(await touchViolations(page), []);
+  });
+
+  test('Settings, Mail at the Swipe section', async ({ page, open }) => {
+    await open('/settings?section=mail');
+    await page.getByRole('heading', { name: 'Swipe' }).scrollIntoViewIfNeeded();
+    const heights = await page.getByRole('region', { name: 'Swipe' }).getByRole('combobox').evaluateAll(rows => rows.map(row => Math.round(row.getBoundingClientRect().height)));
+    expect(heights).toHaveLength(2);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
     expectOnlyKnown(await touchViolations(page), []);
   });
 

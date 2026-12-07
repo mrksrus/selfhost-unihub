@@ -250,3 +250,25 @@ export async function dragByHandle(browser: unknown, screen: Screen, name: strin
   for (let step = 1; step <= 12; step++) await mouse.move(Math.round(from.x + (target.x - from.x) * step / 12), Math.round(from.y + (target.y - from.y) * step / 12));
   await mouse.up();
 }
+
+/**
+ * A finger that lands on `from` and slides sideways by `distance` px
+ * (negative: to the left), then lifts: the swipe of a mail row on a phone.
+ * The pointer events are dispatched in the page, as longPressDrag's touch
+ * events are; whether the browser takes a touch for scrolling instead is the
+ * emulator's check (android/mail-swipe.test.mjs).
+ */
+export async function swipeRow(browser: unknown, from: ViewportPoint, distance: number, steps = 8) {
+  await (browser as { evaluate: <R, A>(fn: (arg: A) => Promise<R>, arg: A) => Promise<R> }).evaluate(async ({ from, distance, steps }: { from: ViewportPoint; distance: number; steps: number }) => {
+    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+    const target = document.elementFromPoint(from.x, from.y) ?? document.body;
+    const send = (type: string, x: number) => target.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: from.y, bubbles: true, cancelable: true, composed: true }));
+    send('pointerdown', from.x);
+    for (let step = 1; step <= steps; step++) {
+      send('pointermove', Math.round(from.x + distance * step / steps));
+      await wait(30);
+    }
+    await wait(60);
+    send('pointerup', from.x + distance);
+  }, { from, distance, steps });
+}

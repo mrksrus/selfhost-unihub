@@ -115,11 +115,11 @@ export const VIEWPORTS = {
 
 export const THEMES = ['dark', 'light'] as const;
 
-/** Compares the viewport with an approved baseline (never writes one outside `npm run update`). */
-export async function expectBaseline(page: Page, name: string) {
+/** Compares the viewport with an approved baseline (never writes one outside `npm run update`). `hover`: the picture is of what the pointer shows. */
+export async function expectBaseline(page: Page, name: string, { hover = false } = {}) {
   markBaselineUsed(name);
   // No hover state in a reference picture: the pointer leaves the page.
-  await page.mouse.move(-1, -1);
+  if (!hover) await page.mouse.move(-1, -1);
   await expect(page).toHaveScreenshot(name);
 }
 

@@ -38,6 +38,22 @@ export function MailLegacyRecovery({ accounts, folders, selectedIds, onRecover }
   );
 }
 
+/** The folders messages can move to, as the menu of its button (`children`). */
+export function MailMoveMenu({ targets, onMove, align = 'start', children }: { targets: MailFolderItem[]; onMove: (folder: MailFolderItem) => void; align?: 'start' | 'end'; children: ReactNode }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+      <DropdownMenuContent align={align} className="max-h-[60vh] overflow-y-auto">
+        {targets.map(folder => (
+          <DropdownMenuItem key={folder.id} onClick={() => onMove(folder)}>
+            <folder.icon className="mr-2 h-4 w-4" />Move to {folder.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 interface ToolbarProps {
   emailCount: number;
   selection: MailListSelection;
@@ -52,6 +68,8 @@ interface ToolbarProps {
   syncControl: ReactNode;
   /** The checked messages are in a Download account's Trash and the rules allow deleting them for good. */
   canDeleteForGood?: boolean;
+  /** On a phone Move opens the page's "Move to" sheet in place of the menu. */
+  onMoveSheet?: () => void;
 }
 
 const chip = (on: boolean) => cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm touch:h-10 touch:px-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -62,7 +80,7 @@ const chip = (on: boolean) => cn('inline-flex h-8 shrink-0 items-center gap-1.5 
  * filter and search, or with the actions for checked messages.
  */
 export function MailListToolbar({ emailCount, selection, folderLabel, accountLabel, account, list, bulk,
-  moveTargets, syncControl, canDeleteForGood = false }: ToolbarProps) {
+  moveTargets, syncControl, canDeleteForGood = false, onMoveSheet }: ToolbarProps) {
   const { selectedEmails, selectedIds } = selection;
   const [confirmForGood, setConfirmForGood] = useState(false);
   const selecting = selectedEmails.size > 0;
@@ -88,18 +106,11 @@ export function MailListToolbar({ emailCount, selection, folderLabel, accountLab
             <Button variant="outline" size="sm" aria-label="Star selected" onClick={() => bulk.star(selectedIds)} disabled={bulk.starPending(selectedIds)}>
               <Star aria-hidden="true" /><span className="hidden sm:inline">Star</span>
             </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+            {onMoveSheet ? <Button variant="outline" size="sm" aria-label="Move selected" onClick={onMoveSheet}><FolderOpen aria-hidden="true" /></Button> : (
+              <MailMoveMenu targets={moveTargets} onMove={folder => bulk.move(selectedIds, folder.id, undefined, folder.label)}>
                 <Button variant="outline" size="sm" aria-label="Move selected"><FolderOpen aria-hidden="true" /><span className="hidden sm:inline">Move</span></Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="max-h-[60vh] overflow-y-auto">
-                {moveTargets.map((folder) => (
-                  <DropdownMenuItem key={folder.id} onClick={() => bulk.move(selectedIds, folder.id, undefined, folder.label)}>
-                    <folder.icon className="mr-2 h-4 w-4" />Move to {folder.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+              </MailMoveMenu>
+            )}
             <Button variant="outline" size="sm" aria-label="Delete selected" onClick={() => bulk.trash(selectedIds)} disabled={bulk.trashPending(selectedIds)}
               className="text-destructive hover:text-destructive">
               <Trash2 aria-hidden="true" /><span className="hidden sm:inline">Delete</span>

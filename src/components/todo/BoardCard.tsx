@@ -39,8 +39,10 @@ const STATES = Object.keys(STATE_LABELS) as TaskState[];
  * title opens the task, the initials open the picker, the ≡ handle moves it,
  * and the menu holds every move for those who do not drag.
  */
-export function BoardCard({ card, drag, list, timezone, refocus, onState, onAssign, onEdit, onBoard }: {
+export function BoardCard({ card, drag, list, timezone, refocus, open = false, onState, onAssign, onEdit, onBoard }: {
   card: Card; drag: BoardCardDrag; list: CalendarCalendar; timezone: string | null;
+  /** Its task is open beside the board. */
+  open?: boolean;
   refocus?: MutableRefObject<Refocus | null>;
   onState: (state: TaskState) => void;
   onAssign: (person: AssignTo, share?: boolean) => void;
@@ -66,11 +68,11 @@ export function BoardCard({ card, drag, list, timezone, refocus, onState, onAssi
   const reasonId = `card-${card.id}-locked`;
   return (
     <li ref={drag.setNodeRef} style={drag.style} {...drag.card}
-      className={cn('group rounded-row bg-muted p-3', drag.handle && 'cursor-grab', drag.dragging && 'bg-transparent outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:invisible', drag.overlay && 'cursor-grabbing shadow-lg ring-1 ring-accent')}>
+      className={cn('group rounded-row bg-muted p-3', drag.handle && 'cursor-grab', drag.dragging && 'bg-transparent outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:invisible', drag.overlay && 'cursor-grabbing shadow-lg ring-1 ring-accent', open && !drag.dragging && 'ring-2 ring-accent')}>
       <div className="grid grid-cols-[auto_1fr_auto] gap-x-3">
         <StateCircle ref={circle} state={state} title={card.title} reason={card.locked ?? undefined} onToggle={() => moveBy('circle', done ? 'open' : 'done')} />
         {onEdit
-          ? <button type="button" onClick={onEdit} className={cn('flex min-w-0 items-start self-start break-words rounded-sm text-left text-sm font-medium touch:min-h-10 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', done && 'text-muted-foreground line-through')}>{card.title}</button>
+          ? <button type="button" id={drag.overlay ? undefined : `card-open-${card.id}`} onClick={onEdit} className={cn('flex min-w-0 items-start self-start break-words rounded-sm text-left text-sm font-medium touch:min-h-10 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', done && 'text-muted-foreground line-through')}>{card.title}</button>
           : <p className={cn('min-w-0 break-words text-sm font-medium', done && 'text-muted-foreground line-through')}>{card.title}</p>}
         <div className="relative -my-1 -mr-1 flex items-start touch:gap-x-1">
           {/* A mouse grips the whole card, so there the handle takes no room from the title and shows only under keyboard focus. */}

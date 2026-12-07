@@ -238,6 +238,35 @@ describe('a task moved to another date section', () => {
     } finally { restore(); }
   });
 
+  it('offers the row\'s own buttons as its menu does: Do today sets the day, a repeating task keeps its date, and a task being moved greys them with the reason', async () => {
+    serverEvents = [task('Standup', { start_time: iso(30 * hour), end_time: iso(31 * hour), series_key: 'series-1' }), ...undated];
+    answerWrites();
+    mount(<TodoPage />);
+    const menu = await openMenu('Standup');
+    expect(within(menu).getByRole('menuitem', { name: 'No date' })).toHaveAttribute('aria-disabled', 'true');
+    expect(within(menu).getByRole('menuitem', { name: 'A repeating task keeps its date' })).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Do Standup today' }));
+    await waitFor(() => expect(titles('Today')).toEqual(['Standup']));
+    expect(api.put).toHaveBeenCalledWith('/calendar/events/Standup', expect.objectContaining({ is_todo_only: false }));
+    cleanup();
+
+    const onMove = vi.fn();
+    function Row() {
+      const actions = useTaskActions();
+      return <ul><TaskRow task={task('Standup', { start_time: iso(30 * hour), end_time: iso(31 * hour) })} actions={actions} timezone="UTC" onEdit={() => {}} onMove={onMove} movingTo="Archive" /></ul>;
+    }
+    mount(<Row />);
+    for (const name of ['Do Standup today', 'Move Standup to another time']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAttribute('title', 'Still being moved to Archive');
+      fireEvent.click(button);
+    }
+    expect(onMove).not.toHaveBeenCalled();
+    expect(api.put).toHaveBeenCalledTimes(1);
+  });
+
   it('Undo of a tick sends the state the task showed, not an edit mark only an editor may set', async () => {
     serverEvents = undated.map(event => event.id === 'Pay rent' ? { ...event, todo_status: 'changed' as const } : event);
     mount(<TodoPage />);

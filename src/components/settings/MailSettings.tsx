@@ -133,6 +133,21 @@ export default function MailSettings() {
         </SettingsRow>
       </SettingsSection>
 
+      <SettingsSection title="Swipe" description={`Swipe a message in the list on a phone. ${ACCOUNT_NOTE}`}>
+        {([['mail_swipe_left', 'Swipe left'], ['mail_swipe_right', 'Swipe right']] as const).map(([key, label]) => (
+          <SettingsRow key={key} label={label} htmlFor={key} lock={lock(key)}>
+            <Select value={values[key]} disabled={disabled(key)} onValueChange={value => change({ [key]: value as UserSettingValues['mail_swipe_left'] })}>
+              <SelectTrigger id={key} className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="read">Read or unread</SelectItem>
+                <SelectItem value="delete">Delete</SelectItem>
+                <SelectItem value="task">Add task</SelectItem>
+              </SelectContent>
+            </Select>
+          </SettingsRow>
+        ))}
+      </SettingsSection>
+
       <SettingsSection title="Snooze">
         <SettingsRow label="Snoozed messages" description="Either way the message comes back with a notification at its time." htmlFor="snoozed-messages" lock={lock('snoozed_messages')}>
           <Select value={values.snoozed_messages} disabled={disabled('snoozed_messages')} onValueChange={value => change({ snoozed_messages: value as UserSettingValues['snoozed_messages'] })}>

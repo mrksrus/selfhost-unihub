@@ -18,12 +18,18 @@ test('[0-04] a task made from a message shows the message in ToDo', { session: '
   await screen.getByRole('button', 'Add task').tap();
   const title = `Review ${subject}`;
   await screen.getByLabel('Title', { exact: true }).fill(title);
-  await screen.getByRole('dialog').getByRole('button', 'Add task').tap();
+  // Given to someone in the form, the task is theirs in ToDo.
+  const form = screen.getByRole('dialog', 'Add task');
+  await form.getByLabel('Assigned to').tap();
+  await screen.getByRole('option', /Me$/).tap();
+  await expect(form.getByLabel('Assigned to')).not.toContainText('Nobody');
+  await form.getByRole('button', 'Add task').tap();
   await expect(screen.getByRole('dialog')).toBeHidden();
   await expect(screen.getByRole('region', 'Tasks').getByRole('link', new RegExp(title))).toBeVisible();
 
   await app.open('/todo');
   const row = screen.getByRole('listitem').filter({ hasText: title });
+  await expect(row.getByLabel(/^Given to /)).toBeVisible();
   await row.getByRole('button', 'Show email').tap();
   const peek = screen.getByRole('dialog', 'Email');
   await expect(peek).toContainText(subject);

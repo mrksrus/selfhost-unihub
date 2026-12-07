@@ -1,7 +1,7 @@
 import { useContext, useRef, useState, type FormEvent } from 'react';
-import { ChevronDown, ChevronUp, Loader2, MapPin, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, ChevronDown, ChevronUp, Loader2, MapPin, MoreHorizontal, Pencil, Plus, Sun, Trash2, UserPlus } from 'lucide-react';
 import { formatEventTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
-import { TEAM_LISTS_ONLY, dueDay, isOverdue, listRefusal, progressOf, subtaskState, taskSection, taskState, taskWhen } from '@/lib/tasks';
+import { TEAM_LISTS_ONLY, dueDay, isOverdue, progressOf, subtaskState, taskSection, taskState, taskWhen, undatedRefusal } from '@/lib/tasks';
 import type { TaskActions } from '@/hooks/use-task-actions';
 import { useAfterMenu } from '@/hooks/use-after-menu';
 import { useSourceEmailUnlink } from '@/hooks/use-source-email-unlink';
@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
+import { RowAction, RowActions } from '@/components/ui/row-actions';
 import { DragHandle, SortableList, draggingRowClass, type SortableRow } from '@/components/ui/sortable-list';
 import type { BoardCardDrag } from '@/components/ui/sortable-board';
 import { AssigneePicker } from '@/components/todo/AssigneePicker';
@@ -112,7 +113,8 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
   const dragging = drag?.dragging ?? false;
   // Do today and No date change the day as a drop on a section does; a list from a calendar server keeps dated tasks only.
   const dates = edits && canReorder;
-  const undatedReason = list && listRefusal(list, { undated: true });
+  const undatedReason = undatedRefusal(task, list);
+  const movingReason = moving ? `Still being moved to ${movingTo}` : null;
   const undatedReasonId = `task-${task.id}-undated`;
 
   return (
@@ -143,7 +145,15 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
         </div>
       </div>
       {/* The initials, the handle and the menu keep a gap on touch screens so their tap areas never overlap (P-11). */}
-      <div className="-my-1 -mr-1 flex items-start touch:gap-x-1">
+      <div className="relative -my-1 -mr-1 flex items-start touch:gap-x-1">
+        {/* Under the mouse: the three entries of the menu used most, each greyed as its entry is. */}
+        {!done && !drag?.overlay && edits && (
+          <RowActions className="absolute right-full top-0 mr-1">
+            {dates && taskSection(task, timezone) !== 'today' && <RowAction icon={Sun} label={`Do ${task.title} today`} hint="Do today" reason={movingReason} onClick={() => actions.doToday(task, timezone)} />}
+            {!task.is_todo_only && <RowAction icon={CalendarClock} label={`Move ${task.title} to another time`} hint="Move to another time" reason={movingReason} onClick={() => onMove(task)} />}
+            {list && <RowAction icon={UserPlus} label={`Assign ${task.title}`} hint="Assign…" reason={team ? null : TEAM_LISTS_ONLY} onClick={event => setPicker(event.currentTarget)} />}
+          </RowActions>
+        )}
         {!done && drag?.handle && <DragHandle {...drag.handle} label={`Reorder ${task.title}`} revealOnHover dragging={dragging} />}
         {/* The copy shows the handle that holds the focus underneath it. */}
         {drag?.overlay && <DragHandle label="" tabIndex={-1} dragging className="ring-2 ring-ring" />}
@@ -158,7 +168,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
             <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
               {edits && moving && <>
                 {/* The reason the greyed-out actions name, then the one the server takes meanwhile. */}
-                <DropdownMenuItem id={movingReasonId} disabled>Still being moved to {movingTo}</DropdownMenuItem>
+                <DropdownMenuItem id={movingReasonId} disabled>{movingReason}</DropdownMenuItem>
                 {onCancelMove && <DropdownMenuItem disabled={cancellingMove} onClick={() => onCancelMove(task)}>Cancel move</DropdownMenuItem>}
                 <DropdownMenuSeparator />
               </>}
@@ -220,6 +230,8 @@ interface SubtasksProps {
   /** The list the task is in; where it takes assignees, a subtask can be given to someone, started and given a due day. */
   list?: CalendarCalendar;
   timezone?: string | null;
+  /** In a narrow card each subtask keeps only its menu, which holds every action, so its title has the room. */
+  compact?: boolean;
 }
 
 /**
@@ -228,7 +240,7 @@ interface SubtasksProps {
  * the others are read-only and nothing is reordered. Where several people
  * added subtasks, each says who added it.
  */
-export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOnly = false, list, timezone = null }: SubtasksProps) {
+export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOnly = false, list, timezone = null, compact = false }: SubtasksProps) {
   const me = useContext(AuthContext)?.user?.id;
   const named = ownOnly || task.subtasks.some(subtask => subtask.created_by && subtask.created_by !== me);
   const [draft, setDraft] = useState('');
@@ -247,7 +259,7 @@ export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOn
           aria-label="Subtasks" className="space-y-0.5"
           onReorder={({ order }) => actions.reorderSubtasks.mutate({ eventId: task.id, subtaskIds: order.map(subtask => subtask.id) })}>
           {(subtask, row, index) => (
-            <SubtaskRow key={subtask.id} task={task} subtask={subtask} row={row} index={index} actions={actions} me={me} list={list} timezone={timezone}
+            <SubtaskRow key={subtask.id} task={task} subtask={subtask} row={row} index={index} actions={actions} me={me} list={list} timezone={timezone} compact={compact}
               locked={readOnly || (ownOnly && subtask.created_by !== me)} ownOnly={ownOnly} canReorder={canReorder}
               author={named && subtask.created_by ? (subtask.created_by === me ? 'You' : subtask.created_by_name ?? null) : null} />
           )}
@@ -270,9 +282,9 @@ export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOn
  * is given to. `locked`: the person may not change it; if it is given to
  * them they still tick it, start it and hand it back.
  */
-function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, locked, ownOnly, canReorder, author }: {
+function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, locked, ownOnly, canReorder, author, compact }: {
   task: CalendarEvent; subtask: Subtask; row: SortableRow; index: number; actions: TaskActions; me?: string; list?: CalendarCalendar; timezone: string | null;
-  locked: boolean; ownOnly: boolean; canReorder: boolean; author: string | null;
+  locked: boolean; ownOnly: boolean; canReorder: boolean; author: string | null; compact: boolean;
 }) {
   const [title, setTitle] = useState<string | null>(null);
   const [picker, setPicker] = useState<HTMLElement | null>(null);
@@ -310,8 +322,8 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
         {(!locked || (mine && list)) && (
           // With a mouse the handle and the actions appear on hover; a touch screen shows the handle and one menu, so the title keeps its width.
           <span className="flex items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/subtask:opacity-100 motion-reduce:transition-none touch:gap-x-1 [@media(hover:none)]:opacity-100">
-            {!locked && canReorder && <DragHandle {...row.handle} label={`Reorder ${subtask.title}`} dragging={row.dragging} className="h-7 w-7" />}
-            {!locked && (
+            {!locked && canReorder && !compact && <DragHandle {...row.handle} label={`Reorder ${subtask.title}`} dragging={row.dragging} className="h-7 w-7" />}
+            {!locked && !compact && (
               <span className="flex touch:hidden">
                 {!ownOnly && <>
                   <Button type="button" variant="ghost" size="icon-xs" aria-label={`Move ${subtask.title} up`} disabled={index === 0}
@@ -330,7 +342,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
               <DropdownMenu>
                 <PopoverAnchor asChild>
                   <DropdownMenuTrigger asChild>
-                    <Button ref={menuButton} type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground', !list && 'hidden touch:inline-flex')} aria-label={`More actions for ${subtask.title}`}>
+                    <Button ref={menuButton} type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground', !list && !compact && 'hidden touch:inline-flex')} aria-label={`More actions for ${subtask.title}`}>
                       <MoreHorizontal aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>

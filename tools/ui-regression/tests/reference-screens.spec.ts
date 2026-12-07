@@ -37,6 +37,10 @@
 // Signing and the composer's Security button (Wide) and the reader's badge
 // (Wide and Phone).
 // And ToDo in every other look and the folded sidebar (Wide).
+// And a task's row under the mouse, a task open beside its board and the
+// list of keyboard shortcuts (Wide), and the "Move to" sheet, a task from
+// an email given to someone, a message swiped far enough to delete it and
+// Settings -> Mail at its Swipe section (Phone).
 // See docs/UI_BASELINES.md.
 import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
 import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
@@ -476,6 +480,29 @@ for (const theme of THEMES) {
         await expectBaseline(page, `todo-board-wide-${theme}.png`);
       });
 
+      test(`task row under the mouse (wide, ${theme})`, async ({ page, open }) => {
+        await open('/todo');
+        await page.getByText('Send the signed lease renewal back to the property office').hover();
+        await expect(page.getByRole('button', { name: 'Do Send the signed lease renewal back to the property office today' })).toBeVisible();
+        await expectBaseline(page, `todo-row-actions-wide-${theme}.png`, { hover: true });
+      });
+
+      test(`a task beside its board (wide, ${theme})`, async ({ page, open, settle }) => {
+        await teamTasks(page);
+        await open('/todo?view=board&list=cal-launch');
+        await page.getByRole('button', { name: 'Prepare the launch checklist', exact: true }).click();
+        await expect(page.getByRole('complementary', { name: 'Prepare the launch checklist' })).toBeFocused();
+        await settle();
+        await expectBaseline(page, `todo-board-task-wide-${theme}.png`);
+      });
+
+      test(`keyboard shortcuts (wide, ${theme})`, async ({ page, open }) => {
+        await open('/todo');
+        await page.keyboard.press('?');
+        await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+        await expectBaseline(page, `shortcuts-wide-${theme}.png`);
+      });
+
       test(`assignee picker with a share offer (wide, ${theme})`, async ({ page, open, settle }) => {
         await teamTasks(page);
         await open('/todo?view=board&list=cal-launch');
@@ -861,6 +888,46 @@ for (const theme of THEMES) {
         // The section lies below the fold of the form: the picture starts at its top.
         await calendar.evaluate(node => node.scrollIntoView({ block: 'start' }));
         await expectBaseline(page, `mail-exchange-account-phone-${theme}.png`);
+      });
+
+      test(`move to (phone, ${theme})`, async ({ page, open }) => {
+        await open('/mail');
+        await page.getByRole('button', { name: /^Select Re: Design review/ }).click();
+        await page.getByRole('button', { name: 'Move selected' }).click();
+        await expect(page.getByRole('dialog', { name: 'Move to' })).toBeVisible();
+        await expectBaseline(page, `mail-move-sheet-phone-${theme}.png`);
+      });
+
+      test(`a task from an email, given to someone (phone, ${theme})`, async ({ page, open, settle }) => {
+        await open('/mail');
+        await page.getByRole('button', { name: /^Alan Turing/ }).click();
+        await page.getByRole('button', { name: 'Add task' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Add task' });
+        await dialog.getByLabel('Assigned to').click();
+        await page.getByRole('dialog', { name: 'Assigned to' }).getByRole('option', { name: /Blair Example/ }).click();
+        await expect(dialog.getByLabel('Assigned to')).toContainText('Blair Example');
+        await settle();
+        await dialog.evaluate(element => element.scrollTo(0, 0));
+        await expectBaseline(page, `mail-task-assigned-phone-${theme}.png`);
+      });
+
+      test(`a message swiped to delete (phone, ${theme})`, async ({ page, open }) => {
+        await open('/mail');
+        // A finger on the row, moved 160 px to the right and not lifted.
+        await page.getByText('Garden club meeting moved to Saturday').evaluate(row => {
+          const { top, height } = row.getBoundingClientRect();
+          const finger = (type: string, x: number) => row.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: top + height / 2, bubbles: true }));
+          finger('pointerdown', 120);
+          for (const x of [150, 220, 280]) finger('pointermove', x);
+        });
+        await expectBaseline(page, `mail-swipe-delete-phone-${theme}.png`);
+      });
+
+      test(`settings, mail swipe (phone, ${theme})`, async ({ page, open, settle }) => {
+        await open('/settings?section=mail');
+        await scrollToTop(page.getByRole('heading', { name: 'Swipe' }));
+        await settle();
+        await expectBaseline(page, `settings-mail-swipe-phone-${theme}.png`);
       });
 
       test(`todo (phone, ${theme})`, async ({ page, open }) => {

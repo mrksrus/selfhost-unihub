@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { PenSquare, Plus } from 'lucide-react';
+import { AlarmClock, PenSquare, Plus } from 'lucide-react';
 import { captureMailFlagReconciler, fetchMailThread, mailQueryKeys, type Email } from '@/lib/mail-api';
 import { selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import { snoozeChoices, snoozeDescription } from '@/lib/mail-times';
 import type { TaskSource } from '@/lib/email-tasks';
 import { Button } from '@/components/ui/button';
+import { MoveSheet, type MoveTarget } from '@/components/ui/move-sheet';
 import { useToast } from '@/hooks/use-toast';
 import { useUserTimezone } from '@/contexts/useAuth';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -191,6 +192,20 @@ const MailPage = () => {
   const movableFolders = folders.filter(folder => movableFolderIds.includes(folder.id));
   // A message is dragged onto exactly the folders its Move menu offers.
   const dropTargets = readOnly ? [] : movableFolders.filter(folder => folder.id !== selectedFolder).map(folder => folder.id);
+  // On a phone the ticked messages move through a sheet: the folders, with the open one marked, then Snooze for one message and Trash last.
+  const [moveSheet, setMoveSheet] = useState(false);
+  const ticked = selectedIds.length === 1 ? emails.find(email => email.id === selectedIds[0]) : undefined;
+  const tickedAccount = accounts.find(account => account.id === ticked?.mail_account_id);
+  const sheetTargets: MoveTarget[] = [
+    ...movableFolders.filter(folder => folder.id !== 'trash').map(folder => ({ id: folder.id, label: folder.label, icon: folder.icon, here: folder.id === selectedFolder })),
+    ...(ticked && !ticked.is_draft && ticked.folder !== 'drafts' ? [{ id: SNOOZED, label: 'Snooze until…', icon: AlarmClock, reason: readOnly ? 'Not available offline' : null }] : []),
+    ...movableFolders.filter(folder => folder.id === 'trash').map(folder => ({ id: folder.id, label: folder.label, icon: folder.icon, here: folder.id === selectedFolder })),
+  ];
+  const pickFromSheet = (id: string) => {
+    if (id === SNOOZED) { if (ticked) setSnoozeTarget(ticked); }
+    else if (id === 'trash') bulk.trash(selectedIds);
+    else bulk.move(selectedIds, id, undefined, folders.find(folder => folder.id === id)?.label);
+  };
   const senderAlreadyInContacts = selectedEmail
     ? compose.contactEmailSuggestions.some((suggestion) => suggestion.email.toLowerCase() === selectedEmail.from_address.toLowerCase())
     : false;
@@ -232,7 +247,7 @@ const MailPage = () => {
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <MailListToolbar emailCount={emails.length}
           selection={selection} folderLabel={folderLabel} accountLabel={accountLabel} account={selectedAccount} list={list}
-          bulk={bulk} moveTargets={movableFolders.filter(folder => folder.id !== selectedFolder)}
+          bulk={bulk} moveTargets={movableFolders.filter(folder => folder.id !== selectedFolder)} onMoveSheet={isMobile ? () => setMoveSheet(true) : undefined}
           canDeleteForGood={selectedFolder === 'trash' && !deleteForGoodPolicy.lock && selectedIds.length > 0 && selectedIds.every(id => {
             const email = emails.find(item => item.id === id);
             return !!email && accounts.some(account => account.id === email.mail_account_id && account.sync_mode === 'download');
@@ -252,7 +267,8 @@ const MailPage = () => {
         <MailMessageList account={selectedAccount} accountsLoading={accountsLoading} folder={selectedFolder} folderLabel={folderLabel} accountLabel={accountLabel}
           list={list} selection={selection} accounts={accounts} flagRequests={flagRequests} requestFlag={requestFlag}
           onOpen={loadEmailForReader} onContextMenu={(email, x, y) => setContextMenuEmail({ email, x, y })}
-          onAddAccount={accountEditor.openAdd} snooze={snooze} schedule={schedule} readOnly={readOnly} draggable={dropTargets.length > 0} />
+          onAddAccount={accountEditor.openAdd} snooze={snooze} schedule={schedule} readOnly={readOnly} draggable={dropTargets.length > 0}
+          bulk={bulk} movableFolders={movableFolders} onDeleteDraft={compose.setDraftToDelete} onAddTask={setTaskEmail} />
         {/* At the foot of the list; an open message covers it wherever the reader takes the whole window. */}
         <FloatingAction>
           <Button onClick={compose.openCompose} aria-label="Compose"><PenSquare aria-hidden="true" /><span className="max-md:hidden">Compose</span></Button>
@@ -266,6 +282,8 @@ const MailPage = () => {
           movableFolders={movableFolders} bulk={bulk} onDeleteDraft={compose.setDraftToDelete} onAddTask={setTaskEmail}
           onSnooze={setSnoozeTarget} onUnsnooze={snooze.unsnooze} readOnly={readOnly} />
       )}
+      <MoveSheet open={moveSheet && selectedIds.length > 0} onClose={() => setMoveSheet(false)} find="Find a folder" targets={sheetTargets} onPick={pickFromSheet}
+        moving={ticked ? [ticked.subject || '(No subject)', tickedAccount?.display_name || tickedAccount?.email_address].filter(Boolean).join(' · ') : `${selectedIds.length} messages`} />
       <WhenDialog open={!!snoozeTarget} onOpenChange={open => { if (!open) setSnoozeTarget(null); }} title="Snooze until"
         description={snoozeDescription(snooze.keep)} choices={snoozeChoices(snoozeTimes)}
         confirmLabel="Snooze" onPick={at => { if (snoozeTarget) snooze.snooze(snoozeTarget, at); }} />
