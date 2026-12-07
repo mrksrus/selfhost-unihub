@@ -1,0 +1,4 @@
+{
+  "cold": { "start": 60000, "calendar": 60000, "todo": 60000, "contacts": 60000, "chat": 60000 },
+  "warm": { "mail": 60000, "calendar": 60000, "todo": 60000, "contacts": 60000, "chat": 60000 }
+}
