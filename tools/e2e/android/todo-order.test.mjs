@@ -226,8 +226,8 @@ test('[27-02] a Later task held by its handle and dragged onto Today is due toda
       assert.deepEqual((await section(page, 'Today').getByRole('listitem').allTextContents()).slice(-1).map(text => text.match(pattern)?.[0]), [`${prefix} Today 1`]);
       assert.deepEqual((await section(page, 'Later').getByRole('listitem').allTextContents()).slice(0, 1).map(text => text.match(pattern)?.[0]), [`${prefix} Later 1`]);
 
-      // Hold Later 1's handle and drag it up onto Today 1, the last row of Today. Today 1 goes to the middle of the screen first: near the top or bottom edge a held row scrolls the page, and the drop point would move.
-      await centre(row(page, 'Today', `${prefix} Today 1`));
+      // Hold Later 1's handle and drag it up onto Today 1, the last row of Today, a row and a heading above. Later 1 goes to the middle of the screen first: near the top or bottom edge a held row scrolls the page, and on a small screen the bottom bar covers it.
+      await centre(row(page, 'Later', `${prefix} Later 1`));
       const from = await screenPoint(page, handle(page, `${prefix} Later 1`));
       const onto = await screenPoint(page, row(page, 'Today', `${prefix} Today 1`));
       finger(from, { x: from.x, y: onto.y }, { steps: 8 });
