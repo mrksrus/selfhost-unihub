@@ -188,9 +188,9 @@ try {
   await owner.signIn(admin.email, admin.password);
   const seeded = await step(`Add data through the ${from} API`, async () => {
     await owner.json('PUT', '/api/auth/profile', { full_name: 'Upgrade Grüße', timezone: 'Europe/Vienna' });
-    const { contact: zoe } = await owner.json<{ contact: Row }>('POST', '/api/contacts', { first_name: 'Zoë', last_name: 'Upgrade', email: 'zoe.upgrade@example.test', phone: '+43 1234', notes: 'Grüße\nSecond line' });
+    const { contact: zoe } = await owner.json<{ contact: Row }>('POST', '/api/contacts', { name: { given: 'Zoë', family: 'Upgrade' }, emails: ['zoe.upgrade@example.test'], phones: ['+43 1234'], notes: 'Grüße\nSecond line' });
     await owner.json('PUT', `/api/contacts/${zoe.id}/photo`, png(32, 24, [20, 120, 220]), { raw: true, headers: { 'Content-Type': 'image/png' } });
-    await owner.json('POST', '/api/contacts', { first_name: 'Ana', last_name: 'Upgrade', email: 'ana.upgrade@example.test' });
+    await owner.json('POST', '/api/contacts', { name: { given: 'Ana', family: 'Upgrade' }, emails: ['ana.upgrade@example.test'] });
     const { event: task } = await owner.json<{ event: Row }>('POST', '/api/calendar/events', { title: 'Write the report', is_todo_only: true }, { expected: [200, 201] });
     for (const title of ['Outline', 'Draft']) await owner.json('POST', `/api/calendar/events/${task.id}/subtasks`, { title }, { expected: [200, 201] });
     const { event: done } = await owner.json<{ event: Row }>('POST', '/api/calendar/events', { title: 'Book the room', is_todo_only: true }, { expected: [200, 201] });

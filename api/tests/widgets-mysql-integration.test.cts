@@ -30,7 +30,9 @@ test('widgets: agenda and tasks of own, shared and group calendars at the person
     assert.equal(reply.status, 200, JSON.stringify(reply.body).slice(0, 300));
     return reply.body;
   };
-  const day = (days: number, hour = 9) => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + days, hour)).toISOString();
+  // Days counted from today in the zone the request names, not from the UTC date.
+  const [year, month, date] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date()).split('-').map(Number);
+  const day = (days: number, hour = 9) => new Date(Date.UTC(year, month - 1, date + days, hour)).toISOString();
   const event = async (client: Client, calendarId: string, title: string, start: string | null, extra: Record<string, unknown> = {}) =>
     (await call(client, 'POST', '/api/calendar/events', start ? { title, calendar_id: calendarId, start_time: start, end_time: new Date(Date.parse(start) + 3600_000).toISOString(), ...extra }
       : { title, calendar_id: calendarId, is_todo_only: true, ...extra })).event;
