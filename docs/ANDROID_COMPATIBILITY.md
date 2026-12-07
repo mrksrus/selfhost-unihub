@@ -89,15 +89,15 @@ needs a current WebView; phones update theirs through the Play Store.
 
 ## Current window
 
-As recorded in `android/support-window.json` for 0.40.2. The CI table is the
+As recorded in `android/support-window.json` for 0.40.3. The CI table is the
 evidence; this table is what it is checked against.
 
 | App | Android 10 | Android 16 | Android 17 |
 | --- | --- | --- | --- |
+| 0.40.3 | starts and connects | starts and connects | starts and connects |
 | 0.40.2 | starts and connects | starts and connects | starts and connects |
 | 0.40.1 | starts and connects | starts and connects | starts and connects |
 | 0.40.0 | starts and connects | starts and connects | starts and connects |
-| 0.39.3 | starts and connects | starts and connects | starts and connects |
 
 All four apps put contacts on the phone and sync them both ways, put the
 shared books on the phone (read-only, one way) when the server lists
@@ -117,6 +117,8 @@ chat file the page decrypted to Android's Open with and Share sheets (level
 [below](#calls-by-android-version)), so a call also rings in Android Auto's
 call view ([In the car](ANDROID.md#in-the-car)), and start and join group
 calls (level 6).
+Only the 0.40.3 app answers the `haptic` message with a tick when a swiped
+mail row starts to count; the others ignore it and swipe the same.
 All four send a Microsoft 365 or Google sign-in to the phone's browser
 through the bridge's `openExternal`, so 0.38.0 to 0.38.2 need no new app
 ([Microsoft 365](MICROSOFT_365.md#signing-in), [Google](GOOGLE.md#signing-in)). Every app's contacts sync sends

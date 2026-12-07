@@ -12,7 +12,10 @@ data schema 10. What changed is in the [changelog](../CHANGELOG.md#0403).
 
 - **Android app.** Update to the 0.40.3 app (offered under Settings →
   Offline reading → App) for the tick when a swiped mail row starts to count;
-  older apps swipe the same, without the tick.
+  older apps swipe the same, without the tick. The app window is now 0.40.3
+  back to 0.40.0; the 0.39.3 app leaves it. The minimum app stays 0.39.2,
+  below the oldest app in the window
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 
 ## 0.40.2 A smaller, cleaner codebase
 
