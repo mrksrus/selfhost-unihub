@@ -968,8 +968,9 @@ jobs:
   # GreenMail and Radicale as synthetic mail and CalDAV providers behind a
   # test CA (tools/e2e/stack.sh with UNIHUB_E2E_IMAGE). One target per runner;
   # desktop, which runs most tests, in three: the two files that wait longest
-  # on server timers each alone, and every other file. Real-provider tests
-  # stay local: they need private accounts.
+  # on server timers each alone, and every other file. The section speed
+  # (seeded data and a six-minute wait) runs alone on the phone target and
+  # keeps its results. Real-provider tests stay local: they need private accounts.
   e2e:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' }}
@@ -988,6 +989,7 @@ jobs:
           - { target: desktop, part: the rest 1 of 2, rest: 1 }
           - { target: desktop, part: the rest 2 of 2, rest: 2 }
           - { target: phone }
+          - { target: phone, part: section speed, only: tests/display/section-speed.e2e.ts }
           - { target: android-app }
     name: e2e (${{ matrix.target }}${{ matrix.part && format(', {0}', matrix.part) || '' }})
     env:
@@ -1070,6 +1072,8 @@ jobs:
             mapfile -t files < <(find tests -name '*.e2e.ts' | sort | grep -v -x -F $(printf -- '-e %s ' $DESKTOP_ALONE) \
               | awk -v part="$REST" -v parts="$DESKTOP_REST_PARTS" '(NR - 1) % parts == part - 1')
             [ "${#files[@]}" -gt 0 ] || { echo "No files in part $REST of $DESKTOP_REST_PARTS" >&2; exit 1; }
+          else
+            mapfile -t files < <(find tests -name '*.e2e.ts' | sort | grep -v -x -F -e tests/display/section-speed.e2e.ts)
           fi
           npx e2e run --exclude-tag providers --target "$TARGET" "${files[@]}"
 
@@ -1078,6 +1082,16 @@ jobs:
         run: |
           docker logs --tail 200 unihub-e2e-app || true
           tail -n 50 "$UNIHUB_E2E_STATE"/log/*.log || true
+
+      - name: Keep the section speed results
+        if: always() && matrix.part == 'section speed'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unihub-section-speed
+          path: tools/e2e/.e2e/section-speed.json
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30
 
       # Synthetic data only; the cached sign-in sessions stay behind.
       - name: Keep the end-to-end report

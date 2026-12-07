@@ -144,6 +144,45 @@ and a number is raised where one of the five went past its margin. A change
 that makes the start lighter lowers them; one that adds a request to a start
 raises its number in the same pull request and says why.
 
+## Section speed
+
+`tests/display/section-speed.e2e.ts` (phone target, its own CI job) measures
+what a person waits for: the time until a section shows its content. Its person
+has two mail accounts with 3,000 messages (Inbox and five folders, threads, a
+few PDFs; appended at GreenMail over IMAP, then synced), 500 contacts in two
+books (vCard imports), 800 events of a year with weekly series and 200 tasks in
+five lists (API), and three chats of 70 messages (written in Chat), with offline
+reading on. The measured page runs on a 50 Mbit/s down, 10 up, 60 ms network
+with the CPU slowed 4×.
+
+- **Cold:** the app starts in a new page of that browser (its service worker,
+  offline copy and chat store kept, nothing in memory) on Mail, then each other
+  section is opened from the navigation for the first time.
+- **Warm return:** after six minutes on More, longer than the app keeps a
+  section's data, each section is opened again.
+
+Each measurement is the time from the start or the tap until a known line of
+the section (the newest mail, today's event, a task, the first contact, the
+newest chat's last message) is visible, whether a loading spinner showed before
+it, the requests started until 2 s after it and the slowest three. The report
+prints both tables and writes `.e2e/section-speed.json`, which CI keeps as the
+`unihub-section-speed` artifact. `section-speed.json` holds the limit in ms per
+measurement: twice the CI baseline plus 500 ms, so only a regression fails; a
+change that makes a section faster lowers it. The limits are for CI runners: the
+shared development host is several times slower and passes only with its own.
+
+`tests/support/section-speed.ts` needs only Playwright, so a script can measure
+any server with a person's own session:
+
+```js
+import { chromium } from 'playwright-core';
+import { measureClick, measureStart, shape } from './tests/support/section-speed.ts';
+const page = await (await chromium.launchPersistentContext('profile', { viewport: { width: 412, height: 915 } })).newPage();
+await shape(page);
+console.log(await measureStart(page, 'https://unihub.example.com/', 'A subject in the inbox'));
+console.log(await measureClick(page, { name: 'calendar', href: '/calendar', marker: 'An event today' }));
+```
+
 `tests/display/kept-view.e2e.ts` (phone) checks the
 [last view kept on the device](../../docs/OFFLINE.md#the-last-view-on-the-device):
 a reload shows the Mail list while its request is held back, sign-out leaves
