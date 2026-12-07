@@ -783,7 +783,7 @@ Accepted 2026-12-05 and 2026-12-06 (maintainer, for 0.40.3). Built in 0.40.3.
   No swipe while rows are ticked or offline, no delete in Trash, a draft
   keeps its question, and task rows have none. The Android app ticks once
   when a row starts to count.
-- **Built as recommended, not yet confirmed by the maintainer.** The band
+- **Swipe colours and a task for someone else** (accepted 2026-12-07, maintainer). The band
   behind a swiped row is grey until it counts, then the accent for read,
   red for delete and the page's foreground colour for Add task. A task from
   an email goes to one of the person's own lists and may be given to someone
