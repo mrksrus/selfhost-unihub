@@ -1,5 +1,5 @@
 import { useContext, useRef, useState, type FormEvent } from 'react';
-import { CalendarClock, ChevronDown, ChevronUp, Loader2, MapPin, MoreHorizontal, Pencil, Plus, Sun, Trash2, UserPlus } from 'lucide-react';
+import { CalendarClock, Loader2, MapPin, MoreHorizontal, Plus, Sun, UserPlus } from 'lucide-react';
 import { formatEventTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import { TEAM_LISTS_ONLY, dueDay, isOverdue, progressOf, subtaskState, taskSection, taskState, taskWhen, undatedRefusal } from '@/lib/tasks';
 import type { TaskActions } from '@/hooks/use-task-actions';
@@ -116,6 +116,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
   const undatedReason = undatedRefusal(task, list);
   const movingReason = moving ? `Still being moved to ${movingTo}` : null;
   const undatedReasonId = `task-${task.id}-undated`;
+  const sortsSubtasks = canReorder && !done && edits;
 
   return (
     // While it is moved, the row keeps its place as an outline and its copy under the pointer keeps its content; the
@@ -213,10 +214,10 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
           {task.source_email && <SourceEmailBlock source={task.source_email} timezone={timezone} onUnlink={done ? undefined : () => unlink.mutate(task)} unlinking={unlink.isPending} />}
         </div>
       )}
-      {/* Subtasks reach under the row's handle and menu, so their own handle and menu line up there and a title keeps its width on a phone. */}
+      {/* Subtasks reach under the row's person and menu, so their own line up there; with a mouse their handle stands under the circle, on a touch screen clear of the screen's edge. */}
       {subtasks && (
-        <div className="col-span-2 col-start-2 mt-2 min-w-0">
-          <Subtasks task={task} actions={actions} readOnly={done || !(edits || contributes)} ownOnly={contributes} canReorder={canReorder && !done && edits} autoFocus={addingSubtask} list={list} timezone={timezone} />
+        <div className={cn('col-span-2 col-start-2 -mr-1 mt-2 min-w-0', sortsSubtasks && '-ml-8 touch:ml-0')}>
+          <Subtasks task={task} actions={actions} readOnly={done || !(edits || contributes)} ownOnly={contributes} canReorder={sortsSubtasks} autoFocus={addingSubtask} list={list} timezone={timezone} />
         </div>
       )}
     </li>
@@ -224,6 +225,11 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
 }
 
 type Subtask = CalendarEvent['subtasks'][number];
+
+// A subtask's handle and menu show with the mouse on its row or the keyboard's focus in it, always on touch screens; their places are kept, so nothing moves.
+const ON_ROW = 'opacity-0 transition-opacity group-hover/subtask:opacity-100 group-has-[:focus-visible]/subtask:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100';
+/** The width a handle takes before the tick box, for the line that has none. */
+const HANDLE_PLACE = 'pl-8 touch:pl-[54px]';
 
 interface SubtasksProps {
   task: CalendarEvent; actions: TaskActions; readOnly: boolean; canReorder: boolean; autoFocus: boolean; ownOnly?: boolean;
@@ -266,7 +272,7 @@ export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOn
         </SortableList>
       )}
       {!readOnly && (
-        <form onSubmit={add} className="flex items-center gap-2.5">
+        <form onSubmit={add} className={cn('flex items-center gap-2.5', canReorder && !compact && HANDLE_PLACE)}>
           <Plus aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
           <Input autoFocus={autoFocus} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Add a subtask" aria-label={`Add a subtask to ${task.title}`}
             className="h-8 border-transparent bg-transparent px-2 shadow-none focus-visible:ring-offset-0" />
@@ -299,9 +305,13 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
   const update = (change: Parameters<TaskActions['updateSubtask']['mutate']>[0]['update'], shown?: Partial<Subtask>) =>
     actions.updateSubtask.mutate({ eventId: task.id, subtaskId: subtask.id, update: change, shown });
   const saveDue = (day: string | null) => { update({ due_date: day }, { due_date: day }); setDueDraft(null); };
+  // Where a subtask of the task is given to someone, every row keeps the person's place, so the due days line up.
+  const people = !compact && task.subtasks.some(other => other.assignee);
+  const place = <span className="w-8 touch:w-10" />;
   return (
     <li ref={row.setNodeRef} style={row.style}
       className={cn('group/subtask flex min-h-8 items-center gap-2.5 touch:min-h-11', row.dragging && draggingRowClass)}>
+      {!locked && canReorder && !compact && <DragHandle {...row.handle} label={`Reorder ${subtask.title}`} dragging={row.dragging} className={cn('mr-0.5 h-7 w-5 touch:mr-1', ON_ROW)} />}
       <Checkbox checked={state === 'done' ? true : state === 'in_progress' ? 'indeterminate' : false} disabled={locked && !mine} aria-label={subtask.title}
         onCheckedChange={checked => update({ is_done: checked === true }, { is_done: checked === true, state: checked === true ? 'done' : 'open' })} />
       {title !== null ? (
@@ -316,33 +326,19 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
         </form>
       ) : <>
         <span className={cn('flex-1 text-sm', subtask.is_done && 'text-muted-foreground line-through')}>{subtask.title}</span>
-        {due && <span className={cn('shrink-0 text-xs', due.section === 'overdue' && !subtask.is_done ? 'text-warning' : 'text-muted-foreground')}>{due.section === 'overdue' && !subtask.is_done && <span className="sr-only">Overdue, </span>}{due.label}</span>}
-        {subtask.assignee && <AssigneeMark size="icon-xs" person={subtask.assignee} onOpen={list && (!locked || mine) ? setPicker : undefined} />}
         {author && <span className="shrink-0 text-xs text-muted-foreground">{author}</span>}
-        {(!locked || (mine && list)) && (
-          // With a mouse the handle and the actions appear on hover; a touch screen shows the handle and one menu, so the title keeps its width.
-          <span className="flex items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/subtask:opacity-100 motion-reduce:transition-none touch:gap-x-1 [@media(hover:none)]:opacity-100">
-            {!locked && canReorder && !compact && <DragHandle {...row.handle} label={`Reorder ${subtask.title}`} dragging={row.dragging} className="h-7 w-7" />}
-            {!locked && !compact && (
-              <span className="flex touch:hidden">
-                {!ownOnly && <>
-                  <Button type="button" variant="ghost" size="icon-xs" aria-label={`Move ${subtask.title} up`} disabled={index === 0}
-                    onClick={() => actions.moveSubtask(task, subtask.id, -1)}><ChevronUp aria-hidden="true" /></Button>
-                  <Button type="button" variant="ghost" size="icon-xs" aria-label={`Move ${subtask.title} down`} disabled={index === task.subtasks.length - 1}
-                    onClick={() => actions.moveSubtask(task, subtask.id, 1)}><ChevronDown aria-hidden="true" /></Button>
-                </>}
-                <Button type="button" variant="ghost" size="icon-xs" aria-label={`Rename ${subtask.title}`}
-                  onClick={() => setTitle(subtask.title)}><Pencil aria-hidden="true" /></Button>
-                <Button type="button" variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-destructive" aria-label={`Delete ${subtask.title}`}
-                  onClick={() => actions.deleteSubtask.mutate({ eventId: task.id, subtaskId: subtask.id })}><Trash2 aria-hidden="true" /></Button>
-              </span>
-            )}
-            {/* The due day's small form stands by the menu that opened it. */}
+        {due && <span className={cn('shrink-0 text-xs', due.section === 'overdue' && !subtask.is_done ? 'text-warning' : 'text-muted-foreground')}>{due.section === 'overdue' && !subtask.is_done && <span className="sr-only">Overdue, </span>}{due.label}</span>}
+        {/* The person and the menu stand under the task's own. */}
+        <span className="flex shrink-0 items-center empty:hidden touch:gap-x-1">
+          {subtask.assignee ? <AssigneeMark person={subtask.assignee} onOpen={list && (!locked || mine) ? setPicker : undefined} />
+            : people && place}
+          {/* The due day's small form stands by the menu that opened it. */}
+          {(!locked || (mine && list)) ? (
             <Popover open={dueDraft !== null} onOpenChange={open => { if (!open) setDueDraft(null); }} modal>
               <DropdownMenu>
                 <PopoverAnchor asChild>
                   <DropdownMenuTrigger asChild>
-                    <Button ref={menuButton} type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground', !list && !compact && 'hidden touch:inline-flex')} aria-label={`More actions for ${subtask.title}`}>
+                    <Button ref={menuButton} type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground data-[state=open]:opacity-100', ON_ROW)} aria-label={`More actions for ${subtask.title}`}>
                       <MoreHorizontal aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -378,8 +374,8 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
                 </form>
               </PopoverContent>
             </Popover>
-          </span>
-        )}
+          ) : ownOnly && people && place}
+        </span>
         {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={subtask.assignee ?? null} mayAssign={!locked}
           onChoose={(person, share) => actions.assignSubtask(task.id, subtask.id, person, share)} />}
       </>}

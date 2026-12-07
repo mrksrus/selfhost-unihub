@@ -50,11 +50,11 @@ export function Initials({ person, className }: { person: Person; className?: st
  * opens the picker (for whoever may reassign it or hand it back); without,
  * it only says the name.
  */
-export function AssigneeMark({ person, onOpen, size = 'icon-sm' }: { person: Person; onOpen?: (anchor: HTMLElement) => void; size?: 'icon-sm' | 'icon-xs' }) {
+export function AssigneeMark({ person, onOpen }: { person: Person; onOpen?: (anchor: HTMLElement) => void }) {
   const label = givenTo(person);
-  if (!onOpen) return <span role="img" aria-label={label} title={label} className={cn('flex shrink-0 items-center justify-center', size === 'icon-sm' ? 'h-8 w-8 touch:h-10 touch:w-10' : 'h-7 w-7 touch:h-9 touch:w-9')}><Initials person={person} /></span>;
+  if (!onOpen) return <span role="img" aria-label={label} title={label} className="flex h-8 w-8 shrink-0 items-center justify-center touch:h-10 touch:w-10"><Initials person={person} /></span>;
   return (
-    <Button type="button" variant="ghost" size={size} className="shrink-0 rounded-full" aria-label={label} title={label}
+    <Button type="button" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" aria-label={label} title={label}
       onClick={(event: MouseEvent<HTMLButtonElement>) => onOpen(event.currentTarget)}>
       <Initials person={person} />
     </Button>

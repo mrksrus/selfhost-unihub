@@ -649,7 +649,7 @@ describe('placements that overlap', () => {
     const { client } = mount(<TodoPage />);
     const section = await screen.findByRole('region', { name: 'No date' });
     const subtaskTitles = () => within(within(section).getByRole('list', { name: 'Subtasks' })).getAllByRole('checkbox').map(box => box.getAttribute('aria-label'));
-    fireEvent.click(screen.getByRole('button', { name: 'Move Book a slot up' }));
+    fireEvent.click(within(await openMenu('Book a slot')).getByRole('menuitem', { name: 'Move up' }));
     await waitFor(() => expect(subtaskTitles()).toEqual(['Book a slot', 'Call the garage']));
     // Meanwhile another task changed in the cache (another device's answer, a tick, a rename).
     const key = calendarQueryKeys.list({ includeTodos: true, respectAutoTodo: true });
@@ -1171,7 +1171,7 @@ describe('a move not confirmed yet', () => {
     // What stays in UniHub keeps working: the done state, the subtasks, the order.
     expect(within(section).getByRole('button', { name: 'Mark Pay rent done' })).toBeEnabled();
     expect(within(section).getByRole('checkbox', { name: 's0' })).toBeEnabled();
-    expect(within(section).getByRole('button', { name: 'Rename s0' })).toBeInTheDocument();
+    expect(within(section).getByRole('button', { name: 'More actions for s0' })).toBeInTheDocument();
     expect(within(section).getByRole('button', { name: 'Reorder s0' })).toBeInTheDocument();
     const menu = await openMenu('Pay rent');
     const reason = within(menu).getByRole('menuitem', { name: 'Still being moved to Archive' });

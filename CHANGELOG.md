@@ -25,6 +25,9 @@ schema 10. The Android apps need no update.
   although it crossed a third of the row.
 - The mail account dialog shows when the account starts waiting for a
   sign-in at Microsoft or Google again while it is open.
+- A subtask's row is tidied: Move up, Move down, Rename and Delete are in its
+  ⋯ menu only, the handle is on the left, and its due day, person and menu
+  line up with the task's above. Nothing shifts under the mouse any more.
 
 ## 0.40.3
 
