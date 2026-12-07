@@ -13,7 +13,10 @@ import { MailPeek } from '@/components/mail/MailPeek';
 import { Toaster } from '@/components/ui/toaster';
 import { SessionScopeContext } from '@/lib/session-scope';
 import { applyMailPageWaitBudget, MAIL_PAGE_TEST_TIMEOUT } from '@/test/helpers/mail-page-budget';
+import { userSettingsAnswer } from './settings-fixtures';
 
+// The Mail page asks which modules are on (Add task needs Calendar and ToDo).
+vi.mock('@/contexts/useAuth', async original => ({ ...await original<object>(), useAuth: () => ({ user: { id: 'owner' } }) }));
 vi.mock('@/lib/api', () => ({
   api: {
     get: vi.fn(),
@@ -470,6 +473,39 @@ describe('a message row\'s own buttons, and Move on a phone', { timeout: MAIL_PA
       fireEvent.click(screen.getByRole('button', { name: 'Select Second subject' }));
       expect(swipe('Inbox subject', 120)).toBe('Delete');
       await waitFor(() => expect(posted('/mail/emails/bulk-delete')).toEqual([{ email_ids: ['email-1'] }]));
+    } finally { window.matchMedia = matchMedia; Element.prototype.getBoundingClientRect = box; }
+  });
+
+  it('offers Add task in the row menu, the reader and a swipe set to it only while Calendar and ToDo are on', async () => {
+    const matchMedia = window.matchMedia;
+    const box = Element.prototype.getBoundingClientRect;
+    window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query === '(max-width: 767px)' })) as typeof window.matchMedia;
+    Element.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, left: 0, top: 0, width: 300, height: 72, right: 300, bottom: 72, toJSON() { return this; } }) as DOMRect;
+    try {
+      for (const on of [true, false]) {
+        setupApi([inboxEmail]);
+        const answer = vi.mocked(api.get).getMockImplementation()!;
+        vi.mocked(api.get).mockImplementation(async (path: string, ...rest) => path === '/settings/values' ? userSettingsAnswer({ mail_swipe_right: 'task' }) as never : answer(path, ...rest));
+        const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+        queryClient.setQueryData(['modules'], [{ id: 'calendar', label: 'Calendar', visible: true, enabled: on, background: false }]);
+        render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/mail']}><MailPage /></MemoryRouter></QueryClientProvider>);
+        const row = await screen.findByText('Inbox subject');
+        fireEvent.contextMenu(row, { clientX: 20, clientY: 20 });
+        expect(await screen.findByRole('button', { name: 'Star' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Add task' }) !== null).toBe(on);
+        fireEvent.keyDown(document, { key: 'Escape' });
+        // A swipe stored as Add task does nothing while the module is off.
+        await waitFor(() => expect(vi.mocked(api.get).mock.calls.some(([path]) => path === '/settings/values')).toBe(true));
+        fireEvent.pointerDown(row, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 150 });
+        fireEvent.pointerMove(row, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 270 });
+        await waitFor(() => expect(row.closest('li')!.querySelector('span.inset-0')?.textContent ?? null).toBe(on ? 'Add task' : null));
+        fireEvent.pointerCancel(row, { pointerId: 1, pointerType: 'touch' });
+        fireEvent.click(row);
+        expect(await screen.findByText('Inbox body')).toBeInTheDocument();
+        expect(screen.queryAllByRole('button', { name: 'Add task' }).length > 0).toBe(on);
+        cleanup();
+        vi.clearAllMocks();
+      }
     } finally { window.matchMedia = matchMedia; Element.prototype.getBoundingClientRect = box; }
   });
 

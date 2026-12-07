@@ -785,7 +785,9 @@ the email still exists, so the task keeps its context after the email is
 removed by the user or by Sync policy. There is no foreign key: a
 calendar-only restore does not depend on mail. The mail side shows the link
 too: `GET /api/mail/emails/:id` returns `tasks` and the list returns
-`task_count`.
+`task_count`. With Calendar and ToDo off for the person, Mail offers no Add
+task (menu, reader, draft, swipe); a swipe set to Add task then does nothing
+and keeps its setting.
 
 Lists in the ToDo page are the user's local calendars; **New list** in the
 dialog creates one. A task with a day appears in that calendar and is

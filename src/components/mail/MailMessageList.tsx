@@ -342,7 +342,7 @@ interface ContextMenuProps {
   movableFolders: MailFolderItem[];
   bulk: MailBulkActions;
   onDeleteDraft: (draft: Email) => void;
-  onAddTask: (email: Email) => void;
+  onAddTask?: (email: Email) => void;
   /** Opens the snooze time picker for the message. */
   onSnooze?: (email: Email) => void;
   onUnsnooze?: (email: Email) => void;
@@ -388,13 +388,15 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
           <Star className={`h-4 w-4 ${target.email.is_starred ? 'fill-warning text-warning' : ''}`} />
           {target.email.is_starred ? 'Unstar' : 'Star'}
         </button>
-        <button
-          className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2"
-          onClick={() => { onAddTask(target.email); onClose(); }}
-        >
-          <ListTodo className="h-4 w-4" />
-          Add task
-        </button>
+        {onAddTask && (
+          <button
+            className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2"
+            onClick={() => { onAddTask(target.email); onClose(); }}
+          >
+            <ListTodo className="h-4 w-4" />
+            Add task
+          </button>
+        )}
         {!draft && (isSnoozed(target.email) ? onUnsnooze && (
           <button className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none" {...offline}
             onClick={() => { onUnsnooze(target.email); onClose(); }}>
