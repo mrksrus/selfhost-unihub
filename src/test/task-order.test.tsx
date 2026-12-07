@@ -267,6 +267,21 @@ describe('a task moved to another date section', () => {
     expect(api.put).toHaveBeenCalledTimes(1);
   });
 
+  it('takes the handles and Do today away when the network drops on an open page, and gives them back when it returns', async () => {
+    serverEvents = [task('Standup', { start_time: iso(30 * hour), end_time: iso(31 * hour) }), ...undated];
+    mount(<TodoPage />);
+    expect(await screen.findByRole('button', { name: 'Do Standup today' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reorder Standup' })).toBeInTheDocument();
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      act(() => { window.dispatchEvent(new Event('offline')); });
+      expect(screen.queryByRole('button', { name: 'Do Standup today' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Reorder Standup' })).not.toBeInTheDocument();
+    } finally { online.mockRestore(); }
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(screen.getByRole('button', { name: 'Reorder Standup' })).toBeInTheDocument();
+  });
+
   it('Undo of a tick sends the state the task showed, not an edit mark only an editor may set', async () => {
     serverEvents = undated.map(event => event.id === 'Pay rent' ? { ...event, todo_status: 'changed' as const } : event);
     mount(<TodoPage />);

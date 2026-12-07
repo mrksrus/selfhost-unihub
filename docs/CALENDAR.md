@@ -242,7 +242,8 @@ own for it:
   another list waits; No date also where a drop on No date would be refused.
 - A task moves to another section only for a person who edits it ("Can edit"
   or more) and while no list move of it waits; any other task reorders
-  within its section. A drop counts only with the pointer inside a section
+  within its section. Offline, also when the connection drops on an open
+  page, there are no handles and no Do today. A drop counts only with the pointer inside a section
   or on a list; the keyboard's arrows move into the next section too.
 - Empty Today, Later and No date sections stay drawn while the list can be
   reordered, as a low card ("Drop here to do it today").
