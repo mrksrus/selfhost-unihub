@@ -34,7 +34,7 @@ names, kernels and paths are not recorded.
 config and runs these checks against it in Chromium.
 
 **Reference screens.** Each screen is captured in Dark Default and Light Default,
-two hundred and eighty pictures in all, compared with zero tolerance:
+two hundred and ninety-four pictures in all, compared with zero tolerance:
 
 | Picture | Viewport | Steps |
 | --- | --- | --- |
@@ -48,11 +48,14 @@ two hundred and eighty pictures in all, compared with zero tolerance:
 | `contact-detail-wide-*`, `contact-detail-phone-*` | Wide, Phone | Contacts, the fixture contact that holds every kind of field (name parts, nickname, organisation, labelled numbers and addresses, dates, web, messaging, related people, categories, notes, kept import details). Since 0.26.0 (P-29, D29). |
 | `contact-editor-wide-*`, `contact-editor-phone-*` | Wide, Phone | The same contact's editor: a dialog on Wide, the whole screen on Phone. |
 | `merge-review-wide-*`, `merge-review-phone-*` | Wide, Phone | Possible duplicates, "Review and merge" on the group that needs a choice: side by side with the result column on Wide, stacked with chips on Phone. |
-| `todo-drag-wide-*`, `todo-drag-phone-*` | Wide, Phone | ToDo, the rich task picked up with the keyboard (Space on its ≡ handle): the row lifted with its description, email and subtasks, the handle pressed. Since 0.27.0 (P-29, D31). |
+| `todo-drag-wide-*`, `todo-drag-phone-*` | Wide, Phone | ToDo, the rich task picked up with the keyboard (Space on its ≡ handle): its place outlined, its copy over it with the description, email and subtasks and the focused handle ringed, the section under it ringed in the accent. Since 0.27.0 (P-29, D31); the outlined place and the copy since 0.40.3. |
 | `new-task-wide-*`, `new-task-phone-*` | Wide, Phone | ToDo, New task with the List chooser open: the lists grouped by account, the default preselected, the server calendar greyed out with "Tasks without a date stay in UniHub", a list not shown in ToDo marked. Since 0.27.0. |
 | `todo-board-wide-*`, `todo-board-phone-*` | Wide, Phone | ToDo, Board, the list "Website launch" by state: To do, In progress and Done with their counts, cards with a long title, an overdue date, a project's "1 of 5 done", the initials of who each is given to (one who no longer sees the list greyed and outlined) and two done cards; side by side on Wide, under each other with the ≡ handles on Phone. Since 0.39.1. |
 | `todo-assigned-phone-*` | Phone | ToDo, Assigned to me: a subtask as a row of its own ("in *project*", overdue, the list, "from Blair Example") and the project given to the person with its subtasks, their due days and initials. Since 0.39.1. |
 | `todo-assignee-picker-wide-*` | Wide | The board with "Assign…" chosen on a card and "ex" typed: Nobody, Me, "Can see this list" and "Cannot see this list yet" with "Share to assign". Since 0.39.1. |
+| `todo-row-actions-wide-*` | Wide | ToDo, Open view, the mouse on the lease-renewal task: the pill of Do today, Move to another time and Assign… beside its handle. Since 0.40.3. |
+| `todo-board-task-wide-*` | Wide | The board of "Website launch" with "Prepare the launch checklist" open in the card beside it, which holds the focus. Since 0.40.3. |
+| `shortcuts-wide-*` | Wide | ToDo, then "?": the list of keyboard shortcuts. Since 0.40.3. |
 | `settings-pages-wide-*` | Wide | Settings → Pages and modules: a handle and a menu per page row. Since 0.27.0. |
 | `settings-list-phone-*` | Phone | Settings on a phone: the search, the strip of what waits, and the entries in their four groups with their values. Since 0.40.0. |
 | `settings-backup-wide-*` | Wide | Settings → Backup and restore: the section chips, the downloaded-mail switch, the "In the backup / Left out" ledger and the Create backup action; the backup rows (one running, one made before 0.28) and the restore options are on the page below the picture's fold, checked by `backup-settings.test.tsx`. Since 0.28.0 (P-29, D29). |
@@ -117,6 +120,10 @@ two hundred and eighty pictures in all, compared with zero tolerance:
 | `admin-smime-installed-wide-*` | Wide | The same page at "Installed certificates": the filter with "Expired (1)" and "Replaced (1)", "Select all" in its mixed state, "2 of 6 selected" and "Remove selected"; an expired certificate in the destructive colour, one that expires within 30 days in the warning colour, one marked Replaced, one a person installed, one whose issuer the server does not know; then "Trusted issuers". Since 0.39.2. |
 | `settings-mail-signing-wide-*` | Wide | Settings › Mail at "Signing and encryption (S/MIME)" (the title since 0.39.3): the Work account with an administrator's certificate (Remove greyed out, "An administrator removes it.") and one of the person's own that expires soon, "Sign new messages by default" on; the Home account without a certificate; "Add certificate" on both. Since 0.39.2. |
 | `mail-signed-wide-*`, `mail-signed-phone-*` | Wide, Phone | The long-subject message as a signed one, its badge pressed. Wide: "Signed" in the success colour with the sentence, who signed, the issuer and "Valid until". Phone: "Signed, sender not confirmed" muted, naming the issuer the server does not know. Since 0.39.2. |
+| `mail-move-sheet-phone-*` | Phone | Mail, "Re: Design review" ticked, Move: the "Move to" sheet with the folders, the open one marked, "Snooze until…" and Trash. Since 0.40.3. |
+| `mail-swipe-delete-phone-*` | Phone | Mail, a finger on "Garden club meeting moved to Saturday" moved 160 px to the right and not lifted: the row past its threshold over the red Delete band. Since 0.40.3. |
+| `settings-mail-swipe-phone-*` | Phone | Settings › Mail at Swipe: Swipe left and Swipe right with their choices. Since 0.40.3. |
+| `mail-task-assigned-phone-*` | Phone | The message from Alan Turing, Add task, "Assigned to" Blair Example: the email's task form. Since 0.40.3. |
 | `composer-security-wide-*` | Wide | New message from an account that signs by default: the Security button at the end of the toolbar row in its signed state, its popover open with "Sign this message" switched on and, since 0.39.3, "Encrypt this message" off under it. Since 0.39.2. |
 | `composer-encrypt-wide-*` | Wide | The same message with three recipients and "Encrypt this message" switched on: the button as a warning sign, "Sign this message" on and greyed out, "No certificate to encrypt for" with two addresses, one of them "(expired)", and "Send signed, not encrypted". Since 0.39.3. |
 | `mail-encrypted-wide-*` | Wide | The long-subject message as an encrypted one that was signed inside: the lock with "Encrypted" beside "Signed", the badge pressed, and the small lock on its row in the list. Since 0.39.3. |

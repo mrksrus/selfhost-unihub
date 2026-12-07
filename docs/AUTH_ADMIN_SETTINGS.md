@@ -766,6 +766,7 @@ stricter. See [Data-safety policies](#data-safety-policies).
 | `mail_preview_lines` | `0` to `5` | `1` | Mail and rules |
 | `snooze_choices` | a list from `1h`, `3h`, `tomorrow`, `1d`, `2d`, `next_week`, `1w`, `2w`, `1mo`, each at most once | `1h`, `1d`, `1w` | Mail and rules |
 | `snoozed_messages` | `hide` (out of the lists until due), `keep` (stays in its folder, marked); a view rule applied at once ([Snooze](MAIL_SYNC.md#snooze)) | `hide` | Mail and rules |
+| `mail_swipe_left`, `mail_swipe_right` | what a swipe on a message in the phone's list does: `read` (marks it read or unread), `delete` (to Trash, with Undo), `task` (opens Add task); no policy ([P-73](../PROJECT-PREFERENCES.md#p-73-undo-after-a-move-or-delete-swipe-on-a-phones-mail-row)) | `read`, `delete` | Mail and rules |
 | `bin_retention` | how long the bin keeps a deleted item: `7`, `30`, `90` days or `forever`; while deleting from the bin for good is forbidden, never below the administrator's minimum (its `floor`) | `30` | Bin |
 | `contacts_phone_books_off` | a list of shared book ids and `company` that stay off the person's phones ("On my phones" on each book, [Contacts](CONTACTS.md#where-shared-books-appear)); unknown ids are ignored | empty | Contacts |
 | `chat_presence` | `true`, `false`: others see a dot while a UniHub page of the person is open, and the person sees theirs; locked by `chat.presence` | `true` | Chat |

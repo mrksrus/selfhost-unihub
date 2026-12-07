@@ -202,7 +202,12 @@ option. Pages scroll instead. Views and lists are chosen with chip rows in the
 header, shown in full, not hidden behind a disclosure. A content item is a
 row, not a card of its own
 ([P-71](#p-71-cards-without-borders-the-looks-keep-their-reasons)), with one
-main action per row and the rest in the row's menu.
+main action per row and the rest in the row's menu. Since 0.40.3
+(maintainer, 2026-12-05) a row also shows its most used menu entries as a pill
+of icon buttons while the mouse is on it or the keyboard's focus is in it: a
+task's Do today, Move to another time and Assign…, a message's Read or unread,
+Move and Delete. Each is a shortcut to an entry that stays in the menu or the
+toolbar, greyed with the same reason; touch screens show none.
 
 Maintainer's reasoning: collapsing only hides data that needs to be seen, and a
 scrollable page works better without it on both desktop and phone.
@@ -210,7 +215,8 @@ scrollable page works better without it on both desktop and phone.
 Evidence: `src/pages/TodoPage.tsx` ("Views and lists stay in sight on every
 window size; nothing folds away"), `src/components/todo/TaskRow.tsx`,
 `src/pages/Music.tsx` (`SongRow`), `src/components/recordings/RecordingRows.tsx`,
-`src/components/ui/chips.tsx`, CHANGELOG 0.20.0 (collapsed panels removed).
+`src/components/ui/chips.tsx`, `src/components/ui/row-actions.tsx`, CHANGELOG
+0.20.0 (collapsed panels removed).
 
 #### P-72 Settings in groups, Admin beside it
 
@@ -254,7 +260,8 @@ preference loads.
 
 Per account (server preferences, so every device follows): accent colour,
 default send-from mail account, page order and visibility, modules, timezone,
-notification choices.
+notification choices, what a swipe on a phone's mail row does (since 0.40.3,
+[P-73](#p-73-undo-after-a-move-or-delete-swipe-on-a-phones-mail-row)).
 
 A device setting says "Saved on this device" in Settings; an account setting
 says it follows the account. When storage is unavailable, the default applies
@@ -737,14 +744,60 @@ plainly and asks for the typed address.
 
 #### P-33 Tasks keep their date sections; the order inside a section is the user's
 
-Accepted, 2026-10-30 (maintainer, for 0.27.0). Built in 0.27.0.
+Accepted, 2026-10-30 (maintainer, for 0.27.0); changed 2026-12-05 (maintainer,
+for 0.40.3). Built in 0.27.0 and 0.40.3.
 
 A task list keeps its date sections (Overdue, Today, Later, No date). Inside
 a section the order is the person's own: a task they never moved stays at its
-date's place, and a task they dragged keeps its place. A task can be dragged
-only within its section; changing its date returns it to its date's place in
-the new section. Done stays in completion order. The order lives in UniHub
+date's place, and a task they dragged keeps its place. A task dragged to
+another section gets that section's date: Today makes it due today (its time
+of day kept while still ahead, otherwise all day), Later opens "Move to
+another time", No date takes the date away; Overdue and Done take no task.
+Only a section that can take the task lights up, and only where the person
+edits it. Any change of date, by a drop or otherwise, returns the task to its
+date's place in the new section ([Calendar](docs/CALENDAR.md#moving-a-task-to-another-date-section)).
+Done stays in completion order. The order lives in UniHub
 only and is not written to CalDAV (X-APPLE-SORT-ORDER is a parking-lot item).
+
+#### P-73 Undo after a move or delete; swipe on a phone's mail row
+
+Accepted 2026-12-05 and 2026-12-06 (maintainer, for 0.40.3). Built in 0.40.3.
+
+- **Undo.** The notice that confirms a move or a delete carries Undo for 8
+  seconds. Undo sends the request a person could make by hand to put the item
+  back (the earlier date, list or state, the folder a message came from); the
+  browser keeps no copy of the data. Mail on Sync accounts gets it too: the
+  Undo is a second move, which the server orders after the first and never
+  sends on a guess, and the notice never says the provider did it before it
+  did. One notice at a time. Notices go with a sign-out, a change of account
+  and the app lock, so an Undo never runs for another account. No Undo for
+  what is gone (Delete for good, a draft, an emptied bin), for giving a task
+  to someone or for a deleted subtask.
+- **Swipe.** On a phone (below 768 px, touch only) a mail row follows the
+  finger; a third of its width away it counts, by distance alone, and
+  letting go acts at once. Short of that, slid back or taken over by
+  scrolling, nothing happens. By default left marks read or unread and right
+  moves to Trash with Undo. A setting per direction chooses among Read or
+  unread, Delete and Add task (the email's task form); it is saved with the
+  account ([P-10](#p-10-what-is-remembered-on-the-device-and-what-travels-with-the-account)).
+  No swipe while rows are ticked or offline, no delete in Trash, a draft
+  keeps its question, and task rows have none. The Android app ticks once
+  when a row starts to count.
+- **Built as recommended, not yet confirmed by the maintainer.** The band
+  behind a swiped row is grey until it counts, then the accent for read,
+  red for delete and the page's foreground colour for Add task. A task from
+  an email goes to one of the person's own lists and may be given to someone
+  there ("Assigned to", sharing the list first where the picker offers it);
+  that person sees the task, never the email. A task from an email straight
+  into a group's list stays refused.
+
+The checks are in [UI acceptance](docs/UI_ACCEPTANCE.md) (D-03, M-24, M-25)
+and the mail side in [Download and Sync](docs/MAIL_MODES.md#durable-provider-changes).
+
+Evidence: `src/components/ui/undo-notice.tsx`, `src/hooks/use-task-actions.ts`,
+`src/hooks/use-mail-bulk-actions.tsx`, `src/components/ui/swipe-row.tsx`,
+`src/components/mail/EmailTaskDialog.tsx`; tests `src/test/swipe-row.test.tsx`,
+`tools/e2e/tests/mail/moving.e2e.ts`, `tools/e2e/android/mail-swipe.test.mjs`.
 
 #### P-34 The full database and web e2e suites run in CI, not on this hardware
 
@@ -1379,9 +1432,16 @@ not see it yet, sharing to assign follows whom the member may share with: the po
 groups by default or anyone in the organisation, and a group can only make
 it stricter ([P-36](#p-36-group-rules-only-make-things-stricter)).
 
+From 1280 px (maintainer, 2026-12-05; built in 0.40.3) a card's title or Edit
+in its menu opens the task in a card beside the board, which keeps the rest of
+the width. The card shows what the task's row shows and each of its controls
+saves at once; the title, notes, times and reminders stay in the dialog behind
+its Edit, so the card never holds unsaved input. Escape and Close return the
+focus to the card that opened it. Below 1280 px the dialog opens, as before.
+
 Evidence: `api/src/services/task-assign.ts`, `api/src/services/calendar-shares.ts`
 (`lockAssigneeWrite`), `src/components/todo/TaskBoard.tsx`,
-`src/components/todo/AssigneePicker.tsx`; tests
+`src/components/todo/AssigneePicker.tsx`, `src/components/todo/TaskPanel.tsx`; tests
 `api/tests/task-assign-mysql-integration.test.cts`,
 `tools/e2e/tests/tasks/team-tasks.e2e.ts`; CHANGELOG 0.39.1.
 #### P-69 S/MIME
@@ -1508,6 +1568,13 @@ None open.
 
 When a decision above is replaced, move its old text here with its ID, the
 date it was superseded and a pointer to the replacement.
+
+- **P-33 as accepted 2026-10-30: a task stays in its section.** Superseded
+  2026-12-05 by the maintainer's choice that a drop on another date section
+  sets the date ([P-33](#p-33-tasks-keep-their-date-sections-the-order-inside-a-section-is-the-users)),
+  built in 0.40.3. The old sentence: "A task can be dragged only within its
+  section; changing its date returns it to its date's place in the new
+  section."
 
 - **P-06 and P-08 as pinned 2026-10-16: a rail with context panels that fold
   per page.** Superseded 2026-12-02 by the maintainer's choice of one sidebar
