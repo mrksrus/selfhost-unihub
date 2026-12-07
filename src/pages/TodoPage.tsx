@@ -62,7 +62,8 @@ function groupTasks(tasks: CalendarEvent[], timezone: string | null) {
 const taskId = (task: CalendarEvent) => task.id;
 const taskName = (task: CalendarEvent) => task.title;
 const always = () => true;
-// While a task is moved, an empty section it can go to is drawn as a low card saying what a drop there does.
+// An empty section a task can be dropped on stays drawn in the Open view, as a low card saying what a drop there does:
+// one that appeared only once a drag began would push the rows down under the pointer, onto itself.
 const DROP_HERE: Record<string, string> = { today: 'Drop here to do it today', later: 'Drop here to choose a time', undated: 'Drop here to take the date away' };
 const due = (section: { id: string }) => section.id === 'overdue' || section.id === 'today';
 
@@ -304,7 +305,7 @@ const TodoPage = () => {
             <div className={cn('space-y-4', columns.length > 1 && 'xl:grid xl:grid-cols-2 xl:items-start xl:gap-4 xl:space-y-0')}>
               {columns.map((group, index) => (
                 <div key={index} className="space-y-4">
-                  {group.filter(section => section.tasks.length || (moved && canMoveTo(moved, section.id))).map(section => (
+                  {group.filter(section => section.tasks.length || (sortable && section.id in DROP_HERE)).map(section => (
                     <SectionCard key={section.id} label={section.label ?? VIEWS[view].label} title={section.label} count={section.label ? section.tasks.length : undefined} tone={section.tone}>
                       {sortable ? column(section.id) : <ul>{section.tasks.map(task => <TaskRow key={task.id} {...shared(task)} />)}</ul>}
                     </SectionCard>

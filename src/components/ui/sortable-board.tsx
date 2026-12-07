@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type MutableRefObject, type ReactNode } from 'react';
 import {
-  DndContext, DragOverlay, KeyboardSensor, MeasuringStrategy, MouseSensor, TouchSensor, closestCenter, pointerWithin, useDroppable, useSensor, useSensors,
+  DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, pointerWithin, useDroppable, useSensor, useSensors,
   type Announcements, type CollisionDetection, type DragEndEvent, type Over, type UniqueIdentifier,
 } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -67,7 +67,6 @@ interface Props<T> {
 const COLUMN = 'column:';
 const INSTRUCTIONS = { draggable: 'Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.' };
 const keepPlaces = () => null;
-const ALWAYS = { droppable: { strategy: MeasuringStrategy.Always } };
 // A DropTarget's id and name; a card or column carries other data.
 const targetOf = (over: Over | null) => over?.data.current?.target ? over.data.current as { target: string; label: string } : undefined;
 
@@ -143,7 +142,7 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
   const column = (id: string) => { const found = columns.find(entry => entry.id === id); return found && cards(found); };
 
   return (
-    <DndContext sensors={sensors} collisionDetection={collisions} accessibility={{ announcements, screenReaderInstructions: INSTRUCTIONS }} measuring={layout ? ALWAYS : undefined}
+    <DndContext sensors={sensors} collisionDetection={collisions} accessibility={{ announcements, screenReaderInstructions: INSTRUCTIONS }}
       onDragStart={({ active }) => { dropped.current = null; setActive(itemOf(active.id) ?? null); }} onDragOver={({ over }) => setOver(columnOf(over?.id)?.id ?? null)}
       onDragEnd={end} onDragCancel={() => { setActive(null); setOver(null); }}>
       {layout ? layout(column, active) : (

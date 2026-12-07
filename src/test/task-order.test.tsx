@@ -214,12 +214,12 @@ describe('a task moved to another date section', () => {
       answerWrites();
       mount(<TodoPage />);
       expect(await screen.findByRole('region', { name: 'Overdue' })).toBeInTheDocument();
-      // Nothing is due today: the section is drawn only while a task is moved.
-      expect(screen.queryByRole('region', { name: 'Today' })).not.toBeInTheDocument();
+      // Nothing is due today: the section stays drawn as a place to drop on.
+      expect(screen.getByRole('region', { name: 'Today' })).toHaveTextContent('Drop here to do it today');
       const handle = screen.getByRole('button', { name: 'Reorder Pay bill' });
       handle.focus();
       await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
-      await waitFor(() => expect(screen.getByRole('region', { name: 'Today' })).toHaveTextContent('Drop here to do it today'));
+      await waitFor(() => expect(screen.getByText('Picked up Pay bill, position 1 of 1 in Overdue.')).toBeInTheDocument());
       await act(async () => { fireEvent.keyDown(handle, { code: 'ArrowDown', key: 'ArrowDown' }); });
       await waitFor(() => expect(screen.getByText('Pay bill is over Today.')).toBeInTheDocument());
       await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
