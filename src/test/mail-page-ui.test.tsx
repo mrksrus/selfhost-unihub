@@ -352,6 +352,20 @@ describe('moving mail by dragging it onto a folder', { timeout: MAIL_PAGE_TEST_T
     } finally { restore(); }
   });
 
+  it('offers no Undo for a message moved out of Trash, as Trash is never a way back', async () => {
+    const restore = measured();
+    try {
+      renderMailPage([inboxEmail, { ...second, folder: 'trash' }]);
+      render(<Toaster />);
+      vi.mocked(api.post).mockResolvedValue({ data: { sync_pending: false } });
+      await screen.findByText('Second subject');
+      drag('Second subject', folderAt('Sent'));
+      await waitFor(() => expect(moves()).toEqual([{ email_ids: ['email-3'], folder: 'sent', account_id: undefined }]));
+      expect(await screen.findByText('Moved to Sent')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    } finally { restore(); }
+  });
+
   it('carries every ticked message, and shows no notice of an answer that arrives after the account changed', async () => {
     const restore = measured();
     try {
