@@ -125,3 +125,10 @@ it('ignores a touch that starts at a screen edge, a mouse, a side without an act
   off.finger('pointerUp', 100);
   expect(off.read).not.toHaveBeenCalled();
 });
+
+it('counts where the finger lifts when the last movements arrive only with the lift', () => {
+  const row = mount();
+  row.drag(-90);
+  row.finger('pointerUp', 170);
+  expect(row.read).toHaveBeenCalledTimes(1);
+});

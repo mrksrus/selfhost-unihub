@@ -91,6 +91,8 @@ export function SwipeRow({ left, right, disabled = false, onArmed, children }: {
     onPointerUp: event => {
       const finger = touch.current;
       if (!finger || event.pointerId !== finger.id) return;
+      // A busy WebView folds the last movements into the lift: where the finger lifts decides.
+      row.onPointerMove(event);
       touch.current = null;
       if (!swiped.current) return;
       const action = finger.dx < 0 ? left : right;

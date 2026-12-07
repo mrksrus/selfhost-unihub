@@ -21,6 +21,8 @@ schema 10. The Android apps need no update.
   save the server refused; a swipe set to Add task does nothing meanwhile.
 - A long press on a mail row on a touch screen no longer selects a word of
   its subject.
+- A swipe on a mail row on a busy phone no longer springs back now and then
+  although it crossed a third of the row.
 - The mail account dialog shows when the account starts waiting for a
   sign-in at Microsoft or Google again while it is open.
 
