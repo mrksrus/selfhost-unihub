@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import { forwardRef, type MouseEvent } from 'react';
 import { Check } from 'lucide-react';
 import type { TaskAssignee } from '@/lib/calendar-api';
 import { initialsOf, type TaskState } from '@/lib/tasks';
@@ -11,15 +11,15 @@ import { Button } from '@/components/ui/button';
  * "Assigned to me": empty for To do, half filled for In progress, filled
  * with the tick for Done. A click ticks it done, or reopens it.
  */
-export function StateCircle({ state, title, disabled = false, reason, onToggle }: {
+export const StateCircle = forwardRef<HTMLButtonElement, {
   state: TaskState; title: string; disabled?: boolean;
   /** Why the person cannot tick it; the circle stays in view, greyed. */
   reason?: string;
   onToggle: () => void;
-}) {
+}>(function StateCircle({ state, title, disabled = false, reason, onToggle }, ref) {
   const done = state === 'done';
   return (
-    <button type="button" disabled={disabled || !!reason} title={reason} onClick={onToggle}
+    <button ref={ref} type="button" disabled={disabled || !!reason} title={reason} onClick={onToggle}
       aria-label={done ? `Reopen ${title}` : `Mark ${title} done`}
       className={cn('tap-area mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] touch:h-6 touch:w-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         reason && 'cursor-not-allowed opacity-50',
@@ -29,7 +29,7 @@ export function StateCircle({ state, title, disabled = false, reason, onToggle }
       <Check aria-hidden="true" className="h-3 w-3 touch:h-3.5 touch:w-3.5" strokeWidth={3} />
     </button>
   );
-}
+});
 
 type Person = Pick<TaskAssignee, 'name'> & { sees?: boolean };
 const givenTo = (person: Person) => `Given to ${person.name}${person.sees === false ? ', who no longer sees this list' : ''}`;

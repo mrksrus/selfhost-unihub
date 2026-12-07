@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PanelGroup, PanelItem } from '@/components/layout/PageShell';
 import { usePagePanel } from '@/components/layout/page-panel';
+import { DropTarget } from '@/components/ui/sortable-board';
 import { cn } from '@/lib/utils';
 
 type Folder = { id: string; label: string; icon: ComponentType<{ className?: string }> };
@@ -11,13 +12,15 @@ type Props = {
   folders: Folder[]; systemIds: string[]; selectedFolder: string; accountLabel: string;
   unreadByFolder: Record<string, number>;
   onSelect: (id: string) => void; onManage: () => void;
+  /** The folders a dragged message can be dropped on (inside a MailDragArea). */
+  dropTargets?: string[];
 };
 
 // A filter field only helps once the list is long.
 const FILTER_FROM = 12;
 
 export default function MailFolderNavigation({ folders, systemIds, selectedFolder, accountLabel,
-  unreadByFolder, onSelect, onManage }: Props) {
+  unreadByFolder, onSelect, onManage, dropTargets = [] }: Props) {
   const [search, setSearch] = useState('');
   const [customOpen, setCustomOpen] = useState(true);
   const { nested } = usePagePanel();
@@ -26,12 +29,15 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
   const isSystem = (folder: Folder) => folder.id === 'all' || folder.id === 'snoozed' || systemIds.includes(folder.id);
   const builtins = visible.filter(isSystem);
   const custom = visible.filter(folder => !isSystem(folder));
-  const renderFolder = (folder: Folder) => (
-    <PanelItem key={folder.id} icon={folder.icon} active={selectedFolder === folder.id} onSelect={() => onSelect(folder.id)}
-      count={folder.id !== 'all' ? unreadByFolder[folder.id] || 0 : 0} countLabel="unread">
-      {folder.label}
-    </PanelItem>
-  );
+  const renderFolder = (folder: Folder) => {
+    const item = (
+      <PanelItem key={folder.id} icon={folder.icon} active={selectedFolder === folder.id} onSelect={() => onSelect(folder.id)}
+        count={folder.id !== 'all' ? unreadByFolder[folder.id] || 0 : 0} countLabel="unread">
+        {folder.label}
+      </PanelItem>
+    );
+    return dropTargets.includes(folder.id) ? <DropTarget key={folder.id} id={folder.id} label={folder.label} disabled={false}>{item}</DropTarget> : item;
+  };
   return <section className="flex min-h-0 flex-1 flex-col" aria-label="Mailbox folders">
     <div className={cn('flex items-center justify-between gap-2 pb-1 pr-3.5 pt-2', nested ? 'pl-10' : 'pl-5')}>
       <div className="min-w-0"><h2 className="text-xs font-medium text-muted-foreground">Folders</h2>

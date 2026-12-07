@@ -13,6 +13,7 @@ import { selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api'
 import { formatWhen } from '@/lib/mail-times';
 import { Pagination, PaginationContent, PaginationItem } from '@/components/ui/pagination';
 import { MailPendingMark } from '@/components/mail/MailPendingMark';
+import { MailRowGrip } from '@/components/mail/MailDragArea';
 import { ALL_ACCOUNTS, ALL_MAIL, SNOOZED, formatListDate, isBackFromSnooze, isSnoozed, type MailFolderItem } from '@/components/mail/mail-page-model';
 
 // Lines of body text under each message (Settings, Mail): 0 to 5.
@@ -39,6 +40,8 @@ interface ListProps {
   schedule?: MailSchedule;
   /** Offline is read-only: snooze and schedule actions are disabled. */
   readOnly?: boolean;
+  /** Rows can be dragged onto a folder with the mouse (inside a MailDragArea). */
+  draggable?: boolean;
 }
 
 function emptyText(list: MailListView, account: string | null, folder: string, folderLabel: string, accountLabel: string) {
@@ -93,7 +96,7 @@ function ScheduledSendState({ email, schedule, readOnly }: { email: Email; sched
 
 /** Message rows with loading/empty states, the filter summary and pagination. */
 export function MailMessageList({ account, accountsLoading = false, folder, folderLabel, accountLabel, list, selection, accounts, flagRequests, requestFlag,
-  onOpen, onContextMenu, onAddAccount, snooze, schedule, readOnly = false }: ListProps) {
+  onOpen, onContextMenu, onAddAccount, snooze, schedule, readOnly = false, draggable = false }: ListProps) {
   const { emails, threads } = list;
   const previewLines = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_preview_lines') }).data ?? 1;
   const empty = emptyText(list, account, folder, folderLabel, accountLabel);
@@ -125,8 +128,8 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
             // Who took part, most recent first: names, or the part of the address before the @.
             const participants = thread?.participants.map(person => person.name || person.address.split('@')[0]).join(', ');
             return (
-              <li
-                key={email.id}
+              <MailRowGrip key={email.id} id={email.id} disabled={!draggable}>{grip => (
+              <li ref={grip.ref} onMouseDown={grip.onMouseDown}
                 className={cn('group mx-2 flex items-start gap-1 rounded-row py-2 pl-1 pr-3 transition-colors md:mx-3 md:pl-2 md:pr-4',
                   selected ? 'bg-accent-soft' : 'hover:bg-muted/50')}
                 onContextMenu={(e) => {
@@ -191,6 +194,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                   </div>
                 )}
               </li>
+              )}</MailRowGrip>
             );
           })}
         </ul>

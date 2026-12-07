@@ -203,7 +203,7 @@ describe('mail actions look done at once while sync state stays visible', { time
     fireEvent.click(within(row('a')).getByText('Subject a'));
     // Header from the row, body loading, no floating spinner; already read.
     expect(screen.getByRole('heading', { name: 'Subject a' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Loading email…');
+    expect(screen.getByText('Loading email…').closest('[role="status"]')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reply' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Mark unread' })).toBeEnabled();

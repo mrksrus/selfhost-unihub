@@ -8,7 +8,7 @@ import { STATE_LABELS, statusFor, subtaskState, taskState, type TaskState } from
 import { readOnlyReason } from '@/components/calendar/calendar-access';
 import { ROW_LINK } from '@/components/admin/person-words';
 import { SortableBoard, type BoardColumn, type BoardMove } from '@/components/ui/sortable-board';
-import { BoardCard, type Card } from '@/components/todo/BoardCard';
+import { BoardCard, type Card, type Refocus } from '@/components/todo/BoardCard';
 import { Initials } from '@/components/todo/TaskMarks';
 import { TaskProgress } from '@/components/todo/TaskRow';
 
@@ -49,8 +49,8 @@ export function TaskBoard({ tasks, project, list, by, actions, timezone, paused 
   const me = useContext(AuthContext)?.user?.id;
   // A move from a card's menu is told to a screen reader here; a drag announces itself.
   const [said, setSaid] = useState('');
-  // The card a menu just moved to another column: a new element there, whose menu button takes the focus back.
-  const menuMoved = useRef<string | null>(null);
+  // The card a menu or its circle just moved to another column: a new element there, whose control takes the focus back.
+  const refocus = useRef<Refocus | null>(null);
   const refusal = paused ?? readOnlyReason(list);
   const edits = !refusal;
 
@@ -91,7 +91,7 @@ export function TaskBoard({ tasks, project, list, by, actions, timezone, paused 
   }, [cards, by, project, doneView]);
 
   const setState = (card: Card, state: TaskState) => {
-    if (card.subtask) actions.setSubtaskState(card.task.id, card.subtask.id, state);
+    if (card.subtask) actions.setSubtaskState(card.task.id, card.subtask.id, state, card.state);
     else actions.setStatus.mutate({ id: card.id, todo_status: statusFor(state) });
   };
   const assign = (card: Card, person: AssignTo, share?: boolean) => {
@@ -130,7 +130,7 @@ export function TaskBoard({ tasks, project, list, by, actions, timezone, paused 
       <SortableBoard columns={columns} getId={cardId} getName={cardName} onMove={move} canSort={!project || edits}
         canDrag={card => by === 'state' ? !card.locked : card.mayAssign}>
         {(card, drag) => (
-          <BoardCard key={card.id} card={card} drag={drag} list={list} timezone={timezone} menuMoved={menuMoved}
+          <BoardCard key={card.id} card={card} drag={drag} list={list} timezone={timezone} refocus={refocus}
             onState={state => { setState(card, state); setSaid(`${card.title} moved to ${STATE_LABELS[state]}.`); }}
             onAssign={(person, share) => assign(card, person, share)}
             onEdit={!card.subtask && edits ? () => onEdit(card.task) : undefined}

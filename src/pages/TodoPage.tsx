@@ -16,12 +16,12 @@ import { SidebarContext } from '@/components/layout/page-panel';
 import { NARROW_QUERY, PHONE_QUERY, useMediaQuery } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { Chip, ChipGroup } from '@/components/ui/chips';
-import { SortableList } from '@/components/ui/sortable-list';
+import { DropTarget, SortableBoard, type BoardCardDrag, type BoardMove } from '@/components/ui/sortable-board';
 import { TaskRow } from '@/components/todo/TaskRow';
 import { SectionCard } from '@/components/ui/section-card';
 import { AssignedToMe } from '@/components/todo/AssignedToMe';
 import { TaskBoard } from '@/components/todo/TaskBoard';
-import { assignedTo, movingTo, onceInLater, orderTasks, taskSection } from '@/lib/tasks';
+import { assignedTo, isPlanned, listRefusal, movingTo, onceInLater, orderTasks, taskSection } from '@/lib/tasks';
 import { EditTaskDialog, MoveListDialog, MoveTaskDialog, NewTaskDialog } from '@/components/todo/TaskDialogs';
 import { isReached, ownerName, sameOwner } from '@/components/calendar/calendar-access';
 
@@ -61,6 +61,10 @@ function groupTasks(tasks: CalendarEvent[], timezone: string | null) {
 
 const taskId = (task: CalendarEvent) => task.id;
 const taskName = (task: CalendarEvent) => task.title;
+const always = () => true;
+// While a task is moved, an empty section it can go to is drawn as a low card saying what a drop there does.
+const DROP_HERE: Record<string, string> = { today: 'Drop here to do it today', later: 'Drop here to choose a time', undated: 'Drop here to take the date away' };
+const due = (section: { id: string }) => section.id === 'overdue' || section.id === 'today';
 
 /** The views that list tasks of one group; "Assigned to me" and the board lay their own out. */
 type ListView = Exclude<View, 'assigned' | 'board'>;
@@ -168,12 +172,33 @@ const TodoPage = () => {
       { id: 'today', label: 'Today', tasks: groups.today },
       { id: 'later', label: 'Later', tasks: groups.later },
       { id: 'undated', label: 'No date', tasks: groups.undated },
-    ].filter(section => section.tasks.length)
+    ]
     : [{ id: listView, tasks: groups[listView] }];
+  const filled = sections.filter(section => section.tasks.length);
   // On a wide window what is due stands beside what is not; the reading order stays Overdue, Today, Later, No date.
-  const later = sections.filter(section => section.id === 'later' || section.id === 'undated');
-  const columns = later.length && later.length < sections.length ? [sections.filter(section => !later.includes(section)), later] : [sections];
-  const total = sections.reduce((sum, section) => sum + section.tasks.length, 0);
+  const columns = filled.some(due) && filled.some(section => !due(section)) ? [sections.filter(due), sections.filter(section => !due(section))] : [sections];
+  const total = filled.reduce((sum, section) => sum + section.tasks.length, 0);
+  const identity = (key: string) => ({ key, of: (task: CalendarEvent) => taskSection(task, timezone) });
+
+  // A task goes to another section or list only where the person edits it and no list move waits; Overdue takes none.
+  const edits = (task: CalendarEvent) => { const level = listOf(task)?.permission; return !level || level === 'edit' || level === 'manage'; };
+  const movable = (task: CalendarEvent) => edits(task) && !movingTo(task, calendars);
+  const canMoveTo = (task: CalendarEvent, to: string) => listView === 'open' && movable(task) && (to === 'today'
+    || (to === 'later' && !task.is_todo_only) || (to === 'undated' && !(listOf(task) && listRefusal(listOf(task)!, { undated: true }))));
+  const takes = (list: typeof calendars[number], task: CalendarEvent) => {
+    const from = listOf(task);
+    return !!from && !isReached(from) && from.id !== list.id && sameOwner(list, from) && movable(task) && !listRefusal(list, { undated: task.is_todo_only, planned: isPlanned(task) });
+  };
+  const dropTask = ({ item, to, index }: BoardMove<CalendarEvent>) => {
+    if (index !== null) actions.placeTask(sections.find(section => section.id === to)?.tasks ?? [], item.id, index, identity(to));
+    else if (to === 'today') actions.doToday(item, timezone);
+    else if (to === 'later') setMoving(item);
+    else if (to === 'undated') actions.noDate(item);
+  };
+  const dropOnList = (task: CalendarEvent, id: string) => {
+    const list = calendars.find(calendar => calendar.id === id);
+    if (list) actions.moveToList.mutate({ id: task.id, calendarId: list.id, list });
+  };
 
   const listName = (calendar: typeof calendars[number]) => <>{calendar.name}{calendar.owner_kind === 'user' && isReached(calendar) && ` · ${ownerName(calendar)}`}</>;
   // Views and lists stay in sight on every window size; nothing folds away.
@@ -216,29 +241,26 @@ const TodoPage = () => {
     // A move not confirmed yet is marked on the row; it can be cancelled with a server at hand.
     movingTo: movingTo(task, calendars), onCancelMove: reorderable ? cancelMove : undefined,
   });
-  const rows = (section: { id: string; label?: string; tasks: CalendarEvent[] }) => {
-    const label = section.label ?? VIEWS[view].label;
-    if (view === 'done' || !reorderable) return <ul>{section.tasks.map(task => <TaskRow key={task.id} {...shared(task)} />)}</ul>;
+  // The sections are the columns of one drag area with the lists in the sidebar; within a section the order is the person's own.
+  const sortable = view !== 'done' && reorderable;
+  const row = (task: CalendarEvent, drag: BoardCardDrag) => {
+    if (drag.overlay) return <TaskRow key={task.id} {...shared(task)} drag={drag} />;
     // A placement belongs to its section: a task that lands elsewhere meanwhile (a date change, a tick) is no longer placed by it.
-    const identity = { key: section.id, of: (task: CalendarEvent) => taskSection(task, timezone) };
-    return (
-      <SortableList items={section.tasks} getId={taskId} getName={taskName} label={label}
-        onReorder={({ item, to }) => actions.placeTask(section.tasks, item.id, to, identity)}>
-        {(task, sortable, index) => (
-          <TaskRow key={task.id} {...shared(task)} sortable={sortable}
-            order={{ index, count: section.tasks.length, up: () => actions.moveTask(section.tasks, task.id, -1, identity), down: () => actions.moveTask(section.tasks, task.id, 1, identity) }} />
-        )}
-      </SortableList>
-    );
+    const section = sections.find(entry => entry.tasks.includes(task))!;
+    const index = section.tasks.indexOf(task);
+    return <TaskRow key={task.id} {...shared(task)} drag={drag}
+      order={{ index, count: section.tasks.length, up: () => actions.moveTask(section.tasks, task.id, -1, identity(section.id)), down: () => actions.moveTask(section.tasks, task.id, 1, identity(section.id)) }} />;
   };
 
-  const lists = listsInSidebar && (
+  const lists = (moved: CalendarEvent | null) => listsInSidebar && (
     <PanelGroup>
       {calendars.length > 1 && <>
         <PanelItem icon={CalendarDays} active={!calendarId} onSelect={() => selectList(null)}>All lists</PanelItem>
         {calendars.map(calendar => (
-          <PanelItem key={calendar.id} color={calendar.color} active={calendarId === calendar.id} onSelect={() => selectList(calendar.id)}
-            count={openCount(calendar.id)} countLabel="open tasks">{listName(calendar)}</PanelItem>
+          <DropTarget key={calendar.id} id={calendar.id} label={calendar.name} disabled={!moved || !takes(calendar, moved)}>
+            <PanelItem color={calendar.color} active={calendarId === calendar.id} onSelect={() => selectList(calendar.id)}
+              count={openCount(calendar.id)} countLabel="open tasks">{listName(calendar)}</PanelItem>
+          </DropTarget>
         ))}
       </>}
       <PanelItem icon={VIEWS.assigned.icon} active={view === 'assigned'} onSelect={() => selectView(view === 'assigned' ? 'open' : 'assigned')}
@@ -247,7 +269,11 @@ const TodoPage = () => {
   );
 
   return (
-    <PageShell panel={lists || undefined} panelLabel="Task lists">
+    <SortableBoard columns={sections.map(section => ({ id: section.id, label: section.label ?? VIEWS[view].label, items: section.tasks,
+      empty: <li className="px-3 py-2 text-sm text-muted-foreground">{DROP_HERE[section.id]}</li> }))}
+      getId={taskId} getName={taskName} canDrag={always} rows onMove={dropTask} canMoveTo={canMoveTo} onDrop={dropOnList}
+      layout={(column, moved) => (
+    <PageShell panel={lists(moved) || undefined} panelLabel="Task lists">
       {/* On a phone the rows' handle and menu stand where a floating action would: New task stays in the top bar there. */}
       <PageHeader title={title} actions={phone && <Button size="icon" onClick={() => setCreating(true)} aria-label="New task"><Plus aria-hidden="true" /></Button>}>{filters}</PageHeader>
       {!phone && <FloatingAction><Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />New task</Button></FloatingAction>}
@@ -276,11 +302,11 @@ const TodoPage = () => {
               action={view === 'done' ? undefined : <Button variant="outline" onClick={() => setCreating(true)}><Plus aria-hidden="true" />New task</Button>} />
           ) : (
             <div className={cn('space-y-4', columns.length > 1 && 'xl:grid xl:grid-cols-2 xl:items-start xl:gap-4 xl:space-y-0')}>
-              {columns.map((column, index) => (
+              {columns.map((group, index) => (
                 <div key={index} className="space-y-4">
-                  {column.map(section => (
+                  {group.filter(section => section.tasks.length || (moved && canMoveTo(moved, section.id))).map(section => (
                     <SectionCard key={section.id} label={section.label ?? VIEWS[view].label} title={section.label} count={section.label ? section.tasks.length : undefined} tone={section.tone}>
-                      {rows(section)}
+                      {sortable ? column(section.id) : <ul>{section.tasks.map(task => <TaskRow key={task.id} {...shared(task)} />)}</ul>}
                     </SectionCard>
                   ))}
                 </div>
@@ -293,6 +319,9 @@ const TodoPage = () => {
       <MoveTaskDialog task={moving} onClose={() => setMoving(null)} actions={actions} timezone={timezone} />
       <MoveListDialog task={movingList} onClose={() => setMovingList(null)} actions={actions} calendars={movingFrom ? calendars.filter(calendar => sameOwner(calendar, movingFrom)) : calendars.filter(calendar => !isReached(calendar))} />
     </PageShell>
+      )}>
+      {row}
+    </SortableBoard>
   );
 };
 

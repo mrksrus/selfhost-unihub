@@ -13,6 +13,9 @@ import { AssigneePicker } from '@/components/todo/AssigneePicker';
 import { AssigneeMark, StateCircle } from '@/components/todo/TaskMarks';
 import { TaskProgress } from '@/components/todo/TaskRow';
 
+/** The control of a card that takes the focus once the card is drawn in its new column. */
+export interface Refocus { id: string; part: 'menu' | 'circle' }
+
 /** What a board shows as a card: a task of a list, or a subtask of a project (`subtask` set, `task` its project). */
 export interface Card {
   id: string;
@@ -36,9 +39,9 @@ const STATES = Object.keys(STATE_LABELS) as TaskState[];
  * title opens the task, the initials open the picker, the ≡ handle moves it,
  * and the menu holds every move for those who do not drag.
  */
-export function BoardCard({ card, drag, list, timezone, menuMoved, onState, onAssign, onEdit, onBoard }: {
+export function BoardCard({ card, drag, list, timezone, refocus, onState, onAssign, onEdit, onBoard }: {
   card: Card; drag: BoardCardDrag; list: CalendarCalendar; timezone: string | null;
-  menuMoved?: MutableRefObject<string | null>;
+  refocus?: MutableRefObject<Refocus | null>;
   onState: (state: TaskState) => void;
   onAssign: (person: AssignTo, share?: boolean) => void;
   /** Opens the task for editing; absent for a subtask and for someone who cannot edit. */
@@ -46,13 +49,15 @@ export function BoardCard({ card, drag, list, timezone, menuMoved, onState, onAs
   onBoard?: () => void;
 }) {
   const menuButton = useRef<HTMLButtonElement>(null);
+  const circle = useRef<HTMLButtonElement>(null);
   const menu = useAfterMenu();
   const [picker, setPicker] = useState<HTMLElement | null>(null);
+  // Kept after use: a refused move draws the card anew in its old column, and the control takes the focus again there.
   useEffect(() => {
-    if (!menuMoved || menuMoved.current !== card.id) return;
-    menuMoved.current = null;
-    if (document.activeElement === document.body) menuButton.current?.focus();
-  }, [card.id, menuMoved]);
+    const target = refocus?.current;
+    if (target?.id === card.id && document.activeElement === document.body) (target.part === 'circle' ? circle : menuButton).current?.focus();
+  }, [card.id, refocus]);
+  const moveBy = (part: Refocus['part'], next: TaskState) => { if (refocus) refocus.current = { id: card.id, part }; onState(next); };
   const { task, subtask, state } = card;
   const done = state === 'done';
   const due = subtask?.due_date ? dueDay(subtask.due_date, timezone) : null;
@@ -63,7 +68,7 @@ export function BoardCard({ card, drag, list, timezone, menuMoved, onState, onAs
     <li ref={drag.setNodeRef} style={drag.style} {...drag.card}
       className={cn('group rounded-row bg-muted p-3', drag.handle && 'cursor-grab', drag.dragging && 'bg-transparent outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:invisible', drag.overlay && 'cursor-grabbing shadow-lg ring-1 ring-accent')}>
       <div className="grid grid-cols-[auto_1fr_auto] gap-x-3">
-        <StateCircle state={state} title={card.title} reason={card.locked ?? undefined} onToggle={() => onState(done ? 'open' : 'done')} />
+        <StateCircle ref={circle} state={state} title={card.title} reason={card.locked ?? undefined} onToggle={() => moveBy('circle', done ? 'open' : 'done')} />
         {onEdit
           ? <button type="button" onClick={onEdit} className={cn('flex min-w-0 items-start self-start break-words rounded-sm text-left text-sm font-medium touch:min-h-10 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', done && 'text-muted-foreground line-through')}>{card.title}</button>
           : <p className={cn('min-w-0 break-words text-sm font-medium', done && 'text-muted-foreground line-through')}>{card.title}</p>}
@@ -78,7 +83,7 @@ export function BoardCard({ card, drag, list, timezone, menuMoved, onState, onAs
             <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
               {card.locked && <DropdownMenuItem id={reasonId} disabled className="max-w-64 whitespace-normal">{card.locked}</DropdownMenuItem>}
               {STATES.map(next => (
-                <DropdownMenuItem key={next} disabled={!!card.locked || next === state} aria-describedby={card.locked ? reasonId : undefined} onClick={() => { if (menuMoved) menuMoved.current = card.id; onState(next); }}>Move to {STATE_LABELS[next]}</DropdownMenuItem>
+                <DropdownMenuItem key={next} disabled={!!card.locked || next === state} aria-describedby={card.locked ? reasonId : undefined} onClick={() => moveBy('menu', next)}>Move to {STATE_LABELS[next]}</DropdownMenuItem>
               ))}
               {(card.mayAssign || card.mine) && <DropdownMenuSeparator />}
               {card.mayAssign && <DropdownMenuItem onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>}

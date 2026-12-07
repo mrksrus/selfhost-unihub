@@ -755,7 +755,7 @@ describe('ordering writes in one queue', () => {
     serverEvents = serverEvents.map(event => event.id === 'Call Sam' ? { ...event, todo_status: 'done' as const } : event);
     act(() => probeActions.setStatus.mutate({ id: 'Call Sam', todo_status: 'done' }));
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith({ title: 'Task done' }));
+    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Task done' })));
     expect(data().find(event => event.id === 'Call Sam')!.todo_status).toBe('done');
     await waitFor(() => expect(listCalls()).toBeGreaterThan(fetched));
     await waitFor(() => expect(client.isFetching()).toBe(0));
@@ -1072,8 +1072,8 @@ describe('a move not confirmed yet', () => {
     fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: /Archive/ }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
     expect(await within(dialog).findByRole('status')).toHaveTextContent('Moving…');
-    // The row is marked meanwhile, from the move's own answer.
-    expect(markers(screen.getByRole('region', { name: 'No date' }))).toEqual(['Moving to Archive…']);
+    // The row is marked meanwhile, from the move's own answer (behind the dialog, hidden from a screen reader while it is open).
+    expect(markers(screen.getByRole('region', { name: 'No date', hidden: true }))).toEqual(['Moving to Archive…']);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel move' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(state.toast).toHaveBeenLastCalledWith({ title: 'Move cancelled', description: cancelledNotice });

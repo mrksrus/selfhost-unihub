@@ -32,6 +32,7 @@ import { FloatingAction, PageShell } from '@/components/layout/PageShell';
 import MailFolderNavigation from '@/components/mail/MailFolderNavigation';
 import { MailLegacyRecovery, MailListToolbar } from '@/components/mail/MailListToolbar';
 import { MailContextMenu, MailMessageList } from '@/components/mail/MailMessageList';
+import { MailDragArea } from '@/components/mail/MailDragArea';
 import { EmailTaskDialog } from '@/components/mail/EmailTaskDialog';
 import { MailReader, MailReaderLoading } from '@/components/mail/MailReader';
 import { MailComposeDialog, MailComposeDialogs, MailInlineCompose } from '@/components/mail/MailCompose';
@@ -188,6 +189,8 @@ const MailPage = () => {
       // Until the accounts are known and the remembered one is chosen (B-21).
       || (!selectedAccount && (accountsLoading || accounts.length > 0) ? 'Loading…' : 'No account selected');
   const movableFolders = folders.filter(folder => movableFolderIds.includes(folder.id));
+  // A message is dragged onto exactly the folders its Move menu offers.
+  const dropTargets = readOnly ? [] : movableFolders.filter(folder => folder.id !== selectedFolder).map(folder => folder.id);
   const senderAlreadyInContacts = selectedEmail
     ? compose.contactEmailSuggestions.some((suggestion) => suggestion.email.toLowerCase() === selectedEmail.from_address.toLowerCase())
     : false;
@@ -216,11 +219,14 @@ const MailPage = () => {
         unreadByFolder={folderView.unreadByFolder}
         onSelect={setSelectedFolder}
         onManage={() => setFolderDialogOpen(true)}
+        dropTargets={dropTargets}
       />
     </MailPanel>
   );
 
   return (
+    <MailDragArea selectedIds={selectedIds} subjectOf={id => emails.find(email => email.id === id)?.subject || '(No subject)'}
+      onDrop={(ids, folder, label) => { if (folder === 'trash') bulk.trash(ids); else bulk.move(ids, folder, undefined, label); }}>
     <PageShell panel={panel} panelLabel="Accounts and folders">
     <div className="relative flex h-full min-h-0 overflow-hidden">
       <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -246,7 +252,7 @@ const MailPage = () => {
         <MailMessageList account={selectedAccount} accountsLoading={accountsLoading} folder={selectedFolder} folderLabel={folderLabel} accountLabel={accountLabel}
           list={list} selection={selection} accounts={accounts} flagRequests={flagRequests} requestFlag={requestFlag}
           onOpen={loadEmailForReader} onContextMenu={(email, x, y) => setContextMenuEmail({ email, x, y })}
-          onAddAccount={accountEditor.openAdd} snooze={snooze} schedule={schedule} readOnly={readOnly} />
+          onAddAccount={accountEditor.openAdd} snooze={snooze} schedule={schedule} readOnly={readOnly} draggable={dropTargets.length > 0} />
         {/* At the foot of the list; an open message covers it wherever the reader takes the whole window. */}
         <FloatingAction>
           <Button onClick={compose.openCompose} aria-label="Compose"><PenSquare aria-hidden="true" /><span className="max-md:hidden">Compose</span></Button>
@@ -304,6 +310,7 @@ const MailPage = () => {
 
     </div>
     </PageShell>
+    </MailDragArea>
   );
 };
 

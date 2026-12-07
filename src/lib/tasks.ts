@@ -1,5 +1,5 @@
 import { format, parseISO } from 'date-fns';
-import { formatEventTime, type CalendarCalendar, type CalendarEvent, type CalendarSubtask } from '@/lib/calendar-api';
+import { formatEventTime, localDatetimeToIso, type CalendarCalendar, type CalendarEvent, type CalendarSubtask } from '@/lib/calendar-api';
 
 /** "28 Sep, 18:00", "Today 11:00 to 11:30", "1 Oct" for all-day tasks. */
 export function taskWhen(task: Pick<CalendarEvent, 'is_todo_only' | 'all_day' | 'start_time' | 'end_time'>, timezone: string | null, now = new Date()) {
@@ -23,6 +23,25 @@ export function taskSection(task: Pick<CalendarEvent, 'is_todo_only' | 'start_ti
   if (new Date(task.end_time).getTime() < now.getTime()) return 'overdue';
   const today = formatEventTime(now.toISOString(), 'yyyy-MM-dd', timezone);
   return formatEventTime(task.start_time, 'yyyy-MM-dd', timezone) === today ? 'today' : 'later';
+}
+
+/** The fields of a task's day: a date write sends them, and its Undo sends back what they were. */
+export const DATE_FIELDS = ['is_todo_only', 'start_time', 'end_time', 'all_day', 'reminders'] as const;
+export type TaskDate = Partial<Pick<CalendarEvent, typeof DATE_FIELDS[number]>>;
+
+/**
+ * A task done today: its time of day while that is still ahead, else all day
+ * today, so a task from Overdue does not land there again at once. A task
+ * without a date becomes all day today.
+ */
+export function todayFor(task: Pick<CalendarEvent, 'is_todo_only' | 'all_day' | 'start_time' | 'end_time'>, timezone: string | null, now = new Date()): TaskDate {
+  const today = formatEventTime(now.toISOString(), 'yyyy-MM-dd', timezone);
+  const start = new Date(localDatetimeToIso(`${today}T${formatEventTime(task.start_time, 'HH:mm', timezone)}`, timezone));
+  if (!task.is_todo_only && !task.all_day && start > now) {
+    const length = Math.max(0, new Date(task.end_time).getTime() - new Date(task.start_time).getTime());
+    return { is_todo_only: false, all_day: false, start_time: start.toISOString(), end_time: new Date(start.getTime() + length).toISOString() };
+  }
+  return { is_todo_only: false, all_day: true, start_time: localDatetimeToIso(`${today}T00:00`, timezone), end_time: localDatetimeToIso(`${today}T23:59`, timezone) };
 }
 
 /** What a task or subtask is in: the three columns of a board. */
