@@ -237,8 +237,9 @@ own for it:
 | No date | `PUT /api/calendar/events/:id` with `is_todo_only: true`, `reminders: null` | The date and its reminders go. No target where the list keeps dated tasks only ("Tasks without a date stay in UniHub") or for a repeating task ("A repeating task keeps its date") |
 | Overdue, Done | | No target |
 
-- The row's menu has **Do today** and **No date** for the same, greyed with
-  the reason where a drop would be refused, beside "Move to another time".
+- The row's menu has **Do today** and **No date** for the same, beside
+  "Move to another time". Both are greyed with the reason while a move to
+  another list waits; No date also where a drop on No date would be refused.
 - A task moves to another section only for a person who edits it ("Can edit"
   or more) and while no list move of it waits; any other task reorders
   within its section. A drop counts only with the pointer inside a section
