@@ -8,6 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import { browserTimeZone, calendarApi } from '@/lib/calendar-api';
 import { useSessionScope } from '@/lib/session-scope';
 import { useProviderSignIn } from '@/hooks/use-provider-sign-in';
+import { useMailAccounts } from '@/hooks/use-mail-queries';
 import { SIGN_IN_PROVIDERS, convertibleTo, signInProvider } from '@/lib/sign-in-api';
 import { accountSyncWindow, accountTrashWindow, useMailModeImpact } from '@/hooks/use-mail-mode-impact';
 import {
@@ -47,7 +48,10 @@ export function useMailAccountEditor() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
-  const [editingAccount, setEditingAccount] = useState<MailAccount | null>(null);
+  const [opened, setEditingAccount] = useState<MailAccount | null>(null);
+  // The server's state of the account (waiting for a sign-in, paused) follows the live list; the form keeps what is typed.
+  const accounts = useMailAccounts().data;
+  const editingAccount = (opened && accounts?.find(account => account.id === opened.id)) ?? opened;
   const [accountForm, setAccountForm] = useState<AccountFormState>(initialAccountForm);
   const [pendingHostTrust, setPendingHostTrust] = useState<PendingHostTrust | null>(null);
   const [typedAddress, setTypedAddress] = useState('');
