@@ -1071,20 +1071,20 @@
       "bytes": 108867
     },
     "todo-drag-phone-dark.png": {
-      "sha256": "7ef8d02c52794b5baa2e93e061c4ae5ca84cca75400356f4de182a49b4043554",
-      "bytes": 70732
+      "sha256": "7613018eebc884c6cd662791f913195c4cd94e3fbfef0f12580f0d95ded5d10a",
+      "bytes": 68423
     },
     "todo-drag-phone-light.png": {
-      "sha256": "93d4803635d04496bc12af671e9628bcf32a92143fd5e3ec9751009a43727e8e",
-      "bytes": 70945
+      "sha256": "0ac53cb5cbad1104b032a95a1f89cf4356141ee204148fcafc4a5aae6d51e94e",
+      "bytes": 68898
     },
     "todo-drag-wide-dark.png": {
-      "sha256": "b19183732db755339a064b872e5a3c27c215c9901bc0efb00d1da89540d72e1f",
-      "bytes": 119734
+      "sha256": "a2631f1708ad98e1228763fd46e19a2cae8b486af439258b4a8f3b0605d026f6",
+      "bytes": 120287
     },
     "todo-drag-wide-light.png": {
-      "sha256": "6d0f3c0a0bc324feb31a147d51b716f45e706a63fe3b09c499fb6cbd2dfc97fb",
-      "bytes": 120966
+      "sha256": "cd8c16afb71d019282e8454126a6b5069b952aab5a70c5f58296e8964df16696",
+      "bytes": 121567
     },
     "todo-phone-dark.png": {
       "sha256": "26c61b82171ea4457f053c3356c001b4039c74a2c52675eef59edab1cfc9ad00",
@@ -4505,6 +4505,48 @@
         "merge-review-wide-light.png",
         "person-leaving-calendars-wide-dark.png",
         "person-leaving-calendars-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-07T02:15:44.789Z",
+      "reason": "0.40.3 P1: a task picked up in ToDo is an outlined place with its copy over it (the board's engine), carrying out the drag-to-section design chosen for 0.40.3; for the integrator's approval",
+      "source": {
+        "commit": "a3d6a82d3768da2c79d1231c6e489c88e1965d2d",
+        "branch": "feat/0.40.3-p1-moves",
+        "dirty": false,
+        "digest": "5dbab811cd2f002e724da973d9402d4353bdb52ee58c04e48fbc5bc59e68fd10"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "todo-drag-phone-dark.png",
+        "todo-drag-phone-light.png",
+        "todo-drag-wide-dark.png",
+        "todo-drag-wide-light.png"
       ],
       "removed": []
     }
