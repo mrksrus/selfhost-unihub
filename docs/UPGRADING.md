@@ -11,7 +11,10 @@ No database upgrade and nothing to do on the server; personal backups stay at
 data schema 10. What changed is in the [changelog](../CHANGELOG.md#0404).
 
 - **Android app.** No update needed: the fixes are in the server's pages, and
-  every app in the window gets them.
+  every app in the window gets them. The app window is now 0.40.4 back to
+  0.40.1; the 0.40.0 app leaves it. The minimum app stays 0.39.2, below the
+  oldest app in the window
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 
 ## 0.40.3 Moving things
 
