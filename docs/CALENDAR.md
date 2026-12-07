@@ -221,6 +221,43 @@ series and for synced ones; the view and list counts follow it, the ToDo
 widget does the same ([Android](ANDROID.md#home-screen-widgets)), and the
 calendar still shows every date.
 
+### Moving a task to another date section
+
+In ToDo's Open view the sections Overdue, Today, Later and No date are one
+drag area with the lists under ToDo in the sidebar
+([P-33](../PROJECT-PREFERENCES.md#p-33-tasks-keep-their-date-sections-the-order-inside-a-section-is-the-users)).
+A drop within a section is the person's own order. A drop in another section
+changes the date with the routes an edit uses; the server has nothing of its
+own for it:
+
+| Dropped on | Request | Result |
+| --- | --- | --- |
+| Today | `PUT /api/calendar/events/:id` with `is_todo_only`, `start_time`, `end_time`, `all_day` | Due today: its time of day while that is still ahead, otherwise all day today, so a task from Overdue does not land there again; a task without a date becomes all day today |
+| Later | `PUT …/:id/todo-status` with `time_moved` and a start, after the dialog | Opens "Move to another time"; Cancel changes nothing. No target for a task without a date |
+| No date | `PUT /api/calendar/events/:id` with `is_todo_only: true`, `reminders: null` | The date and its reminders go. No target where the list keeps dated tasks only ("Tasks without a date stay in UniHub") or for a repeating task ("A repeating task keeps its date") |
+| Overdue, Done | | No target |
+
+- The row's menu has **Do today** and **No date** for the same, greyed with
+  the reason where a drop would be refused, beside "Move to another time".
+- A task moves to another section only for a person who edits it ("Can edit"
+  or more) and while no list move of it waits; any other task reorders
+  within its section. A drop counts only with the pointer inside a section
+  or on a list; the keyboard's arrows move into the next section too.
+- Empty Today, Later and No date sections stay drawn while the list can be
+  reordered, as a low card ("Drop here to do it today").
+- The new date clears the task's hand rank, so it stands at its date's place.
+  The write waits in the task queue behind a placement of the same task,
+  shows at once, and a refusal puts the task back with the server's words.
+  Writing back to a CalDAV list and its refusals are those of any edit
+  ([Writeback](#writeback)).
+- A task dropped on a list in the sidebar moves as "Move to another list"
+  does ([Moving events](#sharing)); a list lights up only where the move can
+  work.
+- The notice's Undo writes the earlier date fields back, reminders included;
+  the task comes back at its date's place, not its hand place. Undo after a
+  move to another list moves it back, and while the calendar server has not
+  confirmed the move the notice offers "Cancel move" instead.
+
 ## Repeating events in UniHub's calendars
 
 From 0.32.0 an event or task in a UniHub calendar can repeat. Calendars synced
