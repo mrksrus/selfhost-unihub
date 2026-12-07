@@ -1,4 +1,4 @@
 {
-  "cold": { "start": 60000, "calendar": 60000, "todo": 60000, "contacts": 60000, "chat": 60000 },
-  "warm": { "mail": 60000, "calendar": 60000, "todo": 60000, "contacts": 60000, "chat": 60000 }
+  "cold": { "start": 2800, "calendar": 1300, "todo": 2700, "contacts": 1600, "chat": 700 },
+  "warm": { "mail": 1300, "calendar": 900, "todo": 2600, "contacts": 1500, "chat": 700 }
 }

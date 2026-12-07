@@ -167,8 +167,9 @@ newest chat's last message) is visible, whether a loading spinner showed before
 it, the requests started until 2 s after it and the slowest three. The report
 prints both tables and writes `.e2e/section-speed.json`, which CI keeps as the
 `unihub-section-speed` artifact. `section-speed.json` holds the limit in ms per
-measurement: the baseline with a margin, so only a regression fails; a change
-that makes a section faster lowers it.
+measurement: twice the CI baseline plus 500 ms, so only a regression fails; a
+change that makes a section faster lowers it. The limits are for CI runners: the
+shared development host is several times slower and passes only with its own.
 
 `tests/support/section-speed.ts` needs only Playwright, so a script can measure
 any server with a person's own session:
