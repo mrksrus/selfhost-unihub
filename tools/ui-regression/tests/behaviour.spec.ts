@@ -668,6 +668,15 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     expectOnlyKnown(await touchViolations(page), []);
   });
 
+  test('Settings, Mail at the Swipe section', async ({ page, open }) => {
+    await open('/settings?section=mail');
+    await page.getByRole('heading', { name: 'Swipe' }).scrollIntoViewIfNeeded();
+    const heights = await page.getByRole('region', { name: 'Swipe' }).getByRole('combobox').evaluateAll(rows => rows.map(row => Math.round(row.getBoundingClientRect().height)));
+    expect(heights).toHaveLength(2);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    expectOnlyKnown(await touchViolations(page), []);
+  });
+
   // 0.28: the backup rows' Download and menu, the bin rows' Restore and menu.
   test('Settings, Backup and restore', async ({ page, open, settle }) => {
     await open('/settings?section=backup');

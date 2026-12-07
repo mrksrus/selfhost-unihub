@@ -28,6 +28,8 @@ export type ReadingFormat = 'theme' | 'simplified' | 'original' | 'auto';
 export type SnoozeChoice = '1h' | '3h' | 'tomorrow' | '1d' | '2d' | 'next_week' | '1w' | '2w' | '1mo';
 /** Where a snoozed message is until it comes back: out of its folder (hidden) or still listed there, marked. */
 export type SnoozedMessages = 'hide' | 'keep';
+/** What swiping a message in the phone's list does: marks it read or unread, moves it to Trash, or opens "Add task". */
+export type MailSwipeAction = 'read' | 'delete' | 'task';
 export type StartPage = 'mail' | 'calendar' | 'todo' | 'contacts' | 'recordings' | 'music' | 'chat' | 'dashboard';
 
 export interface UserSettingValues {
@@ -65,6 +67,8 @@ export interface UserSettingValues {
   mail_preview_lines: number;
   snooze_choices: SnoozeChoice[];
   snoozed_messages: SnoozedMessages;
+  mail_swipe_left: MailSwipeAction;
+  mail_swipe_right: MailSwipeAction;
   /** How long the bin keeps deleted items, in days or 'forever' (contracts/bin.ts). */
   bin_retention: BinRetention;
   /** The shared books, by id, and `company` that stay off the person's phones; the others go there (read-only). */

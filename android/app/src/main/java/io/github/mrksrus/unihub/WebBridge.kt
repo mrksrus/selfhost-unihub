@@ -7,9 +7,11 @@ import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
+import android.view.HapticFeedbackConstants
 import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import android.widget.Toast
@@ -109,6 +111,11 @@ class WebBridge(
             "openExternal" -> openExternal(activity, data.optString("url"))
             "changeServer" -> onChangeServer()
             "theme" -> parseColor(data.optString("background"))?.let { onTheme(data.optBoolean("dark", true), it) }
+            // One tick as a swiped row starts to count; the phone's own touch-feedback setting decides whether it is felt.
+            "haptic" -> view.performHapticFeedback(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE
+                else HapticFeedbackConstants.CONTEXT_CLICK,
+            )
             "appLock" -> data.optString("id").takeIf { validId(it) }?.let { id ->
                 appLockPage = reply
                 onAppLock(data) { answer ->

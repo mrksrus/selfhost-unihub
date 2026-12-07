@@ -417,6 +417,48 @@ describe('a message row\'s own buttons, and Move on a phone', { timeout: MAIL_PA
     expect(api.delete).not.toHaveBeenCalled();
   });
 
+  it('swipes one row on a phone: the band names what will happen to that message, Trash has no delete to swipe, a draft is asked about, and ticked rows do not swipe', async () => {
+    const matchMedia = window.matchMedia;
+    const box = Element.prototype.getBoundingClientRect;
+    window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query === '(max-width: 767px)' })) as typeof window.matchMedia;
+    Element.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, left: 0, top: 0, width: 300, height: 72, right: 300, bottom: 72, toJSON() { return this; } }) as DOMRect;
+    try {
+      renderMailPage([inboxEmail, second, { ...draftEmail, folder: 'inbox' }, { ...second, id: 'email-4', subject: 'Binned subject', folder: 'trash' }]);
+      vi.mocked(api.post).mockResolvedValue({ data: { sync_pending: false } });
+      const swipe = (subject: string, by: number, letGo = true) => {
+        const row = screen.getByText(subject);
+        fireEvent.pointerDown(row, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 150 });
+        for (const part of [0.5, 1]) fireEvent.pointerMove(row, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 150 + by * part });
+        const band = row.closest('li')!.querySelector('span.inset-0')?.textContent ?? null;
+        if (letGo) fireEvent.pointerUp(row, { pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 150 + by });
+        return band;
+      };
+      await screen.findByText('Second subject');
+      // To the left: read or unread, by what the message is now.
+      expect(swipe('Second subject', -120)).toBe('Unread');
+      await waitFor(() => expect(api.put).toHaveBeenCalledWith(expect.stringContaining('/mail/emails/email-3/read'), expect.objectContaining({ is_read: false }), expect.anything()));
+      expect(swipe('Inbox subject', -120, false)).toBe('Read');
+      // The browser takes the touch for scrolling: the row returns and nothing is marked.
+      fireEvent.pointerCancel(screen.getByText('Inbox subject'), { pointerId: 1, pointerType: 'touch' });
+      await waitFor(() => expect(document.querySelector('li span.inset-0')).toBeNull());
+      expect(api.put).toHaveBeenCalledTimes(1);
+
+      // To the right: delete. Not for what is in Trash already; a draft keeps its question.
+      expect(swipe('Binned subject', 120)).toBeNull();
+      expect(swipe('Draft subject', 120)).toBe('Delete');
+      expect(await screen.findByRole('alertdialog', { name: /Delete draft/ })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(posted('/mail/emails/bulk-delete')).toEqual([]);
+      expect(api.delete).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Select Second subject' }));
+      expect(swipe('Inbox subject', 120)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Select Second subject' }));
+      expect(swipe('Inbox subject', 120)).toBe('Delete');
+      await waitFor(() => expect(posted('/mail/emails/bulk-delete')).toEqual([{ email_ids: ['email-1'] }]));
+    } finally { window.matchMedia = matchMedia; Element.prototype.getBoundingClientRect = box; }
+  });
+
   it('moves the ticked messages through a sheet on a phone: the open folder is marked, Snooze is for one message, Trash deletes with its Undo', async () => {
     const matchMedia = window.matchMedia;
     window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query === '(max-width: 767px)' })) as typeof window.matchMedia;

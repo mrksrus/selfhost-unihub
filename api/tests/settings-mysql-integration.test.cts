@@ -90,6 +90,11 @@ test('the settings registry keeps scoped values with their owner and applies ins
   await assert.rejects(settings.updateSettings('user', owner, owner, { values: { mail_preview_lines: 6 } }), { status: 400 });
   await assert.rejects(settings.updateSettings('user', owner, owner, { values: { snooze_choices: ['1h', '1h'] } }), { status: 400 });
   assert.equal((await settings.getSettings('user', stranger)).mail_preview_lines.value, 1, 'settings are per user');
+  // What a swipe on a message does, per direction: one of the three actions, the person's own.
+  const swipe = await settings.updateSettings('user', owner, owner, { values: { mail_swipe_left: 'task' } });
+  assert.deepEqual([swipe.mail_swipe_left.value, swipe.mail_swipe_right.value], ['task', 'delete']);
+  await assert.rejects(settings.updateSettings('user', owner, owner, { values: { mail_swipe_right: 'archive' } }), { status: 400 });
+  assert.equal((await settings.getSettings('user', stranger)).mail_swipe_left.value, 'read');
 
   // An installation floor: less detail than the floor is refused, a stricter choice stays.
   await pool.execute("INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES ('installation', '', 'mail_account.notify_detail', 'sender', FALSE)");

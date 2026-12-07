@@ -71,6 +71,9 @@ function postToApp(message: Record<string, unknown>) {
   return true;
 }
 
+/** One tick of the phone's touch feedback, in the Android app; apps that do not know the message ignore it, and a browser has none. */
+export const hapticTick = () => { postToApp({ type: 'haptic' }); };
+
 /**
  * Opens the Android app from the browser and connects it to this server
  * (unihub://connect, android/.../MainActivity.kt). Without the app installed,

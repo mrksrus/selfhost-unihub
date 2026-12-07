@@ -9,13 +9,16 @@ import type { MailSchedule } from '@/hooks/use-mail-schedule';
 import { Button } from '@/components/ui/button';
 import { EmptyState, LoadingState } from '@/components/ui/page-states';
 import { cn } from '@/lib/utils';
-import { selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
+import { selectUserSetting, userSettingsQueryOptions, type UserSettingValues } from '@/lib/settings-api';
+import { hapticTick } from '@/lib/platform';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { formatWhen } from '@/lib/mail-times';
 import { Pagination, PaginationContent, PaginationItem } from '@/components/ui/pagination';
 import { MailPendingMark } from '@/components/mail/MailPendingMark';
 import { MailRowGrip } from '@/components/mail/MailDragArea';
 import { MailMoveMenu } from '@/components/mail/MailListToolbar';
 import { RowAction, RowActions } from '@/components/ui/row-actions';
+import { SwipeRow, type SwipeAction } from '@/components/ui/swipe-row';
 import { ALL_ACCOUNTS, ALL_MAIL, SNOOZED, formatListDate, isBackFromSnooze, isSnoozed, type MailFolderItem } from '@/components/mail/mail-page-model';
 
 // Lines of body text under each message (Settings, Mail): 0 to 5.
@@ -44,10 +47,11 @@ interface ListProps {
   readOnly?: boolean;
   /** Rows can be dragged onto a folder with the mouse (inside a MailDragArea). */
   draggable?: boolean;
-  /** What a row's own buttons act through, as the toolbar and the right-click menu do; absent where the list only shows. */
+  /** What a row's own buttons and a swipe act through, as the toolbar and the right-click menu do; absent where the list only shows. */
   bulk?: MailBulkActions;
   movableFolders?: MailFolderItem[];
   onDeleteDraft?: (draft: Email) => void;
+  onAddTask?: (email: Email) => void;
 }
 
 function emptyText(list: MailListView, account: string | null, folder: string, folderLabel: string, accountLabel: string) {
@@ -102,13 +106,25 @@ function ScheduledSendState({ email, schedule, readOnly }: { email: Email; sched
 
 /** Message rows with loading/empty states, the filter summary and pagination. */
 export function MailMessageList({ account, accountsLoading = false, folder, folderLabel, accountLabel, list, selection, accounts, flagRequests, requestFlag,
-  onOpen, onContextMenu, onAddAccount, snooze, schedule, readOnly = false, draggable = false, bulk, movableFolders = [], onDeleteDraft }: ListProps) {
+  onOpen, onContextMenu, onAddAccount, snooze, schedule, readOnly = false, draggable = false, bulk, movableFolders = [], onDeleteDraft, onAddTask }: ListProps) {
   const { emails, threads } = list;
   const previewLines = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_preview_lines') }).data ?? 1;
+  const swipeLeft = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_swipe_left') }).data ?? 'read';
+  const swipeRight = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_swipe_right') }).data ?? 'delete';
+  // A swipe is a phone's gesture for one row: not while rows are ticked (they have the toolbar) and not offline.
+  const swipes = useIsMobile() && !!bulk && !readOnly && selection.selectedEmails.size === 0;
+  // It acts on the message the row stands for, as the toolbar does for a ticked row, and the band names what it will do to that message.
+  const swipeAction = (choice: UserSettingValues['mail_swipe_left'], email: Email, draft: boolean): SwipeAction | undefined => {
+    if (choice === 'read') return { label: email.is_read ? 'Unread' : 'Read', icon: email.is_read ? Mail : MailOpen, tone: 'accent', run: () => requestFlag(email, 'read', !email.is_read) };
+    if (choice === 'task') return onAddTask && { label: 'Add task', icon: ListTodo, tone: 'plain', run: () => onAddTask(email) };
+    // A draft is gone once deleted, so it keeps its question; what is in Trash already has no delete to swipe.
+    if (draft) return onDeleteDraft && { label: 'Delete', icon: Trash2, tone: 'destructive', run: () => onDeleteDraft(email) };
+    return email.folder === 'trash' ? undefined : { label: 'Delete', icon: Trash2, tone: 'destructive', leaves: true, run: () => bulk?.trash([email.id]) };
+  };
   const empty = emptyText(list, account, folder, folderLabel, accountLabel);
   const byLatest = new Map((threads ?? []).map(thread => [thread.latest.id, thread]));
   return (
-    <div className="min-h-0 flex-1 overflow-auto pb-mobile-nav md:pb-0">
+    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-x-none pb-mobile-nav md:pb-0">
       {!account && (accountsLoading || accounts.length > 0) ? (
         <LoadingState label="Loading mail…" />
       ) : !account ? (
@@ -137,14 +153,17 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
             const moveTargets = movableFolders.filter(target => target.id !== email.folder);
             return (
               <MailRowGrip key={email.id} id={email.id} disabled={!draggable}>{grip => (
-              <li ref={grip.ref} onMouseDown={grip.onMouseDown}
-                className={cn('group relative mx-2 flex items-start gap-1 rounded-row py-2 pl-1 pr-3 transition-colors md:mx-3 md:pl-2 md:pr-4',
-                  selected ? 'bg-accent-soft' : 'hover:bg-muted/50')}
+              <SwipeRow disabled={!swipes} left={swipeAction(swipeLeft, email, draft)} right={swipeAction(swipeRight, email, draft)} onArmed={hapticTick}>{swipe => (
+              <li ref={grip.ref} onMouseDown={grip.onMouseDown} {...swipe.row}
+                className={cn('group relative mx-2 rounded-row md:mx-3', swipes && 'touch-pan-y')}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   onContextMenu(email, e.clientX, e.clientY);
                 }}
               >
+                {swipe.band}
+                <div style={swipe.style} className={cn('flex items-start gap-1 rounded-row py-2 pl-1 pr-3 transition-colors md:pl-2 md:pr-4',
+                  swipe.moving ? 'bg-background' : selected ? 'bg-accent-soft' : 'hover:bg-muted/50')}>
                 <div className="email-checkbox flex shrink-0 flex-col items-center touch:gap-1">
                   <Button variant="ghost" size="icon-sm" aria-pressed={selected}
                     aria-label={`Select ${name}`} onClick={(e) => selection.toggleEmail(email.id, e)}>
@@ -192,6 +211,16 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                   </button>
                   <ScheduledSendState email={email} schedule={schedule} readOnly={readOnly} />
                 </div>
+                {snoozed && folder === SNOOZED && snooze && (
+                  <div className="shrink-0 self-center">
+                    <Button type="button" variant="outline" size="sm" disabled={readOnly || snooze.isPending(email.id)}
+                      title={readOnly ? 'Not available offline' : undefined} onClick={() => snooze.unsnooze(email)}>
+                      {snooze.isPending(email.id) ? <Loader2 aria-hidden="true" className="animate-spin" /> : <AlarmClockOff aria-hidden="true" />}
+                      Unsnooze
+                    </Button>
+                  </div>
+                )}
+                </div>
                 {/* Under the mouse, over the date: what the toolbar does once the row is ticked. Unsnooze keeps that place in the Snoozed view; offline nothing is moved. */}
                 {bulk && !readOnly && !(snoozed && folder === SNOOZED) && (
                   <RowActions className="absolute right-2 top-1 md:right-3">
@@ -206,16 +235,8 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                       : email.folder !== 'trash' && <RowAction icon={Trash2} label={`Delete ${name}`} hint="Delete" onClick={() => bulk.trash([email.id])} />}
                   </RowActions>
                 )}
-                {snoozed && folder === SNOOZED && snooze && (
-                  <div className="shrink-0 self-center">
-                    <Button type="button" variant="outline" size="sm" disabled={readOnly || snooze.isPending(email.id)}
-                      title={readOnly ? 'Not available offline' : undefined} onClick={() => snooze.unsnooze(email)}>
-                      {snooze.isPending(email.id) ? <Loader2 aria-hidden="true" className="animate-spin" /> : <AlarmClockOff aria-hidden="true" />}
-                      Unsnooze
-                    </Button>
-                  </div>
-                )}
               </li>
+              )}</SwipeRow>
               )}</MailRowGrip>
             );
           })}

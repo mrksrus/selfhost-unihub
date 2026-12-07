@@ -38,8 +38,9 @@
 // (Wide and Phone).
 // And ToDo in every other look and the folded sidebar (Wide).
 // And a task's row under the mouse, a task open beside its board and the
-// list of keyboard shortcuts (Wide), and the "Move to" sheet and a task from
-// an email given to someone (Phone).
+// list of keyboard shortcuts (Wide), and the "Move to" sheet, a task from
+// an email given to someone, a message swiped far enough to delete it and
+// Settings -> Mail at its Swipe section (Phone).
 // See docs/UI_BASELINES.md.
 import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
 import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
@@ -908,6 +909,25 @@ for (const theme of THEMES) {
         await settle();
         await dialog.evaluate(element => element.scrollTo(0, 0));
         await expectBaseline(page, `mail-task-assigned-phone-${theme}.png`);
+      });
+
+      test(`a message swiped to delete (phone, ${theme})`, async ({ page, open }) => {
+        await open('/mail');
+        // A finger on the row, moved 160 px to the right and not lifted.
+        await page.getByText('Garden club meeting moved to Saturday').evaluate(row => {
+          const { top, height } = row.getBoundingClientRect();
+          const finger = (type: string, x: number) => row.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: top + height / 2, bubbles: true }));
+          finger('pointerdown', 120);
+          for (const x of [150, 220, 280]) finger('pointermove', x);
+        });
+        await expectBaseline(page, `mail-swipe-delete-phone-${theme}.png`);
+      });
+
+      test(`settings, mail swipe (phone, ${theme})`, async ({ page, open, settle }) => {
+        await open('/settings?section=mail');
+        await scrollToTop(page.getByRole('heading', { name: 'Swipe' }));
+        await settle();
+        await expectBaseline(page, `settings-mail-swipe-phone-${theme}.png`);
       });
 
       test(`todo (phone, ${theme})`, async ({ page, open }) => {

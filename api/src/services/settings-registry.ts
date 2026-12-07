@@ -77,6 +77,9 @@ export const SETTINGS = {
     // A view rule (mail-snooze.ts): which lists show a message while it is
     // snoozed. 'hide' is the behaviour before 0.25.
     snoozed_messages: { scope: 'user', kind: { type: 'enum', values: ['hide', 'keep'] }, default: 'hide' },
+    // A swipe on a message in the phone's list; the person's habit, so it follows the account to every device.
+    mail_swipe_left: { scope: 'user', kind: { type: 'enum', values: ['read', 'delete', 'task'] }, default: 'read' },
+    mail_swipe_right: { scope: 'user', kind: { type: 'enum', values: ['read', 'delete', 'task'] }, default: 'delete' },
     // How long the bin keeps deleted items (services/bin.ts, D13; bin_retention).
     // Keeping longer is stricter, so an administrator's policy is a minimum;
     // while bin.delete is forbidden, BIN_MIN_RETENTION is one.

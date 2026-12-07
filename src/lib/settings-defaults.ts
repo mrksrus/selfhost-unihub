@@ -21,6 +21,8 @@ export const DEFAULT_USER_SETTINGS: UserSettingValues = {
   mail_preview_lines: 1,
   snooze_choices: ['1h', '1d', '1w'],
   snoozed_messages: 'hide',
+  mail_swipe_left: 'read',
+  mail_swipe_right: 'delete',
   bin_retention: '30',
   contacts_phone_books_off: [],
   chat_presence: true,

@@ -268,7 +268,7 @@ const MailPage = () => {
           list={list} selection={selection} accounts={accounts} flagRequests={flagRequests} requestFlag={requestFlag}
           onOpen={loadEmailForReader} onContextMenu={(email, x, y) => setContextMenuEmail({ email, x, y })}
           onAddAccount={accountEditor.openAdd} snooze={snooze} schedule={schedule} readOnly={readOnly} draggable={dropTargets.length > 0}
-          bulk={bulk} movableFolders={movableFolders} onDeleteDraft={compose.setDraftToDelete} />
+          bulk={bulk} movableFolders={movableFolders} onDeleteDraft={compose.setDraftToDelete} onAddTask={setTaskEmail} />
         {/* At the foot of the list; an open message covers it wherever the reader takes the whole window. */}
         <FloatingAction>
           <Button onClick={compose.openCompose} aria-label="Compose"><PenSquare aria-hidden="true" /><span className="max-md:hidden">Compose</span></Button>
