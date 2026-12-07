@@ -22,7 +22,13 @@ const run = Date.now().toString(36).slice(-5);
 /** A session of a person against the stack's API, from the test itself; each call answers status and body. */
 export async function stackSession(email = 'admin@example.com', password = PASSWORD) {
   const base = process.env.UNIHUB_E2E_URL ?? `http://127.0.0.1:${8087 + Number(process.env.UNIHUB_E2E_INSTANCE ?? '1')}`;
-  const response = await fetch(`${base}/api/auth/signin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+  const signIn = () => fetch(`${base}/api/auth/signin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+  let response = await signIn();
+  // The account's sign-in budget spent by an earlier file: wait out its window once.
+  if (response.status === 429) {
+    await new Promise(resolve => setTimeout(resolve, Number(response.headers.get('retry-after')) * 1000 + 1000));
+    response = await signIn();
+  }
   const body = await response.json();
   if (!response.ok) throw new Error(`sign-in as ${email}: ${response.status}`);
   const cookie = response.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');

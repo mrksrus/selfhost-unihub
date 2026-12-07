@@ -189,7 +189,15 @@ async function signedInPage(device, { email, password }) {
           // A form still rendering may clear what was typed; then try again.
           if (await current.getByLabel('Email').inputValue() === email) {
             signIns++;
+            const answer = current.waitForResponse(r => r.url().endsWith('/api/auth/signin'), { timeout: 60_000 }).catch(() => null);
             await current.getByRole('button', { name: 'Sign in' }).last().click();
+            const response = await answer;
+            // The account's sign-in budget (10 in 10 minutes) spent by an earlier file: wait out its window instead of a try.
+            if (response?.status() === 429) {
+              signIns--;
+              await sleep(Number(await response.headerValue('retry-after')) * 1000 + 1000);
+              continue;
+            }
             await current.waitForURL(url => !url.pathname.startsWith('/auth'), { timeout: 60_000 }).catch(() => {});
           }
         }
