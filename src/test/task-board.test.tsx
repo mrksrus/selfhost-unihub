@@ -95,7 +95,7 @@ describe('the board', () => {
       const handle = screen.getByRole('button', { name: 'Move Write copy' });
       handle.focus();
       await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
-      await waitFor(() => expect(screen.getByText('Picked up Write copy in To do.')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('Picked up Write copy, position 1 of 2 in To do.')).toBeInTheDocument());
       await act(async () => { fireEvent.keyDown(handle, { code: 'ArrowRight', key: 'ArrowRight' }); });
       await waitFor(() => expect(screen.getByText('Write copy is over In progress.')).toBeInTheDocument());
       await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
@@ -151,7 +151,7 @@ describe('the board', () => {
       const handle = await screen.findByRole('button', { name: 'Move Write copy' });
       handle.focus();
       await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
-      await waitFor(() => expect(screen.getByText('Picked up Write copy in Nobody.')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('Picked up Write copy, position 1 of 1 in Nobody.')).toBeInTheDocument());
       await act(async () => { fireEvent.keyDown(handle, { code: 'ArrowRight', key: 'ArrowRight' }); });
       await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
       await waitFor(() => expect(screen.getByText('Write copy moved to Ben Example.')).toBeInTheDocument());
@@ -185,7 +185,7 @@ describe('the board', () => {
       const handle = await screen.findByRole('button', { name: 'Move Book room' });
       handle.focus();
       await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
-      await waitFor(() => expect(screen.getByText('Picked up Book room in To do.')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByText('Picked up Book room, position 1 of 2 in To do.')).toBeInTheDocument());
       await act(async () => { fireEvent.keyDown(handle, { code: 'ArrowDown', key: 'ArrowDown' }); });
       await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
       await waitFor(() => expect(screen.getByText('Book room stays in To do.')).toBeInTheDocument());

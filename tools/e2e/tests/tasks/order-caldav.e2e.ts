@@ -97,7 +97,8 @@ test('a task of a CalDAV calendar dropped on Today has the new date at the calen
       made.push(event);
     }
     await waitForSummary(collectionUrl(mailbox), mailbox, `${prefix} 1`);
-    await app.open('/todo');
+    // The calendar shown alone: the account's other tasks would push Today off the screen.
+    await app.open(`/todo?list=${calendar!.id}`);
     const row = (title: string, section: string) => screen.getByRole('region', section).getByRole('listitem').filter({ hasText: title });
     await expect(row(`${prefix} 2`, 'Later')).toBeVisible();
 

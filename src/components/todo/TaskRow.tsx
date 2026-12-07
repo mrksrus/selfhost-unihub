@@ -116,9 +116,10 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
   const undatedReasonId = `task-${task.id}-undated`;
 
   return (
-    // While it is moved, the row keeps its place as an outline and its copy under the pointer keeps its content.
+    // While it is moved, the row keeps its place as an outline and its copy under the pointer keeps its content; the
+    // outlined row stays in the accessibility tree (opacity, not visibility), as its handle holds the keyboard's focus.
     <li id={drag?.overlay ? undefined : `task-${task.id}`} ref={drag?.setNodeRef} style={drag?.style}
-      className={cn('group grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-row px-3 py-3', dragging && 'outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:invisible', drag?.overlay && draggingRowClass)}>
+      className={cn('group grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-row px-3 py-3', dragging && 'outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:opacity-0', drag?.overlay && draggingRowClass)}>
       <StateCircle state={state} title={task.title} disabled={busy} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
         onToggle={() => actions.setStatus.mutate({ id: task.id, todo_status: done ? null : 'done' })} />
       <div className="min-w-0">

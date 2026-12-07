@@ -101,13 +101,13 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
     const name = (id: UniqueIdentifier) => { const item = itemOf(id); return item ? getName(item) : 'Card'; };
     const place = (id: UniqueIdentifier, column: BoardColumn<T>) => `position ${column.items.findIndex(item => getId(item) === id) + 1} of ${column.items.length} in ${column.label}`;
     return {
-      onDragStart: ({ active }) => `Picked up ${name(active.id)} in ${columnOf(active.id)?.label}.`,
+      onDragStart: ({ active }) => { const column = columnOf(active.id); return column ? `Picked up ${name(active.id)}, ${place(active.id, column)}.` : undefined; },
       onDragOver: ({ active, over }) => {
         const from = columnOf(active.id), to = columnOf(over?.id), target = targetOf(over);
         if (target) return `${name(active.id)} is over ${target.label}.`;
         if (!to) return `${name(active.id)} is over no column.`;
         if (to !== from) return `${name(active.id)} is over ${to.label}.`;
-        return canSort && over && over.id !== active.id && !String(over.id).startsWith(COLUMN) ? `${name(active.id)} is at ${place(over.id, to)}.` : undefined;
+        return canSort && over && over.id !== active.id && !String(over.id).startsWith(COLUMN) ? `${name(active.id)} moved to ${place(over.id, to)}.` : undefined;
       },
       onDragEnd: ({ active, over }) => {
         const from = columnOf(active.id), to = columnOf(over?.id), target = targetOf(over);

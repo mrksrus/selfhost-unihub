@@ -245,7 +245,7 @@ export async function dragByHandle(browser: unknown, screen: Screen, name: strin
   await mouse.move(from.x, from.y);
   await mouse.down();
   await mouse.move(from.x, from.y + 8);
-  await expect(screen.getByRole('status').filter({ hasText: `Picked up ${name} in` })).toHaveCount(1);
+  await expect(screen.getByRole('status').filter({ hasText: `Picked up ${name},` })).toHaveCount(1);
   const target = await to();
   for (let step = 1; step <= 12; step++) await mouse.move(Math.round(from.x + (target.x - from.x) * step / 12), Math.round(from.y + (target.y - from.y) * step / 12));
   await mouse.up();

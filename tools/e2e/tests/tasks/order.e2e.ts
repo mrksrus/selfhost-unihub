@@ -237,9 +237,13 @@ test('[27-02] a task dragged to Today is due today; Undo puts it back; a drop be
   test.skip(24 * 60 - (hour * 60 + minute) < 40, 'less than 40 minutes of today left');
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: user.timezone ?? undefined }).format(new Date());
   const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+  // A list of the run's own, shown alone: the account's other tasks would push Today off the screen.
+  const { calendars } = ok(await pageApi<{ calendars: { account_id: string; account_provider: string }[] }>(browser, 'GET', '/api/calendar/calendars'), 'calendars');
+  const { calendar: list } = ok(await pageApi<{ calendar: { id: string } }>(browser, 'POST', '/api/calendar/calendars', {
+    account_id: calendars.find(calendar => calendar.account_provider === 'local')!.account_id, name: prefix, auto_todo_enabled: true, color: '#8b5cf6' }), 'create list');
   const tasks: Task[] = [];
   for (const [title, start, end] of [[`${prefix} Today 1`, at(10), at(130)], [`${prefix} Later 1`, at(3 * 1440), at(3 * 1440 + 30)], [`${prefix} Later 2`, at(3 * 1440 + 60), at(3 * 1440 + 90)]]) {
-    const { event } = ok(await pageApi<{ event: Task }>(browser, 'POST', '/api/calendar/events', { title, is_todo_only: false, start_time: start, end_time: end, reminders: null }), `create ${title}`);
+    const { event } = ok(await pageApi<{ event: Task }>(browser, 'POST', '/api/calendar/events', { title, calendar_id: list.id, is_todo_only: false, start_time: start, end_time: end, reminders: null }), `create ${title}`);
     tasks.push(event);
   }
   const section = (name: string) => screen.getByRole('region', name);
@@ -250,7 +254,7 @@ test('[27-02] a task dragged to Today is due today; Undo puts it back; a drop be
     return new Intl.DateTimeFormat('en-CA', { timeZone: user.timezone ?? undefined }).format(new Date(event.start_time));
   };
   try {
-    await app.open('/todo');
+    await app.open(`/todo?list=${list.id}`);
     await expect(shown('Later', `${prefix} Later 2`)).toBeVisible();
     const laterDay = await dayOf(tasks[1].id);
 
@@ -285,5 +289,6 @@ test('[27-02] a task dragged to Today is due today; Undo puts it back; a drop be
     await expect(shown('Later', `${prefix} Later 1`)).toBeVisible();
   } finally {
     await removeAll(browser, tasks);
+    await pageApi(browser, 'DELETE', `/api/calendar/calendars/${list.id}`);
   }
 });
