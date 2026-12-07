@@ -12,8 +12,8 @@ still open are decided when that version starts.
 
 **UniHub 1.0 is a self-hosted workplace and communication system for one
 organisation.** It covers mail, contacts, calendar, ToDo and recordings, plus
-end-to-end encrypted chats and internal voice calls, on the web and
-Android. The organisation's administrators run it, it is secure enough for
+end-to-end encrypted chats and internal voice calls, on the web, Android
+and iPhone. The organisation's administrators run it, it is secure enough for
 company data, and it can be recovered after a failure. It works just as well
 for one person or a family.
 
@@ -28,12 +28,17 @@ for one person or a family.
 - **Administrators control the organisation:** users, groups, roles,
   policies, the activity log and devices. Data-safety policies let them make
   sure users cannot delete or lose data the organisation needs.
+- **AI access stays under control:** an outside AI assistant can reach a
+  person's mail, contacts, calendar, ToDo and recordings, and an
+  administrator's view of the server, only as far as the administrator and
+  the person allow, only with two-factor sign-in, and never chat messages or
+  calls.
 - **A documented security baseline and threat model**, with no "ALPHA" label
   left on anything an organisation relies on.
 
 **Not in 1.0:** calls to ordinary phone numbers, video calls and screen
 sharing, communication between
-UniHub servers, AI features and new Music features.
+UniHub servers, an AI model inside UniHub and new Music features.
 
 ## Scope rules
 
@@ -54,9 +59,10 @@ UniHub servers, AI features and new Music features.
   follows on real phones, a live server and with several people. Fixes ship
   as `0.N.1`, `0.N.2` and so on, and contain fixes only. The exceptions are
   0.38, whose theme, accounts at other providers, arrives in steps (0.38.0
-  Microsoft 365, 0.38.1 Google, 0.38.2 Exchange on-premises), and 0.39, the
-  parking-lot items the maintainer picked, one per release; those releases
-  carry features.
+  Microsoft 365, 0.38.1 Google, 0.38.2 Exchange on-premises); 0.39, the
+  parking-lot items the maintainer picked, one per release; and 0.40, whose
+  look is followed by a cleanup, moving things, faster pages and a security
+  check. Those releases carry features.
 - **A version is released when its automated checks pass:** review, the
   release contract, lint, the end-to-end suite (web and the Android app in an
   emulator) and CI. Checks only people can do, on real phones, a live server
@@ -97,8 +103,16 @@ UniHub servers, AI features and new Music features.
 | 0.39.2 | S/MIME signing (experimental) | Experimental until it has been tested against Outlook, Thunderbird and a real organisation's certificates. The administrator installs the organisation's S/MIME certificates from .p12 files in bulk, which install on the mail accounts whose login they name, with a table to confirm the accounts that only name the address, and people can install their own. Outgoing mail is signed, and incoming mail shows whether its signature is valid. |
 | 0.39.3 | S/MIME encryption (experimental) | Experimental like signing. Encrypted incoming mail is decrypted and stays readable, also when its certificate is installed later; mail is encrypted, and always signed, to colleagues whose certificate UniHub holds and to correspondents whose certificate came with their signed mail. |
 | 0.40.0 | Look and feel | The new look: one sidebar with the open page's lists under it (folding to icons) and a bottom bar on phones; cards told from the page by tone instead of lines, in every look; one floating main action per page; Settings in four groups with a search, each entry's current value and a strip of what needs attention; Admin as its own entry, a person's page in tabs. |
-| 0.40.x | Moving things | Drag a task to another date section or onto a list, mail onto a folder with the mouse; actions on the row under the mouse; Undo after every move, also for mail on Sync accounts; a Move-to sheet on phones; the list of keyboard shortcuts; a swipe on a phone's mail row that acts at once, chosen per direction; "Assigned to" in an email's task form; a task opened beside the board. |
-| after 0.40.x | iOS app | A thin app around the web app, built once the rest is in good shape, so that it rarely needs a new build. How it is distributed is decided then. |
+| 0.40.2 | Cleanup | A smaller codebase and test suite: unused code and tests that prove nothing a real failure would break are removed, and so is the code kept for Android apps older than the support window. Nothing else changes for users. |
+| 0.40.3 | Moving things | Drag a task to another date section or onto a list, mail onto a folder with the mouse; actions on the row under the mouse; Undo after every move, also for mail on Sync accounts; a Move-to sheet on phones; the list of keyboard shortcuts; a swipe on a phone's mail row that acts at once, chosen per direction; "Assigned to" in an email's task form; a task opened beside the board. |
+| 0.40.x | Opening a page at once | What the device already holds shows at once when a page opens, also one left a while ago, and is brought up to date behind it. Two tests with realistic amounts of data measure it, a first start and a return to a page: under one second for the return, preferably for the first start too. |
+| 0.40.x | Security check | A security review of the web app, its server and the Android app, and the fixes for what it finds. |
+| 0.41.0 | Security and logs | Sign-ins and failures with their network and device, refused requests and administrator changes, recorded without any message content and kept for a year, their network and device details only as long as the administrator chooses. A Security page that flags attacks, sign-ins from new devices, sensitive changes to administrator accounts and mass deletions, and tells the administrators; network labels that mark address ranges as allowed or always flagged. Each person gets a "New sign-in" notice with "That wasn't me" and a list of recent sign-ins. An optional Activity log of what people change (created, moved, binned, deleted, shared; never what they read or wrote) for administrators, and for each person their own. The log level, and the log viewable and downloadable by administrators. |
+| 0.41.x | Updates | Dependency and Node updates. |
+| 0.42.0 | Backups | One backup for the whole server, on by default for administrators: everything only UniHub holds (people, groups, permissions, settings, local calendars, tasks, contacts, recordings, encrypted chats), without mail that syncs again from the provider; one key restores it, including the server's own keys; restore on a fresh installation from the backup folder, so no large upload goes through a proxy. People export their own data in standard formats. |
+| 0.43.0 | AI access (MCP) | An MCP endpoint in UniHub for AI assistants that run elsewhere, in two kinds. For a person, their own mail, contacts, calendar, ToDo and recordings, each read, write or off, set per group and per person; chats only as "who wrote, when", never their content, and no calls. For an administrator, the server's state, security events, logs and people, and the ranges of a network label. Only with two-factor sign-in, and every action is in the Activity log. Turning it on warns that prompt injection and data reaching the AI provider are risks of any AI. |
+| 0.44.0 | iOS app I | An iPhone app (iOS 26 or later) around the web app, built and signed in CI: sign-in to the person's own server, Face ID lock, files and sharing, notifications through Apple's push service with content encrypted end to end. Tested through TestFlight first. |
+| 0.45.0 | iOS app II | Calls that ring with the app closed through the iPhone's call screen, contacts on the phone, Calendar and ToDo widgets, and the App Store. iPad follows as a 0.45.x release. |
 | 1.0.0-rc.N | Stabilisation | No features. The full release contract on every candidate; a security review; a size test; real phones; a week of real chat and call use; administrator and user guides and the threat model; frozen formats; then 14 days of daily use without a serious bug. |
 | 1.0.0 | Release | Tag, image, Android app, release notes and the upgrade guide. |
 
@@ -169,7 +183,7 @@ These items are not planned. Each one can come after 1.0, or never.
   it needs the app from Google Play
 - Automated CI tests against self-hosted mail and calendar servers in
   containers
-- An AI assistant
+- An AI assistant inside UniHub
 - New Music features
 
 ## Contributing
