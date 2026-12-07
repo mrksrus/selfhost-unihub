@@ -107,6 +107,8 @@ test('a task of a CalDAV calendar dropped on Today has the new date at the calen
     await expect(screen.getByRole('menuitem', 'No date', { exact: true })).toHaveAttribute('aria-disabled', 'true');
     await expect(screen.getByRole('menuitem', 'Tasks without a date stay in UniHub', { exact: true })).toBeVisible();
     await browser.keyboard.press('Escape');
+    // The page takes the pointer again only once the menu has closed.
+    await expect(screen.getByRole('menu')).toBeHidden();
 
     // Dropped on Today (on the empty drop card, or on a task there): due today at the server.
     await row(`${prefix} 1`, 'Later').hover();

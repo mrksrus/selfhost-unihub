@@ -145,6 +145,8 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
       {/* The initials, the handle and the menu keep a gap on touch screens so their tap areas never overlap (P-11). */}
       <div className="-my-1 -mr-1 flex items-start touch:gap-x-1">
         {!done && drag?.handle && <DragHandle {...drag.handle} label={`Reorder ${task.title}`} revealOnHover dragging={dragging} />}
+        {/* The copy shows the handle that holds the focus underneath it. */}
+        {drag?.overlay && <DragHandle label="" tabIndex={-1} dragging className="ring-2 ring-ring" />}
         {task.assignee && <AssigneeMark person={task.assignee} onOpen={!done && list && (edits || mine) ? setPicker : undefined} />}
         {!done && (edits || mine || drag || (contributes && task.subtasks.length === 0) || boards) && (
           <DropdownMenu>
