@@ -379,6 +379,17 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     });
   }
 
+  test('Mail, the "Move to" sheet', async ({ page, open }) => {
+    await open('/mail');
+    await page.getByRole('button', { name: /^Select Re: Design review/ }).click();
+    await page.getByRole('button', { name: 'Move selected' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Move to' });
+    const heights = await sheet.getByRole('option').evaluateAll(rows => rows.map(row => Math.round(row.getBoundingClientRect().height)));
+    expect(heights.length).toBeGreaterThan(3);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+    expectOnlyKnown(await touchViolations(page, '[role="dialog"]'), []);
+  });
+
   test('ToDo, the assignee picker', async ({ page, open, settle }) => {
     await teamTasks(page);
     await open('/todo?view=board&list=cal-launch');

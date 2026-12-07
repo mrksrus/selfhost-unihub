@@ -206,6 +206,10 @@ export function listRefusal(calendar: CalendarCalendar, { undated, planned = fal
   return null;
 }
 
+/** Why a task cannot lose its date, in the words its menu shows; null when it can. A date of a repeating task is one the server keeps. */
+export const undatedRefusal = (task: Pick<CalendarEvent, 'series_key'>, list?: CalendarCalendar) =>
+  task.series_key ? 'A repeating task keeps its date' : list ? listRefusal(list, { undated: true }) : null;
+
 /** A task the server keeps in UniHub's lists (409 TASK_PLANNED): given to someone, in progress, or with planned subtasks. */
 export const isPlanned = (task: Pick<CalendarEvent, 'assignee' | 'todo_status' | 'subtasks'>) => !!task.assignee || task.todo_status === 'in_progress'
   || task.subtasks.some(subtask => subtask.assignee || subtask.due_date || subtask.state === 'in_progress');

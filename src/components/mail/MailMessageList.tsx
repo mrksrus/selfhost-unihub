@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { AlarmClock, AlarmClockOff, CheckCircle2, CheckSquare, ChevronLeft, ChevronRight, Inbox, ListTodo, Loader2, Lock, Mail, Paperclip, Plus, Square, Star, Trash2 } from 'lucide-react';
+import { AlarmClock, AlarmClockOff, CheckCircle2, CheckSquare, ChevronLeft, ChevronRight, FolderOpen, Inbox, ListTodo, Loader2, Lock, Mail, MailOpen, Paperclip, Plus, Square, Star, Trash2 } from 'lucide-react';
 import type { Email, MailAccount, MailFlagKind, MailThreadSummary } from '@/lib/mail-api';
 import type { MailListView } from '@/hooks/use-mail-list-view';
 import type { MailListSelection } from '@/hooks/use-mail-list-selection';
@@ -14,6 +14,8 @@ import { formatWhen } from '@/lib/mail-times';
 import { Pagination, PaginationContent, PaginationItem } from '@/components/ui/pagination';
 import { MailPendingMark } from '@/components/mail/MailPendingMark';
 import { MailRowGrip } from '@/components/mail/MailDragArea';
+import { MailMoveMenu } from '@/components/mail/MailListToolbar';
+import { RowAction, RowActions } from '@/components/ui/row-actions';
 import { ALL_ACCOUNTS, ALL_MAIL, SNOOZED, formatListDate, isBackFromSnooze, isSnoozed, type MailFolderItem } from '@/components/mail/mail-page-model';
 
 // Lines of body text under each message (Settings, Mail): 0 to 5.
@@ -42,6 +44,10 @@ interface ListProps {
   readOnly?: boolean;
   /** Rows can be dragged onto a folder with the mouse (inside a MailDragArea). */
   draggable?: boolean;
+  /** What a row's own buttons act through, as the toolbar and the right-click menu do; absent where the list only shows. */
+  bulk?: MailBulkActions;
+  movableFolders?: MailFolderItem[];
+  onDeleteDraft?: (draft: Email) => void;
 }
 
 function emptyText(list: MailListView, account: string | null, folder: string, folderLabel: string, accountLabel: string) {
@@ -96,7 +102,7 @@ function ScheduledSendState({ email, schedule, readOnly }: { email: Email; sched
 
 /** Message rows with loading/empty states, the filter summary and pagination. */
 export function MailMessageList({ account, accountsLoading = false, folder, folderLabel, accountLabel, list, selection, accounts, flagRequests, requestFlag,
-  onOpen, onContextMenu, onAddAccount, snooze, schedule, readOnly = false, draggable = false }: ListProps) {
+  onOpen, onContextMenu, onAddAccount, snooze, schedule, readOnly = false, draggable = false, bulk, movableFolders = [], onDeleteDraft }: ListProps) {
   const { emails, threads } = list;
   const previewLines = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_preview_lines') }).data ?? 1;
   const empty = emptyText(list, account, folder, folderLabel, accountLabel);
@@ -127,10 +133,12 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
             const backFromSnooze = isBackFromSnooze(email);
             // Who took part, most recent first: names, or the part of the address before the @.
             const participants = thread?.participants.map(person => person.name || person.address.split('@')[0]).join(', ');
+            const draft = email.is_draft || email.folder === 'drafts';
+            const moveTargets = movableFolders.filter(target => target.id !== email.folder);
             return (
               <MailRowGrip key={email.id} id={email.id} disabled={!draggable}>{grip => (
               <li ref={grip.ref} onMouseDown={grip.onMouseDown}
-                className={cn('group mx-2 flex items-start gap-1 rounded-row py-2 pl-1 pr-3 transition-colors md:mx-3 md:pl-2 md:pr-4',
+                className={cn('group relative mx-2 flex items-start gap-1 rounded-row py-2 pl-1 pr-3 transition-colors md:mx-3 md:pl-2 md:pr-4',
                   selected ? 'bg-accent-soft' : 'hover:bg-muted/50')}
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -184,6 +192,20 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                   </button>
                   <ScheduledSendState email={email} schedule={schedule} readOnly={readOnly} />
                 </div>
+                {/* Under the mouse, over the date: what the toolbar does once the row is ticked. Unsnooze keeps that place in the Snoozed view; offline nothing is moved. */}
+                {bulk && !readOnly && !(snoozed && folder === SNOOZED) && (
+                  <RowActions className="absolute right-2 top-1 md:right-3">
+                    <RowAction icon={email.is_read ? Mail : MailOpen} label={`Mark ${name} as ${email.is_read ? 'unread' : 'read'}`} hint={email.is_read ? 'Mark as unread' : 'Mark as read'}
+                      onClick={() => requestFlag(email, 'read', !email.is_read)} />
+                    {moveTargets.length > 0 && (
+                      <MailMoveMenu align="end" targets={moveTargets} onMove={target => bulk.move([email.id], target.id, undefined, target.label)}>
+                        <RowAction icon={FolderOpen} label={`Move ${name}`} hint="Move" />
+                      </MailMoveMenu>
+                    )}
+                    {draft ? onDeleteDraft && <RowAction icon={Trash2} label={`Delete draft ${name}`} hint="Delete draft" onClick={() => onDeleteDraft(email)} />
+                      : email.folder !== 'trash' && <RowAction icon={Trash2} label={`Delete ${name}`} hint="Delete" onClick={() => bulk.trash([email.id])} />}
+                  </RowActions>
+                )}
                 {snoozed && folder === SNOOZED && snooze && (
                   <div className="shrink-0 self-center">
                     <Button type="button" variant="outline" size="sm" disabled={readOnly || snooze.isPending(email.id)}

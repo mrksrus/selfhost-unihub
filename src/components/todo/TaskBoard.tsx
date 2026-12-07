@@ -31,6 +31,8 @@ interface Props {
   /** Why nothing can be moved right now (offline); the board is read then. */
   paused?: string | null;
   onEdit: (task: CalendarEvent) => void;
+  /** The task that is open beside the board; its card is ringed. */
+  openId?: string | null;
   onBoard: (task: CalendarEvent) => void;
   /** Where the list's own board and its Done view are. */
   listBoard: string;
@@ -45,7 +47,7 @@ interface Props {
  * who may do what; a card the person cannot move has no handle and says why
  * in its menu.
  */
-export function TaskBoard({ tasks, project, list, by, actions, timezone, paused = null, onEdit, onBoard, listBoard, doneView }: Props) {
+export function TaskBoard({ tasks, project, list, by, actions, timezone, paused = null, onEdit, openId = null, onBoard, listBoard, doneView }: Props) {
   const me = useContext(AuthContext)?.user?.id;
   // A move from a card's menu is told to a screen reader here; a drag announces itself.
   const [said, setSaid] = useState('');
@@ -130,7 +132,7 @@ export function TaskBoard({ tasks, project, list, by, actions, timezone, paused 
       <SortableBoard columns={columns} getId={cardId} getName={cardName} onMove={move} canSort={!project || edits}
         canDrag={card => by === 'state' ? !card.locked : card.mayAssign}>
         {(card, drag) => (
-          <BoardCard key={card.id} card={card} drag={drag} list={list} timezone={timezone} refocus={refocus}
+          <BoardCard key={card.id} card={card} drag={drag} list={list} timezone={timezone} refocus={refocus} open={!card.subtask && card.id === openId}
             onState={state => { setState(card, state); setSaid(`${card.title} moved to ${STATE_LABELS[state]}.`); }}
             onAssign={(person, share) => assign(card, person, share)}
             onEdit={!card.subtask && edits ? () => onEdit(card.task) : undefined}

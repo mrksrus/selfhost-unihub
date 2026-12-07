@@ -1,0 +1,63 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { KeyboardShortcuts } from '@/components/KeyboardShortcuts';
+import { MoveSheet, type MoveTarget } from '@/components/ui/move-sheet';
+import { useState } from 'react';
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView ??= () => {};
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+});
+afterEach(cleanup);
+
+const folders = ['Inbox', 'Archive', 'Projects', 'Receipts', 'Travel', 'Family', 'Taxes', 'Garden'];
+const sheet = (targets: MoveTarget[], onPick = vi.fn(), onClose = vi.fn()) => {
+  render(<MoveSheet open onClose={onClose} moving="Re: Design review" find="Find a folder" targets={targets} onPick={onPick} />);
+  return { onPick, onClose, dialog: screen.getByRole('dialog', { name: 'Move to' }) };
+};
+
+it('moves with one tap, finds a place by its name, and leaves the current place and a refused one greyed with the reason', () => {
+  const { onPick, onClose, dialog } = sheet([
+    ...folders.map(label => ({ id: label.toLowerCase(), label, here: label === 'Inbox' })),
+    { id: 'server', label: 'Work server', reason: 'Tasks without a date stay in UniHub' },
+  ]);
+  expect(dialog).toHaveTextContent('Re: Design review');
+  expect(within(dialog).getByRole('option', { name: /Inbox.*It is here/ })).toHaveAttribute('aria-disabled', 'true');
+  expect(within(dialog).getByRole('option', { name: /Work server.*Tasks without a date stay in UniHub/ })).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(within(dialog).getByRole('option', { name: /Work server/ }));
+  fireEvent.click(within(dialog).getByRole('option', { name: /Inbox/ }));
+  expect(onPick).not.toHaveBeenCalled();
+
+  // The search matches names only, wherever in the name.
+  fireEvent.change(within(dialog).getByPlaceholderText('Find a folder'), { target: { value: 'ax' } });
+  expect(within(dialog).getAllByRole('option').map(option => option.textContent)).toEqual(['Taxes']);
+  fireEvent.click(within(dialog).getByRole('option', { name: 'Taxes' }));
+  expect(onPick).toHaveBeenCalledExactlyOnceWith('taxes');
+  expect(onClose).toHaveBeenCalled();
+});
+
+it('has no search field for a few places, and the arrow keys work at once', () => {
+  const { onPick, dialog } = sheet(folders.slice(0, 3).map(label => ({ id: label.toLowerCase(), label, here: label === 'Inbox' })));
+  expect(within(dialog).queryByRole('combobox')).toBeNull();
+  // Focus is on the list, whose first place that takes the item is chosen.
+  fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+  fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+  expect(onPick).toHaveBeenCalledExactlyOnceWith('projects');
+});
+
+it('opens the list of keyboard shortcuts with "?", but not while typing or with a dialog open', () => {
+  function Host() {
+    const [open, setOpen] = useState(false);
+    return <><input aria-label="Title" /><KeyboardShortcuts open={open} onOpenChange={setOpen} /></>;
+  }
+  render(<Host />);
+  const other = document.body.appendChild(document.createElement('div'));
+  other.setAttribute('role', 'dialog');
+  fireEvent.keyDown(document.body, { key: '?' });
+  expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull();
+  other.remove();
+  fireEvent.keyDown(screen.getByLabelText('Title'), { key: '?' });
+  expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull();
+  fireEvent.keyDown(document.body, { key: '?' });
+  expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toHaveTextContent('Search, or go to a page');
+});

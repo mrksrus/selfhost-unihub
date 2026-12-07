@@ -217,6 +217,35 @@ describe('the board', () => {
     expect(await cards('To do')).toEqual(['Write copy', 'Order prints']);
   });
 
+  it('opens a task beside the board on a wide window, saves a value at once, closes with Escape and returns focus to its card; a narrower window opens the dialog', async () => {
+    vi.mocked(api.put).mockResolvedValue({ data: { event: task('Order prints', { sort_rank: 200, todo_status: 'in_progress' }) } });
+    const { unmount } = mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Write copy' }));
+    expect(await screen.findByRole('complementary', { name: 'Write copy' })).toHaveFocus();
+    // Another card's task takes its place.
+    fireEvent.click(screen.getByRole('button', { name: 'Order prints' }));
+    const panel = await screen.findByRole('complementary', { name: 'Order prints' });
+    expect(screen.queryByRole('complementary', { name: 'Write copy' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.pointerDown(within(panel).getByRole('button', { name: 'State: To do' }), { button: 0, ctrlKey: false });
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Move to In progress' }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/calendar/events/Order prints/todo-status', expect.objectContaining({ todo_status: 'in_progress' })));
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Order prints' })).toBeNull());
+    expect(screen.getByRole('button', { name: 'Order prints' })).toHaveFocus();
+    unmount();
+
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query === '(max-width: 1279px)' })) as typeof window.matchMedia;
+    try {
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: 'Write copy' }));
+      expect(await screen.findByRole('dialog', { name: 'Edit task' })).toBeInTheDocument();
+      expect(screen.queryByRole('complementary', { name: 'Write copy' })).toBeNull();
+    } finally { window.matchMedia = matchMedia; }
+  });
+
   it('returns focus from the assignee picker to the control that opened it', async () => {
     mount();
     await fromMenu('Order prints', 'Assign…');

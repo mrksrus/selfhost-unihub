@@ -19,9 +19,11 @@ import { Chip, ChipGroup } from '@/components/ui/chips';
 import { DropTarget, SortableBoard, type BoardCardDrag, type BoardMove } from '@/components/ui/sortable-board';
 import { TaskRow } from '@/components/todo/TaskRow';
 import { SectionCard } from '@/components/ui/section-card';
+import { MoveSheet } from '@/components/ui/move-sheet';
 import { AssignedToMe } from '@/components/todo/AssignedToMe';
 import { TaskBoard } from '@/components/todo/TaskBoard';
-import { assignedTo, isPlanned, listRefusal, movingTo, onceInLater, orderTasks, taskSection } from '@/lib/tasks';
+import { TaskPanel } from '@/components/todo/TaskPanel';
+import { assignedTo, isPlanned, listRefusal, movingTo, onceInLater, orderTasks, taskSection, undatedRefusal } from '@/lib/tasks';
 import { EditTaskDialog, MoveListDialog, MoveTaskDialog, NewTaskDialog } from '@/components/todo/TaskDialogs';
 import { isReached, ownerName, sameOwner } from '@/components/calendar/calendar-access';
 
@@ -82,6 +84,9 @@ const TodoPage = () => {
   const listsInSidebar = !useMediaQuery(NARROW_QUERY) && !!sidebar && !sidebar.folded;
   const phone = useMediaQuery(PHONE_QUERY);
   const byPerson = params.get('by') === 'person';
+  // From 1280 px a board's task opens in a card beside it; below, in the dialog.
+  const besideBoard = !useMediaQuery('(max-width: 1279px)');
+  const [beside, setBeside] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   const [moving, setMoving] = useState<CalendarEvent | null>(null);
@@ -105,6 +110,7 @@ const TodoPage = () => {
   // A new task goes to one of the person's own lists or one they may edit; a task moves only between lists of one owner.
   const writable = useMemo(() => calendars.filter(calendar => !isReached(calendar) || !calendar.write_block), [calendars]);
   const movingFrom = movingList ? listOf(movingList) : undefined;
+  const moveLists = movingFrom ? calendars.filter(calendar => sameOwner(calendar, movingFrom)) : calendars.filter(calendar => !isReached(calendar));
   useNotificationEventLink(setEditing);
   // Today and the command palette link here to start a new task.
   useEffect(() => {
@@ -150,6 +156,11 @@ const TodoPage = () => {
   // A board shows one list, or one project: a task whose subtasks are the cards.
   const project = view === 'board' ? listed.find(task => task.id === params.get('project')) : undefined;
   const boardList = project ? listOf(project) : calendars.find(calendar => calendar.id === calendarId) ?? (calendars.length === 1 ? calendars[0] : undefined);
+  const boardTasks = boardList ? [...groups.open, ...groups.done].filter(task => task.calendar_id === boardList.id) : [];
+  // A task that left the board (moved, binned, another list chosen) closes its card.
+  const besideTask = besideBoard && view === 'board' && !project ? boardTasks.find(task => task.id === beside) : undefined;
+  useEffect(() => { if (beside && !besideTask) setBeside(null); }, [beside, besideTask]);
+  const closeBeside = () => { setBeside(null); document.getElementById(`card-open-${beside}`)?.focus(); };
   const calendarColor = (task: CalendarEvent) => calendars.length > 1 ? calendars.find(calendar => calendar.id === task.calendar_id)?.color : undefined;
   const openCount = (id: string) => listed.filter(task => active(task) && task.calendar_id === id).length;
   // Reordering needs a server to keep it: not offline, and not while the list is still loading.
@@ -185,7 +196,7 @@ const TodoPage = () => {
   const edits = (task: CalendarEvent) => { const level = listOf(task)?.permission; return !level || level === 'edit' || level === 'manage'; };
   const movable = (task: CalendarEvent) => edits(task) && !movingTo(task, calendars);
   const canMoveTo = (task: CalendarEvent, to: string) => listView === 'open' && movable(task) && (to === 'today'
-    || (to === 'later' && !task.is_todo_only) || (to === 'undated' && !(listOf(task) && listRefusal(listOf(task)!, { undated: true }))));
+    || (to === 'later' && !task.is_todo_only) || (to === 'undated' && !undatedRefusal(task, listOf(task))));
   const takes = (list: typeof calendars[number], task: CalendarEvent) => {
     const from = listOf(task);
     return !!from && !isReached(from) && from.id !== list.id && sameOwner(list, from) && movable(task) && !listRefusal(list, { undated: task.is_todo_only, planned: isPlanned(task) });
@@ -292,9 +303,16 @@ const TodoPage = () => {
             params.get('project') && !project ? <EmptyState icon={Columns3} title="This project is not in your lists any more" action={<Button variant="outline" onClick={() => show({ project: null })}>Back to the board</Button>} />
               : !boardList ? <EmptyState icon={Columns3} title="Choose a list" description="A board shows one list." />
               : !boardList.takes_assignees ? <EmptyState icon={Columns3} title="Boards are for UniHub's own task lists" description={`${boardList.name} comes from a calendar server, or has tasks turned off.`} />
-              : <TaskBoard tasks={[...groups.open, ...groups.done].filter(task => task.calendar_id === boardList.id)} project={project} list={boardList} by={byPerson ? 'person' : 'state'} actions={actions} timezone={timezone}
-                  paused={reorderable ? null : 'Moving cards needs a connection.'} onEdit={setEditing} onBoard={openBoard}
-                  listBoard={`/todo?view=board&list=${encodeURIComponent(boardList.id)}`} doneView={`/todo?view=done&list=${encodeURIComponent(boardList.id)}`} />
+              : (
+                <div className="flex items-start gap-4">
+                  <div className="min-w-0 flex-1">
+                    <TaskBoard tasks={boardTasks} project={project} list={boardList} by={byPerson ? 'person' : 'state'} actions={actions} timezone={timezone}
+                      paused={reorderable ? null : 'Moving cards needs a connection.'} onEdit={besideBoard ? task => setBeside(task.id) : setEditing} openId={besideTask?.id} onBoard={openBoard}
+                      listBoard={`/todo?view=board&list=${encodeURIComponent(boardList.id)}`} doneView={`/todo?view=done&list=${encodeURIComponent(boardList.id)}`} />
+                  </div>
+                  {besideTask && <TaskPanel {...shared(besideTask)} onClose={closeBeside} />}
+                </div>
+              )
           ) : view === 'assigned' ? <AssignedToMe sections={assigned} taskRow={task => <TaskRow key={task.id} {...shared(task)} />} listOf={listOf} actions={actions} timezone={timezone} />
           : total === 0 ? (
             <EmptyState icon={CheckCircle2}
@@ -318,7 +336,12 @@ const TodoPage = () => {
       <NewTaskDialog open={creating} onOpenChange={setCreating} actions={actions} timezone={timezone} calendars={writable} />
       <EditTaskDialog task={editing} onClose={() => setEditing(null)} actions={actions} timezone={timezone} list={editing ? listOf(editing) : undefined} />
       <MoveTaskDialog task={moving} onClose={() => setMoving(null)} actions={actions} timezone={timezone} />
-      <MoveListDialog task={movingList} onClose={() => setMovingList(null)} actions={actions} calendars={movingFrom ? calendars.filter(calendar => sameOwner(calendar, movingFrom)) : calendars.filter(calendar => !isReached(calendar))} />
+      {/* On a phone a tap on a list moves the task at once; a move the calendar server has not confirmed shows on its row. */}
+      {phone ? (
+        <MoveSheet open={!!movingList} onClose={() => setMovingList(null)} moving={movingList?.title ?? ''} find="Find a list" onPick={id => movingList && dropOnList(movingList, id)}
+          targets={moveLists.map(list => ({ id: list.id, label: list.name, color: list.color, here: list.id === movingList?.calendar_id,
+            reason: movingList && listRefusal(list, { undated: movingList.is_todo_only, planned: isPlanned(movingList) }) }))} />
+      ) : <MoveListDialog task={movingList} onClose={() => setMovingList(null)} actions={actions} calendars={moveLists} />}
     </PageShell>
       )}>
       {row}

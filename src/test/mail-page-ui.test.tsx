@@ -386,3 +386,61 @@ function deferred<T>() {
   const promise = new Promise<T>(done => { resolve = done; });
   return { promise, resolve };
 }
+
+describe('a message row\'s own buttons, and Move on a phone', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
+  const second: Email = { ...inboxEmail, id: 'email-3', subject: 'Second subject', is_read: true };
+  const posted = (path: string) => vi.mocked(api.post).mock.calls.filter(call => call[0] === path).map(call => call[1]);
+  beforeEach(() => {
+    vi.clearAllMocks(); localStorage.clear(); setOfflineMode(false);
+    // The sheet's list measures and scrolls itself; jsdom has neither.
+    Element.prototype.scrollIntoView ??= () => {};
+    globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+  });
+  afterEach(() => { cleanup(); });
+
+  it('does from the row what the toolbar does for a ticked message: read or unread, a move, a delete; a draft asks first and Trash offers no delete', async () => {
+    renderMailPage([inboxEmail, second, { ...draftEmail, folder: 'inbox' }, { ...second, id: 'email-4', subject: 'Binned subject', folder: 'trash' }]);
+    vi.mocked(api.post).mockResolvedValue({ data: { sync_pending: false } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark Inbox subject as read' }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith(expect.stringContaining('/mail/emails/email-1/read'), expect.objectContaining({ is_read: true }), expect.anything()));
+    expect(screen.getByRole('button', { name: 'Mark Second subject as unread' })).toBeInTheDocument();
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Move Second subject' }), { button: 0, ctrlKey: false });
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Move to Sent' }));
+    await waitFor(() => expect(posted('/mail/emails/bulk-move')).toEqual([{ email_ids: ['email-3'], folder: 'sent', account_id: undefined }]));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Inbox subject' }));
+    await waitFor(() => expect(posted('/mail/emails/bulk-delete')).toEqual([{ email_ids: ['email-1'] }]));
+    expect(screen.queryByRole('button', { name: 'Delete Binned subject' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete draft Draft subject' }));
+    expect(await screen.findByRole('alertdialog', { name: /Delete draft/ })).toBeInTheDocument();
+    expect(api.delete).not.toHaveBeenCalled();
+  });
+
+  it('moves the ticked messages through a sheet on a phone: the open folder is marked, Snooze is for one message, Trash deletes with its Undo', async () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query === '(max-width: 767px)' })) as typeof window.matchMedia;
+    try {
+      renderMailPage([inboxEmail, second]);
+      vi.mocked(api.post).mockResolvedValue({ data: { sync_pending: false } });
+      fireEvent.click(await screen.findByRole('button', { name: 'Select Inbox subject' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Move selected' }));
+      let sheet = await screen.findByRole('dialog', { name: 'Move to' });
+      expect(sheet).toHaveTextContent('Inbox subject · Sender');
+      expect(within(sheet).getByRole('option', { name: /Inbox.*It is here/ })).toHaveAttribute('aria-disabled', 'true');
+      expect(within(sheet).getByRole('option', { name: 'Snooze until…' })).toBeInTheDocument();
+      fireEvent.click(within(sheet).getByRole('option', { name: 'Sent' }));
+      await waitFor(() => expect(posted('/mail/emails/bulk-move')).toEqual([{ email_ids: ['email-1'], folder: 'sent', account_id: undefined }]));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Move to' })).toBeNull());
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Select Inbox subject' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Select Second subject' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Move selected' }));
+      sheet = await screen.findByRole('dialog', { name: 'Move to' });
+      expect(sheet).toHaveTextContent('2 messages');
+      expect(within(sheet).queryByRole('option', { name: 'Snooze until…' })).toBeNull();
+      fireEvent.click(within(sheet).getByRole('option', { name: 'Trash' }));
+      await waitFor(() => expect(posted('/mail/emails/bulk-delete')).toEqual([{ email_ids: ['email-1', 'email-3'] }]));
+    } finally { window.matchMedia = matchMedia; }
+  });
+});

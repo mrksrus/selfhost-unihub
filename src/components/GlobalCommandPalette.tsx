@@ -8,9 +8,10 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, CheckSquare, Mail, Mic, Plus, Settings, UserCheck, Users } from 'lucide-react';
+import { Calendar, CheckSquare, Keyboard, Mail, Mic, Plus, Settings, UserCheck, Users } from 'lucide-react';
 import { api } from '@/lib/api';
 import { navigationPages } from '@/lib/navigation';
+import { KeyboardShortcuts } from '@/components/KeyboardShortcuts';
 import {
   CommandDialog,
   CommandEmpty,
@@ -51,6 +52,7 @@ const GlobalCommandPalette = () => {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
   // A locked module's items are neither started nor listed; one row per locked module offers the unlock.
   const openHere = (href: string) => { const id = moduleForPath(href); return canAccess(href) && (!id || !lock.locked(id)); };
   const lockedModules = LOCKABLE_MODULES.filter(id => canAccess(`/${id}`) && lock.locked(id));
@@ -96,6 +98,7 @@ const GlobalCommandPalette = () => {
         ...(canNavigate('/todo') ? [{ id: 'assigned', label: 'Assigned to me', href: '/todo?view=assigned', icon: UserCheck }] : []),
         { id: 'settings', label: 'Settings', href: '/settings', icon: Settings },
       ].filter(page => matches(page.label)),
+      shortcuts: matches('Keyboard shortcuts'),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, pages, canNavigate, canAccess, lock.status, lock.scope]);
@@ -126,7 +129,7 @@ const GlobalCommandPalette = () => {
             ))}
           </CommandGroup>
         )}
-        {commands.pages.length > 0 && (
+        {(commands.pages.length > 0 || commands.shortcuts) && (
           <CommandGroup heading="Go to">
             {commands.pages.map(page => (
               <CommandItem key={page.id} value={`Go to ${page.label}`} onSelect={() => runCommand(page.href)}>
@@ -134,6 +137,12 @@ const GlobalCommandPalette = () => {
                 <span>{page.label}</span>
               </CommandItem>
             ))}
+            {commands.shortcuts && (
+              <CommandItem value="Keyboard shortcuts" onSelect={() => { setOpen(false); setQuery(''); setShortcuts(true); }}>
+                <Keyboard className="mr-2 h-4 w-4" />
+                <span>Keyboard shortcuts</span>
+              </CommandItem>
+            )}
           </CommandGroup>
         )}
         {lockedModules.length > 0 && debouncedQuery.trim().length >= 2 && (
@@ -172,6 +181,7 @@ const GlobalCommandPalette = () => {
         )}
       </CommandList>
       </CommandDialog>
+      <KeyboardShortcuts open={shortcuts} onOpenChange={setShortcuts} />
       <UnlockDialog open={unlocking} onOpenChange={setUnlocking} onSuccess={() => setOpen(true)} />
     </>
   );
