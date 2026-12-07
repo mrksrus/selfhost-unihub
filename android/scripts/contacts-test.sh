@@ -452,7 +452,8 @@ back_to_app() { adb shell am start -W -n "$package/.MainActivity" >/dev/null; sl
 
 # ── The phone's side, as a contacts app changes it (no sync adapter flag) ──
 contacts_uri=content://com.android.contacts
-sync_now() { adb shell requestsync -n 10.0.2.2 -t "$package" -a com.android.contacts -f "$@" >/dev/null; }
+# Expedited and past the back-off, as the app asks: the steps that make syncs give up leave Android's back-off behind.
+sync_now() { adb shell requestsync -n 10.0.2.2 -t "$package" -a com.android.contacts -f --ib --ex "$@" >/dev/null; }
 first_id() { tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -n 1; }
 
 phone_add() { # given family number: a new contact in the UniHub account; prints its ID
@@ -685,7 +686,7 @@ echo '  undo on the phone'
 # What Android's "Too many deletions" notification does: one sync with the
 # answer. Android may run a pending sync first, so ask until it ran.
 for _ in $(seq 1 9); do
-  sync_now --dd --ib --ex
+  sync_now --dd
   for _ in $(seq 1 10); do adb logcat -d -s UniHubContacts | grep -q 'Undoing 12 deletions' && break 2; sleep 1; done
 done
 expect_name +15550221 'Many 21' 'restored after undoing the deletions'
@@ -693,7 +694,7 @@ server_check 'len(contacts) == 14' || fail 'undoing the deletions changed UniHub
 for n in 10 11 12 13 14 15 16 17 18 19 20 21; do phone_delete "$(raw_for c-m$n)"; done
 echo '  delete them after all'
 for _ in $(seq 1 9); do
-  sync_now --od --ib --ex
+  sync_now --od
   for _ in $(seq 1 10); do server_check 'len(contacts) == 2' && break 2; sleep 1; done
 done
 expect_server 'len(contacts) == 2' 'the confirmed deletions'
