@@ -226,14 +226,17 @@ test('[27-02] a Later task held by its handle and dragged onto Today is due toda
       assert.deepEqual((await section(page, 'Today').getByRole('listitem').allTextContents()).slice(-1).map(text => text.match(pattern)?.[0]), [`${prefix} Today 1`]);
       assert.deepEqual((await section(page, 'Later').getByRole('listitem').allTextContents()).slice(0, 1).map(text => text.match(pattern)?.[0]), [`${prefix} Later 1`]);
 
-      // Hold Later 1's handle and drag it up onto Today 1, the last row of Today, a row and a heading above. Later 1 goes to the middle of the screen first: near the top or bottom edge a held row scrolls the page, and on a small screen the bottom bar covers it.
-      await centre(row(page, 'Later', `${prefix} Later 1`));
+      // Hold Later 1's handle and drag it up onto Today 1, the last row of Today. Later's heading, between the two, goes to the middle of the screen first: near the top or bottom edge a held row scrolls the page, and on a small screen the sticky header and the bottom bar cover rows there.
+      await centre(section(page, 'Later').getByRole('heading').first());
       const from = await screenPoint(page, handle(page, `${prefix} Later 1`));
       const onto = await screenPoint(page, row(page, 'Today', `${prefix} Today 1`));
       finger(from, { x: from.x, y: onto.y }, { steps: 8 });
       await sleep(2500);
       deviceScreenshot(`${evidence}/android-todo-order-section-drop.png`);
-      await row(page, 'Today', `${prefix} Later 1`).waitFor({ timeout: 20_000 });
+      await row(page, 'Today', `${prefix} Later 1`).waitFor({ timeout: 20_000 }).catch(async error => {
+        const said = await page.evaluate(() => document.querySelector('[id^="DndLiveRegion"]')?.textContent ?? 'nothing');
+        throw new Error(`${error.message}\nlast drag announcement: ${said}`);
+      });
       let event;
       for (const end = Date.now() + 20_000; Date.now() < end; await sleep(500)) { event = await stored(); if (dayOf(event.start_time) === dayOf(new Date().toISOString())) break; }
       assert.equal(dayOf(event.start_time), dayOf(new Date().toISOString()), 'it is due today at the server');
