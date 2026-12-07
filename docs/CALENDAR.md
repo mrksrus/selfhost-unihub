@@ -255,7 +255,9 @@ own for it:
   does ([Moving events](#sharing)); a list lights up only where the move can
   work.
 - The notice's Undo writes the earlier date fields back, reminders included;
-  the task comes back at its date's place, not its hand place. Undo after a
+  the task comes back at its date's place, not its hand place. After "Move
+  to another time" it then sets the state the task showed before, so the
+  "Moved" mark goes too. Undo after a
   move to another list moves it back, and while the calendar server has not
   confirmed the move the notice offers "Cancel move" instead.
 

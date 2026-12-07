@@ -277,6 +277,22 @@ describe('a task moved to another date section', () => {
     expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Pay rent/todo-status', expect.objectContaining({ todo_status: null }));
   });
 
+  it('Undo of a new time puts the earlier date back, then the state the task showed instead of the Moved mark', async () => {
+    const standup = task('Standup', { start_time: iso(30 * hour), end_time: iso(31 * hour), todo_status: 'changed' });
+    serverEvents = [standup, ...undated];
+    answerWrites();
+    mount(<TodoPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Move Standup to another time' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Move to another time' });
+    fireEvent.change(within(dialog).getByLabelText('New start'), { target: { value: '2026-06-20T09:00' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(lastNotice().title).toBe('Task moved'));
+    expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Standup/todo-status', expect.objectContaining({ todo_status: 'time_moved' }));
+    await act(async () => { lastNotice().action!.props.onClick(); });
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Standup/todo-status', expect.objectContaining({ todo_status: 'changed' })));
+    expect(api.put).toHaveBeenCalledWith('/calendar/events/Standup', expect.objectContaining({ start_time: standup.start_time, end_time: standup.end_time }));
+  });
+
   it('changes nothing for a drop beside the sections, offers No date only where the list takes it, and puts the task back when the server refuses', async () => {
     const restore = measured();
     try {
