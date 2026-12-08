@@ -154,6 +154,18 @@ test('MySQL mail engine SQL: job pruning, fair claims, due backoff, accepted ser
     assert.equal(((await rows('SELECT id FROM mail_writebacks WHERE user_id = ?', [owner.userId]))).length, 4, 'operations are never pruned');
   });
 
+  await t.test('getJobStatus answers the newest active job, else the newest job', async t => {
+    const owner = await seedAccount('status');
+    t.after(() => retire(owner));
+    assert.equal(await runtime.getJobStatus(owner, pool), null);
+    const done = await seedJob(owner, { kind: 'sync', jobState: 'idle', createdAgo: 60, completedAgo: 60 });
+    await seedJob(owner, { kind: 'sync', jobState: 'error', createdAgo: 600, completedAgo: 600 });
+    assert.equal((await runtime.getJobStatus(owner, pool))?.id, done);
+    await seedJob(owner, { kind: 'body', jobState: 'paused', createdAgo: 900 });
+    const queued = await seedJob(owner, { kind: 'flags', jobState: 'queued', createdAgo: 300 });
+    assert.equal((await runtime.getJobStatus(owner, pool))?.id, queued, 'an active job wins over a newer finished one');
+  });
+
   await t.test('claimDueJob returns another account while a leased account holds more than the candidate window', async t => {
     const busy = await seedAccount('claim-busy'), idle = await seedAccount('claim-idle');
     t.after(() => retire(busy, idle));

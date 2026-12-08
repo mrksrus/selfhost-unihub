@@ -351,9 +351,16 @@ async function pruneFinishedJobs({ olderThanDays = 7, batchSize = 1000, maxBatch
   }
   return { deleted, batches };
 }
+const ACTIVE_JOB_STATES = ['running', 'queued', 'paused'];
+const JOB_STATES = [...ACTIVE_JOB_STATES, ...FINISHED_JOB_STATES];
+// The newest job of each state is one index lookup; sorting all of an account's
+// jobs read a week of history on every status request and took seconds.
 async function getJobStatus({ userId, accountId }: JobOwner, executor: SqlExecutor = db) {
-  const [rows] = await executor.execute<(RowDataPacket & EngineJob)[]>(`SELECT * FROM mail_engine_jobs WHERE user_id = ? AND mail_account_id = ?
-    ORDER BY (state IN ('running','queued','paused')) DESC, created_at DESC LIMIT 1`, [userId, accountId]);
+  const newestOfEach = JOB_STATES.map(() => `(SELECT * FROM mail_engine_jobs WHERE user_id = ? AND mail_account_id = ? AND state = ?
+    ORDER BY created_at DESC LIMIT 1)`).join(' UNION ALL ');
+  const [rows] = await executor.execute<(RowDataPacket & EngineJob)[]>(`SELECT * FROM (${newestOfEach}) j
+    ORDER BY (state IN (${ACTIVE_JOB_STATES.map(() => '?').join(',')})) DESC, created_at DESC LIMIT 1`,
+  [...JOB_STATES.flatMap(state => [userId, accountId, state]), ...ACTIVE_JOB_STATES]);
   return rows[0] || null;
 }
 async function beginOperationAttempt({ operationId, userId, accountId, workerId, generation }: JobOwner & WorkerFence & { operationId: string }, executor: EngineExecutor = db) {
