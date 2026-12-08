@@ -6,10 +6,13 @@ import type { Page, Request } from 'playwright-core';
 //   await shape(page); console.log(await measureStart(page, `${base}/`, 'A subject in the inbox'));
 //   console.log(await measureClick(page, { name: 'calendar', href: '/calendar', marker: 'An event today' }));
 
-export interface Section { name: string; href: string; marker: string }
+/** `last`, when given, is a second line (the end of a long list) whose time is reported as `lastMs`. */
+export interface Section { name: string; href: string; marker: string; last?: string }
 export interface Measurement {
   /** Milliseconds from the start or the tap until the marker was visible. */
   ms: number;
+  /** Milliseconds until the section's `last` line was visible, or null when it names none. */
+  lastMs: number | null;
   /** The label of the first loading state (a spinner with role=status) seen before the content, or null. */
   loading: string | null;
   /** Requests started before the content showed, and in the 2 s after it. */
@@ -27,22 +30,26 @@ export async function shape(page: Page) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 }
 
-// In the page: notes when the marker first shows, from the document's start or from the next click,
-// and the first loading state before it. Checks once per frame after a change; textContent and
+// In the page: notes when the marker (and the last line, if any) first shows, from the document's start
+// or from the next click, and the first loading state before the marker. Checks once per frame after a change; textContent and
 // checkVisibility only, since reading innerText blocks a slowed page.
-function watch({ marker, afterClick }: { marker: string; afterClick: boolean }) {
-  const state = { from: afterClick ? null as number | null : 0, shown: null as number | null, loading: null as string | null };
+function watch({ marker, last, afterClick }: { marker: string; last: string | null; afterClick: boolean }) {
+  const state = { from: afterClick ? null as number | null : 0, shown: null as number | null, lastShown: null as number | null, loading: null as string | null };
   (window as unknown as { sectionSpeed: typeof state }).sectionSpeed = state;
+  const visible = (text: string) => {
+    const found = document.evaluate(`//*[text()[contains(., "${text}")]]`, document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+    for (let i = 0; i < found.snapshotLength; i++) if ((found.snapshotItem(i) as Element).checkVisibility()) return true;
+    return false;
+  };
   const check = () => {
-    if (state.from === null || state.shown !== null) return;
-    const found = document.evaluate(`//*[text()[contains(., "${marker}")]]`, document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
-    for (let i = 0; i < found.snapshotLength; i++) {
-      if (!(found.snapshotItem(i) as Element).checkVisibility()) continue;
-      state.shown = performance.now();
+    if (state.from === null) return;
+    if (state.shown === null && visible(marker)) state.shown = performance.now();
+    if (last !== null && state.lastShown === null && visible(last)) state.lastShown = performance.now();
+    if (state.shown !== null && (last === null || state.lastShown !== null)) {
       observer.disconnect();
       return;
     }
-    if (state.loading === null) {
+    if (state.shown === null && state.loading === null) {
       const spinner = [...document.querySelectorAll('[role=status]')].find((element) => element.querySelector('[class*=animate-spin]') && element.checkVisibility());
       if (spinner) state.loading = spinner.textContent?.trim() || 'a spinner';
     }
@@ -84,17 +91,18 @@ function recordRequests(page: Page) {
   };
 }
 
-async function finish(page: Page, report: ReturnType<typeof recordRequests>, what: string): Promise<Measurement> {
+async function finish(page: Page, report: ReturnType<typeof recordRequests>, what: string, last?: string): Promise<Measurement> {
   const until = Date.now() + 90_000;
   for (;;) {
     const state = await page.evaluate(() => {
-      const speed = (window as unknown as { sectionSpeed?: { from: number | null; shown: number | null; loading: string | null } }).sectionSpeed;
+      const speed = (window as unknown as { sectionSpeed?: { from: number | null; shown: number | null; lastShown: number | null; loading: string | null } }).sectionSpeed;
       return speed && { ...speed, origin: performance.timeOrigin };
     }).catch(() => undefined);
-    if (state && state.from !== null && state.shown !== null) {
+    if (state && state.from !== null && state.shown !== null && (!last || state.lastShown !== null)) {
       // Requests a section starts once its content shows (a refetch behind a cached list) count too.
       await page.waitForTimeout(2_000);
-      return { ms: Math.round(state.shown - state.from), loading: state.loading, ...await report(state.origin + state.shown) };
+      const lastMs = state.lastShown === null ? null : Math.round(state.lastShown - state.from);
+      return { ms: Math.round(state.shown - state.from), lastMs, loading: state.loading, ...await report(state.origin + state.shown) };
     }
     if (Date.now() > until) throw new Error(`${what}: the marker did not show within 90 s`);
     await page.waitForTimeout(100);
@@ -103,7 +111,7 @@ async function finish(page: Page, report: ReturnType<typeof recordRequests>, wha
 
 /** Opens the app at `url` in this page and measures until `marker` shows, counted from the document's start. */
 export async function measureStart(page: Page, url: string, marker: string): Promise<Measurement> {
-  await page.addInitScript(watch, { marker, afterClick: false });
+  await page.addInitScript(watch, { marker, last: null, afterClick: false });
   const report = recordRequests(page);
   await page.goto(url, { waitUntil: 'commit' });
   return finish(page, report, `start at ${url}`);
@@ -111,7 +119,7 @@ export async function measureStart(page: Page, url: string, marker: string): Pro
 
 /**
  * Taps the section's navigation entry (on a phone through More when the bar has no room for it)
- * and measures from the tap until its marker shows.
+ * and measures from the tap until its marker (and its `last` line) shows.
  */
 export async function measureClick(page: Page, section: Section): Promise<Measurement> {
   let link = page.locator(`nav[aria-label="Main"] a[href="${section.href}"]`).filter({ visible: true }).first();
@@ -120,8 +128,8 @@ export async function measureClick(page: Page, section: Section): Promise<Measur
     link = page.locator(`nav[aria-label="More pages"] a[href="${section.href}"]`).first();
     await link.waitFor({ state: 'visible', timeout: 30_000 });
   }
-  await page.evaluate(watch, { marker: section.marker, afterClick: true });
+  await page.evaluate(watch, { marker: section.marker, last: section.last ?? null, afterClick: true });
   const report = recordRequests(page);
   await link.click();
-  return finish(page, report, section.name);
+  return finish(page, report, section.name, section.last);
 }
