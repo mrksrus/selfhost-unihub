@@ -17,8 +17,7 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   each task's day much faster: a long list opens in a fraction of the time.
 - The last view kept on the device holds each list on its own, up to 2 MB a
   list and 12 MB together, so a large contact list or ToDo list is kept too;
-  the start reads the open page's lists first. The pages in the navigation
-  load their code after the start, so a first visit does not wait for it.
+  the start reads the open page's lists first and the rest once it is over.
 
 ## 0.40.4
 
