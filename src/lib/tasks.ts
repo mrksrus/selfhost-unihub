@@ -1,15 +1,13 @@
 import { format, parseISO } from 'date-fns';
-import { formatEventTime, localDatetimeToIso, type CalendarCalendar, type CalendarEvent, type CalendarSubtask } from '@/lib/calendar-api';
+import { formatEventTime, localDatetimeToIso, zonedDayTime, type CalendarCalendar, type CalendarEvent, type CalendarSubtask } from '@/lib/calendar-api';
 
 /** "28 Sep, 18:00", "Today 11:00 to 11:30", "1 Oct" for all-day tasks. */
 export function taskWhen(task: Pick<CalendarEvent, 'is_todo_only' | 'all_day' | 'start_time' | 'end_time'>, timezone: string | null, now = new Date()) {
   if (task.is_todo_only) return 'No date';
-  const day = formatEventTime(task.start_time, 'yyyy-MM-dd', timezone);
-  const today = formatEventTime(now.toISOString(), 'yyyy-MM-dd', timezone);
-  const dayLabel = day === today ? 'Today' : formatEventTime(task.start_time, 'd MMM', timezone);
+  const { day, time: start } = zonedDayTime(task.start_time, timezone);
+  const dayLabel = day === zonedDayTime(now, timezone).day ? 'Today' : formatEventTime(task.start_time, 'd MMM', timezone);
   if (task.all_day) return dayLabel;
-  const start = formatEventTime(task.start_time, 'HH:mm', timezone);
-  const end = formatEventTime(task.end_time, 'HH:mm', timezone);
+  const end = zonedDayTime(task.end_time, timezone).time;
   return `${dayLabel} ${start}${end && end !== start ? ` to ${end}` : ''}`;
 }
 
@@ -21,8 +19,7 @@ export type TaskSection = 'overdue' | 'today' | 'later' | 'undated';
 export function taskSection(task: Pick<CalendarEvent, 'is_todo_only' | 'start_time' | 'end_time'>, timezone: string | null, now = new Date()): TaskSection {
   if (task.is_todo_only) return 'undated';
   if (new Date(task.end_time).getTime() < now.getTime()) return 'overdue';
-  const today = formatEventTime(now.toISOString(), 'yyyy-MM-dd', timezone);
-  return formatEventTime(task.start_time, 'yyyy-MM-dd', timezone) === today ? 'today' : 'later';
+  return zonedDayTime(task.start_time, timezone).day === zonedDayTime(now, timezone).day ? 'today' : 'later';
 }
 
 /** The fields of a task's day: a date write sends them, and its Undo sends back what they were. */

@@ -6,6 +6,7 @@ import { SessionScopeContext, type SessionScope } from '@/lib/session-scope';
 import { OPEN_PHASE, StartPhaseContext, watchStart } from '@/lib/start-phase';
 import { seedModules } from '@/hooks/use-modules';
 import { deleteOwnOfflineCopy } from '@/lib/offline';
+import { keptModule } from '@/lib/kept-view';
 import { policiesQueryKey, resolvePolicies } from '@/lib/policies-api';
 import { DEFAULT_USER_SETTINGS, defaultsResolved, userSettingsQueryKey } from '@/lib/settings-api';
 import type { StartResponse } from '../../api/src/contracts/start';
@@ -31,6 +32,12 @@ function seed(client: QueryClient, start: StartResponse) {
 export function SessionQueryProvider({ children, liveUpdates = false, privateSession = false, start = null }: { children: ReactNode; liveUpdates?: boolean; privateSession?: boolean; start?: StartResponse | null }) {
   const [client] = useState(() => {
     const created = new QueryClient();
+    // A first-screen list (the kept view's) stays for the whole session, so a return shows it at once; the rest goes 5 minutes after its page.
+    const defaults = created.defaultQueryOptions.bind(created);
+    created.defaultQueryOptions = (options => {
+      const resolved = defaults(options);
+      return resolved.gcTime === undefined && keptModule(resolved.queryKey) ? { ...resolved, gcTime: Infinity } : resolved;
+    }) as QueryClient['defaultQueryOptions'];
     if (start) seed(created, start);
     return created;
   });

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { hashKey, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/useAuth';
 import { useAppLock, type AppLockArea } from '@/hooks/use-app-lock';
 import { useSessionScope, type SessionScope } from '@/lib/session-scope';
 import { fromBase64Url } from '@/lib/chat/bytes';
-import { keptLease, readKept, writeKept, type KeptLease } from '@/lib/offline';
-import type { ModuleId } from '@/lib/modules';
+import { keptLease, readKept, writeKept, type KeptLease, type KeptRecord } from '@/lib/offline';
+import { moduleForPath, type ModuleId } from '@/lib/modules';
+import { lastStartPath } from '@/lib/start-phase';
 
 /**
  * The kept view: the lists a first screen shows, sealed on this device with
@@ -13,13 +14,16 @@ import type { ModuleId } from '@/lib/modules';
  * refreshes behind them. Without a live session there is no key, so nothing
  * of it can be read offline, after sign-out or by another person.
  */
-const MAX_QUERIES = 40;
-const MAX_TEXT = 1.5 * 1024 * 1024;
+const MAX_LISTS = 60;
+const MAX_LIST = 2 * 1024 * 1024;
+const MAX_TOTAL = 12 * 1024 * 1024;
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const WRITE_EVERY_MS = 10_000;
 const HOLD_MS = 150;
 
 interface Entry { key: QueryKey; data: unknown; at: number }
+/** What the device holds of a record, without opening it. */
+export interface Held { module: string; at: number; size: number }
 
 // Key root → its module and key length: whole lists, never bodies, searches or administration.
 const KEPT: Record<string, [ModuleId, number]> = {
@@ -42,60 +46,94 @@ function modulesOn(client: QueryClient) {
   const modules = client.getQueryData<{ id: string; enabled: boolean; policy?: unknown }[]>(['modules']) ?? [];
   return new Set(modules.filter(module => module.enabled && !module.policy).map(module => module.id));
 }
-const fresh = (on: Set<string>) => (entry: Entry) => on.has(keptModule(entry.key) ?? '') && Date.now() - entry.at < MAX_AGE_MS;
+const fresh = (on: Set<string>) => (held: Pick<Held, 'module' | 'at'>) => on.has(held.module) && Date.now() - held.at < MAX_AGE_MS;
 // Bound to its epoch: a record cannot be opened under another one.
 const additional = (lease: KeptLease) => new TextEncoder().encode(lease.epoch);
 
-async function openKept(lease: KeptLease, key: CryptoKey): Promise<Entry[]> {
-  const record = await readKept(lease);
-  if (!record) return [];
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv, additionalData: additional(lease) }, key, record.sealed);
-  const entries: unknown = JSON.parse(new TextDecoder().decode(plain));
-  return Array.isArray(entries) ? entries.filter((entry): entry is Entry => Array.isArray(entry?.key) && typeof entry.at === 'number' && entry.data !== undefined) : [];
-}
-
-/** The kept queries of the cache over those carried from the record, newest first, within the limits. */
-export function keptEntries(client: QueryClient, carried: Entry[]): Entry[] {
-  const byKey = new Map(carried.map(entry => [hashKey(entry.key), entry]));
-  for (const query of client.getQueryCache().getAll()) {
-    if (query.state.data !== undefined && query.state.dataUpdatedAt && keptModule(query.queryKey)) byKey.set(query.queryHash, { key: query.queryKey, data: query.state.data, at: query.state.dataUpdatedAt });
+/**
+ * The records to remove: those older than 7 days, and past 60 lists or 12 MB together
+ * the least recently updated. A module that is off is not opened; switching it off on
+ * this browser clears the offline data.
+ */
+export function keptOver(held: Map<string, Held>): string[] {
+  let count = 0, total = 0;
+  const over: string[] = [];
+  for (const [id, record] of [...held].sort((a, b) => b[1].at - a[1].at)) {
+    if (Date.now() - record.at >= MAX_AGE_MS) { over.push(id); continue; }
+    count++;
+    total += record.size;
+    if (count > MAX_LISTS || total > MAX_TOTAL) over.push(id);
   }
-  const entries = [...byKey.values()].filter(fresh(modulesOn(client))).sort((a, b) => b.at - a.at).slice(0, MAX_QUERIES).map(entry => ({ entry, text: JSON.stringify(entry) }));
-  let total = entries.reduce((sum, { text }) => sum + text.length, 0);
-  // Largest first, so many small lists outlast one large contact list.
-  for (const { text } of [...entries].sort((a, b) => b.text.length - a.text.length)) {
-    if (total <= MAX_TEXT) break;
-    total -= text.length;
-    entries.splice(entries.findIndex(item => item.text === text), 1);
-  }
-  return entries.map(({ entry }) => entry);
+  return over;
 }
 
-async function sealKept(client: QueryClient, scope: SessionScope, lease: KeptLease, key: CryptoKey, carried: Entry[]) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: additional(lease) }, key, new TextEncoder().encode(JSON.stringify(keptEntries(client, carried))));
-  if (!scope.ended) await writeKept(lease, { userId: lease.userId, iv, sealed });
+interface Keys { seal: CryptoKey; name: CryptoKey }
+/** A record's id: its module, and its list's key named with the view key, so the device shows no account, folder or calendar. */
+async function recordId(keys: Keys, module: string, hash: string) {
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', keys.name, new TextEncoder().encode(hash)));
+  return `${module}:${Array.from(mac.subarray(0, 16), byte => byte.toString(16).padStart(2, '0')).join('')}`;
+}
+async function openRecord(lease: KeptLease, keys: Keys, record: KeptRecord): Promise<Entry | null> {
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv, additionalData: additional(lease) }, keys.seal, record.sealed);
+  const entry = JSON.parse(new TextDecoder().decode(plain));
+  return Array.isArray(entry?.key) && typeof entry.at === 'number' && entry.data !== undefined && keptModule(entry.key) === record.module ? entry : null;
 }
 
-/** Writes after a kept query changed, at most every 10 s, in an idle moment, and at once when the page is hidden. */
-function startWriter(client: QueryClient, write: () => Promise<void>) {
+/**
+ * Writes the kept lists that changed: each list its own record, at most every 10 s, in an
+ * idle moment, and at once when the page is hidden; then removes what is over the limits.
+ */
+function startWriter(client: QueryClient, scope: SessionScope, lease: KeptLease, keys: Keys, held: Map<string, Held>) {
   let timer = 0;
-  let dirty = false;
   let last = 0;
+  // The first write also removes records over the limits, that did not open, or of earlier versions.
+  let due = true;
+  const dirty = new Set<string>();
+  const write = async () => {
+    const put = new Map<string, KeptRecord>();
+    const sizes = new Map(held);
+    const hashes = [...dirty];
+    dirty.clear();
+    const on = modulesOn(client);
+    for (const hash of hashes) {
+      const query = client.getQueryCache().get(hash);
+      const module = query && keptModule(query.queryKey);
+      if (!query || !module || !on.has(module) || query.state.data === undefined) continue;
+      const id = await recordId(keys, module, hash);
+      const text = new TextEncoder().encode(JSON.stringify({ key: query.queryKey, data: query.state.data, at: query.state.dataUpdatedAt }));
+      // A list too large to keep loads as before; its older record goes.
+      if (text.byteLength > MAX_LIST) { sizes.set(id, { module, at: 0, size: 0 }); continue; }
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: additional(lease) }, keys.seal, text);
+      put.set(id, { userId: lease.userId, module, at: query.state.dataUpdatedAt, iv, sealed });
+      sizes.set(id, { module, at: query.state.dataUpdatedAt, size: sealed.byteLength });
+    }
+    const over = keptOver(sizes);
+    over.forEach(id => put.delete(id));
+    if (scope.ended) return;
+    await writeKept(lease, put, over);
+    held.clear();
+    sizes.forEach((record, id) => { if (!over.includes(id)) held.set(id, record); });
+  };
   const flush = () => {
     timer = 0;
-    if (!dirty) return;
-    dirty = false;
+    if (!dirty.size && !due) return;
+    due = false;
     last = Date.now();
     void write().catch(() => undefined);
   };
   // WebKit has no idle callback.
   const idle = () => window.requestIdleCallback ? window.requestIdleCallback(flush, { timeout: 2_000 }) : flush();
+  const schedule = () => { if (!timer) timer = window.setTimeout(idle, Math.max(0, last + WRITE_EVERY_MS - Date.now())); };
+  const mark = (query: { queryHash: string }) => { dirty.add(query.queryHash); schedule(); };
   const unsubscribe = client.getQueryCache().subscribe(event => {
-    if (event.type !== 'updated' || event.action.type !== 'success' || !keptModule(event.query.queryKey)) return;
-    dirty = true;
-    if (!timer) timer = window.setTimeout(idle, Math.max(0, last + WRITE_EVERY_MS - Date.now()));
+    if (event.type === 'updated' && event.action.type === 'success' && keptModule(event.query.queryKey)) mark(event.query);
   });
+  // Lists that answered before the writer started; one restored and not refreshed yet is what its record holds.
+  for (const query of client.getQueryCache().getAll()) {
+    if (query.state.dataUpdatedAt && keptModule(query.queryKey) && !query.state.isInvalidated) dirty.add(query.queryHash);
+  }
+  schedule();
   const hidden = () => { if (document.hidden) { window.clearTimeout(timer); flush(); } };
   document.addEventListener('visibilitychange', hidden);
   return () => { unsubscribe(); window.clearTimeout(timer); document.removeEventListener('visibilitychange', hidden); };
@@ -126,21 +164,41 @@ export function useKeptView() {
     let stopWriter = () => {};
     const release = window.setTimeout(() => setHeld(false), HOLD_MS);
     void (async () => {
-      const key = await crypto.subtle.importKey('raw', fromBase64Url(viewKey), 'AES-GCM', false, ['encrypt', 'decrypt']);
-      // A record that does not open (another key, damaged, malformed) is dropped and later replaced.
-      const opened = await openKept(lease, key).catch(() => []);
+      const bytes = fromBase64Url(viewKey);
+      const keys: Keys = {
+        seal: await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']),
+        name: await crypto.subtle.importKey('raw', bytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
+      };
+      const kept = new Map<string, Held>();
+      const restore = async (module?: string) => {
+        const records = await readKept(lease, module);
+        if (!live || scope.ended) return;
+        const on = modulesOn(client);
+        for (const [id, record] of records) {
+          if (kept.has(id)) continue;
+          kept.set(id, { module: record.module, at: record.at, size: record.sealed.byteLength });
+          // A module locked now stays unread, and its records stay.
+          if (!fresh(on)(record) || closed.split(',').includes(record.module)) continue;
+          // A record that does not open (another key, damaged, malformed) is dropped and later replaced.
+          const entry = await openRecord(lease, keys, record).catch(() => null);
+          if (!live || scope.ended) return;
+          if (!entry) { kept.set(id, { module: record.module, at: 0, size: 0 }); continue; }
+          // A list that answered meanwhile is newer.
+          if (client.getQueryData(entry.key) !== undefined) continue;
+          client.setQueryData(entry.key, entry.data, { updatedAt: entry.at });
+          // Stale, so every shown list refreshes at once.
+          void client.invalidateQueries({ queryKey: entry.key, exact: true, refetchType: 'none' });
+        }
+      };
+      // The open page's lists within the start screen's wait; the rest in an idle moment after it.
+      await restore(moduleForPath(window.location.pathname === '/' ? lastStartPath() ?? '/' : window.location.pathname));
       if (!live || scope.ended) return;
-      const on = modulesOn(client);
-      const carried = opened.filter(fresh(on));
-      for (const entry of carried) {
-        // A list that answered meanwhile is newer; a module locked now stays unread.
-        if (closed.split(',').includes(keptModule(entry.key)!) || client.getQueryData(entry.key) !== undefined) continue;
-        client.setQueryData(entry.key, entry.data, { updatedAt: entry.at });
-        // Stale, so every shown list refreshes at once.
-        void client.invalidateQueries({ queryKey: entry.key, exact: true, refetchType: 'none' });
-      }
       setHeld(false);
-      stopWriter = startWriter(client, () => sealKept(client, scope, lease, key, carried));
+      await new Promise(resolve => window.requestIdleCallback ? window.requestIdleCallback(resolve, { timeout: 2_000 }) : window.setTimeout(resolve));
+      if (!live || scope.ended) return;
+      await restore();
+      if (!live || scope.ended) return;
+      stopWriter = startWriter(client, scope, lease, keys, kept);
     })().catch(() => { if (live) setHeld(false); });
     return () => { live = false; window.clearTimeout(release); stopWriter(); };
   }, [open, viewKey, userId, closed, client, scope]);

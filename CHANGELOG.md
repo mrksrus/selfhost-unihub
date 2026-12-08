@@ -6,6 +6,20 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## Unreleased (0.40.5)
+
+### Changed
+
+- Going back to Mail, Calendar, ToDo or Contacts shows the list at once and
+  refreshes it behind; the app no longer forgets a section's lists five
+  minutes after it was left.
+- ToDo draws its first rows at once and the rest right after, and works out
+  each task's day much faster: a long list opens in a fraction of the time.
+- The last view kept on the device holds each list on its own, up to 2 MB a
+  list and 12 MB together, so a large contact list or ToDo list is kept too;
+  the start reads the open page's lists first. The pages in the navigation
+  load their code after the start, so a first visit does not wait for it.
+
 ## 0.40.4
 
 Fixes for moving things. No database upgrade; personal backups stay at data

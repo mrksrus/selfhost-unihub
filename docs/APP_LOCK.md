@@ -65,7 +65,10 @@ and the Settings row says so.
 - **The last view waits for the unlock.** The lists a start shows at once
   from the device are not even decrypted before the lock is open, and a
   module behind a closed module lock is left out
-  ([Offline reading](OFFLINE.md#the-last-view-on-the-device)).
+  ([Offline reading](OFFLINE.md#the-last-view-on-the-device)). Lists already
+  loaded stay in the page's memory behind the lock screen for the session, as
+  they did for five minutes before; the lock screen still removes the shell
+  from the page.
 
 ## Wrong PINs and a forgotten PIN
 

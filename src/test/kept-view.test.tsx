@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react
 import { IDBFactory } from 'fake-indexeddb';
 import { SessionScopeContext, type SessionScope } from '@/lib/session-scope';
 import { clearOfflineData, keptLease, readKept, setOfflineAccount } from '@/lib/offline';
-import { keptEntries, keptModule, useKeptView } from '@/lib/kept-view';
+import { keptModule, keptOver, useKeptView } from '@/lib/kept-view';
 import { toBase64Url } from '@/lib/chat/bytes';
 
 let auth: { user: { id: string } | null; start: { user: { id: string }; view_key: string; device: { keyed: boolean } } | null };
@@ -19,6 +19,9 @@ const ACCOUNTS: QueryKey = ['mail-accounts'];
 const INBOX: QueryKey = ['emails', 'all', 'inbox', 1, '', false];
 const SEARCH: QueryKey = ['emails', 'all', 'inbox', 1, 'invoice', false];
 const CALENDARS: QueryKey = ['calendar-calendars'];
+const CONTACTS: QueryKey = ['contacts'];
+// Larger than one list used to be allowed to be.
+const contacts = Array.from({ length: 25_000 }, (_, index) => ({ id: `c-${index}`, name: `Person ${index}`, email: `person-${index}@example.com` }));
 
 interface Start { userId?: string; startFor?: string; keyed?: boolean; viewKey?: string; status?: string; locked?: string[]; modules?: object[] }
 function setLock(status: string, locked: string[] = []) {
@@ -52,7 +55,7 @@ const records = () => new Promise<IDBValidKey[]>((resolve, reject) => {
     keys.onerror = () => reject(keys.error);
   };
 });
-const stored = async (userId = 'A') => { const lease = keptLease(userId); return lease ? readKept(lease) : null; };
+const stored = async (userId = 'A') => { const lease = keptLease(userId); return lease ? (await readKept(lease)).size : 0; };
 /** A first session that saw the inbox, its accounts, a search and the calendars, written when the page was hidden. */
 async function keepLists() {
   const first = startSession();
@@ -62,9 +65,10 @@ async function keepLists() {
     first.client.setQueryData(INBOX, { emails: [{ id: 'one', subject: 'Kept' }] });
     first.client.setQueryData(SEARCH, { emails: [{ id: 'two' }] });
     first.client.setQueryData(CALENDARS, [{ id: 'work' }]);
+    first.client.setQueryData(CONTACTS, contacts);
     setHidden(true);
   });
-  await waitFor(async () => expect(await stored()).not.toBeNull());
+  await waitFor(async () => expect(await stored()).toBe(4));
   setHidden(false);
   first.hook.unmount();
   first.scope.ended = true;
@@ -95,6 +99,7 @@ describe('the kept view', () => {
     expect(next.client.getQueryState(INBOX)?.isInvalidated).toBe(true);
     expect(next.client.getQueryData(ACCOUNTS)).toEqual([{ id: 'mail-1' }, { id: 'mail-new' }]);
     expect(next.client.getQueryData(SEARCH)).toBeUndefined();
+    expect(next.client.getQueryData(CONTACTS)).toEqual(contacts);
     expect(next.hook.result.current).toBe(true);
   });
 
@@ -167,16 +172,21 @@ describe('what is kept', () => {
       ['mail-email', 'one'], ['mail-thread', 'one'], ['contacts', 'detail', 'x'], ['address-books', 'admin'], ['modules'], ['chat'], ['admin-users']].map(keptModule).every(module => module === null)).toBe(true);
   });
 
-  it('keeps at most 40 lists, drops the largest past 1.5 MB, and none older than 7 days', () => {
-    const client = new QueryClient();
-    client.setQueryData(['modules'], ON);
+  it('keeps 60 lists and 12 MB, dropping the least recently updated, and none older than 7 days', () => {
     const now = Date.now();
-    for (let index = 0; index < 45; index++) client.setQueryData(['emails', `account-${index}`, 'inbox', 1, '', false], { index }, { updatedAt: now - index });
-    expect(keptEntries(client, [])).toHaveLength(40);
-    client.clear();
-    client.setQueryData(['modules'], ON);
-    client.setQueryData(['contacts'], 'x'.repeat(1.6 * 1024 * 1024));
-    client.setQueryData(ACCOUNTS, [{ id: 'mail-1' }]);
-    expect(keptEntries(client, [{ key: CALENDARS, data: [], at: now - 8 * 24 * 60 * 60 * 1000 }]).map(entry => entry.key)).toEqual([ACCOUNTS]);
+    const MB = 1024 * 1024;
+    const many = new Map(Array.from({ length: 62 }, (_, index) => [`mail:${index}`, { module: 'mail', at: now - index, size: 1 }]));
+    expect(keptOver(many)).toEqual(['mail:60', 'mail:61']);
+    const large = new Map([
+      ['contacts:new', { module: 'contacts', at: now, size: 2 * MB }],
+      ['mail:a', { module: 'mail', at: now - 1, size: 2 * MB }],
+      ['mail:b', { module: 'mail', at: now - 2, size: 2 * MB }],
+      ['mail:c', { module: 'mail', at: now - 3, size: 2 * MB }],
+      ['mail:d', { module: 'mail', at: now - 4, size: 2 * MB }],
+      ['mail:e', { module: 'mail', at: now - 5, size: 2 * MB }],
+      ['mail:oldest', { module: 'mail', at: now - 6, size: 1 }],
+      ['mail:aged', { module: 'mail', at: now - 8 * 24 * 60 * 60 * 1000, size: 1 }],
+    ]);
+    expect(keptOver(large).sort()).toEqual(['mail:aged', 'mail:oldest']);
   });
 });

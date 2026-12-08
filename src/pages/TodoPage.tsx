@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { startTransition, useContext, useEffect, useMemo, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -23,7 +23,7 @@ import { MoveSheet } from '@/components/ui/move-sheet';
 import { AssignedToMe } from '@/components/todo/AssignedToMe';
 import { TaskBoard } from '@/components/todo/TaskBoard';
 import { TaskPanel } from '@/components/todo/TaskPanel';
-import { assignedTo, isPlanned, listRefusal, movingTo, onceInLater, orderTasks, taskSection, undatedRefusal } from '@/lib/tasks';
+import { assignedTo, isPlanned, listRefusal, movingTo, onceInLater, orderTasks, taskSection, undatedRefusal, type TaskSection } from '@/lib/tasks';
 import { EditTaskDialog, MoveListDialog, MoveTaskDialog, NewTaskDialog } from '@/components/todo/TaskDialogs';
 import { isReached, ownerName, sameOwner } from '@/components/calendar/calendar-access';
 
@@ -51,14 +51,11 @@ const active = (task: CalendarEvent) => task.todo_status !== 'done' && task.todo
 function groupTasks(tasks: CalendarEvent[], timezone: string | null) {
   const now = new Date();
   const open = orderTasks(tasks.filter(active));
-  const section = (task: CalendarEvent) => taskSection(task, timezone, now);
-  const overdue = open.filter(task => section(task) === 'overdue');
-  const todayTasks = open.filter(task => section(task) === 'today');
-  const later = open.filter(task => section(task) === 'later');
-  const undated = open.filter(task => section(task) === 'undated');
+  const sections: Record<TaskSection, CalendarEvent[]> = { overdue: [], today: [], later: [], undated: [] };
+  for (const task of open) sections[taskSection(task, timezone, now)].push(task);
   const done = tasks.filter(task => task.todo_status === 'done')
     .sort((a, b) => new Date(b.done_at ?? b.updated_at).getTime() - new Date(a.done_at ?? a.updated_at).getTime());
-  return { open, overdue, today: todayTasks, later, undated, done };
+  return { open, ...sections, done };
 }
 
 const taskId = (task: CalendarEvent) => task.id;
@@ -68,6 +65,8 @@ const always = () => true;
 // one that appeared only once a drag began would push the rows down under the pointer, onto itself.
 const DROP_HERE: Record<string, string> = { today: 'Drop here to do it today', later: 'Drop here to choose a time', undated: 'Drop here to take the date away' };
 const due = (section: { id: string }) => section.id === 'overdue' || section.id === 'today';
+// Rows drawn in the first frame of a visit; the rest follow right after it, so a long list does not hold up its top.
+const FIRST_ROWS = 40;
 
 /** The views that list tasks of one group; "Assigned to me" and the board lay their own out. */
 type ListView = Exclude<View, 'assigned' | 'board'>;
@@ -106,7 +105,8 @@ const TodoPage = () => {
   const calendars = useMemo(() => (allCalendars ?? []).filter(calendar => calendar.permission !== 'freebusy'), [allCalendars]);
   // The chosen list is in the address, so a board can be linked and Back leaves it; a list the person no longer has is no choice.
   const calendarId = !allCalendars || calendars.some(calendar => calendar.id === params.get('list')) ? params.get('list') : null;
-  const listOf = (task: CalendarEvent) => calendars.find(calendar => calendar.id === task.calendar_id);
+  const listById = useMemo(() => new Map<string | null, typeof calendars[number]>(calendars.map(calendar => [calendar.id, calendar])), [calendars]);
+  const listOf = (task: CalendarEvent) => listById.get(task.calendar_id);
   // A new task goes to one of the person's own lists or one they may edit; a task moves only between lists of one owner.
   const writable = useMemo(() => calendars.filter(calendar => !isReached(calendar) || !calendar.write_block), [calendars]);
   const movingFrom = movingList ? listOf(movingList) : undefined;
@@ -142,11 +142,19 @@ const TodoPage = () => {
     setHiddenTask(linked ? null : taskId);
     setParams(next, { replace: true });
   }, [params, setParams, view, taskList, tasksError, tasksFetching, tasksFresh, refetchTasks]);
+  const [allRows, setAllRows] = useState(false);
+  const hasTasks = !!taskList;
   useEffect(() => {
-    if (!linkedTask) return;
+    if (!hasTasks || allRows) return;
+    let timer = 0;
+    const frame = requestAnimationFrame(() => { timer = window.setTimeout(() => startTransition(() => setAllRows(true))); });
+    return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); };
+  }, [hasTasks, allRows]);
+  useEffect(() => {
+    if (!linkedTask || !allRows) return;
     setLinkedTask(null);
     document.getElementById(`task-${linkedTask}`)?.scrollIntoView?.({ block: 'center' });
-  }, [linkedTask]);
+  }, [linkedTask, allRows]);
 
   const listed = useMemo(() => onceInLater(tasksQuery.data ?? [], timezone), [tasksQuery.data, timezone]);
   const tasks = useMemo(() => listed.filter(task => !calendarId || task.calendar_id === calendarId), [listed, calendarId]);
@@ -161,7 +169,7 @@ const TodoPage = () => {
   const besideTask = besideBoard && view === 'board' && !project ? boardTasks.find(task => task.id === beside) : undefined;
   useEffect(() => { if (beside && !besideTask) setBeside(null); }, [beside, besideTask]);
   const closeBeside = () => { setBeside(null); document.getElementById(`card-open-${beside}`)?.focus(); };
-  const calendarColor = (task: CalendarEvent) => calendars.length > 1 ? calendars.find(calendar => calendar.id === task.calendar_id)?.color : undefined;
+  const calendarColor = (task: CalendarEvent) => calendars.length > 1 ? listOf(task)?.color : undefined;
   const openCount = (id: string) => listed.filter(task => active(task) && task.calendar_id === id).length;
   // Reordering needs a server to keep it: not offline, and not while the list is still loading.
   const readOnly = useOfflineReadOnly();
@@ -188,6 +196,10 @@ const TodoPage = () => {
     ]
     : [{ id: listView, tasks: groups[listView] }];
   const filled = sections.filter(section => section.tasks.length);
+  // The rows drawn now, in reading order, and where each task stands in its section.
+  let room = allRows ? Infinity : FIRST_ROWS;
+  const drawn = new Map(sections.map(section => { const rows = section.tasks.slice(0, room); room -= rows.length; return [section.id, rows]; }));
+  const placeOf = new Map(sections.flatMap(section => section.tasks.map((task, index) => [task.id, { section, index }] as const)));
   // On a wide window what is due stands beside what is not; the reading order stays Overdue, Today, Later, No date.
   const columns = filled.some(due) && filled.some(section => !due(section)) ? [sections.filter(due), sections.filter(section => !due(section))] : [sections];
   const total = filled.reduce((sum, section) => sum + section.tasks.length, 0);
@@ -259,8 +271,7 @@ const TodoPage = () => {
   const row = (task: CalendarEvent, drag: BoardCardDrag) => {
     if (drag.overlay) return <TaskRow key={task.id} {...shared(task)} drag={drag} />;
     // A placement belongs to its section: a task that lands elsewhere meanwhile (a date change, a tick) is no longer placed by it.
-    const section = sections.find(entry => entry.tasks.includes(task))!;
-    const index = section.tasks.indexOf(task);
+    const { section, index } = placeOf.get(task.id)!;
     return <TaskRow key={task.id} {...shared(task)} drag={drag}
       order={{ index, count: section.tasks.length, up: () => actions.moveTask(section.tasks, task.id, -1, identity(section.id)), down: () => actions.moveTask(section.tasks, task.id, 1, identity(section.id)) }} />;
   };
@@ -282,7 +293,7 @@ const TodoPage = () => {
   );
 
   return (
-    <SortableBoard columns={sections.map(section => ({ id: section.id, label: section.label ?? VIEWS[view].label, items: section.tasks,
+    <SortableBoard columns={sections.map(section => ({ id: section.id, label: section.label ?? VIEWS[view].label, items: drawn.get(section.id)!,
       empty: <li className="px-3 py-2 text-sm text-muted-foreground">{DROP_HERE[section.id]}</li> }))}
       getId={taskId} getName={taskName} canDrag={always} rows onMove={dropTask} canMoveTo={canMoveTo} onDrop={dropOnList}
       layout={(column, moved) => (
@@ -324,9 +335,9 @@ const TodoPage = () => {
             <div className={cn('space-y-4', columns.length > 1 && 'xl:grid xl:grid-cols-2 xl:items-start xl:gap-4 xl:space-y-0')}>
               {columns.map((group, index) => (
                 <div key={index} className="space-y-4">
-                  {group.filter(section => section.tasks.length || (sortable && section.id in DROP_HERE)).map(section => (
+                  {group.filter(section => section.tasks.length ? drawn.get(section.id)!.length : sortable && section.id in DROP_HERE).map(section => (
                     <SectionCard key={section.id} label={section.label ?? VIEWS[view].label} title={section.label} count={section.label ? section.tasks.length : undefined} tone={section.tone}>
-                      {sortable ? column(section.id) : <ul>{section.tasks.map(task => <TaskRow key={task.id} {...shared(task)} />)}</ul>}
+                      {sortable ? column(section.id) : <ul>{drawn.get(section.id)!.map(task => <TaskRow key={task.id} {...shared(task)} />)}</ul>}
                     </SectionCard>
                   ))}
                 </div>

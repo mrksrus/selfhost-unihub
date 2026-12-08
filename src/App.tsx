@@ -3,7 +3,7 @@ import ModuleGuard from '@/components/modules/ModuleGuard';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { SessionQueryProvider } from "@/components/SessionQueryProvider";
 import { useAuth } from "@/contexts/useAuth";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
@@ -14,7 +14,8 @@ import InstallPrompt from "@/components/pwa/InstallPrompt";
 import { StartingScreen } from "@/components/ui/page-states";
 // Not split off: it is the first page of every start.
 import StartRedirect from "./pages/StartRedirect";
-import { lastStartPath } from "@/lib/start-phase";
+import { lastStartPath, useAfterStart } from "@/lib/start-phase";
+import { useModules } from "@/hooks/use-modules";
 // By path, so the open page's code is asked for now and not after the session check.
 const pageCode = {
   "/auth": () => import("./pages/Auth"),
@@ -74,6 +75,16 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const AdminUserDetail = lazy(() => import("./pages/AdminUserDetail"));
 const GroupPage = lazy(() => import("./pages/GroupPage"));
 
+const SECTIONS = ["/dashboard", "/mail", "/calendar", "/todo", "/contacts", "/recordings", "/music", "/chat"] as const;
+/** After the start, the code of the sections in the navigation, so a first visit does not wait for it. */
+function SectionCode() {
+  const afterStart = useAfterStart();
+  const { canNavigate } = useModules();
+  const paths = afterStart ? SECTIONS.filter(canNavigate).join() : "";
+  useEffect(() => { paths.split(",").filter(Boolean).forEach(path => void pageCode[path as typeof SECTIONS[number]]()); }, [paths]);
+  return null;
+}
+
 const AuthenticatedApp = () => {
   const { user, session, isOffline, start } = useAuth();
   return (
@@ -83,6 +94,7 @@ const AuthenticatedApp = () => {
       <AppLockProvider>
       <TooltipProvider>
         <Toaster />
+        {user && <SectionCode />}
         <BrowserRouter>
           {/* Later pages load in a transition, which keeps the current page meanwhile:
               this shows only while the first page loads. */}

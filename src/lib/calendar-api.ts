@@ -631,3 +631,25 @@ export function formatEventTime(
     return '';
   }
 }
+
+const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+/**
+ * The day ('yyyy-MM-dd') and time of day ('HH:mm') of an instant, as formatEventTime
+ * gives them, from one formatter per zone: formatInTimeZone builds its answer anew on
+ * every call, which a list of hundreds of tasks pays for many times over.
+ */
+export function zonedDayTime(iso: string | Date, timeZone?: string | null): { day: string; time: string } {
+  try {
+    const zone = timeZone?.trim() || undefined;
+    let formatter = zoneFormats.get(zone ?? '');
+    if (!formatter) {
+      formatter = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+      zoneFormats.set(zone ?? '', formatter);
+    }
+    const parts: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
+    for (const part of formatter.formatToParts(typeof iso === 'string' ? parseISO(iso) : iso)) parts[part.type] = part.value;
+    return { day: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+  } catch {
+    return { day: '', time: '' };
+  }
+}
