@@ -6,6 +6,18 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.6
+
+Mail answers without the long waits. No database upgrade; personal backups
+stay at data schema 10. The Android apps need no update.
+
+### Fixed
+
+- Mail's sync status no longer takes seconds to answer. It read every mail
+  job of the past week on each request; on a busy account that held up the
+  sync icon and the changes waiting for the server, and kept the database
+  busy for everything else.
+
 ## 0.40.5
 
 Sections open at once. No database upgrade; personal backups stay at data
