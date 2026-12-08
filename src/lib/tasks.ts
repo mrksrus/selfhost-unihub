@@ -1,12 +1,26 @@
 import { format, parseISO } from 'date-fns';
 import { formatEventTime, localDatetimeToIso, zonedDayTime, type CalendarCalendar, type CalendarEvent, type CalendarSubtask } from '@/lib/calendar-api';
 
+let todayCache: { zone: string | null; from: number; to: number } | null = null;
+/** Whether an instant falls on today in the person's zone; today's bounds are worked out once a day. */
+function isToday(iso: string, timezone: string | null, now: Date) {
+  const at = now.getTime();
+  if (todayCache?.zone !== timezone || !(todayCache.from <= at && at < todayCache.to)) {
+    const day = zonedDayTime(now, timezone).day;
+    const [year, month, date] = day.split('-').map(Number);
+    const tomorrow = new Date(Date.UTC(year, month - 1, date + 1)).toISOString().slice(0, 10);
+    todayCache = { zone: timezone, from: Date.parse(localDatetimeToIso(`${day}T00:00`, timezone)), to: Date.parse(localDatetimeToIso(`${tomorrow}T00:00`, timezone)) };
+  }
+  const time = new Date(iso).getTime();
+  return todayCache.from <= time && time < todayCache.to;
+}
+
 /** "28 Sep, 18:00", "Today 11:00 to 11:30", "1 Oct" for all-day tasks. */
 export function taskWhen(task: Pick<CalendarEvent, 'is_todo_only' | 'all_day' | 'start_time' | 'end_time'>, timezone: string | null, now = new Date()) {
   if (task.is_todo_only) return 'No date';
-  const { day, time: start } = zonedDayTime(task.start_time, timezone);
-  const dayLabel = day === zonedDayTime(now, timezone).day ? 'Today' : formatEventTime(task.start_time, 'd MMM', timezone);
+  const dayLabel = isToday(task.start_time, timezone, now) ? 'Today' : formatEventTime(task.start_time, 'd MMM', timezone);
   if (task.all_day) return dayLabel;
+  const start = zonedDayTime(task.start_time, timezone).time;
   const end = zonedDayTime(task.end_time, timezone).time;
   return `${dayLabel} ${start}${end && end !== start ? ` to ${end}` : ''}`;
 }
@@ -19,7 +33,7 @@ export type TaskSection = 'overdue' | 'today' | 'later' | 'undated';
 export function taskSection(task: Pick<CalendarEvent, 'is_todo_only' | 'start_time' | 'end_time'>, timezone: string | null, now = new Date()): TaskSection {
   if (task.is_todo_only) return 'undated';
   if (new Date(task.end_time).getTime() < now.getTime()) return 'overdue';
-  return zonedDayTime(task.start_time, timezone).day === zonedDayTime(now, timezone).day ? 'today' : 'later';
+  return isToday(task.start_time, timezone, now) ? 'today' : 'later';
 }
 
 /** The fields of a task's day: a date write sends them, and its Undo sends back what they were. */

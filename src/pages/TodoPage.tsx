@@ -1,4 +1,4 @@
-import { startTransition, useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -147,7 +147,8 @@ const TodoPage = () => {
   useEffect(() => {
     if (!hasTasks || allRows) return;
     let timer = 0;
-    const frame = requestAnimationFrame(() => { timer = window.setTimeout(() => startTransition(() => setAllRows(true))); });
+    // Not a transition: a refresh answering meanwhile would start it over.
+    const frame = requestAnimationFrame(() => { timer = window.setTimeout(() => setAllRows(true)); });
     return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); };
   }, [hasTasks, allRows]);
   useEffect(() => {
