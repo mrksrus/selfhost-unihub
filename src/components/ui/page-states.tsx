@@ -4,6 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ApiError } from '@/lib/api-error';
+import { formatWhen } from '@/lib/mail-times';
 
 type IconType = ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
 
@@ -100,5 +101,30 @@ export function ErrorState({ title, error, onRetry, retrying = false, className 
         )}
       </AlertDescription>
     </Alert>
+  );
+}
+
+type RefreshFailedProps = {
+  /** The list's query. Nothing shows unless its refresh failed while it still holds an answer. */
+  query: { error: unknown; data: unknown; dataUpdatedAt: number; isFetching: boolean; refetch: () => unknown };
+  /** What is still shown, for example "the calendar". */
+  what?: string;
+  className?: string;
+};
+
+/** A refresh failed and the device still has the list: the list stays, and this line above it says how old it is. ErrorState is for a page with nothing to show. */
+export function RefreshFailed({ query, what = 'the list', className }: RefreshFailedProps) {
+  if (!query.error || query.data === undefined) return null;
+  return (
+    <div className={cn('mb-4', className)}>
+      <div className="flex w-fit max-w-full items-center gap-2.5 rounded-row bg-muted py-1.5 pl-3.5 pr-1.5 text-sm">
+        <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-warning" />
+        {/* The button stands outside the announced text: its state is not news. */}
+        <p role="status" className="min-w-0 py-1 text-muted-foreground">
+          <span className="font-medium text-foreground">Could not update.</span> Showing {what} from {formatWhen(new Date(query.dataUpdatedAt))}.
+        </p>
+        <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={() => void query.refetch()} disabled={query.isFetching}>Try again</Button>
+      </div>
+    </div>
   );
 }

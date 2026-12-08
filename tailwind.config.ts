@@ -81,6 +81,13 @@ export default {
         md: "var(--shadow-md)",
         lg: "var(--shadow-lg)",
       },
+      // The page header's updating line: a segment two fifths wide crosses the edge.
+      keyframes: {
+        updating: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(250%)" } },
+      },
+      animation: {
+        updating: "updating 1.2s ease-in-out infinite",
+      },
     },
   },
   plugins: [

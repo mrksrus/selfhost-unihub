@@ -30,7 +30,7 @@ import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
+import { EmptyState, ErrorState, LoadingState, RefreshFailed } from '@/components/ui/page-states';
 import { PolicyNote } from '@/components/ui/policy-note';
 import { Switch } from '@/components/ui/switch';
 import { plural } from '@/lib/utils';
@@ -108,7 +108,7 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
     : { title: 'This book is empty', description: edits ? 'Add a contact, import a vCard or CSV file, or copy some of your own: select them under All contacts.' : undefined };
   const list = view === 'bin' ? <BinView module="contacts" book={book} />
     : contactsQuery.isLoading ? <LoadingState label="Loading contacts…" />
-    : contactsQuery.error ? <ErrorState title="Could not load this book" error={contactsQuery.error} onRetry={() => void contactsQuery.refetch()} retrying={contactsQuery.isFetching} />
+    : contactsQuery.error && !contactsQuery.data ? <ErrorState title="Could not load this book" error={contactsQuery.error} onRetry={() => void contactsQuery.refetch()} retrying={contactsQuery.isFetching} />
     : contacts.length === 0 ? (
       <EmptyState icon={company ? Building2 : BookUser} title={empty.title} description={empty.description}
         action={edits && !search ? <Button variant="outline" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" />New contact</Button> : undefined} />
@@ -167,6 +167,7 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
               </div>
             </div>
           </div>
+          {view === 'contacts' && <RefreshFailed query={contactsQuery} />}
           {list}
         </PageBody>
       </div>

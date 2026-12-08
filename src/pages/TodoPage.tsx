@@ -10,7 +10,7 @@ import { useNotificationEventLink } from '@/hooks/use-notification-event-link';
 import { calendarApi, calendarQueryKeys, type CalendarEvent } from '@/lib/calendar-api';
 import { useOfflineReadOnly } from '@/hooks/use-offline-read-only';
 import { Button } from '@/components/ui/button';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
+import { EmptyState, ErrorState, LoadingState, RefreshFailed } from '@/components/ui/page-states';
 import { FloatingAction, PageBody, PageHeader, PageShell, PanelGroup, PanelItem } from '@/components/layout/PageShell';
 import { SidebarContext } from '@/components/layout/page-panel';
 import { NARROW_QUERY, PHONE_QUERY, useMediaQuery } from '@/hooks/use-mobile';
@@ -300,7 +300,7 @@ const TodoPage = () => {
       layout={(column, moved) => (
     <PageShell panel={lists(moved) || undefined} panelLabel="Task lists">
       {/* On a phone the rows' handle and menu stand where a floating action would: New task stays in the top bar there. */}
-      <PageHeader title={title} actions={phone && <Button size="icon" onClick={() => setCreating(true)} aria-label="New task"><Plus aria-hidden="true" /></Button>}>{filters}</PageHeader>
+      <PageHeader title={title} updating={tasksFetching && !tasksQuery.isLoading} actions={phone && <Button size="icon" onClick={() => setCreating(true)} aria-label="New task"><Plus aria-hidden="true" /></Button>}>{filters}</PageHeader>
       {!phone && <FloatingAction><Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />New task</Button></FloatingAction>}
 
       <PageBody width={view === 'board' ? 'full' : columns.length > 1 ? 'wide' : 'reading'}>
@@ -310,8 +310,9 @@ const TodoPage = () => {
             <Link to={`/calendar?event=${encodeURIComponent(hiddenTask)}`} className="rounded-sm font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Open in Calendar</Link>
           </p>
         )}
+        <RefreshFailed query={tasksQuery} />
         {tasksQuery.isLoading ? <LoadingState label="Loading tasks…" />
-          : tasksQuery.error ? <ErrorState title="Could not load tasks" error={tasksQuery.error} onRetry={() => void tasksQuery.refetch()} retrying={tasksQuery.isFetching} />
+          : tasksQuery.error && !taskList ? <ErrorState title="Could not load tasks" error={tasksQuery.error} onRetry={() => void tasksQuery.refetch()} retrying={tasksQuery.isFetching} />
           : view === 'board' ? (
             params.get('project') && !project ? <EmptyState icon={Columns3} title="This project is not in your lists any more" action={<Button variant="outline" onClick={() => show({ project: null })}>Back to the board</Button>} />
               : !boardList ? <EmptyState icon={Columns3} title="Choose a list" description="A board shows one list." />

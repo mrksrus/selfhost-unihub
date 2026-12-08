@@ -86,7 +86,7 @@ export function MailListToolbar({ emailCount, selection, folderLabel, accountLab
   const selecting = selectedEmails.size > 0;
   const allSelected = emailCount > 0 && selectedEmails.size === emailCount;
   return (
-    <PageHeader title={folderLabel} scope={accountLabel} actions={syncControl}>
+    <PageHeader title={folderLabel} scope={accountLabel} actions={syncControl} updating={list.query.isFetching && !list.query.isLoading}>
       {(account || emailCount > 0) && <div className="flex min-h-12 flex-wrap items-center gap-2 px-4 pb-2 touch:gap-1.5 md:px-6">
         {emailCount > 0 && (
           <Button variant="ghost" size="icon-sm" className="shrink-0" onClick={selection.toggleAll}

@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TodoPage from '@/pages/TodoPage';
@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.mocked(api.put).mockResolvedValue({ data: { event: tasks[0] } });
   vi.mocked(api.post).mockResolvedValue({ data: { subtask: { id: 's1', title: 'Book a slot', is_done: false, position: 0 } } });
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
 
 describe('ToDo', () => {
   it('groups open tasks by when they are due and keeps done tasks out of the open view', async () => {
@@ -58,5 +58,52 @@ describe('ToDo', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^Overdue/ }));
     expect(await screen.findByText('Car service')).toBeInTheDocument();
     expect(screen.queryByText('Order printer ink')).not.toBeInTheDocument();
+  });
+
+  // Coming back to the window asks for the list again, as a return to the page does.
+  const askAgain = () => act(() => { focusManager.setFocused(false); focusManager.setFocused(true); });
+  const eventsAnswer = (answer: () => Promise<{ data: unknown }>) => vi.mocked(api.get).mockImplementation(async (path: string) =>
+    path.startsWith('/calendar/events') ? answer() : { data: { calendars: [], modules: [] } });
+
+  it('keeps the tasks when a refresh fails, and says how old they are', async () => {
+    mount();
+    await screen.findByText('Car service');
+    eventsAnswer(() => Promise.reject(new Error('Server unreachable')));
+    askAgain();
+    expect(await screen.findByText(/Showing the list from \d\d:\d\d/)).toHaveTextContent('Could not update.');
+    expect(screen.getByText('Car service')).toBeInTheDocument();
+    expect(screen.queryByText('Could not load tasks')).not.toBeInTheDocument();
+
+    eventsAnswer(async () => ({ data: { events: tasks } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText(/Could not update/)).not.toBeInTheDocument());
+    expect(screen.getByText('Car service')).toBeInTheDocument();
+  });
+
+  it('says that it is updating only when a refresh takes longer than a moment', async () => {
+    mount();
+    await screen.findByText('Car service');
+    vi.useFakeTimers();
+    let answer = (_: { data: unknown }) => {};
+    eventsAnswer(() => new Promise(resolve => { answer = resolve; }));
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    // The page has drawn that it is asking before the time starts to count.
+    const askAndDraw = () => { askAgain(); return pass(0); };
+
+    await askAndDraw();
+    await pass(200);
+    answer({ data: { events: tasks } });
+    await pass(500);
+    expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
+
+    await askAndDraw();
+    await pass(299);
+    expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
+    await pass(1);
+    expect(screen.getByText('Updating…').closest('[role=status]')).not.toBeNull();
+    expect(screen.getByText('Car service')).toBeInTheDocument();
+    answer({ data: { events: tasks } });
+    await pass(0);
+    expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
   });
 });

@@ -18,6 +18,13 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - The last view kept on the device holds each list on its own, up to 2 MB a
   list and 12 MB together, so a large contact list or ToDo list is kept too;
   the start reads the open page's lists first and the rest once it is over.
+- While a list is refreshed behind the page, a thin line moves along the lower
+  edge of the page's header once that takes longer than a moment. A refresh
+  that fails no longer replaces the list with an error: the list stays, with
+  "Could not update. Showing the list from 14:02." and "Try again" above it.
+  Mail says "Could not load mail" where it used to show an empty folder.
+- Calendar shows the grid of a month, week or day at once and fills in its
+  events, in place of a spinner.
 
 ## 0.40.4
 

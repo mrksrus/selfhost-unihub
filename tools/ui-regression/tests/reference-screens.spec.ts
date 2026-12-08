@@ -41,6 +41,7 @@
 // list of keyboard shortcuts (Wide), and the "Move to" sheet, a task from
 // an email given to someone, a message swiped far enough to delete it and
 // Settings -> Mail at its Swipe section (Phone).
+// And ToDo while its list is asked for again (Phone) and after that failed (Wide).
 // See docs/UI_BASELINES.md.
 import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
 import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
@@ -92,6 +93,13 @@ async function pickUpRow(page: Page, title: string) {
 
 // The new-task dialog with its chooser open: the lists grouped by account,
 // the server calendar greyed out for a task without a date.
+// The tasks are asked for again behind the list (coming back to the window does it): the answer hangs, or fails.
+async function refreshTasks(page: Page, answer: 'hangs' | 'fails') {
+  await page.route(url => url.pathname === '/api/calendar/events', route => answer === 'fails'
+    ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Synthetic failure' }) }) : undefined);
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+}
+
 async function openNewTaskChooser(page: Page) {
   await page.getByRole('button', { name: 'New task', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: 'New task' });
@@ -452,6 +460,14 @@ for (const theme of THEMES) {
       test(`todo (wide, ${theme})`, async ({ page, open }) => {
         await open('/todo');
         await expectBaseline(page, `todo-wide-${theme}.png`);
+      });
+
+      test(`todo with a failed refresh (wide, ${theme})`, async ({ page, open }) => {
+        await open('/todo');
+        await refreshTasks(page, 'fails');
+        // The request is tried again a few times before it counts as failed.
+        await expect(page.getByText('Could not update.')).toBeVisible({ timeout: 20_000 });
+        await expectBaseline(page, `todo-not-updated-wide-${theme}.png`);
       });
 
       test(`the folded sidebar (wide, ${theme})`, async ({ page, open }) => {
@@ -933,6 +949,13 @@ for (const theme of THEMES) {
       test(`todo (phone, ${theme})`, async ({ page, open }) => {
         await open('/todo');
         await expectBaseline(page, `todo-phone-${theme}.png`);
+      });
+
+      test(`todo while updating (phone, ${theme})`, async ({ page, open }) => {
+        await open('/todo');
+        await refreshTasks(page, 'hangs');
+        await expect(page.getByRole('status').filter({ hasText: 'Updating…' })).toBeVisible();
+        await expectBaseline(page, `todo-updating-phone-${theme}.png`);
       });
 
       test(`board of a list (phone, ${theme})`, async ({ page, open }) => {

@@ -1,4 +1,4 @@
-import { useCallback, useContext, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { PanelContext, SidebarContext, usePagePanel } from '@/components/layout/page-panel';
 import { Link } from 'react-router-dom';
@@ -91,14 +91,30 @@ interface PageHeaderProps {
   back?: ReactNode;
   /** Hide the global search button on phones (when the page has its own search first). */
   hideSearch?: boolean;
+  /** The page's lists are being asked for again behind what it shows; a line along the header's lower edge says so. */
+  updating?: boolean;
   className?: string;
 }
 
+// An ordinary refresh answers sooner than this and shows nothing, so a page does not flicker on every visit.
+const UPDATING_AFTER_MS = 300;
+
+function useLasting(on: boolean, ms: number) {
+  const [lasting, setLasting] = useState(false);
+  useEffect(() => {
+    if (!on) { setLasting(false); return; }
+    const timer = setTimeout(() => setLasting(true), ms);
+    return () => clearTimeout(timer);
+  }, [on, ms]);
+  return on && lasting;
+}
+
 /** The page's large title with its scope under it; on phones it is the top bar. */
-export function PageHeader({ title, scope, actions, children, back, hideSearch = false, className }: PageHeaderProps) {
+export function PageHeader({ title, scope, actions, children, back, hideSearch = false, updating = false, className }: PageHeaderProps) {
   const panel = usePagePanel();
+  const showUpdating = useLasting(updating, UPDATING_AFTER_MS);
   return (
-    <header className={cn('shrink-0 bg-background', className)}>
+    <header className={cn('relative shrink-0 bg-background', className)}>
       <div className={cn('flex min-w-0 gap-2 px-4 md:px-6', back ? 'h-14 items-center' : 'items-start pb-1 pt-3 md:pt-5')}>
         {back}
         <div className={cn('flex min-w-0', back ? 'items-center gap-2' : 'flex-col items-start gap-1')}>
@@ -123,6 +139,13 @@ export function PageHeader({ title, scope, actions, children, back, hideSearch =
         </div>
       </div>
       {children}
+      {/* Over the header's lower edge, so nothing moves when it comes and goes; a still line where motion is reduced. */}
+      {showUpdating && (
+        <div role="status" className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden">
+          <span className="sr-only">Updating…</span>
+          <span aria-hidden="true" className="block h-full w-2/5 rounded-full bg-accent motion-safe:animate-updating motion-reduce:w-full" />
+        </div>
+      )}
     </header>
   );
 }

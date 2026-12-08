@@ -44,7 +44,8 @@ export function useMailListView(account: string | null, folder: string) {
   const filters = { account, folder, page: threaded ? cursors.length : page, search: debouncedSearch, unreadOnly: showUnreadOnly };
   const messages = useMailList(filters, decided && !threaded);
   const conversations = useMailThreads(filters, cursor, decided && threaded);
-  const { data, isLoading } = threaded ? conversations : messages;
+  const query = threaded ? conversations : messages;
+  const { data, isLoading } = query;
 
   const threads = useMemo<MailThreadSummary[] | undefined>(() => threaded ? conversations.data?.threads ?? [] : undefined, [threaded, conversations.data?.threads]);
   const emails = useMemo(() => threaded ? (threads ?? []).map(thread => thread.latest) : messages.data?.emails ?? [], [threaded, threads, messages.data?.emails]);
@@ -53,6 +54,8 @@ export function useMailListView(account: string | null, folder: string) {
   return {
     searchQuery, setSearchQuery, page: threaded ? cursors.length : page, setPage, showUnreadOnly, setShowUnreadOnly,
     emails, threads, isLoading: isLoading || !decided, pagination,
+    /** The list's request, for what shows while it is asked again and when that fails. */
+    query,
     totalMatching: pagination?.total ?? emails.length,
     totalPages: pagination?.totalPages ?? 1,
     /** Conversation pages: the next page exists, and the way back. */

@@ -11,7 +11,7 @@ import { useEventActions } from '@/hooks/use-event-actions';
 import { calendarApi, calendarQueryKeys, type CalendarCalendar } from '@/lib/calendar-api';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { ErrorState, LoadingState } from '@/components/ui/page-states';
+import { ErrorState, RefreshFailed } from '@/components/ui/page-states';
 import { NarrowOnly, PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
 import { CalendarPanel } from '@/components/calendar/CalendarPanel';
 import { BinView } from '@/components/bin/BinView';
@@ -139,7 +139,7 @@ const CalendarPage = () => {
       )}
     </PageHeader>
   ) : (
-    <PageHeader title={title} scope={scope} actions={<>
+    <PageHeader title={title} scope={scope} updating={eventsQuery.isFetching} actions={<>
       <div className="hidden items-center gap-1 md:flex">
         <ModeSwitch value={view.viewMode} onChange={view.setViewMode} className="mr-2" />
         {periodNav}
@@ -159,9 +159,11 @@ const CalendarPage = () => {
       {header}
       {binOpen ? <PageBody width="reading"><BinView key={binOf?.id ?? 'own'} module="calendar" calendar={binOf} /></PageBody> : (
         <PageBody width="full" className="md:py-5">
-          {eventsQuery.error && <ErrorState className="mb-4" title="Could not load events" error={eventsQuery.error}
+          {eventsQuery.error && !eventsQuery.data && <ErrorState className="mb-4" title="Could not load events" error={eventsQuery.error}
             onRetry={() => void eventsQuery.refetch()} retrying={eventsQuery.isFetching} />}
-          {eventsQuery.isLoading ? <LoadingState label="Loading calendar…" /> : view.viewMode === 'day' ? (
+          <RefreshFailed query={eventsQuery} what="the calendar" />
+          {/* A period the device has not held shows its grid at once; the header says that its events are on the way. */}
+          {view.viewMode === 'day' ? (
             <div className="mx-auto max-w-3xl">
               <CalendarGrid view={view} events={events} timezone={timezone} onOpen={event => setDialog({ kind: 'edit', event })} onNew={newEvent} />
             </div>
