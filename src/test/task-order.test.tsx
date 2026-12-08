@@ -212,6 +212,10 @@ describe('a task moved to another date section', () => {
     const late = task('late', { start_time: '2026-06-15T22:30:00Z', end_time: '2026-06-15T23:00:00Z' });
     expect([taskSection(late, 'Europe/Berlin', now), taskWhen(late, 'Europe/Berlin', now)]).toEqual(['later', '16 Jun 00:30 to 01:00']);
     expect([taskSection(late, 'America/New_York', now), taskWhen(late, 'America/New_York', now)]).toEqual(['today', 'Today 18:30 to 19:00']);
+    // Santiago skips the midnight of 6 Sep: 23:30 on the 5th is still today at 20:00 that evening.
+    const beforeSkip = task('skip', { start_time: '2026-09-06T03:30:00Z', end_time: '2026-09-06T03:45:00Z' });
+    expect([taskSection(beforeSkip, 'America/Santiago', new Date('2026-09-06T00:00:00Z')), taskWhen(beforeSkip, 'America/Santiago', new Date('2026-09-06T00:00:00Z'))])
+      .toEqual(['today', 'Today 23:30 to 23:45']);
   });
 
   it('takes a task from Overdue to Today with the keyboard, says so, keeps focus on its handle, and Undo writes the earlier date back', async () => {
