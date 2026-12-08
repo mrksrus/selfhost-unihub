@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/useAuth';
 import { useAppLock, type AppLockArea } from '@/hooks/use-app-lock';
@@ -6,7 +6,7 @@ import { useSessionScope, type SessionScope } from '@/lib/session-scope';
 import { fromBase64Url } from '@/lib/chat/bytes';
 import { keptLease, readKept, writeKept, type KeptLease, type KeptRecord } from '@/lib/offline';
 import { moduleForPath, type ModuleId } from '@/lib/modules';
-import { lastStartPath } from '@/lib/start-phase';
+import { lastStartPath, StartPhaseContext } from '@/lib/start-phase';
 
 /**
  * The kept view: the lists a first screen shows, sealed on this device with
@@ -150,6 +150,7 @@ export function useKeptView() {
   const lock = useAppLock();
   const client = useQueryClient();
   const scope = useSessionScope();
+  const phase = useContext(StartPhaseContext);
   const userId = user?.id;
   // A device not keyed yet may be merged into another by its key, which changes the view key: kept from the next start.
   const viewKey = start && start.user.id === userId && start.device.keyed && typeof crypto !== 'undefined' && crypto.subtle ? start.view_key : null;
@@ -190,17 +191,17 @@ export function useKeptView() {
           void client.invalidateQueries({ queryKey: entry.key, exact: true, refetchType: 'none' });
         }
       };
-      // The open page's lists within the start screen's wait; the rest in an idle moment after it.
+      // The open page's lists within the start screen's wait; the rest once the start is over.
       await restore(moduleForPath(window.location.pathname === '/' ? lastStartPath() ?? '/' : window.location.pathname));
       if (!live || scope.ended) return;
       setHeld(false);
-      await new Promise(resolve => window.requestIdleCallback ? window.requestIdleCallback(resolve, { timeout: 2_000 }) : window.setTimeout(resolve));
+      await phase.ready;
       if (!live || scope.ended) return;
       await restore();
       if (!live || scope.ended) return;
       stopWriter = startWriter(client, scope, lease, keys, kept);
     })().catch(() => { if (live) setHeld(false); });
     return () => { live = false; window.clearTimeout(release); stopWriter(); };
-  }, [open, viewKey, userId, closed, client, scope]);
+  }, [open, viewKey, userId, closed, client, scope, phase]);
   return !(held && open && viewKey);
 }
