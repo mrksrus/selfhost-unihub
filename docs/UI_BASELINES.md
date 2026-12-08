@@ -34,7 +34,7 @@ names, kernels and paths are not recorded.
 config and runs these checks against it in Chromium.
 
 **Reference screens.** Each screen is captured in Dark Default and Light Default,
-two hundred and ninety-four pictures in all, compared with zero tolerance:
+two hundred and ninety-eight pictures in all, compared with zero tolerance:
 
 | Picture | Viewport | Steps |
 | --- | --- | --- |
@@ -124,6 +124,8 @@ two hundred and ninety-four pictures in all, compared with zero tolerance:
 | `mail-swipe-delete-phone-*` | Phone | Mail, a finger on "Garden club meeting moved to Saturday" moved 160 px to the right and not lifted: the row past its threshold over the red Delete band. Since 0.40.3. |
 | `settings-mail-swipe-phone-*` | Phone | Settings › Mail at Swipe: Swipe left and Swipe right with their choices. Since 0.40.3. |
 | `mail-task-assigned-phone-*` | Phone | The message from Alan Turing, Add task, "Assigned to" Blair Example: the email's task form. Since 0.40.3. |
+| `todo-updating-phone-*` | Phone | ToDo while its list is asked for again and the answer does not come: the list, and the line along the lower edge of the header (still, as the runner asks for reduced motion). Since 0.40.5. |
+| `todo-not-updated-wide-*` | Wide | ToDo after that request failed: the list, and above it "Could not update. Showing the list from 09:30." with "Try again". Since 0.40.5. |
 | `composer-security-wide-*` | Wide | New message from an account that signs by default: the Security button at the end of the toolbar row in its signed state, its popover open with "Sign this message" switched on and, since 0.39.3, "Encrypt this message" off under it. Since 0.39.2. |
 | `composer-encrypt-wide-*` | Wide | The same message with three recipients and "Encrypt this message" switched on: the button as a warning sign, "Sign this message" on and greyed out, "No certificate to encrypt for" with two addresses, one of them "(expired)", and "Send signed, not encrypted". Since 0.39.3. |
 | `mail-encrypted-wide-*` | Wide | The long-subject message as an encrypted one that was signed inside: the lock with "Encrypted" beside "Signed", the badge pressed, and the small lock on its row in the list. Since 0.39.3. |

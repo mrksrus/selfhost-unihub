@@ -17,7 +17,7 @@ import { hasCode } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Input } from '@/components/ui/input';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/page-states';
+import { EmptyState, ErrorState, LoadingState, RefreshFailed } from '@/components/ui/page-states';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
@@ -95,7 +95,10 @@ const Contacts = () => {
   // A book that is not in the person's list: one an administrator opens from Server › Shared books, or one no longer shared (404).
   const loneBook = useQuery({ queryKey: addressBooksQueryKeys.book(bookId ?? ''), queryFn: ({ signal }) => addressBooksApi.get(bookId!, signal), enabled: !!bookId && booksQuery.isSuccess && !listed, retry: false });
   const book = bookId ? listed ?? loneBook.data ?? null : null;
-  const bookContactOpen = !!useBookContacts(book?.id).data?.some(contact => contact.id === activeId);
+  const bookContacts = useBookContacts(book?.id);
+  const bookContactOpen = !!bookContacts.data?.some(contact => contact.id === activeId);
+  // The list on screen: the open book's, or the person's own.
+  const shown = bookId ? bookContacts : contactsQuery;
   const editableBooks = books.filter(entry => entry.id !== COMPANY_BOOK && entry.permission !== 'read');
   const counts = useMemo(() => ({
     ...Object.fromEntries(LIST_VIEWS.map(id => [id, allContacts.filter(contact => inContactView(contact, id)).length])),
@@ -233,7 +236,7 @@ const Contacts = () => {
   const allSelected = selecting && contacts.every(contact => selectedIds.has(contact.id));
 
   const list = contactsQuery.isLoading ? <LoadingState label="Loading contacts…" />
-    : contactsQuery.error ? <ErrorState title="Could not load contacts" error={contactsQuery.error} onRetry={() => void contactsQuery.refetch()} retrying={contactsQuery.isFetching} />
+    : contactsQuery.error && !contactsQuery.data ? <ErrorState title="Could not load contacts" error={contactsQuery.error} onRetry={() => void contactsQuery.refetch()} retrying={contactsQuery.isFetching} />
     : view === 'duplicates' ? (
       <DuplicatesView contacts={allContacts} activeId={activeId} selectedIds={selectedIds} actions={actions}
         onOpen={clickContact} onToggleSelect={toggleSelect} onToggleFavorite={toggleFavorite} onReview={setReview} onMergeAll={confirmMergeAll} />
@@ -258,7 +261,7 @@ const Contacts = () => {
 
   return (
     <PageShell panel={panel} panelLabel="Contact lists">
-      <PageHeader title="Contacts" scope={bookId ? book?.name ?? 'Shared book' : CONTACT_VIEWS[view].label} className={active || bookContactOpen ? 'hidden lg:block' : undefined}>
+      <PageHeader title="Contacts" scope={bookId ? book?.name ?? 'Shared book' : CONTACT_VIEWS[view].label} updating={shown.isFetching && !shown.isLoading} className={active || bookContactOpen ? 'hidden lg:block' : undefined}>
         <div className="flex h-12 items-center gap-2 px-4 md:px-6">
           {selecting ? (
             <>
@@ -299,7 +302,11 @@ const Contacts = () => {
       ) : (
         <div className="flex min-h-0 flex-1">
           <div className={cn('relative min-h-0 min-w-0 flex-1 flex-col', active ? 'hidden lg:flex' : 'flex')}>
-            <PageBody width="reading">{list}</PageBody>
+            <PageBody width="reading">
+              {/* The merges and the bin are lists of their own. */}
+              {view !== 'merged' && view !== 'bin' && <RefreshFailed query={contactsQuery} />}
+              {list}
+            </PageBody>
             {addable && <FloatingAction><Button aria-label="New contact" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" /><span className="max-md:hidden">New contact</span></Button></FloatingAction>}
           </div>
           {active && (

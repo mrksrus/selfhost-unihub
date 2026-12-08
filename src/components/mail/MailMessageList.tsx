@@ -7,7 +7,7 @@ import type { MailBulkActions } from '@/hooks/use-mail-bulk-actions';
 import type { MailSnooze } from '@/hooks/use-mail-snooze';
 import type { MailSchedule } from '@/hooks/use-mail-schedule';
 import { Button } from '@/components/ui/button';
-import { EmptyState, LoadingState } from '@/components/ui/page-states';
+import { EmptyState, ErrorState, LoadingState, RefreshFailed } from '@/components/ui/page-states';
 import { cn } from '@/lib/utils';
 import { selectUserSetting, userSettingsQueryOptions, type UserSettingValues } from '@/lib/settings-api';
 import { hapticTick } from '@/lib/platform';
@@ -125,6 +125,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
   const byLatest = new Map((threads ?? []).map(thread => [thread.latest.id, thread]));
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-x-none pb-mobile-nav md:pb-0">
+      <RefreshFailed query={list.query} className="mb-2 px-4 md:px-6" />
       {!account && (accountsLoading || accounts.length > 0) ? (
         <LoadingState label="Loading mail…" />
       ) : !account ? (
@@ -132,6 +133,8 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
           action={<Button onClick={onAddAccount}><Plus aria-hidden="true" />Add mail account</Button>} />
       ) : list.isLoading || (accountsLoading && emails.length === 0) ? (
         <LoadingState label="Loading mail…" />
+      ) : list.query.error && !list.query.data ? (
+        <div className="px-4 md:px-6"><ErrorState title="Could not load mail" error={list.query.error} onRetry={() => void list.query.refetch()} retrying={list.query.isFetching} /></div>
       ) : emails.length === 0 ? (
         <EmptyState icon={Inbox} title={empty.title} description={empty.description} />
       ) : (
