@@ -155,21 +155,30 @@ five lists (API), and three chats of 70 messages (written in Chat), with offline
 reading on. The measured page runs on a 50 Mbit/s down, 10 up, 60 ms network
 with the CPU slowed 4×.
 
-- **Cold:** the app starts in a new page of that browser (its service worker,
-  offline copy and chat store kept, nothing in memory) on Mail, then each other
-  section is opened from the navigation for the first time.
+- **First load** (printed, no limit): the app starts in a new page that holds
+  no last view of Calendar, ToDo or Contacts yet, as after signing in; each is
+  opened once until it shows, then the page waits 12 s for the last view to be
+  written.
+- **Cold:** the app starts again in a new page of that browser (its service
+  worker, last view, offline copy and chat store kept, nothing in memory) on
+  Mail, then each other section is opened from the navigation for the first
+  time: the restart of a device that holds the data.
 - **Warm return:** after six minutes on More, longer than the app keeps a
   section's data, each section is opened again.
 
 Each measurement is the time from the start or the tap until a known line of
-the section (the newest mail, today's event, a task, the first contact, the
-newest chat's last message) is visible, whether a loading spinner showed before
-it, the requests started until 2 s after it and the slowest three. The report
-prints both tables and writes `.e2e/section-speed.json`, which CI keeps as the
-`unihub-section-speed` artifact. `section-speed.json` holds the limit in ms per
-measurement: twice the CI baseline plus 500 ms, so only a regression fails; a
-change that makes a section faster lowers it. The limits are for CI runners: the
-shared development host is several times slower and passes only with its own.
+the section (the newest mail, today's event, the first row of ToDo's first
+screen, the first contact, the newest chat's last message) is visible, whether
+a loading spinner showed before it, the requests started until 2 s after it and
+the slowest three. ToDo also reports `lastMs`, the time until its last row
+shows. The report prints the three tables and writes `.e2e/section-speed.json`,
+which CI keeps as the `unihub-section-speed` artifact. `section-speed.json`
+holds the limit in ms per measurement (`todoLast` for ToDo's last row): twice
+the CI baseline plus 500 ms, so only a regression fails; a change that makes a
+section faster lowers it. With `warmWithoutLoading` set, the warm return also
+fails when Mail, Calendar, ToDo or Contacts showed a loading state before its
+content. The limits are for CI runners: the shared development host is several
+times slower and passes only with its own.
 
 `tests/support/section-speed.ts` needs only Playwright, so a script can measure
 any server with a person's own session:
