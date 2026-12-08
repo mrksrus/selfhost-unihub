@@ -1,19 +1,8 @@
 import { format, parseISO } from 'date-fns';
 import { formatEventTime, localDatetimeToIso, zonedDayTime, type CalendarCalendar, type CalendarEvent, type CalendarSubtask } from '@/lib/calendar-api';
 
-let todayCache: { zone: string | null; from: number; to: number } | null = null;
-/** Whether an instant falls on today in the person's zone; today's bounds are worked out once a day. */
-function isToday(iso: string, timezone: string | null, now: Date) {
-  const at = now.getTime();
-  if (todayCache?.zone !== timezone || !(todayCache.from <= at && at < todayCache.to)) {
-    const day = zonedDayTime(now, timezone).day;
-    const [year, month, date] = day.split('-').map(Number);
-    const tomorrow = new Date(Date.UTC(year, month - 1, date + 1)).toISOString().slice(0, 10);
-    todayCache = { zone: timezone, from: Date.parse(localDatetimeToIso(`${day}T00:00`, timezone)), to: Date.parse(localDatetimeToIso(`${tomorrow}T00:00`, timezone)) };
-  }
-  const time = new Date(iso).getTime();
-  return todayCache.from <= time && time < todayCache.to;
-}
+/** Whether an instant falls on today in the person's zone (by calendar day, so a midnight skipped by DST cannot shift it). */
+const isToday = (iso: string, timezone: string | null, now: Date) => zonedDayTime(iso, timezone).day === zonedDayTime(now, timezone).day;
 
 /** "28 Sep, 18:00", "Today 11:00 to 11:30", "1 Oct" for all-day tasks. */
 export function taskWhen(task: Pick<CalendarEvent, 'is_todo_only' | 'all_day' | 'start_time' | 'end_time'>, timezone: string | null, now = new Date()) {
