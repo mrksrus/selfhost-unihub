@@ -13,10 +13,12 @@ import { chatBrowser, chatWithHook, choosePassphrase, confirmRules, cookiesOf, l
 import { measureClick, measureStart, shape, type Measurement, type Section } from '../support/section-speed.ts';
 
 // How fast each section shows its content for a person with a realistic amount of data, on a phone
-// on a 50 Mbit/s network: a cold start and first visits, then the return after the app dropped its
-// data (README "Section speed"). Limits in section-speed.json; the results go to .e2e/section-speed.json.
+// on a 50 Mbit/s network: a first load, a restart of the device that holds the data and first visits,
+// then the return after the app dropped its data (README "Section speed"). Limits in section-speed.json;
+// the results go to .e2e/section-speed.json.
 
-const limits = JSON.parse(readFileSync(new URL('../../section-speed.json', import.meta.url), 'utf8')) as Record<'cold' | 'warm', Record<string, number>>;
+const limits = JSON.parse(readFileSync(new URL('../../section-speed.json', import.meta.url), 'utf8')) as
+  { cold: Record<string, number>; warm: Record<string, number>; warmWithoutLoading: boolean };
 // The query cache drops a section's data 5 minutes after the section was left.
 const AWAY = 6 * 60_000;
 const MailComposer = apiRequire('nodemailer/lib/mail-composer');
@@ -83,8 +85,8 @@ async function inBatches(calls: (() => Promise<unknown>)[]) {
   for (let i = 0; i < calls.length; i += 10) await Promise.all(calls.slice(i, i + 10).map((call) => call()));
 }
 
-/** 800 events over a year in two calendars (24 weekly series), none today but the marker; 200 tasks over five lists, the marker last. */
-async function seedCalendar(api: ApiCall, event: string, task: string) {
+/** 800 events over a year in two calendars (24 weekly series), none today but the marker; 200 tasks over five lists, `first` the oldest overdue, `last` the newest undated. */
+async function seedCalendar(api: ApiCall, event: string, first: string, last: string) {
   const { calendars } = ok(await api<{ calendars: { id: string; account_id: string; account_provider: string }[] }>('GET', '/api/calendar/calendars'), 'calendars');
   const local = calendars.find((calendar) => calendar.account_provider === 'local')!;
   const create = async (name: string, todo: boolean) => ok(await api<{ calendar: { id: string } }>('POST', '/api/calendar/calendars',
@@ -109,12 +111,13 @@ async function seedCalendar(api: ApiCall, event: string, task: string) {
         is_todo_only: true, reminders: null, calendar_id: lists[i % 5], ...dated }), 'a task');
     });
   }
+  calls.push(async () => { ok(await api('POST', '/api/calendar/events', { title: first, start_time: at(-300, 10), end_time: at(-300, 11), reminders: null, calendar_id: lists[0] }), 'the first task'); });
   await inBatches(calls);
-  ok(await api('POST', '/api/calendar/events', { title: task, is_todo_only: true, reminders: null }), 'the marker task');
+  ok(await api('POST', '/api/calendar/events', { title: last, is_todo_only: true, reminders: null }), 'the last task');
 }
 
 const table = (results: Record<string, Measurement>) => Object.fromEntries(Object.entries(results).map(([name, m]) =>
-  [name, { ms: m.ms, loading: m.loading ?? '', beforeContent: m.beforeContent, requests: m.requests, slowest: m.slowest.join(', ') }]));
+  [name, { ms: m.ms, lastMs: m.lastMs ?? '', loading: m.loading ?? '', beforeContent: m.beforeContent, requests: m.requests, slowest: m.slowest.join(', ') }]));
 
 test('each section shows its content in time, cold and on return', { timeout: 3_600_000 }, async ({ browser }) => {
   await onlyOn(browser, 'phone');
@@ -138,7 +141,7 @@ test('each section shows its content in time, cold and on return', { timeout: 3_
     page = await context.newPage();
     const seedingStarted = Date.now();
     const markers = {
-      mail: `Speed newest mail ${run}`, calendar: `Speed event today ${run}`, todo: `Speed task ${run}`,
+      mail: `Speed newest mail ${run}`, calendar: `Speed event today ${run}`, todo: `Speed overdue task ${run}`, todoLast: `Speed task ${run}`,
       contacts: `Aaron Abbott${run}`, chat: `Speed chat ${run}`,
     };
     const seeding: Record<string, number> = {};
@@ -162,7 +165,7 @@ test('each section shows its content in time, cold and on return', { timeout: 3_
         .some(({ state }) => state === 'queued' || state === 'running'), { timeout: 300_000 }).toBe(false);
     });
     const api = await signIn(person.email);
-    await timed('calendar and tasks', () => seedCalendar(api, markers.calendar, markers.todo));
+    await timed('calendar and tasks', () => seedCalendar(api, markers.calendar, markers.todo, markers.todoLast));
     await timed('contacts', async () => {
       const { book } = ok(await pageApi<{ book: { id: string } }>(page!, 'POST', '/api/address-books', { name: 'Club' }), 'a second book');
       await importCards(page!, '/api/contacts/imports', [card('Aaron', `Abbott${run}`, 0), ...Array.from({ length: 249 }, (_, i) => card(GIVEN[i % 20], FAMILY[Math.floor(i / 20) % 21], i + 1))]);
@@ -179,12 +182,23 @@ test('each section shows its content in time, cold and on return', { timeout: 3_
     seeding.total = Math.round((Date.now() - seedingStarted) / 1000);
     console.log(`section-speed seeding (s): ${JSON.stringify(seeding)}`);
 
-    // Cold: the app starts again in a new page (nothing of it in memory; the device keeps its offline
-    // copy, chat store and service worker), on Mail, the default start page; then a first visit of each other section.
+    // ToDo's marker is the first row of its first screen; the time until its last row shows is a second number.
+    const sections: Section[] = (['mail', 'calendar', 'todo', 'contacts', 'chat'] as const)
+      .map((name) => ({ name, href: `/${name}`, marker: markers[name], last: name === 'todo' ? markers.todoLast : undefined }));
+    // First load (no limit): the device holds no last view of Calendar, ToDo or Contacts yet, as after
+    // signing in. Each is opened until it shows, then the last view (written at most every 10 s) has them.
     await page.close();
     page = await context.newPage();
     await shape(page);
-    const sections: Section[] = (['mail', 'calendar', 'todo', 'contacts', 'chat'] as const).map((name) => ({ name, href: `/${name}`, marker: markers[name] }));
+    const firstLoad: Record<string, Measurement> = { start: await measureStart(page, `${stack.url}/`, markers.mail) };
+    for (const section of sections.slice(1, 4)) firstLoad[section.name] = await measureClick(page, section);
+    await page.waitForTimeout(12_000);
+
+    // Cold: the app starts again in a new page (nothing of it in memory; the device keeps its last view,
+    // offline copy, chat store and service worker), on Mail, the default start page; then a first visit of each other section.
+    await page.close();
+    page = await context.newPage();
+    await shape(page);
     const cold: Record<string, Measurement> = { start: await measureStart(page, `${stack.url}/`, markers.mail) };
     for (const section of sections.slice(1)) cold[section.name] = await measureClick(page, section);
 
@@ -194,11 +208,13 @@ test('each section shows its content in time, cold and on return', { timeout: 3_
     const warm: Record<string, Measurement> = {};
     for (const section of sections) warm[section.name] = await measureClick(page, section);
 
+    console.log('section-speed first load (no limit)');
+    console.table(table(firstLoad));
     console.log('section-speed cold');
     console.table(table(cold));
     console.log('section-speed warm return');
     console.table(table(warm));
-    const result = { seeding, cold, warm };
+    const result = { seeding, firstLoad, cold, warm };
     mkdirSync(new URL('../../.e2e/', import.meta.url), { recursive: true });
     writeFileSync(new URL('../../.e2e/section-speed.json', import.meta.url), `${JSON.stringify(result, null, 2)}\n`);
     console.log(`section-speed result ${JSON.stringify(result)}`);
@@ -206,7 +222,12 @@ test('each section shows its content in time, cold and on return', { timeout: 3_
     for (const phase of ['cold', 'warm'] as const) {
       for (const [name, measurement] of Object.entries(phase === 'cold' ? cold : warm)) {
         expect(measurement.ms, `${phase} ${name}: time until the content shows`).toBeLessThanOrEqual(limits[phase][name]);
+        if (measurement.lastMs !== null) expect(measurement.lastMs, `${phase} ${name}: time until the last row shows`).toBeLessThanOrEqual(limits[phase][`${name}Last`]);
       }
+    }
+    // A return shows the section's content without a loading state first.
+    if (limits.warmWithoutLoading) {
+      for (const name of ['mail', 'calendar', 'todo', 'contacts']) expect(warm[name].loading, `warm ${name}: a loading state before the content`).toBeNull();
     }
     passed = true;
   } finally {
