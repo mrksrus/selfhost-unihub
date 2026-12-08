@@ -1134,6 +1134,14 @@
       "sha256": "cd8c16afb71d019282e8454126a6b5069b952aab5a70c5f58296e8964df16696",
       "bytes": 121567
     },
+    "todo-not-updated-wide-dark.png": {
+      "sha256": "28fbe1c6aadd554149738433c09b05d68a3c40d05608a2e02c661ab5ed8aa283",
+      "bytes": 124727
+    },
+    "todo-not-updated-wide-light.png": {
+      "sha256": "f316b92d04ca5daf75f917aebf47dbfaddb437055259e2e211c5b6e390dbecb5",
+      "bytes": 125492
+    },
     "todo-phone-dark.png": {
       "sha256": "5f9da20649d62452299716ab27b21d6fbe617f78462f42e7c4d8b021ac05fb03",
       "bytes": 68061
@@ -1149,6 +1157,14 @@
     "todo-row-actions-wide-light.png": {
       "sha256": "7003b50c2f8dd4f772fb3dac6cf8ee30bcdf7945bc7fa293ba218f6b838c9a24",
       "bytes": 119652
+    },
+    "todo-updating-phone-dark.png": {
+      "sha256": "7c9ca8fecd0c7986e6ba6b37508bc70844ff8cfe10af22fd11fa30ee3208ff44",
+      "bytes": 68071
+    },
+    "todo-updating-phone-light.png": {
+      "sha256": "0f791129a755a7de7359943306c887e0305da07a58ec25459433a7ba2f17e243",
+      "bytes": 68286
     },
     "todo-wide-dark-colour-safe.png": {
       "sha256": "5723d72a81cff714a6fcacb509f948e3c9cc1fde19de91fccf1e12b1b418d262",
@@ -4716,6 +4732,48 @@
         "todo-wide-dark-contrast.png",
         "todo-wide-light-contrast.png"
       ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-08T10:15:23.063Z",
+      "reason": "0.40.5 speed rework, part B (screens): two new states within the accepted design, added by the part's builder. ToDo while its list is asked for again (the header's updating line, Phone) and after that request failed (the 'Could not update' line, Wide). No existing picture changes.",
+      "source": {
+        "commit": "2709d7d47b1bdb78548f6588bc02e8428a3e7220",
+        "branch": "part/0.40.5-B",
+        "dirty": false,
+        "digest": "54611e760fb71fc85516061cd7379d3274cd9ef49f2dba03a2eac96cf25586eb"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "todo-not-updated-wide-dark.png",
+        "todo-not-updated-wide-light.png",
+        "todo-updating-phone-dark.png",
+        "todo-updating-phone-light.png"
+      ],
+      "changed": [],
       "removed": []
     }
   ]
