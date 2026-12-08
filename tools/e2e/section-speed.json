@@ -1,5 +1,5 @@
 {
-  "cold": { "start": 1932, "calendar": 802, "todo": 2564, "todoLast": 2590, "contacts": 1242, "chat": 700 },
-  "warm": { "mail": 1300, "calendar": 900, "todo": 2236, "todoLast": 2254, "contacts": 1500, "chat": 700 },
-  "warmWithoutLoading": false
+  "cold": { "start": 1932, "calendar": 800, "todo": 800, "todoLast": 2590, "contacts": 800, "chat": 700 },
+  "warm": { "mail": 600, "calendar": 600, "todo": 600, "todoLast": 2254, "contacts": 600, "chat": 600 },
+  "warmWithoutLoading": true
 }

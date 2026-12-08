@@ -158,7 +158,8 @@ export async function clearOfflineData() {
   localStorage.removeItem(OFFLINE_CONFIRMED_KEY);
   announceChange();
   try {
-    await deleteRecords([...pointers.map(pointer => pointer.recordKey), ...(previousEpoch && typeof indexedDB !== 'undefined' ? [KEPT_PREFIX + previousEpoch] : [])]);
+    await deleteRecords(pointers.map(pointer => pointer.recordKey));
+    if (previousEpoch && typeof indexedDB !== 'undefined') await transact('readwrite', store => { store.delete(keptRange(previousEpoch)); });
     pointers.forEach(pointer => {
       if (localStorage.getItem(pointer.storageKey) === pointer.value) localStorage.removeItem(pointer.storageKey);
     });
@@ -167,25 +168,55 @@ export async function clearOfflineData() {
   }
 }
 
-/** The sealed last view (lib/kept-view.ts): one record per epoch, so every clear removes it and a late writer can only reach an epoch nothing reads. */
+/**
+ * The sealed last view (lib/kept-view.ts): one record per list under the epoch, so every
+ * clear removes them all and a late writer can only reach an epoch nothing reads. The
+ * record's module and time are plain, so the open page's lists are read first and the
+ * oldest dropped without opening any.
+ */
 export interface KeptLease { epoch: string; userId: string }
-export interface KeptRecord { userId: string; iv: Uint8Array<ArrayBuffer>; sealed: ArrayBuffer }
+export interface KeptRecord { userId: string; module: string; at: number; iv: Uint8Array<ArrayBuffer>; sealed: ArrayBuffer }
 const KEPT_PREFIX = 'kept:';
+// Every record of an epoch, and the single record of earlier versions (its key is the bare prefix).
+const keptRange = (epoch: string, module = '') => IDBKeyRange.bound(`${KEPT_PREFIX}${epoch}${module && `:${module}:`}`, `${KEPT_PREFIX}${epoch}${module && `:${module}:`}\uffff`);
 const keptCurrent = (lease: KeptLease) => account === lease.userId && localStorage.getItem(EPOCH_KEY) === lease.epoch;
 export function keptLease(userId: string): KeptLease | null {
   if (account !== userId) return null;
   try { return { epoch: ensureEpoch(), userId }; } catch { return null; }
 }
-export async function readKept(lease: KeptLease): Promise<KeptRecord | null> {
-  const key = KEPT_PREFIX + lease.epoch;
-  const record = keptCurrent(lease) ? await transact<KeptRecord>('readonly', store => store.get(key)) : undefined;
-  if (record && record.userId !== lease.userId) await deleteRecords([key]);
-  return record?.userId === lease.userId && keptCurrent(lease) ? record : null;
+/** The epoch's records by id, of one module or of all; records of anyone else are removed. */
+export async function readKept(lease: KeptLease, module?: string): Promise<Map<string, KeptRecord>> {
+  const found = new Map<string, KeptRecord>();
+  if (!keptCurrent(lease)) return found;
+  const db = await openDatabase();
+  const others: IDBValidKey[] = [];
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const cursor = tx.objectStore(STORE).openCursor(keptRange(lease.epoch, module));
+    cursor.onsuccess = () => {
+      const at = cursor.result;
+      if (!at) return;
+      const record = at.value as KeptRecord;
+      if (record?.userId === lease.userId && typeof record.module === 'string') found.set(String(at.key).slice(KEPT_PREFIX.length + lease.epoch.length + 1), record);
+      else others.push(at.key);
+      at.continue();
+    };
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+  });
+  if (others.length) await transact('readwrite', store => { others.forEach(key => store.delete(key)); });
+  return keptCurrent(lease) ? found : new Map();
 }
-export async function writeKept(lease: KeptLease, record: KeptRecord) {
-  if (!keptCurrent(lease) || record.userId !== lease.userId) return;
-  await transact('readwrite', store => { store.put(record, KEPT_PREFIX + lease.epoch); });
-  if (!keptCurrent(lease)) await deleteRecords([KEPT_PREFIX + lease.epoch]);
+/** Writes and removes records by id in one go; ids are `<module>:<name>`. */
+export async function writeKept(lease: KeptLease, put: Map<string, KeptRecord>, remove: string[]) {
+  if (!keptCurrent(lease) || [...put.values()].some(record => record.userId !== lease.userId)) return;
+  const key = (id: string) => `${KEPT_PREFIX}${lease.epoch}:${id}`;
+  await transact('readwrite', store => {
+    store.delete(KEPT_PREFIX + lease.epoch);
+    remove.forEach(id => store.delete(key(id)));
+    put.forEach((record, id) => store.put(record, key(id)));
+  });
+  if (!keptCurrent(lease)) await transact('readwrite', store => { store.delete(keptRange(lease.epoch)); });
 }
 
 /**

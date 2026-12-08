@@ -14,7 +14,7 @@ import { api } from '@/lib/api';
 import { calendarApi, calendarQueryKeys, normalizeCalendar, type CalendarCalendar, type CalendarEvent, type CalendarSubtask, type TaskMovePending } from '@/lib/calendar-api';
 import { SessionScopeContext } from '@/lib/session-scope';
 import { MOVE_DEADLINE_MS, WRITE_DEADLINE_MS } from '@/lib/task-order-queue';
-import { neighboursAt, optimisticRanks, orderTasks, rankBetween, taskSection, todayFor } from '@/lib/tasks';
+import { neighboursAt, optimisticRanks, orderTasks, rankBetween, taskSection, taskWhen, todayFor } from '@/lib/tasks';
 import { userSettingsAnswer, savedSettingsAnswer } from './settings-fixtures';
 
 const state = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -204,6 +204,18 @@ describe('a task moved to another date section', () => {
     // The day and the time are the person's: 08:00 in Berlin is 06:00 UTC, so 07:30 in Berlin on 15 June is past at 10:00 UTC.
     expect(todayFor(task('berlin', { start_time: '2026-06-10T05:30:00Z', end_time: '2026-06-10T06:00:00Z' }), 'Europe/Berlin', now))
       .toMatchObject({ all_day: true, start_time: '2026-06-14T22:00:00.000Z' });
+  });
+
+  it('puts a task near midnight on the day of the person\'s zone and shows its time there', () => {
+    // 23:30 in Berlin and 17:30 in New York; the task is at 00:30 in Berlin the next day, 18:30 in New York today.
+    const now = new Date('2026-06-15T21:30:00Z');
+    const late = task('late', { start_time: '2026-06-15T22:30:00Z', end_time: '2026-06-15T23:00:00Z' });
+    expect([taskSection(late, 'Europe/Berlin', now), taskWhen(late, 'Europe/Berlin', now)]).toEqual(['later', '16 Jun 00:30 to 01:00']);
+    expect([taskSection(late, 'America/New_York', now), taskWhen(late, 'America/New_York', now)]).toEqual(['today', 'Today 18:30 to 19:00']);
+    // Santiago skips the midnight of 6 Sep: 23:30 on the 5th is still today at 20:00 that evening.
+    const beforeSkip = task('skip', { start_time: '2026-09-06T03:30:00Z', end_time: '2026-09-06T03:45:00Z' });
+    expect([taskSection(beforeSkip, 'America/Santiago', new Date('2026-09-06T00:00:00Z')), taskWhen(beforeSkip, 'America/Santiago', new Date('2026-09-06T00:00:00Z'))])
+      .toEqual(['today', 'Today 23:30 to 23:45']);
   });
 
   it('takes a task from Overdue to Today with the keyboard, says so, keeps focus on its handle, and Undo writes the earlier date back', async () => {

@@ -36,7 +36,7 @@ export function controlledIndexedDB() {
             }
             for (const operation of operations) {
               if (operation.kind === 'put') records.set(operation.key, structuredClone(operation.value));
-              if (operation.kind === 'delete') records.delete(operation.key);
+              if (operation.kind === 'delete') for (const key of records.keys()) { if (key === operation.key || (operation.key as unknown as IDBKeyRange).includes?.(key)) records.delete(key); }
               if (operation.kind === 'get' && operation.request) {
                 operation.request.result = structuredClone(records.get(operation.key));
                 operation.request.onsuccess?.();
@@ -49,7 +49,7 @@ export function controlledIndexedDB() {
         };
         return {
           put(value: unknown, key: string) { operations.push({ kind: 'put', value, key }); schedule(); },
-          delete(key: string) { operations.push({ kind: 'delete', key }); schedule(); },
+          delete(key: string | IDBKeyRange) { operations.push({ kind: 'delete', key: key as string }); schedule(); },
           get(key: string) { const request = { result: undefined, onsuccess: undefined }; operations.push({ kind: 'get', key, request }); schedule(); return request; },
         };
       },

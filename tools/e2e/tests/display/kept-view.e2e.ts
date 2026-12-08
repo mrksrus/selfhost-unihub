@@ -43,7 +43,8 @@ test('a reload shows the last Mail list while its request is held back; it goes 
   await expect.poll(async () => ok(await pageApi<{ device: { keyed: boolean } }>(browser, 'GET', '/api/start'), 'start').device.keyed, { timeout: 20_000 }).toBe(true);
   await browser.reload();
   const row = await waitForRow(screen, subject, mailbox);
-  await expect.poll(() => keptRecords(browser), { timeout: 30_000, message: 'the list is kept' }).toBe(1);
+  // Each list its own record: Mail's accounts and its message list at least.
+  await expect.poll(() => keptRecords(browser), { timeout: 30_000, message: 'the lists are kept' }).toBeGreaterThan(1);
   // The kept view is written at most every 10 s, in an idle moment (at most 2 s more): the list with the new message too.
   await new Promise((resolve) => setTimeout(resolve, 13_000));
 
@@ -75,6 +76,6 @@ test('a reload shows the last Mail list while its request is held back; it goes 
   expect(await shown(), 'nothing of the first person shows after the sign-in').not.toContain(subject);
   // A start of the page gets the view key: the next person's own lists are kept, and none of the first's show.
   await browser.reload();
-  await expect.poll(() => keptRecords(browser), { timeout: 30_000, message: 'the next person\'s own lists are kept' }).toBe(1);
+  await expect.poll(() => keptRecords(browser), { timeout: 30_000, message: 'the next person\'s own lists are kept' }).toBeGreaterThan(0);
   expect(await shown(), 'nothing of the first person shows at the next start').not.toContain(subject);
 });
