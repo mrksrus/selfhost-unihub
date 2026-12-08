@@ -5,6 +5,20 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.5 Sections open at once
+
+No database upgrade and nothing to do on the server; personal backups stay at
+data schema 10. What changed is in the [changelog](../CHANGELOG.md#0405).
+
+- **Last view on the device.** The copy kept for offline reading is stored
+  anew, one record per list. The copy from before the update is not read and
+  is removed, so the first start after the update waits for the server once.
+- **Android app.** No update needed: the change is in the server's pages, and
+  every app in the window gets it. The app window is now 0.40.5 back to
+  0.40.2; the 0.40.1 app leaves it. The minimum app stays 0.39.2, below the
+  oldest app in the window
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.40.4 Fixes for moving things
 
 No database upgrade and nothing to do on the server; personal backups stay at
