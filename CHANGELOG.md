@@ -6,6 +6,17 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.9
+
+MariaDB 13.1 for new installations. No database upgrade; personal backups
+stay at data schema 10. The Android apps need no update.
+
+### Changed
+
+- The Compose file installs MariaDB 13.1, the version the TrueNAS catalog
+  app uses, instead of 11.8. Existing installations keep their MariaDB until
+  you change it; 11.8 stays supported and tested.
+
 ## 0.40.8
 
 The Android app is built with current tools. No database upgrade; personal
