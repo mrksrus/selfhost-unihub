@@ -146,7 +146,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # docker-compose.yml's MariaDB (LTS), and the one the TrueNAS catalog ships.
+        # docker-compose.yml's and the TrueNAS catalog's MariaDB, and 11.8, which older installations keep.
         mariadb: ["11.8", "13.1"]
     env:
       MYSQL_TEST_SCHEMA_SMOKE: "1"
@@ -613,7 +613,7 @@ jobs:
       - name: Restore an instance backup on MariaDB 11.8
         env:
           UNIHUB_DB_IMAGE: mariadb:11.8
-          UNIHUB_INSTANCE_DRILL_EVIDENCE: release-evidence/instance-drill-mariadb-13.json
+          UNIHUB_INSTANCE_DRILL_EVIDENCE: release-evidence/instance-drill-mariadb-11.json
         run: node scripts/instance-backup-drill.mts --image unihub:ci
 
       # In Chrome: this build's worker hands over to a following build while a
@@ -1329,7 +1329,7 @@ jobs:
   # (scripts/upgrade-check.mts, docs/RELEASE_CONTRACT.md). The releases are
   # the newest published ones up to this version: release tags whose image is
   # in the registry. Each job pulls its release by version tag and the image
-  # under test by digest, and runs both against MariaDB 13.1 containers on
+  # under test by digest, and runs both against MariaDB 13.1 containers (11.8 for the newest release) on
   # private networks, with GreenMail and Radicale as the providers.
   upgrade:
     needs: build
@@ -1383,6 +1383,9 @@ jobs:
           else docker build --quiet --tag unihub:ci .; fi
 
       - name: Upgrade the previous release ${{ matrix.previous }} to this image
+        env:
+          # The newest release upgrades on 11.8, which installations from before 0.40.9 keep.
+          UNIHUB_DB_IMAGE: ${{ matrix.previous == 1 && 'mariadb:11.8' || '' }}
         run: node scripts/upgrade-check.mts --previous ${{ matrix.previous }} --image unihub:ci --evidence release-evidence/upgrade/previous-${{ matrix.previous }}.json
 
       - name: Keep the release evidence

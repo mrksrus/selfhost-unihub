@@ -111,7 +111,7 @@ published.
 | Pinned interface reference pictures and browser behavior | Verify the pinned interface | `npm --prefix tools/ui-regression run verify` ([setup](UI_BASELINES.md#commands)) |
 | The image starts as in production, serves the app and the Android download, isolates users, and survives a stop and an API crash | `scripts/container-smoke.sh` | needs Docker and a disposable `_test` database |
 | A user backup moves to a fresh, independent installation, and the provider data it leaves out comes back from the providers | `scripts/recovery-fresh-install.mts --image unihub:ci` | `npm --prefix api run build && node scripts/recovery-fresh-install.mts --local` (needs `bwrap` and the [test providers](#the-test-providers)) |
-| An instance backup restores the whole installation into an empty one with the command in the image | `scripts/instance-backup-drill.mts --image unihub:ci` (`container`; again with `UNIHUB_DB_IMAGE=mariadb:13.0`, the image's client tools against a newer server) | `npm --prefix api run build && node scripts/instance-backup-drill.mts --local` (without `bwrap`: `UNIHUB_LOCAL_WITHOUT_SANDBOX=1`) |
+| An instance backup restores the whole installation into an empty one with the command in the image | `scripts/instance-backup-drill.mts --image unihub:ci` (`container`; again with `UNIHUB_DB_IMAGE=mariadb:11.8`, the image's client tools against an older server) | `npm --prefix api run build && node scripts/instance-backup-drill.mts --local` (without `bwrap`: `UNIHUB_LOCAL_WITHOUT_SANDBOX=1`) |
 | The three previous releases upgrade to this one with their data, and their exports import into a fresh installation | `scripts/upgrade-check.mts --previous k` (`upgrade`, k = 1 to 3) | needs Docker: `node scripts/upgrade-check.mts --from <version> --image <image>` |
 | An open web app updates without losing work, and earlier releases in the support window update to this one | `scripts/pwa-update-check.mts` | `npm run build && node scripts/pwa-update-check.mts --local` |
 | The Android apps of the support window behave as recorded on Android 10, 16 and 17 (17 on a real phone while its emulator image is broken, see [Android compatibility](ANDROID_COMPATIBILITY.md)), and updating keeps the saved server | `scripts/android-support-window.mts`, then `android/scripts/window-test.sh` on each emulator | an emulator and `adb` ([Android compatibility](ANDROID_COMPATIBILITY.md)) |
@@ -320,7 +320,7 @@ registry, so a release run starts at the release before it, and a candidate
 whose version is not bumped yet also upgrades from the release of that
 version. CI runs k = 1, 2 and 3 side by side (`upgrade`), each with its
 release's image from the registry, the image under test by digest, MariaDB
-11.8 containers on private networks and the [test providers](#the-test-providers)
+13.1 containers (11.8 for k = 1) on private networks and the [test providers](#the-test-providers)
 (SMTP on 465, where the API uses implicit TLS).
 
 1. The earlier release starts as in production with its own database, storage

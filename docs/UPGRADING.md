@@ -17,9 +17,15 @@ stay at data schema 10. What changed is in the [changelog](../CHANGELOG.md#0409)
 - **Moving an existing database from 11.8 to 13.1** is optional and one-way:
   MariaDB cannot move a data directory back, and an instance backup made on
   13.1 does not load into 11.8. Take a consistent backup of the database and
-  the uploads first, then change `image: mariadb:11.8` to `mariadb:13.1` and
-  start the stack; `MARIADB_AUTO_UPGRADE` updates the system tables on the
-  first start. UniHub's checks do not cover this move itself.
+  the uploads first, stop the stack cleanly (`docker compose stop -t 120`,
+  so MariaDB has time to shut down), then change `image: mariadb:11.8` to
+  `mariadb:13.1` and start the stack; `MARIADB_AUTO_UPGRADE` updates the
+  system tables on the first start. UniHub's checks do not cover this move
+  itself.
+- **A new copy of `docker-compose.yml`** (from `git pull` or a fresh
+  download) says `mariadb:13.1` and moves an 11.8 database on its next
+  start. To stay on 11.8, set `image: mariadb:11.8` back in your copy before
+  `docker compose up -d`.
 - **Android app.** No update needed. The app window is now 0.40.9 back to
   0.40.6; the 0.40.5 app leaves it. The minimum app stays 0.39.2
   ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).

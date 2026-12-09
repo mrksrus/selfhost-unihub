@@ -188,7 +188,7 @@ needs MariaDB and refuses to start on MySQL, so a restart that pulls `latest` st
 the app. Read [the 0.16.0 upgrade notes](docs/UPGRADING.md#0160-mariadb) first, or
 pin `ghcr.io/mrksrus/selfhost-unihub:0.15.1` to stay on MySQL for now.
 
-The published deployment uses **two containers: UniHub and MariaDB 11.8 LTS**. You need
+The published deployment uses **two containers: UniHub and MariaDB 13.1**. You need
 Docker with Compose, persistent storage for both containers, and an HTTPS reverse
 proxy for normal browser access. A reverse proxy is the service that accepts your
 HTTPS address and forwards requests to UniHub's internal HTTP port; it must let

@@ -273,9 +273,11 @@ time or a mandatory pause. Do not repeatedly restart a database that is initiali
 
 For controlled updates, change the app image in your deployment copy from `latest`
 to `ghcr.io/mrksrus/selfhost-unihub:0.18.2`. Use release tags, not a mutable `latest`
-image, when you need a reproducible version. Do not change the MariaDB version
-(`mariadb:13.1`) as part of an ordinary app update; MariaDB cannot move a data
-directory back to an older version.
+image, when you need a reproducible version. Keep the MariaDB version your
+installation runs (`mariadb:13.1` for a new one; an older one may keep
+`mariadb:11.8`) during an ordinary app update; MariaDB cannot move a data
+directory back to an older version. Moving 11.8 to 13.1 is in the
+[upgrade guide](UPGRADING.md#0409-mariadb-131).
 
 ## 6. Start and check the installation
 
