@@ -21,6 +21,7 @@ import { expireWorkerLeases } from './services/mail-engine/runtime';
 import { startWorkerOwnership } from './services/worker-owner';
 import { controlPool, endSidePools } from './services/side-pools';
 import { log } from './log';
+import { watchEventLoop } from './http/server-timing';
 
 // Both are logged with their stack, so a container restart has a cause in its
 // log. Startup failures exit (server.ts catches start()). A runtime rejection
@@ -68,6 +69,7 @@ async function start() {
   });
 
   server.on('upgrade', handleUpgrade);
+  watchEventLoop();
 
   // The timers start after the server listens; a stop signal before that has
   // nothing to stop. Stopping them (and the IDLE sessions they own) comes

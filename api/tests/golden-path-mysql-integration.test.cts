@@ -17,16 +17,22 @@ test('a fresh server: the admin signs in, opens sign-up, and two people each see
   const api = await startTestApi(t);
   const admin = api.client(), person = api.client();
 
-  assert.equal((await admin.request('GET', '/api/auth/me')).status, 401);
+  const signedOut = await admin.request('GET', '/api/auth/me');
+  assert.equal(signedOut.status, 401);
   const wrong = await admin.request('POST', '/api/auth/signin', { email: 'golden-admin@example.test', password: 'not-the-password' });
   assert.equal(wrong.status, 401);
   const signin = await admin.request('POST', '/api/auth/signin', { email: 'golden-admin@example.test', password: 'synthetic-golden-admin-password' });
   assert.equal(signin.status, 200, String(signin.body.error));
   assert.ok(admin.signedIn);
   // The bootstrap administrator is the installation's owner, with every right.
-  const me = (await admin.request('GET', '/api/auth/me')).body.user as FixtureValue;
+  const meResponse = await admin.request('GET', '/api/auth/me');
+  const me = meResponse.body.user as FixtureValue;
   assert.equal(me.role, 'owner');
   assert.ok(me.permissions.includes('owner.transfer') && me.permissions.includes('server.settings'));
+  // A signed-in response tells where its time went; a signed-out one does not.
+  const timing = /^db;dur=([\d.]+), dbn;desc=(\d+), total;dur=[\d.]+$/.exec(String(meResponse.headers['server-timing']));
+  assert.ok(timing && Number(timing[1]) > 0 && Number(timing[2]) > 0, String(meResponse.headers['server-timing']));
+  assert.equal(signedOut.headers['server-timing'], undefined);
 
   // A new server is closed to sign-ups until the admin opens it.
   const closed = await person.request('POST', '/api/auth/signup', { email: 'person@example.test', password: 'synthetic-person-password' });

@@ -22,6 +22,7 @@ import {
 import { parseSingleByteRange, fileValidators, rangeAllowed } from './http/range';
 import { clientError } from './http/errors';
 import { log, newRequestId, withRequestId } from './log';
+import { noteRequest, timeRequest } from './http/server-timing';
 import { compileRouteMatcher } from './http/route-matcher';
 import { DEFAULT_BODY_LIMIT, routePolicies } from './http/route';
 import { getUserModules, isModuleEnabled } from './services/module-settings';
@@ -74,7 +75,7 @@ function requestUrl(req: RouteRequest) {
 async function handleRequest(req: RouteRequest, res: ServerResponse) {
   const requestId = newRequestId();
   res.setHeader('X-Request-Id', requestId);
-  return withRequestId(requestId, async () => {
+  return withRequestId(requestId, () => timeRequest(req.method, res, async () => {
     try {
       await dispatchRequest(req, res);
     } catch (error) {
@@ -85,7 +86,7 @@ async function handleRequest(req: RouteRequest, res: ServerResponse) {
       res.writeHead(response.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(response.status >= 500 ? { ...response, requestId } : response));
     }
-  });
+  }));
 }
 
 // The server's 'upgrade' event: a WebSocket handshake goes through the same
@@ -214,6 +215,7 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
   const match = matchRoute(req.method!, url.pathname);
   const routeKey = match ? match.key : `${req.method} ${url.pathname}`;
   req.params = match ? match.params : {};
+  noteRequest({ route: match ? match.key : null });
 
   // CORS headers
   const allowedOrigin = getAllowedOriginForRequest(req);
@@ -265,6 +267,7 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
     const admitted = await withRequestPolicies(() => admit(spec, req, res, routeKey, url));
     if (!admitted) return;
     const { userId } = admitted;
+    noteRequest({ signedIn: !!userId && spec.auth !== 'public' });
 
     const maxBodySize = spec.body?.limit ?? DEFAULT_BODY_LIMIT;
     if (isRequestBodyTooLarge(req, maxBodySize)) {

@@ -366,6 +366,9 @@ be found in the log. `log.info/warn/error(area, message, …)` writes
 `[AREA] message key=value` text, or one JSON object per line with
 `LOG_FORMAT=json`. `no-console` keeps new API code on the logger; the files that
 still call `console` are listed in `eslint.boundaries.js` and only shrink.
+`api/src/http/server-timing.ts` adds `Server-Timing: db;dur=…, dbn;desc=…,
+total;dur=…` (time up to the response head) to signed-in responses and logs
+`[TIMING]` lines for slow requests and a delayed event loop.
 
 ## Live Status Events
 
