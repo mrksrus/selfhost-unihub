@@ -6,6 +6,19 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.7
+
+Updated building blocks. No database upgrade; personal backups stay at data
+schema 10. The Android apps need no update.
+
+### Changed
+
+- The libraries UniHub runs on are updated: the mail libraries (IMAP,
+  sending and reading mail), the database driver, image handling, the screen
+  components, the PDF viewer, Node.js 26.13 in the image and a JSON library
+  in the Android app. A fix for a slow-down an over-long IPv6 address could
+  cause in the mail connection's proxy support is among them.
+
 ## 0.40.6
 
 Mail answers without the long waits. No database upgrade; personal backups
