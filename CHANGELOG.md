@@ -6,6 +6,14 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## Unreleased
+
+### Changed
+
+- For diagnosing slow requests: each signed-in API response carries a
+  `Server-Timing` header with its database and total time, and the log notes
+  requests slower than a second and an event loop held up for over 200 ms.
+
 ## 0.40.9
 
 MariaDB 13.1 for new installations. No database upgrade; personal backups
