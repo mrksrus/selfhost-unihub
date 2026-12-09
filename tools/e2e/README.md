@@ -105,7 +105,7 @@ alone, every other file split in two by turns), against the image under
 test: with
 `UNIHUB_E2E_IMAGE=<image>`, `stack.sh up` runs that image (its own nginx on
 port 80 and its API on 127.0.0.1:4000, production settings and Secure
-cookies; `127.0.0.1` is a secure context for the browser) and MariaDB 11.8
+cookies; `127.0.0.1` is a secure context for the browser) and MariaDB 13.1
 with the options of `docker-compose.yml`, both with Docker on the host
 network, in place of the local nginx, API and tarball MariaDB. GreenMail,
 Radicale, the test CA and both seeds are the same as locally; the API built

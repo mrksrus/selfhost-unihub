@@ -13,8 +13,8 @@ volumes by following the fresh-install steps on an existing installation.
 
 You need Docker with the Compose plugin, Git, and persistent disk space for mail,
 recordings, backups and the database. UniHub 0.16.0 and later use
-**MariaDB 11.8 LTS** (MariaDB 10.11 or later is required; releases are tested
-on 11.8 and, from 0.28.4, on 13.0). MySQL is no longer
+**MariaDB 13.1** from 0.40.9, as the TrueNAS catalog app does (MariaDB 10.11
+or later is required; releases are tested on 13.1 and 11.8). MySQL is no longer
 supported; an existing MySQL installation needs the steps in the
 [upgrade guide](UPGRADING.md#0160-mariadb). With your own database server, give
 UniHub an empty database of its own.
@@ -274,7 +274,7 @@ time or a mandatory pause. Do not repeatedly restart a database that is initiali
 For controlled updates, change the app image in your deployment copy from `latest`
 to `ghcr.io/mrksrus/selfhost-unihub:0.18.2`. Use release tags, not a mutable `latest`
 image, when you need a reproducible version. Do not change the MariaDB version
-(`mariadb:11.8`) as part of an ordinary app update; MariaDB cannot move a data
+(`mariadb:13.1`) as part of an ordinary app update; MariaDB cannot move a data
 directory back to an older version.
 
 ## 6. Start and check the installation

@@ -10,7 +10,7 @@ UniHub runs as two containers in the included Docker Compose setup:
 | Container | Image | Purpose |
 | --- | --- | --- |
 | `unihub` | `ghcr.io/mrksrus/selfhost-unihub:latest` | React frontend served by Nginx plus Node.js API on port 4000 inside the container |
-| `unihub-db` | `mariadb:11.8` | MariaDB database (10.11 or later required) |
+| `unihub-db` | `mariadb:13.1` | MariaDB database (10.11 or later required) |
 
 Request flow:
 

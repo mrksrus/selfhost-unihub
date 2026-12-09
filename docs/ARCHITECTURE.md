@@ -8,7 +8,7 @@ The standard deployment uses two Docker containers:
 | Container | Role |
 | --- | --- |
 | `unihub` | Nginx static frontend plus Node.js API |
-| `unihub-db` | MariaDB 11.8 LTS database (`mariadb:11.8`) |
+| `unihub-db` | MariaDB 13.1 database (`mariadb:13.1`) |
 
 Inside the app container:
 

@@ -2,7 +2,7 @@
 // its own MariaDB server, uploads directory, keys and API process, so nothing
 // is shared but the machine. Two kinds:
 //
-// - container: the candidate image and a MariaDB container (mariadb:11.8, or
+// - container: the candidate image and a MariaDB container (mariadb:13.1, or
 //   UNIHUB_DB_IMAGE) on a private Docker network (CI). The app listens on a loopback port of this machine.
 // - local: the built API (api/dist) and MariaDB from the official tarball
 //   (scripts/local-db.sh, UNIHUB_DB_HOME), each API in a bubblewrap mount
@@ -151,7 +151,7 @@ const keysFor = (options: InstallationOptions): InstallationKeys => ({
   JWT_SECRET: options.keys?.JWT_SECRET ?? secret(), ENCRYPTION_KEY: options.keys?.ENCRYPTION_KEY ?? secret(), BACKUP_MASTER_KEY: options.keys?.BACKUP_MASTER_KEY ?? secret(),
 });
 /** Where an installation's key file for the instance backup, and a restore's file and key, appear inside its containers. */
-const DB_IMAGE = process.env.UNIHUB_DB_IMAGE || 'mariadb:11.8';
+const DB_IMAGE = process.env.UNIHUB_DB_IMAGE || 'mariadb:13.1';
 const IN_CONTAINER = { ca: '/run/unihub-test/ca.pem', instanceKey: '/run/unihub-test/instance.key', restoreKey: '/run/unihub-test/restore.key', restoreDir: '/run/unihub-restore', backup: '/backup' };
 
 export async function startContainerInstallation(firstImage: string, options: InstallationOptions): Promise<Installation> {

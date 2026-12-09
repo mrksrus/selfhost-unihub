@@ -147,7 +147,7 @@ jobs:
       fail-fast: false
       matrix:
         # docker-compose.yml's MariaDB (LTS), and the one the TrueNAS catalog ships.
-        mariadb: ["11.8", "13.0"]
+        mariadb: ["11.8", "13.1"]
     env:
       MYSQL_TEST_SCHEMA_SMOKE: "1"
       MYSQL_TEST_HOST: 127.0.0.1
@@ -523,7 +523,7 @@ jobs:
       BACKUP_MASTER_KEY: ci-test-backup-master-key
     services:
       mariadb:
-        image: mariadb:11.8
+        image: mariadb:13.1
         env:
           MARIADB_ROOT_PASSWORD: test-root-password
           MARIADB_DATABASE: unihub_test
@@ -608,11 +608,11 @@ jobs:
           UNIHUB_INSTANCE_DRILL_EVIDENCE: release-evidence/instance-drill.json
         run: node scripts/instance-backup-drill.mts --image unihub:ci
 
-      # The same on the MariaDB the TrueNAS catalog ships: the image's own
-      # client tools dump and load a server newer than they are.
-      - name: Restore an instance backup on MariaDB 13.0
+      # The same on MariaDB 11.8, which installations from before 0.40.9 still
+      # run: the image's own client tools dump and load an older server too.
+      - name: Restore an instance backup on MariaDB 11.8
         env:
-          UNIHUB_DB_IMAGE: mariadb:13.0
+          UNIHUB_DB_IMAGE: mariadb:11.8
           UNIHUB_INSTANCE_DRILL_EVIDENCE: release-evidence/instance-drill-mariadb-13.json
         run: node scripts/instance-backup-drill.mts --image unihub:ci
 
@@ -809,7 +809,7 @@ jobs:
       MYSQL_TEST_PASSWORD: test-db-password
     services:
       mariadb:
-        image: mariadb:11.8
+        image: mariadb:13.1
         env:
           MARIADB_ROOT_PASSWORD: test-root-password
           MARIADB_DATABASE: unihub_test
@@ -964,7 +964,7 @@ jobs:
             bash android/scripts/notifications-test.sh android-app/unihub.apk
 
   # The end-to-end suite (tools/e2e) against the image under test: its nginx
-  # and API with MariaDB 11.8 in containers as in docker-compose.yml, and
+  # and API with MariaDB 13.1 in containers as in docker-compose.yml, and
   # GreenMail and Radicale as synthetic mail and CalDAV providers behind a
   # test CA (tools/e2e/stack.sh with UNIHUB_E2E_IMAGE). One target per runner;
   # desktop, which runs most tests, in three: the two files that wait longest
@@ -1329,7 +1329,7 @@ jobs:
   # (scripts/upgrade-check.mts, docs/RELEASE_CONTRACT.md). The releases are
   # the newest published ones up to this version: release tags whose image is
   # in the registry. Each job pulls its release by version tag and the image
-  # under test by digest, and runs both against MariaDB 11.8 containers on
+  # under test by digest, and runs both against MariaDB 13.1 containers on
   # private networks, with GreenMail and Radicale as the providers.
   upgrade:
     needs: build
