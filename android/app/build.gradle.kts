@@ -2,7 +2,6 @@ import groovy.json.JsonSlurper
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 // The app shares the server's version: 0.21.0 is version code 21000. The
@@ -27,6 +26,9 @@ android {
         versionCode = serverVersionCode
         versionName = serverVersion
     }
+
+    // scripts/build-apk.sh runs the unit tests against the release build it ships.
+    testBuildType = "release"
 
     // Release signing comes from the container build (a CI secret, or a
     // throwaway key for local images). Without it, release builds are unsigned.
@@ -59,9 +61,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     dependenciesInfo {
         // The APK is downloaded from the user's own server, not a store.
         includeInApk = false
@@ -73,7 +72,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     // FileProvider for "Open with…" and "Share" (FileActions); the version core-telecom already brings.
     implementation("androidx.core:core:1.13.1")
-    // Calls through Android's call handling (CallService); it needs compileSdk 36.1, so AGP 8.13.
+    // Calls through Android's call handling (CallService); it needs compileSdk 36.1.
     implementation("androidx.core:core-telecom:1.1.0")
     // The library's runtime dependency, which its API is written in; the version it asks for.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")

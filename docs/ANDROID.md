@@ -686,7 +686,7 @@ encryption key.
 Develop features in the browser as usual. To try the app:
 
 1. Open `android/` in Android Studio, or build with `cd android && ./gradlew assembleDebug`
-   (needs JDK 17 and the Android SDK).
+   (needs JDK 17 or newer and the Android SDK).
 2. Start the API and `npm run dev`, then `adb reverse tcp:8080 tcp:8080` so
    the phone reaches the dev server as `localhost`, which keeps service workers
    and cookies working without certificates.

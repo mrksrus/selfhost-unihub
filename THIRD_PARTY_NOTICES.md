@@ -76,7 +76,7 @@ AndroidX libraries of the Android Open Source Project
 `androidx.startup:startup-runtime` 1.1.1, `androidx.tracing:tracing` 1.0.0,
 `androidx.versionedparcelable:versionedparcelable` 1.1.1; Guava's
 `com.google.guava:listenablefuture` 1.0; and JetBrains'
-`org.jetbrains.kotlin:kotlin-stdlib` 2.2.20,
+`org.jetbrains.kotlin:kotlin-stdlib` 2.5.0,
 `org.jetbrains.kotlinx:kotlinx-coroutines-core`, `kotlinx-coroutines-core-jvm`
 and `kotlinx-coroutines-android` 1.9.0 and `org.jetbrains:annotations` 23.0.0.
 Gradle's dependency report of the `:app` project for the release configuration
