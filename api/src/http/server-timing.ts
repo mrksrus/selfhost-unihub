@@ -32,6 +32,9 @@ for (const [name, counted] of [['mysql2:query', true], ['mysql2:execute', true],
   });
 }
 
+// A request that queued for a free connection continues in its own store, not the store of whoever opened it.
+diagnostics.tracingChannel('mysql2:pool:connect').asyncStart.bindStore(timings, context => begun.get(context as object)?.timing as Timing);
+
 const ms = (value: number) => Math.round(value);
 
 /** Runs `work` as one request on `res`: the header and the slow line are written with its head. */

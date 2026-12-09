@@ -267,7 +267,7 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
     const admitted = await withRequestPolicies(() => admit(spec, req, res, routeKey, url));
     if (!admitted) return;
     const { userId } = admitted;
-    noteRequest({ signedIn: !!userId });
+    noteRequest({ signedIn: !!userId && spec.auth !== 'public' });
 
     const maxBodySize = spec.body?.limit ?? DEFAULT_BODY_LIMIT;
     if (isRequestBodyTooLarge(req, maxBodySize)) {
