@@ -14,9 +14,8 @@ schema 10. The Android apps need no update.
 ### Changed
 
 - The libraries UniHub runs on are updated: the mail libraries (IMAP,
-  sending and reading mail), the database driver, image handling, the screen
-  components, the PDF viewer, Node.js 26.13 in the image and a JSON library
-  in the Android app. A fix for a slow-down an over-long IPv6 address could
+  sending and reading mail), the database driver, image handling, the PDF
+  viewer, Node.js 26.13 in the image and a JSON library in the Android app. A fix for a slow-down an over-long IPv6 address could
   cause in the mail connection's proxy support is among them.
 
 ## 0.40.6
