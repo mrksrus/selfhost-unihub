@@ -21,11 +21,11 @@ const later = callback => setTimeout(callback, 2);
 const answer = (sql, values, done) => later(() => (done || values)(null, [], []));
 function coreConnection() {
   const connection = new EventEmitter();
-  Object.assign(connection, { query: answer, execute: answer, release() {}, destroy() {} });
+  Object.assign(connection, { config: {}, query: answer, execute: answer, release() {}, destroy() {} });
   for (const method of ['beginTransaction', 'commit', 'rollback']) connection[method] = done => later(() => done(null));
   return connection;
 }
-const core = Object.assign(new EventEmitter(), { config: { waitForConnections: true }, query: answer, execute: answer,
+const core = Object.assign(new EventEmitter(), { config: { waitForConnections: true, connectionConfig: {} }, query: answer, execute: answer,
   getConnection: done => later(() => done(null, coreConnection())) });
 const file = path.join(api, 'dist', 'pool-guard-case.js');
 const scenario = new Module(file, module);
