@@ -69,7 +69,9 @@ export default tseslint.config(
       "react-refresh": reactRefresh,
     },
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      // The two hook rules; the plugin's React Compiler rules are not adopted.
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": "off",
     },
@@ -189,4 +191,6 @@ export default tseslint.config(
       }],
     },
   },
+  // Rules eslint 10 added to its recommended set; adopting them changes production code, so not in the upgrade.
+  { rules: { "no-useless-assignment": "off", "preserve-caught-error": "off" } },
 );
