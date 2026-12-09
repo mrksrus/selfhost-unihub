@@ -5,6 +5,16 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.8 Android app built with current tools
+
+No database upgrade and nothing to do on the server; personal backups stay at
+data schema 10. What changed is in the [changelog](../CHANGELOG.md#0408).
+
+- **Android app.** No update needed; the 0.40.8 app installs over an older one
+  as usual. The app window is now 0.40.8 back to 0.40.5; the 0.40.4 app leaves
+  it. The minimum app stays 0.39.2, below the oldest app in the window
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.40.7 Updated building blocks
 
 No database upgrade and nothing to do on the server; personal backups stay at

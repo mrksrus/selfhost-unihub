@@ -6,6 +6,18 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.8
+
+The Android app is built with current tools. No database upgrade; personal
+backups stay at data schema 10. The Android apps need no update.
+
+### Changed
+
+- The Android app that comes with the server is built with current build
+  tools (Gradle 9, Android Gradle plugin 9, Kotlin 2.5). It is signed with
+  the same key and works as before; it is smaller, because library resources
+  it never uses are left out.
+
 ## 0.40.7
 
 Updated building blocks. No database upgrade; personal backups stay at data
