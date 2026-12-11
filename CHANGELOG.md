@@ -18,6 +18,8 @@ schema 10. The Android apps need no update.
 - An event shows in its calendar's colour everywhere, in the phone's widget and
   offline too: a new event no longer stays blue, and a calendar shared with you
   shows its events in the colour you chose for it.
+- Mail remembers on this device whether "Custom folders" is folded, instead of
+  opening it again whenever you come back to Mail or change account.
 
 ## 0.40.13
 

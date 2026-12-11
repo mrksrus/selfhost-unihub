@@ -283,6 +283,29 @@ describe('MailPage UI regressions', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
     expect(editor!.innerHTML).not.toMatch(/onerror|<script|javascript:/i);
   });
 
+  it('keeps the fold of Custom folders on the device', async () => {
+    const mount = () => {
+      setupApi();
+      const answer = vi.mocked(api.get).getMockImplementation()!;
+      vi.mocked(api.get).mockImplementation(async (endpoint: string) => endpoint === '/mail/folders'
+        ? { data: { folders: [...folders, { id: 'f-receipts', slug: 'receipts', display_name: 'Receipts', mail_account_id: 'account-1', is_system: false, position: 50, total_count: 0, unread_count: 0 }] } }
+        : answer(endpoint));
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/mail']}><MailPage /></MemoryRouter></QueryClientProvider>);
+    };
+    mount();
+    const fold = await screen.findByRole('button', { name: /Custom folders/ });
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /^Receipts/ })).toBeInTheDocument();
+    fireEvent.click(fold);
+    expect(screen.queryByRole('button', { name: /^Receipts/ })).not.toBeInTheDocument();
+    cleanup();
+
+    mount();
+    expect(await screen.findByRole('button', { name: /Custom folders/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /^Receipts/ })).not.toBeInTheDocument();
+  });
+
   it('marks a message read and loads it while an email peek is cached', async () => {
     const queryClient = renderMailPageWithPeek([inboxEmail, peekEmail]);
     await screen.findByText('Inbox subject');

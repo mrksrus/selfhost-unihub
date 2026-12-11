@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { PanelGroup, PanelItem } from '@/components/layout/PageShell';
 import { usePagePanel } from '@/components/layout/page-panel';
 import { DropTarget } from '@/components/ui/sortable-board';
+import { usePersistedFlag } from '@/hooks/use-persisted-flag';
 import { cn } from '@/lib/utils';
 
 type Folder = { id: string; label: string; icon: ComponentType<{ className?: string }> };
@@ -22,7 +23,7 @@ const FILTER_FROM = 12;
 export default function MailFolderNavigation({ folders, systemIds, selectedFolder, accountLabel,
   unreadByFolder, onSelect, onManage, dropTargets = [] }: Props) {
   const [search, setSearch] = useState('');
-  const [customOpen, setCustomOpen] = useState(true);
+  const [customOpen, setCustomOpen] = usePersistedFlag('unihub:mail:custom-folders-open', true);
   const { nested } = usePagePanel();
   const query = search.trim().toLocaleLowerCase();
   const visible = folders.filter(folder => !query || folder.label.toLocaleLowerCase().includes(query));

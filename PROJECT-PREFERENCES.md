@@ -253,7 +253,8 @@ Evidence: `src/components/mail/MailReader.tsx` (`unihub:mail:reader-width`,
 Accepted, in source. Pinned 2026-10-16.
 
 Per device (browser storage, never sent to the server): theme mode, the look for
-each mode, the sidebar's fold, the mail reader share, the last task list
+each mode, the sidebar's fold, the fold of Mail's folder list (since 0.40.15),
+the mail reader share, the last task list
 used from an email, the install-prompt state, offline snapshots. A copy of the
 accent is kept on the device only so a reload does not flash blue before the
 preference loads.
