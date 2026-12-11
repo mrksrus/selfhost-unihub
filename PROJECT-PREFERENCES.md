@@ -1143,16 +1143,19 @@ server would have to keep a check of a short PIN.
 
 #### P-52 Calls between networks need no forwarded port
 
-Accepted, 2026-11-22 (maintainer, for 0.35.1). Built in 0.35.1; tested in
-desktop browsers and on the Android emulator, not yet on a real phone
-([Chat](docs/CHAT.md#calls)).
+Accepted, 2026-11-22 (maintainer, for 0.35.1); changed 2026-12-11. Built in
+0.35.1; tested in desktop browsers and on the Android emulator, not yet on a
+real phone ([Chat](docs/CHAT.md#calls)).
 
 A call between two devices on different networks must work without a port
 forwarded to the server. When the devices cannot connect directly, the
 call's sound goes through UniHub's own web connection, a WebSocket through
 the reverse proxy the installation already has, encrypted on the two
 devices with a key made for that call; the server only passes it on. Direct
-connections still take over when they connect.
+connections still take over when their frames open on both ends (2026-12-11,
+for 0.40.14, where UniHub encrypts the direct sound itself:
+[P-74](#p-74-post-quantum-encryption-for-chat-and-calls); before, when they
+connected).
 Everything UniHub needs runs inside its image and through that reverse
 proxy ([P-49](#p-49-everything-unihub-needs-runs-inside-its-own-image)); a
 separate container for the sound was rejected, because it needs the same
@@ -1520,6 +1523,10 @@ plainly what stays classical and why.
 - **Old backups.** The administrator may remove instance backups from before
   with one button: with their password, logged, and the newest backup
   always stays.
+- **Calls.** Calls agree their keys the same hybrid way, and a direct call
+  is encrypted by UniHub itself inside the browser's own call encryption,
+  not by relying on it; a browser that cannot do that calls through UniHub
+  ([P-52](#p-52-calls-between-networks-need-no-forwarded-port)).
 - **The update is the ordinary image update.** Migrations at start, no new
   environment variable, port, volume or secret, and so no change of the
   TrueNAS catalogue app ([P-49](#p-49-everything-unihub-needs-runs-inside-its-own-image)).
@@ -1677,6 +1684,12 @@ date it was superseded and a pointer to the replacement.
   ([P-47](#p-47-a-new-device-joins-chat-only-by-the-passphrase-or-an-approval)).
   The old sentence: "A new device reads new messages at once and gets the
   history through a passphrase-protected key backup."
+
+- **P-52 as accepted 2026-11-22: direct connections take over when they
+  connect.** Superseded 2026-12-11 for 0.40.14
+  ([P-74](#p-74-post-quantum-encryption-for-chat-and-calls)): they take over
+  when their frames open on both ends. The old sentence: "Direct connections
+  still take over when they connect."
 
 - **P-47 as accepted 2026-11-21: a six-digit code.** Superseded 2026-12-11
   by the maintainer's choice of nine digits in three groups for 0.40.14

@@ -53,7 +53,9 @@ to open UniHub.
   in place of "not signed in to Chat on any device".
 - **Calls** agree their keys the new way, and a direct call between two
   devices is now encrypted by UniHub itself inside the browser's own call
-  encryption. Both people need a page from this release.
+  encryption. Calls work between devices that have loaded this version: a
+  call with a tab left open since before the update ends as "Could not
+  connect" until that tab is reloaded.
 
 ### Added
 

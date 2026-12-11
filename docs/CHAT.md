@@ -822,9 +822,13 @@ cannot go through UniHub and tells the other end so at the answer; neither
 end then tries it, and the call connects directly only. A browser that
 cannot encrypt the frames of a direct connection (no `RTCRtpScriptTransform`
 and no `createEncodedStreams`) offers no direct connection, and its calls go
-through UniHub; one that can do neither cannot call and says "This browser
-cannot make calls." Both ends of a call run the page of the same release:
-there is no call between a page from before 0.40.14 and one from after.
+through UniHub (the Android app's WebView has `createEncodedStreams`); one
+that can do neither cannot call and says "This browser
+cannot make calls." with Call greyed out. Calls work between devices that
+have loaded 0.40.14 or later: a tab left open since before the update
+agrees no keys with a newer one, and such a call ends after 30 seconds as
+"Could not connect. Check the connection and try again." until the tab is
+reloaded.
 
 A group chat's call always goes through UniHub; there is no direct
 connection. Each device opens its socket when it joins, also while others
@@ -856,8 +860,8 @@ data, then the encrypted Opus packet (24 kbit/s, 20 ms, mono). On the
 direct connection, a frame is a 4-byte counter in clear, authenticated the
 same way, then the encryption of one flag byte and the Opus frame; a worker
 of the page transforms each frame on its way into and out of WebRTC. On
-either way a receiver drops a frame that does not open and one it has
-already had; through UniHub also one more than 50 behind the newest. WebRTC's own encryption stays around
+either way a receiver drops a frame that does not open, one it has already
+had and one more than 50 behind the newest. WebRTC's own encryption stays around
 the direct frames as an outer layer; whether a browser's DTLS uses a
 post-quantum key exchange cannot be told or set from a page, which is why
 UniHub's layer is inside it. The server never holds a private half,

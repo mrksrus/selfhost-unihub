@@ -56,8 +56,9 @@ Also:
 - **Chat notifications no longer show the message's text**, only who it is
   from or "New message". A person whose setting was "Sender and message"
   now gets the sender.
-- **Calls.** Both people need a page from this release: a tab left open
-  since before the update cannot call or be called until it is reloaded.
+- **Calls** work between devices that have loaded the new version. A call
+  with a tab left open since before the update ends as "Could not connect"
+  after 30 seconds; reloading that tab is enough.
 - **Restoring an instance backup from before the update** works; people
   then enter their passphrase once more, and the 30 days start again.
 
