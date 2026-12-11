@@ -91,8 +91,11 @@ COPY --from=frontend-builder /build/frontend-dependency-notices.txt /app/license
 COPY --from=crypto-builder /build/crypto-dependency-notices.txt /app/licenses/
 
 COPY api/package*.json ./api/
+# Nothing runs a package manager after this step: npm, npx, corepack and yarn leave the image.
 RUN cd api && npm ci --omit=dev \
-    && apk del .build-deps
+    && apk del .build-deps \
+    && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+       /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* /root/.npm
 
 COPY --from=api-builder /build/api/dist/ ./api/
 

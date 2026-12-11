@@ -22,6 +22,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - During a database failure, the public `/health` answer no longer includes
   the database's error text, which could name the database user and internal
   addresses. The text goes to the server log instead.
+- The container image no longer ships npm, npx or other package managers.
+  Nothing in UniHub uses them after the image is built, and they carried
+  known flaws of their own. If you ran `npm` inside the container, use a
+  separate Node.js image for that.
 
 ## 0.40.9
 
