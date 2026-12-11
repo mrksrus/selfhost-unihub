@@ -494,7 +494,7 @@ export const BIN_ITEMS = [
 const INSTANCE_BACKUP = {
   enabled: true, missing: [], destination: '/backups/unihub', key_fingerprint: 'k1:7f3a…c9e2', time_utc: '03:30', keep: 14, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: at('06-16T03:30:00.000Z'),
   last_run: { id: 'ib-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_310_000_000, app_version: '0.28.0', error: null, started_at: at('06-15T03:30:00.000Z'), finished_at: at('06-15T03:41:00.000Z') },
-  last_success: null, kept: { count: 14, bytes: 18_000_000_000 }, running: false,
+  last_success: null, kept: { count: 14, bytes: 18_000_000_000, legacy: 0 }, running: false,
   restore_command: 'node /app/api/dist/scripts/instance-restore.js --file <backup.uhib> --key-file <instance key>',
   runs: [
     { id: 'ib-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_310_000_000, app_version: '0.28.0', error: null, started_at: at('06-15T03:30:00.000Z'), finished_at: at('06-15T03:41:00.000Z') },
@@ -517,7 +517,7 @@ export const DEVICES = [
 // The person's devices that are in Chat, as a waiting device lists them, and a request of a waiting one as the approving device shows it.
 export const CHAT_DEVICES_IN_CHAT = DEVICES.slice(0, 2).map(({ id, kind, app_version, user_agent }) => ({ id, kind, app_version, user_agent }));
 export const CHAT_APPROVAL = { chat_device_id: 'chat-dev-new', device: { id: 'dev-new', kind: 'web', app_version: null, user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36' },
-  requested_at: at('06-15T09:29:40.000Z'), code: '481516', signed_in_at: at('06-15T09:27:00.000Z') };
+  requested_at: at('06-15T09:29:40.000Z'), code: '481516234', signed_in_at: at('06-15T09:27:00.000Z') };
 
 // The chat with Blair Example as a morning of calls: every kind of entry, the newest a missed one.
 const callEntry = (id: string, time: string, outcome: string, from_me: boolean, minutes = 0) => ({

@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { useSecretMutation } from '@/hooks/use-secret-mutation';
 import {
-  INSTANCE_BACKUP_KEEP_MAX, INSTANCE_BACKUP_KEEP_MIN, instanceBackupQueryKey, instanceBackupQueryOptions, localTimeOf, runInstanceBackup, saveInstanceBackupSchedule,
+  holdsOldChatHistory, INSTANCE_BACKUP_KEEP_MAX, INSTANCE_BACKUP_KEEP_MIN, instanceBackupQueryKey, instanceBackupQueryOptions, localTimeOf, removeOldChatBackups, runInstanceBackup, saveInstanceBackupSchedule,
   type InstanceBackupRun, type InstanceBackupSchedule,
 } from '@/lib/instance-backup-api';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,9 @@ import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog'
 // session cannot redirect backups); the schedule (the daily run, off by
 // default; time in UTC, how many to keep; defaults 03:30 and 14) is set here
 // with the administrator's password. Restore is a command in the image,
-// never a web action.
+// never a web action. A backup cannot be changed once written, so one from
+// before a person's chat history was protected again is marked, and all of
+// them but the newest can be removed at once.
 
 const formatBytes = (bytes: number) => bytes < 1024 ** 2 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : bytes < 1024 ** 3 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 const formatWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -37,8 +39,10 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function runLine(run: InstanceBackupRun) {
   return [RUN_STATUS[run.status], formatWhen(run.finished_at ?? run.started_at), run.size_bytes ? formatBytes(run.size_bytes) : null,
-    run.trigger === 'manual' ? `started by ${run.actor_email ?? 'an administrator'}` : 'scheduled'].filter(Boolean).join(' · ');
+    run.trigger === 'manual' ? `started by ${run.actor_email ?? 'an administrator'}` : 'scheduled', run.removed ? 'file removed' : null].filter(Boolean).join(' · ');
 }
+// A run from before the copies were counted cannot say whether it holds any.
+const oldChatMark = (run: InstanceBackupRun) => run.legacy_chat_copies === null ? 'From before 0.40.14: chat history in it is under the old encryption' : 'Holds chat history under the old encryption';
 
 /** The fields of the schedule dialog, checked before the password is asked for. */
 function ScheduleFields({ value, onChange, timeZone }: { value: InstanceBackupSchedule; onChange: (next: InstanceBackupSchedule) => void; timeZone?: string | null }) {
@@ -95,6 +99,18 @@ const AdminInstanceBackup = () => {
   });
   const local = status ? localTimeOf(status.time_utc, user?.timezone) : null;
 
+  const old = status?.kept.legacy ?? 0;
+  const [removing, setRemoving] = useState(false);
+  const removeOld = useSecretMutation({
+    mutationFn: removeOldChatBackups,
+    onSuccess: removed => {
+      void client.invalidateQueries({ queryKey: instanceBackupQueryKey });
+      setRemoving(false);
+      toast({ title: removed === 1 ? '1 backup removed' : `${removed} backups removed` });
+    },
+    onError: (error: Error) => toast({ title: 'Could not remove the backups', description: error.message, variant: 'destructive' }),
+  });
+
   const body = !can(user, 'server.settings') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>
     : query.isLoading ? <LoadingState label="Loading the instance backup…" />
     : query.error || !status ? <ErrorState title="Could not load the instance backup" error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
@@ -121,6 +137,12 @@ const AdminInstanceBackup = () => {
             <SettingsRow label="Last success" description={runLine(status.last_success)} />
           )}
           <SettingsRow label="Kept at the destination" description={status.enabled ? `${status.kept.count} ${status.kept.count === 1 ? 'backup' : 'backups'}, ${formatBytes(status.kept.bytes)}; the oldest beyond ${status.keep} is removed after a verified success.` : 'Nothing while the backup is off.'} />
+          {old > 0 && (
+            <SettingsRow label={`${old === 1 ? '1 older backup holds' : `${old} older backups hold`} chat history under the old encryption`}
+              description={<span className="block max-w-prose">Made before those messages were protected again, which a backup cannot catch up on. The newest backup always stays. Copies kept elsewhere (off-site copies, storage snapshots) are yours to delete.</span>}>
+              <Button variant="outline" onClick={() => setRemoving(true)}>{old === 1 ? 'Remove it…' : 'Remove them…'}</Button>
+            </SettingsRow>
+          )}
         </SettingsSection>
         <SettingsSection title="Schedule"
           description={`Daily, at a time of your choosing, once you turn it on; it is off by default. Saving asks for your password.${status.schedule_source === 'environment' ? ` Until you set one, the server's environment or its defaults (${status.schedule_defaults?.time_utc ?? '03:30'} UTC, keep ${status.schedule_defaults?.keep ?? 14}) hold.` : ''}`}
@@ -144,7 +166,8 @@ const AdminInstanceBackup = () => {
         <SettingsSection title="Runs">
           {status.runs.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">No runs yet.</p></SettingsBlock>
             : status.runs.map(entry => (
-              <SettingsRow key={entry.id} label={entry.file_name ?? (entry.status === 'running' ? 'Backing up…' : 'No file written')} description={runLine(entry)}>
+              <SettingsRow key={entry.id} label={entry.file_name ?? (entry.status === 'running' ? 'Backing up…' : 'No file written')}
+                description={<>{runLine(entry)}{holdsOldChatHistory(entry) && <span className="block text-warning">{oldChatMark(entry)}</span>}</>}>
                 {entry.error && <span className="text-sm text-destructive">{entry.error}</span>}
               </SettingsRow>
             ))}
@@ -165,6 +188,13 @@ const AdminInstanceBackup = () => {
         actionLabel="Save schedule" pending={saveSchedule.isPending} confirmDisabled={!scheduleValid} onConfirm={password => saveSchedule.mutate(password)}>
         <ScheduleFields value={schedule} onChange={setSchedule} timeZone={user?.timezone} />
         {!scheduleValid && <p role="alert" className="text-sm text-destructive">Choose a time as hours and minutes and a number of backups between {KEEP_MIN} and {KEEP_MAX}.</p>}
+      </PasswordConfirmDialog>
+      <PasswordConfirmDialog open={removing} onClose={() => { if (!removeOld.isPending) setRemoving(false); }} title={old === 1 ? 'Remove the older backup?' : `Remove ${old} older backups?`}
+        description="Every backup but the newest that holds chat history under the old encryption, or was made before 0.40.14, is deleted from the destination. This cannot be undone."
+        actionLabel={old === 1 ? 'Remove 1 backup' : `Remove ${old} backups`} destructive pending={removeOld.isPending} onConfirm={password => removeOld.mutate(password)}>
+        {status?.last_success && holdsOldChatHistory(status.last_success) && (
+          <p className="text-sm">The newest backup holds such history too, and stays. Once everyone has finished under Server settings › Chat encryption, run Back up now and remove it the same way.</p>
+        )}
       </PasswordConfirmDialog>
     </SettingsShell>
   );

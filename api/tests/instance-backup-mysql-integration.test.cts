@@ -522,11 +522,15 @@ test('the instance backup copies the installation, keeps only verified runs, ref
       const clean = (await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin }))!;
       const runs = ((await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue).runs as FixtureValue[];
       assert.deepEqual([old.id, clean.id].map(id => runs.find(run => run.id === id).legacy_chat_copies), [1, 0]);
+      const status = async () => (await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue;
+      assert.equal((await status()).kept.legacy, 2, 'what the removal would take: all but the newest');
       const remove = (client: typeof admin, current_password: string) => client.request('POST', '/api/admin/instance-backup/remove-legacy', { current_password });
       assert.deepEqual(await remove(admin, 'wrong-password').then(reply => [reply.status, reply.body.code]), [403, 'ADMIN_PASSWORD_INCORRECT']);
       assert.equal((await remove(alex, password)).status, 403);
       assert.deepEqual(await remove(admin, password).then(reply => [reply.status, reply.body.removed]), [200, 2], 'the one from before and the one with an old copy');
       assert.deepEqual(backupFiles(), [clean.file_name]);
+      const after = await status();
+      assert.deepEqual([after.kept.legacy, ...[old.id, clean.id].map(id => after.runs.find((run: FixtureValue) => run.id === id).removed)], [0, true, false]);
       // The newest stays even when it holds old copies: nothing is newer.
       await pool.execute('UPDATE instance_backups SET legacy_chat_copies = 5 WHERE id = ?', [clean.id]);
       assert.deepEqual(await remove(admin, password).then(reply => [reply.status, reply.body.code]), [409, 'INSTANCE_BACKUP_NOTHING_TO_REMOVE']);
