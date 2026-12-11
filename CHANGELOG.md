@@ -19,6 +19,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - A calendar or Exchange server can no longer stall UniHub for everyone with
   an answer that keeps opening XML tags without closing them: such an answer
   is now read in one quick pass.
+- During a database failure, the public `/health` answer no longer includes
+  the database's error text, which could name the database user and internal
+  addresses. The text goes to the server log instead.
 
 ## 0.40.9
 

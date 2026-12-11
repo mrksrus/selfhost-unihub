@@ -110,10 +110,13 @@ test('concurrent and repeated checks share one pending probe instead of queueing
 });
 
 test('a failed query and a missing pool are 503', async () => {
-  const failing = createHealthCheck({ execute: async () => { throw new Error('refused'); }, stats: saturated, ready: () => true });
-  const failed = await failing();
+  const failing = createHealthCheck({ execute: async () => { throw new Error("Access denied for user 'unihub'@'10.0.0.5'"); }, stats: saturated, ready: () => true });
+  const { result: failed, lines } = await quietly(() => failing());
   assert.equal(failed.status, 503);
   assert.equal(failed.database, 'unavailable');
+  // /health is public: the driver's text goes to the log only.
+  assert.doesNotMatch(JSON.stringify(failed), /10\.0\.0\.5|Access denied/);
+  assert.match(lines.join('\n'), /Database unavailable/);
   const missing = await createHealthCheck({ ready: () => false })();
   assert.equal(missing.status, 503);
   assert.equal(missing.database, 'not_initialized');

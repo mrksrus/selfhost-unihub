@@ -77,7 +77,9 @@ function createHealthCheck({
       log.error('HEALTH', `Database unavailable: ${reason}`, undefined, counts);
       return { status: 503, health: 'error', database: 'unavailable', pool, timestamp };
     } catch (error) {
-      return { status: 503, health: 'error', database: 'unavailable', error: (error as Error).message, timestamp };
+      // The driver's text names the database user and internal addresses: the log only, never this public answer.
+      log.error('HEALTH', 'Database unavailable', error);
+      return { status: 503, health: 'error', database: 'unavailable', timestamp };
     } finally {
       clearTimeout(timer);
     }
