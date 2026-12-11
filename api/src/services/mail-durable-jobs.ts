@@ -161,6 +161,13 @@ async function durableJobIdle(job: ClaimedJob, account: EngineAccount) {
       mailboxId: job.mailbox_id, stream: job.kind });
   return false;
 }
+// A history scan reads from its cursor up to the mailbox's last UID; past it, it has no window.
+async function historyDone(account: EngineAccount, mailboxId: string, selected: { uidvalidity: number; uidnext: number | null }) {
+  if (selected.uidnext === null) return false;
+  const cursor = await (require('./mail-engine/repository') as typeof import('./mail-engine/repository')).loadCursor({ userId: account.user_id,
+    accountId: account.id, mailboxId, stream: 'history', epoch: selected.uidvalidity }, db);
+  return Number(cursor?.covered_through || 0) >= selected.uidnext - 1;
+}
 // Provider writes (operation) and their outcome checks (reconcile). The account
 // lock serializes them with settings changes and server deletion. Only a job
 // holding a foreground turn (foregroundJobs) uses the interactive rules
@@ -268,8 +275,14 @@ async function runDurableMailJob(job: ClaimedJob, signal: AbortSignal, report: J
         for (const [kind, priority] of account.sync_mode === 'sync'
           ? [['recent', 10], ['flags', 20], ['history', 60], ['presence', 70]] as const
           : [['recent', 10], ['history', 60]] as const) {
-          await runtime.enqueueJob({ userId: account.user_id, accountId, mailboxId: mailbox.id,
-            kind, priority, manualRefresh: Number(job.manual_refresh) === 1 && ['flags', 'presence'].includes(kind) });
+          const manualRefresh = Number(job.manual_refresh) === 1 && ['flags', 'presence'].includes(kind);
+          // Not queued when the job would find nothing to do: a sweep inside its
+          // throttle (durableJobIdle), a history already through the last UID.
+          const nothingToDo = !manualRefresh && (kind === 'history' ? await historyDone(account, mailbox.id, selected)
+            : kind !== 'recent' && await (require('./mail-engine/sync') as typeof import('./mail-engine/sync')).sweepThrottled(db,
+              { userId: account.user_id, accountId, mailboxId: mailbox.id, stream: kind }));
+          if (nothingToDo) continue;
+          await runtime.enqueueJob({ userId: account.user_id, accountId, mailboxId: mailbox.id, kind, priority, manualRefresh });
         }
       }
       // A folder the server no longer lists was deleted or renamed there. Its

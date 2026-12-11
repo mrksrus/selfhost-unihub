@@ -260,6 +260,47 @@ test('MySQL mail engine SQL: job pruning, fair claims, due backoff, accepted ser
     assert.equal(Number((await one("SELECT COUNT(*) AS n FROM mail_engine_jobs WHERE mail_account_id = ? AND kind = 'history'", [owner.accountId])).n), 2);
   });
 
+  await t.test('folder discovery queues no sweep inside its throttle and no history that reached the last UID', async t => {
+    const owner = await seedAccount('fan-out');
+    t.after(() => retire(owner));
+    const jobs = require('../dist/src/services/mail-durable-jobs') as typeof import('../src/services/mail-durable-jobs');
+    const folders = require('../dist/src/services/mail-folders') as typeof import('../src/services/mail-folders');
+    const transport = require('../dist/src/services/mail-engine/transport') as typeof import('../src/services/mail-engine/transport');
+    // Only the IMAP side is synthetic: two folders, both at UIDVALIDITY 9 and UIDNEXT 101.
+    t.mock.method(require('../dist/src/services/mail-host-policy'), 'buildImapConnectionConfig', async () => ({ imap: {} }));
+    t.mock.method(require('../dist/src/services/mail-engine/connection-pool'), 'acquireImapConnection', async () => ({}));
+    t.mock.method(require('../dist/src/services/mail-engine/connection-pool'), 'releaseImapConnection', () => {});
+    t.mock.method(folders, 'listAvailableImapFolders', async () => ['INBOX', 'Archive']);
+    t.mock.method(folders, 'ensureDefaultMailFoldersForUser', async () => {});
+    t.mock.method(folders, 'registerCustomImapFoldersForUser', async () => [{ remoteName: 'INBOX', slug: 'inbox' }, { remoteName: 'Archive', slug: 'archive' }]);
+    t.mock.method(transport, 'selectMailbox', async () => ({ uidvalidity: 9, uidnext: 101, mailboxId: null }));
+    const inbox = await repo.ensureMailbox({ userId: owner.userId, accountId: owner.accountId, folderName: 'INBOX', epoch: 9 }, pool);
+    const archive = await repo.ensureMailbox({ userId: owner.userId, accountId: owner.accountId, folderName: 'Archive', epoch: 9 }, pool);
+    const cursor = (mailbox: FixtureValue, stream: string, through: number) => repo.withTransaction(cx => repo.saveCursor({ userId: owner.userId,
+      accountId: owner.accountId, mailboxId: mailbox.id, stream, epoch: 9, windowStart: 1, windowEnd: through, coveredThrough: through,
+      coverage: { upper: through } }, cx), pool);
+    await cursor(inbox, 'flags', 100); // swept just now: throttled
+    await cursor(inbox, 'presence', 100);
+    await pool.execute<ResultSetHeader>("UPDATE mail_engine_cursors SET last_covered_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 20 MINUTE) WHERE mailbox_id = ? AND stream = 'presence'", [inbox.id]);
+    await cursor(inbox, 'history', 100); // through the last UID
+    await cursor(archive, 'history', 50);
+    const discover = async (manualRefresh: boolean) => {
+      await pool.execute<ResultSetHeader>('DELETE FROM mail_engine_jobs WHERE mail_account_id = ?', [owner.accountId]);
+      await runtime.enqueueJob({ userId: owner.userId, accountId: owner.accountId, kind: 'sync', manualRefresh }, pool);
+      const claimed = (await runtime.claimDueJob({ workerId: 'fan-out-worker', accountId: owner.accountId }, pool))!;
+      const result = await jobs.runDurableMailJob(claimed, new AbortController().signal, async () => {});
+      assert.equal(result?.success, true, JSON.stringify(result));
+      await runtime.completeJob({ jobId: claimed.id, accountId: owner.accountId, workerId: 'fan-out-worker', generation: Number(claimed.worker_generation) }, pool);
+      const queued = await rows(`SELECT mailbox_id, kind, manual_refresh FROM mail_engine_jobs WHERE mail_account_id = ? AND state = 'queued'
+        AND kind IN ('recent','flags','history','presence')`, [owner.accountId]);
+      const of = (box: FixtureValue) => queued.filter(job => job.mailbox_id === box.id).map(job => job.kind + (Number(job.manual_refresh) ? '!' : '')).sort();
+      return [of(inbox), of(archive)];
+    };
+    assert.deepEqual(await discover(false), [['presence', 'recent'], ['flags', 'history', 'presence', 'recent']]);
+    assert.deepEqual(await discover(true), [['flags!', 'presence!', 'recent'], ['flags!', 'history', 'presence!', 'recent']],
+      'a manual Sync sweeps again at once');
+  });
+
   await t.test('claimDueJob returns another account while a leased account holds more than the candidate window', async t => {
     const busy = await seedAccount('claim-busy'), idle = await seedAccount('claim-idle');
     t.after(() => retire(busy, idle));
