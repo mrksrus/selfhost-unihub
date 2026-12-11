@@ -4,6 +4,7 @@ import { MoreHorizontal, Plus, Settings2, Trash2 } from 'lucide-react';
 import { isRemoteCalendarAccount, type CalendarAccount, type CalendarCalendar } from '@/lib/calendar-api';
 import type { CalendarAccounts } from '@/hooks/use-calendar-accounts';
 import { useCalendarOffer, useSetCalendarView } from '@/hooks/use-calendar-shares';
+import { usePagePanel } from '@/components/layout/page-panel';
 import { useAuth } from '@/contexts/useAuth';
 import { isReached, ownerName } from '@/components/calendar/calendar-access';
 import { cn } from '@/lib/utils';
@@ -75,6 +76,7 @@ interface Props {
 export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount, onAddCalendar, onCalendarSettings, binOpen, onOpenBin }: Props) {
   const { accounts, calendars, accountsQuery, calendarsQuery } = data;
   const { user } = useAuth();
+  const { nested } = usePagePanel();
   const setView = useSetCalendarView();
   const offers = useCalendarOffer();
   // A calendar only offered to the person shows as its offer card, not as a "Busy only" row.
@@ -199,7 +201,8 @@ export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount
             </section>
           );
         })}
-        <div className="px-4 pt-2">
+        {/* In the sidebar its plus stands under the tick boxes. */}
+        <div className={cn('pt-2', nested ? 'px-2' : 'px-4')}>
           <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={onAddAccount} disabled={!!addPolicy.lock}><Plus aria-hidden="true" />Add calendar account</Button>
           {addPolicy.lock && <PolicyNote reason={addPolicy.lock} />}
         </div>
