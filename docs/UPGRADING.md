@@ -5,6 +5,18 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.10 Security fixes
+
+No database upgrade and nothing to do on the server; personal backups stay at
+data schema 10. What changed is in the [changelog](../CHANGELOG.md#04010).
+
+- **npm in the container.** The image no longer contains npm, npx or other
+  package managers. If a script of yours runs `npm` inside the UniHub
+  container, run it in a separate Node.js image instead.
+- **Android app.** No update needed. The app window is now 0.40.10 back to
+  0.40.7; the 0.40.6 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.40.9 MariaDB 13.1
 
 No database upgrade by UniHub and nothing you have to do; personal backups
