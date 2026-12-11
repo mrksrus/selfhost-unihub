@@ -42,7 +42,10 @@ export = defineRoutes(joinedOnly({
   } },
   // Drops the person's archive copies, which only the forgotten key could open.
   // From a joined device only: the person's archive copies stay and are sealed again by their devices.
-  'POST /api/chat/account/upgrade': { auth: 'user', module: 'chat', restoreSection: null, body: ACCOUNT_BODY, handler: async (req: Request, userId: string, body: unknown) => {
+  // With current_password (Settings' change of passphrase) the account password is confirmed first.
+  'POST /api/chat/account/upgrade': { auth: 'user', module: 'chat', restoreSection: null, body: ACCOUNT_BODY, handler: async (req: Request, userId: string, body: unknown, res: ServerResponse) => {
+    const refused = (body as { current_password?: unknown } | null)?.current_password === undefined ? null : await confirmed(userId, body, res);
+    if (refused) return refused;
     return { account: await upgradeAccount(userId, getAuthTokenFromRequest(req), body, req as AuthRequest) } satisfies ChatAccountResponse;
   } },
   'POST /api/chat/account/new-key': { auth: 'user', module: 'chat', restoreSection: null, body: ACCOUNT_BODY, handler: async (req: Request, userId: string, body: unknown, res: ServerResponse) => {

@@ -202,7 +202,7 @@ function deliveryService() {
   const attachments = new Map<string, { conversation: string; uploader: string; blob: Blob; message: string | null }>();
   const calls = new Map<string, Call>();
   let signalIds = 0;
-  const state = { hint: (_users: string[]) => {}, fileLimitMb: 50, uploads: 0, downloads: 0, holdUploads: false, onHold: () => {}, onUpload: (() => {}) as (id: string) => void, ageDays: 0, forbidDelete: false, loseGroupAnswer: false, loseUpgradeAnswer: false, failArchive: false, refusedOffline: () => {}, groupGate: null as null | { waiting: number; size: number; open: () => void; opened: Promise<void> } };
+  const state = { hint: (_users: string[]) => {}, fileLimitMb: 50, uploads: 0, downloads: 0, holdUploads: false, onHold: () => {}, onUpload: (() => {}) as (id: string) => void, ageDays: 0, forbidDelete: false, loseGroupAnswer: false, loseUpgradeAnswer: false, failArchive: false, archivePage: Infinity, reloadArchive: false, onOldPage: null as null | ((cursor: string | null) => Promise<void>), refusedOffline: () => {}, groupGate: null as null | { waiting: number; size: number; open: () => void; opened: Promise<void> } };
 
   const ok = (data: unknown) => ({ data });
   const refuse = (status: number, code: string, details?: unknown) => ({ error: code, status, code, details });
@@ -648,6 +648,7 @@ function deliveryService() {
       case 'POST /chat/archive': {
         const copies = (body.copies ?? []) as { message_id: string; sealed: string }[];
         const formats = copies.map(copy => formatOf(me, copy.sealed));
+        if (state.reloadArchive) { state.reloadArchive = false; return refuse(409, 'CHAT_RELOAD'); }
         if (formats.includes(null)) return refuse(409, 'CHAT_RELOAD');
         for (const id of (body.unreadable ?? []) as string[]) if (archive.get(`${me}:${id}`)?.format === 1) archive.get(`${me}:${id}`)!.format = 9;
         for (const [index, copy] of copies.entries()) {
@@ -658,13 +659,17 @@ function deliveryService() {
       case 'GET /chat/archive': {
         if (state.failArchive) { state.failArchive = false; return { error: 'You are offline.' }; }
         const old = params.get('format') === '1';
+        const cursor = params.get('cursor');
+        if (old) await state.onOldPage?.(cursor);
         const listed = [...archive.values()].filter(copy => copy.user === me && (!old || copy.format === 1));
         // None left under the old key: it goes.
         if (old && !listed.length && accounts.get(me)?.key_backup.format === 2) Object.assign(accounts.get(me)!, { history_old_public: null, history_old_sealed: null });
-        return ok({ cursor: null, copies: listed.map(copy => {
+        const all = listed.map(copy => {
           const message = messages.find(item => item.id === copy.message)!;
           return { message_id: copy.message, sealed: copy.sealed, conversation_id: message.conversation_id, seq: message.seq };
-        }).sort((a, b) => a.seq - b.seq) });
+        }).sort((a, b) => a.seq - b.seq).filter(copy => copy.seq > Number(cursor ?? 0));
+        const page = all.slice(0, state.archivePage);
+        return ok({ cursor: all.length > page.length ? String(page.at(-1)!.seq) : null, copies: page });
       }
     }
     throw new Error(`no route ${key}`);
