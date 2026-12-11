@@ -8,6 +8,8 @@ export const DEFAULT_USER_SETTINGS: UserSettingValues = {
   default_mail_account_id: '',
   accent_color: 'blue',
   week_start: 'monday',
+  calendar_return: 'today',
+  calendar_return_after: 15,
   default_event_reminder: 0,
   default_task_list_id: '',
   default_calendar_id: '',

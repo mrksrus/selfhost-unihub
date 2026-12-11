@@ -757,6 +757,7 @@ stricter. See [Data-safety policies](#data-safety-policies).
 | `default_start_page` | `mail`, `calendar`, `todo`, `contacts`, `recordings`, `music`, `chat`, `dashboard` | `mail` | Pages and modules |
 | `accent_color` | `blue`, `indigo`, `violet`, `pink`, `teal`, `green` (src/lib/accent.ts) | `blue` | Appearance |
 | `week_start` | `monday`, `sunday`, `saturday` | `monday` | Calendar and ToDo |
+| `calendar_return`, `calendar_return_after` | what Calendar shows when it is opened again: `stay` (where it was), `period` (the current week or month), `today`; and the minutes it has to be out of sight first, `0` (every time) to `1440`. The place itself stays on the device ([Calendar](CALENDAR.md#what-calendar-opens-on)) | `today`, `15` | Calendar and ToDo |
 | `default_event_reminder` | minutes before a new event: `0`, `5`, `15`, `30`, `60`, `120`, `1440`, or `null` for none | `0` | Calendar and ToDo |
 | `default_task_list_id` | the id of one of the user's own UniHub lists (a local calendar) with ToDo on and not read-only; empty means UniHub's choice: the oldest such list (remapped on restore with the calendars) | empty | Calendar and ToDo |
 | `default_calendar_id` | the id of one of the user's calendars that can take new events: not read-only, not a subscription, its account's sync not paused; server calendars included; empty means UniHub's choice: the first such calendar in list order (remapped on restore with the calendars) | empty | Calendar and ToDo |

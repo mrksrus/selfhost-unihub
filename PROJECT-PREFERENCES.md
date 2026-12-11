@@ -264,7 +264,12 @@ preference loads.
 Per account (server preferences, so every device follows): accent colour,
 default send-from mail account, page order and visibility, modules, timezone,
 notification choices, what a swipe on a phone's mail row does (since 0.40.3,
-[P-73](#p-73-undo-after-a-move-or-delete-swipe-on-a-phones-mail-row)).
+[P-73](#p-73-undo-after-a-move-or-delete-swipe-on-a-phones-mail-row)), what
+Calendar shows when it is opened again and after how long out of sight
+(maintainer, 2026-12-11, for 0.40.16: where it was, the current week or
+month, or today; today after 15 minutes unless the person chooses otherwise).
+The place itself, the view and when Calendar was last on screen stay on the
+device.
 
 A device setting says "Saved on this device" in Settings; an account setting
 says it follows the account. When storage is unavailable, the default applies

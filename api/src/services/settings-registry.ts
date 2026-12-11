@@ -57,6 +57,10 @@ export const SETTINGS = {
     default_mail_account_id: { scope: 'user', kind: { type: 'reference', target: 'mail_account' }, default: '' },
     accent_color: { scope: 'user', kind: { type: 'enum', values: ['blue', 'indigo', 'violet', 'pink', 'teal', 'green'] }, default: 'blue' },
     week_start: { scope: 'user', kind: { type: 'enum', values: ['monday', 'sunday', 'saturday'] }, default: 'monday' },
+    // What Calendar shows when it is opened again, and after how many minutes
+    // out of sight (0: every time). The place itself stays on the device.
+    calendar_return: { scope: 'user', kind: { type: 'enum', values: ['stay', 'period', 'today'] }, default: 'today' },
+    calendar_return_after: { scope: 'user', kind: { type: 'integer', min: 0, max: 1440 }, default: 15 },
     // The event dialog's reminder choices (REMINDER_OPTIONS in src/lib/calendar-api.ts).
     default_event_reminder: { scope: 'user', kind: { type: 'integer', min: 0, max: 1440, values: [0, 5, 15, 30, 60, 120, 1440], nullable: true }, default: 0 },
     // Where new tasks and events go (0.27); '' is UniHub's choice

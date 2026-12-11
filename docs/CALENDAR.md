@@ -199,6 +199,24 @@ database is created; other users when the calendar routes first need them.
 - Serialized API responses convert `Date` instances to ISO strings.
 - All-day events are stored as datetimes with `all_day = true`.
 
+### What Calendar opens on
+
+The view (day, week, month), the period shown and the day picked are kept in
+the browser. Two user settings, which follow the account (Settings, Calendar
+and ToDo), decide what the page shows when it comes back on screen:
+
+- `calendar_return`: `stay` keeps the place; `period` shows the current week,
+  or the current month in the month view, and keeps the picked day if it lies
+  in it, otherwise picks today; `today` shows it and picks today.
+- `calendar_return_after`: the minutes Calendar has to be out of sight first,
+  `0` for every time. Out of sight means another page is open, or UniHub is
+  in the background or closed; the time it was last on screen is kept in the
+  browser.
+
+The default is today after 15 minutes. The rule runs once each time the page
+comes back; a day chosen meanwhile (a notification's event) is left alone,
+and so is the place while the settings are not known (offline).
+
 ## Calendar-to-ToDo Projection
 
 ToDo visibility is query-based and non-destructive.

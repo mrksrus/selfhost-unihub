@@ -95,6 +95,13 @@ test('the settings registry keeps scoped values with their owner and applies ins
   assert.deepEqual([swipe.mail_swipe_left.value, swipe.mail_swipe_right.value], ['task', 'delete']);
   await assert.rejects(settings.updateSettings('user', owner, owner, { values: { mail_swipe_right: 'archive' } }), { status: 400 });
   assert.equal((await settings.getSettings('user', stranger)).mail_swipe_left.value, 'read');
+  // What Calendar opens on: today after 15 minutes away until the person says otherwise; 0 minutes is every time.
+  assert.deepEqual([swipe.calendar_return.value, swipe.calendar_return_after.value], ['today', 15]);
+  const opens = await settings.updateSettings('user', owner, owner, { values: { calendar_return: 'period', calendar_return_after: 0 } });
+  assert.deepEqual([opens.calendar_return.value, opens.calendar_return_after.value], ['period', 0]);
+  await assert.rejects(settings.updateSettings('user', owner, owner, { values: { calendar_return: 'week' } }), { status: 400 });
+  await assert.rejects(settings.updateSettings('user', owner, owner, { values: { calendar_return_after: 1441 } }), { status: 400 });
+  assert.equal((await settings.getSettings('user', stranger)).calendar_return.value, 'today');
 
   // An installation floor: less detail than the floor is refused, a stricter choice stays.
   await pool.execute("INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES ('installation', '', 'mail_account.notify_detail', 'sender', FALSE)");

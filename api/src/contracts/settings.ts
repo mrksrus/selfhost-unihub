@@ -40,6 +40,10 @@ export interface UserSettingValues {
   /** The accent colour; the choices live in the frontend (src/lib/accent.ts). */
   accent_color: 'blue' | 'indigo' | 'violet' | 'pink' | 'teal' | 'green';
   week_start: 'monday' | 'sunday' | 'saturday';
+  /** What Calendar shows when it is opened again: where it was, the current week or month, or today. */
+  calendar_return: 'stay' | 'period' | 'today';
+  /** Minutes Calendar has to be out of sight first; 0 is every time. */
+  calendar_return_after: number;
   /** Minutes before a new event starts; null is no reminder. */
   default_event_reminder: number | null;
   /**

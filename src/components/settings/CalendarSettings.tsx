@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useUserSettings } from '@/hooks/use-settings';
 import { REMINDER_OPTIONS, calendarApi, calendarQueryKeys, type CalendarCalendar } from '@/lib/calendar-api';
 import { defaultEventCalendar, defaultTaskList, listRefusal } from '@/lib/tasks';
 import type { UserSettingValues } from '@/lib/settings-api';
+import { DEFAULT_USER_SETTINGS } from '@/lib/settings-defaults';
+import { Input } from '@/components/ui/input';
 import { ErrorState } from '@/components/ui/page-states';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
@@ -14,6 +17,13 @@ const WEEK_STARTS: { value: UserSettingValues['week_start']; label: string }[] =
   { value: 'sunday', label: 'Sunday' },
   { value: 'saturday', label: 'Saturday' },
 ];
+// What Calendar shows when it comes back on screen, with what the choice does.
+const RETURNS: { value: UserSettingValues['calendar_return']; label: string; does: string }[] = [
+  { value: 'stay', label: 'Stay where I was', does: 'Nothing moves.' },
+  { value: 'period', label: 'Show this week', does: 'This week, or this month in the month view. The day you had picked stays picked if it lies in it.' },
+  { value: 'today', label: 'Show today', does: 'This week or month, with today picked.' },
+];
+const MOST_MINUTES = 1440;
 // The event dialog's choices plus "none"; null is stored for none.
 const NO_REMINDER = 'none';
 // '' is stored for UniHub's choice; the chooser needs a value of its own for it.
@@ -23,7 +33,7 @@ const UNIHUB_CHOICE = { value: 'auto', label: 'Let UniHub choose' };
 // also one without a date, and it shows in ToDo (the server checks the same).
 const taskListCandidates = (calendars: CalendarCalendar[]) => calendars.filter(calendar => calendar.takes_undated_tasks && calendar.auto_todo_enabled && !listRefusal(calendar, { undated: true }));
 
-/** Settings → Calendar and ToDo: the week, the reminder and where new tasks and events go. */
+/** Settings → Calendar and ToDo: the week, what Calendar opens on, the reminder and where new tasks and events go. */
 export default function CalendarSettings() {
   const { settings, values: preferences, change, unavailable, error, refetch, refetching } = useUserSettings();
   const lock = (key: keyof UserSettingValues) => settings[key].locked ? ADMIN_REASON : undefined;
@@ -37,6 +47,15 @@ export default function CalendarSettings() {
   const staleCalendar = !!storedCalendar && calendars.length > 0 && !calendars.some(calendar => calendar.id === storedCalendar && !listRefusal(calendar, { undated: false }));
   const listInEffect = defaultTaskList(calendars);
   const calendarInEffect = defaultEventCalendar(calendars);
+  const stays = preferences.calendar_return === 'stay';
+  const after = preferences.calendar_return_after;
+  // The minutes as typed; saved when the field is left or Enter is pressed.
+  const [minutes, setMinutes] = useState<string | null>(null);
+  const saveMinutes = () => {
+    const typed = Math.round(Number(minutes));
+    setMinutes(null);
+    if (minutes !== null && typed >= 1 && typed !== after) change({ calendar_return_after: Math.min(MOST_MINUTES, typed) });
+  };
 
   return (
     <SettingsSection title="Calendar and ToDo" description="Saved with your account, so every device follows.">
@@ -53,6 +72,36 @@ export default function CalendarSettings() {
             {WEEK_STARTS.map(day => <SelectItem key={day.value} value={day.value}>{day.label}</SelectItem>)}
           </SelectContent>
         </Select>
+      </SettingsRow>
+      <SettingsRow label="When you come back to Calendar" htmlFor="calendar-return" lock={lock('calendar_return')}
+        description={<>What it shows when you open it again. {RETURNS.find(choice => choice.value === preferences.calendar_return)?.does}</>}>
+        <Select value={preferences.calendar_return} disabled={disabled('calendar_return')}
+          onValueChange={value => change({ calendar_return: value as UserSettingValues['calendar_return'] })}>
+          <SelectTrigger id="calendar-return" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {RETURNS.map(choice => <SelectItem key={choice.value} value={choice.value}>{choice.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+      <SettingsRow label="After" htmlFor={stays ? undefined : 'calendar-return-after'} lock={lock('calendar_return_after')} className={stays ? 'opacity-60' : undefined}
+        description={stays ? 'Calendar stays where you were, so there is nothing to wait for.' : 'How long Calendar has to be out of sight first: another page open, or UniHub in the background or closed.'}>
+        {/* Nothing to choose while Calendar stays where it was: the row says why. */}
+        {!stays && <>
+          <Select value={after === 0 ? 'every' : 'after'} disabled={disabled('calendar_return_after')}
+            onValueChange={value => change({ calendar_return_after: value === 'every' ? 0 : DEFAULT_USER_SETTINGS.calendar_return_after })}>
+            <SelectTrigger id="calendar-return-after" className="w-full sm:w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="every">Every time</SelectItem>
+              <SelectItem value="after">After a while away</SelectItem>
+            </SelectContent>
+          </Select>
+          {after > 0 && <>
+            <Input type="number" inputMode="numeric" min={1} max={MOST_MINUTES} aria-label="Minutes away" className="w-20" disabled={disabled('calendar_return_after')}
+              value={minutes ?? String(after)} onChange={event => setMinutes(event.target.value)} onBlur={saveMinutes}
+              onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+            <span className="text-sm text-muted-foreground">minutes</span>
+          </>}
+        </>}
       </SettingsRow>
       <SettingsRow label="Reminder for new events" description="What a new event starts with. Each event can still be changed." htmlFor="default-reminder" lock={lock('default_event_reminder')}>
         <Select value={preferences.default_event_reminder === null ? NO_REMINDER : String(preferences.default_event_reminder)} disabled={disabled('default_event_reminder')}

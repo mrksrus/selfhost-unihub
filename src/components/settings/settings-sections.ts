@@ -30,7 +30,7 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
     { id: 'mail', label: 'Mail and rules', icon: Mail, module: 'mail', words: 'signature template snooze reading format sender email addresses s/mime signing encryption certificate' },
     { id: 'mail-rules', label: 'Mail rules', icon: ListFilter, module: 'mail', within: 'mail' },
     { id: 'chat', label: 'Chat', icon: MessageCircle, module: 'chat', words: 'messages devices keys calls' },
-    { id: 'calendar', label: 'Calendar and ToDo', icon: CalendarDays, module: 'calendar', words: 'week starts reminder tasks lists events default' },
+    { id: 'calendar', label: 'Calendar and ToDo', icon: CalendarDays, module: 'calendar', words: 'week starts reminder tasks lists events default today opens come back' },
   ] },
   { label: 'Your data', sections: [
     { id: 'backup', label: 'Backup and restore', icon: Archive, words: 'export import download archive' },
