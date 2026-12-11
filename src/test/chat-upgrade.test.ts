@@ -87,8 +87,21 @@ describe('the history key\'s upgrade in the engine', { timeout: 120_000 }, () =>
     await second.as(engine => engine.enterPassphrase(PASSPHRASE));
     expect(account()).toMatchObject({ key_backup: { format: 2 }, history_old_public: toBase64Url(old.publicKey) });
     expect(texts(second, conversation)).toEqual(['one', 'two']);
-    // The tab that runs the device seals them again; then the old key goes.
+    // The tab that runs the device seals them again, a page per sync pass; then the old key goes.
+    // Alex writes while the first page is read: the leader shows it before the second page.
+    let sent = false;
+    let seen: (string | null)[] | null = null;
+    server.state.archivePage = 1;
+    server.state.onOldPage = async cursor => {
+      if (!sent) {
+        sent = true;
+        await send(alex, conversation, 'written meanwhile');
+      } else if (cursor !== null && !seen) {
+        seen = texts(leader, conversation);
+      }
+    };
     await leader.as(engine => engine.sync());
+    expect(seen).toEqual(['one', 'two', 'written meanwhile']);
     expect(Object.values(ids).map(id => copyOf(id).format)).toEqual([2, 2]);
     expect(account()).toMatchObject({ history_old_public: null, history_old_sealed: null });
 
@@ -97,6 +110,6 @@ describe('the history key\'s upgrade in the engine', { timeout: 120_000 }, () =>
     expect(toBase64Url((await keyOf(blair)).publicKey)).toBe(account().history_public);
     await until(blair, () => message(blair, conversation, 'written before the upgrade')?.delivery === 'sent');
     await alex.as(engine => engine.sync());
-    expect(texts(alex, conversation)).toEqual(['one', 'two', 'written before the upgrade']);
+    expect(texts(alex, conversation)).toEqual(['one', 'two', 'written meanwhile', 'written before the upgrade']);
   });
 });

@@ -144,6 +144,8 @@ class Engine implements ChatEngine {
   private historyKey: HistoryKey | null = null;
   /** The old P-256 history key, opened from the account (history_old_sealed) while copies are sealed to it. */
   private oldKey: { sealed: string; key: Promise<SealKey | null> } | null = null;
+  /** Where the re-seal goes on at the next sync pass; walked: it read to the end once. */
+  private resealAt: { cursor: string | null; walked: boolean } | null = null;
   private restoring: ChatEngineSnapshot['restore'] = null;
   private snap: ChatEngineSnapshot | null = null;
   private readonly threads = new Map<string, ChatThreadItem[]>();
@@ -1120,30 +1122,31 @@ class Engine implements ChatEngine {
 
   /**
    * Seals the person's copies under the old key again, to the X-Wing key, 200
-   * at a time. The server swaps each row in one statement, so a copy is never
-   * missing; one the old key's AES-GCM open refuses is marked and kept; one
-   * that cannot be opened here for another reason stays as it is. The work
-   * left is on the server, so any device with the key goes on where another
-   * stopped. Once no old copy is left, the server drops the old key.
+   * at a time: one page per sync pass, which asks for the next, so messages
+   * arrive between the pages. The server swaps each row in one statement, so
+   * a copy is never missing; one the old key's AES-GCM open refuses is marked
+   * and kept; one that cannot be opened here for another reason stays as it
+   * is. The work left is on the server, so any device with the key goes on
+   * where another stopped. Once no old copy is left, the server drops the old key.
    */
   private async reseal() {
-    if (!this.historyKey || !isXWing(this.historyKey) || !this.account?.history_old_public || !await this.old()) return;
-    let cursor: string | null = null;
-    for (let walked = false; !this.stopped;) {
-      const page = await chatApi.archive(cursor, true);
-      if (!page.copies.length && cursor === null) return void await this.currentAccount();
-      // Read to the end once: what is left now cannot be opened here.
-      if (walked && cursor === null) return;
-      const opened = await this.openCopies(page.copies.map(entry => fromBase64Url(entry.sealed)));
-      const copies = (await Promise.all(page.copies.map(async (entry, index) => {
-        const plain = opened[index];
-        return plain ? { message_id: entry.message_id, sealed: await this.sealCopy(plain) } : null;
-      }))).filter(item => item !== null);
-      const unreadable = page.copies.filter((_, index) => opened[index] === null && isFormat1(fromBase64Url(page.copies[index].sealed))).map(entry => entry.message_id);
-      if (copies.length || unreadable.length) await chatApi.storeArchive({ copies, unreadable });
-      cursor = page.cursor;
-      walked ||= cursor === null;
+    if (!this.historyKey || !isXWing(this.historyKey) || !this.account?.history_old_public || !await this.old()) return void (this.resealAt = null);
+    const { cursor, walked } = this.resealAt ?? { cursor: null, walked: false };
+    const page = await chatApi.archive(cursor, true);
+    // Read to the end once: what is left now cannot be opened here, until the next walk.
+    if (cursor === null && (walked || !page.copies.length)) {
+      this.resealAt = null;
+      return page.copies.length ? undefined : void await this.currentAccount();
     }
+    const opened = await this.openCopies(page.copies.map(entry => fromBase64Url(entry.sealed)));
+    const copies = (await Promise.all(page.copies.map(async (entry, index) => {
+      const plain = opened[index];
+      return plain ? { message_id: entry.message_id, sealed: await this.sealCopy(plain) } : null;
+    }))).filter(item => item !== null);
+    const unreadable = page.copies.filter((_, index) => opened[index] === null && isFormat1(fromBase64Url(page.copies[index].sealed))).map(entry => entry.message_id);
+    if (copies.length || unreadable.length) await chatApi.storeArchive({ copies, unreadable });
+    this.resealAt = { cursor: page.cursor, walked: walked || page.cursor === null };
+    this.syncAgain = true;
   }
 
   /** Reads the person's archive into the store; a copy whose ids are not its entry's is dropped. */
