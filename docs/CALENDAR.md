@@ -240,6 +240,8 @@ own for it:
 - The row's menu has **Do today** and **No date** for the same, beside
   "Move to another time". Both are greyed with the reason while a move to
   another list waits; No date also where a drop on No date would be refused.
+  Under the mouse the row's sun is Do today, and on a task due today it
+  stays, lit, and is No date.
 - A task moves to another section only for a person who edits it ("Can edit"
   or more) and while no list move of it waits; any other task reorders
   within its section. Offline, also when the connection drops on an open

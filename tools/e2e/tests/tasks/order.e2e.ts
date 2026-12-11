@@ -287,6 +287,16 @@ test('[27-02] a task dragged to Today is due today; Undo puts it back; a drop be
     await browser.reload();
     await expect(shown('Today', `${prefix} Later 2`)).toBeVisible();
     await expect(shown('Later', `${prefix} Later 1`)).toBeVisible();
+
+    if (await targetOf(browser) === 'desktop') {
+      // The sun stays on a task due today, lit: a click takes the date away, and Undo brings today back.
+      await shown('Today', `${prefix} Later 2`).hover();
+      await screen.getByRole('button', `Take the date of ${prefix} Later 2 away`).tap();
+      await expect(shown('No date', `${prefix} Later 2`)).toBeVisible();
+      await screen.getByRole('button', 'Undo', { exact: true }).tap();
+      await expect(shown('Today', `${prefix} Later 2`)).toBeVisible();
+      await expect.poll(() => dayOf(tasks[2].id), { timeout: 15_000 }).toBe(today);
+    }
   } finally {
     await removeAll(browser, tasks);
     await pageApi(browser, 'DELETE', `/api/calendar/calendars/${list.id}`);

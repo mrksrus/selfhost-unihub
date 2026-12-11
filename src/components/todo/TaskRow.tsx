@@ -150,7 +150,11 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
         {/* Under the mouse: the three entries of the menu used most, each greyed as its entry is. */}
         {!done && !drag?.overlay && edits && (
           <RowActions className="absolute right-full top-0 mr-1">
-            {dates && taskSection(task, timezone) !== 'today' && <RowAction icon={Sun} label={`Do ${task.title} today`} hint="Do today" reason={movingReason} onClick={() => actions.doToday(task, timezone)} />}
+            {/* The sun keeps its place: lit on a task due today, where it takes the date away as the menu's No date does. */}
+            {dates && (taskSection(task, timezone) !== 'today'
+              ? <RowAction icon={Sun} label={`Do ${task.title} today`} hint="Do today" reason={movingReason} onClick={() => actions.doToday(task, timezone)} />
+              : <RowAction icon={Sun} label={`Take the date of ${task.title} away`} hint="Due today. Click to take the date away" reason={movingReason ?? undatedReason}
+                className="bg-accent-soft text-accent" onClick={() => actions.noDate(task)} />)}
             {!task.is_todo_only && <RowAction icon={CalendarClock} label={`Move ${task.title} to another time`} hint="Move to another time" reason={movingReason} onClick={() => onMove(task)} />}
             {list && <RowAction icon={UserPlus} label={`Assign ${task.title}`} hint="Assign…" reason={team ? null : TEAM_LISTS_ONLY} onClick={event => setPicker(event.currentTarget)} />}
           </RowActions>

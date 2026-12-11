@@ -115,6 +115,12 @@ test('a task of a CalDAV calendar dropped on Today has the new date at the calen
     await dragByHandle(browser, screen, `${prefix} 1`, () => boxCentre(screen.getByRole('region', 'Today').getByRole('listitem').first()));
     await expect(row(`${prefix} 1`, 'Today')).toBeVisible();
     await expect.poll(async () => icsValue((await waitForSummary(collectionUrl(mailbox), mailbox, `${prefix} 1`)).ics, 'DTSTART')?.slice(0, 8), { timeout: 60_000 }).toBe(today);
+
+    // Due today the sun is lit and would take the date away: greyed here, with the menu's reason.
+    await row(`${prefix} 1`, 'Today').hover();
+    const sun = screen.getByRole('button', `Take the date of ${prefix} 1 away`);
+    await expect(sun).toHaveAttribute('aria-disabled', 'true');
+    await expect(sun).toHaveAttribute('title', 'Tasks without a date stay in UniHub');
   } finally {
     const current = await tasksOf(browser, prefix);
     for (const task of current) await pageApi(browser, 'DELETE', `/api/calendar/events/${task.id}`);
