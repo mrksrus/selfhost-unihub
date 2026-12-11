@@ -120,7 +120,8 @@ test('a chat with a device that has only classical key packages stays classical,
     const conversation = new URL(alexes.page.url()).searchParams.get('c')!;
     const classical = `classical ${run}`;
     await write(alexes.page, blair.name, classical);
-    expect(await suite(conversation)).toBe(1);
+    // The message shows while it is sent: the group is the server's once it took it.
+    await expect.poll(() => suite(conversation), { timeout: 60_000 }).toBe(1);
 
     // Started again, it adds them, and the next message is in a post-quantum group.
     await blairs.page.reload();
@@ -128,7 +129,7 @@ test('a chat with a device that has only classical key packages stays classical,
       WHERE d.user_id = ? AND d.device_id IS NOT NULL AND k.suite = 82`, [blair.id]))[0].n), { timeout: 120_000 }).toBeGreaterThan(0);
     const hybrid = `post-quantum ${run}`;
     await write(alexes.page, blair.name, hybrid);
-    expect(await suite(conversation)).toBe(82);
+    await expect.poll(() => suite(conversation), { timeout: 60_000 }).toBe(82);
     await chatRow(blairs.page, alex.name).click();
     for (const text of [classical, hybrid]) await shows(messagesOf(blairs.page, alex.name).getByText(text, { exact: true }), 60_000);
     passed = true;
