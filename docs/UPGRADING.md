@@ -19,6 +19,10 @@ in the [changelog](../CHANGELOG.md#04011).
   old backups depend on them. Change `ENCRYPTION_KEY` as described in
   [Changing the encryption key](INSTALLATION.md#changing-the-encryption-key).
   A new installation refuses all three when they are short.
+- **Android app.** Install 0.40.11's app when it is offered: it has two
+  security fixes (the file picker and "Open in app" links). The app window is
+  now 0.40.11 back to 0.40.8; the 0.40.7 app leaves it. The minimum app stays
+  0.39.2 ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 
 ## 0.40.10 Security fixes
 

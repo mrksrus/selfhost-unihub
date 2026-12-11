@@ -9,6 +9,7 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 ## 0.40.11
 
 Security fixes. No database upgrade; personal backups stay at data schema 10.
+Install the new Android app when it is offered.
 
 ### Security
 
