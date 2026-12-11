@@ -1,7 +1,10 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { KeyboardShortcuts } from '@/components/KeyboardShortcuts';
 import { MoveSheet, type MoveTarget } from '@/components/ui/move-sheet';
+import { Toaster } from '@/components/ui/toaster';
+import { undoNotice } from '@/components/ui/undo-notice';
+import { toast } from '@/hooks/use-toast';
 import { useState } from 'react';
 
 beforeEach(() => {
@@ -60,4 +63,18 @@ it('opens the list of keyboard shortcuts with "?", but not while typing or with 
   expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull();
   fireEvent.keyDown(document.body, { key: '?' });
   expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toHaveTextContent('Search, or go to a page');
+});
+
+it('presses the Undo of the notice on screen with Ctrl+Z or Cmd+Z, but not while a text field has the keyboard', async () => {
+  const undo = vi.fn();
+  render(<><input aria-label="Title" /><KeyboardShortcuts open={false} onOpenChange={() => {}} /><Toaster /></>);
+  // No notice: the key is left to the browser.
+  expect(fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true })).toBe(true);
+  act(() => { toast({ title: 'Moved to Trash', ...undoNotice('Undo the move', undo) }); });
+  await screen.findByRole('button', { name: 'Undo' });
+  expect(fireEvent.keyDown(screen.getByLabelText('Title'), { key: 'z', ctrlKey: true })).toBe(true);
+  fireEvent.keyDown(document.body, { key: 'Z', ctrlKey: true, shiftKey: true });
+  expect(undo).not.toHaveBeenCalled();
+  expect(fireEvent.keyDown(document.body, { key: 'z', metaKey: true })).toBe(false);
+  expect(undo).toHaveBeenCalledTimes(1);
 });

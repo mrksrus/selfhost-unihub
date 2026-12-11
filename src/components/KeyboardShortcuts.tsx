@@ -6,6 +6,7 @@ const SHORTCUTS: { where: string; keys: { keys: string[]; does: string }[] }[] =
   { where: 'Everywhere', keys: [
     { keys: ['Ctrl', 'K'], does: 'Search, or go to a page' },
     { keys: ['?'], does: 'Show this list' },
+    { keys: ['Ctrl', 'Z'], does: 'Undo, while its notice is on screen' },
     { keys: ['F8'], does: 'Go to a notice, for its Undo' },
   ] },
   { where: 'Mail', keys: [
@@ -25,12 +26,22 @@ const SHORTCUTS: { where: string; keys: { keys: string[]; does: string }[] }[] =
   ] },
 ];
 
-/** The list of keyboard shortcuts: opened with "?" (not while typing or with a dialog open) and from the search. */
+/**
+ * The list of keyboard shortcuts: opened with "?" (not while typing or with a dialog open) and from the search.
+ * It also listens for Ctrl+Z, which presses the Undo of the notice on screen and stays a text field's own.
+ */
 export function KeyboardShortcuts({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== '?' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.defaultPrevented || event.altKey) return;
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return;
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
+        // A held key presses it once; without a notice the key stays the browser's.
+        const undo = event.repeat ? null : document.querySelector<HTMLElement>('[data-state="open"] [data-undo]');
+        if (undo) { event.preventDefault(); undo.click(); }
+        return;
+      }
+      if (event.key !== '?' || event.ctrlKey || event.metaKey) return;
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       onOpenChange(true);
     };

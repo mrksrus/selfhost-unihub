@@ -772,7 +772,9 @@ Accepted 2026-12-05 and 2026-12-06 (maintainer, for 0.40.3). Built in 0.40.3.
   browser keeps no copy of the data. Mail on Sync accounts gets it too: the
   Undo is a second move, which the server orders after the first and never
   sends on a guess, and the notice never says the provider did it before it
-  did. One notice at a time. Notices go with a sign-out, a change of account
+  did. One notice at a time. Ctrl+Z (Cmd+Z on a Mac) presses the Undo of the
+  notice on screen and nothing else; while a text field has the keyboard it
+  stays the field's own (maintainer, 2026-12-11, for 0.40.16). Notices go with a sign-out, a change of account
   and the app lock, so an Undo never runs for another account. No Undo for
   what is gone (Delete for good, a draft, an emptied bin), for giving a task
   to someone or for a deleted subtask.
