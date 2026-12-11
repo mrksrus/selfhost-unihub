@@ -31,8 +31,12 @@ its own connection to the server (no push service; see
 ## Connecting to a server
 
 - **Open in app** opens `unihub://connect?server=<this server>`. Because any
-  website could send such a link, the app asks before switching to a server it
-  is not already using. The question stays until it is answered, also when
+  website could send such a link, it never switches by itself. With no server
+  set yet, the app asks before connecting. With a server in use, a link to
+  another one only fills in the connect screen, which names the server in use
+  and offers to stay on it; Connect there checks the new address like a typed
+  one. A link takes only HTTPS addresses: the plain-HTTP development hosts
+  must be typed. The question or screen stays until it is answered, also when
   Android recreates the activity (for a change an app cannot take itself,
   such as the theme overlays a phone applies a minute or two after it starts,
   or after ending the app in the background); an answered link is not asked
@@ -696,8 +700,8 @@ Develop features in the browser as usual. To try the app:
    `http://10.0.2.2:8080` reaches the computer as well.
 
 CI starts the built app on Android emulators (`android/scripts/launch-test.sh`):
-a first start, "Open in app" with the app closed, and a start with a saved
-server whose page reported a theme. For the candidate app (`--candidate`) the
+a first start, "Open in app" with the app closed, connecting by the typed
+address, and a start with a saved server whose page reported a theme. For the candidate app (`--candidate`) the
 question to connect must also come back after a font size change recreates
 the activity. It fails on any crash. To run it locally, start an emulator and
 pass the APK. `tools/e2e/android/connect-link.test.mjs` cold-starts the debug

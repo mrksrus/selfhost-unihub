@@ -56,7 +56,8 @@ purpose.
 runs on a booted emulator and prints a table:
 
 - `launch`: the full [launch test](../android/scripts/launch-test.sh) with that
-  app: first start, "Open in app" asking before it connects, and a start with
+  app: first start, "Open in app" asking before it connects, connecting by the
+  typed address, and a start with
   the saved server whose page reports a theme. The server is a stub page.
 - `crash`: an app recorded as broken from this Android version must still close
   on start. If it does not, the record is wrong and the check fails.

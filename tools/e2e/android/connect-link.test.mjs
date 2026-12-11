@@ -8,13 +8,18 @@
 // was answered is not asked again.
 //
 // A font size change recreates the activity on demand, as the overlays did.
+//
+// A link can come from any website: with a server in use it only fills in the
+// connect screen, which names that server and checks the new one before
+// switching, and a link never names a plain-HTTP development host.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PACKAGE, adb, answerSlowDialogs, screenNodes, sleep } from '../support/android.mjs';
 
-// Another server than the stack's: the question does not contact it.
-const LINK = `unihub://connect?server=${encodeURIComponent('http://10.0.2.2:9')}`;
-const QUESTION = 'Connect to 10.0.2.2?';
+// Another server than the stack's, never reached: neither asking nor a failed check switches to it.
+const OTHER = 'unihub-other.example';
+const LINK = `unihub://connect?server=${encodeURIComponent(`https://${OTHER}`)}`;
+const QUESTION = `Connect to ${OTHER}?`;
 const COLD_STARTS = Number(process.env.UNIHUB_E2E_CONNECT_STARTS ?? 10);
 
 const savedServer = () => adb('shell', `run-as ${PACKAGE} cat shared_prefs/server.xml 2>/dev/null; true`);
@@ -39,12 +44,19 @@ async function screenUntil(what, check, timeoutMs = 60_000) {
   throw new Error(`${what} within ${timeoutMs / 1000} s; the screen showed: ${texts.slice(0, 20).join(' | ')}`);
 }
 const questionShown = nodes => nodes.some(n => n.text === QUESTION && n.pkg === PACKAGE);
+const linkInput = nodes => nodes.find(n => n.id.endsWith(':id/server_input') && n.text === OTHER);
+// With a server in use: the link's address on the connect screen, beside a way back to that server.
+const switchShown = nodes => !!linkInput(nodes) && nodes.some(n => /^Stay on /i.test(n.text) && n.pkg === PACKAGE);
 
-async function cancelQuestion() {
-  const cancel = screenNodes().find(n => /^cancel$/i.test(n.text) && n.pkg === PACKAGE);
-  assert.ok(cancel, 'the question has Cancel');
-  adb('shell', 'input', 'tap', `${cancel.x}`, `${cancel.y}`);
-  await screenUntil('the question closed', nodes => !questionShown(nodes), 30_000);
+/** What a link shows and how it is declined, without a server and with one in use. */
+const FIRST = { shown: questionShown, what: 'the question to connect', decline: /^cancel$/i };
+const SWITCH = { shown: switchShown, what: 'the connect screen with the link\'s address', decline: /^Stay on /i };
+
+async function decline(asked) {
+  const button = screenNodes().find(n => asked.decline.test(n.text) && n.pkg === PACKAGE);
+  assert.ok(button, `${asked.what} can be declined`);
+  adb('shell', 'input', 'tap', `${button.x}`, `${button.y}`);
+  await screenUntil(`${asked.what} closed`, nodes => !asked.shown(nodes), 30_000);
 }
 
 function coldStartFromLink() {
@@ -70,10 +82,10 @@ async function eachState(t, run) {
   const fontScale = adb('shell', 'settings', 'get', 'system', 'font_scale').trim();
   try {
     forgetServer();
-    await t.test('without a saved server', run);
+    await t.test('without a saved server', () => run(FIRST));
     if (saved.includes('origin')) {
       restoreServer(saved);
-      await t.test('with the stack as the saved server', run);
+      await t.test('with the stack as the saved server', () => run(SWITCH));
     }
   } finally {
     if (/^null$|^$/.test(fontScale)) adb('shell', 'settings', 'delete', 'system', 'font_scale');
@@ -84,24 +96,49 @@ async function eachState(t, run) {
 }
 
 test(`[B-33] every cold start from a connect link asks about its server (${COLD_STARTS} starts)`, { timeout: COLD_STARTS * 120_000 + 120_000 }, async t => {
-  await eachState(t, async () => {
+  await eachState(t, async asked => {
     for (let start = 1; start <= COLD_STARTS; start++) {
       coldStartFromLink();
-      await screenUntil(`start ${start}: the question to connect`, questionShown);
-      await cancelQuestion();
+      await screenUntil(`start ${start}: ${asked.what}`, asked.shown);
+      await decline(asked);
     }
   });
 });
 
 test('[B-33] the question to connect survives Android recreating the app, and an answered one does not come back', { timeout: 600_000 }, async t => {
-  await eachState(t, async () => {
+  await eachState(t, async asked => {
     adb('logcat', '-c', '-b', 'events');
     coldStartFromLink();
-    await screenUntil('the question to connect', questionShown);
+    await screenUntil(asked.what, asked.shown);
     await recreate();
-    await screenUntil('the question again after the recreation', questionShown);
-    await cancelQuestion();
+    await screenUntil(`${asked.what} again after the recreation`, asked.shown);
+    await decline(asked);
     await recreate();
-    assert.equal(questionShown(screenNodes()), false, 'Cancel was the answer: the recreated app does not ask again');
+    assert.equal(asked.shown(screenNodes()), false, 'declined: the recreated app does not ask again');
   });
+});
+
+test('a link does not switch a server in use by itself, and never names a development host', { timeout: 300_000 }, async t => {
+  const saved = savedServer();
+  if (!saved.includes('origin')) return t.skip('the app is not connected to the stack');
+  try {
+    coldStartFromLink();
+    await screenUntil('the connect screen with the link\'s address', switchShown);
+    assert.ok(screenNodes().some(n => n.text.includes(`You are connected to ${new URL(/>(http[^<]+)</.exec(saved)[1]).hostname}`)), 'the screen names the server in use');
+    assert.equal(savedServer(), saved, 'the link alone changed nothing');
+    // Connect checks the link's server like a typed address; one that does not answer is not used.
+    const connect = screenNodes().find(n => /^connect$/i.test(n.text) && n.pkg === PACKAGE);
+    adb('shell', 'input', 'tap', `${connect.x}`, `${connect.y}`);
+    await screenUntil('the check refusing the link\'s server', nodes => nodes.some(n => /^Could not reach this address/.test(n.text)), 60_000);
+    assert.equal(savedServer(), saved, 'a server that failed the check is not used');
+
+    adb('shell', 'am', 'force-stop', PACKAGE);
+    adb('shell', `am start -a android.intent.action.VIEW -d '${`unihub://connect?server=${encodeURIComponent('http://10.0.2.2:9')}`}' ${PACKAGE}`);
+    await sleep(8000);
+    const nodes = screenNodes();
+    assert.equal(nodes.some(n => n.id.endsWith(':id/server_input') || /^Connect to /.test(n.text)), false, 'a development host in a link is ignored');
+    assert.equal(savedServer(), saved);
+  } finally {
+    restoreServer(saved);
+  }
 });

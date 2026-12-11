@@ -406,8 +406,8 @@ from outside, so the check reads and taps Android's accessibility tree
 (uiautomator), WebView content included, as a person would. Each step is
 confirmed on the server, not on the screen alone:
 
-1. **Install and connect:** the "Open in app" link, Android's question, the
-   server's sign-in page.
+1. **Install and connect:** the server's address typed on the app's connect
+   screen (a link takes only HTTPS), the server's sign-in page.
 2. **Sign in:** email and password; the server lists a session with the app's
    user agent. The app's own questions about contacts and notifications are
    answered Not now.

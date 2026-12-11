@@ -325,15 +325,13 @@ function install(apk: string) {
   }
 }
 
-/** Connects the app as a person does from the browser: the "Open in app" link, then Connect. */
+/** Connects the app on its first start: the server's address typed on the connect screen (a link takes HTTPS only), then Connect. */
 async function connect(origin: string) {
   shell(`am force-stop ${PACKAGE}`);
-  shell(`am start -a android.intent.action.VIEW -d '${`unihub://connect?server=${encodeURIComponent(origin)}`}' ${PACKAGE}`);
-  const host = new URL(origin).hostname;
-  // The connect screen has a Connect button of its own: wait for the question about this server.
-  await waitFor('the question to connect', nodes => nodes.some(node => node.text === `Connect to ${host}?`));
-  await tapOn('Connect in the question', /^connect$/i, { cls: /Button/, fixed: true });
-  await waitFor(`the sign-in page of ${host}`, authPage, 180_000);
+  shell(`am start -n ${PACKAGE}/.MainActivity`);
+  await typeInto(0, origin);
+  await tapOn('Connect', /^connect$/i, { cls: /Button/, fixed: true });
+  await waitFor(`the sign-in page of ${new URL(origin).hostname}`, authPage, 180_000);
 }
 
 async function fillSignIn(person: Person) {

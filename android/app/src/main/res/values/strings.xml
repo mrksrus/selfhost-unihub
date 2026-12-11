@@ -14,6 +14,8 @@
     <string name="connect_confirm_title">Connect to %1$s?</string>
     <string name="connect_confirm_body">UniHub will open this server. Only continue if it is yours or you trust it.</string>
     <string name="connect_confirm_ok">Connect</string>
+    <string name="connect_link_current">You are connected to %1$s. A link asks to switch to the address below. Connect only if it is yours or you trust it: that server sees everything you type, including your password.</string>
+    <string name="connect_stay">Stay on %1$s</string>
     <string name="cancel">Cancel</string>
     <string name="error_title">Cannot reach %1$s</string>
     <string name="error_body">Check your connection. If the server moved, change the address.</string>

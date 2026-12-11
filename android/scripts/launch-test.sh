@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Starts the built app on a running emulator the way a person does, and fails
 # when it crashes: a first start, "Open in app" (unihub://connect) with the
-# app closed, and a start with a saved server whose page reported a theme.
+# app closed, connecting by the typed address, and a start with a saved
+# server whose page reported a theme.
 # With --candidate (the app under test, not an earlier release's), the
 # question must also survive Android recreating the app while it is open
 # (B-33, fixed in 0.27.1). CI runs it on emulators
 # (.github/workflows/docker-image.yml); locally, start an emulator first. The
-# server is a stub page on this machine, which the emulator reaches at 10.0.2.2.
+# server is a stub page on this machine, which the emulator reaches at 10.0.2.2;
+# a link takes only HTTPS, so the link names another server, never reached.
 set -euo pipefail
 
 apk="${1:?usage: launch-test.sh <unihub.apk> [--candidate]}"
@@ -14,6 +16,7 @@ candidate="${2:-}"
 package=io.github.mrksrus.unihub
 port=8099
 server="http://10.0.2.2:$port"
+link_host=unihub-launch.example
 
 work="$(mktemp -d)"
 stub_pid=
@@ -45,6 +48,8 @@ cat > "$work/site/index.html" <<'HTML'
   }
 </script>
 HTML
+mkdir "$work/site/api"
+echo '{"app":"unihub","protocol":1,"minApp":"0"}' > "$work/site/api/version"
 python3 -m http.server "$port" --bind 0.0.0.0 --directory "$work/site" 2>> "$work/stub.log" &
 stub_pid=$!
 
@@ -72,6 +77,14 @@ wait_for_text() {
     sleep 1
   done
   fail "\"$1\" did not appear"
+}
+
+tap_id() {
+  local bounds x1 y1 x2 y2
+  bounds="$(screen | grep -o "resource-id=\"$1\"[^>]*bounds=\"[^\"]*\"" | grep -o 'bounds="[^"]*"' | head -n 1 || true)"
+  read -r x1 y1 x2 y2 <<<"$(sed 's/[^0-9]/ /g' <<<"$bounds")"
+  [[ -n "${y2:-}" ]] || fail "no $1 on the screen"
+  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 
 wait_for_request() {
@@ -102,8 +115,8 @@ expect_running 'first start'
 echo 'Open in app with the app closed: asks before connecting'
 adb shell am force-stop "$package"
 adb logcat -c -b all
-adb shell am start -W -a android.intent.action.VIEW -d "'unihub://connect?server=$server'" >/dev/null
-wait_for_text 'Connect to 10.0.2.2?'
+adb shell am start -W -a android.intent.action.VIEW -d "'unihub://connect?server=https://$link_host'" >/dev/null
+wait_for_text "Connect to $link_host?"
 expect_running 'open in app'
 if [[ "$candidate" == --candidate ]]; then
   # Android recreates the app for a font size change, as it does for the
@@ -120,17 +133,21 @@ if [[ "$candidate" == --candidate ]]; then
   (( $(created) > before )) || fail 'Android did not recreate the app'
   # The old activity's question window is gone by then.
   sleep 3
-  wait_for_text 'Connect to 10.0.2.2?'
+  wait_for_text "Connect to $link_host?"
   expect_running 'recreated'
   restore_font_scale
   font_scale=
   sleep 3
-  wait_for_text 'Connect to 10.0.2.2?'
+  wait_for_text "Connect to $link_host?"
 fi
-bounds="$(screen | grep -o 'resource-id="android:id/button1"[^>]*bounds="[^"]*"' | grep -o 'bounds="[^"]*"' | head -n 1 || true)"
-read -r x1 y1 x2 y2 <<<"$(sed 's/[^0-9]/ /g' <<<"$bounds")"
-[[ -n "${y2:-}" ]] || fail 'no Connect button in the dialog'
-adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+# Cancel: the link's server does not exist.
+tap_id android:id/button2
+expect_running 'link declined'
+
+echo 'Connect by the typed address'
+tap_id "$package:id/server_input"
+adb shell input text "$server"
+tap_id "$package:id/connect_button"
 wait_for_page
 expect_running 'connected'
 

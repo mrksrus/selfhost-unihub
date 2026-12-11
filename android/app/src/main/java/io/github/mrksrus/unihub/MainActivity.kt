@@ -113,13 +113,13 @@ class MainActivity : Activity() {
         val opened = notificationPath(intent, saved)?.takeIf { savedInstanceState == null }
         if (saved != null) showWeb(saved, savedInstanceState, opened) else showConnect()
         ConnectLink.toAsk(connectRequest(intent), savedInstanceState != null, savedInstanceState?.getString(STATE_CONNECT_ASKED), saved)
-            ?.let(::confirmConnect)
+            ?.let(::askConnect)
         if (savedInstanceState == null && intent?.action == ACTION_SHOW_CONTACTS) contactsFromSettings(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        connectRequest(intent)?.takeIf { it != origin }?.let(::confirmConnect)
+        connectRequest(intent)?.takeIf { it != origin }?.let(::askConnect)
         if (intent.action == ACTION_SHOW_CONTACTS) contactsFromSettings(intent)
         val server = origin
         // A tapped notification of a locked app opens behind the cover; the page asks first.
@@ -151,14 +151,25 @@ class MainActivity : Activity() {
         return intent.getStringExtra(EXTRA_PATH)?.takeIf { it.startsWith("/") && !it.startsWith("//") }
     }
 
-    /** The server from an "Open in app" link: unihub://connect?server=https://… */
+    /** The server from an "Open in app" link: unihub://connect?server=https://… (HTTPS only: a development host is typed). */
     private fun connectRequest(intent: Intent?): String? {
         val data = intent?.data ?: return null
         if (data.scheme != "unihub" || data.host != "connect") return null
-        return ServerAddress.parse(data.getQueryParameter("server"))
+        return ServerAddress.parse(data.getQueryParameter("server"))?.takeIf { it.startsWith("https://") }
     }
 
-    // A link can come from any website, so a new server is always confirmed.
+    // A link can come from any website. The first server is confirmed in a
+    // question; a switch from a server in use only fills in the connect
+    // screen, which shows both and checks the new one like a typed address.
+    private fun askConnect(requested: String) {
+        val current = ServerAddress.saved(this)
+        when (current) {
+            null -> confirmConnect(requested)
+            requested -> return
+            else -> showConnect(prefill = requested, current = current)
+        }
+    }
+
     // Cancel keeps whatever is open behind the dialog. A later link replaces
     // an open question.
     private fun confirmConnect(requested: String) {
@@ -185,7 +196,8 @@ class MainActivity : Activity() {
 
     // ── First run: which server ────────────────────────────────────────
 
-    private fun showConnect(prefill: String? = null) {
+    /** The connect screen; with `current`, a link's address to switch to, and the server in use stays saved until then. */
+    private fun showConnect(prefill: String? = null, current: String? = null) {
         destroyWeb()
         AppLock.attach(this, null)
         inChat = false
@@ -196,7 +208,20 @@ class MainActivity : Activity() {
         val input = findViewById<EditText>(R.id.server_input)
         val error = findViewById<TextView>(R.id.server_error)
         val button = findViewById<Button>(R.id.connect_button)
-        prefill?.let { input.setText(ServerAddress.host(it)) }
+        prefill?.let { input.setText(it.removePrefix("https://")) }
+        if (current != null) {
+            // Kept for a recreation of the activity, like the question.
+            connectAsked = prefill
+            findViewById<TextView>(R.id.server_current).apply {
+                text = getString(R.string.connect_link_current, ServerAddress.host(current))
+                visibility = View.VISIBLE
+            }
+            findViewById<Button>(R.id.connect_stay).apply {
+                text = getString(R.string.connect_stay, ServerAddress.host(current))
+                visibility = View.VISIBLE
+                setOnClickListener { showWeb(current, null) }
+            }
+        }
 
         fun submit() {
             if (!button.isEnabled) return
@@ -282,6 +307,7 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun showWeb(server: String, savedInstanceState: Bundle?, path: String? = null) {
         destroyWeb()
+        connectAsked = null
         origin = server
         val frame = FrameLayout(this)
         val web = WebView(this)

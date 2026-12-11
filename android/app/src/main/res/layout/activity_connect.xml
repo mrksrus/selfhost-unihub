@@ -36,6 +36,15 @@
             android:textColor="@color/muted"
             android:textSize="15sp" />
 
+        <TextView
+            android:id="@+id/server_current"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:textColor="@color/foreground"
+            android:textSize="15sp"
+            android:visibility="gone" />
+
         <EditText
             android:id="@+id/server_input"
             android:layout_width="match_parent"
@@ -66,5 +75,14 @@
             android:layout_marginTop="16dp"
             android:minHeight="48dp"
             android:text="@string/connect_button" />
+
+        <Button
+            android:id="@+id/connect_stay"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

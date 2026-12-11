@@ -2,13 +2,13 @@
 // another app, are shared and saved to Downloads through Android's own sheets,
 // fetched with a download ticket (F9) rather than the session (the stack's
 // ticket log shows no Cookie header); signing out deletes the copies handed
-// to other apps, as does accepting another server from a connect link; and
+// to other apps, as does switching to another server; and
 // the composer's message stays above the on-screen keyboard.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PACKAGE, adb, answerSlowDialogs, chooserType, closeChooser, deviceScreenshot, navigate, openApp, sleep, tapNative, ticketLog } from '../support/android.mjs';
+import { PACKAGE, adb, answerSlowDialogs, chooserType, closeChooser, deviceScreenshot, navigate, openApp, screenNodes, sleep, tapNative, ticketLog } from '../support/android.mjs';
 import { sendMail } from '../tests/support/mail.ts';
 
 const fixture = name => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
@@ -24,11 +24,26 @@ async function copiesGone() {
   return left === '0';
 }
 
-/** An "Open in app" link to a server, accepted in the app's question. */
-async function connectLink(server) {
+/**
+ * Switches to a server as a person does once one is in use: an "Open in app"
+ * link only fills in the connect screen, where the address is typed and confirmed.
+ */
+async function switchServer(server) {
   // adb joins the arguments into one shell line on the device: quote the link.
-  adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `'unihub://connect?server=${server}'`, PACKAGE);
+  adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `'unihub://connect?server=https://other-server.example.invalid'`, PACKAGE);
+  let input;
+  for (let attempt = 0; attempt < 60 && !input; attempt++) {
+    await sleep(1000);
+    input = screenNodes().find(node => node.id.endsWith(':id/server_input') && node.text === 'other-server.example.invalid');
+  }
+  assert.ok(input, 'the link fills in the connect screen');
+  adb('shell', 'input', 'tap', `${input.x}`, `${input.y}`);
+  adb('shell', 'input', 'keyevent', 'KEYCODE_MOVE_END', ...Array(40).fill('KEYCODE_DEL'));
+  adb('shell', 'input', 'text', server);
   await tapNative(/^connect$/i);
+  const saved = () => adb('shell', `run-as ${PACKAGE} cat shared_prefs/server.xml 2>/dev/null; true`);
+  for (let attempt = 0; attempt < 60 && !saved().includes(`>${server}<`); attempt++) await sleep(1000);
+  assert.ok(saved().includes(`>${server}<`), `the app switched to ${server}`);
 }
 
 test('[25-07 25-08 25-01] open with, share and save a mailed PDF and photo; sign-out and another server clear the copies; the message stays above the keyboard', { timeout: 1_200_000 }, async () => {
@@ -133,14 +148,14 @@ test('[25-07 25-08 25-01] open with, share and save a mailed PDF and photo; sign
     }).catch(() => {});
     assert.ok(await copiesGone(), 'no copy for other apps is left after signing out');
 
-    // So does accepting another server from a connect link, where no sign-in
-    // page need follow (that server's login may still be valid).
+    // So does switching to another server, where no sign-in page need follow
+    // (that server's login may still be valid): the stack under another name.
     adb('shell', 'run-as', PACKAGE, 'sh', '-c', '"mkdir -p cache/shared/e2e-left && echo copy > cache/shared/e2e-left/left.txt"');
     assert.equal(cacheCopies(), '1');
-    await connectLink('https://other-server.example.invalid');
+    await switchServer(home.replace('127.0.0.1', 'localhost'));
     assert.ok(await copiesGone(), 'no copy for other apps is left after switching to another server');
     // Back to the stack's server for the next test.
-    await connectLink(home);
+    await switchServer(home);
   } finally {
     await device.close();
   }

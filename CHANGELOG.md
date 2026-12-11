@@ -20,6 +20,12 @@ Security fixes. No database upgrade; personal backups stay at data schema 10.
 - Android app: a file picker app can no longer hand UniHub one of the app's
   own private files, such as its sign-in cookie, as the file you picked. Such
   a pick is now listed as a file that could not be read.
+- Android app: an "Open in app" link to another server no longer switches the
+  app with one tap. When the app already uses a server, the link only fills
+  in the address on the "Connect to your UniHub" screen, which names the
+  server in use; Connect there checks the new server first, and "Stay on"
+  goes back. Links take only HTTPS addresses; plain-HTTP test addresses such
+  as `localhost` must be typed.
 
 ## 0.40.10
 
