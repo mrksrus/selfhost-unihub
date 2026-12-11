@@ -175,7 +175,8 @@ function createDurableMailScheduler(run: RunJob, { repository = runtime, concurr
     } finally {
       clearInterval(heartbeat);
       onFinished(job, { completed });
-      running.delete(job.id);
+      // The completion may have queued this row again and a drain claimed it already.
+      if (running.get(job.id) === runningJob) running.delete(job.id);
       release();
       if (!stopped) void drain().catch(error => onState({ state: 'error', error: (error as Error).message }));
     }
