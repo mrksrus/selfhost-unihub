@@ -14,6 +14,12 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   `Server-Timing` header with its database and total time, and the log notes
   requests slower than a second and an event loop held up for over 200 ms.
 
+### Security
+
+- A calendar or Exchange server can no longer stall UniHub for everyone with
+  an answer that keeps opening XML tags without closing them: such an answer
+  is now read in one quick pass.
+
 ## 0.40.9
 
 MariaDB 13.1 for new installations. No database upgrade; personal backups

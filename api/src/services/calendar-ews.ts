@@ -9,7 +9,7 @@
 import type { EwsLogin } from '../security/ews-transport';
 import { setTimeout as wait } from 'node:timers/promises';
 import { ewsError, ewsRequest } from '../security/ews-transport';
-import { decodeXml, getFirstTag, getTagContent, tagPattern } from './caldav';
+import { decodeXml, getFirstTag, getTagContent, openingTag, tagBlocks, tagPattern } from './caldav';
 import * as graph from './calendar-graph';
 import { allDayRange, utcToZonedFields } from './calendar-ical';
 import { windowsZone } from './windows-zones';
@@ -88,7 +88,7 @@ async function call(login: Login, body: string, timeZone?: string) {
     const code = getFirstTag(text, 'ResponseCode');
     if (status === 503 || code === 'ErrorServerBusy') {
       if (attempt >= RETRIES) throw ewsError('Exchange is busy. UniHub tries again later.', 503, 'EWS_BUSY');
-      const backOff = Number(/Name="BackOffMilliseconds"[^>]*>\s*(\d+)/.exec(text)?.[1]) || 2 ** attempt * 1000;
+      const backOff = Number([...tagBlocks(text, 'Value')].find(value => /\bName="BackOffMilliseconds"/.test(value.attributes))?.content) || 2 ** attempt * 1000;
       await wait(Math.min(60000, backOff), undefined, { signal: login.signal });
       continue;
     }
@@ -101,13 +101,13 @@ async function call(login: Login, body: string, timeZone?: string) {
 
 // Each operation's answer per item: success or warning, with Exchange's code.
 function messages(text: string) {
-  return [...text.matchAll(/<(?:[\w-]+:)?(\w+ResponseMessage)\b([^>]*)>([\s\S]*?)<\/(?:[\w-]+:)?\1>/g)]
-    .map(match => ({ ok: /ResponseClass="(Success|Warning)"/.test(match[2]), code: getFirstTag(match[3], 'ResponseCode'), xml: match[3] }));
+  return [...tagBlocks(text, '\\w+ResponseMessage')]
+    .map(block => ({ ok: /ResponseClass="(Success|Warning)"/.test(block.attributes), code: getFirstTag(block.content, 'ResponseCode'), xml: block.content }));
 }
 
 function folders(xml: string) {
-  return [...xml.matchAll(new RegExp(`<${tagPattern('CalendarFolder')}(?:\\s[^>]*)?>([\\s\\S]*?)</${tagPattern('CalendarFolder')}>`, 'g'))].map(([, folder]) => {
-    const id = decodeXml(new RegExp(`<${tagPattern('FolderId')}\\s[^>]*?\\bId="([^"]*)"`).exec(folder)?.[1]);
+  return [...tagBlocks(xml, 'CalendarFolder')].map(({ content: folder }) => {
+    const id = decodeXml(/\bId="([^"]*)"/.exec(openingTag(folder, 'FolderId') ?? '')?.[1]);
     // Stored in a column of 500 characters: refused, never cut.
     if (!id || id.length > 500) throw ewsError('Exchange sent a calendar UniHub cannot store.', 502, 'EWS_ERROR');
     const right = (name: string) => getFirstTag(getTagContent(folder, 'EffectiveRights') || '', name) === 'true';
@@ -164,15 +164,14 @@ async function calendarGone(login: Login, calendarId: string) {
 
 // ── Events ────────────────────────────────────────────────────────
 
-const itemsOf = (xml: string) => [...xml.matchAll(new RegExp(`<${tagPattern('CalendarItem')}(?:\\s[^>]*)?>([\\s\\S]*?)</${tagPattern('CalendarItem')}>`, 'g'))]
-  .map(([, item]) => item);
-const listedToEnd = (xml: string) => new RegExp(`<${tagPattern('RootFolder')}\\s[^>]*\\bIncludesLastItemInRange="true"`).test(xml);
+const itemsOf = (xml: string) => [...tagBlocks(xml, 'CalendarItem')].map(block => block.content);
+const listedToEnd = (xml: string) => /\bIncludesLastItemInRange="true"/.test(openingTag(xml, 'RootFolder') ?? '');
 const inFolder = (calendarId: string) => `<m:ParentFolderIds><t:FolderId Id="${xmlText(calendarId)}"/></m:ParentFolderIds>`;
 const calendarView = (calendarId: string, from: number, to: number) => `<m:FindItem Traversal="Shallow">${DATE_SHAPE}`
   + `<m:CalendarView MaxEntriesReturned="${PAGE}" StartDate="${iso(from)}" EndDate="${iso(to)}"/>${inFolder(calendarId)}</m:FindItem>`;
 
 function idOf(item: string) {
-  const attributes = new RegExp(`<${tagPattern('ItemId')}\\s([^>]*)>`).exec(item)?.[1] ?? '';
+  const attributes = openingTag(item, 'ItemId') ?? '';
   const id = decodeXml(/\bId="([^"]*)"/.exec(attributes)?.[1]);
   return id ? { id, changeKey: decodeXml(/\bChangeKey="([^"]*)"/.exec(attributes)?.[1]) || null } : null;
 }

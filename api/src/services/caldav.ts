@@ -47,16 +47,52 @@ function decodeXml(value: unknown) {
 }
 
 function stripCdata(value: string) {
-  return String(value || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
+  const text = String(value || '');
+  let out = '';
+  let from = 0;
+  for (let start; (start = text.indexOf('<![CDATA[', from)) >= 0;) {
+    const end = text.indexOf(']]>', start + 9);
+    if (end < 0) break;
+    out += text.slice(from, start) + text.slice(start + 9, end);
+    from = end + 3;
+  }
+  return out + text.slice(from);
 }
 
 function tagPattern(name: string) {
   return `(?:[a-zA-Z0-9_-]+:)?${name}`;
 }
 
+// Each <name …>content</name> in order, read in one pass: a lazy body or an open attribute list in a
+// regular expression rescans the rest of the answer from every opening that is never closed.
+function* tagBlocks(xml: string, name: string) {
+  const text = String(xml || '');
+  const open = new RegExp(`<${tagPattern(`(${name})`)}(?=[\\s>])`, 'gi');
+  for (let match; (match = open.exec(text));) {
+    const gt = text.indexOf('>', open.lastIndex);
+    if (gt < 0) return;
+    const close = new RegExp(`</${tagPattern(match[1])}>`, 'gi');
+    close.lastIndex = gt + 1;
+    const end = close.exec(text);
+    // Without a closing tag after this opening there is none after a later one either.
+    if (!end) return;
+    yield { attributes: text.slice(open.lastIndex, gt), content: text.slice(gt + 1, end.index), start: match.index, end: close.lastIndex };
+    open.lastIndex = close.lastIndex;
+  }
+}
+
+// The attribute text of the first <name …> opening tag, which may close itself.
+function openingTag(xml: string, name: string) {
+  const text = String(xml || '');
+  const match = new RegExp(`<${tagPattern(name)}\\s`, 'i').exec(text);
+  if (!match) return null;
+  const gt = text.indexOf('>', match.index);
+  return gt < 0 ? null : text.slice(match.index + match[0].length, gt);
+}
+
 function getTagContent(xml: string, name: string) {
-  const match = String(xml || '').match(new RegExp(`<${tagPattern(name)}(?:\\s[^>]*)?>([\\s\\S]*?)</${tagPattern(name)}>`, 'i'));
-  return match ? match[1] : null;
+  const [block] = tagBlocks(xml, name);
+  return block ? block.content : null;
 }
 
 function getFirstTag(xml: string, name: string) {
@@ -75,29 +111,26 @@ function hasTag(xml: string, name: string) {
 }
 
 function splitDavResponses(xml: string) {
-  const responses = [];
-  const re = new RegExp(`<${tagPattern('response')}(?:\\s[^>]*)?>([\\s\\S]*?)</${tagPattern('response')}>`, 'gi');
-  let match;
-  while ((match = re.exec(String(xml || '')))) responses.push(match[1]);
-  return responses;
+  return [...tagBlocks(xml, 'response')].map(block => block.content);
 }
 
 // Properties reported in a propstat with a non-2xx status are absent.
 function successfulProps(response: string) {
   if (!hasTag(response, 'propstat')) return response;
-  const re = new RegExp(`<${tagPattern('propstat')}(?:\\s[^>]*)?>([\\s\\S]*?)</${tagPattern('propstat')}>`, 'gi');
-  const blocks = [];
-  let match;
-  while ((match = re.exec(response))) {
-    const status = getFirstTag(match[1], 'status');
-    if (!status || /\s2\d\d\s/.test(` ${status} `)) blocks.push(match[1]);
-  }
-  return blocks.join('\n');
+  return [...tagBlocks(response, 'propstat')].map(block => block.content).filter(block => {
+    const status = getFirstTag(block, 'status');
+    return !status || /\s2\d\d\s/.test(` ${status} `);
+  }).join('\n');
 }
 
 function responseStatusOk(response: string) {
-  const outside = response.replace(new RegExp(`<${tagPattern('propstat')}[\\s\\S]*?</${tagPattern('propstat')}>`, 'gi'), '');
-  const status = getFirstTag(outside, 'status');
+  let outside = '';
+  let from = 0;
+  for (const block of tagBlocks(response, 'propstat')) {
+    outside += response.slice(from, block.start);
+    from = block.end;
+  }
+  const status = getFirstTag(outside + response.slice(from), 'status');
   return !status || /\s2\d\d\s/.test(` ${status} `);
 }
 
@@ -523,6 +556,8 @@ export {
   decodeXml,
   getTagContent,
   getFirstTag,
+  tagBlocks,
+  openingTag,
   tagPattern,
   scopeOrigin,
   accountCredentialScope,

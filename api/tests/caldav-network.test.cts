@@ -6,7 +6,7 @@ const { PassThrough } = (require('node:stream') as typeof import('node:stream'))
 const https: FixtureValue = (require('node:https') as typeof import('node:https'));
 const dns = (require('node:dns') as typeof import('node:dns')).promises;
 const { davRequest, MAX_DAV_RESPONSE_BYTES } = require('../dist/src/security/caldav-transport') as typeof import('../src/security/caldav-transport');
-const { discoverCalDavCalendars, validateDavUrlPolicy, fetchIcsFeed, MAX_ICS_FEED_BYTES } = require('../dist/src/services/caldav') as typeof import('../src/services/caldav');
+const { discoverCalDavCalendars, validateDavUrlPolicy, fetchIcsFeed, getTagContent, MAX_ICS_FEED_BYTES } = require('../dist/src/services/caldav') as typeof import('../src/services/caldav');
 
 const origin = 'https://calendar.example';
 const credentials = { username: 'fixture-user', password: 'fixture-secret' };
@@ -155,6 +155,24 @@ test('same-origin principal, home and calendar discovery continues to work', asy
   assert.equal(result.calendars[0].url, `${origin}/home/personal/`);
   assert.equal(result.calendars[0].displayName, 'Personal');
   assert.deepEqual(calls.map(call => call.path), ['/discovery', '/principal', '/home/']);
+});
+
+test('an answer that opens tags without closing them is read at once; a normal answer as before', async t => {
+  const wellFormed = '<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/">'
+    + '<d:response xmlns:x="urn:example"><d:href>/cal/work/</d:href>'
+    + '<d:propstat><d:prop><d:displayname><![CDATA[Work & play]]></d:displayname><d:resourcetype><d:collection/><c:calendar/></d:resourcetype>'
+    + '<cs:getctag>ctag-1</cs:getctag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>'
+    + '<d:propstat><d:prop><ic:calendar-color>#ff0000</ic:calendar-color></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat>'
+    + '</d:response></d:multistatus>';
+  installDavFixture(t, [{ text: `<d:multistatus xmlns:d="DAV:">${'<d:response>'.repeat(256 * 1024 / 12)}` }, { text: wellFormed }]);
+  const started = performance.now();
+  await assert.rejects(discoverCalDavCalendars({ discoveryUrl: `${origin}/discovery`, ...credentials }), { code: 'CALDAV_NO_CALENDAR_HOME' });
+  // Exchange reads its answer code from the whole answer with the same reader.
+  assert.equal(getTagContent('<m:ResponseCode>'.repeat(256 * 1024 / 16), 'ResponseCode'), null);
+  assert.ok(performance.now() - started < 1000, `took ${Math.round(performance.now() - started)} ms`);
+
+  const result = await discoverCalDavCalendars({ discoveryUrl: `${origin}/cal/work/`, ...credentials });
+  assert.deepEqual(result.calendars, [{ href: '/cal/work/', url: `${origin}/cal/work/`, displayName: 'Work & play', ctag: 'ctag-1', color: null, readOnly: false }]);
 });
 
 test('a stopped account signal aborts a CalDAV request before it is sent and while it waits', async t => {
