@@ -34,11 +34,12 @@ names, kernels and paths are not recorded.
 config and runs these checks against it in Chromium.
 
 **Reference screens.** Each screen is captured in Dark Default and Light Default,
-two hundred and ninety-eight pictures in all, compared with zero tolerance:
+three hundred pictures in all, compared with zero tolerance:
 
 | Picture | Viewport | Steps |
 | --- | --- | --- |
 | `mail-reader-wide-*` | Wide | Mail, All accounts, Inbox; open the long-subject message from Grace Hopper (split view with reader). |
+| `mail-conversation-wide-*` | Wide | Mail with the threaded view on, the conversation of Grace Hopper and Alan Turing open: its count filled in the accent (something is unread) and another's in the soft tone (all read) in the list; in the reader the subject, "Conversation of 3 messages", the two earlier messages as rows with initials and the open one marked. Since 0.40.16. |
 | `todo-wide-*`, `todo-phone-*` | Wide, Phone | ToDo, Open view, all lists. |
 | `todo-wide-dark-oled`, `-dark-dim`, `-dark-contrast`, `-dark-colour-safe`, `-dark-neon`, `-light-paper`, `-light-contrast`, `-light-colour-safe` | Wide | The same screen in each look that is not its mode's default: cards told from the page by tone, a border around every card and field in both High contrast looks, Neon's edge on cards (UI acceptance A-07). Since 0.40.0. |
 | `sidebar-folded-wide-*` | Wide | Mail with the sidebar folded: a column of icons with short names, the lists behind the pill in the title. Since 0.40.0. |
@@ -74,7 +75,7 @@ two hundred and ninety-eight pictures in all, compared with zero tolerance:
 | `shared-books-wide-*` | Wide | Admin → Shared books as the owner: every book with its contacts and creator, one whose creator has left, and a deleted one with Restore. Since 0.31.0. |
 | `calendar-shared-wide-*` | Wide | Calendar as a person others share calendars with: the panel's "Shared with me", "Groups" and "Organisation" with whose each is and the marks "Busy only", "Read-only", "Archived" and a pending offer; the month with their events, a free/busy one as "Busy". Since 0.32.0. |
 | `calendar-share-wide-*` | Wide | A calendar's share dialog as a member: a group that can add subtasks, a person who can edit, Everyone at "Sees busy times" (an administrator's share, which the member can only lower or remove), then the people to add under the search with the level beside it and what the levels mean. Since 0.32.0. |
-| `event-contribute-phone-*` | Phone | An event of a group's calendar as a contributor reads it: the reason under the title, Subtasks first with who added each and the person's own changeable, then the fields read-only. Since 0.32.0; since 0.38.0 the place and the notes as text whose web addresses are links. |
+| `event-contribute-phone-*` | Phone | An event of a group's calendar as a contributor reads it: the reason under the title, Subtasks first with "added by" on those of others and the person's own changeable, then the fields read-only. Since 0.32.0; since 0.38.0 the place and the notes as text whose web addresses are links. |
 | `event-repeat-phone-*` | Phone | A new event with a repeat rule of its own: Custom…, every 2 weeks on Monday and Wednesday, ending after 10 times. Since 0.32.0. |
 | `calendar-offer-wide-*` | Wide | Calendar as a person a colleague offers a calendar: the card at the top of the panel with Accept and Decline, the calendar marked "Offered to you". Since 0.32.0. |
 | `calendar-hand-over-wide-*` | Wide | The owner's "Hand over…" dialog of an own calendar: what changes hands, the people within reach under the search, one chosen, Offer. Since 0.32.0. |

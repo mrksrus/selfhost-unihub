@@ -4,7 +4,7 @@
 // reduced motion.
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 export type { Page };
-import { createApiRouter, FIXED_NOW, MODULES_WITH_CHAT, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
+import { createApiRouter, EMAILS, FIXED_NOW, MODULES_WITH_CHAT, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
 import { markBaselineUsed } from './used-baselines.mts';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -135,6 +135,33 @@ export async function sharedCalendars(page: Page, { offered = false } = {}) {
   const answer = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route(url => url.pathname === '/api/calendar/calendars', route => route.fulfill(answer({ calendars: offered ? OFFERED_CALENDARS : SHARED_CALENDARS })));
   await page.route(url => url.pathname === '/api/calendar/events', route => route.fulfill(answer({ events: SHARED_EVENTS })));
+}
+
+/**
+ * Turns Mail's threaded view on: the newest message of Grace Hopper is the unread end of a conversation of three,
+ * "Re: Design review" a conversation of five that is all read, every other message stands alone.
+ */
+export async function mailConversations(page: Page) {
+  const settings = { mail_threaded_view: { value: true, source: 'user', locked: false } };
+  startWith(page, { settings });
+  await page.route(url => url.pathname === '/api/settings/values', route => route.fulfill({ json: { settings } }));
+  const grace = { address: 'grace@example.com', name: 'Grace Hopper' }, alan = { address: 'alan@example.net', name: 'Alan Turing' };
+  const threads = EMAILS.map((latest, index) => ({
+    thread_key: `thread-${latest.id}`, latest, message_count: [3, 5][index] ?? 1, unread_count: latest.is_read ? 0 : 1, total_count: [3, 5][index] ?? 1,
+    has_attachments: latest.has_attachments, is_starred: latest.is_starred,
+    participants: [[grace, alan], [alan, { address: 'ada@work.example.com', name: 'Ada Example' }]][index] ?? [{ address: latest.from_address, name: latest.from_name }],
+  }));
+  await page.route(url => url.pathname === '/api/mail/threads', route => route.fulfill({ json: { threads, pagination: { total: null, limit: 50, offset: 0, page: 1, totalPages: null, hasMore: false, next_cursor: null } } }));
+  const earlier = (id: string, from: typeof grace, daysAgo: number, body_text: string) => ({
+    ...EMAILS[0], id, from_name: from.name, from_address: from.address, is_read: true, has_attachments: false, attachments: [], body_text,
+    received_at: new Date(FIXED_NOW.getTime() - daysAgo * 86_400_000).toISOString(),
+  });
+  const messages = [
+    earlier('mail-1a', grace, 3, 'Hi Ada, here are the notes from Thursday. The revised schedule moves the documentation review to July.'),
+    earlier('mail-1b', alan, 2, 'Fine with me. One question about who writes the summary for the board this time.'),
+    EMAILS[0],
+  ];
+  await page.route(url => url.pathname === '/api/mail/emails/mail-1/thread', route => route.fulfill({ json: { thread_key: 'thread-mail-1', messages, truncated: false } }));
 }
 
 /** Answers the calendar list and the tasks with a list the synthetic person shares, whose tasks and subtasks are given to people (team tasks). */

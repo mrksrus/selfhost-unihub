@@ -42,8 +42,9 @@
 // an email given to someone, a message swiped far enough to delete it and
 // Settings -> Mail at its Swipe section (Phone).
 // And ToDo while its list is asked for again (Phone) and after that failed (Wide).
+// And a conversation in Mail's list and reader (Wide).
 // See docs/UI_BASELINES.md.
-import { chatPicturesDrawn, customRepeat, expect, expectBaseline, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
+import { chatPicturesDrawn, customRepeat, expect, expectBaseline, mailConversations, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
 import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
 
 // The app lock's state is this browser's (a PIN record in IndexedDB
@@ -455,6 +456,16 @@ for (const theme of THEMES) {
         await expect(page.getByRole('heading', { name: /Quarterly planning notes/ })).toBeVisible();
         await settle();
         await expectBaseline(page, `mail-reader-wide-${theme}.png`);
+      });
+
+      // A conversation in the list (its count filled while unread, soft once read) and in the reader: the subject, the earlier messages as rows, the open one marked.
+      test(`mail conversation (wide, ${theme})`, async ({ page, open, settle }) => {
+        await mailConversations(page);
+        await open('/mail');
+        await page.getByRole('button', { name: /^Grace Hopper, Alan Turing/ }).click();
+        await expect(page.getByText('Conversation of 3 messages')).toBeVisible();
+        await settle();
+        await expectBaseline(page, `mail-conversation-wide-${theme}.png`);
       });
 
       test(`todo (wide, ${theme})`, async ({ page, open }) => {

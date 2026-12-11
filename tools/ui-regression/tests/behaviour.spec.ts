@@ -188,7 +188,8 @@ test.describe('the page itself never scrolls', () => {
       const box = element.getBoundingClientRect(), frame = element.closest('nav')!.querySelector(':scope > .overflow-y-auto')!.getBoundingClientRect();
       return Math.min(box.bottom, element.parentElement!.getBoundingClientRect().bottom, frame.bottom) - box.top;
     });
-    expect(shown).toBeGreaterThanOrEqual(400);
+    // The lists start under the last page, so this window has about 340 px for them before any scrolling.
+    expect(shown).toBeGreaterThanOrEqual(300);
   });
 });
 
