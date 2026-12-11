@@ -100,7 +100,7 @@ export function TaskPanel({ task, actions, timezone, onEdit, onMove, onMoveList,
         ) : fixed(moving ? `Moving to ${movingTo}…` : taskWhen(task, timezone)))}
         {list && row('List', edits && onMoveList && !moving
           ? <Button variant="outline" size="sm" className={value} aria-label={`List: ${list.name}`} onClick={() => onMoveList(task)}>{listName}</Button> : fixed(listName))}
-        {list && row('Assigned to', !done && (edits || mine)
+        {list && row('Assigned to', !done && edits
           ? <Button variant="outline" size="sm" className={value} aria-label={`Assigned to: ${task.assignee?.name ?? 'nobody'}`} onClick={event => setPicker(event.currentTarget)}>{person}</Button> : fixed(person))}
         {row('State', edits || mine ? (
           <DropdownMenu>
@@ -123,8 +123,8 @@ export function TaskPanel({ task, actions, timezone, onEdit, onMove, onMoveList,
           <Subtasks task={task} actions={actions} readOnly={done || !(edits || contributes)} ownOnly={contributes} canReorder={canReorder && !done && edits} autoFocus={false} list={list} timezone={timezone} compact />
         </section>
       )}
-      {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={task.assignee ?? null} mayAssign={edits}
-        onChoose={(chosen, share) => actions.assign.mutate({ id: task.id, person: chosen, share, handBack: !chosen && mine })} />}
+      {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={task.assignee ?? null}
+        onChoose={(chosen, share) => actions.assign.mutate({ id: task.id, person: chosen, share })} />}
     </aside>
   );
 }

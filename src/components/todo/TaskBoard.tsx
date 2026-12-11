@@ -61,11 +61,11 @@ export function TaskBoard({ tasks, project, list, by, actions, timezone, paused 
     if (project) return project.subtasks.map(subtask => {
       const mine = !!me && subtask.assignee?.id === me;
       const changes = edits || (list.permission === 'contribute' && !paused && subtask.created_by === me);
-      return { id: subtask.id, title: subtask.title, state: subtaskState(subtask), assignee: subtask.assignee ?? null, task: project, subtask, mine, mayAssign: changes, locked: locked(mine, changes) };
+      return { id: subtask.id, title: subtask.title, state: subtaskState(subtask), assignee: subtask.assignee ?? null, task: project, subtask, mayAssign: changes, locked: locked(mine, changes) };
     });
     return tasks.filter(task => task.todo_status !== 'cancelled').map(task => {
       const mine = !!me && task.assignee?.id === me;
-      return { id: task.id, title: task.title, state: taskState(task), assignee: task.assignee ?? null, task, mine, mayAssign: edits, locked: locked(mine, edits) };
+      return { id: task.id, title: task.title, state: taskState(task), assignee: task.assignee ?? null, task, mayAssign: edits, locked: locked(mine, edits) };
     });
   }, [tasks, project, list, me, edits, refusal, paused]);
 
@@ -98,7 +98,7 @@ export function TaskBoard({ tasks, project, list, by, actions, timezone, paused 
   };
   const assign = (card: Card, person: AssignTo, share?: boolean) => {
     if (card.subtask) actions.assignSubtask(card.task.id, card.subtask.id, person, share);
-    else actions.assign.mutate({ id: card.id, person, share, handBack: !person && card.mine });
+    else actions.assign.mutate({ id: card.id, person, share });
   };
   const move = ({ item, to, index }: BoardMove<Card>) => {
     if (index === null) {

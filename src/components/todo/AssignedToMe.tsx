@@ -42,7 +42,6 @@ function SubtaskItem({ task, subtask, list, actions, timezone }: Required<Assign
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => actions.setSubtaskState(task.id, subtask.id, state === 'in_progress' ? 'open' : 'in_progress')}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => actions.assignSubtask(task.id, subtask.id, null)}>Hand back</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </li>

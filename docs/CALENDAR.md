@@ -640,6 +640,7 @@ acted:
 - "Task for you" to the person an item is given to;
 - "Task done" to whoever gave it, when someone else sets it done;
 - "Task handed back" to whoever gave it, when its assignee hands it back.
+  The screens no longer offer "Hand back"; the server keeps the ability.
 
 Taking an item from someone tells them nothing; the new assignee is told. A notice is delivered only
 while its recipient still reads the list (and, for "Task for you", is still

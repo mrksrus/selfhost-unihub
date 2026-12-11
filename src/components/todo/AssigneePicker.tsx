@@ -1,6 +1,6 @@
 import { useContext, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Check, Undo2, UserX } from 'lucide-react';
+import { Check, UserX } from 'lucide-react';
 import { AuthContext } from '@/contexts/auth-context';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -17,28 +17,25 @@ import { Initials } from '@/components/todo/TaskMarks';
 interface Choice {
   list: CalendarCalendar;
   current: TaskAssignee | null;
-  /** The person may give the item to anyone who sees the list; without it, its assignee can only hand it back. */
-  mayAssign: boolean;
   /** `share`: the person cannot see the list yet and it is shared with them first. */
   onChoose: (person: AssignTo, share?: boolean) => void;
 }
 
 const nameOf = (person: Pick<AssigneeCandidate, 'full_name' | 'email'>) => person.full_name || person.email;
 
-function People({ list, current, mayAssign, onChoose }: Choice) {
+function People({ list, current, onChoose }: Choice) {
   const me = useContext(AuthContext)?.user;
   const [text, setText] = useState('');
   const query = useDebouncedValue(text.trim(), 200);
   // Keyed by the text, so an answer to an earlier text never shows under a later one.
   const people = useQuery({
-    queryKey: ['calendar-assignees', list.id, query], enabled: mayAssign, placeholderData: keepPreviousData,
+    queryKey: ['calendar-assignees', list.id, query], placeholderData: keepPreviousData,
     queryFn: ({ signal }) => calendarApi.fetchAssignees(list.id, query, signal),
   });
   const [sharing, setSharing] = useState<AssigneeCandidate | null>(null);
   const found = people.data ?? [];
   const seeing = found.filter(person => person.sees && person.id !== me?.id);
   const others = found.filter(person => !person.sees);
-  const mine = !!me && current?.id === me.id;
   const row = (person: AssigneeCandidate, note: string, select?: () => void) => (
     <CommandItem key={person.id} value={person.id} disabled={!select} onSelect={select} className="gap-2.5">
       <Initials person={{ name: nameOf(person) }} />
@@ -50,13 +47,11 @@ function People({ list, current, mayAssign, onChoose }: Choice) {
   return (
     <>
       <Command shouldFilter={false} label="Assigned to">
-        {mayAssign && <CommandInput value={text} onValueChange={setText} placeholder="Name or email" />}
+        <CommandInput value={text} onValueChange={setText} placeholder="Name or email" />
         <CommandList>
           <CommandGroup>
-            {mine
-              ? <CommandItem value="hand-back" onSelect={() => onChoose(null)} className="gap-2.5"><Undo2 aria-hidden="true" className="h-4 w-4" />Hand back</CommandItem>
-              : <CommandItem value="nobody" onSelect={() => onChoose(null)} className="gap-2.5"><UserX aria-hidden="true" className="h-4 w-4" />Nobody{!current && <Check aria-label="Assigned" className="ml-auto h-4 w-4" />}</CommandItem>}
-            {mayAssign && me && !mine && <CommandItem value="me" onSelect={() => onChoose({ id: me.id, name: me.full_name || me.email })} className="gap-2.5"><Initials person={{ name: me.full_name || me.email }} />Me</CommandItem>}
+            <CommandItem value="nobody" onSelect={() => onChoose(null)} className="gap-2.5"><UserX aria-hidden="true" className="h-4 w-4" />Nobody{!current && <Check aria-label="Assigned" className="ml-auto h-4 w-4" />}</CommandItem>
+            {me && <CommandItem value="me" onSelect={() => onChoose({ id: me.id, name: me.full_name || me.email })} className="gap-2.5"><Initials person={{ name: me.full_name || me.email }} />Me{current?.id === me.id && <Check aria-label="Assigned" className="ml-auto h-4 w-4" />}</CommandItem>}
           </CommandGroup>
           {seeing.length > 0 && <CommandGroup heading="Can see this list">{seeing.map(person => row(person, person.email, () => onChoose({ id: person.id, name: nameOf(person) })))}</CommandGroup>}
           {others.length > 0 && (
@@ -131,7 +126,7 @@ export function AssigneeField({ id, list, value, onChange }: { id: string; list:
         {value ? <><Initials person={value} className="h-5 w-5" /><span className="truncate">{value.name}</span></> : <span className="text-muted-foreground">Nobody</span>}
       </Button>
       {!list.takes_assignees && <p id={`${id}-reason`} className="text-xs text-muted-foreground">{TEAM_LISTS_ONLY}</p>}
-      <AssigneePicker anchor={anchor} onClose={() => setAnchor(null)} list={list} mayAssign onChoose={onChange}
+      <AssigneePicker anchor={anchor} onClose={() => setAnchor(null)} list={list} onChoose={onChange}
         current={value && { ...value, sees: true }} />
     </>
   );

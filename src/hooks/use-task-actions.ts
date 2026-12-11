@@ -140,15 +140,15 @@ export function useTaskActions() {
   const doToday = (task: CalendarEvent, timezone: string | null) => setDate.mutate({ id: task.id, title: task.title, date: todayFor(task, timezone) });
   const noDate = (task: CalendarEvent) => setDate.mutate({ id: task.id, title: task.title, date: { is_todo_only: true, reminders: null } });
 
-  /** Gives a task to a person or to nobody; with `share`, the list is shared with them first. `handBack`: its assignee gives it back. */
+  /** Gives a task to a person or to nobody; with `share`, the list is shared with them first. */
   const assign = useSessionMutation({
-    mutationFn: ({ id, person, share }: { id: string; person: AssignTo; share?: boolean; handBack?: boolean }) =>
+    mutationFn: ({ id, person, share }: { id: string; person: AssignTo; share?: boolean }) =>
       calendarApi.assignTask(id, { assignee_id: person?.id ?? null, ...(share ? { share: 'contribute' as const } : {}) }),
     onMutate: ({ id, person }) => showTask(id, { assignee: shownAssignee(person) }),
-    onSuccess: (event, { id, person, share, handBack }, { sequence }) => {
+    onSuccess: (event, { id, person, share }, { sequence }) => {
       if (isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, ASSIGN_FIELDS));
       refresh();
-      toast({ title: handBack ? 'Handed back' : person ? `Given to ${person.name}` : 'Given to nobody', ...(share && person ? { description: `The list is now shared with ${person.name}.` } : {}) });
+      toast({ title: person ? `Given to ${person.name}` : 'Given to nobody', ...(share && person ? { description: `The list is now shared with ${person.name}.` } : {}) });
     },
     onError: refused('Could not assign the task'),
   });

@@ -24,8 +24,6 @@ export interface Card {
   assignee: TaskAssignee | null;
   task: CalendarEvent;
   subtask?: CalendarSubtask;
-  /** It is given to the person looking at it. */
-  mine: boolean;
   /** The person may give it to someone. */
   mayAssign: boolean;
   /** Why the person cannot move it between states; null when they can. */
@@ -87,9 +85,8 @@ export function BoardCard({ card, drag, list, timezone, refocus, open = false, o
               {STATES.map(next => (
                 <DropdownMenuItem key={next} disabled={!!card.locked || next === state} aria-describedby={card.locked ? reasonId : undefined} onClick={() => moveBy('menu', next)}>Move to {STATE_LABELS[next]}</DropdownMenuItem>
               ))}
-              {(card.mayAssign || card.mine) && <DropdownMenuSeparator />}
+              {card.mayAssign && <DropdownMenuSeparator />}
               {card.mayAssign && <DropdownMenuItem onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>}
-              {card.mine && <DropdownMenuItem onClick={() => onAssign(null)}>Hand back</DropdownMenuItem>}
               {(onEdit || onBoard) && <DropdownMenuSeparator />}
               {onEdit && <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>}
               {onBoard && <DropdownMenuItem onClick={onBoard}>Open as board</DropdownMenuItem>}
@@ -101,11 +98,11 @@ export function BoardCard({ card, drag, list, timezone, refocus, open = false, o
           <div className="col-span-2 col-start-2 mt-2 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {when && <span className={cn(late && 'text-warning')}>{late && <span className="sr-only">Overdue, </span>}{when}</span>}
             {!subtask && <TaskProgress task={task} color={list.color} />}
-            {card.assignee && <span className="-mr-1 ml-auto"><AssigneeMark person={card.assignee} onOpen={card.mayAssign || card.mine ? setPicker : undefined} /></span>}
+            {card.assignee && <span className="-mr-1 ml-auto"><AssigneeMark person={card.assignee} onOpen={card.mayAssign ? setPicker : undefined} /></span>}
           </div>
         )}
       </div>
-      <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={card.assignee} mayAssign={card.mayAssign} onChoose={onAssign} />
+      <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={card.assignee} onChoose={onAssign} />
     </li>
   );
 }

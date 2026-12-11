@@ -1422,8 +1422,10 @@ Calendar on, "Can read" or more). Someone who cannot see it yet is offered
 only to a person who may share the list: UniHub asks, then shares it at
 "Can add subtasks" and assigns in one step; anyone else is told to ask the
 list's owner. The person an item is given to moves it between To do, In
-progress and Done and may hand it back, also where they only read the list,
-and changes nothing else. They are told when it is given to them, and
+progress and Done, also where they only read the list, and changes nothing
+else. The screens no longer offer "Hand back" (maintainer, 2026-12-11, for
+0.40.16): whoever may assign picks "Nobody", anyone else asks; the server
+still lets an assignee clear their own assignment. They are told when it is given to them, and
 whoever gave it is told when someone else finishes it or it is handed back;
 nobody below "Can edit" takes an unassigned task (a contributor may give their own subtask to themselves). A project is simply a task
 with subtasks: its subtasks get an assignee, a state and a due day, and
@@ -1582,6 +1584,12 @@ date it was superseded and a pointer to the replacement.
   2026-12-11 by the maintainer's choice that the pages never move
   ([P-70](#p-70-one-sidebar-a-bottom-bar-on-phones)). The old sentence: "with
   the open page's lists or folders nested under it."
+
+- **P-68 as accepted 2026-12-02: "Hand back" in the menus.** Superseded
+  2026-12-11 by the maintainer's choice to take it out of the screens
+  ([P-68](#p-68-team-tasks)). The old sentence: "The person an item is given
+  to moves it between To do, In progress and Done and may hand it back, also
+  where they only read the list, and changes nothing else."
 
 - **P-33 as accepted 2026-10-30: a task stays in its section.** Superseded
   2026-12-05 by the maintainer's choice that a drop on another date section

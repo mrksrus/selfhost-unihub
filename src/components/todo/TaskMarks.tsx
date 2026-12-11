@@ -52,7 +52,7 @@ export function Initials({ person, className }: { person: Person; className?: st
 
 /**
  * Who an item is given to, at the right of its row or card. With `onOpen` it
- * opens the picker (for whoever may reassign it or hand it back); without,
+ * opens the picker (for whoever may give it to someone); without,
  * it only says the name.
  */
 export function AssigneeMark({ person, onOpen }: { person: Person; onOpen?: (anchor: HTMLElement) => void }) {

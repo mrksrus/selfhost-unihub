@@ -91,7 +91,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
   const state = taskState(task);
   const done = state === 'done';
   const overdue = !done && isOverdue(task);
-  // The person a task is given to moves it between its states and hands it back, whatever their level; an archived list takes nothing.
+  // The person a task is given to moves it between its states, whatever their level; an archived list takes nothing.
   const given = !!me && task.assignee?.id === me;
   const mine = given && !list?.archived;
   const team = !!list?.takes_assignees;
@@ -158,7 +158,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
         {!done && drag?.handle && <DragHandle {...drag.handle} label={`Reorder ${task.title}`} revealOnHover dragging={dragging} />}
         {/* The copy shows the handle that holds the focus underneath it. */}
         {drag?.overlay && <DragHandle label="" tabIndex={-1} dragging className="ring-2 ring-ring" />}
-        {task.assignee && <AssigneeMark person={task.assignee} onOpen={!done && list && (edits || mine) ? setPicker : undefined} />}
+        {task.assignee && <AssigneeMark person={task.assignee} onOpen={!done && list && edits ? setPicker : undefined} />}
         {!done && (edits || mine || drag || (contributes && task.subtasks.length === 0) || boards) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -182,7 +182,6 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
                 <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId}
                   onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: state === 'in_progress' ? null : 'in_progress' })}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>
                 {edits && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>}
-                {mine && <DropdownMenuItem onClick={() => actions.assign.mutate({ id: task.id, person: null, handBack: true })}>Hand back</DropdownMenuItem>}
               </>}
               {boards && <DropdownMenuItem onClick={() => onBoard?.(task)}>Open as board</DropdownMenuItem>}
               {order && <>
@@ -206,8 +205,8 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
           </DropdownMenu>
         )}
       </div>
-      {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={task.assignee ?? null} mayAssign={edits}
-        onChoose={(person, share) => actions.assign.mutate({ id: task.id, person, share, handBack: !person && mine })} />}
+      {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={task.assignee ?? null}
+        onChoose={(person, share) => actions.assign.mutate({ id: task.id, person, share })} />}
       {(task.description || task.source_email) && (
         <div className="col-start-2 mt-2 min-w-0 space-y-2.5">
           {task.description && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{task.description}</p>}
@@ -286,7 +285,7 @@ export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOn
 /**
  * One subtask: its tick (a dash while in progress), title, due day and who it
  * is given to. `locked`: the person may not change it; if it is given to
- * them they still tick it, start it and hand it back.
+ * them they still tick and start it.
  */
 function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, locked, ownOnly, canReorder, author, compact }: {
   task: CalendarEvent; subtask: Subtask; row: SortableRow; index: number; actions: TaskActions; me?: string; list?: CalendarCalendar; timezone: string | null;
@@ -330,7 +329,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
         {due && <span className={cn('shrink-0 text-xs', due.section === 'overdue' && !subtask.is_done ? 'text-warning' : 'text-muted-foreground')}>{due.section === 'overdue' && !subtask.is_done && <span className="sr-only">Overdue, </span>}{due.label}</span>}
         {/* The person and the menu stand under the task's own. */}
         <span className="flex shrink-0 items-center empty:hidden touch:gap-x-1">
-          {subtask.assignee ? <AssigneeMark person={subtask.assignee} onOpen={list && (!locked || mine) ? setPicker : undefined} />
+          {subtask.assignee ? <AssigneeMark person={subtask.assignee} onOpen={list && !locked ? setPicker : undefined} />
             : people && place}
           {/* The due day's small form stands by the menu that opened it. */}
           {(!locked || (mine && list)) ? (
@@ -350,7 +349,6 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
                       onClick={() => actions.setSubtaskState(task.id, subtask.id, state === 'in_progress' ? 'open' : 'in_progress')}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>}
                     {!locked && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>}
                     {!locked && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setDueDraft(subtask.due_date ?? ''))}>Due date…</DropdownMenuItem>}
-                    {mine && <DropdownMenuItem onClick={() => actions.assignSubtask(task.id, subtask.id, null)}>Hand back</DropdownMenuItem>}
                     {!locked && <DropdownMenuSeparator />}
                   </>}
                   {!locked && <>
@@ -376,7 +374,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
             </Popover>
           ) : ownOnly && people && place}
         </span>
-        {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={subtask.assignee ?? null} mayAssign={!locked}
+        {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={subtask.assignee ?? null}
           onChoose={(person, share) => actions.assignSubtask(task.id, subtask.id, person, share)} />}
       </>}
     </li>
