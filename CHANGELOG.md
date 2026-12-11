@@ -6,7 +6,10 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## Unreleased
+## 0.40.12
+
+Security fixes. One small database upgrade (step 38); personal backups stay at
+data schema 10. The Android apps need no update.
 
 ### Security
 
@@ -18,7 +21,7 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - Two-factor sign-in: an authenticator code works only once. After it was
   accepted, the same code is refused for another sign-in, for turning
   two-factor authentication off and for new recovery codes; the next code
-  works. This needs a small database upgrade at the first start.
+  works.
 
 ## 0.40.11
 
