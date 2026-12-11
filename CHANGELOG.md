@@ -6,6 +6,40 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.16
+
+The look: changes from UI feedback. No database upgrade; personal backups stay
+at data schema 10. The Android apps need no update.
+
+### Changed
+
+- The pages in the sidebar no longer move. The open page's lists (folders,
+  calendars, task lists) stand under the last page, behind a thin line, instead
+  of opening under their page and pushing the pages below it down.
+- A task's mark and its progress bar are in its list's colour, with a white or
+  a black tick, whichever is easier to see; on Today too. A task without a list
+  keeps the accent colour.
+- "Hand back" is gone from the menus of tasks, subtasks and cards and from the
+  picker. Whoever may assign picks "Nobody"; someone who only reads a list asks
+  its owner.
+- A subtask says who added it only when that was someone else: "added by Blair
+  Example". "You" no longer stands there, where it read as the person the
+  subtask is given to.
+- The sun in a task's row stays when the task is due today: it is lit, and a
+  click takes the date away, with Undo. It is greyed with the reason wherever
+  "No date" in the menu is.
+- Mail: a conversation's count stands in the accent colour with a conversation
+  icon, filled while something in it is unread. The reader starts with the
+  subject, shows the other messages as rows with initials and marks the message
+  you opened.
+- Ctrl+Z (Cmd+Z on a Mac) presses the Undo of the notice on screen. While you
+  type in a field it undoes your typing, as before. It is listed under "?".
+- Calendar shows today when you come back to it after 15 minutes or more.
+  Settings, Calendar and ToDo has two new rows that follow your account: "When
+  you come back to Calendar" (Stay where I was, Show this week, Show today) and
+  "After" (every time, or the minutes you type). Choose "Stay where I was" for
+  the earlier behaviour.
+
 ## 0.40.15
 
 Fixes from UI feedback. No database upgrade; personal backups stay at data
