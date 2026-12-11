@@ -129,7 +129,8 @@ test('the app signed in fresh waits for Chat and gets no chat notification; appr
     const later = `After the approval ${stamp}`;
     await write(later);
     const end = Date.now() + 120_000;
-    while (!chatNotifications().some(n => n.text === later)) {
+    // The sender and "New message": a notification never carries a message's text.
+    while (!chatNotifications().some(n => n.title === blairName && n.text === 'New message')) {
       if (Date.now() > end) throw new Error(`no notification of the message: ${JSON.stringify(shownNotifications())}`);
       await sleep(2000);
     }
