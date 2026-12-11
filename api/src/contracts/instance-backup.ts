@@ -23,7 +23,13 @@ export interface InstanceBackupRun {
   error: string | null;
   started_at: string;
   finished_at: string | null;
+  /** Chat archive copies under the old encryption when the run started; null for a run from before they were counted. */
+  legacy_chat_copies: number | null;
 }
+
+/** POST /api/admin/instance-backup/remove-legacy, with the administrator's password: removes the backups but the newest that hold such copies or are from before. */
+export interface InstanceBackupRemoveLegacyRequest { current_password: string }
+export interface InstanceBackupRemoveLegacyResponse { removed: number }
 
 /** GET /api/admin/instance-backup (permission server.settings). */
 export interface InstanceBackupStatus {

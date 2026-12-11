@@ -3,7 +3,7 @@
 -- Schema changes are numbered migrations in api/src/services/database.ts; the app
 -- creates and upgrades its own schema on startup. This file is a reviewable
 -- reference, and a database test fails when it differs from a freshly migrated database.
--- Through migration 38.
+-- Through migration 39.
 
 CREATE TABLE `address_books` (
   `id` char(36) NOT NULL,
@@ -445,13 +445,16 @@ CREATE TABLE `calendar_views` (
 
 CREATE TABLE `chat_accounts` (
   `user_id` char(36) NOT NULL,
-  `history_public` varchar(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `history_public` varchar(2048) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `key_backup` text CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `backup_salt` varchar(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `backup_rounds` int(10) unsigned NOT NULL,
   `backup_format` smallint(5) unsigned NOT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `history_old_public` varchar(128) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `history_old_sealed` text CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `upgraded_at` datetime DEFAULT NULL,
   PRIMARY KEY (`user_id`),
   CONSTRAINT `fk_chat_accounts_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -461,8 +464,10 @@ CREATE TABLE `chat_archive` (
   `message_id` char(36) NOT NULL,
   `sealed` mediumtext CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `format` tinyint(3) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`user_id`,`message_id`),
   KEY `idx_chat_archive_message` (`message_id`),
+  KEY `idx_chat_archive_format` (`user_id`,`format`),
   CONSTRAINT `fk_chat_archive_message` FOREIGN KEY (`message_id`) REFERENCES `chat_messages` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_chat_archive_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -570,7 +575,7 @@ CREATE TABLE `chat_devices` (
   `preview_auth` varchar(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `approved_at` datetime DEFAULT NULL,
-  `pair_public` varchar(128) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `pair_public` varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `pair_sealed` varchar(2048) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `pair_requested_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -595,6 +600,7 @@ CREATE TABLE `chat_groups` (
   `conversation_id` char(36) NOT NULL,
   `welcome` mediumtext CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `suite` tinyint(3) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   KEY `idx_chat_groups_conversation` (`conversation_id`),
   CONSTRAINT `fk_chat_groups_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `chat_conversations` (`id`) ON DELETE CASCADE
@@ -606,6 +612,7 @@ CREATE TABLE `chat_key_packages` (
   `key_package` text CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `last_resort` tinyint(1) NOT NULL DEFAULT 0,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `suite` tinyint(3) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   KEY `idx_chat_key_packages_device` (`chat_device_id`,`last_resort`,`id`),
   CONSTRAINT `fk_chat_key_packages_device` FOREIGN KEY (`chat_device_id`) REFERENCES `chat_devices` (`id`) ON DELETE CASCADE
@@ -1041,6 +1048,7 @@ CREATE TABLE `instance_backups` (
   `finished_at` datetime DEFAULT NULL,
   `removed_at` datetime DEFAULT NULL,
   `completion_seq` bigint(20) unsigned DEFAULT NULL,
+  `legacy_chat_copies` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_instance_backups_completion` (`completion_seq`),
   KEY `idx_instance_backups_started` (`started_at`),

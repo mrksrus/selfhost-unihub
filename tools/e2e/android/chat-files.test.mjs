@@ -9,15 +9,13 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import {
   PACKAGE, adb, bridgeMessage, chooserType, closeChooser, openApp, pickFromDownloads, pushToDownloads, shownNotifications, signOutApp, sleep,
 } from '../support/android.mjs';
-import { PASSWORD, acknowledge, addPerson, chatAccount, createGroup, ok, resetPeople } from '../support/people.mjs';
+import { PASSWORD, acknowledge, addPerson, chatAccount, createGroup, keyPackage, ok, resetPeople, welcome } from '../support/people.mjs';
 
-const webPush = createRequire(new URL('../../../api/package.json', import.meta.url))('web-push');
 const fixture = name => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
 const base = process.env.UNIHUB_E2E_URL ?? `http://127.0.0.1:${8087 + Number(process.env.UNIHUB_E2E_INSTANCE ?? '1')}`;
 const sdk = Number(adb('shell', 'getprop', 'ro.build.version.sdk').trim());
@@ -129,28 +127,25 @@ test('in the app a picked picture and a recorded voice message reach Blair, her 
 
     // Drew writes to a group chat with the app in the background, then mentions the app's person.
     const [, , drewApi] = sessions;
-    await ok(drewApi('POST', '/api/chat/devices', { preview: null, key_packages: [random(313)], last_resort: random(313) }), 'Drew\'s chat device');
+    await ok(drewApi('POST', '/api/chat/devices', { preview: null, key_packages: [keyPackage()], last_resort: keyPackage() }), 'Drew\'s chat device');
     await ok(drewApi('POST', '/api/chat/account', chatAccount()), 'Drew sets Chat up');
     const chat = `Team ${run}`;
     const { id: conversation } = (await ok(drewApi('POST', '/api/chat/conversations', { kind: 'group', name: chat, user_ids: [me.id] }), 'group chat')).conversation;
     const { devices } = await ok(drewApi('GET', `/api/chat/conversations/${conversation}/devices`), 'devices');
-    const mine = devices.filter(item => item.user_id === me.id && item.preview);
-    assert.equal(mine.length, 1, JSON.stringify(devices));
+    assert.equal(devices.filter(item => item.user_id === me.id).length, 1, JSON.stringify(devices));
     const groupId = crypto.randomUUID();
-    await ok(drewApi('POST', `/api/chat/conversations/${conversation}/groups`, { group_id: groupId, previous_group_id: null, welcome: random(900),
+    await ok(drewApi('POST', `/api/chat/conversations/${conversation}/groups`, { group_id: groupId, previous_group_id: null, welcome: welcome(),
       chat_device_ids: devices.map(item => item.chat_device_id) }), 'group');
-    const send = (text, mentions) => ok(drewApi('POST', `/api/chat/conversations/${conversation}/messages`, {
-      id: crypto.randomUUID(), group_id: groupId, replaces: null, format: 1, ciphertext: random(402), archive: random(300), mentions,
-      previews: mine.map(item => ({ chat_device_id: item.chat_device_id, sealed: webPush.encrypt(item.preview.p256dh, item.preview.auth, text, 'aes128gcm').cipherText.toString('base64url') })),
+    // A notification names the sender and the chat, never a message's text.
+    const send = mentions => ok(drewApi('POST', `/api/chat/conversations/${conversation}/messages`, {
+      id: crypto.randomUUID(), group_id: groupId, replaces: null, format: 1, ciphertext: random(402), archive: random(300), mentions, previews: [],
     }), 'send');
     adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
     await sleep(2000);
-    const plain = `Stand-up moved ${run}`;
-    await send(plain, []);
-    assert.equal((await waitForNotification(n => n.text === plain)).title, `${drewName} in ${chat}`);
-    const mention = `Can you take it? ${run}`;
-    await send(mention, [me.id]);
-    assert.equal((await waitForNotification(n => n.text === mention)).title, `${drewName} mentioned you in ${chat}`);
+    await send([]);
+    assert.equal((await waitForNotification(n => n.title === `${drewName} in ${chat}`)).text, 'New message');
+    await send([me.id]);
+    assert.equal((await waitForNotification(n => n.title === `${drewName} mentioned you in ${chat}`)).text, 'New message');
   } finally {
     await bridgeMessage(page, 'notifications', 'disable').catch(() => {});
     await chrome.close().catch(() => {});

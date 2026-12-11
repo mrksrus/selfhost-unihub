@@ -6,7 +6,7 @@ const assert: typeof import('node:assert/strict') = require('node:assert/strict'
 const crypto = require('node:crypto') as typeof import('node:crypto');
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const { PEOPLE } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
-const { chatPeople } = require('./helpers/chat.cts') as import('./helpers/chat.cts').ChatHelpers;
+const { chatPeople, keyPackage } = require('./helpers/chat.cts') as import('./helpers/chat.cts').ChatHelpers;
 
 // Chat accounts, chat devices and key packages through the real request
 // handler with the shared people, whose devices join Chat as a page does. Alex (two devices) and Blair have a
@@ -30,10 +30,10 @@ test('chat devices: enrolment, key packages, device lists, removal, the module a
   const random = (length: number) => crypto.randomBytes(length).toString('base64url');
   const pointKey = () => { const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys(); return ecdh.getPublicKey().toString('base64url'); };
   const preview = () => ({ p256dh: pointKey(), auth: random(16) });
-  const packages = (count: number) => Array.from({ length: count }, () => random(313));
+  const packages = (count: number) => Array.from({ length: count }, () => keyPackage());
   // Enrolled and joined, as a page does after the passphrase.
   const enrol = async (client: Client, count: number, withPreview = true) => {
-    await call(client, 'POST', '/api/chat/devices', { preview: withPreview ? preview() : null, key_packages: packages(count), last_resort: random(313) });
+    await call(client, 'POST', '/api/chat/devices', { preview: withPreview ? preview() : null, key_packages: packages(count), last_resort: keyPackage() });
     await join(client);
     return call(client, 'GET', '/api/chat/devices/current');
   };
@@ -55,12 +55,12 @@ test('chat devices: enrolment, key packages, device lists, removal, the module a
   const b1 = await enrol(blair, 1);
   assert.deepEqual(await refused(casey, 'GET', '/api/chat/devices/current'), [404, 'CHAT_DEVICE_NOT_ENROLLED']);
   // A device that joined before devices waited, of a person who never set Chat up, has no key backup to change.
-  await call(drew, 'POST', '/api/chat/devices', { preview: null, key_packages: packages(1), last_resort: random(313) });
+  await call(drew, 'POST', '/api/chat/devices', { preview: null, key_packages: packages(1), last_resort: keyPackage() });
   await pool.execute('UPDATE chat_devices SET approved_at = UTC_TIMESTAMP() WHERE user_id = ?', [ids.revoked]);
   assert.deepEqual(await call(drew, 'GET', '/api/chat/account'), { account: null });
   assert.deepEqual(await refused(drew, 'PUT', '/api/chat/account/key-backup', { history_public: pointKey(), key_backup: backup(), current_password: password }), [404, 'CHAT_ACCOUNT_NOT_FOUND']);
-  assert.deepEqual(await refused(casey, 'POST', '/api/chat/devices', { preview: null, key_packages: [], last_resort: random(313) }), [400, 'CHAT_KEY_PACKAGES_INVALID']);
-  assert.deepEqual(await refused(casey, 'POST', '/api/chat/devices', { preview: null, key_packages: ['not base64!'], last_resort: random(313) }), [400, 'CHAT_KEY_PACKAGES_INVALID']);
+  assert.deepEqual(await refused(casey, 'POST', '/api/chat/devices', { preview: null, key_packages: [], last_resort: keyPackage() }), [400, 'CHAT_KEY_PACKAGES_INVALID']);
+  assert.deepEqual(await refused(casey, 'POST', '/api/chat/devices', { preview: null, key_packages: ['not base64!'], last_resort: keyPackage() }), [400, 'CHAT_KEY_PACKAGES_INVALID']);
   assert.deepEqual([(await deviceOf(alex)).chat, (await deviceOf(casey)).chat], [true, false], 'the device list marks a device that holds chat keys');
   // The phone's previews are sealed to its push channel's key.
   const phone = await deviceOf(alexPhone);
@@ -109,7 +109,7 @@ test('chat devices: enrolment, key packages, device lists, removal, the module a
   // ── Topping up: at most 100 unclaimed, a new last resort replaces the old ──
   assert.equal((await call(blair, 'POST', '/api/chat/devices/current/key-packages', { key_packages: packages(60) })).key_packages, 60);
   assert.deepEqual(await refused(blair, 'POST', '/api/chat/devices/current/key-packages', { key_packages: packages(41) }), [400, 'CHAT_KEY_PACKAGES_LIMIT']);
-  const lastResort = random(313);
+  const lastResort = keyPackage();
   assert.equal((await call(blair, 'POST', '/api/chat/devices/current/key-packages', { key_packages: [], last_resort: lastResort })).key_packages, 60);
   assert.deepEqual(await pool.query<RowDataPacket[]>('SELECT key_package FROM chat_key_packages WHERE chat_device_id = ? AND last_resort = TRUE', [b1.chat_device_id])
     .then(([rows]) => rows.map(row => row.key_package)), [lastResort]);

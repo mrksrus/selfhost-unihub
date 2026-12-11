@@ -10,7 +10,7 @@ import { groupExists, groupMemberIds } from './groups';
 import { policyForEveryone } from './settings';
 import { recordAudit } from './audit';
 import { dropAttachments, removeFiles, sweepChatFiles } from './chat-attachments';
-import { utcIso } from './chat-devices';
+import { WINDOW_OPEN, utcIso } from './chat-devices';
 
 // Chat retention (chat.retention_days). A message is one row for all its
 // readers, so a chat follows the shortest value among its active people. Each
@@ -106,7 +106,8 @@ async function deleteChat(conversationId: string) {
 
 /**
  * The hourly job: each chat's value, then what is past it in chats whose
- * moment has come; Welcomes of groups replaced 30 days ago; uploads never
+ * moment has come; Welcomes of groups replaced 30 days ago, and after the
+ * post-quantum window every classical Welcome and key package; uploads never
  * sent; chats nobody is in (kept while bin.delete is forbidden for everyone,
  * until retention has emptied them).
  */
@@ -123,6 +124,9 @@ async function runChatRetention() {
     WHERE g.welcome IS NOT NULL AND NOT (c.current_group_id <=> g.id) AND EXISTS (SELECT 1 FROM chat_groups n WHERE n.conversation_id = g.conversation_id
       AND n.id <> g.id AND n.created_at >= g.created_at AND n.created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY)`);
   if (replaced.length) await db.execute(`UPDATE chat_groups SET welcome = NULL WHERE id IN (${list(replaced)})`, replaced.map(row => row.id));
+  const [[window]] = await db.execute<RowDataPacket[]>(`SELECT ${WINDOW_OPEN} AS open`);
+  const classical = Number(window.open) ? 0 : (await db.execute<ResultSetHeader>('UPDATE chat_groups SET welcome = NULL WHERE suite = 1 AND welcome IS NOT NULL'))[0].affectedRows;
+  if (!Number(window.open)) await db.execute('DELETE FROM chat_key_packages WHERE suite = 1');
   const unsent = await sweepChatFiles();
   const mayDelete = (await policyForEveryone('bin.delete')).everyone.allowed;
   for (const chat of known.filter(item => !item.people.length)) {
@@ -133,7 +137,7 @@ async function runChatRetention() {
     }
     if (await deleteChat(chat.id)) chatsDeleted++;
   }
-  return { messages, files, welcomes: replaced.length, unsent, chats: chatsDeleted };
+  return { messages, files, welcomes: replaced.length + classical, unsent, chats: chatsDeleted };
 }
 
 /**

@@ -5,7 +5,7 @@ const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const crypto = require('node:crypto') as typeof import('node:crypto');
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
-const { chatPeople } = require('./helpers/chat.cts') as import('./helpers/chat.cts').ChatHelpers;
+const { chatPeople, welcome } = require('./helpers/chat.cts') as import('./helpers/chat.cts').ChatHelpers;
 const { installSqlHooks } = require('./helpers/sql-hooks.cts');
 
 // Group chats through the real request handler with the shared people: who
@@ -64,7 +64,7 @@ test('group chats: reach, following a group, joining and removal, the limit, man
   for (const [method, path, body] of [['PUT', '', { name: 'x' }], ['GET', '/members', undefined], ['POST', '/members', { user_ids: [ids.stranger] }],
     ['DELETE', `/members/${ids.member}`, undefined], ['POST', '/leave', undefined], ['POST', '/unfollow', undefined], ['PUT', '/notify', { notify: 'none' }],
     ['GET', '/messages', undefined], ['POST', '/messages', message(s1)], ['PUT', '/marks', { read_seq: 1 }], ['GET', '/devices', undefined], ['POST', '/key-packages', undefined],
-    ['POST', '/groups', { group_id: crypto.randomUUID(), previous_group_id: s1, welcome: random(900), chat_device_ids: [a1, b1, c1] }]] as const) {
+    ['POST', '/groups', { group_id: crypto.randomUUID(), previous_group_id: s1, welcome: welcome(), chat_device_ids: [a1, b1, c1] }]] as const) {
     assert.deepEqual(await refused(casey, method, url(support, path), body), [404, 'CONVERSATION_NOT_FOUND'], `${method} ${path}`);
   }
   assert.equal(await listed(casey, support), undefined);
@@ -130,9 +130,9 @@ test('group chats: reach, following a group, joining and removal, the limit, man
   const sealed = random(120);
   const post = (extra: Record<string, unknown> = {}) => send(alex, launch, message(g3, { previews: [{ chat_device_id: b1, sealed }], ...extra }));
   await post();
-  assert.deepEqual(await shown(), [['Alex Manager in Launch team', 'New message', sealed]]);
+  assert.deepEqual(await shown(), [['Alex Manager in Launch team', 'New message', null]]);
   await post({ mentions: [ids.member] });
-  assert.deepEqual(await shown(), [['Alex Manager mentioned you in Launch team', 'New message', sealed]]);
+  assert.deepEqual(await shown(), [['Alex Manager mentioned you in Launch team', 'New message', null]]);
   for (const [level, expected] of [['sender', ['Alex Manager in Launch team', 'New message', null]], ['none', ['New message', '', null]]] as const) {
     await call(blair, 'PUT', '/api/settings/values', { values: { chat_notification_detail: level } });
     await post();
@@ -143,7 +143,7 @@ test('group chats: reach, following a group, joining and removal, the limit, man
   await post();
   assert.deepEqual(await shown(), [], 'mentions only: an ordinary message is silent');
   await post({ mentions: [ids.member] });
-  assert.deepEqual(await shown(), [['Alex Manager mentioned you in Launch team', 'New message', sealed]]);
+  assert.deepEqual(await shown(), [['Alex Manager mentioned you in Launch team', 'New message', null]]);
   await call(blair, 'PUT', url(launch, '/notify'), { notify: 'none' });
   await post({ mentions: [ids.member] });
   assert.deepEqual([await shown(), (await listed(blair, launch)).notify, (await listed(blair, launch)).unread > 0], [[], 'none', true], 'nothing, while unread still counts');
