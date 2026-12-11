@@ -312,7 +312,7 @@ test('periodic INBOX follow-up relaxes to a 5-minute safety net while IDLE is he
   const executor = { execute: async (query: string) => {
     if (query.includes('SELECT user_id FROM mail_accounts')) return [[{ user_id: 'owner' }]];
     if (query.includes('FROM user_settings')) return [[]];
-    if (query.includes('COUNT(*) AS n')) return [[{ n: 1 }]];
+    if (query.includes("kind = 'sync'")) return [[{ n: 1 }]];
     if (query.includes('FROM mail_remote_mailboxes m')) return [[{ id: 'inbox-box' }]];
     assert.fail(`Unexpected SQL: ${query}`);
   } };

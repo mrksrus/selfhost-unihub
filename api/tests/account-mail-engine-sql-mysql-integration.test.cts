@@ -166,6 +166,43 @@ test('MySQL mail engine SQL: job pruning, fair claims, due backoff, accepted ser
     assert.equal((await runtime.getJobStatus(owner, pool))?.id, queued, 'an active job wins over a newer finished one');
   });
 
+  await t.test('periodic work: discovery after five minutes from the newest finished discovery, else the INBOX follow-up', async t => {
+    const owner = await seedAccount('cadence');
+    t.after(() => retire(owner));
+    const box = await repo.ensureMailbox({ userId: owner.userId, accountId: owner.accountId, folderName: 'INBOX', epoch: 9 }, pool);
+    const folder = uuid();
+    await pool.execute<ResultSetHeader>("INSERT INTO mail_folders (id,user_id,slug,display_name) VALUES (?,?,'inbox','Inbox')", [folder, owner.userId]);
+    await pool.execute<ResultSetHeader>("INSERT INTO mail_folder_remote_boxes (folder_id,mail_account_id,remote_name) VALUES (?,?,'INBOX')", [folder, owner.accountId]);
+    const { durableScheduler } = require('../dist/src/services/mail-durable-jobs') as typeof import('../src/services/mail-durable-jobs');
+    const discoveries: FixtureValue[] = [], followUps: FixtureValue[] = [];
+    t.mock.method(durableScheduler, 'start', async () => {});
+    t.mock.method(durableScheduler, 'state', async () => null);
+    t.mock.method(durableScheduler, 'enqueue', async (input: FixtureValue) => { discoveries.push(input.kind); return { id: uuid() }; });
+    const scheduler = { start: async () => {}, enqueue: async (input: FixtureValue) => { followUps.push(input.mailboxId); return { id: uuid() }; } };
+    const tick = async () => {
+      discoveries.length = 0; followUps.length = 0;
+      await mail.schedulePeriodicMailWork(owner.accountId, { executor: pool, scheduler: scheduler as FixtureValue, idleHealthy: () => false });
+      return discoveries.length ? 'discovery' : followUps.length ? 'inbox' : 'nothing';
+    };
+    const sync = (spec: FixtureValue) => seedJob(owner, { kind: 'sync', ...spec });
+    assert.equal(await tick(), 'discovery', 'never discovered');
+    // A long history of other jobs and old discoveries sits behind the newest one.
+    for (let i = 0; i < 40; i++) await seedJob(owner, { kind: 'recent', jobState: 'idle', mailboxId: box.id, createdAgo: 30 + i, completedAgo: 30 + i });
+    for (let i = 0; i < 5; i++) await sync({ jobState: 'idle', createdAgo: 3600 + i * 300, completedAgo: 3600 + i * 300 });
+    assert.equal(await tick(), 'discovery', 'the newest discovery finished an hour ago');
+    const newest = await sync({ jobState: 'idle', createdAgo: 200, completedAgo: 120 });
+    assert.equal(await tick(), 'inbox', 'finished two minutes ago');
+    await pool.execute<ResultSetHeader>('UPDATE mail_engine_jobs SET completed_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 301 SECOND) WHERE id = ?', [newest]);
+    assert.equal(await tick(), 'discovery', 'due again after five minutes');
+    const running = await sync({ jobState: 'running', createdAgo: 10 });
+    assert.equal(await tick(), 'inbox', 'a discovery is running');
+    await pool.execute<ResultSetHeader>("UPDATE mail_engine_jobs SET state = 'queued' WHERE id = ?", [running]);
+    assert.equal(await tick(), 'inbox', 'a discovery is queued');
+    await pool.execute<ResultSetHeader>("UPDATE mail_engine_jobs SET state = 'error', completed_at = UTC_TIMESTAMP() WHERE id = ?", [running]);
+    assert.equal(await tick(), 'discovery', 'a failed discovery is retried');
+    assert.deepEqual(followUps, []);
+  });
+
   await t.test('claimDueJob returns another account while a leased account holds more than the candidate window', async t => {
     const busy = await seedAccount('claim-busy'), idle = await seedAccount('claim-idle');
     t.after(() => retire(busy, idle));
