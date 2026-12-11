@@ -171,7 +171,8 @@ interface SourceKind<S> {
 interface FixedKind {
   module: 'recordings' | 'mail' | 'chat' | null;
   joinedChatDevices?: true;
-  current?(row: EventRow, payload: NotificationPayload, connection: SqlExecutor): Promise<boolean>;
+  /** Whether it still applies; 'none' when it does, but the person's level now allows only the 'none' text. */
+  current?(row: EventRow, payload: NotificationPayload, connection: SqlExecutor): Promise<boolean | 'none'>;
   /** The text while the device hides content; without one the fixed text carries nothing private and stays. */
   none?: Rendering;
 }
@@ -463,7 +464,9 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     async current(row: EventRow, _payload: NotificationPayload, connection: SqlExecutor) {
       const [rows] = await connection.execute<RowDataPacket[]>(`SELECT id FROM mail_accounts WHERE id = ? AND user_id = ? AND provider IN ('microsoft', 'google')
         AND is_active = FALSE AND encrypted_password IS NULL AND disconnected_at IS NULL`, [row.source_id, row.user_id]);
-      return rows.length > 0;
+      if (!rows.length) return false;
+      // The address was named at the level when queued; a stricter level chosen since hides it.
+      return (await scopedValues('mail_account', row.user_id, row.source_id, connection)).notify_detail === 'none' ? 'none' : true;
     },
     none: { title: 'A mail account needs attention', body: '' },
   },
@@ -527,8 +530,10 @@ async function currentPayload(row: EventRow, payload: NotificationPayload, conne
   const hidden = !!device && contentHidden(kind?.module, device);
   if (!kind) return { stored: payload, sent: hidden ? { ...payload, title: 'UniHub', body: '' } : payload };
   if (!isSourceKind(kind)) {
-    if (kind.current && !await kind.current(row, payload, connection)) return null;
-    return { stored: payload, sent: hidden && kind.none ? { ...payload, ...kind.none } : payload };
+    const applies = kind.current ? await kind.current(row, payload, connection) : true;
+    if (!applies) return null;
+    const stored = applies === 'none' ? { ...payload, ...kind.none } : payload;
+    return { stored, sent: hidden && kind.none ? { ...payload, ...kind.none } : stored };
   }
   const prepared = await prepare(kind, row.user_id, row.source_id, payload, connection);
   if (!prepared) return null;

@@ -26,6 +26,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   Nothing in UniHub uses them after the image is built, and they carried
   known flaws of their own. If you ran `npm` inside the container, use a
   separate Node.js image for that.
+- A "Sign in to *address* again" notification no longer names the mailbox on
+  a device that receives it after the account's notifications were set to show
+  no detail.
 
 ## 0.40.9
 

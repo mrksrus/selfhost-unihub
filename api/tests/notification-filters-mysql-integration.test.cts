@@ -166,6 +166,16 @@ test('notification filters and privacy levels: mail folders by role and id, acco
     const changedText = sent.find(text => JSON.parse(text).emailId === changed.emailId)!;
     assert.doesNotMatch(changedText, /Bonus letter|Alex/);
     assert.doesNotMatch(JSON.stringify(await stored(changed.eventId!)), /Bonus letter|Alex/);
+    // "Sign in again" names the mailbox above the lowest level, and not once that level is chosen after it was queued.
+    const signInAccount = crypto.randomUUID();
+    await pool.execute<ResultSetHeader>(`INSERT INTO mail_accounts (id,user_id,email_address,provider,is_active) VALUES (?,?,'mailbox@example.test','google',FALSE)`, [signInAccount, userId]);
+    const signIn = await notifications.enqueueMailSignIn(userId, signInAccount, 'Google');
+    assert.equal((await stored(signIn!)).title, 'Sign in to mailbox@example.test again');
+    await setMail(signInAccount, { notify_detail: 'none' });
+    await pass();
+    const signInText = sent.find(text => JSON.parse(text).url === `/mail?account=${signInAccount}`)!;
+    assert.ok(signInText, 'still sent');
+    for (const text of [signInText, JSON.stringify(await stored(signIn!))]) assert.doesNotMatch(text, /mailbox@example/);
     // A held arrival is released at the account's level.
     await setMail(work, { notify_detail: 'sender' });
     const releasedId = crypto.randomUUID();
