@@ -242,12 +242,11 @@ interface SubtasksProps {
 /**
  * A task's or event's subtasks. With `ownOnly` (the contribute level) the
  * person adds subtasks and changes, ticks and deletes those they added;
- * the others are read-only and nothing is reordered. Where several people
- * added subtasks, each says who added it.
+ * the others are read-only and nothing is reordered. A subtask someone
+ * else added says who added it.
  */
 export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOnly = false, list, timezone = null, compact = false }: SubtasksProps) {
   const me = useContext(AuthContext)?.user?.id;
-  const named = ownOnly || task.subtasks.some(subtask => subtask.created_by && subtask.created_by !== me);
   const [draft, setDraft] = useState('');
   const add = (event: FormEvent) => {
     event.preventDefault();
@@ -266,7 +265,7 @@ export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOn
           {(subtask, row, index) => (
             <SubtaskRow key={subtask.id} task={task} subtask={subtask} row={row} index={index} actions={actions} me={me} list={list} timezone={timezone} compact={compact}
               locked={readOnly || (ownOnly && subtask.created_by !== me)} ownOnly={ownOnly} canReorder={canReorder}
-              author={named && subtask.created_by ? (subtask.created_by === me ? 'You' : subtask.created_by_name ?? null) : null} />
+              author={subtask.created_by && subtask.created_by !== me ? subtask.created_by_name ?? null : null} />
           )}
         </SortableList>
       )}
@@ -325,7 +324,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
         </form>
       ) : <>
         <span className={cn('flex-1 text-sm', subtask.is_done && 'text-muted-foreground line-through')}>{subtask.title}</span>
-        {author && <span className="shrink-0 text-xs text-muted-foreground">{author}</span>}
+        {author && <span className="shrink-0 text-xs text-muted-foreground">added by {author}</span>}
         {due && <span className={cn('shrink-0 text-xs', due.section === 'overdue' && !subtask.is_done ? 'text-warning' : 'text-muted-foreground')}>{due.section === 'overdue' && !subtask.is_done && <span className="sr-only">Overdue, </span>}{due.label}</span>}
         {/* The person and the menu stand under the task's own. */}
         <span className="flex shrink-0 items-center empty:hidden touch:gap-x-1">
