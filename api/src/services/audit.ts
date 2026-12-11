@@ -44,7 +44,9 @@ const AUDIT_ACTIONS = [
   // Server mail saved or removed (never its password), an invitation mailed, a password reset by mail.
   'admin.server_mail_changed', 'admin.server_mail_removed', 'admin.invitation_mailed',
   'auth.password_reset_requested', 'auth.password_reset_completed',
-  'chat.new_key',
+  'chat.new_key', 'chat.key_upgraded',
+  // Instance backups that hold chat history under the old encryption, removed by an administrator.
+  'admin.instance_backup_legacy_removed',
   // S/MIME certificates and trusted issuers (routes/smime.ts): fingerprints, never a key, a password or a file.
   'admin.smime_import', 'admin.smime_certificate_removed', 'admin.smime_issuer_added', 'admin.smime_issuer_removed', 'admin.smime_mail_servers_changed',
   'mail.smime_certificate_installed', 'mail.smime_certificate_removed',

@@ -229,6 +229,7 @@ interface RunRow extends RowDataPacket {
   status: 'running' | 'succeeded' | 'failed'; file_name: string | null; size_bytes: number | string | null; sha256: string | null;
   key_fingerprint: string | null; app_version: string; migration_id: number; error: string | null;
   started_at: Date | string; finished_at: Date | string | null; removed_at: Date | string | null; completion_seq: number | string | null;
+  legacy_chat_copies: number | null;
 }
 
 const iso = (value: Date | string | null) => value === null ? null : new Date(value instanceof Date ? value : `${String(value).replace(' ', 'T')}Z`).toISOString();
@@ -237,7 +238,7 @@ function serializeRun(row: RunRow): InstanceBackupRun {
   return {
     id: row.id, trigger: row.trigger_kind, actor_email: row.actor_email ?? null, status: row.status, file_name: row.file_name,
     size_bytes: row.size_bytes === null ? null : Number(row.size_bytes), app_version: row.app_version, error: row.error,
-    started_at: iso(row.started_at)!, finished_at: iso(row.finished_at),
+    started_at: iso(row.started_at)!, finished_at: iso(row.finished_at), legacy_chat_copies: row.legacy_chat_copies === null ? null : Number(row.legacy_chat_copies),
   };
 }
 
@@ -289,9 +290,11 @@ async function startInstanceBackup({ trigger, actorId = null, hooks = {} }: { tr
   let row: RunRow;
   try {
     const [migration] = await db.execute<RowDataPacket[]>('SELECT COALESCE(MAX(id), 0) AS id FROM schema_migrations');
-    // The database keeps one run at a time even if a second process tried.
-    const [inserted] = await db.execute<ResultSetHeader>(`INSERT INTO instance_backups (id, trigger_kind, actor_id, status, app_version, migration_id, key_fingerprint, started_at)
-      SELECT ?, ?, ?, 'running', ?, ?, ?, UTC_TIMESTAMP() FROM DUAL
+    // The database keeps one run at a time even if a second process tried. The chat archive copies
+    // under the old encryption are counted now: during the run they only become fewer.
+    const [inserted] = await db.execute<ResultSetHeader>(`INSERT INTO instance_backups (id, trigger_kind, actor_id, status, app_version, migration_id, key_fingerprint, started_at,
+        legacy_chat_copies)
+      SELECT ?, ?, ?, 'running', ?, ?, ?, UTC_TIMESTAMP(), (SELECT COUNT(*) FROM chat_archive WHERE format = 1) FROM DUAL
       WHERE NOT EXISTS (SELECT 1 FROM instance_backups WHERE status = 'running')`,
     [id, trigger, actorId, appVersion(), Number(migration[0]?.id) || 0, keyFingerprint(settings.key)]);
     if (!inserted.affectedRows) {
@@ -762,6 +765,31 @@ async function applyRetention(settings: { dir: string | null; keep: number } = c
   return removing.length;
 }
 
+/**
+ * POST /api/admin/instance-backup/remove-legacy, after the route checked the
+ * administrator's password: removes the succeeded backups that hold chat
+ * archive copies under the old encryption (or were made before they were
+ * counted), all but the newest succeeded backup, which always stays. 409
+ * INSTANCE_BACKUP_NOTHING_TO_REMOVE when there is none such.
+ */
+async function removeLegacyBackups(adminId: string, req: AuthRequest | null) {
+  const settings = config;
+  if (!settings.dir) throw conflict('INSTANCE_BACKUP_OFF', 'The instance backup is off: set INSTANCE_BACKUP_DIR and restart.');
+  const { recordAudit } = require('./audit') as typeof import('./audit');
+  const removing = await inTransaction('START TRANSACTION', async connection => {
+    await (require('./caller-proof') as typeof import('./caller-proof')).assertCaller(connection);
+    const [rows] = await connection.execute<RunRow[]>(`SELECT id, file_name, legacy_chat_copies FROM instance_backups WHERE status = 'succeeded' AND removed_at IS NULL
+      ${KEPT_ORDER} FOR UPDATE`);
+    const legacy = rows.slice(1).filter(row => row.legacy_chat_copies === null || Number(row.legacy_chat_copies) > 0);
+    if (!legacy.length) throw conflict('INSTANCE_BACKUP_NOTHING_TO_REMOVE', 'No backup but the newest holds chat history under the old encryption.');
+    for (const row of legacy) await connection.execute('UPDATE instance_backups SET removed_at = UTC_TIMESTAMP() WHERE id = ?', [row.id]);
+    await recordAudit({ action: 'admin.instance_backup_legacy_removed', actorId: adminId, req, details: { backups: legacy.length } }, connection);
+    return legacy.map(row => row.file_name).filter((name): name is string => !!name);
+  });
+  await removeBackupFiles(settings.dir, removing);
+  return { removed: removing.length };
+}
+
 /** At the worker owner's start: a run the last process left running failed, and its partial file goes. */
 async function recoverInterruptedInstanceBackups() {
   const [result] = await db.execute<ResultSetHeader>(`UPDATE instance_backups SET status = 'failed', finished_at = UTC_TIMESTAMP(),
@@ -928,6 +956,7 @@ export {
   updateInstanceBackupSchedule,
   recoverInterruptedInstanceBackups,
   applyRetention,
+  removeLegacyBackups,
   getInstanceBackupStatus,
   latestSlot,
   nextRun,

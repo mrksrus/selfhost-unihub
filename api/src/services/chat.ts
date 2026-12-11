@@ -14,7 +14,7 @@ import { withTransaction } from './transactions';
 import { assertCan, can, conversationFollows, conversationPeople, conversationsReach, grantedTo, setGrant, visible } from './access';
 import { groupExists, groupNames, groupsOf, listGroups, membershipOf, peopleMatching, shareAGroup } from './groups';
 import { can as roleCan } from '../security/permissions';
-import { bytes, notEnrolled, object, ownChatDevice, utcIso, validDevices } from './chat-devices';
+import { POST_QUANTUM, WINDOW_OPEN, bytes, groupSuite, notEnrolled, object, ownChatDevice, reload, utcIso, validDevices } from './chat-devices';
 import { isModuleEnabled, moduleEnabledAmong } from './module-settings';
 import { resolvePolicy, settingValues, userSettingValuesOf } from './settings';
 import { publishChatChanged, publishChatPresence, realtime } from './realtime';
@@ -37,8 +37,10 @@ import { placeholders } from './sql';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_CIPHERTEXT = 64 * 1024;
-const MAX_ARCHIVE = 48 * 1024;
-const MAX_WELCOME = 384 * 1024;
+// An archive copy: a message's text and its files' keys, sealed; format 2 adds about 1.2 kB.
+const MAX_ARCHIVE = 50 * 1024;
+// A suite 82 Welcome to 300 devices is about 1.93 MB.
+const MAX_WELCOME = 2 * 1024 * 1024;
 const MAX_PREVIEW = 2048;
 const MAX_DEVICES = 1000;
 const MAX_ARCHIVE_COPIES = 200;
@@ -63,6 +65,18 @@ const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.l
 const stale = (current: unknown) => conflict('CHAT_GROUP_STALE', 'The chat\'s devices changed. Read it again.',
   { current_group_id: current ? String(current) : null } satisfies ChatGroupStaleDetails);
 const messageNotFound = () => notFound('CHAT_MESSAGE_NOT_FOUND', 'Message not found');
+// The X-Wing ciphertext and the AES-GCM tag after the format byte.
+const FORMAT_2_MIN = 1 + 1120 + 16;
+
+/** Whether the person's history key is X-Wing: then every new archive copy of theirs must be format 2. */
+const sealsFormat2 = async (userId: string, executor: SqlExecutor) =>
+  Number((await executor.execute<RowDataPacket[]>('SELECT backup_format FROM chat_accounts WHERE user_id = ?', [userId]))[0][0]?.backup_format) === 2;
+/** An archive copy's format (its first byte) as the person's key requires it; an old page's format 1 copy after the upgrade gets 409 CHAT_RELOAD. */
+function archiveFormat(sealed: string, format2: boolean) {
+  if (!format2) return 1;
+  if (Buffer.from(sealed.slice(0, 4), 'base64url')[0] !== 2 || Math.floor(sealed.length * 3 / 4) < FORMAT_2_MIN) throw reload();
+  return 2;
+}
 const conversationOf = (id: string) => ({ kind: 'conversation' as const, id });
 const directKey = (a: string, b: string) => [a, b].sort().join(':');
 const otherOf = (key: unknown, userId: string) => String(key ?? '').split(':').find(id => id && id !== userId) ?? null;
@@ -458,6 +472,9 @@ async function createGroup(userId: string, token: string | null, conversationId:
   const groupId = uuid(body.group_id, 'CHAT_GROUP_INVALID');
   const previous = body.previous_group_id === null ? null : uuid(body.previous_group_id, 'CHAT_GROUP_INVALID');
   const welcome = bytes(body.welcome, 16, MAX_WELCOME, 'CHAT_GROUP_INVALID');
+  // A Welcome is an MLSMessage: its suite is in bytes 4 and 5.
+  const suite = Buffer.from(welcome.slice(0, 8), 'base64url').readUInt16BE(4);
+  if (suite !== 1 && suite !== POST_QUANTUM) throw badRequest('CHAT_GROUP_INVALID', 'Invalid chat data');
   if (!Array.isArray(body.chat_device_ids) || !body.chat_device_ids.length || body.chat_device_ids.length > MAX_DEVICES) throw badRequest('CHAT_GROUP_INVALID', 'Invalid chat data');
   const deviceIds = [...new Set(body.chat_device_ids.map(item => uuid(item, 'CHAT_GROUP_INVALID')))];
   await assertCan(userId, conversationOf(conversationId), 'member');
@@ -469,8 +486,9 @@ async function createGroup(userId: string, token: string | null, conversationId:
     const people = await conversationPeople(conversationId, cx);
     const devices = await validDevices(people, cx);
     if ((current ?? null) !== previous || !sameSet(deviceIds, devices.map(device => device.chat_device_id))) throw stale(current);
+    if (suite === 1 && !Number((await cx.execute<RowDataPacket[]>(`SELECT ${WINDOW_OPEN} AS open`))[0][0].open)) throw reload();
     try {
-      await cx.execute('INSERT INTO chat_groups (id, conversation_id, welcome) VALUES (?, ?, ?)', [groupId, conversationId, welcome]);
+      await cx.execute('INSERT INTO chat_groups (id, conversation_id, welcome, suite) VALUES (?, ?, ?, ?)', [groupId, conversationId, welcome, suite]);
     } catch (error) {
       if ((error as NodeJS.ErrnoException)?.code === 'ER_DUP_ENTRY') throw badRequest('CHAT_GROUP_INVALID', 'This group id is taken');
       throw error;
@@ -527,15 +545,14 @@ function parseMessage(input: unknown) {
     id: uuid(body.id, 'CHAT_MESSAGE_INVALID'), groupId: uuid(body.group_id, 'CHAT_MESSAGE_INVALID'),
     replaces: body.replaces === null ? null : uuid(body.replaces, 'CHAT_MESSAGE_INVALID'), format: Number(body.format),
     ciphertext: bytes(body.ciphertext, 1, MAX_CIPHERTEXT, 'CHAT_MESSAGE_INVALID'), archive: bytes(body.archive, 1, MAX_ARCHIVE, 'CHAT_MESSAGE_INVALID'),
-    previews: new Map(body.previews.map(item => [uuid(object(item).chat_device_id, 'CHAT_MESSAGE_INVALID'), bytes(object(item).sealed, 1, MAX_PREVIEW, 'CHAT_MESSAGE_INVALID')])),
+    previews: body.previews.map(item => [uuid(object(item).chat_device_id, 'CHAT_MESSAGE_INVALID'), bytes(object(item).sealed, 1, MAX_PREVIEW, 'CHAT_MESSAGE_INVALID')]),
   };
 }
 
 /**
  * Posts a message to the conversation's current group. The id makes a retry
  * harmless; an edit names the sender's own earlier message. The sender's
- * archive copy is stored with it, and each recipient is notified with the
- * previews sealed to their own devices.
+ * archive copy is stored with it, and each recipient is notified.
  */
 async function postMessage(userId: string, token: string | null, conversationId: string, input: unknown): Promise<ChatMessage> {
   const message = parseMessage(input);
@@ -559,6 +576,9 @@ async function postMessage(userId: string, token: string | null, conversationId:
     const devices = await validDevices(people, cx);
     const [members] = await cx.execute<RowDataPacket[]>('SELECT chat_device_id FROM chat_group_devices WHERE group_id = ?', [message.groupId]);
     if (!sameSet(members.map(item => String(item.chat_device_id)), devices.map(device => device.chat_device_id))) throw stale(conversation.current_group_id);
+    // A classical group is out of date once every device can be in a suite 82 one.
+    const [[group]] = await cx.execute<RowDataPacket[]>('SELECT suite FROM chat_groups WHERE id = ?', [message.groupId]);
+    if (Number(group.suite) !== POST_QUANTUM && groupSuite(devices) === POST_QUANTUM) throw stale(conversation.current_group_id);
     if (!direct) {
       // Someone added back since this group was made has no place in the chat yet and would be served nothing: a new group gives them one.
       const [placed] = await cx.execute<RowDataPacket[]>('SELECT user_id FROM chat_members WHERE conversation_id = ?', [conversationId]);
@@ -576,15 +596,15 @@ async function postMessage(userId: string, token: string | null, conversationId:
     await cx.execute('UPDATE chat_conversations SET last_seq = ? WHERE id = ?', [seq, conversationId]);
     await cx.execute(`INSERT INTO chat_messages (id, conversation_id, seq, group_id, sender_user_id, sender_chat_device_id, kind, replaces, format, ciphertext)
       VALUES (?, ?, ?, ?, ?, ?, 'message', ?, ?, ?)`, [message.id, conversationId, seq, message.groupId, userId, own, message.replaces, message.format, message.ciphertext]);
-    await cx.execute('INSERT INTO chat_archive (user_id, message_id, sealed) VALUES (?, ?, ?)', [userId, message.id, message.archive]);
+    await cx.execute('INSERT INTO chat_archive (user_id, message_id, sealed, format) VALUES (?, ?, ?, ?)',
+      [userId, message.id, message.archive, archiveFormat(message.archive, await sealsFormat2(userId, cx))]);
     await tieAttachments(cx, conversationId, userId, message.id, !!message.replaces, object(input).attachments);
     // An edit is not news. Each person's choice for the chat is applied when it is sent (notificationSource).
+    // A preview an old page sealed is not kept: a notification never carries a message's text.
     for (const person of message.replaces ? [] : people.filter(id => id !== userId)) {
-      const previews = Object.fromEntries(devices.filter(device => device.user_id === person && message.previews.has(device.chat_device_id))
-        .map(device => [device.chat_device_id, message.previews.get(device.chat_device_id)]));
       await enqueueFromSource({ kind: 'chat', userId: person, sourceId: message.id, dedupeKey: `chat:${message.id}`,
         url: `/chat?c=${encodeURIComponent(conversationId)}`,
-        data: { conversationId, messageId: message.id, tag: `chat:${conversationId}`, previews, mentioned: message.mentions.includes(person) } }, cx);
+        data: { conversationId, messageId: message.id, tag: `chat:${conversationId}`, mentioned: message.mentions.includes(person) } }, cx);
     }
     const [[row]] = await cx.execute<RowDataPacket[]>(`SELECT ${MESSAGE_COLUMNS} FROM chat_messages WHERE id = ?`, [message.id]);
     return { row, created: true };
@@ -699,33 +719,60 @@ async function moveMarks(userId: string, conversationId: string, input: unknown)
 
 // --- The personal archive ---------------------------------------------------------------
 
-/** The caller's own copies of messages of their conversations; a copy already stored stays, a deleted message takes none. */
+/**
+ * The caller's own copies of messages of their conversations; a copy already
+ * stored stays, but a format 2 copy replaces one of format 1 or 9 in one
+ * statement, never the other way; a deleted message takes none. `unreadable`
+ * names the caller's format 1 copies the old key could not open: they are
+ * kept, as format 9.
+ */
 async function storeArchive(userId: string, input: unknown) {
-  const copies = object(input).copies;
-  if (!Array.isArray(copies) || !copies.length || copies.length > MAX_ARCHIVE_COPIES) throw badRequest('CHAT_ARCHIVE_INVALID', `Send 1 to ${MAX_ARCHIVE_COPIES} copies`);
+  const { copies = [], unreadable = [] } = object(input);
+  if (!Array.isArray(copies) || !Array.isArray(unreadable) || !(copies.length + unreadable.length) || copies.length > MAX_ARCHIVE_COPIES || unreadable.length > MAX_ARCHIVE_COPIES) {
+    throw badRequest('CHAT_ARCHIVE_INVALID', `Send 1 to ${MAX_ARCHIVE_COPIES} copies`);
+  }
   const parsed = copies.map(item => [uuid(object(item).message_id, 'CHAT_ARCHIVE_INVALID'), bytes(object(item).sealed, 1, MAX_ARCHIVE, 'CHAT_ARCHIVE_INVALID')]);
+  const unopened = unreadable.map(item => uuid(item, 'CHAT_ARCHIVE_INVALID'));
+  const format2 = await sealsFormat2(userId, db);
+  const formats = parsed.map(([, sealed]) => archiveFormat(sealed, format2));
+  const [marked] = unopened.length ? await db.execute<ResultSetHeader>(`UPDATE chat_archive SET format = 9 WHERE user_id = ? AND format = 1
+    AND message_id IN (${placeholders(unopened)})`, [userId, ...unopened]) : [{ affectedRows: 0 }];
   const reached = await visible(userId, 'conversation');
-  if (!reached.length) return { stored: 0 };
   let stored = 0;
-  for (const [messageId, sealed] of parsed) {
+  for (const [index, [messageId, sealed]] of parsed.entries()) {
+    if (!reached.length) break;
+    if (formats[index] === 2) {
+      const [replaced] = await db.execute<ResultSetHeader>('UPDATE chat_archive SET sealed = ?, format = 2 WHERE user_id = ? AND message_id = ? AND format <> 2',
+        [sealed, userId, messageId]);
+      stored += replaced.affectedRows;
+    }
     // A locking read: a deletion that ran first leaves no ciphertext to copy.
-    const [insert] = await db.execute<ResultSetHeader>(`INSERT IGNORE INTO chat_archive (user_id, message_id, sealed)
-      SELECT ?, id, ? FROM chat_messages WHERE id = ? AND ((kind = 'message' AND ciphertext IS NOT NULL) OR kind = 'call') AND conversation_id IN (${placeholders(reached)})`,
-    [userId, sealed, messageId, ...reached]);
+    const [insert] = await db.execute<ResultSetHeader>(`INSERT IGNORE INTO chat_archive (user_id, message_id, sealed, format)
+      SELECT ?, id, ?, ? FROM chat_messages WHERE id = ? AND ((kind = 'message' AND ciphertext IS NOT NULL) OR kind = 'call') AND conversation_id IN (${placeholders(reached)})`,
+    [userId, sealed, formats[index], messageId, ...reached]);
     stored += insert.affectedRows;
   }
-  return { stored };
+  return { stored, unreadable: marked.affectedRows };
 }
 
-/** The caller's copies for a restore, in conversation and seq order. */
+/**
+ * The caller's copies for a restore, in conversation and seq order; with
+ * format=1 only those sealed to the old key, and when the caller's account
+ * has an X-Wing key and none is left, the old key goes.
+ */
 async function listArchive(userId: string, query: URLSearchParams) {
   const limit = Math.max(1, count(query.get('limit'), 200, 500));
   const cursor = query.get('cursor');
+  const old = query.get('format') === '1';
   const [after, seq] = cursor ? cursor.split(':') : ['', '0'];
-  if (cursor && (!UUID.test(after) || !/^\d{1,15}$/.test(seq ?? ''))) throw badRequest('CHAT_QUERY_INVALID', 'Invalid chat query');
+  if ((cursor && (!UUID.test(after) || !/^\d{1,15}$/.test(seq ?? ''))) || (!old && query.get('format') !== null)) throw badRequest('CHAT_QUERY_INVALID', 'Invalid chat query');
   const [rows] = await db.execute<RowDataPacket[]>(`SELECT a.message_id, a.sealed, m.conversation_id, m.seq FROM chat_archive a JOIN chat_messages m ON m.id = a.message_id
-    WHERE a.user_id = ? AND (m.conversation_id > ? OR (m.conversation_id = ? AND m.seq > ?)) ORDER BY m.conversation_id, m.seq LIMIT ${limit + 1}`,
-  [userId, after, after, Number(seq)]);
+    WHERE a.user_id = ? ${old ? 'AND a.format = 1' : ''} AND (m.conversation_id > ? OR (m.conversation_id = ? AND m.seq > ?))
+    ORDER BY m.conversation_id, m.seq LIMIT ${limit + 1}`, [userId, after, after, Number(seq)]);
+  if (old && !rows.length) {
+    await db.execute(`UPDATE chat_accounts SET history_old_public = NULL, history_old_sealed = NULL WHERE user_id = ? AND backup_format = 2
+      AND NOT EXISTS (SELECT 1 FROM chat_archive WHERE user_id = ? AND format = 1)`, [userId, userId]);
+  }
   const copies = rows.slice(0, limit).map((row): ChatArchiveEntry => ({ message_id: String(row.message_id), sealed: String(row.sealed),
     conversation_id: String(row.conversation_id), seq: Number(row.seq) }));
   const last = copies.at(-1);
@@ -751,14 +798,6 @@ async function notificationSource(userId: string, messageId: string, executor: S
   if (!row || row.notify === 'none' || (row.notify === 'mentions' && !mentioned)) return null;
   if (!await can(userId, conversationOf(String(row.conversation_id)), 'member', executor)) return null;
   return { sender: row.sender ? String(row.sender) : 'Deleted person', chat: row.name === null ? null : String(row.name), mentioned };
-}
-
-/** The preview the sender sealed to this device's chat keys, when there is one. */
-async function previewFor(payload: Record<string, unknown>, deviceId: string, executor: SqlExecutor): Promise<Record<string, unknown>> {
-  const previews = object(payload.previews) as Record<string, unknown>;
-  const [[device]] = await executor.execute<RowDataPacket[]>('SELECT id FROM chat_devices WHERE device_id = ?', [deviceId]);
-  const preview = device ? previews[String(device.id)] : undefined;
-  return typeof preview === 'string' ? { preview } : {};
 }
 
 // --- Presence ---------------------------------------------------------------------------
@@ -792,6 +831,6 @@ realtime.onPresence(presenceChanged);
 export type { ChatNotificationSource };
 export {
   CALL_PEOPLE, peerState, otherOf, listConversations, startConversation, createGroup, confirmJoined, postMessage, fetchMessages, deleteMessage, moveMarks,
-  storeArchive, listArchive, notificationSource, previewFor,
+  storeArchive, listArchive, notificationSource,
   renameChat, addChatMembers, removeChatMember, leaveChat, unfollowChat, unfollowDeletedGroup, followedGroupChanged, chatMembers, setNotify, chatCandidates,
 };

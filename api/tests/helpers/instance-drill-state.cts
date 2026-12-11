@@ -15,10 +15,13 @@ import type { RowDataPacket } from 'mysql2/promise';
 //     reminders on an event and the series; a deleted organisation calendar;
 //     a group calendar with the group's contribute share and a point a member
 //     added; and the administrator's calendar shared with another person and
-//     offered to them; a chat of two people with their accounts, a chat
-//     device each (one joined, one waiting for an approval) with key
-//     packages, the conversation's grants and marks, a group with its
-//     Welcome, messages (one edited, one deleted) and archive copies.
+//     offered to them; a chat of two people with their accounts (the
+//     administrator's upgraded to an X-Wing key with the old key kept, the
+//     other's not), a chat device each (one joined, one waiting for an
+//     approval with an X-Wing one-time key) with key packages of both
+//     suites, the conversation's grants and marks, a group with its
+//     Welcome, messages (one edited, one deleted) and archive copies of each
+//     format.
 //   DRILL_MODE=report: what belongs to the whole installation, not to one
 //     person's recovery sections: every table the installation's data
 //     inventory declares as owned by the installation or an organisation, row
@@ -135,10 +138,13 @@ async function main() {
         // The administrator's chat device joined; the other one waits with an open approval request.
         const joined = chat === adminChat;
         await db.execute(`INSERT INTO chat_devices (id, user_id, device_id, preview_p256dh, preview_auth, approved_at, pair_public, pair_requested_at)
-          VALUES (?, ?, ?, ?, ?, ${joined ? 'UTC_TIMESTAMP(), NULL, NULL' : 'NULL, ?, UTC_TIMESTAMP()'})`, [chat, user, device, bytes(65), bytes(16), ...joined ? [] : [bytes(65)]]);
-        await db.execute('INSERT INTO chat_key_packages (chat_device_id, key_package, last_resort) VALUES (?, ?, FALSE), (?, ?, TRUE)', [chat, bytes(313), chat, bytes(313)]);
-        await db.execute('INSERT INTO chat_accounts (user_id, history_public, key_backup, backup_salt, backup_rounds, backup_format) VALUES (?, ?, ?, ?, 600000, 1)', [user, bytes(65), bytes(60), bytes(16)]);
+          VALUES (?, ?, ?, ?, ?, ${joined ? 'UTC_TIMESTAMP(), NULL, NULL' : 'NULL, ?, UTC_TIMESTAMP()'})`, [chat, user, device, bytes(65), bytes(16), ...joined ? [] : [bytes(1216)]]);
+        await db.execute('INSERT INTO chat_key_packages (chat_device_id, key_package, last_resort, suite) VALUES (?, ?, FALSE, 1), (?, ?, TRUE, 1), (?, ?, TRUE, 82)',
+          [chat, bytes(313), chat, bytes(313), chat, bytes(8729)]);
       }
+      await db.execute(`INSERT INTO chat_accounts (user_id, history_public, key_backup, backup_salt, backup_rounds, backup_format, history_old_public, history_old_sealed, upgraded_at)
+        VALUES (?, ?, ?, ?, 600000, 2, ?, ?, UTC_TIMESTAMP()), (?, ?, ?, ?, 600000, 1, NULL, NULL, NULL)`,
+      [admin, bytes(1216), bytes(60), bytes(16), bytes(65), bytes(1290), other.id, bytes(65), bytes(60), bytes(16)]);
       await db.execute("INSERT INTO chat_conversations (id, kind, direct_key, current_group_id, last_seq, created_by) VALUES (?, 'direct', ?, ?, 6, ?)",
         [conversation, [admin, other.id].sort().join(':'), chatGroup, admin]);
       await db.execute(`INSERT INTO grants (id, resource_kind, resource_id, principal_kind, principal_id, permission, granted_by)
@@ -150,8 +156,9 @@ async function main() {
         (?, ?, 1, ?, ?, ?, 'message', NULL, ?), (?, ?, 2, ?, ?, ?, 'message', ?, ?), (?, ?, 3, ?, ?, ?, 'message', NULL, NULL), (?, ?, 4, ?, ?, ?, 'delete', ?, NULL)`,
       [sent, conversation, chatGroup, admin, adminChat, bytes(402), edit, conversation, chatGroup, admin, adminChat, sent, bytes(402),
         gone2, conversation, chatGroup, other.id, otherChat, deletion, conversation, chatGroup, other.id, otherChat, gone2]);
-      await db.execute('INSERT INTO chat_archive (user_id, message_id, sealed) VALUES (?, ?, ?), (?, ?, ?), (?, ?, ?)',
-        [admin, sent, bytes(500), admin, edit, bytes(500), other.id, sent, bytes(500)]);
+      // Re-sealed to the new key, one the old key could not open, one under the old key.
+      await db.execute('INSERT INTO chat_archive (user_id, message_id, sealed, format) VALUES (?, ?, ?, 2), (?, ?, ?, 9), (?, ?, ?, 1)',
+        [admin, sent, bytes(1700), admin, edit, bytes(500), other.id, sent, bytes(500)]);
       // An answered call and a missed one, each with its entry in the chat.
       const [answered, missed, answeredEntry, missedEntry] = Array.from({ length: 4 }, () => crypto.randomUUID());
       await db.execute(`INSERT INTO chat_messages (id, conversation_id, seq, group_id, sender_user_id, sender_chat_device_id, kind) VALUES
@@ -168,7 +175,7 @@ async function main() {
       await db.execute(`INSERT INTO grants (id, resource_kind, resource_id, principal_kind, principal_id, permission, granted_by)
         SELECT UUID(), 'conversation', ?, 'group', id, 'member', ? FROM org_groups WHERE name = 'Drill group'`, [teamChat, admin]);
       await db.execute("INSERT INTO chat_members (conversation_id, user_id, read_seq, delivered_seq, joined_seq, notify) VALUES (?, ?, 1, 1, 0, 'mentions')", [teamChat, admin]);
-      await db.execute('INSERT INTO chat_groups (id, conversation_id, welcome) VALUES (?, ?, NULL)', [teamGroup, teamChat]);
+      await db.execute('INSERT INTO chat_groups (id, conversation_id, welcome, suite) VALUES (?, ?, NULL, 82)', [teamGroup, teamChat]);
       await db.execute('INSERT INTO chat_group_devices (group_id, chat_device_id, joined_at) VALUES (?, ?, UTC_TIMESTAMP())', [teamGroup, adminChat]);
       const teamMessage = crypto.randomUUID();
       await db.execute("INSERT INTO chat_messages (id, conversation_id, seq, group_id, sender_user_id, sender_chat_device_id, kind, ciphertext) VALUES (?, ?, 1, ?, ?, ?, 'message', ?)",

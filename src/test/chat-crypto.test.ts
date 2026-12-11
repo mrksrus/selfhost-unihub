@@ -65,7 +65,7 @@ describe('sealing (RFC 8291) and the key backup', () => {
   it('opens the history key with the right passphrase only, in any Unicode form', async () => {
     const key = await createHistoryKey();
     const passphrase = 'café au lait at nine';
-    const account = { history_public: toBase64Url(key.publicKey), key_backup: await wrapHistoryKey(key, passphrase), updated_at: '' };
+    const account = { history_public: toBase64Url(key.publicKey), key_backup: await wrapHistoryKey(key, passphrase), history_old_public: null, history_old_sealed: null, updated_at: '' };
     const copy = await seal(key, encode('an archived message'));
 
     await expect(unwrapHistoryKey(account, 'cafe au lait at nine')).rejects.toBeInstanceOf(WrongPassphraseError);

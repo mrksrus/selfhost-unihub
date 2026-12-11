@@ -508,6 +508,37 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     }
   });
 
+  await t.test('a run counts the chat copies under the old encryption; the administrator removes the backups that hold them, never the newest', async () => {
+    const conversation = crypto.randomUUID(), message = crypto.randomUUID();
+    await pool.execute("INSERT INTO chat_conversations (id, kind, direct_key, last_seq) VALUES (?, 'direct', ?, 1)", [conversation, [users.alex, users.blair].sort().join(':')]);
+    await pool.execute("INSERT INTO chat_messages (id, conversation_id, seq, sender_user_id, kind, ciphertext) VALUES (?, ?, 1, ?, 'message', 'c3ludGhldGlj')", [message, conversation, users.alex]);
+    await pool.execute("INSERT INTO chat_archive (user_id, message_id, sealed) VALUES (?, ?, 'c3ludGhldGlj')", [users.alex, message]);
+    // What is kept now counts as made before the copies were counted.
+    await pool.execute("UPDATE instance_backups SET legacy_chat_copies = NULL WHERE status = 'succeeded' AND removed_at IS NULL");
+    backup.useInstanceBackupConfig({ ...settings, keep: 3 });
+    try {
+      const old = (await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin }))!;
+      await pool.execute('UPDATE chat_archive SET format = 2 WHERE message_id = ?', [message]);
+      const clean = (await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin }))!;
+      const runs = ((await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue).runs as FixtureValue[];
+      assert.deepEqual([old.id, clean.id].map(id => runs.find(run => run.id === id).legacy_chat_copies), [1, 0]);
+      const remove = (client: typeof admin, current_password: string) => client.request('POST', '/api/admin/instance-backup/remove-legacy', { current_password });
+      assert.deepEqual(await remove(admin, 'wrong-password').then(reply => [reply.status, reply.body.code]), [403, 'ADMIN_PASSWORD_INCORRECT']);
+      assert.equal((await remove(alex, password)).status, 403);
+      assert.deepEqual(await remove(admin, password).then(reply => [reply.status, reply.body.removed]), [200, 2], 'the one from before and the one with an old copy');
+      assert.deepEqual(backupFiles(), [clean.file_name]);
+      // The newest stays even when it holds old copies: nothing is newer.
+      await pool.execute('UPDATE instance_backups SET legacy_chat_copies = 5 WHERE id = ?', [clean.id]);
+      assert.deepEqual(await remove(admin, password).then(reply => [reply.status, reply.body.code]), [409, 'INSTANCE_BACKUP_NOTHING_TO_REMOVE']);
+      assert.deepEqual(backupFiles(), [clean.file_name]);
+      const [audit] = await pool.query<RowDataPacket[]>("SELECT actor_id, details FROM audit_log WHERE action = 'admin.instance_backup_legacy_removed'");
+      assert.deepEqual(audit.map(row => [row.actor_id, typeof row.details === 'string' ? JSON.parse(row.details) : row.details]), [[users.admin, { backups: 2 }]]);
+    } finally {
+      backup.useInstanceBackupConfig(settings);
+      await pool.execute('DELETE FROM chat_conversations WHERE id = ?', [conversation]);
+    }
+  });
+
   await t.test('a destination without hard links publishes by a rename once the name is checked to be free', async () => {
     const link = fs.promises.link;
     let refused = 0;
