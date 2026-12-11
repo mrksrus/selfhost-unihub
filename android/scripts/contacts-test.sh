@@ -35,6 +35,7 @@ work="$(mktemp -d)"
 stub_pid=
 cleanup() {
   [[ -n "$stub_pid" ]] && kill "$stub_pid" 2>/dev/null || true
+  adb reverse --remove "tcp:$port" >/dev/null 2>&1 || true
   adb uninstall "$package" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
@@ -378,6 +379,20 @@ tap_button() { # resource id of a dialog button, waiting for the text first
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 
+# A connect link is HTTPS-only, so the plain-HTTP stub is typed. These ids are on the older apps' connect screen too.
+tap_id() {
+  local bounds x1 y1 x2 y2
+  for _ in $(seq 1 30); do
+    answer_not_responding
+    bounds="$(screen | grep -o "resource-id=\"$1\"[^>]*bounds=\"[^\"]*\"" | grep -o 'bounds="[^"]*"' | head -n 1 || true)"
+    [[ -n "$bounds" ]] && break
+    sleep 1
+  done
+  read -r x1 y1 x2 y2 <<<"$(sed 's/[^0-9]/ /g' <<<"$bounds")"
+  [[ -n "${y2:-}" ]] || fail "no $1 on the screen (the screen shows: $(screen | grep -o 'text="[^"]\+"' | tr '\n' ' '))"
+  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+}
+
 # What the Phone app shows for a number: the contact's name, or nothing.
 name_for() {
   adb shell content query --uri "content://com.android.contacts/phone_lookup/$(sed 's/+/%2B/' <<<"$1")" --projection display_name 2>/dev/null \
@@ -555,8 +570,10 @@ fresh_install() { # apk
 }
 
 connect_and_accept() {
-  adb shell am start -W -a android.intent.action.VIEW -d "'unihub://connect?server=$server'" >/dev/null
-  tap_button 'Connect to 10.0.2.2?' android:id/button1
+  adb shell am start -W -n "$package/.MainActivity" >/dev/null
+  tap_id "$package:id/server_input"
+  adb shell input text "$server"
+  tap_id "$package:id/connect_button"
   tap_button 'Show UniHub contacts on this phone?' android:id/button1
   for _ in $(seq 1 20); do has_account && break; sleep 1; done
   has_account || fail 'no UniHub account after accepting'
@@ -849,9 +866,31 @@ leave_app
 expect_name +15550103 'Dee Other' 'signed in again'
 
 echo 'Another server: the account and its contacts go'
+# A saved server: this app fills the connect screen from the https link and
+# checks a typed address (localhost via adb reverse). An older app still asks.
 back_to_app
-adb shell am start -W -a android.intent.action.VIEW -d "'unihub://connect?server=http://localhost:$port'" >/dev/null
-tap_button 'Connect to localhost?' android:id/button1
+adb reverse "tcp:$port" "tcp:$port" >/dev/null
+adb shell am start -W -a android.intent.action.VIEW -d "'unihub://connect?server=https://localhost:$port'" >/dev/null
+switched=
+for _ in $(seq 1 30); do
+  shown="$(screen)"
+  if grep -q "resource-id=\"$package:id/server_input\"" <<<"$shown"; then
+    tap_id "$package:id/server_input"
+    # The link filled the field; delete that, then type the plain-HTTP address.
+    adb shell 'input keyevent KEYCODE_MOVE_END; n=0; while [ "$n" -lt 40 ]; do input keyevent KEYCODE_DEL; n=$((n+1)); done'
+    adb shell input text "http://localhost:$port"
+    tap_id "$package:id/connect_button"
+    switched=1
+    break
+  fi
+  if grep -q 'Connect to localhost?' <<<"$shown"; then
+    tap_button 'Connect to localhost?' android:id/button1
+    switched=1
+    break
+  fi
+  sleep 1
+done
+[[ -n "$switched" ]] || fail 'neither the connect screen nor the connect question appeared'
 for _ in $(seq 1 20); do has_account || break; sleep 1; done
 has_account && fail 'the account stayed after moving to another server'
 expect_name +15550103 '' 'moved to another server'
@@ -925,8 +964,10 @@ echo "The full model: the phone's own data reaches UniHub without duplicates"
 echo '[]' > "$work/state/merged.json"
 set_server user-1 "$(flat3 c-ada Ada Example +15550100 +15550101 +15550102 ada@example.com 'private note 7f3a'),$(flat3 c-ben Ben Sample +15550110 +15550111 +15550112 ben@example.com '')"
 connect_full() {
-  adb shell am start -W -a android.intent.action.VIEW -d "'unihub://connect?server=$server'" >/dev/null
-  tap_button 'Connect to 10.0.2.2?' android:id/button1
+  adb shell am start -W -n "$package/.MainActivity" >/dev/null
+  tap_id "$package:id/server_input"
+  adb shell input text "$server"
+  tap_id "$package:id/connect_button"
   tap_button 'Show UniHub contacts on this phone?' android:id/button1
   for _ in $(seq 1 20); do has_account && break; sleep 1; done
   has_account || fail 'no UniHub account after accepting'

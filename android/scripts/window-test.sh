@@ -37,6 +37,20 @@ record() { results+=("$(printf '%-11s %-4s %-8s %s' "$1" "$sdk" "$2" "$3")"); [[
 
 crashed() { adb logcat -d -b crash | grep -q "Process: $package"; }
 
+screen() {
+  adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/window.xml 2>/dev/null || true
+}
+
+# 1 when the id is not on the screen yet, so a connect attempt can be tried again.
+tap_id() {
+  local bounds x1 y1 x2 y2
+  bounds="$(screen | grep -o "resource-id=\"$1\"[^>]*bounds=\"[^\"]*\"" | grep -o 'bounds="[^"]*"' | head -n 1 || true)"
+  read -r x1 y1 x2 y2 <<<"$(sed 's/[^0-9]/ /g' <<<"$bounds")"
+  [[ -n "${y2:-}" ]] || return 1
+  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+}
+
 # A known-broken app: started from the launcher, it must close with a crash.
 expect_crash() {
   adb uninstall "$package" >/dev/null 2>&1 || true
@@ -80,28 +94,33 @@ elif ! grep -q '"signing":"release"' "$candidate_meta"; then
 else
   mkdir "$work/site"
   printf '<!doctype html><title>UniHub update test</title><script>fetch("/page-loaded")</script>\n' > "$work/site/index.html"
+  # The connect screen checks /api/version before it opens the page.
+  mkdir "$work/site/api"
+  echo '{"app":"unihub","protocol":1,"minApp":"0"}' > "$work/site/api/version"
   python3 -m http.server "$port" --bind 0.0.0.0 --directory "$work/site" 2>> "$work/stub.log" &
   stub_pid=$!
   adb uninstall "$package" >/dev/null 2>&1 || true
   adb install "$old_apk" >/dev/null
   saved=0
   if [[ "$old_expectation" == launch ]]; then
-    # Connect the old app to a server, as its user did. A screen dump can come
-    # back empty while the dialog draws, so a missed tap is tried again.
+    # Connect the old app by typing. server_input and connect_button are on
+    # its connect screen too. A screen dump can come back empty, so a missed
+    # tap is tried again.
     for _ in 1 2 3; do
       adb shell am force-stop "$package"
-      adb shell am start -W -a android.intent.action.VIEW -d "'unihub://connect?server=$server'" >/dev/null
-      bounds=
+      adb shell am start -W -n "$package/.MainActivity" >/dev/null
+      typed=0
       for _ in $(seq 1 20); do
-        adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
-        bounds="$(adb shell cat /sdcard/window.xml 2>/dev/null | grep -q 'Connect to 10.0.2.2?' \
-          && adb shell cat /sdcard/window.xml 2>/dev/null | grep -o 'resource-id="android:id/button1"[^>]*bounds="[^"]*"' | grep -o 'bounds="[^"]*"' | head -n 1 || true)"
-        [[ -n "$bounds" ]] && break
+        if tap_id "$package:id/server_input"; then
+          adb shell input text "$server"
+          tap_id "$package:id/connect_button" && typed=1
+          break
+        fi
         sleep 1
       done
-      read -r x1 y1 x2 y2 <<<"$(sed 's/[^0-9]/ /g' <<<"$bounds")"
-      if [[ -n "${y2:-}" ]]; then adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); fi
-      for _ in $(seq 1 30); do grep -q 'GET /page-loaded' "$work/stub.log" && { saved=1; break; }; sleep 1; done
+      if [[ "$typed" == 1 ]]; then
+        for _ in $(seq 1 30); do grep -q 'GET /page-loaded' "$work/stub.log" && { saved=1; break; }; sleep 1; done
+      fi
       [[ "$saved" == 1 ]] && break
     done
     adb shell am force-stop "$package"

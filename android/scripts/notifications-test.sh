@@ -207,6 +207,19 @@ tap_button() { # resource id of a dialog button, waiting for the text first
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 
+# A connect link is HTTPS-only, so the plain-HTTP stub is typed on the connect screen.
+tap_id() {
+  local bounds x1 y1 x2 y2
+  for _ in $(seq 1 30); do
+    bounds="$(screen | grep -o "resource-id=\"$1\"[^>]*bounds=\"[^\"]*\"" | grep -o 'bounds="[^"]*"' | head -n 1 || true)"
+    [[ -n "$bounds" ]] && break
+    sleep 1
+  done
+  read -r x1 y1 x2 y2 <<<"$(sed 's/[^0-9]/ /g' <<<"$bounds")"
+  [[ -n "${y2:-}" ]] || fail "no $1 on the screen"
+  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+}
+
 where() { # the centre of the first element showing this text (any case), or nothing
   local bounds x1 y1 x2 y2
   for _ in $(seq 1 20); do
@@ -312,8 +325,10 @@ adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 unlock
 
 echo 'Connect and sign in; the app asks once'
-adb shell am start -W -a android.intent.action.VIEW -d "'unihub://connect?server=$server'" >/dev/null
-tap_button 'Connect to 10.0.2.2?' android:id/button1
+adb shell am start -W -n "$package/.MainActivity" >/dev/null
+tap_id "$package:id/server_input"
+adb shell input text "$server"
+tap_id "$package:id/connect_button"
 wait_for 'bridge !== null' 'the page did not load'
 bridge="$(field bridge)"
 if [[ "$bridge" == true ]]; then
