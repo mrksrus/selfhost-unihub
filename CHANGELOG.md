@@ -15,6 +15,9 @@ schema 10. The Android apps need no update.
 
 - ToDo lists only the calendars whose events show in ToDo. A list that was open
   and is then switched off shows all lists again.
+- An event shows in its calendar's colour everywhere, in the phone's widget and
+  offline too: a new event no longer stays blue, and a calendar shared with you
+  shows its events in the colour you chose for it.
 
 ## 0.40.13
 

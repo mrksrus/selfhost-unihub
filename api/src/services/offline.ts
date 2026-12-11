@@ -21,7 +21,7 @@ import { attachRanks } from './task-order';
 import { attachMoveState } from './calendar-move-state';
 import { atLeast, calendarsWithAccess, presentReached } from './calendar-shares';
 import { attachAssignees } from './task-assign';
-import { seriesKeySql } from './calendar';
+import { inCalendarColours, seriesKeySql } from './calendar';
 import { smimeDetail } from './smime-open';
 
 interface Section { columns: string; table: string; order: string; filter?: string; limit?: number }
@@ -136,7 +136,7 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
   // shows the saved order; a snapshot from before 0.27 has none and the app
   // falls back to date order.
   // A move not finished yet shows as such offline too (move_pending).
-  const own = await attachAssignees(await attachMoveState(userId, await attachRanks(userId, data.events.map(row => serializeCalendarEvent(row, subtasks.get(row.id) || [], attendees.get(row.id) || [])), connection), connection), connection);
+  const own = await attachAssignees(await attachMoveState(userId, await attachRanks(userId, (await inCalendarColours(userId, data.events, connection)).map(row => serializeCalendarEvent(row, subtasks.get(row.id) || [], attendees.get(row.id) || [])), connection), connection), connection);
   const reached = modules.get('calendar') ? await offlineReached(connection, userId) : { calendars: [], events: [] };
   const events = [...own, ...reached.events];
   let attachmentRows: Record<string, unknown>[] = [];

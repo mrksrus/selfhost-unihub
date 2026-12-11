@@ -178,6 +178,38 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
       assert.deepEqual(serverWrites, [['delete', `${BASE}${href}`]]);
     });
 
+    await t.test('an event is answered in its calendar\'s colour, a shared calendar\'s in the person\'s own colour for it', async () => {
+      const [userId, ownerId] = [crypto.randomUUID(), crypto.randomUUID()];
+      for (const [id, email] of [[userId, 'colours@example.test'], [ownerId, 'colours-owner@example.test']]) {
+        await connection.execute<ResultSetHeader>('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)', [id, email, 'synthetic-hash']);
+      }
+      const accountId = await insertCalDav(userId, 'colours@example.test', current);
+      await calendarSync.syncCalendarAccount(accountId, { userId });
+      const [[work]] = await connection.execute<RowDataPacket[]>('SELECT id FROM calendar_calendars WHERE account_id = ?', [accountId]);
+      await connection.execute<ResultSetHeader>("UPDATE calendar_calendars SET color = '#0f766e' WHERE id = ?", [work.id]);
+      const routes = require('../dist/src/routes/calendar') as typeof import('../src/routes/calendar');
+      const request = (url: string) => ({ url, headers: { host: 'localhost' } }) as FixtureValue;
+      const start = Date.now() + 4 * 86400000;
+      // The event form sends its own blue whatever the calendar.
+      const made: FixtureValue = await routes['POST /api/calendar/events'](request('/api/calendar/events'), userId,
+        { title: 'Dentist', calendar_id: work.id, color: '#3b82f6', start_time: new Date(start).toISOString(), end_time: new Date(start + 3600000).toISOString() });
+      assert.equal(made.event.color, '#0f766e');
+
+      // Another person's calendar shared with them, in a colour of their own.
+      const [ownerAccount, team] = [crypto.randomUUID(), crypto.randomUUID()];
+      await connection.execute<ResultSetHeader>("INSERT INTO calendar_accounts (id, user_id, provider, display_name, is_active) VALUES (?, ?, 'local', 'Local', TRUE)", [ownerAccount, ownerId]);
+      await connection.execute<ResultSetHeader>("INSERT INTO calendar_calendars (id, user_id, account_id, name, color) VALUES (?, ?, ?, 'Team', '#9333ea')", [team, ownerId, ownerAccount]);
+      await connection.execute<ResultSetHeader>("INSERT INTO calendar_events (id, user_id, calendar_id, title, color, start_time, end_time) VALUES (UUID(), ?, ?, 'Rota', '#3b82f6', UTC_TIMESTAMP() + INTERVAL 1 DAY, UTC_TIMESTAMP() + INTERVAL 25 HOUR)", [ownerId, team]);
+      await connection.execute<ResultSetHeader>("INSERT INTO grants (id, resource_kind, resource_id, principal_kind, principal_id, permission) VALUES (UUID(), 'calendar', ?, 'user', ?, 'read')", [team, userId]);
+      await (require('../dist/src/services/calendar-shares') as typeof import('../src/services/calendar-shares')).setCalendarView(userId, team, { color: '#f59e0b' });
+
+      const listed: FixtureValue = await routes['GET /api/calendar/events'](request('/api/calendar/events'), userId);
+      assert.deepEqual(listed.events.filter((event: FixtureValue) => ['Dentist', 'Rota'].includes(event.title)).map((event: FixtureValue) => [event.title, event.color]).sort(),
+        [['Dentist', '#0f766e'], ['Rota', '#f59e0b']]);
+      const ownerView: FixtureValue = await routes['GET /api/calendar/events'](request('/api/calendar/events'), ownerId);
+      assert.deepEqual(ownerView.events.map((event: FixtureValue) => [event.title, event.color]), [['Rota', '#9333ea']]);
+    });
+
     await t.test('a series time change with an attendee answers replaced, after the server write, without a false error', async () => {
       const userId = crypto.randomUUID();
       await connection.execute<ResultSetHeader>('INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)', [userId, 'series@example.test', 'synthetic-hash']);

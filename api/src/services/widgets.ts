@@ -67,7 +67,7 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
       id: String(row.id), calendar_id: calendarId,
       title: freebusy ? 'Busy' : detail === 'none' ? 'Event' : String(row.title),
       start_time: iso(row.start_time), end_time: iso(row.end_time), all_day: !!Number(row.all_day),
-      color: String((mine ? row.color || row.calendar_color : views.get(calendarId)?.color) || '#2563eb'),
+      color: String((mine ? row.calendar_color || row.color : views.get(calendarId)?.color) || '#2563eb'),
     };
   });
 

@@ -336,9 +336,16 @@ async function ownReminders<T extends { id: string; user_id?: string | null; rem
   });
 }
 
+/** An event is shown in its calendar's colour, for a shared calendar the viewer's own for it; the stored colour only counts without a calendar. */
+async function inCalendarColours<T extends CalendarEvent>(viewerId: string, rows: readonly T[], executor: SqlExecutor = db) {
+  const { viewsOfCalendars } = require('./calendar-shares') as typeof import('./calendar-shares');
+  const views = await viewsOfCalendars(viewerId, [...new Set(rows.flatMap(row => row.calendar_id ? [String(row.calendar_id)] : []))], executor);
+  return rows.map(row => ({ ...row, color: (row.calendar_id && views.get(String(row.calendar_id))?.color) || row.color }));
+}
+
 /** Event rows the viewer may read, serialized with their points, attendees, the viewer's own reminders and order, and pending moves. */
 async function presentEvents(viewerId: string, given: readonly CalendarEvent[], executor: SqlExecutor = db) {
-  const rows = await ownReminders(viewerId, given, executor);
+  const rows = await inCalendarColours(viewerId, await ownReminders(viewerId, given, executor), executor);
   const byOwner = new Map<string | null, string[]>();
   for (const row of rows) byOwner.set(row.user_id ?? null, [...(byOwner.get(row.user_id ?? null) ?? []), row.id]);
   const subtasks = new Map<string, ReturnType<typeof serializeCalendarSubtask>[]>();
@@ -611,6 +618,7 @@ export {
   getCalendarAttendeesForEvents,
   getCalendarEventWithSubtasks,
   presentEvents,
+  inCalendarColours,
   ownReminders,
   seriesKeySql,
   meetingSql,
