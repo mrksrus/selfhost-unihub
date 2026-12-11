@@ -212,6 +212,54 @@ test('MySQL mail engine SQL: job pruning, fair claims, due backoff, accepted ser
     assert.deepEqual(followUps, []);
   });
 
+  await t.test('enqueueJob runs a finished background job again in its newest idle row; the earlier run stays fenced', async t => {
+    const owner = await seedAccount('reuse');
+    t.after(() => retire(owner));
+    const box = await repo.ensureMailbox({ userId: owner.userId, accountId: owner.accountId, folderName: 'INBOX', epoch: 9 }, pool);
+    const key = { userId: owner.userId, accountId: owner.accountId, mailboxId: box.id, kind: 'history' };
+    const claim = async () => {
+      const job = (await runtime.claimDueJob({ workerId: 'reuse-worker', accountId: owner.accountId }, pool))!;
+      return { job, fence: { jobId: job.id, accountId: owner.accountId, workerId: 'reuse-worker', generation: Number(job.worker_generation) } };
+    };
+    const first = await runtime.enqueueJob({ ...key, priority: 60 }, pool);
+    const run1 = await claim();
+    assert.equal(run1.job.id, first.id);
+    await runtime.updateJob({ ...run1.fence, phase: 'history', processed: 128, total: 900, coverage: { history: { through: 128 } } }, pool);
+    // The completion and the next slice commit together, as the scheduler does.
+    const next = await repo.withTransaction(async cx => {
+      await runtime.completeJob(run1.fence, cx);
+      return runtime.enqueueJob({ ...key, priority: 60 }, cx);
+    }, pool);
+    assert.equal(next.id, first.id, 'the continuation is the same row');
+    assert.deepEqual([next.state, next.phase, Number(next.processed), next.total, next.coverage_json, next.error, next.started_at,
+      next.completed_at, next.lease_owner, next.worker_generation, Number(next.cancellation_requested), Number(next.manual_refresh)],
+    ['queued', null, 0, null, null, null, null, null, null, null, 0, 0], 'every per-run column starts over');
+    await assert.rejects(runtime.updateJob({ ...run1.fence, processed: 1 }, pool), { code: 'MAIL_WORKER_FENCED' }, 'the earlier run cannot report into the queued run');
+    const run2 = await claim();
+    assert.equal(run2.job.id, first.id);
+    assert(run2.fence.generation > run1.fence.generation);
+    await assert.rejects(runtime.completeJob({ ...run1.fence, state: 'error', error: 'stale' }, pool), { code: 'MAIL_WORKER_FENCED' },
+      'nor complete the new run');
+    await runtime.completeJob(run2.fence, pool);
+    // A stale cancellation or error on the idle row never reaches the next run.
+    await pool.execute<ResultSetHeader>("UPDATE mail_engine_jobs SET cancellation_requested = TRUE, error = 'old', processed = 7 WHERE id = ?", [first.id]);
+    const third = await runtime.enqueueJob({ ...key, priority: 10 }, pool);
+    assert.deepEqual([third.id, third.state, Number(third.cancellation_requested), third.error, Number(third.priority)], [first.id, 'queued', 0, null, 10]);
+    const run3 = await claim();
+    assert.equal(run3.job.id, first.id, 'claimable again');
+    await runtime.completeJob({ ...run3.fence, state: 'error', error: 'Login refused' }, pool);
+    // Failed, cancelled and operation jobs stay as they are.
+    const afterError = await runtime.enqueueJob(key, pool);
+    assert.notEqual(afterError.id, first.id, 'a failed run keeps its row and error');
+    assert.equal((await one('SELECT error FROM mail_engine_jobs WHERE id = ?', [first.id])).error, 'Login refused');
+    const op = await seedWriteback(owner, { state: 'confirmed', status: 'done', isCurrent: false });
+    const opJob = await seedJob(owner, { kind: 'operation', jobState: 'idle', operationId: op, createdAgo: 60, completedAgo: 60 });
+    const fresh = await seedWriteback(owner, {});
+    const sent = await runtime.enqueueJob({ userId: owner.userId, accountId: owner.accountId, operationId: fresh, kind: 'operation', priority: 0 }, pool);
+    assert.notEqual(sent.id, opJob, 'an operation job is never reused');
+    assert.equal(Number((await one("SELECT COUNT(*) AS n FROM mail_engine_jobs WHERE mail_account_id = ? AND kind = 'history'", [owner.accountId])).n), 2);
+  });
+
   await t.test('claimDueJob returns another account while a leased account holds more than the candidate window', async t => {
     const busy = await seedAccount('claim-busy'), idle = await seedAccount('claim-idle');
     t.after(() => retire(busy, idle));

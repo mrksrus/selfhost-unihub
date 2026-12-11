@@ -49,8 +49,20 @@ async function enqueueJob({ userId, accountId, mailboxId = null, operationId = n
       }
       return existing[0];
     }
-    const id = randomUUID();
-    await cx.execute(`INSERT INTO mail_engine_jobs (id,user_id,mail_account_id,mailbox_id,operation_id,kind,priority,due_at,manual_refresh)
+    // A finished background job runs again as a new run of its newest idle
+    // row: every per-run column is reset and the claim fences a new generation.
+    // An operation's jobs are never reused: their count is its retry back-off.
+    let id = randomUUID();
+    const [idle] = operationId ? [[] as RowDataPacket[]] : await cx.execute<RowDataPacket[]>(`SELECT id FROM mail_engine_jobs
+      WHERE user_id = ? AND mail_account_id = ? AND state = 'idle' AND kind = ? AND mailbox_id <=> ? AND operation_id IS NULL
+      ORDER BY created_at DESC LIMIT 1`, [userId, accountId, kind, mailboxId]);
+    const [reused] = idle.length ? await cx.execute<ResultSetHeader>(`UPDATE mail_engine_jobs SET state = 'queued', priority = ?,
+        due_at = COALESCE(?,UTC_TIMESTAMP()), manual_refresh = ?, phase = NULL, lease_owner = NULL, lease_until = NULL,
+        worker_generation = NULL, cancellation_requested = FALSE, processed = 0, total = NULL, coverage_json = NULL, error = NULL,
+        started_at = NULL, completed_at = NULL, heartbeat_at = NULL, created_at = UTC_TIMESTAMP()
+      WHERE id = ? AND state = 'idle'`, [priority, dueAt, manualRefresh, idle[0].id]) : [null];
+    if (reused?.affectedRows === 1) id = idle[0].id;
+    else await cx.execute(`INSERT INTO mail_engine_jobs (id,user_id,mail_account_id,mailbox_id,operation_id,kind,priority,due_at,manual_refresh)
       VALUES (?,?,?,?,?,?,?,COALESCE(?,UTC_TIMESTAMP()),?)`, [id, userId, accountId, mailboxId, operationId, kind, priority, dueAt, manualRefresh]);
     const [rows] = await cx.execute<(RowDataPacket & EngineJob)[]>('SELECT * FROM mail_engine_jobs WHERE id = ?', [id]);
     return rows[0];
