@@ -49,7 +49,9 @@ its own connection to the server (no push service; see
   `10.0.2.2` (development).
 - You sign in inside the app as in the browser, including two-factor codes.
   The app has its own session, separate from the phone's browser, which lasts
-  like any device's: 21 days from the last use.
+  like any device's: 21 days from the last use, and no longer than the
+  longest session an administrator may set
+  ([Sign-in policies](AUTH_ADMIN_SETTINGS.md#sign-in-policies)).
 - If the server cannot be reached, the app offers **Retry** and **Change
   server**. Inside the app, Settings → Offline reading → App shows the app version,
   the server, an update when the server carries a newer app, and **Change
@@ -277,7 +279,8 @@ contacts with an older server; the apps up to 0.40.1 synced its 3+3 fields.
   contacts page, using the app's own WebView session cookie and its CSRF token.
   It needs no password of its own. A sync uses the session like the open app
   does, so while syncing is on the app's session keeps being renewed (21 days
-  from the last use, see [authentication](AUTH_ADMIN_SETTINGS.md)). The app
+  from the last use, up to the longest session lifetime; see
+  [authentication](AUTH_ADMIN_SETTINGS.md#authentication-model)). The app
   passes a renewed cookie on to its pages, except while a page is signing in
   (the `/auth` page and five minutes after), so it never replaces a new
   session.
@@ -372,7 +375,8 @@ connection to it, and no Google, Apple or other push service sees anything.
   silenced in Android's settings. Tapping one opens its page in the app.
 - **Session.** The connection uses the app's WebView session cookie, like
   [contacts](#contacts-on-the-phone), and its requests keep that session in use,
-  so the app stays signed in while notifications are on. Signing out in the
+  so the app stays signed in while notifications are on, up to the longest
+  session lifetime. Signing out in the
   app, signing out every device, or an ended session closes the connection
   within a heartbeat, removes the shown notifications and stops the service;
   signing in again as the same user resumes it. Another user on the same phone
@@ -620,8 +624,9 @@ hash of the session it came from.
 in:
 
 ```json
-{ "app": "unihub", "server": "0.21.0", "protocol": 1, "minApp": "0.21.0", "features": [],
-  "android": { "url": "/downloads/unihub.apk", "versionName": "0.21.0", "versionCode": 21000, "size": 117323, "sha256": "…" } }
+{ "app": "unihub", "server": "0.40.13", "protocol": 1, "minApp": "0.39.2",
+  "features": ["android-notifications", "contacts-vcard", "contacts-books", "calendar-widgets"],
+  "android": { "url": "/downloads/unihub.apk", "versionName": "0.40.13", "versionCode": 40013, "size": 117323, "sha256": "…" } }
 ```
 
 `android` is `null` when the image was built without the app. Rules for

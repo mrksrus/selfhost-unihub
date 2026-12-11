@@ -136,13 +136,15 @@ keep the compiled modules testable:
 - A module that must load on first use, to break an import cycle or because
   tests swap it in `require.cache`, is required in place and typed:
   `(require('./x') as typeof import('./x')).fn()`. Keep these where they are.
-- Route modules export one table of `'METHOD /path'` handlers with
-  `export =`; `routes/index.ts` spreads them. A key may contain `:name`
+- Route modules export one table of `'METHOD /path'` route specs, declared
+  with `defineRoutes()` and `export =`; `routes/index.ts` merges them with
+  `mergeRouteTables()` and wraps the files that still export plain handlers
+  with `legacyRoutes()` (`routes/legacy-spec.ts`). A key may contain `:name`
   segments; `request-handler.ts` compiles the whole table into a matcher at
   startup and fills `req.params`, so no routing code changes for a new route
   (`api/tests/route-matcher.test.cts` checks every key against a sample path).
-  Body limits other than the 16 KiB default are declared next to the
-  handler lookup in `request-handler.ts`.
+  A body limit other than the 16 KiB default is the spec's `body.limit`
+  ([Request handling](ARCHITECTURE.md#request-handling)).
 
 The maintenance scripts in `api/scripts/` (build, recovery gate, schema dump,
 dev seed, local SQL) are `.cts` files that Node runs directly by stripping
