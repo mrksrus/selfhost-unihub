@@ -23,6 +23,8 @@ schema 10. The Android apps need no update.
 - A notice with Undo no longer covers the page's main button: on a wide window
   it stands above New task or Compose; on a phone it stands above the bottom
   bar instead of over the top bar, and the main button moves up above it.
+- Deleting a calendar of your own no longer says it cannot be undone: the
+  calendar and its events go to the bin and can be restored from there.
 
 ## 0.40.13
 

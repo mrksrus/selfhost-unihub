@@ -249,7 +249,7 @@ export function CalendarSettingsDialog({ calendar, onClose, data }: { calendar: 
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {current?.name}?</AlertDialogTitle>
-          <AlertDialogDescription>All events in this calendar are deleted. This cannot be undone.</AlertDialogDescription>
+          <AlertDialogDescription>The calendar and its events go to the bin and can be restored from there.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
