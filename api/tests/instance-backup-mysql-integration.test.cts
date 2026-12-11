@@ -212,7 +212,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     }
     assert.deepEqual(fs.readdirSync(destination), []);
     const status = await admin.request('GET', '/api/admin/instance-backup');
-    assert.deepEqual([status.body.kept, status.body.last_success, (status.body.last_run as FixtureValue).status], [{ count: 0, bytes: 0 }, null, 'failed']);
+    assert.deepEqual([status.body.kept, status.body.last_success, (status.body.last_run as FixtureValue).status], [{ count: 0, bytes: 0, legacy: 0 }, null, 'failed']);
   });
 
   let first: { file: string; manifest: import('../src/services/instance-backup-format').InstanceBackupManifest };

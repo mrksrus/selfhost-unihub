@@ -384,7 +384,7 @@ describe('Server settings → Instance backup', () => {
     fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove 2 backups' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/instance-backup/remove-legacy', { current_password: 'admin-pw' }));
-    expect(await screen.findByText('2 backups removed')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
 
