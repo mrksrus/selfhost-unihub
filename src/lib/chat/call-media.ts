@@ -4,39 +4,52 @@
 // (call-media.worker.ts) that encodes, encrypts and sends it over the call's
 // WebSocket; the others' sound comes back through a playback worklet. The keys
 // go between the devices through the call's signals, which the server only
-// passes on: agreed by ECDH between two people, each device's own sending key
-// sealed pairwise in a group, so the server cannot open the frames.
+// passes on: agreed by X-Wing between two people, each device's own sending
+// key sealed to every other device's X-Wing key in a group, so the server
+// cannot open the frames. The same agreement gives a call between two people
+// the keys of its direct frames (CallFrames, call-frames.worker.ts). The
+// X-Wing secret is bytes in the page's memory until the keys are agreed (in a
+// group call, for the join); the AES keys are not extractable.
 import { concat } from '@/lib/chat/bytes';
 import { CALL_DECODER, callEncoder, type CallMediaCommand, type CallMediaEvent, type CallMediaKeys, type CallSendKey } from '@/lib/chat/call-media.worker';
+import type { CallFramesCommand, CallFramesEvent } from '@/lib/chat/call-frames.worker';
+import { pageKem } from '@/lib/chat/mls';
+import { serverSound } from '@/lib/platform';
+import { hkdf, newXWingKey, XWING_PUBLIC, type XWingKey } from '@/lib/chat/seal';
 
-const CURVE = { name: 'ECDH', namedCurve: 'P-256' } as const;
-const INFO = new TextEncoder().encode('unihub call 1');
-const GROUP_INFO = new TextEncoder().encode('unihub group call 1');
+const CIPHERTEXT = 1120;
+const text = (value: string) => new TextEncoder().encode(value);
+/** HKDF's info: the purpose and a SHA-256 of the halves and ciphertext it binds (whole, they pass the 1,024 bytes WebCrypto may take). */
+const info = async (purpose: string, ...bound: Uint8Array[]) => concat(text(purpose), new Uint8Array(await crypto.subtle.digest('SHA-256', concat(...bound))));
 const aes = (raw: Uint8Array, use: KeyUsage) => crypto.subtle.importKey('raw', raw.slice(0, 16), 'AES-GCM', false, [use]);
-/** Whether `a` sorts before `b`, byte by byte. */
-function before(a: Uint8Array, b: Uint8Array) {
-  for (let index = 0; index < Math.min(a.length, b.length); index++) if (a[index] !== b[index]) return a[index] < b[index];
-  return a.length <= b.length;
-}
 
-/** This end's key for one call; the private half cannot leave the page and goes with the call. */
-export async function callKey() {
-  const pair = await crypto.subtle.generateKey(CURVE, false, ['deriveBits']);
-  return { pair, raw: new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)) };
-}
+/** This end's X-Wing key for one call or one join of a group call. */
+export const callKey = () => newXWingKey(pageKem);
 
-/** Both directions' keys, bound to the call and to both ends' public halves. */
-export async function callMediaKeys(callId: string, own: CryptoKeyPair, callerKey: Uint8Array<ArrayBuffer>, calleeKey: Uint8Array<ArrayBuffer>, caller: boolean): Promise<CallMediaKeys> {
-  const peer = await crypto.subtle.importKey('raw', caller ? calleeKey : callerKey, CURVE, false, []);
-  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: peer }, own.privateKey, 256);
-  const hkdf = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveBits']);
-  const info = concat(INFO, callerKey, calleeKey);
-  const bytes = new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode(callId), info }, hkdf, 40 * 8));
-  // Caller to callee: key 0-15, salt 32-35; callee to caller: key 16-31, salt 36-39.
-  const key = (at: number, use: KeyUsage) => crypto.subtle.importKey('raw', bytes.slice(at, at + 16), 'AES-GCM', false, [use]);
+/** One path's keys from 40 bytes: caller to callee key 0-15 and salt 32-35, callee to caller key 16-31 and salt 36-39. */
+async function directions(bytes: Uint8Array, caller: boolean): Promise<CallMediaKeys> {
   const [send, receive] = caller ? [0, 1] : [1, 0];
-  return { send: await key(send * 16, 'encrypt'), sendSalt: bytes.slice(32 + send * 4, 36 + send * 4),
-    receive: await key(receive * 16, 'decrypt'), receiveSalt: bytes.slice(32 + receive * 4, 36 + receive * 4) };
+  return { send: await aes(bytes.subarray(send * 16), 'encrypt'), sendSalt: bytes.slice(32 + send * 4, 36 + send * 4),
+    receive: await aes(bytes.subarray(receive * 16), 'decrypt'), receiveSalt: bytes.slice(32 + receive * 4, 36 + receive * 4) };
+}
+
+/** Both paths' keys of a call between two people, bound to the call, both public halves and the ciphertext. */
+async function callMediaKeys(callId: string, shared: Uint8Array<ArrayBuffer>, callerHalf: Uint8Array, calleeHalf: Uint8Array, ciphertext: Uint8Array, caller: boolean) {
+  const bytes = await hkdf(text(callId), shared, await info('unihub call 2', callerHalf, calleeHalf, ciphertext), 80);
+  return { server: await directions(bytes.subarray(0, 40), caller), direct: await directions(bytes.subarray(40), caller) };
+}
+
+/** The caller's keys: a secret for the callee's half, and the ciphertext the callee opens it from (the `kem` signal). */
+export async function callerKeys(callId: string, own: XWingKey, calleeHalf: Uint8Array) {
+  const { ciphertext, shared } = await pageKem({ do: 'seal-to', publicKey: calleeHalf }) as { ciphertext: Uint8Array<ArrayBuffer>; shared: Uint8Array<ArrayBuffer> };
+  return { ciphertext, ...await callMediaKeys(callId, shared, own.publicKey, calleeHalf, ciphertext, true) };
+}
+
+/** The callee's keys from the caller's ciphertext; another ciphertext gives keys that open nothing. */
+export async function calleeKeys(callId: string, own: XWingKey, callerHalf: Uint8Array, ciphertext: Uint8Array) {
+  if (ciphertext.length !== CIPHERTEXT || callerHalf.length !== XWING_PUBLIC) throw new Error('Not an X-Wing ciphertext');
+  const shared = await pageKem({ do: 'open', secret: own.secret, ciphertexts: ciphertext }) as Uint8Array<ArrayBuffer>;
+  return callMediaKeys(callId, shared, callerHalf, own.publicKey, ciphertext, false);
 }
 
 /** This device's sending key for one join of a group call: 16 bytes of AES-128-GCM key and 4 of nonce prefix, and the key as the Worker takes it. */
@@ -45,26 +58,62 @@ export async function groupSendKey(sender: number) {
   return { raw, send: { sender, key: await aes(raw, 'encrypt'), salt: raw.slice(16) } satisfies CallSendKey };
 }
 
-/** What two devices of a group call seal their sending keys under: ECDH, then HKDF bound to the call and to both public halves, the smaller first. */
-export async function pairwiseKey(callId: string, own: CryptoKeyPair, ownHalf: Uint8Array, otherHalf: Uint8Array<ArrayBuffer>) {
-  const other = await crypto.subtle.importKey('raw', otherHalf, CURVE, false, []);
-  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: other }, own.privateKey, 256);
-  const hkdf = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
-  const info = before(ownHalf, otherHalf) ? concat(GROUP_INFO, ownHalf, otherHalf) : concat(GROUP_INFO, otherHalf, ownHalf);
-  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode(callId), info }, hkdf, { name: 'AES-GCM', length: 128 }, false, ['encrypt', 'decrypt']);
-}
+/** What a sending key is sealed under: HKDF over a new X-Wing secret, bound to the call, both devices' halves of this join and the ciphertext. */
+const sealingKey = async (callId: string, shared: Uint8Array<ArrayBuffer>, from: Uint8Array, to: Uint8Array, ciphertext: Uint8Array, use: KeyUsage) =>
+  aes(await hkdf(text(callId), shared, await info('unihub group call 2', from, to, ciphertext), 16), use);
 
-/** A sending key sealed for the device whose public half is `to` (the additional data, so it opens only there): [nonce 12][ciphertext and tag]. */
-export async function sealSendKey(pairwise: CryptoKey, raw: Uint8Array<ArrayBuffer>, to: Uint8Array<ArrayBuffer>) {
+/** A sending key sealed by the device whose half is `from` for the one whose half is `to`: [X-Wing ciphertext 1,120][nonce 12][ciphertext and tag]. */
+export async function sealSendKey(callId: string, raw: Uint8Array<ArrayBuffer>, from: Uint8Array, to: Uint8Array) {
+  const { ciphertext, shared } = await pageKem({ do: 'seal-to', publicKey: to }) as { ciphertext: Uint8Array<ArrayBuffer>; shared: Uint8Array<ArrayBuffer> };
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  return concat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: to }, pairwise, raw)));
+  const key = await sealingKey(callId, shared, from, to, ciphertext, 'encrypt');
+  return concat(ciphertext, iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, raw)));
 }
 
-/** The other device's sending key from what it sealed for this one (`own` this device's public half); throws for anything else. */
-export async function openSendKey(pairwise: CryptoKey, sealed: Uint8Array<ArrayBuffer>, own: Uint8Array<ArrayBuffer>) {
-  const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.subarray(0, 12), additionalData: own }, pairwise, sealed.subarray(12)));
+/** The sending key the device whose half is `from` sealed for this one (`own`); throws for anything else. */
+export async function openSendKey(callId: string, own: XWingKey, from: Uint8Array, sealed: Uint8Array<ArrayBuffer>) {
+  if (sealed.length < CIPHERTEXT + 12 + 16) throw new Error('Not a sending key');
+  const ciphertext = sealed.subarray(0, CIPHERTEXT);
+  const shared = await pageKem({ do: 'open', secret: own.secret, ciphertexts: ciphertext }) as Uint8Array<ArrayBuffer>;
+  const key = await sealingKey(callId, shared, from, own.publicKey, ciphertext, 'decrypt');
+  const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.subarray(CIPHERTEXT, CIPHERTEXT + 12) }, key, sealed.subarray(CIPHERTEXT + 12)));
   if (raw.length !== 20) throw new Error('Not a sending key');
   return { key: await aes(raw, 'decrypt'), salt: raw.slice(16) };
+}
+
+/** Chromium before RTCRtpScriptTransform: the encoded frames of a sender or receiver as streams. */
+type EncodedStreams = { createEncodedStreams(): { readable: ReadableStream; writable: WritableStream } };
+
+/**
+ * A direct call's frames, encrypted and opened by a Worker with the call's
+ * direct keys. `heard` (at most twice a second): the other end's frames open
+ * here, and `back` when they say this end's open there.
+ */
+export class CallFrames {
+  /** What the direct connection is made with: Chromium's older API is asked for when it is made. */
+  static readonly config: RTCConfiguration = typeof RTCRtpScriptTransform === 'function' ? {} : { encodedInsertableStreams: true } as RTCConfiguration;
+  private readonly worker = new Worker(new URL('./call-frames.worker.ts', import.meta.url), { type: 'module', name: 'call-frames' });
+
+  constructor(heard: (back: boolean) => void) {
+    this.worker.onmessage = ({ data }: MessageEvent<CallFramesEvent>) => heard(data.back);
+  }
+
+  /** Encrypts what `end` sends, or opens what it receives; before the keys nothing goes out and nothing plays. */
+  attach(end: RTCRtpSender | RTCRtpReceiver, side: 'send' | 'receive') {
+    if (typeof RTCRtpScriptTransform === 'function') end.transform = new RTCRtpScriptTransform(this.worker, { side });
+    else {
+      const { readable, writable } = (end as unknown as EncodedStreams).createEncodedStreams();
+      this.worker.postMessage({ t: 'streams', side, readable, writable } satisfies CallFramesCommand, [readable, writable]);
+    }
+  }
+
+  keys(keys: CallMediaKeys) {
+    this.worker.postMessage({ t: 'keys', ...keys } satisfies CallFramesCommand);
+  }
+
+  close() {
+    this.worker.terminate();
+  }
 }
 
 export interface CallMediaEvents {
@@ -92,7 +141,7 @@ export class CallMedia {
 
   /** The server path for this microphone; null where this browser cannot carry it (no WebCodecs Opus, no worklets). */
   static async open(stream: MediaStream): Promise<CallMedia | null> {
-    if (typeof AudioEncoder === 'undefined' || typeof AudioDecoder === 'undefined' || typeof AudioWorkletNode === 'undefined') return null;
+    if (!serverSound()) return null;
     const contexts: AudioContext[] = [];
     try {
       // Made after the microphone: on Android a context made before it is reported to play as media.
@@ -118,7 +167,7 @@ export class CallMedia {
 
   /** Opens the socket at `url` (the call's media route) and starts sending and playing; `hear` adds the others' keys. */
   start(url: string, send: CallSendKey, events: CallMediaEvents) {
-    const worker = this.worker = new Worker(new URL('./call-media.worker.ts', import.meta.url), { type: 'module' });
+    const worker = this.worker = new Worker(new URL('./call-media.worker.ts', import.meta.url), { type: 'module', name: 'call-media' });
     const capture = new MessageChannel(), play = new MessageChannel();
     this.capture.port.postMessage(capture.port1, [capture.port1]);
     this.playback.port.postMessage(play.port1, [play.port1]);

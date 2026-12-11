@@ -1,19 +1,23 @@
 // Voice calls on this device: one logic for the browser, the installed web
 // app and the Android app's call screen (/call). The server rings and carries
 // the signals as rows (contracts/chat.ts); the sound goes from device to
-// device over the browser's own RTCPeerConnection, encrypted by WebRTC, and
-// through UniHub (call-media.ts) while that connection is not up. The
-// caller makes every offer, a restart included, so there is no negotiation to
-// settle. A group chat's call always goes through UniHub: each device hands
-// its own sending key to every other device in the call, sealed between the
-// two, and no connection between devices is made. One tab of the device holds a call (a Web Lock): only that tab
+// device over the browser's own RTCPeerConnection, each frame encrypted by the
+// page under keys the two ends agree by X-Wing (call-frames.worker.ts), and
+// through UniHub (call-media.ts) while the direct frames do not open on both
+// ends. The caller makes every offer, a restart included, so there is no
+// negotiation to settle. A group chat's call always goes through UniHub: each
+// device hands its own sending key to every other device in the call, sealed
+// to that device's X-Wing key, and no connection between devices is made. One tab of the device holds a call (a Web Lock): only that tab
 // touches the microphone and the connection; the others show that it is held
 // elsewhere. Nothing of a signal is kept beyond the call.
 import { ApiError, hasCode, policyRefusal } from '@/lib/api-error';
 import { onAppEvent } from '@/lib/app-events';
 import { chatApi, unreachable } from '@/lib/chat-api';
 import { fromBase64Url, toBase64Url } from '@/lib/chat/bytes';
-import { CallMedia, callKey, callMediaKeys, groupSendKey, openSendKey, pairwiseKey, sealSendKey } from '@/lib/chat/call-media';
+import { CallFrames, CallMedia, calleeKeys, callerKeys, callKey, groupSendKey, openSendKey, sealSendKey } from '@/lib/chat/call-media';
+import type { CallMediaKeys } from '@/lib/chat/call-media.worker';
+import type { XWingKey } from '@/lib/chat/seal';
+import { directFrames } from '@/lib/platform';
 import type { ChatCall, ChatCallAnswerResponse, ChatCallMember, ChatCallOutcome, ChatCallSignal, ChatCallStartRequest, ChatCallStartResponse } from '../../../api/src/contracts/chat';
 
 const ALIVE_MS = 30_000;
@@ -23,7 +27,7 @@ const BATCH_MS = 250;
 /** The server's ring time and a margin for its sweep, from when this page first saw the call (the device's clock may be off): a call still ringing then stops here without waiting for a hint. */
 const RING_MS = 45_000 + 5_000;
 const LOCK = 'unihub-call:';
-/** The server path carries the call while the other end's frames came this recently. */
+/** A path carries the call while the other end's frames opened this recently (the direct one: and said this end's open there). */
 const HEARD_MS = 2000;
 
 /**
@@ -105,22 +109,26 @@ export interface ChatCalls {
   dismiss(): void;
 }
 
-/** `key`: this end's public half for the server path (empty without one), and whether it can carry the path. */
-type Signal = { t: 'offer' | 'answer'; sdp: string } | { t: 'candidates'; c: RTCIceCandidateInit[] } | { t: 'restart' } | { t: 'key'; k: string; media: boolean }
+/**
+ * `key`: this end's X-Wing half (empty without one), whether it can carry the path through UniHub and whether it encrypts
+ * direct frames; `kem`: the caller's ciphertext for the callee's half, from which both have the call's keys.
+ */
+type Signal = { t: 'offer' | 'answer'; sdp: string } | { t: 'candidates'; c: RTCIceCandidateInit[] } | { t: 'restart' }
+  | { t: 'key'; k: string; media: boolean; frames: boolean } | { t: 'kem'; c: string }
   /** In a group call: a device's public half for this join, and its sending key sealed for each device in the call (by chat device). */
   | { t: 'hello'; k: string } | { t: 'keys'; for: Record<string, string> };
 
 type SendKey = Awaited<ReturnType<typeof openSendKey>>;
-/** Another device of a group call: its newest hello's half, the key both seal under, whether this device's sending key went to it, and its own sending key. */
-interface Peer { half: Uint8Array<ArrayBuffer>; pairwise: CryptoKey; given: boolean; key: SendKey | null }
+/** Another device of a group call: its newest hello's half, whether this device's sending key went to it, and its own sending key. */
+interface Peer { half: Uint8Array<ArrayBuffer>; given: boolean; key: SendKey | null }
 /**
- * This device in a group call: its key pair and sending key for this join,
+ * This device in a group call: its X-Wing key and sending key for this join,
  * its chat device, the call as the server last answered it, whether its hello
  * went out, its socket (open now, ever opened), the other devices, the
  * senders the Worker hears, and who speaks and is muted by sender.
  */
 interface Group {
-  pair: CryptoKeyPair; half: Uint8Array<ArrayBuffer>; raw: Uint8Array<ArrayBuffer>; device: string; call: ChatCall; hello: boolean; open: boolean; opened: boolean;
+  key: XWingKey; raw: Uint8Array<ArrayBuffer>; device: string; call: ChatCall; hello: boolean; open: boolean; opened: boolean;
   peers: Map<string, Peer>; heard: Map<number, SendKey>; levels: { speaking: number[]; muted: number[] };
 }
 
@@ -142,13 +150,20 @@ class Calls implements ChatCalls {
   private stream: MediaStream | null = null;
   private audio: HTMLAudioElement | null = null;
   private unlock: (() => void) | null = null;
-  /** The server path: this end's key and whether it can carry the path, the other end's half, this end's media, the other end's last frame, why the socket was refused. */
-  private own: { key: Awaited<ReturnType<typeof callKey>> | null; able: boolean } | null = null;
+  /**
+   * This end's key and whether it can carry the path through UniHub, the other end's half, the caller's ciphertext (at the
+   * callee), this end's media, the direct frames' Worker, when the other end's frames last came through UniHub and
+   * directly, why the socket was refused.
+   */
+  private own: { key: XWingKey | null; able: boolean } | null = null;
   private peer: { key: Uint8Array<ArrayBuffer> | null; media: boolean } | null = null;
+  private kem: Uint8Array<ArrayBuffer> | null = null;
   private media: CallMedia | null = null;
+  private frames: CallFrames | null = null;
   private group: Group | null = null;
   private started = false;
   private heardAt = 0;
+  private directAt = 0;
   private refusal: CallCause | null = null;
   private watch: ReturnType<typeof setInterval> | undefined;
   /** The other end's signals read so far; candidates to post, and received ones waiting for the remote description. */
@@ -248,11 +263,16 @@ class Calls implements ChatCalls {
   sync(): Promise<void> {
     if (this.syncing) { this.syncAgain = true; return this.syncing; }
     this.syncing = (async () => {
-      do {
-        this.syncAgain = false;
-        await this.syncOnce();
-      } while (this.syncAgain && !this.closed);
-    })().finally(() => { this.syncing = null; });
+      try {
+        do {
+          this.syncAgain = false;
+          await this.syncOnce();
+        } while (this.syncAgain && !this.closed);
+      } finally {
+        // At once, not a step later: a sync asked for in between would be lost.
+        this.syncing = null;
+      }
+    })();
     return this.syncing;
   }
 
@@ -494,11 +514,21 @@ class Calls implements ChatCalls {
   }
 
   private async connectNow(id: string, caller: boolean) {
+    const frames = this.frames = directFrames() ? new CallFrames(back => {
+      if (frames !== this.frames) return;
+      if (back) this.directAt = Date.now();
+      this.refresh();
+    }) : null;
     // No servers: the devices' own addresses only; elsewhere the sound goes through UniHub.
-    const pc = this.pc = new RTCPeerConnection({ iceServers: [] });
-    for (const track of this.stream!.getTracks()) pc.addTrack(track, this.stream!);
+    const pc = this.pc = new RTCPeerConnection({ iceServers: [], ...frames && CallFrames.config });
+    // An end that cannot encrypt the frames itself offers no direct path: it sends nothing there and plays nothing from it.
+    if (frames) {
+      for (const track of this.stream!.getTracks()) frames.attach(pc.addTrack(track, this.stream!), 'send');
+      // The other end's sound arrives on the same transceiver. Its transform goes on now: one set in ontrack, Chromium passes frames by.
+      for (const { receiver } of pc.getTransceivers()) frames.attach(receiver, 'receive');
+    }
     pc.ontrack = ({ track, streams: [remote] }) => {
-      if (track.kind !== 'audio' || !remote || typeof Audio === 'undefined') return;
+      if (!frames || track.kind !== 'audio' || !remote || typeof Audio === 'undefined') return;
       this.audio ??= new Audio();
       this.audio.srcObject = remote;
       this.play();
@@ -525,15 +555,17 @@ class Calls implements ChatCalls {
   }
 
   /**
-   * Which path carries the sound: the direct connection while it is up; otherwise this end sends
-   * through the server and plays what the server brings. The call is active while either carries it.
+   * Which path carries the sound: the direct connection while its frames open on both ends (each end's frames say
+   * whether it opens the other's, so both ends decide alike); otherwise this end sends through the server and plays
+   * what the server brings. The call is active while either carries it.
    */
   private refresh() {
     const pc = this.pc, view = this.view;
     if (!pc || !view || !this.holds() || view.state === 'calling') return;
-    const direct = pc.connectionState === 'connected';
+    const direct = pc.connectionState === 'connected' && Date.now() - this.directAt < HEARD_MS;
     const server = !direct && Date.now() - this.heardAt < HEARD_MS;
     this.media?.route(!direct);
+    if (this.audio) this.audio.muted = !direct;
     if (direct || server) {
       clearTimeout(this.deadline);
       this.deadline = undefined;
@@ -546,7 +578,7 @@ class Calls implements ChatCalls {
 
   // --- Through the server ------------------------------------------------------------------
 
-  /** This end of the server path: its key, and whether this browser can carry the path, go to the other end. */
+  /** This end's half of the call's keys, whether this browser can carry the path through UniHub and whether it encrypts direct frames go to the other end. */
   private async offerMedia(attempt: number) {
     if (!this.stream) return;
     const [key, media] = await Promise.all([callKey().catch(() => null), CallMedia.open(this.stream)]);
@@ -554,23 +586,39 @@ class Calls implements ChatCalls {
     if (this.stale(attempt)) return;
     this.own = { key, able: !!(key && media) };
     this.media = key ? media : null;
-    await this.signal({ t: 'key', k: key ? toBase64Url(key.raw) : '', media: this.own.able });
-    await this.startMedia();
+    await this.signal({ t: 'key', k: key ? toBase64Url(key.publicKey) : '', media: this.own.able, frames: !!this.frames });
+    await this.agree();
   }
 
-  /** Starts the path once both halves are known; where the other end cannot carry it, this end's media goes. */
-  private async startMedia() {
-    const { own, peer, media } = this, id = this.view?.id, attempt = this.attempt;
-    if (!own?.key || !peer || !media || !id || this.started || !this.holds()) return;
+  /**
+   * Agrees the call's keys once both halves are known (the callee also waits for the caller's ciphertext), keys the
+   * direct frames, and starts the path through UniHub where both ends can carry it; otherwise this end's media goes.
+   */
+  private async agree() {
+    const { own, peer } = this, id = this.view?.id, attempt = this.attempt, caller = !this.view?.incoming;
+    if (!own?.key || !peer || !id || this.started || !this.holds() || (peer.key && !caller && !this.kem)) return;
     this.started = true;
-    const incoming = this.view!.incoming;
-    const keys = peer.key && peer.media ? await callMediaKeys(id, own.key.pair, incoming ? peer.key : own.key.raw, incoming ? own.key.raw : peer.key, !incoming).catch(() => null) : null;
+    const keys = !peer.key ? null : await (caller ? callerKeys(id, own.key, peer.key)
+      : calleeKeys(id, own.key, peer.key, this.kem!).then(keys => ({ ...keys, ciphertext: null }))).catch(() => null);
+    // Needed no more: the secret does not stay in the page's memory for the call.
+    own.key.secret.fill(0);
     if (this.stale(attempt)) return;
-    if (!keys) {
-      media.close();
+    if (keys?.ciphertext) await this.signal({ t: 'kem', c: toBase64Url(keys.ciphertext) });
+    if (this.stale(attempt)) return;
+    const media = this.media;
+    if (keys && media && peer.media) this.startMedia(media, id, keys.server);
+    else {
+      media?.close();
       this.media = null;
-      return;
     }
+    if (!keys) return;
+    this.frames?.keys(keys.direct);
+    // Frames that stop arriving are noticed without an event.
+    this.watch = setInterval(() => this.refresh(), 1000);
+    this.refresh();
+  }
+
+  private startMedia(media: CallMedia, id: string, keys: CallMediaKeys) {
     // The page's own origin: the socket goes through the request boundary as every request.
     media.start(new URL(`/api/chat/calls/${id}/media`, location.href).href, { sender: 0, key: keys.send, salt: keys.sendSalt }, {
       heard: () => { if (media !== this.media) return; this.heardAt = Date.now(); this.refresh(); },
@@ -581,9 +629,6 @@ class Calls implements ChatCalls {
       track: () => { if (media === this.media) this.play(); },
     });
     media.hear(0, keys.receive, keys.receiveSalt);
-    // Frames that stop arriving are noticed without an event.
-    this.watch = setInterval(() => this.refresh(), 1000);
-    this.refresh();
   }
 
   /** Why neither path carried the call, where it is known. */
@@ -638,7 +683,10 @@ class Calls implements ChatCalls {
       // Ended meanwhile, or joined again: the next join reads from the start.
       if (this.stale(attempt)) return;
       this.after = page.after;
-      for (const signal of page.signals) await this.receive(signal);
+      for (const signal of page.signals) {
+        if (this.stale(attempt)) return;
+        await this.receive(signal);
+      }
       more = page.signals.length === 100;
     }
   }
@@ -665,7 +713,10 @@ class Calls implements ChatCalls {
       } else if (signal.t === 'key' && !this.peer && typeof signal.k === 'string') {
         this.peer = { key: signal.k ? fromBase64Url(signal.k) : null, media: signal.media === true };
         // Not awaited: the signals behind it (candidates) do not wait for the key's arithmetic.
-        void this.startMedia();
+        void this.agree();
+      } else if (signal.t === 'kem' && this.view!.incoming && !this.kem && typeof signal.c === 'string') {
+        this.kem = fromBase64Url(signal.c);
+        void this.agree();
       }
     } catch {
       // A signal this connection cannot take costs only itself: a restart or the deadline follows.
@@ -689,7 +740,7 @@ class Calls implements ChatCalls {
       this.finish('failed', null, false, key && media ? null : 'this-browser');
       return void chatApi.endCall(call.id, true).catch(() => undefined);
     }
-    const group: Group = this.group = { pair: key.pair, half: key.raw, raw: send.raw, device: mine.chat_device_id, call, hello: false, open: false, opened: false,
+    const group: Group = this.group = { key, raw: send.raw, device: mine.chat_device_id, call, hello: false, open: false, opened: false,
       peers: new Map(), heard: new Map(), levels: { speaking: [], muted: [] } };
     this.media = media;
     const ours = (then: () => void) => () => { if (this.group === group) { then(); this.showGroup(); } };
@@ -716,7 +767,7 @@ class Calls implements ChatCalls {
     if (!call.this_device) return this.finish('left');
     group.call = call;
     this.showGroup();
-    group.hello ||= await this.post({ t: 'hello', k: toBase64Url(group.half) });
+    group.hello ||= await this.post({ t: 'hello', k: toBase64Url(group.key.publicKey) });
     await this.readSignals();
     if (this.group !== group) return;
     // Its keys go only after its hello, which the others need to open them.
@@ -738,11 +789,10 @@ class Calls implements ChatCalls {
       const signal = JSON.parse(payload) as Signal;
       if (!from) return;
       if (signal.t === 'hello' && typeof signal.k === 'string') {
-        const half = fromBase64Url(signal.k);
-        group.peers.set(from, { half, pairwise: await pairwiseKey(group.call.id, group.pair, group.half, half), given: false, key: null });
+        group.peers.set(from, { half: fromBase64Url(signal.k), given: false, key: null });
       } else if (signal.t === 'keys' && typeof signal.for?.[group.device] === 'string') {
         const peer = group.peers.get(from);
-        if (peer) peer.key = await openSendKey(peer.pairwise, fromBase64Url(signal.for[group.device]), group.half);
+        if (peer) peer.key = await openSendKey(group.call.id, group.key, peer.half, fromBase64Url(signal.for[group.device]));
       }
     } catch {
       // A signal this device cannot take (malformed, or sealed for an earlier join) costs only itself.
@@ -755,9 +805,14 @@ class Calls implements ChatCalls {
     const due = [...group.peers].filter(([device, peer]) => !peer.given && inCall.has(device));
     if (!due.length) return;
     const sealed: Record<string, string> = {};
-    for (const [device, peer] of due) sealed[device] = toBase64Url(await sealSendKey(peer.pairwise, group.raw, peer.half));
+    for (const [device, peer] of due) {
+      const key = await sealSendKey(group.call.id, group.raw, group.key.publicKey, peer.half).catch(() => null);
+      // A half that is not an X-Wing key (a page from before) gets nothing, and is not tried again.
+      if (key) sealed[device] = toBase64Url(key);
+      else peer.given = true;
+    }
     // Not sent: the next sync tries again.
-    if (await this.post({ t: 'keys', for: sealed })) due.forEach(([, peer]) => { peer.given = true; });
+    if (Object.keys(sealed).length && await this.post({ t: 'keys', for: sealed })) due.forEach(([, peer]) => { peer.given = true; });
   }
 
   /** The Worker hears every other device in the call under its key; a sender that left goes, one that came back with a new key is replaced. */
@@ -798,9 +853,10 @@ class Calls implements ChatCalls {
     this.pc?.close();
     this.pc = null;
     this.media?.close();
-    this.own = this.peer = this.media = this.refusal = this.group = null;
+    this.frames?.close();
+    this.own = this.peer = this.kem = this.media = this.frames = this.refusal = this.group = null;
     this.started = false;
-    this.heardAt = 0;
+    this.heardAt = this.directAt = 0;
     this.stream?.getTracks().forEach(track => track.stop());
     this.stream = null;
     if (this.audio) this.audio.srcObject = null;

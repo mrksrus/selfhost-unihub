@@ -3,7 +3,7 @@ import { ALEX, BLAIR, PASSPHRASES, browser, context, open, pair, server, settled
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startChatCalls } from '@/lib/chat/call';
-import { callKey, callMediaKeys, groupSendKey, openSendKey, pairwiseKey, sealSendKey, type CallMediaEvents } from '@/lib/chat/call-media';
+import { calleeKeys, callerKeys, callKey, groupSendKey, openSendKey, sealSendKey, type CallMediaEvents } from '@/lib/chat/call-media';
 import { openFrame, replayCheck, sealFrame, start as startWorker, type CallMediaEvent, type CallSendKey } from '@/lib/chat/call-media.worker';
 import { fromBase64Url } from '@/lib/chat/bytes';
 import { pageKem } from '@/lib/chat/mls';
@@ -18,7 +18,9 @@ import type { ChatThreadCall } from '@/lib/chat/types';
 // is the e2e's.
 
 const media = vi.hoisted(() => {
-  const state = { unable: new Set<string>(), all: [] as FakeMedia[], gate: null as Promise<void> | null, who: () => '' };
+  const state = { unable: new Set<string>(), all: [] as FakeMedia[], gate: null as Promise<void> | null, who: () => '',
+    /** The next callee's keys wait for `kem`; `late` is their arithmetic once it opened. */
+    kem: null as Promise<void> | null, late: null as Promise<unknown> | null };
   class FakeMedia {
     user = state.who();
     started: { url: string; send: CallSendKey; events: CallMediaEvents } | null = null;
@@ -44,9 +46,32 @@ const media = vi.hoisted(() => {
     async play() {}
     close() { this.closed = true; }
   }
-  return { state, FakeMedia };
+  /** The direct frames' Worker: the other end's frames open, every half second, while its connection is up and it has its keys. */
+  class FakeFrames {
+    static config = {};
+    keyed = false;
+    connection: { connectionState: string } | null = null;
+    private readonly timer: ReturnType<typeof setInterval>;
+    constructor(heard: (back: boolean) => void) {
+      this.timer = setInterval(() => { if (this.keyed && this.connection?.connectionState === 'connected') heard(true); }, 500);
+    }
+    attach(end: { connection: { connectionState: string } }) { this.connection = end.connection; }
+    keys() { this.keyed = true; }
+    close() { clearInterval(this.timer); }
+  }
+  return { state, FakeMedia, FakeFrames };
 });
-vi.mock('@/lib/chat/call-media', async original => ({ ...await original<typeof import('@/lib/chat/call-media')>(), CallMedia: media.FakeMedia }));
+vi.mock('@/lib/chat/call-media', async original => {
+  const real = await original<typeof import('@/lib/chat/call-media')>();
+  return { ...real, CallMedia: media.FakeMedia, CallFrames: media.FakeFrames, calleeKeys: async (...args: Parameters<typeof real.calleeKeys>) => {
+    const gate = media.state.kem;
+    if (!gate) return real.calleeKeys(...args);
+    media.state.kem = null;
+    await gate;
+    const late = media.state.late = real.calleeKeys(...args);
+    return late;
+  } };
+});
 
 chatDeliveryHooks();
 
@@ -69,7 +94,8 @@ class FakeConnection {
   restarts = 0;
   private heard = 0;
   constructor(public config: RTCConfiguration) { FakeConnection.all.push(this); }
-  addTrack() {}
+  addTrack() { return { connection: this }; }
+  getTransceivers() { return [{ receiver: { connection: this } }]; }
   setConfiguration(config: RTCConfiguration) { this.config = config; }
   restartIce() { this.restarts++; }
   async createOffer() { return { type: 'offer' as const, sdp: `offer ${this.restarts}` }; }
@@ -103,6 +129,8 @@ class FakeConnection {
   close() { this.connectionState = 'closed'; }
 }
 vi.stubGlobal('RTCPeerConnection', FakeConnection);
+// The page encrypts the direct frames itself (FakeFrames).
+vi.stubGlobal('RTCRtpScriptTransform', class {});
 vi.stubGlobal('location', new URL('https://unihub.example/call'));
 vi.stubGlobal('Audio', class {
   srcObject: unknown = null;
@@ -137,6 +165,11 @@ function phone(on: Browser | [string, string]): Phone {
 }
 
 const settle = (ms = 1000) => vi.advanceTimersByTimeAsync(ms);
+/** Both ends are on a call that carries sound: the keys' arithmetic runs outside the fake timers, then the direct frames open. */
+const active = (...on: Phone[]) => vi.waitFor(async () => {
+  await settle(250);
+  expect(on.map(item => item.view()?.state)).toEqual(on.map(() => 'active'));
+}, { timeout: 5000 });
 const live = () => mic.tracks.filter(track => !track.stopped).length;
 
 /** The next `method url` request goes through `wrap`, which sends it to the server with `send`. */
@@ -168,7 +201,7 @@ async function answered() {
   await alex.as(calls => calls.start({ user_id: BLAIR }, 'Blair Example'));
   await settle();
   await blair.as(calls => calls.answer());
-  await settle();
+  await active(alex, blair);
   expect(alex.view()).toMatchObject({ state: 'active', here: true });
   expect(blair.view()).toMatchObject({ state: 'active', here: true });
   return { alex, blair, blair2 };
@@ -188,7 +221,7 @@ describe('a call', () => {
     Object.assign(mic, { allow: true, asked: 0, tracks: [], holding: false, held: [] });
     Object.assign(speaker, { allow: true, played: [] });
     FakeConnection.all = [];
-    Object.assign(media.state, { unable: new Set(), all: [], gate: null, who: () => context.getStore()?.userId ?? '' });
+    Object.assign(media.state, { unable: new Set(), all: [], gate: null, kem: null, late: null, who: () => context.getStore()?.userId ?? '' });
   });
   afterEach(() => {
     phones.splice(0).forEach(item => item.as(calls => calls.close()));
@@ -209,7 +242,7 @@ describe('a call', () => {
     // The browser refused to play Alex's sound without a tap.
     speaker.allow = false;
     await blair.as(calls => calls.answer());
-    await settle();
+    await active(alex, blair);
     expect(alex.view()).toMatchObject({ state: 'active', sound: null, silenced: true });
     speaker.allow = true;
     alex.as(calls => calls.play());
@@ -222,7 +255,7 @@ describe('a call', () => {
     expect(alex.view()!.answered_at).not.toBeNull();
     expect(blair2.view()).toMatchObject({ state: 'ended', ended: 'answered-elsewhere', here: false });
     // Candidates went in batches, not one signal each.
-    expect(call().signals.filter(item => !item.payload.includes('"t":"key"')).length).toBeLessThanOrEqual(4);
+    expect(call().signals.filter(item => !/"t":"(key|kem)"/.test(item.payload)).length).toBeLessThanOrEqual(4);
 
     alex.as(calls => calls.mute(true));
     expect(alex.view()?.muted).toBe(true);
@@ -305,9 +338,8 @@ describe('a call', () => {
     blair.as(calls => calls.dismiss());
 
     await Promise.all([alex.as(calls => calls.start({ user_id: BLAIR }, 'Blair Example')), blair.as(calls => calls.start({ user_id: ALEX }, 'Alex Example'))]);
-    await settle();
+    await active(alex, blair);
     expect(server.calls.size).toBe(2);
-    expect([alex.view()?.state, blair.view()?.state]).toEqual(['active', 'active']);
     expect([alex.view()?.incoming, blair.view()?.incoming].sort()).toEqual([false, true]);
     await Promise.all([alex.as(calls => calls.hangUp()), blair.as(calls => calls.hangUp())]);
     await settle();
@@ -319,9 +351,8 @@ describe('a call', () => {
     await settle();
     expect(blair.view()?.state).toBe('ringing');
     await blair.as(calls => calls.start({ user_id: ALEX }, 'Alex Example'));
-    await settle();
+    await active(alex, blair);
     expect(server.calls.size).toBe(3);
-    expect([alex.view()?.state, blair.view()?.state]).toEqual(['active', 'active']);
   });
 
   it('restarts a broken connection, from either side, and fails the call after 30 seconds without one', async () => {
@@ -440,8 +471,7 @@ describe('a call', () => {
     mic.holding = false;
     mic.held.splice(0).forEach(allow => allow());
     await Promise.all([answer, again]);
-    await settle();
-    expect([alex.view()?.state, blair.view()?.state]).toEqual(['active', 'active']);
+    await active(alex, blair);
     expect(blair.view()?.id).toBe(call().id);
     expect(live()).toBe(2);
     await ends(blair);
@@ -540,7 +570,7 @@ describe('a call through the server', () => {
     Object.assign(network, { up: false });
     Object.assign(mic, { allow: true, asked: 0, tracks: [], holding: false, held: [] });
     FakeConnection.all = [];
-    Object.assign(media.state, { unable: new Set(), all: [], gate: null, who: () => context.getStore()?.userId ?? '' });
+    Object.assign(media.state, { unable: new Set(), all: [], gate: null, kem: null, late: null, who: () => context.getStore()?.userId ?? '' });
   });
   afterEach(() => {
     phones.splice(0).forEach(item => item.as(calls => calls.close()));
@@ -571,9 +601,11 @@ describe('a call through the server', () => {
     expect(alex.view()).toMatchObject({ state: 'active', through_server: true });
     expect([of(ALEX)!.server, of(BLAIR)!.server]).toEqual([true, true]);
 
-    // The direct connection comes: the server path stops sending and its sound is muted.
+    // The direct connection comes, and once its frames open on both ends the server path stops sending and its sound is muted.
     const [mine] = connections();
     alex.as(() => mine.become('connected'));
+    expect(alex.view()).toMatchObject({ state: 'active', through_server: true });
+    await settle(500);
     expect(alex.view()).toMatchObject({ state: 'active', through_server: false });
     expect(of(ALEX)!.server).toBe(false);
     // It drops: the server path takes over at once while its frames come.
@@ -623,6 +655,30 @@ describe('a call through the server', () => {
     expect(server.messages.length).toBe(signals);
     expect(blair.view()).toMatchObject({ state: 'ended', ended: 'hung-up' });
   });
+
+  it('the caller\'s ciphertext of an earlier call, opened only once the next call has its keys, changes nothing', async () => {
+    let open!: () => void;
+    media.state.kem = new Promise<void>(resolve => { open = resolve; });
+    const { alex, blair } = await dialled();
+    await until(() => expect(of(ALEX)?.started).toBeTruthy());
+    // Blair is still opening Alex's ciphertext when Alex hangs up and calls again, and Blair answers that call.
+    await alex.as(calls => calls.hangUp());
+    await settle();
+    await alex.as(calls => calls.start({ user_id: BLAIR }, 'Blair Example'));
+    await settle();
+    await blair.as(calls => calls.answer());
+    await settle();
+    await until(() => expect(of(BLAIR)?.started && of(ALEX)?.started).toBeTruthy());
+    const second = call().id;
+    open();
+    await until(() => expect(media.state.late).not.toBeNull());
+    await media.state.late;
+    await settle();
+    // Blair's path is still the second call's, under its keys.
+    expect(new URL(of(BLAIR)!.started!.url).pathname).toBe(`/api/chat/calls/${second}/media`);
+    const { key, salt } = of(ALEX)!.started!.send, heard = of(BLAIR)!.heard.get(0)!;
+    expect(await openFrame(heard.key, heard.salt, await sealFrame(key, salt, 1, new Uint8Array([9])))).toMatchObject({ packet: new Uint8Array([9]) });
+  });
 });
 
 describe('a group call', () => {
@@ -636,7 +692,7 @@ describe('a group call', () => {
     server.state.hint = users => phones.filter(item => users.includes(item.browser.userId)).forEach(item => item.as(calls => void calls.sync()));
     Object.assign(mic, { allow: true, asked: 0, tracks: [], holding: false, held: [] });
     FakeConnection.all = [];
-    Object.assign(media.state, { unable: new Set(), all: [], gate: null, who: () => context.getStore()?.userId ?? '' });
+    Object.assign(media.state, { unable: new Set(), all: [], gate: null, kem: null, late: null, who: () => context.getStore()?.userId ?? '' });
   });
   afterEach(() => {
     phones.splice(0).forEach(item => item.as(calls => calls.close()));
@@ -657,7 +713,7 @@ describe('a group call', () => {
         const { sender, key, salt } = of(speaker)!.started!.send;
         const heard = of(listener)!.heard.get(sender);
         expect(heard, `${listener.browser.userId} hears ${speaker.browser.userId}`).toBeDefined();
-        expect(await openFrame(heard!.key, heard!.salt, await sealFrame(key, salt, 3, new Uint8Array([9]), sender))).toMatchObject({ packet: new Uint8Array([9]) });
+        expect(await openFrame(heard!.key, heard!.salt, await sealFrame(key, salt, 3, new Uint8Array([9]), sender)), `${listener.browser.userId} opens ${speaker.browser.userId}`).toMatchObject({ packet: new Uint8Array([9]) });
       }
     }
   }
@@ -749,14 +805,16 @@ describe('a group call\'s keys and frames', () => {
   it('a sending key sealed for one device opens only there, under that call and those two halves', async () => {
     const [alex, blair, casey] = await Promise.all([callKey(), callKey(), callKey()]);
     const { raw } = await groupSendKey(0);
-    const sealed = await sealSendKey(await pairwiseKey('call-1', alex.pair, alex.raw, blair.raw), raw, blair.raw);
-    const opened = await openSendKey(await pairwiseKey('call-1', blair.pair, blair.raw, alex.raw), sealed, blair.raw);
+    const sealed = await sealSendKey('call-1', raw, alex.publicKey, blair.publicKey);
+    const opened = await openSendKey('call-1', blair, alex.publicKey, sealed);
     expect(opened.salt).toEqual(raw.slice(16));
     for (const attempt of [
-      async () => openSendKey(await pairwiseKey('call-1', casey.pair, casey.raw, alex.raw), sealed, casey.raw),
-      async () => openSendKey(await pairwiseKey('call-2', blair.pair, blair.raw, alex.raw), sealed, blair.raw),
+      () => openSendKey('call-1', casey, alex.publicKey, sealed),
+      () => openSendKey('call-2', blair, alex.publicKey, sealed),
+      // Said to come from another device.
+      () => openSendKey('call-1', blair, casey.publicKey, sealed),
       // Sent back to the one who sealed it.
-      async () => openSendKey(await pairwiseKey('call-1', alex.pair, alex.raw, blair.raw), sealed, alex.raw),
+      () => openSendKey('call-1', alex, alex.publicKey, sealed),
     ]) await expect(attempt()).rejects.toThrow();
   });
 
@@ -846,8 +904,8 @@ describe('a group call\'s keys and frames', () => {
 describe('a call\'s frames through the server', () => {
   it('open only under the key of their direction and call, unchanged, and once', async () => {
     const [alex, blair] = await Promise.all([callKey(), callKey()]);
-    const sending = await callMediaKeys('call-1', alex.pair, alex.raw, blair.raw, true);
-    const receiving = await callMediaKeys('call-1', blair.pair, alex.raw, blair.raw, false);
+    const { ciphertext, server: sending, direct } = await callerKeys('call-1', alex, blair.publicKey);
+    const { server: receiving, direct: directly } = await calleeKeys('call-1', blair, alex.publicKey, ciphertext);
     const packet = new Uint8Array([5, 6, 7, 8]);
     const frame = await sealFrame(sending.send, sending.sendSalt, 7, packet);
     expect(await openFrame(receiving.receive, receiving.receiveSalt, frame)).toEqual({ sequence: 7, kind: 1, packet });
@@ -857,10 +915,14 @@ describe('a call\'s frames through the server', () => {
       changed[at] ^= 1;
       expect(await openFrame(receiving.receive, receiving.receiveSalt, changed)).toBeNull();
     }
-    // The other direction has its own key, and another call other keys.
+    // The other direction has its own key, the direct path its own, and another call or another ciphertext other keys.
     expect(await openFrame(sending.receive, sending.receiveSalt, frame)).toBeNull();
-    const other = await callMediaKeys('call-2', blair.pair, alex.raw, blair.raw, false);
-    expect(await openFrame(other.receive, other.receiveSalt, frame)).toBeNull();
+    expect(await openFrame(directly.receive, directly.receiveSalt, frame)).toBeNull();
+    expect(await openFrame(directly.receive, directly.receiveSalt, await sealFrame(direct.send, direct.sendSalt, 7, packet))).toEqual({ sequence: 7, kind: 1, packet });
+    const another = (await callerKeys('call-1', alex, blair.publicKey)).ciphertext;
+    for (const other of [await calleeKeys('call-2', blair, alex.publicKey, ciphertext), await calleeKeys('call-1', blair, alex.publicKey, another)]) {
+      expect(await openFrame(other.server.receive, other.server.receiveSalt, frame)).toBeNull();
+    }
 
     const fresh = replayCheck();
     expect([100, 100, 60, 50, 49].map(fresh)).toEqual([true, false, true, true, false]);

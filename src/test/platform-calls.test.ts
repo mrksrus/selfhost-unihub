@@ -38,6 +38,9 @@ describe('calls at the device boundary', () => {
     vi.stubGlobal('isSecureContext', true);
     Object.defineProperty(window.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: () => undefined } });
     bridge();
+    // Neither path a call needs: no encryption of direct frames by the page, no sound through UniHub.
+    expect(callSupport()).toBeNull();
+    vi.stubGlobal('RTCRtpScriptTransform', function RTCRtpScriptTransform() {});
     expect(callSupport()).toBe('page');
     userAgent(`${APP} UniHubCalls`);
     expect(callSupport()).toBe('app');
