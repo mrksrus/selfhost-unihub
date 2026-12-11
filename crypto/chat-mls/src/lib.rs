@@ -88,8 +88,9 @@ pub fn kem_seal_to(public: &[u8]) -> Result<KemSeal> {
 }
 
 /// The shared secrets of concatenated X-Wing ciphertexts, concatenated. The
-/// secret key is expanded once for all of them. A wrong key or a changed
-/// ciphertext gives another secret, not an error (X-Wing's implicit rejection).
+/// library expands the secret key again for each ciphertext (about 2 ms each).
+/// A wrong key or a changed ciphertext gives another secret, not an error
+/// (X-Wing's implicit rejection).
 #[wasm_bindgen]
 pub fn kem_open(secret: &[u8], ciphertexts: &[u8]) -> Result<Vec<u8>> {
     let secret: [u8; 32] = secret.try_into().map_err(|_| refused("not an X-Wing secret key"))?;
