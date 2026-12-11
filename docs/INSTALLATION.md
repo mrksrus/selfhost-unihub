@@ -54,6 +54,20 @@ over HTTPS refuse to downgrade to plain HTTP for a year. Plain-HTTP requests
 never get the header. If your proxy also adds HSTS, browsers use the first
 header they receive.
 
+The proxy should offer the hybrid key exchange **`X25519MLKEM768`** (TLS
+1.3; a proxy built on OpenSSL 3.5 or later offers it unless a setting such
+as `ssl_ecdh_curve` limits the groups to classical ones). Current browsers
+ask for it, so the connection between a device and your server is then
+protected against a quantum computer too; this part of the encryption is
+the proxy's, not UniHub's. Check with OpenSSL 3.5:
+
+    openssl s_client -groups X25519MLKEM768 -connect hub.example.com:443 </dev/null
+
+With a proxy that offers it the handshake completes and the output names
+`X25519MLKEM768` as the negotiated group; with one that does not, the
+handshake fails. Chrome's developer tools show the key exchange of the open
+page in their security panel.
+
 ## 2. Get the deployment files
 
 `docker-compose.yml` is the only file you need. It pulls the published UniHub

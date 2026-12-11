@@ -801,11 +801,9 @@ As built:
 - **One module everywhere.** OpenMLS is compiled to WebAssembly from a small
   crate (`crypto/chat-mls`) and runs in a worker of the page
   (`src/lib/chat/device.worker.ts`) that also stores the device's state; the
-  Android WebView runs the same module. There are no native bindings; the app's native code only
-  opens notification previews with the push keys it already has.
-- **Keys.** MLS state and keys are bytes in the module's memory and in the
-  device's IndexedDB store; only the browser's preview key is a
-  non-extractable WebCrypto key.
+  Android WebView runs the same module. There are no native bindings, and no native code takes part in Chat's encryption.
+- **Keys.** MLS state and keys, and the history key, are bytes in the
+  module's memory and in the device's IndexedDB store.
 - **Files** are encrypted in the page (RFC 8188 `aes128gcm`, a random key
   per file, the key inside the message) and uploaded as one request each;
   the server stores the ciphertext under `chat/` of the uploads volume.
@@ -850,7 +848,7 @@ Important boundaries in the current code:
   data chunk
 - recovery passwords are never stored as plaintext and can be revealed only once
 - `JWT_SECRET` is not used for backup encryption
-- chat messages, files, previews, archive copies and key backups reach the
+- chat messages, files, archive copies and key backups reach the
   server only as ciphertext; every conversation route asks the access service for the
   conversation and answers 404 to anyone not in it
 

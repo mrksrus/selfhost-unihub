@@ -252,7 +252,9 @@ The old installation's sessions and credentials of the moment:
   of the person has joined; the next message of each chat makes a new
   group. Messages from the archive come back with the passphrase; **messages
   newer than the backup are lost**, also on the devices that held them
-  ([Chat](CHAT.md#backups)).
+  ([Chat](CHAT.md#backups)). A backup from before a person's history was
+  sealed again restores too
+  ([below](#chat-history-in-instance-backups-from-before-04014)).
 - **Setup and reset links** (`invites`) are deleted. A link is a credential
   and is never resurrected: the administrator makes a new setup link for
   anyone who had not set up their account yet, and a reset is asked for
@@ -313,6 +315,53 @@ under test into an empty installation, compares the people, the mail
 accounts and every installation-owned table with the source, allowing only
 the changes [after an instance restore](#after-an-instance-restore), and signs
 in.
+
+### Chat history in instance backups from before 0.40.14
+
+Since 0.40.14 each person's devices seal their chat history again, to a
+post-quantum key ([Chat](CHAT.md#the-change-to-post-quantum-encryption)).
+A backup cannot be changed once it is written, so an instance backup made
+before a person's history was sealed again still holds their archive copies
+in the old format (sealed to a P-256 key), the Welcomes of the classical
+groups, and for about a month the notification previews queued before the
+update. All of it is ciphertext; the old format is what a quantum computer
+could one day open.
+
+- **Marked.** Each run records how many archive copies in the old format
+  the database held as the run started (`instance_backups.legacy_chat_copies`;
+  empty for a run from before 0.40.14). The Instance backup page writes
+  "Holds chat history under the old encryption" under such a backup while
+  its file is kept, and "From before 0.40.14: chat history in it is under
+  the old encryption" under one made before the count existed.
+- **They go by themselves.** The destination keeps a number of backups (14
+  unless changed), so with the daily run on, the last marked backup is
+  removed that many days after the last person finished. With only manual
+  runs it stays until that many newer ones exist.
+- **Removing them at once.** When older backups are marked, the page offers
+  to remove them: every marked backup but the newest succeeded one, which
+  always stays, marked or not; with the administrator's password, written
+  to the activity log (`admin.instance_backup_legacy_removed`). So: wait
+  until Server settings › Chat encryption shows that everyone has finished,
+  run "Back up now", then remove the older ones (`POST
+  /api/admin/instance-backup/remove-legacy`; `409
+  INSTANCE_BACKUP_NOTHING_TO_REMOVE` when only the newest is left).
+- **Copies outside UniHub's folder** are the administrator's to delete:
+  off-site copies of `.uhib` files, storage snapshots of the backup folder
+  and of the database volume, and database dumps made by hand hold the same
+  old copies. UniHub cannot see or remove them.
+- **Restoring such a backup works.** The restored accounts have their P-256
+  history keys again, upgrade step 39 runs at the first start if the backup
+  is older than it, and the 30 days for devices start anew from that
+  moment. Every device enrols again as after any instance restore; the
+  first passphrase a person enters joins the device with the old key, then
+  makes the new key and seals the history again, exactly as after the
+  update. The page keeps reading the old format for this; it never writes
+  it.
+- **People who never finish** (deactivated, or away for good) keep their
+  copies in the old format in the database and in every backup; nothing
+  deletes them.
+
+Personal backups hold no chats, so there is nothing to do for them.
 
 ## Backup versions and restore behavior
 
@@ -391,6 +440,18 @@ files after its 24-hour wait even while deleting for good is forbidden;
 instance backups made before still hold them as ciphertext until they are
 removed. The drill also seeds a group chat with a retention and a file, and
 compares the file's bytes.
+
+0.40.14 keeps data schema 10 and adds columns only (upgrade step 39,
+[Chat](CHAT.md#tables)): on `chat_accounts` the old history key while old
+copies remain (`history_old_public`, `history_old_sealed`) and when the
+account changed (`upgraded_at`), `chat_archive.format`, the `suite` of
+`chat_key_packages` and `chat_groups`, and
+`instance_backups.legacy_chat_copies`. None is in a personal backup; the
+instance backup carries each as stored, and an instance backup from before
+restores unchanged, with the old values filled in by the upgrade step. The
+drill seeds an account that has changed and one that has not, an open
+approval with an X-Wing key, key packages and a group of the post-quantum
+suite, and archive copies of all three formats, and compares them.
 
 0.39.2 writes data schema 10 (upgrade step 37): a message's S/MIME state
 (`emails.smime_signature`, `smime_encryption`, `smime_detail`) travels and is

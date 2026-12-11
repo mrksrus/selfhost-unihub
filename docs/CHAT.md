@@ -5,7 +5,8 @@ installation, on the web, in the installed web app and in the Android app:
 1:1 chats since 0.33.0, since 0.34.0 group chats, files, voice messages,
 mentions, search and a retention rule, since 0.35.0 voice calls between
 two people and since 0.36.0 group calls of up to 8. Every chat is
-end-to-end encrypted.
+end-to-end encrypted, since 0.40.14 with post-quantum methods beside the
+classical ones ([below](#the-change-to-post-quantum-encryption)).
 This page is the contract: what is encrypted, what it protects and what it
 does not, how devices, groups, files, history and calls work, and the routes
 and tables behind it. The other pages link here.
@@ -15,8 +16,8 @@ and tables behind it. The other pages link here.
 Messages and files are encrypted on the sender's device and opened on the
 devices of the people in the chat. The server stores and passes on bytes it
 cannot read. It never sees a message's text, a reply's quote, a file's name,
-type or content, a picture's preview, a voice message, a notification's
-preview or the history.
+type or content, a picture's preview, a voice message or the history. A
+notification carries no message text.
 
 The server does see, and keeps:
 
@@ -27,8 +28,7 @@ The server does see, and keeps:
   encrypted, and it appears in notification titles;
 - **when each message was sent, by whom and from which device**, and how
   long it is: the encrypted message is padded to 256 bytes, but its archive
-  copies and its notification previews are not, so the server can tell a
-  message's length in bytes;
+  copies are not, so the server can tell a message's length in bytes;
 - which message edits or deletes which (an edit and a deletion name the
   message they change);
 - **who was mentioned in a message.** The device names them to the server so
@@ -56,6 +56,12 @@ database, a backup, its disks or its logs, a curious administrator included.
 None of them can read a message or open a file, now or later, without a
 device of someone in the chat or that person's chat passphrase.
 
+**Against a quantum computer**, chats, their history, the approval of a new
+device and calls are protected by two methods at once, one classical and one
+post-quantum; breaking one is not enough. What stays classical in and
+around UniHub, and why, is one table in
+[SECURITY.md](../SECURITY.md#what-is-encrypted-and-how-safe-it-is).
+
 **That rests on the passphrase.** The key backup is in the database. Someone
 with a copy of the database or a backup can try passphrases offline, as fast
 as their hardware allows: 600,000 rounds slow each guess but do not limit how
@@ -75,7 +81,10 @@ This holds for every client.
 What follows from that:
 
 - **The server's lists are trusted.** A person's chat devices and a group
-  chat's people are the ones the server lists. When a device or a person
+  chat's people are the ones the server lists, and so is the encryption a
+  new group uses: the server says whether every device of a chat is ready
+  for the post-quantum suite, and a device does not check that against the
+  other devices. When a device or a person
   joins a chat, the chat shows a line ("Blair added a device", "Blair joined
   the chat"), so one nobody added can at least be noticed.
 - **A device holds keys.** A device that has opened the history keeps the
@@ -97,11 +106,29 @@ has its own keys; the devices of a group share a secret that no one outside
 the group can compute; every message is encrypted for exactly the devices in
 the group.
 
-UniHub uses [OpenMLS](https://github.com/openmls/openmls) 0.9.2 (MIT) with
-one cipher suite, `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519` (the one
-RFC 9420 makes mandatory), and pads every message to 256 bytes. A small
-wrapper crate of UniHub's own (`crypto/chat-mls`, about 200 lines of Rust and its tests)
-exposes the few calls Chat makes. It is built to WebAssembly and runs in a
+UniHub uses [OpenMLS](https://github.com/openmls/openmls) 0.9.2 (MIT) and
+pads every message to 256 bytes. A group has one of two cipher suites:
+
+- `MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44` (code 0x0052,
+  suite 82 in UniHub's tables) for every new group since 0.40.14. Its key
+  exchange is X-Wing, a hybrid of ML-KEM-768 and X25519: a group's secrets
+  stay safe while either of the two holds. Its signatures are ML-DSA-44
+  alone, because OpenMLS has no suite with a hybrid signature; a break of
+  ML-DSA would let one member of a group forge as another, not read
+  anything.
+- `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519` (code 1, the one RFC 9420
+  makes mandatory) for groups made before 0.40.14 and, for 30 days after the
+  update, for a chat with a device that is not ready for the other
+  ([below](#the-change-to-post-quantum-encryption)).
+
+A device holds one identity per suite. The suite's code and X-Wing itself
+come from drafts (the MLS post-quantum cipher suites, X-Wing draft 06). Only
+UniHub devices talk to each other, so a later change of either means new
+groups and one more sealing format, not a broken installation.
+
+A small wrapper crate of UniHub's own (`crypto/chat-mls`, about 500 lines of
+Rust with its tests) exposes the few calls Chat makes, and the three X-Wing
+steps (make a key, seal to a public key, open) that history and calls use. It is built to WebAssembly and runs in a
 worker of the page, off the screen's thread; the Android app runs the same
 file in its WebView. There is no native
 MLS code. OpenMLS lists the WebAssembly target as unsupported but builds it
@@ -116,27 +143,38 @@ UniHub uses (`openmls_rust_crypto`, built on the RustCrypto libraries and
 `hpke-rs`), the storage UniHub uses (`openmls_memory_storage`), the
 WebAssembly build, or anything UniHub wrote: the wrapper crate, the loader,
 the device store, the sealing, file and key backup code, and the server's
-rules. UniHub itself has had no independent audit.
+rules. Nor did it cover the RustCrypto crates `ml-kem`, `ml-dsa` and
+`x-wing` that the post-quantum suite and UniHub's sealing run on; UniHub
+knows of no independent audit of those three. The hybrid key exchange means
+a flaw in ML-KEM alone does not open a chat; the signatures have no such
+second method. UniHub itself has had no independent audit.
 
-UniHub's own cryptography uses the browser's WebCrypto, no new primitive:
+UniHub's own cryptography uses the module's X-Wing and the browser's
+WebCrypto, no new primitive:
 
-- **Sealing** (archive copies and notification previews) in the Web Push
-  format of RFC 8291: P-256, HKDF and AES-GCM. A page reuses one sender key
-  pair for its previews while it is open, instead of making one per
-  message, so a message to many devices does not cost a new key agreement
-  for each; the format the devices open is unchanged.
+- **Sealing** (archive copies, the history key handed to an approved
+  device, the proof, and the old history key during the change), format 2:
+  one X-Wing encapsulation to the receiver's public key (1,216 bytes), then
+  HKDF-SHA-256 over the shared secret with what the seal is for in its
+  info, then AES-256-GCM. A sealed value is the byte 2, the X-Wing
+  ciphertext (1,120 bytes) and the AES ciphertext, so each is about 1.1 kB
+  larger than what it holds. The server seals the proof's challenge the
+  same way with Node's own cryptography. Format 1, the Web Push format of
+  RFC 8291 to a P-256 key, is what was sealed before 0.40.14; it is still
+  read, and never written.
 - **Files** in the content coding of RFC 8188 (`aes128gcm`, the coding
   inside RFC 8291), in records of 64 kB, with a random 16-byte key per file
   ([Files](#files-and-voice-messages)).
-- **The key backup**: the history private key wrapped with AES-GCM under a
-  key derived from the chat passphrase with PBKDF2-SHA-256, 600,000 rounds
-  and a random salt.
+- **The key backup**: the history key's secret (32 bytes of an X-Wing key;
+  before 0.40.14 a P-256 private key) wrapped with AES-GCM under a key
+  derived from the chat passphrase with PBKDF2-SHA-256, 600,000 rounds and a
+  random salt. This part is symmetric: it is as strong as the passphrase,
+  against a quantum computer too.
 
-The module's memory and the stored MLS state hold keys as bytes that the
-page's JavaScript could read; no function hands a private key to the page.
-Only the browser's preview key is a non-extractable WebCrypto key. Under
-the limit above this changes nothing: code that could read the keys is code
-the server served.
+The module's memory, the stored MLS state and the stored history key hold
+keys as bytes that the page's JavaScript could read; no function of the
+module hands a group's private key to the page. Under the limit above this
+changes nothing: code that could read the keys is code the server served.
 
 ## Devices
 
@@ -145,11 +183,14 @@ installed web app or an Android app installation, as listed under Settings ›
 Security and devices) that enrolled for Chat.
 
 - **Enrolment is silent.** The first UniHub page that starts with Chat on
-  makes the device's MLS keys, 100 key packages (one-time keys others use to
-  add the device to a group) and one last-resort package (handed out when
-  the others are used up, and reused), and in a browser a preview key. It
-  sends the public parts. Nothing is asked. The device tops its packages up
-  at every start. Its state lives in an IndexedDB database of the person
+  makes the device's MLS keys of both suites and its key packages (one-time
+  keys others use to add the device to a group): 25 of the post-quantum
+  suite and 100 classical ones, and one last-resort package of each (handed
+  out when the others are used up, and reused). A post-quantum package is
+  about 8.7 kB, 25 times a classical one, hence 25. It sends the public
+  parts, about 350 kB in all. Nothing is asked. The device tops its
+  packages up at every start; the classical ones only while the server
+  still keeps some (it deletes them 30 days after the update to 0.40.14). Its state lives in an IndexedDB database of the person
   (`unihub-chat:<user id>`), written one step at a time, each step in one
   transaction with the MLS state it changed: the device's worker stores the
   state together with the step's records, or neither. Several tabs share one
@@ -170,19 +211,24 @@ Security and devices) that enrolled for Chat.
     passphrase at once, one wins; the other is answered `409
     CHAT_ACCOUNT_EXISTS`, keeps waiting and joins with that passphrase.
   - **The proof.** The device asks for a challenge: a value the server seals
-    to the person's history public key (the Web Push sealing it uses for
-    notifications), bound to this chat device and the current key and good
-    for five minutes; nothing is stored for it. Only a device that holds
+    to the person's history public key (format 2; for a person whose key is
+    still P-256, format 1), bound to this chat device and the current key
+    and good for five minutes; nothing is stored for it. Only a device that holds
     the history key opens it: one that unwrapped the key backup with the
     passphrase, or one whose store kept it for this same chat device. It
     sends the value back and joins. The server never sees the passphrase or
     the key.
-  - **An approval.** The waiting device makes a one-time key pair and asks
-    with its public half; both devices show a code made from it. The
+  - **An approval.** The waiting device makes a one-time X-Wing key and asks
+    with its public half; both devices show a code made from it: nine
+    digits from a SHA-256 over the whole public half, shown in three groups
+    of three. The person compares the two. The code is all that ties the
+    key being approved to the device in front of the person, so its length
+    is what stands between a server changed to attack and a key of its own
+    that shows the same code within the ten minutes a request lives. The
     person's joined devices get the hint `chat.device` and a notification
     "Approve a new device?" (for ten minutes). "Approve" on one of them
-    hands over the history key sealed to the one-time key, and the device
-    joins; it reads the sealed key once, and has the history without typing
+    hands over the history key sealed (format 2) to the one-time key, and
+    the device joins; it reads the sealed key once, and has the history without typing
     anything. "This was not me" drops the request; the device keeps
     waiting and can be signed out. A request lives ten minutes and can be
     made again. Only a joined device of the same person, signed in, can
@@ -203,7 +249,10 @@ Security and devices) that enrolled for Chat.
   joined device: a colleague can be written to once they have set Chat up.
   Until then a 1:1 chat says "<name> has not set up Chat yet."; someone who
   set it up but has no joined device now (they signed every device out)
-  gets "<name> is not signed in to Chat on any device."
+  gets "<name> is not signed in to Chat on any device."; someone whose
+  devices are all left out because none has opened UniHub since the update
+  to 0.40.14 ([below](#the-change-to-post-quantum-encryption)) gets "<name>
+  has not opened UniHub since Chat's encryption was strengthened."
 - **A group never changes.** One MLS group holds the devices of the chat's
   people. When those devices change (a new browser, a removed phone, a
   person added or removed), the next device that sends makes a new group
@@ -212,10 +261,15 @@ Security and devices) that enrolled for Chat.
   current only while the group the sender saw is still current; two devices
   making a group at once converge. No group is ever changed after it was
   made, so the server orders messages per conversation and nothing else.
-- **What that costs in a large chat.** Measured in Chromium by the project's
-  tests for a group of 150 devices (50 people with three devices each):
-  making it took 124 ms, joining it 30 ms, and its Welcome was about 50 kB.
-  A phone is slower; that was not measured. Every sign-in on a new browser
+- **What that costs in a large chat.** Post-quantum keys and signatures are
+  large. Measured in Chromium by the project's tests for a group of 150
+  devices (50 people with three devices each): making it took 673 ms,
+  joining it 161 ms, and its Welcome was 958 kB (a classical group: 111 ms,
+  33 ms and 54 kB). A Welcome grows with the devices: about 40 kB for two
+  people with three devices each, about 330 kB for 50 devices, about 1.9 MB
+  for 300, and every device of the group downloads it. A phone is slower;
+  that was not measured. A message is about 2.6 kB as ciphertext where it
+  was 0.3 kB, most of it the signature. Every sign-in on a new browser
   and every sign-out changes a chat's devices, so in a chat of many people
   the first message after such a change makes a new group, perhaps several
   times a day. A device that was away joins every group it missed, in order,
@@ -252,15 +306,92 @@ Security and devices) that enrolled for Chat.
   the archive with the history key, from the passphrase or an approval
   (below).
 
+## The change to post-quantum encryption
+
+0.40.14 moves everything in Chat that rested on P-256, X25519 or Ed25519
+alone to the methods above. The update itself changes no stored message or
+key: the server has no key to do that with. Each person's devices do it.
+
+- **Each person enters their chat passphrase once.** A person's history key
+  is replaced by an X-Wing key, and a new key needs a new key backup, which
+  only the passphrase can wrap. So the first time a person opens Chat after
+  the update, on whichever device that is, Chat asks: "Chat's encryption is
+  being strengthened. Enter your chat passphrase to finish." There is no
+  "Not now" on this prompt, and until it is answered on one of the person's
+  devices none of them sends a message or uploads an archive copy; what
+  they write waits on the device and goes out afterwards, in order. What
+  others write still arrives and shows once the prompt is answered.
+- **Any device will do, and any other continues.** The device that gets the
+  passphrase makes the new key, wraps it, seals the old private key to the
+  new key and posts all of it in one request (`POST
+  /api/chat/account/upgrade`), which the server takes or refuses as a
+  whole. The person's other devices then drop the old key and offer "Enter
+  your chat passphrase" with "Not now", as a device without the history
+  always did; they send and receive without it. No device is "the first":
+  a lost, closed or replaced device cuts nobody off, because any device
+  with the passphrase gets the new key from the key backup and the old one
+  from the server, and a new device joins as before.
+- **A forgotten passphrase.** On a device that holds the history, "I forgot
+  it" sets a new passphrase with the account password, which makes the new
+  key as well. When no device holds the history, "Start a new key" is what
+  it always was ([below](#history-and-the-passphrase)).
+- **The earlier messages are sealed again.** A device that holds the new key
+  lists the person's archive copies in the old format, 200 at a time, opens
+  each with the old key, seals it to the new one and uploads it; the server
+  swaps each row in one statement, so a copy is never missing, and no copy
+  is ever deleted by this. The chat list says "Securing your earlier
+  messages…" meanwhile, without a count: the server gives no total. The
+  work left is the server's rows, not a device's memory, so it goes on
+  after a closed page, a lost connection or on another device. A copy the
+  old key cannot open is marked and kept. When no old copy is left, the
+  server deletes the old key.
+- **30 days for devices that have not opened UniHub.** A group has one
+  suite, and a post-quantum group needs a post-quantum key package from
+  every device in it, which a device makes when it next opens UniHub (in
+  any tab, or in the Android app; the app needs no update, since the page
+  is the server's). For 30 days after the update, a chat with a device that
+  has not opened UniHub since keeps the classical suite for new messages; a
+  chat whose devices all have switches at its next message and says so once
+  ("Messages here are now also protected against quantum computers"). After
+  the 30 days no classical group is made again: a device that still has not
+  opened UniHub is left out of its chats until it does, like a device that
+  is not signed in to Chat, and the Welcomes of the classical groups are
+  deleted.
+- **What someone who stays away longer loses.** A person none of whose
+  devices opens UniHub within the 30 days cannot read the chat messages
+  sent to them between the end of the 30 days and their return: no device
+  of theirs was in those groups, so nothing was archived for them either.
+  Of the 30 days they also lose the messages of every chat that made a new
+  group meanwhile (someone in it added or removed a device), because that
+  group's Welcome is deleted with the others before their device fetched
+  it. What their devices had already received stays, and they are in every
+  chat again from the first message after they open UniHub.
+- **A page from before the update** (a tab left open) cannot send in a chat
+  that can be post-quantum and cannot store an archive copy for a person
+  who has changed: the server answers `409 CHAT_RELOAD` and the app's
+  update notice does the rest.
+- **People who never enter the passphrase** (deactivated, or away for
+  months) keep their history in the old format; nothing deletes it. Server
+  settings › Chat encryption lists the active people who have not finished
+  with the number of their copies, the copies left in all, the chats whose
+  current group is classical and the end of the 30 days; it shows names and
+  numbers, never content (`GET /api/admin/chat/encryption`).
+- **Backups from before** still hold what they held
+  ([Data recovery](DATA_RECOVERY.md#chat-history-in-instance-backups-from-before-04014)).
+
 ## History and the passphrase
 
 MLS deletes old keys on purpose, so a new device cannot open old
 ciphertext. Chat's history is a personal archive instead: each device seals
-every message it sends or reads to its person's **history key** and uploads
-that copy. The server stores one copy per person and message, so a message
+every message it sends or reads to its person's **history key** (an X-Wing
+key) and uploads that copy. The server stores one copy per person and message, so a message
 in a chat of 50 people is stored once as the MLS message and up to 50 times as
-archive copies, each sealed to one person. A copy holds the message's file
-keys too, so the history also opens the files that are still on the server.
+archive copies, each sealed to one person and about 1.5 kB larger as stored
+than before 0.40.14. A copy holds the message's file keys too, so the
+history also opens the files that are still on the server. A new device's
+first load of a long history takes minutes rather than seconds (measured on
+a slow, busy machine: about 3 minutes for 20,000 copies); it shows how far
+it is and goes on after a break.
 
 The history key's public half is on the server, so any device of the person
 can seal to it. Its private half is on the server only in the **key
@@ -521,7 +652,9 @@ Settings › Chat tells each person how long their messages are kept.
 - **Backups.** An instance backup made earlier still holds the deleted
   messages and files, as ciphertext, for as long as the backup is kept.
 - **The same hourly job** clears the Welcome of a group replaced 30 days
-  ago, deletes uploads never sent, and deletes a chat nobody is in any more
+  ago, once the 30 days after the update to 0.40.14 are over the Welcome of
+  every classical group and the classical key packages, deletes uploads
+  never sent, and deletes a chat nobody is in any more
   (not one that follows a group) with everything it holds; while the rule
   for everyone forbids deleting for good, such a chat stays until retention
   has emptied it.
@@ -578,30 +711,30 @@ administrator's `notifications.detail`:
 
 | Detail | Title | Text |
 | --- | --- | --- |
-| Sender and message (`full`) | The sender's name; in a group chat "Alex in Launch", or "Alex mentioned you in Launch" | The start of the message, where the device can open it; otherwise "New message" |
-| Sender only (`sender`) | As above | "New message" |
+| Sender (`sender`, and `full`, which shows the same) | The sender's name; in a group chat "Alex in Launch", or "Alex mentioned you in Launch" | "New message" |
 | Nothing (`none`) | "New message" | none |
 
+- **Never the message's text.** The server cannot read a message, so it can
+  name the sender and a group chat at most. Until 0.40.14 the sender's
+  device sealed the first 160 characters for each device of the other
+  people, to a P-256 key; that was the one chat text outside MLS, and it is
+  gone: a device seals none, the server stores and sends none (also not
+  those an earlier version queued), and no app or browser opens one.
+  Settings › Chat offers "Who it is from" and "Nothing"; an account whose
+  stored choice is `full` keeps it and gets what `sender` gets.
 - **Each person chooses per chat** from the bell in the chat's header: all
   messages, mentions only (group chats) or nothing. The server leaves the
   notification out accordingly; the unread count is not affected.
-- **Previews are sealed per device.** The server cannot write the text, so
-  the sender's device seals the first 160 characters for each device of the
-  other people: in a browser to the preview key that browser made at
-  enrolment, in the Android app to the app's notification key. The server
-  sends each device only its own preview, and only at `full`.
-- **Not the app lock.** The app lock does not hide a preview: the detail
-  decides. A device short of a lock the administrator requires on Chat, or a
-  person whose time to set up required two-factor sign-in has ended, gets the
-  `none` text and no preview.
-- **Fallback.** A preview the device cannot open, and an app or browser
-  that does not know previews, show "New message".
+- **Not the app lock.** The app lock does not change a notification: the
+  detail decides. A device short of a lock the administrator requires on
+  Chat, or a person whose time to set up required two-factor sign-in has
+  ended, gets the `none` text.
 - **One per chat.** Each chat has one notification, replaced (and sounding
   again) by its newest message; tapping it opens the chat (`/chat?c=<id>`).
   A message read or deleted before its notification went out is not sent.
-  A chat notification expires after a day; the queued notification with
-  its sealed previews is cleaned up about a month later, or at once when the
-  message is deleted. A message posted triggers a delivery pass at once.
+  A chat notification expires after a day; the queued notification is
+  cleaned up about a month later, or at once when the message is deleted. A
+  message posted triggers a delivery pass at once.
 
 Delivery details are in [PWA](PWA.md#enable-notifications) and
 [Android app](ANDROID.md#notifications).
@@ -616,8 +749,8 @@ Delivery details are in [PWA](PWA.md#enable-notifications) and
   recent apps. Leaving Chat releases it, unless the administrator forbids
   screenshots in the whole app. A notification in the shade is not part of
   the window.
-- **Notifications** show the message text (at `full`), in a channel of their
-  own, "Chat messages".
+- **Notifications** show who a message is from and "New message", never its
+  text, in a channel of their own, "Chat messages".
 - **Chat in the app lock.** Chat is one of the modules the app lock covers.
 - **Files.** The page decrypts a chat file and hands it to the app, which
   saves it to Downloads or gives Android's Open with or Share sheet a copy;
@@ -627,8 +760,7 @@ Delivery details are in [PWA](PWA.md#enable-notifications) and
   Android's installer ([Android app](ANDROID.md#files-for-other-apps)). An
   app from before 0.34 has Save only.
 - **An app from before 0.33** keeps working with Chat (the page is the
-  server's) but shows "New message" without text, does not block
-  screenshots in Chat and cannot lock Chat: it locks the other modules, and
+  server's) but does not block screenshots in Chat and cannot lock Chat: it locks the other modules, and
   Settings and the lock prompt say "Update the UniHub app to lock Chat."
   Where the administrator requires a lock on Chat, such an app falls short
   of the requirement and the server refuses it what it refuses any device
@@ -649,7 +781,9 @@ Delivery details are in [PWA](PWA.md#enable-notifications) and
   archive with the passphrase; messages newer than the backup are lost,
   also on the devices that held them
   ([Data recovery](DATA_RECOVERY.md#after-an-instance-restore)).
-  A backup keeps what retention deleted after it was made.
+  A backup keeps what retention deleted after it was made, and one made
+  before a person's history was sealed again keeps their copies in the old
+  format ([Data recovery](DATA_RECOVERY.md#chat-history-in-instance-backups-from-before-04014)).
 
 ## Calls
 
@@ -662,10 +796,11 @@ every call route and hears nothing of a call.
 **How a call connects.** A call between two people, once answered, goes one
 of two ways, the first preferred, and changes way while it goes on:
 
-1. **Directly**, from device to device, encrypted by WebRTC (DTLS-SRTP):
-   the same network, an office, a VPN, or public addresses on both sides.
-   The devices offer only their own addresses; UniHub hands out no STUN or
-   relay server.
+1. **Directly**, from device to device: the same network, an office, a
+   VPN, or public addresses on both sides. Every sound frame is encrypted
+   by UniHub with the call's own keys and then travels inside WebRTC's
+   connection (DTLS-SRTP). The devices offer only their own addresses;
+   UniHub hands out no STUN or relay server.
 2. **Through UniHub**, while the direct connection is not connected: each
    end opens a WebSocket to `GET /api/chat/calls/:id/media` through the
    reverse proxy, and the server passes the devices' encrypted frames from
@@ -674,13 +809,22 @@ of two ways, the first preferred, and changes way while it goes on:
 
 Both ends open their socket as soon as the call is answered and keep it for
 the whole call, but send through it only while their direct connection is
-not connected; when that connection comes up, the sound moves to it, and
-back to UniHub when it drops. The call is active while either way carries
+not carrying the call; when it does, the sound moves to it, and back to
+UniHub when it stops. The direct connection carries the call only while
+both ends open each other's frames, not merely while it is connected: each
+frame says whether its sender opens the other end's, so both ends decide
+alike, and a call whose direct keys do not match goes through UniHub
+instead of being silent. The call is active while either way carries
 sound (frames from UniHub within the last two seconds), says
 "Reconnecting…" while neither does, and fails after 30 seconds of neither.
 A browser without WebCodecs audio (Firefox on Android, Safari before 26)
 cannot go through UniHub and tells the other end so at the answer; neither
-end then tries it, and the call connects directly only.
+end then tries it, and the call connects directly only. A browser that
+cannot encrypt the frames of a direct connection (no `RTCRtpScriptTransform`
+and no `createEncodedStreams`) offers no direct connection, and its calls go
+through UniHub; one that can do neither cannot call and says "This browser
+cannot make calls." Both ends of a call run the page of the same release:
+there is no call between a page from before 0.40.14 and one from after.
 
 A group chat's call always goes through UniHub; there is no direct
 connection. Each device opens its socket when it joins, also while others
@@ -690,16 +834,33 @@ is open, says "Reconnecting…" while it is not, and fails there after 30
 seconds without it. A browser without WebCodecs audio cannot take part in a
 group call.
 
-**The encryption through UniHub.** In a call between two people, at the
-answer each end makes a P-256 key pair for this call only and sends its
-public half to the other end as a call signal. Both derive, with
-HKDF-SHA-256 over the call's id and the two public halves, one AES-128-GCM
-key and nonce prefix for each direction;
-the private halves cannot leave the browser and are dropped with the call.
-A frame is a 7-byte header in clear (version, sender, key, a sequence
-number), authenticated as additional data, then the encrypted Opus packet
-(24 kbit/s, 20 ms, mono). A receiver drops a frame it has already had or
-one more than 50 behind the newest. The server never holds a private half,
+**The keys of a call between two people.** At the answer each end makes an
+X-Wing key for this call only and sends its public half (1,216 bytes) to
+the other end as a call signal (`key`), with whether it can carry sound
+through UniHub and whether it encrypts direct frames. X-Wing is not
+symmetric: the caller encapsulates to the callee's half and sends the
+ciphertext as one more signal (`kem`). Both derive, with HKDF-SHA-256 over
+the shared secret, the call's id, the two public halves and the ciphertext,
+one AES-128-GCM key and nonce prefix for each direction of each way: two
+for the way through UniHub and two for the direct one. The X-Wing secret is
+bytes in the page's memory between the two signals and is overwritten once
+the keys are agreed; the AES keys are WebCrypto keys that cannot leave the
+browser. Before 0.40.14 the whole agreement was P-256 inside WebCrypto and
+no secret was ever readable by the page: this short moment is the price of
+doing the agreement in the module, and under the limit of code served by
+the server it changes nothing.
+
+**The frames.** Through UniHub, a frame is a 7-byte header in clear
+(version, sender, key, a sequence number), authenticated as additional
+data, then the encrypted Opus packet (24 kbit/s, 20 ms, mono). On the
+direct connection, a frame is a 4-byte counter in clear, authenticated the
+same way, then the encryption of one flag byte and the Opus frame; a worker
+of the page transforms each frame on its way into and out of WebRTC. On
+either way a receiver drops a frame that does not open and one it has
+already had; through UniHub also one more than 50 behind the newest. WebRTC's own encryption stays around
+the direct frames as an outer layer; whether a browser's DTLS uses a
+post-quantum key exchange cannot be told or set from a page, which is why
+UniHub's layer is inside it. The server never holds a private half,
 so it cannot compute the key, and it keeps no frame; but the two public
 halves reach the other end through the server, as a direct call's media
 fingerprints do, and nothing checks them between the two people. The same
@@ -707,15 +868,17 @@ limit as for messages applies: a server changed to attack its users could
 hand each end a key of its own and listen
 ([What the encryption protects](#what-the-encryption-protects)).
 
-**The keys of a group call.** Each device, when it joins, makes a P-256 key
-pair and a random sending key (AES-128-GCM with a 4-byte nonce prefix) for
+**The keys of a group call.** Each device, when it joins, makes an X-Wing
+key and a random sending key (AES-128-GCM with a 4-byte nonce prefix) for
 this join only; a device that joins again makes new ones. It posts its
 public half as a signal (`hello`). For each other device in the call it
-derives a pairwise key, ECDH of the two halves and HKDF-SHA-256 over the
-call's id, `unihub group call 1` and both public halves (the smaller
-first), seals its sending key under it, and posts the sealed keys as one
-signal (`keys`); a device already in the call does the same for a newcomer
-once it reads the hello. Signals stay until the call ends, so a device that
+encapsulates to that device's half, derives a key bound to the call, both
+halves and the ciphertext, seals its sending key under it, and posts the
+sealed keys as one signal (`keys`, about 11,200 characters for seven
+others, under the limit of 16,384); a device already in the call does the
+same for a newcomer once it reads the hello. A device keeps its X-Wing
+secret in the page's memory for as long as it is in the call, since later
+joiners send it keys. Signals stay until the call ends, so a device that
 joins later reads everyone's hello. The frames are those of a call between
 two people, their sender byte the number the server gave the member at the
 join (0 to 7); a receiver picks the key by that number, keeps a replay
@@ -892,7 +1055,9 @@ is in [Android](ANDROID.md#calls).
 - **Calls.** Sound only: no video or screen sharing, hold, transfer or
   adding a person to a call between two people, at most 8 people in a group
   call, and no calls to phone numbers (a contact's number opens the phone's
-  dialler). Nothing is written to the phone's own call list. In Android
+  dialler). Nothing is written to the phone's own call list. Calls in
+  Firefox and Safari use the same frame encryption; the project's tests run
+  calls in Chromium and in the Android app's WebView only. In Android
   Auto a call rings and is answered in Android's own call view; there is no
   UniHub screen to start one from the car ([Android](ANDROID.md#in-the-car)).
 - **One large upload holds back later messages.** The outbox sends in order,
@@ -928,12 +1093,13 @@ included).
 | Route | What it does |
 | --- | --- |
 | `GET /api/chat/account` | The person's history public key and key backup; null before the first passphrase |
-| `POST /api/chat/account` | The first passphrase (`409 CHAT_ACCOUNT_EXISTS` after) |
+| `POST /api/chat/account` | The first passphrase, with an X-Wing key (`409 CHAT_ACCOUNT_EXISTS` after; `409 CHAT_RELOAD` for a P-256 key, as a page from before 0.40.14 sends) |
 | `PUT /api/chat/account/key-backup` | A new passphrase for the same key, with the account password |
+| `POST /api/chat/account/upgrade` | From a joined device of a person whose history key is still P-256: the opened challenge, the X-Wing key with its key backup and the old private key sealed to the new one. The account takes the new key and every archive copy stays (`403 CHAT_PROOF_INVALID`, `409 CHAT_ACCOUNT_UPGRADED`); written to the activity log (`chat.key_upgraded`) |
 | `POST /api/chat/account/new-key` | A new key and passphrase, with the account password; drops the person's archive |
 | `POST /api/chat/devices` | Enrol this device; an earlier chat device of it is removed |
 | `GET /api/chat/devices/current` | This device's chat device (`404 CHAT_DEVICE_NOT_ENROLLED` without one) |
-| `POST /api/chat/devices/current/key-packages` | More key packages, at most 100 unclaimed; a new last resort replaces the old one |
+| `POST /api/chat/devices/current/key-packages` | More key packages, at most 100 unclaimed of the classical suite and 25 of the post-quantum one; a new last resort replaces the old one of its suite |
 | `POST /api/chat/devices/current/challenge` | A value sealed to the history key, for the proof (`404 CHAT_ACCOUNT_NOT_FOUND` without an account) |
 | `POST /api/chat/devices/current/proof` | The opened value; the device joins (`403 CHAT_PROOF_INVALID`) |
 | `POST /api/chat/devices/current/approval` | A waiting device asks to be approved, with its one-time public key |
@@ -950,17 +1116,17 @@ included).
 | `POST /api/chat/conversations/:id/unfollow` | A manager stops following the group |
 | `PUT /api/chat/conversations/:id/notify` | `all`, `mentions` or `none` for the caller |
 | `GET /api/chat/candidates?q=` | People within reach with their retention, and the groups the caller may follow |
-| `GET /api/chat/conversations/:id/devices` | The valid chat devices of the chat's people, with their preview keys |
-| `POST /api/chat/conversations/:id/key-packages` | Claim one key package of every other device, for a new group |
+| `GET /api/chat/conversations/:id/devices` | The valid chat devices of the chat's people, with whether each is ready for the post-quantum suite |
+| `POST /api/chat/conversations/:id/key-packages?suites=1,82` | Claim one key package of every other device, for a new group, with the suite the group must have: 82 when every valid device of the chat is ready for it, otherwise 1 during the 30 days. A page that names no suites is answered `409 CHAT_RELOAD` where 82 applies |
 | `POST /api/chat/conversations/:id/groups` | A new group and its Welcome; `409 CHAT_GROUP_STALE` when the chat moved on |
 | `POST /api/chat/groups/:id/joined` | This device joined; the Welcome goes once every device has |
 | `POST /api/chat/conversations/:id/attachments?id=` | Upload a file's ciphertext (body kind `upload`, at most 101 MiB); `413 CHAT_FILE_TOO_LARGE` with the limit |
 | `GET /api/chat/attachments/:id` | A file's ciphertext, `Cache-Control: no-store` |
-| `POST /api/chat/conversations/:id/messages` | A message or an edit, with the sender's archive copy, the previews, the mentions (at most 20) and the files (at most 20 uploads); `409 CHAT_GROUP_STALE`, `403 CHAT_UNAVAILABLE`, `400 CHAT_MENTION_INVALID`, `400 CHAT_ATTACHMENT_INVALID` |
+| `POST /api/chat/conversations/:id/messages` | A message or an edit, with the sender's archive copy, the mentions (at most 20) and the files (at most 20 uploads); previews, which a page from before 0.40.14 still sends, are ignored; `409 CHAT_GROUP_STALE`, `403 CHAT_UNAVAILABLE`, `400 CHAT_MENTION_INVALID`, `400 CHAT_ATTACHMENT_INVALID` |
 | `GET /api/chat/conversations/:id/messages` | Entries after a sequence number (never before the caller's place), with the Welcomes this device has not joined |
 | `DELETE /api/chat/messages/:id` | Delete for everyone in the chat; declares `bin.delete` |
 | `PUT /api/chat/conversations/:id/marks` | Move the read and delivered marks forward |
-| `POST /api/chat/archive`, `GET /api/chat/archive` | Store and list the person's own archive copies |
+| `POST /api/chat/archive`, `GET /api/chat/archive` | Store and list the person's own archive copies. Once the person's key is X-Wing a copy must be format 2 (`409 CHAT_RELOAD`), and a format 2 copy replaces an older one of the same message, never the other way; `unreadable` marks own old copies the old key could not open. `?format=1` lists only the old copies, and deletes the old key once none is left |
 | `POST /api/chat/calls` | Call the other person of a direct chat, or start a group chat's call or find the one going on ([Calls](#calls)): `409 CHAT_CALL_BUSY`, `409 CHAT_CALL_IN_PROGRESS`, `403 POLICY_FORBIDS` for `chat.calls`, `403 CHAT_UNAVAILABLE` |
 | `GET /api/chat/calls/current` | The person's ringing or active call |
 | `POST /api/chat/calls/:id/answer` | The first answering device takes the call; in a group call it joins (`409 CHAT_CALL_ANSWERED`, `409 CHAT_CALL_ENDED`, `409 CHAT_CALL_FULL`) |
@@ -970,10 +1136,11 @@ included).
 | `GET /api/chat/calls/:id/media` | The call's sound through UniHub, a WebSocket of an end of the answered call (in a group call, of a joined member's device, also while it rings); refused before the handshake with `409 CHAT_CALL_ENDED`, `409 CHAT_CALL_NOT_ACTIVE` (a call between two people still ringing), `503 CHAT_CALL_MEDIA_BUSY`, `400 CHAT_CALL_MEDIA_INVALID`, and `426 CHAT_CALL_MEDIA_UPGRADE` without the upgrade; the close codes are `ChatCallMediaClose` |
 | `GET /api/chat/calls/check` | A WebSocket accepted and closed at once, for the Server page's check; open to a device that has not joined Chat; a plain GET answers `426 CHAT_CALL_MEDIA_UPGRADE` |
 
-Two administrator routes need `server.settings` and no module:
+Three administrator routes need `server.settings` and no module:
 
 | Route | What it does |
 | --- | --- |
+| `GET /api/admin/chat/encryption` | How far the change to post-quantum encryption has come: people with a chat account and how many have an X-Wing key, the active ones who have not with their old copies, old and unreadable copies in all, chats whose current group is classical, and the end of the 30 days |
 | `GET /api/admin/chat/retention-preview?days=&group_id=` | Messages, files and chats a shorter value would delete; and how many chats wait to start deleting, and from when |
 | `POST /api/admin/chat/retention/apply-now` | The owner ends the waits, with the password (`403 OWNER_REQUIRED` for anyone else) |
 
@@ -1017,21 +1184,27 @@ Upgrade step 31 adds nine tables; step 32 adds `chat_attachments`, and to
 when each joined and the columns of an open approval, and marks every
 existing chat device joined; step 34 adds `chat_calls` and
 `chat_call_signals`, and lets a message have no group (a call's entry);
-step 35 adds `chat_call_members`.
+step 35 adds `chat_call_members`; step 39 (0.40.14) adds columns only: to
+`chat_accounts` room for an X-Wing key, the old key while old copies remain
+and when the account changed, to `chat_archive` each copy's format (1 the
+old seal, 2 X-Wing, 9 an old copy the old key could not open), to
+`chat_key_packages` and `chat_groups` the suite (1 or 82), and room for an
+X-Wing one-time key in `chat_devices`. Every row from before keeps its
+meaning: format 1 and suite 1. The moment step 39 ran starts the 30 days.
 None is in a personal backup; the instance backup carries each as stored. The manifest is
 `api/src/modules/chat.ts`.
 
 | Table | Holds | Owner | Class |
 | --- | --- | --- | --- |
-| `chat_accounts` | The history public key and the passphrase-wrapped key backup | person | ciphertext |
-| `chat_devices` | Chat devices and their preview keys, when each joined and its open approval; a removed one has no device | person | installation |
-| `chat_key_packages` | Unclaimed key packages and last resorts | person | installation |
+| `chat_accounts` | The history public key and the passphrase-wrapped key backup; after the change, while old copies remain, the old public key and its private half sealed to the new key | person | ciphertext |
+| `chat_devices` | Chat devices, when each joined and its open approval (preview keys from before 0.40.14 stay, unused); a removed one has no device | person | installation |
+| `chat_key_packages` | Unclaimed key packages and last resorts, each with its suite | person | installation |
 | `chat_conversations` | Chats, a group chat's name, the current group, the last sequence number, and the retention in force with the moment deleting starts | organisation | org |
 | `chat_members` | Each person's read, delivered and joined marks and notification choice | person | org |
-| `chat_groups` | Groups and their Welcome until every device joined | organisation | installation |
+| `chat_groups` | Groups with their suite, and their Welcome until every device joined | organisation | installation |
 | `chat_group_devices` | Which chat devices are in which group, and whether they joined | organisation | installation |
 | `chat_messages` | Messages, edits and deletions, ciphertext only | organisation | ciphertext |
-| `chat_archive` | Each person's sealed archive copies | person | ciphertext |
+| `chat_archive` | Each person's sealed archive copies, each with its format | person | ciphertext |
 | `chat_attachments` | A file's chat, message, uploader and size; its ciphertext under `chat/<conversation>/<id>` of the uploads volume | organisation | ciphertext |
 | `chat_calls` | A call's chat, its two people and their two devices (a group call's starter and their device), state, outcome, times and entry in the chat; a call left ringing or going on in an instance backup ends as failed at the next start | organisation | org |
 | `chat_call_signals` | The signals of a call being set up; deleted when it ends | organisation | installation |

@@ -5,6 +5,62 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.14 Post-quantum chat and calls
+
+**Make a database backup first**, as before every upgrade. Update the image
+as usual; nothing else changes on the server: no new environment variable,
+port, volume or container. One automatic database upgrade runs at the first
+start: **step 39** adds columns to the chat tables and to
+`instance_backups` and changes no existing row. Going back to 0.40.13 means
+restoring that backup: 0.40.13 does not know step 39 and refuses to start.
+Personal backups stay at data schema 10. What changed is in the
+[changelog](../CHANGELOG.md#04014); how it works is in
+[Chat](CHAT.md#the-change-to-post-quantum-encryption).
+
+What people do:
+
+- **Everyone enters their chat passphrase once**, the next time they open
+  Chat, on any one of their devices. Until then their Chat sends nothing.
+  Tell people before you update, so the prompt is expected. Someone who
+  forgot the passphrase chooses "I forgot it" on a device that shows the
+  prompt and holds their chats, and sets a new one with the account
+  password.
+- **Everyone opens UniHub on each of their devices within 30 days**: a
+  browser tab or the Android app, signed in, is enough; the app itself
+  needs no update. A chat with a device that has not opened UniHub since
+  the update keeps the earlier encryption for new messages during those 30
+  days. After them, such a device is left out of its chats until it opens
+  UniHub, and its person cannot read what was sent meanwhile
+  ([what exactly is lost](CHAT.md#the-change-to-post-quantum-encryption)).
+  The 30 days start when the update first starts.
+
+What an administrator does:
+
+1. Update the image.
+2. Watch **Server settings › Chat encryption**: it lists who has not
+   entered their passphrase yet and how many chats have not switched.
+3. If you use the instance backup: once everyone has finished, run **Back
+   up now** on the Instance backup page and remove the older backups the
+   page marks ("Holds chat history under the old encryption"). They would
+   also leave by themselves as newer backups replace them.
+4. Delete your own copies from before: off-site copies of `.uhib` files,
+   storage snapshots of the backup folder and the database volume, database
+   dumps made by hand. UniHub cannot reach those
+   ([Data recovery](DATA_RECOVERY.md#chat-history-in-instance-backups-from-before-04014)).
+5. Optional, for the connection between browsers and your server: let the
+   reverse proxy offer the hybrid key exchange `X25519MLKEM768`
+   ([Installation](INSTALLATION.md#1-prepare-your-server-and-browser-address)).
+
+Also:
+
+- **Chat notifications no longer show the message's text**, only who it is
+  from or "New message". A person whose setting was "Sender and message"
+  now gets the sender.
+- **Calls.** Both people need a page from this release: a tab left open
+  since before the update cannot call or be called until it is reloaded.
+- **Restoring an instance backup from before the update** works; people
+  then enter their passphrase once more, and the 30 days start again.
+
 ## 0.40.13 Server efficiency
 
 No database upgrade and nothing to do on the server; personal backups stay at

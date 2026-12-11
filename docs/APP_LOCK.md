@@ -40,7 +40,7 @@ and the Settings row says so.
 
 - **Notifications show what you chose.** The lock does not change a
   notification: your detail setting, capped by the administrator's policy,
-  decides alone, for mail, calendar, tasks, chat previews and the caller's
+  decides alone, for mail, calendar, tasks, a chat message's sender and the caller's
   name on a call. The phone's own setting to hide sensitive content on the
   lock screen still applies. Only a device short of a lock the administrator
   requires gets the generic text ("New Email", "Event reminder") for that

@@ -381,13 +381,11 @@ connection to it, and no Google, Apple or other push service sees anything.
   to another server stops them, and connecting back resumes them.
 - **Chat messages** (0.33.0, [Chat](CHAT.md#notifications)) arrive over the
   same connection, in a channel of their own ("Chat messages"). The server
-  cannot read them: at the level **full** the sender sealed the message's
-  start to this phone's notification key (the key pair
-  above, RFC 8291), and the app opens it and shows it under the sender's name.
-  A preview that cannot be opened, the level **sender**, and an app from
-  before 0.33 show "New message"; the level **none** shows no name. While the
-  app lock covers Chat the app shows only "New message" and does not open the
-  preview. Each conversation has one notification, replaced (and sounding
+  cannot read them, and since 0.40.14 nothing of a message's text is sent
+  with a notification: the app shows "New message" under the sender's name,
+  and no name at the level **none**. (Until 0.40.13 the sender sealed the
+  message's start to this phone's notification key; the app still opens
+  such a preview from an older server.) Each conversation has one notification, replaced (and sounding
   again) by its newest message; tapping it opens the conversation.
 
 ## App lock
