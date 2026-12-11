@@ -2,6 +2,7 @@
 import { ALEX, BLAIR, PASSPHRASES, browser, context, open, pair, server, settled, until, chatDeliveryHooks, type Browser } from './chat-delivery';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chatApi } from '@/lib/chat-api';
 import { startChatCalls } from '@/lib/chat/call';
 import { calleeKeys, callerKeys, callKey, groupSendKey, openSendKey, sealSendKey, type CallMediaEvents } from '@/lib/chat/call-media';
 import { openFrame, replayCheck, sealFrame, start as startWorker, type CallMediaEvent, type CallSendKey } from '@/lib/chat/call-media.worker';
@@ -440,6 +441,25 @@ describe('a call', () => {
     await vi.waitFor(() => expect(alex.view()).toMatchObject({ state: 'ended', ended: 'failed', reason: 'Blair Example needs to reload UniHub before you can call.' }), { timeout: 5000 });
     expect(Date.now() - answered).toBeLessThan(5000);
     expect(call()).toMatchObject({ state: 'ended', outcome: 'failed' });
+  });
+
+  it('a sync asked for at any moment of the one running is not lost', async () => {
+    const blair = phone([BLAIR, 'b1']);
+    await settle();
+    const read = chatApi.currentCall;
+    // Microtasks one at a time: one of these moments falls between the end of the running sync's loop and its settling.
+    const later = (ticks: number, then: () => void): void => ticks ? queueMicrotask(() => later(ticks - 1, then)) : then();
+    for (let ticks = 1; ticks <= 60; ticks++) {
+      let reads = 0;
+      const spy = vi.spyOn(chatApi, 'currentCall').mockImplementation(() => {
+        if (++reads === 1) later(ticks, () => void blair.as(calls => calls.sync()));
+        return read();
+      });
+      await blair.as(calls => calls.sync());
+      await settle();
+      spy.mockRestore();
+      expect(reads, `asked ${ticks} microtasks after the read began`).toBe(2);
+    }
   });
 
   it('a hang-up while the microphone or the server is still answering leaves no microphone on and no call that cannot be stopped', async () => {
