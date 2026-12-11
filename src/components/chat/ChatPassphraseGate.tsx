@@ -10,14 +10,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ChatPassphraseDialog, PassphraseFields } from '@/components/chat/ChatPassphrase';
 import { AskForApproval } from '@/components/chat/ChatDeviceCode';
-import { deviceNames } from '@/components/chat/chat-state';
+import { deviceNames, useChatSnapshot } from '@/components/chat/chat-state';
 import { settingsHref } from '@/components/settings/settings-sections';
 
 interface Props {
   engine: ChatEngine;
-  /** `choose-passphrase` at the first Chat open, `waiting` on a device that is not in Chat yet, `enter-passphrase` on one that is in Chat without the history. */
+  /** `choose-passphrase` at the first Chat open, `waiting` on a device that is not in Chat yet, `enter-passphrase` on one that is in Chat without the history, or (`upgrade`) while the person's history key is still the earlier kind. */
   readiness: Extract<ChatReadiness, { state: 'choose-passphrase' | 'enter-passphrase' | 'waiting' }>;
-  /** "Not now" on a device in Chat: its chats open without the history. Choosing cannot wait, and a waiting device leaves from the page's header. */
+  /** "Not now" on a device in Chat: its chats open without the history. Choosing and the upgrade cannot wait, and a waiting device leaves from the page's header. */
   onLater?: () => void;
   /** The person's devices in Chat that a new key was refused for. */
   newKeyRefused: ChatDeviceName[] | null;
@@ -31,12 +31,17 @@ const WORDS = {
   waiting: { title: 'This device is not in Chat yet', action: 'Let this device in', busy: 'Checking…',
     text: 'Nothing of Chat reaches it until you let it in: no messages and no notifications.' },
 } as const;
+// The person's history key is still the earlier kind: nothing of Chat is sent until the passphrase gave them the new one, on any device.
+const UPGRADE = { title: 'Chat\'s encryption is being strengthened', action: 'Finish and open Chat', busy: 'Checking…',
+  text: 'Enter your chat passphrase to finish. Only with it can your earlier messages be protected again, this time against quantum computers too.' } as const;
+const UPGRADE_ANY_DEVICE = 'Once is enough, on any of your devices: this is simply the one you opened Chat on. If it is lost or closed before the work is done, another of your devices carries on once you enter the passphrase there.';
 
 /**
  * In place of the chats: where the chat passphrase is chosen at the first
  * Chat open, where a device that is not in Chat yet is let in (the
  * passphrase, or an approval on another device), and where a device in Chat
- * gets the person's history. The passphrase goes to the engine and nowhere
+ * gets the person's history, or finishes the change to the stronger
+ * encryption. The passphrase goes to the engine and nowhere
  * else; once it is taken the page shows the chats, and the list says how far
  * the earlier messages are.
  */
@@ -46,7 +51,11 @@ export function ChatPassphraseGate({ engine, readiness, onLater, newKeyRefused }
   const scope = useSessionScope();
   const choosing = readiness.state === 'choose-passphrase';
   const waiting = readiness.state === 'waiting';
-  const words = WORDS[readiness.state];
+  const upgrade = readiness.state === 'enter-passphrase' && !!readiness.upgrade;
+  const words = upgrade ? UPGRADE : WORDS[readiness.state];
+  const snapshot = useChatSnapshot(engine);
+  // What the person wrote while the key was not changed yet waits in the outbox.
+  const unsent = upgrade && !!snapshot?.conversations.some(conversation => engine.thread(conversation.id)?.some(item => item.kind === 'message' && item.delivery === 'sending'));
   const Icon = waiting ? LockKeyhole : KeyRound;
   // A refusal from before this screen opened may be out of date: a device can have been signed out in Settings since.
   const [earlier] = useState(newKeyRefused);
@@ -58,7 +67,7 @@ export function ChatPassphraseGate({ engine, readiness, onLater, newKeyRefused }
   const [typed, setTyped] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [newKey, setNewKey] = useState(false);
+  const [dialog, setDialog] = useState<'change' | 'new-key' | null>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -85,6 +94,8 @@ export function ChatPassphraseGate({ engine, readiness, onLater, newKeyRefused }
         <Icon aria-hidden="true" className="mb-4 h-8 w-8 text-accent" />
         <h2 className="text-xl font-semibold tracking-tight">{words.title}</h2>
         <p className="text-sm text-muted-foreground">{words.text}</p>
+        {upgrade && <p className="text-sm text-muted-foreground">{UPGRADE_ANY_DEVICE}</p>}
+        {unsent && <p className="text-sm">Messages you wrote are waiting on this device. They are sent as soon as this is done.</p>}
       </div>
 
       {choosing ? <PassphraseFields onChange={setChosen} disabled={pending} autoFocus /> : (
@@ -113,7 +124,7 @@ export function ChatPassphraseGate({ engine, readiness, onLater, newKeyRefused }
           {pending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}
           {pending ? words.busy : words.action}
         </Button>
-        {!choosing && onLater && <Button type="button" variant="outline" disabled={pending} onClick={onLater}>Not now</Button>}
+        {!choosing && !upgrade && onLater && <Button type="button" variant="outline" disabled={pending} onClick={onLater}>Not now</Button>}
       </div>
 
       {waiting && (
@@ -125,19 +136,24 @@ export function ChatPassphraseGate({ engine, readiness, onLater, newKeyRefused }
 
       {!choosing && (
         <div className="space-y-2 pt-2 text-sm text-muted-foreground">
-          <p><span className="font-medium text-foreground">Forgot it?</span> If another of your devices still shows your chats, set a new passphrase there under Settings › Chat. Nothing is lost that way.</p>
+          {upgrade && snapshot?.holds_history_key ? <>
+            <p><span className="font-medium text-foreground">Forgot it?</span> This device holds your chat history, so you can set a new passphrase here with your account password. Nothing is lost that way.</p>
+            <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setDialog('change')}>I forgot it…</Button>
+          </> : <>
+          <p><span className="font-medium text-foreground">Forgot it?</span> {upgrade ? 'If another of your devices holds your chat history, open Chat there and choose “I forgot it”.' : 'If another of your devices still shows your chats, set a new passphrase there under Settings › Chat.'} Nothing is lost that way.</p>
           {inChat.length ? <>
             <p>A new key cannot be started while a device of yours is in Chat: {deviceNames(inChat)}. If one of them is lost, sign it out first.</p>
             <Button asChild variant="outline" size="sm"><Link to={settingsHref('security')}>Settings › Security and devices</Link></Button>
           </> : <>
             <p>If none does, you can start a new key. Earlier messages that no device of yours holds are then lost.</p>
-            <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setNewKey(true)}>Start a new key…</Button>
+            <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setDialog('new-key')}>Start a new key…</Button>
+          </>}
           </>}
         </div>
       )}
     </form>
     {/* Beside the form, not in it: the dialog has a form of its own. */}
-    <ChatPassphraseDialog engine={engine} mode={newKey ? 'new-key' : null} onClose={() => setNewKey(false)} />
+    <ChatPassphraseDialog engine={engine} mode={dialog} onClose={() => setDialog(null)} />
     </>
   );
 }

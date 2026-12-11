@@ -147,12 +147,13 @@ export interface ChatThreadMessage {
 }
 
 /**
- * A line between messages, worked out from the people of two groups:
+ * A line between messages, worked out from two groups: of their people,
  * `device-added` ("<name> added a device"), `joined`, or `left` (left or was
- * removed: the device cannot tell which).
+ * removed: the device cannot tell which); of their encryption, `secured`
+ * (the first group of the post-quantum suite; it names nobody).
  */
 export interface ChatThreadNotice {
-  kind: 'device-added' | 'joined' | 'left';
+  kind: 'device-added' | 'joined' | 'left' | 'secured';
   id: string;
   user_id: string | null;
   name: string;
@@ -192,6 +193,8 @@ export interface ChatEngineSnapshot {
   /** Whether this device holds the history key, so a new passphrase needs only the account password. */
   holds_history_key: boolean;
   restore: ChatRestoreProgress | null;
+  /** After the upgrade of the history key, while this device seals the earlier messages again; the server gives no total, so there is no count. */
+  resealing: boolean;
   /** Open requests to answer, latest first; only on a device that holds the history key, which it hands over. */
   approvals: ChatApprovalRequest[];
   /** startNewKey was refused while these devices are in Chat: the passphrase or an approval there, or signing them out first. */

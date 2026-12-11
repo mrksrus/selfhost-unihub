@@ -134,7 +134,7 @@ function chatPassphraseAndSettings(viewport: 'wide' | 'phone', theme: string) {
     // A device that is not in Chat yet: the two ways in and why a new key cannot be started; the code of a request; no other device in Chat.
     for (const [name, waiting, shows] of [
       ['chat-waiting', { approvers: CHAT_DEVICES_IN_CHAT, code: null, code_expires_at: null }, 'Ask for approval'],
-      ['chat-waiting-code', { approvers: CHAT_DEVICES_IN_CHAT, code: '481516', code_expires_at: '2026-06-15T09:38:20.000Z' }, 'Ask again'],
+      ['chat-waiting-code', { approvers: CHAT_DEVICES_IN_CHAT, code: '481516234', code_expires_at: '2026-06-15T09:38:20.000Z' }, 'Ask again'],
       ['chat-waiting-alone', { approvers: [], code: null, code_expires_at: null }, 'Start a new key…'],
     ] as const) {
       test(`${name} (${viewport}, ${theme})`, async ({ page, open, settle }) => {

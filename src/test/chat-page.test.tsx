@@ -201,17 +201,17 @@ describe('Chat small print of a message', () => {
 describe('a device asks to join the chats', () => {
   it('approves the request with the code the person read, and says so when that request has ended', async () => {
     const engine = createMockChatEngine({ approveRefusal: 'That request has ended. Ask again on the other device.',
-      approvals: [{ chat_device_id: 'chat-dev-new', device: { id: 'dev-new', kind: 'web', app_version: null, user_agent: null }, requested_at: new Date().toISOString(), code: '481516', signed_in_at: null }] });
+      approvals: [{ chat_device_id: 'chat-dev-new', device: { id: 'dev-new', kind: 'web', app_version: null, user_agent: null }, requested_at: new Date().toISOString(), code: '481516234', signed_in_at: null }] });
     state.engine = engine;
     render(<App user="A" at="/mail"><ChatApprovalDialog /></App>);
     const dialog = await screen.findByRole('dialog', { name: 'A device asks to join your chats' });
     // The focus is on the dialog, not on a button: Enter approves nothing.
     expect(dialog).toHaveFocus();
-    expect(within(dialog).getByText('Code: 4 8 1 5 1 6')).toBeInTheDocument();
+    expect(within(dialog).getByText('Code: 4 8 1 5 1 6 2 3 4')).toBeInTheDocument();
     expect(within(dialog).getByText(/When it signed in is not known\./)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
     expect(await within(dialog).findByText('That request has ended. Ask again on the other device.')).toHaveAttribute('role', 'alert');
-    expect(engine.calls).toEqual([['approve', 'chat-dev-new', '481516']]);
+    expect(engine.calls).toEqual([['approve', 'chat-dev-new', '481516234']]);
     expect(within(dialog).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'OK' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -240,6 +240,25 @@ describe('the chat passphrase', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Get my earlier messages' }));
     expect(await screen.findByRole('link', { name: /Blair Example/ })).toBeInTheDocument();
     expect(screen.queryByText('Your earlier messages are not on this device yet.')).not.toBeInTheDocument();
+  });
+
+  it('while the encryption is strengthened the prompt says what waits; "I forgot it" sets a new passphrase here, and says so when another device finished first', async () => {
+    const engine = createMockChatEngine({ readiness: { state: 'enter-passphrase', upgrade: true }, holdsHistoryKey: true, conversations: blair,
+      threads: { 'chat-blair': [message('m-waiting', true, 'Ada Example', '2026-06-15T09:00:00.000Z', 'written before', { seq: null, delivery: 'sending' })] } });
+    engine.changePassphrase = () => Promise.reject(new WrongPassphraseError());
+    state.engine = engine;
+    render(<App user="A" at="/chat" />);
+    expect(screen.getByRole('heading', { name: 'Chat\'s encryption is being strengthened' })).toBeInTheDocument();
+    expect(screen.getByText(/Messages you wrote are waiting on this device/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'I forgot it…' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Set a new chat passphrase' }));
+    fireEvent.change(dialog.getByLabelText('Chat passphrase'), { target: { value: 'a brand new passphrase' } });
+    fireEvent.change(dialog.getByLabelText('Repeat the passphrase'), { target: { value: 'a brand new passphrase' } });
+    fireEvent.change(dialog.getByLabelText('Your password'), { target: { value: 'account-password' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Set new passphrase' }));
+    // Not "wrong passphrase": the person typed a new one, and another device's upgrade is why it was not taken.
+    expect(await dialog.findByRole('alert')).toHaveTextContent(/Another of your devices finished strengthening Chat's encryption just now.*nothing was changed here/);
   });
 
   it('starts a new key with the account password and the new passphrase, and never sends the one typed behind the dialog', async () => {

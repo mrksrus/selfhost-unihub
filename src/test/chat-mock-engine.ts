@@ -14,6 +14,9 @@ export interface MockChatOptions {
   /** null: the device's store was not read yet. */
   threads?: Record<string, ChatThreadItem[] | null>;
   restore?: ChatRestoreProgress | null;
+  resealing?: boolean;
+  /** Whether the device holds the history key; left out, a device that is ready does. */
+  holdsHistoryKey?: boolean;
   /** The people of the group chats; a chat without an entry stays "loading". */
   members?: Record<string, ChatMember[]>;
   /** The people within reach for a new group chat, and the groups that can be followed. */
@@ -85,7 +88,7 @@ export function createMockChatEngine(options: MockChatOptions = {}): MockChatEng
   let readiness = options.readiness ?? { state: 'ready' as const };
   let approvals = options.approvals ?? [];
   const publish = () => {
-    snapshot = { readiness, conversations, holds_history_key: readiness.state === 'ready', restore: options.restore ?? null, approvals, new_key_refused: options.newKeyRefused ?? null };
+    snapshot = { readiness, conversations, holds_history_key: options.holdsHistoryKey ?? readiness.state === 'ready', restore: options.restore ?? null, resealing: options.resealing ?? false, approvals, new_key_refused: options.newKeyRefused ?? null };
     for (const subscriber of [...subscribers]) subscriber();
   };
   publish();
