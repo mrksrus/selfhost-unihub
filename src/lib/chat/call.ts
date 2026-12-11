@@ -16,7 +16,7 @@ import { chatApi, unreachable } from '@/lib/chat-api';
 import { fromBase64Url, toBase64Url } from '@/lib/chat/bytes';
 import { CallFrames, CallMedia, calleeKeys, callerKeys, callKey, groupSendKey, openSendKey, sealSendKey } from '@/lib/chat/call-media';
 import type { CallMediaKeys } from '@/lib/chat/call-media.worker';
-import type { XWingKey } from '@/lib/chat/seal';
+import { XWING_PUBLIC, type XWingKey } from '@/lib/chat/seal';
 import { directFrames } from '@/lib/platform';
 import type { ChatCall, ChatCallAnswerResponse, ChatCallMember, ChatCallOutcome, ChatCallSignal, ChatCallStartRequest, ChatCallStartResponse } from '../../../api/src/contracts/chat';
 
@@ -711,7 +711,10 @@ class Calls implements ChatCalls {
       } else if (signal.t === 'restart' && !this.view!.incoming) {
         await this.restart();
       } else if (signal.t === 'key' && !this.peer && typeof signal.k === 'string') {
-        this.peer = { key: signal.k ? fromBase64Url(signal.k) : null, media: signal.media === true };
+        const key = signal.k ? fromBase64Url(signal.k) : null;
+        // A page from before X-Wing: no call can be keyed with it, so it ends now rather than at the deadline.
+        if (key && key.length !== XWING_PUBLIC) return void this.fail(`${this.view!.peer.name} needs to reload UniHub before you can call.`);
+        this.peer = { key, media: signal.media === true };
         // Not awaited: the signals behind it (candidates) do not wait for the key's arithmetic.
         void this.agree();
       } else if (signal.t === 'kem' && this.view!.incoming && !this.kem && typeof signal.c === 'string') {
@@ -834,9 +837,9 @@ class Calls implements ChatCalls {
     return chatApi.callSignal(id, JSON.stringify(signal)).then(() => true, () => false);
   }
 
-  private async fail() {
+  private async fail(reason: string | null = null) {
     const id = this.view?.id;
-    this.finish('failed', null, false, this.why());
+    this.finish('failed', reason, false, reason ? null : this.why());
     if (id) await chatApi.endCall(id, true).catch(() => undefined);
   }
 

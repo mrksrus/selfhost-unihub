@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startChatCalls } from '@/lib/chat/call';
 import { calleeKeys, callerKeys, callKey, groupSendKey, openSendKey, sealSendKey, type CallMediaEvents } from '@/lib/chat/call-media';
 import { openFrame, replayCheck, sealFrame, start as startWorker, type CallMediaEvent, type CallSendKey } from '@/lib/chat/call-media.worker';
-import { fromBase64Url } from '@/lib/chat/bytes';
+import { fromBase64Url, toBase64Url } from '@/lib/chat/bytes';
 import { pageKem } from '@/lib/chat/mls';
 import { openOne, type XWingKey } from '@/lib/chat/seal';
 import { ChatStore } from '@/lib/chat/store';
@@ -402,6 +402,22 @@ describe('a call', () => {
     void blair.as(calls => calls.answer()).then(() => blair.as(calls => calls.sync())).then(done);
     await settle();
     expect(done).toHaveBeenCalled();
+  });
+
+  it('a call with a page from before X-Wing ends at once and says that page needs a reload', async () => {
+    const alex = phone([ALEX, 'a1']);
+    const blair = phone([BLAIR, 'b1']);
+    // Blair's page sends its key as before: a P-256 public half of 65 bytes.
+    const real = server.handle;
+    server.handle = (method, url, body) => real(method, url, method === 'POST' && url.endsWith('/signals') && context.getStore()?.userId === BLAIR && String(body?.payload).includes('"t":"key"')
+      ? { ...body, payload: JSON.stringify({ t: 'key', k: toBase64Url(new Uint8Array(65).fill(4)), media: true }) } : body);
+    await alex.as(calls => calls.start({ user_id: BLAIR }, 'Blair Example'));
+    await settle();
+    const answered = Date.now();
+    await blair.as(calls => calls.answer());
+    await vi.waitFor(() => expect(alex.view()).toMatchObject({ state: 'ended', ended: 'failed', reason: 'Blair Example needs to reload UniHub before you can call.' }), { timeout: 5000 });
+    expect(Date.now() - answered).toBeLessThan(5000);
+    expect(call()).toMatchObject({ state: 'ended', outcome: 'failed' });
   });
 
   it('a hang-up while the microphone or the server is still answering leaves no microphone on and no call that cannot be stopped', async () => {
