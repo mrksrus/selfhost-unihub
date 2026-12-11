@@ -40,6 +40,7 @@ test('manual requests promote queued work and retain one successor behind a runn
       return [{ affectedRows: 1 }];
     }
     if (sql.startsWith('SELECT * FROM mail_engine_jobs WHERE id')) return [[jobs.find(j => j.id === params[0])]];
+    if (sql.startsWith('SELECT id FROM mail_engine_jobs')) return [[]]; // no finished job to run again
     assert.fail(`Unexpected query: ${sql}`);
   } };
   const input = { userId: 'owner', accountId: 'account', kind: 'sync', priority: 5 };

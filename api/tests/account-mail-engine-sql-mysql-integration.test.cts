@@ -95,14 +95,14 @@ test('MySQL mail engine SQL: job pruning, fair claims, due backoff, accepted ser
   const jobIds = async (owner: FixtureValue) => new Set<FixtureValue>(((await rows('SELECT id FROM mail_engine_jobs WHERE user_id = ? AND mail_account_id = ?',
     [owner.userId, owner.accountId]))).map((row) => row.id));
 
-  await t.test('pruneFinishedJobs deletes old finished history in batches, keeps the newest per stream and unsettled operations', async t => {
-    const owner = await seedAccount('prune'), other = await seedAccount('prune-other');
-    t.after(() => retire(owner, other));
+  await t.test('pruneFinishedJobs keeps the newest finished and the newest idle job per stream and unsettled operations, whatever their age', async t => {
+    const owner = await seedAccount('prune'), other = await seedAccount('prune-other'), shown = await seedAccount('prune-shown');
+    t.after(() => retire(owner, other, shown));
     const box = await repo.ensureMailbox({ userId: owner.userId, accountId: owner.accountId, folderName: 'INBOX', epoch: 9 }, pool);
     const job = (spec: FixtureValue, who = owner) => seedJob(who, spec);
     const doneAgo = (seconds: FixtureValue) => ({ createdAgo: seconds, completedAgo: seconds });
     const ids: FixtureValue = {
-      // sync stream (no mailbox): three old finished states, one recent, one queued
+      // sync stream (no mailbox): older finished jobs go, the newest idle one stays, a queued one is never touched
       sy1: await job({ kind: 'sync', jobState: 'idle', ...doneAgo(20 * DAY) }),
       sy2: await job({ kind: 'sync', jobState: 'error', ...doneAgo(19 * DAY) }),
       sy3: await job({ kind: 'sync', jobState: 'cancelled', ...doneAgo(18 * DAY) }),
@@ -111,14 +111,22 @@ test('MySQL mail engine SQL: job pruning, fair claims, due backoff, accepted ser
       // history stream of one mailbox: the newest finished job stays even when old
       hi1: await job({ kind: 'history', jobState: 'idle', mailboxId: box.id, ...doneAgo(30 * DAY) }),
       hi2: await job({ kind: 'history', jobState: 'idle', mailboxId: box.id, ...doneAgo(25 * DAY) }),
-      // flags stream: a newer running job supersedes the old finished one
+      // a superseded job goes however recent it is
+      re1: await job({ kind: 'recent', jobState: 'idle', mailboxId: box.id, ...doneAgo(120) }),
+      re2: await job({ kind: 'recent', jobState: 'idle', mailboxId: box.id, ...doneAgo(60) }),
+      // flags stream: the only finished job stays beside a running one
       fl1: await job({ kind: 'flags', jobState: 'idle', mailboxId: box.id, ...doneAgo(21 * DAY) }),
       fl2: await job({ kind: 'flags', jobState: 'running', mailboxId: box.id, createdAgo: 2 * DAY }),
       // same stream name, different mailbox (NULL): its own newest job
       flNull: await job({ kind: 'flags', jobState: 'idle', ...doneAgo(40 * DAY) }),
       // other account: a single old job is that stream's newest
       otherOnly: await job({ kind: 'sync', jobState: 'idle', ...doneAgo(40 * DAY) }, other),
+      // the shown status is a failed discovery; the discovery before it stays for the cadence
+      st0: await job({ kind: 'sync', jobState: 'error', ...doneAgo(600) }, shown),
+      st1: await job({ kind: 'sync', jobState: 'idle', ...doneAgo(120) }, shown),
+      st2: await job({ kind: 'sync', jobState: 'error', ...doneAgo(60) }, shown),
     };
+    await pool.execute<ResultSetHeader>("UPDATE mail_engine_jobs SET error = 'Login refused' WHERE id = ?", [ids.st2]);
     const unsettled = await seedWriteback(owner, { state: 'needs_attention', status: 'conflict' });
     const confirmed = await seedWriteback(owner, { state: 'confirmed', status: 'done', isCurrent: false });
     const cancelled = await seedWriteback(owner, { state: 'cancelled', status: 'done', isCurrent: false });
@@ -127,30 +135,31 @@ test('MySQL mail engine SQL: job pruning, fair claims, due backoff, accepted ser
       ou1: await job({ kind: 'operation', jobState: 'error', operationId: unsettled, ...doneAgo(24 * DAY) }),
       ou2: await job({ kind: 'operation', jobState: 'idle', operationId: unsettled, ...doneAgo(23 * DAY) }),
       os1: await job({ kind: 'operation', jobState: 'idle', operationId: confirmed, ...doneAgo(22 * DAY) }),
+      os2: await job({ kind: 'operation', jobState: 'idle', operationId: confirmed, ...doneAgo(21 * DAY) }),
       ol1: await job({ kind: 'operation', jobState: 'idle', operationId: legacy, ...doneAgo(26 * DAY) }),
       // newest operation job of the account: kept although its operation is settled
       oc1: await job({ kind: 'operation', jobState: 'cancelled', operationId: cancelled, ...doneAgo(10 * DAY) }),
     });
-    const expectedDeleted = ['hi1', 'os1', 'fl1', 'sy1', 'sy2', 'sy3']; // completed_at order
-    const all = new Set<FixtureValue>([...await jobIds(owner), ...await jobIds(other)]);
-    assert.equal(all.size, Object.keys(ids).length);
+    const expectedDeleted = ['sy1', 'sy2', 'sy3', 'hi1', 're1', 'st0', 'os1'];
+    const owners = [owner, other, shown];
+    const all = async () => new Set<FixtureValue>((await Promise.all(owners.map(jobIds))).flatMap(set => [...set]));
+    assert.equal((await all()).size, Object.keys(ids).length);
+    const status = async () => Promise.all(owners.map(async who => {
+      const row = await runtime.getJobStatus(who, pool);
+      return [row?.id, row?.state, row?.error];
+    }));
+    const shownBefore = await status();
+    assert.deepEqual(shownBefore[2], [ids.st2, 'error', 'Login refused']);
 
-    assert.deepEqual(await runtime.pruneFinishedJobs({ olderThanDays: 35 }, pool), { deleted: 0, batches: 1 },
-      'nothing eligible is older than 35 days');
-    assert.deepEqual(await runtime.pruneFinishedJobs({ olderThanDays: 7, batchSize: 2, maxBatches: 1 }, pool), { deleted: 2, batches: 1 },
+    assert.deepEqual(await runtime.pruneFinishedJobs({ batchSize: 2, maxBatches: 1 }, pool), { deleted: 2, batches: 1 },
       'one bounded batch');
-    let left = await jobIds(owner);
-    assert(!left.has(ids.hi1) && !left.has(ids.os1), 'oldest completed go first');
-    assert(expectedDeleted.slice(2).every(key => left.has(ids[key])));
-    assert.deepEqual(await runtime.pruneFinishedJobs({ olderThanDays: 7, batchSize: 2, maxBatches: 20 }, pool), { deleted: 4, batches: 3 },
-      'full batches continue; the empty batch ends the pass');
-    assert.deepEqual(await runtime.pruneFinishedJobs({ olderThanDays: 7 }, pool), { deleted: 0, batches: 1 });
-    left = await jobIds(owner);
-    for (const [key, id] of Object.entries(ids)) {
-      if (key === 'otherOnly') continue;
+    assert.deepEqual(await runtime.pruneFinishedJobs({ batchSize: 2, maxBatches: 20 }, pool), { deleted: 5, batches: 3 },
+      'the rest in batches of two');
+    assert.deepEqual(await runtime.pruneFinishedJobs({}, pool), { deleted: 0, batches: 0 });
+    const left = await all();
+    for (const [key, id] of Object.entries(ids))
       assert.equal(left.has(id), !expectedDeleted.includes(key), `${key} ${expectedDeleted.includes(key) ? 'pruned' : 'kept'}`);
-    }
-    assert((await jobIds(other)).has(ids.otherOnly), 'another account keeps its only job');
+    assert.deepEqual(await status(), shownBefore, 'every account shows the same job, state and error');
     assert.equal(((await rows('SELECT id FROM mail_writebacks WHERE user_id = ?', [owner.userId]))).length, 4, 'operations are never pruned');
   });
 
@@ -164,6 +173,132 @@ test('MySQL mail engine SQL: job pruning, fair claims, due backoff, accepted ser
     await seedJob(owner, { kind: 'body', jobState: 'paused', createdAgo: 900 });
     const queued = await seedJob(owner, { kind: 'flags', jobState: 'queued', createdAgo: 300 });
     assert.equal((await runtime.getJobStatus(owner, pool))?.id, queued, 'an active job wins over a newer finished one');
+  });
+
+  await t.test('periodic work: discovery after five minutes from the newest finished discovery, else the INBOX follow-up', async t => {
+    const owner = await seedAccount('cadence');
+    t.after(() => retire(owner));
+    const box = await repo.ensureMailbox({ userId: owner.userId, accountId: owner.accountId, folderName: 'INBOX', epoch: 9 }, pool);
+    const folder = uuid();
+    await pool.execute<ResultSetHeader>("INSERT INTO mail_folders (id,user_id,slug,display_name) VALUES (?,?,'inbox','Inbox')", [folder, owner.userId]);
+    await pool.execute<ResultSetHeader>("INSERT INTO mail_folder_remote_boxes (folder_id,mail_account_id,remote_name) VALUES (?,?,'INBOX')", [folder, owner.accountId]);
+    const { durableScheduler } = require('../dist/src/services/mail-durable-jobs') as typeof import('../src/services/mail-durable-jobs');
+    const discoveries: FixtureValue[] = [], followUps: FixtureValue[] = [];
+    t.mock.method(durableScheduler, 'start', async () => {});
+    t.mock.method(durableScheduler, 'state', async () => null);
+    t.mock.method(durableScheduler, 'enqueue', async (input: FixtureValue) => { discoveries.push(input.kind); return { id: uuid() }; });
+    const scheduler = { start: async () => {}, enqueue: async (input: FixtureValue) => { followUps.push(input.mailboxId); return { id: uuid() }; } };
+    const tick = async () => {
+      discoveries.length = 0; followUps.length = 0;
+      await mail.schedulePeriodicMailWork(owner.accountId, { executor: pool, scheduler: scheduler as FixtureValue, idleHealthy: () => false });
+      return discoveries.length ? 'discovery' : followUps.length ? 'inbox' : 'nothing';
+    };
+    const sync = (spec: FixtureValue) => seedJob(owner, { kind: 'sync', ...spec });
+    assert.equal(await tick(), 'discovery', 'never discovered');
+    // A long history of other jobs and old discoveries sits behind the newest one.
+    for (let i = 0; i < 40; i++) await seedJob(owner, { kind: 'recent', jobState: 'idle', mailboxId: box.id, createdAgo: 30 + i, completedAgo: 30 + i });
+    for (let i = 0; i < 5; i++) await sync({ jobState: 'idle', createdAgo: 3600 + i * 300, completedAgo: 3600 + i * 300 });
+    assert.equal(await tick(), 'discovery', 'the newest discovery finished an hour ago');
+    const newest = await sync({ jobState: 'idle', createdAgo: 200, completedAgo: 120 });
+    assert.equal(await tick(), 'inbox', 'finished two minutes ago');
+    await pool.execute<ResultSetHeader>('UPDATE mail_engine_jobs SET completed_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 301 SECOND) WHERE id = ?', [newest]);
+    assert.equal(await tick(), 'discovery', 'due again after five minutes');
+    const running = await sync({ jobState: 'running', createdAgo: 10 });
+    assert.equal(await tick(), 'inbox', 'a discovery is running');
+    await pool.execute<ResultSetHeader>("UPDATE mail_engine_jobs SET state = 'queued' WHERE id = ?", [running]);
+    assert.equal(await tick(), 'inbox', 'a discovery is queued');
+    await pool.execute<ResultSetHeader>("UPDATE mail_engine_jobs SET state = 'error', completed_at = UTC_TIMESTAMP() WHERE id = ?", [running]);
+    assert.equal(await tick(), 'discovery', 'a failed discovery is retried');
+    assert.deepEqual(followUps, []);
+  });
+
+  await t.test('enqueueJob runs a finished background job again in its newest idle row; the earlier run stays fenced', async t => {
+    const owner = await seedAccount('reuse');
+    t.after(() => retire(owner));
+    const box = await repo.ensureMailbox({ userId: owner.userId, accountId: owner.accountId, folderName: 'INBOX', epoch: 9 }, pool);
+    const key = { userId: owner.userId, accountId: owner.accountId, mailboxId: box.id, kind: 'history' };
+    const claim = async () => {
+      const job = (await runtime.claimDueJob({ workerId: 'reuse-worker', accountId: owner.accountId }, pool))!;
+      return { job, fence: { jobId: job.id, accountId: owner.accountId, workerId: 'reuse-worker', generation: Number(job.worker_generation) } };
+    };
+    const first = await runtime.enqueueJob({ ...key, priority: 60 }, pool);
+    const run1 = await claim();
+    assert.equal(run1.job.id, first.id);
+    await runtime.updateJob({ ...run1.fence, phase: 'history', processed: 128, total: 900, coverage: { history: { through: 128 } } }, pool);
+    // The completion and the next slice commit together, as the scheduler does.
+    const next = await repo.withTransaction(async cx => {
+      await runtime.completeJob(run1.fence, cx);
+      return runtime.enqueueJob({ ...key, priority: 60 }, cx);
+    }, pool);
+    assert.equal(next.id, first.id, 'the continuation is the same row');
+    assert.deepEqual([next.state, next.phase, Number(next.processed), next.total, next.coverage_json, next.error, next.started_at,
+      next.completed_at, next.lease_owner, next.worker_generation, Number(next.cancellation_requested), Number(next.manual_refresh)],
+    ['queued', null, 0, null, null, null, null, null, null, null, 0, 0], 'every per-run column starts over');
+    await assert.rejects(runtime.updateJob({ ...run1.fence, processed: 1 }, pool), { code: 'MAIL_WORKER_FENCED' }, 'the earlier run cannot report into the queued run');
+    const run2 = await claim();
+    assert.equal(run2.job.id, first.id);
+    assert(run2.fence.generation > run1.fence.generation);
+    await assert.rejects(runtime.completeJob({ ...run1.fence, state: 'error', error: 'stale' }, pool), { code: 'MAIL_WORKER_FENCED' },
+      'nor complete the new run');
+    await runtime.completeJob(run2.fence, pool);
+    // A stale cancellation or error on the idle row never reaches the next run.
+    await pool.execute<ResultSetHeader>("UPDATE mail_engine_jobs SET cancellation_requested = TRUE, error = 'old', processed = 7 WHERE id = ?", [first.id]);
+    const third = await runtime.enqueueJob({ ...key, priority: 10 }, pool);
+    assert.deepEqual([third.id, third.state, Number(third.cancellation_requested), third.error, Number(third.priority)], [first.id, 'queued', 0, null, 10]);
+    const run3 = await claim();
+    assert.equal(run3.job.id, first.id, 'claimable again');
+    await runtime.completeJob({ ...run3.fence, state: 'error', error: 'Login refused' }, pool);
+    // Failed, cancelled and operation jobs stay as they are.
+    const afterError = await runtime.enqueueJob(key, pool);
+    assert.notEqual(afterError.id, first.id, 'a failed run keeps its row and error');
+    assert.equal((await one('SELECT error FROM mail_engine_jobs WHERE id = ?', [first.id])).error, 'Login refused');
+    const op = await seedWriteback(owner, { state: 'confirmed', status: 'done', isCurrent: false });
+    const opJob = await seedJob(owner, { kind: 'operation', jobState: 'idle', operationId: op, createdAgo: 60, completedAgo: 60 });
+    const fresh = await seedWriteback(owner, {});
+    const sent = await runtime.enqueueJob({ userId: owner.userId, accountId: owner.accountId, operationId: fresh, kind: 'operation', priority: 0 }, pool);
+    assert.notEqual(sent.id, opJob, 'an operation job is never reused');
+    assert.equal(Number((await one("SELECT COUNT(*) AS n FROM mail_engine_jobs WHERE mail_account_id = ? AND kind = 'history'", [owner.accountId])).n), 2);
+  });
+
+  await t.test('folder discovery queues no sweep inside its throttle and no history that reached the last UID', async t => {
+    const owner = await seedAccount('fan-out');
+    t.after(() => retire(owner));
+    const jobs = require('../dist/src/services/mail-durable-jobs') as typeof import('../src/services/mail-durable-jobs');
+    const folders = require('../dist/src/services/mail-folders') as typeof import('../src/services/mail-folders');
+    const transport = require('../dist/src/services/mail-engine/transport') as typeof import('../src/services/mail-engine/transport');
+    // Only the IMAP side is synthetic: two folders, both at UIDVALIDITY 9 and UIDNEXT 101.
+    t.mock.method(require('../dist/src/services/mail-host-policy'), 'buildImapConnectionConfig', async () => ({ imap: {} }));
+    t.mock.method(require('../dist/src/services/mail-engine/connection-pool'), 'acquireImapConnection', async () => ({}));
+    t.mock.method(require('../dist/src/services/mail-engine/connection-pool'), 'releaseImapConnection', () => {});
+    t.mock.method(folders, 'listAvailableImapFolders', async () => ['INBOX', 'Archive']);
+    t.mock.method(folders, 'ensureDefaultMailFoldersForUser', async () => {});
+    t.mock.method(folders, 'registerCustomImapFoldersForUser', async () => [{ remoteName: 'INBOX', slug: 'inbox' }, { remoteName: 'Archive', slug: 'archive' }]);
+    t.mock.method(transport, 'selectMailbox', async () => ({ uidvalidity: 9, uidnext: 101, mailboxId: null }));
+    const inbox = await repo.ensureMailbox({ userId: owner.userId, accountId: owner.accountId, folderName: 'INBOX', epoch: 9 }, pool);
+    const archive = await repo.ensureMailbox({ userId: owner.userId, accountId: owner.accountId, folderName: 'Archive', epoch: 9 }, pool);
+    const cursor = (mailbox: FixtureValue, stream: string, through: number) => repo.withTransaction(cx => repo.saveCursor({ userId: owner.userId,
+      accountId: owner.accountId, mailboxId: mailbox.id, stream, epoch: 9, windowStart: 1, windowEnd: through, coveredThrough: through,
+      coverage: { upper: through } }, cx), pool);
+    await cursor(inbox, 'flags', 100); // swept just now: throttled
+    await cursor(inbox, 'presence', 100);
+    await pool.execute<ResultSetHeader>("UPDATE mail_engine_cursors SET last_covered_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 20 MINUTE) WHERE mailbox_id = ? AND stream = 'presence'", [inbox.id]);
+    await cursor(inbox, 'history', 100); // through the last UID
+    await cursor(archive, 'history', 50);
+    const discover = async (manualRefresh: boolean) => {
+      await pool.execute<ResultSetHeader>('DELETE FROM mail_engine_jobs WHERE mail_account_id = ?', [owner.accountId]);
+      await runtime.enqueueJob({ userId: owner.userId, accountId: owner.accountId, kind: 'sync', manualRefresh }, pool);
+      const claimed = (await runtime.claimDueJob({ workerId: 'fan-out-worker', accountId: owner.accountId }, pool))!;
+      const result = await jobs.runDurableMailJob(claimed, new AbortController().signal, async () => {});
+      assert.equal(result?.success, true, JSON.stringify(result));
+      await runtime.completeJob({ jobId: claimed.id, accountId: owner.accountId, workerId: 'fan-out-worker', generation: Number(claimed.worker_generation) }, pool);
+      const queued = await rows(`SELECT mailbox_id, kind, manual_refresh FROM mail_engine_jobs WHERE mail_account_id = ? AND state = 'queued'
+        AND kind IN ('recent','flags','history','presence')`, [owner.accountId]);
+      const of = (box: FixtureValue) => queued.filter(job => job.mailbox_id === box.id).map(job => job.kind + (Number(job.manual_refresh) ? '!' : '')).sort();
+      return [of(inbox), of(archive)];
+    };
+    assert.deepEqual(await discover(false), [['presence', 'recent'], ['flags', 'history', 'presence', 'recent']]);
+    assert.deepEqual(await discover(true), [['flags!', 'presence!', 'recent'], ['flags!', 'history', 'presence!', 'recent']],
+      'a manual Sync sweeps again at once');
   });
 
   await t.test('claimDueJob returns another account while a leased account holds more than the candidate window', async t => {

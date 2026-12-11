@@ -22,10 +22,19 @@
   ],
   "releases": [
     {
+      "version": "0.40.13",
+      "apk": {
+        "versionCode": 40013,
+        "sha256": null,
+        "signing": "release"
+      },
+      "shell": "supported"
+    },
+    {
       "version": "0.40.12",
       "apk": {
         "versionCode": 40012,
-        "sha256": null,
+        "sha256": "6b1a92596e98066a7a4239698cd4205e393a3556344b791c0616ed52204a7232",
         "signing": "release"
       },
       "shell": "supported"
@@ -44,15 +53,6 @@
       "apk": {
         "versionCode": 40010,
         "sha256": "6bec543c0a62eed343126ddb2732757cc846bf10432789f52f67601598f2f8ab",
-        "signing": "release"
-      },
-      "shell": "supported"
-    },
-    {
-      "version": "0.40.9",
-      "apk": {
-        "versionCode": 40009,
-        "sha256": "5d19eacc4268818e8d9bf278cdafd2a0b77e2a297c4e658ec9f2e46256eb6c31",
         "signing": "release"
       },
       "shell": "supported"

@@ -281,9 +281,13 @@ async function schedulePeriodicMailWork(accountId: unknown, { executor = db, sch
   // Background off is enforced at admission; the INBOX follow-up is background work too.
   if (!await isModuleBackgroundEnabled(userId, 'mail'))
     return { started: false, alreadyRunning: false, skipped: true, promise: Promise.resolve({ success: true, skipped: true }) };
-  const [[discovery]] = await executor.execute<RowDataPacket[]>(`SELECT COUNT(*) AS n FROM mail_engine_jobs
-    WHERE user_id = ? AND mail_account_id = ? AND kind = 'sync' AND (state IN ('queued','running')
-      OR (state = 'idle' AND completed_at >= UTC_TIMESTAMP() - INTERVAL ? SECOND))`, [userId, id, MAIL_DISCOVERY_INTERVAL_SECONDS]);
+  // Only the newest finished discovery is read: a range over all of the
+  // account's idle jobs is its whole job history.
+  const [[discovery]] = await executor.execute<RowDataPacket[]>(`SELECT EXISTS (SELECT 1 FROM mail_engine_jobs
+      WHERE user_id = ? AND mail_account_id = ? AND kind = 'sync' AND state IN ('queued','running'))
+    OR (SELECT completed_at >= UTC_TIMESTAMP() - INTERVAL ? SECOND FROM mail_engine_jobs
+      WHERE user_id = ? AND mail_account_id = ? AND kind = 'sync' AND state = 'idle' ORDER BY created_at DESC LIMIT 1) AS n`,
+  [userId, id, MAIL_DISCOVERY_INTERVAL_SECONDS, userId, id]);
   const [inboxes] = Number(discovery?.n) ? await executor.execute<RowDataPacket[]>(`SELECT m.id FROM mail_remote_mailboxes m
     JOIN mail_folder_remote_boxes b ON b.mail_account_id=m.mail_account_id AND BINARY b.remote_name=BINARY m.remote_name
     JOIN mail_folders f ON f.id=b.folder_id AND f.user_id=m.user_id

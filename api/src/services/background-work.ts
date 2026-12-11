@@ -244,7 +244,7 @@ async function runStartup(deps: BackgroundWorkDeps, state: { stopped: boolean },
     await (require('./microsoft-oauth') as typeof import('./microsoft-oauth')).checkSecretExpiry(deps.db);
   });
 
-  // Finished mail engine jobs older than 7 days, in bounded batches.
+  // Superseded finished mail engine jobs, in bounded batches.
   const pruneMailJobs = every('CLEANUP', 60 * 60 * 1000, async () => {
     const { deleted } = await deps.pruneFinishedJobs();
     if (deleted > 0) log.info('CLEANUP', 'Deleted finished mail engine jobs', { deleted });

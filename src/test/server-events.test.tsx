@@ -208,4 +208,24 @@ describe('polling fallback', () => {
     await tick(3000);
     expect(api.get).toHaveBeenCalledTimes(3);
   });
+
+  it('shows the progress of the running job from its events and refetches only when a job starts or ends', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { accounts: [{ ...job('running'), job_id: 'j1', phase: 'history', processed: 5 }] } });
+    const { result } = renderHook(() => useMailSyncJobs(accounts), { wrapper });
+    await tick();
+    await emit('ready');
+    await emit('mail.job', { accountId: 'account', jobId: 'j1', kind: 'history', state: 'running', phase: 'history', processed: 128, total: null });
+    await emit('mail.job', { accountId: 'account', jobId: 'j1', kind: 'history', state: 'running', phase: 'history', processed: 256, total: null });
+    await tick(2000);
+    expect(api.get).toHaveBeenCalledTimes(1);
+    expect(result.current.jobs.data?.[0]).toMatchObject({ job_id: 'j1', state: 'running', phase: 'history', processed: 256 });
+    // Another job of the account and the end of this one come from the server.
+    await emit('mail.job', { accountId: 'account', jobId: 'j2', kind: 'flags', state: 'running', phase: 'flags', processed: 1, total: null });
+    await tick();
+    expect(api.get).toHaveBeenCalledTimes(2);
+    await tick(2000);
+    await emit('mail.job', { accountId: 'account', jobId: 'j1', kind: 'history', state: 'idle', phase: null, processed: null, total: null });
+    await tick();
+    expect(api.get).toHaveBeenCalledTimes(3);
+  });
 });

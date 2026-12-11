@@ -5,8 +5,9 @@ import { invalidateBookQueries } from '@/lib/address-books-api';
 import { emitAppEvent } from '@/lib/app-events';
 
 // Live status updates from GET /api/events (Server-Sent Events). Events are
-// hints: each one only marks the matching queries stale, and the normal API
-// requests fetch the authoritative state. Polling stays as the fallback while
+// hints: each one marks the matching queries stale, and the normal API
+// requests fetch the authoritative state; only a running job's progress is
+// written into the cached sync status. Polling stays as the fallback while
 // the stream is unavailable.
 
 export const SERVER_EVENTS_PATH = `${import.meta.env.VITE_API_URL || '/api'}/events`;
@@ -44,6 +45,20 @@ function parse<T>(event: Event): T | null {
   } catch {
     return null;
   }
+}
+
+interface CachedSyncJob { account_id: string; job_id?: string | null; state: string; phase: string | null; processed: number; total: number | null }
+
+// Progress of the running job the status already shows is written into it;
+// any other job event (a start, an end, another job) refetches the status.
+function applyJobProgress(client: QueryClient, event: MailJobEvent) {
+  const jobs = client.getQueryData<CachedSyncJob[]>(mailQueryKeys.syncJobs);
+  const shown = jobs?.find(job => job.account_id === event.accountId);
+  if (!jobs || !shown || event.state !== 'running' || shown.state !== 'running' || !event.jobId || shown.job_id !== event.jobId) return false;
+  client.setQueryData(mailQueryKeys.syncJobs, jobs.map(job => job === shown ? {
+    ...job, phase: event.phase ?? job.phase, processed: event.processed ?? job.processed, total: event.total ?? job.total,
+  } : job));
+  return true;
 }
 
 /** Starts the stream and returns its stop function. */
@@ -152,7 +167,10 @@ export function startServerEvents({
       clearTimeout(stableTimer);
       stableTimer = setTimeout(() => { attempts = 0; }, STABLE_MS);
     }));
-    current.addEventListener('mail.job', live(() => schedule('jobs')));
+    current.addEventListener('mail.job', live(event => {
+      const data = parse<MailJobEvent>(event);
+      if (!data || !applyJobProgress(client, data)) schedule('jobs');
+    }));
     current.addEventListener('mail.operation', live(() => schedule('writebacks')));
     current.addEventListener('mail.changed', live(event => {
       const data = parse<MailChangedEvent>(event);
