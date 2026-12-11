@@ -180,7 +180,7 @@ Main routes:
 - `/admin/settings`
 
 Pages use one layout. On wide windows one sidebar navigates, and a page's
-lists (folders, lists, calendars) stand in it under the page's entry:
+lists (folders, lists, calendars) stand in it under the last page:
 `PageShell` draws the `panel` a page hands it into the sidebar through a
 portal. Settings and Admin keep their sections in a column of their own beside
 the sidebar (`panelBeside`). The sidebar folds to icons for every page at once

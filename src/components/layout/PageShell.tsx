@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 // The frame every page uses. Global navigation (sidebar or bottom bar) belongs
 // to the app layout; everything here belongs to the page:
 //
-//   wide:    the panel stands in the sidebar under the open page; [header / body]
+//   wide:    the panel stands in the sidebar under the pages; [header / body]
 //   narrow:  [header with scope button][body], the panel opens as a sheet
 //
 // A page with scope (mail accounts and folders, task lists) passes it as
@@ -216,7 +216,7 @@ export function PanelGroup({ label, action, children, className }: { label?: str
   return (
     <div className={cn(nested ? 'py-1' : 'px-2 py-1.5', className)}>
       {(label || action) && (
-        <div className={cn('flex min-h-7 items-center justify-between gap-2 pb-1 pr-3.5', nested ? 'pl-10' : 'pl-3.5')}>
+        <div className={cn('flex min-h-7 items-center justify-between gap-2 pb-1 pr-3.5', nested ? 'pl-4' : 'pl-3.5')}>
           {label && <h2 className="text-xs font-medium text-muted-foreground">{label}</h2>}
           {action}
         </div>
@@ -253,8 +253,8 @@ export function PanelItem({ children, active = false, icon: Icon, color, count, 
   const panel = usePagePanel();
   const className = cn(
     'flex w-full min-w-0 items-center gap-2.5 rounded-[17px] px-3.5 py-[7px] text-left text-sm touch:py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-    // Under the open page's entry: the icons line up with the page names.
-    panel.nested && 'pl-10',
+    // In the sidebar the icons line up with the pages' icons.
+    panel.nested && 'pl-4',
     active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
   );
   const content = <>

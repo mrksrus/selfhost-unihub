@@ -104,7 +104,7 @@ test.describe('the sidebar folds for every page and remembers it', () => {
     const mailLists = page.getByRole('complementary', { name: 'Accounts and folders' });
     const scope = page.getByRole('button', { name: 'All accounts', exact: true }).and(page.locator('[aria-haspopup="dialog"]'));
     await open('/mail');
-    // The open page's lists stand in the sidebar, under its entry.
+    // The open page's lists stand in the sidebar, under the last page.
     await expect(sidebar.getByRole('complementary', { name: 'Accounts and folders' })).toBeVisible();
     await expect(scope).toHaveCount(0);
 

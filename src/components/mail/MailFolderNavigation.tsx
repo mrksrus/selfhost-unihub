@@ -40,7 +40,7 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
     return dropTargets.includes(folder.id) ? <DropTarget key={folder.id} id={folder.id} label={folder.label} disabled={false}>{item}</DropTarget> : item;
   };
   return <section className="flex min-h-0 flex-1 flex-col" aria-label="Mailbox folders">
-    <div className={cn('flex items-center justify-between gap-2 pb-1 pr-3.5 pt-2', nested ? 'pl-10' : 'pl-5')}>
+    <div className={cn('flex items-center justify-between gap-2 pb-1 pr-3.5 pt-2', nested ? 'pl-4' : 'pl-5')}>
       <div className="min-w-0"><h2 className="text-xs font-medium text-muted-foreground">Folders</h2>
         <p className="truncate text-xs text-muted-foreground/80" title={accountLabel}>{accountLabel}</p></div>
       <Button variant="ghost" size="icon-xs" className="shrink-0" onClick={onManage} aria-label="Manage folders"><FolderCog aria-hidden="true" /></Button>

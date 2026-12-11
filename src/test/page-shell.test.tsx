@@ -56,12 +56,11 @@ beforeEach(() => {
 afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
 
 describe('the sidebar and a page\'s lists', () => {
-  it('shows the open page\'s lists under its entry, folds for every page, remembers it and keeps keyboard focus', async () => {
+  it('shows the open page\'s lists under the last page, folds for every page, remembers it and keeps keyboard focus', async () => {
     mount();
-    // The lists stand in the sidebar after the open page's entry; their action floats over the page instead.
+    // The lists stand in the sidebar after every page, so no page moves when another opens; their action floats over the page instead.
     const lists = await within(sidebar()).findByRole('complementary', { name: 'Contact lists' });
-    expect(within(sidebar()).getByRole('link', { name: 'Contacts' }).compareDocumentPosition(lists) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(sidebar()).getByRole('link', { name: 'Today' }).compareDocumentPosition(lists) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(within(sidebar()).getByRole('link', { name: 'Today' }).compareDocumentPosition(lists) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(lists).queryByRole('button', { name: 'New' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New' })).toBeInTheDocument();
 
@@ -93,7 +92,8 @@ describe('the sidebar and a page\'s lists', () => {
     link.focus();
     fireEvent.click(link); // what Enter on a link does
     expect(await screen.findByRole('heading', { name: 'Contacts' })).toBeInTheDocument();
-    expect(within(sidebar()).getByRole('complementary', { name: 'Contact lists' })).toBeInTheDocument();
+    const lists = within(sidebar()).getByRole('complementary', { name: 'Contact lists' });
+    expect(within(sidebar()).getByRole('link', { name: 'Today' }).compareDocumentPosition(lists) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(link).toHaveFocus();
   });
 

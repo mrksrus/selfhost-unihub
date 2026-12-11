@@ -224,7 +224,7 @@ calendar still shows every date.
 ### Moving a task to another date section
 
 In ToDo's Open view the sections Overdue, Today, Later and No date are one
-drag area with the lists under ToDo in the sidebar
+drag area with ToDo's lists in the sidebar
 ([P-33](../PROJECT-PREFERENCES.md#p-33-tasks-keep-their-date-sections-the-order-inside-a-section-is-the-users)).
 A drop within a section is the person's own order. A drop in another section
 changes the date with the routes an edit uses; the server has nothing of its

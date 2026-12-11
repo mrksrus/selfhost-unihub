@@ -42,8 +42,9 @@ function Entry({ icon: Icon, label, mini, active = false, count, dot }: { icon: 
 }
 
 /**
- * Wide windows: the places of the app with their names, and under the open
- * page its lists, which the page hands over through `slotRef`. Folded (by the
+ * Wide windows: the places of the app with their names, and under the last
+ * page, behind a hairline, the open page's lists, which the page hands over
+ * through `slotRef`, so no page moves when another opens. Folded (by the
  * person, or below 1024 px) it is a column of icons and the lists open as a sheet.
  */
 export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolean; onFold: (folded: boolean) => void; slotRef: (slot: HTMLElement | null) => void }) {
@@ -64,8 +65,6 @@ export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolea
   const fold = () => { flushSync(() => onFold(!folded)); foldRef.current?.focus(); };
   const initials = user?.full_name?.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase() || user?.email?.[0]?.toUpperCase() || '?';
   const all = navigationPages(pages, canNavigate);
-  const open = all.findIndex(page => pathname.startsWith(page.href));
-  const listsAfter = open < 0 ? all.length : open + 1;
   const admin = SERVER_PAGES.find(page => can(user, page.permission));
 
   const pageLink = (page: (typeof all)[number]) => {
@@ -80,9 +79,11 @@ export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolea
   const placeLink = (to: string, icon: IconType, label: string, active: boolean) => (
     <NavLink to={to} aria-current={active ? 'page' : undefined} className={entryClass(mini, active)}><Entry icon={icon} label={label} mini={mini} active={active} /></NavLink>
   );
-  // One keyed list: a link keeps its element, and with it keyboard focus, when the lists move under another page.
   const entries = all.map(pageLink);
-  if (!mini) entries.splice(listsAfter, 0, <div key="lists" ref={slotRef} className="shrink-0 empty:hidden tall:min-h-0 tall:shrink tall:overflow-y-auto" />);
+  if (!mini) entries.push(
+    <div key="rule" aria-hidden="true" className="mx-1 mb-1 mt-2 shrink-0 border-t border-border [&:has(+:empty)]:hidden" />,
+    <div key="lists" ref={slotRef} className="shrink-0 empty:hidden tall:min-h-0 tall:shrink tall:overflow-y-auto" />,
+  );
   const foldButton = !narrow && (
     <button ref={foldRef} type="button" className={roundClass} aria-expanded={!folded} aria-label={folded ? 'Unfold sidebar' : 'Fold sidebar'} title={folded ? 'Unfold sidebar' : 'Fold sidebar'} onClick={fold}>
       <PanelLeft aria-hidden="true" className="h-[18px] w-[18px]" />
@@ -122,7 +123,7 @@ export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolea
           <kbd aria-hidden="true" className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px]">Ctrl K</kbd>
         </>}
       </button>
-      {/* The lists scroll in their place while the window is tall enough to keep the pages under them in view; below that everything scrolls together. */}
+      {/* The lists scroll in their place while the window is tall enough to keep the pages above them in view; below that everything scrolls together. */}
       <div className={cn('flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden p-0.5', mini && 'items-center')}>
         {entries}
       </div>

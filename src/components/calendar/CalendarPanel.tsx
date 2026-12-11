@@ -7,7 +7,6 @@ import { useCalendarOffer, useSetCalendarView } from '@/hooks/use-calendar-share
 import { useAuth } from '@/contexts/useAuth';
 import { isReached, ownerName } from '@/components/calendar/calendar-access';
 import { cn } from '@/lib/utils';
-import { usePagePanel } from '@/components/layout/page-panel';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -76,7 +75,6 @@ interface Props {
 export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount, onAddCalendar, onCalendarSettings, binOpen, onOpenBin }: Props) {
   const { accounts, calendars, accountsQuery, calendarsQuery } = data;
   const { user } = useAuth();
-  const { nested } = usePagePanel();
   const setView = useSetCalendarView();
   const offers = useCalendarOffer();
   // A calendar only offered to the person shows as its offer card, not as a "Busy only" row.
@@ -113,8 +111,6 @@ export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount
     );
   };
 
-  // Under the open page in the sidebar the calendars line up with the other pages' lists.
-  const pad = nested ? 'pl-8 pr-2' : 'px-2';
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PanelHeader title="Calendar" action={<Button size="sm" onClick={onNewEvent}><Plus aria-hidden="true" />New event</Button>} />
@@ -141,13 +137,13 @@ export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount
             );
           })}
         {groups.length === 0 && reached.length === 0 ? (
-          <p className={cn('py-2 text-sm text-muted-foreground', nested ? 'pl-10 pr-2' : 'px-4')}>No calendars yet. Add an account to start.</p>
+          <p className="px-4 py-2 text-sm text-muted-foreground">No calendars yet. Add an account to start.</p>
         ) : groups.map(({ account, calendars: accountCalendars }) => {
           const remote = isRemoteCalendarAccount(account);
           const status = account && remote ? accountSyncText(account) : null;
           const name = account?.display_name || account?.account_email || 'Calendars';
           return (
-            <section key={account?.id ?? accountCalendars[0]?.account_id} aria-label={name} className={cn('py-2', pad)}>
+            <section key={account?.id ?? accountCalendars[0]?.account_id} aria-label={name} className="px-2 py-2">
               <div className="flex items-start gap-1 px-2 pb-1 touch:pb-2.5">
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-xs font-medium text-muted-foreground" title={name}>{name}</h2>
@@ -197,13 +193,13 @@ export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount
         {!calendarsQuery.isLoading && !calendarsQuery.error && REACHED.map(([kind, title]) => {
           const list = reached.filter(calendar => calendar.owner_kind === kind);
           return list.length > 0 && (
-            <section key={kind} aria-label={title} className={cn('py-2', pad)}>
+            <section key={kind} aria-label={title} className="px-2 py-2">
               <h2 className="truncate px-2 pb-1 text-xs font-medium text-muted-foreground">{title}</h2>
               <ul className="space-y-0.5">{list.map(calendar => row(calendar, false))}</ul>
             </section>
           );
         })}
-        <div className={cn('pt-2', nested ? 'pl-10 pr-2' : 'px-4')}>
+        <div className="px-4 pt-2">
           <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={onAddAccount} disabled={!!addPolicy.lock}><Plus aria-hidden="true" />Add calendar account</Button>
           {addPolicy.lock && <PolicyNote reason={addPolicy.lock} />}
         </div>

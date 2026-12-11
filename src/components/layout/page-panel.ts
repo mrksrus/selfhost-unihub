@@ -8,7 +8,7 @@ interface PanelState {
   open: () => void;
   /** Closes the sheet after a choice. Does nothing when the panel is in view. */
   close: () => void;
-  /** The panel stands in the sidebar, under the open page. */
+  /** The panel stands in the sidebar, under the pages. */
   nested: boolean;
   /** The page's column: where an action of the panel floats. */
   page: HTMLElement | null;
@@ -23,5 +23,5 @@ export const PanelContext = createContext<PanelState>({
 /** Lets panel items close the sheet after a choice, and the panel header place its action. */
 export const usePagePanel = () => useContext(PanelContext);
 
-/** The app's sidebar as a page sees it: the place under the open page for its lists (none while folded), and the fold. */
+/** The app's sidebar as a page sees it: the place under the pages for the open page's lists (none while folded), and the fold. */
 export const SidebarContext = createContext<{ slot: HTMLElement | null; folded: boolean } | null>(null);

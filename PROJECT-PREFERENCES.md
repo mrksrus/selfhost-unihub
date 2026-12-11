@@ -172,8 +172,10 @@ Accepted 2026-12-02, changed 2026-12-05 (maintainer, for 0.40.0). Built in
 0.40.0. Supersedes P-06 and P-08.
 
 Global navigation is one labelled sidebar on wide windows: Search, the pages
-in the person's order, then Admin, Settings and the account, with the open
-page's lists or folders nested under it. It folds to icons with short names,
+in the person's order, then Admin, Settings and the account. The pages are a
+fixed block: the open page's lists or folders stand under the last page,
+behind a hairline, so no page moves when another is opened (maintainer,
+2026-12-11, for 0.40.16). It folds to icons with short names,
 for every page at once, remembered in the browser; below 1024 px it is folded
 and the lists open as a sheet from the pill in the title. Phones have a bottom
 bar with the first four pages and More; the open page stands in a pill.
@@ -1569,6 +1571,11 @@ None open.
 
 When a decision above is replaced, move its old text here with its ID, the
 date it was superseded and a pointer to the replacement.
+
+- **P-70 as changed 2026-12-05: the lists under the open page.** Superseded
+  2026-12-11 by the maintainer's choice that the pages never move
+  ([P-70](#p-70-one-sidebar-a-bottom-bar-on-phones)). The old sentence: "with
+  the open page's lists or folders nested under it."
 
 - **P-33 as accepted 2026-10-30: a task stays in its section.** Superseded
   2026-12-05 by the maintainer's choice that a drop on another date section
