@@ -111,14 +111,15 @@ export function MailReader({ email, loading = false, accounts, location, backLab
         <div className={`flex-1 overflow-auto px-4 pb-6 pt-2 sm:px-6 ${!isMobile && isReplying ? 'pb-0' : ''}`}>
           <div className="max-w-4xl mx-auto">
             {(() => {
-              const view = <MailMessageView email={email} loading={loading} timezone={timezone} senderInContacts={senderInContacts}
+              const conversation = !loading && !!thread?.messages.some(message => message.id !== email.id);
+              const view = <MailMessageView email={email} loading={loading} timezone={timezone} senderInContacts={senderInContacts} untitled={conversation}
                 notice={<>
                   {snoozed && <p className="mb-4 rounded-row bg-muted p-3 text-sm text-muted-foreground">{snooze?.keep
                     ? `Snoozed until ${formatWhen(email.snoozed_until!)}. It stays in its folder; you get a notification then.`
                     : 'Snoozed: this message comes back to its folder at the chosen time.'}</p>}
                   {email.remote_missing && <p className="mb-4 rounded-row bg-muted p-3 text-sm text-muted-foreground">Local copy: this email was not found on the server during the last complete sync. Its content and attachments are kept here.</p>}
                 </>} />;
-              return thread && !loading
+              return thread && conversation
                 ? <MailConversation open={email} thread={thread} timezone={timezone} requestFlag={requestFlag}>{view}</MailConversation>
                 : view;
             })()}

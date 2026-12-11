@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { AlarmClock, AlarmClockOff, CheckCircle2, CheckSquare, ChevronLeft, ChevronRight, FolderOpen, Inbox, ListTodo, Loader2, Lock, Mail, MailOpen, Paperclip, Plus, Square, Star, Trash2 } from 'lucide-react';
+import { AlarmClock, AlarmClockOff, CheckCircle2, CheckSquare, ChevronLeft, ChevronRight, FolderOpen, Inbox, ListTodo, Loader2, Lock, Mail, MailOpen, MessagesSquare, Paperclip, Plus, Square, Star, Trash2 } from 'lucide-react';
 import type { Email, MailAccount, MailFlagKind, MailThreadSummary } from '@/lib/mail-api';
 import type { MailListView } from '@/hooks/use-mail-list-view';
 import type { MailListSelection } from '@/hooks/use-mail-list-selection';
@@ -187,7 +187,10 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                         {thread ? participants || email.from_name || email.from_address : email.from_name || email.from_address}
                       </span>
                       {thread && thread.message_count > 1 && (
-                        <span className="shrink-0 rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground" aria-label={`${thread.message_count} messages`}>{thread.message_count}</span>
+                        // Filled while something in it is unread, soft once all is read; the icon tells it from an unread count.
+                        <span className={cn('inline-flex shrink-0 items-center gap-1 self-center rounded-full px-1.5 py-px text-xs font-medium tabular-nums', unread ? 'bg-accent text-accent-foreground' : 'bg-accent-soft text-foreground')} aria-label={`${thread.message_count} messages`}>
+                          <MessagesSquare aria-hidden="true" className={cn('h-3 w-3', !unread && 'text-accent')} />{thread.message_count}
+                        </span>
                       )}
                       {unread && <span className="sr-only">{thread && thread.unread_count > 1 ? `(${thread.unread_count} unread)` : '(unread)'}</span>}
                       <span className="ml-auto flex shrink-0 items-center gap-2 self-center pl-2">

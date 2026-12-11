@@ -27,6 +27,8 @@ interface Props {
   notice?: ReactNode;
   /** Smaller subject for compact places such as the peek sheet. */
   compact?: boolean;
+  /** The subject stands above already, as the conversation's title. */
+  untitled?: boolean;
 }
 
 /**
@@ -34,7 +36,7 @@ interface Props {
  * from it, attachments and the body. Used by the mail reader and by the peek
  * that other pages open on a linked email.
  */
-export function MailMessageView({ email, loading = false, timezone, senderInContacts = true, onOpenAttachment, notice, compact = false }: Props) {
+export function MailMessageView({ email, loading = false, timezone, senderInContacts = true, onOpenAttachment, notice, compact = false, untitled = false }: Props) {
   const { create: createContact } = useContactActions();
   const readingFormat = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('reading_format') }).data;
   // Tied to the message, so another message never opens with this one's attachment.
@@ -44,7 +46,7 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
   return (
     <div className="space-y-4">
       <div>
-        <h1 className={compact ? 'mb-3 text-lg font-semibold' : 'mb-4 text-2xl font-bold'}>{email.subject || '(No subject)'}</h1>
+        {!untitled && <h1 className={compact ? 'mb-3 text-lg font-semibold' : 'mb-4 text-2xl font-bold'}>{email.subject || '(No subject)'}</h1>}
         {notice}
         <div className="space-y-2 text-sm text-muted-foreground">
           <div className="flex flex-wrap items-center gap-2">

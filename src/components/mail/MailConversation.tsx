@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2, MessagesSquare } from 'lucide-react';
 import { fetchMailDetail, mailQueryKeys, type Email, type MailFlagKind, type MailListRow, type MailThreadResponse } from '@/lib/mail-api';
 import { cn } from '@/lib/utils';
 import { MailMessageView } from '@/components/mail/MailMessageView';
+import { Initials } from '@/components/todo/TaskMarks';
 import { formatListDate } from '@/components/mail/mail-page-model';
 
 interface Props {
@@ -16,32 +17,48 @@ interface Props {
   requestFlag: (email: Email, kind: MailFlagKind, value: boolean) => void;
 }
 
+const senderOf = (message: Pick<MailListRow, 'from_name' | 'from_address'>) => message.from_name || message.from_address;
+
 /**
  * The conversation around the open message (Settings, Mail: threaded view):
- * its other messages collapsed to one line each, oldest first; one unfolds in
- * place and is marked read then. Each body still renders through
- * SafeEmailContent in MailMessageView.
+ * the subject as its title, then its other messages folded to a row each,
+ * oldest first, with the open message where it sits; one unfolds in place
+ * and is marked read then. Each body still renders through SafeEmailContent
+ * in MailMessageView.
  */
 export function MailConversation({ open, thread, children, timezone, requestFlag }: Props) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   // Another conversation opens folded.
   useEffect(() => { setExpanded(new Set()); }, [thread.thread_key, open.id]);
-  const others = thread.messages.filter(message => message.id !== open.id);
-  if (others.length === 0) return <>{children}</>;
+  const at = thread.messages.findIndex(message => message.id === open.id);
+  const earlier = at < 0 ? thread.messages.length : at, later = at < 0 ? 0 : thread.messages.length - 1 - at;
   const toggle = (id: string) => setExpanded(current => {
     const next = new Set(current);
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
+  const opened = (
+    <p className="mb-3 flex items-center gap-2.5">
+      <Initials person={{ name: senderOf(open) }} className="h-7 w-7" />
+      <span className="min-w-0 truncate font-semibold">{senderOf(open)}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">the message you opened</span>
+    </p>
+  );
   return (
     <section aria-label={`Conversation, ${thread.messages.length} messages`} className="space-y-1.5">
+      <h1 className="text-2xl font-bold">{open.subject || '(No subject)'}</h1>
+      <p className="flex flex-wrap items-center gap-x-2 pb-2.5 text-sm text-muted-foreground">
+        <MessagesSquare aria-hidden="true" className="h-4 w-4 shrink-0" />
+        <span>Conversation of {thread.messages.length + (at < 0 ? 1 : 0)} messages</span>
+        <span className="text-xs">{[earlier && `${earlier} earlier`, later && `${later} later`].filter(Boolean).join(' and ')}, folded</span>
+      </p>
       {thread.truncated && <p className="pb-2 text-xs text-muted-foreground">Only the newest 200 messages of this conversation are shown.</p>}
       {thread.messages.map(message => message.id === open.id
-        ? <div key={message.id} className="py-3 first:pt-0">{children}</div>
+        ? <div key={message.id} className="py-3">{opened}{children}</div>
         : <CollapsedMessage key={message.id} row={message} expanded={expanded.has(message.id)} onToggle={() => toggle(message.id)}
           openFolder={open.folder} timezone={timezone} requestFlag={requestFlag} />)}
       {/* The open message is always shown, even if the conversation answer lacks it. */}
-      {!thread.messages.some(message => message.id === open.id) && <div className="py-4">{children}</div>}
+      {at < 0 && <div className="py-3">{opened}{children}</div>}
     </section>
   );
 }
@@ -64,15 +81,16 @@ function CollapsedMessage({ row, expanded, onToggle, openFolder, timezone, reque
   const unread = !(detail.data?.is_read ?? row.is_read);
   const snippet = row.body_text?.replace(/\s+/g, ' ').trim().slice(0, 140) || '';
   return (
-    <div className="rounded-row bg-muted/50">
+    <div className="rounded-row bg-muted">
       <button type="button" aria-expanded={expanded} onClick={onToggle}
-        className="flex w-full items-start gap-2 rounded-row px-3 py-2.5 text-left text-sm touch:py-3 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        {expanded ? <ChevronDown aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronRight aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
+        className="flex w-full items-center gap-2.5 rounded-row px-3 py-2.5 text-left touch:py-3 hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {expanded ? <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />}
+        <Initials person={{ name: senderOf(row) }} className="h-7 w-7" />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
-            <span className={cn('min-w-0 truncate', unread ? 'font-semibold text-foreground' : 'text-foreground')}>{row.from_name || row.from_address}</span>
+            <span className={cn('min-w-0 truncate', unread ? 'font-semibold' : 'font-medium')}>{senderOf(row)}</span>
             {unread && <span className="sr-only">(unread)</span>}
-            {row.folder !== openFolder && <span className="shrink-0 rounded-full bg-muted px-2 text-xs text-muted-foreground">{row.folder}</span>}
+            {row.folder !== openFolder && <span className="shrink-0 rounded-full bg-foreground/10 px-2 text-xs text-muted-foreground">{row.folder}</span>}
             <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">{formatListDate(row.received_at)}</span>
           </span>
           {!expanded && <span className="mt-0.5 block truncate text-muted-foreground">{snippet || row.subject || '(No content)'}</span>}
