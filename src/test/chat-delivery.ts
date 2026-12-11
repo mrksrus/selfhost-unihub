@@ -202,7 +202,7 @@ function deliveryService() {
   const attachments = new Map<string, { conversation: string; uploader: string; blob: Blob; message: string | null }>();
   const calls = new Map<string, Call>();
   let signalIds = 0;
-  const state = { hint: (_users: string[]) => {}, fileLimitMb: 50, uploads: 0, downloads: 0, holdUploads: false, onHold: () => {}, onUpload: (() => {}) as (id: string) => void, ageDays: 0, forbidDelete: false, loseGroupAnswer: false, loseUpgradeAnswer: false, failArchive: false, archivePage: Infinity, onOldPage: null as null | ((cursor: string | null) => Promise<void>), refusedOffline: () => {}, groupGate: null as null | { waiting: number; size: number; open: () => void; opened: Promise<void> } };
+  const state = { hint: (_users: string[]) => {}, fileLimitMb: 50, uploads: 0, downloads: 0, holdUploads: false, onHold: () => {}, onUpload: (() => {}) as (id: string) => void, ageDays: 0, forbidDelete: false, loseGroupAnswer: false, loseUpgradeAnswer: false, failArchive: false, archivePage: Infinity, reloadArchive: false, onOldPage: null as null | ((cursor: string | null) => Promise<void>), refusedOffline: () => {}, groupGate: null as null | { waiting: number; size: number; open: () => void; opened: Promise<void> } };
 
   const ok = (data: unknown) => ({ data });
   const refuse = (status: number, code: string, details?: unknown) => ({ error: code, status, code, details });
@@ -648,6 +648,7 @@ function deliveryService() {
       case 'POST /chat/archive': {
         const copies = (body.copies ?? []) as { message_id: string; sealed: string }[];
         const formats = copies.map(copy => formatOf(me, copy.sealed));
+        if (state.reloadArchive) { state.reloadArchive = false; return refuse(409, 'CHAT_RELOAD'); }
         if (formats.includes(null)) return refuse(409, 'CHAT_RELOAD');
         for (const id of (body.unreadable ?? []) as string[]) if (archive.get(`${me}:${id}`)?.format === 1) archive.get(`${me}:${id}`)!.format = 9;
         for (const [index, copy] of copies.entries()) {

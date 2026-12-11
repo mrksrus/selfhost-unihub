@@ -89,6 +89,7 @@ describe('the history key\'s upgrade in the engine', { timeout: 120_000 }, () =>
     expect(texts(second, conversation)).toEqual(['one', 'two']);
     // The tab that runs the device seals them again, a page per sync pass; then the old key goes.
     // Alex writes while the first page is read: the leader shows it before the second page.
+    // The second page's store is refused once (a copy that looks like format 1): the next pass seals it again.
     let sent = false;
     let seen: (string | null)[] | null = null;
     server.state.archivePage = 1;
@@ -98,6 +99,7 @@ describe('the history key\'s upgrade in the engine', { timeout: 120_000 }, () =>
         await send(alex, conversation, 'written meanwhile');
       } else if (cursor !== null && !seen) {
         seen = texts(leader, conversation);
+        server.state.reloadArchive = true;
       }
     };
     await leader.as(engine => engine.sync());

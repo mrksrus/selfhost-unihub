@@ -1144,8 +1144,13 @@ class Engine implements ChatEngine {
       return plain ? { message_id: entry.message_id, sealed: await this.sealCopy(plain) } : null;
     }))).filter(item => item !== null);
     const unreadable = page.copies.filter((_, index) => opened[index] === null && isFormat1(fromBase64Url(page.copies[index].sealed))).map(entry => entry.message_id);
-    if (copies.length || unreadable.length) await chatApi.storeArchive({ copies, unreadable });
-    this.resealAt = { cursor: page.cursor, walked: walked || page.cursor === null };
+    try {
+      if (copies.length || unreadable.length) await chatApi.storeArchive({ copies, unreadable });
+      this.resealAt = { cursor: page.cursor, walked: walked || page.cursor === null };
+    } catch (error) {
+      // A new copy's random bytes 20 and 21 looked like format 1 (1 in 65,536): the next pass seals this page again.
+      if (!hasCode(error, 'CHAT_RELOAD')) throw error;
+    }
     this.syncAgain = true;
   }
 
