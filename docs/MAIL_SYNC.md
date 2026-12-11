@@ -494,11 +494,25 @@ session.
 Expired-lease recovery (a crashed or stalled worker) runs when the durable
 scheduler starts and then at most every 15 seconds, not on every poll. Until it
 has run, a claim skips an account whose expired lease still names a worker, so
-a successor never starts beside an unrecovered job. Finished jobs (`idle`,
-`cancelled`, `error`) are pruned hourly once completed more than 7 days ago, in
-batches of 1,000. The newest job of each account/kind/mailbox is kept for
-status and discovery cadence, and every job of an unsettled operation is kept
-for its retry backoff. Jobs are not part of backups.
+a successor never starts beside an unrecovered job.
+
+Finished jobs are a to-do list, not a log. A background job (one without an
+operation) that is queued again reuses the newest `idle` row of its
+account/kind/mailbox: every per-run column starts over (state, phase,
+progress, coverage, error, cancellation, lease, generation, times), and the
+claim gives the run a new generation, so an earlier run of that row is fenced
+out. `error` and `cancelled` rows and every job of an operation stay rows of
+their own. One minute after start and then hourly, finished jobs (`idle`,
+`cancelled`, `error`) are deleted in batches of 1,000 whatever their age,
+except the newest finished job of each account/kind/mailbox (the status), its
+newest `idle` job (discovery cadence and reuse) and every job of an unsettled
+operation (its retry backoff). The table therefore holds a few rows per
+account, kind and folder. Jobs are not part of backups.
+
+Folder discovery queues no job that would find nothing to do: no background
+`flags`/`presence` sweep inside its 15-minute throttle (the claim would discard
+it), and no `history` job once the mailbox's history cursor has reached its
+last UID (UIDNEXT − 1). A manual Sync still queues both sweeps.
 
 ### Status updates
 
@@ -519,7 +533,9 @@ Producers are small hooks:
 
 Events are throttled to one per second per account and type, carry ids, states
 and counters only, and are hints: the client refetches `/mail/sync/status`,
-`/mail/writebacks` and the affected lists. While the stream is connected the
+`/mail/writebacks` and the affected lists. Progress of the running job the
+status already shows (same job id, `running` before and after) is written into
+the cached status instead; any other job event refetches it. While the stream is connected the
 client polls only as a safety net (sync status and writebacks every 60 seconds,
 mail lists every 5 minutes). When it is not connected (stream refused, network
 error, server restart, offline mode, or a browser without EventSource) the

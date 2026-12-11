@@ -6,6 +6,22 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## Unreleased
+
+### Fixed
+
+- Busy servers answer faster: checking whether a mail account's folders are
+  due for another look no longer reads the account's whole job history, and an
+  open app shows the progress of a running mail sync from the live updates
+  instead of asking the server again at every step.
+- The list of mail background jobs in the database stays small. A finished job
+  runs again in its own row instead of adding a new one every time, folder
+  checks no longer queue sweeps that would find nothing to do, and finished
+  jobs are deleted whatever their age, except the latest of each kind per
+  folder and those of changes still waiting to reach the mail server. The
+  first start after the update deletes the old finished job rows a minute
+  after it starts.
+
 ## 0.40.12
 
 Security fixes. One small database upgrade (step 38); personal backups stay at

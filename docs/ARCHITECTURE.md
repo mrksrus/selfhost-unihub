@@ -653,7 +653,7 @@ previous run is still going (`services/timers.ts`). These nineteen run:
 | 1 minute | Database pool counts, logged every 15 minutes and every minute while busy |
 | 1 minute | The instance backup when its daily time (set by the administrator, else `INSTANCE_BACKUP_TIME`, UTC) has passed without a scheduled run (`instance-backup.ts`); only while it is configured |
 | 1 hour | Delete expired sessions |
-| 1 hour | Delete finished mail engine jobs older than 7 days |
+| 1 hour | Delete superseded finished mail engine jobs (also one minute after start; [Mail sync](MAIL_SYNC.md#one-job-runner)) |
 | 1 hour | Delete expired recording upload temp files |
 | 1 hour | Delete uploaded restore archives seven days after their upload, except while a restore validates or runs from one (`backup-restore-jobs.ts`) |
 | 1 hour | Delete contacts merged away more than 30 days ago and their merge records (`contact-merge.ts`); skips people with a running contacts restore or the Contacts module off |
