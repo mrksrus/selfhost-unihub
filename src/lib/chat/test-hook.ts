@@ -5,7 +5,7 @@
 // as the server does.
 import { concat, fromBase64Url, toBase64Url } from './bytes';
 import { ChatDevice } from './device';
-import { MlsError, withMls } from './mls';
+import { MLS_SUITES, MlsError, withMls } from './mls';
 import { ChatStore } from './store';
 
 const devices = new Map<string, ChatDevice>();
@@ -44,7 +44,7 @@ const chatTest = {
     const [maker, joiner] = await Promise.all(['measure-maker', 'measure-joiner'].map(async name => ChatDevice.create(await store(name), name)));
     const packages = [await keyPackage(joiner), ...await withMls(mls => Array.from({ length: count - 2 }, (_, index) => {
       const other = mls.Device.create(encode(`measure-${index}`));
-      try { return other.key_package(false); } finally { other.free(); }
+      try { return other.key_package(false, MLS_SUITES.classic); } finally { other.free(); }
     }))];
     let started = performance.now();
     const { welcome } = await maker.step<{ welcome: Uint8Array }>({ do: 'create-group', group: 'measure-group', keyPackages: concat(...packages) });
