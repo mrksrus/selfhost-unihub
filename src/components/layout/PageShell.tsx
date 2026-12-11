@@ -171,12 +171,13 @@ export function PageBody({ children, width = 'wide', className, padded = true }:
 
 /**
  * The page's one main action (Compose, New task). It stands at the bottom
- * right of the nearest positioned column, above the bottom bar on phones.
+ * right of the nearest positioned column, above the bottom bar on phones and
+ * above an open notice there (--notice-height, set by the Toaster).
  * Leave it out where a text is being written.
  */
 export function FloatingAction({ children }: { children: ReactNode }) {
   return (
-    <div data-floating-action className="pointer-events-none absolute bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-4 z-30 md:bottom-6 md:right-6 [&>*]:pointer-events-auto [&>:is(a,button)]:h-14 [&>:is(a,button)]:min-w-14 [&>:is(a,button)]:rounded-[20px] [&>:is(a,button)]:px-[18px] [&>:is(a,button)]:text-[15px] [&>:is(a,button)]:font-semibold [&>:is(a,button)]:shadow-lg [&>:is(a,button)_svg]:size-5">
+    <div data-floating-action className="pointer-events-none absolute bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px)+var(--notice-height,0px))] right-4 z-30 transition-[bottom] md:bottom-6 md:right-6 [&>*]:pointer-events-auto [&>:is(a,button)]:h-14 [&>:is(a,button)]:min-w-14 [&>:is(a,button)]:rounded-[20px] [&>:is(a,button)]:px-[18px] [&>:is(a,button)]:text-[15px] [&>:is(a,button)]:font-semibold [&>:is(a,button)]:shadow-lg [&>:is(a,button)_svg]:size-5">
       {children}
     </div>
   );

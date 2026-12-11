@@ -20,6 +20,9 @@ schema 10. The Android apps need no update.
   shows its events in the colour you chose for it.
 - Mail remembers on this device whether "Custom folders" is folded, instead of
   opening it again whenever you come back to Mail or change account.
+- A notice with Undo no longer covers the page's main button: on a wide window
+  it stands above New task or Compose; on a phone it stands above the bottom
+  bar instead of over the top bar, and the main button moves up above it.
 
 ## 0.40.13
 

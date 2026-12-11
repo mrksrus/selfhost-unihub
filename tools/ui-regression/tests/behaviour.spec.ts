@@ -1027,3 +1027,43 @@ test.describe('the full rules notice fits a small phone', () => {
     });
   }
 });
+
+// An Undo notice and the page's main button: on a wide window the notice stands
+// above the button; on a phone above the bottom bar, with the button above it.
+test.describe('a notice stands clear of the page\'s main button', () => {
+  const placement = (page: Page) => page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    const [notice, action, bar] = [box('li[data-state="open"]'), box('[data-floating-action] > *'), document.querySelector('nav[aria-label="Main"].fixed')?.getBoundingClientRect()];
+    const problems: string[] = [];
+    if (notice.right > action.left && notice.left < action.right && notice.bottom > action.top && notice.top < action.bottom) problems.push('the notice and the button overlap');
+    if (bar?.height) {
+      if (notice.bottom > bar.top + 0.5) problems.push(`the notice ends at ${Math.round(notice.bottom)} px, below the bottom bar's top at ${Math.round(bar.top)} px`);
+      if (action.bottom > notice.top + 0.5) problems.push('the button is not above the notice');
+    } else if (notice.bottom > action.top + 0.5) problems.push('the notice is not above the button');
+    return problems;
+  });
+
+  test.describe('Wide', () => {
+    test.use(VIEWPORTS.wide);
+    test('ToDo: the notice of a ticked task stands above New task (Wide)', async ({ page, open }) => {
+      const [first] = TASKS;
+      await page.route(url => url.pathname === `/api/calendar/events/${first.id}/todo-status`, route => route.fulfill({ json: { event: { ...first, todo_status: 'done' } } }));
+      await open('/todo');
+      await page.getByRole('button', { name: `Mark ${first.title} done` }).click();
+      await expect(page.locator('li[data-state="open"]')).toContainText('Undo');
+      await expect.poll(() => placement(page)).toEqual([]);
+    });
+  });
+
+  test.describe('Phone', () => {
+    test.use(VIEWPORTS.phone);
+    test('Mail: the notice of a message moved to Trash stands above the bottom bar, Compose above it (Phone)', async ({ page, open }) => {
+      await page.route(url => url.pathname === '/api/mail/emails/bulk-delete', route => route.fulfill({ json: { sync_pending: false } }));
+      await open('/mail');
+      await page.getByRole('button', { name: /^Select Re: Design review/ }).click();
+      await page.getByRole('button', { name: 'Delete selected' }).click();
+      await expect(page.locator('li[data-state="open"]')).toContainText('Undo');
+      await expect.poll(() => placement(page)).toEqual([]);
+    });
+  });
+});

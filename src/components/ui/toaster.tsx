@@ -1,8 +1,19 @@
+import { useEffect, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Toast, ToastClose, ToastDescription, ToastProvider, ToastTitle, ToastViewport } from "@/components/ui/toast";
 
 export function Toaster() {
   const { toasts } = useToast();
+  const viewport = useRef<HTMLOListElement>(null);
+  // On a phone the page's main button rises over an open notice (FloatingAction): the notice's height and the gap above it.
+  useEffect(() => {
+    const list = viewport.current;
+    if (!list || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement.style;
+    const observer = new ResizeObserver(() => root.setProperty("--notice-height", list.childElementCount ? `${list.offsetHeight - 16}px` : "0px"));
+    observer.observe(list);
+    return () => { observer.disconnect(); root.removeProperty("--notice-height"); };
+  }, []);
 
   return (
     <ToastProvider>
@@ -18,7 +29,7 @@ export function Toaster() {
           </Toast>
         );
       })}
-      <ToastViewport />
+      <ToastViewport ref={viewport} />
     </ToastProvider>
   );
 }
