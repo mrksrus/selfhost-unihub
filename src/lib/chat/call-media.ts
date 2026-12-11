@@ -9,7 +9,9 @@
 // cannot open the frames. The same agreement gives a call between two people
 // the keys of its direct frames (CallFrames, call-frames.worker.ts). The
 // X-Wing secret is bytes in the page's memory until the keys are agreed (in a
-// group call, for the join); the AES keys are not extractable.
+// group call, for the join), then zeroed, as each shared secret is once its key
+// is made; the chat module's own copies are freed, not zeroed. The AES keys are
+// not extractable.
 import { concat } from '@/lib/chat/bytes';
 import { CALL_DECODER, callEncoder, type CallMediaCommand, type CallMediaEvent, type CallMediaKeys, type CallSendKey } from '@/lib/chat/call-media.worker';
 import type { CallFramesCommand, CallFramesEvent } from '@/lib/chat/call-frames.worker';
@@ -42,14 +44,22 @@ async function callMediaKeys(callId: string, shared: Uint8Array<ArrayBuffer>, ca
 /** The caller's keys: a secret for the callee's half, and the ciphertext the callee opens it from (the `kem` signal). */
 export async function callerKeys(callId: string, own: XWingKey, calleeHalf: Uint8Array) {
   const { ciphertext, shared } = await pageKem({ do: 'seal-to', publicKey: calleeHalf }) as { ciphertext: Uint8Array<ArrayBuffer>; shared: Uint8Array<ArrayBuffer> };
-  return { ciphertext, ...await callMediaKeys(callId, shared, own.publicKey, calleeHalf, ciphertext, true) };
+  try {
+    return { ciphertext, ...await callMediaKeys(callId, shared, own.publicKey, calleeHalf, ciphertext, true) };
+  } finally {
+    shared.fill(0);
+  }
 }
 
 /** The callee's keys from the caller's ciphertext; another ciphertext gives keys that open nothing. */
 export async function calleeKeys(callId: string, own: XWingKey, callerHalf: Uint8Array, ciphertext: Uint8Array) {
   if (ciphertext.length !== CIPHERTEXT || callerHalf.length !== XWING_PUBLIC) throw new Error('Not an X-Wing ciphertext');
   const shared = await pageKem({ do: 'open', secret: own.secret, ciphertexts: ciphertext }) as Uint8Array<ArrayBuffer>;
-  return callMediaKeys(callId, shared, callerHalf, own.publicKey, ciphertext, false);
+  try {
+    return await callMediaKeys(callId, shared, callerHalf, own.publicKey, ciphertext, false);
+  } finally {
+    shared.fill(0);
+  }
 }
 
 /** This device's sending key for one join of a group call: 16 bytes of AES-128-GCM key and 4 of nonce prefix, and the key as the Worker takes it. */
@@ -67,6 +77,7 @@ export async function sealSendKey(callId: string, raw: Uint8Array<ArrayBuffer>, 
   const { ciphertext, shared } = await pageKem({ do: 'seal-to', publicKey: to }) as { ciphertext: Uint8Array<ArrayBuffer>; shared: Uint8Array<ArrayBuffer> };
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await sealingKey(callId, shared, from, to, ciphertext, 'encrypt');
+  shared.fill(0);
   return concat(ciphertext, iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, raw)));
 }
 
@@ -76,6 +87,7 @@ export async function openSendKey(callId: string, own: XWingKey, from: Uint8Arra
   const ciphertext = sealed.subarray(0, CIPHERTEXT);
   const shared = await pageKem({ do: 'open', secret: own.secret, ciphertexts: ciphertext }) as Uint8Array<ArrayBuffer>;
   const key = await sealingKey(callId, shared, from, own.publicKey, ciphertext, 'decrypt');
+  shared.fill(0);
   const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.subarray(CIPHERTEXT, CIPHERTEXT + 12) }, key, sealed.subarray(CIPHERTEXT + 12)));
   if (raw.length !== 20) throw new Error('Not a sending key');
   return { key: await aes(raw, 'decrypt'), salt: raw.slice(16) };

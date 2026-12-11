@@ -863,6 +863,10 @@ class Calls implements ChatCalls {
     this.pc = null;
     this.media?.close();
     this.frames?.close();
+    // A call that ended before its keys were agreed, and a group call's for the join.
+    this.own?.key?.secret.fill(0);
+    this.group?.key.secret.fill(0);
+    this.group?.raw.fill(0);
     this.own = this.peer = this.kem = this.media = this.frames = this.refusal = this.group = null;
     this.started = false;
     this.heardAt = this.directAt = 0;

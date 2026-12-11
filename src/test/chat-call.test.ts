@@ -20,7 +20,9 @@ import type { ChatThreadCall } from '@/lib/chat/types';
 const media = vi.hoisted(() => {
   const state = { unable: new Set<string>(), all: [] as FakeMedia[], gate: null as Promise<void> | null, who: () => '',
     /** The next callee's keys wait for `kem`; `late` is their arithmetic once it opened. */
-    kem: null as Promise<void> | null, late: null as Promise<unknown> | null };
+    kem: null as Promise<void> | null, late: null as Promise<unknown> | null,
+    /** Every X-Wing key a call made. */
+    keys: [] as { secret: Uint8Array }[] };
   class FakeMedia {
     user = state.who();
     started: { url: string; send: CallSendKey; events: CallMediaEvents } | null = null;
@@ -63,7 +65,11 @@ const media = vi.hoisted(() => {
 });
 vi.mock('@/lib/chat/call-media', async original => {
   const real = await original<typeof import('@/lib/chat/call-media')>();
-  return { ...real, CallMedia: media.FakeMedia, CallFrames: media.FakeFrames, calleeKeys: async (...args: Parameters<typeof real.calleeKeys>) => {
+  return { ...real, CallMedia: media.FakeMedia, CallFrames: media.FakeFrames, callKey: async () => {
+    const key = await real.callKey();
+    media.state.keys.push(key);
+    return key;
+  }, calleeKeys: async (...args: Parameters<typeof real.calleeKeys>) => {
     const gate = media.state.kem;
     if (!gate) return real.calleeKeys(...args);
     media.state.kem = null;
@@ -724,7 +730,7 @@ describe('a group call', () => {
     server.state.hint = users => phones.filter(item => users.includes(item.browser.userId)).forEach(item => item.as(calls => void calls.sync()));
     Object.assign(mic, { allow: true, asked: 0, tracks: [], holding: false, held: [] });
     FakeConnection.all = [];
-    Object.assign(media.state, { unable: new Set(), all: [], gate: null, kem: null, late: null, who: () => context.getStore()?.userId ?? '' });
+    Object.assign(media.state, { unable: new Set(), all: [], gate: null, kem: null, late: null, keys: [], who: () => context.getStore()?.userId ?? '' });
   });
   afterEach(() => {
     phones.splice(0).forEach(item => item.as(calls => calls.close()));
@@ -807,6 +813,9 @@ describe('a group call', () => {
     expect(call()).toMatchObject({ state: 'ended', outcome: 'answered' });
     expect(media.state.all.every(item => item.closed)).toBe(true);
     expect(live()).toBe(0);
+    // Every join's X-Wing secret was cleared when it ended.
+    expect(media.state.keys.length).toBe(4);
+    expect(media.state.keys.every(key => key.secret.every(byte => byte === 0))).toBe(true);
   });
 
   it('a join the server answers after the person left leaves again at once; a full call says so', async () => {
