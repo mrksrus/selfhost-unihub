@@ -240,7 +240,8 @@ class Session {
     const first = await this.json<{ requires2fa?: boolean; challengeToken?: string }>('POST', '/api/auth/signin', { email, password });
     if (first.requires2fa) {
       if (!totpSecret) throw new Error(`${email} needs a second factor`);
-      await this.json('POST', '/api/auth/2fa/login', { challenge_token: first.challengeToken, code: totp(totpSecret) });
+      // A code works once, and the app may have just used the current one: the next is still in the window.
+      await this.json('POST', '/api/auth/2fa/login', { challenge_token: first.challengeToken, code: totp(totpSecret, Date.now() + 30_000) });
     }
     return this;
   }
