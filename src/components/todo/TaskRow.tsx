@@ -328,7 +328,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
         </form>
       ) : <>
         <span className={cn('flex-1 text-sm', subtask.is_done && 'text-muted-foreground line-through')}>{subtask.title}</span>
-        {author && <span className="shrink-0 text-xs text-muted-foreground">added by {author}</span>}
+        {author && <span className="shrink-0 text-xs text-muted-foreground">{`added by ${author}`}</span>}
         {due && <span className={cn('shrink-0 text-xs', due.section === 'overdue' && !subtask.is_done ? 'text-warning' : 'text-muted-foreground')}>{due.section === 'overdue' && !subtask.is_done && <span className="sr-only">Overdue, </span>}{due.label}</span>}
         {/* The person and the menu stand under the task's own. */}
         <span className="flex shrink-0 items-center empty:hidden touch:gap-x-1">

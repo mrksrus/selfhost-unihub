@@ -64,7 +64,7 @@ test('[32-03 32-18] alex makes his group\'s calendar and schedules a meeting; bl
     await screen.getByRole('button', new RegExp(title)).first().tap();
     const open = screen.getByRole('dialog', 'Edit event');
     await expect(open.getByRole('checkbox', 'Phone rota', { exact: true })).toBeVisible();
-    await expect(open.getByText(people.blair.name).first()).toBeVisible();
+    await expect(open.getByText(new RegExp(`added by ${people.blair.name}`))).toBeVisible();
     await open.getByRole('button', 'Cancel', { exact: true }).tap();
 
     // Deleted by the manager, it is gone for the group at once and waits for an administrator.
