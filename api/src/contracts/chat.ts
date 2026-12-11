@@ -93,8 +93,9 @@ export interface ChatNewKeyRequest { current_password: string; history_public: B
  * (GET /api/chat/archive?format=1). Written to the activity log
  * (chat.key_upgraded). Answers ChatAccountResponse. 403 CHAT_PROOF_INVALID,
  * 409 CHAT_ACCOUNT_UPGRADED when the account has an X-Wing key already.
+ * `current_password`, when sent, is confirmed first (403 PASSWORD_INCORRECT).
  */
-export interface ChatUpgradeRequest { value: Base64Url; history_public: Base64Url; key_backup: ChatKeyBackup; history_old_sealed: Base64Url }
+export interface ChatUpgradeRequest { value: Base64Url; history_public: Base64Url; key_backup: ChatKeyBackup; history_old_sealed: Base64Url; current_password?: string }
 
 // --- Chat devices and key packages --------------------------------------------------
 

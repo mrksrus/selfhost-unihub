@@ -1313,7 +1313,7 @@ class Engine implements ChatEngine {
     const key = this.historyKey;
     if (!key) throw new Error('This device does not hold your chat history key. Enter your chat passphrase first.');
     // A P-256 key gets its X-Wing successor with the new passphrase: the upgrade proves that this device holds the old one.
-    if (!isXWing(key)) return this.keepKey(...await this.upgrade(key, passphrase));
+    if (!isXWing(key)) return this.keepKey(...await this.upgrade(key, passphrase, currentPassword));
     await this.keepKey(key, await chatApi.replaceKeyBackup(currentPassword, toBase64Url(key.publicKey), await wrapHistoryKey(key, passphrase)));
   }
 
@@ -1327,14 +1327,14 @@ class Engine implements ChatEngine {
    * sealed to the new key, or the server refuses a second upgrade), the
    * account says which key holds.
    */
-  private async upgrade(old: SealKey, passphrase: string): Promise<[XWingKey, ChatAccount]> {
+  private async upgrade(old: SealKey, passphrase: string, current_password?: string): Promise<[XWingKey, ChatAccount]> {
     if (this.waiting) await this.note(await prove(this.kem, old));
     const key = await newXWingKey(this.kem);
     const history_public = toBase64Url(key.publicKey);
     const key_backup = await wrapHistoryKey(key, passphrase);
     const history_old_sealed = toBase64Url(await sealTo(this.kem, key.publicKey, 'old key', await keyBytes(old)));
     try {
-      return [key, await chatApi.upgrade({ value: await openChallenge(this.kem, old), history_public, key_backup, history_old_sealed })];
+      return [key, await chatApi.upgrade({ value: await openChallenge(this.kem, old), history_public, key_backup, history_old_sealed, current_password })];
     } catch (error) {
       const account = await chatApi.account().catch(() => null);
       if (account?.history_public === history_public) return [key, account];

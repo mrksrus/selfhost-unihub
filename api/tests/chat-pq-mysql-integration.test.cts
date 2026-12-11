@@ -22,8 +22,8 @@ test('post-quantum chat: the history key upgrade, archive formats, approvals, su
   const format2 = (size = 1300) => Buffer.concat([Buffer.of(2), crypto.randomBytes(19), Buffer.of(0), crypto.randomBytes(size - 21)]).toString('base64url');
   const pointKey = () => crypto.createECDH('prime256v1').generateKeys().toString('base64url');
   const lowOrder = Buffer.concat([Buffer.from(xwingKey().publicKey, 'base64url').subarray(0, 1184), Buffer.alloc(32)]).toString('base64url');
-  const upgrade = (client: Client, value: string, history_public = xwingKey().publicKey) => client.request('POST', '/api/chat/account/upgrade',
-    { value, history_public, key_backup: { ...backup(), format: 2 }, history_old_sealed: format2(1290) })
+  const upgrade = (client: Client, value: string, history_public = xwingKey().publicKey, extra: Record<string, unknown> = {}) => client.request('POST', '/api/chat/account/upgrade',
+    { value, history_public, key_backup: { ...backup(), format: 2 }, history_old_sealed: format2(1290), ...extra })
     .then(reply => [reply.status, reply.body.code ?? null, reply.body as FixtureValue] as const);
   const account = async (client: Client) => (await call(client, 'GET', '/api/chat/account')).account;
   const copy = async (messageId: string, userId = ids.member) => (await rows('SELECT format, sealed FROM chat_archive WHERE user_id = ? AND message_id = ?', [userId, messageId]))[0];
@@ -56,11 +56,13 @@ test('post-quantum chat: the history key upgrade, archive formats, approvals, su
   const proof = await challenge(blair);
   assert.deepEqual((await upgrade(casey, proof)).slice(0, 2), [403, 'CHAT_PROOF_INVALID'], "another person's proof");
   assert.deepEqual((await upgrade(blair, proof, lowOrder)).slice(0, 2), [400, 'CHAT_ACCOUNT_INVALID'], 'a low-order X25519 half');
+  // Settings' change of passphrase sends the account password: a wrong one changes nothing.
+  assert.deepEqual((await upgrade(blair, proof, undefined, { current_password: 'not-the-password' })).slice(0, 2), [403, 'PASSWORD_INCORRECT']);
   assert.equal((await account(blair)).history_public, oldPublic);
 
   // ── The upgrade: the new key holds, the old one stays beside it, every copy stays; once only ──
   const key = xwingKey();
-  const [status, , body] = await upgrade(blair, proof, key.publicKey);
+  const [status, , body] = await upgrade(blair, proof, key.publicKey, { current_password: password });
   assert.equal(status, 200, JSON.stringify(body));
   const upgraded = body.account as FixtureValue;
   assert.deepEqual([upgraded.history_public, upgraded.key_backup.format, upgraded.history_old_public, !!upgraded.history_old_sealed], [key.publicKey, 2, oldPublic, true]);
