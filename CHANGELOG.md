@@ -71,8 +71,8 @@ to open UniHub.
 - **Reference pictures.** Four new pictures: the chat passphrase while the
   encryption is strengthened (Wide and Phone), each in Dark Default and
   Light Default. The pictures of a device's code and of its approval show
-  nine digits, those of Settings › Chat the two notification choices, and
-  those of Server settings the section "Chat encryption".
+  nine digits and those of Settings › Chat the two notification choices;
+  three Policies pictures follow the longer notification rule.
 
 ### Known limits
 

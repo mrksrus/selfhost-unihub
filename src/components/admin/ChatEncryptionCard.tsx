@@ -43,9 +43,9 @@ export function ChatEncryptionCard() {
         </SettingsBlock>
       )}
       {data.old_copies > 0 && <SettingsRow label={`${count(data.old_copies, 'earlier message')} still under the old encryption`}
-        description="This falls while the devices of people who have finished are open, and reaches the messages of the others once they finish." />}
+        description={<span className="block max-w-prose">This falls while the devices of people who have finished are open, and reaches the messages of the others once they finish.</span>} />}
       {data.unreadable_copies > 0 && <SettingsRow label={`${count(data.unreadable_copies, 'earlier message')} could not be opened`}
-        description="Their person's own key did not open them, so they could not be protected again. They are kept as they are." />}
+        description={<span className="block max-w-prose">Their person's own key did not open them, so they could not be protected again. They are kept as they are.</span>} />}
       <SettingsRow label={data.classical_chats ? `${count(data.classical_chats, 'chat has', 'chats have')} not switched yet` : 'Every chat has switched'}
         description={<span className="block max-w-prose">A chat switches at its next message, once every device in it has opened UniHub since the update.{' '}
           {!end ? '' : open ? `Until ${day(end)} a chat with a device that has not keeps the old encryption for new messages; after that such a device is left out until it opens UniHub.`

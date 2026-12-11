@@ -364,6 +364,28 @@ describe('Server settings → Instance backup', () => {
     fireEvent.click(run);
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/instance-backup/run'));
   });
+
+  it('marks the kept backups that hold chat history under the old encryption and removes the older ones with the password', async () => {
+    const backup = (id: string, fields: object) => ({ id, trigger: 'schedule' as const, actor_email: null, status: 'succeeded' as const, file_name: `unihub-instance-${id}.uhib`, size_bytes: 1_000_000, app_version: '0.40.14', error: null,
+      started_at: '2026-06-15T03:30:00.000Z', finished_at: '2026-06-15T03:31:00.000Z', legacy_chat_copies: 0, removed: false, ...fields });
+    const runs = [backup('new', {}), backup('old', { legacy_chat_copies: 12 }), backup('before', { legacy_chat_copies: null }), backup('gone', { legacy_chat_copies: null, removed: true })];
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, missing: [], destination: '/backups', key_fingerprint: 'k1', kept: { count: 3, bytes: 3_000_000, legacy: 2 }, last_run: runs[0], last_success: runs[0], runs }) };
+      throw new Error(`unexpected GET ${path}`);
+    });
+    vi.mocked(api.post).mockResolvedValue({ data: { removed: 2 } });
+    mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
+    // Only files that are still there are marked: not the clean one, and not the one already removed.
+    expect(await screen.findAllByText('Holds chat history under the old encryption')).toHaveLength(1);
+    expect(screen.getAllByText(/^From before 0\.40\.14/)).toHaveLength(1);
+    expect(screen.getByText(/file removed$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove them…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove 2 older backups?' });
+    fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove 2 backups' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/instance-backup/remove-legacy', { current_password: 'admin-pw' }));
+    expect(await screen.findByText('2 backups removed')).toBeInTheDocument();
+  });
 });
 
 describe('Admin → Users → a person', () => {

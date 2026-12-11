@@ -131,6 +131,15 @@ function chatPassphraseAndSettings(viewport: 'wide' | 'phone', theme: string) {
       await expectBaseline(page, `chat-passphrase-enter-${viewport}-${theme}.png`);
     });
 
+    // After the update, on a device that holds the history: why the passphrase is asked, that any device will do, and no "Not now".
+    test(`the chat passphrase while the encryption is strengthened (${viewport}, ${theme})`, async ({ page, open, settle }) => {
+      await withChat(page, { readiness: { state: 'enter-passphrase', upgrade: true }, holdsHistoryKey: true });
+      await open('/chat');
+      await expect(page.getByRole('button', { name: 'I forgot it…' })).toBeVisible();
+      await settle();
+      await expectBaseline(page, `chat-passphrase-upgrade-${viewport}-${theme}.png`);
+    });
+
     // A device that is not in Chat yet: the two ways in and why a new key cannot be started; the code of a request; no other device in Chat.
     for (const [name, waiting, shows] of [
       ['chat-waiting', { approvers: CHAT_DEVICES_IN_CHAT, code: null, code_expires_at: null }, 'Ask for approval'],

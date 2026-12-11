@@ -140,7 +140,9 @@ export function ChatPassphraseGate({ engine, readiness, onLater, newKeyRefused }
             <p><span className="font-medium text-foreground">Forgot it?</span> This device holds your chat history, so you can set a new passphrase here with your account password. Nothing is lost that way.</p>
             <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setDialog('change')}>I forgot it…</Button>
           </> : <>
-          <p><span className="font-medium text-foreground">Forgot it?</span> {upgrade ? 'If another of your devices holds your chat history, open Chat there and choose “I forgot it”.' : 'If another of your devices still shows your chats, set a new passphrase there under Settings › Chat.'} Nothing is lost that way.</p>
+          {/* One piece of text after the label, as it always was: two pieces are shaped apart and shift by a fraction of a pixel. */}
+          <p><span className="font-medium text-foreground">Forgot it?</span>{upgrade ? ' If another of your devices holds your chat history, open Chat there and choose “I forgot it”. Nothing is lost that way.'
+            : ' If another of your devices still shows your chats, set a new passphrase there under Settings › Chat. Nothing is lost that way.'}</p>
           {inChat.length ? <>
             <p>A new key cannot be started while a device of yours is in Chat: {deviceNames(inChat)}. If one of them is lost, sign it out first.</p>
             <Button asChild variant="outline" size="sm"><Link to={settingsHref('security')}>Settings › Security and devices</Link></Button>

@@ -491,13 +491,19 @@ export const BIN_ITEMS = [
   binItem('bin-merge-a', { title: 'Jane Doe', reason: 'merged', group_id: 'grp-merge', deleted_at: at('06-11T16:45:00.000Z'), purge_after: at('07-11T16:45:00.000Z') }),
 ];
 
+// Server settings › Chat encryption, two weeks into the change: two people have not entered their passphrase yet, one more is deactivated, and two chats wait for a device.
+const CHAT_ENCRYPTION = {
+  accounts: 9, upgraded: 6, waiting: [{ user_id: 'user-casey', name: 'Casey Example', old_copies: 1204 }, { user_id: 'user-finley', name: 'Finley Example', old_copies: 318 }],
+  old_copies: 1946, unreadable_copies: 0, classical_chats: 2, window_ends_at: at('07-01T02:10:00.000Z'),
+};
+
 const INSTANCE_BACKUP = {
   enabled: true, missing: [], destination: '/backups/unihub', key_fingerprint: 'k1:7f3a…c9e2', time_utc: '03:30', keep: 14, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: at('06-16T03:30:00.000Z'),
-  last_run: { id: 'ib-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_310_000_000, app_version: '0.28.0', error: null, started_at: at('06-15T03:30:00.000Z'), finished_at: at('06-15T03:41:00.000Z') },
+  last_run: { id: 'ib-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_310_000_000, app_version: '0.28.0', error: null, started_at: at('06-15T03:30:00.000Z'), finished_at: at('06-15T03:41:00.000Z'), legacy_chat_copies: 0, removed: false },
   last_success: null, kept: { count: 14, bytes: 18_000_000_000, legacy: 0 }, running: false,
   restore_command: 'node /app/api/dist/scripts/instance-restore.js --file <backup.uhib> --key-file <instance key>',
   runs: [
-    { id: 'ib-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_310_000_000, app_version: '0.28.0', error: null, started_at: at('06-15T03:30:00.000Z'), finished_at: at('06-15T03:41:00.000Z') },
+    { id: 'ib-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_310_000_000, app_version: '0.28.0', error: null, started_at: at('06-15T03:30:00.000Z'), finished_at: at('06-15T03:41:00.000Z'), legacy_chat_copies: 0, removed: false },
     { id: 'ib-0', trigger: 'manual', actor_email: 'ada@example.com', status: 'failed', file_name: null, size_bytes: null, app_version: '0.28.0', error: 'Not enough free space at the destination.', started_at: at('06-14T14:02:00.000Z'), finished_at: at('06-14T14:02:30.000Z') },
   ],
 };
@@ -956,6 +962,7 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/backup\/jobs$/, () => ok({ jobs: BACKUP_JOBS })],
     ['GET', /^\/backup\/restore-jobs$/, () => ok({ jobs: [] })],
     ['GET', /^\/admin\/policies$/, () => ok(POLICIES_ADMIN)],
+    ['GET', /^\/admin\/chat\/encryption$/, () => ok(CHAT_ENCRYPTION)],
     ['GET', /^\/admin\/chat\/retention-preview$/, url => ok(url.searchParams.get('days') === '30' ? RETENTION_PREVIEW_30 : RETENTION_PREVIEW)],
     // 0.29 app lock: the device routes. The reports are accepted and change nothing here.
     ['GET', /^\/devices$/, () => ok({ devices: DEVICES })],
