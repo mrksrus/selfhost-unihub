@@ -583,6 +583,19 @@ const MIGRATIONS: readonly Migration[] = [
       await verifySmime(connection);
     },
   },
+  {
+    // The last authenticator time step accepted, so a code works once. No row changes.
+    id: 38,
+    name: 'totp-last-step',
+    up: async (connection: PoolConnection) => {
+      if (!await hasColumn(connection, 'users', 'two_factor_last_step')) {
+        await connection.execute('ALTER TABLE users ADD COLUMN two_factor_last_step BIGINT NULL');
+      }
+    },
+    verify: async (connection: PoolConnection) => {
+      await verifyDatabaseInventory(connection, { throughMigration: 38 });
+    },
+  },
 ];
 const LATEST_MIGRATION_ID = MIGRATIONS[MIGRATIONS.length - 1].id;
 

@@ -15,6 +15,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   not at all. Before, its picture or video opened in a new browser tab could
   run the sender's script as you. Pictures and media in less common formats
   are shown from an address of their own, never from one of UniHub's.
+- Two-factor sign-in: an authenticator code works only once. After it was
+  accepted, the same code is refused for another sign-in, for turning
+  two-factor authentication off and for new recovery codes; the next code
+  works. This needs a small database upgrade at the first start.
 
 ## 0.40.11
 

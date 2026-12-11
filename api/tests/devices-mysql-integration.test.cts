@@ -184,8 +184,9 @@ test('devices: binding at sign-in, key adoption, owner-scoped list and removal, 
     for (const byte of secretBytes) bits += byte.toString(2).padStart(8, '0');
     for (let index = 0; index < bits.length; index += 5) secret += alphabet[parseInt(bits.slice(index, index + 5), 2)];
     await runtime('services/two-factor').enableTwoFactor(ids.casey, secret, []);
-    const totp = () => {
-      const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+    // A code works once; a later sign-in uses the next step's code.
+    const totp = (ahead = 0) => {
+      const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + ahead));
       const digest = crypto.createHmac('sha1', secretBytes).update(counter).digest();
       const offset = digest[digest.length - 1] & 0x0f;
       return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1000000).padStart(6, '0');
@@ -371,7 +372,7 @@ test('devices: binding at sign-in, key adoption, owner-scoped list and removal, 
     const fresh = client(agents.tablet);
     const freshKey = newKey();
     const step = await fresh('POST', '/auth/signin', { email: 'casey@example.test', password });
-    await fresh('POST', '/auth/2fa/login', { challenge_token: step.challengeToken, code: totp(), device: { key: freshKey, kind: 'web' } });
+    await fresh('POST', '/auth/2fa/login', { challenge_token: step.challengeToken, code: totp(1), device: { key: freshKey, kind: 'web' } });
     const freshId = (await rows('SELECT id FROM devices WHERE user_id = ? AND key_hash = ?', [ids.casey, devices.deviceKeyHash(freshKey)]))[0].id;
     await pool.execute('UPDATE devices SET last_seen_at = UTC_TIMESTAMP() - INTERVAL 2 DAY WHERE id = ?', [freshId]);
     assert.equal((await fresh('GET', '/devices/current')).device.id, freshId);

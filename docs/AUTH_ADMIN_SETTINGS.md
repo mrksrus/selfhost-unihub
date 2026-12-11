@@ -198,6 +198,9 @@ included ([Add person](#add-person-and-setup-links)).
 TOTP code or a recovery code. Challenge consumption, recovery-code removal and
 session insertion commit together; errors roll them back. Concurrent reuse of
 one challenge creates at most one session. Cookies are sent only after commit.
+An authenticator code works once: a code from a time step at or before the
+last one accepted for that person is refused, here and when turning 2FA off or
+replacing recovery codes (`users.two_factor_last_step`).
 
 ## Two-Factor Authentication
 

@@ -100,16 +100,21 @@ function generateTotp(secret: string, timeStep = Math.floor(Date.now() / 1000 / 
   return String(binary % (10 ** TOTP_DIGITS)).padStart(TOTP_DIGITS, '0');
 }
 
-function verifyTotp(secret: string, code: unknown, window = 1) {
+/** The time step whose code this is, or null. */
+function totpStep(secret: string, code: unknown, window = 1) {
   const normalizedCode = normalizeOtpCode(code);
-  if (!/^\d{6}$/.test(normalizedCode)) return false;
+  if (!/^\d{6}$/.test(normalizedCode)) return null;
 
   const currentStep = Math.floor(Date.now() / 1000 / TOTP_PERIOD_SECONDS);
   for (let offset = -window; offset <= window; offset += 1) {
     const expected = generateTotp(secret, currentStep + offset);
-    if (expected && timingSafeEqualString(expected, normalizedCode)) return true;
+    if (expected && timingSafeEqualString(expected, normalizedCode)) return currentStep + offset;
   }
-  return false;
+  return null;
+}
+
+function verifyTotp(secret: string, code: unknown, window = 1) {
+  return totpStep(secret, code, window) !== null;
 }
 
 function getOtpAuthUri({ email, secret, issuer = 'UniHub' }: { email: string; secret: string; issuer?: string }) {
@@ -221,8 +226,14 @@ async function verifyUserSecondFactor(userRow: SecondFactorUser | null | undefin
   if (!userRow?.two_factor_enabled) return { ok: true, usedRecoveryCode: false };
 
   const secret = readTwoFactorSecret(userRow);
-  if (secret && verifyTotp(secret, code)) {
-    return { ok: true, usedRecoveryCode: false };
+  const step = secret ? totpStep(secret, code) : null;
+  if (step !== null) {
+    // A code works once: its step must be later than the last one accepted.
+    const [used] = await connection.execute<ResultSetHeader>(
+      'UPDATE users SET two_factor_last_step = ? WHERE id = ? AND two_factor_enabled = TRUE AND (two_factor_last_step IS NULL OR two_factor_last_step < ?)',
+      [step, userRow.id, step]
+    );
+    return { ok: used.affectedRows === 1, usedRecoveryCode: false };
   }
 
   const recoveryHashes = parseRecoveryHashes(userRow.two_factor_recovery_codes);
