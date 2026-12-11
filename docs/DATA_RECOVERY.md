@@ -22,11 +22,13 @@ participate in their section's write protection. Feature visibility is separate
 from data ownership: hiding a feature must never remove its data from recovery.
 This is an internal catalog, not a dynamically installable plugin system.
 
-The catalog also declares parent references, file kinds, HTTP write paths and
-background writers. Startup and tests reject a table missing from its section,
-unhandled file fields or remapped IDs without parent declarations. Actual MariaDB
-foreign keys are compared with the restore parent mapping. HTTP write protection
-uses the catalog's paths, including section-specific destructive settings actions.
+The catalog also declares parent references, file kinds and background
+writers. Startup and tests reject a table missing from its section, unhandled
+file fields or remapped IDs without parent declarations. Actual MariaDB
+foreign keys are compared with the restore parent mapping. HTTP write
+protection is declared on each route's spec (`restoreSection`,
+[Request handling](ARCHITECTURE.md#request-handling)), including
+section-specific destructive settings actions.
 Background-writer declarations are an audit inventory; developers must still
 verify that each worker observes restore locks and respects in-flight operations.
 
@@ -57,8 +59,8 @@ the disaster-recovery copy; the account backups below move one person's data.
 defines the file, `instance-restore.ts` restores it.
 
 **Configuration.** The destination and the key come from the environment
-only (`api/src/config.ts`). The admin page (Settings > Server settings >
-Instance backup) shows them and can start a run; it cannot change them, and no
+only (`api/src/config.ts`). The admin page (Admin → Instance backup) shows
+the destination and the key's fingerprint, never the key, and can start a run; it cannot change them, and no
 backup file is ever offered for download, so a stolen admin session can
 neither redirect the backups nor read them. The schedule, whether the daily
 run is on (it is off until an administrator turns it on, as the instance
@@ -237,7 +239,9 @@ bins, the directory's fields, shared, group and organisation calendars with
 their shares, views, personal reminders, offers, archive marks and bins,
 chats with their messages, archive copies and key backups (as ciphertext),
 the policies for everyone and for each group, the
-activity log, the push identity, so phones keep receiving notifications, and
+activity log, the push identity (the VAPID keys; subscriptions go with the
+devices below, and with the same keys a browser or app registers again once
+it is signed in again, [Notifications](PWA.md)), and
 the [server mail](SERVER_MAIL.md#stored-data-and-backups) settings, whose
 password reads with the same `ENCRYPTION_KEY`.
 Ids are kept, so nothing that names a group or a person needs remapping.
@@ -277,8 +281,9 @@ retires the queues an account restore never brings back:
 - **Mail accounts are paused.** Each is inactive (`is_active` off), deletion
   at the provider is off (`delete_emails_on_server` off, its enable time and
   grace period cleared), and the confirmation of its mail policy
-  (`sync_policy_confirmed_at`) is cleared. Its owner reconnects it and
-  confirms the policy again before UniHub talks to the provider. A mailbox
+  (`sync_policy_confirmed_at`) is cleared. Its owner reconnects it, which
+  signs in at the provider and resumes sync; a Sync account removes no local
+  copy until its owner confirms the policy again. A mailbox
   connected by signing in at Microsoft or Google reconnects only by **Sign
   in again** ([Microsoft 365](MICROSOFT_365.md#what-is-stored),
   [Google](GOOGLE.md#what-is-stored)). An Exchange calendar restores as
@@ -623,9 +628,11 @@ optional historical account references produce a warning and null; live account
 and folder references must remain valid. Incompatible folder scopes and final
 destinations that would hide new messages fail and roll back.
 
-Migration 5 adds `mail_writebacks`, an explicitly excluded durable command queue.
-Applying a mail restore clears destination commands transactionally; mail workers
-including outbound commands are paused before restore.
+Migration 5 adds `mail_writebacks`, the durable command queue. Applying a mail
+restore keeps the destination's accepted commands and, in the same transaction,
+marks every one not yet done as no longer current and needing attention; none
+is replayed. Mail workers including outbound commands are paused before
+restore.
 
 Provider deletion is disabled on restored mail accounts. Restore must not replay
 source-server deletion queues, sessions or notification delivery attempts.
@@ -639,8 +646,10 @@ older missing-file warnings because absent bytes cannot be invented. Files are
 staged, IDs are owner-checked, and the result is committed with the restore job.
 Ambiguous commit outcomes retain staged files until the durable result is known.
 
-Uploaded restore archives have automatic expiry paused. Completed restores and
-explicit deletions still clean uploads. Keep important backups and passwords off
+Uploaded restore archives expire seven days after their upload: an expired one
+can no longer be unlocked or started, and the hourly cleanup removes it unless
+a restore validates or runs from it. Completed restores and explicit deletions
+clean uploads at once. Keep important backups and passwords off
 this server. User-data recovery does not replace a consistent MariaDB/uploads/config
 snapshot for whole-server recovery or rollback.
 
