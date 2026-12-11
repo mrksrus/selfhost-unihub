@@ -6,7 +6,7 @@ const assert: typeof import('node:assert/strict') = require('node:assert/strict'
 const crypto = require('node:crypto') as typeof import('node:crypto');
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const { PEOPLE } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
-const { chatPeople, keyPackage } = require('./helpers/chat.cts') as import('./helpers/chat.cts').ChatHelpers;
+const { chatPeople, keyPackage, xwingKey } = require('./helpers/chat.cts') as import('./helpers/chat.cts').ChatHelpers;
 
 // Chat accounts, chat devices and key packages through the real request
 // handler with the shared people, whose devices join Chat as a page does. Alex (two devices) and Blair have a
@@ -37,7 +37,7 @@ test('chat devices: enrolment, key packages, device lists, removal, the module a
     await join(client);
     return call(client, 'GET', '/api/chat/devices/current');
   };
-  const backup = () => ({ format: 1, salt: random(16), rounds: 600000, wrapped: random(60) });
+  const backup = (format = 2) => ({ format, salt: random(16), rounds: 600000, wrapped: random(60) });
   const signIn = async (who: keyof typeof PEOPLE) => {
     const client = api.client();
     await call(client, 'POST', '/api/auth/signin', { email: PEOPLE[who].email, password, device: { key: random(32), kind: 'web' } });
@@ -58,7 +58,7 @@ test('chat devices: enrolment, key packages, device lists, removal, the module a
   await call(drew, 'POST', '/api/chat/devices', { preview: null, key_packages: packages(1), last_resort: keyPackage() });
   await pool.execute('UPDATE chat_devices SET approved_at = UTC_TIMESTAMP() WHERE user_id = ?', [ids.revoked]);
   assert.deepEqual(await call(drew, 'GET', '/api/chat/account'), { account: null });
-  assert.deepEqual(await refused(drew, 'PUT', '/api/chat/account/key-backup', { history_public: pointKey(), key_backup: backup(), current_password: password }), [404, 'CHAT_ACCOUNT_NOT_FOUND']);
+  assert.deepEqual(await refused(drew, 'PUT', '/api/chat/account/key-backup', { history_public: pointKey(), key_backup: backup(1), current_password: password }), [404, 'CHAT_ACCOUNT_NOT_FOUND']);
   assert.deepEqual(await refused(casey, 'POST', '/api/chat/devices', { preview: null, key_packages: [], last_resort: keyPackage() }), [400, 'CHAT_KEY_PACKAGES_INVALID']);
   assert.deepEqual(await refused(casey, 'POST', '/api/chat/devices', { preview: null, key_packages: ['not base64!'], last_resort: keyPackage() }), [400, 'CHAT_KEY_PACKAGES_INVALID']);
   assert.deepEqual([(await deviceOf(alex)).chat, (await deviceOf(casey)).chat], [true, false], 'the device list marks a device that holds chat keys');
@@ -198,12 +198,12 @@ test('chat devices: enrolment, key packages, device lists, removal, the module a
   assert.deepEqual(await refused(blair, 'POST', '/api/chat/account/new-key', { ...rewrap, current_password: 'not the password' }), [403, 'PASSWORD_INCORRECT']);
   assert.deepEqual((await call(blair, 'GET', '/api/chat/account')).account.key_backup, made.key_backup, 'a refused change changes nothing');
   assert.deepEqual((await call(blair, 'PUT', '/api/chat/account/key-backup', { ...rewrap, current_password: password })).account.key_backup, rewrap.key_backup);
-  assert.deepEqual(await refused(blair, 'PUT', '/api/chat/account/key-backup', { history_public: pointKey(), key_backup: backup(), current_password: password }), [409, 'CHAT_KEY_CHANGED']);
+  assert.deepEqual(await refused(blair, 'PUT', '/api/chat/account/key-backup', { history_public: pointKey(), key_backup: backup(1), current_password: password }), [409, 'CHAT_KEY_CHANGED']);
   // A new key drops the copies only the old one opens.
   const message = crypto.randomUUID();
   await pool.execute("INSERT INTO chat_messages (id, conversation_id, seq, group_id, sender_user_id, ciphertext) VALUES (?, ?, 1, ?, ?, ?)", [message, conversation, group, ids.member, random(400)]);
   await pool.execute('INSERT INTO chat_archive (user_id, message_id, sealed) VALUES (?, ?, ?), (?, ?, ?)', [ids.member, message, random(500), ids.manager, message, random(500)]);
-  const fresh = { history_public: pointKey(), key_backup: backup(), current_password: password };
+  const fresh = { history_public: xwingKey().publicKey, key_backup: backup(), current_password: password };
   assert.equal((await call(blair, 'POST', '/api/chat/account/new-key', fresh)).account.history_public, fresh.history_public);
   assert.deepEqual([await count('SELECT COUNT(*) AS n FROM chat_archive WHERE user_id = ?', [ids.member]), await count('SELECT COUNT(*) AS n FROM chat_archive WHERE user_id = ?', [ids.manager])], [0, 1]);
 });

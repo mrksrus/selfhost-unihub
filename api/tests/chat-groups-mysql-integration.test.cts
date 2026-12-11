@@ -17,7 +17,7 @@ test('group chats: reach, following a group, joining and removal, the limit, man
   const webPush = require('web-push');
   const pushed: { endpoint: string; payload: FixtureValue }[] = [];
   t.mock.method(webPush, 'sendNotification', async (subscription: FixtureValue, body: string) => { pushed.push({ endpoint: subscription.endpoint, payload: JSON.parse(body) }); return { statusCode: 201 }; });
-  const { ids, groups, clients, password, call, refused, random, enrol, group, message, send, pushKeys } = await chatPeople(t, pool);
+  const { ids, groups, clients, password, call, refused, random, copy, enrol, group, message, send, pushKeys } = await chatPeople(t, pool);
   const { admin, manager: alex, member: blair, stranger: casey, revoked: drew } = clients;
   const { processNotificationJobs } = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
   const rows = async (sql: string, params: unknown[] = []) => (await pool.query<RowDataPacket[]>(sql, params))[0];
@@ -84,7 +84,7 @@ test('group chats: reach, following a group, joining and removal, the limit, man
   await call(alex, 'POST', url(launch, '/members'), { user_ids: [ids.revoked] });
   assert.deepEqual(await refused(alex, 'POST', url(launch, '/messages'), message(g1)), [409, 'CHAT_GROUP_STALE'], 'added');
   assert.deepEqual([(await call(drew, 'GET', url(launch, '/messages'))).messages, (await listed(drew, launch)).unread], [[], 0]);
-  assert.equal((await call(drew, 'POST', '/api/chat/archive', { copies: [{ message_id: m1.id, sealed: random(300) }] })).stored, 1, 'a copy he could store');
+  assert.equal((await call(drew, 'POST', '/api/chat/archive', { copies: [{ message_id: m1.id, sealed: copy() }] })).stored, 1, 'a copy he could store');
   assert.equal((await group(alex, launch, g1, [a1, b1, c1], 409)).code, 'CHAT_GROUP_STALE', "a group without Drew's device");
   const g2 = await group(alex, launch, g1, [a1, b1, c1, d1]);
   const m2 = await send(blair, launch, message(g2));

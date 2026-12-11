@@ -32,6 +32,7 @@ import {
   shownNotifications, signOutApp, sleep, sleepScreen, tapNative, touch, unlockKeyguard, unlockPromptShown, waitForUnlockPrompt,
 } from '../support/android.mjs';
 import { PASSWORD, acknowledge, addPerson, createGroup, ok, resetPeople } from '../support/people.mjs';
+import { proofValue } from '../support/chat-keys.mjs';
 
 const base = process.env.UNIHUB_E2E_URL ?? `http://127.0.0.1:${8087 + Number(process.env.UNIHUB_E2E_INSTANCE ?? '1')}`;
 const sdk = Number(adb('shell', 'getprop', 'ro.build.version.sdk').trim());
@@ -99,20 +100,8 @@ async function joinChat(page) {
   const device = await until(async () => { const got = await pageApi(page, 'GET', '/api/chat/devices/current'); return got.status === 200 && got.data; }, 'the chat device', 60_000, 1000);
   if (device.state !== 'waiting') return;
   const { account } = (await pageApi(page, 'GET', '/api/chat/account')).data;
-  const wrapped = Buffer.from(account.key_backup.wrapped, 'base64url');
-  const key = crypto.pbkdf2Sync(PASSPHRASE.normalize('NFC'), Buffer.from(account.key_backup.salt, 'base64url'), account.key_backup.rounds, 32, 'sha256');
-  const unwrap = crypto.createDecipheriv('aes-256-gcm', key, wrapped.subarray(0, 12));
-  unwrap.setAuthTag(wrapped.subarray(wrapped.length - 16));
-  const history = crypto.createECDH('prime256v1');
-  history.setPrivateKey(Buffer.from(JSON.parse(Buffer.concat([unwrap.update(wrapped.subarray(12, wrapped.length - 16)), unwrap.final()]).toString('utf8')).d, 'base64url'));
-  const sealed = Buffer.from((await pageApi(page, 'POST', '/api/chat/devices/current/challenge')).data.sealed, 'base64url');
-  const salt = sealed.subarray(0, 16), sender = sealed.subarray(21, 21 + sealed[20]), record = sealed.subarray(21 + sealed[20]);
-  const hkdf = (k, ikm, info, length) => Buffer.from(crypto.hkdfSync('sha256', ikm, k, info, length));
-  const ikm = hkdf(Buffer.alloc(16), history.computeSecret(sender), Buffer.concat([Buffer.from('WebPush: info\0'), history.getPublicKey(), sender]), 32);
-  const open = crypto.createDecipheriv('aes-128-gcm', hkdf(salt, ikm, 'Content-Encoding: aes128gcm\0', 16), hkdf(salt, ikm, 'Content-Encoding: nonce\0', 12));
-  open.setAuthTag(record.subarray(record.length - 16));
-  const padded = Buffer.concat([open.update(record.subarray(0, record.length - 16)), open.final()]);
-  const proof = await pageApi(page, 'POST', '/api/chat/devices/current/proof', { value: padded.subarray(0, padded.lastIndexOf(2)).toString('base64url') });
+  const value = proofValue(account, PASSPHRASE, (await pageApi(page, 'POST', '/api/chat/devices/current/challenge')).data.sealed);
+  const proof = await pageApi(page, 'POST', '/api/chat/devices/current/proof', { value });
   assert.equal(proof.status, 200, JSON.stringify(proof));
 }
 

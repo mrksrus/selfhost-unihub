@@ -71,10 +71,17 @@ const FORMAT_2_MIN = 1 + 1120 + 16;
 /** Whether the person's history key is X-Wing: then every new archive copy of theirs must be format 2. */
 const sealsFormat2 = async (userId: string, executor: SqlExecutor) =>
   Number((await executor.execute<RowDataPacket[]>('SELECT backup_format FROM chat_accounts WHERE user_id = ?', [userId]))[0][0]?.backup_format) === 2;
-/** An archive copy's format (its first byte) as the person's key requires it; an old page's format 1 copy after the upgrade gets 409 CHAT_RELOAD. */
+/**
+ * An archive copy's format as the person's key requires it; an old page's
+ * format 1 copy after the upgrade gets 409 CHAT_RELOAD. Format 1 starts with
+ * a random salt, so its first byte can be 2: its P-256 key, named at byte 20
+ * and starting at byte 21, tells it apart. A format 2 copy of that shape (one
+ * in 65,536) is refused too, and the page seals it again.
+ */
 function archiveFormat(sealed: string, format2: boolean) {
   if (!format2) return 1;
-  if (Buffer.from(sealed.slice(0, 4), 'base64url')[0] !== 2 || Math.floor(sealed.length * 3 / 4) < FORMAT_2_MIN) throw reload();
+  const head = Buffer.from(sealed.slice(0, 32), 'base64url');
+  if (head[0] !== 2 || (head[20] === 65 && head[21] === 4) || Math.floor(sealed.length * 3 / 4) < FORMAT_2_MIN) throw reload();
   return 2;
 }
 const conversationOf = (id: string) => ({ kind: 'conversation' as const, id });

@@ -101,11 +101,17 @@ async function getAccount(userId: string, executor: SqlExecutor = db): Promise<C
   } : null;
 }
 
+/** A new history key is X-Wing: a P-256 one comes only from a page from before (409 CHAT_RELOAD). */
+function newKeyIsXWing(input: ReturnType<typeof parseAccount>) {
+  if (input.key_backup.format !== 2) throw reload();
+}
+
 const accountValues = (userId: string, { history_public, key_backup }: ReturnType<typeof parseAccount>) =>
   [userId, history_public, key_backup.wrapped, key_backup.salt, key_backup.rounds, key_backup.format, key_backup.format === 2];
 
 /** The first passphrase, which joins the request's device: 409 CHAT_ACCOUNT_EXISTS when the person has an account. */
 async function createAccount(userId: string, token: string | null, input: ReturnType<typeof parseAccount>): Promise<ChatAccount> {
+  newKeyIsXWing(input);
   const joined = await withTransaction(async cx => {
     try {
       await cx.execute(`INSERT INTO chat_accounts (user_id, history_public, key_backup, backup_salt, backup_rounds, backup_format, upgraded_at)
@@ -139,6 +145,7 @@ async function replaceKeyBackup(userId: string, input: ReturnType<typeof parseAc
  * the account password alone would join every chat.
  */
 async function startNewKey(userId: string, token: string | null, input: ReturnType<typeof parseAccount>, req: AuthRequest): Promise<ChatAccount> {
+  newKeyIsXWing(input);
   const joined = await withTransaction(async cx => {
     const { deviceId } = await currentDevice(userId, token, cx);
     const [joined] = await cx.execute<RowDataPacket[]>('SELECT device_id FROM chat_devices WHERE user_id = ? AND approved_at IS NOT NULL AND device_id <> ?', [userId, deviceId]);
@@ -404,8 +411,9 @@ async function listApprovals(userId: string): Promise<ChatApproval[]> {
 async function openRequest(userId: string, chatDeviceId: string, publicKey: string | null, cx: SqlExecutor) {
   const [[row]] = await cx.execute<RowDataPacket[]>(`SELECT cd.id FROM chat_devices cd WHERE cd.id = ? AND cd.user_id = ? AND ${OPEN_REQUEST}
     AND (? IS NULL OR cd.pair_public = ?) FOR UPDATE`, [chatDeviceId, userId, publicKey, publicKey]);
-  if (!row) throw notFound('CHAT_APPROVAL_NOT_FOUND', 'This request is no longer open. Ask again on the new device.');
+  if (!row) throw requestEnded();
 }
+const requestEnded = () => notFound('CHAT_APPROVAL_NOT_FOUND', 'This request is no longer open. Ask again on the new device.');
 
 /** POST /api/chat/devices/:id/approve: a joined device of the person hands over the sealed history key; the waiting device joins. */
 async function approveDevice(userId: string, chatDeviceId: string, input: unknown) {
@@ -414,6 +422,9 @@ async function approveDevice(userId: string, chatDeviceId: string, input: unknow
   const sealed = bytes(body.sealed_key, 32, 1500, 'CHAT_APPROVAL_INVALID');
   await withTransaction(async cx => {
     await openRequest(userId, chatDeviceId, publicKey, cx);
+    // A request made just before the upgrade holds a P-256 one-time key: the X-Wing history key is never sealed to it.
+    const [[account]] = await cx.execute<RowDataPacket[]>('SELECT backup_format FROM chat_accounts WHERE user_id = ?', [userId]);
+    if (Number(account?.backup_format) === 2 && Buffer.from(publicKey, 'base64url').length !== XWING_PUBLIC) throw requestEnded();
     await cx.execute('UPDATE chat_devices SET approved_at = UTC_TIMESTAMP(), pair_sealed = ?, pair_requested_at = NULL WHERE id = ?', [sealed, chatDeviceId]);
   });
   publishChatDevice(userId, chatDeviceId);

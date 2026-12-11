@@ -39,6 +39,30 @@ export interface MlsModule {
   kem_open(secret: Uint8Array, ciphertexts: Uint8Array): Uint8Array;
 }
 
+/** An X-Wing call, which needs no device. */
+export type KemCall =
+  /** → { secret, public } */
+  | { do: 'key' }
+  /** → { ciphertext, shared } */
+  | { do: 'seal-to'; publicKey: Uint8Array }
+  /** → the shared secrets, concatenated */
+  | { do: 'open'; secret: Uint8Array; ciphertexts: Uint8Array };
+
+/** Runs an X-Wing call; its answer is plain bytes, so that it can be posted, and the module's own objects are freed. */
+export function runKem(mls: MlsModule, call: KemCall) {
+  switch (call.do) {
+    case 'key': {
+      const key = mls.kem_key();
+      try { return { secret: key.secret, public: key.public }; } finally { key.free(); }
+    }
+    case 'seal-to': {
+      const seal = mls.kem_seal_to(call.publicKey);
+      try { return { ciphertext: seal.ciphertext, shared: seal.shared }; } finally { seal.free(); }
+    }
+    case 'open': return mls.kem_open(call.secret, call.ciphertexts);
+  }
+}
+
 interface Generated extends MlsModule {
   default(input: { module_or_path: string | BufferSource }): Promise<unknown>;
   __wbg_reset_state(): void;
@@ -110,3 +134,6 @@ export async function withMls<T>(call: (mls: MlsModule) => T): Promise<T> {
     throw KINDS.includes(kind) ? new MlsError(kind as MlsErrorKind, detail) : new MlsError('failed', error);
   }
 }
+
+/** An X-Wing call on the page's own instance of the module, for a tab without the device's worker. */
+export const pageKem = (call: KemCall) => withMls(mls => runKem(mls, call));

@@ -14,7 +14,7 @@ import { chromium } from 'playwright-core';
 import {
   PACKAGE, adb, bridgeMessage, chooserType, closeChooser, openApp, pickFromDownloads, pushToDownloads, shownNotifications, signOutApp, sleep,
 } from '../support/android.mjs';
-import { PASSWORD, acknowledge, addPerson, chatAccount, createGroup, keyPackage, ok, resetPeople, welcome } from '../support/people.mjs';
+import { PASSWORD, acknowledge, addPerson, archiveCopy, chatAccount, createGroup, keyPackage, ok, resetPeople, welcome } from '../support/people.mjs';
 
 const fixture = name => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
 const base = process.env.UNIHUB_E2E_URL ?? `http://127.0.0.1:${8087 + Number(process.env.UNIHUB_E2E_INSTANCE ?? '1')}`;
@@ -138,7 +138,7 @@ test('in the app a picked picture and a recorded voice message reach Blair, her 
       chat_device_ids: devices.map(item => item.chat_device_id) }), 'group');
     // A notification names the sender and the chat, never a message's text.
     const send = mentions => ok(drewApi('POST', `/api/chat/conversations/${conversation}/messages`, {
-      id: crypto.randomUUID(), group_id: groupId, replaces: null, format: 1, ciphertext: random(402), archive: random(300), mentions, previews: [],
+      id: crypto.randomUUID(), group_id: groupId, replaces: null, format: 1, ciphertext: random(402), archive: archiveCopy(), mentions, previews: [],
     }), 'send');
     adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
     await sleep(2000);

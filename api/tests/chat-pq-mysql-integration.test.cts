@@ -11,27 +11,33 @@ const { chatPeople } = require('./helpers/chat.cts') as import('./helpers/chat.c
 // moves from P-256 to X-Wing with every archive copy kept, her copies are
 // sealed again upwards only, approvals and the proof follow the new key,
 // and the chat's groups switch to suite 82 once every device can, or once
-// the window is over.
+// the window is over. A new history key is X-Wing; the accounts on P-256 keys
+// are put back on them as before the upgrade.
 test('post-quantum chat: the history key upgrade, archive formats, approvals, suites and the window, the administrator\'s card', { skip: !process.env.MYSQL_TEST_HOST, timeout: 600000 }, async t => {
   const pool = await withTestDatabase(t);
-  const { ids, clients, call, refused, random, enrol, challenge, signIn, group, message, send, backup, keyPackage, welcome, xwingKey } = await chatPeople(t, pool);
+  const { ids, clients, password, call, refused, random, enrol, classical, challenge, signIn, group, message, send, backup, keyPackage, welcome, xwingKey } = await chatPeople(t, pool);
   const { admin, manager: alex, member: blair, stranger: casey } = clients;
   type Client = typeof alex;
   const rows = async (sql: string, params: unknown[] = []) => (await pool.query<RowDataPacket[]>(sql, params))[0];
-  const format2 = (size = 1300) => Buffer.concat([Buffer.of(2), crypto.randomBytes(size - 1)]).toString('base64url');
+  const format2 = (size = 1300) => Buffer.concat([Buffer.of(2), crypto.randomBytes(19), Buffer.of(0), crypto.randomBytes(size - 21)]).toString('base64url');
   const pointKey = () => crypto.createECDH('prime256v1').generateKeys().toString('base64url');
   const lowOrder = Buffer.concat([Buffer.from(xwingKey().publicKey, 'base64url').subarray(0, 1184), Buffer.alloc(32)]).toString('base64url');
-  const upgrade = (client: Client, value: string, history_public = xwingKey().publicKey) => client.request('POST', '/api/chat/account/upgrade',
-    { value, history_public, key_backup: { ...backup(), format: 2 }, history_old_sealed: format2(1290) })
+  const upgrade = (client: Client, value: string, history_public = xwingKey().publicKey, extra: Record<string, unknown> = {}) => client.request('POST', '/api/chat/account/upgrade',
+    { value, history_public, key_backup: { ...backup(), format: 2 }, history_old_sealed: format2(1290), ...extra })
     .then(reply => [reply.status, reply.body.code ?? null, reply.body as FixtureValue] as const);
   const account = async (client: Client) => (await call(client, 'GET', '/api/chat/account')).account;
   const copy = async (messageId: string, userId = ids.member) => (await rows('SELECT format, sealed FROM chat_archive WHERE user_id = ? AND message_id = ?', [userId, messageId]))[0];
   const archive = (client: Client, body: Record<string, unknown>) => call(client, 'POST', '/api/chat/archive', body);
 
-  // ── Before: Alex and Blair on P-256 keys, a chat with archive copies of each ──
+  // ── A new key is X-Wing: a P-256 one, from a page from before, is refused ──
+  assert.deepEqual(await refused(admin, 'POST', '/api/chat/account', { history_public: pointKey(), key_backup: backup(1) }), [409, 'CHAT_RELOAD']);
+  assert.deepEqual(await refused(alex, 'POST', '/api/chat/account/new-key', { history_public: pointKey(), key_backup: backup(1), current_password: password }), [409, 'CHAT_RELOAD']);
+
+  // ── Before: Alex, Blair and Casey on P-256 keys, a chat with archive copies of Alex and Blair ──
   const a1 = await enrol(alex);
   const b1 = await enrol(blair);
   await enrol(casey);
+  for (const userId of [ids.manager, ids.member, ids.stranger]) await classical(userId);
   const conversation = (await call(alex, 'POST', '/api/chat/conversations', { user_id: ids.member })).conversation.id as string;
   const g1 = await group(alex, conversation, null, [a1, b1]);
   const m1 = await send(alex, conversation, message(g1));
@@ -42,22 +48,30 @@ test('post-quantum chat: the history key upgrade, archive formats, approvals, su
   // ── The upgrade is refused a waiting device, a wrong proof, another person's proof and a key that is no X-Wing key ──
   const phone = await signIn('member');
   const b2 = await enrol(phone, undefined, { waiting: true });
+  // It asks for an approval just before the upgrade, with a P-256 one-time key.
+  const p256OneTime = pointKey();
+  await call(phone, 'POST', '/api/chat/devices/current/approval', { public_key: p256OneTime });
   assert.deepEqual((await upgrade(phone, random(40))).slice(0, 2), [403, 'CHAT_DEVICE_WAITING']);
   assert.deepEqual((await upgrade(blair, random(40))).slice(0, 2), [403, 'CHAT_PROOF_INVALID'], 'a wrong proof');
   const proof = await challenge(blair);
   assert.deepEqual((await upgrade(casey, proof)).slice(0, 2), [403, 'CHAT_PROOF_INVALID'], "another person's proof");
   assert.deepEqual((await upgrade(blair, proof, lowOrder)).slice(0, 2), [400, 'CHAT_ACCOUNT_INVALID'], 'a low-order X25519 half');
+  // Settings' change of passphrase sends the account password: a wrong one changes nothing.
+  assert.deepEqual((await upgrade(blair, proof, undefined, { current_password: 'not-the-password' })).slice(0, 2), [403, 'PASSWORD_INCORRECT']);
   assert.equal((await account(blair)).history_public, oldPublic);
 
   // ── The upgrade: the new key holds, the old one stays beside it, every copy stays; once only ──
   const key = xwingKey();
-  const [status, , body] = await upgrade(blair, proof, key.publicKey);
+  const [status, , body] = await upgrade(blair, proof, key.publicKey, { current_password: password });
   assert.equal(status, 200, JSON.stringify(body));
   const upgraded = body.account as FixtureValue;
   assert.deepEqual([upgraded.history_public, upgraded.key_backup.format, upgraded.history_old_public, !!upgraded.history_old_sealed], [key.publicKey, 2, oldPublic, true]);
   assert.equal((await rows('SELECT COUNT(*) AS n FROM chat_archive WHERE user_id = ?', [ids.member]))[0].n, 2);
   assert.equal((await rows("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'chat.key_upgraded' AND actor_id = ?", [ids.member]))[0].n, 1);
   assert.deepEqual((await upgrade(blair, random(40))).slice(0, 2), [409, 'CHAT_ACCOUNT_UPGRADED'], 'twice');
+
+  // ── The request opened before the upgrade is not approved: the X-Wing key is never sealed to a P-256 one-time key ──
+  assert.deepEqual(await refused(blair, 'POST', `/api/chat/devices/${b2}/approve`, { public_key: p256OneTime, sealed_key: format2(1169) }), [404, 'CHAT_APPROVAL_NOT_FOUND']);
 
   // ── The proof of an upgraded account is sealed in format 2 ──
   const sealed = (await call(phone, 'POST', '/api/chat/devices/current/challenge')).sealed;
@@ -78,7 +92,10 @@ test('post-quantum chat: the history key upgrade, archive formats, approvals, su
   // ── After the upgrade every new copy of Blair's is format 2 ──
   const g2 = await group(alex, conversation, g1, [a1, b1, b2, b3]);
   assert.deepEqual(await refused(blair, 'POST', '/api/chat/archive', { copies: [{ message_id: m1.id, sealed: random(300) }] }), [409, 'CHAT_RELOAD']);
-  assert.deepEqual(await refused(blair, 'POST', `/api/chat/conversations/${conversation}/messages`, message(g2)), [409, 'CHAT_RELOAD'], "an old page's message");
+  // A format 1 copy whose random salt starts with 2 is told apart by its P-256 key at bytes 20 and 21.
+  const format1Shaped = Buffer.concat([Buffer.of(2), crypto.randomBytes(19), Buffer.of(65, 4), crypto.randomBytes(1300)]).toString('base64url');
+  assert.deepEqual(await refused(blair, 'POST', '/api/chat/archive', { copies: [{ message_id: m1.id, sealed: format1Shaped }] }), [409, 'CHAT_RELOAD']);
+  assert.deepEqual(await refused(blair, 'POST', `/api/chat/conversations/${conversation}/messages`, message(g2, { archive: random(300) })), [409, 'CHAT_RELOAD'], "an old page's message");
   const m3 = await send(blair, conversation, message(g2, { archive: format2() }));
   assert.equal((await copy(m3.id)).format, 2);
 

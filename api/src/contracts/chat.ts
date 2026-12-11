@@ -93,8 +93,9 @@ export interface ChatNewKeyRequest { current_password: string; history_public: B
  * (GET /api/chat/archive?format=1). Written to the activity log
  * (chat.key_upgraded). Answers ChatAccountResponse. 403 CHAT_PROOF_INVALID,
  * 409 CHAT_ACCOUNT_UPGRADED when the account has an X-Wing key already.
+ * `current_password`, when sent, is confirmed first (403 PASSWORD_INCORRECT).
  */
-export interface ChatUpgradeRequest { value: Base64Url; history_public: Base64Url; key_backup: ChatKeyBackup; history_old_sealed: Base64Url }
+export interface ChatUpgradeRequest { value: Base64Url; history_public: Base64Url; key_backup: ChatKeyBackup; history_old_sealed: Base64Url; current_password?: string }
 
 // --- Chat devices and key packages --------------------------------------------------
 
@@ -108,11 +109,11 @@ export interface ChatPreviewKey { p256dh: Base64Url; auth: Base64Url }
 /**
  * POST /api/chat/devices: enrols the device of the request. A chat device
  * that device enrolled earlier is removed (it lost its keys), so every group
- * that names it is out of date. key_packages: 1 to 100 MLS key packages;
- * last_resort: the package handed out when none is left. The new chat
- * device waits (ChatDeviceState).
+ * that names it is out of date. key_packages: MLS key packages of suite 1
+ * (up to 100) and 82 (up to 25); last_resort: the package handed out when
+ * none is left, one per suite. The new chat device waits (ChatDeviceState).
  */
-export interface ChatDeviceEnrolRequest { preview: ChatPreviewKey | null; key_packages: Base64Url[]; last_resort: Base64Url }
+export interface ChatDeviceEnrolRequest { preview: ChatPreviewKey | null; key_packages: Base64Url[]; last_resort: Base64Url | Base64Url[] }
 
 /**
  * A chat device waits or has joined. A waiting device enrolled (its key
@@ -223,10 +224,11 @@ export interface ChatDeviceHint { chat_device_id: string }
  * since, or removed).
  *
  * POST /api/chat/devices/current/key-packages: more key packages, and a new
- * last resort when given (it replaces the old one). At most 100 unclaimed
- * packages are kept: 400 CHAT_KEY_PACKAGES_LIMIT for more, storing none.
+ * last resort per suite when given (it replaces the old one of its suite).
+ * At most 100 unclaimed packages of suite 1 and 25 of suite 82 are kept: 400
+ * CHAT_KEY_PACKAGES_LIMIT for more, storing none.
  */
-export interface ChatKeyPackagesRequest { key_packages: Base64Url[]; last_resort?: Base64Url }
+export interface ChatKeyPackagesRequest { key_packages: Base64Url[]; last_resort?: Base64Url | Base64Url[] }
 
 /** A valid chat device of a person in a conversation. */
 export interface ChatDevice {
