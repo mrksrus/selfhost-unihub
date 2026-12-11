@@ -19,9 +19,9 @@ stay at data schema 10. What changed is in the [changelog](../CHANGELOG.md#0409)
   13.1 does not load into 11.8. Take a consistent backup of the database and
   the uploads first, stop the stack cleanly (`docker compose stop -t 120`,
   so MariaDB has time to shut down), then change `image: mariadb:11.8` to
-  `mariadb:13.1` and start the stack; `MARIADB_AUTO_UPGRADE` updates the
-  system tables on the first start. UniHub's checks do not cover this move
-  itself.
+  `mariadb:13.1` and start the stack with `docker compose up -d`;
+  `MARIADB_AUTO_UPGRADE` updates the system tables on the first start.
+  UniHub's checks do not cover this move itself.
 - **A new copy of `docker-compose.yml`** (from `git pull` or a fresh
   download) says `mariadb:13.1` and moves an 11.8 database on its next
   start. To stay on 11.8, set `image: mariadb:11.8` back in your copy before
