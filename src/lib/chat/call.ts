@@ -29,6 +29,8 @@ const RING_MS = 45_000 + 5_000;
 const LOCK = 'unihub-call:';
 /** A path carries the call while the other end's frames opened this recently (the direct one: and said this end's open there). */
 const HEARD_MS = 2000;
+/** A `key` or `kem` that did not go is sent once more after this long. */
+const RESEND_MS = 3000;
 
 /**
  * - `calling`: this person called and it rings on the other side (play the ring-back);
@@ -668,12 +670,16 @@ class Calls implements ChatCalls {
     }, BATCH_MS);
   }
 
-  private async signal(signal: Signal) {
-    const id = this.view?.id;
+  private async signal(signal: Signal, again = signal.t === 'key' || signal.t === 'kem') {
+    const id = this.view?.id, attempt = this.attempt;
     if (!id || !this.holds()) return;
     // A lost signal is made up for by a restart, or the call fails; an ended call shows on the next sync.
     // Not awaited: a signal sent from within a sync would wait on that sync.
-    await chatApi.callSignal(id, JSON.stringify(signal)).catch(() => void this.sync().catch(() => undefined));
+    await chatApi.callSignal(id, JSON.stringify(signal)).catch(() => {
+      void this.sync().catch(() => undefined);
+      // The call's keys come only from these: sent again once (a repeat that arrives anyway is ignored, the first wins).
+      if (again) setTimeout(() => { if (!this.stale(attempt)) void this.signal(signal, false); }, RESEND_MS);
+    });
   }
 
   private async readSignals() {

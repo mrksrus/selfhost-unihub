@@ -404,6 +404,22 @@ describe('a call', () => {
     expect(done).toHaveBeenCalled();
   });
 
+  it('a kem that did not reach the server is sent once more, and the call gets its keys', async () => {
+    const alex = phone([ALEX, 'a1']);
+    const blair = phone([BLAIR, 'b1']);
+    const real = server.handle;
+    server.handle = (method, url, body) => {
+      if (method !== 'POST' || !url.endsWith('/signals') || !String(body?.payload).includes('"t":"kem"')) return real(method, url, body);
+      server.handle = real;
+      return Promise.resolve({ error: 'Failed to fetch' }) as ReturnType<typeof real>;
+    };
+    await alex.as(calls => calls.start({ user_id: BLAIR }, 'Blair Example'));
+    await settle();
+    await blair.as(calls => calls.answer());
+    await active(alex, blair);
+    expect(call().signals.filter(item => item.payload.includes('"t":"kem"'))).toHaveLength(1);
+  });
+
   it('a call with a page from before X-Wing ends at once and says that page needs a reload', async () => {
     const alex = phone([ALEX, 'a1']);
     const blair = phone([BLAIR, 'b1']);
