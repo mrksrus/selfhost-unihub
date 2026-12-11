@@ -9,8 +9,9 @@ import { concat, fromBase64Url, toBase64Url } from '@/lib/chat/bytes';
 import { ChatDevice, enrol, startDevice } from '@/lib/chat/device';
 import { createHistoryKey, unwrapHistoryKey, wrapHistoryKey, WrongPassphraseError } from '@/lib/chat/key-backup';
 import { deviceHandler } from '@/lib/chat/device.worker';
-import { loadMls, MlsError } from '@/lib/chat/mls';
-import { createSealKey, open, seal } from '@/lib/chat/seal';
+import { loadMls, MlsError, pageKem } from '@/lib/chat/mls';
+import { isFormat1, newXWingKey, openAll, openOne, openP256, sealTo, type SealKey } from '@/lib/chat/seal';
+import { createP256Key, sealP256, wrapP256 } from './chat-classic';
 import { ChatStore, wipeChatStore, type ChatWrite } from '@/lib/chat/store';
 
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
@@ -19,59 +20,27 @@ const encode = (text: string) => new TextEncoder().encode(text);
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 const P256 = { name: 'ECDH', namedCurve: 'P-256' } as const;
 
-describe('sealing (RFC 8291) and the key backup', () => {
+describe('format 1 (RFC 8291), which is only opened now', () => {
   // The example of RFC 8291 section 5.
   const receiverPublic = fromBase64Url('BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4');
   const rfcMessage = fromBase64Url('DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN');
-  const rfcKey = async () => ({
-    privateKey: await crypto.subtle.importKey('jwk', {
-      kty: 'EC', crv: 'P-256', d: 'q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94',
-      x: toBase64Url(receiverPublic.slice(1, 33)), y: toBase64Url(receiverPublic.slice(33)),
-    }, P256, false, ['deriveBits']),
-    publicKey: receiverPublic,
-    auth: fromBase64Url('BTBZMqHH6r4Tts7J_aSIgg'),
-  });
 
-  it('opens the RFC\'s example, opens what it seals, and refuses a changed or misdirected message', async () => {
-    const key = await rfcKey();
-    expect(decode(await open(key, rfcMessage))).toBe('When I grow up, I want to be a watermelon');
-
-    const sender = await crypto.subtle.generateKey(P256, false, ['deriveBits']);
-    const signed = await seal(key, encode('from a known sender'), sender);
-    expect(signed.slice(21, 86)).toEqual(new Uint8Array(await crypto.subtle.exportKey('raw', sender.publicKey)));
-    expect(decode(await open(key, signed))).toBe('from a known sender');
-    const sealed = await seal(key, encode('hello'));
-    expect(decode(await open(key, sealed))).toBe('hello');
-
-    // The RFC's sender key, reused: its second message comes from the kept key agreement and is still the RFC's message.
-    const senderPublic = rfcMessage.slice(21, 86);
-    const rfcSender = {
-      privateKey: await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', d: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw',
-        x: toBase64Url(senderPublic.slice(1, 33)), y: toBase64Url(senderPublic.slice(33)) }, P256, false, ['deriveBits']),
-      publicKey: await crypto.subtle.importKey('raw', senderPublic, P256, true, []),
+  it('opens the RFC\'s example; a changed message or one for another key is refused by AES-GCM, not mistaken for an error', async () => {
+    const key = {
+      privateKey: await crypto.subtle.importKey('jwk', {
+        kty: 'EC', crv: 'P-256', d: 'q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94',
+        x: toBase64Url(receiverPublic.slice(1, 33)), y: toBase64Url(receiverPublic.slice(33)),
+      }, P256, false, ['deriveBits']),
+      publicKey: receiverPublic,
+      auth: fromBase64Url('BTBZMqHH6r4Tts7J_aSIgg'),
     };
-    const salt = vi.spyOn(crypto, 'getRandomValues').mockImplementation(array => { (array as Uint8Array).set(rfcMessage.slice(0, 16)); return array; });
-    try {
-      for (let time = 0; time < 2; time++) expect(await seal(key, encode('When I grow up, I want to be a watermelon'), rfcSender)).toEqual(rfcMessage);
-    } finally {
-      salt.mockRestore();
-    }
-
-    sealed[sealed.length - 1] ^= 1;
-    await expect(open(key, sealed)).rejects.toThrow();
-    await expect(open(await createSealKey(false), rfcMessage)).rejects.toThrow();
-  });
-
-  it('opens the history key with the right passphrase only, in any Unicode form', async () => {
-    const key = await createHistoryKey();
-    const passphrase = 'café au lait at nine';
-    const account = { history_public: toBase64Url(key.publicKey), key_backup: await wrapHistoryKey(key, passphrase), history_old_public: null, history_old_sealed: null, updated_at: '' };
-    const copy = await seal(key, encode('an archived message'));
-
-    await expect(unwrapHistoryKey(account, 'cafe au lait at nine')).rejects.toBeInstanceOf(WrongPassphraseError);
-    const opened = await unwrapHistoryKey(account, passphrase.normalize('NFD'));
-    expect(decode(await open(opened, copy))).toBe('an archived message');
-    await expect(wrapHistoryKey(key, 'eleven char')).rejects.toThrow('at least 12');
+    expect(isFormat1(rfcMessage)).toBe(true);
+    expect(decode((await openP256(key, rfcMessage))!)).toBe('When I grow up, I want to be a watermelon');
+    const changed = rfcMessage.slice();
+    changed[changed.length - 1] ^= 1;
+    expect(await openP256(key, changed)).toBeNull();
+    expect(await openP256(await createP256Key(key.auth), rfcMessage)).toBeNull();
+    await expect(openP256(key, rfcMessage.slice(0, 40))).rejects.toThrow('Not a sealed message');
   });
 });
 
@@ -103,7 +72,7 @@ describe('the device store', () => {
 // The module is built only where its Rust tool chain is (CI and the image); CI must have it.
 const built = path.resolve(__dirname, '../lib/chat/mls-module/chat_mls_bg.wasm');
 
-describe.skipIf(!existsSync(built) && !process.env.CI)('devices through Chat\'s MLS module', () => {
+describe.skipIf(!existsSync(built) && !process.env.CI)('devices through Chat\'s MLS module', { timeout: 60_000 }, () => {
   beforeAll(() => loadMls(readFileSync(built)));
   const group = 'group-1';
   const encrypt = (device: ChatDevice, text: string) => device.step<Uint8Array>({ do: 'encrypt', group, text: encode(text) });
@@ -131,12 +100,46 @@ describe.skipIf(!existsSync(built) && !process.env.CI)('devices through Chat\'s 
     return { welcome, members: joined.at(-1)!.members };
   }
 
+  it('format 2 opens with its X-Wing key and purpose only; another key or a change is refused, not thrown', async () => {
+    const key = await newXWingKey(pageKem);
+    const copy = await sealTo(pageKem, key.publicKey, 'archive', encode('an archived message'));
+    const changed = copy.slice();
+    changed[changed.length - 1] ^= 1;
+    const other = await sealTo(pageKem, (await newXWingKey(pageKem)).publicKey, 'archive', encode('for another key'));
+    const proof = await sealTo(pageKem, key.publicKey, 'proof', encode('another purpose'));
+    expect(copy[0]).toBe(2);
+    expect((await openAll(pageKem, key, 'archive', [copy, changed, other, proof, copy.slice(0, 100)])).map(item => item && decode(item)))
+      .toEqual(['an archived message', null, null, null, null]);
+  });
+
+  it('opens the history key with the right passphrase only, in any Unicode form, from a backup of either format', async () => {
+    const passphrase = 'café au lait at nine';
+    const key = await createHistoryKey(pageKem);
+    const account = { history_public: toBase64Url(key.publicKey), key_backup: await wrapHistoryKey(key, passphrase), history_old_public: null, history_old_sealed: null, updated_at: '' };
+    const copy = await sealTo(pageKem, key.publicKey, 'archive', encode('an archived message'));
+    await expect(unwrapHistoryKey(pageKem, account, 'cafe au lait at nine')).rejects.toBeInstanceOf(WrongPassphraseError);
+    expect(decode(await openOne(pageKem, await unwrapHistoryKey(pageKem, account, passphrase.normalize('NFD')) as typeof key, 'archive', copy))).toBe('an archived message');
+    await expect(wrapHistoryKey(key, 'eleven char')).rejects.toThrow('at least 12');
+    // The backup of another key under the same account is no key of it.
+    const stranger = { ...account, key_backup: await wrapHistoryKey(await createHistoryKey(pageKem), passphrase) };
+    await expect(unwrapHistoryKey(pageKem, stranger, passphrase)).rejects.toThrow('does not belong');
+
+    // Format 1, from before: a P-256 key, which opens the old copies.
+    const old = await createP256Key();
+    const before = { ...account, history_public: toBase64Url(old.publicKey), key_backup: await wrapP256(old, passphrase) };
+    await expect(unwrapHistoryKey(pageKem, before, 'not the passphrase')).rejects.toBeInstanceOf(WrongPassphraseError);
+    const opened = await unwrapHistoryKey(pageKem, before, passphrase) as SealKey;
+    expect(decode((await openP256(opened, await sealP256(old, encode('an old copy'))))!)).toBe('an old copy');
+  });
+
   it('three devices of two people write to each other, and a device outside the group reads nothing', async () => {
     const [alex, blair, blair2, casey] = [await enrolAs('alex-1'), await enrolAs('blair-1'), await enrolAs('blair-2'), await enrolAs('casey-1')];
+    // A key package and a last resort of each suite, in one body; no key for notification previews.
     const enrolled = enrolments.get('alex-1')!;
-    expect(enrolled.key_packages).toHaveLength(100);
-    expect(enrolled.last_resort).toBeTruthy();
-    expect(fromBase64Url(enrolled.preview!.p256dh)).toHaveLength(65);
+    expect(enrolled.key_packages.map(item => fromBase64Url(item)[3])).toEqual([...Array(100).fill(1), ...Array(25).fill(0x52)]);
+    expect([enrolled.last_resort].flat().map(item => fromBase64Url(item)[3])).toEqual([1, 0x52]);
+    expect(enrolled.preview).toBeNull();
+    expect(JSON.stringify(enrolled).length).toBeLessThan(512 * 1024);
 
     const { welcome, members } = await groupOf(alex.device, [blair, blair2]);
     expect(members.sort()).toEqual([alex.device.name, blair.device.name, blair2.device.name].sort());
@@ -155,11 +158,14 @@ describe.skipIf(!existsSync(built) && !process.env.CI)('devices through Chat\'s 
 
     blair.store.close();
     const store = await ChatStore.open('blair-3');
-    vi.mocked(api.get).mockResolvedValueOnce({ data: { chat_device_id: 'blair-3', key_packages: 97 } } as never);
+    // A device from before: three classical packages claimed, no hybrid ones yet.
+    vi.mocked(api.get).mockResolvedValueOnce({ data: { chat_device_id: 'blair-3', key_packages: 97, key_packages_by_suite: { 1: 97, 82: 0 } } } as never);
     vi.mocked(api.post).mockClear().mockResolvedValueOnce({ data: { chat_device_id: 'blair-3', key_packages: 100 } } as never);
     let reopened = await startDevice(store, 'blair');
     expect(reopened.name).toBe(blair.device.name);
-    expect(vi.mocked(api.post).mock.calls[0][1]).toEqual({ key_packages: [expect.any(String), expect.any(String), expect.any(String)] });
+    const { key_packages: topped, last_resort: hybridResort } = vi.mocked(api.post).mock.calls[0][1] as { key_packages: string[]; last_resort: string[] };
+    expect(topped.map(item => fromBase64Url(item)[3])).toEqual([1, 1, 1, ...Array(25).fill(0x52)]);
+    expect(hybridResort.map(item => fromBase64Url(item)[3])).toEqual([0x52]);
     expect(await decrypt(reopened, await encrypt(alex.device, 'after the reload'))).toBe('after the reload');
 
     // As after a trap: every device in the module is gone and comes back from its store.
@@ -181,17 +187,19 @@ describe.skipIf(!existsSync(built) && !process.env.CI)('devices through Chat\'s 
   it('a failed step and a tampered message leave the stored state as it was and cost only themselves', async () => {
     const [alex, blair] = [await enrolAs('alex-3'), await enrolAs('blair-4')];
     await groupOf(alex.device, [blair]);
-    const before = await blair.store.state();
+    // As text: the state holds megabytes of key packages, too many bytes to compare one by one.
+    const stored = async () => (await blair.store.state()).map(({ key, value }) => `${toBase64Url(key)}:${toBase64Url(value!)}`);
+    const before = await stored();
 
     await expect(blair.device.step({ do: 'key-packages', count: 1 }, () => { throw new Error('the disk is full'); })).rejects.toThrow('the disk is full');
-    expect(await blair.store.state()).toEqual(before);
+    expect(await stored()).toEqual(before);
 
     const genuine = await encrypt(alex.device, 'genuine');
     const tampered = genuine.slice();
     tampered[tampered.length - 1] ^= 1;
     const keep = (): ChatWrite[] => [{ put: 'messages', value: { id: 'm-1', conversation_id: 'c-1', seq: 1 } }];
     await expect(decrypt(blair.device, tampered, keep)).rejects.toMatchObject({ kind: 'refused' });
-    expect(await blair.store.state()).toEqual(before);
+    expect(await stored()).toEqual(before);
     expect(await blair.store.all('messages')).toEqual([]);
     expect(await decrypt(blair.device, genuine, keep)).toBe('genuine');
     expect(await decrypt(blair.device, await encrypt(alex.device, 'next'))).toBe('next');

@@ -17,7 +17,7 @@ import { PASSWORD, acknowledge, addPerson, ok, resetPeople } from '../support/pe
 const base = process.env.UNIHUB_E2E_URL ?? `http://127.0.0.1:${8087 + Number(process.env.UNIHUB_E2E_INSTANCE ?? '1')}`;
 const sdk = Number(adb('shell', 'getprop', 'ro.build.version.sdk').trim());
 const stamp = Date.now().toString(36);
-const CODE = /^Code: \d( \d){5}$/;
+const CODE = /^Code: \d( \d){8}$/;
 
 before(async () => {
   await resetPeople();

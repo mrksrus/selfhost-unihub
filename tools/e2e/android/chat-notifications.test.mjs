@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import {
   PACKAGE, adb, appLockMessage, bridgeMessage, navigate, openApp, resetAppLock, shownNotifications, sleep, tapNative, windowIsSecure,
 } from '../support/android.mjs';
-import { chatAccount, keyPackage, ok, people, seededIds, welcome } from '../support/people.mjs';
+import { archiveCopy, chatAccount, keyPackage, ok, people, seededIds, welcome } from '../support/people.mjs';
 
 const webPush = createRequire(new URL('../../../api/package.json', import.meta.url))('web-push');
 const sdk = Number(adb('shell', 'getprop', 'ro.build.version.sdk').trim());
@@ -71,7 +71,7 @@ test('a chat message shows its sender and never its text, also under the Chat lo
     await ok(blair('POST', `/api/chat/conversations/${conversation}/groups`, { group_id: groupId, previous_group_id: previous, welcome: welcome(),
       chat_device_ids: devices.map(item => item.chat_device_id) }), 'group');
     const send = text => ok(blair('POST', `/api/chat/conversations/${conversation}/messages`, {
-      id: crypto.randomUUID(), group_id: groupId, replaces: null, format: 1, ciphertext: random(402), archive: random(300),
+      id: crypto.randomUUID(), group_id: groupId, replaces: null, format: 1, ciphertext: random(402), archive: archiveCopy(),
       previews: devices.filter(item => item.user_id === ids['admin@example.com'] && item.preview).map(item => ({ chat_device_id: item.chat_device_id,
         sealed: webPush.encrypt(item.preview.p256dh, item.preview.auth, text, 'aes128gcm').cipherText.toString('base64url') })),
     }), 'send');

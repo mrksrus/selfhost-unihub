@@ -17,7 +17,8 @@ export type { ChatCallEntry, ChatCandidatesResponse, ChatDeviceName, ChatFollow,
  * - `waiting`: the account exists and this device has not joined Chat, so it gets nothing of it. It joins with the
  *   passphrase (enterPassphrase) or an approval from one of `approvers`, the person's
  *   devices in Chat (askApproval; `code` is shown while the request is open, until `code_expires_at`, ten minutes);
- * - `enter-passphrase`: the device joined (before devices waited) but does not hold the history key;
+ * - `enter-passphrase`: the device joined but does not hold the history key; with `upgrade`, the person's history
+ *   key is still the classical one, and the passphrase (on any of their devices) gives them a post-quantum one;
  * - `ready`;
  * - `failed`: starting failed (`reason`); `restart()` tries again.
  */
@@ -26,7 +27,7 @@ export type ChatReadiness =
   | { state: 'unsupported'; reason: string }
   | { state: 'choose-passphrase' }
   | { state: 'waiting'; approvers: ChatDeviceName[]; code: string | null; code_expires_at: string | null }
-  | { state: 'enter-passphrase' }
+  | { state: 'enter-passphrase'; upgrade?: true }
   | { state: 'ready' }
   | { state: 'failed'; reason: string };
 

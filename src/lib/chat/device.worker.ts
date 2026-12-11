@@ -3,7 +3,7 @@
 // back only together with the writes of the step that changed it. A step is
 // a `call` and then its `commit`, or an `abort` when the page could not make
 // its writes; one fails whole and the device is loaded again from the store.
-import { MLS_SUITES, MlsError, MlsUnavailableError, withMls, type MlsDevice, type MlsErrorKind, type MlsModule, type MlsSuite } from './mls';
+import { MLS_SUITES, MlsError, MlsUnavailableError, runKem, withMls, type KemCall, type MlsDevice, type MlsErrorKind, type MlsSuite } from './mls';
 import { ChatStore, applyWrites, type ChatWrite } from './store';
 
 /** One call on the module, as data. Without a suite, the classic one. */
@@ -20,15 +20,6 @@ export type MlsCall =
   | { do: 'drop'; groups: string[] }
   /** The test hook's: crashes the module for real (a new device without randomness panics). */
   | { do: 'trap' };
-
-/** An X-Wing call, which needs no device (mls.ts). */
-export type KemCall =
-  /** → { secret, public } */
-  | { do: 'key' }
-  /** → { ciphertext, shared } */
-  | { do: 'seal-to'; publicKey: Uint8Array }
-  /** → the shared secrets, concatenated */
-  | { do: 'open'; secret: Uint8Array; ciphertexts: Uint8Array };
 
 export type DeviceRequest =
   /** Opens the store `db` and loads its device, or makes a new one named `create` there (stored at the next commit). */
@@ -73,21 +64,6 @@ function run(mls: MlsDevice, call: MlsCall, Device: new () => MlsDevice) {
   }
 }
 
-// Plain objects, so that they can be posted; the module's own are freed.
-function kem(mls: MlsModule, call: KemCall) {
-  switch (call.do) {
-    case 'key': {
-      const key = mls.kem_key();
-      try { return { secret: key.secret, public: key.public }; } finally { key.free(); }
-    }
-    case 'seal-to': {
-      const seal = mls.kem_seal_to(call.publicKey);
-      try { return { ciphertext: seal.ciphertext, shared: seal.shared }; } finally { seal.free(); }
-    }
-    case 'open': return mls.kem_open(call.secret, call.ciphertexts);
-  }
-}
-
 /** One device's handler; the worker has one, and the tests (Vitest has no worker) call it directly. */
 export function deviceHandler() {
   let store: ChatStore | null = null;
@@ -108,7 +84,7 @@ export function deviceHandler() {
     if (request.t === 'kem') {
       const call = request.call;
       // A trap starts the module again, and the open device's memory is gone with it.
-      return withMls(mls => kem(mls, call)).catch(async error => { if (store && error instanceof MlsError && error.kind === 'stopped') await load(); throw error; });
+      return withMls(mls => runKem(mls, call)).catch(async error => { if (store && error instanceof MlsError && error.kind === 'stopped') await load(); throw error; });
     }
     if (request.t === 'open') {
       store ??= await ChatStore.open('', request.db);

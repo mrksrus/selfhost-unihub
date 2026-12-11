@@ -18,10 +18,10 @@ import type {
 import { concat, fromBase64Url, toBase64Url } from './bytes';
 import { noteDevice, startDevice, type ChatDevice } from './device';
 import type { MlsCall } from './device.worker';
-import { createHistoryKey, unwrapHistoryKey, wrapHistoryKey } from './key-backup';
-import { MlsError, MlsUnavailableError } from './mls';
-import { APPROVAL_MS, approve, askApproval, openApproval, pairingCode, prove, type PairingKey } from './pairing';
-import { open, seal, type SealKey } from './seal';
+import { createHistoryKey, keyBytes, keyFromBytes, unwrapHistoryKey, wrapHistoryKey, type HistoryKey } from './key-backup';
+import { MlsError, MlsUnavailableError, pageKem } from './mls';
+import { APPROVAL_MS, approvable, approve, askApproval, openApproval, openChallenge, pairingCode, prove, type PairingKey } from './pairing';
+import { isFormat1, isXWing, newXWingKey, openAll, openOne, openP256, sealTo, type Kem, type SealKey, type XWingKey } from './seal';
 import { MAX_FILES, MAX_FILE_BYTES, PREVIEW_MAX_BYTES, downloadFile, fileRef, outgoingFiles, parseFiles, renewed, uploadExpired, uploadFile, type ChatFileRef, type OutgoingFile } from './files';
 import { searchChats } from './search';
 import { ChatStore, applyWrites, type ChatDeviceRecord, type ChatWrite } from './store';
@@ -30,7 +30,6 @@ import type {
 } from './types';
 
 export const MAX_TEXT = 8000;
-const PREVIEW_CHARS = 160;
 const FORMAT = 1;
 const ARCHIVE_BATCH = 200;
 const STALE_ATTEMPTS = 3;
@@ -108,6 +107,8 @@ const callOf = (value: unknown) => value && typeof value === 'object' && typeof 
 /** What the archive keeps: messages and calls, not device lines. */
 const archivable = (record: Stored) => record.kind === 'call' ? !!record.call : record.kind === 'message' && record.text !== null;
 const reason = (error: unknown) => error instanceof Error && error.message ? error.message : 'Chat could not start.';
+/** The person's history key is X-Wing: archive copies are sealed to it, and only then. */
+const upgraded = (account: ChatAccount | null | undefined): account is ChatAccount => account?.key_backup.format === 2;
 
 function parseContent(bytes: Uint8Array): Content {
   const value = JSON.parse(decode(bytes)) as Partial<Content>;
@@ -140,7 +141,9 @@ class Engine implements ChatEngine {
   private restorePending = false;
   /** undefined until read from the store or the server. */
   private account: ChatAccount | null | undefined;
-  private historyKey: SealKey | null = null;
+  private historyKey: HistoryKey | null = null;
+  /** The old P-256 history key, opened from the account (history_old_sealed) while copies are sealed to it. */
+  private oldKey: { sealed: string; key: Promise<SealKey | null> } | null = null;
   private restoring: ChatEngineSnapshot['restore'] = null;
   private snap: ChatEngineSnapshot | null = null;
   private readonly threads = new Map<string, ChatThreadItem[]>();
@@ -159,8 +162,6 @@ class Engine implements ChatEngine {
   private readonly catchingUp = new Set<string>();
   /** Chats this page made or opened: a list fetched just before is not a reason to drop them. */
   private readonly started = new Set<string>();
-  /** One sender key pair for this page's previews, so each recipient device costs one key agreement. */
-  private previewFrom: Promise<CryptoKeyPair> | null = null;
   /** The running uploads by message, to cancel; each file's progress while it uploads. */
   private readonly uploads = new Map<string, AbortController>();
   private readonly progress = new Map<string, number>();
@@ -183,6 +184,9 @@ class Engine implements ChatEngine {
   private newKeyRefused: ChatDeviceName[] | null = null;
 
   constructor(private readonly me: Person) {}
+
+  /** X-Wing calls go through the device's queue where this tab runs it, else to the page's own module. */
+  private readonly kem: Kem = call => this.device ? this.device.kem(call) : pageKem(call);
 
   // --- Life ------------------------------------------------------------------------------
 
@@ -319,6 +323,7 @@ class Engine implements ChatEngine {
     if (!this.loaded || this.account === undefined || !this.enrolled) return { state: 'starting' };
     if (!this.account) return { state: 'choose-passphrase' };
     if (this.waiting) return { state: 'waiting', approvers: this.approvers, code: this.code, code_expires_at: this.codeExpiresAt };
+    if (!upgraded(this.account)) return { state: 'enter-passphrase', upgrade: true };
     return this.historyKey ? { state: 'ready' } : { state: 'enter-passphrase' };
   }
 
@@ -481,6 +486,7 @@ class Engine implements ChatEngine {
       await this.archiveHeld();
       await this.flush();
       if (this.restorePending && this.historyKey && !this.restoring) await this.restore().catch(() => undefined);
+      await this.reseal();
     } catch (error) {
       // The device must meet the person's app lock rule before Chat answers it.
       if (error instanceof AppLockRequired) this.fail(error);
@@ -734,7 +740,8 @@ class Engine implements ChatEngine {
     this.flushing = (async () => {
       do {
         this.flushAgain = false;
-        if (!this.device || !this.account || this.stopped) return;
+        // Before the history key is X-Wing nothing is sent: a message needs its archive copy.
+        if (!this.device || !upgraded(this.account) || this.stopped) return;
         this.outbox = await this.store!.all<Outgoing>('outbox');
         for (const entry of this.outbox.filter(item => !item.error)) {
           try {
@@ -812,16 +819,10 @@ class Engine implements ChatEngine {
         entry.sealed = sealed;
         const content: Copy = { message_id: entry.id, conversation_id: entry.conversation_id, sender_user_id: this.me.id, replaces: entry.replaces,
           created_at: entry.created_at, text: entry.text, reply_to: entry.reply_to, name: this.me.name, mentions: entry.mentions, files: entry.files?.map(fileRef) };
-        const from = await (this.previewFrom ??= crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']));
-        const previews = entry.replaces ? [] : await Promise.all((await chatApi.devices(conversation.id))
-          .filter(device => device.user_id !== this.me.id && device.preview)
-          .map(async device => ({ chat_device_id: device.chat_device_id,
-            sealed: toBase64Url(await seal({ publicKey: fromBase64Url(device.preview!.p256dh), auth: fromBase64Url(device.preview!.auth) },
-              encode([...entry.text || entry.files?.map(file => file.name).join(', ') || ''].slice(0, PREVIEW_CHARS).join('')), from)) })));
         // Every file was uploaded before this post, which names their ids.
         const attachments = entry.files?.flatMap(file => file.preview ? [file.id, file.preview.id] : [file.id]);
         const posted = await chatApi.post(conversation.id, { id: entry.id, group_id: sealed.group_id, replaces: entry.replaces, format: FORMAT,
-          ciphertext: sealed.ciphertext, archive: await this.sealCopy(content), previews, ...entry.mentions && !entry.replaces ? { mentions: entry.mentions } : {},
+          ciphertext: sealed.ciphertext, archive: await this.sealCopy(content), previews: [], ...entry.mentions && !entry.replaces ? { mentions: entry.mentions } : {},
           ...attachments ? { attachments } : {} });
         await this.store!.write([], transaction => {
           transaction.objectStore('outbox').delete(entry.order!);
@@ -833,7 +834,10 @@ class Engine implements ChatEngine {
       } catch (error) {
         // The server deleted an upload that waited too long: the next try uploads the files again.
         if (hasCode(error, 'CHAT_ATTACHMENT_INVALID') && entry.files) Object.assign(entry, { files: entry.files.map(renewed), sealed: null });
-        if (!hasCode(error, 'CHAT_GROUP_STALE') || attempt === STALE_ATTEMPTS) throw error;
+        const reload = hasCode(error, 'CHAT_RELOAD');
+        if (!(reload || hasCode(error, 'CHAT_GROUP_STALE')) || attempt === STALE_ATTEMPTS) throw error;
+        // The history key changed under this page (the copy is sealed again to the new one), or the window for classical groups ended.
+        if (reload) { await this.currentAccount(); continue; }
         // The chat's devices changed or another device made a group: read again, then use or make the current one.
         stale = entry.sealed?.group_id ?? null;
         await this.reread(entry.conversation_id);
@@ -869,14 +873,15 @@ class Engine implements ChatEngine {
     // A Welcome to the current group may wait for this device.
     if (current && current !== stale && !this.cursor(conversation.id).groups.includes(current)) await this.fetchConversation(conversation);
     if (current && current !== stale && this.cursor(conversation.id).groups.includes(current)) return current;
-    const claimed = await chatApi.claimKeyPackages(conversation.id);
+    const { key_packages: claimed, suite } = await chatApi.claimKeyPackages(conversation.id);
     if (conversation.kind === 'group' ? !claimed.length : !claimed.some(item => item.user_id !== this.me.id)) {
       throw new Error(conversation.kind === 'group' ? 'Nobody else in this chat can be written to yet.' : conversation.peer.reason ?? `${conversation.peer.name} cannot be written to yet.`);
     }
     if (conversation.kind === 'group') await this.loadMembers(conversation.id);
     const groupId = crypto.randomUUID();
     const before = this.cursor(conversation.id);
-    const made = await this.keep<{ welcome: Uint8Array; members: string[] }>({ do: 'create-group', group: groupId, keyPackages: concat(...claimed.map(item => fromBase64Url(item.key_package))) },
+    const made = await this.keep<{ welcome: Uint8Array; members: string[] }>({ do: 'create-group', group: groupId, suite,
+      keyPackages: concat(...claimed.map(item => fromBase64Url(item.key_package))) },
       () => [], { ...before, groups: [...before.groups, groupId] });
     try {
       await chatApi.createGroup(conversation.id, { group_id: groupId, previous_group_id: current, welcome: toBase64Url(made.welcome),
@@ -1022,10 +1027,15 @@ class Engine implements ChatEngine {
 
   // --- History key and archive -----------------------------------------------------------
 
-  /** Takes the server's account; a new history key (started elsewhere) means sealing everything again. */
+  /**
+   * Takes the server's account; a new history key (started elsewhere) means
+   * sealing everything again. Not after an upgrade, which kept every copy and
+   * seals them again itself (reseal); a device that missed the whole upgrade
+   * cannot tell it from a new key and seals again what it holds.
+   */
   private async setAccount(account: ChatAccount | null) {
     const before = this.account;
-    const newKey = !!before && before.history_public !== account?.history_public;
+    const newKey = !!before && before.history_public !== account?.history_public && account?.history_old_public !== before.history_public;
     const dropKey = !!this.historyKey && toBase64Url(this.historyKey.publicKey) !== account?.history_public;
     const again = newKey ? [...this.messages.values()].filter(record => record.archived && archivable(record)).map(record => ({ ...record, archived: false })) : [];
     await this.keep(null, () => again, undefined).then(() => this.store!.write([], transaction => {
@@ -1037,7 +1047,7 @@ class Engine implements ChatEngine {
     if (before?.history_public !== account?.history_public || before === undefined) this.changed();
   }
 
-  private async keepKey(key: SealKey, account: ChatAccount) {
+  private async keepKey(key: HistoryKey, account: ChatAccount) {
     await this.store!.keepHistoryKey(key);
     this.historyKey = key;
     await this.setAccount(account);
@@ -1047,13 +1057,14 @@ class Engine implements ChatEngine {
     void this.sync().catch(() => undefined);
   }
 
-  private sealCopy(copy: Copy) {
-    return seal({ publicKey: fromBase64Url(this.account!.history_public), auth: new Uint8Array(16) }, encode(JSON.stringify(copy))).then(toBase64Url);
+  private async sealCopy(copy: Copy | Uint8Array<ArrayBuffer>) {
+    if (!upgraded(this.account)) throw new Error('Chat\'s encryption is being strengthened. Enter your chat passphrase.');
+    return toBase64Url(await sealTo(this.kem, fromBase64Url(this.account.history_public), 'archive', copy instanceof Uint8Array ? copy : encode(JSON.stringify(copy))));
   }
 
-  /** Uploads the archive copies of what this device holds and the archive lacks. */
+  /** Uploads the archive copies of what this device holds and the archive lacks; they wait while the history key is not X-Wing. */
   private async archiveHeld() {
-    if (!this.account) return;
+    if (!upgraded(this.account)) return;
     const pending = [...this.messages.values()].filter(record => !record.archived && archivable(record));
     for (let start = 0; start < pending.length && !this.stopped; start += ARCHIVE_BATCH) {
       const batch = pending.slice(start, start + ARCHIVE_BATCH);
@@ -1061,8 +1072,77 @@ class Engine implements ChatEngine {
         message_id: record.id, conversation_id: record.conversation_id, sender_user_id: record.sender_user_id, replaces: record.replaces,
         created_at: record.created_at, text: record.text ?? '', reply_to: record.reply_to, name: record.sender_name, mentions: record.mentions, files: record.files,
         ...record.call ? { call: record.call } : {} }) })));
-      await chatApi.storeArchive(copies);
+      try {
+        await chatApi.storeArchive({ copies });
+      } catch (error) {
+        // The history key changed under this page: the next sync seals to the one the account has now.
+        if (!hasCode(error, 'CHAT_RELOAD')) throw error;
+        await this.currentAccount();
+        return;
+      }
       await this.keep(null, () => batch.map(record => ({ ...(this.messages.get(record.id) ?? record), archived: true })));
+    }
+  }
+
+  /** The old P-256 history key, while the account has it sealed to the X-Wing one this device holds; null otherwise. */
+  private old(): Promise<SealKey | null> {
+    const sealed = this.account?.history_old_sealed;
+    const key = this.historyKey;
+    if (!sealed || !this.account?.history_old_public || !key || !isXWing(key)) return Promise.resolve(null);
+    if (this.oldKey?.sealed !== sealed) {
+      const account = this.account;
+      const opening = openOne(this.kem, key, 'old key', fromBase64Url(sealed))
+        .then(bytes => keyFromBytes(this.kem, 1, account.history_old_public!, bytes) as Promise<SealKey>);
+      this.oldKey = { sealed, key: opening.catch(() => null) };
+      // A failed open (the module trapped) is tried again by the next call.
+      void opening.catch(() => { if (this.oldKey?.sealed === sealed) this.oldKey = null; });
+    }
+    return this.oldKey.key;
+  }
+
+  /**
+   * Opens archive copies by their shape: format 2 with the X-Wing history key
+   * (one X-Wing call for all), format 1 with the P-256 one (this device's, or
+   * the account's old one). null: the key's AES-GCM open refused it, so it is
+   * not of that key; undefined: no key here for it, or it is malformed.
+   * Thrown: what failed for all of them (the module trapped).
+   */
+  private async openCopies(sealed: Uint8Array[]): Promise<(Uint8Array<ArrayBuffer> | null | undefined)[]> {
+    const key = this.historyKey;
+    const current = key && isXWing(key) ? key : null;
+    const p256 = key && !isXWing(key) ? key : await this.old();
+    const second = sealed.map(item => !isFormat1(item));
+    const opened = current ? await openAll(this.kem, current, 'archive', sealed.filter((_, index) => second[index])) : [];
+    const at = second.map((_, index) => second.slice(0, index).filter(Boolean).length);
+    return Promise.all(sealed.map((item, index) => second[index] ? (current ? opened[at[index]] : undefined)
+      : p256 ? openP256(p256, item).catch(() => undefined) : undefined));
+  }
+
+  /**
+   * Seals the person's copies under the old key again, to the X-Wing key, 200
+   * at a time. The server swaps each row in one statement, so a copy is never
+   * missing; one the old key's AES-GCM open refuses is marked and kept; one
+   * that cannot be opened here for another reason stays as it is. The work
+   * left is on the server, so any device with the key goes on where another
+   * stopped. Once no old copy is left, the server drops the old key.
+   */
+  private async reseal() {
+    if (!this.historyKey || !isXWing(this.historyKey) || !this.account?.history_old_public || !await this.old()) return;
+    let cursor: string | null = null;
+    for (let walked = false; !this.stopped;) {
+      const page = await chatApi.archive(cursor, true);
+      if (!page.copies.length && cursor === null) return void await this.currentAccount();
+      // Read to the end once: what is left now cannot be opened here.
+      if (walked && cursor === null) return;
+      const opened = await this.openCopies(page.copies.map(entry => fromBase64Url(entry.sealed)));
+      const copies = (await Promise.all(page.copies.map(async (entry, index) => {
+        const plain = opened[index];
+        return plain ? { message_id: entry.message_id, sealed: await this.sealCopy(plain) } : null;
+      }))).filter(item => item !== null);
+      const unreadable = page.copies.filter((_, index) => opened[index] === null && isFormat1(fromBase64Url(page.copies[index].sealed))).map(entry => entry.message_id);
+      if (copies.length || unreadable.length) await chatApi.storeArchive({ copies, unreadable });
+      cursor = page.cursor;
+      walked ||= cursor === null;
     }
   }
 
@@ -1075,9 +1155,12 @@ class Engine implements ChatEngine {
       do {
         const page = await chatApi.archive(cursor);
         const records: Stored[] = [];
-        for (const entry of page.copies) {
+        const opened = await this.openCopies(page.copies.map(entry => fromBase64Url(entry.sealed)));
+        for (const [index, entry] of page.copies.entries()) {
           try {
-            const copy = JSON.parse(decode(await open(this.historyKey!, fromBase64Url(entry.sealed)))) as Copy;
+            const plain = opened[index];
+            if (!plain) continue;
+            const copy = JSON.parse(decode(plain)) as Copy;
             if (copy.message_id !== entry.message_id || copy.conversation_id !== entry.conversation_id || typeof copy.text !== 'string') continue;
             const call = callOf(copy.call);
             records.push({ id: entry.message_id, conversation_id: entry.conversation_id, seq: entry.seq, kind: call ? 'call' : 'message', replaces: copy.replaces ?? null,
@@ -1085,7 +1168,7 @@ class Engine implements ChatEngine {
               files: parseFiles(copy.files), call,
               deleted: false, unreadable: false, created_at: String(copy.created_at ?? ''), archived: true });
           } catch {
-            // A copy this key cannot open (sealed to an older key, or changed) is skipped.
+            // A copy that is not one (changed before it was sealed) is skipped, as one this key cannot open.
           }
         }
         await this.keep(null, () => records.filter(record => this.messages.get(record.id)?.text == null));
@@ -1124,7 +1207,7 @@ class Engine implements ChatEngine {
     const [sealed, pairing, held] = await Promise.all([store.get<string>('keys', 'sealed'), store.get<PairingKey>('keys', 'pairing'), store.historyKey()]);
     if (sealed) {
       // One sealed to another one-time key, or of another history key, is not taken; the device joined anyway and can take the passphrase.
-      const key = this.account ? await openApproval(store, this.account, sealed).catch(() => null) : null;
+      const key = this.account ? await openApproval(this.kem, store, this.account, sealed).catch(() => null) : null;
       await store.write([], transaction => {
         const keys = transaction.objectStore('keys');
         keys.delete('sealed');
@@ -1139,7 +1222,7 @@ class Engine implements ChatEngine {
       await store.write([], transaction => { transaction.objectStore('keys').delete('pairing'); });
     }
     // The stored key, not one still in memory from before a removed device's store was emptied.
-    if (this.waiting && held) await this.note(await prove(held));
+    if (this.waiting && held) await this.note(await prove(this.kem, held));
   }
 
   /** While waiting with an account: who can approve, the code of an open request, and the next look for its answer. */
@@ -1147,8 +1230,8 @@ class Engine implements ChatEngine {
     this.approvers = (await fetchDevices()).filter(device => device.chat && !device.chat_waiting && !device.current)
       .map(({ id, kind, app_version, user_agent }) => ({ id, kind, app_version, user_agent }));
     const stored = await this.store!.get<PairingKey>('keys', 'pairing');
-    // A minute after the server stopped taking an approval for it, no key sealed to it can still be on its way.
-    const over = !!stored && !(Date.now() - stored.asked_at < APPROVAL_MS + 60_000);
+    // A minute after the server stopped taking an approval for it, no key sealed to it can still be on its way. An earlier page's P-256 key shows no code: it gets no approval.
+    const over = !!stored && (!isXWing(stored) || !(Date.now() - stored.asked_at < APPROVAL_MS + 60_000));
     if (over) await this.store!.write([], transaction => { transaction.objectStore('keys').delete('pairing'); });
     const asked = this.requestedAt && !over ? stored : undefined;
     this.code = asked ? await pairingCode(asked.publicKey) : null;
@@ -1160,7 +1243,8 @@ class Engine implements ChatEngine {
   }
 
   private async loadApprovals() {
-    const approvals = await chatApi.approvals();
+    // A request with a P-256 one-time key, from a page before the upgrade, is not answered: the history key is never sealed classically.
+    const approvals = (await chatApi.approvals()).filter(approvable);
     // The name is the asking device's own user agent; when it signed in is the server's.
     const signedIn = new Map(approvals.length ? (await fetchDevices()).map(device => [device.id, device.created_at]) : []);
     this.approvals = await Promise.all(approvals.map(async approval => ({ approval, code: await pairingCode(fromBase64Url(approval.public_key)),
@@ -1169,7 +1253,7 @@ class Engine implements ChatEngine {
   }
 
   async askApproval() {
-    const answer = await askApproval(this.store!);
+    const answer = await askApproval(this.kem, this.store!);
     // Approved a moment ago: the history handed over waits at the server, and the sync collects and opens it.
     await this.note(answer.state === 'joined' ? await chatApi.device() : answer);
     await (this.waiting ? this.waitForAnswer() : this.sync());
@@ -1182,7 +1266,7 @@ class Engine implements ChatEngine {
     const found = this.approvals.find(item => item.approval.chat_device_id === chatDeviceId && item.code === code);
     if (!found) throw ended();
     try {
-      await approve(this.historyKey, found.approval);
+      await approve(this.kem, this.historyKey, found.approval);
     } catch (error) {
       throw hasCode(error, 'CHAT_APPROVAL_NOT_FOUND') ? ended() : error;
     } finally {
@@ -1202,7 +1286,7 @@ class Engine implements ChatEngine {
   }
 
   async choosePassphrase(passphrase: string) {
-    const key = await createHistoryKey();
+    const key = await createHistoryKey(this.kem);
     try {
       const account = await chatApi.createAccount(toBase64Url(key.publicKey), await wrapHistoryKey(key, passphrase));
       // Setting Chat up let this device in: learnt before the account shows, so no screen asks to let it in.
@@ -1218,7 +1302,8 @@ class Engine implements ChatEngine {
   async enterPassphrase(passphrase: string) {
     const account = await this.currentAccount();
     if (!account) throw new Error('Choose a chat passphrase first.');
-    await this.keepKey(await unwrapHistoryKey(account, passphrase), account);
+    const key = await unwrapHistoryKey(this.kem, account, passphrase);
+    await this.keepKey(...isXWing(key) ? [key, account] as const : await this.upgrade(key, passphrase));
     await this.store!.write([], transaction => { transaction.objectStore('keys').put(true, 'restore'); });
     this.restorePending = true;
     await this.restore();
@@ -1227,11 +1312,39 @@ class Engine implements ChatEngine {
   async changePassphrase(currentPassword: string, passphrase: string) {
     const key = this.historyKey;
     if (!key) throw new Error('This device does not hold your chat history key. Enter your chat passphrase first.');
+    // A P-256 key gets its X-Wing successor with the new passphrase: the upgrade proves that this device holds the old one.
+    if (!isXWing(key)) return this.keepKey(...await this.upgrade(key, passphrase));
     await this.keepKey(key, await chatApi.replaceKeyBackup(currentPassword, toBase64Url(key.publicKey), await wrapHistoryKey(key, passphrase)));
   }
 
+  /**
+   * Gives the person an X-Wing history key in place of the P-256 one, which
+   * this device holds: the new key's backup under the passphrase, the old key
+   * sealed to the new one (so any device with the passphrase can go on with
+   * sealing the copies again), and the proof that this device holds the old
+   * one. A waiting device joins with that proof first. When the answer was
+   * lost, or another device upgraded first (this one's challenge is then
+   * sealed to the new key, or the server refuses a second upgrade), the
+   * account says which key holds.
+   */
+  private async upgrade(old: SealKey, passphrase: string): Promise<[XWingKey, ChatAccount]> {
+    if (this.waiting) await this.note(await prove(this.kem, old));
+    const key = await newXWingKey(this.kem);
+    const history_public = toBase64Url(key.publicKey);
+    const key_backup = await wrapHistoryKey(key, passphrase);
+    const history_old_sealed = toBase64Url(await sealTo(this.kem, key.publicKey, 'old key', await keyBytes(old)));
+    try {
+      return [key, await chatApi.upgrade({ value: await openChallenge(this.kem, old), history_public, key_backup, history_old_sealed })];
+    } catch (error) {
+      const account = await chatApi.account().catch(() => null);
+      if (account?.history_public === history_public) return [key, account];
+      if (!upgraded(account)) throw error;
+      return [await unwrapHistoryKey(this.kem, account, passphrase) as XWingKey, account];
+    }
+  }
+
   async startNewKey(currentPassword: string, passphrase: string) {
-    const key = await createHistoryKey();
+    const key = await createHistoryKey(this.kem);
     try {
       await this.keepKey(key, await chatApi.newKey(currentPassword, toBase64Url(key.publicKey), await wrapHistoryKey(key, passphrase)));
       this.newKeyRefused = null;

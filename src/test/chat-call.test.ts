@@ -6,7 +6,8 @@ import { startChatCalls } from '@/lib/chat/call';
 import { callKey, callMediaKeys, groupSendKey, openSendKey, pairwiseKey, sealSendKey, type CallMediaEvents } from '@/lib/chat/call-media';
 import { openFrame, replayCheck, sealFrame, start as startWorker, type CallMediaEvent, type CallSendKey } from '@/lib/chat/call-media.worker';
 import { fromBase64Url } from '@/lib/chat/bytes';
-import { open as openSealed, type SealKey } from '@/lib/chat/seal';
+import { pageKem } from '@/lib/chat/mls';
+import { openOne, type XWingKey } from '@/lib/chat/seal';
 import { ChatStore } from '@/lib/chat/store';
 import type { ChatThreadCall } from '@/lib/chat/types';
 
@@ -128,7 +129,7 @@ const phones: Phone[] = [];
 function phone(on: Browser | [string, string]): Phone {
   const at = Array.isArray(on) ? browser(...on) : on;
   const id = crypto.randomUUID();
-  if (Array.isArray(on)) server.devices.set(id, { id, user_id: at.userId, device: `${at.userId}:${at.device}`, packages: [], last_resort: '', preview: null, joined: true, challenge: null, pair: null });
+  if (Array.isArray(on)) server.devices.set(id, { id, user_id: at.userId, device: `${at.userId}:${at.device}`, packages: [], last_resort: [], preview: null, joined: true, challenge: null, pair: null });
   const calls = context.run(at, () => startChatCalls(at.userId));
   const made: Phone = { browser: at, calls, view: () => calls.snapshot(), as: act => context.run(at, () => act(calls)) };
   phones.push(made);
@@ -895,7 +896,7 @@ describe('a call entry in the chat', { timeout: 60_000 }, () => {
     const copies = [...server.archive.values()].filter(copy => copy.user === BLAIR && entries.includes(copy.message));
     expect(copies).toHaveLength(2);
     const key = await context.run(blair.browser, async () => (await ChatStore.open(BLAIR)).historyKey());
-    expect(JSON.parse(new TextDecoder().decode(await openSealed(key as SealKey, fromBase64Url(copies[0].sealed)))).call.call_id).toBeTruthy();
+    expect(JSON.parse(new TextDecoder().decode(await openOne(pageKem, key as XWingKey, 'archive', fromBase64Url(copies[0].sealed)))).call.call_id).toBeTruthy();
 
     const blair2 = open(BLAIR, 'b2');
     await settled(blair2);

@@ -5,13 +5,13 @@
 // as the server does.
 import { concat, fromBase64Url, toBase64Url } from './bytes';
 import { ChatDevice } from './device';
-import { MLS_SUITES, MlsError, withMls } from './mls';
+import { MLS_SUITES, MlsError, withMls, type MlsSuite } from './mls';
 import { ChatStore } from './store';
 
 const devices = new Map<string, ChatDevice>();
 const encode = (text: string) => new TextEncoder().encode(text);
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
-const keyPackage = async (device: ChatDevice) => (await device.step<{ packages: Uint8Array[] }>({ do: 'key-packages', count: 1 })).packages[0];
+const keyPackage = async (device: ChatDevice, suite: MlsSuite = MLS_SUITES.classic) => (await device.packages(suite, 1)).packages[0];
 const joined = async (device: ChatDevice, welcome: Uint8Array) => (await device.step<{ group: string }>({ do: 'join', welcome })).group;
 const device = (name: string) => devices.get(name) ?? Promise.reject(new Error(`no device ${name}: enrol first`));
 // Not a person's store: signing in wipes those of everyone but the person signed in.
@@ -40,14 +40,14 @@ const chatTest = {
    * Times making a group of `count` devices and joining it, each stored as the
    * engine stores it; the other devices only give their key packages.
    */
-  async measureGroup(count: number) {
+  async measureGroup(count: number, suite: MlsSuite = MLS_SUITES.classic) {
     const [maker, joiner] = await Promise.all(['measure-maker', 'measure-joiner'].map(async name => ChatDevice.create(await store(name), name)));
-    const packages = [await keyPackage(joiner), ...await withMls(mls => Array.from({ length: count - 2 }, (_, index) => {
+    const packages = [await keyPackage(joiner, suite), ...await withMls(mls => Array.from({ length: count - 2 }, (_, index) => {
       const other = mls.Device.create(encode(`measure-${index}`));
-      try { return other.key_package(false, MLS_SUITES.classic); } finally { other.free(); }
+      try { return other.key_package(false, suite); } finally { other.free(); }
     }))];
     let started = performance.now();
-    const { welcome } = await maker.step<{ welcome: Uint8Array }>({ do: 'create-group', group: 'measure-group', keyPackages: concat(...packages) });
+    const { welcome } = await maker.step<{ welcome: Uint8Array }>({ do: 'create-group', group: 'measure-group', keyPackages: concat(...packages), suite });
     const create_ms = Math.round(performance.now() - started);
     started = performance.now();
     const group = await joined(joiner, welcome);

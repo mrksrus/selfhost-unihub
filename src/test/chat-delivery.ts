@@ -8,9 +8,10 @@ import path from 'node:path';
 import { afterEach, beforeAll, expect, vi } from 'vitest';
 import type { ChatAccount, ChatCall, ChatCallMemberState, ChatCallOutcome, ChatConversation, ChatMessage } from '../../api/src/contracts/chat';
 import { startChatEngine } from '@/lib/chat/engine';
-import { loadMls } from '@/lib/chat/mls';
-import { seal } from '@/lib/chat/seal';
+import { loadMls, pageKem } from '@/lib/chat/mls';
+import { isFormat1, sealTo, XWING_PUBLIC } from '@/lib/chat/seal';
 import { fromBase64Url, toBase64Url } from '@/lib/chat/bytes';
+import { sealP256 } from './chat-classic';
 import type { ChatEngine, ChatThreadMessage } from '@/lib/chat/types';
 
 // Chat's engine against an in-memory delivery service that keeps the
@@ -18,7 +19,8 @@ import type { ChatEngine, ChatThreadMessage } from '@/lib/chat/types';
 // IndexedDB, Web Locks and BroadcastChannels; its tabs share them. The MLS
 // module is the built one where it exists (CI); elsewhere a stand-in that
 // keeps its rules: a device reads only the groups it joined, never its own
-// messages, and a key package opens one Welcome.
+// messages, and a key package opens one Welcome. Its X-Wing gives another
+// shared secret for another key, as the real one does.
 
 const { fakeMls } = vi.hoisted(() => {
   const text = (value: string) => new TextEncoder().encode(value);
@@ -36,10 +38,10 @@ const { fakeMls } = vi.hoisted(() => {
       return changed;
     }
     get name() { const name = this.values.get('identity'); if (!name) throw 'no-identity: none'; return str(name); }
-    key_package(lastResort: boolean) {
+    key_package(lastResort: boolean, suite: number) {
       const id = crypto.randomUUID();
       this.values.set(`kp:${id}`, text(lastResort ? 'last' : 'one'));
-      return text(`${JSON.stringify({ name: this.name, id })}\n`);
+      return text(`${JSON.stringify({ name: this.name, id, suite })}\n`);
     }
     group(id: Uint8Array) { const group = this.values.get(`g:${str(id)}`); if (!group) throw 'unknown-group: not joined'; return JSON.parse(str(group)); }
     create_group(id: Uint8Array, packages: Uint8Array) {
@@ -67,7 +69,18 @@ const { fakeMls } = vi.hoisted(() => {
     delete_group(id: Uint8Array) { this.group(id); this.values.delete(`g:${str(id)}`); }
     free() {}
   }
-  return { fakeMls: { Device } };
+  // The public key starts with the secret, and a ciphertext with the shared secret masked by it.
+  const xor = (a: Uint8Array, b: Uint8Array) => a.map((byte, index) => byte ^ b[index]);
+  const concat = (...parts: Uint8Array[]) => { const all = new Uint8Array(parts.reduce((n, part) => n + part.length, 0)); parts.reduce((at, part) => (all.set(part, at), at + part.length), 0); return all; };
+  const kem_key = () => { const secret = crypto.getRandomValues(new Uint8Array(32)); return { secret, public: concat(secret, new Uint8Array(1184)), free() {} }; };
+  const kem_seal_to = (publicKey: Uint8Array) => {
+    if (publicKey.length !== 1216) throw 'refused: not an X-Wing key';
+    const shared = crypto.getRandomValues(new Uint8Array(32));
+    return { shared, ciphertext: concat(xor(shared, publicKey.slice(0, 32)), new Uint8Array(1088)), free() {} };
+  };
+  const kem_open = (secret: Uint8Array, ciphertexts: Uint8Array) =>
+    concat(...Array.from({ length: ciphertexts.length / 1120 }, (_, index) => xor(ciphertexts.slice(index * 1120, index * 1120 + 32), secret)));
+  return { fakeMls: { Device, kem_key, kem_seal_to, kem_open } };
 });
 const module = path.resolve(__dirname, '../lib/chat/mls-module/chat_mls_bg.wasm');
 const built = existsSync(module);
@@ -75,18 +88,16 @@ const built = existsSync(module);
 vi.mock('@/lib/chat/mls', async importOriginal => {
   const real = await importOriginal<typeof import('@/lib/chat/mls')>();
   if ((await import('node:fs')).existsSync(new URL('../lib/chat/mls-module/chat_mls_bg.wasm', import.meta.url))) return real;
-  return {
-    ...real,
-    withMls: async <T,>(call: (mls: typeof fakeMls) => T) => {
-      try {
-        return call(fakeMls);
-      } catch (error) {
-        if (typeof error !== 'string') throw error;
-        const [, kind, detail] = /^([a-z-]+): ([\s\S]*)$/.exec(error) ?? [];
-        throw new real.MlsError(kind as never, detail);
-      }
-    },
+  const withMls = async <T,>(call: (mls: typeof fakeMls) => T) => {
+    try {
+      return call(fakeMls);
+    } catch (error) {
+      if (typeof error !== 'string') throw error;
+      const [, kind, detail] = /^([a-z-]+): ([\s\S]*)$/.exec(error) ?? [];
+      throw new real.MlsError(kind as never, detail);
+    }
   };
+  return { ...real, withMls, pageKem: (call: Parameters<typeof real.pageKem>[0]) => withMls(mls => real.runKem(mls as never, call)) };
 });
 
 // --- One context per browser ------------------------------------------------------------
@@ -145,9 +156,9 @@ export const BLAIR = 'blair';
 
 // --- The delivery service -----------------------------------------------------------------
 
-const PASSWORD = 'account password';
+export const PASSWORD = 'account password';
 interface Device {
-  id: string; user_id: string; device: string | null; packages: string[]; last_resort: string; preview: { p256dh: string; auth: string } | null;
+  id: string; user_id: string; device: string | null; packages: string[]; last_resort: string[]; preview: { p256dh: string; auth: string } | null;
   /** Every new device waits until it joins; `pair` is its request for an approval and, once approved, the sealed history key. */
   joined: boolean; challenge: string | null; pair: { public_key: string; sealed: string | null; at: number } | null;
 }
@@ -170,6 +181,12 @@ interface Call {
 // A missed call for the callee, which counts as unread for them.
 const MISSED: (ChatCallOutcome | undefined)[] = ['missed', 'cancelled', 'busy'];
 
+/** A key package's suite: the stand-in module's names it, a real one has it in bytes 2 and 3. */
+function suiteOf(keyPackage: string) {
+  const bytes = fromBase64Url(keyPackage);
+  return bytes[0] === 0x7b ? (JSON.parse(new TextDecoder().decode(bytes)) as { suite: number }).suite : bytes[2] << 8 | bytes[3];
+}
+
 function deliveryService() {
   const names = new Map([[ALEX, 'Alex Example'], [BLAIR, 'Blair Example']]);
   const accounts = new Map<string, ChatAccount>();
@@ -177,14 +194,15 @@ function deliveryService() {
   const conversations = new Map<string, Conversation>();
   const groups = new Map<string, Group>();
   const messages: (ChatMessage & { conversation_id: string })[] = [];
-  const archive = new Map<string, { user: string; message: string; sealed: string }>();
+  /** Each copy's format: 1 sealed to a P-256 key, 2 to an X-Wing one, 9 marked as not opened by the old key. */
+  const archive = new Map<string, { user: string; message: string; sealed: string; format: 1 | 2 | 9 }>();
   /** The mentions and previews posted with each message. */
   const posts = new Map<string, { mentions: string[] | undefined; previews: { chat_device_id: string; sealed: string }[]; attachments: string[] | undefined }>();
   /** Uploaded ciphertext by id; `message` once a post names it. */
   const attachments = new Map<string, { conversation: string; uploader: string; blob: Blob; message: string | null }>();
   const calls = new Map<string, Call>();
   let signalIds = 0;
-  const state = { hint: (_users: string[]) => {}, fileLimitMb: 50, uploads: 0, downloads: 0, holdUploads: false, onHold: () => {}, onUpload: (() => {}) as (id: string) => void, ageDays: 0, forbidDelete: false, loseGroupAnswer: false, failArchive: false, refusedOffline: () => {}, groupGate: null as null | { waiting: number; size: number; open: () => void; opened: Promise<void> } };
+  const state = { hint: (_users: string[]) => {}, fileLimitMb: 50, uploads: 0, downloads: 0, holdUploads: false, onHold: () => {}, onUpload: (() => {}) as (id: string) => void, ageDays: 0, forbidDelete: false, loseGroupAnswer: false, loseUpgradeAnswer: false, failArchive: false, refusedOffline: () => {}, groupGate: null as null | { waiting: number; size: number; open: () => void; opened: Promise<void> } };
 
   const ok = (data: unknown) => ({ data });
   const refuse = (status: number, code: string, details?: unknown) => ({ error: code, status, code, details });
@@ -194,9 +212,22 @@ function deliveryService() {
   const own = (browser: Browser) => [...devices.values()].find(device => device.device === `${browser.userId}:${browser.device}`);
   const same = (a: string[], b: string[]) => a.length === b.length && a.every(item => b.includes(item));
   const stale = (conversation: Conversation) => refuse(409, 'CHAT_GROUP_STALE', { current_group_id: conversation.current });
-  const current = (device: Device) => ({ chat_device_id: device.id, key_packages: device.packages.length, state: device.joined ? 'joined' : 'waiting',
+  const count = (device: Device, suite: number) => device.packages.filter(item => suiteOf(item) === suite).length;
+  const current = (device: Device) => ({ chat_device_id: device.id, key_packages: count(device, 1), key_packages_by_suite: { 1: count(device, 1), 82: count(device, 82) },
+    state: device.joined ? 'joined' : 'waiting',
     approval_requested_at: asking(device) ? new Date(device.pair!.at).toISOString() : null, sealed_key: null });
   const marksOf = (conversation: Conversation, userId: string) => conversation.marks.get(userId) ?? { read: 0, delivered: 0 };
+  /** An archive copy's format as the person's history key requires it; null for an old-format copy after the upgrade (409 CHAT_RELOAD). */
+  const formatOf = (userId: string, sealed: string) => {
+    if (accounts.get(userId)?.key_backup.format !== 2) return 1;
+    const bytes = fromBase64Url(sealed);
+    return bytes[0] !== 2 || isFormat1(bytes) ? null : 2;
+  };
+  /** Stores a copy, or replaces one of an older format. */
+  const keepCopy = (userId: string, messageId: string, sealed: string, format: 1 | 2) => {
+    const kept = archive.get(`${userId}:${messageId}`);
+    if (!kept || (format === 2 && kept.format !== 2)) archive.set(`${userId}:${messageId}`, { user: userId, message: messageId, sealed, format });
+  };
   const view = (conversation: Conversation, userId: string): ChatConversation => {
     const mine = marksOf(conversation, userId);
     const joined = conversation.joined.get(userId) ?? 0;
@@ -399,7 +430,9 @@ function deliveryService() {
       case 'POST /chat/devices/current/challenge': {
         const value = crypto.getRandomValues(new Uint8Array(40));
         mine!.challenge = toBase64Url(value);
-        return ok({ sealed: toBase64Url(await seal({ publicKey: fromBase64Url(accounts.get(me)!.history_public), auth: new Uint8Array(16) }, value)) });
+        const { history_public, key_backup } = accounts.get(me)!;
+        const publicKey = fromBase64Url(history_public);
+        return ok({ sealed: toBase64Url(key_backup.format === 2 ? await sealTo(pageKem, publicKey, 'proof', value) : await sealP256({ publicKey, auth: new Uint8Array(16) }, value)) });
       }
       case 'POST /chat/devices/current/proof':
         if (!mine!.challenge || body.value !== mine!.challenge) return refuse(403, 'CHAT_PROOF_INVALID');
@@ -413,6 +446,8 @@ function deliveryService() {
           .map(device => ({ chat_device_id: device.id, device: name(device), public_key: device.pair!.public_key, requested_at: new Date(device.pair!.at).toISOString() })) });
       case 'POST /chat/devices/:id/approve':
         if (asked?.user_id !== me || !asking(asked) || asked.pair!.public_key !== body.public_key) return refuse(404, 'CHAT_APPROVAL_NOT_FOUND');
+        // A one-time key made before the upgrade is not X-Wing: the history key is never sealed to it.
+        if (accounts.get(me)!.key_backup.format === 2 && fromBase64Url(asked.pair!.public_key).length !== XWING_PUBLIC) return refuse(404, 'CHAT_APPROVAL_NOT_FOUND');
         asked.joined = true;
         asked.pair!.sealed = body.sealed_key as string;
         return ok({ approved: true });
@@ -423,7 +458,8 @@ function deliveryService() {
       case 'GET /chat/account': return ok({ account: accounts.get(me) ?? null });
       case 'POST /chat/account':
         if (accounts.has(me)) return refuse(409, 'CHAT_ACCOUNT_EXISTS');
-        accounts.set(me, { ...body, updated_at: '' } as unknown as ChatAccount);
+        if ((body.key_backup as ChatAccount['key_backup']).format !== 2) return refuse(409, 'CHAT_RELOAD');
+        accounts.set(me, { ...body, history_old_public: null, history_old_sealed: null, updated_at: '' } as unknown as ChatAccount);
         if (mine) mine.joined = true;
         return ok({ account: accounts.get(me) });
       case 'PUT /chat/account/key-backup':
@@ -435,12 +471,23 @@ function deliveryService() {
           for (const [id, copy] of archive) if (copy.user === me) archive.delete(id);
           if (mine) mine.joined = true;
         }
-        accounts.set(me, { history_public: body.history_public, key_backup: body.key_backup, updated_at: '' } as ChatAccount);
+        accounts.set(me, { ...accounts.get(me)!, history_public: body.history_public, key_backup: body.key_backup,
+          ...key.endsWith('new-key') ? { history_old_public: null, history_old_sealed: null } : {}, updated_at: '' } as ChatAccount);
         return ok({ account: accounts.get(me) });
+      case 'POST /chat/account/upgrade': {
+        const before = accounts.get(me)!;
+        if (before.key_backup.format === 2) return refuse(409, 'CHAT_ACCOUNT_UPGRADED');
+        if (!mine!.challenge || body.value !== mine!.challenge) return refuse(403, 'CHAT_PROOF_INVALID');
+        accounts.set(me, { history_public: body.history_public as string, key_backup: body.key_backup as ChatAccount['key_backup'],
+          history_old_public: before.history_public, history_old_sealed: body.history_old_sealed as string, updated_at: '' });
+        // Upgraded, but the answer never reaches the device.
+        if (state.loseUpgradeAnswer) { state.loseUpgradeAnswer = false; return { error: 'The connection broke off.' }; }
+        return ok({ account: accounts.get(me) });
+      }
       case 'POST /chat/devices': {
         if (mine) mine.device = null;
         const device: Device = { id: crypto.randomUUID(), user_id: me, device: `${me}:${browser.device}`, packages: body.key_packages as string[],
-          last_resort: body.last_resort as string, preview: body.preview as Device['preview'], joined: false, challenge: null, pair: null };
+          last_resort: [body.last_resort as string | string[]].flat(), preview: body.preview as Device['preview'], joined: false, challenge: null, pair: null };
         devices.set(device.id, device);
         return ok(current(device));
       }
@@ -451,9 +498,12 @@ function deliveryService() {
         if (mine.pair?.sealed) mine.pair = null;
         return ok(answer);
       }
-      case 'POST /chat/devices/current/key-packages':
+      case 'POST /chat/devices/current/key-packages': {
         mine!.packages.push(...body.key_packages as string[]);
+        const resorts = body.last_resort === undefined ? [] : [body.last_resort as string | string[]].flat();
+        mine!.last_resort = [...mine!.last_resort.filter(item => !resorts.some(other => suiteOf(other) === suiteOf(item))), ...resorts];
         return ok(current(mine!));
+      }
       case 'GET /chat/conversations':
         return ok({ conversations: [...conversations.values()].filter(item => item.people.includes(me)).map(item => view(item, me)) });
       case 'POST /chat/conversations': {
@@ -490,9 +540,16 @@ function deliveryService() {
         return ok({ left: true });
       case 'GET /chat/conversations/:id/devices':
         return ok({ devices: valid(conversation!.people).map(device => ({ chat_device_id: device.id, user_id: device.user_id, preview: device.preview, created_at: '' })) });
-      case 'POST /chat/conversations/:id/key-packages':
-        return ok({ key_packages: valid(conversation!.people).filter(device => device !== mine).map(device => ({
-          chat_device_id: device.id, user_id: device.user_id, key_package: device.packages.shift() ?? device.last_resort, last_resort: false })) });
+      case 'POST /chat/conversations/:id/key-packages': {
+        // Suite 82 once every device of the chat has a package of it.
+        const all = valid(conversation!.people);
+        const suite = all.every(device => [...device.packages, ...device.last_resort].some(item => suiteOf(item) === 82)) ? 82 : 1;
+        return ok({ suite, key_packages: all.filter(device => device !== mine).map(device => {
+          const at = device.packages.findIndex(item => suiteOf(item) === suite);
+          return { chat_device_id: device.id, user_id: device.user_id, last_resort: at < 0,
+            key_package: at < 0 ? device.last_resort.find(item => suiteOf(item) === suite)! : device.packages.splice(at, 1)[0] };
+        }) });
+      }
       case 'POST /chat/conversations/:id/groups': {
         const gate = state.groupGate;
         if (gate && ++gate.waiting === gate.size) gate.open();
@@ -524,13 +581,15 @@ function deliveryService() {
           const file = attachments.get(id);
           return !file || file.uploader !== me || file.conversation !== conversation!.id || file.message;
         }))) return refuse(400, 'CHAT_ATTACHMENT_INVALID');
+        const archiveFormat = formatOf(me, body.archive as string);
+        if (!archiveFormat) return refuse(409, 'CHAT_RELOAD');
         posts.set(body.id as string, { mentions, previews: body.previews as { chat_device_id: string; sealed: string }[], attachments: attached });
         const message = { id: body.id as string, conversation_id: conversation!.id, seq: ++conversation!.last_seq, group_id: body.group_id as string,
           sender_user_id: me, sender_chat_device_id: mine!.id, kind: 'message' as const, replaces: body.replaces as string | null,
           format: body.format as number, ciphertext: body.ciphertext as string, created_at: new Date(Date.now() - state.ageDays * 86_400_000).toISOString() };
         messages.push(message);
         attached?.forEach(id => { attachments.get(id)!.message = message.id; });
-        archive.set(`${me}:${message.id}`, { user: me, message: message.id, sealed: body.archive as string });
+        keepCopy(me, message.id, body.archive as string, archiveFormat);
         return ok({ message });
       }
       case 'GET /chat/conversations/:id/messages': {
@@ -586,25 +645,33 @@ function deliveryService() {
         state.downloads++;
         return ok(file.blob);
       }
-      case 'POST /chat/archive':
-        for (const copy of body.copies as { message_id: string; sealed: string }[]) {
-          if (messages.some(item => item.id === copy.message_id && (item.ciphertext || item.kind === 'call')) && !archive.has(`${me}:${copy.message_id}`)) {
-            archive.set(`${me}:${copy.message_id}`, { user: me, message: copy.message_id, sealed: copy.sealed });
-          }
+      case 'POST /chat/archive': {
+        const copies = (body.copies ?? []) as { message_id: string; sealed: string }[];
+        const formats = copies.map(copy => formatOf(me, copy.sealed));
+        if (formats.includes(null)) return refuse(409, 'CHAT_RELOAD');
+        for (const id of (body.unreadable ?? []) as string[]) if (archive.get(`${me}:${id}`)?.format === 1) archive.get(`${me}:${id}`)!.format = 9;
+        for (const [index, copy] of copies.entries()) {
+          if (messages.some(item => item.id === copy.message_id && (item.ciphertext || item.kind === 'call'))) keepCopy(me, copy.message_id, copy.sealed, formats[index]!);
         }
-        return ok({ stored: 0 });
-      case 'GET /chat/archive':
+        return ok({ stored: 0, unreadable: 0 });
+      }
+      case 'GET /chat/archive': {
         if (state.failArchive) { state.failArchive = false; return { error: 'You are offline.' }; }
-        return ok({ cursor: null, copies: [...archive.values()].filter(copy => copy.user === me).map(copy => {
+        const old = params.get('format') === '1';
+        const listed = [...archive.values()].filter(copy => copy.user === me && (!old || copy.format === 1));
+        // None left under the old key: it goes.
+        if (old && !listed.length && accounts.get(me)?.key_backup.format === 2) Object.assign(accounts.get(me)!, { history_old_public: null, history_old_sealed: null });
+        return ok({ cursor: null, copies: listed.map(copy => {
           const message = messages.find(item => item.id === copy.message)!;
           return { message_id: copy.message, sealed: copy.sealed, conversation_id: message.conversation_id, seq: message.seq };
         }).sort((a, b) => a.seq - b.seq) });
+      }
     }
     throw new Error(`no route ${key}`);
   }
   /** A day passes: the server deletes the uploads no message names. */
   const sweepUnsent = () => { for (const [id, file] of attachments) if (!file.message) attachments.delete(id); };
-  return { names, devices, conversations, groups, messages, archive, posts, attachments, calls, state, handle, sweepUnsent, ringOver, finish };
+  return { names, accounts, devices, conversations, groups, messages, archive, posts, attachments, calls, state, handle, sweepUnsent, ringOver, finish };
 }
 
 export let server = deliveryService();
