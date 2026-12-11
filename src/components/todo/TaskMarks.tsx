@@ -1,5 +1,6 @@
-import { forwardRef, type MouseEvent } from 'react';
+import { forwardRef, type CSSProperties, type MouseEvent } from 'react';
 import { Check } from 'lucide-react';
+import { markForeground } from '@/lib/accent';
 import type { TaskAssignee } from '@/lib/calendar-api';
 import { initialsOf, type TaskState } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
@@ -9,23 +10,27 @@ import { Button } from '@/components/ui/button';
 /**
  * The state of a task or subtask as one mark, the same on rows, cards and in
  * "Assigned to me": empty for To do, half filled for In progress, filled
- * with the tick for Done. A click ticks it done, or reopens it.
+ * with the tick for Done. A click ticks it done, or reopens it. It carries
+ * its list's colour; a task without a list keeps the accent.
  */
 export const StateCircle = forwardRef<HTMLButtonElement, {
   state: TaskState; title: string; disabled?: boolean;
   /** Why the person cannot tick it; the circle stays in view, greyed. */
   reason?: string;
+  /** The colour of the task's list, as '#rrggbb'. */
+  color?: string;
   onToggle: () => void;
-}>(function StateCircle({ state, title, disabled = false, reason, onToggle }, ref) {
+}>(function StateCircle({ state, title, disabled = false, reason, color, onToggle }, ref) {
   const done = state === 'done';
   return (
     <button ref={ref} type="button" disabled={disabled || !!reason} title={reason} onClick={onToggle}
       aria-label={done ? `Reopen ${title}` : `Mark ${title} done`}
+      style={{ '--mark': color ?? 'hsl(var(--accent))', '--mark-on': color ? markForeground(color) : 'hsl(var(--accent-foreground))' } as CSSProperties}
       className={cn('tap-area mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] touch:h-6 touch:w-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         reason && 'cursor-not-allowed opacity-50',
-        done ? 'border-accent bg-accent text-accent-foreground' : 'text-transparent',
-        state === 'in_progress' && 'border-accent bg-[linear-gradient(90deg,hsl(var(--accent))_50%,transparent_50%)]',
-        state === 'open' && (reason ? 'border-muted-foreground/60' : 'border-muted-foreground/60 hover:border-accent hover:text-accent'))}>
+        done ? 'border-[color:var(--mark)] bg-[var(--mark)] text-[color:var(--mark-on)]' : 'text-transparent',
+        state === 'in_progress' && 'border-[color:var(--mark)] bg-[linear-gradient(90deg,var(--mark)_50%,transparent_50%)]',
+        state === 'open' && (reason ? 'border-muted-foreground/60' : 'border-muted-foreground/60 hover:border-[color:var(--mark)] hover:text-[color:var(--mark)]'))}>
       <Check aria-hidden="true" className="h-3 w-3 touch:h-3.5 touch:w-3.5" strokeWidth={3} />
     </button>
   );

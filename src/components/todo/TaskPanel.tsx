@@ -82,7 +82,7 @@ export function TaskPanel({ task, actions, timezone, onEdit, onMove, onMoveList,
         </div>
       </div>
       <div className="flex gap-3">
-        <StateCircle state={state} title={task.title} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
+        <StateCircle state={state} title={task.title} color={list?.color} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
           onToggle={() => actions.setStatus.mutate({ id: task.id, todo_status: done ? null : 'done' })} />
         <h2 className="min-w-0 break-words text-lg font-semibold leading-6">{task.title}</h2>
       </div>
@@ -119,7 +119,7 @@ export function TaskPanel({ task, actions, timezone, onEdit, onMove, onMoveList,
             <h3 className="text-sm font-semibold">Subtasks</h3>
             {onBoard && task.subtasks.length > 0 && <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => onBoard(task)}>Open as board</Button>}
           </div>
-          <div className="mb-1.5 text-xs text-muted-foreground"><TaskProgress task={task} /></div>
+          <div className="mb-1.5 text-xs text-muted-foreground"><TaskProgress task={task} color={list?.color} /></div>
           <Subtasks task={task} actions={actions} readOnly={done || !(edits || contributes)} ownOnly={contributes} canReorder={canReorder && !done && edits} autoFocus={false} list={list} timezone={timezone} compact />
         </section>
       )}

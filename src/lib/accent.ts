@@ -65,10 +65,10 @@ export function hslChannelsToHex(channels: string) {
   return '#' + hslChannelsToRgb(channels).map(channel => channel.toString(16).padStart(2, '0')).join('');
 }
 
-/** WCAG 2 contrast ratio between two colours given as HSL channels. */
-export function contrastRatio(a: string, b: string) {
-  const luminance = (channels: string) => {
-    const [r, g, b] = hslChannelsToRgb(channels).map(value => {
+/** WCAG 2 contrast ratio between two colours given as 0-255 sRGB channels. */
+function rgbContrast(a: number[], b: number[]) {
+  const luminance = (rgb: number[]) => {
+    const [r, g, b] = rgb.map(value => {
       const c = value / 255;
       return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
     });
@@ -77,6 +77,16 @@ export function contrastRatio(a: string, b: string) {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
 }
+
+/** WCAG 2 contrast ratio between two colours given as HSL channels. */
+export const contrastRatio = (a: string, b: string) => rgbContrast(hslChannelsToRgb(a), hslChannelsToRgb(b));
+
+const hexToRgb = (hex: string) => [1, 3, 5].map(at => Number.parseInt(hex.slice(at, at + 2), 16));
+/** WCAG 2 contrast ratio between two colours given as '#rrggbb'. */
+export const hexContrast = (a: string, b: string) => rgbContrast(hexToRgb(a), hexToRgb(b));
+
+/** The tick on a mark in a list's colour: white, or black where white would not stand out (3:1, the bar for a sign rather than text). */
+export const markForeground = (hex: string) => hexContrast(hex, '#ffffff') >= 3 ? '#ffffff' : '#000000';
 
 const WHITE = '0 0% 100%';
 const BLACK = '0 0% 0%';

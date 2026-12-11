@@ -125,7 +125,7 @@ export function TaskBoard({ tasks, project, list, by, actions, timezone, paused 
         <header className="mb-5 space-y-1.5">
           <Link to={listBoard} className={`${ROW_LINK} text-sm text-muted-foreground`}><ChevronLeft aria-hidden="true" className="-ml-1 mr-0.5 inline h-4 w-4 align-[-3px]" />Back to {list.name}</Link>
           <h2 className="break-words text-lg font-semibold">{project.title}</h2>
-          <div className="text-xs text-muted-foreground"><TaskProgress task={project} /></div>
+          <div className="text-xs text-muted-foreground"><TaskProgress task={project} color={list.color} /></div>
         </header>
       )}
       <p role="status" className="sr-only">{said}</p>

@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { api } from '@/lib/api';
 import { savedSettingsAnswer, userSettingsAnswer } from './settings-fixtures';
-import { ACCENTS, accentChannels, accentForeground, contrastRatio } from '@/lib/accent';
+import { ACCENTS, accentChannels, accentForeground, contrastRatio, hexContrast, markForeground } from '@/lib/accent';
+import { EVENT_COLOR_OPTIONS } from '@/lib/calendar-api';
 import { THEMES } from '@/lib/theme';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { PreferenceAccent } from '@/components/theme/PreferenceAccent';
@@ -156,6 +157,15 @@ describe('accent colours', () => {
         if (theme.minContrast) expect(contrastRatio(background, dark ? '0 0% 0%' : '0 0% 100%'), `${accent.id} ${theme.mode} ${theme.id}`).toBeGreaterThanOrEqual(theme.minContrast);
       }
     }
+  });
+});
+
+describe('list colours', () => {
+  it('the tick on a task\'s mark stands out from every list colour (3:1), white where it can', () => {
+    // The colours UniHub offers and gives to synced calendars, and the ends a calendar server may send.
+    const colours = [...EVENT_COLOR_OPTIONS.map(option => option.value), '#f97316', '#a855f7', '#14b8a6', '#eab308', '#ec4899', '#000000', '#ffffff', '#1e3a8a', '#fef08a'];
+    for (const colour of colours) expect(hexContrast(colour, markForeground(colour)), colour).toBeGreaterThanOrEqual(3);
+    expect(['#3b82f6', '#ef4444', '#eab308', '#14b8a6'].map(markForeground)).toEqual(['#ffffff', '#ffffff', '#000000', '#000000']);
   });
 });
 

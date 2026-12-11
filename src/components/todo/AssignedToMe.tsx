@@ -25,7 +25,7 @@ function SubtaskItem({ task, subtask, list, actions, timezone }: Required<Assign
   const due = subtask.due_date ? dueDay(subtask.due_date, timezone) : null;
   return (
     <li className="grid grid-cols-[auto_1fr_auto] gap-x-3 px-3 py-3">
-      <StateCircle state={state} title={subtask.title} onToggle={() => actions.setSubtaskState(task.id, subtask.id, 'done')} />
+      <StateCircle state={state} title={subtask.title} color={list?.color} onToggle={() => actions.setSubtaskState(task.id, subtask.id, 'done')} />
       <div className="min-w-0">
         <p className="break-words font-medium">{subtask.title}</p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">

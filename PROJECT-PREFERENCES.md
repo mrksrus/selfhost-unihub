@@ -1442,6 +1442,12 @@ saves at once; the title, notes, times and reminders stay in the dialog behind
 its Edit, so the card never holds unsaved input. Escape and Close return the
 focus to the card that opened it. Below 1280 px the dialog opens, as before.
 
+A task's mark and its progress bar carry the list's colour, as the calendars'
+tick boxes do, with the tick in white or black, whichever stands out; a task
+without a list keeps the accent (maintainer, 2026-12-11, for 0.40.16). A mark
+is not an action, so a red list's red mark does not mean "delete"
+([P-01](#p-01-black-white-and-blue)).
+
 Evidence: `api/src/services/task-assign.ts`, `api/src/services/calendar-shares.ts`
 (`lockAssigneeWrite`), `src/components/todo/TaskBoard.tsx`,
 `src/components/todo/AssigneePicker.tsx`, `src/components/todo/TaskPanel.tsx`; tests

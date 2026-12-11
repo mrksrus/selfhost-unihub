@@ -64,13 +64,13 @@ interface Props {
   onBoard?: (task: CalendarEvent) => void;
 }
 
-/** "3 of 7 done" with its thin bar: a project's progress on its row and card. */
-export function TaskProgress({ task }: { task: CalendarEvent }) {
+/** "3 of 7 done" with its thin bar in the list's colour: a project's progress on its row and card. */
+export function TaskProgress({ task, color }: { task: CalendarEvent; color?: string }) {
   const progress = progressOf(task);
   return progress && (
     <span className="inline-flex items-center gap-2">
       {progress.done} of {progress.total} done
-      <Progress aria-hidden="true" value={100 * progress.done / progress.total} className="h-1 w-24" />
+      <Progress aria-hidden="true" value={100 * progress.done / progress.total} color={color} className="h-1 w-24" />
     </span>
   );
 }
@@ -123,7 +123,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
     // outlined row stays in the accessibility tree (opacity, not visibility), as its handle holds the keyboard's focus.
     <li id={drag?.overlay ? undefined : `task-${task.id}`} ref={drag?.setNodeRef} style={drag?.style}
       className={cn('group grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-row px-3 py-3', dragging && 'outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:opacity-0', drag?.overlay && draggingRowClass)}>
-      <StateCircle state={state} title={task.title} disabled={busy} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
+      <StateCircle state={state} title={task.title} disabled={busy} color={list?.color} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
         onToggle={() => actions.setStatus.mutate({ id: task.id, todo_status: done ? null : 'done' })} />
       <div className="min-w-0">
         <p className={cn('break-words font-medium', done && 'text-muted-foreground line-through')}>{task.title}</p>
@@ -133,7 +133,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
           {task.location && <span className="inline-flex min-w-0 items-center gap-1"><MapPin aria-hidden="true" className="h-3 w-3" /><span className="truncate">{task.location}</span></span>}
           {task.todo_status && statusText[task.todo_status] && <span>{statusText[task.todo_status]}</span>}
           {state === 'in_progress' && <span className="text-accent">In progress</span>}
-          <TaskProgress task={task} />
+          <TaskProgress task={task} color={list?.color} />
           {moving && (
             <span role="status" className="inline-flex items-center gap-1 text-accent">
               <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />Moving to {movingTo}…

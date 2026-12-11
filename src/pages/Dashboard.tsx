@@ -5,7 +5,7 @@ import { mailQueryKeys } from '@/lib/mail-api';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { addDays, endOfDay, format, startOfDay } from 'date-fns';
-import { Check, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { api } from '@/lib/api';
 import { SectionCard } from '@/components/ui/section-card';
@@ -16,7 +16,8 @@ import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
 import { calendarApi, calendarQueryKeys, formatEventTime, type CalendarEvent } from '@/lib/calendar-api';
 import { useTaskActions } from '@/hooks/use-task-actions';
 import { formatListDate } from '@/components/mail/mail-page-model';
-import { isOverdue, orderTasks, taskWhen } from '@/lib/tasks';
+import { isOverdue, orderTasks, taskState, taskWhen } from '@/lib/tasks';
+import { StateCircle } from '@/components/todo/TaskMarks';
 import type { ReactNode } from 'react';
 
 type EmailSummary = {
@@ -176,12 +177,10 @@ const Dashboard = () => {
                         const late = overdueTasks.includes(task);
                         return (
                           <li key={task.id} className="flex items-start gap-3 px-3 py-2.5">
-                            <button type="button" aria-label={`Mark ${task.title} done`}
+                            {/* An event is answered in its calendar's colour; one without a calendar keeps the accent. */}
+                            <StateCircle state={taskState(task)} title={task.title} color={task.calendar_id ? task.color : undefined}
                               disabled={actions.setStatus.isPending && actions.setStatus.variables?.id === task.id}
-                              onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: 'done' })}
-                              className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] border-muted-foreground/60 text-transparent hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                              <Check aria-hidden="true" className="h-3 w-3" strokeWidth={3} />
-                            </button>
+                              onToggle={() => actions.setStatus.mutate({ id: task.id, todo_status: 'done' })} />
                             <Link to={late ? '/todo?view=overdue' : '/todo'} className="min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
                               <span className="block truncate">{task.title}</span>
                               <span className={cn('block text-sm', late ? 'text-warning' : 'text-muted-foreground')}>

@@ -70,7 +70,7 @@ export function BoardCard({ card, drag, list, timezone, refocus, open = false, o
     <li ref={drag.setNodeRef} style={drag.style} {...drag.card}
       className={cn('group rounded-row bg-muted p-3', drag.handle && 'cursor-grab', drag.dragging && 'bg-transparent outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:invisible', drag.overlay && 'cursor-grabbing shadow-lg ring-1 ring-accent', open && !drag.dragging && 'ring-2 ring-accent')}>
       <div className="grid grid-cols-[auto_1fr_auto] gap-x-3">
-        <StateCircle ref={circle} state={state} title={card.title} reason={card.locked ?? undefined} onToggle={() => moveBy('circle', done ? 'open' : 'done')} />
+        <StateCircle ref={circle} state={state} title={card.title} color={list.color} reason={card.locked ?? undefined} onToggle={() => moveBy('circle', done ? 'open' : 'done')} />
         {onEdit
           ? <button type="button" id={drag.overlay ? undefined : `card-open-${card.id}`} onClick={onEdit} className={cn('flex min-w-0 items-start self-start break-words rounded-sm text-left text-sm font-medium touch:min-h-10 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', done && 'text-muted-foreground line-through')}>{card.title}</button>
           : <p className={cn('min-w-0 break-words text-sm font-medium', done && 'text-muted-foreground line-through')}>{card.title}</p>}
@@ -100,7 +100,7 @@ export function BoardCard({ card, drag, list, timezone, refocus, open = false, o
           // The initials sit clear of the menu above them, so their tap areas never overlap on a touch screen.
           <div className="col-span-2 col-start-2 mt-2 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {when && <span className={cn(late && 'text-warning')}>{late && <span className="sr-only">Overdue, </span>}{when}</span>}
-            {!subtask && <TaskProgress task={task} />}
+            {!subtask && <TaskProgress task={task} color={list.color} />}
             {card.assignee && <span className="-mr-1 ml-auto"><AssigneeMark person={card.assignee} onOpen={card.mayAssign || card.mine ? setPicker : undefined} /></span>}
           </div>
         )}
