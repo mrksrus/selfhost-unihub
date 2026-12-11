@@ -5,6 +5,19 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.13 Server efficiency
+
+No database upgrade and nothing to do on the server; personal backups stay at
+data schema 10. What changed is in the [changelog](../CHANGELOG.md#04013).
+
+- **Old mail job rows.** A minute after the first start, UniHub deletes the
+  finished mail background jobs older versions kept for 7 days: a few minutes
+  of database work on a large installation. The database file does not shrink
+  by itself; the freed space is reused.
+- **Android app.** No update needed. The app window is now 0.40.13 back to
+  0.40.10; the 0.40.9 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.40.12 Security fixes
 
 **Make a database backup first**, as before every upgrade. One automatic
