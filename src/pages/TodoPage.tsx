@@ -103,8 +103,10 @@ const TodoPage = () => {
   const allCalendars = useQuery({ queryKey: calendarQueryKeys.calendars, queryFn: ({ signal }) => calendarApi.fetchCalendars(signal) }).data;
   // Lists others share are lists here too, with whose they are; one the person only sees busy times of holds no tasks.
   const calendars = useMemo(() => (allCalendars ?? []).filter(calendar => calendar.permission !== 'freebusy'), [allCalendars]);
+  // ToDo lists only the calendars shown in it; the new task's chooser still names the others with their reason.
+  const shownLists = useMemo(() => calendars.filter(calendar => calendar.auto_todo_enabled), [calendars]);
   // The chosen list is in the address, so a board can be linked and Back leaves it; a list the person no longer has is no choice.
-  const calendarId = !allCalendars || calendars.some(calendar => calendar.id === params.get('list')) ? params.get('list') : null;
+  const calendarId = !allCalendars || shownLists.some(calendar => calendar.id === params.get('list')) ? params.get('list') : null;
   const listById = useMemo(() => new Map<string | null, typeof calendars[number]>(calendars.map(calendar => [calendar.id, calendar])), [calendars]);
   const listOf = (task: CalendarEvent) => listById.get(task.calendar_id);
   // A new task goes to one of the person's own lists or one they may edit; a task moves only between lists of one owner.
@@ -164,13 +166,13 @@ const TodoPage = () => {
   const assignedCount = Object.values(assigned).reduce((sum, items) => sum + items.length, 0);
   // A board shows one list, or one project: a task whose subtasks are the cards.
   const project = view === 'board' ? listed.find(task => task.id === params.get('project')) : undefined;
-  const boardList = project ? listOf(project) : calendars.find(calendar => calendar.id === calendarId) ?? (calendars.length === 1 ? calendars[0] : undefined);
+  const boardList = project ? listOf(project) : shownLists.find(calendar => calendar.id === calendarId) ?? (shownLists.length === 1 ? shownLists[0] : undefined);
   const boardTasks = boardList ? [...groups.open, ...groups.done].filter(task => task.calendar_id === boardList.id) : [];
   // A task that left the board (moved, binned, another list chosen) closes its card.
   const besideTask = besideBoard && view === 'board' && !project ? boardTasks.find(task => task.id === beside) : undefined;
   useEffect(() => { if (beside && !besideTask) setBeside(null); }, [beside, besideTask]);
   const closeBeside = () => { setBeside(null); document.getElementById(`card-open-${beside}`)?.focus(); };
-  const calendarColor = (task: CalendarEvent) => calendars.length > 1 ? listOf(task)?.color : undefined;
+  const calendarColor = (task: CalendarEvent) => shownLists.length > 1 ? listOf(task)?.color : undefined;
   const openCount = (id: string) => listed.filter(task => active(task) && task.calendar_id === id).length;
   // Reordering needs a server to keep it: not offline, and not while the list is still loading.
   const readOnly = useOfflineReadOnly();
@@ -239,10 +241,10 @@ const TodoPage = () => {
           </Chip>
         ))}
       </ChipGroup>
-      {calendars.length > 1 && !listsInSidebar && (
+      {shownLists.length > 1 && !listsInSidebar && (
         <ChipGroup label="List">
           <Chip icon={CalendarDays} selected={!calendarId} onSelect={() => selectList(null)}>All lists</Chip>
-          {calendars.map(calendar => (
+          {shownLists.map(calendar => (
             <Chip key={calendar.id} color={calendar.color} selected={calendarId === calendar.id} onSelect={() => selectList(calendar.id)}
               count={openCount(calendar.id)} countLabel="open tasks">
               {listName(calendar)}
@@ -279,9 +281,9 @@ const TodoPage = () => {
 
   const lists = (moved: CalendarEvent | null) => listsInSidebar && (
     <PanelGroup>
-      {calendars.length > 1 && <>
+      {shownLists.length > 1 && <>
         <PanelItem icon={CalendarDays} active={!calendarId} onSelect={() => selectList(null)}>All lists</PanelItem>
-        {calendars.map(calendar => (
+        {shownLists.map(calendar => (
           <DropTarget key={calendar.id} id={calendar.id} label={calendar.name} disabled={!moved || !takes(calendar, moved)}>
             <PanelItem color={calendar.color} active={calendarId === calendar.id} onSelect={() => selectList(calendar.id)}
               count={openCount(calendar.id)} countLabel="open tasks">{listName(calendar)}</PanelItem>

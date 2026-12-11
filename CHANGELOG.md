@@ -6,6 +6,16 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.15
+
+Fixes from UI feedback. No database upgrade; personal backups stay at data
+schema 10. The Android apps need no update.
+
+### Fixed
+
+- ToDo lists only the calendars whose events show in ToDo. A list that was open
+  and is then switched off shows all lists again.
+
 ## 0.40.13
 
 Server efficiency fixes. No database upgrade; personal backups stay at data

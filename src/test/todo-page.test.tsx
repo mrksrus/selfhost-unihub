@@ -60,6 +60,19 @@ describe('ToDo', () => {
     expect(screen.queryByText('Order printer ink')).not.toBeInTheDocument();
   });
 
+  it('lists only calendars that show in ToDo, and an open list switched off falls back to all lists', async () => {
+    const list = (id: string, name: string, shown: boolean) => ({ id, user_id: 'owner', name, color: '#2563eb', is_visible: true, auto_todo_enabled: shown, read_only: false, permission: 'manage' });
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path.startsWith('/calendar/events')) return { data: { events: tasks } };
+      if (path === '/calendar/calendars') return { data: { calendars: [list('calendar-1', 'Personal', true), list('calendar-2', 'Errands', true), list('calendar-3', 'Office hours', false)] } };
+      return { data: { modules: [] } };
+    });
+    mount('/todo?list=calendar-3');
+    expect(await screen.findByRole('radio', { name: /^Errands/ })).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /^Office hours/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'All lists' })).toBeChecked();
+  });
+
   // Coming back to the window asks for the list again, as a return to the page does.
   const askAgain = () => act(() => { focusManager.setFocused(false); focusManager.setFocused(true); });
   const eventsAnswer = (answer: () => Promise<{ data: unknown }>) => vi.mocked(api.get).mockImplementation(async (path: string) =>
