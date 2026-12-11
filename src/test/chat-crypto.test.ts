@@ -167,6 +167,15 @@ describe.skipIf(!existsSync(built) && !process.env.CI)('devices through Chat\'s 
     const alexAgain = (await ChatDevice.open(alex.store))!;
     reopened = (await ChatDevice.open(store))!;
     expect(await decrypt(alexAgain, await encrypt(reopened, 'after the restart'))).toBe('after the restart');
+
+    // A trap in an X-Wing call (no randomness) starts the module again too; the worker's open device comes back from its store.
+    const worker = deviceHandler();
+    await worker({ t: 'open', db: store.name });
+    const random = crypto.getRandomValues;
+    crypto.getRandomValues = () => { crypto.getRandomValues = random; throw new Error('no randomness'); };
+    expect(await worker({ t: 'kem', call: { do: 'key' } })).toMatchObject({ error: { kind: 'stopped' } });
+    const sent = await worker({ t: 'call', call: { do: 'encrypt', group, text: encode('after a trap') } }) as { ok: Uint8Array };
+    expect(await decrypt((await ChatDevice.open(alex.store))!, sent.ok)).toBe('after a trap');
   });
 
   it('a failed step and a tampered message leave the stored state as it was and cost only themselves', async () => {
