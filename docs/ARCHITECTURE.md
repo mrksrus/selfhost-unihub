@@ -555,11 +555,16 @@ checks allow 360 seconds for startup, including slow database recovery.
 
 Startup behavior:
 
-1. Refuse missing or placeholder `JWT_SECRET`, `ENCRYPTION_KEY`, and DB password.
+1. Refuse missing or placeholder `JWT_SECRET`, `ENCRYPTION_KEY`, and DB password,
+   and a `JWT_SECRET` shorter than 32 characters.
 2. Create a MariaDB pool with UTC datetime behavior.
 3. Retry DB connection while MariaDB starts.
 3a. Refuse any server that is not MariaDB 10.11 or later (`database-version.ts`),
     before any schema change. UniHub 0.16.0 and later do not run on MySQL.
+3b. Refuse an `ENCRYPTION_KEY` or `BACKUP_MASTER_KEY` shorter than 32 characters
+    on a database no start has set up yet; on one set up before, log a warning
+    and show it in Server settings, because changing these keys can make
+    stored passwords or old backups unreadable.
 4. Apply missing ordered upgrades through `schema_migrations`, verifying each before recording completion.
    An empty database is first set up from the 0.16.0 baseline, which also
    creates the first admin from the bootstrap env vars and its default local
@@ -567,7 +572,7 @@ Startup behavior:
 5. Check the declared field inventory against the actual schema, then generate
    the Web Push identity if `notification_config` is still empty.
 
-A refusal in steps 1 to 3a is thrown from `initDatabase`; `api/server.ts`
+A refusal in steps 1 to 3b is thrown from `initDatabase`; `api/server.ts`
 logs it and exits 1, so the container restarts instead of serving nothing.
 `database.ts` exports the migration list as `MIGRATIONS` and
 `LATEST_MIGRATION_ID`; startup refuses non-increasing ids and an inventory

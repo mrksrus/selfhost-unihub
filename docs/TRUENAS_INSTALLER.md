@@ -32,8 +32,8 @@ between networks ([what each proxy needs](UPGRADING.md#0351-calls-between-networ
 | --- | --- |
 | Initial Admin Email, Initial Admin Password | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`: the first administrator, created once on an empty database. Fixed at installation; change the account in UniHub afterwards. |
 | Database Password, Root Database Password | The MariaDB container's `unihub` and `root` passwords. Do not change them after the first start: the database keeps the old ones, and the app no longer starts. |
-| JWT Secret | `JWT_SECRET`, which signs the login sessions. Changing it signs everyone out. |
-| Encryption Key | `ENCRYPTION_KEY`, which encrypts saved mail and calendar passwords and authenticator keys. Losing it makes them unreadable; keep a copy outside the NAS. |
+| JWT Secret | `JWT_SECRET`, which signs the login sessions; at least 32 characters (`openssl rand -hex 32`). Changing it signs everyone out. |
+| Encryption Key | `ENCRYPTION_KEY`, which encrypts saved mail and calendar passwords and authenticator keys; at least 32 characters. Losing it makes them unreadable; keep a copy outside the NAS. |
 | Origins | `ALLOWED_ORIGINS`: every address people open UniHub at, as in the browser (`https://hub.example.com`, with the port when it is not 443). Each must be HTTPS; the installation refuses any other address. While the port's bind mode is Publish, the app's Web UI button opens the first one. Signing in at Microsoft runs on one of them ([Microsoft 365 setup](MICROSOFT_365_SETUP.md)); signing in at Google needs one under a real domain name, not an IP address ([Google setup](GOOGLE_SETUP.md#before-you-start)). |
 | User ID, Group ID | The user everything in the UniHub container runs as and that owns the uploads. Changing it later does not change the owner of existing files. |
 | WebUI Port | `UNIHUB_HTTP_PORT` and the published port. It serves plain HTTP for your reverse proxy. |

@@ -88,12 +88,12 @@ the runtime names shown below. Do not paste actual secrets into public issues.
 | --- | --- | --- | --- |
 | `UNIHUB_DB_PASSWORD` | `MYSQL_PASSWORD` in UniHub, `MARIADB_PASSWORD` in MariaDB | Yes | A generated database-user password. Compose passes the same value to both containers. This is not the web login. |
 | `UNIHUB_DB_ROOT_PASSWORD` | `MARIADB_ROOT_PASSWORD` in MariaDB only | Yes | A different generated password for database administration. UniHub does not log into MariaDB as root. |
-| `UNIHUB_JWT_SECRET` | `JWT_SECRET` | Yes | An independent random secret used to sign login sessions. |
-| `UNIHUB_ENCRYPTION_KEY` | `ENCRYPTION_KEY` | Yes | Another independent random secret protecting saved account credentials, 2FA secrets and the push private key. Preserve it across upgrades. |
+| `UNIHUB_JWT_SECRET` | `JWT_SECRET` | Yes | An independent random secret used to sign login sessions, at least 32 characters. |
+| `UNIHUB_ENCRYPTION_KEY` | `ENCRYPTION_KEY` | Yes | Another independent random secret protecting saved account credentials, 2FA secrets and the push private key, at least 32 characters. Preserve it across upgrades. |
 | `UNIHUB_BOOTSTRAP_ADMIN_EMAIL` | `BOOTSTRAP_ADMIN_EMAIL` | Yes in supplied Compose | The email address you will use as the first UniHub administrator login. You do not need to connect its mailbox to create the account. |
 | `UNIHUB_BOOTSTRAP_ADMIN_PASSWORD` | `BOOTSTRAP_ADMIN_PASSWORD` | Yes in supplied Compose | Your initial web-login password, at least 12 characters. Use a password manager. |
 | `UNIHUB_ENCRYPTION_KEY_PREVIOUS` | `ENCRYPTION_KEY_PREVIOUS` | Only after a key change | The encryption key before the last change; values stored with it stay readable. See [Changing the encryption key](#changing-the-encryption-key). |
-| `UNIHUB_BACKUP_MASTER_KEY` | `BACKUP_MASTER_KEY` | Optional | A separate persistent key for server-side backup unlocking. If blank, the app uses `ENCRYPTION_KEY`. Set it before first use if wanted, then preserve it. |
+| `UNIHUB_BACKUP_MASTER_KEY` | `BACKUP_MASTER_KEY` | Optional | A separate persistent key for server-side backup unlocking. If blank, the app uses `ENCRYPTION_KEY`. At least 32 characters. Set it before first use if wanted, then preserve it. |
 | `UNIHUB_INSTANCE_BACKUP_DIR` | `INSTANCE_BACKUP_DIR` | Optional | Where the instance backup writes, inside the container, for example `/backup`; mount a disk or share of its own there (see [section 5](#5-keep-storage-and-startup-defaults)). Blank: no instance backup. |
 | `UNIHUB_INSTANCE_BACKUP_KEY` | `INSTANCE_BACKUP_KEY` | Optional | The instance backup's own key, at least 32 random bytes (`openssl rand -base64 48`), never one of the keys above. Blank: no instance backup. |
 | `UNIHUB_INSTANCE_BACKUP_TIME`, `UNIHUB_INSTANCE_BACKUP_KEEP` | `INSTANCE_BACKUP_TIME`, `INSTANCE_BACKUP_KEEP` | Optional | The daily time (`HH:MM`, UTC) and how many backups are kept, until an administrator sets them in Server settings > Instance backup; blank keeps 03:30 and 14. The daily run itself is off until an administrator turns it on there. |

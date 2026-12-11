@@ -17,7 +17,7 @@ test('committed 01-schema.sql equals a freshly migrated database', {
     if (process.env['MYSQL_TEST_' + name]) process.env['MYSQL_' + name] = process.env['MYSQL_TEST_' + name];
   }
   process.env.JWT_SECRET = 'ci-test-jwt-secret-for-schema-file';
-  process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'ci-test-encryption-key';
+  process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'ci-test-encryption-key-not-for-production';
   process.env.BOOTSTRAP_ADMIN_EMAIL = 'ci-admin@example.test';
   process.env.BOOTSTRAP_ADMIN_PASSWORD = 'ci-bootstrap-password-2026';
   const mysql = require('mysql2/promise') as typeof import('mysql2/promise');

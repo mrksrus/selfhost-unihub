@@ -145,7 +145,7 @@ run_tests() {
   fresh_db unihub_test
   local env=(MYSQL_TEST_HOST=127.0.0.1 MYSQL_TEST_PORT="$PORT" MYSQL_TEST_DATABASE=unihub_test
     MYSQL_TEST_USER=unihub MYSQL_TEST_PASSWORD="$APP_PW" MYSQL_TEST_SCHEMA_SMOKE=1
-    ENCRYPTION_KEY=ci-test-encryption-key BACKUP_MASTER_KEY=ci-test-backup-master-key)
+    ENCRYPTION_KEY=ci-test-encryption-key-not-for-production BACKUP_MASTER_KEY=ci-test-backup-master-key-not-for-production)
   mkdir -p "$TEST_TMP"
   if [ $# -gt 0 ]; then (cd "$REPO/api" && env "${env[@]}" TMPDIR="$TEST_TMP" node --require ./tests/helpers/pool-guard.cts --test --test-concurrency=1 "${@#api/}")
   else (cd "$REPO/api" && env "${env[@]}" TMPDIR="$TEST_TMP" npm run --silent test:ci); fi

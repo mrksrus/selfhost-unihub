@@ -21,8 +21,8 @@ if [[ ! "$MYSQL_TEST_DATABASE" =~ ^[A-Za-z0-9_]+_test$ ]]; then
 fi
 export BOOTSTRAP_ADMIN_EMAIL="${BOOTSTRAP_ADMIN_EMAIL:-ci-admin@example.test}"
 export BOOTSTRAP_ADMIN_PASSWORD="${BOOTSTRAP_ADMIN_PASSWORD:-ci-bootstrap-password-2026}"
-export ENCRYPTION_KEY="${ENCRYPTION_KEY:-ci-test-encryption-key}"
-export BACKUP_MASTER_KEY="${BACKUP_MASTER_KEY:-ci-test-backup-master-key}"
+export ENCRYPTION_KEY="${ENCRYPTION_KEY:-ci-test-encryption-key-not-for-production}"
+export BACKUP_MASTER_KEY="${BACKUP_MASTER_KEY:-ci-test-backup-master-key-not-for-production}"
 export JWT_SECRET="${JWT_SECRET:-ci-test-jwt-secret-for-container-smoke}"
 image="${UNIHUB_SMOKE_IMAGE:-unihub:ci}"
 container_name="unihub-smoke-${GITHUB_RUN_ID:-local}-${RANDOM}"

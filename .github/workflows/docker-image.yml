@@ -155,8 +155,8 @@ jobs:
       MYSQL_TEST_DATABASE: unihub_test
       MYSQL_TEST_USER: unihub_test
       MYSQL_TEST_PASSWORD: test-db-password
-      ENCRYPTION_KEY: ci-test-encryption-key
-      BACKUP_MASTER_KEY: ci-test-backup-master-key
+      ENCRYPTION_KEY: ci-test-encryption-key-not-for-production
+      BACKUP_MASTER_KEY: ci-test-backup-master-key-not-for-production
     services:
       mariadb:
         image: mariadb:${{ matrix.mariadb }}
@@ -519,8 +519,8 @@ jobs:
       MYSQL_TEST_DATABASE: unihub_test
       MYSQL_TEST_USER: unihub_test
       MYSQL_TEST_PASSWORD: test-db-password
-      ENCRYPTION_KEY: ci-test-encryption-key
-      BACKUP_MASTER_KEY: ci-test-backup-master-key
+      ENCRYPTION_KEY: ci-test-encryption-key-not-for-production
+      BACKUP_MASTER_KEY: ci-test-backup-master-key-not-for-production
     services:
       mariadb:
         image: mariadb:13.1

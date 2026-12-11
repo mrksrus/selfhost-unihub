@@ -19,7 +19,7 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
     if (process.env['MYSQL_TEST_' + name]) process.env['MYSQL_' + name] = process.env['MYSQL_TEST_' + name];
   }
   process.env.JWT_SECRET = 'ci-test-jwt-secret-for-schema-smoke';
-  process.env.ENCRYPTION_KEY = 'ci-test-encryption-key';
+  process.env.ENCRYPTION_KEY = 'ci-test-encryption-key-for-schema-smoke';
   process.env.BOOTSTRAP_ADMIN_EMAIL = 'ci-admin@example.test';
   process.env.BOOTSTRAP_ADMIN_PASSWORD = 'ci-bootstrap-password-2026';
   const { initDatabase } = require('../dist/src/services/database') as typeof import('../src/services/database');
@@ -50,12 +50,19 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
   ownsDatabase = true;
   // A first start refuses a bootstrap address the sign-in page would refuse,
   // before writing anything; once there are users, the variable is not used.
-  const startWith = (email: string) => require('node:child_process').spawnSync(process.execPath, ['-e',
+  const startWith = (email: string, env: NodeJS.ProcessEnv = {}) => require('node:child_process').spawnSync(process.execPath, ['-e',
     `require(${JSON.stringify(require.resolve('../dist/src/services/database'))}).initDatabase().then(() => process.exit(0), error => { console.error(error.message); process.exit(1); })`],
-  { env: { ...process.env, BOOTSTRAP_ADMIN_EMAIL: email }, encoding: 'utf8' });
+  { env: { ...process.env, BOOTSTRAP_ADMIN_EMAIL: email, ...env }, encoding: 'utf8' });
   const refused = startWith('admin');
   assert.equal(refused.status, 1, refused.stderr);
   assert.match(refused.stderr, /BOOTSTRAP_ADMIN_EMAIL "admin" is not an email address/);
+  // Short keys: a typed password is refused on a new installation.
+  const shortJwt = startWith(process.env.BOOTSTRAP_ADMIN_EMAIL!, { JWT_SECRET: 'Acme-2026-not-placeholder' });
+  assert.equal(shortJwt.status, 1, shortJwt.stderr);
+  assert.match(shortJwt.stderr, /JWT_SECRET is shorter than 32 characters/);
+  const shortKeys = startWith(process.env.BOOTSTRAP_ADMIN_EMAIL!, { ENCRYPTION_KEY: 'Acme-2026-not-placeholder', BACKUP_MASTER_KEY: 'Acme-backup-2026' });
+  assert.equal(shortKeys.status, 1, shortKeys.stderr);
+  assert.match(shortKeys.stderr, /ENCRYPTION_KEY and BACKUP_MASTER_KEY are shorter than 32 characters. Nothing was set up/);
   assert.equal((await cleanupConnection.query<RowDataPacket[]>('SHOW TABLES'))[0].length, 0, 'A refused first start writes nothing');
   // A first setup that crashed after creating the tables, before recording its
   // history, is finished by the next start without duplicating anything.
@@ -69,6 +76,13 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
   assert.deepEqual([setup.users, setup.local_accounts, setup.calendars].map(Number), [1, 1, 1]);
   const kept = startWith('admin');
   assert.equal(kept.status, 0, kept.stderr);
+  // An existing installation keeps starting with a short data key, which stored passwords and backups depend on, and is warned.
+  const warned = startWith('admin', { ENCRYPTION_KEY: 'Acme-2026-not-placeholder' });
+  assert.equal(warned.status, 0, warned.stderr);
+  assert.match(warned.stderr, /ENCRYPTION_KEY is shorter than 32 characters and could be guessed/);
+  const longKeys = startWith('admin', { JWT_SECRET: 'x'.repeat(32), BACKUP_MASTER_KEY: 'y'.repeat(32) });
+  assert.equal(longKeys.status, 0, longKeys.stderr);
+  assert.doesNotMatch(longKeys.stderr, /shorter than/);
   const [settings] = await db.query<RowDataPacket[]>('SELECT setting_key, setting_value FROM system_settings ORDER BY setting_key');
   assert.deepEqual(settings.map((row) => [row.setting_key, row.setting_value]), [['policy_defaults', 'personal-backups-off'], ['signup_mode', 'disabled'], ['signup_secure_default_applied', 'true']],
     'a new installation starts with the current defaults and no rules notice');

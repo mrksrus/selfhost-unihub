@@ -5,6 +5,21 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.11 Security fixes
+
+No database upgrade; personal backups stay at data schema 10. What changed is
+in the [changelog](../CHANGELOG.md#04011).
+
+- **Keys of at least 32 characters.** UniHub no longer starts with a
+  `JWT_SECRET` shorter than 32 characters. Replace a short one with
+  `openssl rand -hex 32` before upgrading; everyone signs in again, nothing
+  else is lost. A short `ENCRYPTION_KEY` or `BACKUP_MASTER_KEY` keeps working
+  on an existing installation, with a warning in the server log and in Server
+  settings. Do not just replace them: stored mail and calendar passwords and
+  old backups depend on them. Change `ENCRYPTION_KEY` as described in
+  [Changing the encryption key](INSTALLATION.md#changing-the-encryption-key).
+  A new installation refuses all three when they are short.
+
 ## 0.40.10 Security fixes
 
 No database upgrade and nothing to do on the server; personal backups stay at

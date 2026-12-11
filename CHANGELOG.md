@@ -6,6 +6,18 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.11
+
+Security fixes. No database upgrade; personal backups stay at data schema 10.
+
+### Security
+
+- UniHub refuses to start with a `JWT_SECRET` shorter than 32 characters, and
+  a new installation also refuses a short `ENCRYPTION_KEY` or
+  `BACKUP_MASTER_KEY`. An existing installation with a short one of those two
+  keeps working and shows a warning in the server log and in Server settings
+  ([what to do](docs/UPGRADING.md#04011-security-fixes)).
+
 ## 0.40.10
 
 Security fixes. No database upgrade; personal backups stay at data schema 10.

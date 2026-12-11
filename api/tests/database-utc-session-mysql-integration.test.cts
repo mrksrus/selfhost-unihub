@@ -10,7 +10,7 @@ test('CURRENT_TIMESTAMP rows compare correctly with UTC_TIMESTAMP() on a non-UTC
 }, async () => {
   assert.match(process.env.MYSQL_TEST_DATABASE || '', /_test$/, 'Use a dedicated database ending in _test');
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'ci-test-jwt-secret-for-utc-sessions';
-  process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'ci-test-encryption-key';
+  process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'ci-test-encryption-key-not-for-production';
   const mysql = require('mysql2/promise') as typeof import('mysql2/promise');
   const { useUtcSessions } = require('../dist/src/services/database') as typeof import('../src/services/database');
   const config = {

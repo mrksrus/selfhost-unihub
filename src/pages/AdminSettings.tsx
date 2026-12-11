@@ -216,9 +216,11 @@ const AdminSettings = () => {
         <SettingsBlock>
           <p className="flex gap-3 text-sm text-muted-foreground">
             <KeyRound aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>UniHub cannot check whether JWT_SECRET and ENCRYPTION_KEY are strong. Keep them long, random, unique and stored outside the app. Changing ENCRYPTION_KEY needs planning, because stored mail and calendar sign-ins depend on it.</span>
+            <span>UniHub checks only that JWT_SECRET, ENCRYPTION_KEY and BACKUP_MASTER_KEY have at least 32 characters. Keep them long, random, unique and stored outside the app. Changing ENCRYPTION_KEY needs planning, because stored mail and calendar sign-ins depend on it.</span>
           </p>
         </SettingsBlock>
+        {!!server?.shortKeys.length && <SettingsRow label={`${server.shortKeys.join(' and ')}: too short`}
+          description={<span className="block max-w-prose text-warning">{server.shortKeys.join(' and ')} {server.shortKeys.length > 1 ? 'have' : 'has'} fewer than 32 characters and could be guessed. A new installation refuses such a key. Changing it can make stored passwords or old backups unreadable: read the upgrade notes for 0.40.11 first.</span>} />}
       </SettingsSection>
 
       <AuditLog />

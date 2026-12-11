@@ -2,7 +2,7 @@ import mysql from 'mysql2/promise';
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 import { db, setDb, getDb } from '../state';
-import { JWT_SECRET, ENCRYPTION_KEY, BOOTSTRAP_ADMIN_EMAIL } from '../config';
+import { JWT_SECRET, ENCRYPTION_KEY, BACKUP_MASTER_KEY_SET, BOOTSTRAP_ADMIN_EMAIL } from '../config';
 import { safeJsonParse } from './calendar';
 import { getDatabaseConfig } from './database-config';
 import { supportedServer, unsupportedServerMessage } from './database-version';
@@ -32,6 +32,16 @@ type CalendarAccountRow = RowDataPacket & { id: string; provider_config: unknown
 function isPlaceholderSecret(value: unknown) {
   const normalized = String(value || '').trim().toLowerCase();
   return !normalized || normalized.includes('change_me') || normalized === 'changeme';
+}
+
+// Every value the docs generate is longer; a typed password is not, and each
+// signed-in person holds a value an offline guess of these can be tested against.
+const MIN_SECRET_LENGTH = 32;
+const isShortSecret = (value: unknown) => String(value || '').trim().length < MIN_SECRET_LENGTH;
+
+/** The stored-data keys set shorter than the minimum: changing them can make stored passwords or old backups unreadable. */
+function shortDataKeys() {
+  return Object.entries({ ENCRYPTION_KEY, BACKUP_MASTER_KEY: BACKUP_MASTER_KEY_SET }).filter(([, value]) => value && isShortSecret(value)).map(([name]) => name);
 }
 
 function quoteIdentifier(identifier: string) {
@@ -78,6 +88,9 @@ async function initDatabase() {
   // exits 1, and a script or test calling initDatabase sees an ordinary rejection.
   if (isPlaceholderSecret(JWT_SECRET)) {
     throw new Error('Missing or placeholder JWT_SECRET. Set a strong random JWT secret before starting.');
+  }
+  if (isShortSecret(JWT_SECRET)) {
+    throw new Error(`JWT_SECRET is shorter than ${MIN_SECRET_LENGTH} characters. Generate one with: openssl rand -hex 32`);
   }
   if (isPlaceholderSecret(ENCRYPTION_KEY)) {
     throw new Error('Missing or placeholder ENCRYPTION_KEY. Set a strong random encryption key before starting.');
@@ -133,7 +146,24 @@ async function initDatabase() {
     throw new Error(unsupportedServerMessage(server.version));
   }
 
+  const shortKeys = shortDataKeys();
+  if (shortKeys.length) {
+    const names = `${shortKeys.join(' and ')} ${shortKeys.length > 1 ? 'are' : 'is'}`;
+    if (!(await setUpBefore())) {
+      throw new Error(`${names} shorter than ${MIN_SECRET_LENGTH} characters. Nothing was set up. Generate a key with: openssl rand -hex 32`);
+    }
+    log.warn('Config', `${names} shorter than ${MIN_SECRET_LENGTH} characters and could be guessed. See docs/UPGRADING.md before changing it.`);
+  }
+
   await ensureSchema();
+}
+
+/** Whether an earlier start finished setting this database up. */
+async function setUpBefore() {
+  const [[history]] = await db.query<(RowDataPacket & { found: number })[]>(
+    "SELECT COUNT(*) AS found FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schema_migrations'");
+  const [[steps]] = Number(history.found) ? await db.query<(RowDataPacket & { found: number })[]>('SELECT EXISTS (SELECT 1 FROM schema_migrations) AS found') : [[{ found: 0 }]];
+  return Number(steps.found) > 0;
 }
 
 interface PoolInternals {
@@ -569,12 +599,10 @@ async function ensureSchema() {
       throw new Error(`BOOTSTRAP_ADMIN_EMAIL "${BOOTSTRAP_ADMIN_EMAIL}" is not an email address, so nobody could sign in as the first administrator. Nothing was set up. Start again with an address such as admin@example.com; on TrueNAS, where the field cannot be changed, install the app again with one.`);
     }
   }
-  // Whether an earlier release finished setting this database up, read before the upgrade writes.
-  const [[history]] = await db.query<(RowDataPacket & { found: number })[]>(
-    "SELECT COUNT(*) AS found FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schema_migrations'");
-  const [[steps]] = Number(history.found) ? await db.query<(RowDataPacket & { found: number })[]>('SELECT EXISTS (SELECT 1 FROM schema_migrations) AS found') : [[{ found: 0 }]];
+  // Read before the upgrade writes.
+  const existing = await setUpBefore();
   await runMigrations(getDb()!, MIGRATIONS, BASELINE);
-  await (require('./settings') as typeof import('./settings')).announceChangedDefaults({ existing: Number(steps.found) > 0 });
+  await (require('./settings') as typeof import('./settings')).announceChangedDefaults({ existing });
 }
 
 // CalDAV accounts of a mail account: linked; marked and not linked again yet
@@ -1042,6 +1070,7 @@ async function createMailPerformanceIndexes(connection: SqlExecutor) {
 export {
   poolStats,
   initDatabase,
+  shortDataKeys,
   useUtcSessions,
   ensureSchema,
   MIGRATIONS,
