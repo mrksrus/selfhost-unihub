@@ -5,6 +5,19 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.12 Security fixes
+
+**Make a database backup first**, as before every upgrade. One automatic
+database upgrade runs at the first start: **step 38** adds the empty column
+`users.two_factor_last_step`, so an authenticator code works only once; it
+changes no existing row. Going back to 0.40.11 means restoring that backup:
+0.40.11 does not know step 38 and refuses to start. Personal backups stay at
+data schema 10. What changed is in the [changelog](../CHANGELOG.md#04012).
+
+- **Android app.** No update needed. The app window is now 0.40.12 back to
+  0.40.9; the 0.40.8 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.40.11 Security fixes
 
 No database upgrade; personal backups stay at data schema 10. What changed is

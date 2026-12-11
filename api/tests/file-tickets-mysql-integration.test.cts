@@ -118,6 +118,15 @@ test('file tickets: one use without a cookie, owner-bound, refused when expired,
     assert.equal((await fetchTicket('/api/files/tickets/not-a-ticket')).status, 410);
     assert.equal((await fetchTicket(`/api/files/tickets/${crypto.randomBytes(32).toString('base64url')}`)).status, 410);
 
+    // A sender's list of types is cut to its first plain type, so a browser never reads it as HTML.
+    const listedId = crypto.randomUUID(), listedPath = path.join(directory, 'attachments', ids.owner, `${listedId}.bin`);
+    await fs.writeFile(listedPath, '<script>alert(1)</script>');
+    await pool.execute<ResultSetHeader>(`INSERT INTO email_attachments (id, email_id, user_id, filename, content_type, size_bytes, storage_path)
+      VALUES (?, ?, ?, 'd.bin', 'video/mp4, text/html', 25, ?)`, [listedId, emailId, ids.owner, listedPath]);
+    const listed = await owner('POST', '/files/tickets', { kind: 'mail-attachment', id: listedId });
+    assert.equal(listed.content_type, 'video/mp4');
+    assert.equal((await fetchTicket(listed.url)).headers.get('content-type'), 'video/mp4');
+
     // An app before 0.28 adds its session cookie to the ticket URL: the ticket
     // still decides, and a cookie whose session has ended is no refusal.
     const withCookie = await owner('POST', '/files/tickets', forAttachment);

@@ -23,6 +23,9 @@ const files: Record<string, { attachment: EmailAttachment; body: BlobPart; type:
   notes: { attachment: { id: 'notes', filename: 'payment.txt', content_type: 'application/octet-stream', size_bytes: 40 }, body: 'IBAN DE89 3704 0044 0532 0130 00', type: 'application/octet-stream' },
   sheet: { attachment: { id: 'sheet', filename: 'costs.xlsx', content_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', size_bytes: 9000 }, body: 'PK', type: 'application/zip' },
   invoice: { attachment: { id: 'invoice', filename: 'invoice-4711.pdf', content_type: 'application/pdf', size_bytes: 1200 }, body: '%PDF-1.7', type: 'application/pdf' },
+  disguised: { attachment: { id: 'disguised', filename: 'b.png', content_type: 'image/x, image/svg+xml', size_bytes: 100 }, body: '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>', type: 'image/x, image/svg+xml' },
+  clip: { attachment: { id: 'clip', filename: 'd.bin', content_type: 'video/mp4, text/html', size_bytes: 100 }, body: '<script>alert(1)</script>', type: 'video/mp4, text/html' },
+  icon: { attachment: { id: 'icon', filename: 'favicon.ico', content_type: 'image/x-icon', size_bytes: 100 }, body: 'ico-bytes', type: 'image/x-icon' },
   logo: { attachment: { id: 'logo', filename: 'logo.svg', content_type: 'image/svg+xml', size_bytes: 300 }, body: '<svg xmlns="http://www.w3.org/2000/svg"><script>fetch("/api/auth/me")</script></svg>', type: 'image/svg+xml' },
 };
 
@@ -81,6 +84,24 @@ describe('attachment viewer', () => {
     const photo = await screen.findByRole('dialog', { name: 'receipt-photo.jpg' });
     expect(await within(photo).findByRole('img', { name: 'receipt-photo.jpg' })).toHaveAttribute('src', 'blob:viewer-1');
     expect(within(photo).getByRole('link', { name: 'Open in new tab' })).toBeInTheDocument();
+  });
+
+  it('never gives a sender\'s type list or an unknown image type a same-origin blob: URL', async () => {
+    show([files.disguised.attachment, files.clip.attachment, files.icon.attachment]);
+    openRow('b.png');
+    const dialog = await screen.findByRole('dialog', { name: 'b.png' });
+    // A type list is ignored; the extension decides, and the object URL carries only that type.
+    expect(await within(dialog).findByRole('img', { name: 'b.png' })).toHaveAttribute('src', 'blob:viewer-1');
+    expect(vi.mocked(URL.createObjectURL).mock.calls.map(([blob]) => (blob as Blob).type)).toEqual(['image/png']);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next attachment' }));
+    expect(await screen.findByRole('dialog', { name: 'd.bin' })).toBeInTheDocument();
+    expect(await screen.findByText('No preview for this file type')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next attachment' }));
+    const icon = await screen.findByRole('dialog', { name: 'favicon.ico' });
+    expect((await within(icon).findByRole('img', { name: 'favicon.ico' })).getAttribute('src')).toMatch(/^data:image\/x-icon;base64,/);
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
   });
 
   it('moves between attachments: text by its extension, no preview for a spreadsheet, without fetching twice', async () => {

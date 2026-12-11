@@ -34,10 +34,11 @@ const NON_ARCHIVE_POLICIES: Readonly<Record<string, ExcludedPolicy>> = Object.fr
       [column, name === 'mail_engine_jobs' && column === 'manual_refresh' ? 8 : 6])),
   })])),
   users: Object.freeze({ ...excluded('security_only', 'Login credentials and 2FA stay with the destination identity.',
-    'password_hash two_factor_enabled encrypted_two_factor_secret two_factor_recovery_codes owner_marker two_factor_required_since'),
+    'password_hash two_factor_enabled encrypted_two_factor_secret two_factor_recovery_codes owner_marker two_factor_required_since two_factor_last_step'),
   // Step 27: owner_marker follows the role (one owner at most); the start of
   // a person's two-factor grace belongs to this installation's rules.
-  introducedIn: Object.freeze({ owner_marker: 27, two_factor_required_since: 27 }) }),
+  // Step 38: the last accepted authenticator step only guards against a code's reuse.
+  introducedIn: Object.freeze({ owner_marker: 27, two_factor_required_since: 27, two_factor_last_step: 38 }) }),
   // Calendar sync state is rediscovered from the server by the next sync. A
   // restored CalDAV account is linked to its mail account again by address.
   ...Object.fromEntries([

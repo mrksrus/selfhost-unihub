@@ -20,6 +20,9 @@ type PreviewKind = 'image' | 'pdf' | 'text' | 'html' | 'audio' | 'video' | 'none
 const TEXT_LIMIT_BYTES = 2 * 1024 * 1024;
 // Formats every current browser draws in an <img>; others (TIFF, HEIC) fail and say so.
 const RASTER_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp']);
+const MEDIA_TYPES = new Set(['audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/ogg', 'audio/flac', 'audio/aac', 'audio/webm', 'video/mp4', 'video/webm', 'video/ogg', 'video/quicktime']);
+// One plain type/subtype token: a browser reads a list such as "image/x, text/html" as its last type.
+const PLAIN_TYPE = /^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/;
 const EXTENSION_TYPES: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml',
   pdf: 'application/pdf',
@@ -46,7 +49,8 @@ function kindOfType(type: string): PreviewKind {
  * an Excel file), so the file extension decides when the type does not.
  */
 function previewOf(attachment: Pick<EmailAttachment, 'filename' | 'content_type'>): { kind: PreviewKind; type: string } {
-  const declared = (attachment.content_type || '').split(';')[0].trim().toLowerCase();
+  const declaredType = (attachment.content_type || '').split(';')[0].trim().toLowerCase();
+  const declared = PLAIN_TYPE.test(declaredType) ? declaredType : '';
   const declaredKind = kindOfType(declared);
   if (declaredKind !== 'none') return { kind: declaredKind, type: declared };
   const extension = (attachment.filename || '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? '';
@@ -65,12 +69,11 @@ function displayType(kind: PreviewKind, type: string) {
   return type;
 }
 
-const SVG_TYPE = 'image/svg+xml';
-
 /**
  * A blob: URL belongs to this app's origin, and the browser's own "Open image
- * in new tab" would run an SVG's scripts there. SVG therefore gets a data: URL,
- * which is drawn identically in <img> but opens with an opaque origin.
+ * in new tab" would run an SVG's scripts there. Every image or media type not
+ * known to be inert therefore gets a data: URL, which is drawn identically in
+ * <img> but opens with an opaque origin.
  */
 function dataUrl(blob: Blob, type: string, signal: AbortSignal) {
   return new Promise<string>((resolve, reject) => {
@@ -157,9 +160,9 @@ function ViewerContent({ attachments, initialId }: { attachments: EmailAttachmen
 
   useEffect(() => {
     if (!blob || !id || kind === 'html' || kind === 'none') return;
-    if (type === SVG_TYPE) {
+    if ((kind === 'image' || kind === 'audio' || kind === 'video') && !RASTER_IMAGE_TYPES.has(type) && !MEDIA_TYPES.has(type)) {
       const controller = new AbortController();
-      dataUrl(blob, SVG_TYPE, controller.signal).then(href => {
+      dataUrl(blob, type, controller.signal).then(href => {
         if (!controller.signal.aborted) setUrl({ id, href });
       }, () => { /* the viewer keeps showing its loading state; Download still works */ });
       return () => controller.abort();
