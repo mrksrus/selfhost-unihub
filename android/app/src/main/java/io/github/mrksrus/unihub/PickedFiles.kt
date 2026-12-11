@@ -20,6 +20,14 @@ object PickedFiles {
     }
 
     /**
+     * Whether a picked address may be read: only another app's content. A
+     * file:// address, or one of the app's own provider, would be opened with
+     * the app's rights and could hand the page its private files.
+     */
+    fun readable(scheme: String?, authority: String?, own: String): Boolean =
+        scheme == "content" && !authority.isNullOrEmpty() && !authority.equals(own, ignoreCase = true)
+
+    /**
      * The most one pick is copied: the largest upload the server accepts, a
      * backup import (api/src/config.ts, BACKUP_UPLOAD_MAX_SIZE). No file input
      * takes more, for one file or for all of them together.

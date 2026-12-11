@@ -88,7 +88,9 @@ addresses as empty files), kept and deleted like the copies for other apps
 below. A pick is copied up to 3.9 GB in all (the largest upload the server
 accepts, a backup import) and only while the phone keeps 256 MB free; a file
 over that, or one that cannot be read, is left out, and the app names it and
-the reason in a dialog. Copies still being made when the session ends stop
+the reason in a dialog. Only another app's `content://` file is read: a
+picker that answers with a `file://` address, or one of the app's own, gets
+the file named as unreadable. Copies still being made when the session ends stop
 and are deleted, and the page gets none of them. Recordings ask for the
 microphone through Android's permission prompt.
 

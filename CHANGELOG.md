@@ -17,6 +17,9 @@ Security fixes. No database upgrade; personal backups stay at data schema 10.
   `BACKUP_MASTER_KEY`. An existing installation with a short one of those two
   keeps working and shows a warning in the server log and in Server settings
   ([what to do](docs/UPGRADING.md#04011-security-fixes)).
+- Android app: a file picker app can no longer hand UniHub one of the app's
+  own private files, such as its sign-in cookie, as the file you picked. Such
+  a pick is now listed as a file that could not be read.
 
 ## 0.40.10
 

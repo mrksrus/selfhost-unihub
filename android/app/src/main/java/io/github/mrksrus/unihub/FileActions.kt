@@ -247,6 +247,7 @@ class FileActions(private val activity: Activity, private val origin: String) {
         }
 
         private fun copyOnePicked(context: Context, source: Uri, limit: Long, alive: () -> Boolean): Pair<PickedCopy, Long> {
+            if (!PickedFiles.readable(source.scheme, source.authority, authority(context))) throw PickedFiles.Refused(PickedFiles.Refusal.UNREADABLE)
             val free = { context.cacheDir.usableSpace }
             // A size the provider states is refused before reading anything.
             declaredSize(context, source)?.let { size ->

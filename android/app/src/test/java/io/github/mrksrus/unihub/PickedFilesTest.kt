@@ -37,6 +37,18 @@ class PickedFilesTest {
     }
 
     @Test
+    fun onlyAnotherAppsContentIsRead() {
+        val own = "io.github.mrksrus.unihub.files"
+        assertTrue(PickedFiles.readable("content", "com.android.providers.media.documents", own))
+        assertFalse(PickedFiles.readable("file", null, own))
+        assertFalse(PickedFiles.readable("file", "", own))
+        assertFalse(PickedFiles.readable("content", own, own))
+        assertFalse(PickedFiles.readable("content", "IO.github.mrksrus.unihub.FILES", own))
+        assertFalse(PickedFiles.readable("content", null, own))
+        assertFalse(PickedFiles.readable("android.resource", "io.github.mrksrus.unihub", own))
+    }
+
+    @Test
     fun cancelOrAnEmptyResultIsACancel() {
         assertNull(PickedFiles.collect(false, "content://picker/1", listOf("content://picker/2")))
         assertNull(PickedFiles.collect(true, null, emptyList<String>()))
