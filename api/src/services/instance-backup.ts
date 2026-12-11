@@ -238,7 +238,7 @@ function serializeRun(row: RunRow): InstanceBackupRun {
   return {
     id: row.id, trigger: row.trigger_kind, actor_email: row.actor_email ?? null, status: row.status, file_name: row.file_name,
     size_bytes: row.size_bytes === null ? null : Number(row.size_bytes), app_version: row.app_version, error: row.error,
-    started_at: iso(row.started_at)!, finished_at: iso(row.finished_at), legacy_chat_copies: row.legacy_chat_copies === null ? null : Number(row.legacy_chat_copies),
+    started_at: iso(row.started_at)!, finished_at: iso(row.finished_at), legacy_chat_copies: row.legacy_chat_copies == null ? null : Number(row.legacy_chat_copies),
   };
 }
 
@@ -290,17 +290,19 @@ async function startInstanceBackup({ trigger, actorId = null, hooks = {} }: { tr
   let row: RunRow;
   try {
     const [migration] = await db.execute<RowDataPacket[]>('SELECT COALESCE(MAX(id), 0) AS id FROM schema_migrations');
-    // The database keeps one run at a time even if a second process tried. The chat archive copies
-    // under the old encryption are counted now: during the run they only become fewer.
-    const [inserted] = await db.execute<ResultSetHeader>(`INSERT INTO instance_backups (id, trigger_kind, actor_id, status, app_version, migration_id, key_fingerprint, started_at,
-        legacy_chat_copies)
-      SELECT ?, ?, ?, 'running', ?, ?, ?, UTC_TIMESTAMP(), (SELECT COUNT(*) FROM chat_archive WHERE format = 1) FROM DUAL
+    // The database keeps one run at a time even if a second process tried.
+    const [inserted] = await db.execute<ResultSetHeader>(`INSERT INTO instance_backups (id, trigger_kind, actor_id, status, app_version, migration_id, key_fingerprint, started_at)
+      SELECT ?, ?, ?, 'running', ?, ?, ?, UTC_TIMESTAMP() FROM DUAL
       WHERE NOT EXISTS (SELECT 1 FROM instance_backups WHERE status = 'running')`,
     [id, trigger, actorId, appVersion(), Number(migration[0]?.id) || 0, keyFingerprint(settings.key)]);
     if (!inserted.affectedRows) {
       releaseSlot(slot);
       throw conflict('INSTANCE_BACKUP_RUNNING', 'An instance backup is already running.');
     }
+    // The chat archive copies under the old encryption, counted now: during the run they only become fewer.
+    // A database of an earlier step (restore tests of old schemas) has none to count.
+    await db.execute('UPDATE instance_backups SET legacy_chat_copies = (SELECT COUNT(*) FROM chat_archive WHERE format = 1) WHERE id = ?', [id])
+      .catch((error: NodeJS.ErrnoException) => { if (error.code !== 'ER_NO_SUCH_TABLE' && error.code !== 'ER_BAD_FIELD_ERROR') throw error; });
     const read = await readRun(id);
     if (!read) throw new InstanceBackupError('The new run could not be read back.');
     row = read;
