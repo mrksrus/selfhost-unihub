@@ -95,8 +95,10 @@ stay. The person gets the notification "Sign in to *address* again" (kind
 notifications show no detail), which opens the account's settings. The
 account list, its settings ("This mailbox waits for you to sign in at Google
 again.") and Attention show it, with **Sign in again**, which must be done
-with the same Google account. It is the paused state a restore leaves
-(`is_active = FALSE`, not disconnected, no stored sign-in). After an
+with the same Google account. The account is paused (`is_active = FALSE`,
+not disconnected) and its stored sign-in removed. A restore of mail pauses
+the mailbox the same way but may keep the sign-in its backup carried; it too
+reconnects only by **Sign in again**. After an
 organisation's restriction, signing in again fails with "Your organisation's
 Google administrator has to allow UniHub first." until they do.
 
@@ -183,8 +185,10 @@ with an app-password mailbox is refused by Google, as before.
 | Google calendars and events | A `calendar_accounts` row with `provider = 'caldav'` and the server source `google`, linked to the mail account, no secret of its own; events as for CalDAV |
 
 No table, migration or backup format changed. A personal backup carries the
-refresh token in its credential bundle as it carries passwords; a restore
-pauses the mailbox as every mail account, and the person signs in again. The
+refresh token in its credential bundle as it carries passwords; a restore of
+mail pauses the mailbox as every mail account, and the person signs in again.
+A restore of account settings only adds a mailbox that is not connected yet
+and starts it with the restored sign-in, like any account it adds. The
 Google calendar is restored without a link and finds its mailbox by address.
 The instance backup holds the OAuth client and needs the same
 `ENCRYPTION_KEY`.

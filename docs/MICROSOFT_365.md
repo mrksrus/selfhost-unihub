@@ -51,8 +51,10 @@ calendar events stay. The person gets the notification "Sign in to *address*
 again" (kind `mail-sign-in`, Mail module; "A mail account needs attention"
 where notifications show no detail), which opens the account's settings. The
 account list, its settings and Attention show it, with **Sign in again**,
-which must be done with the same Microsoft account. It is the paused state a
-restore leaves (`is_active = FALSE`, not disconnected, no stored sign-in).
+which must be done with the same Microsoft account. The account is paused
+(`is_active = FALSE`, not disconnected) and its stored sign-in removed. A
+restore of mail pauses the mailbox the same way but may keep the sign-in its
+backup carried; it too reconnects only by **Sign in again**.
 
 A **Disconnect** by the person stays a disconnect and sends nothing; **Sign
 in again** reconnects it. A Microsoft mailbox's address, login and servers
@@ -156,9 +158,11 @@ takes the link (Teams, Zoom). Nothing of the notes is shown as HTML.
 | Microsoft calendars and events | A `calendar_accounts` row with `provider = 'graph'` linked to the mail account, no secret of its own; events as iCalendar text in `calendar_remote_objects`, like CalDAV's |
 
 No table, migration or backup format changed. A personal backup carries the
-refresh token in its credential bundle as it carries passwords; a restore
-pauses the mailbox as every mail account, and the person signs in again (on
-another server the old token is useless anyway). The Microsoft calendar is
+refresh token in its credential bundle as it carries passwords; a restore of
+mail pauses the mailbox as every mail account, and the person signs in again
+(on another server the old token is useless anyway). A restore of account
+settings only adds a mailbox that is not connected yet and starts it with the
+restored sign-in, like any account it adds. The Microsoft calendar is
 restored without a link and finds its mailbox by address; its events sync
 again, and UniHub's own additions to them wait by UID. The instance backup
 holds the registration and needs the same `ENCRYPTION_KEY`.
