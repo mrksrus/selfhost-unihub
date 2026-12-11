@@ -323,31 +323,32 @@ async function expireWorkerLeases(workerId: string, executor: EngineExecutor = d
   });
 }
 
-// Finished jobs are scheduling history, not evidence. Keep the latest job of
-// each account/kind/mailbox (status, discovery cadence) and every job of an
-// unsettled operation (runDueWritebacks backs off on its job count).
+// Finished jobs are a to-do list, not a log. Keep the newest finished job of
+// each account/kind/mailbox (status), its newest idle one (discovery cadence)
+// and every job of an unsettled operation (runDueWritebacks backs off on its
+// job count); the rest goes whatever its age.
 const FINISHED_JOB_STATES = ['idle', 'cancelled', 'error'];
-async function pruneFinishedJobs({ olderThanDays = 7, batchSize = 1000, maxBatches = 20 } = {}, executor: SqlExecutor = db) {
-  int(olderThanDays, 1, 3650, 'olderThanDays'); int(batchSize, 1, 1000, 'batchSize'); int(maxBatches, 1, 1000, 'maxBatches');
+async function pruneFinishedJobs({ batchSize = 1000, maxBatches = 1000 } = {}, executor: SqlExecutor = db) {
+  int(batchSize, 1, 1000, 'batchSize'); int(maxBatches, 1, 1000, 'maxBatches');
   const finished = FINISHED_JOB_STATES.map(() => '?').join(','), settled = SETTLED.map(() => '?').join(',');
+  // One ranking pass: a probe per row for a newer job read half an account's
+  // history each and took seconds per batch on a large table.
+  const [rows] = await executor.execute<RowDataPacket[]>(`SELECT j.id FROM (SELECT id, user_id, state, operation_id,
+      ROW_NUMBER() OVER (PARTITION BY user_id, mail_account_id, kind, mailbox_id ORDER BY created_at DESC, id DESC) AS newest,
+      ROW_NUMBER() OVER (PARTITION BY user_id, mail_account_id, kind, mailbox_id, state = 'idle' ORDER BY created_at DESC, id DESC) AS newest_alike
+    FROM mail_engine_jobs WHERE state IN (${finished})) j
+    WHERE j.newest > 1 AND (j.state <> 'idle' OR j.newest_alike > 1)
+      AND (j.operation_id IS NULL OR NOT EXISTS (SELECT 1 FROM mail_writebacks w WHERE w.id = j.operation_id
+        AND w.user_id = j.user_id AND (w.state IS NULL OR w.state NOT IN (${settled}))))
+    LIMIT ?`, [...FINISHED_JOB_STATES, ...SETTLED, String(batchSize * maxBatches)]);
   let deleted = 0, batches = 0;
-  while (batches < maxBatches) {
+  for (let start = 0; start < rows.length; start += batchSize) {
+    const ids = rows.slice(start, start + batchSize).map(row => row.id);
     batches++;
-    const [rows] = await executor.execute<RowDataPacket[]>(`SELECT j.id FROM mail_engine_jobs j
-      WHERE j.state IN (${finished}) AND j.completed_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? DAY)
-        AND EXISTS (SELECT 1 FROM mail_engine_jobs n WHERE n.user_id = j.user_id AND n.mail_account_id = j.mail_account_id
-          AND n.kind = j.kind AND n.mailbox_id <=> j.mailbox_id
-          AND (n.created_at > j.created_at OR (n.created_at = j.created_at AND n.id > j.id)))
-        AND (j.operation_id IS NULL OR NOT EXISTS (SELECT 1 FROM mail_writebacks w WHERE w.id = j.operation_id
-          AND w.user_id = j.user_id AND (w.state IS NULL OR w.state NOT IN (${settled}))))
-      ORDER BY j.completed_at, j.id LIMIT ?`, [...FINISHED_JOB_STATES, olderThanDays, ...SETTLED, String(batchSize)]);
-    if (!rows.length) break;
-    // Short autocommit statement by primary key; finished states are final.
-    const [result] = await executor.execute<ResultSetHeader>(`DELETE FROM mail_engine_jobs WHERE id IN (${rows.map(() => '?').join(',')})
-      AND state IN (${finished}) AND completed_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? DAY)`,
-    [...rows.map(row => row.id), ...FINISHED_JOB_STATES, olderThanDays]);
+    // Short autocommit statement by primary key; only a row still finished goes.
+    const [result] = await executor.execute<ResultSetHeader>(`DELETE FROM mail_engine_jobs WHERE id IN (${ids.map(() => '?').join(',')})
+      AND state IN (${finished})`, [...ids, ...FINISHED_JOB_STATES]);
     deleted += Number(result.affectedRows) || 0;
-    if (rows.length < batchSize) break;
   }
   return { deleted, batches };
 }
