@@ -109,7 +109,9 @@ async function attachmentFileForUser(userId: string, attachmentId: string, execu
 
 // Senders often label common files generically; the extension decides then.
 function attachmentContentType(declared: string | null, filename: string) {
-  const type = declared || 'application/octet-stream';
+  // Only the first plain type: browsers read a list such as "video/mp4, text/html" as its last one.
+  const first = (declared || '').split(/[;,]/)[0].trim().toLowerCase();
+  const type = /^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/.test(first) ? first : 'application/octet-stream';
   const name = filename.toLowerCase();
   if (name.endsWith('.pdf') && !type.includes('pdf')) return 'application/pdf';
   if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';

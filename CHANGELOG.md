@@ -6,6 +6,16 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## Unreleased
+
+### Security
+
+- Mail: an attachment whose sender gave it a list of file types (such as
+  `image/x, image/svg+xml`) is now shown by its file name's extension, or
+  not at all. Before, its picture or video opened in a new browser tab could
+  run the sender's script as you. Pictures and media in less common formats
+  are shown from an address of their own, never from one of UniHub's.
+
 ## 0.40.11
 
 Security fixes. No database upgrade; personal backups stay at data schema 10.
