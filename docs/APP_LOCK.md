@@ -40,7 +40,7 @@ and the Settings row says so.
 
 - **Notifications show what you chose.** The lock does not change a
   notification: your detail setting, capped by the administrator's policy,
-  decides alone, for mail, calendar, tasks, chat previews and the caller's
+  decides alone, for mail, calendar, tasks, a chat message's sender and the caller's
   name on a call. The phone's own setting to hide sensitive content on the
   lock screen still applies. Only a device short of a lock the administrator
   requires gets the generic text ("New Email", "Event reminder") for that
@@ -84,8 +84,8 @@ how many tries a finger or the phone's PIN gets.
 
 ## Required by the administrator
 
-**Server settings → Policies → App lock** sets three rules for the whole
-installation (groups follow in a later version):
+**Admin → Policies → App lock** sets three rules, for the whole installation
+or for a group:
 
 | Policy | Values (default first) | Effect |
 | --- | --- | --- |
@@ -127,8 +127,11 @@ any such answer.
   The list is pinned with a reason per route in
   `api/tests/routes-policy.test.cts`.
 - The Android app's **contacts sync** keeps working while the device is short,
-  and only it: the contacts routes are open to requests with the header
-  `X-Background-Sync: 1`, which the app's sync sends and the page never does.
+  and only it: the routes that sync uses (listing, adding, changing and
+  deleting a contact and its photo, and reading the address books on the
+  phone) are open to requests with the header `X-Background-Sync: 1`, which
+  the app's sync sends and the page never does. Every other contacts route
+  stays locked.
   Apps before 0.29 would otherwise skip a refused contact rather than wait.
 
 ## Devices
@@ -184,7 +187,7 @@ out.
 | Part | Where |
 | --- | --- |
 | Device records, binding, the lock report and the gate's check | `api/src/services/devices.ts`, `api/src/routes/devices.ts`, `api/src/contracts/devices.ts` |
-| The gate at the request boundary | `api/src/request-handler.ts`, the route spec fields `appLock` and `appLockModules` (`api/src/http/route.ts`) |
+| The gate at the request boundary | `api/src/request-handler.ts`, the route spec fields `gates` and `appLockModules` (`api/src/http/route.ts`) |
 | Device settings and the three policies | `api/src/services/settings-registry.ts` (device scope, floors) |
 | Notification content per device | `api/src/services/notifications.ts`, `workers/sw-custom.ts` |
 | The web lock: PIN, timing, controller | `src/lib/app-lock/`, `src/hooks/use-app-lock.ts`, `src/contexts/AppLockProvider.tsx` |

@@ -38,7 +38,8 @@ import type { DeviceSummary } from './devices';
  * server; `wrapped` holds the IV and the ciphertext as the device wrote them.
  */
 export interface ChatKeyBackup {
-  format: 1;
+  /** 1 wraps a P-256 history key, 2 an X-Wing one (the 32-byte secret). */
+  format: 1 | 2;
   /** 16 to 64 random bytes. */
   salt: Base64Url;
   /** At least 600,000. */
@@ -47,9 +48,12 @@ export interface ChatKeyBackup {
 }
 
 export interface ChatAccount {
-  /** The public half of the person's history key (an uncompressed P-256 point): archive copies are sealed to it. */
+  /** The public half of the person's history key, X-Wing (1,216 bytes) or, before the upgrade, an uncompressed P-256 point: archive copies are sealed to it. */
   history_public: Base64Url;
   key_backup: ChatKeyBackup;
+  /** After the upgrade, while archive copies sealed to it remain: the old P-256 public key, and its private half sealed to the new key (format 2). */
+  history_old_public: Base64Url | null;
+  history_old_sealed: Base64Url | null;
   updated_at: string;
 }
 
@@ -80,6 +84,19 @@ export interface ChatKeyBackupUpdateRequest { current_password: string; history_
  */
 export interface ChatNewKeyRequest { current_password: string; history_public: Base64Url; key_backup: ChatKeyBackup }
 
+/**
+ * POST /api/chat/account/upgrade, from a joined device of a person whose
+ * history key is P-256: `value` is its opened challenge (as for the proof),
+ * then the X-Wing key with its format 2 backup and the old private half
+ * sealed to the new key (format 2). The account takes the new key; every
+ * archive copy stays, and the old key stays until no copy is sealed to it
+ * (GET /api/chat/archive?format=1). Written to the activity log
+ * (chat.key_upgraded). Answers ChatAccountResponse. 403 CHAT_PROOF_INVALID,
+ * 409 CHAT_ACCOUNT_UPGRADED when the account has an X-Wing key already.
+ * `current_password`, when sent, is confirmed first (403 PASSWORD_INCORRECT).
+ */
+export interface ChatUpgradeRequest { value: Base64Url; history_public: Base64Url; key_backup: ChatKeyBackup; history_old_sealed: Base64Url; current_password?: string }
+
 // --- Chat devices and key packages --------------------------------------------------
 
 /**
@@ -92,11 +109,11 @@ export interface ChatPreviewKey { p256dh: Base64Url; auth: Base64Url }
 /**
  * POST /api/chat/devices: enrols the device of the request. A chat device
  * that device enrolled earlier is removed (it lost its keys), so every group
- * that names it is out of date. key_packages: 1 to 100 MLS key packages;
- * last_resort: the package handed out when none is left. The new chat
- * device waits (ChatDeviceState).
+ * that names it is out of date. key_packages: MLS key packages of suite 1
+ * (up to 100) and 82 (up to 25); last_resort: the package handed out when
+ * none is left, one per suite. The new chat device waits (ChatDeviceState).
  */
-export interface ChatDeviceEnrolRequest { preview: ChatPreviewKey | null; key_packages: Base64Url[]; last_resort: Base64Url }
+export interface ChatDeviceEnrolRequest { preview: ChatPreviewKey | null; key_packages: Base64Url[]; last_resort: Base64Url | Base64Url[] }
 
 /**
  * A chat device waits or has joined. A waiting device enrolled (its key
@@ -118,8 +135,10 @@ export type ChatDeviceState = 'waiting' | 'joined';
 /** The answer of POST /api/chat/devices, GET /api/chat/devices/current, its key-packages, proof and approval routes. */
 export interface ChatDeviceResponse {
   chat_device_id: string;
-  /** Key packages not yet claimed, the last resort not counted. */
+  /** Key packages of suite 1 not yet claimed, the last resort not counted. */
   key_packages: number;
+  /** The same per MLS ciphersuite: 1 (classical) and 82 (X-Wing with ML-DSA-44). */
+  key_packages_by_suite: { 1: number; 82: number };
   state: ChatDeviceState;
   /** When this waiting device asked for an approval that is still open (ten minutes); null otherwise. */
   approval_requested_at: string | null;
@@ -205,10 +224,11 @@ export interface ChatDeviceHint { chat_device_id: string }
  * since, or removed).
  *
  * POST /api/chat/devices/current/key-packages: more key packages, and a new
- * last resort when given (it replaces the old one). At most 100 unclaimed
- * packages are kept: 400 CHAT_KEY_PACKAGES_LIMIT for more, storing none.
+ * last resort per suite when given (it replaces the old one of its suite).
+ * At most 100 unclaimed packages of suite 1 and 25 of suite 82 are kept: 400
+ * CHAT_KEY_PACKAGES_LIMIT for more, storing none.
  */
-export interface ChatKeyPackagesRequest { key_packages: Base64Url[]; last_resort?: Base64Url }
+export interface ChatKeyPackagesRequest { key_packages: Base64Url[]; last_resort?: Base64Url | Base64Url[] }
 
 /** A valid chat device of a person in a conversation. */
 export interface ChatDevice {
@@ -216,6 +236,8 @@ export interface ChatDevice {
   user_id: string;
   /** The key previews for this device are sealed to; null when it has none (an Android device without a push channel). */
   preview: ChatPreviewKey | null;
+  /** Whether it has key packages of suite 82: a new group is of suite 82 once every device of the chat has. */
+  post_quantum: boolean;
   created_at: string;
 }
 
@@ -242,7 +264,7 @@ export interface ChatClaimedKeyPackage {
  * for a new group. A claimed package is handed out once; a device without
  * one left (and without a last resort) is absent.
  */
-export interface ChatKeyPackageClaimResponse { key_packages: ChatClaimedKeyPackage[] }
+export interface ChatKeyPackageClaimResponse { key_packages: ChatClaimedKeyPackage[]; suite: 1 | 82 }
 
 // --- Conversations, groups and messages --------------------------------------------------
 
@@ -389,7 +411,7 @@ export interface ChatMember {
   role: ChatRole;
   /** false while deactivated. */
   active: boolean;
-  /** Why their devices are not in the chat ("has not set up Chat yet", "is not signed in to Chat on any device", Chat off, deactivated); null while they are. */
+  /** Why their devices are not in the chat ("has not set up Chat yet", "is not signed in to Chat on any device", "has not opened UniHub since Chat's encryption was strengthened", Chat off, deactivated); null while they are. */
   reason: string | null;
   /** As ChatPeer.online. */
   online: boolean | null;
@@ -621,6 +643,22 @@ export interface ChatRetentionPreviewResponse {
 export interface ChatRetentionApplyNowRequest { current_password: string }
 export interface ChatRetentionApplyNowResponse { conversations: number }
 
+/** GET /api/admin/chat/encryption: how far the switch to post-quantum chat encryption has come. */
+export interface ChatEncryptionResponse {
+  /** People with a chat account, and how many of them have an X-Wing history key. */
+  accounts: number;
+  upgraded: number;
+  /** Active people still on the old key, with their archive copies under it. */
+  waiting: { user_id: string; name: string; old_copies: number }[];
+  /** Archive copies under the old key, and those the old key could not open. */
+  old_copies: number;
+  unreadable_copies: number;
+  /** Chats whose current group is classical. */
+  classical_chats: number;
+  /** When classical groups are no longer made. */
+  window_ends_at: string | null;
+}
+
 /** PUT /api/chat/conversations/:id/marks: moves the caller's marks forward (never back, never past last_seq). */
 export interface ChatMarksRequest { read_seq?: number; delivered_seq?: number }
 export interface ChatMarksResponse { read_seq: number; delivered_seq: number }
@@ -630,11 +668,16 @@ export interface ChatMarksResponse { read_seq: number; delivered_seq: number }
 /** A message sealed to the person's history key by one of their devices. */
 export interface ChatArchiveCopy { message_id: string; sealed: Base64Url }
 
-/** POST /api/chat/archive: the caller's own copies, up to 200 at once; a copy already stored stays. */
-export interface ChatArchiveRequest { copies: ChatArchiveCopy[] }
-export interface ChatArchiveStoredResponse { stored: number }
+/**
+ * POST /api/chat/archive: the caller's own copies, up to 200 at once; a copy
+ * already stored stays, but a format 2 copy replaces an older one. Once the
+ * caller's key is X-Wing, a copy must be format 2 (409 CHAT_RELOAD).
+ * `unreadable` marks the caller's own old copies their old key could not open.
+ */
+export interface ChatArchiveRequest { copies?: ChatArchiveCopy[]; unreadable?: string[] }
+export interface ChatArchiveStoredResponse { stored: number; unreadable: number }
 
-/** GET /api/chat/archive?cursor=<cursor>&limit=<n>: the caller's copies for a restore, in conversation and seq order. */
+/** GET /api/chat/archive?cursor=<cursor>&limit=<n>[&format=1]: the caller's copies for a restore, in conversation and seq order; format=1 only those under the old key. */
 export interface ChatArchiveEntry extends ChatArchiveCopy { conversation_id: string; seq: number }
 export interface ChatArchiveResponse { copies: ChatArchiveEntry[]; cursor: string | null }
 

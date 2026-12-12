@@ -5,6 +5,107 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.16 The look
+
+No database upgrade and nothing to do on the server; personal backups stay at
+data schema 10. What changed is in the [changelog](../CHANGELOG.md#04016).
+
+- **Calendar** gets two account settings for what it shows when you come back
+  to it; by default it moves to today after 15 minutes away
+  (Settings › Calendar).
+- **Android app.** No update needed. The app window is now 0.40.16 back to
+  0.40.13; the 0.40.12 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
+## 0.40.15 Fixes
+
+No database upgrade and nothing to do on the server; personal backups stay at
+data schema 10. What changed is in the [changelog](../CHANGELOG.md#04015).
+
+- **Android app.** No update needed. The app window is now 0.40.15 back to
+  0.40.12; the 0.40.11 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
+## 0.40.14 Post-quantum chat and calls
+
+**Make a database backup first**, as before every upgrade. Update the image
+as usual; nothing else changes on the server: no new environment variable,
+port, volume or container. One automatic database upgrade runs at the first
+start: **step 39** adds columns to the chat tables and to
+`instance_backups` and changes no existing row. Going back to 0.40.13 means
+restoring that backup: 0.40.13 does not know step 39 and refuses to start.
+Personal backups stay at data schema 10. What changed is in the
+[changelog](../CHANGELOG.md#04014); how it works is in
+[Chat](CHAT.md#the-change-to-post-quantum-encryption).
+
+What people do:
+
+- **Reload or reopen UniHub on every device after the update**: each
+  browser tab left open since before, and the Android app. A page from
+  before cannot send once its person has entered the passphrase elsewhere
+  (the message shows the browser's error text until the reload, and
+  nothing is lost), and in a group call it hears nothing and is not heard,
+  without a word to anyone.
+- **Everyone enters their chat passphrase**, the next time they open
+  Chat, on any one of their devices. Until then their Chat sends nothing.
+  Tell people before you update, so the prompt is expected. Their other
+  devices then ask for it once more, with "Not now", and only the
+  passphrase gives those devices the earlier messages back, not an
+  approval: tell people to enter it on each device they keep, so that
+  losing one device loses nothing. Someone who
+  forgot the passphrase chooses "I forgot it" on a device that shows the
+  prompt and holds their chats, and sets a new one with the account
+  password.
+- **Everyone opens UniHub on each of their devices within 30 days**: a
+  browser tab or the Android app, signed in, is enough; the app itself
+  needs no update. A chat with a device that has not opened UniHub since
+  the update keeps the earlier encryption for new messages during those 30
+  days. After them, such a device is left out of its chats until it opens
+  UniHub, and its person cannot read what was sent meanwhile
+  ([what exactly is lost](CHAT.md#the-change-to-post-quantum-encryption)).
+  The 30 days start when the update first starts.
+
+What an administrator does:
+
+1. Update the image.
+2. Watch **Server settings › Chat encryption**: it lists who has not
+   entered their passphrase yet and how many chats have not switched.
+3. If you use the instance backup: once everyone has finished, run **Back
+   up now** on the Instance backup page and remove the older backups the
+   page marks ("Holds chat history under the old encryption"). They would
+   also leave by themselves as newer backups replace them. A deactivated
+   person with a chat account never finishes, so while one exists the card
+   does not reach "Everyone has finished", and while their earlier messages
+   are still under the old encryption, every new backup is marked:
+   activate them until they have entered their passphrase, or delete them,
+   which deletes their chat history with the rest of their data. Otherwise
+   remove the older backups once every active person has finished, and
+   leave the offer alone after later runs: each press removes every older
+   backup.
+4. Delete your own copies from before: off-site copies of `.uhib` files,
+   storage snapshots of the backup folder and the database volume, database
+   dumps made by hand. UniHub cannot reach those
+   ([Data recovery](DATA_RECOVERY.md#chat-history-in-instance-backups-from-before-04014)).
+5. Optional, for the connection between browsers and your server: let the
+   reverse proxy offer the hybrid key exchange `X25519MLKEM768`
+   ([Installation](INSTALLATION.md#1-prepare-your-server-and-browser-address)).
+
+Also:
+
+- **Chat notifications no longer show the message's text**, only who it is
+  from or "New message". A person whose setting was "Sender and message"
+  now gets the sender.
+- **Calls** work between devices that have loaded the new version. A call
+  with a tab left open since before the update ends at once, and the
+  updated device says "<name> needs to reload UniHub before you can call.";
+  reloading that tab is enough. In a group call nobody is told: that tab
+  hears nothing and is not heard.
+- **Restoring an instance backup from before the update** works; people
+  then enter their passphrase once more, and the 30 days start again.
+- **Android app.** No update needed. The app window is now 0.40.14 back to
+  0.40.11; the 0.40.10 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.40.13 Server efficiency
 
 No database upgrade and nothing to do on the server; personal backups stay at
@@ -490,7 +591,7 @@ the instance backup carries them as ciphertext
 - **Chat is on for everyone after the upgrade.** Everyone sees the Chat page,
   and anyone who has opened UniHub since the upgrade can be written to. To
   keep Chat off for everyone or for some groups, an administrator sets
-  **Chat** to not allowed under Server settings → Policies → Modules and pages right
+  **Chat** to not allowed under Admin → Policies → Modules and pages right
   after the first start; nothing is deleted, and allowing it later brings it
   back. Presence and read receipts are each person's choice until an
   administrator locks them there too ([Chat](CHAT.md#presence-and-read-receipts)).
@@ -553,7 +654,7 @@ instance backup only
   there are no group or organisation calendars yet, and notifications of
   other people's changes are off until each person switches them on.
   Administrators and the owner have the new permission `calendars.manage`
-  (Server › Calendars) with their role.
+  (Admin › Calendars) with their role.
 - **API clients.** `GET /api/calendar/calendars` and `/api/calendar/events`
   now also return calendars and events others share with the person; a
   script that treats every listed calendar as the person's own checks
@@ -604,11 +705,11 @@ the directory; the instance backup carries them
 No database upgrade. **Personal backups are off** (Settings → Backup:
 creating and restoring), as they are experimental; completed backups stay
 downloadable, and everyone sees the rules notice once. An administrator who
-wants them turns them back on in Settings → Server → Policies.
+wants them turns them back on in Admin → Policies.
 
 **The daily instance backup is off**, also where its destination and key are
-set: turn it on in Settings → Server settings → Instance backup → Change
-schedule. "Back up now" and the restore command work as before.
+set: turn it on in Admin → Instance backup → Change schedule. "Back up now"
+and the restore command work as before.
 
 ## 0.30.0 Organisation
 
@@ -694,8 +795,8 @@ The backup format does not change: personal backups are data schema 7 as in
 together with the sessions, so everyone signs in again as before.
 
 - **Nothing is locked until someone turns it on.** The app lock is off on
-  every device, and the three policies (Server settings → Policies → App
-  lock) start as "not required", "no limit" and "screenshots allowed".
+  every device, and the three policies (Admin → Policies → App lock) start
+  as "not required", "no limit" and "screenshots allowed".
 - **A required lock refuses clients that do not lock.** Once an administrator
   requires the lock, every device that does not report it gets `403
   APP_LOCK_REQUIRED` for the locked parts until it is set up, administrators'
@@ -800,7 +901,7 @@ possible.
   mail app's later changes on the server no longer switch them back. Settings
   > Delete data > Mail accounts now also deletes each message's original file
   from the uploads. Files that an earlier clear left behind stay where they
-  are: no row names them any more, and Settings > Server settings > Storage
+  are: no row names them any more, and Admin > Server settings > Storage
   counts them under the person's raw mail.
 - **Administrators.** The last active administrator can no longer be deleted
   (also not by themselves in Settings), demoted or deactivated, also when two
@@ -860,7 +961,7 @@ encrypted. An older UniHub cannot read them; 0.28.0 reads every older backup.
   backup again. Before, they stayed until deleted. Backups people made are
   never removed automatically.
 - **Data-safety rules, as UniHub behaved before until you change them.**
-  Settings > Server settings > Policies lets an administrator require
+  Admin > Policies lets an administrator require
   downloaded mail in backups, keep backups for a minimum time, and stop
   people from deleting their account, backups, accounts or data, or from
   deleting from the bin for good (the bin then keeps items for a minimum
@@ -875,8 +976,8 @@ encrypted. An older UniHub cannot read them; 0.28.0 reads every older backup.
   `DELETE /api/settings/account` for API clients).
 - **The instance backup's schedule is set on its page.**
   `UNIHUB_INSTANCE_BACKUP_TIME` and `UNIHUB_INSTANCE_BACKUP_KEEP` are its
-  starting values; once an administrator saves a time and a count in Server
-  settings > Instance backup, those apply and the variables no longer do. The
+  starting values; once an administrator saves a time and a count in Admin >
+  Instance backup, those apply and the variables no longer do. The
   destination and the key stay in the environment only. A lower count
   removes the oldest backups at the next verified run.
 - **Still one API process.** A person's account changes now take turns

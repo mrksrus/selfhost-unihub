@@ -9,7 +9,8 @@ import { callScreen, chatBrowser, confirmRules, FAKE_MICROPHONE, gone, heard, ke
 // Calls between two browsers that cannot connect directly: each call
 // connection gets no servers and may use only relay candidates, so it has
 // none and never connects. The sound then goes through UniHub's own
-// connection (the call's WebSocket), encrypted by the two pages.
+// connection (the call's WebSocket), encrypted by the two pages. So it does
+// when the direct connection is up but its frames do not open on one end.
 
 // Received sound energy in three seconds: the generated tone gives about 0.3 to 0.9, silence near 0.
 const SOUND = 0.05;
@@ -70,6 +71,44 @@ test('a call between two browsers that cannot connect directly carries sound bot
     await callScreen(a, blair.name).getByRole('button', { name: 'Hang up', exact: true }).click();
     for (const page of [a, b]) await gone(page);
     await shows(messagesOf(a, blair.name).getByRole('listitem').filter({ hasText: 'Voice call' }).getByText('You called', { exact: false }), 60_000);
+    passed = true;
+  } finally {
+    await leave(opened, people, passed);
+  }
+});
+
+test('a direct call whose frames do not open on one end goes through UniHub on both, with sound both ways', { timeout: 600_000 }, async ({ browser }) => {
+  await onlyOn(browser, 'desktop');
+  const people = await twoPeople();
+  const [alex, blair] = people;
+  const opened: Awaited<ReturnType<typeof chatBrowser>>[] = [];
+  let passed = false;
+  try {
+    opened.push(await chatBrowser(alex, FAKE_MICROPHONE), await chatBrowser(blair, FAKE_MICROPHONE));
+    const [a, b] = opened.map(entry => entry.page);
+    // Blair opens Alex's direct frames under another key than the one the call agreed.
+    await keepConnections(a);
+    await keepConnections(b, 'any', true);
+    await startChat(a, blair);
+    await b.goto(`${stack.url}/settings`);
+    await shows(b.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Chat/ }), 90_000);
+
+    await a.getByRole('button', { name: `Call ${blair.name}`, exact: true }).click();
+    await shows(ringing(b, alex.name), 60_000);
+    await ringing(b, alex.name).getByRole('button', { name: 'Answer', exact: true }).click();
+    for (const [page, other] of [[a, blair], [b, alex]] as const) await shows(callScreen(page, other.name).getByRole('timer', { name: 'Call time' }), 60_000);
+    // The connection is up, Alex opens Blair's frames, Blair opens none of Alex's: both ends take UniHub's path.
+    for (const page of [a, b]) await expect.poll(() => page.evaluate(() => (window as Kept).directConnected ?? false), { message: 'the direct connection came', timeout: 30_000 }).toBe(true);
+    await expect.poll(() => a.evaluate(() => (window as Kept).framesOpened ?? 0), { message: 'Alex opens Blair\'s direct frames', timeout: 30_000 }).toBeGreaterThan(0);
+    expect(await a.evaluate(() => (window as Kept).framesBack), 'Blair\'s frames say Alex\'s do not open there').toBe(false);
+    expect(await b.evaluate(() => (window as Kept).framesOpened ?? 0), 'Blair opens none of Alex\'s direct frames').toBe(0);
+    for (const [page, other] of [[a, blair], [b, alex]] as const) await shows(callScreen(page, other.name).getByText('Through UniHub', { exact: true }), 30_000);
+    const [alexHears, blairHears] = [await heard(a), await heard(b)];
+    console.log(`direct frames not opening at Blair: in 3 s Alex received energy ${alexHears.energy.toFixed(4)}, Blair ${blairHears.energy.toFixed(4)}`);
+    for (const [who, sound] of [['Alex', alexHears], ['Blair', blairHears]] as const) expect(sound.energy, `${who} hears the other`).toBeGreaterThan(SOUND);
+
+    await callScreen(a, blair.name).getByRole('button', { name: 'Hang up', exact: true }).click();
+    for (const page of [a, b]) await gone(page);
     passed = true;
   } finally {
     await leave(opened, people, passed);

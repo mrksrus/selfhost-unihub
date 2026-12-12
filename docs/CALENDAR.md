@@ -1122,9 +1122,12 @@ taken into a list keeps the server's.
 
 **ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
-Calendar/ToDo backups include calendar accounts, calendars, events, ToDos,
-subtasks, attendees, external references, provider metadata, and supported
-account credentials. From data schema 8 (0.32.0) they also carry UniHub
+Calendar/ToDo backups include calendar accounts with their supported
+credentials, calendars, and the events and ToDos of local calendars with
+their subtasks and attendees. Of a synced calendar's items they keep only
+UniHub's own state (ToDo state, subtasks, replies) as overlays; the provider's
+events and their external references download again once the account is
+connected. From data schema 8 (0.32.0) they also carry UniHub
 series with their dates' keys; a restore maps series ids as it maps event
 ids. From data schema 9 (0.39.1) a subtask carries `in_progress` and
 `due_date`; who a task or subtask is given to is organisation data, like a

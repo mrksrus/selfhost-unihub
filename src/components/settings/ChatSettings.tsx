@@ -15,17 +15,18 @@ import { ADMIN_REASON, allowedByFloor, policyReason } from '@/components/setting
 import { ChatPassphraseDialog } from '@/components/chat/ChatPassphrase';
 import { useChatSnapshot } from '@/components/chat/chat-state';
 
-const DETAIL: { value: UserSettingValues['chat_notification_detail']; label: string }[] = [
-  { value: 'full', label: 'Sender and message' },
-  { value: 'sender', label: 'Sender only' },
+// The server cannot read a chat message, so "full" shows what "sender" shows; it stays a stored value for accounts that have it.
+const DETAIL: { value: 'sender' | 'none'; label: string }[] = [
+  { value: 'sender', label: 'Who it is from' },
   { value: 'none', label: 'Nothing, just “New message”' },
 ];
-const DETAIL_ORDER = DETAIL.map(option => option.value);
+const DETAIL_ORDER = ['full', 'sender', 'none'] as const;
 
 // What the encryption protects, one entry per sentence so each is easy to change.
 const PROTECTION = [
   'Your messages are encrypted on your device before they leave it.',
   'Someone who reads the server\'s database, a backup, its disks or its logs cannot read them, and neither can an administrator.',
+  'Two methods protect them together, one of them made to hold against quantum computers: breaking one is not enough.',
   'This does not protect against a server that someone has changed to attack its users.',
 ];
 // What a phone needs for calls, as the app reports it.
@@ -39,7 +40,7 @@ const SCREENSHOTS = 'A browser cannot block screenshots; the Android app blocks 
 
 /**
  * Settings › Chat: what others see of the person (presence, read receipts),
- * what a chat notification shows, how long messages are kept and how large a
+ * what a chat notification shows (never a message's text), how long messages are kept and how large a
  * file may be for this person, calls, the passphrase of this device's history, and
  * what the encryption does and does not protect. The server applies the
  * three choices and an administrator's locks; the page only reflects them.
@@ -55,6 +56,7 @@ export default function ChatSettings() {
     settings[key].locked ? policies[policy].reason ?? ADMIN_REASON : undefined;
   const detail = settings.chat_notification_detail;
   const state = snapshot?.readiness.state ?? 'starting';
+  const upgrade = snapshot?.readiness.state === 'enter-passphrase' && !!snapshot.readiness.upgrade;
   const retention = policies['chat.retention_days'].value;
   const setup = useCallSetup();
 
@@ -69,9 +71,9 @@ export default function ChatSettings() {
           description="The other person sees when you have read their message. With this off, you do not see it for yours either.">
           <Switch id="chat-receipts" checked={values.chat_read_receipts} disabled={unavailable || settings.chat_read_receipts.locked} onCheckedChange={checked => change({ chat_read_receipts: checked })} />
         </SettingsRow>
-        <SettingsRow label="What a notification shows" htmlFor="chat-detail" lock={policyReason(detail)}
-          description="The sender and the message, the sender, or only that a message arrived.">
-          <Select value={values.chat_notification_detail} disabled={unavailable || detail.locked}
+        <SettingsRow label="What a notification shows" htmlFor="chat-detail" lock={detail.locked || DETAIL.some(option => !allowedByFloor(detail, DETAIL_ORDER, option.value)) ? policyReason(detail) : undefined}
+          description="Who a message is from, or only that one arrived. Never its text: only your devices can read it.">
+          <Select value={values.chat_notification_detail === 'none' ? 'none' : 'sender'} disabled={unavailable || detail.locked}
             onValueChange={value => change({ chat_notification_detail: value as UserSettingValues['chat_notification_detail'] })}>
             <SelectTrigger id="chat-detail" className="w-full sm:w-64"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -104,8 +106,13 @@ export default function ChatSettings() {
       )}
 
       <SettingsSection title="Chat passphrase" description="Without it and without another signed-in device, a lost device means lost history: nobody else can restore it.">
+        {upgrade && (
+          <SettingsRow label="Chat's encryption is being strengthened" description="Enter your chat passphrase once, on any of your devices, to finish. Until then Chat sends nothing.">
+            <Button asChild variant="outline"><Link to="/chat">Open Chat</Link></Button>
+          </SettingsRow>
+        )}
         {snapshot?.holds_history_key ? (
-          <SettingsRow label="This device has your chat history" description="A new passphrase needs your account password, not the old passphrase.">
+          <SettingsRow label="This device has your chat history" description={`A new passphrase needs your account password, not the old passphrase.${upgrade ? ' Setting one here also finishes the change.' : ''}`}>
             <Button variant="outline" onClick={() => setDialog('change')}>Set a new passphrase…</Button>
           </SettingsRow>
         ) : state === 'waiting' ? (
@@ -114,10 +121,10 @@ export default function ChatSettings() {
           </SettingsRow>
         ) : state === 'enter-passphrase' ? (
           <>
-            <SettingsRow label="This device does not have your earlier messages" description="Enter the passphrase you chose on another device.">
+            {!upgrade && <SettingsRow label="This device does not have your earlier messages" description="Enter the passphrase you chose on another device.">
               <Button asChild variant="outline"><Link to="/chat">Enter passphrase</Link></Button>
-            </SettingsRow>
-            <SettingsRow label="Forgot the passphrase?" description="Set a new one on a device that still shows your chats. If none does, start a new key: earlier messages that no device of yours holds are then lost.">
+            </SettingsRow>}
+            <SettingsRow label="Forgot the passphrase?" description={`Set a new one on a device that ${upgrade ? 'holds your chat history' : 'still shows your chats'}. If none does, start a new key: earlier messages that no device of yours holds are then lost.`}>
               <Button variant="outline" onClick={() => setDialog('new-key')}>Start a new key…</Button>
             </SettingsRow>
           </>

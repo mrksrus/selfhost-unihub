@@ -24,7 +24,7 @@ test('chat retention: the shortest value, the 24-hour wait, undo, the owner skip
   fs.mkdirSync(scratch, { recursive: true });
   t.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
   const pool = await withTestDatabase(t);
-  const { ids, groups, clients, password, api, call, refused, enrol, group, message, send } = await chatPeople(t, pool);
+  const { ids, groups, clients, password, api, call, refused, copy, enrol, group, message, send } = await chatPeople(t, pool);
   const { admin, manager: alex, member: blair, stranger: casey } = clients;
   const { runChatRetention } = require('../dist/src/services/chat-retention') as typeof import('../src/services/chat-retention');
   const rows = async (sql: string, params: unknown[] = []) => (await pool.query<RowDataPacket[]>(sql, params))[0];
@@ -53,7 +53,7 @@ test('chat retention: the shortest value, the 24-hour wait, undo, the owner skip
   assert.equal((await alex.request('POST', `/api/chat/conversations/${support}/attachments?id=${file}`, crypto.randomBytes(5000), { 'content-type': 'application/octet-stream' })).status, 200);
   const old = await send(alex, support, message(s1, { attachments: [file] }));
   const edit = await send(alex, support, message(s1, { replaces: old.id }));
-  await call(blair, 'POST', '/api/chat/archive', { copies: [{ message_id: old.id, sealed: crypto.randomBytes(300).toString('base64url') }] });
+  await call(blair, 'POST', '/api/chat/archive', { copies: [{ message_id: old.id, sealed: copy() }] });
   const middle = await send(blair, support, message(s1));
   const young = await send(blair, support, message(s1));
   const opsOld = await send(admin, ops, message(o1));

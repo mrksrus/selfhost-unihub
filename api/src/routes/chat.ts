@@ -55,7 +55,8 @@ export = defineRoutes(joinedOnly({
   'PUT /api/chat/conversations/:id/notify': { auth: 'user', module: 'chat', restoreSection: null, handler: async (req: Request, userId: string, body: unknown) => {
     return await setNotify(userId, id(req), body) satisfies ChatNotifyResponse;
   } },
-  'POST /api/chat/conversations/:id/groups': { auth: 'user', module: 'chat', restoreSection: null, body: { limit: 640 * 1024 }, handler: async (req: Request, userId: string, body: unknown) => {
+  // A suite 82 Welcome to 300 devices is about 2.6 MB as text.
+  'POST /api/chat/conversations/:id/groups': { auth: 'user', module: 'chat', restoreSection: null, body: { limit: 3 * 1024 * 1024 }, handler: async (req: Request, userId: string, body: unknown) => {
     return await createGroup(userId, token(req), id(req), body) satisfies ChatGroupResponse;
   } },
   'POST /api/chat/groups/:id/joined': { auth: 'user', module: 'chat', restoreSection: null, body: { kind: 'none' }, handler: async (req: Request, userId: string) => {
@@ -74,7 +75,7 @@ export = defineRoutes(joinedOnly({
   'PUT /api/chat/conversations/:id/marks': { auth: 'user', module: 'chat', restoreSection: null, handler: async (req: Request, userId: string, body: unknown) => {
     return { ...await moveMarks(userId, id(req), body) } satisfies ChatMarksResponse;
   } },
-  'POST /api/chat/archive': { auth: 'user', module: 'chat', restoreSection: null, body: { limit: 13 * 1024 * 1024 }, handler: async (_req: Request, userId: string, body: unknown) => {
+  'POST /api/chat/archive': { auth: 'user', module: 'chat', restoreSection: null, body: { limit: 14 * 1024 * 1024 }, handler: async (_req: Request, userId: string, body: unknown) => {
     return await storeArchive(userId, body) satisfies ChatArchiveStoredResponse;
   } },
   'GET /api/chat/archive': { auth: 'user', module: 'chat', handler: async (req: Request, userId: string) => {

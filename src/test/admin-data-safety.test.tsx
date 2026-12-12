@@ -31,7 +31,7 @@ const adminPolicies = (): AdminPoliciesResponse => ({
 });
 const instanceStatus = (fields: Partial<InstanceBackupStatus> = {}): InstanceBackupStatus => ({
   enabled: false, missing: ['destination', 'key'], destination: null, key_fingerprint: null, time_utc: '03:30', keep: 14, scheduled: false, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: null, last_run: null, last_success: null,
-  kept: { count: 0, bytes: 0 }, running: false, runs: [], restore_command: 'node /app/api/dist/scripts/instance-restore.js --file <backup.uhib> --key-file <key>', ...fields,
+  kept: { count: 0, bytes: 0, legacy: 0 }, running: false, runs: [], restore_command: 'node /app/api/dist/scripts/instance-restore.js --file <backup.uhib> --key-file <key>', ...fields,
 });
 const USERS = [person({ id: 'user-admin', email: 'admin@example.com', full_name: 'Avery Admin', role: 'admin' }),
   person({ id: 'user-alex', email: 'alex@example.com', full_name: 'Alex Example', two_factor_enabled: true }),
@@ -351,8 +351,8 @@ describe('Server settings → Instance backup', () => {
     unmount();
 
     vi.mocked(api.get).mockImplementation(async (path: string) => {
-      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, missing: [], destination: '/backups', key_fingerprint: 'k1', next_run_at: '2026-06-16T03:30:00.000Z', kept: { count: 3, bytes: 3_000_000 },
-        last_run: { id: 'run-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_000_000, app_version: '0.28.0', error: null, started_at: '2026-06-15T03:30:00.000Z', finished_at: '2026-06-15T03:31:00.000Z' } }) };
+      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, missing: [], destination: '/backups', key_fingerprint: 'k1', next_run_at: '2026-06-16T03:30:00.000Z', kept: { count: 3, bytes: 3_000_000, legacy: 0 },
+        last_run: { id: 'run-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_000_000, app_version: '0.28.0', error: null, started_at: '2026-06-15T03:30:00.000Z', finished_at: '2026-06-15T03:31:00.000Z', legacy_chat_copies: null, removed: false } }) };
       throw new Error(`unexpected GET ${path}`);
     });
     vi.mocked(api.post).mockResolvedValue({ data: { run: { id: 'run-2', trigger: 'manual', actor_email: 'admin@example.com', status: 'running', file_name: null, size_bytes: null, app_version: '0.28.0', error: null, started_at: '2026-06-15T09:30:00.000Z', finished_at: null } } });
@@ -363,6 +363,28 @@ describe('Server settings → Instance backup', () => {
     expect(screen.getByText(/3 backups, 2.9 MB/)).toBeInTheDocument();
     fireEvent.click(run);
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/instance-backup/run'));
+  });
+
+  it('marks the kept backups that hold chat history under the old encryption and removes the older ones with the password', async () => {
+    const backup = (id: string, fields: object) => ({ id, trigger: 'schedule' as const, actor_email: null, status: 'succeeded' as const, file_name: `unihub-instance-${id}.uhib`, size_bytes: 1_000_000, app_version: '0.40.14', error: null,
+      started_at: '2026-06-15T03:30:00.000Z', finished_at: '2026-06-15T03:31:00.000Z', legacy_chat_copies: 0, removed: false, ...fields });
+    const runs = [backup('new', {}), backup('old', { legacy_chat_copies: 12 }), backup('before', { legacy_chat_copies: null }), backup('gone', { legacy_chat_copies: null, removed: true })];
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, missing: [], destination: '/backups', key_fingerprint: 'k1', kept: { count: 3, bytes: 3_000_000, legacy: 2 }, last_run: runs[0], last_success: runs[0], runs }) };
+      throw new Error(`unexpected GET ${path}`);
+    });
+    vi.mocked(api.post).mockResolvedValue({ data: { removed: 2 } });
+    mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
+    // Only files that are still there are marked: not the clean one, and not the one already removed.
+    expect(await screen.findAllByText('Holds chat history under the old encryption')).toHaveLength(1);
+    expect(screen.getAllByText(/^From before 0\.40\.14/)).toHaveLength(1);
+    expect(screen.getByText(/file removed$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove them…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove 2 older backups?' });
+    fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove 2 backups' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/instance-backup/remove-legacy', { current_password: 'admin-pw' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
 

@@ -23,6 +23,7 @@ import { addChatDeviceApproval, verifyChatDeviceApproval } from './chat-device-a
 import { addChatCallMembers, addChatCalls, verifyChatCallMembers, verifyChatCalls } from './chat-calls-migration';
 import { addTeamTasks, verifyTeamTasks } from './team-tasks-migration';
 import { addSmime, verifySmime } from './smime-migration';
+import { addChatPostQuantum, verifyChatPostQuantum } from './chat-pq-migration';
 import { log } from '../log';
 
 type FieldRow = RowDataPacket & { Field: string };
@@ -594,6 +595,18 @@ const MIGRATIONS: readonly Migration[] = [
     },
     verify: async (connection: PoolConnection) => {
       await verifyDatabaseInventory(connection, { throughMigration: 38 });
+    },
+  },
+  {
+    // Post-quantum chat: X-Wing history keys, archive copy formats, the MLS
+    // suite of key packages and groups, old-format copies in instance backups
+    // (chat-pq-migration.ts). No row changes meaning.
+    id: 39,
+    name: 'chat-post-quantum',
+    up: addChatPostQuantum,
+    verify: async (connection: PoolConnection) => {
+      await verifyDatabaseInventory(connection, { throughMigration: 39 });
+      await verifyChatPostQuantum(connection);
     },
   },
 ];

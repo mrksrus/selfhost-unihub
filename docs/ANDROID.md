@@ -49,7 +49,9 @@ its own connection to the server (no push service; see
   `10.0.2.2` (development).
 - You sign in inside the app as in the browser, including two-factor codes.
   The app has its own session, separate from the phone's browser, which lasts
-  like any device's: 21 days from the last use.
+  like any device's: 21 days from the last use, and no longer than the
+  session lifetime an administrator set
+  ([Sign-in policies](AUTH_ADMIN_SETTINGS.md#sign-in-policies)).
 - If the server cannot be reached, the app offers **Retry** and **Change
   server**. Inside the app, Settings → Offline reading → App shows the app version,
   the server, an update when the server carries a newer app, and **Change
@@ -277,7 +279,8 @@ contacts with an older server; the apps up to 0.40.1 synced its 3+3 fields.
   contacts page, using the app's own WebView session cookie and its CSRF token.
   It needs no password of its own. A sync uses the session like the open app
   does, so while syncing is on the app's session keeps being renewed (21 days
-  from the last use, see [authentication](AUTH_ADMIN_SETTINGS.md)). The app
+  from the last use, up to the longest session lifetime; see
+  [authentication](AUTH_ADMIN_SETTINGS.md#authentication-model)). The app
   passes a renewed cookie on to its pages, except while a page is signing in
   (the `/auth` page and five minutes after), so it never replaces a new
   session.
@@ -372,7 +375,8 @@ connection to it, and no Google, Apple or other push service sees anything.
   silenced in Android's settings. Tapping one opens its page in the app.
 - **Session.** The connection uses the app's WebView session cookie, like
   [contacts](#contacts-on-the-phone), and its requests keep that session in use,
-  so the app stays signed in while notifications are on. Signing out in the
+  so the app stays signed in while notifications are on, up to the longest
+  session lifetime. Signing out in the
   app, signing out every device, or an ended session closes the connection
   within a heartbeat, removes the shown notifications and stops the service;
   signing in again as the same user resumes it. Another user on the same phone
@@ -381,13 +385,11 @@ connection to it, and no Google, Apple or other push service sees anything.
   to another server stops them, and connecting back resumes them.
 - **Chat messages** (0.33.0, [Chat](CHAT.md#notifications)) arrive over the
   same connection, in a channel of their own ("Chat messages"). The server
-  cannot read them: at the level **full** the sender sealed the message's
-  start to this phone's notification key (the key pair
-  above, RFC 8291), and the app opens it and shows it under the sender's name.
-  A preview that cannot be opened, the level **sender**, and an app from
-  before 0.33 show "New message"; the level **none** shows no name. While the
-  app lock covers Chat the app shows only "New message" and does not open the
-  preview. Each conversation has one notification, replaced (and sounding
+  cannot read them, and since 0.40.14 nothing of a message's text is sent
+  with a notification: the app shows "New message" under the sender's name,
+  and no name at the level **none**. (Until 0.40.13 the sender sealed the
+  message's start to this phone's notification key; the app still opens
+  such a preview from an older server.) Each conversation has one notification, replaced (and sounding
   again) by its newest message; tapping it opens the conversation.
 
 ## App lock
@@ -620,8 +622,9 @@ hash of the session it came from.
 in:
 
 ```json
-{ "app": "unihub", "server": "0.21.0", "protocol": 1, "minApp": "0.21.0", "features": [],
-  "android": { "url": "/downloads/unihub.apk", "versionName": "0.21.0", "versionCode": 21000, "size": 117323, "sha256": "…" } }
+{ "app": "unihub", "server": "0.40.13", "protocol": 1, "minApp": "0.39.2",
+  "features": ["android-notifications", "contacts-vcard", "contacts-books", "calendar-widgets"],
+  "android": { "url": "/downloads/unihub.apk", "versionName": "0.40.13", "versionCode": 40013, "size": 117323, "sha256": "…" } }
 ```
 
 `android` is `null` when the image was built without the app. Rules for

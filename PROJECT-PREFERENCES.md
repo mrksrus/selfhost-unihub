@@ -1087,13 +1087,14 @@ outside a chat can read it ([P-44](#p-44-chat-is-always-end-to-end-encrypted)).
 
 #### P-47 A new device joins Chat only by the passphrase or an approval
 
-Accepted, 2026-11-21 (maintainer, for 0.35.0). Built in 0.35.0
-([Chat](docs/CHAT.md#devices)).
+Accepted, 2026-11-21 (maintainer, for 0.35.0); changed 2026-12-11. Built in
+0.35.0 ([Chat](docs/CHAT.md#devices)).
 
 A newly signed-in phone or browser joins no chat until its person enters the
 chat passphrase on it or approves it on another of their devices that is in
-Chat, after both show the same six-digit code; the approving device hands
-over the history key. The account password alone opens nothing of Chat.
+Chat, after both show the same nine-digit code, in three groups of three
+(2026-12-11, [P-74](#p-74-post-quantum-encryption-for-chat-and-calls); six
+digits before); the approving device hands over the history key. The account password alone opens nothing of Chat.
 Every newly enrolled device waits, also before its person has set Chat up,
 so **a colleague must set Chat up before they can be written to or called**.
 Devices that were in Chat before the rule stay in their chats. "Start a new
@@ -1152,16 +1153,19 @@ server would have to keep a check of a short PIN.
 
 #### P-52 Calls between networks need no forwarded port
 
-Accepted, 2026-11-22 (maintainer, for 0.35.1). Built in 0.35.1; tested in
-desktop browsers and on the Android emulator, not yet on a real phone
-([Chat](docs/CHAT.md#calls)).
+Accepted, 2026-11-22 (maintainer, for 0.35.1); changed 2026-12-11. Built in
+0.35.1; tested in desktop browsers and on the Android emulator, not yet on a
+real phone ([Chat](docs/CHAT.md#calls)).
 
 A call between two devices on different networks must work without a port
 forwarded to the server. When the devices cannot connect directly, the
 call's sound goes through UniHub's own web connection, a WebSocket through
 the reverse proxy the installation already has, encrypted on the two
 devices with a key made for that call; the server only passes it on. Direct
-connections still take over when they connect.
+connections still take over when their frames open on both ends (2026-12-11,
+for 0.40.14, where UniHub encrypts the direct sound itself:
+[P-74](#p-74-post-quantum-encryption-for-chat-and-calls); before, when they
+connected).
 Everything UniHub needs runs inside its image and through that reverse
 proxy ([P-49](#p-49-everything-unihub-needs-runs-inside-its-own-image)); a
 separate container for the sound was rejected, because it needs the same
@@ -1528,6 +1532,52 @@ Evidence: `api/src/security/openssl.ts`, `api/src/services/smime-certificates.ts
 `src/pages/AdminSmime.tsx`; tests `api/tests/smime-certificates-mysql-integration.test.cts`,
 `api/tests/smime-mail-mysql-integration.test.cts`, `tools/e2e/tests/mail/smime.e2e.ts`.
 
+#### P-74 Post-quantum encryption for chat and calls
+
+Accepted, 2026-12-11 (maintainer, for 0.40.14). Built in 0.40.14
+([Chat](docs/CHAT.md#the-change-to-post-quantum-encryption),
+[SECURITY.md](SECURITY.md#what-is-encrypted-and-how-safe-it-is)).
+
+Everything in Chat and calls that rested on a classical public-key method
+alone gets a post-quantum method beside it, in one release, and UniHub says
+plainly what stays classical and why.
+
+- **Notifications carry no chat text.** A chat notification names the
+  sender or says "New message", never the message. Neither the personal nor
+  the administrator's notification settings offer or suggest otherwise.
+- **The passphrase once, and it must be answered.** After the update each
+  person enters their chat passphrase before Chat is used again, with no
+  "Not now", on whichever device they open Chat on: there is no fixed first
+  device. A lost or replaced device never cuts a person off from their
+  history: any device with the passphrase continues or recovers, and a new
+  device joins as before. "I forgot it" leads through with the account
+  password on a device that holds the history.
+- **30 days for devices.** A device that has not opened UniHub since the
+  update keeps its chats on the classical method for 30 days; after that it
+  is left out until it opens UniHub.
+- **A nine-digit code** approves a new device, shown in three groups
+  ([P-47](#p-47-a-new-device-joins-chat-only-by-the-passphrase-or-an-approval)).
+- **History nobody upgrades is kept and shown.** The history of a person who
+  has not opened UniHub since the update stays in the old format; the
+  administrator sees who and how much. Nothing deletes it by itself.
+- **Old backups.** The administrator may remove instance backups from before
+  with one button: with their password, logged, and the newest backup
+  always stays.
+- **Calls.** Calls agree their keys the same hybrid way, and a direct call
+  is encrypted by UniHub itself inside the browser's own call encryption,
+  not by relying on it; a browser that cannot do that calls through UniHub
+  ([P-52](#p-52-calls-between-networks-need-no-forwarded-port)).
+- **The update is the ordinary image update.** Migrations at start, no new
+  environment variable, port, volume or secret, and so no change of the
+  TrueNAS catalogue app ([P-49](#p-49-everything-unihub-needs-runs-inside-its-own-image)).
+
+Evidence: `src/lib/chat/engine.ts`, `src/lib/chat/seal.ts`,
+`src/components/chat/ChatPassphraseGate.tsx`, `api/src/services/chat-devices.ts`,
+`api/src/services/chat-pq-migration.ts`, `src/components/admin/ChatEncryptionCard.tsx`,
+`src/pages/AdminInstanceBackup.tsx`; tests
+`api/tests/chat-pq-mysql-integration.test.cts`,
+`tools/e2e/tests/chat/chat-post-quantum.e2e.ts`; CHANGELOG 0.40.14.
+
 ## Open decisions and conflicts
 
 Open proposals do not override accepted decisions.
@@ -1697,6 +1747,17 @@ date it was superseded and a pointer to the replacement.
   ([P-47](#p-47-a-new-device-joins-chat-only-by-the-passphrase-or-an-approval)).
   The old sentence: "A new device reads new messages at once and gets the
   history through a passphrase-protected key backup."
+
+- **P-52 as accepted 2026-11-22: direct connections take over when they
+  connect.** Superseded 2026-12-11 for 0.40.14
+  ([P-74](#p-74-post-quantum-encryption-for-chat-and-calls)): they take over
+  when their frames open on both ends. The old sentence: "Direct connections
+  still take over when they connect."
+
+- **P-47 as accepted 2026-11-21: a six-digit code.** Superseded 2026-12-11
+  by the maintainer's choice of nine digits in three groups for 0.40.14
+  ([P-74](#p-74-post-quantum-encryption-for-chat-and-calls)). The old words:
+  "after both show the same six-digit code".
 
 - **P-22 as pinned 2026-10-16: a read-only, one-way copy.** Superseded
   2026-10-17 by the maintainer's request that contacts sync both ways (phone

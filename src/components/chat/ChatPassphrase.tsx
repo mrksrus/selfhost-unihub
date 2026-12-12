@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
+import { WrongPassphraseError } from '@/lib/chat/key-backup';
 import { passphraseStrength } from '@/components/chat/chat-state';
 
 const STRENGTH_TONE = ['', 'bg-destructive', 'bg-warning', 'bg-success'] as const;
@@ -107,7 +108,10 @@ export function ChatPassphraseDialog({ engine, mode, onClose }: { engine: ChatEn
       toast({ title: words.done });
       close();
     } catch (failure) {
-      if (!scope.ended) setError(failure instanceof Error && failure.message ? failure.message : 'The passphrase was not changed.');
+      if (scope.ended) return;
+      // Only one case tries the new passphrase on a key backup: another device changed the key meanwhile, with the earlier passphrase.
+      setError(failure instanceof WrongPassphraseError ? 'Another of your devices finished strengthening Chat\'s encryption just now, with the passphrase you had before, so nothing was changed here. Enter that passphrase in Chat on this device, or set a new one on the other device under Settings › Chat.'
+        : failure instanceof Error && failure.message ? failure.message : 'The passphrase was not changed.');
     } finally {
       setPending(false);
     }

@@ -229,6 +229,7 @@ interface RunRow extends RowDataPacket {
   status: 'running' | 'succeeded' | 'failed'; file_name: string | null; size_bytes: number | string | null; sha256: string | null;
   key_fingerprint: string | null; app_version: string; migration_id: number; error: string | null;
   started_at: Date | string; finished_at: Date | string | null; removed_at: Date | string | null; completion_seq: number | string | null;
+  legacy_chat_copies: number | null;
 }
 
 const iso = (value: Date | string | null) => value === null ? null : new Date(value instanceof Date ? value : `${String(value).replace(' ', 'T')}Z`).toISOString();
@@ -237,7 +238,8 @@ function serializeRun(row: RunRow): InstanceBackupRun {
   return {
     id: row.id, trigger: row.trigger_kind, actor_email: row.actor_email ?? null, status: row.status, file_name: row.file_name,
     size_bytes: row.size_bytes === null ? null : Number(row.size_bytes), app_version: row.app_version, error: row.error,
-    started_at: iso(row.started_at)!, finished_at: iso(row.finished_at),
+    started_at: iso(row.started_at)!, finished_at: iso(row.finished_at), legacy_chat_copies: row.legacy_chat_copies == null ? null : Number(row.legacy_chat_copies),
+    removed: row.removed_at !== null,
   };
 }
 
@@ -298,6 +300,10 @@ async function startInstanceBackup({ trigger, actorId = null, hooks = {} }: { tr
       releaseSlot(slot);
       throw conflict('INSTANCE_BACKUP_RUNNING', 'An instance backup is already running.');
     }
+    // The chat archive copies under the old encryption, counted now: during the run they only become fewer.
+    // A database of an earlier step (restore tests of old schemas) has none to count.
+    await db.execute('UPDATE instance_backups SET legacy_chat_copies = (SELECT COUNT(*) FROM chat_archive WHERE format = 1) WHERE id = ?', [id])
+      .catch((error: NodeJS.ErrnoException) => { if (error.code !== 'ER_NO_SUCH_TABLE' && error.code !== 'ER_BAD_FIELD_ERROR') throw error; });
     const read = await readRun(id);
     if (!read) throw new InstanceBackupError('The new run could not be read back.');
     row = read;
@@ -718,6 +724,8 @@ async function copyFile(tar: TarWriter, root: { name: string; dir: string }, rel
 // transaction, never a time, since a clock set back (or a restart after it)
 // would otherwise put a new backup behind an old one.
 const KEPT_ORDER = 'ORDER BY completion_seq DESC';
+// A backup that holds chat archive copies under the old encryption, or was made before they were counted.
+const LEGACY = '(legacy_chat_copies IS NULL OR legacy_chat_copies > 0)';
 
 /**
  * Marks the oldest succeeded backups beyond the kept count removed, on
@@ -760,6 +768,31 @@ async function applyRetention(settings: { dir: string | null; keep: number } = c
   const removing = await inTransaction('START TRANSACTION', connection => markBeyondKept(connection, settings.keep));
   await removeBackupFiles(settings.dir, removing);
   return removing.length;
+}
+
+/**
+ * POST /api/admin/instance-backup/remove-legacy, after the route checked the
+ * administrator's password: removes the succeeded backups that hold chat
+ * archive copies under the old encryption (or were made before they were
+ * counted), all but the newest succeeded backup, which always stays. 409
+ * INSTANCE_BACKUP_NOTHING_TO_REMOVE when there is none such.
+ */
+async function removeLegacyBackups(adminId: string, req: AuthRequest | null) {
+  const settings = config;
+  if (!settings.dir) throw conflict('INSTANCE_BACKUP_OFF', 'The instance backup is off: set INSTANCE_BACKUP_DIR and restart.');
+  const { recordAudit } = require('./audit') as typeof import('./audit');
+  const removing = await inTransaction('START TRANSACTION', async connection => {
+    await (require('./caller-proof') as typeof import('./caller-proof')).assertCaller(connection);
+    const [rows] = await connection.execute<RunRow[]>(`SELECT id, file_name, legacy_chat_copies FROM instance_backups WHERE status = 'succeeded' AND removed_at IS NULL
+      ${KEPT_ORDER} FOR UPDATE`);
+    const legacy = rows.slice(1).filter(row => row.legacy_chat_copies === null || Number(row.legacy_chat_copies) > 0);
+    if (!legacy.length) throw conflict('INSTANCE_BACKUP_NOTHING_TO_REMOVE', 'No backup but the newest holds chat history under the old encryption.');
+    for (const row of legacy) await connection.execute('UPDATE instance_backups SET removed_at = UTC_TIMESTAMP() WHERE id = ?', [row.id]);
+    await recordAudit({ action: 'admin.instance_backup_legacy_removed', actorId: adminId, req, details: { backups: legacy.length } }, connection);
+    return legacy.map(row => row.file_name).filter((name): name is string => !!name);
+  });
+  await removeBackupFiles(settings.dir, removing);
+  return { removed: removing.length };
 }
 
 /** At the worker owner's start: a run the last process left running failed, and its partial file goes. */
@@ -884,8 +917,9 @@ async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackup
       ORDER BY b.started_at DESC, b.id DESC LIMIT ${RUNS_SHOWN}`);
     const [[latest]] = await connection.execute<RunRow[]>(`SELECT b.*, u.email AS actor_email FROM instance_backups b LEFT JOIN users u ON u.id = b.actor_id
       WHERE b.status = 'succeeded' ORDER BY b.completion_seq DESC LIMIT 1`);
-    const [[keptRow]] = await connection.execute<RowDataPacket[]>(`SELECT COUNT(*) AS count, COALESCE(SUM(size_bytes), 0) AS bytes FROM instance_backups
-      WHERE status = 'succeeded' AND removed_at IS NULL`);
+    const [[keptRow]] = await connection.execute<RowDataPacket[]>(`SELECT COUNT(*) AS count, COALESCE(SUM(size_bytes), 0) AS bytes,
+        COALESCE(SUM(${LEGACY} AND completion_seq < (SELECT MAX(completion_seq) FROM instance_backups WHERE status = 'succeeded' AND removed_at IS NULL)), 0) AS legacy
+      FROM instance_backups WHERE status = 'succeeded' AND removed_at IS NULL`);
     const [[running]] = await connection.execute<RowDataPacket[]>("SELECT COUNT(*) AS count FROM instance_backups WHERE status = 'running'");
     const [[scheduled]] = await connection.execute<RowDataPacket[]>("SELECT MAX(started_at) AS started FROM instance_backups WHERE trigger_kind = 'schedule'");
     return { rows: runs, success: latest as RunRow | undefined, kept: keptRow, runningRows: running, lastScheduled: scheduled.started ? new Date(iso(scheduled.started)!) : null };
@@ -903,7 +937,7 @@ async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackup
     next_run_at: on && schedule.scheduled ? nextRun(now, schedule.timeUtc, lastScheduled).toISOString() : null,
     last_run: rows[0] ? serializeRun(rows[0]) : null,
     last_success: success ? serializeRun(success) : null,
-    kept: { count: Number(kept.count), bytes: Number(kept.bytes) },
+    kept: { count: Number(kept.count), bytes: Number(kept.bytes), legacy: Number(kept.legacy) },
     running: active || current !== null || Number(runningRows.count) > 0,
     runs: rows.map(serializeRun),
     restore_command: RESTORE_COMMAND,
@@ -928,6 +962,7 @@ export {
   updateInstanceBackupSchedule,
   recoverInterruptedInstanceBackups,
   applyRetention,
+  removeLegacyBackups,
   getInstanceBackupStatus,
   latestSlot,
   nextRun,

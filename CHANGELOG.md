@@ -86,6 +86,9 @@ at data schema 10. The Android apps need no update.
   you come back to Calendar" (Stay where I was, Show this week, Show today) and
   "After" (every time, or the minutes you type). Choose "Stay where I was" for
   the earlier behaviour.
+- Admin › Server settings › Chat encryption says that a person's other devices
+  ask for the chat passphrase once more, as Chat itself does, where it said
+  the passphrase is entered once.
 
 ## 0.40.15
 
@@ -101,11 +104,109 @@ schema 10. The Android apps need no update.
   shows its events in the colour you chose for it.
 - Mail remembers on this device whether "Custom folders" is folded, instead of
   opening it again whenever you come back to Mail or change account.
-- A notice with Undo no longer covers the page's main button: on a wide window
-  it stands above New task or Compose; on a phone it stands above the bottom
+- A notice no longer covers the page's main button: on a wide window it
+  stands above New task or Compose; on a phone it stands above the bottom
   bar instead of over the top bar, and the main button moves up above it.
 - Deleting a calendar of your own no longer says it cannot be undone: the
   calendar and its events go to the bin and can be restored from there.
+- A calendar's settings, deleting a shared calendar or a shared book, and
+  the rules on Profile send an administrator to Admin › Calendars, Admin ›
+  Shared books and Admin › Policies, where they said Server › ….
+- Chat: entering your chat passphrase in a second UniHub tab now sends the
+  messages that waited and starts protecting your earlier messages at once,
+  instead of when the tab that runs Chat next woke up.
+- Chat's passphrase prompt after the update to 0.40.14 says that your other
+  devices ask for the passphrase once more, where it said "Once is enough".
+- The documentation is brought up to date with the code.
+
+## 0.40.14
+
+Post-quantum chat and calls. One database upgrade (step 39, columns only);
+personal backups stay at data schema 10. The Android apps need no update.
+Read the [upgrade guide](docs/UPGRADING.md#04014-post-quantum-chat-and-calls)
+first: everyone enters their chat passphrase again, on each device they keep,
+and devices have 30 days to open UniHub.
+
+### Security
+
+- Chat is protected against a later quantum computer. Messages, your chat
+  history on the server, the approval of a new device and calls now use a
+  post-quantum method together with the classical one, so both would have
+  to be broken. It starts in steps: calls and the approval of a device with
+  the update; your history on the server once you have entered your chat
+  passphrase and your device has protected the earlier messages again; a
+  chat's new messages once every device in it has opened UniHub, after 30
+  days at the latest. Instance backups made before that keep the old
+  encryption until they are removed.
+- A new table in [SECURITY.md](SECURITY.md#what-is-encrypted-and-how-safe-it-is)
+  says for every part of UniHub what it is encrypted with, what that is
+  worth against a quantum computer, and what stays classical because
+  browsers, Android or the standards offer nothing else yet.
+
+### Changed
+
+- **Chat asks for your chat passphrase** after the update: "Chat's
+  encryption is being strengthened." Enter it on whichever device you open
+  Chat on first. Until then your Chat sends nothing, and what you write
+  waits and goes out afterwards. Forgot it? "I forgot it" sets a new one
+  with your account password on a device that holds your chats. Your device
+  then protects your earlier messages again in the background ("Securing
+  your earlier messages…"); if it is closed or lost on the way, any other
+  device of yours with the passphrase carries on. Your other devices ask
+  for the passphrase once more, with "Not now"; only the passphrase
+  gives them your earlier messages back, not an approval. Enter it on each
+  device you keep, so that losing one device loses nothing.
+- **Chat notifications no longer show the message's text**, only who it is
+  from, or "New message". The text was the one part of a chat that left
+  your devices under the old method alone. Settings › Chat offers "Who it
+  is from" or "Nothing".
+- **The code for approving a new device has nine digits**, shown in three
+  groups of three on both devices, in place of six.
+- **A chat switches when all its devices are ready.** A device is ready
+  once it has opened UniHub after the update; the Android app needs no
+  update for it. For 30 days, a chat with a device that has not stays on
+  the earlier encryption for new messages. After that such a device is
+  left out of its chats until it opens UniHub, and the chat says
+  "<name> has not opened UniHub since Chat's encryption was strengthened."
+  in place of "not signed in to Chat on any device".
+- **Calls** agree their keys the new way, and a direct call between two
+  devices is now encrypted by UniHub itself inside the browser's own call
+  encryption. Calls work between devices that have loaded this version: a
+  call with a tab left open since before the update ends at once, and the
+  updated device says "<name> needs to reload UniHub before you can call."
+  Reloading that tab is enough. In a group call nobody is told: that tab
+  hears nothing and is not heard.
+
+### Added
+
+- **Server settings › Chat encryption** shows the administrator how far the
+  change is: who has not entered their chat passphrase yet, how many
+  earlier messages are still under the old encryption and how many chats
+  have not switched. Names and numbers only; the server cannot read a
+  message.
+- **Instance backup** marks each backup that holds chat history under the
+  old encryption and offers to remove the older ones at once, with your
+  password; the newest backup always stays. Backups say when their file
+  was removed.
+- **Reference pictures.** Four new pictures: the chat passphrase while the
+  encryption is strengthened (Wide and Phone), each in Dark Default and
+  Light Default. The pictures of a device's code and of its approval show
+  nine digits and those of Settings › Chat the two notification choices;
+  three Policies pictures follow the longer notification rule.
+
+### Known limits
+
+- Post-quantum keys and signatures are large. In a chat of many devices the
+  first message after someone adds or removes a device takes longer and
+  moves more data than before: about 1 MB for each of 150 devices, where it
+  was 54 kB. Small chats do not notice.
+- A new device's first load of a long chat history takes minutes rather
+  than seconds. It shows how far it is and starts again after a break.
+- Someone who opens UniHub on none of their devices for more than 30 days
+  after the update cannot read the chat messages sent to them in between
+  ([Chat](docs/CHAT.md#the-change-to-post-quantum-encryption)).
+- Calls were tested in Chromium and in the Android app; Firefox and Safari
+  were not run.
 
 ## 0.40.13
 

@@ -6,11 +6,11 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { deviceNames } from '@/components/chat/chat-state';
 
-/** The code a waiting device and the approving one both show, drawn the same on both; a screen reader says it digit by digit. */
+/** The code a waiting device and the approving one both show, nine digits in three groups, drawn the same on both; a screen reader says it digit by digit. */
 export function ChatDeviceCode({ code, className }: { code: string; className?: string }) {
   return (
     <p className={cn('font-mono text-4xl font-semibold tabular-nums tracking-wider', className)}>
-      <span aria-hidden="true" className="inline-flex gap-[0.4em]"><span>{code.slice(0, 3)}</span><span>{code.slice(3)}</span></span>
+      <span aria-hidden="true" className="inline-flex gap-[0.4em]">{code.match(/.{1,3}/g)?.map((group, index) => <span key={index}>{group}</span>)}</span>
       <span className="sr-only">Code: {[...code].join(' ')}</span>
     </p>
   );

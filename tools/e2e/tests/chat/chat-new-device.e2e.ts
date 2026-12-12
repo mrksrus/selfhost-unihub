@@ -55,7 +55,7 @@ const WAITING = 'This device is not in Chat yet';
 /** Chat's entry in the rail, as a screen reader names it: with the unread count, or as not on this device. */
 const chatEntry = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Chat/ }).getAttribute('aria-label');
 /** The code as the screens say it, digit by digit. */
-const CODE = /^Code: \d( \d){5}$/;
+const CODE = /^Code: \d( \d){8}$/;
 
 test('a new browser gets nothing of Chat until it is approved by the code or let in with the passphrase, nor does one signed out from another and signed in again; "Not now" leaves Chat closed, "This was not me" removes the request', { timeout: 900_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop');

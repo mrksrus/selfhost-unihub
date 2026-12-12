@@ -12,7 +12,7 @@ const { seedPeople, PEOPLE } = require('./people.cts') as import('./people.cts')
 // and live streams.
 const ANDROID_AGENT = 'Mozilla/5.0 (Linux; Android 16) UniHubAndroid/0.33.0 (33) UniHubBridge/3';
 
-/** A history key: a real P-256 key, so a test opens the server's challenges as a device would. */
+/** A P-256 history key, as before the post-quantum upgrade: a real one, so a test opens the server's challenges as a device would. */
 function historyKey() {
   const key = crypto.createECDH('prime256v1');
   key.generateKeys();
@@ -31,6 +31,38 @@ function openSealed(history: import('node:crypto').ECDH, sealed: string) {
   decipher.setAuthTag(record.subarray(record.length - 16));
   const padded = Buffer.concat([decipher.update(record.subarray(0, record.length - 16)), decipher.final()]);
   return padded.subarray(0, padded.lastIndexOf(2)).toString('base64url');
+}
+
+/** Synthetic MLS bytes that name their suite where the server reads it: a KeyPackage at bytes 2 and 3, a Welcome (an MLSMessage) at 4 and 5. */
+const keyPackage = (suite = 1, size = 313) => Buffer.concat([Buffer.from([0, 1, suite >> 8, suite & 255]), crypto.randomBytes(size - 4)]).toString('base64url');
+const welcome = (suite = 1, size = 900) => Buffer.concat([Buffer.from([0, 1, 0, 3, suite >> 8, suite & 255]), crypto.randomBytes(size - 6)]).toString('base64url');
+
+/**
+ * An X-Wing key (draft-06) from its 32-byte seed, as a device holds it: the
+ * public key it sends, and `open` for what is sealed to it in format 2. The
+ * secret is combined by the server's own xwingSecret.
+ */
+function xwingKey(seed = crypto.randomBytes(32)) {
+  const { xwingSecret } = require('../../dist/src/services/chat-seal') as typeof import('../../src/services/chat-seal');
+  const expanded = crypto.createHash('shake256', { outputLength: 96 }).update(seed).digest();
+  const mlkem = crypto.createPrivateKey({ key: expanded.subarray(0, 64), format: 'raw-seed', asymmetricKeyType: 'ml-kem-768' });
+  const x25519 = crypto.createPrivateKey({ key: expanded.subarray(64), format: 'raw-private', asymmetricKeyType: 'x25519' });
+  const recipient = crypto.createPublicKey(x25519).export({ format: 'raw-public' });
+  const decapsulate = (ciphertext: Buffer) => {
+    const ephemeral = ciphertext.subarray(1088);
+    const shared = crypto.diffieHellman({ privateKey: x25519, publicKey: crypto.createPublicKey({ key: ephemeral, format: 'raw-public', asymmetricKeyType: 'x25519' }) });
+    return xwingSecret(crypto.decapsulate(mlkem, ciphertext.subarray(0, 1088)), shared, ephemeral, recipient);
+  };
+  const open = (sealed: string, purpose: string) => {
+    const data = Buffer.from(sealed, 'base64url');
+    assert.equal(data[0], 2, 'format 2');
+    const derived = Buffer.from(crypto.hkdfSync('sha256', decapsulate(data.subarray(1, 1121)), Buffer.alloc(0), `unihub chat seal v2 ${purpose}`, 44));
+    const decipher = crypto.createDecipheriv('aes-256-gcm', derived.subarray(0, 32), derived.subarray(32));
+    decipher.setAuthTag(data.subarray(data.length - 16));
+    return Buffer.concat([decipher.update(data.subarray(1121, data.length - 16)), decipher.final()]);
+  };
+  const publicKey = Buffer.concat([crypto.createPublicKey(mlkem).export({ format: 'raw-public' }), recipient]).toString('base64url');
+  return { publicKey, decapsulate, open };
 }
 
 async function chatPeople(t: TestContext, pool: Pool) {
@@ -52,20 +84,30 @@ async function chatPeople(t: TestContext, pool: Pool) {
     const auth = random(16);
     return { ecdh, auth, keys: { p256dh: ecdh.generateKeys().toString('base64url'), auth } };
   };
-  // Each person's history key by its public half, as the passphrase would unwrap it on any of their devices.
-  const historyKeys = new Map<string, import('node:crypto').ECDH>();
-  const backup = () => ({ format: 1, salt: random(16), rounds: 600000, wrapped: random(60) });
-  /** Sets Chat up (the first passphrase) with this history key, which joins the client's enrolled device; answers the reply. */
-  const setUpChat = (client: Client, history = historyKey()) => {
-    historyKeys.set(history.getPublicKey().toString('base64url'), history);
-    return client.request('POST', '/api/chat/account', { history_public: history.getPublicKey().toString('base64url'), key_backup: backup() });
+  // Each person's history key by its public half, as the passphrase would unwrap it on any of their devices: X-Wing, or P-256 from before.
+  const historyKeys = new Map<string, ReturnType<typeof xwingKey> | import('node:crypto').ECDH>();
+  /** A key backup (nothing opens it): format 2 for an X-Wing key, 1 for a P-256 one. */
+  const backup = (format = 2) => ({ format, salt: random(16), rounds: 600000, wrapped: random(60) });
+  /** Sets Chat up (the first passphrase) with this X-Wing history key, which joins the client's enrolled device; answers the reply. */
+  const setUpChat = (client: Client, history = xwingKey()) => {
+    historyKeys.set(history.publicKey, history);
+    return client.request('POST', '/api/chat/account', { history_public: history.publicKey, key_backup: backup() });
+  };
+  /** Puts a person's account back on a P-256 history key, as before the upgrade (or after an old backup was restored); answers its public key. */
+  const classical = async (userId: string, history = historyKey()) => {
+    const historyPublic = history.getPublicKey().toString('base64url');
+    historyKeys.set(historyPublic, history);
+    await pool.execute(`UPDATE chat_accounts SET history_public = ?, backup_format = 1, upgraded_at = NULL, history_old_public = NULL, history_old_sealed = NULL
+      WHERE user_id = ?`, [historyPublic, userId]);
+    return historyPublic;
   };
   /** The opened challenge of the client's device, with the history key of its person's account. */
   const challenge = async (client: Client) => {
     const { account } = await call(client, 'GET', '/api/chat/account');
     const history = historyKeys.get(account?.history_public);
     assert.ok(history, 'an account this helper made');
-    return openSealed(history, (await call(client, 'POST', '/api/chat/devices/current/challenge')).sealed);
+    const { sealed } = await call(client, 'POST', '/api/chat/devices/current/challenge');
+    return 'open' in history ? history.open(sealed, 'proof').toString('base64url') : openSealed(history, sealed);
   };
   /** Joins the client's waiting device: the person's first device sets Chat up, a later one proves the history key, as after the passphrase. */
   const join = async (client: Client) => {
@@ -74,7 +116,7 @@ async function chatPeople(t: TestContext, pool: Pool) {
   };
   /** Enrols the client's device; it joins Chat unless `waiting`. */
   const enrol = async (client: Client, preview: { p256dh: string; auth: string } | null = pushKeys().keys, { waiting = false } = {}) => {
-    const id = (await call(client, 'POST', '/api/chat/devices', { preview, key_packages: [random(313)], last_resort: random(313) })).chat_device_id as string;
+    const id = (await call(client, 'POST', '/api/chat/devices', { preview, key_packages: [keyPackage()], last_resort: keyPackage() })).chat_device_id as string;
     if (!waiting) await join(client);
     return id;
   };
@@ -87,11 +129,13 @@ async function chatPeople(t: TestContext, pool: Pool) {
   };
   const group = async (client: Client, conversation: string, previous: string | null, devices: string[], status = 200) => {
     const id = crypto.randomUUID();
-    const body = await call(client, 'POST', `/api/chat/conversations/${conversation}/groups`, { group_id: id, previous_group_id: previous, welcome: random(900), chat_device_ids: devices }, status);
+    const body = await call(client, 'POST', `/api/chat/conversations/${conversation}/groups`, { group_id: id, previous_group_id: previous, welcome: welcome(), chat_device_ids: devices }, status);
     return status === 200 ? id : body;
   };
+  /** A synthetic archive copy of format 2, as an X-Wing account's must be: its first byte 2, and not a P-256 key's mark at bytes 20 and 21. */
+  const copy = (size = 1300) => Buffer.concat([Buffer.of(2), crypto.randomBytes(19), Buffer.of(0), crypto.randomBytes(size - 21)]).toString('base64url');
   const message = (groupId: string, extra: Record<string, unknown> = {}) =>
-    ({ id: crypto.randomUUID(), group_id: groupId, replaces: null, format: 1, ciphertext: random(402), archive: random(300), previews: [], ...extra });
+    ({ id: crypto.randomUUID(), group_id: groupId, replaces: null, format: 1, ciphertext: random(402), archive: copy(), previews: [], ...extra });
   const send = async (client: Client, conversation: string, body: Record<string, unknown>) =>
     (await call(client, 'POST', `/api/chat/conversations/${conversation}/messages`, body)).message;
 
@@ -144,8 +188,9 @@ async function chatPeople(t: TestContext, pool: Pool) {
     }
   };
 
-  return { ...people, call, refused, random, pushKeys, enrol, join, setUpChat, challenge, historyKey, backup, signIn, group, message, send, stream, until, ANDROID_AGENT };
+  return { ...people, call, refused, random, copy, pushKeys, enrol, join, setUpChat, classical, challenge, historyKey, backup, signIn, group, message, send, stream, until, ANDROID_AGENT,
+    keyPackage, welcome, xwingKey };
 }
 
-export type ChatHelpers = { chatPeople: typeof chatPeople };
-module.exports = { chatPeople };
+export type ChatHelpers = { chatPeople: typeof chatPeople; keyPackage: typeof keyPackage; welcome: typeof welcome; xwingKey: typeof xwingKey };
+module.exports = { chatPeople, keyPackage, welcome, xwingKey };

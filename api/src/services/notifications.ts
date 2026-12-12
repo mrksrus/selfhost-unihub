@@ -160,8 +160,6 @@ interface SourceKind<S> {
   level(userId: string, source: S, connection: SqlExecutor): Promise<string | null>;
   /** What each level shows; 'none' is also used for a level the kind does not know. */
   render: { none: Render<S> } & Record<string, Render<S>>;
-  /** At the level 'full', what only this device is sent (a chat preview sealed to its key). */
-  deviceContent?(payload: NotificationPayload, deviceId: string, connection: SqlExecutor): Promise<Record<string, unknown>>;
   expiresAt(source: S, payload: NotificationPayload, now: number): Date;
   /** Sent only to devices that joined Chat. */
   joinedChatDevices?: true;
@@ -390,8 +388,8 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     },
     expiresAt: (_notice, _payload, now) => new Date(now + 7 * DAY_MS),
   }),
-  // A chat message (services/chat.ts): the server cannot read it, so the text
-  // is only in the preview the sender sealed to each device.
+  // A chat message (services/chat.ts): the server cannot read it, and a
+  // notification never carries its text.
   chat: defineSourceKind<import('./chat').ChatNotificationSource>({
     module: 'chat', load: (userId, messageId, connection, payload) => chat().notificationSource(userId, messageId, connection, payload),
     level: async (userId, _message, connection) => (await settingValues('user', userId, userId, connection)).chat_notification_detail,
@@ -400,7 +398,6 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
       sender: message => ({ title: chatTitle(message), body: 'New message' }),
       none: () => ({ title: 'New message', body: '' }),
     },
-    deviceContent: (payload, deviceId, connection) => chat().previewFor(payload, deviceId, connection),
     expiresAt: (_message, _payload, now) => new Date(now + DAY_MS),
     joinedChatDevices: true,
   }),
@@ -538,11 +535,10 @@ async function currentPayload(row: EventRow, payload: NotificationPayload, conne
   const prepared = await prepare(kind, row.user_id, row.source_id, payload, connection);
   if (!prepared) return null;
   const stored = { ...payload, ...prepared.rendering };
-  // The previews sealed to each device stay in the stored copy; a device is sent only its own.
+  // Previews an earlier version stored with a chat message are never sent.
   const { previews: _sealed, ...shared }: NotificationPayload = stored;
   if (hidden) return { stored, sent: { ...shared, ...clip(kind.render.none(prepared.source, payload)) } };
-  const own = device?.id && prepared.level === 'full' && kind.deviceContent ? await kind.deviceContent(payload, device.id, connection) : {};
-  return { stored, sent: { ...shared, ...own } };
+  return { stored, sent: shared };
 }
 // A subscription of a device that joined Chat, for the kinds sent only to those.
 const JOINED_CHAT_DEVICE = 'EXISTS (SELECT 1 FROM chat_devices cd WHERE cd.device_id = p.device_id AND cd.user_id = p.user_id AND cd.approved_at IS NOT NULL)';

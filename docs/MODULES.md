@@ -15,7 +15,7 @@ ToDo, Contacts, Recordings, Music, Chat and Today.
 **Modules** controls what works:
 
 - **Enabled:** allow or pause the module's pages and API operations. Pausing keeps its data.
-- **Background work:** allow or pause automatic mail sync/deletion and calendar reminders. Manual actions remain available when the module itself is enabled.
+- **Background work:** allow or pause automatic mail sync/deletion, scheduled calendar sync and calendar reminders. Manual actions, and a calendar account's first sync after it is connected or restored, remain available when the module itself is enabled.
 
 Some modules have more than one page. Calendar and ToDo are two views of the
 same planning data, and Music is the chord and lyrics view of recordings. Their
@@ -86,7 +86,7 @@ locked out when they open it and drop it at their next write.
 ## Administrator policies
 
 An administrator can turn a module off for people, for everyone or for a
-group, under Server settings → Policies → Modules and pages
+group, under Admin → Policies → Modules and pages
 ([Data-safety policies](AUTH_ADMIN_SETTINGS.md#data-safety-policies)):
 
 - **Mail, Calendar and ToDo, Contacts, Recordings and Music, Chat**

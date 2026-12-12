@@ -167,7 +167,7 @@ function CalendarOwnership({ calendar }: { calendar: CalendarCalendar }) {
   const offer = calendar.offer && calendar.offer.to.id !== user?.id ? calendar.offer : null;
   const handsOver = calendar.owner_kind === 'user' && !calendar.archived && !calendar.offer && (reached ? managed.length > 0 && atLeast(calendar, 'read') : true);
   const managedAt = !reached || calendar.owner_kind === 'user' || !atLeast(calendar, 'manage') ? null
-    : can(user, 'calendars.manage') ? { to: '/admin/calendars', name: 'Server › Calendars' }
+    : can(user, 'calendars.manage') ? { to: '/admin/calendars', name: 'Admin › Calendars' }
     : managed.some(group => group.id === calendar.group?.id) ? { to: `/groups/${encodeURIComponent(calendar.group!.id)}`, name: `the page of ${calendar.group!.name}` } : null;
   return <>
     {(offer || handsOver) && <div className="flex min-h-9 items-center justify-between gap-4 text-sm">
