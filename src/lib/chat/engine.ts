@@ -288,6 +288,7 @@ class Engine implements ChatEngine {
     if (!this.listed && kept) this.server = kept;
     this.deviceId = record?.chat_device_id ?? null;
     const joining = this.loaded && (this.enrolled !== !!record?.chat_device_id || this.waiting !== !!waiting);
+    const keyed = this.loaded && !!historyKey && toBase64Url(historyKey.publicKey) !== (this.historyKey && toBase64Url(this.historyKey.publicKey));
     this.enrolled = !!record?.chat_device_id;
     this.waiting = !!waiting;
     this.restorePending = !!restore;
@@ -299,8 +300,8 @@ class Engine implements ChatEngine {
     this.loaded = true;
     this.threads.clear();
     this.changed();
-    // Another tab enrolled or joined this device: fetch what that opens.
-    if (joining) void this.sync().catch(() => undefined);
+    // Another tab enrolled or joined this device, or took a history key: fetch what that opens, send what waited, seal again.
+    if (joining || keyed) void this.sync().catch(() => undefined);
   }
 
   // --- Snapshots -------------------------------------------------------------------------

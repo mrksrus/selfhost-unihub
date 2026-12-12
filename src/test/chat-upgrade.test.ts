@@ -78,18 +78,16 @@ describe('the history key\'s upgrade in the engine', { timeout: 120_000 }, () =>
     await until(blair, () => !!message(blair, conversation, 'written before the upgrade'));
     expect(server.messages.some(item => item.sender_user_id === BLAIR)).toBe(false);
 
-    // A second browser: its second tab upgrades, and the answer is lost.
+    // A second browser: a message waits in its second tab, which then upgrades, and the answer is lost.
     const leader = open(BLAIR, 'b2');
     await settled(leader);
     const second = tab(leader.browser);
     await settled(second);
-    server.state.loseUpgradeAnswer = true;
-    await second.as(engine => engine.enterPassphrase(PASSPHRASE));
-    expect(account()).toMatchObject({ key_backup: { format: 2 }, history_old_public: toBase64Url(old.publicKey) });
-    expect(texts(second, conversation)).toEqual(['one', 'two']);
-    // The tab that runs the device seals them again, a page per sync pass; then the old key goes.
-    // Alex writes while the first page is read: the leader shows it before the second page.
-    // The second page's store is refused once (a copy that looks like format 1): the next pass seals it again.
+    second.as(engine => engine.send(conversation, 'written in the second tab'));
+    await until(second, () => !!message(second, conversation, 'written in the second tab'));
+    // The tab that runs the device wakes by itself: it sends what waited and seals the copies again, a page per
+    // sync pass; then the old key goes. Alex writes while the first page is read: the leader shows it before the
+    // second page. The second page's store is refused once (a copy that looks like format 1): the next pass seals it again.
     let sent = false;
     let seen: (string | null)[] | null = null;
     let line: boolean | null = null;
@@ -104,10 +102,15 @@ describe('the history key\'s upgrade in the engine', { timeout: 120_000 }, () =>
         server.state.reloadArchive = true;
       }
     };
-    await leader.as(engine => engine.sync());
-    expect(seen).toEqual(['one', 'two', 'written meanwhile']);
+    server.state.loseUpgradeAnswer = true;
+    await second.as(engine => engine.enterPassphrase(PASSPHRASE));
+    expect(account()).toMatchObject({ key_backup: { format: 2 }, history_old_public: toBase64Url(old.publicKey) });
+    expect(texts(second, conversation).slice(0, 2)).toEqual(['one', 'two']);
+    await until(second, () => message(second, conversation, 'written in the second tab')?.delivery === 'sent');
+    await until(leader, engine => line !== null && !engine.snapshot().resealing);
+    expect(seen).toEqual(['one', 'two', 'written in the second tab', 'written meanwhile']);
     // The list's quiet line stands while pages are left, and goes with the last.
-    expect([line, leader.engine.snapshot().resealing]).toEqual([true, false]);
+    expect(line).toBe(true);
     expect(Object.values(ids).map(id => copyOf(id).format)).toEqual([2, 2]);
     expect(account()).toMatchObject({ history_old_public: null, history_old_sealed: null });
 
@@ -116,6 +119,6 @@ describe('the history key\'s upgrade in the engine', { timeout: 120_000 }, () =>
     expect(toBase64Url((await keyOf(blair)).publicKey)).toBe(account().history_public);
     await until(blair, () => message(blair, conversation, 'written before the upgrade')?.delivery === 'sent');
     await alex.as(engine => engine.sync());
-    expect(texts(alex, conversation)).toEqual(['one', 'two', 'written meanwhile', 'written before the upgrade']);
+    expect(texts(alex, conversation)).toEqual(['one', 'two', 'written in the second tab', 'written meanwhile', 'written before the upgrade']);
   });
 });
