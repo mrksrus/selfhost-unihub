@@ -25,8 +25,9 @@ schema 10. The Android apps need no update.
   bar instead of over the top bar, and the main button moves up above it.
 - Deleting a calendar of your own no longer says it cannot be undone: the
   calendar and its events go to the bin and can be restored from there.
-- A calendar's settings send an administrator to Admin › Calendars, where
-  they said Server › Calendars.
+- A calendar's settings, deleting a shared calendar or a shared book, and
+  the rules on Profile send an administrator to Admin › Calendars, Admin ›
+  Shared books and Admin › Policies, where they said Server › ….
 - Chat: entering your chat passphrase in a second UniHub tab now sends the
   messages that waited and starts protecting your earlier messages at once,
   instead of when the tab that runs Chat next woke up.
@@ -34,6 +35,7 @@ schema 10. The Android apps need no update.
   devices ask for the passphrase once more, where it said "Once is enough".
   The four pictures of that prompt (Wide and Phone, Dark and Light Default)
   were recorded again.
+- The documentation is brought up to date with the code.
 
 ## 0.40.14
 
