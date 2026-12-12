@@ -20,11 +20,14 @@ const cardName = (card: Card) => card.title;
 const doneAt = (card: Card) => new Date(card.task.done_at ?? card.task.updated_at).getTime();
 
 interface Props {
-  /** The list's tasks in the person's order, done ones included. */
+  /** The tasks of the lists on the board in the person's order, done ones included. */
   tasks: readonly CalendarEvent[];
-  /** A task whose subtasks are the cards, in place of the list's tasks. */
+  /** A task whose subtasks are the cards, in place of the lists' tasks. */
   project?: CalendarEvent;
-  list: CalendarCalendar;
+  /** The list a task is in; none for a task without a list. */
+  listOf: (task: CalendarEvent) => CalendarCalendar | undefined;
+  /** The board holds several lists: each card names its own. */
+  showLists?: boolean;
   by: 'state' | 'person';
   actions: TaskActions;
   timezone: string | null;
@@ -34,40 +37,45 @@ interface Props {
   /** The task that is open beside the board; its card is ringed. */
   openId?: string | null;
   onBoard: (task: CalendarEvent) => void;
-  /** Where the list's own board and its Done view are. */
+  /** Where a project's board goes back to, and where the Done view is. */
   listBoard: string;
   doneView: string;
 }
 
 /**
- * A list's tasks, or a project's subtasks, as cards in columns: by state
- * (To do, In progress, Done) or by the person each is given to. A drop in
- * another column changes the state or the person; a drop within a column the
- * person's own order (a project's subtasks share one). The server decides
- * who may do what; a card the person cannot move has no handle and says why
- * in its menu.
+ * The tasks of one list or of all lists, or a project's subtasks, as cards
+ * in columns: by state (To do, In progress, Done) or by the person each is
+ * given to. A drop in another column changes the state or the person; a drop
+ * within a column the person's own order (a project's subtasks share one).
+ * Each card takes its rights and its picker from its own list. The server
+ * decides who may do what; a card the person cannot move has no handle and
+ * says why in its menu.
  */
-export function TaskBoard({ tasks, project, list, by, actions, timezone, paused = null, onEdit, openId = null, onBoard, listBoard, doneView }: Props) {
+export function TaskBoard({ tasks, project, listOf, showLists = false, by, actions, timezone, paused = null, onEdit, openId = null, onBoard, listBoard, doneView }: Props) {
   const me = useContext(AuthContext)?.user?.id;
   // A move from a card's menu is told to a screen reader here; a drag announces itself.
   const [said, setSaid] = useState('');
   // The card a menu or its circle just moved to another column: a new element there, whose control takes the focus back.
   const refocus = useRef<Refocus | null>(null);
-  const refusal = paused ?? readOnlyReason(list);
-  const edits = !refusal;
+  const projectList = project && listOf(project);
 
   const cards = useMemo<Card[]>(() => {
-    const locked = (mine: boolean, changes: boolean) => paused ?? (list.archived ? refusal : changes || mine ? null : refusal ?? 'Only the person this is given to moves it.');
-    if (project) return project.subtasks.map(subtask => {
-      const mine = !!me && subtask.assignee?.id === me;
-      const changes = edits || (list.permission === 'contribute' && !paused && subtask.created_by === me);
-      return { id: subtask.id, title: subtask.title, state: subtaskState(subtask), assignee: subtask.assignee ?? null, task: project, subtask, mayAssign: changes, locked: locked(mine, changes) };
-    });
-    return tasks.filter(task => task.todo_status !== 'cancelled').map(task => {
-      const mine = !!me && task.assignee?.id === me;
-      return { id: task.id, title: task.title, state: taskState(task), assignee: task.assignee ?? null, task, mayAssign: edits, locked: locked(mine, edits) };
-    });
-  }, [tasks, project, list, me, edits, refusal, paused]);
+    // `own`: a subtask the person added where they contribute.
+    const rights = (task: CalendarEvent, mine: boolean, own = false) => {
+      const list = listOf(task);
+      const refusal = paused ?? (list ? readOnlyReason(list) : null);
+      const edits = !refusal || (own && !paused);
+      return { list, edits, mayAssign: edits && !!list?.takes_assignees,
+        locked: paused ?? (list?.archived ? refusal : edits || mine ? null : refusal ?? 'Only the person this is given to moves it.') };
+    };
+    if (project) return project.subtasks.map(subtask => ({
+      id: subtask.id, title: subtask.title, state: subtaskState(subtask), assignee: subtask.assignee ?? null, task: project, subtask,
+      ...rights(project, !!me && subtask.assignee?.id === me, listOf(project)?.permission === 'contribute' && subtask.created_by === me),
+    }));
+    return tasks.filter(task => task.todo_status !== 'cancelled').map(task => ({
+      id: task.id, title: task.title, state: taskState(task), assignee: task.assignee ?? null, task, ...rights(task, !!me && task.assignee?.id === me),
+    }));
+  }, [tasks, project, listOf, me, paused]);
 
   const columns = useMemo<BoardColumn<Card>[]>(() => {
     if (by === 'state') return (Object.keys(STATE_LABELS) as TaskState[]).map(state => {
@@ -123,19 +131,19 @@ export function TaskBoard({ tasks, project, list, by, actions, timezone, paused 
     <>
       {project && (
         <header className="mb-5 space-y-1.5">
-          <Link to={listBoard} className={`${ROW_LINK} text-sm text-muted-foreground`}><ChevronLeft aria-hidden="true" className="-ml-1 mr-0.5 inline h-4 w-4 align-[-3px]" />Back to {list.name}</Link>
+          <Link to={listBoard} className={`${ROW_LINK} text-sm text-muted-foreground`}><ChevronLeft aria-hidden="true" className="-ml-1 mr-0.5 inline h-4 w-4 align-[-3px]" />Back to {projectList?.name ?? 'the board'}</Link>
           <h2 className="break-words text-lg font-semibold">{project.title}</h2>
-          <div className="text-xs text-muted-foreground"><TaskProgress task={project} color={list.color} /></div>
+          <div className="text-xs text-muted-foreground"><TaskProgress task={project} color={projectList?.color} /></div>
         </header>
       )}
       <p role="status" className="sr-only">{said}</p>
-      <SortableBoard columns={columns} getId={cardId} getName={cardName} onMove={move} canSort={!project || edits}
+      <SortableBoard columns={columns} getId={cardId} getName={cardName} onMove={move} canSort={!project || !(paused ?? (projectList && readOnlyReason(projectList)))}
         canDrag={card => by === 'state' ? !card.locked : card.mayAssign}>
         {(card, drag) => (
-          <BoardCard key={card.id} card={card} drag={drag} list={list} timezone={timezone} refocus={refocus} open={!card.subtask && card.id === openId}
+          <BoardCard key={card.id} card={card} drag={drag} timezone={timezone} refocus={refocus} open={!card.subtask && card.id === openId} showList={showLists && !project}
             onState={state => { setState(card, state); setSaid(`${card.title} moved to ${STATE_LABELS[state]}.`); }}
             onAssign={(person, share) => assign(card, person, share)}
-            onEdit={!card.subtask && edits ? () => onEdit(card.task) : undefined}
+            onEdit={!card.subtask && card.edits ? () => onEdit(card.task) : undefined}
             onBoard={!card.subtask && card.task.subtasks.length > 0 ? () => onBoard(card.task) : undefined} />
         )}
       </SortableBoard>
