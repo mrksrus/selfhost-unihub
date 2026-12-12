@@ -1007,11 +1007,12 @@ kept in UniHub.
   colour through the Calendar API, Microsoft 365 one of Outlook's nine named
   colours (any other answers `400 CALENDAR_COLOR_OUTLOOK` with
   `color_choices`; the colour shown is the `hexColor` Microsoft answers).
-  Every sync takes the server's colour. A server that cannot be reached, or
-  Google's Calendar API switched off, refuses the change and nothing is saved.
+  Every sync takes the server's colour. A server that cannot be reached
+  refuses the change and nothing is saved.
 - **Kept in UniHub only:** Exchange and subscriptions, which keep no colour
   UniHub can reach, and a calendar whose server refused the change (a
-  read-only one, a server without the property). It is the person's own colour
+  read-only one, a server without the property, Google while its Calendar API
+  is switched off). It is the person's own colour
   (`calendar_views.color` on their own calendar), shown on every device and
   never touched by a sync; `color: null` removes it, and the server's colour
   shows again. Like every `calendar_views` row it is in the instance backup,
