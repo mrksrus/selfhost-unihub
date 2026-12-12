@@ -315,6 +315,7 @@ const NOT_DESTRUCTIVE: Readonly<Record<string, string>> = {
   // A policy that forbade it would keep a lost phone signed in.
   'DELETE /api/devices/:id': 'signs a device out; its lock settings are installation state, no user data',
   'DELETE /api/notifications/subscription': 'a device\'s push channel',
+  'POST /api/admin/instance-backup/remove-legacy': 'files of the installation\'s own backups, not a person\'s data; the newest stays, with the password and the activity log',
   'DELETE /api/calendar/events/:id/move': 'cancels a task\'s pending move between lists',
   'DELETE /api/calendar/events/:id/subtasks/:subtaskId': 'editing a task',
   'DELETE /api/mail/drafts/:id': 'editing: a draft',

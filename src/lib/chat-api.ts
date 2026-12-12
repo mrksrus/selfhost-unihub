@@ -4,12 +4,12 @@
 import { api, type ApiResponse } from '@/lib/api';
 import { ApiError, unwrap } from '@/lib/api-error';
 import type {
-  ChatAccount, ChatAccountResponse, ChatArchiveCopy, ChatArchiveResponse, ChatConversation, ChatConversationResponse, ChatConversationsResponse,
+  ChatAccount, ChatAccountResponse, ChatArchiveRequest, ChatArchiveResponse, ChatConversation, ChatConversationResponse, ChatConversationsResponse,
   ChatDevicesResponse, ChatGroupCreateRequest, ChatKeyBackup, ChatKeyPackageClaimResponse, ChatMarksRequest, ChatMarksResponse, ChatMessage,
   ChatMessageCreateRequest, ChatMessageDeletedResponse, ChatMessageResponse, ChatMessagesResponse, ChatCandidatesResponse, ChatConversationUpdatedResponse,
   ChatGroupChatCreateRequest, ChatMembersResponse, ChatNotify, ChatNotifyResponse, ChatAttachmentResponse, ChatDeviceResponse, ChatChallengeResponse,
   ChatApprovalsResponse, ChatCallAnswerResponse, ChatCallResponse, ChatCallSignalsResponse, ChatCallStartRequest, ChatCallStartResponse,
-  ChatCurrentCallResponse,
+  ChatCurrentCallResponse, ChatUpgradeRequest,
 } from '../../api/src/contracts/chat';
 
 const data = async <T>(response: Promise<ApiResponse<T>>) => unwrap(await response)!;
@@ -24,6 +24,7 @@ export const chatApi = {
     (await data(api.put<ChatAccountResponse>('/chat/account/key-backup', { current_password, history_public, key_backup }))).account!,
   newKey: async (current_password: string, history_public: string, key_backup: ChatKeyBackup) =>
     (await data(api.post<ChatAccountResponse>('/chat/account/new-key', { current_password, history_public, key_backup }))).account!,
+  upgrade: async (body: ChatUpgradeRequest) => (await data(api.post<ChatAccountResponse>('/chat/account/upgrade', body))).account!,
 
   // This device joining Chat (lib/chat/pairing.ts), and a joined one answering others' requests.
   device: () => data(api.get<ChatDeviceResponse>('/chat/devices/current')),
@@ -48,14 +49,15 @@ export const chatApi = {
   leave: (id: string) => data(api.post(`${conversation(id)}/leave`)),
   notify: (id: string, notify: ChatNotify) => data(api.put<ChatNotifyResponse>(`${conversation(id)}/notify`, { notify })),
   devices: async (id: string) => (await data(api.get<ChatDevicesResponse>(`${conversation(id)}/devices`))).devices,
-  claimKeyPackages: async (id: string) => (await data(api.post<ChatKeyPackageClaimResponse>(`${conversation(id)}/key-packages`))).key_packages,
+  // This page makes groups of both suites; the server says which one a new group must be.
+  claimKeyPackages: (id: string) => data(api.post<ChatKeyPackageClaimResponse>(`${conversation(id)}/key-packages?suites=1,82`)),
   createGroup: (id: string, body: ChatGroupCreateRequest) => data(api.post(`${conversation(id)}/groups`, body)),
   joined: (groupId: string) => data(api.post(`/chat/groups/${encodeURIComponent(groupId)}/joined`)),
   post: async (id: string, body: ChatMessageCreateRequest): Promise<ChatMessage> => (await data(api.post<ChatMessageResponse>(`${conversation(id)}/messages`, body))).message,
   messages: (id: string, after: number) => data(api.get<ChatMessagesResponse>(`${conversation(id)}/messages?after=${after}&limit=200`)),
   delete: (messageId: string) => data(api.delete<ChatMessageDeletedResponse>(`/chat/messages/${encodeURIComponent(messageId)}`)),
   marks: (id: string, body: ChatMarksRequest) => data(api.put<ChatMarksResponse>(`${conversation(id)}/marks`, body)),
-  storeArchive: (copies: ChatArchiveCopy[]) => data(api.post('/chat/archive', { copies })),
+  storeArchive: (body: ChatArchiveRequest) => data(api.post('/chat/archive', body)),
   upload: async (id: string, fileId: string, ciphertext: Blob, onProgress: (sent: number) => void, signal: AbortSignal) =>
     (await data(api.uploadBlob<ChatAttachmentResponse>(`${conversation(id)}/attachments?id=${encodeURIComponent(fileId)}`, ciphertext, 'application/octet-stream', 'POST', { onProgress, signal }))).attachment,
   download: (fileId: string, signal?: AbortSignal) => api.getStream(`/chat/attachments/${encodeURIComponent(fileId)}`, { signal }),
@@ -68,7 +70,9 @@ export const chatApi = {
   callSignal: (id: string, payload: string) => data(api.post(`${call(id)}/signals`, { payload })),
   callSignals: (id: string, after: number) => data(api.get<ChatCallSignalsResponse>(`${call(id)}/signals?after=${after}`)),
   callAlive: async (id: string) => (await data(api.post<ChatCallResponse>(`${call(id)}/alive`))).call,
-  archive: (cursor: string | null) => data(api.get<ChatArchiveResponse>(`/chat/archive?limit=500${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)),
+  /** `old`: only the copies still sealed to the old history key, 200 at a time. */
+  archive: (cursor: string | null, old = false) =>
+    data(api.get<ChatArchiveResponse>(`/chat/archive?limit=${old ? '200&format=1' : 500}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)),
 };
 
 /** The server could not be reached (offline, or a proxy answered for it): try again later, nothing was refused. */

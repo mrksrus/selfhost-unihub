@@ -18,14 +18,14 @@ test('chat device approval: waiting devices, the proof, approvals, the new-key r
   const webPush = require('web-push');
   const pushed: { endpoint: string; payload: FixtureValue }[] = [];
   t.mock.method(webPush, 'sendNotification', async (subscription: FixtureValue, body: string) => { pushed.push({ endpoint: subscription.endpoint, payload: JSON.parse(body) }); return { statusCode: 201 }; });
-  const { ids, clients, password, call, refused, random, enrol, setUpChat, challenge, historyKey, signIn, group, message, send, stream, until, pushKeys } = await chatPeople(t, pool);
+  const { ids, clients, password, call, refused, random, enrol, setUpChat, challenge, xwingKey, signIn, group, message, send, stream, until, pushKeys } = await chatPeople(t, pool);
   const { manager: alex, member: blair, stranger: casey } = clients;
   type Client = typeof alex;
   const { processNotificationJobs } = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
   const rows = async (sql: string, params: unknown[] = []) => (await pool.query<RowDataPacket[]>(sql, params))[0];
   const state = async (client: Client) => (await call(client, 'GET', '/api/chat/devices/current')).state;
 
-  const oneTime = () => { const key = crypto.createECDH('prime256v1'); return key.generateKeys().toString('base64url'); };
+  const oneTime = () => xwingKey().publicKey;
 
   // ── A new device waits, also before the person set Chat up: until then they cannot be written to ──
   const a1 = await enrol(alex);
@@ -36,7 +36,7 @@ test('chat device approval: waiting devices, the proof, approvals, the new-key r
   // Two of her devices choose a first passphrase at once: one sets Chat up and joins; the other is refused, waits, and proves that passphrase's key.
   const rival = await signIn('member');
   await enrol(rival, undefined, { waiting: true });
-  const history = historyKey();
+  const history = xwingKey();
   const chosen = await Promise.all([blair, rival].map(async client => [(await setUpChat(client, history)).status, client] as const));
   assert.deepEqual(chosen.map(([status]) => status).sort(), [200, 409]);
   const [winner, loser] = [chosen.find(([status]) => status === 200)![1], chosen.find(([status]) => status === 409)![1]];

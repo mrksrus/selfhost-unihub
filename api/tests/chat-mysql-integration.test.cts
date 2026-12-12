@@ -5,7 +5,7 @@ const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const crypto = require('node:crypto') as typeof import('node:crypto');
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
-const { chatPeople } = require('./helpers/chat.cts') as import('./helpers/chat.cts').ChatHelpers;
+const { chatPeople, welcome } = require('./helpers/chat.cts') as import('./helpers/chat.cts').ChatHelpers;
 
 // Chat messaging through the real request handler with the shared people:
 // Alex and Blair chat; Casey, Drew and the administrator are outside their
@@ -13,7 +13,7 @@ const { chatPeople } = require('./helpers/chat.cts') as import('./helpers/chat.c
 // sealed archive copies: the server never reads them.
 test('chat: conversations, groups, messages in order, edits and deletes, marks and receipts, presence, and peers who leave', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const pool = await withTestDatabase(t);
-  const { ids, groups, clients, password, call, refused, random, enrol, signIn, group, message, send, stream, until, ANDROID_AGENT, pushKeys } = await chatPeople(t, pool);
+  const { ids, groups, clients, password, call, refused, random, copy, enrol, signIn, group, message, send, stream, until, ANDROID_AGENT, pushKeys } = await chatPeople(t, pool);
   const { admin, manager: alex, member: blair, stranger: casey, revoked: drew } = clients;
   type Client = typeof admin;
   const rows = async (sql: string, params: unknown[] = []) => (await pool.query<RowDataPacket[]>(sql, params))[0];
@@ -70,12 +70,12 @@ test('chat: conversations, groups, messages in order, edits and deletes, marks a
   for (const [name, client] of [['Casey', casey], ['Drew', drew], ['the administrator', admin]] as const) {
     assert.deepEqual(await refused(client, 'GET', url('messages')), [404, 'CONVERSATION_NOT_FOUND'], name);
     assert.deepEqual(await refused(client, 'POST', url('messages'), message(g1)), [404, 'CONVERSATION_NOT_FOUND'], name);
-    assert.deepEqual(await refused(client, 'POST', url('groups'), { group_id: crypto.randomUUID(), previous_group_id: g1, welcome: random(900), chat_device_ids: [a1, b1] }),
+    assert.deepEqual(await refused(client, 'POST', url('groups'), { group_id: crypto.randomUUID(), previous_group_id: g1, welcome: welcome(), chat_device_ids: [a1, b1] }),
       [404, 'CONVERSATION_NOT_FOUND'], name);
     assert.deepEqual(await refused(client, 'PUT', url('marks'), { read_seq: 1 }), [404, 'CONVERSATION_NOT_FOUND'], name);
     assert.deepEqual(await refused(client, 'POST', `/api/chat/groups/${g1}/joined`), [404, 'CHAT_GROUP_NOT_FOUND'], name);
     assert.deepEqual(await refused(client, 'DELETE', `/api/chat/messages/${m1.id}`), [404, 'CHAT_MESSAGE_NOT_FOUND'], name);
-    assert.deepEqual(await call(client, 'POST', '/api/chat/archive', { copies: [{ message_id: m1.id, sealed: random(300) }] }), { stored: 0 }, name);
+    assert.deepEqual(await call(client, 'POST', '/api/chat/archive', { copies: [{ message_id: m1.id, sealed: copy() }] }), { stored: 0, unreadable: 0 }, name);
     assert.deepEqual(await call(client, 'GET', '/api/chat/conversations'), { conversations: [] }, name);
   }
   assert.deepEqual(await refused(alex, 'GET', `/api/chat/conversations/${crypto.randomUUID()}/messages`), [404, 'CONVERSATION_NOT_FOUND']);
@@ -94,7 +94,7 @@ test('chat: conversations, groups, messages in order, edits and deletes, marks a
   assert.deepEqual(await refused(alex, 'POST', url('messages'), message(g2, { replaces: edit.id })), [404, 'CHAT_MESSAGE_NOT_FOUND'], 'an edit names the original');
 
   // ── Deleting: refused while deleting for good is forbidden, then final for both sides with its edit and copies ──
-  assert.deepEqual(await call(blair, 'POST', '/api/chat/archive', { copies: [m1.id, edit.id].map(id => ({ message_id: id, sealed: random(300) })) }), { stored: 2 });
+  assert.deepEqual(await call(blair, 'POST', '/api/chat/archive', { copies: [m1.id, edit.id].map(id => ({ message_id: id, sealed: copy() })) }), { stored: 2, unreadable: 0 });
   await call(admin, 'PUT', '/api/admin/policies', { current_password: password, values: { 'bin.delete': 'forbidden' } });
   assert.deepEqual(await refused(alex, 'DELETE', `/api/chat/messages/${m1.id}`), [403, 'POLICY_FORBIDS']);
   await call(admin, 'PUT', '/api/admin/policies', { current_password: password, values: { 'bin.delete': 'allowed' } });
@@ -106,7 +106,7 @@ test('chat: conversations, groups, messages in order, edits and deletes, marks a
   const entry = (await call(blair, 'GET', `${url('messages')}?after=${m3.seq}`)).messages.find((item: FixtureValue) => item.kind === 'delete');
   assert.deepEqual([entry.seq, entry.replaces, entry.ciphertext, entry.sender_user_id], [deleted.seq, m1.id, null, ids.manager]);
   assert.deepEqual(await refused(alex, 'POST', url('messages'), message(g2, { replaces: m1.id })), [404, 'CHAT_MESSAGE_NOT_FOUND']);
-  assert.deepEqual(await call(blair, 'POST', '/api/chat/archive', { copies: [{ message_id: m1.id, sealed: random(300) }] }), { stored: 0 });
+  assert.deepEqual(await call(blair, 'POST', '/api/chat/archive', { copies: [{ message_id: m1.id, sealed: copy() }] }), { stored: 0, unreadable: 0 });
 
   // ── Read and delivery marks both ways, under the receipts rule ──
   const listed = async (client: Client, id = conversation) => (await call(client, 'GET', '/api/chat/conversations')).conversations.find((item: FixtureValue) => item.id === id);

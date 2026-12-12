@@ -41,7 +41,7 @@ export function RulesOnThisServer() {
         {isOffline ? <p className="text-sm text-muted-foreground">The rules need a connection.</p>
           : !loaded ? <p role="status" className="text-sm text-muted-foreground">Loading the rules…</p>
           : <RulesList rules={rules} className="text-sm" />}
-        {can(user, 'server.settings') && loaded && <p className="mt-3 text-xs text-muted-foreground">You set these under Server › Policies; they apply to you too.</p>}
+        {can(user, 'server.settings') && loaded && <p className="mt-3 text-xs text-muted-foreground">You set these under Admin › Policies; they apply to you too.</p>}
       </SettingsBlock>
     </SettingsSection>
   );

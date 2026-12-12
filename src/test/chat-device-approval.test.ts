@@ -3,7 +3,8 @@ import { ALEX, BLAIR, PASSPHRASES, open, pair, send, server, settled, tab, texts
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toBase64Url } from '@/lib/chat/bytes';
 import { WrongPassphraseError } from '@/lib/chat/key-backup';
-import { createSealKey } from '@/lib/chat/seal';
+import { pageKem } from '@/lib/chat/mls';
+import { newXWingKey } from '@/lib/chat/seal';
 
 // A new chat device joins no chat until the passphrase, an approval from another
 // device of the same person, or the proof of a history key it still holds; in
@@ -66,7 +67,7 @@ describe('joining Chat on a device', { timeout: 60_000 }, () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await blair2.as(engine => engine.askApproval());
     const asked = blair2.engine.snapshot().readiness;
-    expect(asked).toMatchObject({ state: 'waiting', code: expect.stringMatching(/^\d{6}$/), code_expires_at: expect.any(String) });
+    expect(asked).toMatchObject({ state: 'waiting', code: expect.stringMatching(/^\d{9}$/), code_expires_at: expect.any(String) });
     await blair.as(engine => engine.sync());
     expect(blair.engine.snapshot().approvals).toEqual([{ chat_device_id: own(BLAIR, 'b2').id, device: named(`${BLAIR}:b2`), requested_at: expect.any(String),
       code: (asked as { code: string }).code, signed_in_at: '2026-01-02T03:04:05.000Z' }]);
@@ -89,7 +90,7 @@ describe('joining Chat on a device', { timeout: 60_000 }, () => {
     await blair2.as(engine => engine.askApproval());
     const shown = (blair2.engine.snapshot().readiness as { code: string }).code;
     // The server hands Blair's first browser a key of its own in place of the asking device's.
-    own(BLAIR, 'b2').pair!.public_key = toBase64Url((await createSealKey(false)).publicKey);
+    own(BLAIR, 'b2').pair!.public_key = toBase64Url((await newXWingKey(pageKem)).publicKey);
     await blair.as(engine => engine.sync());
     expect(blair.engine.snapshot().approvals[0].code).not.toBe(shown);
     await blair.as(engine => engine.approve(own(BLAIR, 'b2').id, blair.engine.snapshot().approvals[0].code));

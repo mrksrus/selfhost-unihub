@@ -61,8 +61,8 @@ UniHub servers, an AI model inside UniHub and new Music features.
   0.38, whose theme, accounts at other providers, arrives in steps (0.38.0
   Microsoft 365, 0.38.1 Google, 0.38.2 Exchange on-premises); 0.39, the
   parking-lot items the maintainer picked, one per release; and 0.40, whose
-  look is followed by a cleanup, moving things, faster pages and a security
-  check. Those releases carry features.
+  look is followed by a cleanup, moving things, faster pages, a security
+  check and post-quantum chat and calls. Those releases carry features.
 - **A version is released when its automated checks pass:** review, the
   release contract, lint, the end-to-end suite (web and the Android app in an
   emulator) and CI. Checks only people can do, on real phones, a live server
@@ -107,6 +107,7 @@ UniHub servers, an AI model inside UniHub and new Music features.
 | 0.40.3 | Moving things | Drag a task to another date section or onto a list, mail onto a folder with the mouse; actions on the row under the mouse; Undo after every move, also for mail on Sync accounts; a Move-to sheet on phones; the list of keyboard shortcuts; a swipe on a phone's mail row that acts at once, chosen per direction; "Assigned to" in an email's task form; a task opened beside the board. |
 | 0.40.x | Opening a page at once | What the device already holds shows at once when a page opens, also one left a while ago, and is brought up to date behind it. Two tests with realistic amounts of data measure it, a first start and a return to a page: under one second for the return, preferably for the first start too. |
 | 0.40.x | Security check | A security review of the web app, its server and the Android app, and the fixes for what it finds. |
+| 0.40.14 | Post-quantum chat and calls | Chat messages, each person's chat history, the approval of a new device and calls are protected by a post-quantum method beside the classical one, so that what is recorded today cannot be opened by a later quantum computer: each person enters their chat passphrase once and their own devices seal the earlier messages again; chats switch as their devices open UniHub, within 30 days; a notification no longer carries a message's text; the administrator sees how far it is and can remove backups from before. SECURITY.md lists what is encrypted how, and what stays classical. |
 | 0.41.0 | Security and logs | Sign-ins and failures with their network and device, refused requests and administrator changes, recorded without any message content and kept for a year, their network and device details only as long as the administrator chooses. A Security page that flags attacks, sign-ins from new devices, sensitive changes to administrator accounts and mass deletions, and tells the administrators; network labels that mark address ranges as allowed or always flagged. Each person gets a "New sign-in" notice with "That wasn't me" and a list of recent sign-ins. An optional Activity log of what people change (created, moved, binned, deleted, shared; never what they read or wrote) for administrators, and for each person their own. The log level, and the log viewable and downloadable by administrators. |
 | 0.41.x | Updates | Dependency and Node updates. |
 | 0.42.0 | Backups | One backup for the whole server, on by default for administrators: everything only UniHub holds (people, groups, permissions, settings, local calendars, tasks, contacts, recordings, encrypted chats), without mail that syncs again from the provider; one key restores it, including the server's own keys; restore on a fresh installation from the backup folder, so no large upload goes through a proxy. People export their own data in standard formats. |

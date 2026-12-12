@@ -21,8 +21,8 @@ See [Recovery contracts](DATA_RECOVERY.md) for developer requirements and
 
 
 
-This guide describes UniHub **0.28**. New backups use data schema 9 (0.39.1
-on; 8 from 0.32.0, 7 from 0.28.0); imports read schemas 1 to 9 automatically. See [Backup Format](BACKUP_FORMAT.md) for
+New backups use data schema 10; imports read schemas 1 to 10 automatically.
+See [Backup Format](BACKUP_FORMAT.md) for which release wrote which schema and
 the compatibility contract.
 
 ## Purpose
@@ -57,10 +57,11 @@ only the selected rows and files.
 ### Account Settings Backup
 
 **Account settings** saves only the mail and calendar account connections:
-server addresses, usernames, credentials, Sync or Archive mode, and the sync and
+server addresses, usernames, credentials, Sync or Download mode, and the sync and
 trash windows. It contains no emails, folders, attachments, calendars, events,
-tasks or local calendars. CalDAV and calendar subscription accounts are
-included; local calendar accounts are calendar content and are not.
+tasks or local calendars. CalDAV, Microsoft 365 (Graph), Exchange (EWS) and
+calendar subscription (ICS) accounts are included; local calendar accounts are
+calendar content and are not.
 
 Restoring it is like signing in to each account again:
 
@@ -93,14 +94,25 @@ the archives earlier releases made:
 
 ### Full Backup
 
-A full backup includes all supported sections for the current user:
+A full backup includes all supported sections for the current user. It holds
+UniHub's own data, never a provider's copy: what a provider holds downloads
+again once its account is connected
+([Backup versions](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
 
 - profile display metadata and user settings
 - contacts and all supported contact fields
-- calendar accounts, calendars, events, ToDos, subtasks, attendees, and external references
-- mail accounts, folders, account-specific provider-folder mappings, sender rules,
-  emails, scores, attachments, and raw `.eml` archives
+- calendar accounts and calendars; local events and ToDos with their subtasks
+  and attendees; and UniHub's own state on synced items (ToDo state,
+  subtasks, replies). Events of CalDAV and subscription calendars are left out
+- mail accounts, folders, account-specific provider-folder mappings, sender
+  rules, and the mail UniHub holds itself, with scores, attachments, raw
+  `.eml` archives and each message's S/MIME state: Download-mode mail while
+  **Include downloaded mail** is on (the default; a policy or an account that
+  deletes mail at the provider keeps it on), and Sync-mode messages the
+  provider no longer has. Sync-mode mail the provider still has is left out
 - recordings, tags, tag links, and recording files
+- the items of these sections still in the person's bin, with the time they
+  have left
 
 It does not restore:
 
@@ -111,6 +123,8 @@ It does not restore:
 - device push subscriptions, delivery state or the server's VAPID identity
 - browser theme choices or the device's offline snapshot
 - 2FA secrets or recovery codes
+- S/MIME certificates and private keys; install them again from their `.p12`
+  file ([S/MIME](SMIME.md))
 - mail server-deletion queue rows
 - chats, calls and chat devices, which are in no personal backup
   ([Chat](CHAT.md#backups))
@@ -145,8 +159,10 @@ ZIP format, producing application version, selected sections and counts. There
 is no version selector in the import UI. The manifest and data payload must
 agree on a supported version.
 
-New backup creation fails if a referenced file in the selected sections is
-missing, unreadable or changes while being archived. Selected recordings must
+New backup creation fails if a mail attachment, a raw message or a recording
+in the selected sections is missing, unreadable or changes while being
+archived. A contact photo whose stored picture is missing or damaged, and a
+recording in the bin whose file is missing, are left out with a warning. Selected recordings must
 also pass the same supported-audio signature check used by restore; an
 unsupported original is left unchanged and the export reports the problem.
 A contacts-only backup is
@@ -175,7 +191,8 @@ encrypted with AES-256 (WinZip AES, AE-2) that 7-Zip, Keka, Ark, WinRAR and
 - a generated 256-bit base64url recovery password per backup
 - PBKDF2-HMAC-SHA1 key derivation (1000 iterations, as the format fixes it; the
   password's 256 random bits make that enough) and HMAC-SHA1 authentication
-  of every byte
+  of the encrypted entry's ciphertext; the `README.txt` and the ZIP comment
+  (which names the backup's UUID) are not authenticated
 
 The file is self-contained and portable: another UniHub installation, or any
 of those programs, opens it with only the file and the recovery password.
@@ -218,8 +235,9 @@ The generated password is shown once, before the first encrypted download:
 5. Confirm that it was saved.
 6. Start the backup download.
 
-The recoverable server copy is deleted immediately when revealed. It cannot be
-shown again.
+The copy the server keeps for showing the password is deleted when it is
+revealed, so it cannot be shown again. The separately wrapped copy for
+[automatic unlock](#server-automatic-unlock) stays.
 
 If the password is lost:
 
@@ -242,8 +260,9 @@ Thunderbird or to keep contacts and calendars in another program.
    ZIP files; they show only `README.txt`.
 2. Enter the recovery password. Inside is `unihub-backup.zip`, an ordinary ZIP
    archive: open or extract it as usual.
-3. `Mail/` holds one `.eml` file per message, by account and folder; the
-   files are the messages exactly as UniHub stored them. `Contacts/Contacts.vcf`
+3. `Mail/` holds one `.eml` file per message the backup holds with its raw
+   message, by account and folder; the files are the messages exactly as
+   UniHub stored them. `Contacts/Contacts.vcf`
    holds the contacts (vCard 4.0), `Calendars/` one iCalendar file per local
    calendar with its events, tasks and subtasks, and `Recordings/` the original
    audio files. `UniHub restore data/` is what UniHub reads to restore.
@@ -345,14 +364,16 @@ For encrypted uploads:
   retained key record exists
 - all other uploads require the recovery password
 - the entered password is checked against the file's password verifier;
-  every byte is then authenticated when the archive is opened for validation,
-  so a changed file fails there
+  the encrypted archive is then authenticated when it is opened for
+  validation, so a changed archive fails there (the `README.txt` and the ZIP
+  comment are not: [Encryption Model](#encryption-model))
 - after unlock, UniHub retains the password (or a 0.27 container's data key)
   only wrapped with the server key, for that restore job
 
 Validation checks:
 
-- authentication of every byte of an encrypted backup
+- authentication of the encrypted archive inside an encrypted backup
+  ([Encryption Model](#encryption-model))
 - ZIP structure and safe paths (no absolute, drive-letter or `..` names)
 - supported UniHub app/format versions
 - matching version metadata in the manifest and data payload
@@ -427,11 +448,13 @@ with a warning. Configure an administrator-approved private host in
 Contacts match by:
 
 1. ID
-2. normalized email
-3. normalized name with phone/email fallback
+2. UID, or a UID merged into a contact
+3. an email address in common
+4. the same first and last name, with a phone in common when the archived
+   contact has a phone
 
-All supported names, emails, phones, company, job title, notes, avatar URL, and
-favorite state are included.
+All supported names, emails, phones, company, job title, notes, the stored
+photo, and favorite state are included.
 
 ### Calendar and ToDo
 
@@ -439,8 +462,11 @@ favorite state are included.
 - CalDAV accounts match by provider plus account identity
 - calendar subscriptions match by their feed URL; subscriptions without a
   readable URL are restored as new accounts
-- calendars match by external ID or same-name local calendar rules
-- events match by ID, then local event identity
+- calendars match by their stable UID, then ID, then external ID or
+  same-name local calendar rules
+- events match by their stable UID in any of the person's local calendars (a
+  task moved to another list after the backup is still the same task), then
+  ID, then local event identity
 - subtasks, attendees, and external references are remapped to restored events
 - ToDo fields and completion timestamps are preserved
 
@@ -465,14 +491,28 @@ and leaves existing provider mappings unchanged. It cannot reconstruct mappings
 that were never exported and does not guess them from folder names. Schema 2
 adds those mappings without changing how the application's folders behave.
 
-For safety, every restored mail account has:
+A restore of mail content, a full backup's Mail section or one mail
+account's backup alike, pauses **every** mail account of the person, not only
+the restored ones, and they stay paused until each is reconnected on its own
+in Mail settings. For each account it:
 
-```text
-delete_emails_on_server = false
-server_delete_enabled_at = null
-server_delete_grace_until = null
-server_delete_last_run_at = null
-```
+- sets it inactive and pauses its sync jobs
+- turns deletion at the provider off:
+
+  ```text
+  delete_emails_on_server = false
+  server_delete_enabled_at = null
+  server_delete_grace_until = null
+  ```
+
+  (a restored account also starts with `server_delete_last_run_at = null`)
+- clears the Sync confirmation, so restored local copies are not removed
+  before the person confirms again ([Download and Sync](MAIL_MODES.md#confirmation-before-anything-is-removed))
+- marks its accepted provider changes that are not done as needing
+  attention; none is replayed
+
+A restore of [account settings](#account-settings-backup) only adds accounts
+and pauses none.
 
 `mail_server_messages` is never restored. If server deletion is enabled later,
 the queue is regenerated only from messages with reliable IMAP identity and a
@@ -480,7 +520,8 @@ present raw archive.
 
 ### Recordings
 
-- recordings match by ID or recording metadata
+- recordings match by their stable UID, then ID, then title, date and size,
+  then original filename and size when the restored file is available
 - separate source recordings remain separate when filename and size repeat
 - tags match by normalized name
 - tag links are remapped
@@ -561,6 +602,9 @@ During mail restore:
 - manual mail writes/sync are rejected
 - mail server-deletion processing is paused
 - restore waits for already-running mail sync/deletion work to finish
+
+Afterwards every mail account of the person stays paused until it is
+reconnected ([Mail](#mail)).
 
 ## Retention and Cleanup
 
@@ -713,8 +757,8 @@ uses the same error for both cases.
 
 ### Recovery password cannot be shown again
 
-This is intentional. The server deletes its recoverable copy when it is first
-revealed. Use the saved password or restore the retained backup directly on the
+This is intentional. The server deletes the copy it keeps for showing the
+password when it is first revealed. Use the saved password or restore the retained backup directly on the
 source server while its unlock key still exists.
 
 ### Restore appears to stop after closing the browser

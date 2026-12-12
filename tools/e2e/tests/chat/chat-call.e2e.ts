@@ -7,7 +7,8 @@ import { callScreen, chatBrowser, chatRow, FAKE_MICROPHONE, gone, heard, keepCon
 // A voice call end to end: two people in two browsers, the real screens, the
 // server's ring and signals, and a real connection between the two Chromiums.
 // Each microphone is Chromium's generated tone, so received sound can be
-// counted in the connection's own statistics.
+// counted in the connection's own statistics; the page encrypts each direct
+// frame itself, and its Worker counts the frames that open.
 
 test('a call between two browsers carries sound both ways, muting stops it one way, and every call leaves its entry in both chats', { timeout: 900_000 }, async ({ browser }) => {
   await onlyOn(browser, 'desktop');
@@ -41,6 +42,10 @@ test('a call between two browsers carries sound both ways, muting stops it one w
       expect(sound.energy, `${who} receives sound, not silence`).toBeGreaterThan(0);
     }
     for (const page of [a, b]) await expect.poll(() => page.evaluate(() => (window as Kept).directConnected ?? false), { message: 'the direct connection carries the call', timeout: 30_000 }).toBe(true);
+    // UniHub's own encryption of the direct frames: each end opens the other's, and hears that its own open there.
+    for (const page of [a, b]) await expect.poll(() => page.evaluate(() => { const kept = window as Kept; return kept.framesBack === true && (kept.framesOpened ?? 0) > 50; }), { message: 'the direct frames open on both ends', timeout: 30_000 }).toBe(true);
+    console.log(`call: direct frames opened, Alex ${await a.evaluate(() => (window as Kept).framesOpened)}, Blair ${await b.evaluate(() => (window as Kept).framesOpened)}`);
+    for (const [page, other] of [[a, blair], [b, alex]] as const) expect(await callScreen(page, other.name).getByText('Through UniHub', { exact: true }).count(), 'not through UniHub').toBe(0);
 
     // Alex mutes: Blair receives silence, Alex still hears Blair.
     await callScreen(a, blair.name).getByRole('button', { name: 'Mute', exact: true }).click();

@@ -32,6 +32,7 @@ import {
   shownNotifications, signOutApp, sleep, sleepScreen, tapNative, touch, unlockKeyguard, unlockPromptShown, waitForUnlockPrompt,
 } from '../support/android.mjs';
 import { PASSWORD, acknowledge, addPerson, createGroup, ok, resetPeople } from '../support/people.mjs';
+import { proofValue } from '../support/chat-keys.mjs';
 
 const base = process.env.UNIHUB_E2E_URL ?? `http://127.0.0.1:${8087 + Number(process.env.UNIHUB_E2E_INSTANCE ?? '1')}`;
 const sdk = Number(adb('shell', 'getprop', 'ro.build.version.sdk').trim());
@@ -99,20 +100,8 @@ async function joinChat(page) {
   const device = await until(async () => { const got = await pageApi(page, 'GET', '/api/chat/devices/current'); return got.status === 200 && got.data; }, 'the chat device', 60_000, 1000);
   if (device.state !== 'waiting') return;
   const { account } = (await pageApi(page, 'GET', '/api/chat/account')).data;
-  const wrapped = Buffer.from(account.key_backup.wrapped, 'base64url');
-  const key = crypto.pbkdf2Sync(PASSPHRASE.normalize('NFC'), Buffer.from(account.key_backup.salt, 'base64url'), account.key_backup.rounds, 32, 'sha256');
-  const unwrap = crypto.createDecipheriv('aes-256-gcm', key, wrapped.subarray(0, 12));
-  unwrap.setAuthTag(wrapped.subarray(wrapped.length - 16));
-  const history = crypto.createECDH('prime256v1');
-  history.setPrivateKey(Buffer.from(JSON.parse(Buffer.concat([unwrap.update(wrapped.subarray(12, wrapped.length - 16)), unwrap.final()]).toString('utf8')).d, 'base64url'));
-  const sealed = Buffer.from((await pageApi(page, 'POST', '/api/chat/devices/current/challenge')).data.sealed, 'base64url');
-  const salt = sealed.subarray(0, 16), sender = sealed.subarray(21, 21 + sealed[20]), record = sealed.subarray(21 + sealed[20]);
-  const hkdf = (k, ikm, info, length) => Buffer.from(crypto.hkdfSync('sha256', ikm, k, info, length));
-  const ikm = hkdf(Buffer.alloc(16), history.computeSecret(sender), Buffer.concat([Buffer.from('WebPush: info\0'), history.getPublicKey(), sender]), 32);
-  const open = crypto.createDecipheriv('aes-128-gcm', hkdf(salt, ikm, 'Content-Encoding: aes128gcm\0', 16), hkdf(salt, ikm, 'Content-Encoding: nonce\0', 12));
-  open.setAuthTag(record.subarray(record.length - 16));
-  const padded = Buffer.concat([open.update(record.subarray(0, record.length - 16)), open.final()]);
-  const proof = await pageApi(page, 'POST', '/api/chat/devices/current/proof', { value: padded.subarray(0, padded.lastIndexOf(2)).toString('base64url') });
+  const value = proofValue(account, PASSPHRASE, (await pageApi(page, 'POST', '/api/chat/devices/current/challenge')).data.sealed);
+  const proof = await pageApi(page, 'POST', '/api/chat/devices/current/proof', { value });
   assert.equal(proof.status, 200, JSON.stringify(proof));
 }
 
@@ -120,7 +109,8 @@ async function joinChat(page) {
  * Keeps every connection a page makes where its statistics can be read (`window.callConnections`).
  * The call's own is made with servers (the sound through UniHub plays through a pair made without):
  * while `window.noDirect` is set it may use only relay candidates and gets no servers, so it has none;
- * `window.directConnected` tells whether one connected.
+ * `window.directConnected` tells whether one connected. `window.framesBack`: the newest direct frame
+ * of the other end opened here and said this end's open there.
  */
 const KEEP_CONNECTIONS = () => {
   if (window.callConnections) return;
@@ -135,7 +125,16 @@ const KEEP_CONNECTIONS = () => {
     }
     setConfiguration(configuration) { super.setConfiguration(call(configuration)); }
   };
+  const RealWorker = window.Worker;
+  window.Worker = class extends RealWorker {
+    constructor(url, options) {
+      super(url, options);
+      if (options?.name === 'call-frames') this.addEventListener('message', ({ data }) => { if (data?.t === 'heard') window.framesBack = data.back; });
+    }
+  };
 };
+/** The direct connection carries the call: it is up, and the frames the page encrypts itself open on both ends. */
+const directCarries = () => until(() => desk.evaluate(() => window.directConnected && window.framesBack), 'the direct connection carrying the call', 30_000);
 
 /** Sound packets and their energy received in three seconds on all of the page's connections. */
 async function heard(page) {
@@ -259,7 +258,8 @@ test('a browser calls the locked phone: it rings, is answered on the call screen
   const toPhone = await flows(page, 'the phone');
   const toDesk = await flows(desk, 'the desk');
   results.locked = { appClosed, ringSeconds: ring, secondsFromAnswerToSound: seconds(answered), phoneHeard3s: toPhone, deskHeard3s: toDesk };
-  await until(() => desk.evaluate(() => window.directConnected), 'the direct connection carrying the call', 30_000);
+  await directCarries();
+  results.locked.webViewFrames = await page.evaluate(() => typeof RTCRtpScriptTransform === 'function' ? 'RTCRtpScriptTransform' : 'createEncodedStreams');
   assert.ok(ourCall('ACTIVE'), 'Telecom has the call active');
 
   // The routes come from Telecom; each choice goes to Telecom, which takes it. The emulator has the speaker only,
@@ -297,7 +297,7 @@ test('a browser calls the locked phone: it rings, is answered on the call screen
 });
 
 test('through UniHub: a browser that cannot connect directly calls the locked phone; sound flows both ways, the speaker is Telecom\'s, and it holds with the screen off', { timeout: (minutes + 10) * 60_000 }, async () => {
-  await desk.evaluate(() => { window.noDirect = true; window.directConnected = false; });
+  await desk.evaluate(() => { window.noDirect = true; window.directConnected = false; window.framesBack = false; });
   try {
     shell('input', 'keyevent', 'KEYCODE_HOME');
     setDevicePin();
@@ -351,7 +351,7 @@ test('the phone calls the browser from the app\'s "Call"; the browser answers; t
   const page = await callPage();
   results.outgoing = { ringSeconds: ring, secondsFromAnswerToSound: seconds(answered), deskHeard3s: toDesk };
   // The call through UniHub before this one left it false.
-  await until(() => desk.evaluate(() => window.directConnected), 'the direct connection carrying the call', 30_000);
+  await directCarries();
   const hung = Date.now();
   await page.getByRole('button', { name: 'Hang up', exact: true }).click();
   await callOver();

@@ -22,11 +22,13 @@ participate in their section's write protection. Feature visibility is separate
 from data ownership: hiding a feature must never remove its data from recovery.
 This is an internal catalog, not a dynamically installable plugin system.
 
-The catalog also declares parent references, file kinds, HTTP write paths and
-background writers. Startup and tests reject a table missing from its section,
-unhandled file fields or remapped IDs without parent declarations. Actual MariaDB
-foreign keys are compared with the restore parent mapping. HTTP write protection
-uses the catalog's paths, including section-specific destructive settings actions.
+The catalog also declares parent references, file kinds and background
+writers. Startup and tests reject a table missing from its section, unhandled
+file fields or remapped IDs without parent declarations. Actual MariaDB
+foreign keys are compared with the restore parent mapping. HTTP write
+protection is declared on each route's spec (`restoreSection`,
+[Request handling](ARCHITECTURE.md#request-handling)), including
+section-specific destructive settings actions.
 Background-writer declarations are an audit inventory; developers must still
 verify that each worker observes restore locks and respects in-flight operations.
 
@@ -57,8 +59,8 @@ the disaster-recovery copy; the account backups below move one person's data.
 defines the file, `instance-restore.ts` restores it.
 
 **Configuration.** The destination and the key come from the environment
-only (`api/src/config.ts`). The admin page (Settings > Server settings >
-Instance backup) shows them and can start a run; it cannot change them, and no
+only (`api/src/config.ts`). The admin page (Admin → Instance backup) shows
+the destination and the key's fingerprint, never the key, and can start a run; it cannot change them, and no
 backup file is ever offered for download, so a stolen admin session can
 neither redirect the backups nor read them. The schedule, whether the daily
 run is on (it is off until an administrator turns it on, as the instance
@@ -237,7 +239,9 @@ bins, the directory's fields, shared, group and organisation calendars with
 their shares, views, personal reminders, offers, archive marks and bins,
 chats with their messages, archive copies and key backups (as ciphertext),
 the policies for everyone and for each group, the
-activity log, the push identity, so phones keep receiving notifications, and
+activity log, the push identity (the VAPID keys; subscriptions go with the
+devices below, and with the same keys a browser or app registers again once
+it is signed in again, [Notifications](PWA.md)), and
 the [server mail](SERVER_MAIL.md#stored-data-and-backups) settings, whose
 password reads with the same `ENCRYPTION_KEY`.
 Ids are kept, so nothing that names a group or a person needs remapping.
@@ -252,7 +256,9 @@ The old installation's sessions and credentials of the moment:
   of the person has joined; the next message of each chat makes a new
   group. Messages from the archive come back with the passphrase; **messages
   newer than the backup are lost**, also on the devices that held them
-  ([Chat](CHAT.md#backups)).
+  ([Chat](CHAT.md#backups)). A backup from before a person's history was
+  sealed again restores too
+  ([below](#chat-history-in-instance-backups-from-before-04014)).
 - **Setup and reset links** (`invites`) are deleted. A link is a credential
   and is never resurrected: the administrator makes a new setup link for
   anyone who had not set up their account yet, and a reset is asked for
@@ -277,8 +283,9 @@ retires the queues an account restore never brings back:
 - **Mail accounts are paused.** Each is inactive (`is_active` off), deletion
   at the provider is off (`delete_emails_on_server` off, its enable time and
   grace period cleared), and the confirmation of its mail policy
-  (`sync_policy_confirmed_at`) is cleared. Its owner reconnects it and
-  confirms the policy again before UniHub talks to the provider. A mailbox
+  (`sync_policy_confirmed_at`) is cleared. Its owner reconnects it, which
+  signs in at the provider and resumes sync; a Sync account removes no local
+  copy until its owner confirms the policy again. A mailbox
   connected by signing in at Microsoft or Google reconnects only by **Sign
   in again** ([Microsoft 365](MICROSOFT_365.md#what-is-stored),
   [Google](GOOGLE.md#what-is-stored)). An Exchange calendar restores as
@@ -313,6 +320,62 @@ under test into an empty installation, compares the people, the mail
 accounts and every installation-owned table with the source, allowing only
 the changes [after an instance restore](#after-an-instance-restore), and signs
 in.
+
+### Chat history in instance backups from before 0.40.14
+
+Since 0.40.14 each person's devices seal their chat history again, to a
+post-quantum key ([Chat](CHAT.md#the-change-to-post-quantum-encryption)).
+A backup cannot be changed once it is written, so an instance backup made
+before a person's history was sealed again still holds their archive copies
+in the old format (sealed to a P-256 key), the Welcomes of the classical
+groups, and for about a month the notification previews queued before the
+update. All of it is ciphertext; the old format is what a quantum computer
+could one day open.
+
+- **Marked.** Each run records how many archive copies in the old format
+  the database held as the run started (`instance_backups.legacy_chat_copies`;
+  empty for a run from before 0.40.14). The Instance backup page writes
+  "Holds chat history under the old encryption" under such a backup while
+  its file is kept, and "From before 0.40.14: chat history in it is under
+  the old encryption" under one made before the count existed.
+- **They go by themselves.** The destination keeps a number of backups (14
+  unless changed), so with the daily run on, the last marked backup is
+  removed that many days after the last person finished. With only manual
+  runs it stays until that many newer ones exist.
+- **Removing them at once.** When older backups are marked, the page offers
+  to remove them: every marked backup but the newest succeeded one, which
+  always stays, marked or not; with the administrator's password, written
+  to the activity log (`admin.instance_backup_legacy_removed`). So: wait
+  until Server settings › Chat encryption shows that everyone has finished,
+  run "Back up now", then remove the older ones (`POST
+  /api/admin/instance-backup/remove-legacy`; `409
+  INSTANCE_BACKUP_NOTHING_TO_REMOVE` when only the newest is left).
+- **Copies outside UniHub's folder** are the administrator's to delete:
+  off-site copies of `.uhib` files, storage snapshots of the backup folder
+  and of the database volume, and database dumps made by hand hold the same
+  old copies. UniHub cannot see or remove them.
+- **Restoring such a backup works.** A backup from before 0.40.14 brings
+  back everyone's P-256 history key; upgrade step 39 runs at the first
+  start after the restore, and the 30 days for devices count from that
+  moment. A backup made since holds the upgrade history as it was: the 30
+  days still count from the original update and do not start again, a
+  person who had finished keeps their new key, and the others have their
+  P-256 key. Every device enrols again as after any instance restore. For
+  a person whose key is still P-256, the first passphrase they enter joins
+  the device with the old key, then makes the new key and seals the
+  history again, exactly as after the update. The page keeps reading the
+  old format for this; it never writes it.
+- **People who never finish** (deactivated, or away for good) keep their
+  copies in the old format in the database and in every backup; nothing
+  deletes them. While one such person has a chat account, every new backup
+  is marked and Server settings › Chat encryption does not reach "Everyone
+  has finished". The administrator can activate them until they have
+  entered their passphrase, or delete them, which deletes their archive
+  copies with the rest of their data. Otherwise remove the older backups
+  once every active person has finished: the offer stays after every later
+  run, and each press removes every backup but the newest.
+
+Personal backups hold no chats, so there is nothing to do for them.
 
 ## Backup versions and restore behavior
 
@@ -391,6 +454,18 @@ files after its 24-hour wait even while deleting for good is forbidden;
 instance backups made before still hold them as ciphertext until they are
 removed. The drill also seeds a group chat with a retention and a file, and
 compares the file's bytes.
+
+0.40.14 keeps data schema 10 and adds columns only (upgrade step 39,
+[Chat](CHAT.md#tables)): on `chat_accounts` the old history key while old
+copies remain (`history_old_public`, `history_old_sealed`) and when the
+account changed (`upgraded_at`), `chat_archive.format`, the `suite` of
+`chat_key_packages` and `chat_groups`, and
+`instance_backups.legacy_chat_copies`. None is in a personal backup; the
+instance backup carries each as stored, and an instance backup from before
+restores unchanged, with the old values filled in by the upgrade step. The
+drill seeds an account that has changed and one that has not, an open
+approval with an X-Wing key, key packages and a group of the post-quantum
+suite, and archive copies of all three formats, and compares them.
 
 0.39.2 writes data schema 10 (upgrade step 37): a message's S/MIME state
 (`emails.smime_signature`, `smime_encryption`, `smime_detail`) travels and is
@@ -623,9 +698,11 @@ optional historical account references produce a warning and null; live account
 and folder references must remain valid. Incompatible folder scopes and final
 destinations that would hide new messages fail and roll back.
 
-Migration 5 adds `mail_writebacks`, an explicitly excluded durable command queue.
-Applying a mail restore clears destination commands transactionally; mail workers
-including outbound commands are paused before restore.
+Migration 5 adds `mail_writebacks`, the durable command queue. Applying a mail
+restore keeps the destination's accepted commands and, in the same transaction,
+marks every one not yet done as no longer current and needing attention; none
+is replayed. Mail workers including outbound commands are paused before
+restore.
 
 Provider deletion is disabled on restored mail accounts. Restore must not replay
 source-server deletion queues, sessions or notification delivery attempts.
@@ -639,8 +716,10 @@ older missing-file warnings because absent bytes cannot be invented. Files are
 staged, IDs are owner-checked, and the result is committed with the restore job.
 Ambiguous commit outcomes retain staged files until the durable result is known.
 
-Uploaded restore archives have automatic expiry paused. Completed restores and
-explicit deletions still clean uploads. Keep important backups and passwords off
+Uploaded restore archives expire seven days after their upload: an expired one
+can no longer be unlocked or started, and the hourly cleanup removes it unless
+a restore validates or runs from it. Completed restores and explicit deletions
+clean uploads at once. Keep important backups and passwords off
 this server. User-data recovery does not replace a consistent MariaDB/uploads/config
 snapshot for whole-server recovery or rollback.
 

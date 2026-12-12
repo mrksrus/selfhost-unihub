@@ -110,14 +110,14 @@ export function ChatApprovalDialog() {
           {step === 'dropped' && <p>Sign it out if you do not know it. If you did not sign in there yourself, someone else knows your password: change it under Settings › Security and devices.</p>}
           {step !== 'ended' && <p role="alert" className="text-destructive empty:hidden">{error}</p>}
         </div>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          {step === 'ask' ? (
-            <div className="shrink-0">
+        <div className="flex flex-col gap-4">
+          {step === 'ask' && (
+            <div>
               <p className="text-sm text-muted-foreground">That device must show this code:</p>
               <ChatDeviceCode code={request.code} className="mt-1" />
             </div>
-          ) : <span />}
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          )}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             {step === 'ask' ? <>
               <Button variant="outline" disabled={!!busy} onClick={() => void notMe()}>{busy === 'not-me' && spinner}This was not me</Button>
               <Button disabled={!!busy} onClick={() => void approve()}>{busy === 'approve' && spinner}Approve</Button>

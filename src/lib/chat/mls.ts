@@ -7,12 +7,16 @@ export interface MlsEntry {
   readonly value?: Uint8Array;
 }
 
+/** The classic suite, which every group made before has, and the hybrid post-quantum one. */
+export const MLS_SUITES = { classic: 0x0001, hybrid: 0x0052 } as const;
+export type MlsSuite = typeof MLS_SUITES[keyof typeof MLS_SUITES];
+
 /** A device's MLS state inside the module (crypto/chat-mls/src/lib.rs). */
 export interface MlsDevice {
   put(key: Uint8Array, value: Uint8Array): void;
   changes(): MlsEntry[];
-  key_package(lastResort: boolean): Uint8Array;
-  create_group(groupId: Uint8Array, keyPackages: Uint8Array): Uint8Array;
+  key_package(lastResort: boolean, suite: MlsSuite): Uint8Array;
+  create_group(groupId: Uint8Array, keyPackages: Uint8Array, suite: MlsSuite): Uint8Array;
   join(welcome: Uint8Array): Uint8Array;
   encrypt(groupId: Uint8Array, text: Uint8Array): Uint8Array;
   decrypt(groupId: Uint8Array, message: Uint8Array): Uint8Array;
@@ -22,8 +26,41 @@ export interface MlsDevice {
   free(): void;
 }
 
+/** Bytes the module hands out in an object; `free()` releases the object. */
+interface MlsValue { free(): void }
+
 export interface MlsModule {
   Device: { new (): MlsDevice; create(name: Uint8Array): MlsDevice };
+  /** A new X-Wing key pair: a 32-byte secret and its 1,216-byte public key. */
+  kem_key(): MlsValue & { readonly secret: Uint8Array; readonly public: Uint8Array };
+  /** A new 32-byte shared secret for the holder of `publicKey`, and its 1,120-byte ciphertext. */
+  kem_seal_to(publicKey: Uint8Array): MlsValue & { readonly ciphertext: Uint8Array; readonly shared: Uint8Array };
+  /** The 32-byte shared secrets of concatenated ciphertexts, concatenated; a wrong key gives other bytes, not an error. */
+  kem_open(secret: Uint8Array, ciphertexts: Uint8Array): Uint8Array;
+}
+
+/** An X-Wing call, which needs no device. */
+export type KemCall =
+  /** → { secret, public } */
+  | { do: 'key' }
+  /** → { ciphertext, shared } */
+  | { do: 'seal-to'; publicKey: Uint8Array }
+  /** → the shared secrets, concatenated */
+  | { do: 'open'; secret: Uint8Array; ciphertexts: Uint8Array };
+
+/** Runs an X-Wing call; its answer is plain bytes, so that it can be posted, and the module's own objects are freed. */
+export function runKem(mls: MlsModule, call: KemCall) {
+  switch (call.do) {
+    case 'key': {
+      const key = mls.kem_key();
+      try { return { secret: key.secret, public: key.public }; } finally { key.free(); }
+    }
+    case 'seal-to': {
+      const seal = mls.kem_seal_to(call.publicKey);
+      try { return { ciphertext: seal.ciphertext, shared: seal.shared }; } finally { seal.free(); }
+    }
+    case 'open': return mls.kem_open(call.secret, call.ciphertexts);
+  }
 }
 
 interface Generated extends MlsModule {
@@ -97,3 +134,6 @@ export async function withMls<T>(call: (mls: MlsModule) => T): Promise<T> {
     throw KINDS.includes(kind) ? new MlsError(kind as MlsErrorKind, detail) : new MlsError('failed', error);
   }
 }
+
+/** An X-Wing call on the page's own instance of the module, for a tab without the device's worker. */
+export const pageKem = (call: KemCall) => withMls(mls => runKem(mls, call));

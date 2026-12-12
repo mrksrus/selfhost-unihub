@@ -13,7 +13,7 @@ const { chatPeople } = require('./helpers/chat.cts') as import('./helpers/chat.c
 // rows and running the sweep, never by waiting.
 test('chat calls: ringing, the first answer, signals, endings and entries, busy, policy, sweeps, the phone, retention and deletion', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const pool = await withTestDatabase(t);
-  const { ids, clients, password, call, refused, random, enrol, signIn, stream, pushKeys, ANDROID_AGENT, groups } = await chatPeople(t, pool);
+  const { ids, clients, password, call, refused, random, copy, enrol, signIn, stream, pushKeys, ANDROID_AGENT, groups } = await chatPeople(t, pool);
   const { admin, manager: alex, member: blair, stranger: casey } = clients;
   type Client = typeof alex;
   const { processNotificationJobs } = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
@@ -139,7 +139,7 @@ test('chat calls: ringing, the first answer, signals, endings and entries, busy,
   assert.ok(entry.call.answered_at && entry.call.ended_at >= entry.call.answered_at);
   assert.deepEqual([(await conversationOf(alex, chat)).unread, (await conversationOf(blair, chat)).unread], [0, 0]);
   assert.deepEqual(await refused(alex, 'DELETE', `/api/chat/messages/${entry.id}`), [404, 'CHAT_MESSAGE_NOT_FOUND'], 'nobody deletes a call entry');
-  assert.equal((await call(blair, 'POST', '/api/chat/archive', { copies: [{ message_id: entry.id, sealed: random(80) }] })).stored, 1, 'a device archives the entry');
+  assert.equal((await call(blair, 'POST', '/api/chat/archive', { copies: [{ message_id: entry.id, sealed: copy() }] })).stored, 1, 'a device archives the entry');
 
   // ── Unanswered: missed after the ring time, unread for Blair only, with the missed-call text of each detail level ──
   for (const [level, title] of [['full', 'Missed call from Alex Manager'], ['sender', 'Missed call from Alex Manager'], ['none', 'Missed call']]) {

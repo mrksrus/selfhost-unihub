@@ -23,7 +23,15 @@ export interface InstanceBackupRun {
   error: string | null;
   started_at: string;
   finished_at: string | null;
+  /** Chat archive copies under the old encryption when the run started; null for a run from before they were counted. */
+  legacy_chat_copies: number | null;
+  /** Its file is no longer at the destination: beyond the kept number, or removed by an administrator. */
+  removed: boolean;
 }
+
+/** POST /api/admin/instance-backup/remove-legacy, with the administrator's password: removes the backups but the newest that hold such copies or are from before. */
+export interface InstanceBackupRemoveLegacyRequest { current_password: string }
+export interface InstanceBackupRemoveLegacyResponse { removed: number }
 
 /** GET /api/admin/instance-backup (permission server.settings). */
 export interface InstanceBackupStatus {
@@ -49,8 +57,8 @@ export interface InstanceBackupStatus {
   last_run: InstanceBackupRun | null;
   /** The latest successful run. */
   last_success: InstanceBackupRun | null;
-  /** Files kept at the destination. */
-  kept: { count: number; bytes: number };
+  /** Files kept at the destination; `legacy`: how many of them "remove-legacy" would remove now. */
+  kept: { count: number; bytes: number; legacy: number };
   /** A run is in progress. */
   running: boolean;
   /** The newest runs first (up to 20). */

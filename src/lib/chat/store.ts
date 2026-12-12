@@ -1,12 +1,12 @@
 // Chat's state on this device: one IndexedDB database per person. It holds the
-// device's record and preview key, the MLS module's state entries, the
+// device's record, the MLS module's state entries, the
 // decrypted messages, the outbox (with the files waiting to be uploaded),
 // the per-conversation cursors, the history key and picture previews. Every step of the engine writes in one transaction, so the
 // module's state and the data of the step it belongs to are stored together
 // or not at all.
 import { fromBase64Url, toBase64Url } from './bytes';
 import type { MlsEntry } from './mls';
-import type { SealKey } from './seal';
+import type { HistoryKey } from './key-backup';
 
 const STORES = ['state', 'keys', 'messages', 'outbox', 'cursors', 'previews'] as const;
 export type ChatStoreName = typeof STORES[number];
@@ -133,11 +133,11 @@ export class ChatStore {
 
   /** The history key, when this device holds it. */
   historyKey() {
-    return this.get<SealKey>('keys', 'history');
+    return this.get<HistoryKey>('keys', 'history');
   }
 
   /** Keeps the history key on this device once its passphrase was typed here, so a new passphrase needs no old one. */
-  keepHistoryKey(key: SealKey) {
+  keepHistoryKey(key: HistoryKey) {
     return this.write([], transaction => { transaction.objectStore('keys').put(key, 'history'); });
   }
 
