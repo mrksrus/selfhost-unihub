@@ -7,6 +7,9 @@ import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 
+/** The ring of a mark in its list's colour; High contrast draws it in the text colour, so a pale list colour still reads (--mark-ring, index.css). */
+export const MARK_RING = 'border-[color:var(--mark-ring,var(--mark))]';
+
 /**
  * The state of a task or subtask as one mark, the same on rows, cards and in
  * "Assigned to me": empty for To do, half filled for In progress, filled
@@ -30,8 +33,8 @@ export const StateCircle = forwardRef<HTMLButtonElement, {
       style={{ '--mark': color ?? 'hsl(var(--accent))', '--mark-on': color ? markForeground(color) : 'hsl(var(--accent-foreground))' } as CSSProperties}
       className={cn('tap-area mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] touch:h-6 touch:w-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         reason && 'cursor-not-allowed opacity-50',
-        done ? 'border-[color:var(--mark)] bg-[var(--mark)] text-[color:var(--mark-on)]' : 'text-transparent',
-        state === 'in_progress' && 'border-[color:var(--mark)] bg-[linear-gradient(90deg,var(--mark)_50%,transparent_50%)]',
+        done ? `${MARK_RING} bg-[var(--mark)] text-[color:var(--mark-on)]` : 'text-transparent',
+        state === 'in_progress' && `${MARK_RING} bg-[linear-gradient(90deg,var(--mark)_50%,transparent_50%)]`,
         state === 'open' && (reason ? 'border-muted-foreground/60' : 'border-muted-foreground/60 hover:border-[color:var(--mark)]'))}>
       <Check aria-hidden="true" className="h-3 w-3 touch:h-3.5 touch:w-3.5" strokeWidth={3} />
     </button>
