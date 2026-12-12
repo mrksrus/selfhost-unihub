@@ -50,7 +50,7 @@ its own connection to the server (no push service; see
 - You sign in inside the app as in the browser, including two-factor codes.
   The app has its own session, separate from the phone's browser, which lasts
   like any device's: 21 days from the last use, and no longer than the
-  longest session an administrator may set
+  session lifetime an administrator set
   ([Sign-in policies](AUTH_ADMIN_SETTINGS.md#sign-in-policies)).
 - If the server cannot be reached, the app offers **Retry** and **Change
   server**. Inside the app, Settings → Offline reading → App shows the app version,
