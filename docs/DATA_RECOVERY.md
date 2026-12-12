@@ -367,9 +367,10 @@ could one day open.
   old format for this; it never writes it.
 - **People who never finish** (deactivated, or away for good) keep their
   copies in the old format in the database and in every backup; nothing
-  deletes them. While one such person has a chat account, every new backup
-  is marked and Server settings › Chat encryption does not reach "Everyone
-  has finished". The administrator can activate them until they have
+  deletes them. While such a person has a chat account, Server settings ›
+  Chat encryption does not reach "Everyone has finished", and while their
+  earlier messages are still under the old encryption, every new backup is
+  marked. The administrator can activate them until they have
   entered their passphrase, or delete them, which deletes their archive
   copies with the rest of their data. Otherwise remove the older backups
   once every active person has finished: the offer stays after every later

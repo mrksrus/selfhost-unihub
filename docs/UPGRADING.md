@@ -63,7 +63,8 @@ What an administrator does:
    page marks ("Holds chat history under the old encryption"). They would
    also leave by themselves as newer backups replace them. A deactivated
    person with a chat account never finishes, so while one exists the card
-   does not reach "Everyone has finished" and every new backup is marked:
+   does not reach "Everyone has finished", and while their earlier messages
+   are still under the old encryption, every new backup is marked:
    activate them until they have entered their passphrase, or delete them,
    which deletes their chat history with the rest of their data. Otherwise
    remove the older backups once every active person has finished, and
