@@ -34,7 +34,7 @@ const WORDS = {
 // The person's history key is still the earlier kind: nothing of Chat is sent until the passphrase gave them the new one, on any device.
 const UPGRADE = { title: 'Chat\'s encryption is being strengthened', action: 'Finish and open Chat', busy: 'Checking…',
   text: 'Enter your chat passphrase to finish. Only with it can your earlier messages be protected again, this time against quantum computers too.' } as const;
-const UPGRADE_ANY_DEVICE = 'Once is enough, on any of your devices: this is simply the one you opened Chat on. If it is lost or closed before the work is done, another of your devices carries on once you enter the passphrase there.';
+const UPGRADE_ANY_DEVICE = 'Any of your devices will do: this is simply the one you opened Chat on. Your other devices then ask for the passphrase once more; enter it there too, so that any of them can carry on if this one is lost or closed.';
 
 /**
  * In place of the chats: where the chat passphrase is chosen at the first

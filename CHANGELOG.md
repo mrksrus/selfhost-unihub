@@ -25,14 +25,18 @@ schema 10. The Android apps need no update.
   bar instead of over the top bar, and the main button moves up above it.
 - Deleting a calendar of your own no longer says it cannot be undone: the
   calendar and its events go to the bin and can be restored from there.
+- Chat's passphrase prompt after the update to 0.40.14 says that your other
+  devices ask for the passphrase once more, where it said "Once is enough".
+  The four pictures of that prompt (Wide and Phone, Dark and Light Default)
+  were recorded again.
 
 ## 0.40.14
 
 Post-quantum chat and calls. One database upgrade (step 39, columns only);
 personal backups stay at data schema 10. The Android apps need no update.
 Read the [upgrade guide](docs/UPGRADING.md#04014-post-quantum-chat-and-calls)
-first: everyone enters their chat passphrase once, and devices have 30 days
-to open UniHub.
+first: everyone enters their chat passphrase again, on each device they keep,
+and devices have 30 days to open UniHub.
 
 ### Security
 
@@ -52,15 +56,17 @@ to open UniHub.
 
 ### Changed
 
-- **Chat asks for your chat passphrase once** after the update: "Chat's
+- **Chat asks for your chat passphrase** after the update: "Chat's
   encryption is being strengthened." Enter it on whichever device you open
-  Chat on first; once is enough for all your devices. Until then your Chat
-  sends nothing, and what you write waits and goes out afterwards. Forgot
-  it? "I forgot it" sets a new one with your account password on a device
-  that holds your chats. Your device then protects your earlier messages
-  again in the background ("Securing your earlier messages…"); if it is
-  closed or lost on the way, any other device of yours with the passphrase
-  carries on.
+  Chat on first. Until then your Chat sends nothing, and what you write
+  waits and goes out afterwards. Forgot it? "I forgot it" sets a new one
+  with your account password on a device that holds your chats. Your device
+  then protects your earlier messages again in the background ("Securing
+  your earlier messages…"); if it is closed or lost on the way, any other
+  device of yours with the passphrase carries on. Your other devices ask
+  for the passphrase once more, with "Not now"; only the passphrase
+  gives them your earlier messages back, not an approval. Enter it on each
+  device you keep, so that losing one device loses nothing.
 - **Chat notifications no longer show the message's text**, only who it is
   from, or "New message". The text was the one part of a chat that left
   your devices under the old method alone. Settings › Chat offers "Who it

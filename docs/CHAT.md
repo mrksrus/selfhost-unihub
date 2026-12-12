@@ -312,7 +312,7 @@ Security and devices) that enrolled for Chat.
 alone to the methods above. The update itself changes no stored message or
 key: the server has no key to do that with. Each person's devices do it.
 
-- **Each person enters their chat passphrase once.** A person's history key
+- **Each person enters their chat passphrase.** A person's history key
   is replaced by an X-Wing key, and a new key needs a new key backup, which
   only the passphrase can wrap. So the first time a person opens Chat after
   the update, on whichever device that is, Chat asks: "Chat's encryption is
@@ -327,7 +327,11 @@ key: the server has no key to do that with. Each person's devices do it.
   /api/chat/account/upgrade`), which the server takes or refuses as a
   whole. The person's other devices then drop the old key and offer "Enter
   your chat passphrase" with "Not now", as a device without the history
-  always did; they send and receive without it. No device is "the first":
+  always did; they send and receive without it. Only the passphrase gives
+  such a device the new key: an approval is for a device that is not in
+  Chat yet. Until it is typed there, that device cannot load the history,
+  approve a new device or offer "I forgot it", so the advice is to enter it
+  on every device one keeps. No device is "the first":
   a lost, closed or replaced device cuts nobody off, because any device
   with the passphrase gets the new key from the key backup and the old one
   from the server, and a new device joins as before.

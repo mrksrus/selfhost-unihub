@@ -19,9 +19,13 @@ Personal backups stay at data schema 10. What changed is in the
 
 What people do:
 
-- **Everyone enters their chat passphrase once**, the next time they open
+- **Everyone enters their chat passphrase**, the next time they open
   Chat, on any one of their devices. Until then their Chat sends nothing.
-  Tell people before you update, so the prompt is expected. Someone who
+  Tell people before you update, so the prompt is expected. Their other
+  devices then ask for it once more, with "Not now", and only the
+  passphrase gives those devices the earlier messages back, not an
+  approval: tell people to enter it on each device they keep, so that
+  losing one device loses nothing. Someone who
   forgot the passphrase chooses "I forgot it" on a device that shows the
   prompt and holds their chats, and sets a new one with the account
   password.

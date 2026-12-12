@@ -471,20 +471,20 @@
       "bytes": 81929
     },
     "chat-passphrase-upgrade-phone-dark.png": {
-      "sha256": "0847494c68d654a127994a0c77eafc64d2f79255ac7081e9385f9388170d7180",
-      "bytes": 59900
+      "sha256": "e0f28324c570c46c6b9a2a0249609889b41be7eccafdd7925daf3d9901789f98",
+      "bytes": 60848
     },
     "chat-passphrase-upgrade-phone-light.png": {
-      "sha256": "186391a5875827dd965fd6b704eaa3a29c8481abd1805477201b9bdd7e50f267",
-      "bytes": 63241
+      "sha256": "30049e3f926c4c4c0d85d2d4992bc2e05b66391098242f249849352c7cfee759",
+      "bytes": 63994
     },
     "chat-passphrase-upgrade-wide-dark.png": {
-      "sha256": "fc6643e177046b7bd21829e8ad3af06052ea27d3af81694974d8c8e0b24cabb1",
-      "bytes": 95808
+      "sha256": "bd9aad69cf90da4fabb19c5dca0572463dff4418a4b47501d8642a715e151623",
+      "bytes": 96564
     },
     "chat-passphrase-upgrade-wide-light.png": {
-      "sha256": "e804b3bffd1abef461157ba946d72e07f45539a80cdb62092b53717ef7bfefad",
-      "bytes": 98481
+      "sha256": "3d4180891ece53e6ab2f2dd5cf991cdc8da4ccac73526372de70fa812ea683b4",
+      "bytes": 99266
     },
     "chat-people-phone-dark.png": {
       "sha256": "4a0cc4ecf219df51483f84e9d56dfa6a88a79d9161107f0664faada801c27938",
@@ -4974,6 +4974,48 @@
         "todo-wide-light-contrast.png",
         "todo-wide-light-paper.png",
         "todo-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-12T03:22:14.968Z",
+      "reason": "0.40.15 (CHANGELOG): the upgrade prompt says that the person's other devices ask for the chat passphrase once more and to enter it there too, in place of 'Once is enough'",
+      "source": {
+        "commit": "5b27392e904b1c1c300f755673d6cb09afe4f772",
+        "branch": "fix/0.40.15-ui-feedback",
+        "dirty": true,
+        "digest": "86ff84fad8efb6da9ac8465b725daadf5d27cc523f337590dc77f0ca5f64a3b0"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "chat-passphrase-upgrade-phone-dark.png",
+        "chat-passphrase-upgrade-phone-light.png",
+        "chat-passphrase-upgrade-wide-dark.png",
+        "chat-passphrase-upgrade-wide-light.png"
       ],
       "removed": []
     }
