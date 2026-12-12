@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Loader2, Plus, X } from 'lucide-react';
-import { EVENT_COLOR_OPTIONS, REMINDER_OPTIONS, isWriteTimeout, localDatetimeToIso, toDatetimeLocalValue, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
+import { REMINDER_OPTIONS, isWriteTimeout, localDatetimeToIso, toDatetimeLocalValue, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import { defaultTaskList, isPlanned, listRefusal } from '@/lib/tasks';
 import type { AssignTo, TaskActions } from '@/hooks/use-task-actions';
 import { useToast } from '@/hooks/use-toast';
@@ -13,28 +13,11 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ListChooser } from '@/components/todo/ListChooser';
 import { AssigneeField } from '@/components/todo/AssigneePicker';
-import { cn } from '@/lib/utils';
-
-function ColorChoice({ value, onChange }: { value: string; onChange: (color: string) => void }) {
-  return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">Color</legend>
-      <div className="flex flex-wrap gap-2">
-        {EVENT_COLOR_OPTIONS.map(color => (
-          <button key={color.value} type="button" aria-label={color.label} aria-pressed={value === color.value} onClick={() => onChange(color.value)}
-            className={cn('h-8 w-8 rounded-full border-2 touch:h-10 touch:w-10 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-              value === color.value ? 'scale-110 border-foreground' : 'border-transparent')}
-            style={{ backgroundColor: color.value }} />
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 /** Who a task in a dialog is given to; `share` when the list is shared with them first. */
 type FormAssignee = (NonNullable<AssignTo> & { share?: boolean }) | null;
 const formAssignee = (person: AssignTo, share?: boolean): FormAssignee => person && { ...person, share };
-const emptyNewTask = { title: '', description: '', scheduled: false, start_time: '', end_time: '', location: '', color: '#3b82f6', calendar_id: '', assignee: null as FormAssignee };
+const emptyNewTask = { title: '', description: '', scheduled: false, start_time: '', end_time: '', location: '', calendar_id: '', assignee: null as FormAssignee };
 
 export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars = [] }: {
   open: boolean; onOpenChange: (open: boolean) => void; actions: TaskActions; timezone: string | null;
@@ -88,7 +71,6 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
       title: form.title.trim(),
       description: form.description || null,
       location: form.location || null,
-      color: form.color,
       reminders: form.scheduled ? [0] : null,
       ...(form.calendar_id ? { calendar_id: form.calendar_id } : {}),
       ...(form.scheduled
@@ -152,7 +134,6 @@ export function NewTaskDialog({ open, onOpenChange, actions, timezone, calendars
               <Input id="task-location" value={form.location} placeholder="Optional" onChange={event => setForm(prev => ({ ...prev, location: event.target.value }))} />
             </div>
           </>}
-          <ColorChoice value={form.color} onChange={color => setForm(prev => ({ ...prev, color }))} />
           <DialogFooter className="gap-2 sm:gap-0">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={actions.create.isPending}>
@@ -171,13 +152,13 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
   list?: CalendarCalendar;
 }) {
   const { toast } = useToast();
-  const [form, setForm] = useState({ title: '', description: '', start_time: '', end_time: '', all_day: false, location: '', color: '#3b82f6', reminders: [0] as number[], assignee: null as FormAssignee });
+  const [form, setForm] = useState({ title: '', description: '', start_time: '', end_time: '', all_day: false, location: '', reminders: [0] as number[], assignee: null as FormAssignee });
   // Filled while rendering a newly opened task, so the dialog never shows an empty form first.
   const [formTask, setFormTask] = useState<CalendarEvent | null>(null);
   if (task !== formTask) {
     setFormTask(task);
     if (task) setForm({
-      title: task.title, description: task.description || '', all_day: task.all_day, location: task.location || '', color: task.color,
+      title: task.title, description: task.description || '', all_day: task.all_day, location: task.location || '',
       start_time: toDatetimeLocalValue(task.start_time, timezone), end_time: toDatetimeLocalValue(task.end_time, timezone), reminders: task.reminders || [0],
       assignee: task.assignee ?? null,
     });
@@ -189,7 +170,7 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
     if ((form.assignee?.id ?? null) !== (task.assignee?.id ?? null)) actions.assign.mutate({ id: task.id, person: form.assignee, share: form.assignee?.share });
     actions.update.mutate({ id: task.id, update: {
       title: form.title.trim(), description: form.description || null, all_day: form.all_day, location: form.location || null,
-      color: form.color, reminders: form.reminders,
+      reminders: form.reminders,
       start_time: localDatetimeToIso(form.start_time, timezone), end_time: localDatetimeToIso(form.end_time, timezone),
     } }, { onSuccess: onClose });
   };
@@ -233,7 +214,6 @@ export function EditTaskDialog({ task, onClose, actions, timezone, list }: {
             <Label htmlFor="edit-task-location">Location</Label>
             <Input id="edit-task-location" value={form.location} placeholder="Optional" onChange={event => setForm(prev => ({ ...prev, location: event.target.value }))} />
           </div>
-          <ColorChoice value={form.color} onChange={color => setForm(prev => ({ ...prev, color }))} />
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">Reminders (up to 3)</legend>
             {form.reminders.map((reminder, index) => (
