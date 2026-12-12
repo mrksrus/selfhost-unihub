@@ -39,6 +39,9 @@ at data schema 10. The Android apps need no update.
   you come back to Calendar" (Stay where I was, Show this week, Show today) and
   "After" (every time, or the minutes you type). Choose "Stay where I was" for
   the earlier behaviour.
+- Admin › Server settings › Chat encryption says that a person's other devices
+  ask for the chat passphrase once more, as Chat itself does, where it said
+  the passphrase is entered once.
 
 ## 0.40.15
 

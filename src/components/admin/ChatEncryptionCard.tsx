@@ -27,7 +27,7 @@ export function ChatEncryptionCard() {
   return (
     <SettingsSection title="Chat encryption" description="The change to encryption that also holds against quantum computers. The server only counts: it cannot read a message.">
       <SettingsRow label={left ? `${data.upgraded} of ${count(data.accounts, 'person', 'people')} have finished` : 'Everyone has finished'}
-        description={<span className="block max-w-prose">Each person enters their chat passphrase once, on any of their devices. That device then protects their earlier messages again; the server has no key to do it for them.</span>} />
+        description={<span className="block max-w-prose">Each person enters their chat passphrase on any of their devices. That device then protects their earlier messages again; the server has no key to do it for them. Their other devices then ask for the passphrase once more.</span>} />
       {left > 0 && (
         <SettingsBlock className="space-y-2 text-sm">
           <p className="font-medium">Still to enter their chat passphrase</p>
