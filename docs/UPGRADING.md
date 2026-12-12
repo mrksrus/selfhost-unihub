@@ -52,7 +52,14 @@ What an administrator does:
 3. If you use the instance backup: once everyone has finished, run **Back
    up now** on the Instance backup page and remove the older backups the
    page marks ("Holds chat history under the old encryption"). They would
-   also leave by themselves as newer backups replace them.
+   also leave by themselves as newer backups replace them. A deactivated
+   person with a chat account never finishes, so while one exists the card
+   does not reach "Everyone has finished" and every new backup is marked:
+   activate them until they have entered their passphrase, or delete them,
+   which deletes their chat history with the rest of their data. Otherwise
+   remove the older backups once every active person has finished, and
+   leave the offer alone after later runs: each press removes every older
+   backup.
 4. Delete your own copies from before: off-site copies of `.uhib` files,
    storage snapshots of the backup folder and the database volume, database
    dumps made by hand. UniHub cannot reach those
