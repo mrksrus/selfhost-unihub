@@ -27,6 +27,7 @@ export function usePinFolders() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
+    mutationKey: ['mail', 'pin-folders'],
     mutationFn: ({ account, refs }: { account: string; refs: `folder:${string}`[] }) => saveMailAccountSettings(account, { pinned_folders: refs }),
     onMutate: async ({ account, refs }) => {
       await queryClient.cancelQueries({ queryKey: mailQueryKeys.folders, exact: true });
@@ -37,7 +38,8 @@ export function usePinFolders() {
       }));
     },
     onError: (error: Error) => toast({ title: 'Pinned folders not saved', description: error.message, variant: 'destructive' }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: mailQueryKeys.folders }),
+    // A reload while a later pin is still saving would show the older pins and base the next pin on them.
+    onSettled: () => queryClient.isMutating({ mutationKey: ['mail', 'pin-folders'] }) > 1 ? undefined : queryClient.invalidateQueries({ queryKey: mailQueryKeys.folders }),
   });
 }
 
