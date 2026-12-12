@@ -269,6 +269,10 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
     },
   },
   'contacts.phone_sync': allowance('Your administrator does not allow UniHub contacts in the phone\'s contacts.'),
+  'contacts.directory': {
+    kind: { type: 'enum', values: ['organisation', 'own_groups'] }, default: 'organisation', strictness: ['organisation', 'own_groups'], refuses: [],
+    reasons: { own_groups: 'The company directory shows you the people of your groups, as your administrator set.' },
+  },
   'offline.copies': allowance('Your administrator does not allow offline copies.'),
 };
 
@@ -332,6 +336,7 @@ export const POLICY_EFFECTS: Readonly<Partial<Record<PolicyKey | 'bin.min_retent
   'pages.music': 'Only the Music page goes; recordings keep working.',
   'notifications.detail': 'Applies to notifications sent from now on.',
   'contacts.phone_sync': 'Phones remove UniHub contacts at their next sync; they stay in UniHub. Changes made on a phone since its last sync are lost.',
+  'contacts.directory': 'People see only those they share a group with; administrators see everyone. Phones drop the others at their next sync. Nothing is deleted.',
   'offline.copies': 'New offline copies are refused; each browser and app deletes its own copy the next time it is online.',
 };
 

@@ -5,9 +5,11 @@
 // answers the contacts sync with the Contacts module's refusal, which the app
 // treats as a listing that is gone (ContactsSync.kt). The person is the
 // test's own, in the seeded Support group; admin, in no group, is unaffected.
+// Then the directory rule for the same group: admin, outside Support, leaves
+// Company on the phone at its next sync.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contactsOn, openApp, rawsFor, requestSync, signOutApp, until } from '../support/android.mjs';
+import { PACKAGE, contactsOn, contactsUri, openApp, query, rawsFor, requestSync, signOutApp, until } from '../support/android.mjs';
 import { addPerson, ok, people, resetPeople, seedOrganisation, setRules } from '../support/people.mjs';
 
 const tag = `E2e${Date.now().toString(36).slice(-5)}`;
@@ -24,8 +26,8 @@ after(async () => {
   requestSync();
 });
 
-test('[30-10 agent part] phone contacts forbidden for a group leave the phone at its next sync and stay in UniHub; allowed again, they come back', { timeout: 900_000 }, async () => {
-  const { support } = await seedOrganisation();
+test('[30-10 agent part] phone contacts forbidden for a group leave the phone at its next sync and stay in UniHub; allowed again, they come back; the directory rule takes others off Company', { timeout: 1_200_000 }, async () => {
+  const { ids: seeded, support } = await seedOrganisation();
   const person = await addPerson('phone', { groups: [support.id] });
   const api = await person.session();
   const ids = [];
@@ -51,4 +53,11 @@ test('[30-10 agent part] phone contacts forbidden for a group leave the phone at
 
   await setRules({}, { group: support.id, clear: ['contacts.phone_sync'], others: [api] });
   await until(() => ids.every(id => rawsFor(id).length === 1), 'the contacts back on the phone');
+
+  const company = id => query(`${contactsUri}/raw_contacts`, ['_id'], `account_type='${PACKAGE}' AND sync1='book' AND sourceid='company:${id}' AND deleted=0`);
+  const [adminId, blairId] = [seeded['admin@example.com'], seeded['blair@example.com']];
+  await until(() => company(adminId).length === 1 && company(blairId).length === 1, 'admin and Blair in Company on the phone');
+  await setRules({ 'contacts.directory': 'own_groups' }, { group: support.id, others: [api] });
+  await until(() => company(adminId).length === 0 && company(blairId).length === 1, 'admin gone from Company on the phone, Blair still there');
+  await setRules({}, { group: support.id, clear: ['contacts.directory'], others: [api] });
 });

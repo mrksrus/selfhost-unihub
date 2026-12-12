@@ -94,7 +94,7 @@ export = defineRoutes({
       limit: Number.isInteger(limit) && limit >= 1 ? Math.min(limit, 2000) : 2000,
       offset: Number.isSafeInteger(offset) && offset >= 0 ? Math.min(offset, 10000000) : 0,
     };
-    const answer = req.params.id === COMPANY ? await companyContacts(page) : await listContacts(owner(req), page);
+    const answer = req.params.id === COMPANY ? await companyContacts(userId, page) : await listContacts(owner(req), page);
     return { ...answer } satisfies BookContactsResponse;
   } },
   'POST /api/address-books/:id/contacts': { ...route, body: { limit: CONTACT_BODY_LIMIT }, handler: async (req: Request, userId: string, body: unknown) => {
@@ -104,7 +104,7 @@ export = defineRoutes({
   } },
   'GET /api/address-books/:id/contacts/:contactId': { ...route, handler: async (req: Request, userId: string) => {
     await assertBook(userId, req.params.id, 'read');
-    if (req.params.id === COMPANY) return { contact: await companyContact(req.params.contactId) } satisfies BookContactResponse;
+    if (req.params.id === COMPANY) return { contact: await companyContact(userId, req.params.contactId) } satisfies BookContactResponse;
     return { contact: await getContact(owner(req), req.params.contactId) } satisfies BookContactResponse;
   } },
   'PUT /api/address-books/:id/contacts/:contactId': { ...route, body: { limit: CONTACT_BODY_LIMIT }, handler: async (req: Request, userId: string, body: unknown) => versioned(async () => {

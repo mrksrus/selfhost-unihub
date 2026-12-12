@@ -20,7 +20,7 @@ export const POLICY_KEYS = [
   'auth.two_factor', 'auth.password_min_length', 'auth.password_reset_email', 'auth.session_max_days',
   'modules.mail', 'modules.calendar', 'modules.contacts', 'modules.recordings', 'modules.chat', 'pages.music', 'chat.presence', 'chat.read_receipts',
   'chat.retention_days', 'chat.attachment_max_mb', 'chat.reach', 'chat.calls', 'calendar.reach',
-  'notifications.detail', 'contacts.phone_sync', 'offline.copies',
+  'notifications.detail', 'contacts.phone_sync', 'contacts.directory', 'offline.copies',
 ] as const satisfies readonly PolicyKey[];
 
 /** Every key's default (allowed, except personal backups), from the default. Shown until the server's answer arrives. */
@@ -63,6 +63,7 @@ export const DEFAULT_POLICY_VALUES: PolicyValues = {
   'pages.music': 'allowed',
   'notifications.detail': 'full',
   'contacts.phone_sync': 'allowed',
+  'contacts.directory': 'organisation',
   'offline.copies': 'allowed',
 };
 
