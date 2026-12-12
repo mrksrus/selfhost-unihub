@@ -31,6 +31,30 @@ backups stay at data schema 10. The Android apps need no update.
   right of Calendar, where a floating button would cover the week. In wider
   windows it floats under the picked day's list, as before.
 
+## 0.40.18
+
+Pinned mail folders and a rule for the company directory. No database
+upgrade; personal backups stay at data schema 10. The Android apps need no
+update.
+
+### Added
+
+- A new rule under Admin › Policies, "Company directory shows": the whole
+  organisation, as before, or only the people of a person's own groups.
+  Administrators always see everyone. Phones drop the others from their
+  contacts at the next sync; nothing is deleted.
+- Mail: pin the folders you use most. A pinned folder stands under the system
+  folders, in your order; the rest is under "More folders". Press a folder's
+  pin, or drag the folder above "More folders" (on a phone: press, hold and
+  drag); drag pinned folders to put them in order. The pins belong to the mail
+  account and show on every device. "Reset folders" under Manage folders
+  unpins them all.
+
+### Changed
+
+- Mail's folder rows are slightly higher, and "Custom folders" is now called
+  "More folders".
+
 ## 0.40.17
 
 ToDo states: "In progress" on every list, three clicks on a task's mark and one

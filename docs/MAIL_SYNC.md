@@ -587,6 +587,19 @@ are preserved. Selecting an account shows its new folders plus shared/system
 folders; All Accounts labels new folders with their account address. System views
 such as Inbox still combine accounts in All Accounts.
 
+### Pinned folders
+
+A person pins folders of their own above "More folders" and puts them in order.
+The pins belong to the mail account: the mail-account setting `pinned_folders`
+([settings](AUTH_ADMIN_SETTINGS.md#mail-account-scope)) holds up to 100
+references `folder:<id>` in the person's order, and only folders of that
+person are accepted. `GET /api/mail/folders` answers each folder's `pins`, its
+place by mail account id, so the list needs no second request; a folder nobody
+pins has `{}`. A deleted folder drops out of the list; a folder another mail
+program renamed is a new folder and has no pin. A restore maps the references
+to the restored folders. Offline, saved settings are not part of the snapshot,
+so no folder shows as pinned.
+
 IMAP special-use attributes recognize localized Sent, Drafts, Archive, All Mail,
 Trash, Important and Junk boxes. Existing mappings take priority over new
 classification: a legacy folder can gain the appropriate icon without moving
@@ -751,7 +764,7 @@ folder on that account's server.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/mail/folders` | List folders with total/unread counts |
+| GET | `/api/mail/folders` | List folders with total/unread counts and each folder's [pins](#pinned-folders) |
 | POST | `/api/mail/folders` | Create app-owned folder |
 | PUT | `/api/mail/folders/:slug` | Reposition folders or rename system-folder display labels |
 | DELETE | `/api/mail/folders/:slug` | Delete a custom folder; `?server=1` with `{ copies }` deletes its server copies too |

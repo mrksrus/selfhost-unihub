@@ -13,7 +13,7 @@ import { accessLevel, assertCan, assertReach, grantsOn, heldBy, lockGrant, named
 import { groupMemberIds } from './groups';
 import { contactSearchCondition, displayName, getContact, insertContact, listContacts } from './contacts';
 import { valueKey } from './contact-keys';
-import { COMPANY, companyContacts, listDirectory } from './directory';
+import { COMPANY, companyContacts, directoryLimit, listDirectory } from './directory';
 import { publishBooksChanged } from './realtime';
 import { attachContactPhoto, photoPath, withContactPhotoLock, writePhotoFiles } from './contact-photos';
 import { recordDraft } from './contacts-import';
@@ -62,12 +62,14 @@ async function presentBooks(ids: readonly string[], permissions: ReadonlyMap<str
   }));
 }
 
-/** The company directory as a book: every active person, read-only. */
-async function companyBook(executor: SqlExecutor = db): Promise<AddressBook> {
+/** The company directory as a book: the active people the person sees, read-only; limited to their groups, it says so. */
+async function companyBook(userId: string, executor: SqlExecutor = db): Promise<AddressBook> {
   const [[row]] = await executor.execute<RowDataPacket[]>(`SELECT COUNT(*) AS people, MIN(created_at) AS created_at,
       GREATEST(MAX(COALESCE(updated_at, created_at)), COALESCE((SELECT MAX(updated_at) FROM directory_entries), MIN(created_at))) AS updated_at
     FROM users WHERE is_active = TRUE`);
-  return { id: COMPANY, name: 'Company', description: null, permission: 'read', contact_count: Number(row.people), created_at: iso(row.created_at), updated_at: iso(row.updated_at) };
+  const limit = await directoryLimit(userId, executor);
+  const people = limit ? (await listDirectory(userId, executor)).length : Number(row.people);
+  return { id: COMPANY, name: 'Company', description: limit, permission: 'read', contact_count: people, created_at: iso(row.created_at), updated_at: iso(row.updated_at) };
 }
 
 /** GET /api/address-books: Company, then the books a grant reaches the person through, by name. */
@@ -78,12 +80,12 @@ async function listBooks(userId: string, executor: SqlExecutor = db): Promise<Ad
     const level = await accessLevel(userId, book(id), executor);
     if (level) permissions.set(id, level);
   }
-  return [await companyBook(executor), ...await presentBooks([...permissions.keys()], permissions, executor)];
+  return [await companyBook(userId, executor), ...await presentBooks([...permissions.keys()], permissions, executor)];
 }
 
 async function getBook(userId: string, bookId: string): Promise<AddressBook> {
   const permission = await assertBook(userId, bookId, 'read');
-  if (bookId === COMPANY) return companyBook();
+  if (bookId === COMPANY) return companyBook(userId);
   return (await presentBooks([bookId], new Map([[bookId, permission]])))[0];
 }
 
@@ -294,7 +296,7 @@ async function alsoIn(userId: string, contact: Pick<ContactRecord, 'emails' | 'p
   const phones = keys('phone', contact.phones);
   if (!emails.length && !phones.length) return [];
   const found: AlsoIn[] = [];
-  const matches = (await listDirectory()).some(entry => emails.includes(valueKey('email', entry.email)) || (!!entry.phone && phones.includes(valueKey('phone', entry.phone))));
+  const matches = (await listDirectory(userId)).some(entry => emails.includes(valueKey('email', entry.email)) || (!!entry.phone && phones.includes(valueKey('phone', entry.phone))));
   if (matches) found.push({ book_id: COMPANY, name: 'Company' });
   const books = await visible(userId, 'address_book');
   if (!books.length) return found;
@@ -312,7 +314,7 @@ async function withAlsoIn(userId: string, contact: ContactDetail): Promise<Conta
 
 /** For /api/search: matching entries of Company and the visible books, each naming its book. */
 async function searchBooks(userId: string, q: string, limit: number) {
-  const company = (await companyContacts({ q, limit })).contacts.map(contact => ({ book: { id: COMPANY, name: 'Company' },
+  const company = (await companyContacts(userId, { q, limit })).contacts.map(contact => ({ book: { id: COMPANY, name: 'Company' },
     contact: { id: contact.id, display_name: contact.display_name, email: contact.emails[0]?.value ?? null, phone: contact.phones[0]?.value ?? null, company: null } }));
   const books = await visible(userId, 'address_book');
   if (!books.length) return company;
@@ -339,10 +341,10 @@ async function offlineBooks(connection: SqlExecutor, userId: string) {
   const withContacts = [];
   for (const item of books) {
     // shortcut: a book is read whole; the snapshot's measured size still refuses more than 32 MiB. Page it if books grow that large.
-    const { contacts } = item.id === COMPANY ? await companyContacts({ limit: 1000000 }, connection) : await listContacts({ bookId: item.id }, { limit: 1000000 }, connection);
+    const { contacts } = item.id === COMPANY ? await companyContacts(userId, { limit: 1000000 }, connection) : await listContacts({ bookId: item.id }, { limit: 1000000 }, connection);
     withContacts.push({ ...item, contacts: contacts.map(contact => ({ ...contact, photo: null })) });
   }
-  const directory = (await listDirectory(connection)).map(({ created_at: _created, updated_at: _updated, ...entry }) => entry);
+  const directory = (await listDirectory(userId, connection)).map(({ created_at: _created, updated_at: _updated, ...entry }) => entry);
   return { books: withContacts, directory };
 }
 

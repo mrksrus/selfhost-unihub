@@ -86,6 +86,23 @@ test('the settings registry keeps scoped values with their owner and applies ins
 
   const saved = await settings.updateSettings('mail_account', owner, ownAccount, { values: { notify_folder_mode: 'only', notify_folders: ['role:inbox', `folder:${ownFolder}`], notify_detail: 'sender' } });
   assert.deepEqual(saved.notify_folders, { value: ['role:inbox', `folder:${ownFolder}`], source: 'user', locked: false });
+  // Pinned folders: an order of one's own folders per mail account, answered with the folder list.
+  const secondAccount = crypto.randomUUID(), clients = crypto.randomUUID();
+  await pool.execute(`INSERT INTO mail_accounts (id, user_id, email_address, provider, imap_host, smtp_host, encrypted_password)
+    VALUES (?, ?, 'reg-owner-second@example.test', 'custom', 'imap.example.test', 'smtp.example.test', 'x')`, [secondAccount, owner]);
+  await pool.execute("INSERT INTO mail_folders (id, user_id, slug, display_name, is_system, mail_account_id) VALUES (?, ?, 'clients', 'Clients', FALSE, ?)", [clients, owner, ownAccount]);
+  await assert.rejects(settings.updateSettings('mail_account', owner, ownAccount, { values: { pinned_folders: [`folder:${theirFolder}`] } }), { status: 400 });
+  await assert.rejects(settings.updateSettings('mail_account', owner, ownAccount, { values: { pinned_folders: ['role:inbox'] } }), { status: 400 });
+  await settings.updateSettings('mail_account', owner, ownAccount, { values: { pinned_folders: [`folder:${clients}`, `folder:${ownFolder}`] } });
+  await settings.updateSettings('mail_account', owner, secondAccount, { values: { pinned_folders: [`folder:${ownFolder}`] } });
+  const mailRoutes = require('../dist/src/routes/mail') as Record<string, (req: FixtureValue, userId: string) => Promise<{ folders: { id: string; slug: string; pins: Record<string, number> }[] }>>;
+  const pinsOf = async (userId: string) => new Map((await mailRoutes['GET /api/mail/folders']({ url: '/api/mail/folders' } as FixtureValue, userId)).folders.map(folder => [folder.id, folder.pins]));
+  const pins = await pinsOf(owner);
+  assert.deepEqual([pins.get(clients), pins.get(ownFolder)], [{ [ownAccount]: 0 }, { [ownAccount]: 1, [secondAccount]: 0 }]);
+  assert.ok([...pins.values()].filter(places => Object.keys(places).length).length === 2, 'no other folder is pinned');
+  assert.deepEqual((await pinsOf(stranger)).get(theirFolder), {}, 'pins are the owner\'s alone');
+  await settings.updateSettings('mail_account', owner, ownAccount, { values: { pinned_folders: [] } });
+  assert.deepEqual((await pinsOf(owner)).get(ownFolder), { [secondAccount]: 0 }, 'clearing one account leaves the other');
   assert.equal((await settings.updateSettings('user', owner, owner, { values: { default_event_reminder: null, mail_preview_lines: 3, snooze_choices: ['3h', 'tomorrow'] } })).default_event_reminder.value, null);
   await assert.rejects(settings.updateSettings('user', owner, owner, { values: { mail_preview_lines: 6 } }), { status: 400 });
   await assert.rejects(settings.updateSettings('user', owner, owner, { values: { snooze_choices: ['1h', '1h'] } }), { status: 400 });

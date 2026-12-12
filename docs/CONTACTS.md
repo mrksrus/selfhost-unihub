@@ -456,6 +456,21 @@ it shows changes. The shapes are in `api/src/contracts/directory.ts`.
   `403 BOOK_FORBIDDEN` for `company`.
 - A directory edit sends no hint; open pages show it when they next fetch.
 
+**Own groups.** Under the policy `contacts.directory` set to `own_groups`
+("Company directory shows: Own groups"; default `organisation`, a group can
+only make it stricter) a person's directory holds only the people they share
+an organisation group with, and themselves; a person in no group sees only
+themselves. Administrators (`users.read`) always see everyone. The server
+filters in `listDirectory`, which every reader of the directory goes through:
+`GET /api/directory`, Company's count, contacts and entries, the search,
+"Also in", the offline copy and the phone's Company. Company then has the
+description "The people of your groups, as your administrator set.", which
+the page shows in place of "Everyone with an account on this server."; an
+entry outside the set answers `404 CONTACT_NOT_FOUND`. People who leave the
+set leave the phone at its next sync. It does not change whom a person may
+add to a chat or share with (`chat.reach`, `calendar.reach`), nor the names
+shown in chats, shared lists, calendars and books.
+
 ## Where shared books appear
 
 Company and the books shared with a person (directly, through a group or
@@ -499,7 +514,7 @@ so no restore of contacts blocks them. Writes need `X-CSRF-Token`.
 | GET, PUT, DELETE | `/api/address-books/:id/contacts/:contactId/photo` | As a person's contact photo; removing it is `bin.delete` (edit) |
 | POST | `/api/address-books/:id/copy`, `/api/address-books/:id/imports` | [Copy and import](#getting-contacts-into-a-book) (edit) |
 | GET, PUT | `/api/directory/me` | The person's own directory entry |
-| GET | `/api/directory` | Every directory entry |
+| GET | `/api/directory` | The directory entries the person sees |
 | GET, PUT | `/api/admin/users/:id/directory` | An administrator's correction (`users.manage`) |
 | GET | `/api/admin/address-books` | Every book, deleted ones too, with its creator (`contacts.books.manage`) |
 | POST | `/api/admin/address-books/:id/restore` | Restore a deleted book (`contacts.books.manage`) |

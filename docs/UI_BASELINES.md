@@ -34,12 +34,13 @@ names, kernels and paths are not recorded.
 config and runs these checks against it in Chromium.
 
 **Reference screens.** Each screen is captured in Dark Default and Light Default,
-three hundred and twelve pictures in all, compared with zero tolerance:
+three hundred and fourteen pictures in all, compared with zero tolerance:
 
 | Picture | Viewport | Steps |
 | --- | --- | --- |
 | `mail-reader-wide-*` | Wide | Mail, All accounts, Inbox; open the long-subject message from Grace Hopper (split view with reader). |
 | `mail-conversation-wide-*` | Wide | Mail with the threaded view on, the conversation of Grace Hopper and Alan Turing open: its count filled in the accent (something is unread) and another's in the soft tone (all read) in the list; in the reader the subject, "Conversation of 3 messages", the two earlier messages as rows with initials and the open one marked. Since 0.40.16. |
+| `mail-pins-wide-*` | Wide | Mail on the Work account with folders of its own: two pinned in the person's order, each pin blue left of the unread count, "More folders (7)" with the rest, and the outline pin of the folder under the mouse. Since 0.40.18. |
 | `todo-wide-*`, `todo-phone-*` | Wide, Phone | ToDo, Open view, all lists. |
 | `todo-wide-dark-oled`, `-dark-dim`, `-dark-contrast`, `-dark-colour-safe`, `-dark-neon`, `-light-paper`, `-light-contrast`, `-light-colour-safe` | Wide | The same screen in each look that is not its mode's default: cards told from the page by tone, a border around every card and field in both High contrast looks, Neon's edge on cards (UI acceptance A-07). Since 0.40.0. |
 | `sidebar-folded-wide-*` | Wide | Mail with the sidebar folded: a column of icons with short names, the lists behind the pill in the title. Since 0.40.0. |

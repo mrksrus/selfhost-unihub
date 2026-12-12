@@ -1,7 +1,7 @@
 {
   "name": "unihub-api",
   "private": true,
-  "version": "0.40.17",
+  "version": "0.40.18",
   "description": "UniHub API Server",
   "main": "dist/server.js",
   "scripts": {

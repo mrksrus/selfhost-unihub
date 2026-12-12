@@ -88,6 +88,12 @@ const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
     ],
   },
   {
+    title: 'Contacts',
+    rows: [
+      { key: 'contacts.directory', label: 'Company directory shows', description: 'Whom a person sees under Contacts, Company, in the search, as a suggested recipient and in the phone\'s contacts. Administrators see everyone; a person in no group sees only themselves.' },
+    ],
+  },
+  {
     title: 'Phone and offline',
     rows: [
       { key: 'contacts.phone_sync', label: 'Contacts on the phone', description: 'The Android app\'s copy of UniHub contacts in the phone\'s own contacts.' },
@@ -162,6 +168,7 @@ const VALUE_LABELS_BY_KEY: Partial<Record<RowKey, Record<string, string>>> = {
   'chat.attachment_max_mb': { '10': '10 MB', '25': '25 MB', '50': '50 MB', '100': '100 MB' },
   'chat.reach': { own_groups: 'People in their own groups', organisation: 'Anyone in the organisation' },
   'calendar.reach': { own_groups: 'People in their own groups', organisation: 'Anyone in the organisation' },
+  'contacts.directory': { own_groups: 'Own groups', organisation: 'Whole organisation' },
 };
 const NEVER_DELETES = 'Changing a rule never deletes data, except a shorter time under "Delete chat messages after", which says what it deletes before you save.';
 const NONE = 'none';

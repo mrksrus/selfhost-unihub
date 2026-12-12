@@ -104,6 +104,8 @@ export const SETTINGS = {
     // By role, so the default covers each account's own Junk folder too.
     notify_folders: { scope: 'mail_account', kind: { type: 'list', item: FOLDER_REF, maxItems: 100, unique: true }, default: ['role:junk', 'role:sent', 'role:drafts', 'role:trash', 'role:archive'] },
     notify_detail: { scope: 'mail_account', kind: { type: 'enum', values: ['full', 'sender', 'none'] }, default: 'full', strictness: ['full', 'sender', 'none'] },
+    // The folders the person keeps above "More folders" in Mail, in their order; the folder list answers each folder's place.
+    pinned_folders: { scope: 'mail_account', kind: { type: 'list', item: /^folder:[0-9a-f-]{36}$/, maxItems: 100, unique: true }, default: [] },
     // New messages from this account start signed (S/MIME), once it has a certificate that signs.
     smime_sign: { scope: 'mail_account', kind: { type: 'boolean' }, default: false },
   },
@@ -269,6 +271,10 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
     },
   },
   'contacts.phone_sync': allowance('Your administrator does not allow UniHub contacts in the phone\'s contacts.'),
+  'contacts.directory': {
+    kind: { type: 'enum', values: ['organisation', 'own_groups'] }, default: 'organisation', strictness: ['organisation', 'own_groups'], refuses: [],
+    reasons: { own_groups: 'The company directory shows you the people of your groups, as your administrator set.' },
+  },
   'offline.copies': allowance('Your administrator does not allow offline copies.'),
 };
 
@@ -332,6 +338,7 @@ export const POLICY_EFFECTS: Readonly<Partial<Record<PolicyKey | 'bin.min_retent
   'pages.music': 'Only the Music page goes; recordings keep working.',
   'notifications.detail': 'Applies to notifications sent from now on.',
   'contacts.phone_sync': 'Phones remove UniHub contacts at their next sync; they stay in UniHub. Changes made on a phone since its last sync are lost.',
+  'contacts.directory': 'People see only those they share a group with; administrators see everyone. Phones drop the others at their next sync. Nothing is deleted.',
   'offline.copies': 'New offline copies are refused; each browser and app deletes its own copy the next time it is online.',
 };
 

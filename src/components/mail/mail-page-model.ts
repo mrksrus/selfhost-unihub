@@ -137,6 +137,11 @@ export interface MailFolderItem {
   icon: ComponentType<{ className?: string }>;
   legacy: boolean;
   accountId: string | null;
+  /**
+   * A folder of one's own under a mail account that can pin it: the account, the folder's reference in that account's
+   * `pinned_folders`, and its place among the pinned folders shown (by account, then in the account's order); null while not pinned.
+   */
+  pin?: { account: string; ref: `folder:${string}`; place: number | null };
 }
 
 export type FolderMode = string;

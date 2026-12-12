@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Edit, Plus, Trash2 } from 'lucide-react';
+import { Edit, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ApiError, hasCode } from '@/lib/api-error';
 import { invalidateMailQueries, type FolderDeleteRequest, type FolderPartlyDeletedDetails, type MailAccount, type MailFolder } from '@/lib/mail-api';
 import { useToast } from '@/hooks/use-toast';
+import { usePinFolders } from '@/hooks/use-mail-queries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -30,10 +31,12 @@ interface Props {
   accounts: MailAccount[];
   selectedFolder: string;
   onSelectFolder: (slug: string) => void;
+  /** After "Reset folders" unpinned the folders shown: folds "More folders". Absent where nothing can be saved (offline). */
+  onReset?: () => void;
 }
 
 /** Folder management dialog. Provider folders are renamed at the provider; deleting one here deletes the server copy too. */
-export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, folders, accounts, selectedFolder, onSelectFolder }: Props) {
+export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, folders, accounts, selectedFolder, onSelectFolder, onReset }: Props) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [folderToDelete, setFolderToDelete] = useState<MailFolder | null>(null);
@@ -43,6 +46,9 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
   const [newFolderName, setNewFolderName] = useState('');
   const [editingFolderSlug, setEditingFolderSlug] = useState<string | null>(null);
   const [editingFolderName, setEditingFolderName] = useState('');
+  const pins = usePinFolders();
+  // The accounts whose pins the list shows: the one in view, or each that pins a folder shown.
+  const pinningAccounts = [...new Set(folders.flatMap(folder => Object.keys(folder.pins ?? {})))].filter(id => !activeMailAccountId || id === activeMailAccountId);
 
   const createFolder = useMutation({
     mutationFn: async (displayName: string) => {
@@ -150,6 +156,14 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
               Add
             </Button>
           </div>
+          {onReset && <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">Unpins every folder {activeMailAccountId ? 'of this account' : 'shown here'} and folds "More folders". No folder and no message is touched.</p>
+            <Button type="button" variant="outline" className="shrink-0" disabled={pins.isPending}
+              onClick={() => { for (const account of pinningAccounts) pins.mutate({ account, refs: [] }); onReset(); toast({ title: 'Folders reset' }); }}>
+              <RotateCcw className="h-4 w-4 mr-2" />
+              Reset folders
+            </Button>
+          </div>}
           <div className="space-y-2 max-h-[360px] overflow-y-auto">
             {folders.map((folder) => (
               <div key={folder.slug} className="flex items-center gap-2 rounded-row bg-muted px-3 py-2">

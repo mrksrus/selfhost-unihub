@@ -805,6 +805,7 @@ person's becomes empty.
 | `notify_folder_mode` | `except` (all folders except the listed ones), `only` (only the listed ones) | `except` |
 | `notify_folders` | up to 100 folder references: `role:<inbox\|sent\|drafts\|junk\|trash\|archive>` for a system folder, so the choice covers the account's own folder of that role, or `folder:<id>` for another folder | `role:junk`, `role:sent`, `role:drafts`, `role:trash`, `role:archive` |
 | `notify_detail` | `full` (sender and subject), `sender`, `none` (only "New email"); may carry a floor | `full` |
+| `pinned_folders` | up to 100 references `folder:<id>` to folders of one's own, in order: [Mail's pinned folders](MAIL_SYNC.md#pinned-folders) | none |
 | `smime_sign` | `true`, `false`: new messages from the account start signed ([S/MIME](SMIME.md#sending-signed-mail)); the administrator's import sets it unless its tick is off | `false` |
 
 Settings → Notifications shows these per mail account, with the account's
@@ -927,6 +928,7 @@ that request reads them.
 | `pages.music` | `allowed`, `forbidden` | the Music page alone; recordings keep working |
 | `notifications.detail` | `full`, `sender`, `none` | more detail than that in notifications: the floor of each mail account's `notify_detail` and of `chat_notification_detail` (a chat notification never carries the message's text at any value); `none` also floors reminders (a reminder has no sender, so `sender` leaves them full) |
 | `contacts.phone_sync` | `allowed`, `forbidden` | UniHub contacts in the Android app's phone contacts: the app's contacts sync is told Contacts is off (`403 MODULE_DISABLED` with the policy), so the phone removes them at its next sync; they stay in UniHub, and changes made on the phone since its last sync are lost |
+| `contacts.directory` | `organisation`, `own_groups` | seeing people in the company directory who share no organisation group with the person (`own_groups`; default `organisation`): under Contacts › Company, in the search, as suggested recipients, in "Also in", in the offline copy and in the phone's contacts, which drop them at their next sync. A person in no group sees only themselves; administrators (`users.read`) see everyone. Admin › Policies has it as "Company directory shows" in the group "Contacts". Nothing is deleted, and whom a person may add or share with stays with `chat.reach` and `calendar.reach` ([Contacts](CONTACTS.md#the-company-directory)) |
 | `offline.copies` | `allowed`, `forbidden` | new offline copies (`GET /api/offline/snapshot`); each browser and app deletes its own copy when it next reads the rules online, and one that never comes online keeps it; the sealed [last view](OFFLINE.md#the-last-view-on-the-device) is not an offline copy and stays, since it cannot be read offline or after sign-out (deleting a copy clears it once; the next start keeps it again) |
 
 A route names the policies of its action on its spec and the request boundary

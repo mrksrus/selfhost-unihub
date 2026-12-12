@@ -263,7 +263,7 @@ async function updateSettings<S extends SettingScope>(scope: S, userId: string, 
     if (policy?.locked) throw forbidden('POLICY_LOCKED', `Your administrator has set ${key}`);
     if (policy && ordered(entry) && !sameValue(stricter(entry, value, policy.value), value)) throw forbidden('POLICY_FLOOR', policy.reason ?? `Your administrator does not allow less than ${String(policy.value)} for ${key}`);
     await checkReference(userId, entry.kind, value, executor);
-    if (key === 'notify_folders') await checkFolders(userId, value as string[], executor);
+    if (key === 'notify_folders' || key === 'pinned_folders') await checkFolders(userId, value as string[], executor);
     updates.push([key, encode(entry.kind, value)]);
   }
   const { table, idColumn } = STORAGE[scope];

@@ -4,6 +4,7 @@ import { folderConnections } from '../services/mail-folder-reconciliation';
 import { deleteMailFolder, folderServerCopies, SERVER_DELETE_VALUES } from '../services/mail-folder-delete';
 import { folderCounts, folderMembershipSql } from '../services/mail-folder-view';
 import { keepsSnoozedInLists } from '../services/mail-snooze';
+import { getScopedSettings } from '../services/settings';
 import { filingAccountId, folderAcceptsAccount } from '../services/mail-filing';
 import crypto from 'crypto';
 import * as mailWritebacks from '../services/mail-writebacks';
@@ -113,6 +114,7 @@ async function getMailFolderRowsWithCounts(userId: string, accountId: string | n
   }
   const links = await folderConnections(userId);
   const copies = await folderServerCopies(userId);
+  const pinned = Object.entries(await getScopedSettings('mail_account', userId)).map(([account, settings]) => [account, settings.pinned_folders.value] as const);
   const [legacyRows] = await db.execute<RowDataPacket[]>('SELECT folder, COUNT(*) AS count FROM emails WHERE user_id = ? AND is_legacy = TRUE GROUP BY folder', [userId]);
   const legacyCounts = new Map(legacyRows.map(row => [row.folder, Number(row.count)]));
   for (const row of legacyRows) {
@@ -127,6 +129,8 @@ async function getMailFolderRowsWithCounts(userId: string, accountId: string | n
     connected_account_ids: links.get(folder.slug) || [],
     // What deleting it at the provider names (FolderDeleteRequest).
     server_copies: copies.get(folder.slug) || [],
+    // Its place among each mail account's pinned folders, by account id; a folder no account pins has none.
+    pins: Object.fromEntries(pinned.flatMap(([account, refs]) => { const place = refs.indexOf(`folder:${folder.id}`); return place === -1 ? [] : [[account, place]]; })),
     legacy_count: legacyCounts.get(folder.slug) || 0,
     total_count: countsByFolder.get(folder.slug)?.total_count || 0,
     unread_count: countsByFolder.get(folder.slug)?.unread_count || 0,

@@ -245,14 +245,19 @@ interface PanelItemProps {
   onSelect?: () => void;
   /** Extra controls shown on hover or focus (edit, remove). */
   trailing?: ReactNode;
+  /** A control in a place of its own left of the count (a pin); the count keeps its column, so neither moves. */
+  control?: ReactNode;
+  /** A slightly higher row: 36 px, 48 px on a touch screen. */
+  tall?: boolean;
   title?: string;
 }
 
 /** One entry in a context panel: a folder, a list, a section. */
-export function PanelItem({ children, active = false, icon: Icon, color, count, countTone = 'default', countLabel, description, href, onSelect, trailing, title }: PanelItemProps) {
+export function PanelItem({ children, active = false, icon: Icon, color, count, countTone = 'default', countLabel, description, href, onSelect, trailing, control, tall = false, title }: PanelItemProps) {
   const panel = usePagePanel();
   const className = cn(
-    'flex w-full min-w-0 items-center gap-2.5 rounded-[17px] px-3.5 py-[7px] text-left text-sm touch:py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    'flex w-full min-w-0 items-center gap-2.5 rounded-[17px] px-3.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    tall ? 'py-2 touch:py-3.5' : 'py-[7px] touch:py-3',
     // In the sidebar the icons line up with the pages' icons.
     panel.nested && 'pl-4',
     active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
@@ -266,23 +271,25 @@ export function PanelItem({ children, active = false, icon: Icon, color, count, 
       {description && <span className={cn('block text-xs text-muted-foreground', typeof description === 'string' && 'truncate')}>{description}</span>}
     </span>
 
+    {control && <span aria-hidden="true" className="-mx-1 w-7 shrink-0 touch:w-9" />}
     {count ? <>
-      <span aria-hidden="true" className={cn('shrink-0 text-xs tabular-nums', countTone === 'warning' ? 'text-warning' : active ? 'text-accent' : 'text-muted-foreground')}>{count}</span>
+      <span aria-hidden="true" className={cn('shrink-0 text-xs tabular-nums', control && 'min-w-5 text-right', countTone === 'warning' ? 'text-warning' : active ? 'text-accent' : 'text-muted-foreground')}>{count}</span>
       {countLabel && <span className="sr-only">, {count} {countLabel}</span>}
-    </> : null}
+    </> : control ? <span aria-hidden="true" className="w-5 shrink-0" /> : null}
   </>;
   const select = () => { onSelect?.(); panel.close(); };
   const item = href
     ? <Link to={href} className={className} aria-current={active ? 'page' : undefined} title={title} onClick={select}>{content}</Link>
     : <button type="button" className={className} aria-current={active ? 'page' : undefined} title={title} onClick={select}>{content}</button>;
 
-  if (!trailing) return item;
+  if (!trailing && !control) return item;
   return (
     <div className="group relative">
       {item}
-      <div className="absolute right-1 top-1/2 flex -translate-y-1/2 gap-0.5 touch:gap-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+      {control && <div className="absolute right-10 top-1/2 flex -translate-y-1/2">{control}</div>}
+      {trailing && <div className="absolute right-1 top-1/2 flex -translate-y-1/2 gap-0.5 touch:gap-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
         {trailing}
-      </div>
+      </div>}
     </div>
   );
 }

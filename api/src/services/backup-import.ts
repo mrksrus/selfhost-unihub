@@ -880,7 +880,7 @@ async function importBackupForUser(userId: string, backup: ArchiveEnvelope, {
         let value = restorableValue('mail_account', String(row.setting_key), row.setting_value);
         if (value === null) continue;
         const targetAccountId = await resolveOwnedReference(connection, userId, 'mail_accounts', row.mail_account_id, mailAccountIdMap);
-        if (row.setting_key === 'notify_folders') value = await remapFolderRefs(connection, userId, value, mailFolderIdMap);
+        if (row.setting_key === 'notify_folders' || row.setting_key === 'pinned_folders') value = await remapFolderRefs(connection, userId, value, mailFolderIdMap);
         if (conflictMode === 'keep_existing') {
           const [existing] = await connection.execute<RowDataPacket[]>('SELECT setting_key FROM mail_account_settings WHERE mail_account_id = ? AND setting_key = ? AND user_id = ?', [targetAccountId, row.setting_key, userId]);
           if (existing.length) continue;

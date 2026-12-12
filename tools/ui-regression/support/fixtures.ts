@@ -60,6 +60,20 @@ const FOLDERS = [
   { id: 'f-projects', slug: 'projects', display_name: 'Projects', is_system: false, position: 6,
     mail_account_id: 'acct-work', connected_account_ids: ['acct-work'] },
 ];
+// The Work account with folders of its own: two pinned, in the person's order, the rest under "More folders".
+const ownFolder = (display_name: string, place?: number, unread_count = 0) => {
+  const slug = display_name.toLowerCase().replace(/ /g, '-');
+  return { id: `f-${slug}`, slug, display_name, is_system: false, position: 10, special_use: null, mail_account_id: 'acct-work', connected_account_ids: ['acct-work'],
+    legacy_count: 0, total_count: unread_count, unread_count, pins: place === undefined ? {} : { 'acct-work': place } };
+};
+export const MAIL_PINNED_FOLDERS = {
+  folders: [
+    ...FOLDERS.filter(folder => folder.is_system).map(folder => ({ connected_account_ids: [], legacy_count: 0, mail_account_id: null, special_use: null, total_count: 0, unread_count: 0, pins: {}, ...folder })),
+    ownFolder('Clients', 1), ownFolder('Garden club'), ownFolder('Invoices', 0, 2), ownFolder('Newsletters', undefined, 14), ownFolder('Receipts'),
+    ownFolder('School'), ownFolder('Taxes 2026'), ownFolder('Travel'), ownFolder('Waiting for an answer'),
+  ],
+  unread: { unreadByFolder: { inbox: 2, invoices: 2, newsletters: 14 }, unreadByFolderAccount: {} },
+};
 
 const email = <T extends object>(id: string, account: string, minutesAgo: number, fields: T) => row({
   id, mail_account_id: account, folder: 'inbox', is_read: true, is_starred: false, is_draft: false,
@@ -434,7 +448,7 @@ const POLICY_DEFAULTS: Record<string, unknown> = {
   // 0.30: sign-in, modules and pages, notifications, phone and offline.
   'auth.two_factor': 'optional', 'auth.password_min_length': 12, 'auth.password_reset_email': 'forbidden', 'auth.session_max_days': 'none',
   'modules.mail': 'allowed', 'modules.calendar': 'allowed', 'modules.contacts': 'allowed', 'modules.recordings': 'allowed', 'pages.music': 'allowed',
-  'notifications.detail': 'full', 'contacts.phone_sync': 'allowed', 'offline.copies': 'allowed',
+  'notifications.detail': 'full', 'contacts.phone_sync': 'allowed', 'contacts.directory': 'organisation', 'offline.copies': 'allowed',
   'modules.chat': 'allowed', 'chat.presence': 'user_choice', 'chat.read_receipts': 'user_choice',
   'chat.retention_days': null, 'chat.attachment_max_mb': 50, 'chat.reach': 'own_groups', 'chat.calls': 'allowed', 'calendar.reach': 'own_groups',
 };
@@ -446,6 +460,7 @@ const POLICY_VALUES: Record<string, unknown[]> = {
   'notifications.detail': ['full', 'sender', 'none'],
   'chat.presence': ['user_choice', 'on', 'off'], 'chat.read_receipts': ['user_choice', 'on', 'off'],
   'chat.retention_days': [null, 30, 90, 180, 365], 'chat.attachment_max_mb': [10, 25, 50, 100], 'chat.reach': ['own_groups', 'organisation'], 'calendar.reach': ['own_groups', 'organisation'],
+  'contacts.directory': ['organisation', 'own_groups'],
 };
 /** The server's effects of the app lock rules (settings-registry.ts POLICY_EFFECTS), shown under a changed row. */
 const APP_LOCK_EFFECTS: Record<string, string> = {
