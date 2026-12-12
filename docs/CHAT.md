@@ -267,7 +267,10 @@ Security and devices) that enrolled for Chat.
   joining it 161 ms, and its Welcome was 958 kB (a classical group: 111 ms,
   33 ms and 54 kB). A Welcome grows with the devices: about 40 kB for two
   people with three devices each, about 330 kB for 50 devices, about 1.9 MB
-  for 300, and every device of the group downloads it. A phone is slower;
+  for 300, and every device of the group downloads it. The server takes a
+  Welcome of at most 2 MiB, about 6.4 kB per device, so a post-quantum
+  group holds about 320 devices at most ([limits](#limits-and-known-behaviours)).
+  A phone is slower;
   that was not measured. A message is about 2.6 kB as ciphertext where it
   was 0.3 kB, most of it the signature. Every sign-in on a new browser
   and every sign-out changes a chat's devices, so in a chat of many people
@@ -1069,6 +1072,11 @@ is in [Android](ANDROID.md#calls).
   calls in Chromium and in the Android app's WebView only. In Android
   Auto a call rings and is answered in Android's own call view; there is no
   UniHub screen to start one from the car ([Android](ANDROID.md#in-the-car)).
+- **About 320 devices in one chat.** A post-quantum group's Welcome is
+  about 6.4 kB per device and the server takes at most 2 MiB, so a chat
+  whose people have more than about 320 devices in Chat between them cannot
+  make its next group: the sender sees "Invalid chat data" and the message
+  is not sent. 100 people reach it with three or four devices each.
 - **One large upload holds back later messages.** The outbox sends in order,
   so a message written after a large file waits until that file is through.
 - **Upload progress** shows only in the tab that sends; the device's other
