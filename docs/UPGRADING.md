@@ -62,6 +62,9 @@ Also:
   reloading that tab is enough.
 - **Restoring an instance backup from before the update** works; people
   then enter their passphrase once more, and the 30 days start again.
+- **Android app.** No update needed. The app window is now 0.40.14 back to
+  0.40.11; the 0.40.10 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 
 ## 0.40.13 Server efficiency
 
