@@ -349,14 +349,17 @@ could one day open.
   off-site copies of `.uhib` files, storage snapshots of the backup folder
   and of the database volume, and database dumps made by hand hold the same
   old copies. UniHub cannot see or remove them.
-- **Restoring such a backup works.** The restored accounts have their P-256
-  history keys again, upgrade step 39 runs at the first start if the backup
-  is older than it, and the 30 days for devices start anew from that
-  moment. Every device enrols again as after any instance restore; the
-  first passphrase a person enters joins the device with the old key, then
-  makes the new key and seals the history again, exactly as after the
-  update. The page keeps reading the old format for this; it never writes
-  it.
+- **Restoring such a backup works.** A backup from before 0.40.14 brings
+  back everyone's P-256 history key; upgrade step 39 runs at the first
+  start after the restore, and the 30 days for devices count from that
+  moment. A backup made since holds the upgrade history as it was: the 30
+  days still count from the original update and do not start again, a
+  person who had finished keeps their new key, and the others have their
+  P-256 key. Every device enrols again as after any instance restore. For
+  a person whose key is still P-256, the first passphrase they enter joins
+  the device with the old key, then makes the new key and seals the
+  history again, exactly as after the update. The page keeps reading the
+  old format for this; it never writes it.
 - **People who never finish** (deactivated, or away for good) keep their
   copies in the old format in the database and in every backup; nothing
   deletes them.

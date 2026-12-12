@@ -110,15 +110,15 @@ UniHub uses [OpenMLS](https://github.com/openmls/openmls) 0.9.2 (MIT) and
 pads every message to 256 bytes. A group has one of two cipher suites:
 
 - `MLS_128_MLKEM768X25519_CHACHA20POLY1305_SHA384_MLDSA44` (code 0x0052,
-  suite 82 in UniHub's tables) for every new group since 0.40.14. Its key
-  exchange is X-Wing, a hybrid of ML-KEM-768 and X25519: a group's secrets
-  stay safe while either of the two holds. Its signatures are ML-DSA-44
-  alone, because OpenMLS has no suite with a hybrid signature; a break of
-  ML-DSA would let one member of a group forge as another, not read
-  anything.
+  suite 82 in UniHub's tables) for a new group whose devices all have a
+  post-quantum key package, since 0.40.14. Its key exchange is X-Wing, a
+  hybrid of ML-KEM-768 and X25519: a group's secrets stay safe while either
+  of the two holds. Its signatures are ML-DSA-44 alone, because OpenMLS has
+  no suite with a hybrid signature; a break of ML-DSA would let one member
+  of a group forge as another, not read anything.
 - `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519` (code 1, the one RFC 9420
   makes mandatory) for groups made before 0.40.14 and, for 30 days after the
-  update, for a chat with a device that is not ready for the other
+  update, for a new group with a device that has only classical key packages
   ([below](#the-change-to-post-quantum-encryption)).
 
 A device holds one identity per suite. The suite's code and X-Wing itself
@@ -823,10 +823,10 @@ and no `createEncodedStreams`) offers no direct connection, and its calls go
 through UniHub (the Android app's WebView has `createEncodedStreams`); one
 that can do neither cannot call and says "This browser
 cannot make calls." with Call greyed out. Calls work between devices that
-have loaded 0.40.14 or later: a tab left open since before the update
-agrees no keys with a newer one, and such a call ends after 30 seconds as
-"Could not connect. Check the connection and try again." until the tab is
-reloaded.
+have loaded 0.40.14 or later: a tab left open since before the update sends
+a call key of the earlier kind, and the updated end then ends the call at
+once and says "<name> needs to reload UniHub before you can call."; the call
+works once that tab is reloaded.
 
 A group chat's call always goes through UniHub; there is no direct
 connection. Each device opens its socket when it joins, also while others
@@ -841,12 +841,15 @@ X-Wing key for this call only and sends its public half (1,216 bytes) to
 the other end as a call signal (`key`), with whether it can carry sound
 through UniHub and whether it encrypts direct frames. X-Wing is not
 symmetric: the caller encapsulates to the callee's half and sends the
-ciphertext as one more signal (`kem`). Both derive, with HKDF-SHA-256 over
+ciphertext as one more signal (`kem`). A `key` or `kem` that could not be
+sent is sent once more three seconds later; of two that arrive, the first
+counts. Both derive, with HKDF-SHA-256 over
 the shared secret, the call's id, the two public halves and the ciphertext,
 one AES-128-GCM key and nonce prefix for each direction of each way: two
 for the way through UniHub and two for the direct one. The X-Wing secret is
-bytes in the page's memory between the two signals and is overwritten once
-the keys are agreed; the AES keys are WebCrypto keys that cannot leave the
+bytes in the page's memory between the two signals. The page overwrites its
+own copy once the keys are agreed; the module that did the arithmetic does
+not clear its memory. The AES keys are WebCrypto keys that cannot leave the
 browser. Before 0.40.14 the whole agreement was P-256 inside WebCrypto and
 no secret was ever readable by the page: this short moment is the price of
 doing the agreement in the module, and under the limit of code served by

@@ -57,8 +57,9 @@ Also:
   from or "New message". A person whose setting was "Sender and message"
   now gets the sender.
 - **Calls** work between devices that have loaded the new version. A call
-  with a tab left open since before the update ends as "Could not connect"
-  after 30 seconds; reloading that tab is enough.
+  with a tab left open since before the update ends at once, and the
+  updated device says "<name> needs to reload UniHub before you can call.";
+  reloading that tab is enough.
 - **Restoring an instance backup from before the update** works; people
   then enter their passphrase once more, and the 30 days start again.
 
@@ -547,7 +548,7 @@ the instance backup carries them as ciphertext
 - **Chat is on for everyone after the upgrade.** Everyone sees the Chat page,
   and anyone who has opened UniHub since the upgrade can be written to. To
   keep Chat off for everyone or for some groups, an administrator sets
-  **Chat** to not allowed under Server settings → Policies → Modules and pages right
+  **Chat** to not allowed under Admin → Policies → Modules and pages right
   after the first start; nothing is deleted, and allowing it later brings it
   back. Presence and read receipts are each person's choice until an
   administrator locks them there too ([Chat](CHAT.md#presence-and-read-receipts)).
@@ -610,7 +611,7 @@ instance backup only
   there are no group or organisation calendars yet, and notifications of
   other people's changes are off until each person switches them on.
   Administrators and the owner have the new permission `calendars.manage`
-  (Server › Calendars) with their role.
+  (Admin › Calendars) with their role.
 - **API clients.** `GET /api/calendar/calendars` and `/api/calendar/events`
   now also return calendars and events others share with the person; a
   script that treats every listed calendar as the person's own checks
@@ -661,11 +662,11 @@ the directory; the instance backup carries them
 No database upgrade. **Personal backups are off** (Settings → Backup:
 creating and restoring), as they are experimental; completed backups stay
 downloadable, and everyone sees the rules notice once. An administrator who
-wants them turns them back on in Settings → Server → Policies.
+wants them turns them back on in Admin → Policies.
 
 **The daily instance backup is off**, also where its destination and key are
-set: turn it on in Settings → Server settings → Instance backup → Change
-schedule. "Back up now" and the restore command work as before.
+set: turn it on in Admin → Instance backup → Change schedule. "Back up now"
+and the restore command work as before.
 
 ## 0.30.0 Organisation
 
@@ -751,8 +752,8 @@ The backup format does not change: personal backups are data schema 7 as in
 together with the sessions, so everyone signs in again as before.
 
 - **Nothing is locked until someone turns it on.** The app lock is off on
-  every device, and the three policies (Server settings → Policies → App
-  lock) start as "not required", "no limit" and "screenshots allowed".
+  every device, and the three policies (Admin → Policies → App lock) start
+  as "not required", "no limit" and "screenshots allowed".
 - **A required lock refuses clients that do not lock.** Once an administrator
   requires the lock, every device that does not report it gets `403
   APP_LOCK_REQUIRED` for the locked parts until it is set up, administrators'
@@ -857,7 +858,7 @@ possible.
   mail app's later changes on the server no longer switch them back. Settings
   > Delete data > Mail accounts now also deletes each message's original file
   from the uploads. Files that an earlier clear left behind stay where they
-  are: no row names them any more, and Settings > Server settings > Storage
+  are: no row names them any more, and Admin > Server settings > Storage
   counts them under the person's raw mail.
 - **Administrators.** The last active administrator can no longer be deleted
   (also not by themselves in Settings), demoted or deactivated, also when two
@@ -917,7 +918,7 @@ encrypted. An older UniHub cannot read them; 0.28.0 reads every older backup.
   backup again. Before, they stayed until deleted. Backups people made are
   never removed automatically.
 - **Data-safety rules, as UniHub behaved before until you change them.**
-  Settings > Server settings > Policies lets an administrator require
+  Admin > Policies lets an administrator require
   downloaded mail in backups, keep backups for a minimum time, and stop
   people from deleting their account, backups, accounts or data, or from
   deleting from the bin for good (the bin then keeps items for a minimum
@@ -932,8 +933,8 @@ encrypted. An older UniHub cannot read them; 0.28.0 reads every older backup.
   `DELETE /api/settings/account` for API clients).
 - **The instance backup's schedule is set on its page.**
   `UNIHUB_INSTANCE_BACKUP_TIME` and `UNIHUB_INSTANCE_BACKUP_KEEP` are its
-  starting values; once an administrator saves a time and a count in Server
-  settings > Instance backup, those apply and the variables no longer do. The
+  starting values; once an administrator saves a time and a count in Admin >
+  Instance backup, those apply and the variables no longer do. The
   destination and the key stay in the environment only. A lower count
   removes the oldest backups at the next verified run.
 - **Still one API process.** A person's account changes now take turns

@@ -19,8 +19,12 @@ to open UniHub.
 - Chat is protected against a later quantum computer. Messages, your chat
   history on the server, the approval of a new device and calls now use a
   post-quantum method together with the classical one, so both would have
-  to be broken. What is recorded today, on the network or in a stolen
-  backup, stays closed.
+  to be broken. It starts in steps: calls and the approval of a device with
+  the update; your history on the server once you have entered your chat
+  passphrase and your device has protected the earlier messages again; a
+  chat's new messages once every device in it has opened UniHub, after 30
+  days at the latest. Instance backups made before that keep the old
+  encryption until they are removed.
 - A new table in [SECURITY.md](SECURITY.md#what-is-encrypted-and-how-safe-it-is)
   says for every part of UniHub what it is encrypted with, what that is
   worth against a quantum computer, and what stays classical because
@@ -53,8 +57,9 @@ to open UniHub.
 - **Calls** agree their keys the new way, and a direct call between two
   devices is now encrypted by UniHub itself inside the browser's own call
   encryption. Calls work between devices that have loaded this version: a
-  call with a tab left open since before the update ends as "Could not
-  connect" until that tab is reloaded.
+  call with a tab left open since before the update ends at once, and the
+  updated device says "<name> needs to reload UniHub before you can call."
+  Reloading that tab is enough.
 
 ### Added
 

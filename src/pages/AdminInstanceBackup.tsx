@@ -190,7 +190,7 @@ const AdminInstanceBackup = () => {
         {!scheduleValid && <p role="alert" className="text-sm text-destructive">Choose a time as hours and minutes and a number of backups between {KEEP_MIN} and {KEEP_MAX}.</p>}
       </PasswordConfirmDialog>
       <PasswordConfirmDialog open={removing} onClose={() => { if (!removeOld.isPending) setRemoving(false); }} title={old === 1 ? 'Remove the older backup?' : `Remove ${old} older backups?`}
-        description="Every backup but the newest that holds chat history under the old encryption, or was made before 0.40.14, is deleted from the destination. This cannot be undone."
+        description="The backups that hold chat history under the old encryption, or were made before 0.40.14, are deleted from the destination, except the newest backup, which always stays. This cannot be undone."
         actionLabel={old === 1 ? 'Remove 1 backup' : `Remove ${old} backups`} destructive pending={removeOld.isPending} onConfirm={password => removeOld.mutate(password)}>
         {status?.last_success && holdsOldChatHistory(status.last_success) && (
           <p className="text-sm">The newest backup holds such history too, and stays. Once everyone has finished under Server settings › Chat encryption, run Back up now and remove it the same way.</p>
