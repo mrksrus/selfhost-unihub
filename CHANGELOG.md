@@ -67,8 +67,6 @@ schema 10. The Android apps need no update.
   instead of when the tab that runs Chat next woke up.
 - Chat's passphrase prompt after the update to 0.40.14 says that your other
   devices ask for the passphrase once more, where it said "Once is enough".
-  The four pictures of that prompt (Wide and Phone, Dark and Light Default)
-  were recorded again.
 - The documentation is brought up to date with the code.
 
 ## 0.40.14
