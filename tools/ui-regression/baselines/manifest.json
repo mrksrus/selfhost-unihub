@@ -39,8 +39,8 @@
       "bytes": 168222
     },
     "admin-policies-app-lock-wide-dark.png": {
-      "sha256": "20d296535d307875effd6074f0e69d772906cf0ea711b6553156d442eecf1d6e",
-      "bytes": 150857
+      "sha256": "008fbe4f511a884bd595a23374f2ec508b8403c3ad95bee34192f8b10591f1b6",
+      "bytes": 150884
     },
     "admin-policies-app-lock-wide-light.png": {
       "sha256": "1b169c7f8668cfce23cf13120e3887c9da9aa50a3669d16e13128c43d409010d",
@@ -543,12 +543,12 @@
       "bytes": 81384
     },
     "chat-retention-pending-wide-dark.png": {
-      "sha256": "8eada8997569e181e12f383e24b2da703f2242b46a7b5ffe0322b1f67d5cfe02",
-      "bytes": 169704
+      "sha256": "49ecbaf9265e56af1d6d06cf34bd5db82c9b4fb6bc3e3332900b534d5b0266b3",
+      "bytes": 169282
     },
     "chat-retention-pending-wide-light.png": {
-      "sha256": "9683904815306a37b58ae295c82189724a96ee5fe8db8582fb5abd3fc9320e95",
-      "bytes": 170017
+      "sha256": "f31fffb998d3ef3b05424656b3dddd8c5918268fe50a95e03adaa78cb0b9dbb6",
+      "bytes": 169535
     },
     "chat-search-phone-dark.png": {
       "sha256": "43b47b2270a6bdb6d15729e44867c62586c572ba071e94caa854564277bd9d6c",
@@ -1752,7 +1752,7 @@
     },
     {
       "date": "2026-11-10T11:22:58.930Z",
-      "reason": "0.29.0 app lock screens (P-29): Settings \u2192 App lock (Wide, Phone), the whole-app lock screen (Phone), a module's lock screen (Wide), the required-by-your-administrator prompt (Phone), the Policies page at its App lock group (Wide) and Settings \u2192 Security with Devices (Wide), new screens designed by the frontend agent within UI_ACCEPTANCE for the integrator's approval",
+      "reason": "0.29.0 app lock screens (P-29): Settings → App lock (Wide, Phone), the whole-app lock screen (Phone), a module's lock screen (Wide), the required-by-your-administrator prompt (Phone), the Policies page at its App lock group (Wide) and Settings → Security with Devices (Wide), new screens designed by the frontend agent within UI_ACCEPTANCE for the integrator's approval",
       "source": {
         "commit": "43c1fd4bcc6eed34fde47a95df8222801619ca5e",
         "branch": "stream/0.29-e",
@@ -2174,7 +2174,7 @@
     },
     {
       "date": "2026-11-20T18:26:43.257Z",
-      "reason": "Chat screens II: the chat passphrase chosen and entered and Settings \u203a Chat (new); Chat in the app lock's module list, the Chat mark on devices, and the small Chat fixes (You in a quote, a failed message's reason after a full stop)",
+      "reason": "Chat screens II: the chat passphrase chosen and entered and Settings › Chat (new); Chat in the app lock's module list, the Chat mark on devices, and the small Chat fixes (You in a quote, a failed message's reason after a full stop)",
       "source": {
         "commit": "2313ebf7c2f0a914c46996d1344ff761a2d69333",
         "branch": "feat/0.33.0-p7-screens",
@@ -2302,7 +2302,7 @@
     },
     {
       "date": "2026-11-21T04:01:36.044Z",
-      "reason": "Group chats and the chat retention rule joined on one branch: Settings \u203a Chat shows the navigation count of the group chats together with the new Messages and files section. Agent rebase, same screens as approved in both parts.",
+      "reason": "Group chats and the chat retention rule joined on one branch: Settings › Chat shows the navigation count of the group chats together with the new Messages and files section. Agent rebase, same screens as approved in both parts.",
       "source": {
         "commit": "86496318859de0c6d79d50b89549d5c190288d00",
         "branch": "p7-034",
@@ -2465,7 +2465,7 @@
     },
     {
       "date": "2026-11-22T00:06:41.253Z",
-      "reason": "Device screens: a device that is not in Chat yet (as it opens, with a code, with no other device in Chat) and the dialog that approves one; Waiting for Chat in the devices list; the new reasons in a chat's people; the wording of the passphrase screens and of Settings \u203a Chat",
+      "reason": "Device screens: a device that is not in Chat yet (as it opens, with a code, with no other device in Chat) and the dialog that approves one; Waiting for Chat in the devices list; the new reasons in a chat's people; the wording of the passphrase screens and of Settings › Chat",
       "source": {
         "commit": "c554a7a14aebd0008f1137afffcc1d00bc607903",
         "branch": "feat/0.35.0-p3-device-screens",
@@ -3179,7 +3179,7 @@
     },
     {
       "date": "2026-12-03T05:56:53.652Z",
-      "reason": "S/MIME screens: Server settings \u203a S/MIME certificates (wide, phone), Settings \u203a Mail \u203a Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
+      "reason": "S/MIME screens: Server settings › S/MIME certificates (wide, phone), Settings › Mail › Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
       "source": {
         "commit": "14d87a04fdd429293b966deb90bf40e4eb6dcd61",
         "branch": "feat/0.39.2-p3-screens",
@@ -3236,7 +3236,7 @@
     },
     {
       "date": "2026-12-03T06:06:35.295Z",
-      "reason": "S/MIME screens: Server settings \u203a S/MIME certificates (wide, phone), Settings \u203a Mail \u203a Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
+      "reason": "S/MIME screens: Server settings › S/MIME certificates (wide, phone), Settings › Mail › Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
       "source": {
         "commit": "14d87a04fdd429293b966deb90bf40e4eb6dcd61",
         "branch": "feat/0.39.2-p3-screens",
@@ -5137,6 +5137,47 @@
         "chat-passphrase-upgrade-phone-light.png",
         "chat-passphrase-upgrade-wide-dark.png",
         "chat-passphrase-upgrade-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-12T11:09:23.671Z",
+      "reason": "0.40.18 (CHANGELOG): Admin > Policies gains the Contacts group with 'Company directory shows', a row in the existing style (P-27); the pictures scrolled near it move with it",
+      "source": {
+        "commit": "72a4a7b2c88646f3afb70c8d784a8e8d14b65a80",
+        "branch": "part/0.40.18-1-directory",
+        "dirty": false,
+        "digest": "dcf533332d930aba22ab1fe046a27898d6437feaf8126e85d2de04f7d8a40b87"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "admin-policies-app-lock-wide-dark.png",
+        "chat-retention-pending-wide-dark.png",
+        "chat-retention-pending-wide-light.png"
       ],
       "removed": []
     }
