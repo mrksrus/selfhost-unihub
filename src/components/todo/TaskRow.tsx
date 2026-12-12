@@ -66,13 +66,13 @@ interface Props {
   onBoard?: (task: CalendarEvent) => void;
 }
 
-/** "3 of 7 done" with its thin bar in the list's colour: a project's progress on its row and card. With `onBoard` the words open the project's board. */
-export function TaskProgress({ task, color, onBoard }: { task: CalendarEvent; color?: string; onBoard?: () => void }) {
+/** "3 of 7 done" with its thin bar in the list's colour: a project's progress on its row and card. With `onBoard` the words open the project's board; `linkClass` places their tap area. */
+export function TaskProgress({ task, color, onBoard, linkClass }: { task: CalendarEvent; color?: string; onBoard?: () => void; linkClass?: string }) {
   const progress = progressOf(task);
   const words = progress && `${progress.done} of ${progress.total} done`;
   return progress && (
     <span className="inline-flex items-center gap-2">
-      {onBoard ? <button type="button" title="Open as board" onClick={onBoard} className={ROW_LINK}>{words}</button> : words}
+      {onBoard ? <button type="button" title="Open as board" onClick={onBoard} className={cn(ROW_LINK, linkClass)}>{words}</button> : words}
       <Progress aria-hidden="true" value={100 * progress.done / progress.total} color={color} className="h-1 w-24" />
     </span>
   );

@@ -108,7 +108,8 @@ export function BoardCard({ card, drag, timezone, refocus, open = false, showLis
           // The initials sit clear of the menu above them, so their tap areas never overlap on a touch screen.
           <div className="col-span-2 col-start-2 mt-2 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {when && <span className={cn(late && 'text-warning')}>{late && <span className="sr-only">Overdue, </span>}{when}</span>}
-            {!subtask && <TaskProgress task={task} color={list?.color} onBoard={onBoard} />}
+            {/* On a touch screen the words' tap area ends where the title's begins and reaches down to the card's edge instead. */}
+            {!subtask && <TaskProgress task={task} color={list?.color} onBoard={onBoard} linkClass="touch:-mb-4 touch:-mt-2 touch:pb-4 touch:pt-2" />}
             {showList && list && <span className="inline-flex min-w-0 items-center gap-1.5"><span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: list.color }} /><span className="truncate">{list.name}</span></span>}
             {card.assignee && <span className="-mr-1 ml-auto"><AssigneeMark person={card.assignee} onOpen={card.mayAssign ? setPicker : undefined} /></span>}
             {started.length > 0 && <span className="basis-full break-words"><span className="text-accent">In progress:</span> {started.map(point => point.title).join(', ')}</span>}
