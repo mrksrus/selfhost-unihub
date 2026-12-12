@@ -126,15 +126,19 @@ dialog open until step 7, or copy both into your password manager: Google
 shows the secret only at this moment. If you missed it, add a new secret to
 the client ([Replacing the secret](#replacing-the-secret)).
 
-## 5. Enable the CalDAV API
+## 5. Enable the CalDAV API and the Google Calendar API
 
-UniHub reaches the calendars through Google's CalDAV, which Google switches
-on per project.
+UniHub reaches the calendars through Google's CalDAV, and creates a calendar
+or sets a calendar's colour through the Google Calendar API. Google switches
+each on per project.
 
 1. In the console, open **APIs & Services** › **Library**.
 2. Search for **CalDAV API**, open it and choose **Enable**.
+3. Search for **Google Calendar API**, open it and choose **Enable**.
 
-Without it, mail works and turning on a mailbox's calendar is refused.
+Without the CalDAV API, mail works and turning on a mailbox's calendar is
+refused. Without the Google Calendar API, calendars sync, but creating one
+and changing a colour are refused. Neither asks anyone to sign in again.
 Google's pages do not say whether IMAP needs the **Gmail API** enabled too.
 If the first sign-in is refused with "Google refused IMAP for this mailbox"
 although IMAP is allowed, enabling the **Gmail API** the same way is the
@@ -252,7 +256,7 @@ refuses the client.
 | The UniHub session that started the sign-in has ended. | The person signed out of UniHub, or the session expired, during the sign-in. |
 | The sign-in did not come back to the browser it was started in. | Google's answer reached another browser than the one that went to Google. Start again and finish in the same browser. |
 | Another UniHub account is signed in here | The phone's or computer's browser is signed in to UniHub as someone else. Sign out there, or start from that account. |
-| Google refused IMAP for this mailbox. In an organisation, IMAP has to be allowed for it. | Allow IMAP for the person ([Workspace](#a-google-workspace-organisation)), or try the Gmail API ([step 5](#5-enable-the-caldav-api)). Nothing was saved. |
+| Google refused IMAP for this mailbox. In an organisation, IMAP has to be allowed for it. | Allow IMAP for the person ([Workspace](#a-google-workspace-organisation)), or try the Gmail API ([step 5](#5-enable-the-caldav-api-and-the-google-calendar-api)). Nothing was saved. |
 | Google refused the client ID or secret of the registration. … | See [Replacing the secret](#replacing-the-secret). |
 | Google has not verified this address yet. Verify it in your Google account, then sign in again. | The Google account's address is not verified at Google. Nothing was saved. |
 | Google refused the sign-in. | Another refusal at Google. Try again; if it stays, check the client at Google. |
@@ -274,6 +278,7 @@ Some errors show on Google's own page before the person gets back:
 | Sign in to *address* again (notification), "This mailbox waits for you to sign in at Google again." (account settings) | Google ended the sign-in: the person changed their Google password or removed UniHub's access, it was unused for six months, or the app is still in Testing (7 days); [all causes](GOOGLE.md#sign-in-again). The person chooses **Sign in again**. Mail and changes made meanwhile are kept. |
 | Google refused sending from this mailbox. In an organisation, IMAP and SMTP have to be allowed for it. | As IMAP above. |
 | Google did not let UniHub reach your calendars. … | The calendar permission was not given (the section offers **Sign in with Google again**), or the CalDAV API is not enabled (step 5). |
+| Google refused: the Google Calendar API is not switched on for this server's Google registration. … | Creating a calendar or changing a colour needs the Google Calendar API ([step 5](#5-enable-the-caldav-api-and-the-google-calendar-api)). Nothing was saved; calendars go on syncing. |
 
 ## Replacing the secret
 

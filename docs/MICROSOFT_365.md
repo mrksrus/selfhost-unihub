@@ -91,7 +91,16 @@ organisation that approved mail but not calendars refuses only the calendar.
 and those others shared with them once they accepted the share in Outlook.
 A shared one is named with its owner, for example "Calendar (Blair
 Example)", and is read-only where the person may only read. Synced calendars
-are not shared through UniHub.
+are not shared through UniHub. A calendar can be taken out of UniHub and put
+back, and a new one created in the mailbox (`POST /me/calendars`, covered by
+the permission UniHub has): [Calendars of an account](CALENDAR.md#calendars-of-an-account).
+
+**Colour.** Outlook has nine calendar colours, and a calendar's colour in
+UniHub is one of them: light blue, green, orange, grey, yellow, teal, pink,
+brown and red (`color_choices`). A change is written to Microsoft first, and
+UniHub shows the `hexColor` Microsoft answers; a change in Outlook arrives
+with the next sync. Microsoft refuses it for a calendar shared without edit
+rights; that colour is kept in UniHub only ([Colour](CALENDAR.md#colour)).
 
 **Sync.** Every 15 minutes and on **Sync now**, as CalDAV; Microsoft sends
 UniHub no change notices. Each calendar is listed by event id and change key
@@ -214,8 +223,8 @@ made-up Microsoft of the e2e stack ([development](DEVELOPMENT.md),
 - An organisation's own Exchange server: its calendars connect through its
   Exchange address ([Exchange on-premises](EXCHANGE.md)).
 - Microsoft To Do, and contacts.
-- Changing in UniHub who a calendar is shared with, at Microsoft; creating,
-  renaming or deleting calendars at Microsoft.
+- Changing in UniHub who a calendar is shared with, at Microsoft; renaming or
+  deleting calendars at Microsoft.
 - Attendees, invitations, accepting and declining.
 - Signing in with a certificate instead of a client secret.
 

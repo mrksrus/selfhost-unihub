@@ -1348,6 +1348,13 @@ ticks them at Google's sync selection
 The Calendar API (no tick, change notices) can be added later without anyone
 signing in again.
 
+Changed 2026-12-12 (maintainer, D240/D241, for 0.40.21): Google's Calendar API
+creates a calendar and carries a calendar's colour, with the same sign-in and
+no new consent; events stay on CalDAV. It needs the Google Calendar API
+switched on for the registration; while it is off, Google's 403 is its own
+refusal (`GOOGLE_CALENDAR_API_OFF`) with a sentence that says who switches it
+on ([Google](docs/GOOGLE.md#calendars)).
+
 Evidence: `api/src/services/calendar-accounts.ts` (`findGoogleServer`),
 `src/components/mail/MailCalendarSettings.tsx`; CHANGELOG 0.38.1.
 
@@ -1358,8 +1365,10 @@ Accepted, 2026-12-02 (maintainer, for 0.38.1). Built in 0.38.1
 
 A signed-in mailbox's token is sent only to its provider's own mail hosts,
 named in the provider's description and checked before every IMAP and SMTP
-login, and Google's only to Google's CalDAV address, whatever address a
-calendar row holds. A restored, converted or changed row can never send it
+login, and Google's only to Google's CalDAV address and, since 0.40.21, to
+Google's Calendar API address (`www.googleapis.com/calendar/v3`, fixed in
+`google-oauth.ts` beside the others and checked before every request),
+whatever address a calendar row holds. A restored, converted or changed row can never send it
 elsewhere; such a mailbox or calendar is refused with a sentence that says
 what to do.
 

@@ -180,7 +180,7 @@ Important fields:
 | `calendar_events`, `calendar_event_subtasks` | `assignee_id`, `assigned_by` | Who a task or subtask is given to and who gave it ([Team tasks](#team-tasks-assigning-projects-and-boards)); set and cleared together; each set to NULL when its person is deleted |
 | `calendar_event_subtasks` | `in_progress`, `due_date` | A subtask in progress (never while `is_done`) and its due day, a date without a time |
 | `calendar_series` | `calendar_id`, `uid`, `ics` | The series as one iCalendar text: the rule, the creator's time zone, removed dates (`EXDATE`) and changed ones (`RECURRENCE-ID`). It has no owner column: it belongs to its calendar |
-| `calendar_views` | `calendar_id`, `user_id`, `is_visible`, `color`, `notify_changes` | A person's own view of a calendar they reach; no row means on, the calendar's colour, no change notifications. For the owner only `notify_changes` counts |
+| `calendar_views` | `calendar_id`, `user_id`, `is_visible`, `color`, `notify_changes` | A person's own view of a calendar they reach; no row means on, the calendar's colour, no change notifications. For the owner `notify_changes` counts, and on a calendar of a server account their own [colour](#colour) |
 | `calendar_reminders` | `user_id`, `event_id` or `series_id`, `reminders` | A person's own reminders on an event, or on every date of a series, of a calendar they do not own |
 | `bin_items` | `calendar_id` | The calendar whose bin shows the item (no foreign key, so a deleted calendar does not take its bin with it) |
 
@@ -744,20 +744,23 @@ All endpoints require an authenticated session. Write endpoints require
 | POST | `/api/calendar/accounts` | Create a `local` account with a default calendar, connect a `caldav` account (`username`, `password`, optional `url`), or add an `ics` subscription (`url`) |
 | PUT | `/api/calendar/accounts/:id` | Update account email/display name; `is_active` pauses or resumes sync |
 | POST | `/api/calendar/accounts/:id/sync` | Sync now |
+| GET | `/api/calendar/accounts/:id/calendars` | The server's calendars now, each in UniHub or taken out ([Calendars of an account](#calendars-of-an-account)) |
+| PUT | `/api/calendar/accounts/:id/calendars` | `{ external_id, in_unihub, confirm? }`: take a calendar out of UniHub or back in |
 | DELETE | `/api/calendar/accounts/:id` | Delete account, its calendars, and linked events (nothing is deleted on a server) |
 | GET | `/api/mail/accounts/:id/calendar` | Calendar of a mail account: status, server, calendars, event count |
 | PUT | `/api/mail/accounts/:id/calendar` | `enabled` turns it on or off; `caldav_url` sets the address (`''` finds it again, omitted keeps it). For a Microsoft 365 mail account it connects the `graph` account, for a Google mail account a `caldav` account at Google's CalDAV with the mailbox's sign-in; either replaces another calendar the account had. `ews_url` (in place of `caldav_url`) connects an `ews` account at that Exchange address and `shared` sets its colleagues' calendars ([Exchange on-premises](EXCHANGE.md#what-is-stored)) |
 
 The backend refuses to delete the last local calendar account for a user.
-Calendars of server accounts cannot be created, renamed or deleted in UniHub.
+Calendars of server accounts are created at their server through UniHub;
+they are not renamed or deleted in UniHub.
 
 ### Calendars
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/calendar/calendars` | List own calendars with account metadata, then the calendars the person reaches, each with its [access fields](#sharing) |
-| POST | `/api/calendar/calendars` | Create calendar under an account |
-| PUT | `/api/calendar/calendars/:id` | Update name/color/visibility/auto-ToDo/primary of an own calendar |
+| POST | `/api/calendar/calendars` | Create calendar under an account; under a server account at its server |
+| PUT | `/api/calendar/calendars/:id` | Update name/color/visibility/auto-ToDo/primary of an own calendar; a server calendar's colour goes to its server first ([Colour](#colour)) |
 | DELETE | `/api/calendar/calendars/:id` | Move an own UniHub list and its events (and series) to the bin, as one group; its shares go. Refused while archived |
 
 The backend refuses to delete the last calendar in an account.
@@ -928,7 +931,10 @@ rows from it: one row per occurrence within 365 days back and 730 days ahead.
   again so the window moves forward.
 - **Local state.** Occurrence rows are updated in place, so ToDo status and
   subtasks stay as long as the occurrence exists. Event colors follow the
-  calendar color. New server calendars start with auto-ToDo off.
+  calendar color, and the calendar's follows its server where the server keeps
+  one ([Colour](#colour)). New server calendars start with auto-ToDo off.
+  A calendar the person took out of UniHub is not added
+  ([Calendars of an account](#calendars-of-an-account)).
 - **Notifications.** Up to 3 new future events per sync send a push
   notification, but not on the first sync of a calendar. `VALARM` reminders
   (up to 5) become UniHub reminders. A `calendar.changed` live event refreshes
@@ -949,6 +955,71 @@ account's access token (`Authorization: Bearer`, asked for per request) in
 place of a password. The token goes only to Google's CalDAV origin, whatever
 address the calendar row holds, and a 401 is never answered with a Digest
 attempt. What differs is in [Google](GOOGLE.md#calendars).
+
+## Calendars of an account
+
+`api/src/services/calendar-providers.ts`, for every account from a calendar
+server (CalDAV, Google, Microsoft 365, Exchange, a subscription).
+
+- **The list.** `GET /api/calendar/accounts/:id/calendars` reads what the
+  server has now: each calendar with its name, colour, read-only, `in_unihub`
+  and UniHub's copy (`calendar_id`), and `kind` (`caldav`, `google`,
+  `microsoft`, `exchange`, `subscription`). A subscription answers its one
+  calendar and `create_refusal`: "A subscription is one calendar."
+- **Taking one out.** `PUT /api/calendar/accounts/:id/calendars` with
+  `{ external_id, in_unihub: false }`: UniHub stops syncing it and removes its
+  copy, its events and what UniHub added to them (ToDo states, In progress,
+  subtasks, linked emails) and its shares, as removing the account does. It
+  stays at the server; nothing goes to the bin. While UniHub added anything,
+  the answer is `409 CALENDAR_OUT_CONFIRM` with `{ events, additions }`, and
+  the removal happens only when `confirm` repeats `additions`. The policy
+  `accounts.remove` refuses it; so do an archived calendar and a subscription
+  ("A subscription is one calendar."). The change waits up to 30 seconds for
+  a sync of the account, then answers `409 CALENDAR_SYNC_RUNNING`.
+- **Back in.** `in_unihub: true` starts a sync, which brings the calendar and
+  its events back, without what was removed.
+- **Stored.** The calendars taken out are `provider_config.leftOut` of the
+  account, by their identity at the server (the canonical address, or
+  Microsoft's or Exchange's id), never UniHub's row id. It is in the Calendar
+  section of a personal backup with the account. A copy of a calendar listed
+  as out (none is left by the route) is neither synced nor removed.
+- **A new calendar.** `POST /api/calendar/calendars` with a server account
+  creates it at the server, then reads the server's list, so it is in UniHub
+  at once (`calendar: null` when the server does not list it yet; it comes
+  with a later sync): CalDAV MKCALENDAR in the account's calendar home (not
+  for an account connected at one calendar's own address), Google through the
+  Calendar API ([Google](GOOGLE.md#calendars)), Microsoft 365
+  `POST /me/calendars`, Exchange CreateFolder below the Calendar folder. A
+  refusal answers `CALENDAR_CREATE_REFUSED` with the reason, Google's Calendar
+  API switched off `403 GOOGLE_CALENDAR_API_OFF`.
+- **No delete at a server.** Calendars are deleted at the server; UniHub's bin
+  could not bring one back. Renaming is done there too.
+
+### Colour
+
+Where the server keeps a calendar's colour, that is the calendar's colour.
+Where it keeps none, or refuses a change, the colour is the person's own,
+kept in UniHub.
+
+- **A change** (`PUT /api/calendar/calendars/:id` with `color`) is written to
+  the server first and saved here only when the server took it: CalDAV
+  PROPPATCH of `calendar-color` (Apple's namespace), Google's per-person
+  colour through the Calendar API, Microsoft 365 one of Outlook's nine named
+  colours (any other answers `400 CALENDAR_COLOR_OUTLOOK` with
+  `color_choices`; the colour shown is the `hexColor` Microsoft answers).
+  Every sync takes the server's colour. A server that cannot be reached, or
+  Google's Calendar API switched off, refuses the change and nothing is saved.
+- **Kept in UniHub only:** Exchange and subscriptions, which keep no colour
+  UniHub can reach, and a calendar whose server refused the change (a
+  read-only one, a server without the property). It is the person's own colour
+  (`calendar_views.color` on their own calendar), shown on every device and
+  never touched by a sync; `color: null` removes it, and the server's colour
+  shows again. Like every `calendar_views` row it is in the instance backup,
+  not in a personal one.
+- **Answered** with each own calendar of a server account in
+  `GET /api/calendar/calendars`: `color_kept` (`provider` or `unihub`),
+  `own_color`, and `color_choices` (Outlook's nine for Microsoft 365, otherwise
+  `null`) ([contract](../api/src/contracts/calendar-providers.ts)).
 
 ## Writeback
 

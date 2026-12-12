@@ -155,7 +155,21 @@ the sign-in.
 share with them appear once they tick them at
 [calendar.google.com/calendar/syncselect](https://calendar.google.com/calendar/syncselect),
 Google's page for the calendars that reach apps such as UniHub; the dialog
-says so with the link. Synced calendars are not shared through UniHub.
+says so with the link. Synced calendars are not shared through UniHub. A calendar can be taken out
+of UniHub and put back: [Calendars of an account](CALENDAR.md#calendars-of-an-account).
+
+**New calendars and colours.** Google's CalDAV cannot create a calendar or
+set its colour, so these two go through Google's Calendar API with the same
+sign-in (no new permission): a new calendar (`POST /calendars`), and the
+person's colour of a calendar (`calendarList` with `colorRgbFormat`), for
+read-only calendars too. Events stay on CalDAV. The administrator has to
+switch on the **Google Calendar API** for the registration at Google
+([set-up](GOOGLE_SETUP.md)); while it is off Google refuses with 403 and
+UniHub says: "Google refused: the Google Calendar API is not switched on for
+this server's Google registration. An administrator switches it on in the
+Google Cloud console." (`GOOGLE_CALENDAR_API_OFF`), and nothing is saved.
+A colour changed at Google arrives with the next sync
+([Colour](CALENDAR.md#colour)). Calendars are deleted and renamed at Google.
 
 **Sync, changes, the bin and moving** are those of every CalDAV calendar
 ([Calendar](CALENDAR.md)): every 15 minutes and on **Sync now**, unchanged
@@ -167,8 +181,10 @@ calendar: shown and not changed, with "Meetings are changed in Google
 Calendar." ([Calendar](CALENDAR.md#writeback)). Google places invitations
 in the invited person's calendar, so they show there too.
 
-**Where the token goes.** Only to Google's mail servers and to Google's
-CalDAV, whatever address a calendar row holds. A calendar linked to a Google
+**Where the token goes.** Only to Google's mail servers, to Google's
+CalDAV and to Google's Calendar API (`https://www.googleapis.com/calendar/v3`,
+fixed in the code and checked before every request), whatever address a
+calendar row holds. A calendar linked to a Google
 mailbox but not at Google's CalDAV (a restored or changed row) is refused
 with "This calendar cannot use the Google sign-in of its mail account. Turn
 the mail account's calendar off and on again." A calendar at Google's CalDAV
@@ -247,8 +263,8 @@ made-up Google of the e2e stack ([development](DEVELOPMENT.md),
 ## Not supported
 
 - Contacts, Google Tasks, free/busy.
-- Creating, renaming or deleting calendars at Google; changing who a
-  calendar is shared with.
+- Renaming or deleting calendars at Google; changing who a calendar is
+  shared with.
 - Shared calendars without the tick at Google; change notices from Google
   (changes arrive with the next sync).
 - Attendees, invitations, accepting and declining.
