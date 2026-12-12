@@ -5,6 +5,15 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.15 Fixes
+
+No database upgrade and nothing to do on the server; personal backups stay at
+data schema 10. What changed is in the [changelog](../CHANGELOG.md#04015).
+
+- **Android app.** No update needed. The app window is now 0.40.15 back to
+  0.40.12; the 0.40.11 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.40.14 Post-quantum chat and calls
 
 **Make a database backup first**, as before every upgrade. Update the image
