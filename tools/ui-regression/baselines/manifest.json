@@ -143,12 +143,12 @@
       "bytes": 135408
     },
     "calendar-hand-over-wide-dark.png": {
-      "sha256": "31bd61d27d983745b1006eabc5804765f49fa2e7ee4940cfd5e0280c9df56491",
-      "bytes": 94279
+      "sha256": "07d1e6692e927271b99bfacd16c0a2c89437c0c52f33ccb5d9dc3eff159a2b01",
+      "bytes": 94912
     },
     "calendar-hand-over-wide-light.png": {
-      "sha256": "3e6e5f153e829ee07974b5e07ebce3c186e8fda2d6afcb4657a8d76c80004491",
-      "bytes": 95539
+      "sha256": "ccd8b5aa89cb884f6d94689a061151a3adf241b63ff98db5e52079ec0928c122",
+      "bytes": 96510
     },
     "calendar-offer-wide-dark.png": {
       "sha256": "66da41babbe0e9840896cfc2703ec3fa4cf2f61985956058107b5046804c0aa0",
@@ -174,6 +174,22 @@
       "sha256": "ba23e5080c56b313d7d5cf3ead01a570caf72507e3ed7cc82ea86a019b69edf1",
       "bytes": 106121
     },
+    "calendar-strips-low-dark.png": {
+      "sha256": "f06bd97a199b1939bd27686fecf21fd87894f468756abec3ecf942a25e1320c2",
+      "bytes": 73763
+    },
+    "calendar-strips-low-light.png": {
+      "sha256": "f3a83ed56ffd07c3c8b170d74e01c2d80ed8367a0da467bae0fe4db8e6d8f9bf",
+      "bytes": 73704
+    },
+    "calendar-strips-wide-dark.png": {
+      "sha256": "3bbf4f6697a0638a0c98d852c84ce73acfc5a02f849ab7b862f53db9809c04ae",
+      "bytes": 123724
+    },
+    "calendar-strips-wide-light.png": {
+      "sha256": "f9a032fbe10917e92be0407cdee7e178988b7b8525d84584458b6c0ee9bee7ea",
+      "bytes": 124366
+    },
     "calendar-week-low-dark.png": {
       "sha256": "1e6905e48c3b848a742be01d36e381a09a6f4207950dc9c06c92c06be424e7de",
       "bytes": 83106
@@ -183,20 +199,20 @@
       "bytes": 83377
     },
     "calendar-week-wide-dark.png": {
-      "sha256": "fcacdad0a689d93dab8919f6007189529dbb2a1234e25a30d69f3f45d7fec9f0",
-      "bytes": 137911
+      "sha256": "2219ab35a4672ce4b0564acd88fdc0f5451d85fa738f53a2c533b044da61a39f",
+      "bytes": 139156
     },
     "calendar-week-wide-light.png": {
-      "sha256": "ab1381b462a4d6033864f4a848cf4c31f4040ad2f805ddbb116f8e011d55f6b8",
-      "bytes": 139698
+      "sha256": "71f7a78a9ddaa03d86f5adf9a9c40fdc1f849fdd660613f802301a02d09a46d1",
+      "bytes": 140969
     },
     "calendar-work-week-wide-dark.png": {
-      "sha256": "aecd7a924fc2604acf8bb28e2c0b04982f47882d3e27af6a01c67e7ea9ac6cda",
-      "bytes": 133620
+      "sha256": "fc3ccfe563fb8df2299af3fc40f5500ad6a994b3c6d6783fbf4b190a4deaa9c7",
+      "bytes": 134790
     },
     "calendar-work-week-wide-light.png": {
-      "sha256": "7bb8c9da1ab7146fc5c0e481b764046de64a0751e716389d3c3fc4a8794e9cd6",
-      "bytes": 135409
+      "sha256": "f5fb818ab6d84a4c87303cd6b58fb91731a50316574a173c0740cc38df5ae843",
+      "bytes": 136590
     },
     "call-active-phone-dark.png": {
       "sha256": "6d0d36bb50357913fa3a8382fdbff75b883f5ec1053de05f4a8ba210f1be1434",
@@ -5455,6 +5471,55 @@
         "event-contribute-phone-light.png",
         "event-repeat-phone-dark.png",
         "event-repeat-phone-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-12T22:15:52.321Z",
+      "reason": "0.40.20 strips: Calendar's panel has the entry Strips… above Bin; new pictures of the week in three strips (Wide) and in two strips (Low). Builder's record, for the integrator to decide.",
+      "source": {
+        "commit": "e45ca28672df118559d1f587361b40eb46a7b83e",
+        "branch": "part/0.40.20-1-strips",
+        "dirty": true,
+        "digest": "42f7faaf91c769fb5c089d8703b969aa4c1479e0d1106c1761fb8000688af585"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "calendar-strips-low-dark.png",
+        "calendar-strips-low-light.png",
+        "calendar-strips-wide-dark.png",
+        "calendar-strips-wide-light.png"
+      ],
+      "changed": [
+        "calendar-hand-over-wide-dark.png",
+        "calendar-hand-over-wide-light.png",
+        "calendar-week-wide-dark.png",
+        "calendar-week-wide-light.png",
+        "calendar-work-week-wide-dark.png",
+        "calendar-work-week-wide-light.png"
       ],
       "removed": []
     }
