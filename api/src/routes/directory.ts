@@ -10,8 +10,8 @@ import { directoryEntry, listDirectory, updateDirectoryEntry } from '../services
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 
 export = defineRoutes({
-  'GET /api/directory': { auth: 'user', module: 'contacts', handler: async () => {
-    const entries = (await listDirectory()).map(({ created_at: _created, updated_at: _updated, ...entry }) => entry);
+  'GET /api/directory': { auth: 'user', module: 'contacts', handler: async (_req: Request, userId: string) => {
+    const entries = (await listDirectory(userId)).map(({ created_at: _created, updated_at: _updated, ...entry }) => entry);
     return { entries } satisfies DirectoryResponse;
   } },
   'GET /api/directory/me': { auth: 'user', module: null, handler: async (_req: Request, userId: string) => {

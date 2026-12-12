@@ -918,6 +918,30 @@ come back when allowed again. Edits made on the phone and not yet synced are
 lost, and the Policies page says so. It works through the answer every
 supported app already understands, so no app update is needed.
 
+#### P-75 The company directory can show only one's own groups
+
+Accepted, 2026-12-11 (maintainer, for 0.40.18). Built in 0.40.18
+([Contacts](docs/CONTACTS.md#the-company-directory)).
+
+The policy `contacts.directory`, "Company directory shows": Whole
+organisation by default, or Own groups. Under Own groups a person sees in the
+company directory only the people they share a group with, and themselves:
+under Contacts, Company (the book then says "The people of your groups, as
+your administrator set."), in the search, as a suggested recipient, in "also
+in Company", in the offline copy and in the phone's contacts. The server
+filters in the one directory function every one of these reads, so the pages
+and the Android app have no rule of their own. A group can only make it
+stricter ([P-36](#p-36-group-rules-only-make-things-stricter)). Administrators
+(who may see the people of the server) always see everyone; a group's
+manager sees their groups like any member; a person in no group sees only
+themselves. The last three follow the version owner's recommendation and
+await the maintainer's answer. It does not touch whom one may add to a chat
+or share with (`chat.reach`, `calendar.reach`), the people named in a list,
+calendar, book or chat shared with you, tasks, or one's own contacts. People
+who leave the visible set leave the phone's contacts at its next sync, as in
+[P-41](#p-41-phone-contacts-leave-the-phone-when-the-rule-forbids-them); no
+app update.
+
 #### P-42 Small parts, a blocking bar for reviews, one test layer per behaviour
 
 Accepted, 2026-11-15 (maintainer, after the review of how 0.23.0 to 0.30.0

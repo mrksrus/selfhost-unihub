@@ -10,13 +10,15 @@ const { seedPeople } = require('./helpers/people.cts') as import('./helpers/peop
 // people: every active person with their groups, each edits only their own
 // entry, an administrator corrects anyone's with an activity-log entry, and a
 // deactivated person leaves at once. It is also the read-only book Company.
-test('the company directory: everyone active, own entry, audited correction, deactivation, Company as a book', { skip: !process.env.MYSQL_TEST_HOST, timeout: 120000 }, async t => {
+// Under contacts.directory 'own_groups' a person sees only those they share a
+// group with, wherever the directory shows; administrators see everyone.
+test('the company directory: everyone active, own entry, audited correction, deactivation, Company as a book, the own-groups rule', { skip: !process.env.MYSQL_TEST_HOST, timeout: 180000 }, async t => {
   const pool = await withTestDatabase(t);
-  const { ids, clients, password } = await seedPeople(t, pool);
-  const { admin, manager: alex, member: blair, stranger: casey } = clients;
+  const { ids, groups, clients, password } = await seedPeople(t, pool);
+  const { admin, manager: alex, member: blair, stranger: casey, revoked: drew } = clients;
   type Client = typeof admin;
-  const call = async (client: Client, method: string, url: string, body?: unknown, status = 200): Promise<FixtureValue> => {
-    const reply = await client.request(method, url, body);
+  const call = async (client: Client, method: string, url: string, body?: unknown, status = 200, headers: Record<string, string> = {}): Promise<FixtureValue> => {
+    const reply = await client.request(method, url, body, headers);
     assert.equal(reply.status, status, `${method} ${url}: ${JSON.stringify(reply.body).slice(0, 300)}`);
     return reply.body;
   };
@@ -66,4 +68,35 @@ test('the company directory: everyone active, own entry, audited correction, dea
   assert.equal((await call(blair, 'GET', '/api/address-books/company')).book.contact_count, first.length - 1);
   await call(admin, 'PUT', `/api/admin/users/${ids.stranger}/activate`, { is_active: true });
   assert.ok(byId(await entries(blair), ids.stranger));
+
+  // A group makes it stricter: Support's members see Support's people, also Alex, whose Finance sets nothing.
+  const names = (list: FixtureValue[]) => list.map(entry => entry.full_name ?? entry.display_name);
+  const own = 'The people of your groups, as your administrator set.';
+  await call(admin, 'PUT', `/api/admin/groups/${groups.support}/policies`, { values: { 'contacts.directory': 'own_groups' }, current_password: password });
+  assert.deepEqual(names(await entries(blair)), ['Alex Manager', 'Blair Member']);
+  assert.deepEqual(names(await entries(alex)), ['Alex Manager', 'Blair Member']);
+  // Casey's session ended with the deactivation above; Drew is in no group either.
+  assert.equal((await entries(drew)).length, first.length, 'Everyone still sees the whole organisation');
+  const book = (await call(blair, 'GET', '/api/address-books/company')).book;
+  assert.deepEqual([book.contact_count, book.description], [2, own]);
+  assert.equal((await call(drew, 'GET', '/api/address-books/company')).book.description, null);
+  // The phone's books and their contacts, the entry, the search, "also in" and the offline copy follow.
+  const phone = { 'x-background-sync': '1' };
+  assert.equal((await call(blair, 'GET', '/api/address-books/phone', undefined, 200, phone)).books[0].id, 'company');
+  assert.deepEqual(names((await call(blair, 'GET', '/api/address-books/company/contacts', undefined, 200, phone)).contacts), ['Alex Manager', 'Blair Member']);
+  assert.equal((await call(blair, 'GET', `/api/address-books/company/contacts/${ids.stranger}`, undefined, 404)).code, 'CONTACT_NOT_FOUND');
+  assert.deepEqual(((await call(blair, 'GET', '/api/search?q=casey')).results as FixtureValue[]).filter(result => result.book_id), []);
+  const known = (await call(blair, 'POST', '/api/contacts', { name: { given: 'C' }, emails: ['casey@example.test'] })).contact;
+  assert.deepEqual((await call(blair, 'GET', `/api/contacts/${known.id}`)).contact.also_in, []);
+  const snapshot = (await call(blair, 'GET', '/api/offline/snapshot')).snapshot;
+  assert.deepEqual([names(snapshot.directory), snapshot.books[0].contacts.length], [['Alex Manager', 'Blair Member'], 2]);
+
+  // For everyone: a person in no group sees only themselves, an administrator everyone.
+  await call(admin, 'PUT', '/api/admin/policies', { values: { 'contacts.directory': 'own_groups' }, current_password: password });
+  assert.deepEqual(names(await entries(drew)), ['Drew Revoked']);
+  assert.equal((await entries(admin)).length, first.length);
+  assert.equal((await call(admin, 'GET', '/api/address-books/company')).book.description, null);
+  await call(admin, 'PUT', '/api/admin/policies', { values: { 'contacts.directory': 'organisation' }, current_password: password });
+  await call(admin, 'PUT', `/api/admin/groups/${groups.support}/policies`, { clear: ['contacts.directory'], current_password: password });
+  assert.equal((await entries(blair)).length, first.length);
 });

@@ -399,7 +399,7 @@ const POLICY_DEFAULTS: Record<string, unknown> = {
   // 0.30: sign-in, modules and pages, notifications, phone and offline.
   'auth.two_factor': 'optional', 'auth.password_min_length': 12, 'auth.password_reset_email': 'forbidden', 'auth.session_max_days': 'none',
   'modules.mail': 'allowed', 'modules.calendar': 'allowed', 'modules.contacts': 'allowed', 'modules.recordings': 'allowed', 'pages.music': 'allowed',
-  'notifications.detail': 'full', 'contacts.phone_sync': 'allowed', 'offline.copies': 'allowed',
+  'notifications.detail': 'full', 'contacts.phone_sync': 'allowed', 'contacts.directory': 'organisation', 'offline.copies': 'allowed',
   'modules.chat': 'allowed', 'chat.presence': 'user_choice', 'chat.read_receipts': 'user_choice',
   'chat.retention_days': null, 'chat.attachment_max_mb': 50, 'chat.reach': 'own_groups', 'chat.calls': 'allowed', 'calendar.reach': 'own_groups',
 };
@@ -411,6 +411,7 @@ const POLICY_VALUES: Record<string, unknown[]> = {
   'notifications.detail': ['full', 'sender', 'none'],
   'chat.presence': ['user_choice', 'on', 'off'], 'chat.read_receipts': ['user_choice', 'on', 'off'],
   'chat.retention_days': [null, 30, 90, 180, 365], 'chat.attachment_max_mb': [10, 25, 50, 100], 'chat.reach': ['own_groups', 'organisation'], 'calendar.reach': ['own_groups', 'organisation'],
+  'contacts.directory': ['organisation', 'own_groups'],
 };
 /** The server's effects of the app lock rules (settings-registry.ts POLICY_EFFECTS), shown under a changed row. */
 const APP_LOCK_EFFECTS: Record<string, string> = {

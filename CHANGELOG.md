@@ -6,6 +6,15 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.18
+
+### Added
+
+- A new rule under Admin › Policies, "Company directory shows": the whole
+  organisation, as before, or only the people of a person's own groups.
+  Administrators always see everyone. Phones drop the others from their
+  contacts at the next sync; nothing is deleted.
+
 ## 0.40.16
 
 The look: changes from UI feedback. No database upgrade; personal backups stay

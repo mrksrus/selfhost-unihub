@@ -100,6 +100,8 @@ export interface PolicyValues {
   'notifications.detail': 'full' | 'sender' | 'none';
   /** The Android app's copy of UniHub contacts in the phone's contacts; forbidden, the phones remove it at their next sync. */
   'contacts.phone_sync': Allowance;
+  /** Whom the company directory shows a person: everyone, or the people who share an organisation group with them. Administrators see everyone. */
+  'contacts.directory': 'organisation' | 'own_groups';
   /** Offline copies in browsers and the app; forbidden, new ones are refused and each device deletes its own. */
   'offline.copies': Allowance;
 }

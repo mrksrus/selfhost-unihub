@@ -124,7 +124,7 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
                 <h2 className="break-words text-base font-semibold">{book.name}</h2>
                 {company ? (
                   <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-                    Everyone with an account on this server. Each person fills in their own phone, job title and department under{' '}
+                    {book.description ?? 'Everyone with an account on this server.'} Each person fills in their own phone, job title and department under{' '}
                     <Link to={settingsHref('account')} className={`${ROW_LINK} underline underline-offset-2 hover:text-foreground`}>Settings › Profile</Link>.
                   </p>
                 ) : book.description && <p className="mt-1 max-w-prose text-sm text-muted-foreground">{book.description}</p>}
