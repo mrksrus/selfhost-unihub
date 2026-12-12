@@ -31,12 +31,16 @@ export function useMailFolderView(selectedAccount: string | null, accounts: Mail
     return visibleMailFolders.map((folder) => {
       const systemFolder = systemBySlug.get(folder.special_use || folder.slug);
       const account = accounts.find(account => account.id === folder.mail_account_id);
+      // Pins are a mail account's: the one in view, or in the view of all accounts the folder's own.
+      const pinAccount = folder.is_system || selectedAccount === LEGACY_ACCOUNT ? -1 : accounts.findIndex(entry => entry.id === (selectedAccount === ALL_ACCOUNTS ? folder.mail_account_id : selectedAccount));
+      const place = folder.pins?.[accounts[pinAccount]?.id];
       return {
         id: folder.slug,
         label: selectedAccount === ALL_ACCOUNTS && account ? `${folder.display_name} · ${account.email_address}` : folder.display_name,
         icon: folder.special_use === 'junk' ? ShieldAlert : systemFolder?.icon || FolderOpen,
         legacy: false,
         accountId: folder.mail_account_id || null,
+        pin: pinAccount === -1 ? undefined : { account: accounts[pinAccount].id, ref: `folder:${folder.id}` as const, place: place === undefined ? null : pinAccount * 1000 + place },
       };
     }).sort((a, b) => Number(a.legacy) - Number(b.legacy));
   }, [mailFolders, visibleMailFolders, selectedAccount, accounts]);

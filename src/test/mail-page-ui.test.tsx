@@ -283,7 +283,7 @@ describe('MailPage UI regressions', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
     expect(editor!.innerHTML).not.toMatch(/onerror|<script|javascript:/i);
   });
 
-  it('keeps the fold of Custom folders on the device', async () => {
+  it('keeps the fold of More folders on the device', async () => {
     const mount = () => {
       setupApi();
       const answer = vi.mocked(api.get).getMockImplementation()!;
@@ -294,7 +294,7 @@ describe('MailPage UI regressions', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
       render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={['/mail']}><MailPage /></MemoryRouter></QueryClientProvider>);
     };
     mount();
-    const fold = await screen.findByRole('button', { name: /Custom folders/ });
+    const fold = await screen.findByRole('button', { name: /More folders/ });
     expect(fold).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: /^Receipts/ })).toBeInTheDocument();
     fireEvent.click(fold);
@@ -302,7 +302,7 @@ describe('MailPage UI regressions', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
     cleanup();
 
     mount();
-    expect(await screen.findByRole('button', { name: /Custom folders/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(await screen.findByRole('button', { name: /More folders/ })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('button', { name: /^Receipts/ })).not.toBeInTheDocument();
   });
 
