@@ -1046,11 +1046,11 @@ test.describe('a notice stands clear of the page\'s main button', () => {
 
   test.describe('Wide', () => {
     test.use(VIEWPORTS.wide);
-    test('ToDo: the notice of a ticked task stands above New task (Wide)', async ({ page, open }) => {
+    test('ToDo: the notice of a started task stands above New task (Wide)', async ({ page, open }) => {
       const [first] = TASKS;
-      await page.route(url => url.pathname === `/api/calendar/events/${first.id}/todo-status`, route => route.fulfill({ json: { event: { ...first, todo_status: 'done' } } }));
+      await page.route(url => url.pathname === `/api/calendar/events/${first.id}/todo-status`, route => route.fulfill({ json: { event: { ...first, todo_status: 'in_progress' } } }));
       await open('/todo');
-      await page.getByRole('button', { name: `Mark ${first.title} done` }).click();
+      await page.getByRole('button', { name: `Start ${first.title}` }).click();
       await expect(page.locator('li[data-state="open"]')).toContainText('Undo');
       await expect.poll(() => placement(page)).toEqual([]);
     });

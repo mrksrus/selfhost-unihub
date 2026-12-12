@@ -4,7 +4,7 @@
 // reduced motion.
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 export type { Page };
-import { createApiRouter, EMAILS, FIXED_NOW, MODULES_WITH_CHAT, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, MAIL_PINNED_FOLDERS, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
+import { createApiRouter, EMAILS, FIXED_NOW, MODULES_WITH_CHAT, ALL_LISTS_CALENDARS, ALL_LISTS_TASKS, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, MAIL_PINNED_FOLDERS, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
 import { markBaselineUsed } from './used-baselines.mts';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -165,10 +165,11 @@ export async function mailConversations(page: Page) {
 }
 
 /** Answers the calendar list and the tasks with a list the synthetic person shares, whose tasks and subtasks are given to people (team tasks). */
-export async function teamTasks(page: Page) {
+export async function teamTasks(page: Page, { allLists = false } = {}) {
   const answer = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-  await page.route(url => url.pathname === '/api/calendar/calendars', route => route.fulfill(answer({ calendars: TEAM_CALENDARS })));
-  await page.route(url => url.pathname === '/api/calendar/events', route => route.fulfill(answer({ events: TEAM_TASKS })));
+  // With `allLists` the calendar server's list shows in ToDo too and holds two tasks.
+  await page.route(url => url.pathname === '/api/calendar/calendars', route => route.fulfill(answer({ calendars: allLists ? ALL_LISTS_CALENDARS : TEAM_CALENDARS })));
+  await page.route(url => url.pathname === '/api/calendar/events', route => route.fulfill(answer({ events: allLists ? ALL_LISTS_TASKS : TEAM_TASKS })));
 }
 
 /**

@@ -5,6 +5,7 @@
  * in the palette (warning, destructive, success) stays as it is, so an accent
  * never collides with a colour that carries meaning.
  */
+import type { CSSProperties } from 'react';
 import type { Theme } from '@/lib/theme';
 
 export type AccentId = 'blue' | 'indigo' | 'violet' | 'pink' | 'teal' | 'green';
@@ -87,6 +88,8 @@ export const hexContrast = (a: string, b: string) => rgbContrast(hexToRgb(a), he
 
 /** The tick on a mark in a list's colour: white, or black where white would not stand out (3:1, the bar for a sign rather than text). */
 export const markForeground = (hex: string) => hexContrast(hex, '#ffffff') >= 3 ? '#ffffff' : '#000000';
+/** A mark's colours as CSS variables: its list's colour with the tick that reads on it, or the accent without a list. */
+export const markColors = (color?: string) => ({ '--mark': color ?? 'hsl(var(--accent))', '--mark-on': color ? markForeground(color) : 'hsl(var(--accent-foreground))' }) as CSSProperties;
 
 const WHITE = '0 0% 100%';
 const BLACK = '0 0% 0%';

@@ -574,12 +574,13 @@ no owner change.
 ## Team tasks: assigning, projects and boards
 
 From 0.39.1 a task or a subtask in one of UniHub's own task lists can be
-given to one person, a task or subtask can be In progress, and a subtask can
-have a due day. These are for a UniHub calendar with "Show its events in ToDo" on; a
-calendar answers `takes_assignees` and the screens follow it. A list synced
-from a provider, or a calendar with tasks off, refuses all three (`400
-TASK_NOT_ASSIGNABLE`, "Assignees, In progress and due dates are for UniHub's
-own task lists."), and the screens show the controls greyed with that reason.
+given to one person, and a subtask can have a due day. These are for a UniHub
+calendar with "Show its events in ToDo" on; a calendar answers
+`takes_assignees` and the screens follow it. A list synced from a provider,
+or a calendar with tasks off, refuses both (`400 TASK_NOT_ASSIGNABLE`,
+"Assignees and due dates are for UniHub's own task lists."), and the screens
+show the controls greyed with that reason. In progress is allowed on every
+list, provider lists included (below).
 The service is `api/src/services/task-assign.ts`; the shapes and errors are
 in `api/src/contracts/tasks.ts`.
 
@@ -590,15 +591,37 @@ in `api/src/contracts/tasks.ts`.
   `in_progress` counts as open in the list, ToDo's sections, reminders, the
   order and the widgets. Saving an edit or "Move to another time" keeps a
   task in progress. A subtask answers `state` (`open`, `in_progress`,
-  `done`); a done subtask is never in progress.
+  `done`); a done subtask is never in progress. A subtask that becomes in
+  progress makes its task in progress in the same write, unless the task is
+  done or cancelled. The subtask's answer does not carry the task, so the
+  pages fetch the lists again after it.
+- **Three clicks.** On the screens a click on a task's mark or a subtask's
+  box takes it to the next state: to do, in progress, done, and a done one
+  opens again. The subtask's box sends `state`, not `is_done`. "Mark done" in
+  a row's menu, "Move to Done" in a card's and a drag on the board finish in
+  one step. Who may click is who may set the state (below), on any list.
+- **In progress is a note kept in UniHub**, not a record of time: nothing
+  but the state is stored, and it is never sent to a provider. On a list
+  synced from a calendar server a sync rewrites only the event's own fields,
+  so the state stays until the provider deletes the event or it leaves the
+  sync window, when the row goes with it. The copy UniHub keeps of its own
+  additions to such a task does not hold In progress, so there it is not in
+  a personal backup and not kept by the bin; after a restore or the bin it
+  reads To do.
 - **"Assigned to me" and the boards** are views of the list ToDo already
   loads; there is no read route of their own. "Assigned to me" lists the open
   tasks and subtasks given to the person in date order, without a hand
-  order. A board shows one list, or one project's subtasks, by state (To do,
-  In progress, Done) or by person. A drop in another column changes only the
-  state or the assignee; within a column it changes the person's own hand
-  order (a project's subtasks share theirs, which only those who may edit
-  the list change).
+  order. A board shows the chosen list or every list shown in ToDo, lists
+  from a calendar server included, or one project's subtasks, by state (To
+  do, In progress, Done) or by person. Each card takes its rights and its
+  assignee picker from its own list and, where the board holds several
+  lists, names its list in its colour. By person the people of all lists are
+  merged; a card of a list that takes no assignees stands under "Nobody"
+  with "Assign…" greyed under the reason, and a drop on a person who does
+  not see the card's list is refused with the server's words. A drop in
+  another column changes only the state or the assignee; within a column it
+  changes the person's own hand order (a project's subtasks share theirs,
+  which only those who may edit the list change).
 - Calendar's event dialog offers no assignee for the event itself; its
   subtasks have the controls. The ToDo widget does not list subtasks given
   to the person.
@@ -619,6 +642,7 @@ pages). At free/busy all of it is empty.
 | Give, change or remove a subtask's assignee; set its due day | `edit`, or `contribute` and a subtask the person added |
 | Set a task to To do, In progress or Done | `edit`, or being its assignee |
 | Set a subtask's state | `edit`, `contribute` and a subtask the person added, or being its assignee |
+| Start a subtask (set it In progress) | as for its state; the same write sets its task to In progress, whatever the caller may do to the task itself, unless the task is done or cancelled |
 | Hand an item back (remove oneself) | being its assignee |
 | Be given an item | active, Calendar on, `read` or more on the list |
 | Share the list while giving an item | `manage`, and the person within the caller's [reach](#sharing) |
@@ -679,7 +703,7 @@ own is left out of that write's change notice. It expires after 7 days.
 | The list is deleted to the bin and restored | It comes back with its assignments but unshared, like any list from the bin: the people its items are given to see them again once it is shared again. |
 | A task goes to the bin and comes back | With its assignee, state and due days; an assignee or giver who no longer exists comes back as nobody. A date of a series that leaves the rule goes to the bin when it has an assignee. |
 | The task moves to another list of the same owner | The assignment moves with it; `sees` says whether the assignee reaches the new list. |
-| The task is to move to a provider's calendar | Refused while it is assigned, in progress or has a subtask with an assignee, In progress or a due day: `409 TASK_PLANNED`, "A task that is assigned, in progress or has planned subtasks stays in UniHub's lists." |
+| The task is to move to a provider's calendar | Refused while it is assigned or has a subtask with an assignee or a due day: `409 TASK_PLANNED`, "A task that is assigned or has planned subtasks stays in UniHub's lists." In progress moves with it. |
 
 ### Routes and errors
 

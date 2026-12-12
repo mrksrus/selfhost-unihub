@@ -8,6 +8,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## 0.40.18
 
+Pinned mail folders and a rule for the company directory. No database
+upgrade; personal backups stay at data schema 10. The Android apps need no
+update.
+
 ### Added
 
 - A new rule under Admin › Policies, "Company directory shows": the whole
@@ -25,6 +29,53 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 - Mail's folder rows are slightly higher, and "Custom folders" is now called
   "More folders".
+
+## 0.40.17
+
+ToDo states: "In progress" on every list, three clicks on a task's mark and one
+board for all lists. No database upgrade; personal backups stay at data schema
+10. The Android apps need no update.
+
+### Changed
+
+- "In progress" is a note kept in UniHub: it says that a task is being worked
+  on and records no time. It now works on every list, lists from Google and
+  other calendar servers included. Nothing of it is sent to the calendar
+  server, and a sync leaves it alone. On a task from a calendar server it is
+  not part of a personal backup and the bin does not keep it: after a restore,
+  or back from the bin, such a task reads "To do".
+- A task in progress can move to a list from a calendar server and keeps its
+  state. Assigned tasks and tasks with planned subtasks still stay in UniHub's
+  lists.
+- A click on a task's mark takes it to the next state: to do, in progress,
+  done. A click on a done task opens it again. A task that was never started
+  takes two clicks to finish; "Mark done" in the task's menu, "Move to Done" on
+  a card and a drag on the board finish it in one step. Every change keeps its
+  notice with Undo.
+- A subtask's box has the same three clicks, in its list's colour: a dash while
+  in progress, a tick when done. A subtask that is started starts its task too,
+  unless the task is done.
+- A subtask in progress says so on its line, and a card on the board names
+  them: "In progress: Label the boxes". A click on "2 of 5 done" opens the
+  project's board.
+- One board for all lists. With "All lists" chosen the board holds the tasks of
+  every list shown in ToDo, lists from a calendar server included, and each
+  card names its list. "By person" brings the people of all lists together; a
+  task from a calendar server stands under "Nobody" and cannot be given to
+  someone: "Assign…" is greyed with the reason. "Choose a list. A board shows
+  one list." is gone, and a list from a calendar server has a board too.
+- Today says "In progress" beside a task that is.
+- New task and Edit task no longer ask for a colour: a task shows in its list's
+  colour.
+- In the two High contrast looks a task's mark has its ring in the text colour,
+  so a pale list colour still reads against the page.
+
+### Fixed
+
+- Ctrl+Z (Cmd+Z on a Mac) for a notice's Undo works on keyboard layouts without
+  a Latin Z, and does nothing while a dialog is open.
+- Mail: "2 earlier, folded" in a conversation follows what is still folded once
+  you unfold a message.
 
 ## 0.40.16
 

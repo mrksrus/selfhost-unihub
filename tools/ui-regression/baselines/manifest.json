@@ -703,12 +703,12 @@
       "bytes": 170042
     },
     "event-contribute-phone-dark.png": {
-      "sha256": "05a099f7a5e52c6aa85738ff7e86159029cb86a2bf588773b1bbe34cff32f5e2",
-      "bytes": 51007
+      "sha256": "171aa577c10400b3dbb7cb452c50084fd214d4210bc9bc4bd9c71279cfced34f",
+      "bytes": 51022
     },
     "event-contribute-phone-light.png": {
-      "sha256": "3026ab18da79daf20c023b7c8cc9b6ed37cce53785ce05be16f500715a26698f",
-      "bytes": 50887
+      "sha256": "1bb5cf15db29bd39899cdcb38d430c1920231f067720b0730f901807aa651cbf",
+      "bytes": 50896
     },
     "event-repeat-phone-dark.png": {
       "sha256": "7df7f9c4857bce566d58d06d9bac569a9e9779829ba3c5c141d6f56e67ac5eb8",
@@ -919,20 +919,20 @@
       "bytes": 99760
     },
     "new-task-phone-dark.png": {
-      "sha256": "4911216bca0d370565d6c67603853c6426ed1f2e2a1363bfbbc92eafcd4474e4",
-      "bytes": 50867
+      "sha256": "1f4508666c03c0b61ca71644561db7b5a3e15159e2448e1f26dc084d8fa1acf2",
+      "bytes": 49448
     },
     "new-task-phone-light.png": {
-      "sha256": "f24d74c7407d609e102eecaf1e3d1bbfc2d9ad1f027ab64e30579692719dedf5",
-      "bytes": 51029
+      "sha256": "b6fef01ba11da2141fa2011089b731aa5a22fd39676c56e9ff5b6f8df4ed5243",
+      "bytes": 49776
     },
     "new-task-wide-dark.png": {
-      "sha256": "ece1a65e3d96fb2730b609c0d78c0f9ff35b749396169efd03c054901a27e1df",
-      "bytes": 108947
+      "sha256": "81f15f8e97190b7282b3b1f061894023e39c854bc7e5e8a7ec4aa2d86de4a371",
+      "bytes": 104808
     },
     "new-task-wide-light.png": {
-      "sha256": "d73ae7711ab30bf65f463299f6a315f6e649eccd6c56ef68d27af776874f35d0",
-      "bytes": 111100
+      "sha256": "36a24e14870ad2f952fcd24406f66c8bc0b6cd224f46d43f135f72e26d7df966",
+      "bytes": 107212
     },
     "people-wide-dark.png": {
       "sha256": "e77e317f639c3ca48074cc2e8afaf082e531b861a01fefef32a2b3d8bdc63e9c",
@@ -1095,12 +1095,12 @@
       "bytes": 117316
     },
     "shortcuts-wide-dark.png": {
-      "sha256": "7ee90800d70fa608b519e540a7635e9f2b999d498c92a30000f4ba1f2c4ce6bd",
-      "bytes": 132036
+      "sha256": "1c1658006e52d426878f5ed4e8e16acb140a823a35eea25edf98c66bd7017aff",
+      "bytes": 132023
     },
     "shortcuts-wide-light.png": {
-      "sha256": "f8c02d8b5abf43eefdb53a9b734f4999456fc71c526b4b905a74867049d3fb34",
-      "bytes": 133520
+      "sha256": "279b163db427fc8e7245e70564cd8af766185e83fb2a52a7fa69582cad1a6adb",
+      "bytes": 133532
     },
     "sidebar-folded-wide-dark.png": {
       "sha256": "4e1906aa987f556ee328e2de5ab5cbb486225d2a6f3c060b44d5324186095e06",
@@ -1111,132 +1111,140 @@
       "bytes": 110662
     },
     "todo-assigned-phone-dark.png": {
-      "sha256": "bf149584dcf1aaed9019fbbc5d9d43077d31c44df62f7e6906bd1cee2fd51603",
-      "bytes": 69310
+      "sha256": "6f2b295e39838e9f7b19778d8de1b4ee8d06902d5ec204b59f547628efb8cc7f",
+      "bytes": 68479
     },
     "todo-assigned-phone-light.png": {
-      "sha256": "4660cb851692f0bc2bf737281eda16e95dd2ea14f6ece4c5758d71725270c918",
-      "bytes": 69414
+      "sha256": "7c8a947440e44043405292b881cd9c9622731a45d3f4969263a6ae8fb0948c13",
+      "bytes": 68593
     },
     "todo-assignee-picker-wide-dark.png": {
-      "sha256": "bcc870f5a04560e0f0e1e0a3c6056a2b98357a678d7b04a1dcb120e9e7fdc53e",
-      "bytes": 118402
+      "sha256": "e5d97b39ba80c3cc96e89e903d32129b5be553d12f380c7f02be6cb37f477196",
+      "bytes": 123057
     },
     "todo-assignee-picker-wide-light.png": {
-      "sha256": "cbd17c57c86c86e61fb34bdca22fc877193047b276e4d7646f28f498fe48b90a",
-      "bytes": 119778
+      "sha256": "4c744509a61a39660c6b8a7ca6a4e6d439de9960aa26afe2f3832a499d8aac31",
+      "bytes": 124389
+    },
+    "todo-board-all-wide-dark.png": {
+      "sha256": "14525043675f3280515a71eedb90b9ac735b7b1c173e2dea8d45a9b0ebb7ec68",
+      "bytes": 158030
+    },
+    "todo-board-all-wide-light.png": {
+      "sha256": "85a327eae48a0c527d69cf63fb51b758c049e94758f42851bbb9c6d348ede33f",
+      "bytes": 158828
     },
     "todo-board-phone-dark.png": {
-      "sha256": "91cbba813eb20cb48311eed3941f35096a946fb8599b20f3baeecd69c0b10adc",
-      "bytes": 63495
+      "sha256": "6ea8ece83d3fe051844750ef7c9c0e92dbd912d691c3c7b43ef8f33d1a50ebe0",
+      "bytes": 63566
     },
     "todo-board-phone-light.png": {
-      "sha256": "9221ee5f70e14a93da55b952830ad5c89d5af2bb42a47949f4b46ffb622730df",
-      "bytes": 63635
+      "sha256": "d7538fef41fec9a5c3ecacd84d85c6bc1cdddc804e81c92b945dbcfc7cfc8317",
+      "bytes": 63728
     },
     "todo-board-task-wide-dark.png": {
-      "sha256": "b76f4e65f8e0aa2ec66373946f4dfade4bc7c51ed03fccca21caa0a6a80994de",
-      "bytes": 152862
+      "sha256": "418e31b21c24c7beaf05dda171bd7e657cd67db44d01b550d884bc66683237f9",
+      "bytes": 157142
     },
     "todo-board-task-wide-light.png": {
-      "sha256": "0f4f68fbbefd68a651cbf01b5c3f1d6b9b76819dc6f7b1508910edd24ff438e7",
-      "bytes": 153477
+      "sha256": "58b409e15aca5ab4d5cc200b04fde224414143367378360eb678dbad63699b06",
+      "bytes": 157683
     },
     "todo-board-wide-dark.png": {
-      "sha256": "920e5f5450caba0e71d98b93d8d1f9016e63f170a9d066da492d82d3f2e884b1",
-      "bytes": 106934
+      "sha256": "9bcd570c81a6b70abd0fa07178187a28740b9bdd30b787bca6a6e57f00b475fd",
+      "bytes": 111514
     },
     "todo-board-wide-light.png": {
-      "sha256": "d88a0c02dce51f01cb0032972dd308ccb64a082853d75e2562414e317f96a1fb",
-      "bytes": 107582
+      "sha256": "ba269a263f1bfc11f2d760dcd03f580724e34fe31d07f9d33c3ec3c490f5b863",
+      "bytes": 112060
     },
     "todo-drag-phone-dark.png": {
-      "sha256": "1ddd34fce2a0e08658dc4b8987e966ecc0e8e0f1dd177b24b6f1045df06d752d",
-      "bytes": 68111
+      "sha256": "b29f35b83e319182616536380220bb43f2f0d0f98d123a914afecb588faadd10",
+      "bytes": 68136
     },
     "todo-drag-phone-light.png": {
-      "sha256": "fd1113b86f33f83678f7d9b21090e9d897e6b2e2a38135e2aeed4c9ec5e68302",
-      "bytes": 68547
+      "sha256": "9da65f3bd26dbf4d105c5652dc0150f567eb95b874b4616ee11d129b2eb94c9e",
+      "bytes": 68550
     },
     "todo-drag-wide-dark.png": {
-      "sha256": "b471c562d1f2e2b13d920fc82903127bd38e5b08e8694298c66cf67868e0f18f",
-      "bytes": 119540
+      "sha256": "003e5b427cef5e8a7f8a296e792e4e10795b41c8a5990337a083092e58ad72d0",
+      "bytes": 119542
     },
     "todo-drag-wide-light.png": {
-      "sha256": "71d72d26d9e87ae6e2edb165234e49678dd35d7efa1e1bb6cd29aeabe5f5ea66",
-      "bytes": 121005
+      "sha256": "70da149d6173a9f4a9cf8c70ad5e9ba173f33b64d5bb4f78812343d07b1639bf",
+      "bytes": 121022
     },
     "todo-not-updated-wide-dark.png": {
-      "sha256": "1b3dc9056e6c64ebc3812a65fcaa57ae8e16a01421a766e6effe6cd3e521fa2a",
-      "bytes": 124384
+      "sha256": "a621e21a973bcade30b20667cd9538fdc508a6e1340dc2344b66994bb7663e67",
+      "bytes": 124470
     },
     "todo-not-updated-wide-light.png": {
-      "sha256": "4e822066f551d9bc4e4b9f567a080330c4113eaa3506439d39fbea02009fa694",
-      "bytes": 125235
+      "sha256": "f511ee9c51b32e10c69c2f17ef3d95fc8afc587677905d6438e6f138618e0b0c",
+      "bytes": 125246
     },
     "todo-phone-dark.png": {
-      "sha256": "878cffd50bc23f051ff8438f7d93a4fceb3a55bc29d38394fa44689bee3b4ca1",
-      "bytes": 67775
+      "sha256": "f439bfe16608bb2b8d2ca3ad075fc4621998f5ec16fbbfd2a3ffa54feb02e4d4",
+      "bytes": 67767
     },
     "todo-phone-light.png": {
-      "sha256": "497d694078335391ec31a06cbc5ca2752e7661a32af56a547b5834e29679b16d",
-      "bytes": 67939
+      "sha256": "0f2a1128c64abe60676c543579e00f07c58c794ed518f2b1ac4e6710e8a92cee",
+      "bytes": 67940
     },
     "todo-row-actions-wide-dark.png": {
-      "sha256": "dd9276aabbd7934f802c3168d91529914dafdc823c5bda904701f6bee3bd743c",
-      "bytes": 117953
+      "sha256": "7c84db7f26e90157429f532d267ac94db2ef03cb019729aed88a51aa14b95743",
+      "bytes": 118042
     },
     "todo-row-actions-wide-light.png": {
-      "sha256": "37879494f6130e695156f261c40f93a4147bc388c515025d98cf5bac52cd0b43",
-      "bytes": 118946
+      "sha256": "f7d1da918d6584779d361f6aa760c2371ded4d1dce9058a6e2401333dbbc6fe1",
+      "bytes": 118973
     },
     "todo-updating-phone-dark.png": {
-      "sha256": "114177d53ecb6c22b3b923488e365bd44c24caeae342847d3dc478ed6a19fa22",
-      "bytes": 67786
+      "sha256": "b5f3db9a981a7f6428d202dc1eabfc8d14b5675bba5a343ca80328111b24d3ce",
+      "bytes": 67778
     },
     "todo-updating-phone-light.png": {
-      "sha256": "32608d32e10305603e0dd5e29f70b7965321141f1eb971afa6e62a4fc8f400c2",
-      "bytes": 67951
+      "sha256": "75830dfabbc0a987fa1016e76c917926d2209a6a87c36297877c5800fbd957b1",
+      "bytes": 67953
     },
     "todo-wide-dark-colour-safe.png": {
-      "sha256": "2cc4b86ff659b2293cfb8022a47da4e35123153ccfe0800afbee23a49ac530e4",
-      "bytes": 116242
+      "sha256": "b7945899f241fb08c45e050413151dd314497b46f7262ca21a7d02d8ad844e24",
+      "bytes": 116329
     },
     "todo-wide-dark-contrast.png": {
-      "sha256": "d8372711ba1a662bdde544dee0ae7554d8604c078831a6c896d67f5c57609f2e",
-      "bytes": 109634
+      "sha256": "afc99ebadeb85849325f1531cbb74a670928e5382b34a392afdfc68d3b20b2be",
+      "bytes": 109715
     },
     "todo-wide-dark-dim.png": {
-      "sha256": "d04c3646c232aea00a30c433ac6e07200b4def17d33ebe08168beb76e19863a7",
-      "bytes": 117889
+      "sha256": "64b4cdcfef1889151002b7e58ef6ce74786071edbe436eece7a17576a42bc549",
+      "bytes": 117995
     },
     "todo-wide-dark-neon.png": {
-      "sha256": "675a1bafa22da516387bb6886ef12cbd79e1224b739451b8dc2f72f4792db355",
-      "bytes": 143032
+      "sha256": "8faab5b3bf4e084519113a0aa3a7634b13400a516b65917d7a56b3e415306ddf",
+      "bytes": 143047
     },
     "todo-wide-dark-oled.png": {
-      "sha256": "3f3806a12c44c7c4daff42d1d21a46b5692966edc3fb601d7b6b6aea06a6330a",
-      "bytes": 105009
+      "sha256": "3b1afa0010743b76ff45bb9f3183b14ede787c01744cbc1b57fb14cd9946b435",
+      "bytes": 105024
     },
     "todo-wide-dark.png": {
-      "sha256": "f821049e0dfafa623d2aac7ae8d4a7086a210312e4918c2ba992332e4907561a",
-      "bytes": 116208
+      "sha256": "42c80357601cbf89b16946dd101243f11ab53045c8e6fae1cd07b15de47e1b60",
+      "bytes": 116292
     },
     "todo-wide-light-colour-safe.png": {
-      "sha256": "ed5b48765a5fcb5a4c45d186e5235e1cbe6c5d30030d515dc6be728ab78c87c0",
-      "bytes": 117133
+      "sha256": "a813d95658e57733c9c97c4f601c60ff1d13c981efc90bf20b351e969c63eb5d",
+      "bytes": 117159
     },
     "todo-wide-light-contrast.png": {
-      "sha256": "27d1ee3c38a72427a6277a036c626523e2bba504d8e8d934683fbd198c5a0cda",
-      "bytes": 110431
+      "sha256": "2bb32fb64e7559212b28f5696ef1cebdb32db77bcefa5f8af716d0ee3bfa1e17",
+      "bytes": 110455
     },
     "todo-wide-light-paper.png": {
-      "sha256": "0d50f171f0535b652235221c2cb236936e2f86687e354fa63537dba38ad1fb4d",
-      "bytes": 118774
+      "sha256": "b922fce9d7bca2d10680611a211f5158a88f3c967fab36178604a77d67b23b54",
+      "bytes": 118790
     },
     "todo-wide-light.png": {
-      "sha256": "a016fa20935908dc9acfa53242924de5b29a1194837d219bdc24a183e8258bcb",
-      "bytes": 117120
+      "sha256": "18559a0ca44709f1c59a5374c42b001e72c35772cdb2763cb4ed5e3f5ac92189",
+      "bytes": 117148
     },
     "two-factor-required-phone-dark.png": {
       "sha256": "85c881f1b578aa5bed09b9c4410181425ee9b6960c6c84c8e6d327c34d7b65b8",
@@ -5145,6 +5153,127 @@
         "chat-passphrase-upgrade-phone-light.png",
         "chat-passphrase-upgrade-wide-dark.png",
         "chat-passphrase-upgrade-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-12T03:23:29.179Z",
+      "reason": "0.40.17 part 2 (ToDo states): a subtask's box in its list's colour and 'In progress' on its line, a board card that names its subtasks in progress, the new board of all lists, New task without the colour choice, the mark's ring in the text colour in High contrast. Recorded by the builder; the version owner decides.",
+      "source": {
+        "commit": "7281908273d3169f837fbf41957f4b4aaa0d1e2a",
+        "branch": "part/0.40.17-2-screens",
+        "dirty": false,
+        "digest": "0af3d4a233ab4b77128cf7a986472d0896cffe468471921fcf668f35595fbd43"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "todo-board-all-wide-dark.png",
+        "todo-board-all-wide-light.png"
+      ],
+      "changed": [
+        "event-contribute-phone-dark.png",
+        "event-contribute-phone-light.png",
+        "new-task-phone-dark.png",
+        "new-task-phone-light.png",
+        "new-task-wide-dark.png",
+        "new-task-wide-light.png",
+        "shortcuts-wide-dark.png",
+        "shortcuts-wide-light.png",
+        "todo-assigned-phone-dark.png",
+        "todo-assigned-phone-light.png",
+        "todo-assignee-picker-wide-dark.png",
+        "todo-assignee-picker-wide-light.png",
+        "todo-board-phone-dark.png",
+        "todo-board-phone-light.png",
+        "todo-board-task-wide-dark.png",
+        "todo-board-task-wide-light.png",
+        "todo-board-wide-dark.png",
+        "todo-board-wide-light.png",
+        "todo-drag-phone-dark.png",
+        "todo-drag-phone-light.png",
+        "todo-drag-wide-dark.png",
+        "todo-drag-wide-light.png",
+        "todo-not-updated-wide-dark.png",
+        "todo-not-updated-wide-light.png",
+        "todo-phone-dark.png",
+        "todo-phone-light.png",
+        "todo-row-actions-wide-dark.png",
+        "todo-row-actions-wide-light.png",
+        "todo-updating-phone-dark.png",
+        "todo-updating-phone-light.png",
+        "todo-wide-dark-colour-safe.png",
+        "todo-wide-dark-contrast.png",
+        "todo-wide-dark-dim.png",
+        "todo-wide-dark-neon.png",
+        "todo-wide-dark-oled.png",
+        "todo-wide-dark.png",
+        "todo-wide-light-colour-safe.png",
+        "todo-wide-light-contrast.png",
+        "todo-wide-light-paper.png",
+        "todo-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-12T04:08:13.083Z",
+      "reason": "0.40.17 part 2 (ToDo states): a subtask's box in its list's colour and 'In progress' after its title, a board card that names its subtasks in progress, the new board of all lists, New task without the colour choice, the mark's ring in the text colour in High contrast. Recorded by the builder; the version owner decides.",
+      "source": {
+        "commit": "b0d64bf6fe44d9c48e8425809981b3f8b6174db9",
+        "branch": "part/0.40.17-2-screens",
+        "dirty": false,
+        "digest": "52bd4d7b8ae00221de73e080f9aa81b8f1b5d92351fe5279575e05caece53174"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "todo-assigned-phone-dark.png",
+        "todo-assigned-phone-light.png"
       ],
       "removed": []
     },

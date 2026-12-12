@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -108,7 +108,7 @@ const TodoPage = () => {
   // The chosen list is in the address, so a board can be linked and Back leaves it; a list the person no longer has is no choice.
   const calendarId = !allCalendars || shownLists.some(calendar => calendar.id === params.get('list')) ? params.get('list') : null;
   const listById = useMemo(() => new Map<string | null, typeof calendars[number]>(calendars.map(calendar => [calendar.id, calendar])), [calendars]);
-  const listOf = (task: CalendarEvent) => listById.get(task.calendar_id);
+  const listOf = useCallback((task: CalendarEvent) => listById.get(task.calendar_id), [listById]);
   // A new task goes to one of the person's own lists or one they may edit; a task moves only between lists of one owner.
   const writable = useMemo(() => calendars.filter(calendar => !isReached(calendar) || !calendar.write_block), [calendars]);
   const movingFrom = movingList ? listOf(movingList) : undefined;
@@ -164,10 +164,9 @@ const TodoPage = () => {
   const groups = useMemo(() => groupTasks(tasks, timezone), [tasks, timezone]);
   const assigned = useMemo(() => assignedTo(tasks, user?.id, timezone), [tasks, user?.id, timezone]);
   const assignedCount = Object.values(assigned).reduce((sum, items) => sum + items.length, 0);
-  // A board shows one list, or one project: a task whose subtasks are the cards.
+  // A board shows the chosen list or all of them, or one project: a task whose subtasks are the cards.
   const project = view === 'board' ? listed.find(task => task.id === params.get('project')) : undefined;
-  const boardList = project ? listOf(project) : shownLists.find(calendar => calendar.id === calendarId) ?? (shownLists.length === 1 ? shownLists[0] : undefined);
-  const boardTasks = boardList ? [...groups.open, ...groups.done].filter(task => task.calendar_id === boardList.id) : [];
+  const boardTasks = useMemo(() => [...groups.open, ...groups.done], [groups]);
   // A task that left the board (moved, binned, another list chosen) closes its card.
   const besideTask = besideBoard && view === 'board' && !project ? boardTasks.find(task => task.id === beside) : undefined;
   useEffect(() => { if (beside && !besideTask) setBeside(null); }, [beside, besideTask]);
@@ -317,14 +316,12 @@ const TodoPage = () => {
           : tasksQuery.error && !taskList ? <ErrorState title="Could not load tasks" error={tasksQuery.error} onRetry={() => void tasksQuery.refetch()} retrying={tasksQuery.isFetching} />
           : view === 'board' ? (
             params.get('project') && !project ? <EmptyState icon={Columns3} title="This project is not in your lists any more" action={<Button variant="outline" onClick={() => show({ project: null })}>Back to the board</Button>} />
-              : !boardList ? <EmptyState icon={Columns3} title="Choose a list" description="A board shows one list." />
-              : !boardList.takes_assignees ? <EmptyState icon={Columns3} title="Boards are for UniHub's own task lists" description={`${boardList.name} comes from a calendar server, or has tasks turned off.`} />
               : (
                 <div className="flex items-start gap-4">
                   <div className="min-w-0 flex-1">
-                    <TaskBoard tasks={boardTasks} project={project} list={boardList} by={byPerson ? 'person' : 'state'} actions={actions} timezone={timezone}
+                    <TaskBoard tasks={boardTasks} project={project} listOf={listOf} showLists={!calendarId && shownLists.length > 1} by={byPerson ? 'person' : 'state'} actions={actions} timezone={timezone}
                       paused={reorderable ? null : 'Moving cards needs a connection.'} onEdit={besideBoard ? task => setBeside(task.id) : setEditing} openId={besideTask?.id} onBoard={openBoard}
-                      listBoard={`/todo?view=board&list=${encodeURIComponent(boardList.id)}`} doneView={`/todo?view=done&list=${encodeURIComponent(boardList.id)}`} />
+                      listBoard={`/todo?view=board${project?.calendar_id ? `&list=${encodeURIComponent(project.calendar_id)}` : ''}`} doneView={`/todo?view=done${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} />
                   </div>
                   {besideTask && <TaskPanel key={besideTask.id} {...shared(besideTask)} onClose={closeBeside} />}
                 </div>

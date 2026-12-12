@@ -922,7 +922,6 @@ export = {
       const level = target.own ? 'manage' : await calendarShares.levelOn(userId, String(target.event.calendar_id));
       const editor = !!level && calendarShares.atLeast(level, 'edit');
       if (!editor && !['done', 'in_progress', null].includes(todo_status!)) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
-      if (todo_status === 'in_progress') await taskAssign.assertTeamList(target.event.calendar_id ?? null, db);
 
       // Saving an edit or moving the time keeps a task in progress.
       const updates = ["todo_status = IF(todo_status = 'in_progress' AND ? IN ('changed', 'time_moved'), todo_status, ?)"];
@@ -1112,7 +1111,7 @@ export = {
         await cx.execute('INSERT INTO calendar_event_subtasks (id, event_id, user_id, title, is_done, position, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
           [subtaskId, eventId, ownerId, String(body.title).trim(), !!body.is_done, position, userId]);
         // The point is the caller's own: its team fields follow the update's rules.
-        const team = (await taskAssign.pointChanges(cx, userId, calendarId, { is_done: Number(!!body.is_done), assignee_id: null, assigned_by: null }, input, true))!;
+        const team = (await taskAssign.pointChanges(cx, userId, calendarId, { event_id: eventId, user_id: ownerId, is_done: Number(!!body.is_done), assignee_id: null, assigned_by: null }, input, true))!;
         if (team.sets.length) await cx.execute(`UPDATE calendar_event_subtasks SET ${team.sets.join(', ')} WHERE id = ?`, [...team.params, subtaskId]);
         return team.notices;
       });

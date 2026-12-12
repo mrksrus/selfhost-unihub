@@ -821,6 +821,13 @@ export const TEAM_TASKS = [
   teamTask('team-photographer', { title: 'Book the photographer', todo_status: 'done', done_at: at('06-14T15:20:00.000Z'), ...given('user-blair') }),
   teamTask('team-date', { title: 'Agree on the launch date', todo_status: 'done', done_at: at('06-10T11:05:00.000Z') }),
 ];
+// The board of all lists: the calendar server's list shows in ToDo too, with a task in progress and one to do.
+export const ALL_LISTS_CALENDARS = TEAM_CALENDARS.map(entry => entry.id === 'cal-team' ? { ...entry, auto_todo_enabled: true } : entry);
+export const ALL_LISTS_TASKS = [
+  ...TEAM_TASKS,
+  task('server-rota', { calendar_id: 'cal-team', color: '#f59e0b', title: 'Send the rota for July to the team', todo_status: 'in_progress', sort_rank: 6, start_time: at('06-17T09:00:00.000Z'), end_time: at('06-17T09:30:00.000Z') }),
+  task('server-room', { calendar_id: 'cal-team', color: '#f59e0b', title: 'Book the meeting room for the review', sort_rank: 7, start_time: at('06-22T13:00:00.000Z'), end_time: at('06-22T14:00:00.000Z') }),
+];
 /** GET /calendar/calendars/:id/assignees: who sees the list, and with a search text the people in reach who do not yet. */
 const assignees = (url: URL) => {
   const needle = (url.searchParams.get('q') ?? '').toLowerCase();

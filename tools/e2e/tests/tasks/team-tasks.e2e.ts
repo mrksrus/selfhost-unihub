@@ -3,7 +3,7 @@ import { test } from '@e2e-dev/web';
 import { expect, type Screen } from 'e2e';
 import type { Page } from 'playwright-core';
 import { people, runId, stack } from '../support/env.ts';
-import { ok, signIn, type ApiCall } from '../support/api.ts';
+import { ok, pageApi, signIn, type ApiCall } from '../support/api.ts';
 import { dbRead } from '../support/db.ts';
 import { centreOf, longPressDrag, mouseDrag, onlyOn } from '../support/ui.ts';
 import { createGroup, seededId, sweep } from '../organisation/organisation-helpers.ts';
@@ -12,7 +12,7 @@ import { secondBrowser, shows } from '../chat/chat-helpers.ts';
 
 // Team tasks: a task or subtask is given to a colleague, who finds it under
 // "Assigned to me" and moves it between To do, In progress and Done; a board
-// shows a list by state or by person. Alex is in the test's browser, Blair in
+// shows one list or all of them by state or by person. Alex is in the test's browser, Blair in
 // a second one. Who may do what is proven against the database
 // (api/tests/task-assign-mysql-integration.test.cts).
 
@@ -192,5 +192,49 @@ test('[39.1-04] on a phone a card is picked up by its handle after a hold and dr
     await expect.poll(async () => (await taskOf(alex, task.id))?.todo_status, { timeout: 15_000 }).toBe('in_progress');
   } finally {
     await removeCalendars(alex);
+  }
+});
+
+// One board for every list shown in ToDo: a task of a calendar server's list stands beside UniHub's own.
+test('the board of all lists holds a calendar server\'s task: its card names its list, a click on its mark starts it, and Assign is greyed with the reason', { session: 'admin', timeout: 300_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop');
+  interface Calendar { id: string; name: string; account_provider: string; auto_todo_enabled: boolean; write_block: string | null }
+  const run = runId();
+  await app.open('/todo');
+  const { calendars } = ok(await pageApi<{ calendars: Calendar[] }>(browser, 'GET', '/api/calendar/calendars'), 'calendars');
+  const server = calendars.find((entry) => entry.account_provider === 'caldav' && entry.name === 'Calendar' && !entry.write_block);
+  test.skip(!server, 'needs the seeded CalDAV calendar');
+  const wasTodo = server!.auto_todo_enabled;
+  ok(await pageApi(browser, 'PUT', `/api/calendar/calendars/${server!.id}`, { auto_todo_enabled: true }), 'show the calendar in ToDo');
+  const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+  const made: { id: string; title: string; calendar_id: string | null }[] = [];
+  try {
+    made.push(ok(await pageApi(browser, 'POST', '/api/calendar/events', { title: `Own list ${run}`, is_todo_only: true, reminders: null }), 'a task in UniHub\'s list').event);
+    made.push(ok(await pageApi(browser, 'POST', '/api/calendar/events', {
+      title: `Server list ${run}`, calendar_id: server!.id, is_todo_only: false, start_time: `${day}T09:00:00.000Z`, end_time: `${day}T09:30:00.000Z`, reminders: null,
+    }), 'a task in the server\'s calendar').event);
+    const [own, theirs] = made;
+    const ownList = calendars.find((entry) => entry.id === own.calendar_id)!;
+
+    await app.open('/todo?view=board');
+    await expect(card(screen, 'To do', own.title).getByText(ownList.name, { exact: true })).toBeVisible();
+    await expect(card(screen, 'To do', theirs.title).getByText(server!.name, { exact: true })).toBeVisible();
+
+    // In progress is a note kept in UniHub, for a calendar server's task too.
+    await card(screen, 'To do', theirs.title).getByRole('button', `Start ${theirs.title}`).tap();
+    await expect(card(screen, 'In progress', theirs.title)).toBeVisible();
+    await expect.poll(async () => (await taskOf((method, path, body) => pageApi(browser, method, path, body), theirs.id))?.todo_status, { timeout: 15_000 }).toBe('in_progress');
+
+    // It cannot be given away: the entry is greyed under the reason, and by person it stands under Nobody.
+    await screen.getByRole('button', `More actions for ${theirs.title}`).tap();
+    await expect(screen.getByRole('menuitem', "Assignees and due dates are for UniHub's own task lists.")).toBeVisible();
+    expect(await screen.getByRole('menuitem', 'Assign…', { exact: true }).getAttribute('aria-disabled')).toBe('true');
+    await browser.keyboard.press('Escape');
+    await screen.getByRole('radio', 'By person', { exact: true }).tap();
+    await expect(card(screen, 'Nobody', theirs.title)).toBeVisible();
+    await expect(card(screen, 'Nobody', own.title)).toBeVisible();
+  } finally {
+    for (const task of made) await pageApi(browser, 'DELETE', `/api/calendar/events/${task.id}`);
+    await pageApi(browser, 'PUT', `/api/calendar/calendars/${server!.id}`, { auto_todo_enabled: wasTodo });
   }
 });

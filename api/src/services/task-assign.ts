@@ -26,9 +26,9 @@ const STATES = ['open', 'in_progress', 'done'] as const;
 type PointState = typeof STATES[number];
 type Notice = 'assigned' | 'done' | 'handed_back';
 
-const notAssignable = () => badRequest('TASK_NOT_ASSIGNABLE', "Assignees, In progress and due dates are for UniHub's own task lists.");
+const notAssignable = () => badRequest('TASK_NOT_ASSIGNABLE', "Assignees and due dates are for UniHub's own task lists.");
 
-/** One of UniHub's own lists with tasks on: the only lists that take assignees, In progress and due dates. */
+/** One of UniHub's own lists with tasks on: the only lists that take assignees and due dates. */
 async function takesAssignees(calendarId: string | null, executor: SqlExecutor = db) {
   if (!calendarId) return false;
   const [[row]] = await executor.execute<RowDataPacket[]>('SELECT auto_todo_enabled FROM calendar_calendars WHERE id = ?', [calendarId]);
@@ -170,7 +170,8 @@ type PointInput = ReturnType<typeof pointInput>;
  * In a point write's transaction, after its row is locked: the SET parts for
  * its state, due day and assignee. `author`: the caller may change the point
  * (edit, or contribute on a point they added); otherwise only its assignee
- * changes its state or hands it back. Answers who is to be told what.
+ * changes its state or hands it back. A point that starts starts its task
+ * (`point` carries its event_id and user_id). Answers who is to be told what.
  */
 async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string | null, point: Record<string, unknown>, input: PointInput, author: boolean) {
   const assignee = point.assignee_id === userId && !author;
@@ -178,7 +179,12 @@ async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string 
   const sets: string[] = [];
   const params: (string | number | null)[] = [];
   const notices: [Notice, string | null][] = [];
-  if (input.state === 'in_progress' || (input.due ?? null) !== null || input.assignee?.assigneeId) await assertTeamList(calendarId, cx);
+  if ((input.due ?? null) !== null || input.assignee?.assigneeId) await assertTeamList(calendarId, cx);
+  // A done or cancelled task stays as it is.
+  if (input.state === 'in_progress' && !Number(point.in_progress)) {
+    await cx.execute(`UPDATE calendar_events SET todo_status = 'in_progress', done_at = NULL
+      WHERE id = ? AND user_id <=> ? AND (todo_status IS NULL OR todo_status NOT IN ('done', 'in_progress', 'cancelled'))`, [point.event_id as string, point.user_id as string | null]);
+  }
   if (input.state === 'undone') sets.push('is_done = 0');
   else if (input.state) {
     sets.push('is_done = ?', 'in_progress = ?');

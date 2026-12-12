@@ -47,13 +47,15 @@ export function todayFor(task: Pick<CalendarEvent, 'is_todo_only' | 'all_day' | 
 /** What a task or subtask is in: the three columns of a board. */
 export type TaskState = 'open' | 'in_progress' | 'done';
 export const STATE_LABELS: Record<TaskState, string> = { open: 'To do', in_progress: 'In progress', done: 'Done' };
-/** The server's words for a list that takes no assignees, In progress or due dates (400 TASK_NOT_ASSIGNABLE). */
-export const TEAM_LISTS_ONLY = "Assignees, In progress and due dates are for UniHub's own task lists.";
+/** The server's words for a list that takes no assignees or due dates (400 TASK_NOT_ASSIGNABLE). */
+export const TEAM_LISTS_ONLY = "Assignees and due dates are for UniHub's own task lists.";
 
 /** A changed or moved task is to do; a cancelled one is on no board. */
 export const taskState = (task: Pick<CalendarEvent, 'todo_status'>): TaskState =>
   task.todo_status === 'done' ? 'done' : task.todo_status === 'in_progress' ? 'in_progress' : 'open';
 export const subtaskState = (subtask: Pick<CalendarSubtask, 'state' | 'is_done'>): TaskState => subtask.state ?? (subtask.is_done ? 'done' : 'open');
+/** What a click on the mark makes of a state: to do, in progress, done, and a done one opens again. */
+export const NEXT_STATE: Record<TaskState, TaskState> = { open: 'in_progress', in_progress: 'done', done: 'open' };
 /** The todo_status that puts a task into a state. */
 export const statusFor = (state: TaskState) => state === 'open' ? null : state;
 
@@ -210,9 +212,8 @@ export function listRefusal(calendar: CalendarCalendar, { undated, planned = fal
 export const undatedRefusal = (task: Pick<CalendarEvent, 'series_key'>, list?: CalendarCalendar) =>
   task.series_key ? 'A repeating task keeps its date' : list ? listRefusal(list, { undated: true }) : null;
 
-/** A task the server keeps in UniHub's lists (409 TASK_PLANNED): given to someone, in progress, or with planned subtasks. */
-export const isPlanned = (task: Pick<CalendarEvent, 'assignee' | 'todo_status' | 'subtasks'>) => !!task.assignee || task.todo_status === 'in_progress'
-  || task.subtasks.some(subtask => subtask.assignee || subtask.due_date || subtask.state === 'in_progress');
+/** A task the server keeps in UniHub's lists (409 TASK_PLANNED): given to someone, or with a subtask given to someone or with a due day. */
+export const isPlanned = (task: Pick<CalendarEvent, 'assignee' | 'subtasks'>) => !!task.assignee || task.subtasks.some(subtask => subtask.assignee || subtask.due_date);
 
 /**
  * The list new tasks go to: the one the server marks (the default setting or

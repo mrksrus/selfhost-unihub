@@ -294,12 +294,12 @@ describe('a task moved to another date section', () => {
     expect(screen.getByRole('button', { name: 'Reorder Standup' })).toBeInTheDocument();
   });
 
-  it('Undo of a tick sends the state the task showed, not an edit mark only an editor may set', async () => {
+  it('Undo of a click on the mark sends the state the task showed, not an edit mark only an editor may set', async () => {
     serverEvents = undated.map(event => event.id === 'Pay rent' ? { ...event, todo_status: 'changed' as const } : event);
     mount(<TodoPage />);
     const section = await screen.findByRole('region', { name: 'No date' });
-    fireEvent.click(within(section).getByRole('button', { name: 'Mark Pay rent done' }));
-    await waitFor(() => expect(lastNotice().title).toBe('Task done'));
+    fireEvent.click(within(section).getByRole('button', { name: 'Start Pay rent' }));
+    await waitFor(() => expect(lastNotice().title).toBe('Moved to In progress'));
     await act(async () => { lastNotice().action!.props.onClick(); });
     expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Pay rent/todo-status', expect.objectContaining({ todo_status: null }));
   });
@@ -758,10 +758,10 @@ describe('an item still being moved', () => {
     const titles = () => within(section).getAllByRole('listitem').map(item => item.querySelector('p')!.textContent);
     const key = calendarQueryKeys.list({ includeTodos: true, respectAutoTodo: true });
     const before = client.getQueryData<CalendarEvent[]>(key)!;
-    fireEvent.click(within(section).getByRole('button', { name: 'Mark Pay rent done' }));
+    fireEvent.click(within(section).getByRole('button', { name: 'Start Pay rent' }));
     await waitFor(() => expect(state.toast).toHaveBeenCalledWith({ title: 'Still being moved to another list', description: 'UniHub finishes the move when the calendar server answers. Try again in a moment.' }));
     expect(state.toast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' }));
-    expect(within(section).getByRole('button', { name: 'Mark Pay rent done' })).toBeInTheDocument();
+    expect(within(section).getByRole('button', { name: 'Start Pay rent' })).toBeInTheDocument();
     fireEvent.click(within(await openMenu('Call Sam')).getByRole('menuitem', { name: 'Move down' }));
     await waitFor(() => expect(state.toast).toHaveBeenCalledTimes(2));
     expect(state.toast).toHaveBeenLastCalledWith({ title: 'Still being moved to another list', description: 'UniHub finishes the move when the calendar server answers. Try again in a moment.' });
@@ -1181,7 +1181,7 @@ describe('a move not confirmed yet', () => {
     // Only the copy still to confirm is marked; the old copy still to remove ('removing') is a task in its new list already.
     expect(markers(section)).toEqual(['Moving to Archive…']);
     // What stays in UniHub keeps working: the done state, the subtasks, the order.
-    expect(within(section).getByRole('button', { name: 'Mark Pay rent done' })).toBeEnabled();
+    expect(within(section).getByRole('button', { name: 'Start Pay rent' })).toBeEnabled();
     expect(within(section).getByRole('checkbox', { name: 's0' })).toBeEnabled();
     expect(within(section).getByRole('button', { name: 'More actions for s0' })).toBeInTheDocument();
     expect(within(section).getByRole('button', { name: 'Reorder s0' })).toBeInTheDocument();
@@ -1199,7 +1199,7 @@ describe('a move not confirmed yet', () => {
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/calendar/events/Pay%20rent/move', undefined, { signal: expect.any(AbortSignal) }));
     await waitFor(() => expect(state.toast).toHaveBeenCalledWith({ title: 'Move cancelled', description: cancelledNotice }));
     expect(markers(section)).toEqual([]);
-    expect(within(section).getByRole('button', { name: 'Mark Pay rent done' })).toBeEnabled();
+    expect(within(section).getByRole('button', { name: 'Start Pay rent' })).toBeEnabled();
   });
 
   it('is marked offline too, without a way to cancel', async () => {

@@ -6,7 +6,9 @@ import { onlyOn } from '../support/ui.ts';
 // 0-13: a scheduled task gets two subtasks, one done, and a 15-minute reminder. After a
 // reload all of that is still there; marked done, the task moves to Done with its
 // subtasks' state kept. (Reminder delivery needs a push device.)
-test('[0-13] a task keeps its subtasks and reminder, and keeps them when done', { session: 'admin', timeout: 180_000 }, async ({ app, screen, browser }) => {
+// The mark and a subtask's box have three clicks: to do, in progress, done, and
+// a done one opens again; a subtask that starts starts its task.
+test('[0-13] a task keeps its subtasks and reminder, and keeps them when done; the mark and a subtask\'s box go through to do, in progress and done', { session: 'admin', timeout: 180_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop');
   const title = `Subtasks ${runId()}`;
   const [first, second] = [`First step of ${title}`, `Second step of ${title}`];
@@ -28,7 +30,13 @@ test('[0-13] a task keeps its subtasks and reminder, and keeps them when done', 
     await row.getByRole('button', 'Add', { exact: true }).tap();
     await expect(row.getByRole('checkbox', subtask)).toBeVisible();
   }
-  await row.getByRole('checkbox', first).check();
+  // First click: the subtask is in progress, and so is its task. Second click: done.
+  await expect(row.getByRole('button', `Start ${title}`)).toBeVisible();
+  await row.getByRole('checkbox', first).tap();
+  await expect(row.getByRole('checkbox', first)).toHaveAttribute('aria-checked', 'mixed');
+  await expect(row.getByRole('button', `Mark ${title} done`)).toBeVisible();
+  await row.getByRole('checkbox', first).tap();
+  await expect(row.getByRole('checkbox', first)).toBeChecked();
   await row.getByRole('button', `More actions for ${title}`).tap();
   await screen.getByRole('menuitem', 'Edit', { exact: true }).tap();
   await screen.getByRole('combobox', 'Reminder 1').tap();
@@ -51,4 +59,13 @@ test('[0-13] a task keeps its subtasks and reminder, and keeps them when done', 
   await expect(row.getByRole('button', `Reopen ${title}`)).toBeVisible();
   await expect(row.getByRole('checkbox', first)).toBeChecked();
   await expect(row.getByRole('checkbox', second)).not.toBeChecked();
+
+  // A click on a done task opens it again; the next one starts it, and the row says so.
+  await row.getByRole('button', `Reopen ${title}`).tap();
+  await expect(row).toHaveCount(0);
+  await app.open('/todo');
+  row = screen.getByRole('listitem').filter({ hasText: title });
+  await row.getByRole('button', `Start ${title}`).tap();
+  await expect(row.getByRole('button', `Mark ${title} done`)).toBeVisible();
+  await expect(row.getByText('In progress', { exact: true })).toBeVisible();
 });

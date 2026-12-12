@@ -34,7 +34,7 @@ names, kernels and paths are not recorded.
 config and runs these checks against it in Chromium.
 
 **Reference screens.** Each screen is captured in Dark Default and Light Default,
-three hundred and four pictures in all, compared with zero tolerance:
+three hundred and eight pictures in all, compared with zero tolerance:
 
 | Picture | Viewport | Steps |
 | --- | --- | --- |
@@ -54,6 +54,7 @@ three hundred and four pictures in all, compared with zero tolerance:
 | `new-task-wide-*`, `new-task-phone-*` | Wide, Phone | ToDo, New task with the List chooser open: the lists grouped by account, the default preselected, the server calendar greyed out with "Tasks without a date stay in UniHub", a list not shown in ToDo marked. Since 0.27.0. |
 | `todo-board-wide-*`, `todo-board-phone-*` | Wide, Phone | ToDo, Board, the list "Website launch" by state: To do, In progress and Done with their counts, cards with a long title, an overdue date, a project's "1 of 5 done", the initials of who each is given to (one who no longer sees the list greyed and outlined) and two done cards; side by side on Wide, under each other with the ≡ handles on Phone. Since 0.39.1. |
 | `todo-assigned-phone-*` | Phone | ToDo, Assigned to me: a subtask as a row of its own ("in *project*", overdue, the list, "from Blair Example") and the project given to the person with its subtasks, their due days and initials. Since 0.39.1. |
+| `todo-board-all-wide-*` | Wide | ToDo, Board with "All lists": the cards of every list shown in ToDo on one board, each naming its list beside a dot in its colour, two of them from a calendar server's list (one in progress); the project's card says "In progress: Review it with the support team". Since 0.40.17. |
 | `todo-assignee-picker-wide-*` | Wide | The board with "Assign…" chosen on a card and "ex" typed: Nobody, Me, "Can see this list" and "Cannot see this list yet" with "Share to assign". Since 0.39.1. |
 | `todo-row-actions-wide-*` | Wide | ToDo, Open view, the mouse on the lease-renewal task: the pill of Do today, Move to another time and Assign… beside its handle. Since 0.40.3. |
 | `todo-board-task-wide-*` | Wide | The board of "Website launch" with "Prepare the launch checklist" open in the card beside it, which holds the focus. Since 0.40.3. |

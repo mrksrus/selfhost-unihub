@@ -74,6 +74,8 @@ export function useTaskActions() {
   const dateOf = (task: Partial<CalendarEvent>): TaskDate => Object.fromEntries(DATE_FIELDS.filter(key => key in task).map(key => [key, task[key]]));
   const refused = (title: string) => (error: Error, { id }: { id: string }, context?: { sequence: number; before?: Partial<CalendarEvent> }) => {
     if (context?.before && isCurrentWrite(client, taskKey(id), context.sequence)) writeTaskFields(client, id, context.before);
+    // What was there may itself be a click not answered yet: the lists say where the task is.
+    refresh();
     failed(title)(error);
   };
 

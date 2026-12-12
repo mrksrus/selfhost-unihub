@@ -263,7 +263,7 @@ export interface CalendarChoiceFields {
   write_block: CalendarWriteBlock | null;
   /** A task without a date can be saved here (only UniHub's own lists). */
   takes_undated_tasks: boolean;
-  /** Assignees, In progress and due dates of points: UniHub's own lists with tasks on. */
+  /** Assignees and due dates of points: UniHub's own lists with tasks on. */
   takes_assignees: boolean;
 }
 

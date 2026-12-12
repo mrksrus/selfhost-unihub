@@ -240,8 +240,8 @@ test('moving a task between lists and calendars: one copy, the same row, through
   // What UniHub keeps of its own, compared before and after a move.
   async function kept(eventId: string) {
     const [[event]] = await pool.query<RowDataPacket[]>('SELECT id, todo_status, done_at, source_email_id FROM calendar_events WHERE id = ?', [eventId]);
-    const [subtasks] = await pool.query<RowDataPacket[]>('SELECT title, is_done FROM calendar_event_subtasks WHERE event_id = ? ORDER BY position', [eventId]);
-    return { ...event, subtasks: subtasks.map(row => [row.title, !!row.is_done]) } as FixtureValue;
+    const [subtasks] = await pool.query<RowDataPacket[]>('SELECT title, is_done, in_progress FROM calendar_event_subtasks WHERE event_id = ? ORDER BY position', [eventId]);
+    return { ...event, subtasks: subtasks.map(row => [row.title, !!row.is_done, !!row.in_progress]) } as FixtureValue;
   }
   const rowsTitled = async (title: string) => (await pool.query<RowDataPacket[]>('SELECT id, calendar_id FROM calendar_events WHERE user_id = ? AND title = ?', [ids.owner, title]))[0];
   const journal = async (eventId?: string) => (await pool.query<RowDataPacket[]>(
@@ -274,9 +274,14 @@ test('moving a task between lists and calendars: one copy, the same row, through
   await t.test('UniHub list to server calendar: the same row, its state and hand place, one copy', async () => {
     const pay = await localTask('Pay rent', inbox, { done: false });
     const call = await localTask('Call plumber', inbox, { done: false });
+    // In progress, the task's and a subtask's, moves with it.
+    const [[second]] = await pool.query<RowDataPacket[]>("SELECT id FROM calendar_event_subtasks WHERE event_id = ? AND title = 'Second step'", [call]);
+    await owner('PUT', `/calendar/events/${call}/todo-status`, { todo_status: 'in_progress' });
+    await owner('PUT', `/calendar/events/${call}/subtasks/${second.id}`, { state: 'in_progress' });
     // A hand place, then the move: it keeps its place in All lists.
     await owner('PUT', `/calendar/events/${call}/position`, { after: null, before: pay });
     const before = await kept(call);
+    assert.deepEqual([before.todo_status, before.subtasks[1]], ['in_progress', ['Second step', false, true]]);
     const moved = await owner('POST', `/calendar/events/${call}/move`, { calendar_id: work });
     assert.equal(moved.event.calendar_id, work);
     assert.equal(moved.pending, undefined);

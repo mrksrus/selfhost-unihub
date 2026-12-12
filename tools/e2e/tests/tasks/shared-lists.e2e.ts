@@ -41,7 +41,8 @@ test('[32-04] two people tick tasks in one shared list, and each keeps their own
     // The list is blair's, and the row says so.
     await expect(row(screen, `${prefix} 1`).getByText(people.blair.name, { exact: true })).toBeVisible();
 
-    // Alex ticks one; blair has it done.
+    // Alex starts one and finishes it; blair has it done.
+    await screen.getByRole('button', `Start ${prefix} 1`).tap();
     await screen.getByRole('button', `Mark ${prefix} 1 done`).tap();
     await expect(row(screen, `${prefix} 1`)).toHaveCount(0);
     expect((await listed(blair('GET', TASKS))).find((task) => task.id === tasks[0].id)?.todo_status, 'done for blair too').toBe('done');

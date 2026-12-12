@@ -65,16 +65,23 @@ it('opens the list of keyboard shortcuts with "?", but not while typing or with 
   expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toHaveTextContent('Search, or go to a page');
 });
 
-it('presses the Undo of the notice on screen with Ctrl+Z or Cmd+Z, but not while a text field has the keyboard', async () => {
+it('presses the Undo of the notice on screen with Ctrl+Z or Cmd+Z by the key\'s place, but not while a text field has the keyboard or a dialog is open', async () => {
   const undo = vi.fn();
   render(<><input aria-label="Title" /><KeyboardShortcuts open={false} onOpenChange={() => {}} /><Toaster /></>);
   // No notice: the key is left to the browser.
-  expect(fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true })).toBe(true);
+  expect(fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true })).toBe(true);
   act(() => { toast({ title: 'Moved to Trash', ...undoNotice('Undo the move', undo) }); });
   await screen.findByRole('button', { name: 'Undo' });
-  expect(fireEvent.keyDown(screen.getByLabelText('Title'), { key: 'z', ctrlKey: true })).toBe(true);
-  fireEvent.keyDown(document.body, { key: 'Z', ctrlKey: true, shiftKey: true });
+  expect(fireEvent.keyDown(screen.getByLabelText('Title'), { key: 'z', code: 'KeyZ', ctrlKey: true })).toBe(true);
+  fireEvent.keyDown(document.body, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true });
+  // On a QWERTZ layout the key that types "z" stands where Y does.
+  fireEvent.keyDown(document.body, { key: 'z', code: 'KeyY', ctrlKey: true });
+  const dialog = document.body.appendChild(document.createElement('div'));
+  dialog.setAttribute('role', 'dialog');
+  expect(fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', ctrlKey: true })).toBe(true);
+  dialog.remove();
   expect(undo).not.toHaveBeenCalled();
-  expect(fireEvent.keyDown(document.body, { key: 'z', metaKey: true })).toBe(false);
+  // A layout without a Latin Z: the same key types another letter.
+  expect(fireEvent.keyDown(document.body, { key: 'я', code: 'KeyZ', metaKey: true })).toBe(false);
   expect(undo).toHaveBeenCalledTimes(1);
 });
