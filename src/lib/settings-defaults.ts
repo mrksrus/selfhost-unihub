@@ -36,6 +36,7 @@ export const DEFAULT_MAIL_ACCOUNT_SETTINGS: MailAccountSettingValues = {
   notify_folder_mode: 'except',
   notify_folders: ['role:junk', 'role:sent', 'role:drafts', 'role:trash', 'role:archive'],
   notify_detail: 'full',
+  pinned_folders: [],
   smime_sign: false,
 };
 export const DEFAULT_CALENDAR_SETTINGS: CalendarSettingValues = { notify_enabled: true };

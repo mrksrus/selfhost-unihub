@@ -94,6 +94,8 @@ export interface MailAccountSettingValues {
   notify_folders: NotificationFolderRef[];
   /** How much a new-mail notification shows. */
   notify_detail: 'full' | 'sender' | 'none';
+  /** The folders kept above "More folders" in Mail, in the person's order. */
+  pinned_folders: `folder:${string}`[];
   /** New messages start signed with the account's S/MIME certificate. */
   smime_sign: boolean;
 }

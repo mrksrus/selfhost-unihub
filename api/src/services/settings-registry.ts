@@ -104,6 +104,8 @@ export const SETTINGS = {
     // By role, so the default covers each account's own Junk folder too.
     notify_folders: { scope: 'mail_account', kind: { type: 'list', item: FOLDER_REF, maxItems: 100, unique: true }, default: ['role:junk', 'role:sent', 'role:drafts', 'role:trash', 'role:archive'] },
     notify_detail: { scope: 'mail_account', kind: { type: 'enum', values: ['full', 'sender', 'none'] }, default: 'full', strictness: ['full', 'sender', 'none'] },
+    // The folders the person keeps above "More folders" in Mail, in their order; the folder list answers each folder's place.
+    pinned_folders: { scope: 'mail_account', kind: { type: 'list', item: /^folder:[0-9a-f-]{36}$/, maxItems: 100, unique: true }, default: [] },
     // New messages from this account start signed (S/MIME), once it has a certificate that signs.
     smime_sign: { scope: 'mail_account', kind: { type: 'boolean' }, default: false },
   },

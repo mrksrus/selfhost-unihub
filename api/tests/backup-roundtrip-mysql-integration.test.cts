@@ -188,6 +188,7 @@ test('production export and restore jobs round-trip what a backup holds through 
   await insert('user_settings', { user_id: sourceUser, setting_key: 'mail_preview_lines', setting_value: '3' });
   await insert('mail_account_settings', { mail_account_id: mailAccounts[1].id, user_id: sourceUser, setting_key: 'notify_folders', setting_value: JSON.stringify(['role:junk', `folder:${folderIds.copies}`]) });
   await insert('mail_account_settings', { mail_account_id: mailAccounts[1].id, user_id: sourceUser, setting_key: 'notify_detail', setting_value: 'sender' });
+  await insert('mail_account_settings', { mail_account_id: mailAccounts[1].id, user_id: sourceUser, setting_key: 'pinned_folders', setting_value: JSON.stringify([`folder:${folderIds.copies}`]) });
   await pool.execute<ResultSetHeader>('UPDATE mail_accounts SET signature_html = ?, signature_text = ? WHERE id = ?', ['<p>Grüße, <b>Roundtrip</b></p>', 'Grüße, Roundtrip', mailAccounts[0].id]);
   await insert('mail_templates', { id: uuid(), user_id: sourceUser, name: 'Weekly report', subject: 'Report for week', body_html: '<p>Hello team,</p>', body_text: 'Hello team,' });
   await pool.execute<ResultSetHeader>('UPDATE emails SET in_reply_to = ?, references_header = ?, thread_key = ?, snoozed_until = ? WHERE id = ?',
@@ -442,10 +443,10 @@ test('production export and restore jobs round-trip what a backup holds through 
     for (const setting of restored.mail_account_settings) {
       const old = original.mail_account_settings.find((row: FixtureValue) => row.setting_key === setting.setting_key);
       assert.equal(newAccountEmail(setting.mail_account_id), oldAccountEmail(old.mail_account_id));
-      if (setting.setting_key !== 'notify_folders') { assert.equal(setting.setting_value, old.setting_value); continue; }
-      const [role, folder] = JSON.parse(setting.setting_value);
-      assert.equal(role, 'role:junk');
-      assert.equal(restored.mail_folders.find((row: FixtureValue) => `folder:${row.id}` === folder)?.slug, 'copies', 'A folder named by id names the restored folder');
+      if (setting.setting_key !== 'notify_folders' && setting.setting_key !== 'pinned_folders') { assert.equal(setting.setting_value, old.setting_value); continue; }
+      const refs: string[] = JSON.parse(setting.setting_value);
+      if (setting.setting_key === 'notify_folders') assert.equal(refs[0], 'role:junk');
+      assert.equal(restored.mail_folders.find((row: FixtureValue) => `folder:${row.id}` === refs.at(-1))?.slug, 'copies', 'A folder named by id names the restored folder');
     }
     assert.deepEqual(restored.calendar_settings.map((row: FixtureValue) => [row.calendar_id, row.setting_key, row.setting_value]),
       [[restored.calendar_calendars.find((row: FixtureValue) => row.name === 'Research Calendar').id, 'notify_enabled', 'false']]);
