@@ -171,16 +171,21 @@ const ua = () => (typeof navigator === 'undefined' ? '' : navigator.userAgent);
 const appCallScreenView = () => appBridgeLevel() >= CALL_BRIDGE_LEVEL && /\bUniHubCallScreen\b/.test(ua());
 const appTakesCalls = () => appBridgeLevel() >= CALL_BRIDGE_LEVEL && /\bUniHubCalls\b/.test(ua()) && !!window.UniHubAndroid;
 
+/** Whether the page can encrypt a direct call's frames itself (RTCRtpScriptTransform, or Chromium's older encoded streams). */
+export const directFrames = () => typeof RTCRtpScriptTransform === 'function' || (typeof RTCRtpSender === 'function' && 'createEncodedStreams' in RTCRtpSender.prototype);
+/** Whether the page can carry a call's sound through UniHub (WebCodecs and audio worklets). */
+export const serverSound = () => typeof AudioEncoder === 'function' && typeof AudioDecoder === 'function' && typeof AudioWorkletNode === 'function';
+
 /**
  * Who takes calls on this page: `page` runs them here with the browser's
  * WebRTC (a browser, the installed web app, an app without the call module
  * while it is open, and the app's own call screen); `app` leaves them to the
- * Android app's call module; null where this page cannot (no WebRTC, or no
- * microphone outside a secure context).
+ * Android app's call module; null where this page cannot (no WebRTC, no
+ * microphone outside a secure context, or neither path a call needs).
  */
 export function callSupport(): 'page' | 'app' | null {
   if (!appCallScreenView() && appTakesCalls()) return 'app';
-  return typeof RTCPeerConnection === 'function' && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia ? 'page' : null;
+  return typeof RTCPeerConnection === 'function' && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia && (directFrames() || serverSound()) ? 'page' : null;
 }
 
 /** Whether this app places a group chat's call (bridge level 6); older ones ring for and answer them. */

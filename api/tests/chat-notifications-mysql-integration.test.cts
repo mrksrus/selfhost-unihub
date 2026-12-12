@@ -8,10 +8,10 @@ const { chatPeople } = require('./helpers/chat.cts') as import('./helpers/chat.c
 
 // Chat notifications through the real request handler and the delivery
 // pass: Alex writes to Blair, who has two browsers subscribed to Web Push
-// (captured here). The server cannot read a message; each of Blair's devices
-// is sent only the preview Alex sealed to it, and only while the level is
-// 'full' and the device may show content.
-test('chat notifications: levels, the floor, previews per device, locked devices and the 2FA grace, cancelled when read or deleted', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
+// (captured here). The server cannot read a message, and no notification
+// carries its text: previews an old page still seals are neither stored nor
+// sent, nor are those an earlier version stored.
+test('chat notifications: levels, the floor, no previews, locked devices and the 2FA grace, cancelled when read or deleted', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const pool = await withTestDatabase(t);
   const webPush = require('web-push');
   const pushed: { endpoint: string; payload: FixtureValue }[] = [];
@@ -51,26 +51,30 @@ test('chat notifications: levels, the floor, previews per device, locked devices
   const shown = (payload: FixtureValue) => payload && [payload.title, payload.body, payload.preview ?? null];
   await hold();
 
-  // ── Full: the sender's name, and each device its own preview; never the sender, never another device's preview ──
+  // ── Full: the sender's name, never the sender, never a preview: none is stored, and one an earlier version stored is not sent ──
   const first = await send(alex, conversation, message(g1, { previews }));
+  const [[event]] = await pool.query<RowDataPacket[]>('SELECT payload FROM notification_events WHERE source_id = ?', [first.id]);
+  assert.doesNotMatch(String(event.payload), new RegExp(`${sealed.desk}|${sealed.laptop}|previews`));
+  await pool.execute("UPDATE notification_events SET payload = JSON_SET(payload, '$.previews', JSON_OBJECT(?, ?, ?, ?)) WHERE source_id = ?",
+    [chatDevices.desk, sealed.desk, chatDevices.laptop, sealed.laptop, first.id]);
   let sent = await delivered();
   assert.deepEqual(Object.keys(sent).sort(), ['desk', 'laptop']);
-  assert.deepEqual([shown(sent.desk), shown(sent.laptop)], [['Alex Manager', 'New message', sealed.desk], ['Alex Manager', 'New message', sealed.laptop]]);
-  assert.deepEqual([sent.desk.module, sent.desk.tag, sent.desk.url, 'previews' in sent.desk], ['chat', `chat:${conversation}`, `/chat?c=${conversation}`, false]);
-  assert.doesNotMatch(JSON.stringify(sent.desk), new RegExp(sealed.laptop));
+  assert.deepEqual([shown(sent.desk), shown(sent.laptop)], [['Alex Manager', 'New message', null], ['Alex Manager', 'New message', null]]);
+  assert.deepEqual([sent.desk.module, sent.desk.tag, sent.desk.url], ['chat', `chat:${conversation}`, `/chat?c=${conversation}`]);
+  assert.doesNotMatch(JSON.stringify(sent), new RegExp(`${sealed.desk}|${sealed.laptop}|previews`));
 
   // ── An edit is not news ──
   await send(alex, conversation, message(g1, { replaces: first.id, previews }));
   assert.deepEqual(await delivered(), {});
 
-  // ── A device whose app lock covers Chat still gets its preview: the detail decides, not the lock ──
+  // ── A device whose app lock covers Chat still shows the sender: the detail decides, not the lock ──
   await call(blairLaptop, 'PUT', '/api/devices/current/lock', { applied: { scope: ['chat'], relock_after: '60', on_device_lock: true, method: 'pin' },
     capabilities: { lock: 'pin', secure_window: false, recents_hidden: false, device_lock_signal: false } });
   await send(alex, conversation, message(g1, { previews }));
   sent = await delivered();
-  assert.deepEqual([shown(sent.desk), shown(sent.laptop)], [['Alex Manager', 'New message', sealed.desk], ['Alex Manager', 'New message', sealed.laptop]]);
+  assert.deepEqual([shown(sent.desk), shown(sent.laptop)], [['Alex Manager', 'New message', null], ['Alex Manager', 'New message', null]]);
 
-  // ── The person's level: 'sender' shows the name without a preview, 'none' neither ──
+  // ── The person's level: 'sender' shows the name, 'none' not even that ──
   for (const [level, expected] of [['sender', ['Alex Manager', 'New message', null]], ['none', ['New message', '', null]]] as const) {
     await call(blair, 'PUT', '/api/settings/values', { values: { chat_notification_detail: level } });
     await send(alex, conversation, message(g1, { previews }));

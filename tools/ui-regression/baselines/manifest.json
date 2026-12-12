@@ -39,8 +39,8 @@
       "bytes": 168222
     },
     "admin-policies-app-lock-wide-dark.png": {
-      "sha256": "996c70202f144fb1d3adbdea7d0c66f03c284acfc43890cd86e32cee66260fb6",
-      "bytes": 150876
+      "sha256": "20d296535d307875effd6074f0e69d772906cf0ea711b6553156d442eecf1d6e",
+      "bytes": 150857
     },
     "admin-policies-app-lock-wide-light.png": {
       "sha256": "1b169c7f8668cfce23cf13120e3887c9da9aa50a3669d16e13128c43d409010d",
@@ -327,20 +327,20 @@
       "bytes": 96204
     },
     "chat-approval-phone-dark.png": {
-      "sha256": "19962b863448fdb583e4469b887c30f5edb02a92c6f8f1797105e6a048b409e6",
-      "bytes": 60412
+      "sha256": "bd8bc5ba053d09eb2a158624f62f7a7f9fa34d8214da466d84cc9136366fe821",
+      "bytes": 61440
     },
     "chat-approval-phone-light.png": {
-      "sha256": "5640b7f26ea794d15c5c344376eb399684da809a2dcee41495b5225a0609b518",
-      "bytes": 62125
+      "sha256": "d7482cb39108e97ad04124b7beeb8d63b8c753d0a96ace8648e8e78656009280",
+      "bytes": 63194
     },
     "chat-approval-wide-dark.png": {
-      "sha256": "019cbac6145ddb21afc1b374db060290097042f44abd8e52b8082ec053e67773",
-      "bytes": 117708
+      "sha256": "a403feb6353419058a8caeee5d801238ca68e42f680ffff03d1696e77caa9300",
+      "bytes": 118454
     },
     "chat-approval-wide-light.png": {
-      "sha256": "660ce3f5451a9e5dc3a9884de54763542b358825f49c13b851b81ae434bfbb39",
-      "bytes": 120982
+      "sha256": "a9e032671c3dcdd7ef177480cea24051d739790ef2e7b28441f0f27848734312",
+      "bytes": 121920
     },
     "chat-call-bar-full-phone-dark.png": {
       "sha256": "0ff18cd5e383b1aeac36198ce667be134d814ef6c0720d22e120ee00f8d0e14e",
@@ -470,6 +470,22 @@
       "sha256": "28865e84295c44b619725c3db0498ca921660ffa05736ef1891d745c2c40c2d5",
       "bytes": 81929
     },
+    "chat-passphrase-upgrade-phone-dark.png": {
+      "sha256": "0847494c68d654a127994a0c77eafc64d2f79255ac7081e9385f9388170d7180",
+      "bytes": 59900
+    },
+    "chat-passphrase-upgrade-phone-light.png": {
+      "sha256": "186391a5875827dd965fd6b704eaa3a29c8481abd1805477201b9bdd7e50f267",
+      "bytes": 63241
+    },
+    "chat-passphrase-upgrade-wide-dark.png": {
+      "sha256": "fc6643e177046b7bd21829e8ad3af06052ea27d3af81694974d8c8e0b24cabb1",
+      "bytes": 95808
+    },
+    "chat-passphrase-upgrade-wide-light.png": {
+      "sha256": "e804b3bffd1abef461157ba946d72e07f45539a80cdb62092b53717ef7bfefad",
+      "bytes": 98481
+    },
     "chat-people-phone-dark.png": {
       "sha256": "4a0cc4ecf219df51483f84e9d56dfa6a88a79d9161107f0664faada801c27938",
       "bytes": 55415
@@ -511,12 +527,12 @@
       "bytes": 68531
     },
     "chat-retention-dialog-wide-dark.png": {
-      "sha256": "e57b59d7d49ab85d1444114c10ebfb45c237f45956ecaa1abe82aa6ce191c0ff",
-      "bytes": 143006
+      "sha256": "4bf75795cadccb9b85aca65ce6b35ed302457a32c02604edbb114bf2f80bc659",
+      "bytes": 142572
     },
     "chat-retention-dialog-wide-light.png": {
-      "sha256": "78abdb8f90a1e51e66cb5afdd103db8c58ef5fa0d47e575793de97876e328c7c",
-      "bytes": 144278
+      "sha256": "d68982b7cc7c86a105a6a9484757fc9ca06f26cd4d5eda8de0f8b211f18e4fa0",
+      "bytes": 143732
     },
     "chat-retention-pending-phone-dark.png": {
       "sha256": "dcd3b66ed19dcf654ade42e861333ff0839ae6a7473576b24195160621ef2b70",
@@ -527,8 +543,8 @@
       "bytes": 81384
     },
     "chat-retention-pending-wide-dark.png": {
-      "sha256": "2694ab1753a61e1057ec5008f80692fb57d27c6c128cd23c4868fc494cf21b1d",
-      "bytes": 169678
+      "sha256": "8eada8997569e181e12f383e24b2da703f2242b46a7b5ffe0322b1f67d5cfe02",
+      "bytes": 169704
     },
     "chat-retention-pending-wide-light.png": {
       "sha256": "9683904815306a37b58ae295c82189724a96ee5fe8db8582fb5abd3fc9320e95",
@@ -575,20 +591,20 @@
       "bytes": 85063
     },
     "chat-waiting-code-phone-dark.png": {
-      "sha256": "d34970d5567c4627822e267eee3117fcaee3845db1431d7e81aaa994553b55ee",
-      "bytes": 70157
+      "sha256": "7253385c0ab8167ee3a8aab8741048796b8fb5a29524ea13f356e133319b3abf",
+      "bytes": 71083
     },
     "chat-waiting-code-phone-light.png": {
-      "sha256": "ac5236f68ae242c3bc77cad490cb87cc12307d3582e21aba36d4e1377a29a5a8",
-      "bytes": 74088
+      "sha256": "3a73584758c10ca89c0d294cfa2b72f282fd53d7503e086705297614c0516124",
+      "bytes": 75214
     },
     "chat-waiting-code-wide-dark.png": {
-      "sha256": "96d9a50d6576244a205e1316464a26201fe1145c47abfb0bacd349b03fe0125e",
-      "bytes": 107972
+      "sha256": "8db06eee8892cc76acecf30f809e945b054b04eaec7ea4f99f57581283af29a5",
+      "bytes": 109091
     },
     "chat-waiting-code-wide-light.png": {
-      "sha256": "a0164369623b573fda0e0f927d4a175a5a74cd39bd5b34b4640181c360e368d4",
-      "bytes": 110739
+      "sha256": "15521383e3d648cd4bd60ffde7af5a6bf9f86a2b603b8bedf8c805391b866563",
+      "bytes": 111968
     },
     "chat-waiting-phone-dark.png": {
       "sha256": "4069acbc07fad1505fceae9e10b786041009be93089b3020be8aef4b91e4fd1e",
@@ -1007,20 +1023,20 @@
       "bytes": 197329
     },
     "settings-chat-phone-dark.png": {
-      "sha256": "3ee818e4bd51312e876294dacc2b6d9f43fadd52e696a056bbd32ca419b3ad64",
-      "bytes": 67243
+      "sha256": "e996da05a157afffae8a84e4fd7061c7e56833da600251fa3b2a7f5110cb2d66",
+      "bytes": 68254
     },
     "settings-chat-phone-light.png": {
-      "sha256": "b59177c3e3f4ff7f5c7a42aeaa5246da3803600135753fa8e571e381eeb6a10c",
-      "bytes": 67770
+      "sha256": "3ed8f964f26b4cd006675227ce47fe7624ec0a4ba20590b13bf9a7b5edcb93f7",
+      "bytes": 68687
     },
     "settings-chat-wide-dark.png": {
-      "sha256": "1b56ac22bbca060bcdbd477d16cdc5bfcf4e5077928e27d0b495eb60a8ff12d7",
-      "bytes": 175544
+      "sha256": "adcd81afe164ac36880e16ad94a8f74064afc779076e6005b90f8fb1bc7a50f1",
+      "bytes": 176947
     },
     "settings-chat-wide-light.png": {
-      "sha256": "f0447df5b15ed5824857ecb16a1c2639e346b5e5a54b001171fbc8daaf1dd29b",
-      "bytes": 176633
+      "sha256": "cc9d56bd98501e5db33c7432dbd90b8379d5e37fdc7d1a675393f67f54370d3c",
+      "bytes": 178042
     },
     "settings-list-phone-dark.png": {
       "sha256": "50aa5cc71b3e7566b1226c78da765062bb4817338434cc64395a75b6139d2791",
@@ -4774,6 +4790,117 @@
         "todo-updating-phone-light.png"
       ],
       "changed": [],
+      "removed": []
+    },
+    {
+      "date": "2026-12-11T21:54:10.653Z",
+      "reason": "0.40.14: the device code has nine digits in three groups (waiting device, approval dialog), Settings > Chat offers no message text in a notification and names the two methods, Server settings has the Chat encryption card, and the passphrase prompt while the encryption is strengthened is new; carries out the maintainer's decisions for 0.40.14",
+      "source": {
+        "commit": "e30d80311749000b173aaadd7eb6bab24bebea7b",
+        "branch": "part/0.40.14-5-screens",
+        "dirty": true,
+        "digest": "493c76fe681ef911f6be25be3242a0a46fc27cf185bd6d9ecc25bc16130285c9"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "chat-passphrase-upgrade-phone-dark.png",
+        "chat-passphrase-upgrade-phone-light.png",
+        "chat-passphrase-upgrade-wide-dark.png",
+        "chat-passphrase-upgrade-wide-light.png"
+      ],
+      "changed": [
+        "admin-policies-app-lock-wide-dark.png",
+        "chat-approval-phone-dark.png",
+        "chat-approval-phone-light.png",
+        "chat-approval-wide-dark.png",
+        "chat-approval-wide-light.png",
+        "chat-passphrase-enter-wide-dark.png",
+        "chat-passphrase-enter-wide-light.png",
+        "chat-retention-dialog-wide-dark.png",
+        "chat-retention-dialog-wide-light.png",
+        "chat-retention-pending-wide-dark.png",
+        "chat-waiting-alone-wide-dark.png",
+        "chat-waiting-alone-wide-light.png",
+        "chat-waiting-code-phone-dark.png",
+        "chat-waiting-code-phone-light.png",
+        "chat-waiting-code-wide-dark.png",
+        "chat-waiting-code-wide-light.png",
+        "chat-waiting-wide-dark.png",
+        "chat-waiting-wide-light.png",
+        "settings-chat-phone-dark.png",
+        "settings-chat-phone-light.png",
+        "settings-chat-wide-dark.png",
+        "settings-chat-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-11T22:14:34.169Z",
+      "reason": "0.40.14: the device code has nine digits in three groups (waiting device, approval dialog), Settings > Chat offers no message text in a notification and names the two methods, Server settings has the Chat encryption card, Policies says that a chat notification never shows a message's text, and the passphrase prompt while the encryption is strengthened is new; carries out the maintainer's decisions for 0.40.14",
+      "source": {
+        "commit": "e30d80311749000b173aaadd7eb6bab24bebea7b",
+        "branch": "part/0.40.14-5-screens",
+        "dirty": true,
+        "digest": "76e7b9c02fbd23622edf1952349734b7f96b34b0c99285c58c360c0f743fb676"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "chat-passphrase-enter-wide-dark.png",
+        "chat-passphrase-enter-wide-light.png",
+        "chat-waiting-alone-wide-dark.png",
+        "chat-waiting-alone-wide-light.png",
+        "chat-waiting-code-wide-dark.png",
+        "chat-waiting-code-wide-light.png",
+        "chat-waiting-wide-dark.png",
+        "chat-waiting-wide-light.png"
+      ],
       "removed": []
     },
     {

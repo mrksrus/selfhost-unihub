@@ -1,8 +1,6 @@
 // @vitest-environment node
 import { ALEX, BLAIR, context, message, open, send, server, settled, tab, texts, until, chatDeliveryHooks, type Tab } from './chat-delivery';
 import { describe, expect, it } from 'vitest';
-import { fromBase64Url } from '@/lib/chat/bytes';
-import { open as openSealed, type SealKey } from '@/lib/chat/seal';
 import { ChatStore } from '@/lib/chat/store';
 import type { ChatThreadMessage, ChatThreadNotice } from '@/lib/chat/types';
 
@@ -57,14 +55,9 @@ describe('the chat engine in group chats', { timeout: 120_000 }, () => {
     blair.as(engine => engine.markRead(chat));
     expect(blair.engine.snapshot().conversations[0].mentioned).toBe(false);
 
-    // The previews of a page share one sender key, and each opens with the receiving browser's preview key.
+    // No message text leaves for a notification.
     await send(alex, chat, 'a second message');
-    const previews = [hello.id, message(alex, chat, 'a second message')!.id].flatMap(id => server.posts.get(id)!.previews);
-    expect(previews.map(item => item.chat_device_id).sort()).toEqual([own(BLAIR, 'b1'), own(BLAIR, 'b2'), own(CASEY, 'c1')].flatMap(device => [device.id, device.id]).sort());
-    expect(new Set(previews.map(item => fromBase64Url(item.sealed).slice(21, 86).join())).size).toBe(1);
-    const previewKey = await context.run(blair.browser, async () => (await ChatStore.open(BLAIR)).get<SealKey>('keys', 'preview'));
-    expect(new TextDecoder().decode(await openSealed(previewKey!, fromBase64Url(previews.find(item => item.chat_device_id === own(BLAIR, 'b1').id)!.sealed))))
-      .toBe('Hello @Blair Example and everyone');
+    expect([hello.id, message(alex, chat, 'a second message')!.id].flatMap(id => server.posts.get(id)!.previews)).toEqual([]);
 
     // Read by the people with receipts on, once the members are known.
     casey.as(engine => engine.markRead(chat));

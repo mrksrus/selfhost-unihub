@@ -54,6 +54,20 @@ over HTTPS refuse to downgrade to plain HTTP for a year. Plain-HTTP requests
 never get the header. If your proxy also adds HSTS, browsers use the first
 header they receive.
 
+The proxy should offer the hybrid key exchange **`X25519MLKEM768`** (TLS
+1.3; a proxy built on OpenSSL 3.5 or later offers it unless a setting such
+as `ssl_ecdh_curve` limits the groups to classical ones). Current browsers
+ask for it, so the connection between a device and your server is then
+protected against a quantum computer too; this part of the encryption is
+the proxy's, not UniHub's. Check with OpenSSL 3.5:
+
+    openssl s_client -groups X25519MLKEM768 -connect hub.example.com:443 </dev/null
+
+With a proxy that offers it the handshake completes and the output names
+`X25519MLKEM768` as the negotiated group; with one that does not, the
+handshake fails. Chrome's developer tools show the key exchange of the open
+page in their security panel.
+
 ## 2. Get the deployment files
 
 `docker-compose.yml` is the only file you need. It pulls the published UniHub
@@ -96,7 +110,7 @@ the runtime names shown below. Do not paste actual secrets into public issues.
 | `UNIHUB_BACKUP_MASTER_KEY` | `BACKUP_MASTER_KEY` | Optional | A separate persistent key for server-side backup unlocking. If blank, the app uses `ENCRYPTION_KEY`. At least 32 characters. Set it before first use if wanted, then preserve it. |
 | `UNIHUB_INSTANCE_BACKUP_DIR` | `INSTANCE_BACKUP_DIR` | Optional | Where the instance backup writes, inside the container, for example `/backup`; mount a disk or share of its own there (see [section 5](#5-keep-storage-and-startup-defaults)). Blank: no instance backup. |
 | `UNIHUB_INSTANCE_BACKUP_KEY` | `INSTANCE_BACKUP_KEY` | Optional | The instance backup's own key, at least 32 random bytes (`openssl rand -base64 48`), never one of the keys above. Blank: no instance backup. |
-| `UNIHUB_INSTANCE_BACKUP_TIME`, `UNIHUB_INSTANCE_BACKUP_KEEP` | `INSTANCE_BACKUP_TIME`, `INSTANCE_BACKUP_KEEP` | Optional | The daily time (`HH:MM`, UTC) and how many backups are kept, until an administrator sets them in Server settings > Instance backup; blank keeps 03:30 and 14. The daily run itself is off until an administrator turns it on there. |
+| `UNIHUB_INSTANCE_BACKUP_TIME`, `UNIHUB_INSTANCE_BACKUP_KEEP` | `INSTANCE_BACKUP_TIME`, `INSTANCE_BACKUP_KEEP` | Optional | The daily time (`HH:MM`, UTC) and how many backups are kept, until an administrator sets them in Admin > Instance backup; blank keeps 03:30 and 14. The daily run itself is off until an administrator turns it on there. |
 
 Generate each database password/key separately. This produces a single-line value
 without shell interpolation characters such as `$`:
@@ -128,8 +142,11 @@ names the setting, never the value.
 
 **What startup checks actually enforce:** Compose refuses empty required values.
 The API also rejects empty/known placeholder JWT, encryption and database secrets,
-and rejects an initial admin password shorter than 12 characters. It does not
-measure secret randomness or enforce our recommended generated-key length.
+a `JWT_SECRET` shorter than 32 characters (after trimming), and an initial admin
+password shorter than 12 characters. A new installation also refuses an
+`ENCRYPTION_KEY` or a set `BACKUP_MASTER_KEY` shorter than 32 characters; an
+existing one starts with a warning, since changing such a key can make stored
+passwords or old backups unreadable. It does not measure secret randomness.
 
 **First startup versus later restarts:** bootstrap credentials create the first
 admin during initial schema setup when the users table is empty. They do not reset
@@ -220,7 +237,7 @@ them.
 
 **The instance backup** copies the database and every stored file, encrypted
 with its own key, to a destination you mount, daily and on "Back up now" in
-Settings > Server settings > Instance backup. Give it a disk or share of its
+Admin > Instance backup. Give it a disk or share of its
 own that nothing else writes to, writable by uid 10001 (or your `user:`), and set
 `UNIHUB_INSTANCE_BACKUP_DIR` to where it is mounted in the container, together
 with `UNIHUB_INSTANCE_BACKUP_KEY` (or its file):

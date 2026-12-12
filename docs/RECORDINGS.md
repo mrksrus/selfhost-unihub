@@ -274,7 +274,7 @@ All endpoints require authentication. Write endpoints require CSRF.
 | DELETE | `/api/recordings/uploads/:id` | Cancel upload and remove its temp file |
 | GET | `/api/recordings/:id/file` | Stream audio file |
 | PUT | `/api/recordings/:id` | Update title/description/tags |
-| DELETE | `/api/recordings/:id` | Delete recording and file |
+| DELETE | `/api/recordings/:id` | Move the recording and its file to the bin |
 
 List query parameters:
 
@@ -299,21 +299,25 @@ File route query parameters:
 It deletes up to 100 expired upload temp files per run and removes the matching
 `recording_uploads` rows.
 
-Recording files are also deleted when:
+Deleting a recording moves it and its file to the bin. Recording files are
+deleted when:
 
-- a recording is deleted
+- a recording is deleted from the bin for good, or its bin retention ends
 - all recordings are cleared from settings
 - the user account is deleted
 
 ## Backup and Restore
 
-Recording backups include recording metadata, original stored files, tags, and
-tag links. Validation requires every declared recording file to exist and match
+Recording backups include recording metadata, original stored files, tags,
+tag links, and the recordings still in the bin with their files (one whose file
+is missing is left out with a warning). Validation requires every declared recording file to exist and match
 its SHA-256 checksum.
 Restore additionally checks the audio signature before storing a canonical
 audio content type. Unsupported files reject the restore transaction.
 
-Restore matches recordings by ID, file checksum, or normalized title/date/size.
+Restore matches recordings by their stable UID, then ID, then normalized
+title/date/size, then original filename and size when the restored file is
+available; the checksum only verifies the file.
 Tags match by normalized name, and links are remapped to the restored recording
 and tag IDs. Keep both creates a new recording ID while preserving its tags.
 

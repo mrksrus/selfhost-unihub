@@ -101,7 +101,7 @@ describe('navigation follows permissions', () => {
     const PRESENCE_OFF = 'Your administrator turned presence off.';
     const setting = (value: unknown, more: object = {}) => ({ value, source: 'default', locked: false, ...more });
     answer(policiesAnswer({ 'chat.presence': { value: 'off', allowed: true, reason: PRESENCE_OFF } }), { '/settings/values': { settings: {
-      chat_presence: setting(false, { source: 'policy', locked: true }), chat_read_receipts: setting(true), chat_notification_detail: setting('sender', { floor: 'sender' }),
+      chat_presence: setting(false, { source: 'policy', locked: true }), chat_read_receipts: setting(true), chat_notification_detail: setting('none', { floor: 'none' }),
     } } });
     mountSignedIn(<ChatSettings />);
     const presence = await screen.findByRole('switch', { name: 'Show when I have UniHub open' });
@@ -110,7 +110,7 @@ describe('navigation follows permissions', () => {
     expect(screen.getByText(PRESENCE_OFF)).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Read receipts' })).toBeEnabled();
     fireEvent.click(screen.getByRole('combobox', { name: 'What a notification shows' }));
-    expect(await screen.findByRole('option', { name: 'Sender and message' })).toHaveAttribute('aria-disabled', 'true');
+    expect(await screen.findByRole('option', { name: 'Who it is from' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('option', { name: 'Nothing, just “New message”' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 

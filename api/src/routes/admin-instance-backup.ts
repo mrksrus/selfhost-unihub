@@ -1,9 +1,10 @@
 import type { ServerResponse } from 'node:http';
 import type { RouteRequest } from '../types';
-import type { InstanceBackupRunResponse, InstanceBackupStatus } from '../contracts/instance-backup';
+import type { InstanceBackupRemoveLegacyResponse, InstanceBackupRunResponse, InstanceBackupStatus } from '../contracts/instance-backup';
+import type { AuthRequest } from '../types';
 import { defineRoutes } from '../http/route';
 import { clientError } from '../http/errors';
-import { getInstanceBackupStatus, startInstanceBackup, updateInstanceBackupSchedule } from '../services/instance-backup';
+import { getInstanceBackupStatus, removeLegacyBackups, startInstanceBackup, updateInstanceBackupSchedule } from '../services/instance-backup';
 import { confirmPasswordHash } from '../security/reauthentication';
 import { getAuthTokenFromRequest } from '../auth';
 import { asCaller } from '../services/caller-proof';
@@ -42,5 +43,13 @@ export = defineRoutes({
       if ('refused' in confirmed) return confirmed.refused;
       return { ...await asCaller({ userId, token: getAuthTokenFromRequest(req), permission: 'server.settings', passwordHash: confirmed.passwordHash },
         () => updateInstanceBackupSchedule(userId, body, { req })) };
+    } },
+
+  'POST /api/admin/instance-backup/remove-legacy': { auth: 'admin', permission: 'server.settings', module: null, restoreSection: null, body: { limit: 1024 },
+    handler: async (req: RouteRequest, userId: string, body: unknown, res: ServerResponse) => {
+      const confirmed = await confirmPasswordHash(userId, (body as { current_password?: unknown } | null)?.current_password, res);
+      if ('refused' in confirmed) return confirmed.refused;
+      return { ...await asCaller({ userId, token: getAuthTokenFromRequest(req), permission: 'server.settings', passwordHash: confirmed.passwordHash },
+        () => removeLegacyBackups(userId, req as AuthRequest)) } satisfies InstanceBackupRemoveLegacyResponse;
     } },
 });

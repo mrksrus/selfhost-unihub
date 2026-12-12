@@ -16,6 +16,7 @@ import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { AuditLog } from '@/components/settings/AuditLog';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { ROW_LINK } from '@/components/admin/person-words';
+import { ChatEncryptionCard } from '@/components/admin/ChatEncryptionCard';
 import { cn } from '@/lib/utils';
 
 const CALLS_PROXY_DOCS_URL = 'https://github.com/mrksrus/selfhost-unihub/blob/main/docs/UPGRADING.md#0351-calls-between-networks';
@@ -149,6 +150,8 @@ const AdminSettings = () => {
         {server?.callsRelayLeftover && <SettingsRow label="Relay for calls: removed"
           description={<span className="block max-w-prose">The relay for calls was removed in 0.36.0. The TURN_ variables in your configuration do nothing now. Remove them, and close ports 3478 and 49160 to 49200 on the router and firewall.</span>} />}
       </SettingsSection>
+
+      <ChatEncryptionCard />
 
       <SettingsSection title="Storage">
         {storageLoading ? <SettingsBlock><LoadingState compact label="Scanning storage…" /></SettingsBlock>

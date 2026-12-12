@@ -57,15 +57,12 @@ export async function ok(call, what) {
   return data;
 }
 
-/**
- * A first chat passphrase for a synthetic history key (nothing opens its
- * backup), as the body of POST /api/chat/account: setting Chat up joins the
- * chat device of the session that sends it.
- */
-export const chatAccount = () => ({
-  history_public: crypto.createECDH('prime256v1').generateKeys().toString('base64url'),
-  key_backup: { format: 1, salt: crypto.randomBytes(16).toString('base64url'), rounds: 600000, wrapped: crypto.randomBytes(60).toString('base64url') },
-});
+// A synthetic chat account and archive copy (support/chat-keys.mjs).
+export { archiveCopy, chatAccount } from './chat-keys.mjs';
+
+/** Synthetic MLS bytes that name their suite where the server reads it: a KeyPackage at bytes 2 and 3, a Welcome at 4 and 5. */
+export const keyPackage = () => Buffer.concat([Buffer.from([0, 1, 0, 1]), crypto.randomBytes(309)]).toString('base64url');
+export const welcome = () => Buffer.concat([Buffer.from([0, 1, 0, 3, 0, 1]), crypto.randomBytes(894)]).toString('base64url');
 
 /** Confirms the rules notice for the seeded people and any other sessions given, where it is due. */
 export async function acknowledge(others = []) {

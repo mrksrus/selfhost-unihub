@@ -112,6 +112,7 @@ framing and a password-wrapped data key; its archives are still read.
 | 7 | Automatic | Data classes: no provider copies; stable `uid` of calendars, events and recordings; synced-task state as overlays; the bin (`bin_items`, `recording_bin` files); `contents` |
 | 8 | Automatic | Repeating events of UniHub calendars: `calendar_series` and each date's `series_id` and `recurrence_id`; a bin item's `calendar_id` |
 | 9 | Automatic | A subtask's `in_progress` and `due_date` |
+| 10 | Automatic | A message's S/MIME state (`smime_signature`, `smime_encryption`, `smime_detail`); certificates and keys stay out |
 | Unknown version | Rejected before restore | Requires a compatible reader |
 
 Schema 3 preserves account-scoped folder metadata, source and filing identities,
@@ -151,9 +152,10 @@ recovery warning rather than an unqualified replay of the old HTTP response.
 0.13.0 adds three mail account fields to schema 4 without changing its version:
 `sync_window_days` and `trash_window_days` (restored as they are; archives
 without them restore as all mail and 30 days) and `sync_policy_confirmed_at`
-(exported for inspection, never restored: every restore leaves Sync accounts
-unconfirmed, so restored local copies are not removed before the user confirms
-again). Provider occurrences carry `internal_date` as quarantined evidence. An
+(exported for inspection, never restored: a restore of mail leaves Sync
+accounts unconfirmed, so restored local copies are not removed before the user
+confirms again; a Sync account added by an account-settings-only restore has
+no local mail and is confirmed as on creation). Provider occurrences carry `internal_date` as quarantined evidence. An
 account backup started from a mail account (`POST
 /api/mail/accounts/:id/backup-export`) is an ordinary mail-section archive
 restricted to that account; messages filed in another account restore under
@@ -198,8 +200,8 @@ upgrade step 22 copies them (verbatim, in slot order, repeats kept, no label)
 with UUIDv5 ids from the contact id, kind and position, so converting the same
 archive again gives the same rows; `avatar_url`, never filled, is dropped and a
 missing `uid` becomes `urn:uuid:<id>`. A restored contact is matched by id,
-then UID or merged-away UID, then an email over its values, then the same name
-with a phone in common. Replace matching replaces a matched contact's values,
+then UID or merged-away UID, then an email over its values, then the same name,
+with a phone in common when the archived contact has a phone. Replace matching replaces a matched contact's values,
 kept properties and photo with the archived ones; from a schema 1–4 archive it
 is applied as an old app's whole 3+3 update instead, so values beyond the
 three places, labels, other fields, kept properties and the photo stay. Keep

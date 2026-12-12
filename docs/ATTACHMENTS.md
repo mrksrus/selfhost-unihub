@@ -80,7 +80,9 @@ Behavior:
 3. Resolves the stored path.
 4. Rejects paths outside the attachment root.
 5. Checks the file and streams it from disk; disconnects close the stream.
-6. Normalizes common MIME types from filename when stored content type is generic.
+6. Sends the first plain MIME type of the stored content type (a malformed one
+   becomes `application/octet-stream`); a `.pdf`, `.jpg`/`.jpeg`, `.png` or
+   `.txt` file name sets its own type.
 
 The request handler sets `Content-Disposition: attachment` for raw attachment
 responses. Inline images still load through the authenticated endpoint because
@@ -101,8 +103,14 @@ selected email. Dark mode first offers a plain-text reading view extracted in
 an inert template; the original HTML view is an explicit option. When HTML is
 unavailable, the component renders the plain-text body.
 
-Regular attachments are listed below the email body. Clicking one calls
-`api.getBlob('/mail/attachments/<id>')` with cookie credentials.
+Regular attachments are listed below the email body. Clicking one opens the
+attachment viewer (`src/components/mail/AttachmentViewer.tsx`), which fetches
+it with `api.getBlob('/mail/attachments/<id>')` and cookie credentials and
+previews images, PDFs (drawn with pdf.js), text, HTML (the same inert
+projection as HTML mail, in an empty sandbox), audio and video; other files
+offer Download. The file extension decides the preview when the declared type
+names none, and an image, audio or video file of an uncommon type is shown
+from a data URL instead of a blob URL.
 
 ## Compose Attachments
 
@@ -130,7 +138,11 @@ sent-mail copy.
 
 Attachment files are deleted when:
 
-- a mail account is deleted through `DELETE /api/mail/accounts/:id`
+- a mail account is purged through `DELETE /api/mail/accounts/:id?purge=true`
+  (a disconnect without purge keeps them;
+  [Disconnect and purge](MAIL_MODES.md#disconnect-and-purge))
+- the Sync policy job removes messages of a Sync account; a file goes once no
+  remaining message refers to it
 - all mail accounts are cleared through `POST /api/settings/clear-mail-accounts`
   (with the stored raw messages, as when one account is purged)
 - the user account is deleted through `DELETE /api/settings/account`
@@ -160,11 +172,12 @@ account deletion where applicable.
 
 **ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
-Mail backups include:
+Mail backups include, for each message the backup holds
+([What is included](BACKUP_RESTORE.md#what-is-included)):
 
 - each `email_attachments` metadata row
-- each present attachment file
-- each present raw `.eml` archive
+- each attachment file
+- each raw `.eml` archive
 - SHA-256 metadata used during validation and copy
 
 Restore writes files into a job-specific directory below the appropriate user
@@ -172,15 +185,15 @@ storage root, verifies checksums while copying, and stores the new path in the
 restored database row. Failed or cancelled restores remove files created by that
 job.
 
-An attachment or raw archive that was already missing when the backup was
-created is reported as a warning. A file declared present in the backup but
+A missing or unreadable attachment or raw archive fails the creation of a new
+backup. An archive of an earlier release that marks such a file as already
+missing restores with a warning. A file declared present in the backup but
 missing or checksum-invalid causes validation to fail.
 
 See [Backup and Restore Guide](BACKUP_RESTORE.md).
 
 ## Limitations
 
-- No inline preview UI for regular attachments.
 - No antivirus or malware scanning.
 - No per-user attachment quota.
 - No automatic cleanup for orphaned files outside explicit delete flows.

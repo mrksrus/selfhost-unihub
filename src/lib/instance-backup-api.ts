@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { ApiError, unwrap } from '@/lib/api-error';
-import type { InstanceBackupRunResponse, InstanceBackupSettingsRequest, InstanceBackupStatus } from '../../api/src/contracts/instance-backup';
+import type { InstanceBackupRemoveLegacyRequest, InstanceBackupRemoveLegacyResponse, InstanceBackupRunResponse, InstanceBackupSettingsRequest, InstanceBackupStatus } from '../../api/src/contracts/instance-backup';
 
 export type { InstanceBackupRun, InstanceBackupStatus } from '../../api/src/contracts/instance-backup';
 
@@ -39,6 +39,14 @@ export async function saveInstanceBackupSchedule(schedule: InstanceBackupSchedul
   const status = unwrap(await api.put<InstanceBackupStatus>('/admin/instance-backup/settings', { ...schedule, current_password: currentPassword } satisfies InstanceBackupSettingsRequest));
   if (!status) throw new Error('The server did not answer with the instance backup status.');
   return status;
+}
+
+/** A kept backup that holds chat history under the old encryption, or was made before that was counted. */
+export const holdsOldChatHistory = (run: InstanceBackupStatus['runs'][number]) => run.status === 'succeeded' && !run.removed && run.legacy_chat_copies !== 0;
+
+/** Removes those backups but the newest, with the administrator's password; answers how many went. */
+export async function removeOldChatBackups(currentPassword: string) {
+  return unwrap(await api.post<InstanceBackupRemoveLegacyResponse>('/admin/instance-backup/remove-legacy', { current_password: currentPassword } satisfies InstanceBackupRemoveLegacyRequest))?.removed ?? 0;
 }
 
 /** Why the server refused to start a run, in the page's words. */

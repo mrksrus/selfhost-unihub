@@ -3,15 +3,15 @@
 // back only together with the writes of the step that changed it. A step is
 // a `call` and then its `commit`, or an `abort` when the page could not make
 // its writes; one fails whole and the device is loaded again from the store.
-import { MlsError, MlsUnavailableError, withMls, type MlsDevice, type MlsErrorKind } from './mls';
+import { MLS_SUITES, MlsError, MlsUnavailableError, runKem, withMls, type KemCall, type MlsDevice, type MlsErrorKind, type MlsSuite } from './mls';
 import { ChatStore, applyWrites, type ChatWrite } from './store';
 
-/** One call on the module, as data. */
+/** One call on the module, as data. Without a suite, the classic one. */
 export type MlsCall =
   /** → { packages, lastResort } */
-  | { do: 'key-packages'; count: number; lastResort?: boolean }
+  | { do: 'key-packages'; count: number; lastResort?: boolean; suite?: MlsSuite }
   /** → { welcome, members } */
-  | { do: 'create-group'; group: string; keyPackages: Uint8Array }
+  | { do: 'create-group'; group: string; keyPackages: Uint8Array; suite?: MlsSuite }
   /** → { group, members }: the group joined, and the members of `group` (the joined one when absent). */
   | { do: 'join'; welcome: Uint8Array; group?: string }
   | { do: 'encrypt'; group: string; text: Uint8Array }
@@ -25,6 +25,7 @@ export type DeviceRequest =
   /** Opens the store `db` and loads its device, or makes a new one named `create` there (stored at the next commit). */
   | { t: 'open'; db: string; create?: string }
   | { t: 'call'; call: MlsCall }
+  | { t: 'kem'; call: KemCall }
   | { t: 'commit'; writes: ChatWrite[] }
   | { t: 'abort' }
   | { t: 'free' };
@@ -35,10 +36,12 @@ const encode = (text: string) => new TextEncoder().encode(text);
 
 function run(mls: MlsDevice, call: MlsCall, Device: new () => MlsDevice) {
   switch (call.do) {
-    case 'key-packages':
-      return { packages: Array.from({ length: call.count }, () => mls.key_package(false)), lastResort: call.lastResort ? mls.key_package(true) : null };
+    case 'key-packages': {
+      const suite = call.suite ?? MLS_SUITES.classic;
+      return { packages: Array.from({ length: call.count }, () => mls.key_package(false, suite)), lastResort: call.lastResort ? mls.key_package(true, suite) : null };
+    }
     case 'create-group': {
-      const welcome = mls.create_group(encode(call.group), call.keyPackages);
+      const welcome = mls.create_group(encode(call.group), call.keyPackages, call.suite ?? MLS_SUITES.classic);
       return { welcome, members: mls.members(encode(call.group)) };
     }
     case 'join': {
@@ -78,6 +81,11 @@ export function deviceHandler() {
 
   async function handle(request: DeviceRequest): Promise<unknown> {
     if (request.t === 'free') { free(); store?.close(); return; }
+    if (request.t === 'kem') {
+      const call = request.call;
+      // A trap starts the module again, and the open device's memory is gone with it.
+      return withMls(mls => runKem(mls, call)).catch(async error => { if (store && error instanceof MlsError && error.kind === 'stopped') await load(); throw error; });
+    }
     if (request.t === 'open') {
       store ??= await ChatStore.open('', request.db);
       const name = request.create;

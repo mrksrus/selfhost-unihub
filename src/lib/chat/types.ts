@@ -17,7 +17,8 @@ export type { ChatCallEntry, ChatCandidatesResponse, ChatDeviceName, ChatFollow,
  * - `waiting`: the account exists and this device has not joined Chat, so it gets nothing of it. It joins with the
  *   passphrase (enterPassphrase) or an approval from one of `approvers`, the person's
  *   devices in Chat (askApproval; `code` is shown while the request is open, until `code_expires_at`, ten minutes);
- * - `enter-passphrase`: the device joined (before devices waited) but does not hold the history key;
+ * - `enter-passphrase`: the device joined but does not hold the history key; with `upgrade`, the person's history
+ *   key is still the classical one, and the passphrase (on any of their devices) gives them a post-quantum one;
  * - `ready`;
  * - `failed`: starting failed (`reason`); `restart()` tries again.
  */
@@ -26,7 +27,7 @@ export type ChatReadiness =
   | { state: 'unsupported'; reason: string }
   | { state: 'choose-passphrase' }
   | { state: 'waiting'; approvers: ChatDeviceName[]; code: string | null; code_expires_at: string | null }
-  | { state: 'enter-passphrase' }
+  | { state: 'enter-passphrase'; upgrade?: true }
   | { state: 'ready' }
   | { state: 'failed'; reason: string };
 
@@ -191,6 +192,8 @@ export interface ChatEngineSnapshot {
   /** Whether this device holds the history key, so a new passphrase needs only the account password. */
   holds_history_key: boolean;
   restore: ChatRestoreProgress | null;
+  /** After the upgrade of the history key, while this device seals the earlier messages again; the server gives no total, so there is no count. */
+  resealing: boolean;
   /** Open requests to answer, latest first; only on a device that holds the history key, which it hands over. */
   approvals: ChatApprovalRequest[];
   /** startNewKey was refused while these devices are in Chat: the passphrase or an approval there, or signing them out first. */

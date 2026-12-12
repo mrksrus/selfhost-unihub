@@ -41,7 +41,7 @@ const WINDOW = 50;
 const BUFFERED = 8192;
 const BACKOFF = [500, 1000, 2000, 4000, 5000];
 
-const nonce = (salt: Uint8Array, sequence: number) => {
+export const nonce = (salt: Uint8Array, sequence: number) => {
   const iv = new Uint8Array(12);
   iv.set(salt);
   new DataView(iv.buffer).setUint32(8, sequence);
@@ -214,8 +214,8 @@ export function start({ url, rate, send, capture, play }: Extract<CallMediaComma
 }
 
 let media: ReturnType<typeof start> | null = null;
-// Only in the Worker: tests import the frame functions.
-if ('WorkerGlobalScope' in globalThis) {
+// Only in its own Worker: tests and the direct frames' Worker import the frame functions.
+if ('WorkerGlobalScope' in globalThis && self.name === 'call-media') {
   onmessage = ({ data }: MessageEvent<CallMediaCommand>) => {
     if (data.t === 'start') media ??= start(data);
     else if (data.t === 'send') media?.send(data.on);

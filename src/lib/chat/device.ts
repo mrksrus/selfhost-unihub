@@ -1,20 +1,18 @@
 // This browser's chat device: its MLS identity, which lives in a worker
 // (device.worker.ts) with the module and is loaded from and stored to the
-// person's ChatStore there, and its enrolment with the server (key packages,
-// a last resort, and in a browser the preview key).
+// person's ChatStore there, and its enrolment with the server (key packages
+// and last resorts of both MLS suites).
 import { api } from '@/lib/api';
 import { hasCode, unwrap } from '@/lib/api-error';
 import { unreachable } from '@/lib/chat-api';
-import { androidApp } from '@/lib/platform';
 import type { ChatDeviceEnrolRequest, ChatDeviceResponse, ChatKeyPackagesRequest } from '../../../api/src/contracts/chat';
 import { toBase64Url } from './bytes';
 import type { DeviceAnswer, DeviceRequest, MlsCall } from './device.worker';
-import { MlsError, MlsUnavailableError, type MlsErrorKind } from './mls';
-import { createSealKey } from './seal';
+import { MLS_SUITES, MlsError, MlsUnavailableError, type KemCall, type MlsErrorKind, type MlsSuite } from './mls';
 import type { ChatDeviceRecord, ChatStore, ChatWrite } from './store';
 
-/** Unclaimed key packages the server keeps for a device. */
-export const KEY_PACKAGES = 100;
+/** Unclaimed key packages the server keeps for a device, per suite: a hybrid one is 25 times larger. */
+export const KEY_PACKAGES = { [MLS_SUITES.classic]: 100, [MLS_SUITES.hybrid]: 25 } as const;
 
 interface Port { send(request: DeviceRequest): Promise<unknown>; close(): void }
 
@@ -90,7 +88,7 @@ export class ChatDevice {
    * error is thrown.
    */
   step<T>(call: MlsCall | null, writes?: (result: T) => ChatWrite[]): Promise<T> {
-    const run = async () => {
+    return this.queued(async () => {
       const result = (call ? await this.port.send({ t: 'call', call }) : undefined) as T;
       let made: ChatWrite[];
       try {
@@ -101,7 +99,15 @@ export class ChatDevice {
       }
       await this.port.send({ t: 'commit', writes: made });
       return result;
-    };
+    });
+  }
+
+  /** An X-Wing call in the device's worker, between steps: one that traps reloads the device there, never inside a step. */
+  kem(call: KemCall): Promise<unknown> {
+    return this.queued(() => this.port.send({ t: 'kem', call }));
+  }
+
+  private queued<T>(run: () => Promise<T>): Promise<T> {
     const result = this.queue.then(run, run);
     this.queue = result.catch(() => undefined);
     return result;
@@ -114,19 +120,33 @@ export class ChatDevice {
     this.record = record;
   }
 
-  /** Brings the server's unclaimed key packages back to KEY_PACKAGES. */
-  async topUp(unclaimed: number) {
-    if (unclaimed >= KEY_PACKAGES) return;
-    // Stored before the server has them: a package it hands out always has its private part here.
-    const { packages } = await this.step<{ packages: Uint8Array[] }>({ do: 'key-packages', count: KEY_PACKAGES - unclaimed });
-    unwrap(await api.post<ChatDeviceResponse>('/chat/devices/current/key-packages', { key_packages: packages.map(toBase64Url) } satisfies ChatKeyPackagesRequest));
+  /** `count` new key packages of a suite, and a last resort when asked; stored before the server has them, so a package it hands out always has its private part here. */
+  packages(suite: MlsSuite, count: number, lastResort = false, writes?: () => ChatWrite[]) {
+    return this.step<{ packages: Uint8Array[]; lastResort: Uint8Array | null }>({ do: 'key-packages', count, lastResort, suite }, writes);
+  }
+
+  /**
+   * Brings the server's unclaimed key packages back to KEY_PACKAGES. Classical
+   * ones only while the server holds some: once the window for devices that
+   * have no hybrid ones is over, it removes them all. A device without hybrid
+   * ones (its first start with them, or all claimed) also gets a new hybrid
+   * last resort, so it never drops out of a chat.
+   */
+  async topUp({ key_packages_by_suite: held }: ChatDeviceResponse) {
+    const { classic, hybrid } = MLS_SUITES;
+    const classical = held[classic] > 0 && held[classic] < KEY_PACKAGES[classic] ? await this.packages(classic, KEY_PACKAGES[classic] - held[classic]) : null;
+    const made = held[hybrid] < KEY_PACKAGES[hybrid] ? await this.packages(hybrid, KEY_PACKAGES[hybrid] - held[hybrid], held[hybrid] === 0) : null;
+    if (!classical && !made) return;
+    unwrap(await api.post<ChatDeviceResponse>('/chat/devices/current/key-packages', {
+      key_packages: [...classical?.packages ?? [], ...made?.packages ?? []].map(toBase64Url), ...made?.lastResort ? { last_resort: [toBase64Url(made.lastResort)] } : {},
+    } satisfies ChatKeyPackagesRequest));
   }
 }
 
 /**
  * Makes and enrols a new chat device for this browser: a new MLS identity,
- * KEY_PACKAGES key packages and a last resort, and outside the Android app a
- * preview key (the app's previews use its push keys). Nothing is asked.
+ * KEY_PACKAGES key packages and a last resort of each suite (about 350 kB,
+ * one body). Nothing is asked.
  */
 export async function enrol(store: ChatStore, userId: string): Promise<ChatDevice> {
   const device = await ChatDevice.create(store, `${userId}/${crypto.randomUUID()}`);
@@ -139,13 +159,14 @@ export async function enrol(store: ChatStore, userId: string): Promise<ChatDevic
 }
 
 async function enrolCreated(store: ChatStore, device: ChatDevice) {
-  const preview = androidApp() ? null : await createSealKey(false);
-  const { packages, lastResort } = await device.step<{ packages: Uint8Array[]; lastResort: Uint8Array }>({ do: 'key-packages', count: KEY_PACKAGES, lastResort: true },
-    () => [preview ? { put: 'keys', value: preview, key: 'preview' } : { delete: 'keys', key: 'preview' }]);
+  const { classic, hybrid } = MLS_SUITES;
+  // A store from before kept a key for notification previews, which no longer carry text.
+  const classical = await device.packages(classic, KEY_PACKAGES[classic], true, () => [{ delete: 'keys', key: 'preview' }]);
+  const made = await device.packages(hybrid, KEY_PACKAGES[hybrid], true);
   const request: ChatDeviceEnrolRequest = {
-    preview: preview && { p256dh: toBase64Url(preview.publicKey), auth: toBase64Url(preview.auth) },
-    key_packages: packages.map(toBase64Url),
-    last_resort: toBase64Url(lastResort),
+    preview: null,
+    key_packages: [...classical.packages, ...made.packages].map(toBase64Url),
+    last_resort: [classical.lastResort!, made.lastResort!].map(toBase64Url),
   };
   const answer = unwrap(await api.post<ChatDeviceResponse>('/chat/devices', request))!;
   await noteDevice(store, answer);
@@ -182,7 +203,7 @@ export async function startDevice(store: ChatStore, userId: string): Promise<Cha
       const current = unwrap(await api.get<ChatDeviceResponse>('/chat/devices/current'))!;
       if (current.chat_device_id === stored.id) {
         await noteDevice(store, current);
-        await stored.topUp(current.key_packages);
+        await stored.topUp(current);
         return stored;
       }
       removed = true;
