@@ -206,6 +206,8 @@ export interface MailFolder {
   position: number;
   total_count?: number;
   unread_count?: number;
+  /** Its place among the pinned folders of each mail account that pins it (the setting `pinned_folders`), by account id. */
+  pins?: Record<string, number>;
   /** System roles (inbox, sent, drafts, junk, trash, archive) by slug and the server's special-use flag; notification filters match them as `role:<name>`. */
   roles?: string[];
 }

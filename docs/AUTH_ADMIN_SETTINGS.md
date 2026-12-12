@@ -805,6 +805,7 @@ person's becomes empty.
 | `notify_folder_mode` | `except` (all folders except the listed ones), `only` (only the listed ones) | `except` |
 | `notify_folders` | up to 100 folder references: `role:<inbox\|sent\|drafts\|junk\|trash\|archive>` for a system folder, so the choice covers the account's own folder of that role, or `folder:<id>` for another folder | `role:junk`, `role:sent`, `role:drafts`, `role:trash`, `role:archive` |
 | `notify_detail` | `full` (sender and subject), `sender`, `none` (only "New email"); may carry a floor | `full` |
+| `pinned_folders` | up to 100 references `folder:<id>` to folders of one's own, in order: [Mail's pinned folders](MAIL_SYNC.md#pinned-folders) | none |
 | `smime_sign` | `true`, `false`: new messages from the account start signed ([S/MIME](SMIME.md#sending-signed-mail)); the administrator's import sets it unless its tick is off | `false` |
 
 Settings → Notifications shows these per mail account, with the account's

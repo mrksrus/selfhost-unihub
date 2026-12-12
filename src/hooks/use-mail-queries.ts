@@ -1,7 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useServerEventsConnected } from '@/hooks/use-server-events';
 import { LIVE_POLL_MS } from '@/lib/server-events';
+import { saveMailAccountSettings } from '@/lib/settings-api';
+import { useToast } from '@/hooks/use-toast';
 import { captureMailFlagReconciler, mailQueryKeys, fetchMailList, fetchMailThreads, type MailAccount, type MailFolder, type MailUnreadCountsResponse, type MailListFilters } from '@/lib/mail-api';
 
 export async function fetchMailAccounts({ signal }: { signal?: AbortSignal } = {}) {
@@ -20,6 +22,25 @@ export const useMailFolders = () => useQuery({
     return response.data?.folders ?? [];
   },
 });
+/** Saves one mail account's pinned folders, in their order. The folder list shows them at once and is read again, so a refused save puts them back. */
+export function usePinFolders() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  return useMutation({
+    mutationFn: ({ account, refs }: { account: string; refs: `folder:${string}`[] }) => saveMailAccountSettings(account, { pinned_folders: refs }),
+    onMutate: async ({ account, refs }) => {
+      await queryClient.cancelQueries({ queryKey: mailQueryKeys.folders, exact: true });
+      queryClient.setQueryData<MailFolder[]>(mailQueryKeys.folders, folders => folders?.map(folder => {
+        const { [account]: _was, ...pins } = folder.pins ?? {};
+        const place = refs.indexOf(`folder:${folder.id}`);
+        return { ...folder, pins: place === -1 ? pins : { ...pins, [account]: place } };
+      }));
+    },
+    onError: (error: Error) => toast({ title: 'Pinned folders not saved', description: error.message, variant: 'destructive' }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: mailQueryKeys.folders }),
+  });
+}
+
 /** One account's folders (GET /api/mail/folders?account_id=), for the notification folder picker. */
 export const useMailAccountFolders = (accountId: string) => useQuery({
   queryKey: [...mailQueryKeys.folders, 'account', accountId],

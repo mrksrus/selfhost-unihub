@@ -28,6 +28,7 @@ import { useMailWritebacks } from '@/hooks/use-mail-writebacks';
 import { useMailSnooze } from '@/hooks/use-mail-snooze';
 import { useMailSchedule } from '@/hooks/use-mail-schedule';
 import { useOfflineReadOnly } from '@/hooks/use-offline-read-only';
+import { usePersistedFlag } from '@/hooks/use-persisted-flag';
 import { useModules } from '@/hooks/use-modules';
 import { MailAccountList, MailPanel } from '@/components/mail/MailPanel';
 import { FloatingAction, PageShell } from '@/components/layout/PageShell';
@@ -85,6 +86,7 @@ const MailPage = () => {
   // Tasks live in Calendar and ToDo: with that module off there is nowhere to add one.
   const addTask = useModules().isEnabled('calendar') ? setTaskEmail : undefined;
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
+  const [moreFoldersOpen, setMoreFoldersOpen] = usePersistedFlag('unihub:mail:custom-folders-open', true);
   const { jobs: syncJobs, requestSync, syncingAccountIds, requestCancel, cancellingAccountIds } = useMailSyncJobs(accounts);
   const writebacks = useMailWritebacks(refreshSettledEmail);
   const [syncPanel, setSyncPanel] = useState<SyncPanelFocus | null>(null);
@@ -238,6 +240,7 @@ const MailPage = () => {
         onSelect={setSelectedFolder}
         onManage={() => setFolderDialogOpen(true)}
         dropTargets={dropTargets}
+        moreOpen={moreFoldersOpen} onMoreOpen={setMoreFoldersOpen} canPin={!readOnly}
       />
     </MailPanel>
   );
@@ -323,7 +326,8 @@ const MailPage = () => {
       )}
 
       <MailFolderDialogs open={folderDialogOpen} onOpenChange={setFolderDialogOpen} activeMailAccountId={activeMailAccountId}
-        folders={folderView.visibleMailFolders} accounts={accounts} selectedFolder={selectedFolder} onSelectFolder={setSelectedFolder} />
+        folders={folderView.visibleMailFolders} accounts={accounts} selectedFolder={selectedFolder} onSelectFolder={setSelectedFolder}
+        onReset={readOnly ? undefined : () => setMoreFoldersOpen(false)} />
 
       <MailComposeDialogs compose={compose} />
 

@@ -14,6 +14,17 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   organisation, as before, or only the people of a person's own groups.
   Administrators always see everyone. Phones drop the others from their
   contacts at the next sync; nothing is deleted.
+- Mail: pin the folders you use most. A pinned folder stands under the system
+  folders, in your order; the rest is under "More folders". Press a folder's
+  pin, or drag the folder above "More folders" (on a phone: press, hold and
+  drag); drag pinned folders to put them in order. The pins belong to the mail
+  account and show on every device. "Reset folders" under Manage folders
+  unpins them all.
+
+### Changed
+
+- Mail's folder rows are slightly higher, and "Custom folders" is now called
+  "More folders".
 
 ## 0.40.16
 
