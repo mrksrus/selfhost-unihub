@@ -86,7 +86,7 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
     mutationFn: () => addressBooksApi.remove(book.id),
     onSuccess: () => {
       void invalidateBookQueries(client);
-      toast({ title: `${book.name} deleted`, description: 'An administrator can restore it under Server › Shared books.' });
+      toast({ title: `${book.name} deleted`, description: 'An administrator can restore it under Admin › Shared books.' });
       navigate('/contacts', { replace: true });
     },
     onError: (error: Error) => toast({ title: 'Could not delete the book', description: error.message, variant: 'destructive' }),
@@ -98,7 +98,7 @@ export function BookView({ book, search, onEmail }: { book: AddressBook; search:
   });
   const confirmDeleteBook = () => setConfirm({
     title: `Delete ${book.name}?`, action: 'Delete book',
-    description: `The book and its ${plural(book.contact_count, 'contact', 'contacts')} disappear for everyone it is shared with, and from their phones at the next sync. An administrator can restore it under Server › Shared books for at least 30 days.`,
+    description: `The book and its ${plural(book.contact_count, 'contact', 'contacts')} disappear for everyone it is shared with, and from their phones at the next sync. An administrator can restore it under Admin › Shared books for at least 30 days.`,
     run: () => removeBook.mutate(),
   });
 

@@ -90,7 +90,7 @@ export function useSharedCalendarActions() {
   });
   const remove = useSessionMutation({
     mutationFn: (target: SharedCalendar) => calendarSharesApi.remove(target.id),
-    onSuccess: (_answer, target) => done(`${target.name} deleted`, 'An administrator can restore it under Server › Calendars.'),
+    onSuccess: (_answer, target) => done(`${target.name} deleted`, 'An administrator can restore it under Admin › Calendars.'),
     onError: failed('Could not delete the calendar'),
   });
   // The administrator's two changes carry their password.
@@ -170,7 +170,7 @@ export function useSharedCalendarActions() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {calendar?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>It disappears at once for everyone, with its events and tasks. An administrator can restore it under Server › Calendars until the bin's time is over.</AlertDialogDescription>
+            <AlertDialogDescription>It disappears at once for everyone, with its events and tasks. An administrator can restore it under Admin › Calendars until the bin's time is over.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
