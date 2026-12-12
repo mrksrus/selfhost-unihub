@@ -1,9 +1,9 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
 import { setSettings } from '../support/api.ts';
-import { onlyOn } from '../support/ui.ts';
+import { isNarrow, onlyOn } from '../support/ui.ts';
 
-const dayButton = /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} [A-Z][a-z]+/;
+const dayName = /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} [A-Z][a-z]+/;
 
 // 24-11: Sunday as the week start and a 30-minute default reminder, chosen in Settings,
 // are used by the calendar's week and by a new event.
@@ -19,7 +19,8 @@ test('[24-11] the calendar uses the chosen week start and default event reminder
 
     await app.open('/calendar');
     await screen.getByRole('radio', 'Week', { exact: true }).tap();
-    const days = screen.getByRole('button', dayButton);
+    // A wide window names the days above the week's hours; a phone lists the week as its days under each other.
+    const days = screen.getByRole((await isNarrow(browser)) ? 'region' : 'button', dayName);
     await expect(days).toHaveCount(7);
     await expect(days.first()).toHaveAccessibleName(/^Sunday /);
     await expect(days.last()).toHaveAccessibleName(/^Saturday /);

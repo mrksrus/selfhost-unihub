@@ -6,6 +6,31 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.19
+
+Calendar's week shows the hours of the day. No database upgrade; personal
+backups stay at data schema 10. The Android apps need no update.
+
+### Changed
+
+- The week in Calendar has hours. An event stands at its time and is as long
+  as it lasts; events at the same time stand side by side, three at most, then
+  "1 more"; all-day events have a row of their own at the top; a line marks
+  the time now. An event over midnight or over several days is on each of its
+  days.
+- The week fills the window and never scrolls. A high window shows 06:00 to
+  22:00, a lower one 08:00 to 20:00 with fewer hour lines, and a very low one
+  the events as lines of time and title. An event before or after the shown
+  hours is named at the day's upper or lower edge, for example "05:00 Morning
+  run" or "2 later".
+- A click on an empty place in the week starts a new event at that time.
+- "Work week" is a new view beside Day, Week and Month: Monday to Friday with
+  their hours and the weekend's events in one narrow column.
+- On a phone the week is a list of its days, each with its events and "Add".
+- In a window narrower than 1280 px, "New event" is the round "+" at the top
+  right of Calendar, where a floating button would cover the week. In wider
+  windows it floats under the picked day's list, as before.
+
 ## 0.40.17
 
 ToDo states: "In progress" on every list, three clicks on a task's mark and one

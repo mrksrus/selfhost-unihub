@@ -4,7 +4,7 @@
 // reduced motion.
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 export type { Page };
-import { createApiRouter, EMAILS, FIXED_NOW, MODULES_WITH_CHAT, ALL_LISTS_CALENDARS, ALL_LISTS_TASKS, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
+import { createApiRouter, EMAILS, FIXED_NOW, MODULES_WITH_CHAT, ALL_LISTS_CALENDARS, ALL_LISTS_TASKS, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, WEEK_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
 import { markBaselineUsed } from './used-baselines.mts';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -111,6 +111,7 @@ export { expect };
 export const VIEWPORTS = {
   wide: { viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false },
   phone: { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true },
+  low: { viewport: { width: 960, height: 540 }, hasTouch: false, isMobile: false },
 } as const;
 
 export const THEMES = ['dark', 'light'] as const;
@@ -135,6 +136,14 @@ export async function sharedCalendars(page: Page, { offered = false } = {}) {
   const answer = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route(url => url.pathname === '/api/calendar/calendars', route => route.fulfill(answer({ calendars: offered ? OFFERED_CALENDARS : SHARED_CALENDARS })));
   await page.route(url => url.pathname === '/api/calendar/events', route => route.fulfill(answer({ events: SHARED_EVENTS })));
+}
+
+/** Answers the events with a full week (15 to 21 June) and opens Calendar on its week, or its work week. */
+export async function weekWithHours(page: Page, open: (path: string) => Promise<void>, view: 'Week' | 'Work week' = 'Week') {
+  await page.route(url => url.pathname === '/api/calendar/events', route => route.fulfill({ json: { events: WEEK_EVENTS } }));
+  await open('/calendar');
+  await page.getByRole('radio', { name: view, exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Dentist, 14:00 to 15:00, Personal$/ })).toBeVisible();
 }
 
 /**

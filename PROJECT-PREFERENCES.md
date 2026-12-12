@@ -183,7 +183,9 @@ Settings and Admin keep a column of their own beside the sidebar, so the pages
 stay in view; on a phone `/settings` is the list and a section opens with
 Back. Every page still renders through `PageShell` and hands its lists to the
 shell; no page draws a second sidebar. A page has at most one floating main
-action. Layout follows the window's width only, never touch capability: phone
+action. On Calendar below 1280 px the main action stands in the header: the
+week takes the whole width there and a floating button would cover its last
+day (decided with the week's design, built in 0.40.19). Layout follows the window's width only, never touch capability: phone
 layout below 768 px, folded sidebar below 1024 px, mail split view from
 1280 px.
 
@@ -268,8 +270,8 @@ notification choices, what a swipe on a phone's mail row does (since 0.40.3,
 Calendar shows when it is opened again and after how long out of sight
 (maintainer, 2026-12-11, for 0.40.16: where it was, the current week or
 month, or today; today after 15 minutes unless the person chooses otherwise).
-The place itself, the view and when Calendar was last on screen stay on the
-device.
+The place itself, the view (day, work week, week or month; four values since
+0.40.19) and when Calendar was last on screen stay on the device.
 
 A device setting says "Saved on this device" in Settings; an account setting
 says it follows the account. When storage is unavailable, the default applies
