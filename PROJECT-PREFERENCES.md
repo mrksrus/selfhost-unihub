@@ -271,6 +271,11 @@ month, or today; today after 15 minutes unless the person chooses otherwise).
 The place itself, the view and when Calendar was last on screen stay on the
 device.
 
+Per mail account, also on the server: the pinned folders of Mail and their
+order (maintainer, 2026-12-11, for 0.40.18; the setting `pinned_folders`).
+Each mail account has its own pins, on every device. Whether "More folders" is
+open stays on the device.
+
 A device setting says "Saved on this device" in Settings; an account setting
 says it follows the account. When storage is unavailable, the default applies
 and nothing breaks.
