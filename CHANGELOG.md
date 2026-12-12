@@ -20,11 +20,16 @@ schema 10. The Android apps need no update.
   shows its events in the colour you chose for it.
 - Mail remembers on this device whether "Custom folders" is folded, instead of
   opening it again whenever you come back to Mail or change account.
-- A notice with Undo no longer covers the page's main button: on a wide window
-  it stands above New task or Compose; on a phone it stands above the bottom
+- A notice no longer covers the page's main button: on a wide window it
+  stands above New task or Compose; on a phone it stands above the bottom
   bar instead of over the top bar, and the main button moves up above it.
 - Deleting a calendar of your own no longer says it cannot be undone: the
   calendar and its events go to the bin and can be restored from there.
+- A calendar's settings send an administrator to Admin › Calendars, where
+  they said Server › Calendars.
+- Chat: entering your chat passphrase in a second UniHub tab now sends the
+  messages that waited and starts protecting your earlier messages at once,
+  instead of when the tab that runs Chat next woke up.
 - Chat's passphrase prompt after the update to 0.40.14 says that your other
   devices ask for the passphrase once more, where it said "Once is enough".
   The four pictures of that prompt (Wide and Phone, Dark and Light Default)
