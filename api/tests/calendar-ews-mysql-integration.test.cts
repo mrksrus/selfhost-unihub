@@ -270,4 +270,16 @@ test('Exchange calendars: sync by change key, removal only on "not found", serie
     assert.equal((await query('SELECT id FROM calendar_event_moves')).length, 0);
     assert.ok(writes().every(request => /SendToNone/.test(request.body)));
   });
+
+  await t.test('a calendar created in Outlook below Calendar; a second of the same name refused; its colour kept in UniHub', async () => {
+    const made = (await call('POST', '/api/calendar/calendars', { account_id: accountId, name: 'Rota', color: '#38bdf8' })).calendar;
+    const folder = ews.folders.find(item => item.name === 'Rota')!;
+    assert.match(ews.requests.filter(request => request.operation === 'CreateFolder').at(-1)!.body, /<t:DistinguishedFolderId Id="calendar"\/>/);
+    assert.deepEqual([made.external_id, made.color], [folder.id, '#38bdf8'], 'in UniHub at once, in the colour asked for');
+    assert.equal((await blair.request('POST', '/api/calendar/calendars', { account_id: accountId, name: 'Rota' })).body.code, 'CALENDAR_CREATE_REFUSED');
+    await call('PUT', `/api/calendar/calendars/${made.id}`, { color: '#facc15' });
+    await sync(true);
+    const shown = (await call('GET', '/api/calendar/calendars')).calendars.find((item: FixtureValue) => item.id === made.id);
+    assert.deepEqual([shown.color, shown.color_kept, shown.own_color], ['#facc15', 'unihub', true], 'Exchange keeps no colour; no sync takes it');
+  });
 });

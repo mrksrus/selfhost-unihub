@@ -2,11 +2,11 @@ import { test } from '@e2e-dev/web';
 import type { Screen } from 'e2e';
 import { expect } from 'e2e';
 import { outside, people, runId, signInPassword, stack } from '../support/env.ts';
-import { mailAccounts, ok, signIn } from '../support/api.ts';
-import { eventIcs, makeCalendar, putObject, waitForSummary } from '../support/caldav.ts';
+import { mailAccounts, ok, pageApi, signIn } from '../support/api.ts';
+import { collectionProps, eventIcs, makeCalendar, putObject, waitForSummary } from '../support/caldav.ts';
 import { sendMail } from '../support/mail.ts';
 import { onlyOn, waitForRow } from '../support/ui.ts';
-import { googleApp, revokeGoogle, routeGoogle } from '../../support/google.mjs';
+import { googleApp, googleCalendarApiOff, revokeGoogle, routeGoogle } from '../../support/google.mjs';
 
 // Google on the stack's made-up Google (README "Google"). The app runs at
 // 127.0.0.1 and Google sends people back to localhost, so the sign-in runs as
@@ -128,6 +128,21 @@ test('a person connects a Google mailbox by signing in, uses its mail and calend
   await dialog.getByRole('button', 'Create', { exact: true }).tap();
   await expect(dialog).toBeHidden();
   await waitForSummary(collection, address, made);
+
+  // A calendar made in UniHub is made at Google through the Calendar API, and a colour changed in UniHub
+  // reaches Google; with the API switched off Google's refusal says what to do.
+  const googleCalendars = ok(await pageApi(browser, 'GET', '/api/calendar/accounts'), 'list calendar accounts').accounts
+    .find((entry: { mail_account_id: string | null }) => entry.mail_account_id === account.id);
+  const allotment = ok(await pageApi(browser, 'POST', '/api/calendar/calendars', { account_id: googleCalendars.id, name: `Allotment ${id}`, color: '#2dd4bf' }),
+    'create a calendar at Google').calendar;
+  const atGoogle = `${stack.caldavUrl}${address}/${allotment.external_id.split('/').filter(Boolean).pop()}/`;
+  expect(await collectionProps(atGoogle, address)).toEqual({ name: `Allotment ${id}`, color: '#2dd4bf' });
+  ok(await pageApi(browser, 'PUT', `/api/calendar/calendars/${allotment.id}`, { color: '#f97316' }), 'change its colour');
+  expect((await collectionProps(atGoogle, address)).color).toBe('#f97316');
+  await googleCalendarApiOff(true);
+  const refused = await pageApi(browser, 'POST', '/api/calendar/calendars', { account_id: googleCalendars.id, name: `More ${id}` });
+  await googleCalendarApiOff(false);
+  expect([refused.status, (refused.data as { code?: string }).code]).toEqual([403, 'GOOGLE_CALENDAR_API_OFF']);
 
   // Google ends the grant. UniHub finds out when it next asks Google for a token (its own lasts about two
   // minutes here), and the mailbox waits for its owner with its mail kept.

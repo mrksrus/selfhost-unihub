@@ -21,6 +21,8 @@ export async function signInAtGoogle(authorizeUrl, address, { cancel = false } =
 export const revokeGoogle = async (address) => { await provider('POST', '/e2e/google/revoke', { name: address }); };
 /** The scopes (space-separated) `address` grants at its next consent, as unticking a permission does; null grants all again. */
 export const grantGoogleScopes = async (address, scope) => { await provider('POST', '/e2e/google/scope', { name: address, scope }); };
+/** Switches the made-up Google's Calendar API off (true) or on, as the administrator's Google Cloud project has it. */
+export const googleCalendarApiOff = async (off) => { await provider('POST', '/e2e/google/calendar-api', { off }); };
 
 async function selfCheck() {
   const id = crypto.randomBytes(4).toString('hex');

@@ -106,6 +106,37 @@ async function listCalendars(login: GraphLogin, mailbox: string | null) {
   });
 }
 
+// Outlook's nine calendar colours: what UniHub offers, by the name Microsoft
+// takes. The colour shown is the one Microsoft answers.
+const OUTLOOK_COLORS: Readonly<Record<string, string>> = {
+  '#5194f0': 'lightBlue', '#5ec75a': 'lightGreen', '#ffb055': 'lightOrange', '#b4b4b4': 'lightGray', '#ffe16e': 'lightYellow',
+  '#5ed3c4': 'lightTeal', '#ff8dc7': 'lightPink', '#c29a7b': 'lightBrown', '#ff5a5c': 'lightRed',
+};
+const refused = (error: unknown) => (error as { status?: number }).status === 403;
+const hexOf = (answer: { hexColor?: string } | null, fallback: string) => /^#[0-9a-f]{6}$/i.test(answer?.hexColor || '') ? answer!.hexColor!.toLowerCase() : fallback;
+
+/** A new calendar of the mailbox, in one of the nine colours when one is given; answers its id. */
+async function createCalendar(login: GraphLogin, name: string, color?: string | null) {
+  try {
+    const created = await request<{ id?: string }>(login, 'POST', '/me/calendars', { body: { name, ...(color && OUTLOOK_COLORS[color] ? { color: OUTLOOK_COLORS[color] } : {}) } });
+    if (!created?.id) throw graphError('Microsoft did not answer the new calendar.', 502);
+    return created.id;
+  } catch (error) {
+    if (refused(error)) throw graphError('Microsoft does not let UniHub create a calendar in this mailbox.', 403, 'CALENDAR_CREATE_REFUSED');
+    throw error;
+  }
+}
+
+/** Sets one of the nine colours; answers the colour Microsoft shows, null when it refuses (a calendar shared with the person). */
+async function setCalendarColor(login: GraphLogin, calendarId: string, color: string) {
+  try {
+    return hexOf(await request<{ hexColor?: string }>(login, 'PATCH', `/me/calendars/${enc(calendarId)}`, { body: { color: OUTLOOK_COLORS[color] } }), color);
+  } catch (error) {
+    if (refused(error)) return null;
+    throw error;
+  }
+}
+
 async function calendarGone(login: GraphLogin, calendarId: string) {
   return await request(login, 'GET', `/me/calendars/${enc(calendarId)}?$select=id`, { allow404: true }) === null;
 }
@@ -323,5 +354,5 @@ async function deleteEvent(login: GraphLogin, calendarId: string, object: { href
   return read;
 }
 
-export { bearer, listCalendars, calendarGone, listEvents, fetchObject, fetchObjects, findByUid, eventIcs, graphFields, fieldsOfIcs, createEvent, updateEvent, deleteEvent };
+export { OUTLOOK_COLORS, bearer, listCalendars, calendarGone, createCalendar, setCalendarColor, listEvents, fetchObject, fetchObjects, findByUid, eventIcs, graphFields, fieldsOfIcs, createEvent, updateEvent, deleteEvent };
 export type { GraphLogin, GraphEvent };

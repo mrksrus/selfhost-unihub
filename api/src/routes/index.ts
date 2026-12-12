@@ -17,6 +17,7 @@ import calendarRoutes = require('./calendar');
 import calendarTasksRoutes = require('./calendar-tasks');
 import calendarSharesRoutes = require('./calendar-shares');
 import calendarOwnershipRoutes = require('./calendar-ownership');
+import calendarProvidersRoutes = require('./calendar-providers');
 import mailRoutes = require('./mail');
 import mailEssentialsRoutes = require('./mail-essentials');
 import mailThreadsRoutes = require('./mail-threads');
@@ -69,6 +70,7 @@ const routes = mergeRouteTables(
   calendarTasksRoutes,
   calendarSharesRoutes,
   calendarOwnershipRoutes,
+  calendarProvidersRoutes,
   legacyRoutes(mailRoutes),
   mailEssentialsRoutes,
   mailThreadsRoutes,

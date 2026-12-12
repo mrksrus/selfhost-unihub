@@ -81,10 +81,13 @@ interface FakeEvent extends Record<string, unknown> {
 
 // Graph's calendars as the adapter uses them (calendar-graph.ts): times in
 // UTC, ids that never change, a change key that changes with every change of
-// an event or of one of its dates, 412 for a stale If-Match, 404 for what is gone.
+// an event or of one of its dates, 412 for a stale If-Match, 404 for what is gone;
+// calendars created and coloured by Outlook's named colours, answered with a
+// hexColor of Microsoft's own (HEX), 403 for one shared without edit rights.
+const HEX: Record<string, string> = { lightBlue: '#4c8bf5', lightGreen: '#55b04f', lightTeal: '#3fc1b0', lightRed: '#e8484a' };
 function graphFake() {
   let n = 0;
-  const calendars = new Map<string, { id: string; name: string; canEdit: boolean; owner: { name: string; address: string }; events: Map<string, FakeEvent> }>();
+  const calendars = new Map<string, { id: string; name: string; canEdit: boolean; owner: { name: string; address: string }; color?: string; hexColor?: string; events: Map<string, FakeEvent> }>();
   const utc = (ms: number) => ({ dateTime: new Date(ms).toISOString().replace('Z', '0000'), timeZone: 'UTC' });
   const touch = (event: FakeEvent) => { event.changeKey = `ck-${++n}`; };
   const state = {
@@ -129,9 +132,19 @@ function graphFake() {
     if (!/^Bearer at-\d+$/.test(headers.get('authorization') || '')) return reply(401, {});
     if (!url.pathname.startsWith('/v1.0/me/calendars')) return reply(404, {});
     const [calendarId, segment, eventId, sub] = url.pathname.slice('/v1.0/me/calendars'.length).split('/').filter(Boolean).map(decodeURIComponent);
+    if (!calendarId && method === 'POST') {
+      const id = state.calendar(body.name);
+      Object.assign(calendars.get(id)!, body.color ? { color: body.color, hexColor: HEX[body.color] ?? '' } : { hexColor: '' });
+      return reply(201, { id, name: body.name });
+    }
     if (!calendarId) return reply(200, { value: [...calendars.values()].map(({ events: _events, ...calendar }) => calendar) });
     const calendar = calendars.get(calendarId);
     if (!calendar) return reply(404, {});
+    if (!segment && method === 'PATCH') {
+      if (!calendar.canEdit) return reply(403, { error: { code: 'ErrorAccessDenied' } });
+      Object.assign(calendar, { color: body.color, hexColor: HEX[body.color] ?? '' });
+      return reply(200, { id: calendar.id, color: calendar.color, hexColor: calendar.hexColor });
+    }
     if (!segment) return reply(200, { id: calendar.id });
     if (!eventId && method === 'POST') {
       if (!calendar.canEdit) return reply(403, {});

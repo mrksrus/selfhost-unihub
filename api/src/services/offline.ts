@@ -19,7 +19,7 @@ import {
 } from './calendar';
 import { attachRanks } from './task-order';
 import { attachMoveState } from './calendar-move-state';
-import { atLeast, calendarsWithAccess, presentReached } from './calendar-shares';
+import { atLeast, calendarsWithAccess, presentReached, viewsOfCalendars } from './calendar-shares';
 import { attachAssignees } from './task-assign';
 import { inCalendarColours, seriesKeySql } from './calendar';
 import { smimeDetail } from './smime-open';
@@ -168,12 +168,14 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
   // Company and the shared books the person sees now: a revoked book is gone from the next copy.
   const shared = modules.get('contacts') ? await offlineBooks(connection, userId) : { books: [], directory: [] };
   const local = new Set<unknown>(data.calendarAccounts.filter(row => row.provider === 'local').map(row => row.id));
+  // An own calendar in the person's own colour where they have one (calendar-providers.ts).
+  const ownViews = await viewsOfCalendars(userId, data.calendars.map(row => String(row.id)), connection);
   const snapshot = { version: 1, userId, savedAt: new Date().toISOString(), modules: moduleStates,
     pages: await getUserPages(userId, connection),
     contacts: (await loadContacts(connection, userId, data.contacts.map(row => String(row.id)))).map(contact => ({ ...contact, photo: null })), events,
     books: shared.books, directory: shared.directory,
     calendars: [...projectRows(data.calendars.map(serializeCalendarCalendar), SECTIONS.calendars).map(row => ({ ...row,
-      takes_assignees: local.has(row.account_id) && !!row.auto_todo_enabled })), ...reached.calendars],
+      color: ownViews.get(String(row.id))?.color ?? row.color, takes_assignees: local.has(row.account_id) && !!row.auto_todo_enabled })), ...reached.calendars],
     calendarAccounts: projectRows(data.calendarAccounts.map(serializeCalendarAccount), SECTIONS.calendarAccounts),
     mailAccounts: data.mailAccounts.map(row => ({ ...row, is_active: !!row.is_active })),
     folders: data.folders.map(row => ({ ...row, is_system: !!row.is_system, connected_account_ids: links.get(row.slug) || [] })), emails, keepSnoozed,

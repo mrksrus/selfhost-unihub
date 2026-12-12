@@ -54,8 +54,8 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
   const own = '(e.user_id = ? AND (c.is_visible = TRUE OR c.is_visible IS NULL))';
 
   const [agendaRows] = await db.execute<RowDataPacket[]>(`SELECT e.id, e.calendar_id, e.user_id, e.title, e.start_time, e.end_time, e.all_day, e.color,
-      c.color AS calendar_color
-    FROM calendar_events e LEFT JOIN calendar_calendars c ON c.id = e.calendar_id
+      COALESCE(v.color, c.color) AS calendar_color
+    FROM calendar_events e LEFT JOIN calendar_calendars c ON c.id = e.calendar_id LEFT JOIN calendar_views v ON v.calendar_id = c.id AND v.user_id = e.user_id
     WHERE (${own}${inList(reached)}) AND e.is_todo_only = FALSE
       AND e.end_time >= UTC_TIMESTAMP() AND e.start_time < UTC_TIMESTAMP() + INTERVAL ${AGENDA_DAYS} DAY
     ORDER BY e.start_time, e.id LIMIT ${LIMIT}`, [userId, ...reached]);

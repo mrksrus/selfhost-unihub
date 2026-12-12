@@ -91,6 +91,7 @@ const binCalendar = require('../services/bin-calendar') as typeof import('../ser
 const calendarAccounts = require('../services/calendar-accounts') as typeof import('../services/calendar-accounts');
 const calendarAccountChanges = require('../services/calendar-account-changes') as typeof import('../services/calendar-account-changes');
 const calendarShares = require('../services/calendar-shares') as typeof import('../services/calendar-shares');
+const calendarProviders = require('../services/calendar-providers') as typeof import('../services/calendar-providers');
 const calendarSeries = require('../services/calendar-series') as typeof import('../services/calendar-series');
 const taskAssign = require('../services/task-assign') as typeof import('../services/task-assign');
 
@@ -400,6 +401,9 @@ export = {
       // server's rules (contracts/tasks.ts CalendarChoiceFields).
       const defaults = await resolveCalendarDefaults(userId);
       const choices = new Map(defaults.choices.map(choice => [choice.id, choice]));
+      // Own calendars whose colour is the person's own (calendar-providers.ts).
+      const [ownColors] = await db.execute<RowDataPacket[]>('SELECT calendar_id FROM calendar_views WHERE user_id = ? AND color IS NOT NULL', [userId]);
+      const ownColor = new Set(ownColors.map(row => String(row.calendar_id)));
       // Then the calendars others share with the person, at their level and in their view (contracts/calendar-shares.ts).
       const calendars = (await calendarShares.calendarsWithAccess(userId, rows, db, { offers: true })).map(({ row, mine, access }) => {
         const writes = access.permission === 'edit' || access.permission === 'manage';
@@ -424,6 +428,8 @@ export = {
         const choice = choices.get(row.id);
         return {
           ...serializeCalendarCalendar(row as CalendarRecordRow),
+          color: access.view.color,
+          ...calendarProviders.colorFields(row.provider, ownColor.has(String(row.id))),
           account_provider: row.provider,
           account_display_name: row.account_display_name || null,
           account_email: row.account_email || null,
@@ -453,7 +459,13 @@ export = {
       if (accounts.length === 0) return { error: 'Calendar account not found', status: 404 };
       const account = accounts[0];
       if (isRemoteProvider(account.provider)) {
-        return { error: 'Calendars of this account come from its server. Create the calendar there; it appears after the next sync.', status: 400 };
+        try {
+          const created = await calendarProviders.createProviderCalendar(userId, account as unknown as Parameters<typeof calendarProviders.createProviderCalendar>[1], body);
+          const [rows] = created ? await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [created, userId]) : [[]];
+          return rows[0] ? { calendar: serializeCalendarCalendar(rows[0]) } : { calendar: null, message: 'Created at the server; it appears in UniHub with the next sync.' };
+        } catch (error) {
+          return calendarSync.calendarErrorResponse(error, 'Could not create the calendar at its server');
+        }
       }
 
       const calendarId = crypto.randomUUID();
@@ -506,7 +518,15 @@ export = {
         updates.push('name = ?');
         params.push(body.name.trim());
       }
-      if (Object.prototype.hasOwnProperty.call(body, 'color')) {
+      // A server calendar's colour goes to its server first (calendar-providers.ts).
+      if (has(body, 'color') && remote) {
+        const target = await calendarSync.loadCalendarContext(userId, id);
+        try {
+          if (target) await calendarProviders.setProviderCalendarColor(userId, target, body.color ?? null);
+        } catch (error) {
+          return calendarSync.calendarErrorResponse(error, 'Could not save the colour at the calendar server');
+        }
+      } else if (has(body, 'color')) {
         updates.push('color = ?');
         params.push(body.color || '#2563eb');
       }
@@ -522,7 +542,7 @@ export = {
         updates.push('is_primary = ?');
         params.push(body.is_primary === true ? 1 : 0);
       }
-      if (updates.length === 0) return { error: 'No fields to update', status: 400 };
+      if (updates.length === 0 && !(remote && has(body, 'color'))) return { error: 'No fields to update', status: 400 };
 
       // Keep only one primary calendar per account when requested.
       if (body.is_primary === true) {
@@ -530,16 +550,16 @@ export = {
       }
 
       params.push(id, userId);
-      await db.execute(`UPDATE calendar_calendars SET ${updates.join(', ')} WHERE id = ? AND user_id = ?`, params);
+      if (updates.length) await db.execute(`UPDATE calendar_calendars SET ${updates.join(', ')} WHERE id = ? AND user_id = ?`, params);
+      // The calendar's own colour is shown again (one the person had for it while it was shared with them).
+      if (!remote && has(body, 'color')) await db.execute('UPDATE calendar_views SET color = NULL WHERE calendar_id = ? AND user_id = ?', [id, userId]);
       if (Object.prototype.hasOwnProperty.call(body, 'is_visible')) {
         await db.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
       }
-      // Synced events take their calendar's color.
-      if (remote && has(body, 'color')) {
-        await db.execute('UPDATE calendar_events SET color = ? WHERE calendar_id = ? AND user_id = ?', [body.color || '#2563eb', id, userId]);
-      }
       const [rows] = await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [id, userId]);
-      return { calendar: serializeCalendarCalendar(rows[0]) };
+      if (!remote) return { calendar: serializeCalendarCalendar(rows[0]) };
+      const [[view]] = await db.execute<RowDataPacket[]>('SELECT color FROM calendar_views WHERE calendar_id = ? AND user_id = ? AND color IS NOT NULL', [id, userId]);
+      return { calendar: { ...serializeCalendarCalendar(rows[0]), color: view?.color ?? rows[0].color, ...calendarProviders.colorFields(owner?.provider, !!view) } };
     } catch (error) {
       console.error('Update calendar error:', error);
       return clientError(error, 'Failed to update calendar');

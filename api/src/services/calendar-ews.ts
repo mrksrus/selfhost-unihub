@@ -153,6 +153,17 @@ async function findColleagueCalendar(login: Login, address: string): Promise<Col
   throw ewsError(`${address} ${reason}.`, 409, 'EWS_SHARED_REFUSED');
 }
 
+/** A new calendar below the mailbox's Calendar folder; answers its id. */
+async function createCalendar(login: Login, name: string) {
+  const [message] = await call(login, '<m:CreateFolder><m:ParentFolderId><t:DistinguishedFolderId Id="calendar"/></m:ParentFolderId>'
+    + `<m:Folders><t:CalendarFolder><t:DisplayName>${xmlText(name)}</t:DisplayName></t:CalendarFolder></m:Folders></m:CreateFolder>`);
+  const id = message?.ok ? decodeXml(/\bId="([^"]*)"/.exec(openingTag(message.xml, 'FolderId') ?? '')?.[1]) : '';
+  if (id && id.length <= 500) return id;
+  if (message?.code === 'ErrorFolderExists') throw ewsError('Outlook has a calendar with this name already.', 409, 'CALENDAR_CREATE_REFUSED');
+  if (message?.code === 'ErrorAccessDenied') throw ewsError('Exchange does not let UniHub create a calendar in this mailbox.', 403, 'CALENDAR_CREATE_REFUSED');
+  throw message?.ok ? ewsError('Exchange sent a calendar UniHub cannot store.', 502, 'EWS_ERROR') : refusal(message?.code);
+}
+
 /** Gone when Exchange answers "not found" or the calendar lies in Deleted Items; any other answer keeps it. */
 async function calendarGone(login: Login, calendarId: string) {
   const [message] = await call(login, folderById([calendarId]));
@@ -423,5 +434,5 @@ async function deleteEvent(login: Login, calendarId: string, object: { href: str
 
 const { fieldsOfIcs } = graph;
 
-export { listCalendars, findColleagueCalendar, calendarGone, listEvents, fetchObject, fetchObjects, findByUid, eventOf, itemFields, fieldsOfIcs, createEvent, updateEvent, deleteEvent };
+export { listCalendars, findColleagueCalendar, calendarGone, createCalendar, listEvents, fetchObject, fetchObjects, findByUid, eventOf, itemFields, fieldsOfIcs, createEvent, updateEvent, deleteEvent };
 export type { Login as EwsCalendarLogin, Colleague };

@@ -219,6 +219,30 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     assert.equal((await rows(again[0].id))[0].id, moving.id, 'the same row, linked to its new copy');
   });
 
+  await t.test('a calendar created in Outlook; Outlook\'s nine colours both ways; a shared one\'s colour kept in UniHub', async () => {
+    const own = async (id: string) => (await call('GET', '/api/calendar/calendars')).calendars.find((item: FixtureValue) => item.id === id);
+    const made = (await call('POST', '/api/calendar/calendars', { account_id: accountId, name: 'Projects', color: '#5ed3c4' })).calendar;
+    const created = [...graph.calendars.values()].find(item => item.name === 'Projects')!;
+    assert.deepEqual([made.external_id, created.color, made.color], [created.id, 'lightTeal', '#3fc1b0'], 'in UniHub at once, in the colour Microsoft answers');
+    assert.equal((await blair.request('PUT', `/api/calendar/calendars/${made.id}`, { color: '#123456' })).body.code, 'CALENDAR_COLOR_OUTLOOK');
+    await call('PUT', `/api/calendar/calendars/${made.id}`, { color: '#ff5a5c' });
+    const red = await own(made.id);
+    assert.deepEqual([created.color, red.color, red.color_kept, red.color_choices.length], ['lightRed', '#e8484a', 'provider', 9]);
+    Object.assign(created, { color: 'lightBlue', hexColor: '#4c8bf5' });
+    await sync();
+    assert.equal((await own(made.id)).color, '#4c8bf5', 'a colour changed in Outlook arrives with the sync');
+
+    // Shared without edit rights: Microsoft refuses, the colour is Blair's own and no sync takes it; the server's colour again on request.
+    const [shared] = await query('SELECT id, color FROM calendar_calendars WHERE external_id = ?', [team]);
+    await call('PUT', `/api/calendar/calendars/${shared.id}`, { color: '#5194f0' });
+    await sync(true);
+    const kept = await own(shared.id);
+    assert.deepEqual([kept.color, kept.color_kept, kept.own_color], ['#5194f0', 'unihub', true]);
+    await call('PUT', `/api/calendar/calendars/${shared.id}`, { color: null });
+    const back = await own(shared.id);
+    assert.deepEqual([back.color, back.color_kept, back.own_color], [shared.color, 'provider', false]);
+  });
+
   await t.test('the calendar waits while its mailbox waits to be signed in again, and goes with the mailbox', async () => {
     await pool.execute('UPDATE mail_accounts SET is_active = FALSE, encrypted_password = NULL WHERE id = ?', [mailId]);
     const sent = graph.requests.length;

@@ -145,7 +145,7 @@ app_env() {
   export TURN_URLS=turn:relay.example.test:3478
   # Test-only: Microsoft's addresses point at the made-up Microsoft.
   export UNIHUB_MICROSOFT_ENDPOINTS="{\"login\":\"https://$PROVIDER_HOST\",\"graph\":\"https://$PROVIDER_HOST\",\"imapHost\":\"$PROVIDER_HOST\",\"imapPort\":$MICROSOFT_IMAP_PORT,\"smtpHost\":\"$PROVIDER_HOST\",\"smtpPort\":$MICROSOFT_SMTP_PORT}"
-  export UNIHUB_GOOGLE_ENDPOINTS="{\"authorize\":\"https://$PROVIDER_HOST/google/auth\",\"token\":\"https://$PROVIDER_HOST/google/token\",\"caldav\":\"https://$PROVIDER_HOST:$GOOGLE_CALDAV_PORT\",\"imapHost\":\"$PROVIDER_HOST\",\"imapPort\":$GOOGLE_IMAP_PORT,\"smtpHost\":\"$PROVIDER_HOST\",\"smtpPort\":$GOOGLE_SMTP_PORT}"
+  export UNIHUB_GOOGLE_ENDPOINTS="{\"authorize\":\"https://$PROVIDER_HOST/google/auth\",\"token\":\"https://$PROVIDER_HOST/google/token\",\"caldav\":\"https://$PROVIDER_HOST:$GOOGLE_CALDAV_PORT\",\"calendarApi\":\"https://$PROVIDER_HOST/google/calendar/v3\",\"imapHost\":\"$PROVIDER_HOST\",\"imapPort\":$GOOGLE_IMAP_PORT,\"smtpHost\":\"$PROVIDER_HOST\",\"smtpPort\":$GOOGLE_SMTP_PORT}"
 }
 
 nginx_config() {

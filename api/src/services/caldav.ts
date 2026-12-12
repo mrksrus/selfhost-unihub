@@ -3,6 +3,7 @@
 // network access goes through caldav-transport, which enforces HTTPS, the
 // outbound network policy and the credential scope.
 import type { ApiError } from '../types';
+import crypto from 'node:crypto';
 import { promises as dns } from 'node:dns';
 import { resolveMailConnectionTarget } from '../security/outbound-network';
 import { parseCalDavUrl, resolveCalDavUrl, credentialScopeAllows, davRequest } from '../security/caldav-transport';
@@ -508,6 +509,36 @@ async function deleteCalendarObject({ url, etag, username, password, bearer, cre
   if (result.status === 412) throw conflictError();
 }
 
+// A server that does not allow an operation answers one of these.
+const REFUSALS = [403, 405, 409, 501];
+const xmlText = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// A new calendar in the account's calendar home, with a new path of UniHub's
+// own; a refusal throws with the reason the server gives none of.
+async function createCalendar({ homeUrl, name, color, username, password, bearer, credentialScope, signal }: Login & { homeUrl: string; name: string; color?: string | null }) {
+  const url = resolveCalDavUrl(`${crypto.randomUUID()}/`, homeUrl.endsWith('/') ? homeUrl : `${homeUrl}/`, credentialScope!);
+  const result = await davRequest(url, {
+    ...auth({ username, password, bearer, credentialScope, signal }), method: 'MKCALENDAR', accept: '*/*', acceptStatuses: REFUSALS,
+    body: `${XML_HEADER}\n<c:mkcalendar ${NAMESPACES}><d:set><d:prop><d:displayname>${xmlText(name)}</d:displayname>`
+      + '<c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>'
+      + `${color ? `<ic:calendar-color>${color}</ic:calendar-color>` : ''}</d:prop></d:set></c:mkcalendar>`,
+  });
+  if (REFUSALS.includes(result.status)) throw davError('The calendar server does not let UniHub create a calendar.', { status: 403, code: 'CALENDAR_CREATE_REFUSED' });
+  return { url: result.url, href: canonicalHref(result.url) };
+}
+
+// Writes a calendar's colour; false when the server refuses it (the whole
+// request, or the property in its answer), so UniHub keeps it on its own.
+async function setCalendarColor({ calendarUrl, color, username, password, bearer, credentialScope, signal }: Login & { calendarUrl: string; color: string }) {
+  const result = await davRequest(calendarUrl, {
+    ...auth({ username, password, bearer, credentialScope, signal }), method: 'PROPPATCH', acceptStatuses: REFUSALS,
+    body: `${XML_HEADER}\n<d:propertyupdate ${NAMESPACES}><d:set><d:prop><ic:calendar-color>${color}</ic:calendar-color></d:prop></d:set></d:propertyupdate>`,
+  });
+  if (REFUSALS.includes(result.status)) return false;
+  if (result.status !== 207) return true;
+  return [...tagBlocks(result.text, 'propstat')].every(block => /\s2\d\d\s/.test(` ${getFirstTag(block.content, 'status') ?? ''} `));
+}
+
 function normalizeIcsFeedUrl(value: unknown) {
   const text = String(value || '').trim().replace(/^webcals?:/i, 'https:');
   return parseCalDavUrl(text).toString();
@@ -548,6 +579,8 @@ export {
   putCalendarObject,
   getCalendarObject,
   deleteCalendarObject,
+  createCalendar,
+  setCalendarColor,
   normalizeIcsFeedUrl,
   fetchIcsFeed,
   icsTooLarge,
