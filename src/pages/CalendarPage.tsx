@@ -17,7 +17,7 @@ import { CalendarPanel } from '@/components/calendar/CalendarPanel';
 import { BinView } from '@/components/bin/BinView';
 import { CalendarGrid, SelectedDay } from '@/components/calendar/CalendarGrid';
 import { EventDialog, type EventDialogTarget } from '@/components/calendar/EventDialog';
-import { AddCalendarAccountDialog, AddCalendarDialog, CalendarSettingsDialog } from '@/components/calendar/CalendarAccountDialogs';
+import { AccountCalendarsDialog, AddCalendarAccountDialog, AddCalendarDialog, CalendarSettingsDialog } from '@/components/calendar/CalendarAccountDialogs';
 import { atLeast, isReached, ownerName } from '@/components/calendar/calendar-access';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 
@@ -48,6 +48,7 @@ const CalendarPage = () => {
   const [addingAccount, setAddingAccount] = useState(false);
   const [addingCalendarTo, setAddingCalendarTo] = useState<string | null>(null);
   const [settingsFor, setSettingsFor] = useState<CalendarCalendar | null>(null);
+  const [calendarsOf, setCalendarsOf] = useState<string | null>(null);
 
   // The person's own calendars are shown as this browser last chose; a calendar
   // they reach follows their view of it, which is the same on every device.
@@ -114,7 +115,7 @@ const CalendarPage = () => {
 
   const panel = (
     <CalendarPanel data={data} shownIds={shownIds} onShow={view.showCalendar} onNewEvent={() => newEvent()}
-      onAddAccount={() => setAddingAccount(true)} onAddCalendar={setAddingCalendarTo} onCalendarSettings={setSettingsFor}
+      onAddAccount={() => setAddingAccount(true)} onAddCalendar={setAddingCalendarTo} onCalendarSettings={setSettingsFor} onAccountCalendars={setCalendarsOf}
       binOpen={binOpen} onOpenBin={() => setBinOpen(true)} />
   );
 
@@ -181,6 +182,7 @@ const CalendarPage = () => {
       <AddCalendarAccountDialog open={addingAccount} onOpenChange={setAddingAccount} data={data} />
       <AddCalendarDialog accountId={addingCalendarTo} onClose={() => setAddingCalendarTo(null)} data={data} />
       <CalendarSettingsDialog calendar={settingsFor} onClose={() => setSettingsFor(null)} data={data} />
+      <AccountCalendarsDialog account={data.accounts.find(account => account.id === calendarsOf) ?? null} onClose={() => setCalendarsOf(null)} />
     </PageShell>
   );
 };

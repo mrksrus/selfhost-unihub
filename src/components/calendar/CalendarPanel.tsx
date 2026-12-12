@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { MoreHorizontal, Plus, Settings2, Trash2 } from 'lucide-react';
-import { isRemoteCalendarAccount, type CalendarAccount, type CalendarCalendar } from '@/lib/calendar-api';
+import { calendarServerLabel, isRemoteCalendarAccount, type CalendarAccount, type CalendarCalendar } from '@/lib/calendar-api';
 import type { CalendarAccounts } from '@/hooks/use-calendar-accounts';
 import { useCalendarOffer, useSetCalendarView } from '@/hooks/use-calendar-shares';
 import { usePagePanel } from '@/components/layout/page-panel';
@@ -18,8 +18,6 @@ import { buttonVariants } from '@/components/ui/button-variants';
 import { PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShell';
 import { usePolicy } from '@/hooks/use-policies';
 import { PolicyMenuItem, PolicyNote } from '@/components/ui/policy-note';
-
-const providerLabels: Record<string, string> = { local: 'On this server', caldav: 'CalDAV', graph: 'Microsoft 365', ews: 'Exchange', ics: 'Subscription' };
 
 function accountSyncText(account: CalendarAccount) {
   const last = account.last_synced_at ? new Date(account.last_synced_at) : null;
@@ -67,13 +65,15 @@ interface Props {
   onAddAccount: () => void;
   onAddCalendar: (accountId: string) => void;
   onCalendarSettings: (calendar: CalendarCalendar) => void;
+  /** "Calendars of this account…" of an account from a calendar server. */
+  onAccountCalendars: (accountId: string) => void;
   /** The bin of deleted events, tasks and calendars (0.28). */
   binOpen: boolean;
   onOpenBin: () => void;
 }
 
 /** Calendar's context panel: accounts, their calendars and which ones are shown. */
-export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount, onAddCalendar, onCalendarSettings, binOpen, onOpenBin }: Props) {
+export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount, onAddCalendar, onCalendarSettings, onAccountCalendars, binOpen, onOpenBin }: Props) {
   const { accounts, calendars, accountsQuery, calendarsQuery } = data;
   const { user } = useAuth();
   const { nested } = usePagePanel();
@@ -150,7 +150,7 @@ export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-xs font-medium text-muted-foreground" title={name}>{name}</h2>
                   <p className={cn('truncate text-xs', status?.error ? 'text-destructive' : 'text-muted-foreground/80')}>
-                    {status ? status.text : account?.provider_config?.server?.source === 'google' ? 'Google' : providerLabels[account?.provider || ''] ?? ''}
+                    {status ? status.text : calendarServerLabel(account)}
                     {account?.mail_account_id ? ' · from a mail account' : ''}
                   </p>
                 </div>
@@ -168,6 +168,7 @@ export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount
                           {account.is_active ? 'Pause sync' : 'Resume sync'}
                         </DropdownMenuItem>
                       )}
+                      {remote && <DropdownMenuItem onClick={() => onAccountCalendars(account.id)}>Calendars of this account…</DropdownMenuItem>}
                       {!remote && <DropdownMenuItem onClick={() => onAddCalendar(account.id)}>Add a calendar</DropdownMenuItem>}
                       <DropdownMenuSeparator />
                       <PolicyMenuItem lock={remote ? removePolicy.lock : undefined} className="text-destructive focus:text-destructive" onClick={() => setConfirm(remote ? {

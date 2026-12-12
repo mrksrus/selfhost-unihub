@@ -1,6 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Loader2 } from 'lucide-react';
-import { isRemoteCalendarAccount, type CalendarCalendar, type CalendarProvider } from '@/lib/calendar-api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, Loader2, Monitor, RefreshCw } from 'lucide-react';
+import { calendarApi, calendarServerLabel, invalidateCalendarQueries, isRemoteCalendarAccount, type CalendarAccount, type CalendarCalendar, type CalendarProvider } from '@/lib/calendar-api';
+import type { ProviderCalendar, ProviderCalendarOutDetails } from '../../../api/src/contracts/calendar-providers';
+import { ApiError, hasCode } from '@/lib/api-error';
+import { GOOGLE_SETUP_GUIDE_URL } from '@/lib/google-api';
+import { markForeground } from '@/lib/accent';
+import { usePolicy } from '@/hooks/use-policies';
+import { PolicyNote } from '@/components/ui/policy-note';
+import { ColorSwatch } from '@/components/ui/color-swatch';
+import { ErrorState, LoadingState, RefreshFailed } from '@/components/ui/page-states';
 import type { CalendarAccounts, NewCalendarAccount } from '@/hooks/use-calendar-accounts';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -151,6 +160,220 @@ export function AddCalendarDialog({ accountId, onClose, data }: { accountId: str
   );
 }
 
+/** Where a server account's calendars live, in a sentence: "at Google", "at the calendar server". */
+const serverPlace = (account?: CalendarAccount | null) => {
+  const label = calendarServerLabel(account);
+  return label === 'CalDAV' || label === 'Subscription' || !label ? 'the calendar server' : label;
+};
+
+type CreateNote = { text: string; kind: 'done' | 'error' | 'refused' | 'unknown'; how?: boolean };
+
+/** The dialog's content for one account; mounted anew per account, so a late answer of another account changes nothing here. */
+function AccountCalendars({ account }: { account: CalendarAccount }) {
+  const client = useQueryClient();
+  const place = serverPlace(account);
+  const subscription = account.provider === 'ics';
+  const removePolicy = usePolicy('accounts.remove');
+  // Read from the server each time the dialog opens, never from a kept copy.
+  const list = useQuery({ queryKey: ['calendar-provider-calendars', account.id], queryFn: ({ signal }) => calendarApi.fetchProviderCalendars(account.id, signal), gcTime: 0, staleTime: 0 });
+  const changed = () => { void list.refetch(); void invalidateCalendarQueries(client); };
+
+  const [ask, setAsk] = useState<{ calendar: ProviderCalendar } & ProviderCalendarOutDetails | null>(null);
+  const [failure, setFailure] = useState<{ message: string; retry?: () => void } | null>(null);
+  const change = useMutation({
+    mutationFn: (input: { calendar: ProviderCalendar; in_unihub: boolean; confirm?: number }) =>
+      calendarApi.switchProviderCalendar(account.id, { external_id: input.calendar.external_id, in_unihub: input.in_unihub, confirm: input.confirm }),
+    onMutate: () => setFailure(null),
+    onSuccess: changed,
+    onError: (error: Error, input) => {
+      // UniHub added something to its events: ask with the number, and send it back as the confirmation.
+      if (hasCode(error, 'CALENDAR_OUT_CONFIRM')) setAsk({ calendar: input.calendar, ...error.details as ProviderCalendarOutDetails });
+      else setFailure({ message: error.message, retry: hasCode(error, 'CALENDAR_SYNC_RUNNING') ? () => change.mutate(input) : undefined });
+    },
+  });
+
+  const [form, setForm] = useState({ name: '', color: '#3b82f6' });
+  const [note, setNote] = useState<CreateNote | null>(null);
+  const create = useMutation({
+    // Outlook takes only its nine colours: a new calendar gets Outlook's own, changed in the calendar's settings.
+    mutationFn: () => calendarApi.createProviderCalendar({ account_id: account.id, name: form.name.trim(), ...(account.provider === 'graph' ? {} : { color: form.color }) }),
+    onMutate: () => setNote(null),
+    onSuccess: result => {
+      setForm(prev => ({ ...prev, name: '' }));
+      if (!result.calendar) setNote({ kind: 'done', text: result.message ?? 'Created at the server; it appears in UniHub with the next sync.' });
+      changed();
+    },
+    onError: (error: Error) => {
+      const status = error instanceof ApiError ? error.status : undefined;
+      // No answer, or the server failed on the way: the calendar may have been made, so another try could make a second one.
+      if (!status || status >= 500) {
+        setNote({ kind: 'unknown', text: `${error.message} The calendar may already exist at ${place}. Look at the list above before you try again.` });
+        void list.refetch();
+      } else {
+        const apiOff = hasCode(error, 'GOOGLE_CALENDAR_API_OFF');
+        setNote({ kind: apiOff || hasCode(error, 'CALENDAR_CREATE_REFUSED') ? 'refused' : 'error', text: error.message, how: apiOff });
+      }
+    },
+  });
+  // A refusal of the server greys the field out with its sentence, in place of a button that does nothing.
+  const refusal = list.data?.create_refusal ? { text: list.data.create_refusal, how: false } : note?.kind === 'refused' ? note : null;
+  const boxed = refusal ?? (note?.kind === 'unknown' ? note : null);
+
+  return <>
+    {list.isLoading ? <LoadingState compact label={`Asking ${place} for its calendars…`} />
+      : !list.data ? <ErrorState title="Could not read the calendars" error={list.error} onRetry={() => { void list.refetch(); }} retrying={list.isFetching} />
+      : <>
+        <RefreshFailed query={list} what="the calendars" className="mb-0" />
+        {list.data.calendars.length === 0 ? <p className="text-sm text-muted-foreground">No calendars at {place} yet.</p> : (
+          <ul aria-label="Calendars" className="-mx-2">
+            {list.data.calendars.map(calendar => {
+              const busy = change.isPending && change.variables?.calendar.external_id === calendar.external_id;
+              const detail = [calendar.read_only && 'Read-only',
+                !calendar.in_unihub ? `Not in UniHub. It stays at ${place}.` : !calendar.calendar_id && 'Appears with the next sync.'].filter(Boolean).join(' · ');
+              return (
+                <li key={calendar.external_id} className="flex min-h-11 items-center gap-3 rounded-[17px] px-2 py-1.5 text-sm">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-muted-foreground" style={calendar.color ? { backgroundColor: calendar.color } : undefined} />
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate${calendar.in_unihub ? '' : ' text-muted-foreground'}`}>{calendar.name}</span>
+                    {detail && <span className="block text-xs text-muted-foreground">{detail}</span>}
+                  </span>
+                  {busy && <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
+                  <Switch aria-label={`${calendar.name} in UniHub`} checked={calendar.in_unihub}
+                    disabled={change.isPending || subscription || (calendar.in_unihub && !!removePolicy.lock)}
+                    onCheckedChange={value => change.mutate({ calendar, in_unihub: value })} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {removePolicy.lock && !subscription && <PolicyNote reason={removePolicy.lock} />}
+        {failure && <div role="alert" className="flex items-center justify-between gap-3 text-sm text-destructive">
+          <span>{failure.message}</span>
+          {failure.retry && <Button variant="outline" size="sm" className="shrink-0" onClick={failure.retry}>Try again</Button>}
+        </div>}
+        <form className="space-y-2 border-t border-border pt-4" onSubmit={(event: FormEvent) => { event.preventDefault(); create.mutate(); }}>
+          <Label htmlFor="provider-calendar-name">New calendar at {place}</Label>
+          <div className="flex items-center gap-2">
+            <Input id="provider-calendar-name" className="min-w-0 flex-1" placeholder="Name" required maxLength={255} disabled={!!refusal} value={form.name}
+              onChange={event => setForm(prev => ({ ...prev, name: event.target.value }))} />
+            {account.provider !== 'graph' && !refusal && (
+              <input type="color" aria-label="Colour of the new calendar" className="h-8 w-10 shrink-0 cursor-pointer rounded-field bg-transparent touch:h-10" value={form.color}
+                onChange={event => setForm(prev => ({ ...prev, color: event.target.value }))} />
+            )}
+            <Button type="submit" disabled={!!refusal || create.isPending}>
+              {create.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}Create
+            </Button>
+          </div>
+          {boxed ? (
+            <p role="alert" className="flex items-start gap-2 rounded-row bg-warning/10 p-3 text-sm">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+              <span>{boxed.text}{boxed.how && <> <a href={GOOGLE_SETUP_GUIDE_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2">How</a></>}</span>
+            </p>
+          ) : note && <p role={note.kind === 'error' ? 'alert' : 'status'} className={note.kind === 'error' ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>{note.text}</p>}
+        </form>
+      </>}
+
+    <AlertDialog open={!!ask} onOpenChange={open => { if (!open) setAsk(null); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Take {ask?.calendar.name} out of UniHub?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {ask?.events === 1 ? 'Its event stays' : `Its ${ask?.events} events stay`} at {place}. What UniHub added to {ask?.events === 1 ? 'it' : `${ask?.additions} of them`} (ticks,
+            subtasks, linked emails, people invited) is removed.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction className={buttonVariants({ variant: 'destructive' })}
+            onClick={() => { if (ask) change.mutate({ calendar: ask.calendar, in_unihub: false, confirm: ask.additions }); }}>Take out</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </>;
+}
+
+/**
+ * "Calendars of this account…": what the account's server has now, each
+ * calendar in UniHub or taken out, and a new calendar made at the server.
+ * Nothing is deleted at a server here.
+ */
+export function AccountCalendarsDialog({ account, onClose }: { account: CalendarAccount | null; onClose: () => void }) {
+  const place = serverPlace(account);
+  return (
+    <Dialog open={!!account} onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Calendars of {account?.display_name || account?.account_email || 'this account'}</DialogTitle>
+          <DialogDescription>
+            {[calendarServerLabel(account), account?.account_email].filter(Boolean).join(', ')}. {account?.provider === 'ics' ? 'Its calendar is read from its address.'
+              : `Switch off a calendar you do not want in UniHub; it stays at ${place}.`}
+          </DialogDescription>
+        </DialogHeader>
+        {account && <AccountCalendars key={account.id} account={account} />}
+        <DialogFooter className="gap-2 sm:items-center sm:justify-between sm:space-x-0">
+          <p className="text-xs text-muted-foreground">Deleting a calendar is done at {place}.</p>
+          <Button onClick={onClose}>Done</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const OUTLOOK_NAMES: Record<string, string> = {
+  '#5194f0': 'Light blue', '#5ec75a': 'Light green', '#ffb055': 'Light orange', '#b4b4b4': 'Light gray', '#ffe16e': 'Light yellow',
+  '#5ed3c4': 'Light teal', '#ff8dc7': 'Light pink', '#c29a7b': 'Light brown', '#ff5a5c': 'Light red',
+};
+
+/**
+ * The colour of the person's own calendar of a server account, and where it
+ * is kept: the server's (any colour, or Outlook's nine), or the person's own
+ * in UniHub where the server keeps none or did not take the change.
+ */
+function ServerCalendarColor({ calendar, account, pending, onPick }: { calendar: CalendarCalendar; account?: CalendarAccount; pending: boolean; onPick: (color: string | null) => void }) {
+  const label = calendarServerLabel(account);
+  const place = serverPlace(account);
+  const choices = calendar.color_choices;
+  // What Microsoft answers can be none of the nine: it stands first, as the colour chosen now.
+  const outside = !!choices && !choices.includes(calendar.color);
+  const own = calendar.color_kept === 'unihub';
+  const why = account?.provider === 'ews' ? 'Exchange keeps no calendar colour UniHub can reach'
+    : account?.provider === 'ics' ? 'a subscription has no colour of its own'
+    : label === 'Google' ? 'Google did not take the change (a read-only calendar, or the Google Calendar API is not switched on for this server)'
+    : `${place} did not take the change`;
+  const Icon = own ? Monitor : RefreshCw;
+  return <>
+    {choices ? (
+      <div className="space-y-2">
+        <span id="calendar-color-label" className="text-sm">Colour</span>
+        <div role="radiogroup" aria-labelledby="calendar-color-label" className="flex flex-wrap gap-2 touch:gap-3">
+          {(outside ? [calendar.color, ...choices] : choices).map(color => (
+            <ColorSwatch key={color} color={color} foreground={markForeground(color)} selected={color === calendar.color} disabled={pending}
+              label={OUTLOOK_NAMES[color] ?? (color === calendar.color ? 'The colour Outlook shows now' : color)} onClick={() => { if (color !== calendar.color) onPick(color); }} />
+          ))}
+        </div>
+      </div>
+    ) : (
+      <div className="flex items-center justify-between gap-4">
+        <Label htmlFor="calendar-color" className="font-normal">Colour</Label>
+        {/* Remounted when the colour changes elsewhere (the server's colour taken back), since the field keeps its own value. */}
+        <input key={calendar.color} id="calendar-color" type="color" className="h-8 w-14 cursor-pointer touch:h-10 rounded-field bg-transparent" defaultValue={calendar.color}
+          onBlur={event => { if (event.target.value !== calendar.color) onPick(event.target.value); }} />
+      </div>
+    )}
+    <p className="flex items-start gap-2 text-xs text-muted-foreground">
+      <Icon aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <span>
+        {own ? `This colour is kept in UniHub only: ${why}. It still follows your account to every device.`
+          : choices ? `Outlook has nine calendar colours. Pick one of them and it is the same there and here.${outside ? ' The first one is the colour Outlook shows now.' : ''}`
+          : `The same colour at ${place} and on every device. A change here is written to ${place}; a change at ${place} shows here after the next sync.`}
+      </span>
+    </p>
+    {calendar.own_color && (account?.provider === 'caldav' || account?.provider === 'graph') && (
+      <div className="flex justify-end"><Button variant="outline" size="sm" disabled={pending} onClick={() => onPick(null)}>Use the server's colour</Button></div>
+    )}
+  </>;
+}
+
 /**
  * Whose a UniHub calendar is, in its settings. A person's calendar changes
  * hands here: its owner offers it, and so does a manager of a group it is
@@ -211,15 +434,19 @@ export function CalendarSettingsDialog({ calendar, onClose, data }: { calendar: 
         </DialogHeader>
         {current && <div className="space-y-4">
           {(reached || current.archived) && <p className="text-sm text-muted-foreground">{levelSentence(current)}</p>}
-          <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="calendar-color" className="font-normal">{reached ? 'Your color for it' : 'Color'}</Label>
+          {/* Only the person's own calendar of a server account says where its colour is kept; a calendar they reach keeps their view's colour. */}
+          {!reached && current.color_kept ? (
+            <ServerCalendarColor calendar={current} account={account} pending={data.updateCalendar.isPending}
+              onPick={color => data.updateCalendar.mutate({ id: current.id, data: { color } })} />
+          ) : <div className="flex items-center justify-between gap-4">
+            <Label htmlFor="calendar-color" className="font-normal">{reached ? 'Your colour for it' : 'Colour'}</Label>
             <input id="calendar-color" type="color" className="h-8 w-14 cursor-pointer touch:h-10 rounded-field bg-transparent" defaultValue={current.color}
               onBlur={event => {
                 if (event.target.value === current.color) return;
                 if (reached) setView.mutate({ id: current.id, color: event.target.value });
                 else data.updateCalendar.mutate({ id: current.id, data: { color: event.target.value } });
               }} />
-          </div>
+          </div>}
           {!reached && <div className="flex items-center justify-between gap-4">
             <Label htmlFor="calendar-todo" className="font-normal">Show its events in ToDo</Label>
             <Switch id="calendar-todo" checked={current.auto_todo_enabled} disabled={current.archived}

@@ -93,7 +93,7 @@ export function useCalendarAccounts() {
   });
 
   const updateCalendar = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Pick<CalendarCalendar, 'is_visible' | 'auto_todo_enabled' | 'color'>> }) =>
+    mutationFn: ({ id, data }: { id: string; data: Partial<Pick<CalendarCalendar, 'is_visible' | 'auto_todo_enabled'> & { color: string | null }> }) =>
       calendarApi.updateCalendar(id, data),
     onSuccess: refresh,
     onError: failed('Could not update the calendar'),
