@@ -374,7 +374,13 @@ key: the server has no key to do that with. Each person's devices do it.
 - **A page from before the update** (a tab left open) cannot send in a chat
   that can be post-quantum and cannot store an archive copy for a person
   who has changed: the server answers `409 CHAT_RELOAD` and the app's
-  update notice does the rest.
+  update notice does the rest. Once its person has finished on another
+  device, such a page cannot seal to the new key at all: a message sent
+  from it fails with the browser's own error text in place of that answer,
+  stays on the device and can be sent again once the page is reloaded;
+  nothing is lost. In a group call such a page hears nothing and is not
+  heard, and nobody is told to reload: only a call between two people ends
+  with "<name> needs to reload UniHub before you can call."
 - **People who never enter the passphrase** (deactivated, or away for
   months) keep their history in the old format; nothing deletes it. Server
   settings › Chat encryption lists the active people who have not finished

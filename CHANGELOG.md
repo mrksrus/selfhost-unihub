@@ -85,7 +85,8 @@ and devices have 30 days to open UniHub.
   encryption. Calls work between devices that have loaded this version: a
   call with a tab left open since before the update ends at once, and the
   updated device says "<name> needs to reload UniHub before you can call."
-  Reloading that tab is enough.
+  Reloading that tab is enough. In a group call nobody is told: that tab
+  hears nothing and is not heard.
 
 ### Added
 

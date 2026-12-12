@@ -19,6 +19,12 @@ Personal backups stay at data schema 10. What changed is in the
 
 What people do:
 
+- **Reload or reopen UniHub on every device after the update**: each
+  browser tab left open since before, and the Android app. A page from
+  before cannot send once its person has entered the passphrase elsewhere
+  (the message shows the browser's error text until the reload, and
+  nothing is lost), and in a group call it hears nothing and is not heard,
+  without a word to anyone.
 - **Everyone enters their chat passphrase**, the next time they open
   Chat, on any one of their devices. Until then their Chat sends nothing.
   Tell people before you update, so the prompt is expected. Their other
@@ -63,7 +69,8 @@ Also:
 - **Calls** work between devices that have loaded the new version. A call
   with a tab left open since before the update ends at once, and the
   updated device says "<name> needs to reload UniHub before you can call.";
-  reloading that tab is enough.
+  reloading that tab is enough. In a group call nobody is told: that tab
+  hears nothing and is not heard.
 - **Restoring an instance backup from before the update** works; people
   then enter their passphrase once more, and the 30 days start again.
 - **Android app.** No update needed. The app window is now 0.40.14 back to
