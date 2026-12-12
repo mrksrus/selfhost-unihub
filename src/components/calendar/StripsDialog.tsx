@@ -31,7 +31,7 @@ export function StripsDialog({ open, onClose, state, calendars }: Props) {
           {strips.map((strip, index) => {
             const name = `strip ${index + 1}, ${stripName(of(strip))}`;
             return (
-              <li key={strip[0]} className="flex items-center gap-0.5 rounded-row bg-muted/50 py-2 pl-3.5 pr-1.5">
+              <li key={strip[0]} className="flex items-center gap-1 rounded-row bg-muted/50 py-2 pl-3.5 pr-1.5">
                 <ul className="min-w-0 flex-1 space-y-0.5 text-sm">
                   {of(strip).map(calendar => (
                     <li key={calendar.id} className={cn('flex items-center gap-2', off.includes(calendar.id) && 'text-muted-foreground')}>

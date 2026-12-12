@@ -129,7 +129,7 @@ const NON_ARCHIVE_POLICIES: Readonly<Record<string, ExcludedPolicy>> = Object.fr
   ...Object.fromEntries([
     ['devices', 'security_only', 'A device is one browser or app installation of this installation, with its sessions and push channels; a restore must not resurrect devices or their sessions.',
       'id user_id key_hash kind app_version bridge_level user_agent capabilities lock_applied lock_reported_at open_until created_at last_seen_at'],
-    ['device_settings', 'security_only', 'The app lock of a device of this installation goes with the device record; a restore must not bring it back.',
+    ['device_settings', 'security_only', 'The app lock and calendar layout of a device of this installation go with the device record; a restore must not bring them back.',
       'device_id user_id setting_key setting_value updated_at'],
   ].map(([name, treatment, reason, columns]) => [name, Object.freeze({ ...excluded(treatment, reason, columns),
     introducedIn: Object.fromEntries(columns.split(' ').map(column => [column, 26])) })])),
