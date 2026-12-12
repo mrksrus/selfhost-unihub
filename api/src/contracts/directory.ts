@@ -21,7 +21,7 @@ export interface DirectoryEntry {
   version: number;
 }
 
-/** GET /api/directory (Contacts module): every active person, by name. */
+/** GET /api/directory (Contacts module): the active people the caller may see (everyone, or only those of their own groups under `contacts.directory`), by name. */
 export interface DirectoryResponse { entries: DirectoryEntry[] }
 
 /**
