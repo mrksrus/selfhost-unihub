@@ -364,14 +364,16 @@ For encrypted uploads:
   retained key record exists
 - all other uploads require the recovery password
 - the entered password is checked against the file's password verifier;
-  every byte is then authenticated when the archive is opened for validation,
-  so a changed file fails there
+  the encrypted archive is then authenticated when it is opened for
+  validation, so a changed archive fails there (the `README.txt` and the ZIP
+  comment are not: [Encryption Model](#encryption-model))
 - after unlock, UniHub retains the password (or a 0.27 container's data key)
   only wrapped with the server key, for that restore job
 
 Validation checks:
 
-- authentication of every byte of an encrypted backup
+- authentication of the encrypted archive inside an encrypted backup
+  ([Encryption Model](#encryption-model))
 - ZIP structure and safe paths (no absolute, drive-letter or `..` names)
 - supported UniHub app/format versions
 - matching version metadata in the manifest and data payload
