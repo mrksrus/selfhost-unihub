@@ -115,6 +115,9 @@ test('a chat with a device that has only classical key packages stays classical,
     const blairs = await chatBrowser(blair);
     opened.push(alexes, blairs);
     // Blair's browser as one that has not opened UniHub since the update: no post-quantum key packages.
+    // Its page is closed first: a page still starting would top them up again from the device it keeps.
+    const blairsContext = blairs.page.context();
+    await blairs.page.close();
     await writeDb(db => db.execute('DELETE k FROM chat_key_packages k JOIN chat_devices d ON d.id = k.chat_device_id WHERE d.user_id = ? AND k.suite = 82', [blair.id]).then(() => undefined));
     await startChat(alexes.page, blair);
     const conversation = new URL(alexes.page.url()).searchParams.get('c')!;
@@ -124,7 +127,8 @@ test('a chat with a device that has only classical key packages stays classical,
     await expect.poll(() => suite(conversation), { timeout: 60_000 }).toBe(1);
 
     // Started again, it adds them, and the next message is in a post-quantum group.
-    await blairs.page.reload();
+    blairs.page = await blairsContext.newPage();
+    await blairs.page.goto(`${stack.url}${chatWithHook}`);
     await expect.poll(async () => Number((await dbRead<{ n: number }>(`SELECT COUNT(*) AS n FROM chat_key_packages k JOIN chat_devices d ON d.id = k.chat_device_id
       WHERE d.user_id = ? AND d.device_id IS NOT NULL AND k.suite = 82`, [blair.id]))[0].n), { timeout: 120_000 }).toBeGreaterThan(0);
     const hybrid = `post-quantum ${run}`;

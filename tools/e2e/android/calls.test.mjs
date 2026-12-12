@@ -109,7 +109,8 @@ async function joinChat(page) {
  * Keeps every connection a page makes where its statistics can be read (`window.callConnections`).
  * The call's own is made with servers (the sound through UniHub plays through a pair made without):
  * while `window.noDirect` is set it may use only relay candidates and gets no servers, so it has none;
- * `window.directConnected` tells whether one connected.
+ * `window.directConnected` tells whether one connected. `window.framesBack`: the newest direct frame
+ * of the other end opened here and said this end's open there.
  */
 const KEEP_CONNECTIONS = () => {
   if (window.callConnections) return;
@@ -124,7 +125,16 @@ const KEEP_CONNECTIONS = () => {
     }
     setConfiguration(configuration) { super.setConfiguration(call(configuration)); }
   };
+  const RealWorker = window.Worker;
+  window.Worker = class extends RealWorker {
+    constructor(url, options) {
+      super(url, options);
+      if (options?.name === 'call-frames') this.addEventListener('message', ({ data }) => { if (data?.t === 'heard') window.framesBack = data.back; });
+    }
+  };
 };
+/** The direct connection carries the call: it is up, and the frames the page encrypts itself open on both ends. */
+const directCarries = () => until(() => desk.evaluate(() => window.directConnected && window.framesBack), 'the direct connection carrying the call', 30_000);
 
 /** Sound packets and their energy received in three seconds on all of the page's connections. */
 async function heard(page) {
@@ -248,7 +258,8 @@ test('a browser calls the locked phone: it rings, is answered on the call screen
   const toPhone = await flows(page, 'the phone');
   const toDesk = await flows(desk, 'the desk');
   results.locked = { appClosed, ringSeconds: ring, secondsFromAnswerToSound: seconds(answered), phoneHeard3s: toPhone, deskHeard3s: toDesk };
-  await until(() => desk.evaluate(() => window.directConnected), 'the direct connection carrying the call', 30_000);
+  await directCarries();
+  results.locked.webViewFrames = await page.evaluate(() => typeof RTCRtpScriptTransform === 'function' ? 'RTCRtpScriptTransform' : 'createEncodedStreams');
   assert.ok(ourCall('ACTIVE'), 'Telecom has the call active');
 
   // The routes come from Telecom; each choice goes to Telecom, which takes it. The emulator has the speaker only,
@@ -286,7 +297,7 @@ test('a browser calls the locked phone: it rings, is answered on the call screen
 });
 
 test('through UniHub: a browser that cannot connect directly calls the locked phone; sound flows both ways, the speaker is Telecom\'s, and it holds with the screen off', { timeout: (minutes + 10) * 60_000 }, async () => {
-  await desk.evaluate(() => { window.noDirect = true; window.directConnected = false; });
+  await desk.evaluate(() => { window.noDirect = true; window.directConnected = false; window.framesBack = false; });
   try {
     shell('input', 'keyevent', 'KEYCODE_HOME');
     setDevicePin();
@@ -340,7 +351,7 @@ test('the phone calls the browser from the app\'s "Call"; the browser answers; t
   const page = await callPage();
   results.outgoing = { ringSeconds: ring, secondsFromAnswerToSound: seconds(answered), deskHeard3s: toDesk };
   // The call through UniHub before this one left it false.
-  await until(() => desk.evaluate(() => window.directConnected), 'the direct connection carrying the call', 30_000);
+  await directCarries();
   const hung = Date.now();
   await page.getByRole('button', { name: 'Hang up', exact: true }).click();
   await callOver();
