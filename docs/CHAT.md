@@ -402,7 +402,7 @@ than before 0.40.14. A copy holds the message's file keys too, so the
 history also opens the files that are still on the server. A new device's
 first load of a long history takes minutes rather than seconds (measured on
 a slow, busy machine: about 3 minutes for 20,000 copies); it shows how far
-it is and goes on after a break.
+it is and starts again after a break.
 
 The history key's public half is on the server, so any device of the person
 can seal to it. Its private half is on the server only in the **key

@@ -112,7 +112,7 @@ and devices have 30 days to open UniHub.
   moves more data than before: about 1 MB for each of 150 devices, where it
   was 54 kB. Small chats do not notice.
 - A new device's first load of a long chat history takes minutes rather
-  than seconds. It shows how far it is and goes on after a break.
+  than seconds. It shows how far it is and starts again after a break.
 - Someone who opens UniHub on none of their devices for more than 30 days
   after the update cannot read the chat messages sent to them in between
   ([Chat](docs/CHAT.md#the-change-to-post-quantum-encryption)).
