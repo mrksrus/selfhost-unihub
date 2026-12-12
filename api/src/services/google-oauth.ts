@@ -7,17 +7,18 @@ import { providerEngine } from './oauth-providers';
 // Google as the sign-in provider of Gmail and Google Workspace mailboxes
 // (oauth-providers.ts): its addresses, scopes, error reading and wording.
 // One access token serves mail (IMAP and SMTP) and calendars (Google's
-// CalDAV); the token never goes to any other host.
+// CalDAV, and Google's Calendar API to create a calendar and set its colour);
+// the token never goes to any other host.
 
 type StoredRegistration = BaseRegistration;
 
 // Every address of Google in one place. UNIHUB_GOOGLE_ENDPOINTS (JSON)
 // points them at a made-up Google for the end-to-end tests only.
 const ENDPOINTS = { authorize: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token',
-  caldav: 'https://apidata.googleusercontent.com', imapHost: 'imap.gmail.com', imapPort: 993, smtpHost: 'smtp.gmail.com', smtpPort: 587, ...testEndpoints() };
+  caldav: 'https://apidata.googleusercontent.com', calendarApi: 'https://www.googleapis.com/calendar/v3', imapHost: 'imap.gmail.com', imapPort: 993, smtpHost: 'smtp.gmail.com', smtpPort: 587, ...testEndpoints() };
 const MAIL_SCOPE = 'https://mail.google.com/', CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar';
 
-function testEndpoints(): Partial<{ authorize: string; token: string; caldav: string; imapHost: string; imapPort: number; smtpHost: string; smtpPort: number }> {
+function testEndpoints(): Partial<{ authorize: string; token: string; caldav: string; calendarApi: string; imapHost: string; imapPort: number; smtpHost: string; smtpPort: number }> {
   try { return JSON.parse(process.env.UNIHUB_GOOGLE_ENDPOINTS || '{}'); } catch { return {}; }
 }
 const self = () => module.exports as typeof import('./google-oauth');
@@ -104,13 +105,21 @@ function usableOrigin(value: unknown): value is string {
   } catch { return false; }
 }
 
-/** Whether an address is at Google's CalDAV, the only place a Google token goes besides mail. */
+/** Whether an address is at Google's CalDAV, the only place a Google token goes besides mail and the Calendar API. */
 function atGoogleCalDav(url: unknown) {
   try { return new URL(String(url)).origin === ENDPOINTS.caldav; } catch { return false; }
 }
 
+/** Whether an address is under Google's Calendar API. */
+function atGoogleCalendarApi(url: unknown) {
+  try {
+    const target = new URL(String(url)), api = new URL(ENDPOINTS.calendarApi);
+    return target.origin === api.origin && target.pathname.startsWith(`${api.pathname}/`) && !target.username && !target.password;
+  } catch { return false; }
+}
+
 export {
   ENDPOINTS, googleFetch, loadRegistration, saveRegistration, connectedAccounts, publicRegistration, redirectUri, usableOrigin,
-  classify, accessToken, atGoogleCalDav, engine,
+  classify, accessToken, atGoogleCalDav, atGoogleCalendarApi, engine,
 };
 export type { StoredRegistration };

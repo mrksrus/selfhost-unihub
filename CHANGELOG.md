@@ -6,6 +6,37 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.21
+
+Calendars of an account, and a calendar's colour both ways. No database
+upgrade; personal backups stay at data schema 10. The Android apps need no
+update.
+
+### Added
+
+- The calendars of an account from a calendar server (CalDAV, Google,
+  Microsoft 365, Exchange) can each be taken out of UniHub and put back. A
+  calendar taken out stays at its server; UniHub removes its copy and what it
+  added to its events (ticks, In progress, subtasks, linked emails), after a
+  question that names how many. Put back, it returns with the next sync.
+- A new calendar can be created at the server of such an account: CalDAV,
+  Google, Microsoft 365 and Exchange. Calendars are still deleted and renamed
+  at the server.
+
+### Changed
+
+- A calendar's colour follows its server: a change in UniHub is written to
+  the server first, and a change made at the server arrives with the next
+  sync. Microsoft 365 calendars take Outlook's nine colours. Where the server
+  keeps no colour (Exchange, subscriptions) or refuses the change, the colour
+  is kept in UniHub as yours and no sync changes it.
+- At the first sync after the update, a calendar whose server keeps a colour
+  takes that colour, also where it was changed only in UniHub before.
+- Google: creating a calendar and changing a colour use the Google Calendar
+  API, which an administrator has to switch on for the server's Google
+  registration ([set-up](docs/GOOGLE_SETUP.md#5-enable-the-caldav-api-and-the-google-calendar-api)).
+  Nobody has to sign in again.
+
 ## 0.40.18
 
 Pinned mail folders and a rule for the company directory. No database

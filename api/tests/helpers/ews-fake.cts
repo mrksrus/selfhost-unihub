@@ -7,7 +7,7 @@
 // carried its challenge), and refuses Basic when it offers only Windows
 // sign-in. It holds the person's calendar folders (some in Deleted Items) and
 // colleagues' calendars with their rights, and answers FindFolder and
-// GetFolder. Faults: a redirect, an HTML page, busy answers, a closed
+// GetFolder, and CreateFolder below the Calendar folder. Faults: a redirect, an HTML page, busy answers, a closed
 // connection after the challenge, an answer over the size limit.
 // Events: singles and series whose dates (with ids unrelated to their
 // series') are listed only in a calendar view; it refuses what Exchange
@@ -195,6 +195,13 @@ async function startEwsFake({ trust = true }: { trust?: boolean } = {}) {
       const parents = [...body.matchAll(/<t:DistinguishedFolderId Id="(\w+)"/g)].map(match => match[1]);
       return envelope('FindFolder', parents.map(parent => success('FindFolder', '<m:RootFolder IncludesLastItemInRange="true"><t:Folders>'
         + fake.folders.filter(folder => !!folder.deleted === (parent === 'deleteditems')).map(folderXml).join('') + '</t:Folders></m:RootFolder>')).join(''));
+    }
+    if (operation === 'CreateFolder') {
+      const name = tag(body, 'DisplayName') ?? '';
+      if (fake.folders.some(folder => folder.name === name && !folder.deleted)) return envelope('CreateFolder', failure('CreateFolder', 'ErrorFolderExists'));
+      const folder = { id: newId(), name };
+      fake.folders.push(folder);
+      return envelope('CreateFolder', success('CreateFolder', `<m:Folders><t:CalendarFolder><t:FolderId Id="${folder.id}" ChangeKey="AQAAAA=="/></t:CalendarFolder></m:Folders>`));
     }
     if (operation === 'GetFolder') {
       const mailbox = /<t:Mailbox><t:EmailAddress>([^<]*)</.exec(body)?.[1];

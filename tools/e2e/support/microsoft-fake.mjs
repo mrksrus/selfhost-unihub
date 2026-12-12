@@ -60,7 +60,7 @@ https.createServer({ key, cert }, async (req, res) => {
   const body = Buffer.concat(await Array.fromAsync(req)).toString('utf8');
   const send = (status, text, headers = {}) => res.writeHead(status, headers).end(text);
   try {
-    const fromGoogle = await google(req.method, url, body);
+    const fromGoogle = await google(req.method, url, body, req.headers);
     if (fromGoogle) return send(...fromGoogle);
     const control = controls[`${req.method} ${url.pathname}`];
     if (control) return send(200, JSON.stringify(await control(body ? JSON.parse(body) : {}) ?? null), { 'content-type': 'application/json' });

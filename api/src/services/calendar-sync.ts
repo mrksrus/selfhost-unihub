@@ -60,7 +60,8 @@ interface ObjectRecord extends RowDataPacket {
 }
 interface BaseContext { account: Account; calendar: Calendar }
 type Login = Awaited<ReturnType<typeof accountLogin>>;
-interface AccountConfig { mailLinked?: unknown; server?: unknown; timeZone?: unknown; shared?: ews.Colleague[] }
+// leftOut: the provider's calendars the person took out of UniHub, by their identity at the provider (canonical href or id).
+interface AccountConfig { mailLinked?: unknown; server?: unknown; timeZone?: unknown; shared?: ews.Colleague[]; leftOut?: unknown }
 type StopReason = keyof typeof STOP_REASONS;
 interface WriteContext extends BaseContext { login: Login; timeZone: string; signal?: AbortSignal }
 interface Context {
@@ -425,6 +426,15 @@ async function deleteCalendarsWithEvents(connection: SqlExecutor, userId: string
   await connection.execute(`DELETE FROM calendar_calendars WHERE user_id = ? AND id IN (${placeholders})`, [userId, ...calendarIds]);
 }
 
+// Calendars of an account leave UniHub with their events, what UniHub added
+// to them and their shares; one an administrator archived is refused.
+async function removeCalendars(connection: SqlExecutor, userId: string, calendarIds: string[]) {
+  const { removeGrantsOn, assertNoneArchived } = require('./access') as typeof import('./access');
+  if (calendarIds.length) await assertNoneArchived(connection, userId, calendarIds);
+  for (const id of calendarIds) await removeGrantsOn(connection, { kind: 'calendar', id });
+  await deleteCalendarsWithEvents(connection, userId, calendarIds);
+}
+
 // Under the account's row, the final check (final-step.ts): accounts.remove
 // (an administrator's actor passes it), Calendar on and not being restored.
 // record: written with the deletion (an administrator's activity-log entry).
@@ -448,11 +458,7 @@ async function deleteCalendarAccount(userId: string, accountId: string, { actor 
     if (snapshot) assertUnchanged(row, snapshot, expectMail ?? [snapshot.link]);
     await assertFinalStep(connection, { userId, policies: ['accounts.remove'], actor, modules: ['calendar'] });
     const [calendars] = await connection.execute<RowDataPacket[]>('SELECT id FROM calendar_calendars WHERE account_id = ? AND user_id = ?', [accountId, userId]);
-    // Shares of its calendars end with them.
-    const { removeGrantsOn, assertNoneArchived } = require('./access') as typeof import('./access');
-    if (calendars.length) await assertNoneArchived(connection, userId, calendars.map(row => String(row.id)));
-    for (const { id } of calendars) await removeGrantsOn(connection, { kind: 'calendar', id: String(id) });
-    await deleteCalendarsWithEvents(connection, userId, calendars.map(row => row.id));
+    await removeCalendars(connection, userId, calendars.map(row => String(row.id)));
     await connection.execute('DELETE FROM calendar_accounts WHERE id = ? AND user_id = ?', [accountId, userId]);
     if (record) await record(connection);
     await connection.commit();
@@ -467,34 +473,56 @@ async function deleteCalendarAccount(userId: string, accountId: string, { actor 
 
 // --- Calendar list ----------------------------------------------------------
 
+/** The calendars the account's person took out of UniHub (AccountConfig.leftOut). */
+function leftOutOf(account: Pick<Account, 'provider_config'>) {
+  const leftOut = ((jsonValue(account.provider_config, {}) || {}) as AccountConfig).leftOut;
+  return new Set(Array.isArray(leftOut) ? leftOut.filter((item): item is string => typeof item === 'string') : []);
+}
+
+/** The calendars the account's server lists now, as reconcileCalendarList takes them. */
+async function listRemoteCalendars(account: Account, login: Login) {
+  if (account.provider === 'caldav') return caldav.listCalendars({ homeUrl: account.base_url!, ...login });
+  const shared = ((jsonValue(account.provider_config, {}) || {}) as AccountConfig).shared;
+  return account.provider === 'ews' ? ews.listCalendars(login, Array.isArray(shared) ? shared : []) : graph.listCalendars(login, account.account_email ?? null);
+}
+
 // signal: the sync's; a stopped sync changes no calendar (connecting an account passes none).
+// A calendar the person took out is neither added nor synced; its row, if one is left, stays as it is.
 async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<ReturnType<typeof caldav.listCalendars>>, login: caldav.CalDavLogin & graph.GraphLogin & ews.EwsCalendarLogin, signal?: AbortSignal) {
   const [rows] = await db.execute<(RowDataPacket & Calendar)[]>('SELECT * FROM calendar_calendars WHERE account_id = ? AND user_id = ? ORDER BY created_at ASC', [account.id, account.user_id]);
   // A Microsoft or Exchange calendar's id is no address.
   const byId = account.provider === 'graph' || account.provider === 'ews';
   const byHref = new Map<string, Calendar>();
+  const leftOut = leftOutOf(account);
+  const matched = new Set();
   for (const row of rows) {
     if (!row.external_id) continue;
-    try { byHref.set(byId ? row.external_id : caldav.canonicalHref(row.external_id, account.base_url!), row); } catch { /* unusable legacy id */ }
+    let key: string;
+    try { key = byId ? row.external_id : caldav.canonicalHref(row.external_id, account.base_url!); } catch { continue; /* unusable legacy id */ }
+    byHref.set(key, row);
+    if (leftOut.has(key)) matched.add(row.id);
   }
-  const matched = new Set();
   const result: { calendar: Calendar; remote: Awaited<ReturnType<typeof caldav.listCalendars>>[number]; isNew: boolean }[] = [];
   for (const [index, remote] of remoteCalendars.entries()) {
+    if (leftOut.has(remote.href)) continue;
     const existing = byHref.get(remote.href);
     if (existing) {
       matched.add(existing.id);
+      // The server's colour, where it keeps one (a person's own colour is their view, calendar-shares.ts).
+      const color = remote.color?.toLowerCase() || existing.color || null;
       // Written only when the server changed something, not on every sync.
-      if (existing.name !== remote.displayName || Number(existing.read_only) !== (remote.readOnly ? 1 : 0) || existing.external_id !== remote.href) {
+      if (existing.name !== remote.displayName || Number(existing.read_only) !== (remote.readOnly ? 1 : 0) || existing.external_id !== remote.href || existing.color !== color) {
         signal?.throwIfAborted();
-        await db.execute('UPDATE calendar_calendars SET name = ?, read_only = ?, external_id = ? WHERE id = ?',
-          [remote.displayName, remote.readOnly ? 1 : 0, remote.href, existing.id]);
+        await db.execute('UPDATE calendar_calendars SET name = ?, read_only = ?, external_id = ?, color = ? WHERE id = ?',
+          [remote.displayName, remote.readOnly ? 1 : 0, remote.href, color, existing.id]);
+        if (existing.color !== color) await db.execute('UPDATE calendar_events SET color = ? WHERE calendar_id = ? AND user_id = ?', [color, existing.id, account.user_id]);
       }
-      result.push({ calendar: { ...existing, name: remote.displayName, read_only: remote.readOnly ? 1 : 0, external_id: remote.href }, remote, isNew: false });
+      result.push({ calendar: { ...existing, name: remote.displayName, read_only: remote.readOnly ? 1 : 0, external_id: remote.href, color }, remote, isNew: false });
       continue;
     }
     const id = crypto.randomUUID();
     const isPrimary = rows.length === 0 && index === 0;
-    const color = remote.color || CALENDAR_COLORS[(rows.length + index) % CALENDAR_COLORS.length];
+    const color = remote.color?.toLowerCase() || CALENDAR_COLORS[(rows.length + index) % CALENDAR_COLORS.length];
     // New server calendars do not create ToDos until the user opts in.
     signal?.throwIfAborted();
     const insert = (executor: SqlExecutor) => executor.execute(
@@ -926,7 +954,7 @@ async function syncCalendarObjects(ctx: Context, calendar: Calendar, listing: Ob
 async function syncCalDavAccount(ctx: Context, { full }: { full?: boolean }) {
   const { account } = ctx; const login = ctx.login!;
   if (!login.password && !login.bearer) throw syncError('The calendar has no saved password. Reconnect the account.', 422, 'CALDAV_NO_PASSWORD');
-  const remoteCalendars = await caldav.listCalendars({ homeUrl: account.base_url!, ...login });
+  const remoteCalendars = await listRemoteCalendars(account, login) as Awaited<ReturnType<typeof caldav.listCalendars>>;
   ctx.signal?.throwIfAborted();
   const calendars = await reconcileCalendarList(account, remoteCalendars, login, ctx.signal);
   const today = todayUtc();
@@ -966,9 +994,7 @@ async function syncCalDavAccount(ctx: Context, { full }: { full?: boolean }) {
 async function syncGraphAccount(ctx: Context, { full }: { full?: boolean }) {
   const { account } = ctx; const login = ctx.login!;
   const adapter = adapterOf(account.provider);
-  const shared = ((jsonValue(account.provider_config, {}) || {}) as AccountConfig).shared;
-  const remoteCalendars = account.provider === 'ews' ? await ews.listCalendars(login, Array.isArray(shared) ? shared : [])
-    : await graph.listCalendars(login, account.account_email ?? null);
+  const remoteCalendars = await listRemoteCalendars(account, login);
   ctx.signal?.throwIfAborted();
   const calendars = await reconcileCalendarList(account, remoteCalendars, login, ctx.signal);
   const today = todayUtc();
@@ -1615,7 +1641,12 @@ export {
   runCalendarSyncPass,
   deleteCalendarAccount,
   deleteCalendarsWithEvents,
+  removeCalendars,
   reconcileCalendarList,
+  listRemoteCalendars,
+  leftOutOf,
+  loadAccount,
+  jsonValue,
   describeEventWrite,
   hasEventLink,
   pushCreatedEvent,

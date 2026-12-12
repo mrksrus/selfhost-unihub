@@ -6,7 +6,10 @@ import { startBearerFront } from './bearer-front.mjs';
 // The e2e stack's made-up Google (README "Google"), served by the provider
 // fake's process (microsoft-fake.mjs): the sign-in page and the token endpoint
 // under /google/, IMAP and SMTP fronts that let GreenMail take its tokens, and
-// a CalDAV front that lets Radicale take them. The token endpoint is the API
+// a CalDAV front that lets Radicale take them, and the two Calendar API calls
+// UniHub makes (a new calendar, a calendar's colour) carried out at Radicale;
+// `POST /e2e/google/calendar-api` switches the API off ({ off: true }) as an
+// administrator who never switched it on. The token endpoint is the API
 // tests' fake (api/tests/helpers/google-fake.cts), so it refuses alike: a wrong
 // verifier or redirect address, a used code, a revoked grant, a wrong secret.
 // Whoever signs in gets a GreenMail mailbox and a Radicale calendar of that address.
@@ -26,6 +29,30 @@ export function startGoogle({ env, host, key, cert, ca }) {
   const tokens = new Map(); // access token -> the address it was issued to; revoking a grant removes its tokens
   const scopes = new Map(); // address -> the scopes its next consent grants
   const password = env.UNIHUB_E2E_PROVIDER_PASSWORD, users = `${env.UNIHUB_E2E_STATE}/radicale/users`;
+  let calendarApiOff = false;
+  const radicale = (method, path, login, body) => fetch(`${env.UNIHUB_E2E_CALDAV_URL}${path}`, { method, body,
+    headers: { authorization: `Basic ${Buffer.from(`${login}:${password}`).toString('base64')}`, 'content-type': 'application/xml' } });
+
+  // The Calendar API at /google/calendar/v3/: a calendar is a Radicale collection of the token's holder, its id the collection's name.
+  async function calendarApi(method, url, headers, body) {
+    const login = tokens.get(/^Bearer (.+)$/.exec(headers.authorization || '')?.[1]);
+    if (!login) return [401, { error: { code: 401, status: 'UNAUTHENTICATED' } }];
+    if (calendarApiOff) return [403, { error: { code: 403, errors: [{ reason: 'accessNotConfigured' }], details: [{ reason: 'SERVICE_DISABLED' }] } }];
+    const asked = JSON.parse(body || '{}'), path = url.pathname.slice('/google/calendar/v3/'.length);
+    if (method === 'POST' && path === 'calendars') {
+      const id = `g-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      const made = await radicale('MKCALENDAR', `${login}/${id}/`, login, '<?xml version="1.0"?><C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:set><D:prop>'
+        + `<D:displayname>${escape(String(asked.summary))}</D:displayname><C:supported-calendar-component-set><C:comp name="VEVENT"/></C:supported-calendar-component-set></D:prop></D:set></C:mkcalendar>`);
+      return made.status === 201 ? [200, { id, summary: asked.summary }] : [502, {}];
+    }
+    const id = /^users\/me\/calendarList\/([^/]+)$/.exec(path)?.[1];
+    if (method === 'PATCH' && id && /^#[0-9a-f]{6}$/i.test(asked.backgroundColor)) {
+      const set = await radicale('PROPPATCH', `${login}/${decodeURIComponent(id)}/`, login, '<?xml version="1.0"?><D:propertyupdate xmlns:D="DAV:" xmlns:I="http://apple.com/ns/ical/">'
+        + `<D:set><D:prop><I:calendar-color>${asked.backgroundColor}</I:calendar-color></D:prop></D:set></D:propertyupdate>`);
+      return set.status === 207 ? [200, { id: decodeURIComponent(id), backgroundColor: asked.backgroundColor }] : [404, { error: { code: 404, errors: [{ reason: 'notFound' }] } }];
+    }
+    return [404, { error: { code: 404, errors: [{ reason: 'notFound' }] } }];
+  }
 
   // Google has a mailbox and a calendar for everyone; an address that exists already answers an error, which is fine.
   async function account(login) {
@@ -55,6 +82,7 @@ export function startGoogle({ env, host, key, cert, ca }) {
       return {};
     },
     'POST /e2e/google/scope': ({ name, scope }) => { if (scope) scopes.set(name, scope); else scopes.delete(name); return {}; },
+    'POST /e2e/google/calendar-api': ({ off }) => { calendarApiOff = !!off; return {}; },
   };
 
   startFronts({ host, imapPort: Number(env.UNIHUB_E2E_GOOGLE_IMAP_PORT), smtpPort: Number(env.UNIHUB_E2E_GOOGLE_SMTP_PORT),
@@ -63,10 +91,14 @@ export function startGoogle({ env, host, key, cert, ca }) {
   startBearerFront({ host, port: Number(new URL(env.UNIHUB_E2E_GOOGLE_CALDAV).port), key, cert, ca,
     target: env.UNIHUB_E2E_CALDAV_URL, password, holder: (token) => tokens.get(token) });
 
-  return async (method, url, body) => {
+  return async (method, url, body, headers = {}) => {
     const json = { 'content-type': 'application/json' };
     const control = controls[`${method} ${url.pathname}`];
     if (control) return [200, JSON.stringify(control(body ? JSON.parse(body) : {})), json];
+    if (url.pathname.startsWith('/google/calendar/v3/')) {
+      const [status, answer] = await calendarApi(method, url, headers, body);
+      return [status, JSON.stringify(answer), json];
+    }
     if (url.pathname === '/google/auth') {
       if (method !== 'POST') return [200, signInPage, { 'content-type': 'text/html; charset=utf-8' }];
       const [status, answer] = await signIn(url, new URLSearchParams(body));

@@ -106,6 +106,14 @@ export async function makeCalendar(url: string, who: Who, name: string) {
   if (res.status !== 201) throw new Error(`CalDAV MKCALENDAR: ${res.status}`);
 }
 
+/** A collection's name and colour, as another client reads them. */
+export async function collectionProps(url: string, who: Who) {
+  const res = await dav('PROPFIND', url, who, '<?xml version="1.0"?><D:propfind xmlns:D="DAV:" xmlns:I="http://apple.com/ns/ical/">'
+    + '<D:prop><D:displayname/><I:calendar-color/></D:prop></D:propfind>', { Depth: '0', 'Content-Type': 'application/xml' });
+  if (res.status !== 207) throw new Error(`CalDAV PROPFIND: ${res.status}`);
+  return { name: unescapeXml(/<(?:\w+:)?displayname>([^<]*)</.exec(res.body)?.[1] ?? ''), color: /<(?:\w+:)?calendar-color[^>]*>([^<]*)</.exec(res.body)?.[1] ?? null };
+}
+
 export async function deleteObject(url: string, who: Who) {
   const res = await dav('DELETE', url, who);
   if (![200, 204, 404].includes(res.status)) throw new Error(`CalDAV DELETE: ${res.status}`);
