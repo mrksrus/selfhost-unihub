@@ -411,7 +411,7 @@ export interface ChatMember {
   role: ChatRole;
   /** false while deactivated. */
   active: boolean;
-  /** Why their devices are not in the chat ("has not set up Chat yet", "is not signed in to Chat on any device", Chat off, deactivated); null while they are. */
+  /** Why their devices are not in the chat ("has not set up Chat yet", "is not signed in to Chat on any device", "has not opened UniHub since Chat's encryption was strengthened", Chat off, deactivated); null while they are. */
   reason: string | null;
   /** As ChatPeer.online. */
   online: boolean | null;

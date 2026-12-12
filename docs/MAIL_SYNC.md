@@ -301,7 +301,7 @@ this policy remain inactive with a warning.
 
 | Trigger | Endpoint/process | Behavior |
 | --- | --- | --- |
-| Initial account add | account creation route | starts non-blocking sync when no other sync is running |
+| Initial account add | account creation route | queues a non-blocking folder discovery for the account |
 | INBOX push (IMAP IDLE) | `api/src/services/mail-idle.ts` | a change announced on the account's INBOX: `recent` (plus throttled `flags`/`presence` in Sync mode) about 2 seconds later; see [IMAP IDLE](#imap-idle-for-inbox) |
 | Periodic INBOX follow-up | `api/src/services/background-work.ts` interval | every 30 seconds: one `recent` job for the account's INBOX; every 5 minutes while the account's IDLE session is healthy |
 | Periodic folder discovery | same interval | at most every 5 minutes (or after a failed pass): folder LIST plus per-folder `recent`/`flags`/`history`/`presence` jobs |
@@ -314,8 +314,10 @@ skipped while the Mail module's background setting is off. Manual Sync, flag/mov
 follow-up refresh still run and do not change that setting. Only manual Sync
 reopens a module pause or forces an immediate flags/presence resweep.
 
-Only one mail sync runs at a time. A second request returns an already-running
-result or skips starting a new sync.
+Sync is coordinated per account: a sync request for an account whose folder
+discovery is already queued or running joins it (`alreadyRunning`) instead of
+starting another. Different accounts sync at the same time, within the
+scheduler's three slots ([One job runner](#one-job-runner)).
 
 ### Provider connections
 
@@ -609,14 +611,20 @@ matched message.
 
 For each selected folder:
 
-1. Open the folder and read its current `UIDVALIDITY`.
-2. Load its stream cursors (`mail_engine_cursors`). A new folder, changed UIDVALIDITY, or
-   missing UIDVALIDITY triggers a full UID search. A successfully initialized
-   folder searches UIDs greater than its last successful checkpoint.
-3. Include incomplete local imports below the checkpoint in the retry set.
-4. Validate all returned UIDs before advancing any checkpoint. Filter already
-   complete imports by account, exact source folder, UID and UIDVALIDITY.
-5. Fetch pending UIDs sequentially and parse complete RFC 822 messages with
+1. Open the folder read-only and read its current `UIDVALIDITY` and `UIDNEXT`.
+2. Load the stream's cursor for that `UIDVALIDITY` (`mail_engine_cursors`); a
+   new folder or a changed `UIDVALIDITY` starts a new one. Each `recent`,
+   `flags`, `history` or `presence` job reads the metadata (UID, flags, Gmail
+   ids) of one window of at most 128 UIDs next to what the cursor covers; no
+   job searches a whole folder.
+3. Validate the reply against the window and `UIDVALIDITY` (a mismatch keeps
+   the cursor), then commit the window in one transaction: a row whose content
+   is queued for each message seen for the first time, the observed flags and
+   presence of known ones, and the cursor's coverage of the window. A window
+   with new messages queues the mailbox's `body` job.
+4. The `body` jobs fetch queued messages newest first, independently of
+   discovery ([One job runner](#one-job-runner)).
+5. Fetch each queued message on its own and parse complete RFC 822 messages with
    `mailparser`. An HTML part over 2 Mi characters is stored and shown, but
    not converted to the plain text that search and previews use (the
    conversion blocks the API process). If an incomplete message is absent from
@@ -630,10 +638,10 @@ For each selected folder:
    attachment rows, `import_complete = TRUE`, and eligible deletion/notification
    queue rows in one transaction. Failed persistence rolls back metadata and
    removes uncommitted staged files.
-8. Advance the folder checkpoint only after every selected message succeeds.
-   Completed messages are skipped on retry, while failed older UIDs remain
-   eligible. Update account `last_synced_at` only after the account's folder pass
-   succeeds; it is a status timestamp, not the import cursor.
+8. A message whose import fails stays queued for a later `body` job or is set
+   aside; discovery's committed coverage is not rewound for it. Update account
+   `last_synced_at` after a folder discovery pass that received the server's
+   full folder list; it is a status timestamp, not an import cursor.
 
 A first account import, new-folder baseline, UIDVALIDITY reset, and repairs do not
 produce historical notification floods. A mailbox's first `recent` pass is its
@@ -697,7 +705,7 @@ re-queues safe, not-yet-deleted imported messages.
 ## Sender Routing Rules
 
 Rules sort inbox mail into folders. They are not applied while mail is fetched;
-Settings → Mail → **Sort now** applies them to the inbox.
+Settings → Mail and rules → Open rules → **Sort now** applies them to the inbox.
 
 | Rule field | Notes |
 | --- | --- |
@@ -1054,7 +1062,9 @@ Reading falls back to `ENCRYPTION_KEY_PREVIOUS` after a key change (see
 [Installation](INSTALLATION.md#changing-the-encryption-key)).
 
 The password is decrypted only when opening IMAP/SMTP connections or the
-CalDAV connections of the account's calendar. A Microsoft 365 account keeps
+CalDAV or Exchange (EWS) connections of the account's calendar, and when a
+backup is made, to put it into the backup's portable credentials, which the
+recovery password encrypts. A Microsoft 365 account keeps
 its refresh token there instead and signs in to IMAP and SMTP with an access
 token; its calendar never sends that token to a CalDAV server
 ([Microsoft 365](MICROSOFT_365.md#what-is-stored)). A Google account does the
@@ -1063,11 +1073,14 @@ as a Gmail account with a password ([Google](GOOGLE.md#what-is-stored)).
 
 ## Backup and Restore
 
-Mail section backups include accounts, folders, sender rules, messages, scores,
-attachment metadata/files, raw `.eml` archives, and IMAP identity fields.
+Mail section backups include accounts, folders, sender rules, and the mail
+UniHub holds itself with its scores, attachment metadata/files, raw `.eml`
+archives and IMAP identity fields: Download-mode mail, and Sync-mode messages
+the provider no longer has
+([What is included](BACKUP_RESTORE.md#what-is-included)).
 
-Encrypted `.unihub-backup` files carry account credentials in a portable
-credential bundle. On restore, the destination server encrypts them using its
+Encrypted backups (the `.zip` of 0.28 on and the `.unihub-backup` of 0.27)
+carry account credentials in a portable credential bundle. On restore, the destination server encrypts them using its
 own `ENCRYPTION_KEY`. Legacy/plain ZIP credentials work only when the destination
 can decrypt the source ciphertext; otherwise newly restored accounts are
 inactive until credentials are entered again.
@@ -1090,7 +1103,9 @@ See [Backup and Restore Guide](BACKUP_RESTORE.md).
 - Private/local mail hosts are blocked unless allowlisted.
 - TLS certificate verification is strict unless the user explicitly confirms the server's certificates; a confirmed account trusts only those certificates (by fingerprint) or ones that verify.
 - Email HTML is rendered by the frontend inside a sandboxed iframe.
-- Attachments are served only through authenticated API routes with path guards.
+- Attachments are served only through authenticated API routes, or a
+  single-use download ticket bound to a live session
+  ([Download tickets](ARCHITECTURE.md#download-tickets)), with path guards.
 
 ## Limitations
 

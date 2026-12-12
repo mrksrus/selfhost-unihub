@@ -348,8 +348,16 @@ export async function saveAdminPolicies(values: Partial<PolicyValues>, currentPa
 }
 
 // ── Chat retention (Server settings → Policies) ───────────────────
-import type { ChatRetentionApplyNowRequest, ChatRetentionApplyNowResponse, ChatRetentionPreviewResponse } from '../../api/src/contracts/chat';
+import type { ChatEncryptionResponse, ChatRetentionApplyNowRequest, ChatRetentionApplyNowResponse, ChatRetentionPreviewResponse } from '../../api/src/contracts/chat';
 export type RetentionPreview = ChatRetentionPreviewResponse;
+
+export const chatEncryptionQueryKey = ['admin', 'chat-encryption'] as const;
+/** How far the change to post-quantum chat encryption has come: counts and names, never content. */
+export async function fetchChatEncryption(signal?: AbortSignal): Promise<ChatEncryptionResponse> {
+  const answer = unwrap(await api.get<ChatEncryptionResponse>('/admin/chat/encryption', { signal }));
+  if (typeof answer?.accounts !== 'number') throw new Error('The server did not answer with the state of the chat encryption.');
+  return answer;
+}
 
 /** Under the policies' key, so a saved rule asks again. The chats that wait (no `days`) are the same for every scope. */
 export const retentionPreviewQueryKey = (days?: number, scope?: PolicyScope) => [...adminPoliciesQueryKey, 'chat-retention', days ?? null, (days && scope?.groupId) || null] as const;

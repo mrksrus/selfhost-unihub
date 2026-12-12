@@ -92,6 +92,7 @@ describe('the history key\'s upgrade in the engine', { timeout: 120_000 }, () =>
     // The second page's store is refused once (a copy that looks like format 1): the next pass seals it again.
     let sent = false;
     let seen: (string | null)[] | null = null;
+    let line: boolean | null = null;
     server.state.archivePage = 1;
     server.state.onOldPage = async cursor => {
       if (!sent) {
@@ -99,11 +100,14 @@ describe('the history key\'s upgrade in the engine', { timeout: 120_000 }, () =>
         await send(alex, conversation, 'written meanwhile');
       } else if (cursor !== null && !seen) {
         seen = texts(leader, conversation);
+        line = leader.engine.snapshot().resealing;
         server.state.reloadArchive = true;
       }
     };
     await leader.as(engine => engine.sync());
     expect(seen).toEqual(['one', 'two', 'written meanwhile']);
+    // The list's quiet line stands while pages are left, and goes with the last.
+    expect([line, leader.engine.snapshot().resealing]).toEqual([true, false]);
     expect(Object.values(ids).map(id => copyOf(id).format)).toEqual([2, 2]);
     expect(account()).toMatchObject({ history_old_public: null, history_old_sealed: null });
 

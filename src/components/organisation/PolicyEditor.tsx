@@ -66,7 +66,7 @@ const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
   {
     title: 'Notifications',
     rows: [
-      { key: 'notifications.detail', label: 'Notifications show at most', description: 'People may show less, never more. A reminder has no sender: it keeps its content unless nothing may show.' },
+      { key: 'notifications.detail', label: 'Notifications show at most', description: 'People may show less, never more. A reminder has no sender: it keeps its content unless nothing may show. A chat notification never shows a message\'s text: the server cannot read it.' },
     ],
   },
   {

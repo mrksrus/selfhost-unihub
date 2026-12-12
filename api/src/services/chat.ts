@@ -124,14 +124,17 @@ async function peerState(peerId: string | null, executor: SqlExecutor = db): Pro
   if (!peerId || !user) return { user_id: null, name: 'Deleted person', reason: 'This person was deleted.', ready: false, active: false };
   const name = String(user.name);
   const off = !user.is_active ? `${name} is deactivated.` : !await isModuleEnabled(peerId!, 'chat', executor) ? chatOff(name) : null;
-  const reason = off ?? ((await validDevices([peerId!], executor)).length ? null : noDevice(name, (await setUp([peerId!], executor)).has(peerId!)));
+  const reason = off ?? ((await validDevices([peerId!], executor)).length ? null : noDevice(name, (await setUp([peerId!], executor)).get(peerId!)));
   return { user_id: peerId, name, reason, ready: !off, active: !!user.is_active };
 }
 const chatOff = (name: string) => `Chat is off for ${name}.`;
-// Without a joined chat device: never chose a chat passphrase, or signed every device out of Chat.
-const noDevice = (name: string, setUpChat: boolean) => setUpChat ? `${name} is not signed in to Chat on any device.` : `${name} has not set up Chat yet.`;
-const setUp = async (ids: readonly string[], executor: SqlExecutor) => new Set((await executor.execute<RowDataPacket[]>(
-  `SELECT user_id FROM chat_accounts WHERE user_id IN (${placeholders(ids)})`, [...ids]))[0].map(row => String(row.user_id)));
+// Without a valid chat device: never chose a chat passphrase, signed every device out of Chat, or has joined devices that are all left out (none opened UniHub since the change of suite, and its window is over).
+const noDevice = (name: string, joined: boolean | undefined) => joined ? `${name} has not opened UniHub since Chat's encryption was strengthened.`
+  : joined === false ? `${name} is not signed in to Chat on any device.` : `${name} has not set up Chat yet.`;
+/** The people who set Chat up, each with whether a device of theirs has joined Chat. */
+const setUp = async (ids: readonly string[], executor: SqlExecutor) => new Map((await executor.execute<RowDataPacket[]>(
+  `SELECT a.user_id, EXISTS (SELECT 1 FROM chat_devices cd WHERE cd.user_id = a.user_id AND cd.device_id IS NOT NULL AND cd.approved_at IS NOT NULL) AS joined
+    FROM chat_accounts a WHERE a.user_id IN (${placeholders(ids)})`, [...ids]))[0].map(row => [String(row.user_id), !!Number(row.joined)] as const));
 
 interface PersonState { name: string; email: string; active: boolean; reason: string | null; presence: boolean; receipts: boolean }
 
@@ -146,7 +149,7 @@ async function peopleStates(ids: readonly string[], executor: SqlExecutor = db):
   return new Map(users.map(user => {
     const id = String(user.id);
     const name = String(user.name);
-    const reason = !user.is_active ? `${name} is deactivated.` : !chatOn.has(id) ? chatOff(name) : enrolled.has(id) ? null : noDevice(name, accounts.has(id));
+    const reason = !user.is_active ? `${name} is deactivated.` : !chatOn.has(id) ? chatOff(name) : enrolled.has(id) ? null : noDevice(name, accounts.get(id));
     const values = settings.get(id)!;
     return [id, { name, email: String(user.email), active: !!user.is_active, reason, presence: values.chat_presence, receipts: values.chat_read_receipts }];
   }));

@@ -30,9 +30,8 @@ am still working out the best way to do it there.
 - **Management is INCLUDED.** People, groups, roles, rules (policies) and an
   activity log for administrators.
 - **It is MODULAR.** You see what you want and do not see what you do not want.
-- **Calls are INCLUDED.** Voice calls between UniHub users, with group voice
-  calls next on the [road to 1.0](docs/ROADMAP.md); calls to ordinary phone
-  numbers are not.
+- **Calls are INCLUDED.** Voice calls between UniHub users, two of them or a
+  group of up to 8; calls to ordinary phone numbers are not.
 
 So UniHub is for people who care about privacy and are not happy about having
 to use WhatsApp, Outlook, Gmail and other proprietary apps for all of this and
@@ -57,7 +56,7 @@ Built and released today (0.40):
 
 | Feature | What to expect |
 | --- | --- |
-| Mail | Read and send mail with attachments, folders, search, conversations, templates, snooze, scheduled send and a signature per account. Download mode can optionally delete downloaded mail from the provider. Sync mode follows the server's read, star and folder changes, sends yours back with visible pending and failure states, and keeps messages that vanish from the server. A Gmail or Google Workspace mailbox connects by signing in at Google once an administrator has entered the server's OAuth client (experimental: not yet tested against a real Google account), and a Microsoft 365 mailbox by signing in at Microsoft once an administrator has entered the organisation's app registration (experimental: not yet tested against a real Microsoft organisation). Mail is signed with S/MIME certificates the administrator installs for the organisation in bulk or each person adds, and received signatures are checked; mail encrypted to an account's certificate is opened and kept readable, and mail is encrypted to colleagues and correspondents whose certificate UniHub knows (experimental: not yet tested against Outlook, Thunderbird or a real organisation's certificates). [Mail modes](docs/MAIL_MODES.md), [Google](docs/GOOGLE.md), [Microsoft 365](docs/MICROSOFT_365.md), [S/MIME](docs/SMIME.md) |
+| Mail | Read and send mail with attachments, folders, search, conversations, templates, snooze, scheduled send and a signature per account. Download mode can optionally delete downloaded mail from the provider. Sync mode follows the server's read, star and folder changes, sends yours back with visible pending and failure states, and, once you confirm the account's policy, removes what the server has deleted (a message with a change of yours still pending stays until it settles). A Gmail or Google Workspace mailbox connects by signing in at Google once an administrator has entered the server's OAuth client (experimental: not yet tested against a real Google account), and a Microsoft 365 mailbox by signing in at Microsoft once an administrator has entered the organisation's app registration (experimental: not yet tested against a real Microsoft organisation). Mail is signed with S/MIME certificates the administrator installs for the organisation in bulk or each person adds, and received signatures are checked; mail encrypted to an account's certificate is opened and kept readable, and mail is encrypted to colleagues and correspondents whose certificate UniHub knows (experimental: not yet tested against Outlook, Thunderbird or a real organisation's certificates). [Mail modes](docs/MAIL_MODES.md), [Google](docs/GOOGLE.md), [Microsoft 365](docs/MICROSOFT_365.md), [S/MIME](docs/SMIME.md) |
 | Contacts | Contacts with every vCard field, vCard and Google/Outlook CSV import and export, and duplicate merging that can be undone. The **company directory** lists everyone in the organisation; **shared address books** are shared with people or groups for reading or editing. [Contacts](docs/CONTACTS.md) |
 | Calendar and ToDo | Local calendars inside UniHub, shared with people or groups, group and organisation calendars, repeating events, plus two-way sync with CalDAV servers such as Stalwart, Nextcloud, iCloud and Fastmail, including recurring events; two-way sync of the calendars of a mailbox signed in at Google (experimental; shared ones once ticked at Google), of a Microsoft 365 mailbox, shared ones included (experimental), and of a mailbox on an organisation's own Exchange server, through its Exchange address with the mailbox's password, colleagues' calendars added by address (experimental); Google calendars of a mailbox with an app password as read-only subscriptions. Tasks with subtasks, reminders, your own order and default lists; in UniHub's own lists, tasks and subtasks given to people, "Assigned to me", projects and boards (To do, In progress, Done, or by person). [Calendar](docs/CALENDAR.md), [Exchange on-premises](docs/EXCHANGE.md) |
 | Chat | 1:1 and group chats with colleagues on the web and in the Android app, always end-to-end encrypted, files and voice messages included: replies, edits, deleting for everyone, mentions, delivery and read state, presence, and search on the device. A group chat can follow an organisation group and change with it. A chat passphrase brings the history to a new phone or browser; nobody else can read or restore a chat. A new device joins Chat only with the passphrase or your approval from another device. An administrator can have chat messages deleted after a set time. [Chat](docs/CHAT.md) |
@@ -170,8 +169,8 @@ a self-hoster, not yet as audited infrastructure for confidential company data.
   They move by vCard or CSV import and export, and the Android app syncs them
   with the phone's contacts both ways.
 - **Inside the organisation, no outside sync is needed:** local calendars and
-  task lists, the company directory, shared address books and groups work
-  within UniHub, and shared calendars and task lists follow in 0.32.
+  task lists, shared with people and groups, the company directory, shared
+  address books and groups work within UniHub.
 - **iOS has no app.** The web app works in Safari and, added to the Home
   Screen, gets notifications through Apple's push service (encrypted for the
   device), but without the Android app's independent notifications, phone

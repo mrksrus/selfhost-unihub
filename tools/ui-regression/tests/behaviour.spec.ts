@@ -566,7 +566,7 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
   });
 
   test('Chat: a device that is not in Chat yet, with a code, and the dialog that approves one', async ({ page, open, settle }) => {
-    await withChat(page, { readiness: { state: 'waiting', approvers: CHAT_DEVICES_IN_CHAT, code: '481516', code_expires_at: '2026-06-15T09:38:20.000Z' }, approvals: [CHAT_APPROVAL] });
+    await withChat(page, { readiness: { state: 'waiting', approvers: CHAT_DEVICES_IN_CHAT, code: '481516234', code_expires_at: '2026-06-15T09:38:20.000Z' }, approvals: [CHAT_APPROVAL] });
     await open('/chat');
     // The fixed engine hands out both at once: the dialog is measured first, then the screen under it.
     const dialog = page.getByRole('dialog', { name: 'A device asks to join your chats' });

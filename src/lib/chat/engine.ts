@@ -345,6 +345,7 @@ class Engine implements ChatEngine {
       }),
       holds_history_key: !!this.historyKey,
       restore: this.restoring,
+      resealing: this.resealAt !== null,
       approvals: this.historyKey && !this.waiting
         ? this.approvals.map(({ approval: { chat_device_id, device, requested_at }, code, signed_in_at }) => ({ chat_device_id, device, requested_at, code, signed_in_at })) : [],
       new_key_refused: this.newKeyRefused,
@@ -488,7 +489,9 @@ class Engine implements ChatEngine {
       await this.archiveHeld();
       await this.flush();
       if (this.restorePending && this.historyKey && !this.restoring) await this.restore().catch(() => undefined);
+      const resealing = this.resealAt;
       await this.reseal();
+      if (!resealing !== !this.resealAt) this.changed(null);
     } catch (error) {
       // The device must meet the person's app lock rule before Chat answers it.
       if (error instanceof AppLockRequired) this.fail(error);

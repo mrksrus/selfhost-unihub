@@ -81,6 +81,10 @@ test('a person whose history is under the old key upgrades with the passphrase; 
     // Her first browser asks for the passphrase and upgrades; the connection then lets nothing be sealed again from there.
     await first.page.route('**/api/chat/archive**', route => route.request().method() === 'POST' || new URL(route.request().url()).searchParams.get('format') === '1'
       ? route.abort() : route.continue());
+    await first.page.goto(`${stack.url}${chatWithHook}`);
+    // The prompt says why it asks, and this one cannot be put off.
+    await shows(first.page.getByRole('heading', { name: 'Chat\'s encryption is being strengthened' }), 60_000);
+    expect(await first.page.getByRole('button', { name: 'Not now' }).count()).toBe(0);
     expect(await enterPassphrase(first.page)).toBe('enter-passphrase');
     expect(await dbRead('SELECT backup_format, history_old_public IS NOT NULL AS kept FROM chat_accounts WHERE user_id = ?', [blair.id])).toEqual([{ backup_format: 2, kept: 1 }]);
     expect(await copies(blair, 1)).toBe(3);

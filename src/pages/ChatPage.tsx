@@ -42,7 +42,7 @@ export default function ChatPage() {
   const [later, setLater] = useState<ChatEngine | null>(null);
 
   const readiness = snapshot?.readiness ?? { state: 'starting' as const };
-  const deferred = readiness.state === 'enter-passphrase' && later === engine;
+  const deferred = readiness.state === 'enter-passphrase' && !readiness.upgrade && later === engine;
   // The server refuses Chat until a required app lock is set up; once it is, starting is tried again.
   const lockMet = lock.status !== 'setup' && lock.requirement?.meets !== false;
   useEffect(() => { if (lockMet && engine?.snapshot().readiness.state === 'failed') engine.restart(); }, [engine, lockMet]);
@@ -74,7 +74,7 @@ export default function ChatPage() {
       {!engine || !snapshot || readiness.state === 'starting' ? <PageBody width="reading"><LoadingState label="Opening Chat…" /></PageBody>
         : readiness.state === 'unsupported' ? <PageBody width="reading"><EmptyState icon={MessageCircleOff} title="Chat cannot run in this browser" description={readiness.reason} /></PageBody>
         : readiness.state === 'failed' ? <PageBody width="reading"><ErrorState title="Chat could not start" error={lock.method.appUpdateForChat ? `${readiness.reason} ${UPDATE_APP_TO_LOCK_CHAT}` : readiness.reason} onRetry={() => engine.restart()} /></PageBody>
-        : readiness.state !== 'ready' && !deferred ? <PageBody width="reading"><ChatPassphraseGate engine={engine} readiness={readiness} newKeyRefused={snapshot.new_key_refused} onLater={readiness.state === 'waiting' ? undefined : () => setLater(engine)} /></PageBody>
+        : readiness.state !== 'ready' && !deferred ? <PageBody width="reading"><ChatPassphraseGate engine={engine} readiness={readiness} newKeyRefused={snapshot.new_key_refused} onLater={readiness.state === 'enter-passphrase' && !readiness.upgrade ? () => setLater(engine) : undefined} /></PageBody>
         : conversations.length === 0 && !activeId && !deferred ? (
           <PageBody width="reading">
             <EmptyState icon={MessageCircle} title="No chats yet" action={directory ? <Button asChild><Link to="/contacts?book=company"><Plus aria-hidden="true" />New chat</Link></Button> : undefined}
@@ -100,6 +100,7 @@ export default function ChatPage() {
                   Getting your earlier messages… {snapshot.restore.done.toLocaleString('en')}{snapshot.restore.total !== null && ` of ${snapshot.restore.total.toLocaleString('en')}`}
                 </p>
               )}
+              {snapshot.resealing && <p role="status" className={NOTE}>Securing your earlier messages…</p>}
               <ChatSearch engine={engine} conversations={conversations}>
                 <ConversationList conversations={conversations} activeId={activeId} />
                 {newChat && <div aria-hidden="true" className="h-24" />}

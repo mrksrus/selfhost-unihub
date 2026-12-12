@@ -180,4 +180,9 @@ test('post-quantum chat: the history key upgrade, archive formats, approvals, su
   assert.deepEqual((await rows(`SELECT (SELECT COUNT(*) FROM chat_key_packages WHERE suite = 1) AS packages,
     (SELECT COUNT(*) FROM chat_groups WHERE suite = 1 AND welcome IS NOT NULL) AS classical, (SELECT COUNT(*) FROM chat_groups WHERE id = ? AND welcome IS NOT NULL) AS kept`, [g3]))[0],
   { packages: 0, classical: 0, kept: 1 });
+
+  // ── A person whose joined devices are all left out is not called signed out ──
+  await pool.execute('DELETE FROM chat_key_packages WHERE chat_device_id IN (?, ?, ?)', [b1, b2, b3]);
+  const listed = (await call(alex, 'GET', '/api/chat/conversations')).conversations.find((item: FixtureValue) => item.id === conversation);
+  assert.match(listed.peer.reason, /has not opened UniHub since Chat's encryption was strengthened\.$/);
 });
