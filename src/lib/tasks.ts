@@ -47,8 +47,8 @@ export function todayFor(task: Pick<CalendarEvent, 'is_todo_only' | 'all_day' | 
 /** What a task or subtask is in: the three columns of a board. */
 export type TaskState = 'open' | 'in_progress' | 'done';
 export const STATE_LABELS: Record<TaskState, string> = { open: 'To do', in_progress: 'In progress', done: 'Done' };
-/** The server's words for a list that takes no assignees, In progress or due dates (400 TASK_NOT_ASSIGNABLE). */
-export const TEAM_LISTS_ONLY = "Assignees, In progress and due dates are for UniHub's own task lists.";
+/** The server's words for a list that takes no assignees or due dates (400 TASK_NOT_ASSIGNABLE). */
+export const TEAM_LISTS_ONLY = "Assignees and due dates are for UniHub's own task lists.";
 
 /** A changed or moved task is to do; a cancelled one is on no board. */
 export const taskState = (task: Pick<CalendarEvent, 'todo_status'>): TaskState =>

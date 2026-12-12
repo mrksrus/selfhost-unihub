@@ -585,9 +585,9 @@ async function admitMove(userId: string, eventId: string, targetCalendarId: stri
     throw badRequest('CALENDAR_TODO_REMOTE', 'Tasks without a date stay in UniHub: a server calendar holds dated events only.');
   }
   // A sync rebuilds a server's items; who a task is given to would not survive it.
-  if (target.remote && (event.assignee_id || event.todo_status === 'in_progress' || (await db.execute<RowDataPacket[]>(`SELECT 1 FROM calendar_event_subtasks
-    WHERE event_id = ? AND (assignee_id IS NOT NULL OR in_progress = 1 OR due_date IS NOT NULL) LIMIT 1`, [eventId]))[0].length)) {
-    throw conflict('TASK_PLANNED', "A task that is assigned, in progress or has planned subtasks stays in UniHub's lists.");
+  if (target.remote && (event.assignee_id || (await db.execute<RowDataPacket[]>(`SELECT 1 FROM calendar_event_subtasks
+    WHERE event_id = ? AND (assignee_id IS NOT NULL OR due_date IS NOT NULL) LIMIT 1`, [eventId]))[0].length)) {
+    throw conflict('TASK_PLANNED', "A task that is assigned or has planned subtasks stays in UniHub's lists.");
   }
   const source = event.calendar_id ? await loadCalendar(userId, event.calendar_id) : null;
   // An archived calendar is read-only for its owner too: nothing moves in or out.

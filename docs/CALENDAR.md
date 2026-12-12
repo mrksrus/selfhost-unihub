@@ -574,12 +574,13 @@ no owner change.
 ## Team tasks: assigning, projects and boards
 
 From 0.39.1 a task or a subtask in one of UniHub's own task lists can be
-given to one person, a task or subtask can be In progress, and a subtask can
-have a due day. These are for a UniHub calendar with "Show its events in ToDo" on; a
-calendar answers `takes_assignees` and the screens follow it. A list synced
-from a provider, or a calendar with tasks off, refuses all three (`400
-TASK_NOT_ASSIGNABLE`, "Assignees, In progress and due dates are for UniHub's
-own task lists."), and the screens show the controls greyed with that reason.
+given to one person, and a subtask can have a due day. These are for a UniHub
+calendar with "Show its events in ToDo" on; a calendar answers
+`takes_assignees` and the screens follow it. A list synced from a provider,
+or a calendar with tasks off, refuses both (`400 TASK_NOT_ASSIGNABLE`,
+"Assignees and due dates are for UniHub's own task lists."), and the screens
+show the controls greyed with that reason. In progress is allowed on every
+list, provider lists included (below).
 The service is `api/src/services/task-assign.ts`; the shapes and errors are
 in `api/src/contracts/tasks.ts`.
 
@@ -590,7 +591,17 @@ in `api/src/contracts/tasks.ts`.
   `in_progress` counts as open in the list, ToDo's sections, reminders, the
   order and the widgets. Saving an edit or "Move to another time" keeps a
   task in progress. A subtask answers `state` (`open`, `in_progress`,
-  `done`); a done subtask is never in progress.
+  `done`); a done subtask is never in progress. A subtask that becomes in
+  progress makes its task in progress in the same write, unless the task is
+  done or cancelled.
+- **In progress is a note kept in UniHub**, not a record of time: nothing
+  but the state is stored, and it is never sent to a provider. On a list
+  synced from a calendar server a sync rewrites only the event's own fields,
+  so the state stays until the provider deletes the event or it leaves the
+  sync window, when the row goes with it. The copy UniHub keeps of its own
+  additions to such a task does not hold In progress, so there it is not in
+  a personal backup and not kept by the bin; after a restore or the bin it
+  reads To do.
 - **"Assigned to me" and the boards** are views of the list ToDo already
   loads; there is no read route of their own. "Assigned to me" lists the open
   tasks and subtasks given to the person in date order, without a hand
@@ -679,7 +690,7 @@ own is left out of that write's change notice. It expires after 7 days.
 | The list is deleted to the bin and restored | It comes back with its assignments but unshared, like any list from the bin: the people its items are given to see them again once it is shared again. |
 | A task goes to the bin and comes back | With its assignee, state and due days; an assignee or giver who no longer exists comes back as nobody. A date of a series that leaves the rule goes to the bin when it has an assignee. |
 | The task moves to another list of the same owner | The assignment moves with it; `sees` says whether the assignee reaches the new list. |
-| The task is to move to a provider's calendar | Refused while it is assigned, in progress or has a subtask with an assignee, In progress or a due day: `409 TASK_PLANNED`, "A task that is assigned, in progress or has planned subtasks stays in UniHub's lists." |
+| The task is to move to a provider's calendar | Refused while it is assigned or has a subtask with an assignee or a due day: `409 TASK_PLANNED`, "A task that is assigned or has planned subtasks stays in UniHub's lists." In progress moves with it. |
 
 ### Routes and errors
 
