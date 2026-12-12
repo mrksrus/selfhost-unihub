@@ -332,8 +332,11 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
           <Button type="submit" size="sm">Save</Button>
         </form>
       ) : <>
-        <span className={cn('flex-1 text-sm', subtask.is_done && 'text-muted-foreground line-through')}>{subtask.title}</span>
-        {state === 'in_progress' && !compact && <span className="shrink-0 text-xs text-accent">In progress</span>}
+        <span className={cn('flex-1 text-sm', subtask.is_done && 'text-muted-foreground line-through')}>
+          {subtask.title}
+          {/* After the title, so on a narrow line it wraps with it and takes the title no room. */}
+          {state === 'in_progress' && !compact && <>{' '}<span className="whitespace-nowrap text-xs text-accent">In progress</span></>}
+        </span>
         {author && <span className="shrink-0 text-xs text-muted-foreground">{`added by ${author}`}</span>}
         {due && <span className={cn('shrink-0 text-xs', due.section === 'overdue' && !subtask.is_done ? 'text-warning' : 'text-muted-foreground')}>{due.section === 'overdue' && !subtask.is_done && <span className="sr-only">Overdue, </span>}{due.label}</span>}
         {/* The person and the menu stand under the task's own. */}
