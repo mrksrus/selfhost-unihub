@@ -40,8 +40,8 @@ export const DEFAULT_MAIL_ACCOUNT_SETTINGS: MailAccountSettingValues = {
   smime_sign: false,
 };
 export const DEFAULT_CALENDAR_SETTINGS: CalendarSettingValues = { notify_enabled: true };
-/** This device's app lock before its settings load: off. */
-export const DEFAULT_DEVICE_SETTINGS: DeviceSettingValues = { app_lock_scope: [], app_lock_relock_after: '60', app_lock_on_device_lock: true };
+/** This device's settings before they load: no calendar layout, the app lock off. */
+export const DEFAULT_DEVICE_SETTINGS: DeviceSettingValues = { calendar_layout: [], app_lock_scope: [], app_lock_relock_after: '60', app_lock_on_device_lock: true };
 
 /** Resolved settings for values only known by default (before loading, or offline). */
 export function defaultsResolved<T extends object>(values: T): ResolvedSettings<T> {

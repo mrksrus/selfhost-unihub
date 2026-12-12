@@ -2,7 +2,7 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AuthRequest, SqlExecutor } from '../types';
 import type { StartDevice } from '../contracts/start';
 import type {
-  AppLockApplied, AppLockArea, AppLockRequiredDetails, CurrentDeviceResponse, DeviceCapabilities, DeviceKeyResponse, DeviceKind,
+  AppLockApplied, AppLockArea, AppLockRequiredDetails, CurrentDeviceResponse, DeviceCalendarLayout, DeviceCapabilities, DeviceKeyResponse, DeviceKind,
   DeviceLockStateRequest, DeviceLockStateResponse, DeviceRemovedResponse, DeviceSummary, LockMethod, RelockAfter,
 } from '../contracts/devices';
 
@@ -12,7 +12,7 @@ import { badRequest, notFound, unauthorized } from '../http/errors';
 import { endUserSessions, liveSession } from './sessions';
 import { withTransaction } from './transactions';
 import { recordAudit } from './audit';
-import { appLockRequirementFor, getSettings, resolvePolicy, settingValues } from './settings';
+import { appLockRequirementFor, getScopedSettings, getSettings, resolvePolicy, settingValues } from './settings';
 
 // The one owner of devices (F5). A device is one browser profile, installed
 // web app or Android app installation of one person; its sessions
@@ -442,6 +442,22 @@ async function removeDevice(userId: string, token: string | null, id: unknown, r
   return { removed: true };
 }
 
+/**
+ * The person's other devices that keep a calendar layout, by last use. A
+ * signed-out device counts until its record goes: its layout goes with it.
+ */
+async function otherCalendarLayouts(userId: string, token: string | null): Promise<DeviceCalendarLayout[]> {
+  const { deviceId } = await currentDevice(userId, token);
+  const [settings, [rows]] = await Promise.all([
+    getScopedSettings('device', userId),
+    db.execute<RowDataPacket[]>('SELECT id, kind, app_version, user_agent, last_seen_at FROM devices WHERE user_id = ? AND id <> ? ORDER BY last_seen_at DESC, id', [userId, deviceId]),
+  ]);
+  return rows.map(row => ({
+    id: String(row.id), kind: KINDS.includes(row.kind as DeviceKind) ? row.kind as DeviceKind : 'web', app_version: row.app_version, user_agent: row.user_agent,
+    last_seen_at: utcIso(row.last_seen_at), layout: settings[String(row.id)]?.calendar_layout.value ?? [],
+  })).filter(device => device.layout.length > 0);
+}
+
 // --- An administrator's view of a person's devices (0.30) ----------------
 
 /** GET /api/admin/users/:id/devices (users.read): the person's signed-in devices, by last use. */
@@ -532,7 +548,7 @@ async function pruneIdleDevices(executor: SqlExecutor = db): Promise<number> {
 export {
   deviceFromUserAgent, parseLockApplied, deviceForSession, deviceLockFor, lockCovers, appLockShortfall, appLockRefusal,
   deviceKeyHash, deviceClaim, bindDevice, currentDevice, adoptDeviceKey, listDevices, describeCurrentDevice, describeStartDevice,
-  reportDeviceLock, reportLockState, removeDevice, touchDevice, pruneIdleDevices,
+  reportDeviceLock, reportLockState, removeDevice, touchDevice, pruneIdleDevices, otherCalendarLayouts,
   personDevices, signedInDeviceNames, lastActiveByUser, endPersonDevices, ringsForCalls,
 };
 export type { DeviceLockState, DeviceClaim };

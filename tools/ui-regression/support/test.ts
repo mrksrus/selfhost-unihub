@@ -4,7 +4,7 @@
 // reduced motion.
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 export type { Page };
-import { createApiRouter, EMAILS, FIXED_NOW, MODULES_WITH_CHAT, ALL_LISTS_CALENDARS, ALL_LISTS_TASKS, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, WEEK_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, MAIL_PINNED_FOLDERS, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
+import { createApiRouter, EMAILS, FIXED_NOW, USER, MODULES_WITH_CHAT, ALL_LISTS_CALENDARS, ALL_LISTS_TASKS, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, WEEK_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, MAIL_PINNED_FOLDERS, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
 import { markBaselineUsed } from './used-baselines.mts';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -144,6 +144,11 @@ export async function weekWithHours(page: Page, open: (path: string) => Promise<
   await open('/calendar');
   await page.getByRole('radio', { name: view, exact: true }).click();
   await expect(page.getByRole('button', { name: /^Dentist, 14:00 to 15:00, Personal$/ })).toBeVisible();
+}
+
+/** Keeps a layout in the browser as Calendar does: one text of calendar ids per strip of the week. */
+export async function calendarStrips(page: Page, strips: string[]) {
+  await page.addInitScript(([key, layout]) => localStorage.setItem(key, layout), [`calendar_layout:${USER.id}`, JSON.stringify(strips)]);
 }
 
 /**

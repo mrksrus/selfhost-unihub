@@ -44,7 +44,7 @@
 // And ToDo while its list is asked for again (Phone) and after that failed (Wide).
 // And a conversation in Mail's list and reader, and Mail with pinned folders (Wide).
 // See docs/UI_BASELINES.md.
-import { chatPicturesDrawn, customRepeat, expect, expectBaseline, mailConversations, mailPins, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, weekWithHours, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
+import { calendarStrips, chatPicturesDrawn, customRepeat, expect, expectBaseline, mailConversations, mailPins, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, weekWithHours, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
 import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
 
 // The app lock's state is this browser's (a PIN record in IndexedDB
@@ -722,6 +722,15 @@ for (const theme of THEMES) {
         await expectBaseline(page, `calendar-work-week-wide-${theme}.png`);
       });
 
+      // Three strips of the same week, one calendar each: every strip names its calendar in its edge and has the same hours,
+      // an event of a strip stands only there, and the header counts the strips.
+      test(`calendar, week in three strips (wide, ${theme})`, async ({ page, open, settle }) => {
+        await calendarStrips(page, ['cal-personal', 'cal-work', 'cal-team']);
+        await weekWithHours(page, open);
+        await settle();
+        await expectBaseline(page, `calendar-strips-wide-${theme}.png`);
+      });
+
       // A Microsoft 365 mailbox is added by signing in at Microsoft: no address, password or server fields.
       test(`add a mailbox with Microsoft (wide, ${theme})`, async ({ page, open, settle }) => {
         await open('/mail');
@@ -932,6 +941,14 @@ for (const theme of THEMES) {
         await weekWithHours(page, open);
         await settle();
         await expectBaseline(page, `calendar-week-low-${theme}.png`);
+      });
+
+      // Two strips in the same window: both keep their hours, with fewer lines.
+      test(`calendar, week in two strips (low, ${theme})`, async ({ page, open, settle }) => {
+        await calendarStrips(page, ['cal-personal', 'cal-work,cal-team']);
+        await weekWithHours(page, open);
+        await settle();
+        await expectBaseline(page, `calendar-strips-low-${theme}.png`);
       });
     });
 

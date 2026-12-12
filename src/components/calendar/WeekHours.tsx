@@ -1,13 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { useDndContext, useDroppable } from '@dnd-kit/core';
 import { eachDayOfInterval, format, isSameDay, isWeekend } from 'date-fns';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { eventTimeRange, formatEventTime, zonedDayTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import type { CalendarView } from '@/hooks/use-calendar-view';
-import { layoutStrips, placeBlocks, STRIP, type Block, type DayPart, type HoursStrip } from '@/lib/calendar-strips';
+import { useMediaQuery } from '@/hooks/use-mobile';
+import { layoutStrips, placeBlocks, STRIP, type Block, type DayPart, type HoursStrip, type StripLayout } from '@/lib/calendar-strips';
+import { MailRowGrip } from '@/components/mail/MailDragArea';
 import { cn } from '@/lib/utils';
 
-/** The strip's left edge with the hour labels. */
-const GUTTER = 56;
+/** The left edge of the one strip with its hour labels; several strips also name their calendars there. */
+const GUTTER = 56, GUTTER_NAMED = 150, GUTTER_NAMED_NARROW = 112;
+/** How far into a strip the place between two strips takes a dragged calendar. */
+const BETWEEN_REACH = 20;
 /** The day names and one ribbon: the least the week can be drawn in. A lower page scrolls. */
 const MIN_HEIGHT = STRIP.DAY_HEAD + STRIP.RIBBON_GAP + STRIP.RIBBON_MIN;
 const HOUR_MS = 3_600_000;
@@ -176,38 +181,157 @@ function HoursDay({ day, strip, now, onNew, ...handlers }: { day: WeekDay; strip
   );
 }
 
+/** One strip of the week: the calendars it shows, and its place among all the strips of the device. */
+export interface WeekStrip { index: number; calendars: readonly CalendarCalendar[] }
+
+/** What a calendar dragged onto a strip, or between two, is dropped on; `own` is a strip of its own before that place. */
+const stripTarget = (index: number, own = false) => `${own ? 'between' : 'strip'}:${index}`;
+
 interface Props {
   view: CalendarView;
   events: readonly CalendarEvent[];
-  /** The calendars on show: they name the strip and each event's calendar. */
-  calendars: readonly CalendarCalendar[];
+  /** The strips top to bottom, each with the calendars on show in it; they name the strip and each event's calendar. */
+  strips: readonly WeekStrip[];
   timezone: string | null;
   onOpen: (event: CalendarEvent) => void;
-  /** A new event on this day; `timed` when the date's time of day is meant too. */
-  onNew: (date: Date, timed: boolean) => void;
+  /** A new event on this day; `timed` when the date's time of day is meant too, in the strip that was clicked. */
+  onNew: (date: Date, timed: boolean, strip?: WeekStrip) => void;
   onMore: (day: Date) => void;
   className?: string;
 }
 
+const NO_STRIP: WeekStrip[] = [{ index: 0, calendars: [] }];
+
 /**
- * The week, or the work week, with hours. It fills the height it is given and
- * never scrolls: how it draws (hours, lines of events, or one bar per day)
- * follows from that height alone.
+ * The week, or the work week, with hours, once per strip. It fills the height
+ * it is given and never scrolls: how each strip draws (hours, lines of events,
+ * or one bar per day) follows from that height alone.
  */
-export function WeekHours({ view, events, calendars, timezone, onOpen, onNew, onMore, className }: Props) {
+export function WeekHours({ view, events, strips: given, timezone, onOpen, onNew, onMore, className }: Props) {
+  const strips = given.length ? given : NO_STRIP;
   const work = view.viewMode === 'work';
   const now = wallHours(useNow(), timezone);
   const [measure, height] = useHeight();
-  const week = useMemo(() => splitByDay(events, eachDayOfInterval(view.range), timezone), [events, view.range, timezone]);
-  const days = work ? week.filter(day => !isWeekend(day.date)) : week;
-  const { gap, strips: [strip] } = layoutStrips(height, [{ timed: days.some(day => day.parts.length > 0), allDayRows: Math.max(0, ...days.map(day => day.allDay.length)) }]);
+  const narrow = useMediaQuery('(max-width: 1023px)');
+  const gutter = strips.length === 1 ? GUTTER : narrow ? GUTTER_NAMED_NARROW : GUTTER_NAMED;
+  const weeks = useMemo(() => {
+    const dates = eachDayOfInterval(view.range);
+    const place = new Map(strips.flatMap((strip, at) => strip.calendars.map(calendar => [calendar.id, at] as const)));
+    const lists = strips.map((): CalendarEvent[] => []);
+    // An event whose calendar no strip names stands in the first.
+    for (const event of events) lists[place.get(event.calendar_id ?? '') ?? 0].push(event);
+    return lists.map(list => splitByDay(list, dates, timezone));
+  }, [events, strips, view.range, timezone]);
+  const shown = (week: WeekDay[]) => work ? week.filter(day => !isWeekend(day.date)) : week;
+  const { gap, strips: layouts } = layoutStrips(height, weeks.map(week => ({
+    timed: shown(week).some(day => day.parts.length > 0), allDayRows: Math.max(0, ...shown(week).map(day => day.allDay.length)),
+  })));
 
-  const names = useMemo(() => new Map(calendars.map(calendar => [calendar.id, calendar.name])), [calendars]);
+  const names = useMemo(() => new Map(strips.flatMap(strip => strip.calendars.map(calendar => [calendar.id, calendar.name]))), [strips]);
   const handlers: Handlers = {
     timezone, onOpen, onMore,
     describe: event => [event.title, eventTimeRange(event, timezone), event.calendar_id && names.get(event.calendar_id)].filter(Boolean).join(', '),
   };
-  const columns = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))${work ? ' minmax(0, 0.62fr)' : ''}` };
+  const days = shown(weeks[0]);
+  const columns = `repeat(${days.length}, minmax(0, 1fr))${work ? ' minmax(0, 0.62fr)' : ''}`;
+  const isNow = (day: WeekDay) => now >= day.at && now < day.at + 24;
+  const drawn = strips.map((strip, at) => ({ strip, layout: layouts[at], at })).filter(entry => entry.layout.mode !== 'joined');
+  // A calendar dragged from the list or from a strip's edge: every strip takes it, and so does every place between two.
+  const dragging = !!useDndContext().active;
+  const reach = (layout: StripLayout | undefined) => layout ? Math.min(BETWEEN_REACH, layout.height / 4) : 0;
+
+  return (
+    <div ref={measure} className={cn('flex flex-col', className)} style={{ minHeight: MIN_HEIGHT }}>
+      <div className="grid h-8 shrink-0 items-center text-[13px] text-muted-foreground" style={{ gridTemplateColumns: `${gutter}px ${columns}` }}>
+        <span />
+        {days.map(day => {
+          const selected = isSameDay(day.date, view.selectedDate);
+          return (
+            <button key={day.at} type="button" onClick={() => view.selectDay(day.date)} aria-label={dayLabel(weeks, day)} aria-pressed={selected} aria-current={isNow(day) ? 'date' : undefined}
+              className={cn('tap-area ml-1.5 h-6 justify-self-start rounded-full px-2 tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                isNow(day) ? 'bg-accent font-semibold text-accent-foreground hover:text-accent-foreground' : selected && 'bg-muted font-semibold text-foreground')}>
+              {format(day.date, 'EEE d')}
+            </button>
+          );
+        })}
+        {work && <span className="ml-1.5 px-2">Weekend</span>}
+      </div>
+      {drawn.map(({ strip, layout, at }, order) => {
+        // The last ribbon of a page too low for all of them stands for every strip from its place on.
+        const joined = layout.mode === 'ribbon' && layout.joins ? strips.slice(at) : [strip];
+        const week = weeks[at].map((day, index) => joined.length === 1 ? day
+          : { ...day, allDay: weeks.slice(at).flatMap(other => other[index].allDay), parts: weeks.slice(at).flatMap(other => other[index].parts) });
+        return (
+          <div key={strip.index} className="relative shrink-0" style={{ paddingTop: gap }}>
+            {dragging && <Between target={stripTarget(strip.index, true)} top={-reach(drawn[order - 1]?.layout)} height={reach(drawn[order - 1]?.layout) + gap + reach(layout)} line={reach(drawn[order - 1]?.layout) + gap / 2} />}
+            <Strip strip={strip} calendars={joined.flatMap(one => one.calendars)} joins={joined.length} layout={layout} week={week} work={work} named={strips.length > 1} gutter={gutter} columns={columns}
+              now={now} droppable={dragging && joined.length === 1} onNew={onNew} {...handlers} />
+            {dragging && order === drawn.length - 1
+              && <Between target={stripTarget(joined[joined.length - 1].index + 1, true)} top={gap + layout.height - reach(layout)} height={reach(layout) + gap} line={reach(layout) + gap / 2} />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The place between two strips, above the first or below the last: a calendar dropped here gets a strip of its own. */
+function Between({ target, top, height, line }: { target: string; top: number; height: number; line: number }) {
+  const { setNodeRef, isOver } = useDroppable({ id: target, data: { target, label: 'A strip of its own' } });
+  return (
+    <div ref={setNodeRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-20" style={{ top, height }}>
+      <i className={cn('absolute inset-x-0 -translate-y-1/2', isOver ? 'h-1 rounded-full bg-accent' : 'border-t-2 border-dashed border-accent/40')} style={{ top: line }} />
+    </div>
+  );
+}
+
+/** The calendars of a strip in its left edge, as many as fit; each name can be dragged to another strip. `labels` are the tops of the hour labels there. */
+function Names({ calendars, room, labels = [] }: { calendars: readonly CalendarCalendar[]; room: number; labels?: number[] }) {
+  const lines = Math.max(1, Math.floor((room - 10) / 18));
+  const shown = calendars.slice(0, calendars.length > lines ? lines - 1 || 1 : lines);
+  // A name beside an hour's label ends before it; the others have the whole edge.
+  const beside = (line: number) => labels.some(top => top < 8 + line * 18 + 16 && top + 14 > 8 + line * 18);
+  return (
+    <div className="absolute left-2.5 right-1.5 top-2 flex flex-col gap-0.5 text-xs leading-4">
+      {shown.map((calendar, line) => (
+        <MailRowGrip key={calendar.id} id={`edge:${calendar.id}`} disabled={false}>
+          {grip => (
+            <span ref={grip.ref} onMouseDown={grip.onMouseDown} className={cn('flex min-w-0 cursor-grab items-center gap-1.5', beside(line) && 'mr-10')}>
+              <i className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: calendar.color }} />
+              <span className="truncate">{calendar.name}</span>
+            </span>
+          )}
+        </MailRowGrip>
+      ))}
+      {calendars.length > shown.length && <span className="text-muted-foreground">+{calendars.length - shown.length}</span>}
+    </div>
+  );
+}
+
+interface StripProps extends Handlers {
+  strip: WeekStrip;
+  /** The calendars drawn here: the strip's own, or those of every strip its ribbon stands for. */
+  calendars: readonly CalendarCalendar[];
+  joins: number;
+  layout: StripLayout;
+  week: WeekDay[];
+  work: boolean;
+  /** Several strips: each names its calendars in its edge. */
+  named: boolean;
+  gutter: number;
+  columns: string;
+  now: number;
+  /** A calendar is being dragged and this strip takes it. */
+  droppable: boolean;
+  onNew: Props['onNew'];
+}
+
+function Strip({ strip, calendars, joins, layout, week, work, named, gutter, columns: template, now, droppable, onNew, ...handlers }: StripProps) {
+  const label = calendars.map(calendar => calendar.name).join(', ') || 'Week';
+  const target = stripTarget(strip.index);
+  const { setNodeRef, isOver } = useDroppable({ id: target, disabled: !droppable, data: { target, label } });
+  const days = work ? week.filter(day => !isWeekend(day.date)) : week;
+  const columns = { gridTemplateColumns: template };
   const isNow = (day: WeekDay) => now >= day.at && now < day.at + 24;
   const all = (day: WeekDay) => [...day.allDay, ...day.parts.map(part => part.item)].map(event => ({ event, day: day.date }));
   // The weekend of a work week: both days as lines in one narrow column, each event once.
@@ -217,99 +341,90 @@ export function WeekHours({ view, events, calendars, timezone, onOpen, onNew, on
   const weekend = (rows: number) => work && (
     <div className="min-w-0 border-l border-border bg-foreground/[.025] px-[3px] py-1"><Lines entries={weekendEntries} rows={rows} {...handlers} /></div>
   );
-  const shell = 'flex shrink-0 overflow-hidden bg-card';
-  const gutter = (children?: ReactNode) => <div aria-hidden="true" className="relative shrink-0 border-r border-border" style={{ width: GUTTER }}>{children}</div>;
-  const label = calendars.map(calendar => calendar.name).join(', ') || 'Week';
+  const section = (children: ReactNode, round = 'rounded-card') => (
+    <section ref={setNodeRef} aria-label={label} className={cn('flex shrink-0 overflow-hidden bg-card', round, isOver && 'ring-2 ring-inset ring-accent')} style={{ height: layout.height }}>{children}</section>
+  );
+  const edge = (children?: ReactNode) => <div aria-hidden="true" className="relative shrink-0 border-r border-border" style={{ width: gutter }}>{children}</div>;
   const hourLabel = 'absolute right-[7px] text-[11px] leading-[14px] tabular-nums text-muted-foreground/80';
-
-  let body: ReactNode = null;
-  if (strip.mode === 'hours') {
-    const [from, to] = strip.range;
-    const allDayHeight = strip.allDayRows ? strip.allDayRows * STRIP.ALLDAY_ROW + STRIP.ALLDAY_PAD : 0;
-    const labels: number[] = [];
-    for (let hour = from + 1; hour < to; hour++) if (hour % strip.step === 0) labels.push(hour);
-    body = (
-      <section aria-label={label} className={cn(shell, 'rounded-card')} style={{ height: strip.height, marginTop: gap }}>
-        {gutter(<>
-          {strip.allDayRows > 0 && <span className={hourLabel} style={{ top: 7 }}>All day</span>}
-          {labels.map(hour => <span key={hour} className={hourLabel} style={{ top: allDayHeight + STRIP.PAD / 2 + (hour - from) * strip.pph - 7 }}>{String(hour).padStart(2, '0')}:00</span>)}
-        </>)}
-        <div className="flex min-w-0 flex-1 flex-col">
-          {strip.allDayRows > 0 && (
-            <div className="grid shrink-0 border-b border-border" style={{ ...columns, height: allDayHeight }}>
-              {days.map(day => (
-                <div key={day.at} className={cn('min-w-0 border-l border-border px-[3px] pt-[3px] first:border-l-0', isNow(day) && 'bg-accent/[.06]')}>
-                  <Lines entries={day.allDay.map(event => ({ event, day: day.date }))} rows={strip.allDayRows} {...handlers} />
-                </div>
-              ))}
-              {work && <div className="border-l border-border bg-foreground/[.025]" />}
-            </div>
-          )}
-          <div className="grid shrink-0" style={{ ...columns, height: strip.grid, marginTop: STRIP.PAD / 2 }}>
-            {days.map(day => <HoursDay key={day.at} day={day} strip={strip} now={now} onNew={onNew} {...handlers} />)}
-            {weekend(Math.floor((strip.grid - STRIP.PAD) / STRIP.PILL))}
-          </div>
+  const allDayRow = (rows: number, className: string, height: number) => (
+    <div className={cn('grid shrink-0', className)} style={{ ...columns, height }}>
+      {days.map(day => (
+        <div key={day.at} className={cn('min-w-0 border-l border-border px-[3px] pt-[3px] first:border-l-0', isNow(day) && 'bg-accent/[.06]')}>
+          <Lines entries={day.allDay.map(event => ({ event, day: day.date }))} rows={rows} {...handlers} />
         </div>
-      </section>
-    );
-  } else if (strip.mode === 'compact') {
-    body = (
-      <section aria-label={label} className={cn(shell, 'rounded-card')} style={{ height: strip.height, marginTop: gap }}>
-        {gutter()}
-        <div className="grid min-w-0 flex-1" style={columns}>
-          {days.map(day => (
-            <div key={day.at} className={cn('min-w-0 border-l border-border px-[3px] py-1 first:border-l-0', isNow(day) && 'bg-accent/[.06]')}>
-              <Lines entries={all(day)} rows={strip.rows} {...handlers} />
-            </div>
-          ))}
-          {weekend(strip.rows)}
-        </div>
-      </section>
-    );
-  } else if (strip.mode === 'ribbon') {
-    // Each day is a bar from morning to evening with its events as blocks; the day's own list names them.
-    const [from, to] = STRIP.DAY;
-    const x = (hour: number) => (Math.min(Math.max(hour, from), to) - from) / (to - from) * 100;
-    body = (
-      <section aria-label={label} className={cn(shell, 'rounded-[10px]')} style={{ height: strip.height, marginTop: gap }}>
-        {gutter()}
-        <div className="grid min-w-0 flex-1" style={columns}>
-          {days.map(day => (
-            <button key={day.at} type="button" onClick={() => onMore(day.date)} aria-label={dayLabel(day)}
-              className={cn('relative min-w-0 border-l border-border first:border-l-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', isNow(day) && 'bg-accent/[.06]')}>
-              {day.allDay.map(event => <i key={event.id} className="absolute inset-x-0.5 inset-y-[5px] rounded-[3px] opacity-35" style={{ backgroundColor: event.color }} />)}
-              {day.parts.map(part => <i key={part.item.id} className="absolute inset-y-[5px] min-w-[3px] rounded-[3px]" style={{ backgroundColor: part.item.color, left: `${x(part.start)}%`, width: `${Math.max(x(part.end) - x(part.start), 3)}%` }} />)}
-              {isNow(day) && <i className="absolute inset-y-px w-0.5 bg-foreground" style={{ left: `${x(now - day.at)}%` }} />}
-            </button>
-          ))}
-          {work && <div className="border-l border-border bg-foreground/[.025]" />}
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <div ref={measure} className={cn('flex flex-col', className)} style={{ minHeight: MIN_HEIGHT }}>
-      <div className="grid h-8 shrink-0 items-center text-[13px] text-muted-foreground" style={{ gridTemplateColumns: `${GUTTER}px ${columns.gridTemplateColumns}` }}>
-        <span />
-        {days.map(day => {
-          const selected = isSameDay(day.date, view.selectedDate);
-          return (
-            <button key={day.at} type="button" onClick={() => view.selectDay(day.date)} aria-label={dayLabel(day)} aria-pressed={selected} aria-current={isNow(day) ? 'date' : undefined}
-              className={cn('tap-area ml-1.5 h-6 justify-self-start rounded-full px-2 tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                isNow(day) ? 'bg-accent font-semibold text-accent-foreground hover:text-accent-foreground' : selected && 'bg-muted font-semibold text-foreground')}>
-              {format(day.date, 'EEE d')}
-            </button>
-          );
-        })}
-        {work && <span className="ml-1.5 px-2">Weekend</span>}
-      </div>
-      {body}
+      ))}
+      {work && <div className="border-l border-border bg-foreground/[.025]" />}
     </div>
   );
+
+  if (layout.mode === 'hours') {
+    const [from, to] = layout.range;
+    const allDayHeight = layout.allDayRows ? layout.allDayRows * STRIP.ALLDAY_ROW + STRIP.ALLDAY_PAD : 0;
+    const top = allDayHeight + STRIP.PAD / 2;
+    const labels: number[] = [];
+    for (let hour = from + 1; hour < to; hour++) if (hour % layout.step === 0) labels.push(hour);
+    const labelTop = (hour: number) => top + (hour - from) * layout.pph - 7;
+    return section(<>
+      {edge(<>
+        {named ? <Names calendars={calendars} room={layout.height} labels={labels.map(labelTop)} />
+          : layout.allDayRows > 0 && <span className={hourLabel} style={{ top: 7 }}>All day</span>}
+        {labels.map(hour => <span key={hour} className={hourLabel} style={{ top: labelTop(hour) }}>{String(hour).padStart(2, '0')}:00</span>)}
+      </>)}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {layout.allDayRows > 0 && allDayRow(layout.allDayRows, 'border-b border-border', allDayHeight)}
+        <div className="grid shrink-0" style={{ ...columns, height: layout.grid, marginTop: STRIP.PAD / 2 }}>
+          {days.map(day => <HoursDay key={day.at} day={day} strip={layout} now={now} onNew={(date, timed) => onNew(date, timed, strip)} {...handlers} />)}
+          {weekend(Math.floor((layout.grid - STRIP.PAD) / STRIP.PILL))}
+        </div>
+      </div>
+    </>);
+  }
+  if (layout.mode === 'slim') {
+    // No event with a time this week: only its all-day lines, low, so the other strips get the room.
+    return section(<>
+      {edge(named && <Names calendars={calendars} room={layout.height} />)}
+      <div className="flex min-w-0 flex-1 flex-col justify-center">{allDayRow(layout.allDayRows, '[&>div]:border-transparent', Math.max(layout.allDayRows, 1) * STRIP.ALLDAY_ROW + 2)}</div>
+    </>);
+  }
+  if (layout.mode === 'compact') {
+    return section(<>
+      {edge(named && <Names calendars={calendars} room={layout.height} />)}
+      <div className="grid min-w-0 flex-1" style={columns}>
+        {days.map(day => (
+          <div key={day.at} className={cn('min-w-0 border-l border-border px-[3px] py-1 first:border-l-0', isNow(day) && 'bg-accent/[.06]')}>
+            <Lines entries={all(day)} rows={layout.rows} {...handlers} />
+          </div>
+        ))}
+        {weekend(layout.rows)}
+      </div>
+    </>);
+  }
+  // A ribbon: each day is a bar from morning to evening with its events as blocks; the day's own list names them.
+  const [from, to] = STRIP.DAY;
+  const x = (hour: number) => (Math.min(Math.max(hour, from), to) - from) / (to - from) * 100;
+  return section(<>
+    {edge(named && (
+      <span className="absolute inset-y-0 left-2.5 right-1.5 flex items-center text-xs">
+        {calendars.map(calendar => <i key={calendar.id} className="-mr-[3px] size-[7px] shrink-0 rounded-full" style={{ backgroundColor: calendar.color }} />)}
+        <span className="ml-2.5 truncate">{joins > 1 ? `${joins} strips` : `${calendars[0]?.name ?? ''}${calendars.length > 1 ? ` +${calendars.length - 1}` : ''}`}</span>
+      </span>
+    ))}
+    <div className="grid min-w-0 flex-1" style={columns}>
+      {days.map(day => (
+        <button key={day.at} type="button" onClick={() => handlers.onMore(day.date)} aria-label={dayLabel([week], day)}
+          className={cn('relative min-w-0 border-l border-border first:border-l-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', isNow(day) && 'bg-accent/[.06]')}>
+          {day.allDay.map(event => <i key={event.id} className="absolute inset-x-0.5 inset-y-[5px] rounded-[3px] opacity-35" style={{ backgroundColor: event.color }} />)}
+          {day.parts.map(part => <i key={part.item.id} className="absolute inset-y-[5px] min-w-[3px] rounded-[3px]" style={{ backgroundColor: part.item.color, left: `${x(part.start)}%`, width: `${Math.max(x(part.end) - x(part.start), 3)}%` }} />)}
+          {isNow(day) && <i className="absolute inset-y-px w-0.5 bg-foreground" style={{ left: `${x(now - day.at)}%` }} />}
+        </button>
+      ))}
+      {work && <div className="border-l border-border bg-foreground/[.025]" />}
+    </div>
+  </>, 'rounded-[10px]');
 }
 
-function dayLabel(day: WeekDay) {
-  const count = day.allDay.length + day.parts.length;
+/** A day's name for a screen reader, with the events every one of these weeks has on it. */
+function dayLabel(weeks: WeekDay[][], day: WeekDay) {
+  const count = weeks.reduce((sum, week) => { const same = week.find(other => other.at === day.at); return sum + (same ? same.allDay.length + same.parts.length : 0); }, 0);
   return `${format(day.date, 'EEEE d MMMM')}${count ? `, ${count} ${count === 1 ? 'event' : 'events'}` : ''}`;
 }

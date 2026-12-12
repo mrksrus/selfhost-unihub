@@ -839,6 +839,13 @@ From 0.29.0 the app lock's settings belong to a device record (see
 device locks at least what is required. The UniHub PIN itself never reaches
 the server.
 
+Since 0.40.20 the scope also holds `calendar_layout`, [Calendar's layout on
+the device](CALENDAR.md#strips-and-the-layout-of-a-device): a list of texts,
+one per strip of the week with its calendars' ids (`id,id`), and one starting
+`off:` with the calendars that are not ticked. No policy applies to it. The
+browser draws from its own copy; the server's copy exists so that another
+device of the person can read it (`GET /api/calendar/layouts`).
+
 ### Devices
 
 Each browser profile, installed web app and Android app installation is a

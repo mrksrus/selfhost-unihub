@@ -105,11 +105,18 @@ export interface CalendarSettingValues {
 }
 
 /**
- * The app lock of one device. The server keeps it so it can enforce the
- * administrator's requirement and hide notification content while the
- * device is locked; the PIN or fingerprint itself never leaves the device.
+ * The settings of one device: Calendar's layout and the app lock. The server
+ * keeps the lock so it can enforce the administrator's requirement and hide
+ * notification content while the device is locked; the PIN or fingerprint
+ * itself never leaves the device.
  */
 export interface DeviceSettingValues {
+  /**
+   * Calendar's layout on the device: one text of calendar ids ("id,id") per strip of the week, top to
+   * bottom, and one starting "off:" with the calendars that are not ticked. [] until the person arranges
+   * something. The server keeps it only so another device can copy it.
+   */
+  calendar_layout: string[];
   /** What locks: [] is off, ['app'] the whole app, otherwise these modules. Under a policy, at least what it requires. */
   app_lock_scope: AppLockArea[];
   /** Seconds in the background before it locks again; '0' asks every time UniHub opens. */

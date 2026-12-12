@@ -166,6 +166,7 @@ test('a device\'s app lock is the person\'s own, and the administrator\'s requir
   await pool.execute("INSERT INTO devices (id, user_id, kind) VALUES (?, ?, 'android'), (?, ?, 'web'), (?, ?, 'web')", [phone, owner, laptop, owner, theirs, stranger]);
 
   assert.deepEqual(await settings.getSettings('device', owner, phone), {
+    calendar_layout: { value: [], source: 'default', locked: false },
     app_lock_scope: { value: [], source: 'default', locked: false },
     app_lock_relock_after: { value: '60', source: 'default', locked: false },
     app_lock_on_device_lock: { value: true, source: 'default', locked: false },

@@ -296,6 +296,15 @@ offline, after sign-out or by another person, opens only after the app lock,
 is cleared with the offline data and has no switch
 ([P-54](#p-54-the-last-view-on-the-device-sealed)).
 
+Since 0.40.20 a fifth kind exists, Calendar's layout (maintainer, 2026-12-11:
+"per device with import"): the strips of the week with their calendars, and
+which of the person's own calendars are ticked. It is the device's, kept in
+the browser, and also with the device's record on the server (the device
+setting `calendar_layout`) so that another device of the person can copy it
+as it is at that moment; nothing follows afterwards. A personal backup does
+not hold it, and it goes with its device. Calendars others share stay ticked
+per account, as before.
+
 Evidence: `src/lib/theme.ts`, `src/lib/accent.ts`, `src/hooks/use-persisted-flag.ts`,
 `src/hooks/use-resizable-width.ts`, `src/lib/email-tasks.ts` (`email-task-list`),
 `src/components/settings/AppearanceSettings.tsx` (the two descriptions),
