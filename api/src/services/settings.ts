@@ -264,7 +264,10 @@ async function updateSettings<S extends SettingScope>(scope: S, userId: string, 
     if (policy && ordered(entry) && !sameValue(stricter(entry, value, policy.value), value)) throw forbidden('POLICY_FLOOR', policy.reason ?? `Your administrator does not allow less than ${String(policy.value)} for ${key}`);
     await checkReference(userId, entry.kind, value, executor);
     if (key === 'notify_folders' || key === 'pinned_folders') await checkFolders(userId, value as string[], executor);
-    updates.push([key, encode(entry.kind, value)]);
+    const text = encode(entry.kind, value);
+    // setting_value is a TEXT column: a longer list would fail in the database.
+    if (text.length > 60_000) throw badRequest('SETTING_INVALID', `Invalid value for ${key}`);
+    updates.push([key, text]);
   }
   const { table, idColumn } = STORAGE[scope];
   for (const [key, text] of updates) {

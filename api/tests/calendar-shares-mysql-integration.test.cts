@@ -5,7 +5,7 @@ const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const crypto = require('node:crypto') as typeof import('node:crypto');
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
-const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
+const { seedPeople, PEOPLE } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
 
 // Shared, group and organisation calendars through the real request handler
 // with the shared people: Blair (member of Support) shares her calendar;
@@ -15,10 +15,11 @@ const { seedPeople } = require('./helpers/people.cts') as import('./helpers/peop
 // creates the Support calendar, which every member reaches at contribute and
 // which becomes an organisation calendar when Support is deleted; nothing of
 // a calendar no person owns is in a personal backup or cleared with a
-// person's calendar.
+// person's calendar. A device's calendar layout is read only by the same
+// person's other devices, without calendars that are not theirs.
 test('shared calendars: levels, reach, free/busy, synced calendars, administrators, group calendars and isolation', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const pool = await withTestDatabase(t);
-  const { ids, groups, clients, password } = await seedPeople(t, pool);
+  const { ids, groups, clients, password, api } = await seedPeople(t, pool);
   const { admin, manager: alex, member: blair, stranger: casey, revoked: drew } = clients;
   type Client = typeof admin;
   const call = async (client: Client, method: string, url: string, body?: unknown, status = 200): Promise<FixtureValue> => {
@@ -128,6 +129,28 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   assert.deepEqual(await refused(blair, 'PUT', `${cal}/shares`, { principal: user(ids.manager), permission: 'edit' }), [403, 'CALENDAR_FORBIDDEN']);
   assert.equal((await listed(alex, team.id)).permission, 'read');
   await pool.execute('UPDATE calendar_calendars SET archived_at = NULL WHERE id = ?', [team.id]);
+
+  // ── Calendar layouts: a device's own setting, which only the same person's other devices read ──
+  const phone = api.client();
+  await call(phone, 'POST', '/api/auth/signin', { email: PEOPLE.manager.email, password, device: { key: crypto.randomBytes(32).toString('base64url'), kind: 'web' } });
+  const phoneId = (await call(phone, 'GET', '/api/devices/current')).device.id;
+  const alexOwn = (await calendarsOf(alex)).find(item => item.owner_kind === 'user' && item.owner === null);
+  const gone = crypto.randomUUID();
+  // Alex's own calendar and the one Blair shares in one strip; Blair's unshared calendar and one that no longer exists in another.
+  const layout = [`${alexOwn.id},${team.id}`, `${local.id},${gone}`, `off:${team.id},${local.id}`];
+  assert.deepEqual((await call(phone, 'PUT', '/api/settings/values/device', { values: { calendar_layout: layout } })).settings.calendar_layout.value, layout);
+  assert.deepEqual(await refused(phone, 'PUT', '/api/settings/values/device', { values: { calendar_layout: ['Team'] } }), [400, 'SETTING_INVALID']);
+  const layouts = async (client: Client) => (await call(client, 'GET', '/api/calendar/layouts')).devices as FixtureValue[];
+  assert.deepEqual((await layouts(alex)).map(device => [device.id, device.kind, device.layout]), [[phoneId, 'web', [`${alexOwn.id},${team.id}`, `off:${team.id}`]]],
+    'the other device with its layout, without the calendars Alex neither owns nor reaches');
+  assert.ok((await layouts(alex))[0].last_seen_at);
+  assert.deepEqual(await layouts(phone), [], 'a device is not offered its own layout');
+  for (const client of [blair, casey, admin]) assert.deepEqual(await layouts(client), [], 'nobody reads another person\'s layout');
+  await call(phone, 'PUT', '/api/settings/values/device', { values: { calendar_layout: [local.id, `off:${alexOwn.id}`] } });
+  assert.deepEqual(await layouts(alex), [], 'a layout with no strip left is not offered');
+  await call(phone, 'PUT', '/api/settings/values/device', { values: { calendar_layout: layout } });
+  await call(alex, 'DELETE', `/api/devices/${phoneId}`);
+  assert.deepEqual(await layouts(alex), [], 'a removed device takes its layout with it');
 
   // ── (4) A synced calendar is never shared, and a grant on one reaches nobody ──
   for (const provider of ['caldav', 'ics']) {
