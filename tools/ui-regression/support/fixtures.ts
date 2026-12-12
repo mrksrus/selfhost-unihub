@@ -60,6 +60,20 @@ const FOLDERS = [
   { id: 'f-projects', slug: 'projects', display_name: 'Projects', is_system: false, position: 6,
     mail_account_id: 'acct-work', connected_account_ids: ['acct-work'] },
 ];
+// The Work account with folders of its own: two pinned, in the person's order, the rest under "More folders".
+const ownFolder = (display_name: string, place?: number, unread_count = 0) => {
+  const slug = display_name.toLowerCase().replace(/ /g, '-');
+  return { id: `f-${slug}`, slug, display_name, is_system: false, position: 10, special_use: null, mail_account_id: 'acct-work', connected_account_ids: ['acct-work'],
+    legacy_count: 0, total_count: unread_count, unread_count, pins: place === undefined ? {} : { 'acct-work': place } };
+};
+export const MAIL_PINNED_FOLDERS = {
+  folders: [
+    ...FOLDERS.filter(folder => folder.is_system).map(folder => ({ connected_account_ids: [], legacy_count: 0, mail_account_id: null, special_use: null, total_count: 0, unread_count: 0, pins: {}, ...folder })),
+    ownFolder('Clients', 1), ownFolder('Garden club'), ownFolder('Invoices', 0, 2), ownFolder('Newsletters', undefined, 14), ownFolder('Receipts'),
+    ownFolder('School'), ownFolder('Taxes 2026'), ownFolder('Travel'), ownFolder('Waiting for an answer'),
+  ],
+  unread: { unreadByFolder: { inbox: 2, invoices: 2, newsletters: 14 }, unreadByFolderAccount: {} },
+};
 
 const email = <T extends object>(id: string, account: string, minutesAgo: number, fields: T) => row({
   id, mail_account_id: account, folder: 'inbox', is_read: true, is_starred: false, is_draft: false,

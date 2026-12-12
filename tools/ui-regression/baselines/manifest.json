@@ -639,12 +639,12 @@
       "bytes": 46861
     },
     "composer-encrypt-wide-dark.png": {
-      "sha256": "9c240a4e69aa6ef367640640ed244dc94e126cb51779a4b3d4721e1ea7ec2e00",
-      "bytes": 144362
+      "sha256": "5f4336348232c76988d6e6f63fc1f4a0a9dbc9a8bc1731af3abbf76e4162e294",
+      "bytes": 144019
     },
     "composer-encrypt-wide-light.png": {
-      "sha256": "395c0bfd7c6f73c307ade2698edb745d6980958cf1d2476e1a5d0012465d9a8a",
-      "bytes": 147086
+      "sha256": "edf5830c463b14fa7e9cffc910fb70432e53649f37d9faaee3b4ff8a27004b0f",
+      "bytes": 146797
     },
     "composer-phone-dark.png": {
       "sha256": "8078a55b587c88aeb18fa35962d3a9a1c20284102123a8551738ffa2eeefae2c",
@@ -655,12 +655,12 @@
       "bytes": 25527
     },
     "composer-security-wide-dark.png": {
-      "sha256": "a1f37eac7b1e89769dc6513c4cdfe599c332789846b677f8a220df0a8a06f29f",
-      "bytes": 122969
+      "sha256": "7b8d3cf5534ed9d33d6859a22b4ed185a827dac2d3f78b7a88e5fe8e672f1300",
+      "bytes": 122561
     },
     "composer-security-wide-light.png": {
-      "sha256": "b50bf24663254a8a8d059535cb6a86b9c25baa14691dfc1874eaafe5e1c36ee2",
-      "bytes": 125618
+      "sha256": "ffc9f4608f07f38152e00ba7ba0fb8ffcce5311386f89473c8c68a1443f99609",
+      "bytes": 125298
     },
     "contact-detail-phone-dark.png": {
       "sha256": "5d507fdf8acfb60b2ece9b2874f2073b4fad96ac7dfd34dfc268748882b3fada",
@@ -767,12 +767,12 @@
       "bytes": 36641
     },
     "mail-conversation-wide-dark.png": {
-      "sha256": "f47e95bf79f191f6c3cd6437dd0426b5819ca7b10462eb20e54317f52336ffe3",
-      "bytes": 230646
+      "sha256": "bd2341cd2a9182c482bac1cbfcf7e3241514b81a11c6e44ae029a52dc06dab3e",
+      "bytes": 230359
     },
     "mail-conversation-wide-light.png": {
-      "sha256": "0e3f68b1612650524fe8b12bc37fe382d356ae3b3d155a4c7d661af240412e57",
-      "bytes": 234966
+      "sha256": "3328dd2209605fc56a544fa6805928e8ddd32867a60e86d37f349e3b5baac00a",
+      "bytes": 234704
     },
     "mail-encrypted-locked-phone-dark.png": {
       "sha256": "3e11ecb6ca5f9bfaa85dd0c96eb8f0f6c7cf7acccaab0d0f5aaa1863ba75429c",
@@ -791,12 +791,12 @@
       "bytes": 81477
     },
     "mail-encrypted-wide-dark.png": {
-      "sha256": "169f5e067e4b4d622fa98d2c66175f99b40038936263ebff60fa5358b31286ed",
-      "bytes": 240623
+      "sha256": "03a9f8ee315382742f4ea20114236830edeb8eaf63f29d2e7772275d0cd2c028",
+      "bytes": 240361
     },
     "mail-encrypted-wide-light.png": {
-      "sha256": "2c9a85a22ea0fd561a2d62bdab052ab4e6d2b48003b9c61ee76ff8307f3fd9f2",
-      "bytes": 243436
+      "sha256": "470e6e5ff48d338a5083a0fce4fdfde911b5f46ae2260642509e18d2d9a71697",
+      "bytes": 243164
     },
     "mail-exchange-account-phone-dark.png": {
       "sha256": "23f5c4528f5173a3547b1f7c64e92104d45e6e7c90b4aaf174d4771106d5a443",
@@ -807,12 +807,12 @@
       "bytes": 77784
     },
     "mail-exchange-add-wide-dark.png": {
-      "sha256": "6b8cb78a0527a275da84860028ff7ffb7cd56ad812872a0ec1887b1632a0847c",
-      "bytes": 151824
+      "sha256": "6e459fb433c25b9da7dd2eb69600971e66a1c810000fe7329b5c3b11a7c2f0dc",
+      "bytes": 151496
     },
     "mail-exchange-add-wide-light.png": {
-      "sha256": "0be8ce312166194df614f45aa2228df49c9747aaadf637c234f61e57a9c9fd34",
-      "bytes": 156223
+      "sha256": "a571103023ee3d7c37fdcc9a5d8c3cd43bd3d3565d70fb5fd0712d41c86a6e79",
+      "bytes": 155905
     },
     "mail-google-account-phone-dark.png": {
       "sha256": "5c5ab20bda8de5e3beab2a765bbc00f31eeffa8e755cf5a4dc41cb25f7e8db47",
@@ -823,20 +823,20 @@
       "bytes": 81334
     },
     "mail-google-add-wide-dark.png": {
-      "sha256": "fa6cb112ce0b1b42de4dbf50b2524927c4a7ce1562cd69c0d89c3f4297df6cb3",
-      "bytes": 191327
+      "sha256": "23bfa7a632c89bd597b22cc9172779275053cd1693c47ddcfcefb20a95e2d145",
+      "bytes": 191028
     },
     "mail-google-add-wide-light.png": {
-      "sha256": "61b386ab2b0f1377dd6efb4ab9cf37d06f1f0b0805a77aa80e09ad4762103579",
-      "bytes": 195899
+      "sha256": "60957c839f07348fe59435652a4e15e3baa59fad5586e151b8dd43708b68d403",
+      "bytes": 195640
     },
     "mail-microsoft-add-wide-dark.png": {
-      "sha256": "130d2bbd8e1f2fe339f82844a28ad3a1a60d13527ce2110c79f8b5e6282188ae",
-      "bytes": 189360
+      "sha256": "031e4bdad6964a5c1dfa69326a2fd1b973b9223421d6f9e3e3ebb2ab75f30e12",
+      "bytes": 189130
     },
     "mail-microsoft-add-wide-light.png": {
-      "sha256": "2e47722f3c673c4b3fb9644852c6cfadbedcf31f41b7d9ec709b6b16b78203fe",
-      "bytes": 194533
+      "sha256": "f587fa77cf95d841a3edcc4300d0f3f0e04090cf486ee71a1f6002851e65dbf9",
+      "bytes": 194271
     },
     "mail-microsoft-sign-in-again-phone-dark.png": {
       "sha256": "fe55de42ffda42d8a6009558daa86027d7d74b783799dcd339383a13e9f27128",
@@ -854,13 +854,21 @@
       "sha256": "1dc28a2243f437baef53c27c24c9481de351f88a09abf12d7c292558cf81afc7",
       "bytes": 57915
     },
+    "mail-pins-wide-dark.png": {
+      "sha256": "56f28bd6a8d59084fa2a04d47067b8735a9486ca1fafc3ec80d5775841ecb733",
+      "bytes": 108262
+    },
+    "mail-pins-wide-light.png": {
+      "sha256": "9e5f2269300c4dcdb3cce2614c0e2806fd3736fd9d606733ed431926e1c04fd0",
+      "bytes": 110934
+    },
     "mail-reader-wide-dark.png": {
-      "sha256": "33388d568bb349089f8f6b0fd5c83bc5a4ebdadf6e8ed2935ef8cf192bf99fb5",
-      "bytes": 214826
+      "sha256": "a9eb3bf4b5e1b8c09056dc683e9721ad0c26d3bc56ee4b32c9199fa3124130d2",
+      "bytes": 214586
     },
     "mail-reader-wide-light.png": {
-      "sha256": "27a52cb1c0a1fde4fd6a33999357ce46f0bef672d116e8b51f13d0655da177ba",
-      "bytes": 217421
+      "sha256": "b7472f8be051ee37550ec29688b4f68cc5dff7ad49fea7695c710390899fe757",
+      "bytes": 217056
     },
     "mail-signed-phone-dark.png": {
       "sha256": "8178daf805b640c7cd7cb4fef4a4c8ff307976c116bfb84195310a182b4bf5c9",
@@ -871,12 +879,12 @@
       "bytes": 94010
     },
     "mail-signed-wide-dark.png": {
-      "sha256": "e49aefa674e372378a08d935160b37564cdb23ec0278a74135105b231a8216c1",
-      "bytes": 239541
+      "sha256": "5f00317a312b476e6a8cb1d897945355bef85a3eea73240b2ec0b74230ebfc63",
+      "bytes": 239094
     },
     "mail-signed-wide-light.png": {
-      "sha256": "1c05e4e8eef39e19c966e47396b3152da6fc4ffb936bdb2ef0c65d86de4a533f",
-      "bytes": 242406
+      "sha256": "2cf3cdea04d0b60ff933f215d1d09c21044c2a863ab4b0557b250b7d3463b8a8",
+      "bytes": 241994
     },
     "mail-swipe-delete-phone-dark.png": {
       "sha256": "49292585347e393acdaab9f3d7b8eaf93733b46a0e87808d7edda400271cb734",
@@ -5178,6 +5186,65 @@
         "admin-policies-app-lock-wide-dark.png",
         "chat-retention-pending-wide-dark.png",
         "chat-retention-pending-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-12T15:57:56.995Z",
+      "reason": "0.40.18 part 2: Mail's folder rows are 36 px (48 px on a touch screen), 'Custom folders' is 'More folders', and the new picture mail-pins-wide shows pinned folders (maintainer's decision M-2, 2026-12-11)",
+      "source": {
+        "commit": "e4d87bf369396ca12f242e9cc9054c8f8bcf8775",
+        "branch": "part/0.40.18-2-pins",
+        "dirty": false,
+        "digest": "d9144fd5282e3c93cf40ac70f4aa524d084302507681cca80589f89a79ccd906"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "mail-pins-wide-dark.png",
+        "mail-pins-wide-light.png"
+      ],
+      "changed": [
+        "composer-encrypt-wide-dark.png",
+        "composer-encrypt-wide-light.png",
+        "composer-security-wide-dark.png",
+        "composer-security-wide-light.png",
+        "mail-conversation-wide-dark.png",
+        "mail-conversation-wide-light.png",
+        "mail-encrypted-wide-dark.png",
+        "mail-encrypted-wide-light.png",
+        "mail-exchange-add-wide-dark.png",
+        "mail-exchange-add-wide-light.png",
+        "mail-google-add-wide-dark.png",
+        "mail-google-add-wide-light.png",
+        "mail-microsoft-add-wide-dark.png",
+        "mail-microsoft-add-wide-light.png",
+        "mail-reader-wide-dark.png",
+        "mail-reader-wide-light.png",
+        "mail-signed-wide-dark.png",
+        "mail-signed-wide-light.png"
       ],
       "removed": []
     }
