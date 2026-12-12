@@ -106,14 +106,15 @@ test('calendars of an account: in and out, created at the server, colours both w
   await t.test('a calendar taken out loses its events and what UniHub added, after a question with the number; switched on it comes back', async () => {
     const work = await calendarAt(WORK);
     const events = await query('SELECT id, title FROM calendar_events WHERE calendar_id = ? ORDER BY title', [work.id]);
-    const [lunch, planning] = events;
+    const [lunch, planning, third] = events;
     await call(blair, 'PUT', `/api/calendar/events/${planning.id}/todo-status`, { todo_status: 'done' });
     await call(blair, 'POST', `/api/calendar/events/${lunch.id}/subtasks`, { title: 'Book a table' });
+    await pool.execute("INSERT INTO calendar_event_attendees (user_id, event_id, email, response_status) VALUES (?, ?, 'sam@example.com', 'accepted')", [userId, third.id]);
     const ask = await blair.request('PUT', list, { external_id: WORK, in_unihub: false });
-    assert.deepEqual([ask.status, ask.body.code, ask.body.details], [409, 'CALENDAR_OUT_CONFIRM', { events: 3, additions: 2 }]);
+    assert.deepEqual([ask.status, ask.body.code, ask.body.details], [409, 'CALENDAR_OUT_CONFIRM', { events: 3, additions: 3 }]);
     assert.deepEqual(await refused(blair, 'PUT', list, { external_id: WORK, in_unihub: false, confirm: 1 }), [409, 'CALENDAR_OUT_CONFIRM'], 'only the number asked about');
     assert.ok(await calendarAt(WORK), 'nothing removed before the answer');
-    assert.deepEqual(await call(blair, 'PUT', list, { external_id: WORK, in_unihub: false, confirm: 2 }), { in_unihub: false, removed_events: 3 });
+    assert.deepEqual(await call(blair, 'PUT', list, { external_id: WORK, in_unihub: false, confirm: 3 }), { in_unihub: false, removed_events: 3 });
     assert.equal(await calendarAt(WORK), undefined);
     assert.deepEqual([(await query('SELECT id FROM calendar_events WHERE id IN (?, ?, ?)', events.map(row => row.id))).length,
       (await query('SELECT id FROM calendar_event_subtasks WHERE event_id = ?', [lunch.id])).length], [0, 0]);

@@ -112,11 +112,12 @@ async function switchProviderCalendar(userId: string, accountId: string, input: 
     const ids = calendars.filter(item => identity(account, item.external_id) === externalId).map(item => String(item.id));
     const [[count]] = ids.length ? await cx.execute<RowDataPacket[]>(`SELECT COUNT(*) AS events,
         COALESCE(SUM(e.todo_status IS NOT NULL OR e.source_email_id IS NOT NULL OR e.source_email_json IS NOT NULL
-          OR EXISTS (SELECT 1 FROM calendar_event_subtasks s WHERE s.event_id = e.id)), 0) AS additions
+          OR EXISTS (SELECT 1 FROM calendar_event_subtasks s WHERE s.event_id = e.id)
+          OR EXISTS (SELECT 1 FROM calendar_event_attendees a WHERE a.event_id = e.id)), 0) AS additions
       FROM calendar_events e WHERE e.user_id = ? AND e.calendar_id IN (${ids.map(() => '?').join(', ')})`, [userId, ...ids]) : [[{ events: 0, additions: 0 }]];
     const events = Number(count.events), additions = Number(count.additions);
     if (additions && body.confirm !== additions) {
-      throw conflict('CALENDAR_OUT_CONFIRM', `UniHub added something of its own to ${additions} of its events (ticks, subtasks, linked emails); that is removed with it.`, { events, additions });
+      throw conflict('CALENDAR_OUT_CONFIRM', `UniHub added something of its own to ${additions} of its events (ticks, subtasks, linked emails, people invited); that is removed with it.`, { events, additions });
     }
     leftOut.add(externalId);
     await writeLeftOut(cx, account, row.provider_config, leftOut);
@@ -193,7 +194,7 @@ async function setProviderCalendarColor(userId: string, target: sync.SyncTarget,
       if (account.provider === 'graph') return graph.setCalendarColor(login, calendar.external_id!, color);
       if (isGoogle(account)) {
         return googleApi.setCalendarColor(login, googleApi.calendarIdOf(calendar.external_id!), color).catch(error => {
-          if ((error as { code?: string }).code === 'GOOGLE_CALENDAR_REFUSED') return null;
+          if (['GOOGLE_CALENDAR_REFUSED', 'GOOGLE_CALENDAR_API_OFF'].includes((error as { code?: string }).code ?? '')) return null;
           throw error;
         });
       }

@@ -49,7 +49,7 @@ interface MailRow extends MailAccountIdentity {
   connected?: number | string | null;
 }
 type MailAddress = Pick<MailRow, 'id' | 'email_address'>;
-interface Config { timeZone?: unknown; mailLinked?: boolean; server?: { source?: string; url?: string }; shared?: ews.Colleague[] }
+interface Config { timeZone?: unknown; mailLinked?: boolean; server?: { source?: string; url?: string }; shared?: ews.Colleague[]; leftOut?: string[] }
 interface ConnectInput {
   userId: string;
   emailAddress?: string | null;
@@ -109,6 +109,7 @@ async function writeCalDavAccount(cx: SqlExecutor, { userId, emailAddress, displ
     hint: found.hint || null,
     timeZone: cleanTimeZone(timeZone) || cleanTimeZone(previous.timeZone),
     ...(mailAccountId ? { mailLinked: true } : {}),
+    ...(previous.leftOut ? { leftOut: previous.leftOut } : {}),
   };
   if (existing) {
     await cx.execute(

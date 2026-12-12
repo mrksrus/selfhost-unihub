@@ -149,9 +149,9 @@ test('a Google mailbox\'s token serves mail and calendar; "sign in again" only w
     const off = await blair.request('POST', '/api/calendar/calendars', { account_id: calendar.id, name: 'More' });
     assert.deepEqual([off.status, off.body.code, off.body.error], [403, 'GOOGLE_CALENDAR_API_OFF', sentence]);
     const offColor = await blair.request('PUT', `/api/calendar/calendars/${calendarMade.id}`, { color: '#0ea5e9' });
-    assert.deepEqual([offColor.status, offColor.body.code], [403, 'GOOGLE_CALENDAR_API_OFF']);
+    assert.equal(offColor.status, 200);
     google.calendarApiOff = false;
-    const [[view]] = await pool.query<FixtureValue[]>('SELECT COUNT(*) AS n FROM calendar_views WHERE calendar_id = ? AND color IS NOT NULL', [calendarMade.id]);
-    assert.equal(Number(view.n), 0, 'nothing saved while Google refused');
+    const [[view]] = await pool.query<FixtureValue[]>('SELECT color FROM calendar_views WHERE calendar_id = ? AND color IS NOT NULL', [calendarMade.id]);
+    assert.deepEqual([view?.color, google.calendars.get(id)!.backgroundColor], ['#0ea5e9', '#f97316'], 'kept as the person\'s own while the API is off');
   });
 });

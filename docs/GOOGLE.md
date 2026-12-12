@@ -167,7 +167,9 @@ switch on the **Google Calendar API** for the registration at Google
 ([set-up](GOOGLE_SETUP.md)); while it is off Google refuses with 403 and
 UniHub says: "Google refused: the Google Calendar API is not switched on for
 this server's Google registration. An administrator switches it on in the
-Google Cloud console." (`GOOGLE_CALENDAR_API_OFF`), and nothing is saved.
+Google Cloud console." (`GOOGLE_CALENDAR_API_OFF`). A new calendar is then
+not made; a colour is kept as the person's own in UniHub, as for a calendar
+whose server refuses it.
 A colour changed at Google arrives with the next sync
 ([Colour](CALENDAR.md#colour)). Calendars are deleted and renamed at Google.
 

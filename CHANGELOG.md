@@ -35,7 +35,8 @@ update.
 - Google: creating a calendar and changing a colour use the Google Calendar
   API, which an administrator has to switch on for the server's Google
   registration ([set-up](docs/GOOGLE_SETUP.md#5-enable-the-caldav-api-and-the-google-calendar-api)).
-  Nobody has to sign in again.
+  Until then a colour change is kept in UniHub only, as before. Nobody has to
+  sign in again.
 
 ## 0.40.18
 
