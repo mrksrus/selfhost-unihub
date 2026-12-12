@@ -609,6 +609,10 @@ export function localDatetimeToIso(localValue: string, timeZone?: string | null)
   return new Date(localValue).toISOString();
 }
 
+/** When an event is, in words: "All day" or "09:00 to 10:00". */
+export const eventTimeRange = (event: Pick<CalendarEvent, 'all_day' | 'start_time' | 'end_time'>, timeZone?: string | null) => event.all_day ? 'All day'
+  : `${formatEventTime(event.start_time, 'HH:mm', timeZone)} to ${formatEventTime(event.end_time, 'HH:mm', timeZone)}`;
+
 /** Options for formatEventTime (e.g. locale). */
 export type FormatEventTimeOptions = { locale?: Locale };
 
