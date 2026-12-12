@@ -68,7 +68,8 @@ test('[23-24 23-05 24-14] a reply finished from Drafts is threaded, and the conv
     await expect(conversation).toBeVisible();
     // The line under the subject counts what is still folded.
     await expect(conversation.getByText('2 earlier, folded', { exact: true })).toBeVisible();
-    await conversation.getByRole('button').filter({ hasText: 'Please answer later.' }).tap();
+    // The oldest message; the reply under it quotes its text.
+    await conversation.getByRole('button').filter({ hasText: 'Please answer later.' }).first().tap();
     await expect(conversation.getByText('1 earlier, folded', { exact: true })).toBeVisible();
     const inbox = [...await emailsWithSubject(browser, 'inbox', subject), ...await emailsWithSubject(browser, 'inbox', `Re: ${subject}`)];
     expect(new Set(inbox.map((e) => e.thread_key)).size, 'one conversation').toBe(1);
