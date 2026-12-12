@@ -31,7 +31,9 @@ export function MailConversation({ open, thread, children, timezone, requestFlag
   // Another conversation opens folded.
   useEffect(() => { setExpanded(new Set()); }, [thread.thread_key, open.id]);
   const at = thread.messages.findIndex(message => message.id === open.id);
-  const earlier = at < 0 ? thread.messages.length : at, later = at < 0 ? 0 : thread.messages.length - 1 - at;
+  // The line under the subject counts what is still folded.
+  const folded = (messages: readonly MailListRow[]) => messages.filter(message => !expanded.has(message.id)).length;
+  const earlier = folded(at < 0 ? thread.messages : thread.messages.slice(0, at)), later = at < 0 ? 0 : folded(thread.messages.slice(at + 1));
   const toggle = (id: string) => setExpanded(current => {
     const next = new Set(current);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -50,7 +52,7 @@ export function MailConversation({ open, thread, children, timezone, requestFlag
       <p className="flex flex-wrap items-center gap-x-2 pb-2.5 text-sm text-muted-foreground">
         <MessagesSquare aria-hidden="true" className="h-4 w-4 shrink-0" />
         <span>Conversation of {thread.messages.length + (at < 0 ? 1 : 0)} messages</span>
-        <span className="text-xs">{[earlier && `${earlier} earlier`, later && `${later} later`].filter(Boolean).join(' and ')}, folded</span>
+        {earlier + later > 0 && <span className="text-xs">{[earlier && `${earlier} earlier`, later && `${later} later`].filter(Boolean).join(' and ')}, folded</span>}
       </p>
       {thread.truncated && <p className="pb-2 text-xs text-muted-foreground">Only the newest 200 messages of this conversation are shown.</p>}
       {thread.messages.map(message => message.id === open.id
