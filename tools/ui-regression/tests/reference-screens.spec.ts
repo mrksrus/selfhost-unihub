@@ -507,6 +507,14 @@ for (const theme of THEMES) {
         await expectBaseline(page, `todo-board-wide-${theme}.png`);
       });
 
+      // Every list shown in ToDo on one board, a calendar server's included: each card names its list, and a project's card its subtasks in progress.
+      test(`board of all lists (wide, ${theme})`, async ({ page, open }) => {
+        await teamTasks(page, { allLists: true });
+        await open('/todo?view=board');
+        await expect(page.getByRole('region', { name: 'In progress' }).getByText('Send the rota for July to the team')).toBeVisible();
+        await expectBaseline(page, `todo-board-all-wide-${theme}.png`);
+      });
+
       test(`task row under the mouse (wide, ${theme})`, async ({ page, open }) => {
         await open('/todo');
         await page.getByText('Send the signed lease renewal back to the property office').hover();
