@@ -8,17 +8,27 @@ const HOUR = 3_600_000, DAY = 24 * HOUR;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+/** How far the zone's clock is ahead of UTC at that moment, in milliseconds. */
+function zoneOffset(instant: Date, timeZone: string) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    .formatToParts(instant).map((part) => [part.type, Number(part.value)]));
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute) - instant.getTime();
+}
+
 // The week with hours on a wide window: where an event stands says when it is.
+// Days and times are those of the account's time zone, which is not the browser's here.
 test('the week shows events at their time, two at the same time side by side and an early one at the day\'s edge; a click on an empty place starts an event at that time', { session: 'blair', timeout: 240_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop');
   const blair = await signIn('blair');
   const id = runId();
-  // A day of its own three weeks ahead, where no other flow puts events.
+  const zone = ok(await blair<{ user: { timezone: string | null } }>('GET', '/api/auth/me'), 'the account').user.timezone || 'UTC';
+  // A day of its own three weeks ahead, where no other flow puts events; `day` is its date, `midnight` when it begins in the account's zone.
   const day = new Date(Date.now() + 21 * DAY);
   day.setUTCHours(0, 0, 0, 0);
+  const midnight = day.getTime() - zoneOffset(new Date(day.getTime() + 12 * HOUR), zone);
   const made: string[] = [];
   const event = async (title: string, from: number, to: number) => {
-    const body = { title, start_time: new Date(day.getTime() + from * HOUR).toISOString(), end_time: new Date(day.getTime() + to * HOUR).toISOString() };
+    const body = { title, start_time: new Date(midnight + from * HOUR).toISOString(), end_time: new Date(midnight + to * HOUR).toISOString() };
     made.push(ok(await blair<{ event: { id: string } }>('POST', '/api/calendar/events', body), title).event.id);
     return title;
   };
