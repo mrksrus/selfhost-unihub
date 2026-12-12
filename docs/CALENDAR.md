@@ -14,7 +14,7 @@ Current capabilities:
 - read-only iCalendar (ICS) subscriptions
 - automatic calendar server discovery from an email address
 - recurring events, time zones, and notifications for new server events
-- day/week/month calendar views in the frontend
+- day, work week, week and month views in the frontend; the week shows the hours of the day
 - standalone to-dos, subtasks, reminders, attendees, RSVP state
 - per-calendar visibility, color, primary flag, and auto-ToDo settings
 - repeating events in UniHub's own calendars (0.32.0)
@@ -199,9 +199,52 @@ database is created; other users when the calendar routes first need them.
 - Serialized API responses convert `Date` instances to ISO strings.
 - All-day events are stored as datetimes with `all_day = true`.
 
+### The week with hours
+
+In a window from 768 px wide, Week and Work week show the hours of the day
+(`src/components/calendar/WeekHours.tsx`). The week fills the height the page
+has and never scrolls; how it draws follows from that height alone
+(`layoutStrips` in `src/lib/calendar-strips.ts`), measured on the page and
+never taken from the screen or the zoom:
+
+| Look | When | Shows |
+| --- | --- | --- |
+| Hours | An hour is at least 8 px high | Events at their time. 06:00 to 22:00 while an hour has 28 px, otherwise 08:00 to 20:00. An hour line every 1, 2, 3, 4 or 6 hours, never closer than 40 px. |
+| Compact | Below that, while two lines per day fit | Each day's events as lines of time and title, all-day ones first, then "n more". |
+| Ribbon | Below that | One bar per day from 06:00 to 22:00 with the events as blocks. |
+
+The shown hours do not depend on the week's events, so the scale does not jump
+between weeks. The function takes a list of strips (the same week for a stack
+of calendars); the page draws one strip with every shown calendar.
+
+- **Days and times** are those of the account's time zone. An event is on each
+  day it touches; one that lasts 24 hours or longer counts as all-day and
+  stands in the row at the top. That row shows at most three lines per day,
+  fewer in a low window, then "n more".
+- **Blocks.** A block is as high as the event lasts, at least 18 px (16 px
+  below 20 px an hour), and stays inside the grid. Blocks that overlap as
+  drawn stand side by side, each in the first free column, three at most; the
+  rest of such a group is "n more".
+- **Outside the shown hours.** An event wholly before or after them is named
+  at the day's upper or lower edge ("05:00 Morning run", "2 later"); one that
+  crosses an edge is cut there and reads "from 05:30".
+- **Now.** Today's column is tinted and a line stands at the time now, while
+  it lies in the shown hours.
+- **Clicks.** A day's name picks the day. An event opens. "more" picks the day
+  and, below 1280 px where no list stands beside the week, opens the Day
+  view. An empty place opens New event at that time, rounded down to the half
+  hour and one hour long.
+- **Work week.** Monday to Friday with their hours; Saturday's and Sunday's
+  events are lines in one narrower column.
+- **Phone** (below 768 px). The week is its seven days under each other, each
+  with its events and "Add"; the view switch has no Work week there.
+
+From 1280 px the picked day's list stands beside the week and "New event"
+floats under it; below, "New event" is the "+" in the page's header.
+
 ### What Calendar opens on
 
-The view (day, week, month), the period shown and the day picked are kept in
+The view (day, work week, week, month), the period shown and the day picked are kept in
 the browser. Two user settings, which follow the account (Settings, Calendar
 and ToDo), decide what the page shows when it comes back on screen:
 

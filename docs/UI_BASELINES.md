@@ -34,7 +34,7 @@ names, kernels and paths are not recorded.
 config and runs these checks against it in Chromium.
 
 **Reference screens.** Each screen is captured in Dark Default and Light Default,
-three hundred and six pictures in all, compared with zero tolerance:
+three hundred and twelve pictures in all, compared with zero tolerance:
 
 | Picture | Viewport | Steps |
 | --- | --- | --- |
@@ -78,6 +78,8 @@ three hundred and six pictures in all, compared with zero tolerance:
 | `calendar-share-wide-*` | Wide | A calendar's share dialog as a member: a group that can add subtasks, a person who can edit, Everyone at "Sees busy times" (an administrator's share, which the member can only lower or remove), then the people to add under the search with the level beside it and what the levels mean. Since 0.32.0. |
 | `event-contribute-phone-*` | Phone | An event of a group's calendar as a contributor reads it: the reason under the title, Subtasks first with "added by" on those of others and the person's own changeable, then the fields read-only. Since 0.32.0; since 0.38.0 the place and the notes as text whose web addresses are links. |
 | `event-repeat-phone-*` | Phone | A new event with a repeat rule of its own: Custom…, every 2 weeks on Monday and Wednesday, ending after 10 times. Since 0.32.0. |
+| `calendar-week-wide-*`, `calendar-work-week-wide-*` | Wide | Calendar's week with hours, 06 to 22 with a line every hour: events at their time and side by side, the all-day row, "05:00 Morning run" and "2 later" at a day's edge, the line for now on Monday, the picked day's list beside the week and New event under it. And the work week: Monday to Friday with their hours, the weekend's events as lines in one narrow column. Since 0.40.19. |
+| `calendar-week-low-*` | Low | The same week in a window 960 × 540: 08 to 20 with a line every 2 hours, the week over the whole width, "New event" as the "+" in the header. Since 0.40.19. |
 | `calendar-offer-wide-*` | Wide | Calendar as a person a colleague offers a calendar: the card at the top of the panel with Accept and Decline, the calendar marked "Offered to you". Since 0.32.0. |
 | `calendar-hand-over-wide-*` | Wide | The owner's "Hand over…" dialog of an own calendar: what changes hands, the people within reach under the search, one chosen, Offer. Since 0.32.0. |
 | `server-calendars-wide-*` | Wide | Admin → Calendars as the owner: organisation and group calendars (one archived), the calendars people share by name and numbers, a deleted one with Restore. Since 0.32.0. |
@@ -189,7 +191,7 @@ That is not a visible flash, so the check holds the mode, not the exact value.
 
 | Condition | Value |
 | --- | --- |
-| Viewports | Wide 1440 × 900, fine pointer. Phone 412 × 915, `isMobile` and touch, so `(pointer: coarse)` matches. Both at device scale factor 1. |
+| Viewports | Wide 1440 × 900, fine pointer. Low 960 × 540, fine pointer (Calendar's week only). Phone 412 × 915, `isMobile` and touch, so `(pointer: coarse)` matches. Both at device scale factor 1. |
 | Themes | Dark Default and Light Default, with the OS preference set to match. Accent blue. |
 | Clock | `Date` fixed at 2026-06-15 09:30 UTC (a Monday). Time zone UTC, account time zone UTC, locale en-GB. |
 | Motion | `prefers-reduced-motion: reduce`. Playwright disables CSS animations and transitions and hides the caret for each capture. Nothing is hovered. |

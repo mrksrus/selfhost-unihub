@@ -5,10 +5,11 @@ import { format, isToday } from 'date-fns';
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useNotificationEventLink } from '@/hooks/use-notification-event-link';
+import { PHONE_QUERY, useMediaQuery } from '@/hooks/use-mobile';
 import { useCalendarView, type CalendarViewMode } from '@/hooks/use-calendar-view';
 import { useCalendarAccounts } from '@/hooks/use-calendar-accounts';
 import { useEventActions } from '@/hooks/use-event-actions';
-import { calendarApi, calendarQueryKeys, type CalendarCalendar } from '@/lib/calendar-api';
+import { calendarApi, calendarQueryKeys, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ErrorState, RefreshFailed } from '@/components/ui/page-states';
@@ -16,17 +17,18 @@ import { NarrowOnly, PageBody, PageHeader, PageShell } from '@/components/layout
 import { CalendarPanel } from '@/components/calendar/CalendarPanel';
 import { BinView } from '@/components/bin/BinView';
 import { CalendarGrid, SelectedDay } from '@/components/calendar/CalendarGrid';
+import { WeekHours } from '@/components/calendar/WeekHours';
 import { EventDialog, type EventDialogTarget } from '@/components/calendar/EventDialog';
 import { AddCalendarAccountDialog, AddCalendarDialog, CalendarSettingsDialog } from '@/components/calendar/CalendarAccountDialogs';
 import { atLeast, isReached, ownerName } from '@/components/calendar/calendar-access';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 
-const MODES: { id: CalendarViewMode; label: string }[] = [{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }];
+const MODES: { id: CalendarViewMode; label: string }[] = [{ id: 'day', label: 'Day' }, { id: 'work', label: 'Work week' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }];
 
-function ModeSwitch({ value, onChange, className }: { value: CalendarViewMode; onChange: (mode: CalendarViewMode) => void; className?: string }) {
+function ModeSwitch({ value, onChange, modes = MODES, className }: { value: CalendarViewMode; onChange: (mode: CalendarViewMode) => void; modes?: typeof MODES; className?: string }) {
   return (
     <div role="radiogroup" aria-label="Calendar view" className={cn('inline-flex rounded-full bg-muted p-0.5', className)}>
-      {MODES.map(mode => (
+      {modes.map(mode => (
         <button key={mode.id} type="button" role="radio" aria-checked={value === mode.id} onClick={() => onChange(mode.id)}
           className={cn('h-8 rounded-full px-3.5 text-sm touch:h-9 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             value === mode.id ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground')}>
@@ -48,6 +50,13 @@ const CalendarPage = () => {
   const [addingAccount, setAddingAccount] = useState(false);
   const [addingCalendarTo, setAddingCalendarTo] = useState<string | null>(null);
   const [settingsFor, setSettingsFor] = useState<CalendarCalendar | null>(null);
+  const phone = useMediaQuery(PHONE_QUERY);
+  // From 1280 px the picked day's list stands beside the period and New event floats under it; below, the
+  // period takes the whole width, where a floating button would cover it, so New event stands in the header.
+  const full = useMediaQuery('(max-width: 1279px)');
+  // A phone's week is a list of days either way, so its switch has no work week.
+  const mode = phone && view.viewMode === 'work' ? 'week' : view.viewMode;
+  const hours = !phone && mode !== 'day' && mode !== 'month';
 
   // The person's own calendars are shown as this browser last chose; a calendar
   // they reach follows their view of it, which is the same on every device.
@@ -56,6 +65,7 @@ const CalendarPage = () => {
   const shownIds = useMemo(() => !calendarsKnown ? view.selectedCalendarIds
     : data.calendars.filter(calendar => isReached(calendar) ? calendar.is_visible : view.selectedCalendarIds.includes(calendar.id)).map(calendar => calendar.id),
   [calendarsKnown, data.calendars, view.selectedCalendarIds]);
+  const shownCalendars = useMemo(() => data.calendars.filter(calendar => shownIds.includes(calendar.id)), [data.calendars, shownIds]);
   const filters = {
     includeTodos: false, includeDone: true, calendarIds: shownIds,
     rangeStart: view.range.start.toISOString(), rangeEnd: view.range.end.toISOString(),
@@ -92,28 +102,31 @@ const CalendarPage = () => {
   const binOf = binOpen ? sharedBins.find(calendar => calendar.id === params.get('calendar')) : undefined;
 
   const calendarsReady = !data.accountsQuery.isLoading && !data.calendarsQuery.isLoading;
-  const newEvent = (date?: Date) => setDialog({ kind: 'new', date: date ?? view.selectedDate });
-  const longTitle = view.viewMode === 'month' ? format(view.currentDate, 'MMMM yyyy')
-    : view.viewMode === 'week' ? `${format(view.range.start, 'd MMM')} to ${format(view.range.end, 'd MMM yyyy')}`
-    : format(view.currentDate, 'EEEE d MMMM');
-  const shortTitle = view.viewMode === 'month' ? format(view.currentDate, 'MMM yyyy')
-    : view.viewMode === 'week' ? `${format(view.range.start, 'd MMM')} to ${format(view.range.end, 'd MMM')}`
-    : format(view.currentDate, 'EEE d MMM');
+  const newEvent = (date?: Date, timed = false) => setDialog({ kind: 'new', date: date ?? view.selectedDate, timed });
+  const openEvent = (event: CalendarEvent) => setDialog({ kind: 'edit', event });
+  const longTitle = mode === 'month' ? format(view.currentDate, 'MMMM yyyy')
+    : mode === 'day' ? format(view.currentDate, 'EEEE d MMMM')
+    : `${format(view.range.start, 'd MMM')} to ${format(view.range.end, 'd MMM yyyy')}`;
+  const shortTitle = mode === 'month' ? format(view.currentDate, 'MMM yyyy')
+    : mode === 'day' ? format(view.currentDate, 'EEE d MMM')
+    : `${format(view.range.start, 'd MMM')} to ${format(view.range.end, 'd MMM')}`;
   const title = <><span className="md:hidden">{shortTitle}</span><span className="hidden md:inline">{longTitle}</span></>;
-  const showingToday = view.viewMode === 'day' ? isToday(view.currentDate) : view.range.start <= new Date() && new Date() <= view.range.end;
+  const showingToday = mode === 'day' ? isToday(view.currentDate) : view.range.start <= new Date() && new Date() <= view.range.end;
   const shownCount = shownIds.length;
   const scope = data.calendars.length === 0 || shownCount === data.calendars.length ? 'All calendars'
     : shownCount === 0 ? 'No calendars' : `${shownCount} of ${data.calendars.length} calendars`;
+  const period = mode === 'work' ? 'week' : mode;
   const periodNav = (
     <>
-      <Button variant="ghost" size="icon" aria-label={`Previous ${view.viewMode}`} onClick={() => view.shiftPeriod(-1)}><ChevronLeft aria-hidden="true" /></Button>
+      <Button variant="ghost" size="icon" aria-label={`Previous ${period}`} onClick={() => view.shiftPeriod(-1)}><ChevronLeft aria-hidden="true" /></Button>
       <Button variant="outline" size="sm" disabled={showingToday} onClick={view.goToday}>Today</Button>
-      <Button variant="ghost" size="icon" aria-label={`Next ${view.viewMode}`} onClick={() => view.shiftPeriod(1)}><ChevronRight aria-hidden="true" /></Button>
+      <Button variant="ghost" size="icon" aria-label={`Next ${period}`} onClick={() => view.shiftPeriod(1)}><ChevronRight aria-hidden="true" /></Button>
     </>
   );
+  const newButton = <Button size="icon" aria-label="New event" onClick={() => newEvent()}><Plus aria-hidden="true" /></Button>;
 
   const panel = (
-    <CalendarPanel data={data} shownIds={shownIds} onShow={view.showCalendar} onNewEvent={() => newEvent()}
+    <CalendarPanel data={data} shownIds={shownIds} onShow={view.showCalendar} onNewEvent={() => newEvent()} newInHeader={full && !binOpen}
       onAddAccount={() => setAddingAccount(true)} onAddCalendar={setAddingCalendarTo} onCalendarSettings={setSettingsFor}
       binOpen={binOpen} onOpenBin={() => setBinOpen(true)} />
   );
@@ -141,36 +154,51 @@ const CalendarPage = () => {
   ) : (
     <PageHeader title={title} scope={scope} updating={eventsQuery.isFetching} actions={<>
       <div className="hidden items-center gap-1 md:flex">
-        <ModeSwitch value={view.viewMode} onChange={view.setViewMode} className="mr-2" />
+        <ModeSwitch value={mode} onChange={view.setViewMode} className="mr-2" />
         {periodNav}
       </div>
-      <NarrowOnly><Button size="icon" aria-label="New event" onClick={() => newEvent()}><Plus aria-hidden="true" /></Button></NarrowOnly>
+      {full ? newButton : <NarrowOnly>{newButton}</NarrowOnly>}
     </>}>
       {/* Phones get the view switch and period buttons on their own row. */}
       <div className="flex items-center gap-1 px-4 pb-2 md:hidden">
-        <ModeSwitch value={view.viewMode} onChange={view.setViewMode} className="mr-auto" />
+        <ModeSwitch value={mode} onChange={view.setViewMode} modes={MODES.filter(one => one.id !== 'work')} className="mr-auto" />
         {periodNav}
       </div>
     </PageHeader>
   );
 
+  const eventsNotice = <>
+    {eventsQuery.error && !eventsQuery.data && <ErrorState className="mb-4" title="Could not load events" error={eventsQuery.error}
+      onRetry={() => void eventsQuery.refetch()} retrying={eventsQuery.isFetching} />}
+    <RefreshFailed query={eventsQuery} what="the calendar" />
+  </>;
+  const selectedDay = <SelectedDay date={view.selectedDate} events={events} timezone={timezone} onOpen={openEvent} onNew={newEvent} />;
+
   return (
     <PageShell panel={panel} panelLabel="Calendars">
       {header}
-      {binOpen ? <PageBody width="reading"><BinView key={binOf?.id ?? 'own'} module="calendar" calendar={binOf} /></PageBody> : (
+      {binOpen ? <PageBody width="reading"><BinView key={binOf?.id ?? 'own'} module="calendar" calendar={binOf} /></PageBody> : hours ? (
+        // The week with hours fills the page under the header and does not scroll; only a very low window does.
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pb-6 pt-5">
+          {eventsNotice}
+          <div className="flex min-h-0 flex-1 gap-4">
+            <WeekHours className="min-w-0 flex-1" view={view} events={events} calendars={shownCalendars} timezone={timezone} onOpen={openEvent} onNew={newEvent}
+              onMore={day => { view.selectDay(day); if (full) view.setViewMode('day'); }} />
+            {!full && <div className="w-[19rem] shrink-0 overflow-y-auto pb-20">{selectedDay}</div>}
+          </div>
+        </div>
+      ) : (
         <PageBody width="full" className="md:py-5">
-          {eventsQuery.error && !eventsQuery.data && <ErrorState className="mb-4" title="Could not load events" error={eventsQuery.error}
-            onRetry={() => void eventsQuery.refetch()} retrying={eventsQuery.isFetching} />}
-          <RefreshFailed query={eventsQuery} what="the calendar" />
+          {eventsNotice}
           {/* A period the device has not held shows its grid at once; the header says that its events are on the way. */}
-          {view.viewMode === 'day' ? (
-            <div className="mx-auto max-w-3xl">
-              <CalendarGrid view={view} events={events} timezone={timezone} onOpen={event => setDialog({ kind: 'edit', event })} onNew={newEvent} />
+          {mode === 'month' ? (
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
+              <CalendarGrid view={view} events={events} timezone={timezone} onOpen={openEvent} onNew={newEvent} />
+              {selectedDay}
             </div>
           ) : (
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
-              <CalendarGrid view={view} events={events} timezone={timezone} onOpen={event => setDialog({ kind: 'edit', event })} onNew={newEvent} />
-              <SelectedDay date={view.selectedDate} events={events} timezone={timezone} onOpen={event => setDialog({ kind: 'edit', event })} onNew={newEvent} />
+            <div className="mx-auto max-w-3xl">
+              <CalendarGrid view={view} events={events} timezone={timezone} onOpen={openEvent} onNew={newEvent} />
             </div>
           )}
         </PageBody>

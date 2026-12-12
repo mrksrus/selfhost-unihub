@@ -317,6 +317,41 @@ export const TASKS = [
   }),
 ];
 
+// A week of events for the week with hours (15 to 21 June): at their times, at the same
+// time, all day, before and after the shown hours, across their edge, and on the weekend.
+const weekEvent = (id: string, calendarId: 'cal-personal' | 'cal-work' | 'cal-team', title: string, start: string, end: string, allDay = false) => task(`week-${id}`, {
+  title, calendar_id: calendarId, color: CALENDARS.find(entry => entry.id === calendarId)!.color, all_day: allDay, start_time: at(`06-${start}:00.000Z`), end_time: at(`06-${end}:00.000Z`),
+});
+export const WEEK_EVENTS = [
+  weekEvent('standup-1', 'cal-work', 'Stand-up', '15T09:00', '15T09:30'),
+  weekEvent('floor-plan', 'cal-team', 'Floor plan review', '15T10:00', '15T11:00'),
+  weekEvent('dentist', 'cal-personal', 'Dentist', '15T14:00', '15T15:00'),
+  weekEvent('movers', 'cal-team', 'Movers on site', '16T10:00', '16T13:00'),
+  weekEvent('on-call', 'cal-work', 'On call', '16T13:00', '16T18:00'),
+  weekEvent('training-1', 'cal-personal', 'Training', '16T17:00', '16T18:30'),
+  weekEvent('feast', 'cal-team', 'Feast day', '16T00:00', '17T00:00', true),
+  weekEvent('standup-2', 'cal-work', 'Stand-up', '17T09:00', '17T09:30'),
+  weekEvent('lunch', 'cal-personal', 'Lunch with Grace', '17T12:30', '17T13:30'),
+  weekEvent('boxes', 'cal-team', 'Label the boxes', '17T16:00', '17T18:00'),
+  weekEvent('committee', 'cal-personal', 'Committee meeting', '17T19:00', '17T21:00'),
+  weekEvent('run', 'cal-personal', 'Morning run', '18T05:00', '18T05:45'),
+  weekEvent('keys', 'cal-team', 'Keys for the new office', '18T08:00', '18T08:30'),
+  weekEvent('training-2', 'cal-personal', 'Training', '18T17:00', '18T18:30'),
+  weekEvent('choir', 'cal-personal', 'Choir practice', '18T18:00', '18T19:30'),
+  weekEvent('standup-3', 'cal-work', 'Stand-up', '19T09:00', '19T09:30'),
+  weekEvent('cabinet', 'cal-team', 'Move the network cabinet', '19T11:00', '19T13:00'),
+  weekEvent('landlord', 'cal-personal', 'Call the landlord', '19T11:30', '19T12:00'),
+  weekEvent('play', 'cal-personal', 'School play', '19T15:30', '19T17:00'),
+  weekEvent('firewall', 'cal-work', 'Firewall update', '19T22:30', '19T23:30'),
+  weekEvent('backup', 'cal-work', 'Backup restore test', '19T22:00', '19T23:00'),
+  weekEvent('match', 'cal-personal', 'Match at Northfield', '20T09:30', '20T11:30'),
+  weekEvent('pruning', 'cal-personal', 'Summer pruning', '20T10:00', '20T12:00'),
+  weekEvent('market', 'cal-personal', 'Midsummer market', '20T16:00', '20T18:00'),
+  weekEvent('birthday', 'cal-personal', 'Grandpa turns 80', '20T00:00', '21T00:00', true),
+  weekEvent('grandma', 'cal-personal', 'Lunch at Grandma\'s', '21T12:00', '21T14:00'),
+  weekEvent('night', 'cal-work', 'Night shift', '21T20:30', '22T05:00'),
+];
+
 const recording = <T extends object>(id: string, fields: T) => row({
   id, description: null, original_filename: null, content_type: 'audio/webm', size_bytes: 512000, duration_seconds: 95,
   source: 'recorded', category: 'none', metadata: {}, tags: [], created_at: STAMP, updated_at: STAMP,

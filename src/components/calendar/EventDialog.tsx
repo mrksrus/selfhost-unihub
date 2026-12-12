@@ -31,7 +31,8 @@ import { RepeatField } from '@/components/calendar/RepeatField';
 import { followStart, isRepeating, sameRule, type RepeatRule } from '@/components/calendar/repeat';
 
 /** What the dialog shows: a new event (optionally on a day) or an existing one. */
-export type EventDialogTarget = { kind: 'new'; date?: Date } | { kind: 'edit'; event: CalendarEvent } | null;
+/** `timed`: the date's time of day is the new event's start; otherwise it starts at 09:00 of that day. */
+export type EventDialogTarget = { kind: 'new'; date?: Date; timed?: boolean } | { kind: 'edit'; event: CalendarEvent } | null;
 
 /** A question before a repeating event changes: this date or all, or (stop) the end of a local series. */
 type PendingScope = { kind: 'update' | 'delete' | 'stop'; event: CalendarEvent; recurring: boolean };
@@ -52,8 +53,9 @@ function formFor(target: Exclude<EventDialogTarget, null>, timezone: string | nu
     };
   }
   const day = target.date ?? new Date();
-  const start = new Date(day); start.setHours(9, 0, 0, 0);
-  const end = new Date(day); end.setHours(10, 0, 0, 0);
+  const start = new Date(day);
+  if (!target.timed) start.setHours(9, 0, 0, 0);
+  const end = new Date(start.getTime() + 3_600_000);
   return { ...emptyForm, calendar_id: calendarId, start_time: format(start, "yyyy-MM-dd'T'HH:mm"), end_time: format(end, "yyyy-MM-dd'T'HH:mm"),
     reminders: defaultReminder === null ? [] : [defaultReminder] };
 }

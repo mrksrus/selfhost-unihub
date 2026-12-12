@@ -143,36 +143,60 @@
       "bytes": 135408
     },
     "calendar-hand-over-wide-dark.png": {
-      "sha256": "d95b9392b04cb0c3d8457e29ce47c0d282c13915ffa2cde4ddc6bdc22facfb8e",
-      "bytes": 93816
+      "sha256": "31bd61d27d983745b1006eabc5804765f49fa2e7ee4940cfd5e0280c9df56491",
+      "bytes": 94279
     },
     "calendar-hand-over-wide-light.png": {
-      "sha256": "5067418b65d83db61c3ce6eb3300680597a3f35e2efdf1a7ce8620a4bf07e5ea",
-      "bytes": 95121
+      "sha256": "3e6e5f153e829ee07974b5e07ebce3c186e8fda2d6afcb4657a8d76c80004491",
+      "bytes": 95539
     },
     "calendar-offer-wide-dark.png": {
-      "sha256": "31af2a90511d1d0f8e465d7e9f7a318903cf420b7f606bbb8fb6d331bc15aa1e",
-      "bytes": 109714
+      "sha256": "66da41babbe0e9840896cfc2703ec3fa4cf2f61985956058107b5046804c0aa0",
+      "bytes": 110688
     },
     "calendar-offer-wide-light.png": {
-      "sha256": "9bc728171590229aaac98ebac352303bd1b8edc5d760b8b75ce5a9cf576577fe",
-      "bytes": 110784
+      "sha256": "d4f3a6e6d592409f08f5275ac8bbfcf334ca322a641459442f2b0c76b99266db",
+      "bytes": 111716
     },
     "calendar-share-wide-dark.png": {
-      "sha256": "40d4b3d56e63d49c822714df7e718d9604721c8b2be7a92d00ee54f201cdd96e",
-      "bytes": 134509
+      "sha256": "243ace9d5102c3cf1ecd7682f507016adf057dd180311df2ccfe871d27740c2c",
+      "bytes": 134982
     },
     "calendar-share-wide-light.png": {
-      "sha256": "7d840eee921e7adc13a2256edccfd7a4477c498b495228bde2831612a341f9c5",
-      "bytes": 135541
+      "sha256": "d2ad2182048cb20cbd074c72617d29a6caaddc08f55cc022b0b1fa61251ed4b9",
+      "bytes": 136007
     },
     "calendar-shared-wide-dark.png": {
-      "sha256": "c1b431f8a8b93fe35134f25f084685ef4a95e4a307be51128d295e8fd6aa57de",
-      "bytes": 104001
+      "sha256": "95864a17e921730ac204bf4ee5979e686f412f94c0c580400fba04fd36f7d4a9",
+      "bytes": 104937
     },
     "calendar-shared-wide-light.png": {
-      "sha256": "6af74967a76a87a3c27b0c616cb3e174e76a47a21d5a55fa5be56755329c3043",
-      "bytes": 105193
+      "sha256": "ba23e5080c56b313d7d5cf3ead01a570caf72507e3ed7cc82ea86a019b69edf1",
+      "bytes": 106121
+    },
+    "calendar-week-low-dark.png": {
+      "sha256": "1e6905e48c3b848a742be01d36e381a09a6f4207950dc9c06c92c06be424e7de",
+      "bytes": 83106
+    },
+    "calendar-week-low-light.png": {
+      "sha256": "cad2186de9f58159545db56d265aeaa532b6d4f47bf7a7c82135e09c72aadb58",
+      "bytes": 83377
+    },
+    "calendar-week-wide-dark.png": {
+      "sha256": "fcacdad0a689d93dab8919f6007189529dbb2a1234e25a30d69f3f45d7fec9f0",
+      "bytes": 137911
+    },
+    "calendar-week-wide-light.png": {
+      "sha256": "ab1381b462a4d6033864f4a848cf4c31f4040ad2f805ddbb116f8e011d55f6b8",
+      "bytes": 139698
+    },
+    "calendar-work-week-wide-dark.png": {
+      "sha256": "aecd7a924fc2604acf8bb28e2c0b04982f47882d3e27af6a01c67e7ea9ac6cda",
+      "bytes": 133620
+    },
+    "calendar-work-week-wide-light.png": {
+      "sha256": "7bb8c9da1ab7146fc5c0e481b764046de64a0751e716389d3c3fc4a8794e9cd6",
+      "bytes": 135409
     },
     "call-active-phone-dark.png": {
       "sha256": "6d0d36bb50357913fa3a8382fdbff75b883f5ec1053de05f4a8ba210f1be1434",
@@ -703,20 +727,20 @@
       "bytes": 170042
     },
     "event-contribute-phone-dark.png": {
-      "sha256": "171aa577c10400b3dbb7cb452c50084fd214d4210bc9bc4bd9c71279cfced34f",
-      "bytes": 51022
+      "sha256": "98b2901d321de127bac41acb5136ea7a7c2ecb7732a6d3b4a35160151151f8ae",
+      "bytes": 51624
     },
     "event-contribute-phone-light.png": {
-      "sha256": "1bb5cf15db29bd39899cdcb38d430c1920231f067720b0730f901807aa651cbf",
-      "bytes": 50896
+      "sha256": "de279ae8811c7dd75a333c6f89cbac21c4583b31b7b793cce3ba2e13271ebc13",
+      "bytes": 51467
     },
     "event-repeat-phone-dark.png": {
-      "sha256": "7df7f9c4857bce566d58d06d9bac569a9e9779829ba3c5c141d6f56e67ac5eb8",
-      "bytes": 44605
+      "sha256": "616151202ce2a774e04598d3a5e558a6e867f403b4386be5b6557c7115ba265b",
+      "bytes": 45219
     },
     "event-repeat-phone-light.png": {
-      "sha256": "84622fd416315cf08e52acd04a00cfd15dfc178271619e02c9194c3914fe21aa",
-      "bytes": 45035
+      "sha256": "30d18e5c2a19f8c90e5a456db47e1d2a7b8203dbf409fe6f6031ef2907da1c24",
+      "bytes": 45628
     },
     "group-policies-wide-dark.png": {
       "sha256": "60999de38d5b07d7e11ba965c433191d48d46fe60fc1c967b7d3f0be5e8664a9",
@@ -5266,6 +5290,63 @@
       "changed": [
         "todo-assigned-phone-dark.png",
         "todo-assigned-phone-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-12T18:18:31.405Z",
+      "reason": "0.40.19: Calendar's week with hours and the work week (Wide), the week in a low window (new viewport Low, 960 x 540); the view switch gains Work week on every Wide Calendar picture",
+      "source": {
+        "commit": "0ba065f2d53b15e9eff508ff058332e3bdd008d2",
+        "branch": "part/0.40.19-1-week-hours",
+        "dirty": false,
+        "digest": "bd99ff24e35548c0a624509a46ed2e82f1f2e9229caeedcad56733528cdbe040"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "calendar-week-low-dark.png",
+        "calendar-week-low-light.png",
+        "calendar-week-wide-dark.png",
+        "calendar-week-wide-light.png",
+        "calendar-work-week-wide-dark.png",
+        "calendar-work-week-wide-light.png"
+      ],
+      "changed": [
+        "calendar-hand-over-wide-dark.png",
+        "calendar-hand-over-wide-light.png",
+        "calendar-offer-wide-dark.png",
+        "calendar-offer-wide-light.png",
+        "calendar-share-wide-dark.png",
+        "calendar-share-wide-light.png",
+        "calendar-shared-wide-dark.png",
+        "calendar-shared-wide-light.png",
+        "event-contribute-phone-dark.png",
+        "event-contribute-phone-light.png",
+        "event-repeat-phone-dark.png",
+        "event-repeat-phone-light.png"
       ],
       "removed": []
     }

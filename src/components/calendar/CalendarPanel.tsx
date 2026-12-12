@@ -64,6 +64,8 @@ interface Props {
   shownIds: string[];
   onShow: (calendarId: string, shown: boolean) => void;
   onNewEvent: () => void;
+  /** The page's header holds New event, so it does not float over the page as well. */
+  newInHeader: boolean;
   onAddAccount: () => void;
   onAddCalendar: (accountId: string) => void;
   onCalendarSettings: (calendar: CalendarCalendar) => void;
@@ -73,7 +75,7 @@ interface Props {
 }
 
 /** Calendar's context panel: accounts, their calendars and which ones are shown. */
-export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount, onAddCalendar, onCalendarSettings, binOpen, onOpenBin }: Props) {
+export function CalendarPanel({ data, shownIds, onShow, onNewEvent, newInHeader, onAddAccount, onAddCalendar, onCalendarSettings, binOpen, onOpenBin }: Props) {
   const { accounts, calendars, accountsQuery, calendarsQuery } = data;
   const { user } = useAuth();
   const { nested } = usePagePanel();
@@ -115,7 +117,7 @@ export function CalendarPanel({ data, shownIds, onShow, onNewEvent, onAddAccount
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PanelHeader title="Calendar" action={<Button size="sm" onClick={onNewEvent}><Plus aria-hidden="true" />New event</Button>} />
+      <PanelHeader title="Calendar" action={!(nested && newInHeader) && <Button size="sm" onClick={onNewEvent}><Plus aria-hidden="true" />New event</Button>} />
       <div className="min-h-0 flex-1 overflow-y-auto pb-3">
         {accountsQuery.error || calendarsQuery.error ? (
           <div className="px-3"><ErrorState title="Could not load calendars" error={calendarsQuery.error ?? accountsQuery.error}

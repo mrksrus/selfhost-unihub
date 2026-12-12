@@ -4,7 +4,8 @@ import { addDays, addMonths, endOfDay, endOfMonth, endOfWeek, isWithinInterval, 
 import type { CalendarCalendar } from '@/lib/calendar-api';
 import { selectUserSetting, userSettingsQueryOptions, type UserSettingValues } from '@/lib/settings-api';
 
-export type CalendarViewMode = 'day' | 'week' | 'month';
+/** 'work' is the work week: Monday to Friday with their hours, the weekend as one column. */
+export type CalendarViewMode = 'day' | 'work' | 'week' | 'month';
 
 // Kept in this browser: where the calendar was left, and when it was last on screen.
 const STORAGE_VIEW_KEY = 'calendar_view_mode';
@@ -33,7 +34,8 @@ function readDate(key: string) {
 export function viewDateRange(viewMode: CalendarViewMode, baseDate: Date, weekStartsOn: WeekStartsOn = 1) {
   const week = { weekStartsOn };
   if (viewMode === 'day') return { start: startOfDay(baseDate), end: endOfDay(baseDate) };
-  if (viewMode === 'week') return { start: startOfWeek(baseDate, week), end: endOfWeek(baseDate, week) };
+  // The work week holds the whole week too: its weekend column lists Saturday and Sunday.
+  if (viewMode !== 'month') return { start: startOfWeek(baseDate, week), end: endOfWeek(baseDate, week) };
   return { start: startOfWeek(startOfMonth(baseDate), week), end: endOfWeek(endOfMonth(baseDate), week) };
 }
 
@@ -43,7 +45,7 @@ export function useCalendarView(calendars: CalendarCalendar[]) {
   const weekStartsOn = WEEK_STARTS_ON[weekStart];
   const [viewMode, setViewMode] = useState<CalendarViewMode>(() => {
     const raw = read(STORAGE_VIEW_KEY);
-    return raw === 'day' || raw === 'week' || raw === 'month' ? raw : 'month';
+    return raw === 'day' || raw === 'work' || raw === 'week' || raw === 'month' ? raw : 'month';
   });
   const [currentDate, setCurrentDate] = useState(() => readDate(STORAGE_CURRENT_DATE_KEY));
   const [selectedDate, setSelectedDate] = useState(() => readDate(STORAGE_SELECTED_DATE_KEY));
@@ -104,7 +106,7 @@ export function useCalendarView(calendars: CalendarCalendar[]) {
       setCurrentDate(prev => direction > 0 ? addMonths(prev, 1) : subMonths(prev, 1));
       return;
     }
-    const days = viewMode === 'week' ? 7 : 1;
+    const days = viewMode === 'day' ? 1 : 7;
     const move = (date: Date) => direction > 0 ? addDays(date, days) : subDays(date, days);
     setCurrentDate(move);
     setSelectedDate(move);
