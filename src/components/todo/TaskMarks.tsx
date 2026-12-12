@@ -1,6 +1,6 @@
-import { forwardRef, type CSSProperties, type MouseEvent } from 'react';
+import { forwardRef, type MouseEvent } from 'react';
 import { Check } from 'lucide-react';
-import { markForeground } from '@/lib/accent';
+import { markColors } from '@/lib/accent';
 import type { TaskAssignee } from '@/lib/calendar-api';
 import { NEXT_STATE, initialsOf, type TaskState } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
@@ -8,8 +8,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 
 /** The ring of a mark in its list's colour; High contrast draws it in the text colour, so a pale list colour still reads (--mark-ring, index.css). */
-export const MARK_RING = 'border-[color:var(--mark-ring,var(--mark))]';
-
+const MARK_RING = 'border-[color:var(--mark-ring,var(--mark))]';
 /**
  * The state of a task or subtask as one mark, the same on rows, cards and in
  * "Assigned to me": empty for To do, half filled for In progress, filled
@@ -30,7 +29,7 @@ export const StateCircle = forwardRef<HTMLButtonElement, {
   return (
     <button ref={ref} type="button" disabled={disabled || !!reason} title={reason} onClick={() => onState(NEXT_STATE[state])}
       aria-label={done ? `Reopen ${title}` : state === 'in_progress' ? `Mark ${title} done` : `Start ${title}`}
-      style={{ '--mark': color ?? 'hsl(var(--accent))', '--mark-on': color ? markForeground(color) : 'hsl(var(--accent-foreground))' } as CSSProperties}
+      style={markColors(color)}
       className={cn('tap-area mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] touch:h-6 touch:w-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         reason && 'cursor-not-allowed opacity-50',
         done ? `${MARK_RING} bg-[var(--mark)] text-[color:var(--mark-on)]` : 'text-transparent',

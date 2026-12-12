@@ -7,6 +7,7 @@ import { useAfterMenu } from '@/hooks/use-after-menu';
 import { useSourceEmailUnlink } from '@/hooks/use-source-email-unlink';
 import { AuthContext } from '@/contexts/auth-context';
 import type { CalendarPermission } from '@/lib/calendar-shares-api';
+import { markColors } from '@/lib/accent';
 import { cn } from '@/lib/utils';
 import { ROW_LINK } from '@/components/admin/person-words';
 import { Button } from '@/components/ui/button';
@@ -316,7 +317,9 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
     <li ref={row.setNodeRef} style={row.style}
       className={cn('group/subtask flex min-h-8 items-center gap-2.5 touch:min-h-11', row.dragging && draggingRowClass)}>
       {!locked && canReorder && !compact && <DragHandle {...row.handle} label={`Reorder ${subtask.title}`} dragging={row.dragging} className={cn('mr-0.5 h-7 w-5 touch:mr-1', ON_ROW)} />}
-      <Checkbox checked={state === 'done' ? true : state === 'in_progress' ? 'indeterminate' : false} disabled={locked && !mine} aria-label={subtask.title}
+      {/* The box carries the list's colour, as the task's mark does. */}
+      <Checkbox checked={state === 'done' ? true : state === 'in_progress' ? 'indeterminate' : false} disabled={locked && !mine} aria-label={subtask.title} style={markColors(list?.color)}
+        className="data-[state=checked]:border-[color:var(--mark-ring,var(--mark))] data-[state=checked]:bg-[var(--mark)] data-[state=checked]:text-[color:var(--mark-on)] data-[state=indeterminate]:border-[color:var(--mark-ring,var(--mark))] data-[state=indeterminate]:text-[color:var(--mark)]"
         onCheckedChange={() => actions.setSubtaskState(task.id, subtask.id, NEXT_STATE[state])} />
       {title !== null ? (
         <form className="flex flex-1 gap-2" onSubmit={event => {
