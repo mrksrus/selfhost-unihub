@@ -149,15 +149,20 @@ export async function keepScreen(page: Page, name: string) {
 
 export const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export type Kept = Window & { callConnections?: RTCPeerConnection[]; callConnection?: RTCPeerConnection; directConnected?: boolean };
+export type Kept = Window & {
+  callConnections?: RTCPeerConnection[]; callConnection?: RTCPeerConnection; directConnected?: boolean;
+  framesOpened?: number; framesBack?: boolean; wrongKey?: CryptoKey;
+};
 
 /**
  * Keeps every connection the page makes (`callConnections`) for its statistics. The call's own is
  * the one made with servers (`callConnection`; `directConnected` once it connected); the sound
  * through UniHub plays through a pair made without. `none`: the call's may use only relay
- * candidates and gets no servers, so it has no candidates and never connects.
+ * candidates and gets no servers, so it has no candidates and never connects. The direct frames'
+ * Worker reports how many of the other end's frames opened here (`framesOpened`) and whether the
+ * newest said this end's open there (`framesBack`); `wrong`: this end opens them under another key.
  */
-export const keepConnections = (page: Page, only: 'any' | 'none' = 'any') => page.context().addInitScript(only => {
+export const keepConnections = (page: Page, only: 'any' | 'none' = 'any', wrong = false) => page.context().addInitScript(({ only, wrong }) => {
   const kept = window as Kept;
   const Real = window.RTCPeerConnection;
   const call = (configuration?: RTCConfiguration) => !configuration?.iceServers || only === 'any' ? configuration : {
@@ -174,7 +179,21 @@ export const keepConnections = (page: Page, only: 'any' | 'none' = 'any') => pag
     }
     setConfiguration(configuration?: RTCConfiguration) { super.setConfiguration(call(configuration)); }
   };
-}, only);
+  if (wrong) void crypto.subtle.generateKey({ name: 'AES-GCM', length: 128 }, false, ['decrypt']).then(key => { kept.wrongKey = key; });
+  const RealWorker = window.Worker;
+  window.Worker = class extends RealWorker {
+    private readonly frames: boolean;
+    constructor(url: string | URL, options?: WorkerOptions) {
+      super(url, options);
+      this.frames = options?.name === 'call-frames';
+      if (this.frames) this.addEventListener('message', ({ data }) => { if (data?.t === 'heard') Object.assign(kept, { framesOpened: data.opened, framesBack: data.back }); });
+    }
+    postMessage(message: unknown, transfer?: Transferable[] | StructuredSerializeOptions) {
+      const keys = this.frames && wrong && (message as { t?: string })?.t === 'keys';
+      super.postMessage(keys ? { ...message as object, receive: kept.wrongKey } : message, transfer as Transferable[]);
+    }
+  };
+}, { only, wrong });
 
 /** What the page's connections received so far: sound packets, and the energy of the sound in them (silence adds none). */
 export const received = (page: Page) => page.evaluate(async () => {
