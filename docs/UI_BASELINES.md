@@ -34,7 +34,7 @@ names, kernels and paths are not recorded.
 config and runs these checks against it in Chromium.
 
 **Reference screens.** Each screen is captured in Dark Default and Light Default,
-three hundred and eight pictures in all, compared with zero tolerance:
+three hundred and twelve pictures in all, compared with zero tolerance:
 
 | Picture | Viewport | Steps |
 | --- | --- | --- |
@@ -81,6 +81,8 @@ three hundred and eight pictures in all, compared with zero tolerance:
 | `event-repeat-phone-*` | Phone | A new event with a repeat rule of its own: Custom…, every 2 weeks on Monday and Wednesday, ending after 10 times. Since 0.32.0. |
 | `calendar-offer-wide-*` | Wide | Calendar as a person a colleague offers a calendar: the card at the top of the panel with Accept and Decline, the calendar marked "Offered to you". Since 0.32.0. |
 | `calendar-hand-over-wide-*` | Wide | The owner's "Hand over…" dialog of an own calendar: what changes hands, the people within reach under the search, one chosen, Offer. Since 0.32.0. |
+| `calendar-account-calendars-wide-*` | Wide | Calendar, "Calendars of this account…" of the Work account: a calendar in UniHub, a read-only one that has not synced yet, one taken out, "New calendar at the calendar server" and "Deleting a calendar is done at the calendar server." Since 0.40.21. |
+| `calendar-colour-wide-*` | Wide | The settings of a Microsoft 365 calendar: Outlook's nine colours with the colour Microsoft shows first, ticked, and the sentence under them. Since 0.40.21. |
 | `server-calendars-wide-*` | Wide | Admin → Calendars as the owner: organisation and group calendars (one archived), the calendars people share by name and numbers, a deleted one with Restore. Since 0.32.0. |
 | `person-leaving-calendars-wide-*` | Wide | Deactivate for a person who shares two calendars: each with its shares and events and "Leave it as it is" chosen. Since 0.32.0. |
 | `chat-wide-*`, `chat-earlier-wide-*` | Wide | Chat with the fixed engine (`src/test/chat-mock-engine.ts`; this runner's build hands it out in place of the real one): the chats beside the open one. At its newest messages: "Saving the change…", a change that was not saved and a message that was not sent with "Try again", "Read", "Delivered", "Sent" and "Sending…". Scrolled to its first: the day labels, a reply with its quote, "edited", "Message deleted", "<name> added a device", a message that could not be read and a link. Since 0.33.0. Since 0.35.0 the handset "Call" in the header of a chat between two people. |

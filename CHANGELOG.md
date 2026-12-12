@@ -14,14 +14,16 @@ update.
 
 ### Added
 
-- The calendars of an account from a calendar server (CalDAV, Google,
-  Microsoft 365, Exchange) can each be taken out of UniHub and put back. A
-  calendar taken out stays at its server; UniHub removes its copy and what it
-  added to its events (ticks, In progress, subtasks, linked emails), after a
-  question that names how many. Put back, it returns with the next sync.
-- A new calendar can be created at the server of such an account: CalDAV,
-  Google, Microsoft 365 and Exchange. Calendars are still deleted and renamed
-  at the server.
+- "Calendars of this account…" in the menu of an account from a calendar
+  server (CalDAV, Google, Microsoft 365, Exchange) lists what the server has
+  now. Each calendar can be taken out of UniHub and put back. A calendar
+  taken out stays at its server; UniHub removes its copy and what it added to
+  its events (ticks, In progress, subtasks, linked emails, people invited),
+  after a question that names how many. Put back, it returns with the next
+  sync.
+- The same dialog creates a new calendar at the server: CalDAV, Google,
+  Microsoft 365 and Exchange. A refusal shows the server's sentence under the
+  field. Calendars are still deleted and renamed at the server.
 
 ### Changed
 
@@ -29,7 +31,8 @@ update.
   the server first, and a change made at the server arrives with the next
   sync. Microsoft 365 calendars take Outlook's nine colours. Where the server
   keeps no colour (Exchange, subscriptions) or refuses the change, the colour
-  is kept in UniHub as yours and no sync changes it.
+  is kept in UniHub as yours and no sync changes it. A calendar's settings
+  say which it is, and "Use the server's colour" takes your own away again.
 - At the first sync after the update, a calendar whose server keeps a colour
   takes that colour, also where it was changed only in UniHub before.
 - Google: creating a calendar and changing a colour use the Google Calendar

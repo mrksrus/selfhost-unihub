@@ -6,6 +6,7 @@ import { ApiError } from '@/lib/api-error';
 import type { BinnedResponse } from '../../api/src/contracts/bin';
 import type { CalendarAccessFields, SharedEventFields, SubtaskAuthorFields } from '../../api/src/contracts/calendar-shares';
 import type { SeriesDetail } from '../../api/src/contracts/calendar-series';
+import type { CalendarColorFields, ProviderCalendarsResponse, ProviderCalendarSwitchRequest, ProviderCalendarSwitchResponse } from '../../api/src/contracts/calendar-providers';
 import type { AssigneeCandidate, AssigneeCandidatesResponse, AssigneeFields, CalendarChoiceFields, CalendarWriteBlock, MailCalendarRequest, TaskAssignRequest, TaskMoveCancelResponse, TaskMovePending, TaskMoveRequest, TaskMoveResponse, TaskPositionRequest, TaskPositionResponse, TaskRankFields } from '../../api/src/contracts/tasks';
 
 export type { AssigneeCandidate, CalendarWriteBlock, TaskAssignee, TaskPositionRequest, TaskPositionResponse } from '../../api/src/contracts/tasks';
@@ -146,6 +147,12 @@ export const isRemoteCalendarAccount = (account?: Pick<CalendarAccount, 'provide
   account?.provider === 'caldav' || account?.provider === 'graph' || account?.provider === 'ews' || account?.provider === 'ics'
 );
 
+const SERVER_LABELS: Record<string, string> = { local: 'On this server', caldav: 'CalDAV', graph: 'Microsoft 365', ews: 'Exchange', ics: 'Subscription' };
+/** What an account's server is called; Google's calendars are a CalDAV account. */
+export const calendarServerLabel = (account?: Pick<CalendarAccount, 'provider' | 'provider_config'> | null) => (
+  account?.provider_config?.server?.source === 'google' ? 'Google' : SERVER_LABELS[account?.provider ?? ''] ?? ''
+);
+
 /** The browser's zone, used for floating and all-day times of synced events. */
 export const browserTimeZone = () => {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; }
@@ -157,7 +164,7 @@ export const browserTimeZone = () => {
  * answer from an older server lacks them and gets the fallback in
  * `normalizeCalendar`.
  */
-export interface CalendarCalendar extends CalendarChoiceFields, Partial<CalendarAccessFields> {
+export interface CalendarCalendar extends CalendarChoiceFields, Partial<CalendarAccessFields>, Partial<CalendarColorFields> {
   id: string;
   user_id: string;
   account_id: string;
@@ -433,9 +440,32 @@ export const calendarApi = {
     return normalizeCalendar(response.data.calendar);
   },
 
+  /** What the account's server lists now, each calendar in UniHub or taken out. */
+  async fetchProviderCalendars(accountId: string, signal?: AbortSignal): Promise<ProviderCalendarsResponse> {
+    const response = await api.get<ProviderCalendarsResponse>(`/calendar/accounts/${encodeURIComponent(accountId)}/calendars`, { signal });
+    if (response.error) throw new ApiError(response);
+    if (!response.data?.calendars) throw new Error('Calendar list response missing');
+    return response.data;
+  },
+
+  /** Takes a calendar of the server out of UniHub or back in; 409 CALENDAR_OUT_CONFIRM asks for `confirm` first. */
+  async switchProviderCalendar(accountId: string, payload: ProviderCalendarSwitchRequest): Promise<ProviderCalendarSwitchResponse> {
+    const response = await api.put<ProviderCalendarSwitchResponse>(`/calendar/accounts/${encodeURIComponent(accountId)}/calendars`, payload);
+    if (response.error || !response.data) throw new ApiError(response);
+    return response.data;
+  },
+
+  /** Creates a calendar at the account's server; `calendar` is null with a `message` when the server does not list it yet. */
+  async createProviderCalendar(payload: { account_id: string; name: string; color?: string }): Promise<{ calendar: CalendarCalendar | null; message?: string }> {
+    const response = await api.post<{ calendar: CalendarCalendarRow | null; message?: string }>('/calendar/calendars', payload);
+    if (response.error || !response.data) throw new ApiError(response);
+    return { calendar: response.data.calendar ? normalizeCalendar(response.data.calendar) : null, message: response.data.message };
+  },
+
+  /** `color: null` removes the person's own colour of a server calendar, so the server's shows again. */
   async updateCalendar(
     id: string,
-    payload: Partial<Pick<CalendarCalendar, 'name' | 'color' | 'is_visible' | 'auto_todo_enabled' | 'read_only' | 'is_primary'>>
+    payload: Partial<Pick<CalendarCalendar, 'name' | 'is_visible' | 'auto_todo_enabled' | 'read_only' | 'is_primary'> & { color: string | null }>
   ): Promise<CalendarCalendar> {
     const response = await api.put<{ calendar: CalendarCalendarRow }>(`/calendar/calendars/${id}`, payload);
     if (response.error) throw new Error(response.error);

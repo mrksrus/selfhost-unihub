@@ -5,6 +5,7 @@ import { DEFAULT_THEME, themesFor, type Theme, type ThemeMode } from '@/lib/them
 import { useUserSettings } from '@/hooks/use-settings';
 import { cn } from '@/lib/utils';
 import { ErrorState } from '@/components/ui/page-states';
+import { ColorSwatch } from '@/components/ui/color-swatch';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { useAccent } from '@/components/theme/use-accent';
 import { useLook } from '@/components/theme/use-look';
@@ -77,18 +78,10 @@ function AccentPicker({ value, onChange, disabled }: { value: AccentId; onChange
   const dark = resolvedTheme !== 'light';
   return (
     <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap gap-2 touch:gap-3">
-      {ACCENTS.map(accent => {
-        const selected = accent.id === value;
-        return (
-          <button key={accent.id} type="button" role="radio" aria-checked={selected} aria-label={accent.label} title={accent.label} disabled={disabled}
-            onClick={() => onChange(accent.id)}
-            className={cn('tap-area flex h-8 w-8 items-center justify-center rounded-full touch:h-10 touch:w-10 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50',
-              selected ? 'scale-110 ring-2 ring-foreground ring-offset-2 ring-offset-background' : 'hover:scale-105')}
-            style={{ backgroundColor: `hsl(${dark ? accent.dark : accent.light})`, color: `hsl(${accentForeground(accent.id, dark)})` }}>
-            {selected && <Check aria-hidden="true" className="h-4 w-4" strokeWidth={3} />}
-          </button>
-        );
-      })}
+      {ACCENTS.map(accent => (
+        <ColorSwatch key={accent.id} label={accent.label} selected={accent.id === value} disabled={disabled} onClick={() => onChange(accent.id)}
+          color={`hsl(${dark ? accent.dark : accent.light})`} foreground={`hsl(${accentForeground(accent.id, dark)})`} />
+      ))}
     </div>
   );
 }
