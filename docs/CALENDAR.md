@@ -215,7 +215,9 @@ never taken from the screen or the zoom:
 
 The shown hours do not depend on the week's events, so the scale does not jump
 between weeks. The function takes a list of strips (the same week for a stack
-of calendars); the page draws one strip with every shown calendar.
+of calendars); one strip with every shown calendar is the ordinary week, and
+[more strips](#strips-and-the-layout-of-a-device) are the same week several
+times, lower.
 
 - **Days and times** are those of the account's time zone. An event is on each
   day it touches; one that lasts 24 hours or longer counts as all-day and
@@ -233,7 +235,9 @@ of calendars); the page draws one strip with every shown calendar.
 - **Clicks.** A day's name picks the day. An event opens. "more" picks the day
   and, below 1280 px where no list stands beside the week, opens the Day
   view. An empty place opens New event at that time, rounded down to the half
-  hour and one hour long.
+  hour and one hour long, in a calendar of the strip that was clicked: the
+  default calendar if the strip holds it, otherwise the strip's first calendar
+  that takes events.
 - **Work week.** Monday to Friday with their hours; Saturday's and Sunday's
   events are lines in one narrower column.
 - **Phone** (below 768 px). The week is its seven days under each other, each
@@ -242,10 +246,66 @@ of calendars); the page draws one strip with every shown calendar.
 From 1280 px the picked day's list stands beside the week and "New event"
 floats under it; below, "New event" is the "+" in the page's header.
 
+### Strips and the layout of a device
+
+A strip is the week of one stack of calendars. Week and Work week draw every
+strip that has a ticked calendar, top to bottom, each with the same hours and
+with its calendars' names at its left edge; Day and Month show all ticked
+calendars together. The strips share the page's height as the table above
+says. A strip without an event with a time in the shown week is drawn low (its
+all-day lines only) and leaves its room to the others; when no strip has one,
+all show their hours. Where even one bar per strip does not fit, the last bar
+stands for the strips that are left ("3 strips").
+
+A calendar is in exactly one strip (`CalendarLayout` in
+`src/lib/calendar-strips.ts`):
+
+| By dragging (mouse) | By menu |
+| --- | --- |
+| A calendar from the list, or its name at a strip's edge, onto a strip: it joins that strip | The calendar's settings: "Shown in" lists the strips and "A strip of its own" |
+| Between two strips, above the first or below the last (the gap and up to 20 px into each strip): a strip of its own there | "Strips…" under the calendar list: Move up, Move down |
+| A strip's last calendar moved away: the strip is gone | "Strips…": "Join with the strip above", "Give each calendar its own strip", "One strip for everything" |
+
+A calendar that is in no strip (new, or newly shared) joins the first one and
+is ticked. A calendar moved to a strip is ticked. A strip whose calendars are
+all unticked is not drawn and keeps its place. An event whose calendar no
+strip names stands in the first strip.
+
+On a phone the week shows one strip at a time: chips above the days choose
+it, each named by its first calendar ("Office move +1"), and "All" shows every
+ticked calendar. The chip is not kept.
+
+**The layout** is the strips in order with their calendars, and which of the
+person's own calendars are ticked. A calendar others share is ticked in the
+person's view of it (`calendar_views`), on every device. The layout belongs to
+the device:
+
+- The browser keeps it (`calendar_layout:<person>`) and draws from it, so
+  Calendar opens without another request and offline.
+- Every change is also written to the device's settings on the server
+  (`calendar_layout` of the [device scope](AUTH_ADMIN_SETTINGS.md#device-scope)),
+  where it stays with the device's record: it goes when the device is removed
+  or cleaned up, and no personal backup holds it. A write that fails is made
+  again with the next change or start.
+- Before 0.40.20 the browser kept only which calendars were ticked
+  (`calendar_selected_ids`); that choice counts until the device keeps a
+  layout.
+
+**Copying.** `GET /api/calendar/layouts` answers the person's other devices
+that keep a layout, by last use, each with the fields that name it (kind, app
+version, user agent), when it was last used and its layout; a calendar the
+person neither owns nor reaches is left out, and so is a device with no strip
+left. "Strips…" › "Copy from another device…" lists them; the chosen layout
+replaces this device's, as it is at that moment. A device without a layout
+asks once a day whether another device has more than one strip and then
+offers them in the calendar list ("Use them here", "Not now") until the person
+answers.
+
 ### What Calendar opens on
 
 The view (day, work week, week, month), the period shown and the day picked are kept in
-the browser. Two user settings, which follow the account (Settings, Calendar
+the browser; the strips and the ticked calendars are the
+[device's layout](#strips-and-the-layout-of-a-device). Two user settings, which follow the account (Settings, Calendar
 and ToDo), decide what the page shows when it comes back on screen:
 
 - `calendar_return`: `stay` keeps the place; `period` shows the current week,
@@ -802,6 +862,8 @@ Calendars of server accounts cannot be created, renamed or deleted in UniHub.
 | POST | `/api/calendar/calendars` | Create calendar under an account |
 | PUT | `/api/calendar/calendars/:id` | Update name/color/visibility/auto-ToDo/primary of an own calendar |
 | DELETE | `/api/calendar/calendars/:id` | Move an own UniHub list and its events (and series) to the bin, as one group; its shares go. Refused while archived |
+
+| GET | `/api/calendar/layouts` | The [layouts](#strips-and-the-layout-of-a-device) of the person's other devices, for copying to this one |
 
 The backend refuses to delete the last calendar in an account.
 

@@ -6,6 +6,44 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.20
+
+Calendar's week in strips. No database upgrade; personal backups stay at data
+schema 10. The Android apps need no update.
+
+### Added
+
+- **Strips in Calendar's week.** The week and the work week can be shown once
+  for each stack of calendars, one strip under the other: for example your own
+  calendars above and the team's below. Every strip has the same hours and
+  names its calendars at its left edge. The more strips, the fewer hour lines,
+  then lines of time and title, then one bar per day: the page still never
+  scrolls. A strip without an event with a time in the shown week is drawn low
+  and leaves its room to the others.
+- Strips are made by dragging: a calendar from the list, or its name at a
+  strip's edge, onto a strip joins that strip; dropped between two strips,
+  above the first or below the last, it gets a strip of its own there. Without
+  dragging, a calendar's settings have "Shown in", and "Strips…" under the
+  calendar list moves a strip up or down, joins it with the one above, gives
+  each of its calendars a strip of its own, or puts everything back into one.
+- A click on an empty place of a strip starts the new event in a calendar of
+  that strip.
+- On a phone the week shows one strip at a time: chips above the days choose
+  it, and "All" shows every ticked calendar.
+- The strips belong to the device (a browser, the installed app, the Android
+  app). Another device of yours can copy them: "Strips…", then "Copy from
+  another device…" lists your other devices with when each was last used and
+  what its layout holds. A device that has no layout yet offers the strips of
+  another one in the calendar list. The copy is taken at that moment; later
+  changes on the other device do not follow.
+
+### Changed
+
+- Which of your own calendars are ticked is part of the device's layout and is
+  kept with the device's record on the server, as the app lock's settings are,
+  so another device can copy it. What a browser had ticked before is taken
+  over. A new calendar starts ticked. A personal backup holds no layout.
+
 ## 0.40.19
 
 Calendar's week shows the hours of the day. No database upgrade; personal
