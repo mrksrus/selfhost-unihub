@@ -43,8 +43,13 @@ For authenticated `POST`, `PUT`, and `DELETE` requests, the API requires:
 CSRF is skipped for:
 
 - `GET`, `HEAD`, `OPTIONS`
-- routes whose spec declares `csrf: 'none'`: `POST /api/auth/signin` and
-  `POST /api/auth/signup`, which issue the token
+- routes whose spec declares `csrf: 'none'`, all of them public:
+  `POST /api/auth/signin`, `POST /api/auth/signup` and
+  `POST /api/auth/invite/accept`, which issue the token;
+  `POST /api/auth/invite/check`; `POST /api/auth/password-reset/request`,
+  `/check` and `/complete`, which sign nobody in; and
+  `POST /api/oauth/google/go` and `POST /api/oauth/microsoft/go`, the
+  navigation of the browser that signs in to the provider
 - routes whose spec declares `csrf: 'background-header'` when
   `X-Background-Sync: 1` is present: the recording upload routes (the service
   worker finishing an upload)
@@ -388,9 +393,9 @@ that follows any group or everyone, and manage a followed chat they are in
 | GET, POST, DELETE | `/api/admin/smime`, `/api/admin/smime/import`, `/api/admin/smime/certificates` | Server settings › S/MIME certificates: the installed certificates, the import of .p12 files by login and the confirmation of accounts that wait, removal in bulk; admin's password (`users.manage`; [S/MIME](SMIME.md#the-administrators-import)) |
 | PUT, POST, DELETE | `/api/admin/smime/mail-servers`, `/api/admin/smime/issuers[/:fingerprint]` | The organisation's mail servers and the trusted issuers; admin's password (`server.settings`) |
 | GET | `/api/admin/audit` | Activity log, newest first; `?before=<cursor>` for the next page |
-| GET | `/api/admin/instance-backup` | Instance backup: on or off (and what is missing), the read-only destination, the key's fingerprint, the schedule in force (`time_utc`, `keep`, `schedule_source`, `schedule_defaults`), next run, kept count and size, the latest runs and the restore command (`server.settings`) |
+| GET | `/api/admin/instance-backup` | Instance backup: on or off (and what is missing), the read-only destination, the key's fingerprint, the schedule in force (`scheduled`: whether the daily run is on, `time_utc`, `keep`, `schedule_source`, `schedule_defaults`), next run, kept count and size, the latest runs and the restore command (`server.settings`) |
 | POST | `/api/admin/instance-backup/run` | "Back up now": `202` with the started run; `409 INSTANCE_BACKUP_OFF` or `INSTANCE_BACKUP_RUNNING`, `503 INSTANCE_BACKUP_NOT_READY` while the process does not run the background work yet (`server.settings`) |
-| PUT | `/api/admin/instance-backup/settings` | The time of the daily run (`HH:MM`, UTC) and how many backups are kept (1 to 1000), with the admin's password (`server.settings`) |
+| PUT | `/api/admin/instance-backup/settings` | The time of the daily run (`HH:MM`, UTC), how many backups are kept (1 to 1000) and optionally `scheduled` (`true` or `false`) to turn the daily run on or off, with the admin's password (`server.settings`) |
 | POST | `/api/admin/instance-backup/remove-legacy` | Removes the kept backups that hold chat history under the old encryption (or are from before 0.40.14), all but the newest succeeded one, with the admin's password (`server.settings`); `409 INSTANCE_BACKUP_NOTHING_TO_REMOVE` ([Data recovery](DATA_RECOVERY.md#chat-history-in-instance-backups-from-before-04014)) |
 | GET | `/api/admin/policies` | Everyone's policies (the installation): each with its value, source, default, values, what it means for existing data and the groups that set it, the bin's minimum and the rules revision (`server.settings`) |
 | PUT | `/api/admin/policies` | Save changed policies with the admin's password (`server.settings`) |
@@ -1310,7 +1315,10 @@ See [Backup and Restore Guide](BACKUP_RESTORE.md).
 Behavior:
 
 - queries shorter than 2 characters return no results
-- `limit` applies per result type, clamped to 1-20, default 8
+- `limit` (clamped to 1-20, default 8) applies to each of: personal contacts,
+  Company contacts, the contacts of shared address books together, mail,
+  calendar events and to-dos together (the person's own and those of calendars
+  they can read), and recordings
 - result objects include `type`, `title`, `subtitle`, `href`, and `entity_id`
 
 ## Stats Endpoint

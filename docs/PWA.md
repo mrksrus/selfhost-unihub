@@ -12,7 +12,7 @@ Enabling notifications applies to this browser/device and account. Device Focus 
 
 Notifications stay on as long as the device stays signed in:
 
-- **Sessions slide.** Each sign-in lasts 21 days from the last time UniHub was used on that device (renewed at most once a day). Opening the app now and then is enough.
+- **Sessions slide.** Each sign-in lasts 21 days from the last time UniHub was used on that device (renewed at most once a day). Opening the app now and then is enough, up to the session lifetime an administrator set, counted from the sign-in ([Sign-in policies](AUTH_ADMIN_SETTINGS.md#sign-in-policies)).
 - **Warning before it ends.** When an unused session has 2 days left, the device gets a "Notifications will stop soon" notification. Opening UniHub renews the session and cancels the warning if it has not been sent yet.
 - **Automatic re-registration.** Every app start re-sends this device's subscription. After signing in again, or after the push service replaced the subscription, notifications resume without pressing Enable again. This is skipped when notifications were disabled on this device or the browser permission was revoked.
 - **Signing out** removes the device subscription. Signing in again as the same account turns it back on; disabling notifications in Settings keeps it off.

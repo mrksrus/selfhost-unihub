@@ -82,7 +82,7 @@ can ring and be heard.
 | `api/src/http/route.ts` | `RouteSpec`, `defineRoutes`, `mergeRouteTables` and the route-table invariants (see Request Handling) |
 | `api/src/routes/` | Route handlers grouped by feature; `routes/mail.ts` combines `mail-folders`, `mail-accounts`, `mail-drafts` (and send), `mail-messages`, `mail-operations` and `mail-sync`. Every mail route answers a caught error through `routeError` in `mail-route-helpers.ts`: a status-bearing error passes its message, anything else gets the route's fallback with 500. Account fields are parsed by `services/mail-account-input.ts` before anything is tested or stored |
 | `api/src/services/` | Database, mail, calendar, backup creation/encryption/restore workers, recordings, 2FA logic |
-| `api/src/routes/settings.ts`, `api/src/services/settings.ts`, `settings-registry.ts` | The settings registry (F1): every user, mail-account and calendar setting is one typed entry in `settings-registry.ts` (scope, value kind, default, privacy strictness); `settings.ts` resolves user → installation policy → default as `{ value, source, locked, floor }`, validates and stores them (`user_settings`, `mail_account_settings`, `calendar_settings`, `setting_policies`) and owns the sign-up mode. It also resolves the data-safety policies (F13, `policy.<key>` in `setting_policies`): `resolvePolicy`/`resolvePolicies` give `{ value, source, allowed, reason }`, and `assertAllowed` refuses with `POLICY_FORBIDS`; the request boundary calls it for the policies a route declares. Services and workers are to call it for the rules that depend on a request body or run in the background (0.28 C2); until then nothing enforces those. A lint fence keeps the tables to this service. A setting that names another record is typed as a reference and remapped on restore. See [Auth](AUTH_ADMIN_SETTINGS.md) |
+| `api/src/routes/settings.ts`, `api/src/services/settings.ts`, `settings-registry.ts` | The settings registry (F1): every user, mail-account and calendar setting is one typed entry in `settings-registry.ts` (scope, value kind, default, privacy strictness); `settings.ts` resolves user → installation policy → default as `{ value, source, locked, floor }`, validates and stores them (`user_settings`, `mail_account_settings`, `calendar_settings`, `setting_policies`) and owns the sign-up mode. It also resolves the data-safety policies (F13, `policy.<key>` in `setting_policies`): `resolvePolicy`/`resolvePolicies` give `{ value, source, allowed, reason }`, and `assertAllowed` refuses with `POLICY_FORBIDS`; the request boundary calls it for the policies a route declares. Services and workers call it for the rules that depend on a request body or run in the background (a mail account's mode and provider deletion in `mail-account-mode.ts`, provider deletion in `mail-server-delete.ts`, provider writes under `final-step.ts`). A lint fence keeps the tables to this service. A setting that names another record is typed as a reference and remapped on restore. See [Auth](AUTH_ADMIN_SETTINGS.md) |
 | `api/src/services/mail.ts` | Facade re-exporting `mail-host-policy` (host checks, IMAP config), `mail-folders` (folders, sender rules), `mail-durable-jobs` (job executor, scheduler), `mail-sync-control` (sync admission, cancel/stop), `mail-server-delete` and `mail-send` |
 | `api/src/services/backup.ts` | Facade re-exporting `backup-common`, `backup-export`, `backup-validate`, `backup-restore-mapping`, `backup-zip-reader` and `backup-import` |
 | `api/src/services/mail-attachments.ts` | Attachment validation, staging and inline references |
@@ -273,16 +273,17 @@ treatment.
 
 | Field | Meaning |
 | --- | --- |
-| `auth` | `'public'`, `'user'` or `'admin'`. The handler of a `'user'` or `'admin'` route receives a signed-in user id; the boundary has already answered 401 (no session) or 403 (`'admin'` without the admin role). |
+| `auth` | `'public'`, `'user'` or `'admin'`. The handler of a `'user'` or `'admin'` route receives a signed-in user id; the boundary has already answered 401 (no session) or 403 (`'admin'` without the route's `permission`). |
 | `module` | A module id gates the route behind that module's switch (403 `MODULE_DISABLED`); `null` is a core route. Required under `/api/<module>/`; a route elsewhere that touches a module (`POST /api/settings/clear-mail-accounts`) declares it too. |
 | `restoreSection` | The recovery section whose running restore makes the route read-only (409 `RESTORE_IN_PROGRESS`); `'*'` refuses during any restore. Required on `POST`/`PUT`/`DELETE` outside `/api/backup/` and `/api/auth/`; an explicit `null` states that the route writes nothing a restore replaces. Every section with tables must have at least one write route. |
 | `body` | `limit` in bytes (default 16 KiB, `DEFAULT_BODY_LIMIT`) and `kind`: `'json'` (default), `'backup-upload'` (spooled to a file when the content type is an archive), `'upload'` (the raw body of any type, spooled to a private file under `UPLOAD_SPOOL_ROOT`, default `/app/uploads/spool`; the handler receives `{ path, size, contentType, mediaType }`, an empty body is refused with `UPLOAD_EMPTY`, and the file is removed when the handler returns, throws or the client disconnects) or `'none'` (not read). |
-| `csrf` | `'token'` (default: cookie/header pair), `'background-header'` (the service worker's `X-Background-Sync: 1` also passes) or `'none'` (sign-in and sign-up, which issue the token). The bearer-without-cookie rule is global. |
+| `permission` | Required on an `'admin'` route, refused elsewhere: what the caller's role must grant (`security/permissions.ts`). Administration is checked per permission, never by role name; which role has which permission is in [Admin Endpoints](AUTH_ADMIN_SETTINGS.md#admin-endpoints). |
+| `csrf` | `'token'` (default: cookie/header pair), `'background-header'` (the service worker's `X-Background-Sync: 1` also passes) or `'none'` (public routes only; the list is under [CSRF protection](AUTH_ADMIN_SETTINGS.md#csrf-protection)). The bearer-without-cookie rule is global. |
 | `response` | `'json'` (default), `'stream'`: the handler writes and owns the response and returns nothing; a refusal before that is an ordinary JSON error. `GET /api/events` and `GET /api/notifications/android/stream`. Or `'upgrade'`, GET only: the only routes a WebSocket handshake reaches ([Call media sockets](#call-media-sockets)). |
 | `destructive` | F13: the data-safety policies (the `policy` entries of `settings-registry.ts`) of what the route removes or resets, each for every request or only when named query parameters have given values (`routePolicies()` resolves them for a request). Removing a mail account names `accounts.remove`, plus `accounts.reset` with `purge=true`; a calendar account `accounts.remove`; Settings → Delete data `data.clear` (clearing calendar or mail also `accounts.remove`, mail also `accounts.reset`); deleting one's own account `account.delete`; deleting backups `backup.delete`; deleting a mail folder at the provider as well (`server=1` or `true`, the values the route reads, from one constant) `mail.provider_delete`; deleting contacts, a contact's photo, events, tasks, a local calendar or a recording for good, and messages in a Download account's Trash (`permanent=true`), `bin.delete`. Only on `POST`/`PUT`/`DELETE` of `'user'` routes: an administrator acts on a person's data through the admin path, which a person's policy never stops. |
-| `appLock` | 0.29.0: `'exempt'` keeps a signed-in route open to a device that falls short of the app lock the person's policies require; `'background-sync'` does so only for requests with `X-Background-Sync: 1` (the Android app's contacts sync). Every other signed-in route is refused with 403 `APP_LOCK_REQUIRED` while the device is short: a module's route while its module or the whole app is required, a route of no module while anything is. The exempt routes are pinned with their reasons in `routes-policy.test.cts` ([App lock](APP_LOCK.md#required-by-the-administrator)). |
-| `appLockModules` | 0.29.0: further modules whose data the route shows or changes, locked like its own (`GET`/`PUT /api/mail/accounts/:id/calendar` count as Calendar). |
-| `requires` | F13: the policies of the other actions a policy can forbid, declared the same way: adding a mail or calendar account (`accounts.add`), creating a backup (`backup.create`), importing or restoring one (`backup.restore`). A rule that depends on the body (a mail mode, the provider-delete switch of a new or changed mail account, turning a linked calendar on or off) cannot be declared on the spec; it comes with its service check in 0.28 C2, and nothing enforces it before. |
+| `gates` | The exemptions from the compliance gates, the app lock and required two-factor authentication. `'exempt'` keeps a signed-in route open to a device that falls short of the app lock the person's policies require and to a person whose two-factor grace has ended; `'background-sync'` does so only for requests with `X-Background-Sync: 1` (the Android app's contacts sync). Every other signed-in route is refused with 403 `APP_LOCK_REQUIRED` while the device is short (a module's route while its module or the whole app is required, a route of no module while anything is) and with 403 `TWO_FACTOR_REQUIRED` after the grace. The exempt routes are pinned with their reasons in `routes-policy.test.cts` ([App lock](APP_LOCK.md#required-by-the-administrator)). |
+| `appLockModules` | Further modules whose data the route shows or changes, locked like its own (`GET`/`PUT /api/mail/accounts/:id/calendar` count as Calendar). |
+| `requires` | F13: the policies of the other actions a policy can forbid, declared the same way: adding a mail or calendar account (`accounts.add`), creating a backup (`backup.create`), importing or restoring one (`backup.restore`). A rule that depends on the body (a mail mode, the provider-delete switch of a new or changed mail account, turning a linked calendar on or off) cannot be declared on the spec; its service checks it with the same function. |
 
 `routes/index.ts` merges the files with `mergeRouteTables()` (a duplicate key
 throws) and runs `assertRouteTable()` at startup and in `routes-policy.test.cts`:
@@ -298,9 +299,9 @@ Trash or the bin, ordinary editing, the admin path).
 policy forbidden for the installation: 403 `POLICY_FORBIDS` for the owner,
 another user and an administrator, and no table changed.
 
-Route files not yet declared with specs (`calendar`, `mail-*` except
-`mail-threads`, `contacts`,
-`recordings`, `backup`) export plain handlers that `routes/legacy-spec.ts`
+Route files not yet declared with specs (`calendar`, `recordings`, and the
+six mail files `routes/mail.ts` combines: `mail-folders`, `mail-accounts`,
+`mail-drafts`, `mail-messages`, `mail-operations`, `mail-sync`) export plain handlers that `routes/legacy-spec.ts`
 wraps with the derived policy (public keys, body limits, `getModuleForPath`,
 a restore-section prefix table, the background-header keys, and the
 data-safety policies in `POLICIES_BY_ROUTE`). To add a route, declare it in its
@@ -310,23 +311,26 @@ restore section or admin level at startup.
 Every request passes through `handleRequest`, in this order:
 
 1. Resolve the method and path to a route key and `req.params` through the
-   compiled route matcher (404 when nothing matches).
+   compiled route matcher.
 2. Apply CORS using `ALLOWED_ORIGINS`; if unset, only same-host origins are
-   accepted. Handle `OPTIONS` preflight.
+   accepted. Handle `OPTIONS` preflight, refuse a foreign origin (403), then
+   answer 404 when no route matched.
 3. Verify auth from the session cookie or bearer token; the accepted credential
    is recorded on the request. 401 unless the spec is `'public'`.
 4. Validate CSRF for authenticated state-changing requests according to
    `spec.csrf` (see [Auth](AUTH_ADMIN_SETTINGS.md#csrf-protection)).
-5. Refuse a non-admin on an `'admin'` route (403).
+5. Refuse an `'admin'` route to a caller whose role lacks its `permission` (403).
 6. Module gate (`spec.module`, 403), then the backup kill switch
    (`DISABLED_BACKUP_ROUTES`, 503), then the restore gate (`spec.restoreSection`,
    409), then the data-safety policies the route declares (`destructive` and
    `requires`, resolved by `services/settings.ts`; 403 `POLICY_FORBIDS` with
    `details: { policy, reason }` and the plain reason as `error`), then the
-   app lock gate (`spec.appLock`, `spec.appLockModules`; 403
+   app lock gate (`spec.gates`, `spec.appLockModules`; 403
    `APP_LOCK_REQUIRED` with `details: { required, max_background, reason }`,
-   administrators included). A disabled module, a forbidding policy or a
-   device short of the required lock therefore answers before a body is
+   administrators included), then the two-factor gate (`spec.gates`; 403
+   `TWO_FACTOR_REQUIRED` once the person's grace has ended). A disabled
+   module, a forbidding policy, a device short of the required lock or a
+   missing required second factor therefore answers before a body is
    looked at.
 7. Enforce `spec.body.limit` (413) and parse: chunked JSON with a UTF-8
    decoder (malformed JSON is 400), a backup upload spooled to a file, or no
@@ -402,7 +406,10 @@ user and one session.
   `import`, `flags`, `folders`, `content` (fetched bodies, and Sync policy
   removals/merges by the local `prune` job), `operation`, `local`) and `end`
   (`{reason}`: `signed_out`, `session_ended` or `shutdown`). `accountId` may be
-  `null` when a change spans accounts. Chat adds `chat.changed`
+  `null` when a change spans accounts. Calendar adds `calendar.changed`
+  (`{accountId, reason}`; reasons `sync`, `status`, `local`) and
+  `calendar.shares` (`{}`: a calendar shared with the person changed), Contacts
+  `contacts.books` (`{}`: a shared address book changed). Chat adds `chat.changed`
   (`{conversation_id}`), `chat.presence` (`{user_id, online}`), `chat.call`
   (`{call_id}`) and `chat.device` (`{chat_device_id}`)
   ([Chat](CHAT.md#live-hints)).
@@ -446,7 +453,9 @@ user and one session.
 In the browser, `ServerEventsProvider` (inside `SessionQueryProvider`, so it ends
 with the session) opens the stream for an authenticated online session only,
 never for an offline profile. It turns events into coalesced TanStack Query
-invalidations and defers them while the tab is hidden. See
+invalidations and defers them while the tab is hidden; a `mail.job` event for
+the running job the list already shows patches its phase and counts in the
+cache instead. Chat events go to the chat engine, which fetches by itself. See
 [Mail sync](MAIL_SYNC.md#status-updates) for the polling fallback.
 
 ### Call media sockets
@@ -511,7 +520,7 @@ runs the API without it.
 ### Download tickets
 
 Whatever fetches a file outside the page (the Android app's Open with, Save
-and Share; later the system downloader and backup downloads) gets a download
+and Share, and Android's download manager for backup archives) gets a download
 ticket instead of the session cookie (F9;
 `api/src/services/file-tickets.ts`, contract `api/src/contracts/files.ts`).
 Chat files are the exception: the server has only their ciphertext, so the
@@ -522,19 +531,25 @@ Tickets work like this:
 
 - `POST /api/files/tickets` `{ kind, id }` (signed in, CSRF token) answers
   `{ url, expires_at, filename, content_type, size }`. The kind names its
-  module and recovery section (`mail-attachment`: Mail); the module must be on,
-  no restore of the section running and the record the caller's own. At most
-  20 unused tickets per session.
-- `GET /api/files/tickets/<token>` needs no cookie. It answers once: the row is
-  deleted before the file is sent, so a second request, even during the first,
-  gets 410. It checks again that the ticket is younger than 60 seconds, its
-  session live, its user active, the module on, no restore running and the file
-  the user's, then streams it as `attachment` with `nosniff`, a sandbox CSP,
-  `no-store` and no byte ranges (a resumed request would be a second use).
+  module and recovery section (`mail-attachment`: Mail; `backup-archive`:
+  none); the module must be on, no restore of the section running and the
+  record the caller's own. At most 20 unused tickets per session.
+- `GET /api/files/tickets/<token>` needs no cookie; its first use must come
+  within 60 seconds of issue. Each request checks again that the session is live, the
+  user active, the module on, no restore running, the device of the session
+  not short of the app lock the person's policies require, and the file the
+  user's, then streams it as `attachment` with `nosniff`, a sandbox CSP and
+  `no-store`.
+- A `mail-attachment` ticket answers once: the row is deleted before the file
+  is sent, so a second request, even during the first, gets 410, and no byte
+  ranges are served (a resumed request would be a second use).
+- A `backup-archive` ticket's first use opens a download grant instead: for
+  an hour the same URL fetches that one archive again, with byte ranges, so
+  the download manager can resume it. The archive is useless without its
+  recovery password, which never travels with the URL.
 - A ticket is bound to its user and the session that asked for it (foreign
   key with cascade): signing out or ending the session elsewhere removes its
-  tickets. When devices become records (F5, 0.29) a device id replaces the
-  session in this binding.
+  tickets and ends a grant.
 - The table keeps an HMAC-SHA-256 of each token under a key derived (HKDF)
   from `JWT_SECRET`, never the token. It is installation data, never exported
   or restored; expired rows are deleted when tickets are issued.
@@ -652,23 +667,22 @@ previous run is still going (`services/timers.ts`). These nineteen run:
 | 1 minute | Process eligible mail-server deletion queue rows |
 | 1 minute | Database pool counts, logged every 15 minutes and every minute while busy |
 | 1 minute | The instance backup when its daily time (set by the administrator, else `INSTANCE_BACKUP_TIME`, UTC) has passed without a scheduled run (`instance-backup.ts`); only while it is configured |
-| 1 hour | Delete expired sessions |
+| 1 hour | Delete expired sessions, devices unused for 30 days that no session holds, removed chat devices no current group names, ended sign-in attempt budgets, audit entries older than a year and mail request receipts older than 30 days; check the Microsoft 365 secret's expiry |
 | 1 hour | Delete superseded finished mail engine jobs (also one minute after start; [Mail sync](MAIL_SYNC.md#one-job-runner)) |
 | 1 hour | Delete expired recording upload temp files |
 | 1 hour | Delete uploaded restore archives seven days after their upload, except while a restore validates or runs from one (`backup-restore-jobs.ts`) |
-| 1 hour | Delete contacts merged away more than 30 days ago and their merge records (`contact-merge.ts`); skips people with a running contacts restore or the Contacts module off |
+| 1 hour | Delete bin items past the person's retention (a merged contact waits at least its 30-day undo window, and nothing goes below the administrator's minimum) and merge records past that window (`bin.ts`); skips a module that is off or being restored |
 | 1 hour | Delete contact imports past their 24 hours and their staged files (`contacts-import.ts`); skips people with a running contacts restore or the Contacts module off |
 | 1 hour | Chat retention and its 24-hour wait, Welcomes of groups replaced 30 days ago, chat uploads never sent and chats nobody is in (`chat-retention.ts`) |
 | 1 day | Delete contact photo files older than an hour that no contact, bin item or merge undo refers to (`contact-photos.ts`), also 10 minutes after a start; skips the same people |
 
-The two contact sweeps above skip their turn while an instance backup copies
+The bin purge and the contact photo sweep above skip their turn while an instance backup copies
 files; other file removals queue at its gate until the copy has ended
 (`file-removal-gate.ts`, docs/DATA_RECOVERY.md "Instance backup").
 
 It also starts the mail IDLE supervisor (`mail-idle.ts`) after the first mail
 pass; the supervisor runs its own 60-second eligibility pass that opens and
-closes one read-only INBOX IDLE session per eligible account. Restore-upload
-expiry remains paused; completed restores still clean their upload.
+closes one read-only INBOX IDLE session per eligible account.
 
 At startup:
 
@@ -692,8 +706,9 @@ folder membership once for that operation.
 An imported message stages its raw source and attachments before opening a short
 metadata transaction. The transaction marks the message complete, inserts the
 attachment and server-deletion rows and releases the "New Email" notification
-that the discovery scan held for a new arrival, all together. Failures
-retain the folder checkpoint for retry. Existing local read/star/folder changes
+that the discovery scan held for a new arrival, all together. A failed import
+leaves the message queued for a later body job or sets it aside; the folder
+coverage discovery committed is not rewound. Existing local read/star/folder changes
 survive content repair. Draft replacements follow the same stage/commit/cleanup
 ordering. See [Mail Sync](MAIL_SYNC.md) for upgrade and recovery behavior.
 
@@ -829,12 +844,17 @@ As built:
 
 Important boundaries in the current code:
 
-- every feature row is owned by one user: it has a `user_id`, or every path to
+- every private feature row is owned by one user: it has a `user_id`, or every path to
   it goes through a parent row that has one (`mail_folder_remote_boxes`,
   `mail_folder_rule_overrides`; `ownership: 'owned_parents'` in
   `backup-catalog.ts`). Routes and services scope queries by the current user
   on the row or on that parent
-- admin routes require `role = 'admin'`
+- resources others can reach (groups, shared address books, calendars and
+  their tasks, chat conversations) are decided by the access service
+  (`services/access.ts`) through grants and group membership; an organisation's
+  or a group's calendar has no owning person
+- admin routes require the permission they declare; the role only decides
+  which permissions a person has (`security/permissions.ts`)
 - delete/deactivate/demote operations protect the last active admin
 - mail and CalDAV connections use DNS-checked IPs, block private/special addresses
   unless administrator-allowlisted, and preserve TLS hostname verification
@@ -844,8 +864,8 @@ Important boundaries in the current code:
 - email HTML is rendered in a sandboxed iframe
 - file download/stream routes validate paths stay under expected upload roots
 - backup uploads are streamed to owner-only files instead of buffered in memory
-- encrypted backups authenticate their header, password-wrapped key, and every
-  data chunk
+- encrypted backups authenticate the ciphertext of their one encrypted entry
+  (WinZip AE-2); the plain README and the ZIP comment are not authenticated
 - recovery passwords are never stored as plaintext and can be revealed only once
 - `JWT_SECRET` is not used for backup encryption
 - chat messages, files, archive copies and key backups reach the
