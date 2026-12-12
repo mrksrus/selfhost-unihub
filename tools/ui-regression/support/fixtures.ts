@@ -288,8 +288,18 @@ const CALENDARS = [
   calendar('cal-personal', 'Personal', '#3b82f6', true, { default_for_tasks: true, default_for_events: true }),
   calendar('cal-work', 'Work', '#14b8a6'),
   { ...calendar('cal-team', 'Team', '#f59e0b', false, { takes_undated_tasks: false, takes_assignees: false, auto_todo_enabled: false }),
-    account_id: CALDAV_ACCOUNT.id, account_provider: 'caldav', account_display_name: 'Work', account_email: 'ada@work.example.com', external_id: '/calendars/ada/team/' },
+    account_id: CALDAV_ACCOUNT.id, account_provider: 'caldav', account_display_name: 'Work', account_email: 'ada@work.example.com', external_id: '/calendars/ada/team/',
+    color_kept: 'provider', own_color: false, color_choices: null },
 ];
+// What the Work account's server lists (GET /calendar/accounts/:id/calendars): one in UniHub, a read-only one that has not synced yet, one taken out.
+const PROVIDER_CALENDARS = { kind: 'caldav', create_refusal: null, calendars: [
+  { external_id: '/calendars/ada/team/', name: 'Team', color: '#f59e0b', read_only: false, in_unihub: true, calendar_id: 'cal-team' },
+  { external_id: '/calendars/ada/holidays/', name: 'Public holidays', color: '#22c55e', read_only: true, in_unihub: true, calendar_id: null },
+  { external_id: '/calendars/ada/garden/', name: 'Garden club', color: '#a78bfa', read_only: false, in_unihub: false, calendar_id: null },
+] };
+/** The calendar list with Team as a Microsoft 365 calendar: Outlook's nine colours, and a colour Microsoft answers that is none of them. */
+export const OUTLOOK_CALENDARS = CALENDARS.map(entry => entry.id === 'cal-team' ? { ...entry, account_provider: 'graph', color: '#0078d4',
+  color_choices: ['#5194f0', '#5ec75a', '#ffb055', '#b4b4b4', '#ffe16e', '#5ed3c4', '#ff8dc7', '#c29a7b', '#ff5a5c'] } : entry);
 
 const subtask = (eventId: string, id: string, title: string, done: boolean, position: number) => ({
   id, event_id: eventId, user_id: USER.id, title, is_done: done, position, created_at: STAMP, updated_at: STAMP,
@@ -968,6 +978,7 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/mail\/writebacks$/, () => ok({ operations: [] })],
     ['GET', /^\/calendar\/accounts$/, () => ok({ accounts: [CALENDAR_ACCOUNT, CALDAV_ACCOUNT] })],
     ['GET', /^\/calendar\/calendars$/, () => ok({ calendars: CALENDARS })],
+    ['GET', /^\/calendar\/accounts\/[^/]+\/calendars$/, () => ok(PROVIDER_CALENDARS)],
     ['GET', /^\/calendar\/events$/, url => ok({ events: url.searchParams.get('include_todos') === 'true' ? TASKS : TASKS.filter(row => !row.is_todo_only) })],
     ['GET', /^\/recordings$/, url => {
       const category = url.searchParams.get('category');

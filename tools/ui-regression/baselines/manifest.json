@@ -142,6 +142,22 @@
       "sha256": "f14bd93e3ef9876f6e2f51b294de83b3cf03c65226f6e664bc036d7681511b20",
       "bytes": 135408
     },
+    "calendar-account-calendars-wide-dark.png": {
+      "sha256": "7d37442b76d14fb4e9d0024848de58d71cfc87ec95f441d61e2763eed9a7a564",
+      "bytes": 106977
+    },
+    "calendar-account-calendars-wide-light.png": {
+      "sha256": "897cd744b3302aad080af3af02f5ee30019028b7e73290efd948279c19dedfc8",
+      "bytes": 109713
+    },
+    "calendar-colour-wide-dark.png": {
+      "sha256": "14443f869af1a3dd0a5dc3547545d2942804541e39d4631a52e1e7d39b2707e4",
+      "bytes": 90641
+    },
+    "calendar-colour-wide-light.png": {
+      "sha256": "c2d7fcf5e4e09f8e2b2046d866685e0ff44250ed10e1628fa5b8b56e72ff9ce1",
+      "bytes": 92711
+    },
     "calendar-hand-over-wide-dark.png": {
       "sha256": "d95b9392b04cb0c3d8457e29ce47c0d282c13915ffa2cde4ddc6bdc22facfb8e",
       "bytes": 93816
@@ -5375,6 +5391,48 @@
         "mail-signed-wide-dark.png",
         "mail-signed-wide-light.png"
       ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-12T22:14:45.471Z",
+      "reason": "0.40.21 part 2: the calendars of an account dialog and a Microsoft 365 calendar's colour row (four new pictures)",
+      "source": {
+        "commit": "df4fe4a4c121711f4b8c4667464efbe098262d2b",
+        "branch": "part/0.40.21-2-dialogs",
+        "dirty": false,
+        "digest": "10035197e6aa0b8872b6ba9edf98920cb065da01a3f3935e566175ebedacd5f5"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "calendar-account-calendars-wide-dark.png",
+        "calendar-account-calendars-wide-light.png",
+        "calendar-colour-wide-dark.png",
+        "calendar-colour-wide-light.png"
+      ],
+      "changed": [],
       "removed": []
     }
   ]

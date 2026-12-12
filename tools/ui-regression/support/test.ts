@@ -4,7 +4,7 @@
 // reduced motion.
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 export type { Page };
-import { createApiRouter, EMAILS, FIXED_NOW, MODULES_WITH_CHAT, ALL_LISTS_CALENDARS, ALL_LISTS_TASKS, OFFERED_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, MAIL_PINNED_FOLDERS, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
+import { createApiRouter, EMAILS, FIXED_NOW, MODULES_WITH_CHAT, ALL_LISTS_CALENDARS, ALL_LISTS_TASKS, OFFERED_CALENDARS, OUTLOOK_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, MAIL_PINNED_FOLDERS, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
 import { markBaselineUsed } from './used-baselines.mts';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -135,6 +135,11 @@ export async function sharedCalendars(page: Page, { offered = false } = {}) {
   const answer = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route(url => url.pathname === '/api/calendar/calendars', route => route.fulfill(answer({ calendars: offered ? OFFERED_CALENDARS : SHARED_CALENDARS })));
   await page.route(url => url.pathname === '/api/calendar/events', route => route.fulfill(answer({ events: SHARED_EVENTS })));
+}
+
+/** Answers the calendar list with Team as a Microsoft 365 calendar, whose colour is one of Outlook's nine. */
+export async function outlookColours(page: Page) {
+  await page.route(url => url.pathname === '/api/calendar/calendars', route => route.fulfill({ json: { calendars: OUTLOOK_CALENDARS } }));
 }
 
 /**

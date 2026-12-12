@@ -44,7 +44,7 @@
 // And ToDo while its list is asked for again (Phone) and after that failed (Wide).
 // And a conversation in Mail's list and reader, and Mail with pinned folders (Wide).
 // See docs/UI_BASELINES.md.
-import { chatPicturesDrawn, customRepeat, expect, expectBaseline, mailConversations, mailPins, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
+import { chatPicturesDrawn, customRepeat, expect, expectBaseline, mailConversations, mailPins, outlookColours, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
 import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
 
 // The app lock's state is this browser's (a PIN record in IndexedDB
@@ -705,6 +705,26 @@ for (const theme of THEMES) {
         await page.getByRole('dialog', { name: 'Hand over Personal' }).getByText('Blair Example', { exact: true }).click();
         await settle();
         await expectBaseline(page, `calendar-hand-over-wide-${theme}.png`);
+      });
+
+      // What an account's server lists, each calendar in UniHub or taken out, and a new one made at the server.
+      test(`calendars of an account (wide, ${theme})`, async ({ page, open, settle }) => {
+        await open('/calendar');
+        await page.getByRole('button', { name: 'Actions for Work' }).click();
+        await page.getByRole('menuitem', { name: 'Calendars of this account…' }).click();
+        await expect(page.getByRole('switch', { name: 'Team in UniHub' })).toBeVisible();
+        await settle();
+        await expectBaseline(page, `calendar-account-calendars-wide-${theme}.png`);
+      });
+
+      // Outlook's nine colours in place of the free picker, the colour Microsoft answers first when it is none of them.
+      test(`a Microsoft 365 calendar's colour (wide, ${theme})`, async ({ page, open, settle }) => {
+        await outlookColours(page);
+        await open('/calendar');
+        await page.getByRole('button', { name: 'Settings for Team' }).click();
+        await expect(page.getByRole('radiogroup', { name: 'Colour' })).toBeVisible();
+        await settle();
+        await expectBaseline(page, `calendar-colour-wide-${theme}.png`);
       });
 
       // A Microsoft 365 mailbox is added by signing in at Microsoft: no address, password or server fields.

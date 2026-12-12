@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, EMAILS, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, RICH_TASK, TASKS } from '../support/fixtures.ts';
 import { touchViolations } from '../support/geometry.ts';
 import { expectOnlyKnown, KNOWN_DEFECTS } from '../support/known-defects.ts';
-import { attachChatFiles, customRepeat, expect, pointerIsCoarse, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, withSmime } from '../support/test.ts';
+import { attachChatFiles, customRepeat, expect, outlookColours, pointerIsCoarse, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, withSmime } from '../support/test.ts';
 
 // Synthetic files for the composer's attachments.
 const SYNTHETIC_PDF = { name: 'quarterly-report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 synthetic') };
@@ -642,6 +642,23 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     expectOnlyKnown(await touchViolations(page, '[role="dialog"]:has(#hand-over-search)'), []);
     await open('/calendar');
     await customRepeat(page);
+    await settle();
+    expectOnlyKnown(await touchViolations(page, '[role="dialog"]'), []);
+  });
+
+  test('Calendar: the calendars of an account and Outlook\'s nine colours', async ({ page, open, settle }) => {
+    await outlookColours(page);
+    await open('/calendar');
+    await page.getByRole('button', { name: /calendars$/ }).first().click();
+    await page.getByRole('button', { name: 'Actions for Work' }).click();
+    await page.getByRole('menuitem', { name: 'Calendars of this account…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Calendars of Work' });
+    await expect(dialog.getByRole('switch', { name: 'Team in UniHub' })).toBeVisible();
+    await settle();
+    expectOnlyKnown(await touchViolations(page, '[role="dialog"]'), []);
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Settings for Team' }).click();
+    await expect(page.getByRole('radiogroup', { name: 'Colour' })).toBeVisible();
     await settle();
     expectOnlyKnown(await touchViolations(page, '[role="dialog"]'), []);
   });
