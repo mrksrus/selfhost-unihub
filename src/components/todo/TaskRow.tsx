@@ -1,13 +1,15 @@
 import { useContext, useRef, useState, type FormEvent } from 'react';
 import { CalendarClock, Loader2, MapPin, MoreHorizontal, Plus, Sun, UserPlus } from 'lucide-react';
 import { formatEventTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
-import { TEAM_LISTS_ONLY, dueDay, isOverdue, progressOf, subtaskState, taskSection, taskState, taskWhen, undatedRefusal } from '@/lib/tasks';
+import { NEXT_STATE, TEAM_LISTS_ONLY, dueDay, isOverdue, progressOf, statusFor, subtaskState, taskSection, taskState, taskWhen, undatedRefusal } from '@/lib/tasks';
 import type { TaskActions } from '@/hooks/use-task-actions';
 import { useAfterMenu } from '@/hooks/use-after-menu';
 import { useSourceEmailUnlink } from '@/hooks/use-source-email-unlink';
 import { AuthContext } from '@/contexts/auth-context';
 import type { CalendarPermission } from '@/lib/calendar-shares-api';
+import { markColors } from '@/lib/accent';
 import { cn } from '@/lib/utils';
+import { ROW_LINK } from '@/components/admin/person-words';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -60,16 +62,17 @@ interface Props {
   listOwner?: string | null;
   /** The task's list: whether it takes assignees, and whose people the picker offers. */
   list?: CalendarCalendar;
-  /** Opens the task's subtasks as a board; absent where there is none (Today). */
+  /** Opens the task's subtasks as a board; absent where there is none. */
   onBoard?: (task: CalendarEvent) => void;
 }
 
-/** "3 of 7 done" with its thin bar in the list's colour: a project's progress on its row and card. */
-export function TaskProgress({ task, color }: { task: CalendarEvent; color?: string }) {
+/** "3 of 7 done" with its thin bar in the list's colour: a project's progress on its row and card. With `onBoard` the words open the project's board; `linkClass` places their tap area. */
+export function TaskProgress({ task, color, onBoard, linkClass }: { task: CalendarEvent; color?: string; onBoard?: () => void; linkClass?: string }) {
   const progress = progressOf(task);
+  const words = progress && `${progress.done} of ${progress.total} done`;
   return progress && (
     <span className="inline-flex items-center gap-2">
-      {progress.done} of {progress.total} done
+      {onBoard ? <button type="button" title="Open as board" onClick={onBoard} className={cn(ROW_LINK, linkClass)}>{words}</button> : words}
       <Progress aria-hidden="true" value={100 * progress.done / progress.total} color={color} className="h-1 w-24" />
     </span>
   );
@@ -77,8 +80,8 @@ export function TaskProgress({ task, color }: { task: CalendarEvent; color?: str
 
 /**
  * One task with everything it holds in view: title and when it is due, its
- * description, the email it came from and its subtasks. The circle marks it
- * done; the ≡ handle (shown on hover with a mouse, always on touch screens)
+ * description, the email it came from and its subtasks. The circle takes it
+ * to its next state; the ≡ handle (shown on hover with a mouse, always on touch screens)
  * drags it within its section; the remaining actions sit in the row's menu.
  */
 export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, calendarColor, drag, order, canReorder = true, movingTo = null, onCancelMove, level, listOwner, list, onBoard }: Props) {
@@ -95,7 +98,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
   const given = !!me && task.assignee?.id === me;
   const mine = given && !list?.archived;
   const team = !!list?.takes_assignees;
-  const boards = !!onBoard && team && task.subtasks.length > 0;
+  const boards = !!onBoard && task.subtasks.length > 0;
   const teamReasonId = `task-${task.id}-team`;
   const menuButton = useRef<HTMLButtonElement>(null);
   const menu = useAfterMenu();
@@ -105,7 +108,6 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
   // done state, subtasks and the order stay local and keep working.
   const moving = movingTo !== null;
   const movingReasonId = `task-${task.id}-moving`;
-  const busy = actions.setStatus.isPending && actions.setStatus.variables?.id === task.id;
   const cancellingMove = actions.cancelMove.isPending && actions.cancelMove.variables?.id === task.id;
   // The first subtask is added from the menu; a task with subtasks always offers the next one.
   const [addingSubtask, setAddingSubtask] = useState(false);
@@ -123,8 +125,8 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
     // outlined row stays in the accessibility tree (opacity, not visibility), as its handle holds the keyboard's focus.
     <li id={drag?.overlay ? undefined : `task-${task.id}`} ref={drag?.setNodeRef} style={drag?.style}
       className={cn('group grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-row px-3 py-3', dragging && 'outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:opacity-0', drag?.overlay && draggingRowClass)}>
-      <StateCircle state={state} title={task.title} disabled={busy} color={list?.color} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
-        onToggle={() => actions.setStatus.mutate({ id: task.id, todo_status: done ? null : 'done' })} />
+      <StateCircle state={state} title={task.title} color={list?.color} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
+        onState={next => actions.setStatus.mutate({ id: task.id, todo_status: statusFor(next) })} />
       <div className="min-w-0">
         <p className={cn('break-words font-medium', done && 'text-muted-foreground line-through')}>{task.title}</p>
         {/* A div: the progress bar is one, which a paragraph cannot hold. */}
@@ -133,7 +135,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
           {task.location && <span className="inline-flex min-w-0 items-center gap-1"><MapPin aria-hidden="true" className="h-3 w-3" /><span className="truncate">{task.location}</span></span>}
           {task.todo_status && statusText[task.todo_status] && <span>{statusText[task.todo_status]}</span>}
           {state === 'in_progress' && <span className="text-accent">In progress</span>}
-          <TaskProgress task={task} color={list?.color} />
+          <TaskProgress task={task} color={list?.color} onBoard={boards ? () => onBoard?.(task) : undefined} />
           {moving && (
             <span role="status" className="inline-flex items-center gap-1 text-accent">
               <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />Moving to {movingTo}…
@@ -179,13 +181,13 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
               </>}
               {edits && <DropdownMenuItem disabled={moving} aria-describedby={moving ? movingReasonId : undefined} onClick={() => onEdit(task)}>Edit</DropdownMenuItem>}
               {(edits || contributes) && task.subtasks.length === 0 && <DropdownMenuItem onClick={() => setAddingSubtask(true)}>Add a subtask</DropdownMenuItem>}
-              {list && (edits || mine) && <>
+              {(edits || mine) && <>
                 {(edits || (contributes && task.subtasks.length === 0)) && <DropdownMenuSeparator />}
+                <DropdownMenuItem onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: state === 'in_progress' ? null : 'in_progress' })}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: 'done' })}>Mark done</DropdownMenuItem>
                 {/* What a list from a calendar server refuses stays in the menu, greyed, under the server's reason. */}
-                {!team && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
-                <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId}
-                  onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: state === 'in_progress' ? null : 'in_progress' })}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>
-                {edits && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>}
+                {list && edits && !team && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
+                {list && edits && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>}
               </>}
               {boards && <DropdownMenuItem onClick={() => onBoard?.(task)}>Open as board</DropdownMenuItem>}
               {order && <>
@@ -236,7 +238,7 @@ const HANDLE_PLACE = 'pl-8 touch:pl-[54px]';
 
 interface SubtasksProps {
   task: CalendarEvent; actions: TaskActions; readOnly: boolean; canReorder: boolean; autoFocus: boolean; ownOnly?: boolean;
-  /** The list the task is in; where it takes assignees, a subtask can be given to someone, started and given a due day. */
+  /** The list the task is in; where it takes assignees, a subtask can be given to someone and given a due day. */
   list?: CalendarCalendar;
   timezone?: string | null;
   /** In a narrow card each subtask keeps only its menu, which holds every action, so its title has the room. */
@@ -286,9 +288,10 @@ export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOn
 }
 
 /**
- * One subtask: its tick (a dash while in progress), title, due day and who it
- * is given to. `locked`: the person may not change it; if it is given to
- * them they still tick and start it.
+ * One subtask: its box (a dash while in progress, a tick when done; a click
+ * takes it to the next state), title, due day and who it is given to.
+ * `locked`: the person may not change it; if it is given to them they still
+ * move it between its states.
  */
 function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, locked, ownOnly, canReorder, author, compact }: {
   task: CalendarEvent; subtask: Subtask; row: SortableRow; index: number; actions: TaskActions; me?: string; list?: CalendarCalendar; timezone: string | null;
@@ -314,8 +317,10 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
     <li ref={row.setNodeRef} style={row.style}
       className={cn('group/subtask flex min-h-8 items-center gap-2.5 touch:min-h-11', row.dragging && draggingRowClass)}>
       {!locked && canReorder && !compact && <DragHandle {...row.handle} label={`Reorder ${subtask.title}`} dragging={row.dragging} className={cn('mr-0.5 h-7 w-5 touch:mr-1', ON_ROW)} />}
-      <Checkbox checked={state === 'done' ? true : state === 'in_progress' ? 'indeterminate' : false} disabled={locked && !mine} aria-label={subtask.title}
-        onCheckedChange={checked => update({ is_done: checked === true }, { is_done: checked === true, state: checked === true ? 'done' : 'open' })} />
+      {/* The box carries the list's colour, as the task's mark does. */}
+      <Checkbox checked={state === 'done' ? true : state === 'in_progress' ? 'indeterminate' : false} disabled={locked && !mine} aria-label={subtask.title} style={markColors(list?.color)}
+        className="data-[state=checked]:border-[color:var(--mark-ring,var(--mark))] data-[state=checked]:bg-[var(--mark)] data-[state=checked]:text-[color:var(--mark-on)] data-[state=indeterminate]:border-[color:var(--mark-ring,var(--mark))] data-[state=indeterminate]:text-[color:var(--mark)]"
+        onCheckedChange={() => actions.setSubtaskState(task.id, subtask.id, NEXT_STATE[state])} />
       {title !== null ? (
         <form className="flex flex-1 gap-2" onSubmit={event => {
           event.preventDefault();
@@ -327,7 +332,11 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
           <Button type="submit" size="sm">Save</Button>
         </form>
       ) : <>
-        <span className={cn('flex-1 text-sm', subtask.is_done && 'text-muted-foreground line-through')}>{subtask.title}</span>
+        <span className={cn('flex-1 text-sm', subtask.is_done && 'text-muted-foreground line-through')}>
+          {subtask.title}
+          {/* After the title, so on a narrow line it wraps with it and takes the title no room. */}
+          {state === 'in_progress' && !compact && <>{' '}<span className="whitespace-nowrap text-xs text-accent">In progress</span></>}
+        </span>
         {author && <span className="shrink-0 text-xs text-muted-foreground">{`added by ${author}`}</span>}
         {due && <span className={cn('shrink-0 text-xs', due.section === 'overdue' && !subtask.is_done ? 'text-warning' : 'text-muted-foreground')}>{due.section === 'overdue' && !subtask.is_done && <span className="sr-only">Overdue, </span>}{due.label}</span>}
         {/* The person and the menu stand under the task's own. */}
@@ -335,7 +344,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
           {subtask.assignee ? <AssigneeMark person={subtask.assignee} onOpen={list && !locked ? setPicker : undefined} />
             : people && place}
           {/* The due day's small form stands by the menu that opened it. */}
-          {(!locked || (mine && list)) ? (
+          {(!locked || (mine && !subtask.is_done)) ? (
             <Popover open={dueDraft !== null} onOpenChange={open => { if (!open) setDueDraft(null); }} modal>
               <DropdownMenu>
                 <PopoverAnchor asChild>
@@ -346,14 +355,13 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
                   </DropdownMenuTrigger>
                 </PopoverAnchor>
                 <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
-                  {list && <>
+                  {!subtask.is_done && <DropdownMenuItem onClick={() => actions.setSubtaskState(task.id, subtask.id, state === 'in_progress' ? 'open' : 'in_progress')}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>}
+                  {list && !locked && <>
                     {!team && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
-                    {!subtask.is_done && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId}
-                      onClick={() => actions.setSubtaskState(task.id, subtask.id, state === 'in_progress' ? 'open' : 'in_progress')}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>}
-                    {!locked && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>}
-                    {!locked && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setDueDraft(subtask.due_date ?? ''))}>Due date…</DropdownMenuItem>}
-                    {!locked && <DropdownMenuSeparator />}
+                    <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>
+                    <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setDueDraft(subtask.due_date ?? ''))}>Due date…</DropdownMenuItem>
                   </>}
+                  {!locked && (list || !subtask.is_done) && <DropdownMenuSeparator />}
                   {!locked && <>
                     {!ownOnly && <DropdownMenuItem disabled={index === 0} onClick={() => actions.moveSubtask(task, subtask.id, -1)}>Move up</DropdownMenuItem>}
                     {!ownOnly && <DropdownMenuItem disabled={index === task.subtasks.length - 1} onClick={() => actions.moveSubtask(task, subtask.id, 1)}>Move down</DropdownMenuItem>}

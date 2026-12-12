@@ -1,17 +1,20 @@
-import { forwardRef, type CSSProperties, type MouseEvent } from 'react';
+import { forwardRef, type MouseEvent } from 'react';
 import { Check } from 'lucide-react';
-import { markForeground } from '@/lib/accent';
+import { markColors } from '@/lib/accent';
 import type { TaskAssignee } from '@/lib/calendar-api';
-import { initialsOf, type TaskState } from '@/lib/tasks';
+import { NEXT_STATE, initialsOf, type TaskState } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 
+/** The ring of a mark in its list's colour; High contrast draws it in the text colour, so a pale list colour still reads (--mark-ring, index.css). */
+const MARK_RING = 'border-[color:var(--mark-ring,var(--mark))]';
 /**
  * The state of a task or subtask as one mark, the same on rows, cards and in
  * "Assigned to me": empty for To do, half filled for In progress, filled
- * with the tick for Done. A click ticks it done, or reopens it. It carries
- * its list's colour; a task without a list keeps the accent.
+ * with the tick for Done. A click takes it to the next state, and a done
+ * one back to To do. It carries its list's colour; a task without a list
+ * keeps the accent.
  */
 export const StateCircle = forwardRef<HTMLButtonElement, {
   state: TaskState; title: string; disabled?: boolean;
@@ -19,18 +22,19 @@ export const StateCircle = forwardRef<HTMLButtonElement, {
   reason?: string;
   /** The colour of the task's list, as '#rrggbb'. */
   color?: string;
-  onToggle: () => void;
-}>(function StateCircle({ state, title, disabled = false, reason, color, onToggle }, ref) {
+  /** Takes the state the click leads to. */
+  onState: (next: TaskState) => void;
+}>(function StateCircle({ state, title, disabled = false, reason, color, onState }, ref) {
   const done = state === 'done';
   return (
-    <button ref={ref} type="button" disabled={disabled || !!reason} title={reason} onClick={onToggle}
-      aria-label={done ? `Reopen ${title}` : `Mark ${title} done`}
-      style={{ '--mark': color ?? 'hsl(var(--accent))', '--mark-on': color ? markForeground(color) : 'hsl(var(--accent-foreground))' } as CSSProperties}
+    <button ref={ref} type="button" disabled={disabled || !!reason} title={reason} onClick={() => onState(NEXT_STATE[state])}
+      aria-label={done ? `Reopen ${title}` : state === 'in_progress' ? `Mark ${title} done` : `Start ${title}`}
+      style={markColors(color)}
       className={cn('tap-area mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] touch:h-6 touch:w-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         reason && 'cursor-not-allowed opacity-50',
-        done ? 'border-[color:var(--mark)] bg-[var(--mark)] text-[color:var(--mark-on)]' : 'text-transparent',
-        state === 'in_progress' && 'border-[color:var(--mark)] bg-[linear-gradient(90deg,var(--mark)_50%,transparent_50%)]',
-        state === 'open' && (reason ? 'border-muted-foreground/60' : 'border-muted-foreground/60 hover:border-[color:var(--mark)] hover:text-[color:var(--mark)]'))}>
+        done ? `${MARK_RING} bg-[var(--mark)] text-[color:var(--mark-on)]` : 'text-transparent',
+        state === 'in_progress' && `${MARK_RING} bg-[linear-gradient(90deg,var(--mark)_50%,transparent_50%)]`,
+        state === 'open' && (reason ? 'border-muted-foreground/60' : 'border-muted-foreground/60 hover:border-[color:var(--mark)]'))}>
       <Check aria-hidden="true" className="h-3 w-3 touch:h-3.5 touch:w-3.5" strokeWidth={3} />
     </button>
   );

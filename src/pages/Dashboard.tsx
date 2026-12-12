@@ -16,7 +16,7 @@ import { PageBody, PageHeader, PageShell } from '@/components/layout/PageShell';
 import { calendarApi, calendarQueryKeys, formatEventTime, type CalendarEvent } from '@/lib/calendar-api';
 import { useTaskActions } from '@/hooks/use-task-actions';
 import { formatListDate } from '@/components/mail/mail-page-model';
-import { isOverdue, orderTasks, taskState, taskWhen } from '@/lib/tasks';
+import { isOverdue, orderTasks, statusFor, taskState, taskWhen } from '@/lib/tasks';
 import { StateCircle } from '@/components/todo/TaskMarks';
 import type { ReactNode } from 'react';
 
@@ -179,12 +179,12 @@ const Dashboard = () => {
                           <li key={task.id} className="flex items-start gap-3 px-3 py-2.5">
                             {/* An event is answered in its calendar's colour; one without a calendar keeps the accent. */}
                             <StateCircle state={taskState(task)} title={task.title} color={task.calendar_id ? task.color : undefined}
-                              disabled={actions.setStatus.isPending && actions.setStatus.variables?.id === task.id}
-                              onToggle={() => actions.setStatus.mutate({ id: task.id, todo_status: 'done' })} />
+                              onState={next => actions.setStatus.mutate({ id: task.id, todo_status: statusFor(next) })} />
                             <Link to={late ? '/todo?view=overdue' : '/todo'} className="min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
                               <span className="block truncate">{task.title}</span>
                               <span className={cn('block text-sm', late ? 'text-warning' : 'text-muted-foreground')}>
                                 {late ? `Overdue since ${formatEventTime(task.end_time, 'd MMM', timezone)}` : taskWhen(task, timezone)}
+                                {taskState(task) === 'in_progress' && <span className="ml-3 text-accent">In progress</span>}
                               </span>
                             </Link>
                           </li>

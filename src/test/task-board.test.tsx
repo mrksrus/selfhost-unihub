@@ -125,15 +125,34 @@ describe('the board', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More actions for Write copy' })));
 
     // The server keeps the tick, so the lists fetched after it show it too.
-    const done = task('Order prints', { todo_status: 'done', done_at: STAMP });
+    const done = task('Design poster', { todo_status: 'done', done_at: STAMP });
     vi.mocked(api.get).mockImplementation(async (path: string) => path === '/calendar/calendars'
       ? { data: { calendars: [list('team', 'Team')] } } : { data: { events: tasks.map(entry => entry.id === done.id ? done : entry) } });
     vi.mocked(api.put).mockResolvedValueOnce({ data: { event: done } });
-    const circle = screen.getByRole('button', { name: 'Mark Order prints done' });
+    const circle = screen.getByRole('button', { name: 'Mark Design poster done' });
     circle.focus();
     fireEvent.click(circle);
-    await waitFor(async () => expect(await cards('Done')).toEqual([expect.stringContaining('Order prints')]));
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reopen Order prints' })));
+    await waitFor(async () => expect(await cards('Done')).toEqual([expect.stringContaining('Design poster')]));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reopen Design poster' })));
+  });
+
+  it('shows the state of the last of three quick clicks on a mark, whichever answer arrives last', async () => {
+    const answers = [deferred<{ data: { event: CalendarEvent } }>(), deferred<{ data: { event: CalendarEvent } }>(), deferred<{ data: { event: CalendarEvent } }>()];
+    for (const answer of answers) vi.mocked(api.put).mockReturnValueOnce(answer.promise as never);
+    mount();
+    expect(await cards('To do')).toEqual(['Write copy', 'Order prints']);
+    // The lists fetched after each answer never arrive here, so only the answers themselves decide what shows.
+    vi.mocked(api.get).mockImplementation(() => new Promise(() => {}));
+    // To do, In progress, Done and back to To do: each click shows at once and sends its own write.
+    for (const name of ['Start Write copy', 'Mark Write copy done', 'Reopen Write copy']) fireEvent.click(await screen.findByRole('button', { name }));
+    await waitFor(() => expect(vi.mocked(api.put).mock.calls.map(([, body]) => (body as { todo_status: string | null }).todo_status)).toEqual(['in_progress', 'done', null]));
+    expect(await cards('To do')).toEqual(['Write copy', 'Order prints']);
+    await act(async () => { answers[2].resolve({ data: { event: task('Write copy', { sort_rank: 100 }) } }); });
+    await act(async () => { answers[0].resolve({ data: { event: task('Write copy', { sort_rank: 100, todo_status: 'in_progress' }) } }); });
+    await act(async () => { answers[1].resolve({ data: { event: task('Write copy', { sort_rank: 100, todo_status: 'done', done_at: STAMP }) } }); });
+    expect(await cards('To do')).toEqual(['Write copy', 'Order prints']);
+    expect(await cards('In progress')).toEqual(['Design poster']);
+    expect(await cards('Done')).toEqual([]);
   });
 
   it('keeps focus on the handle of a card dropped with the keyboard on another person', async () => {

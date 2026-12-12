@@ -182,6 +182,8 @@
      and field (`rounded-field`) keeps a line around it. */
   html[data-theme="contrast"] {
     --accent-soft: 0.3;
+    /* A task's mark keeps its list's colour inside a ring in the text colour. */
+    --mark-ring: hsl(var(--foreground));
   }
   html[data-theme="contrast"] :is(.bg-card, .bg-popover, .rounded-field) {
     box-shadow: 0 0 0 1px hsl(var(--border));

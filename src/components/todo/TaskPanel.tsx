@@ -83,7 +83,7 @@ export function TaskPanel({ task, actions, timezone, onEdit, onMove, onMoveList,
       </div>
       <div className="flex gap-3">
         <StateCircle state={state} title={task.title} color={list?.color} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
-          onToggle={() => actions.setStatus.mutate({ id: task.id, todo_status: done ? null : 'done' })} />
+          onState={next => actions.setStatus.mutate({ id: task.id, todo_status: statusFor(next) })} />
         <h2 className="min-w-0 break-words text-lg font-semibold leading-6">{task.title}</h2>
       </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 text-sm">
