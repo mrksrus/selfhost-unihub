@@ -20,6 +20,7 @@ import { useMyGroups } from '@/hooks/use-organisation';
 import { can } from '@/lib/permissions';
 import { CalendarShareDialog } from '@/components/calendar/CalendarShareDialog';
 import { HandOverDialog } from '@/components/calendar/HandOverDialog';
+import { stripName } from '@/components/calendar/strip-words';
 import { atLeast, isReached, levelSentence, ownerName } from '@/components/calendar/calendar-access';
 
 const providerOptions: { value: CalendarProvider; label: string; description: string }[] = [
@@ -188,7 +189,11 @@ function CalendarOwnership({ calendar }: { calendar: CalendarCalendar }) {
  * sharing for those who manage it. Notifications of other people's changes
  * are each person's choice on every UniHub calendar.
  */
-export function CalendarSettingsDialog({ calendar, onClose, data }: { calendar: CalendarCalendar | null; onClose: () => void; data: CalendarAccounts }) {
+export function CalendarSettingsDialog({ calendar, onClose, data, strips, onPlace }: {
+  calendar: CalendarCalendar | null; onClose: () => void; data: CalendarAccounts;
+  /** The strips of the week on this device, each with its calendars; the calendar moves to one, or with `own` into a strip of its own after its place. */
+  strips: readonly (readonly CalendarCalendar[])[]; onPlace: (calendar: CalendarCalendar, index: number, own: boolean) => void;
+}) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [sharing, setSharing] = useState(false);
   const setView = useSetCalendarView();
@@ -199,6 +204,7 @@ export function CalendarSettingsDialog({ calendar, onClose, data }: { calendar: 
   const current = calendar ? data.calendars.find(entry => entry.id === calendar.id) ?? calendar : null;
   const reached = !!current && isReached(current);
   const owner = current && ownerName(current);
+  const strip = current ? strips.findIndex(list => list.some(entry => entry.id === current.id)) : -1;
   return <>
     <Dialog open={!!calendar} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent>
@@ -220,6 +226,16 @@ export function CalendarSettingsDialog({ calendar, onClose, data }: { calendar: 
                 else data.updateCalendar.mutate({ id: current.id, data: { color: event.target.value } });
               }} />
           </div>
+          {strip >= 0 && (strips.length > 1 || strips[strip].length > 1) && <div className="flex items-center justify-between gap-4">
+            <Label htmlFor="calendar-strip" className="font-normal">Shown in</Label>
+            <Select value={String(strip)} onValueChange={value => onPlace(current, value === 'own' ? strip + 1 : Number(value), value === 'own')}>
+              <SelectTrigger id="calendar-strip" className="w-56 max-w-[60%]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {strips.map((list, index) => <SelectItem key={list[0].id} value={String(index)}>{`Strip ${index + 1}: ${stripName(list)}`}</SelectItem>)}
+                {strips[strip].length > 1 && <SelectItem value="own">A strip of its own</SelectItem>}
+              </SelectContent>
+            </Select>
+          </div>}
           {!reached && <div className="flex items-center justify-between gap-4">
             <Label htmlFor="calendar-todo" className="font-normal">Show its events in ToDo</Label>
             <Switch id="calendar-todo" checked={current.auto_todo_enabled} disabled={current.archived}

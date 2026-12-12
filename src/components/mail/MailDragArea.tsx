@@ -3,7 +3,8 @@ import { DndContext, DragOverlay, MouseSensor, pointerWithin, useDraggable, useS
 
 // Messages are dragged onto a folder in the sidebar with the mouse only:
 // touch and the keyboard tick the rows and use Move, so a row gets no drag
-// attributes and a screen reader hears nothing of this.
+// attributes and a screen reader hears nothing of this. The drag's (silent)
+// live region stands beside the page, so an open dialog hides the page as a whole.
 const SILENT: Announcements = { onDragStart: () => undefined, onDragOver: () => undefined, onDragEnd: () => undefined, onDragCancel: () => undefined };
 // The pill stands just below and right of the pointer, wherever on the row the drag started.
 const atPointer: Modifier = ({ activatorEvent, activeNodeRect, transform }) => activatorEvent instanceof MouseEvent && activeNodeRect
@@ -28,7 +29,7 @@ export function MailDragArea({ selectedIds, subjectOf, onDrop, children }: {
     if (target?.target) onDrop(idsFor(String(active.id)), target.target, target.label);
   };
   return (
-    <DndContext sensors={sensors} collisionDetection={pointerWithin} accessibility={{ announcements: SILENT, screenReaderInstructions: { draggable: '' } }}
+    <DndContext sensors={sensors} collisionDetection={pointerWithin} accessibility={{ announcements: SILENT, screenReaderInstructions: { draggable: '' }, container: document.body }}
       onDragStart={({ active }) => setDragged(idsFor(String(active.id)))} onDragEnd={end} onDragCancel={() => setDragged(null)}>
       {children}
       <DragOverlay modifiers={[atPointer]} dropAnimation={null}>

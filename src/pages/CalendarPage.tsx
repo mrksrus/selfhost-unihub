@@ -8,8 +8,11 @@ import { useNotificationEventLink } from '@/hooks/use-notification-event-link';
 import { PHONE_QUERY, useMediaQuery } from '@/hooks/use-mobile';
 import { useCalendarView, type CalendarViewMode } from '@/hooks/use-calendar-view';
 import { useCalendarAccounts } from '@/hooks/use-calendar-accounts';
+import { useCalendarLayout } from '@/hooks/use-calendar-layout';
+import { useSetCalendarView } from '@/hooks/use-calendar-shares';
 import { useEventActions } from '@/hooks/use-event-actions';
 import { calendarApi, calendarQueryKeys, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
+import { placeCalendar, shownStrips, tickCalendar } from '@/lib/calendar-strips';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ErrorState, RefreshFailed } from '@/components/ui/page-states';
@@ -17,12 +20,16 @@ import { NarrowOnly, PageBody, PageHeader, PageShell } from '@/components/layout
 import { CalendarPanel } from '@/components/calendar/CalendarPanel';
 import { BinView } from '@/components/bin/BinView';
 import { CalendarGrid, SelectedDay } from '@/components/calendar/CalendarGrid';
-import { WeekHours } from '@/components/calendar/WeekHours';
+import { WeekHours, type WeekStrip } from '@/components/calendar/WeekHours';
+import { StripsDialog } from '@/components/calendar/StripsDialog';
+import { stripName } from '@/components/calendar/strip-words';
+import { MailDragArea } from '@/components/mail/MailDragArea';
 import { EventDialog, type EventDialogTarget } from '@/components/calendar/EventDialog';
 import { AddCalendarAccountDialog, AddCalendarDialog, CalendarSettingsDialog } from '@/components/calendar/CalendarAccountDialogs';
 import { atLeast, isReached, ownerName } from '@/components/calendar/calendar-access';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 
+const NO_IDS: string[] = [];
 const MODES: { id: CalendarViewMode; label: string }[] = [{ id: 'day', label: 'Day' }, { id: 'work', label: 'Work week' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }];
 
 function ModeSwitch({ value, onChange, modes = MODES, className }: { value: CalendarViewMode; onChange: (mode: CalendarViewMode) => void; modes?: typeof MODES; className?: string }) {
@@ -43,13 +50,17 @@ const CalendarPage = () => {
   const { user } = useAuth();
   const timezone = user?.timezone ?? null;
   const data = useCalendarAccounts();
-  const view = useCalendarView(data.calendars);
+  const view = useCalendarView();
   const actions = useEventActions();
   const [params, setParams] = useSearchParams();
   const [dialog, setDialog] = useState<EventDialogTarget>(null);
   const [addingAccount, setAddingAccount] = useState(false);
   const [addingCalendarTo, setAddingCalendarTo] = useState<string | null>(null);
   const [settingsFor, setSettingsFor] = useState<CalendarCalendar | null>(null);
+  const [stripsOpen, setStripsOpen] = useState(false);
+  // A phone shows one strip at a time: the strip its chip names, or with "All" every ticked calendar.
+  const [chip, setChip] = useState<number | null>(null);
+  const setView = useSetCalendarView();
   const phone = useMediaQuery(PHONE_QUERY);
   // From 1280 px the picked day's list stands beside the period and New event floats under it; below, the
   // period takes the whole width, where a floating button would cover it, so New event stands in the header.
@@ -58,14 +69,30 @@ const CalendarPage = () => {
   const mode = phone && view.viewMode === 'work' ? 'week' : view.viewMode;
   const hours = !phone && mode !== 'day' && mode !== 'month';
 
-  // The person's own calendars are shown as this browser last chose; a calendar
+  // The person's own calendars are ticked as this device's layout says; a calendar
   // they reach follows their view of it, which is the same on every device.
-  // Until the calendars are known, the browser's last choice stands.
   const calendarsKnown = !!data.calendarsQuery.data;
-  const shownIds = useMemo(() => !calendarsKnown ? view.selectedCalendarIds
-    : data.calendars.filter(calendar => isReached(calendar) ? calendar.is_visible : view.selectedCalendarIds.includes(calendar.id)).map(calendar => calendar.id),
-  [calendarsKnown, data.calendars, view.selectedCalendarIds]);
-  const shownCalendars = useMemo(() => data.calendars.filter(calendar => shownIds.includes(calendar.id)), [data.calendars, shownIds]);
+  const layout = useCalendarLayout(data.calendars, calendarsKnown);
+  const { shownIds } = layout;
+  const byId = useMemo(() => new Map(data.calendars.map(calendar => [calendar.id, calendar])), [data.calendars]);
+  const named = (ids: readonly string[]) => ids.flatMap(id => byId.get(id) ?? []);
+  // The strips that are drawn, each with its ticked calendars.
+  const strips = useMemo((): WeekStrip[] => shownStrips(layout.layout).map(strip => ({ index: strip.index, calendars: strip.ids.flatMap(id => byId.get(id) ?? []) })), [layout.layout, byId]);
+  const tellServer = (calendar: CalendarCalendar, shown: boolean) => {
+    // A reached calendar is on or off in the person's own view of it, on every device.
+    if (isReached(calendar)) setView.mutate({ id: calendar.id, is_visible: shown });
+    // An archived calendar keeps only its name and colour changes; on or off stays this device's.
+    else if (!calendar.archived) data.updateCalendar.mutate({ id: calendar.id, data: { is_visible: shown } });
+  };
+  const show = (calendar: CalendarCalendar, shown: boolean) => {
+    layout.update(current => tickCalendar(current, calendar.id, shown));
+    tellServer(calendar, shown);
+  };
+  // A calendar moved to a strip is shown there: one that was not ticked is ticked.
+  const place = (calendar: CalendarCalendar, index: number, own: boolean) => {
+    if (!shownIds.includes(calendar.id)) tellServer(calendar, true);
+    layout.update(current => placeCalendar(tickCalendar(current, calendar.id, true), calendar.id, index, own));
+  };
   const filters = {
     includeTodos: false, includeDone: true, calendarIds: shownIds,
     rangeStart: view.range.start.toISOString(), rangeEnd: view.range.end.toISOString(),
@@ -76,7 +103,7 @@ const CalendarPage = () => {
 
   useNotificationEventLink((event) => {
     view.selectDay(new Date(event.start_time));
-    if (event.calendar_id) view.showCalendar(event.calendar_id, true);
+    if (event.calendar_id) layout.update(current => tickCalendar(current, event.calendar_id!, true));
     setDialog({ kind: 'edit', event });
   });
 
@@ -102,7 +129,11 @@ const CalendarPage = () => {
   const binOf = binOpen ? sharedBins.find(calendar => calendar.id === params.get('calendar')) : undefined;
 
   const calendarsReady = !data.accountsQuery.isLoading && !data.calendarsQuery.isLoading;
-  const newEvent = (date?: Date, timed = false) => setDialog({ kind: 'new', date: date ?? view.selectedDate, timed });
+  // An empty place in a strip starts the event in a calendar of that strip: the default one, else the first that takes events.
+  const newEvent = (date?: Date, timed = false, strip?: WeekStrip) => setDialog({
+    kind: 'new', date: date ?? view.selectedDate, timed,
+    calendarId: strip?.calendars.some(calendar => calendar.default_for_events) ? undefined : strip?.calendars.find(calendar => !calendar.write_block)?.id,
+  });
   const openEvent = (event: CalendarEvent) => setDialog({ kind: 'edit', event });
   const longTitle = mode === 'month' ? format(view.currentDate, 'MMMM yyyy')
     : mode === 'day' ? format(view.currentDate, 'EEEE d MMMM')
@@ -113,8 +144,10 @@ const CalendarPage = () => {
   const title = <><span className="md:hidden">{shortTitle}</span><span className="hidden md:inline">{longTitle}</span></>;
   const showingToday = mode === 'day' ? isToday(view.currentDate) : view.range.start <= new Date() && new Date() <= view.range.end;
   const shownCount = shownIds.length;
-  const scope = data.calendars.length === 0 || shownCount === data.calendars.length ? 'All calendars'
-    : shownCount === 0 ? 'No calendars' : `${shownCount} of ${data.calendars.length} calendars`;
+  const scope = (data.calendars.length === 0 || shownCount === data.calendars.length ? 'All calendars'
+    : shownCount === 0 ? 'No calendars' : `${shownCount} of ${data.calendars.length} calendars`) + (hours && strips.length > 1 ? `, ${strips.length} strips` : '');
+  const picked = phone && mode === 'week' ? strips.find(strip => strip.index === chip) : undefined;
+  const listed = picked ? events.filter(event => picked.calendars.some(calendar => calendar.id === event.calendar_id)) : events;
   const period = mode === 'work' ? 'week' : mode;
   const periodNav = (
     <>
@@ -126,7 +159,7 @@ const CalendarPage = () => {
   const newButton = <Button size="icon" aria-label="New event" onClick={() => newEvent()}><Plus aria-hidden="true" /></Button>;
 
   const panel = (
-    <CalendarPanel data={data} shownIds={shownIds} onShow={view.showCalendar} onNewEvent={() => newEvent()} newInHeader={full && !binOpen}
+    <CalendarPanel data={data} shownIds={shownIds} onShow={show} layout={layout} onStrips={() => setStripsOpen(true)} onNewEvent={() => newEvent()} newInHeader={full && !binOpen}
       onAddAccount={() => setAddingAccount(true)} onAddCalendar={setAddingCalendarTo} onCalendarSettings={setSettingsFor}
       binOpen={binOpen} onOpenBin={() => setBinOpen(true)} />
   );
@@ -175,6 +208,11 @@ const CalendarPage = () => {
   const selectedDay = <SelectedDay date={view.selectedDate} events={events} timezone={timezone} onOpen={openEvent} onNew={newEvent} />;
 
   return (
+    // A calendar is dragged from the list, or from a strip's edge, onto a strip of the week or between two.
+    <MailDragArea selectedIds={NO_IDS} subjectOf={id => byId.get(id.slice(id.indexOf(':') + 1))?.name ?? ''} onDrop={([id], target) => {
+      const calendar = byId.get(id.slice(id.indexOf(':') + 1));
+      if (calendar) place(calendar, Number(target.slice(target.indexOf(':') + 1)), target.startsWith('between'));
+    }}>
     <PageShell panel={panel} panelLabel="Calendars">
       {header}
       {binOpen ? <PageBody width="reading"><BinView key={binOf?.id ?? 'own'} module="calendar" calendar={binOf} /></PageBody> : hours ? (
@@ -182,7 +220,7 @@ const CalendarPage = () => {
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pb-6 pt-5">
           {eventsNotice}
           <div className="flex min-h-0 flex-1 gap-4">
-            <WeekHours className="min-w-0 flex-1" view={view} events={events} calendars={shownCalendars} timezone={timezone} onOpen={openEvent} onNew={newEvent}
+            <WeekHours className="min-w-0 flex-1" view={view} events={events} strips={strips} timezone={timezone} onOpen={openEvent} onNew={newEvent}
               onMore={day => { view.selectDay(day); if (full) view.setViewMode('day'); }} />
             {!full && <div className="w-[19rem] shrink-0 overflow-y-auto pb-20">{selectedDay}</div>}
           </div>
@@ -198,7 +236,18 @@ const CalendarPage = () => {
             </div>
           ) : (
             <div className="mx-auto max-w-3xl">
-              <CalendarGrid view={view} events={events} timezone={timezone} onOpen={openEvent} onNew={newEvent} />
+              {phone && mode === 'week' && strips.length > 1 && (
+                <ChipGroup label="Strip" className="mb-3">
+                  <Chip selected={!picked} onSelect={() => setChip(null)}>All</Chip>
+                  {strips.map(strip => (
+                    <Chip key={strip.index} selected={picked === strip} onSelect={() => setChip(strip.index)}>
+                      {strip.calendars.map(calendar => <span key={calendar.id} aria-hidden="true" className="mr-0.5 inline-block size-2 rounded-full" style={{ backgroundColor: calendar.color }} />)}
+                      {' '}{stripName(strip.calendars)}
+                    </Chip>
+                  ))}
+                </ChipGroup>
+              )}
+              <CalendarGrid view={view} events={mode === 'week' ? listed : events} timezone={timezone} onOpen={openEvent} onNew={newEvent} />
             </div>
           )}
         </PageBody>
@@ -208,8 +257,10 @@ const CalendarPage = () => {
       <EventDialog target={calendarsReady ? dialog : null} onClose={() => setDialog(null)} calendars={data.calendars} accounts={data.accounts} actions={actions} timezone={timezone} events={events} />
       <AddCalendarAccountDialog open={addingAccount} onOpenChange={setAddingAccount} data={data} />
       <AddCalendarDialog accountId={addingCalendarTo} onClose={() => setAddingCalendarTo(null)} data={data} />
-      <CalendarSettingsDialog calendar={settingsFor} onClose={() => setSettingsFor(null)} data={data} />
+      <CalendarSettingsDialog calendar={settingsFor} onClose={() => setSettingsFor(null)} data={data} strips={layout.layout.strips.map(named)} onPlace={place} />
+      <StripsDialog open={stripsOpen} onClose={() => setStripsOpen(false)} state={layout} calendars={data.calendars} />
     </PageShell>
+    </MailDragArea>
   );
 };
 

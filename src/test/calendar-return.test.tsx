@@ -19,7 +19,7 @@ function open(values: Partial<UserSettingValues>, minutesAgo: number, picked = L
   localStorage.setItem('calendar_last_seen', String(NOW.getTime() - minutesAgo * minute));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(userSettingsQueryKey, userSettingsAnswer(values).data.settings);
-  return renderHook(() => useCalendarView([]), { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  return renderHook(() => useCalendarView(), { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
 }
 const shown = (view: ReturnType<typeof open>) => [day(view.result.current.currentDate), day(view.result.current.selectedDate)];
 

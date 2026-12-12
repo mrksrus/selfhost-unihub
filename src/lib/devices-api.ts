@@ -9,12 +9,12 @@ import { isStandaloneDisplay } from '@/lib/install-prompt';
 import { androidApp, describeUserAgent } from '@/lib/platform';
 import { DEFAULT_DEVICE_SETTINGS, defaultsResolved } from '@/lib/settings-defaults';
 import type {
-  CurrentDeviceResponse, DeviceBinding, DeviceKind, DeviceKeyRequest, DeviceLockReport, DeviceLockStateRequest, DeviceSummary, DevicesResponse,
+  CalendarLayoutsResponse, CurrentDeviceResponse, DeviceBinding, DeviceCalendarLayout, DeviceKind, DeviceKeyRequest, DeviceLockReport, DeviceLockStateRequest, DeviceSummary, DevicesResponse,
 } from '../../api/src/contracts/devices';
 import type { DeviceSettingsResponse, DeviceSettingValues, ResolvedSettings } from '../../api/src/contracts/settings';
 
 export type {
-  AppLockApplied, AppLockArea, AppLockCompliance, AppLockRequiredDetails, CurrentDeviceResponse, DeviceCapabilities, DeviceKind, DeviceSummary, LockMethod, RelockAfter,
+  AppLockApplied, AppLockArea, AppLockCompliance, AppLockRequiredDetails, CurrentDeviceResponse, DeviceCalendarLayout, DeviceCapabilities, DeviceKind, DeviceSummary, LockMethod, RelockAfter,
 } from '../../api/src/contracts/devices';
 export type DeviceSettings = ResolvedSettings<DeviceSettingValues>;
 
@@ -82,6 +82,11 @@ export async function fetchCurrentDevice(signal?: AbortSignal): Promise<CurrentD
   const answer = unwrap(await api.get<CurrentDeviceResponse>('/devices/current', { signal }));
   if (!answer?.device || !answer.compliance) throw new Error('The server did not describe this device.');
   return { ...answer, settings: { ...defaultsResolved(DEFAULT_DEVICE_SETTINGS), ...answer.settings } };
+}
+
+/** The person's other devices that keep a calendar layout, by last use (GET /api/calendar/layouts). */
+export async function fetchCalendarLayouts(signal?: AbortSignal): Promise<DeviceCalendarLayout[]> {
+  return unwrap(await api.get<CalendarLayoutsResponse>('/calendar/layouts', { signal }))?.devices ?? [];
 }
 
 /** "UniHub app 0.29.0 on Android", "Firefox on Linux". */

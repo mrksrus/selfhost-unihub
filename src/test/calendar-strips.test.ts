@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { layoutStrips, placeBlocks, STRIP, type StripInput, type StripLayout } from '@/lib/calendar-strips';
+import {
+  joinAbove, layoutStrips, layoutTexts, moveStrip, oneStrip, parseLayout, placeBlocks, placeCalendar, resolveLayout, shownStrips, splitStrip, STRIP, tickCalendar,
+  type LayoutCalendar, type StripInput, type StripLayout,
+} from '@/lib/calendar-strips';
 
 const describeStrip = (strip: StripLayout) => strip.mode === 'hours' ? `${String(strip.range[0]).padStart(2, '0')}-${strip.range[1]}, ${strip.step} h, ${strip.pph.toFixed(1)}`
   : strip.mode === 'compact' ? `compact, ${strip.rows}` : `${strip.mode}, ${strip.height}`;
@@ -89,5 +92,53 @@ describe('the blocks of a day', () => {
   it('cuts an event at the shown hours, keeps a late one inside the grid and leaves out what lies outside', () => {
     const { blocks } = placeBlocks([part('early', 6, 9), part('late', 19.75, 20), part('night', 21, 23), part('dawn', 5, 8)], strip);
     expect(blocks.map(block => [block.item, block.top, block.height, block.cutTop])).toEqual([['early', 0, 19, true], ['late', 222, 18, false]]);
+  });
+});
+
+describe('the layout of a device', () => {
+  const own = (id: string, visible = true): LayoutCalendar => ({ id, reached: false, visible });
+  const shared = (id: string, visible = true): LayoutCalendar => ({ id, reached: true, visible });
+  const calendars = [own('home'), own('family'), own('club'), shared('office'), shared('rota', false)];
+
+  it('keeps every calendar in exactly one strip: one in none joins the first, a missing one is left out', () => {
+    const stored = parseLayout(['family,sold', 'office,family', 'gone', 'off:club,sold']);
+    expect(stored).toEqual({ strips: [['family', 'sold'], ['office', 'family'], ['gone']], off: ['club', 'sold'] });
+    const layout = resolveLayout(stored, calendars);
+    // The new calendars join the first strip; the strip of the missing calendar is gone; a shared calendar is ticked as the account says.
+    expect(layout).toEqual({ strips: [['family', 'home', 'club', 'rota'], ['office']], off: ['club', 'rota'] });
+    expect(parseLayout(layoutTexts(layout))).toEqual(layout);
+    expect([parseLayout([]), parseLayout(['off:home']), parseLayout(undefined)]).toEqual([null, null, null]);
+  });
+
+  it('does not draw a strip whose calendars are all unticked, and keeps its place for when one is ticked again', () => {
+    const layout = { strips: [['home'], ['club', 'rota'], ['office']], off: ['club', 'rota'] };
+    expect(shownStrips(layout)).toEqual([{ index: 0, ids: ['home'] }, { index: 2, ids: ['office'] }]);
+    expect(shownStrips(tickCalendar(layout, 'club', true)).map(strip => strip.ids)).toEqual([['home'], ['club'], ['office']]);
+    expect(tickCalendar(tickCalendar(layout, 'home', false), 'home', false).off).toEqual(['club', 'rota', 'home']);
+  });
+
+  it('starts as one strip, ticked as this browser chose before layouts, or else as the account shows', () => {
+    expect(resolveLayout(null, calendars, ['family'])).toEqual({ strips: [['home', 'family', 'club', 'office', 'rota']], off: ['home', 'club', 'rota'] });
+    expect(resolveLayout(null, [own('home'), own('club', false)]).off).toEqual(['club']);
+    expect(resolveLayout(null, [own('home'), own('club', false)], ['of-another-person']).off, 'a choice that names none of them does not count').toEqual(['club']);
+    expect(resolveLayout(null, [own('home', false), own('club', false)]).off, 'with none shown, all are').toEqual([]);
+  });
+
+  it('moves a calendar onto a strip or between two, and a strip it leaves empty is gone', () => {
+    const layout = { strips: [['home', 'family'], ['club'], ['office']], off: [] };
+    expect(placeCalendar(layout, 'club', 2).strips).toEqual([['home', 'family'], ['office', 'club']]);
+    expect(placeCalendar(layout, 'family', 3, true).strips).toEqual([['home'], ['club'], ['office'], ['family']]);
+    expect(placeCalendar(layout, 'club', 0, true).strips).toEqual([['club'], ['home', 'family'], ['office']]);
+    expect(placeCalendar(layout, 'home', 0).strips, 'onto its own strip').toEqual([['family', 'home'], ['club'], ['office']]);
+    expect(placeCalendar(layout, 'home', 7)).toBe(layout);
+  });
+
+  it('orders, joins and splits strips', () => {
+    const layout = { strips: [['home', 'family'], ['club'], ['office']], off: ['club'] };
+    expect(moveStrip(layout, 0, 1).strips).toEqual([['club'], ['home', 'family'], ['office']]);
+    expect([moveStrip(layout, 0, -1), moveStrip(layout, 2, 1), joinAbove(layout, 0)]).toEqual([layout, layout, layout]);
+    expect(joinAbove(layout, 2).strips).toEqual([['home', 'family'], ['club', 'office']]);
+    expect(splitStrip(layout, 0).strips).toEqual([['home'], ['family'], ['club'], ['office']]);
+    expect(oneStrip(layout)).toEqual({ strips: [['home', 'family', 'club', 'office']], off: ['club'] });
   });
 });

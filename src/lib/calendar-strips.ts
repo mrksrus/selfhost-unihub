@@ -175,3 +175,91 @@ export function placeBlocks<T>(parts: readonly DayPart<T>[], strip: Pick<HoursSt
   flush();
   return { blocks, more };
 }
+
+/**
+ * Calendar's layout on one device: the strips top to bottom, each with its
+ * calendars, and the calendars that are not ticked. A calendar is in exactly
+ * one strip and keeps its place while it is unticked.
+ */
+export interface CalendarLayout { strips: string[][]; off: string[] }
+
+/** What the layout needs to know of a calendar. A calendar others share is ticked in the person's view of it, on every device. */
+export interface LayoutCalendar { id: string; reached: boolean; visible: boolean }
+
+const OFF = 'off:';
+
+/** A layout from the device setting `calendar_layout`: one text of ids per strip, and one starting "off:". */
+export function parseLayout(texts: unknown): CalendarLayout | null {
+  if (!Array.isArray(texts)) return null;
+  const lists = texts.filter((text): text is string => typeof text === 'string');
+  const ids = (text: string) => text.split(',').filter(Boolean);
+  const strips = lists.filter(text => !text.startsWith(OFF)).map(ids).filter(strip => strip.length > 0);
+  return strips.length ? { strips, off: lists.filter(text => text.startsWith(OFF)).flatMap(text => ids(text.slice(OFF.length))) } : null;
+}
+
+export function layoutTexts(layout: CalendarLayout): string[] {
+  return [...layout.strips.map(strip => strip.join(',')), ...(layout.off.length ? [OFF + layout.off.join(',')] : [])];
+}
+
+/**
+ * The layout over the calendars there are now. A calendar the layout names
+ * that is gone is left out, one in no strip (new, or newly shared) joins the
+ * first, and a strip left without calendars is gone. Without a stored layout
+ * everything is one strip, with the calendars ticked that `ticked` names (the
+ * choice kept before there were layouts) or else those the account shows.
+ */
+export function resolveLayout(stored: CalendarLayout | null, calendars: readonly LayoutCalendar[], ticked: readonly string[] | null = null): CalendarLayout {
+  const known = new Set(calendars.map(calendar => calendar.id));
+  const placed = new Set<string>();
+  const strips = (stored?.strips ?? []).map(strip => strip.filter(id => known.has(id) && !placed.has(id) && !!placed.add(id))).filter(strip => strip.length > 0);
+  const rest = calendars.filter(calendar => !placed.has(calendar.id)).map(calendar => calendar.id);
+  if (rest.length) strips[0] = [...(strips[0] ?? []), ...rest];
+  const own = calendars.filter(calendar => !calendar.reached);
+  const hidden = own.filter(calendar => !calendar.visible);
+  // An earlier choice that names none of these calendars was another person's in this browser.
+  const off = new Set(stored ? stored.off
+    : ticked?.some(id => known.has(id)) ? own.filter(calendar => !ticked.includes(calendar.id)).map(calendar => calendar.id)
+    : hidden.length < own.length ? hidden.map(calendar => calendar.id) : []);
+  return { strips, off: calendars.filter(calendar => calendar.reached ? !calendar.visible : off.has(calendar.id)).map(calendar => calendar.id) };
+}
+
+/** The strips that are drawn, each with its ticked calendars and its place among all strips; a strip with none ticked is not drawn. */
+export function shownStrips(layout: CalendarLayout): { index: number; ids: string[] }[] {
+  return layout.strips.map((strip, index) => ({ index, ids: strip.filter(id => !layout.off.includes(id)) })).filter(strip => strip.ids.length > 0);
+}
+
+/** The same layout when the calendar is ticked so already. */
+export function tickCalendar(layout: CalendarLayout, id: string, ticked: boolean): CalendarLayout {
+  if (ticked !== layout.off.includes(id)) return layout;
+  return { ...layout, off: ticked ? layout.off.filter(other => other !== id) : [...layout.off, id] };
+}
+
+/** Moves a calendar into the strip at `index`, or with `own` into a strip of its own before that place. The strip it leaves empty is gone. */
+export function placeCalendar(layout: CalendarLayout, id: string, index: number, own = false): CalendarLayout {
+  const strips = layout.strips.map(strip => strip.filter(other => other !== id));
+  if (own) strips.splice(index, 0, [id]);
+  else if (strips[index]) strips[index] = [...strips[index], id];
+  else return layout;
+  return { ...layout, strips: strips.filter(strip => strip.length > 0) };
+}
+
+export function moveStrip(layout: CalendarLayout, index: number, by: -1 | 1): CalendarLayout {
+  const strips = [...layout.strips];
+  if (!strips[index] || !strips[index + by]) return layout;
+  [strips[index], strips[index + by]] = [strips[index + by], strips[index]];
+  return { ...layout, strips };
+}
+
+export function joinAbove(layout: CalendarLayout, index: number): CalendarLayout {
+  if (index < 1 || !layout.strips[index]) return layout;
+  return { ...layout, strips: [...layout.strips.slice(0, index - 1), [...layout.strips[index - 1], ...layout.strips[index]], ...layout.strips.slice(index + 1)] };
+}
+
+/** Each calendar of the strip at `index` in a strip of its own, in its place. */
+export function splitStrip(layout: CalendarLayout, index: number): CalendarLayout {
+  return { ...layout, strips: layout.strips.flatMap((strip, at) => at === index ? strip.map(id => [id]) : [strip]) };
+}
+
+export function oneStrip(layout: CalendarLayout): CalendarLayout {
+  return { ...layout, strips: [layout.strips.flat()] };
+}

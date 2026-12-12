@@ -1,9 +1,13 @@
 import { useMemo, useState } from 'react';
 import { formatDistanceToNowStrict } from 'date-fns';
-import { MoreHorizontal, Plus, Settings2, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Plus, Rows3, Settings2, Trash2 } from 'lucide-react';
 import { isRemoteCalendarAccount, type CalendarAccount, type CalendarCalendar } from '@/lib/calendar-api';
 import type { CalendarAccounts } from '@/hooks/use-calendar-accounts';
-import { useCalendarOffer, useSetCalendarView } from '@/hooks/use-calendar-shares';
+import { useCalendarOffer } from '@/hooks/use-calendar-shares';
+import type { CalendarLayoutState } from '@/hooks/use-calendar-layout';
+import { deviceLabel } from '@/lib/devices-api';
+import { MailRowGrip } from '@/components/mail/MailDragArea';
+import { layoutSummary, usedAgo } from '@/components/calendar/strip-words';
 import { usePagePanel } from '@/components/layout/page-panel';
 import { useAuth } from '@/contexts/useAuth';
 import { isReached, ownerName } from '@/components/calendar/calendar-access';
@@ -41,7 +45,9 @@ function CalendarRow({ calendar, shown, detail, mark, onShow, onSettings }: {
 }) {
   return (
     // On touch screens a row is as tall as its gear's tap area, so neighbouring rows' areas never overlap.
-    <li className="group flex items-center gap-1 rounded-[17px] pr-1 touch:min-h-11 hover:bg-muted/50">
+    // The mouse drags a row onto a strip of the week, or between two.
+    <MailRowGrip id={`row:${calendar.id}`} disabled={false}>{grip => (
+    <li ref={grip.ref} onMouseDown={grip.onMouseDown} className="group flex items-center gap-1 rounded-[17px] pr-1 touch:min-h-11 hover:bg-muted/50">
       <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-2 py-1.5 text-sm">
         <input type="checkbox" checked={shown} onChange={event => onShow(event.target.checked)}
           className="h-4 w-4 shrink-0 cursor-pointer rounded" style={{ accentColor: calendar.color }} />
@@ -56,13 +62,17 @@ function CalendarRow({ calendar, shown, detail, mark, onShow, onSettings }: {
         <Settings2 aria-hidden="true" />
       </Button>
     </li>
+    )}</MailRowGrip>
   );
 }
 
 interface Props {
   data: CalendarAccounts;
   shownIds: string[];
-  onShow: (calendarId: string, shown: boolean) => void;
+  onShow: (calendar: CalendarCalendar, shown: boolean) => void;
+  /** This device's strips: another device's are offered while it has none of its own. */
+  layout: CalendarLayoutState;
+  onStrips: () => void;
   onNewEvent: () => void;
   /** The page's header holds New event, so it does not float over the page as well. */
   newInHeader: boolean;
@@ -75,11 +85,10 @@ interface Props {
 }
 
 /** Calendar's context panel: accounts, their calendars and which ones are shown. */
-export function CalendarPanel({ data, shownIds, onShow, onNewEvent, newInHeader, onAddAccount, onAddCalendar, onCalendarSettings, binOpen, onOpenBin }: Props) {
+export function CalendarPanel({ data, shownIds, onShow, layout, onStrips, onNewEvent, newInHeader, onAddAccount, onAddCalendar, onCalendarSettings, binOpen, onOpenBin }: Props) {
   const { accounts, calendars, accountsQuery, calendarsQuery } = data;
   const { user } = useAuth();
   const { nested } = usePagePanel();
-  const setView = useSetCalendarView();
   const offers = useCalendarOffer();
   // A calendar only offered to the person shows as its offer card, not as a "Busy only" row.
   const reached = useMemo(() => calendars.filter(calendar => isReached(calendar) && !(calendar.offer?.to.id === user?.id && calendar.permission === 'freebusy')), [calendars, user?.id]);
@@ -99,17 +108,10 @@ export function CalendarPanel({ data, shownIds, onShow, onNewEvent, newInHeader,
     return [...grouped.values()];
   }, [accounts, calendars]);
 
-  // A reached calendar is on or off in the person's own view of it, on every device.
-  const show = (calendar: CalendarCalendar, shown: boolean) => {
-    if (isReached(calendar)) { setView.mutate({ id: calendar.id, is_visible: shown }); return; }
-    onShow(calendar.id, shown);
-    // An archived calendar keeps only its name and colour changes; on or off stays this browser's.
-    if (!calendar.archived) data.updateCalendar.mutate({ id: calendar.id, data: { is_visible: shown } });
-  };
   const row = (calendar: CalendarCalendar, readOnly: boolean) => {
     const offer = calendar.offer && (calendar.offer.to.id === user?.id ? 'Offered to you' : `Offered to ${calendar.offer.to.full_name || calendar.offer.to.email}`);
     return (
-      <CalendarRow key={calendar.id} calendar={calendar} shown={shownIds.includes(calendar.id)} onShow={shown => show(calendar, shown)} onSettings={() => onCalendarSettings(calendar)}
+      <CalendarRow key={calendar.id} calendar={calendar} shown={shownIds.includes(calendar.id)} onShow={shown => onShow(calendar, shown)} onSettings={() => onCalendarSettings(calendar)}
         detail={[calendar.owner_kind === 'organisation' ? null : ownerName(calendar), offer].filter(Boolean).join(' · ')}
         mark={calendar.archived ? 'Archived' : calendar.permission === 'freebusy' ? 'Busy only' : readOnly || calendar.permission === 'read' ? 'Read-only' : null} />
     );
@@ -126,6 +128,16 @@ export function CalendarPanel({ data, shownIds, onShow, onNewEvent, newInHeader,
         ) : accountsQuery.isLoading || calendarsQuery.isLoading ? (
           <LoadingState compact label="Loading calendars…" />
         ) : <>
+          {layout.offered && (
+            <section aria-label="Strips from another device" className="mx-3 mb-2 rounded-row bg-muted p-3 text-sm">
+              <p className="font-medium">Use your strips from another device?</p>
+              <p className="mt-1 text-xs text-muted-foreground">{deviceLabel(layout.offered)} has {layoutSummary(layout.offered).strips}. {usedAgo(layout.offered)}.</p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => layout.copy(layout.offered!)}>Use them here</Button>
+                <Button size="sm" variant="outline" onClick={layout.dismissOffer}>Not now</Button>
+              </div>
+            </section>
+          )}
           {/* A calendar someone offers the person: theirs once they accept. */}
           {calendars.filter(calendar => calendar.offer?.to.id === user?.id).map(calendar => {
             const from = calendar.offer!.by ?? calendar.owner;
@@ -209,6 +221,7 @@ export function CalendarPanel({ data, shownIds, onShow, onNewEvent, newInHeader,
           {addPolicy.lock && <PolicyNote reason={addPolicy.lock} />}
         </div>
         <PanelGroup className="mt-2">
+          <PanelItem icon={Rows3} onSelect={onStrips}>Strips…</PanelItem>
           <PanelItem icon={Trash2} active={binOpen} onSelect={onOpenBin}>Bin</PanelItem>
         </PanelGroup>
       </div>
