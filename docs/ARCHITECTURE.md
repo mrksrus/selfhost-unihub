@@ -826,13 +826,14 @@ As built:
   (plain text), who was mentioned in a message (for the notification),
   files' sizes and uploaders, and when; the full list is in
   [Chat](CHAT.md#what-the-server-sees).
-- **Calls** between two people are WebRTC between the two devices, the
-  sound encrypted by DTLS-SRTP. The server stores a call's row (and a group
+- **Calls** between two people are WebRTC between the two devices; UniHub
+  encrypts every sound frame itself with keys agreed over X-Wing, inside the
+  browser's DTLS-SRTP. The server stores a call's row (and a group
   call's people in `chat_call_members`) and, while it goes on, the signals
   the ends exchange, deleted when it ends. Without a direct connection, and
-  always in a group chat's call of up to 8, the page encrypts the sound
-  itself (keys agreed over P-256, AES-128-GCM, WebCodecs Opus in a Worker)
-  and sends it over the call's media socket, which passes each device's
+  always in a group chat's call of up to 8, the page sends the sound,
+  encrypted the same way (AES-128-GCM, WebCodecs Opus in a Worker), over the
+  call's media socket, which passes each device's
   sound to every other one ([Call media sockets](#call-media-sockets)). In the Android app the page's WebRTC runs in the
   WebView, and Android's call handling (Core-Telecom) rings and holds the
   call ([Android](ANDROID.md#calls)).
