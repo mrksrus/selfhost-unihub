@@ -351,12 +351,10 @@ key: the server has no key to do that with. Each person's devices do it.
   any tab, or in the Android app; the app needs no update, since the page
   is the server's). For 30 days after the update, a chat with a device that
   has not opened UniHub since keeps the classical suite for new messages; a
-  chat whose devices all have switches at its next message and says so once
-  ("Messages here are now also protected against quantum computers"). After
-  the 30 days no classical group is made again: a device that still has not
-  opened UniHub is left out of its chats until it does, like a device that
-  is not signed in to Chat, and the Welcomes of the classical groups are
-  deleted.
+  chat whose devices all have switches at its next message. After the 30
+  days no classical group is made again: a device that still has not opened
+  UniHub is left out of its chats until it does, like a device that is not
+  signed in to Chat, and the Welcomes of the classical groups are deleted.
 - **What someone who stays away longer loses.** A person none of whose
   devices opens UniHub within the 30 days cannot read the chat messages
   sent to them between the end of the 30 days and their return: no device

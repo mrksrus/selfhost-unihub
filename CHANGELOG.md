@@ -43,12 +43,11 @@ to open UniHub.
   is from" or "Nothing".
 - **The code for approving a new device has nine digits**, shown in three
   groups of three on both devices, in place of six.
-- **A chat switches when all its devices are ready**, and says so once:
-  "Messages here are now also protected against quantum computers". A
-  device is ready once it has opened UniHub after the update; the Android
-  app needs no update for it. For 30 days, a chat with a device that has
-  not stays on the earlier encryption for new messages. After that such a
-  device is left out of its chats until it opens UniHub, and the chat says
+- **A chat switches when all its devices are ready.** A device is ready
+  once it has opened UniHub after the update; the Android app needs no
+  update for it. For 30 days, a chat with a device that has not stays on
+  the earlier encryption for new messages. After that such a device is
+  left out of its chats until it opens UniHub, and the chat says
   "<name> has not opened UniHub since Chat's encryption was strengthened."
   in place of "not signed in to Chat on any device".
 - **Calls** agree their keys the new way, and a direct call between two

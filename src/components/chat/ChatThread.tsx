@@ -1,6 +1,6 @@
 import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AtSign, Bell, BellOff, MonitorSmartphone, ArrowLeft, ShieldCheck, Users } from 'lucide-react';
+import { AtSign, Bell, BellOff, MonitorSmartphone, ArrowLeft, Users } from 'lucide-react';
 import type { ChatConversationSummary, ChatEngine, ChatFileToSend, ChatNotify, ChatThreadFile, ChatThreadMessage } from '@/lib/chat/types';
 import { AuthContext } from '@/contexts/auth-context';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -208,10 +208,6 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
                       )}
                       {item.kind === 'call' ? (
                         <ChatCallEntry item={item} peer={peer} chat={callChat} starter={members?.find(member => member.user_id === item.call.caller_user_id)?.name} />
-                      ) : item.kind === 'secured' ? (
-                        <li className="flex items-center justify-center gap-1.5 py-2 text-center text-xs text-muted-foreground">
-                          <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />Messages here are now also protected against quantum computers
-                        </li>
                       ) : item.kind !== 'message' ? (
                         <li className="flex items-center justify-center gap-1.5 py-2 text-center text-xs text-muted-foreground">
                           {item.kind === 'device-added' && <MonitorSmartphone aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}

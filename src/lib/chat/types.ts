@@ -147,13 +147,12 @@ export interface ChatThreadMessage {
 }
 
 /**
- * A line between messages, worked out from two groups: of their people,
+ * A line between messages, worked out from the people of two groups:
  * `device-added` ("<name> added a device"), `joined`, or `left` (left or was
- * removed: the device cannot tell which); of their encryption, `secured`
- * (the first group of the post-quantum suite; it names nobody).
+ * removed: the device cannot tell which).
  */
 export interface ChatThreadNotice {
-  kind: 'device-added' | 'joined' | 'left' | 'secured';
+  kind: 'device-added' | 'joined' | 'left';
   id: string;
   user_id: string | null;
   name: string;

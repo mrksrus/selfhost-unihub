@@ -19,7 +19,7 @@ import { concat, fromBase64Url, toBase64Url } from './bytes';
 import { noteDevice, startDevice, type ChatDevice } from './device';
 import type { MlsCall } from './device.worker';
 import { createHistoryKey, keyBytes, keyFromBytes, unwrapHistoryKey, wrapHistoryKey, type HistoryKey } from './key-backup';
-import { MLS_SUITES, MlsError, MlsUnavailableError, pageKem } from './mls';
+import { MlsError, MlsUnavailableError, pageKem } from './mls';
 import { APPROVAL_MS, approvable, approve, askApproval, openApproval, openChallenge, pairingCode, prove, type PairingKey } from './pairing';
 import { isFormat1, isXWing, newXWingKey, openAll, openOne, openP256, sealTo, type Kem, type SealKey, type XWingKey } from './seal';
 import { MAX_FILES, MAX_FILE_BYTES, PREVIEW_MAX_BYTES, downloadFile, fileRef, outgoingFiles, parseFiles, renewed, uploadExpired, uploadFile, type ChatFileRef, type OutgoingFile } from './files';
@@ -89,8 +89,6 @@ interface Cursor {
   groups: string[];
   /** The members of the newest of them, for the device line. */
   members: string[] | null;
-  /** The MLS suite of the newest of them; absent for a group from before suites were kept, which was classical. */
-  suite?: number;
 }
 
 /** Inside the MLS ciphertext; unknown fields are ignored. */
@@ -611,11 +609,10 @@ class Engine implements ChatEngine {
 
   /**
    * The lines of a group this device is now in, against the group before it:
-   * devices added, in a group chat people who joined or left (not a member
-   * any more; a member whose devices all ended gets no line), and the chat's
-   * change to the post-quantum suite.
+   * devices added, and in a group chat people who joined or left (not a
+   * member any more; a member whose devices all ended gets no line).
    */
-  private lines(conversation: ChatConversation, groupId: string, members: string[], { members: before, seq, suite: earlier = MLS_SUITES.classic }: Cursor, suite: number, at: string): Stored[] {
+  private lines(conversation: ChatConversation, groupId: string, members: string[], before: string[] | null, seq: number, at: string): Stored[] {
     if (!before) return [];
     // A page loaded after someone left knows only the members of now: their last message here still names them.
     const said = (userId: string) => [...this.messages.values()]
@@ -629,7 +626,6 @@ class Engine implements ChatEngine {
     const [was, now] = [new Set(before.map(userOf)), new Set(members.map(userOf))];
     const stays = this.memberLists.get(conversation.id) ?? [];
     return [
-      ...earlier === MLS_SUITES.classic && suite === MLS_SUITES.hybrid ? [{ ...line('secured', 'secured', this.me.id), sender_user_id: null, sender_name: '' }] : [],
       ...members.filter(name => !before.includes(name) && was.has(userOf(name))).map(name => line('device-added', name, userOf(name))),
       ...conversation.kind === 'group' ? [
         ...[...now].filter(user => !was.has(user)).map(user => line('joined', `${user}:joined`, user)),
@@ -641,13 +637,10 @@ class Engine implements ChatEngine {
   private async join(conversation: ChatConversation, welcome: ChatWelcome) {
     const cursor = this.cursor(conversation.id);
     if (!cursor.groups.includes(welcome.group_id)) {
-      const bytes = fromBase64Url(welcome.welcome);
-      // A Welcome names its suite after the message's version and kind.
-      const suite = bytes[4] << 8 | bytes[5];
       try {
-        await this.keep<{ members: string[] }>({ do: 'join', welcome: bytes, group: welcome.group_id },
-          ({ members }) => this.lines(conversation, welcome.group_id, members, cursor, suite, welcome.created_at),
-          ({ members }) => ({ ...cursor, groups: [...cursor.groups, welcome.group_id], members, suite }));
+        await this.keep<{ members: string[] }>({ do: 'join', welcome: fromBase64Url(welcome.welcome), group: welcome.group_id },
+          ({ members }) => this.lines(conversation, welcome.group_id, members, cursor.members, cursor.seq, welcome.created_at),
+          ({ members }) => ({ ...cursor, groups: [...cursor.groups, welcome.group_id], members }));
       } catch (error) {
         // A Welcome this device cannot open costs its group; the next message from here makes one it is in.
         if (!(error instanceof MlsError)) throw error;
@@ -907,8 +900,8 @@ class Engine implements ChatEngine {
       throw error;
     }
     conversation.current_group_id = groupId;
-    await this.keep(null, () => this.lines(conversation, groupId, made.members, before, suite, new Date().toISOString()),
-      { ...this.cursor(conversation.id), members: made.members, suite });
+    await this.keep(null, () => this.lines(conversation, groupId, made.members, before.members, before.seq, new Date().toISOString()),
+      { ...this.cursor(conversation.id), members: made.members });
     return groupId;
   }
 

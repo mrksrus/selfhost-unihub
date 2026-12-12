@@ -136,8 +136,6 @@ test('a chat with a device that has only classical key packages stays classical,
     await expect.poll(() => suite(conversation), { timeout: 60_000 }).toBe(82);
     await chatRow(blairs.page, alex.name).click();
     for (const text of [classical, hybrid]) await shows(messagesOf(blairs.page, alex.name).getByText(text, { exact: true }), 60_000);
-    // The chat says that it switched, on the device that made both groups; a joining device says it only when it joined the classical group first.
-    await shows(messagesOf(alexes.page, blair.name).getByText('Messages here are now also protected against quantum computers'), 60_000);
     passed = true;
   } finally {
     await leave(opened, [alex, blair], passed);
