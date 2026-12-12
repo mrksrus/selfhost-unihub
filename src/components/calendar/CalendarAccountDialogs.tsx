@@ -189,6 +189,9 @@ function AccountCalendars({ account }: { account: CalendarAccount }) {
       // UniHub added something to its events: ask with the number, and send it back as the confirmation.
       if (hasCode(error, 'CALENDAR_OUT_CONFIRM')) setAsk({ calendar: input.calendar, ...error.details as ProviderCalendarOutDetails });
       else setFailure({ message: error.message, retry: hasCode(error, 'CALENDAR_SYNC_RUNNING') ? () => change.mutate(input) : undefined });
+      // No answer, or the server failed on the way: the switch may have gone through, so show the server's list.
+      const status = error instanceof ApiError ? error.status : undefined;
+      if (!status || status >= 500) void list.refetch();
     },
   });
 
