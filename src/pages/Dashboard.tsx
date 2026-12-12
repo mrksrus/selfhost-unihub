@@ -184,6 +184,7 @@ const Dashboard = () => {
                               <span className="block truncate">{task.title}</span>
                               <span className={cn('block text-sm', late ? 'text-warning' : 'text-muted-foreground')}>
                                 {late ? `Overdue since ${formatEventTime(task.end_time, 'd MMM', timezone)}` : taskWhen(task, timezone)}
+                                {taskState(task) === 'in_progress' && <span className="ml-3 text-accent">In progress</span>}
                               </span>
                             </Link>
                           </li>
