@@ -10,8 +10,9 @@ const { installMicrosoftFake, registerFake } = require('./helpers/microsoft-fake
 
 // The access token of a Google mailbox on the disposable database with a
 // made-up Google: one token for mail and the linked calendar, renewed without
-// a scope; what each failure does to the account; and one person's Google
-// and Microsoft mailboxes side by side, each untouched by the other's failures.
+// a scope; what each failure does to the account; one person's Google
+// and Microsoft mailboxes side by side, each untouched by the other's failures;
+// and the Calendar API calls that create a calendar and set its colour.
 test('a Google mailbox\'s token serves mail and calendar; "sign in again" only when Google ended the grant; Microsoft beside it untouched', async t => {
   const { captureLog } = require('../dist/src/log') as typeof import('../src/log');
   t.after(captureLog(() => {}));
@@ -117,5 +118,40 @@ test('a Google mailbox\'s token serves mail and calendar; "sign in again" only w
     await microsoft.saveRegistration(null);
     const vic = await mailbox('vic@gmail.com');
     assert.equal(google.holder(await oauth.accessToken(vic, 'mail')), 'vic@gmail.com');
+  });
+
+  await t.test('a Google calendar is created and coloured through the Calendar API, its token only at Google; the API switched off has its own answer', async () => {
+    const caldav = require('../dist/src/services/caldav') as FixtureValue;
+    const listCalendars = caldav.listCalendars;
+    t.after(() => { caldav.listCalendars = listCalendars; });
+    // Google's CalDAV lists the calendars the Calendar API made, at /caldav/v2/<id>/events/.
+    caldav.listCalendars = async ({ homeUrl }: FixtureValue) => [...google.calendars].filter(([, item]) => item.holder === 'wes@gmail.com')
+      .map(([id, item]) => ({ href: `/caldav/v2/${id}/events/`, url: new URL(`/caldav/v2/${encodeURIComponent(id)}/events/`, homeUrl).href,
+        displayName: item.summary, ctag: '1', readOnly: false, color: item.backgroundColor }));
+    const wes = await mailbox('wes@gmail.com');
+    const calendar = await calendarOf(wes);
+    const blair = people.clients.member;
+    const sent = google.requests.length;
+    const made = await blair.request('POST', '/api/calendar/calendars', { account_id: calendar.id, name: 'Allotment', color: '#2dd4bf' });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    const calendarMade = made.body.calendar as FixtureValue;
+    const [id] = google.calendars.keys();
+    assert.deepEqual(google.calendars.get(id), { holder: 'wes@gmail.com', summary: 'Allotment', backgroundColor: '#2dd4bf' });
+    assert.deepEqual([calendarMade.external_id, calendarMade.color], [`/caldav/v2/${id}/events/`, '#2dd4bf'], 'in UniHub at once');
+    assert.equal((await blair.request('PUT', `/api/calendar/calendars/${calendarMade.id}`, { color: '#f97316' })).status, 200);
+    assert.equal(google.calendars.get(id)!.backgroundColor, '#f97316');
+    const withToken = google.requests.slice(sent).filter(request => request.authorization);
+    assert.equal(withToken.length, 3, 'create, its colour, the change');
+    assert.ok(withToken.every(request => request.url.startsWith('https://www.googleapis.com/calendar/v3/') && google.holder(request.authorization!.slice(7)) === 'wes@gmail.com'));
+
+    google.calendarApiOff = true;
+    const sentence = "Google refused: the Google Calendar API is not switched on for this server's Google registration. An administrator switches it on in the Google Cloud console.";
+    const off = await blair.request('POST', '/api/calendar/calendars', { account_id: calendar.id, name: 'More' });
+    assert.deepEqual([off.status, off.body.code, off.body.error], [403, 'GOOGLE_CALENDAR_API_OFF', sentence]);
+    const offColor = await blair.request('PUT', `/api/calendar/calendars/${calendarMade.id}`, { color: '#0ea5e9' });
+    assert.deepEqual([offColor.status, offColor.body.code], [403, 'GOOGLE_CALENDAR_API_OFF']);
+    google.calendarApiOff = false;
+    const [[view]] = await pool.query<FixtureValue[]>('SELECT COUNT(*) AS n FROM calendar_views WHERE calendar_id = ? AND color IS NOT NULL', [calendarMade.id]);
+    assert.equal(Number(view.n), 0, 'nothing saved while Google refused');
   });
 });

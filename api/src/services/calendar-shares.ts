@@ -224,8 +224,10 @@ async function calendarShareCandidates(userId: string, calendarId: string, query
 // --- A person's view -------------------------------------------------------------
 
 /**
- * The person's own view of each calendar: an owner's on/off and colour are
- * the calendar row's, anyone else's their stored view or the defaults.
+ * The person's own view of each calendar: an owner's on/off is the calendar
+ * row's, anyone else's their stored view or the default. The colour is the
+ * person's own where they have one (an owner's of a server calendar whose
+ * server keeps none or refused it), otherwise the calendar's.
  */
 async function viewsOf(userId: string, calendars: readonly { id: string; user_id: string | null; is_visible: unknown; color: string | null }[], executor: SqlExecutor = db) {
   const ids = calendars.map(row => row.id);
@@ -237,7 +239,7 @@ async function viewsOf(userId: string, calendars: readonly { id: string; user_id
     const own = row.user_id === userId;
     return [row.id, {
       is_visible: own ? !!Number(row.is_visible) : view ? !!Number(view.is_visible) : true,
-      color: (!own && view?.color) || row.color || '#2563eb',
+      color: view?.color || row.color || '#2563eb',
       notify_changes: !!Number(view?.notify_changes ?? 0),
     } satisfies CalendarView];
   }));

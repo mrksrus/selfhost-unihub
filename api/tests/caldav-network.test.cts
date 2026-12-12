@@ -6,7 +6,7 @@ const { PassThrough } = (require('node:stream') as typeof import('node:stream'))
 const https: FixtureValue = (require('node:https') as typeof import('node:https'));
 const dns = (require('node:dns') as typeof import('node:dns')).promises;
 const { davRequest, MAX_DAV_RESPONSE_BYTES } = require('../dist/src/security/caldav-transport') as typeof import('../src/security/caldav-transport');
-const { discoverCalDavCalendars, validateDavUrlPolicy, fetchIcsFeed, getTagContent, MAX_ICS_FEED_BYTES } = require('../dist/src/services/caldav') as typeof import('../src/services/caldav');
+const { discoverCalDavCalendars, validateDavUrlPolicy, fetchIcsFeed, getTagContent, createCalendar, setCalendarColor, MAX_ICS_FEED_BYTES } = require('../dist/src/services/caldav') as typeof import('../src/services/caldav');
 
 const origin = 'https://calendar.example';
 const credentials = { username: 'fixture-user', password: 'fixture-secret' };
@@ -155,6 +155,25 @@ test('same-origin principal, home and calendar discovery continues to work', asy
   assert.equal(result.calendars[0].url, `${origin}/home/personal/`);
   assert.equal(result.calendars[0].displayName, 'Personal');
   assert.deepEqual(calls.map(call => call.path), ['/discovery', '/principal', '/home/']);
+});
+
+test('a calendar is made in the home with its name and colour; a server that refuses says so', async t => {
+  const calls = installDavFixture(t, [{ status: 201 }, { status: 403 }]);
+  const scope = { credentialScope: origin };
+  const made = await createCalendar({ homeUrl: `${origin}/home`, name: 'Garden & <club>', color: '#a855f7', ...credentials, ...scope });
+  assert.match(made.href, /^\/home\/[0-9a-f-]{36}\/$/);
+  assert.equal(calls[0].method, 'MKCALENDAR');
+  assert.match(calls[0].body, /<d:displayname>Garden &amp; &lt;club&gt;<\/d:displayname>.*<c:comp name="VEVENT"\/>.*<ic:calendar-color>#a855f7<\/ic:calendar-color>/s);
+  await assert.rejects(createCalendar({ homeUrl: `${origin}/home/`, name: 'More', ...credentials, ...scope }), { status: 403, code: 'CALENDAR_CREATE_REFUSED' });
+});
+
+test('a colour is taken when the server answers success for it, refused otherwise', async t => {
+  const propstat = (status: string) => `<d:multistatus xmlns:d="DAV:"><d:response><d:href>/home/work/</d:href><d:propstat><d:prop><x:calendar-color xmlns:x="http://apple.com/ns/ical/"/></d:prop><d:status>HTTP/1.1 ${status}</d:status></d:propstat></d:response></d:multistatus>`;
+  const calls = installDavFixture(t, [{ text: propstat('200 OK') }, { text: propstat('403 Forbidden') }, { status: 405 }]);
+  const write = () => setCalendarColor({ calendarUrl: `${origin}/home/work/`, color: '#22c55e', ...credentials, credentialScope: origin });
+  assert.deepEqual([await write(), await write(), await write()], [true, false, false]);
+  assert.equal(calls[0].method, 'PROPPATCH');
+  assert.match(calls[0].body, /<d:set><d:prop><ic:calendar-color>#22c55e<\/ic:calendar-color><\/d:prop><\/d:set>/);
 });
 
 test('an answer that opens tags without closing them is read at once; a normal answer as before', async t => {
