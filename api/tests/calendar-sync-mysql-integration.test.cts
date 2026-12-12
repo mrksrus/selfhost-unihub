@@ -176,6 +176,32 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
       // A linked event is still deleted on the server.
       await calendarSync.pushEventDelete({ userId, event: { ...event, calendar_id: workCalendar.id } as FixtureValue, scope: 'occurrence' });
       assert.deepEqual(serverWrites, [['delete', `${BASE}${href}`]]);
+
+      // In progress on the event and a subtask is UniHub's own note: nothing goes to the server, a sync keeps it, the server's delete takes it.
+      const routes = require('../dist/src/routes/calendar') as typeof import('../src/routes/calendar');
+      const request = (url: string) => ({ url, headers: { host: 'localhost' } }) as FixtureValue;
+      const standupHref = `${CALENDAR_HREF}standup.ics`;
+      remote.ctag = '3';
+      remote.objects.set(standupHref, { etag: '"s1"', ics: eventIcs('standup@example.test', 'Standup', start) });
+      await calendarSync.syncCalendarAccount(accountId, { userId });
+      const [[standup]] = await connection.execute<RowDataPacket[]>("SELECT id FROM calendar_events WHERE user_id = ? AND title = 'Standup'", [userId]);
+      serverWrites.length = 0;
+      const started: FixtureValue = await routes['PUT /api/calendar/events/:id/todo-status'](request(`/api/calendar/events/${standup.id}/todo-status`), userId, { todo_status: 'in_progress' });
+      assert.equal(started.event?.todo_status, 'in_progress', JSON.stringify(started));
+      const step: FixtureValue = await routes['POST /api/calendar/events/:id/subtasks'](request(`/api/calendar/events/${standup.id}/subtasks`), userId, { title: 'Book a room', state: 'in_progress' });
+      assert.equal(step.subtask?.state, 'in_progress', JSON.stringify(step));
+      assert.deepEqual(serverWrites, [], 'nothing sent to the server');
+      remote.ctag = '4';
+      remote.objects.set(standupHref, { etag: '"s2"', ics: eventIcs('standup@example.test', 'Standup (new room)', start) });
+      await calendarSync.syncCalendarAccount(accountId, { userId });
+      const [[synced]] = await connection.execute<RowDataPacket[]>('SELECT e.title, e.todo_status, s.in_progress FROM calendar_events e JOIN calendar_event_subtasks s ON s.event_id = e.id WHERE e.id = ?', [standup.id]);
+      assert.deepEqual({ ...synced }, { title: 'Standup (new room)', todo_status: 'in_progress', in_progress: 1 }, 'a sync keeps it');
+      remote.ctag = '5';
+      remote.objects.delete(standupHref);
+      await calendarSync.syncCalendarAccount(accountId, { userId });
+      assert.equal((await connection.execute<RowDataPacket[]>('SELECT id FROM calendar_events WHERE id = ?', [standup.id]))[0].length, 0, 'deleted at the server, gone with its state');
+      assert.equal((await connection.execute<RowDataPacket[]>('SELECT id FROM calendar_event_subtasks WHERE event_id = ?', [standup.id]))[0].length, 0);
+      assert.deepEqual(serverWrites, []);
     });
 
     await t.test('an event is answered in its calendar\'s colour, a shared calendar\'s in the person\'s own colour for it', async () => {

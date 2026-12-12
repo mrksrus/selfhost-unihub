@@ -1437,12 +1437,19 @@ whoever gave it is told when someone else finishes it or it is handed back;
 nobody below "Can edit" takes an unassigned task (a contributor may give their own subtask to themselves). A project is simply a task
 with subtasks: its subtasks get an assignee, a state and a due day, and
 finishing them does not finish the task. "Assigned to me" and a board by
-state (To do, In progress, Done) or by person show them. All of this is for
-UniHub's own task lists; a list synced from a provider shows the controls
-greyed with the reason. Anyone who sees the list can be given a task; for someone who does
+state (To do, In progress, Done) or by person show them. Assignees and due
+days are for UniHub's own task lists; a list synced from a provider shows
+those controls greyed with the reason. Anyone who sees the list can be given a task; for someone who does
 not see it yet, sharing to assign follows whom the member may share with: the policy `calendar.reach` is one switch for both, their own
 groups by default or anyone in the organisation, and a group can only make
 it stricter ([P-36](#p-36-group-rules-only-make-things-stricter)).
+
+In progress is a note kept in UniHub (maintainer, 2026-12-11, for 0.40.17),
+not a record of time: it is allowed on every list, Google's and other
+calendar servers' included, is never sent to a provider and a sync leaves it
+alone. On a task from a calendar server it is not in a personal backup and not
+kept by the bin. A subtask that starts starts its task, unless the task is
+done.
 
 From 1280 px (maintainer, 2026-12-05; built in 0.40.3) a card's title or Edit
 in its menu opens the task in a card beside the board, which keeps the rest of
@@ -1591,6 +1598,12 @@ date it was superseded and a pointer to the replacement.
   2026-12-11 by the maintainer's choice that the pages never move
   ([P-70](#p-70-one-sidebar-a-bottom-bar-on-phones)). The old sentence: "with
   the open page's lists or folders nested under it."
+
+- **P-68 as accepted 2026-12-02: In progress only on UniHub's own lists.**
+  Superseded 2026-12-11 by the maintainer's choice that In progress is a note
+  kept in UniHub, for any list ([P-68](#p-68-team-tasks)). The old sentence:
+  "All of this is for UniHub's own task lists; a list synced from a provider
+  shows the controls greyed with the reason."
 
 - **P-68 as accepted 2026-12-02: "Hand back" in the menus.** Superseded
   2026-12-11 by the maintainer's choice to take it out of the screens

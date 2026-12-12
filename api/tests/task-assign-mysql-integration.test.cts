@@ -77,7 +77,14 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   for (const client of [casey, drew]) assert.deepEqual(await codeOf(assign(client, task.id, { assignee_id: ids.member })), [404, 'TASK_NOT_FOUND']);
   assert.deepEqual(await codeOf(assign(blair, memo.id, { assignee_id: ids.member })), [400, 'TASK_NOT_ASSIGNABLE'], 'tasks off');
   assert.deepEqual(await codeOf(assign(blair, synced, { assignee_id: ids.member })), [400, 'TASK_NOT_ASSIGNABLE'], 'a provider\'s list');
-  assert.deepEqual(await codeOf(status(blair, synced, 'in_progress')), [400, 'TASK_NOT_ASSIGNABLE']);
+  // In progress is UniHub's own note, so a provider's list takes it on a task and a subtask; a due day it does not.
+  const step = (await call(blair, 'POST', `/api/calendar/events/${synced}/subtasks`, { title: 'Book a room' })).subtask;
+  assert.equal((await point(blair, synced, step.id, { state: 'in_progress' })).body.subtask.state, 'in_progress');
+  assert.equal((await read(blair, synced)).todo_status, 'in_progress', 'a started subtask starts its task');
+  assert.equal((await status(blair, synced, null)).status, 200);
+  assert.equal((await status(blair, synced, 'in_progress')).status, 200);
+  assert.deepEqual(await codeOf(point(blair, synced, step.id, { due_date: '2031-06-01' })), [400, 'TASK_NOT_ASSIGNABLE']);
+  assert.deepEqual(await codeOf(point(blair, synced, step.id, { assignee_id: ids.member })), [400, 'TASK_NOT_ASSIGNABLE']);
   for (const provider of ['graph', 'ews']) {
     await pool.execute('UPDATE calendar_accounts SET provider = ? WHERE id = ?', [provider, davAccount]);
     assert.deepEqual(await codeOf(assign(blair, synced, { assignee_id: ids.member })), [400, 'TASK_NOT_ASSIGNABLE'], `a ${provider} list`);
@@ -130,7 +137,6 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   await status(blair, dated.id, 'time_moved', { start_time: '2031-05-02T09:00:00Z', end_time: '2031-05-02T10:00:00Z' });
   const moved = await read(blair, dated.id);
   assert.deepEqual([moved.todo_status, moved.start_time], ['in_progress', '2031-05-02T09:00:00.000Z']);
-  assert.deepEqual(await refused(blair, 'POST', `/api/calendar/events/${dated.id}/move`, { calendar_id: dav }), [409, 'TASK_PLANNED']);
   await status(blair, dated.id, null);
   const deadline = (await call(blair, 'POST', `/api/calendar/events/${dated.id}/subtasks`, { title: 'Proofread', due_date: '2031-04-30' })).subtask;
   assert.equal(deadline.due_date, '2031-04-30');
@@ -163,9 +169,12 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   // ── A contributor plans the points they added; the assignee of another's point changes its state and hands it back ──
   const own = (await call(casey, 'POST', `/api/calendar/events/${task.id}/subtasks`, { title: 'Ask the shop', state: 'in_progress', due_date: '2031-06-01', assignee_id: ids.stranger })).subtask;
   assert.deepEqual([own.state, own.due_date, own.assignee.id], ['in_progress', '2031-06-01', ids.stranger]);
+  assert.equal((await read(blair, task.id)).todo_status, 'in_progress', 'a contributor\'s started point starts the task');
+  await status(blair, task.id, 'done');
   assert.deepEqual(await codeOf(point(casey, task.id, own.id, { assignee_id: ids.member })), [200, null], 'her own point, to anyone who reads the list');
   assert.deepEqual(await codeOf(assign(casey, task.id, { assignee_id: ids.stranger })), [403, 'CALENDAR_FORBIDDEN'], 'a task needs edit');
   assert.deepEqual(await codeOf(point(casey, task.id, paper.id, { state: 'in_progress' })), [200, null]);
+  assert.equal((await read(blair, task.id)).todo_status, 'done', 'a done task stays done');
   for (const body of [{ due_date: '2031-06-02' }, { title: 'Mine' }, { assignee_id: ids.member }]) assert.deepEqual(await codeOf(point(casey, task.id, paper.id, body)), [403, 'CALENDAR_FORBIDDEN'], JSON.stringify(body));
   assert.deepEqual(await codeOf(point(casey, task.id, paper.id, { assignee_id: null })), [200, null], 'handed back');
   await pass();
