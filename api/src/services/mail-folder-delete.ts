@@ -418,4 +418,4 @@ async function settle({ userId, slug, folderId, removed, all }: { userId: string
   return outcome;
 }
 
-export { deleteMailFolder, folderServerCopies, SERVER_DELETE_VALUES };
+export { deleteMailFolder, folderServerCopies, sameGeneration, SERVER_DELETE_VALUES };

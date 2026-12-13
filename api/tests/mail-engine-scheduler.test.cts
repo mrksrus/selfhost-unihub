@@ -44,7 +44,7 @@ test('a foreground change starts at once while both read slots hold other accoun
     await scheduler.start();
     await until(() => started.length === 2);
     assert.deepEqual(started, ['history-b', 'body-c']);
-    assert.deepEqual(claims.at(-1), ['operation', 'reconcile'], 'the third slot is never offered to read-only work');
+    assert.deepEqual(claims.at(-1), ['operation', 'reconcile', 'folder_rename'], 'the third slot is never offered to read-only work');
     assert.equal(jobs.find((j: FixtureValue) => j.id === 'history-d').state, 'queued');
     // Accepted change on an idle account A; the nudge drains without any yield.
     jobs.push(({ id: 'op-a', user_id: 'owner', mail_account_id: 'A', operation_id: 'accepted', kind: 'operation', priority: 0, state: 'queued' }));

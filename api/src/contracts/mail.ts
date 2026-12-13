@@ -62,3 +62,12 @@ export interface FolderPartlyDeletedDetails {
   settled: boolean;
   copies: FolderCopyOutcome[];
 }
+/**
+ * PUT /api/mail/folders/:slug for a folder with a server copy: its new own
+ * name and its new parent (a folder or a level of the same account, as
+ * POST's `parent_id`; null is the top level). Either may be left out.
+ * Answers the folder list once the mail server renamed it, or 202
+ * `{ pending: true }` when it has not answered yet; the list then shows the
+ * folder `moving` until it has.
+ */
+export interface FolderMoveRequest { name?: string; parent_id?: string | null }
