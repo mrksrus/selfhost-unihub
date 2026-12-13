@@ -309,4 +309,22 @@ async function mailboxGeneration(connection: ProtocolConnection, folder: string)
   if (!mailboxId) throw malformed('without a valid MAILBOXID although the server has OBJECTID');
   return { uidvalidity: String(uidvalidity), mailboxId };
 }
-export { selectMailbox, fetchMetadataWindow, fetchRawMessage, setFlag, nativeMove, mailboxGeneration, nonexistent };
+/** The ENVELOPE Message-ID and subject, RFC822.SIZE and INTERNALDATE of the selected mailbox's messages in a UID range, by UID. */
+async function fetchEnvelopes(connection: ProtocolConnection, { folder, uidvalidity, range }: { folder: string; uidvalidity: number; range: string }, { signal }: { signal?: AbortSignal } = {}) {
+  folderName(folder); uint32(uidvalidity, 'UIDVALIDITY');
+  if (!/^(\d+|\d+:(\d+|\*))(,(\d+|\d+:(\d+|\*)))*$/.test(range)) throw new TypeError('Invalid UID range');
+  const mail = new Map<number, { messageId: string | null; subject: string | null; size: number | null; internalDate: Date | null }>();
+  selected(connection, folder, uidvalidity);
+  await fetchItems(connection, range, { uid: true, envelope: true, size: true, internalDate: true }, signal, message => {
+    const uid = uint32(message?.uid, 'fetched UID');
+    if (mail.has(uid) || mail.size >= 200000) throw new Error('Duplicate UID or too many messages in an envelope fetch');
+    const internal = message.internalDate instanceof Date ? message.internalDate : message.internalDate ? new Date(message.internalDate) : null;
+    mail.set(uid, { messageId: typeof message.envelope?.messageId === 'string' ? message.envelope.messageId : null,
+      subject: typeof message.envelope?.subject === 'string' ? message.envelope.subject : null,
+      size: Number.isSafeInteger(message.size) ? message.size! : null, internalDate: internal && Number.isFinite(internal.getTime()) ? internal : null });
+    return uid;
+  }, { timeoutMs: 300000 });
+  selected(connection, folder, uidvalidity);
+  return mail;
+}
+export { selectMailbox, fetchMetadataWindow, fetchRawMessage, fetchEnvelopes, setFlag, nativeMove, mailboxGeneration, nonexistent };
