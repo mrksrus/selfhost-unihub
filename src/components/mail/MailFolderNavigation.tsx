@@ -85,15 +85,16 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
   const ownRow = (folder: Folder, drag: BoardCardDrag) => {
     const { onMouseDown, onTouchStart, ref, ...keys } = drag.handle ?? ({} as Partial<HandleProps>);
     const on = isPinned(folder);
-    // Under "More folders" a row stands a level in for each folder above it; where the list has parents, a finger gets room for the twist.
+    // Under "More folders" a row stands a level in for each folder above it. A twist takes the row's left edge; where the list has parents, a finger gets 40 px for it.
     const row = on || query ? undefined : tree.get(folder.id);
     const indent = row && parents.size ? `calc(var(--twist) + ${row.depth}rem)` : undefined;
     const isOpen = !folded.includes(folder.id);
-    const twist = row && parents.has(folder.id) && <span className="absolute inset-y-0 flex w-4 items-center justify-center touch:w-8" style={{ left: `${row.depth}rem` }}>
+    const edge = nested ? '1rem' : '0.875rem';
+    const twist = row && parents.has(folder.id) && <span className="absolute inset-y-0 flex items-center justify-center" style={{ left: `${row.depth}rem`, width: `calc(${edge} + var(--twist))` }}>
       {isOpen ? <ChevronDown aria-hidden="true" className="h-3 w-3" /> : <ChevronRight aria-hidden="true" className="h-3 w-3" />}</span>;
     if (folder.container) return (
-      <li key={folder.id} ref={drag.setNodeRef} style={drag.style} className="relative [--twist:0rem] touch:[--twist:1rem]">
-        <button type="button" aria-expanded={isOpen} onClick={() => fold(folder.id)} style={{ paddingLeft: `calc(${nested ? '1rem' : '0.875rem'} + ${indent})` }}
+      <li key={folder.id} ref={drag.setNodeRef} style={drag.style} className="relative [--twist:0rem] touch:[--twist:1.75rem]">
+        <button type="button" aria-expanded={isOpen} onClick={() => fold(folder.id)} style={{ paddingLeft: `calc(${edge} + ${indent})` }}
           className="flex w-full min-w-0 items-center gap-2.5 rounded-[17px] py-2 pr-3.5 text-left text-sm text-muted-foreground touch:py-3.5 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {twist}<folder.icon aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{row?.text}</span>
         </button>
@@ -103,7 +104,7 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
       <li key={folder.id} ref={drag.setNodeRef} style={drag.style} data-folder={drag.overlay ? undefined : folder.id} {...{ onMouseDown, onTouchStart } as HTMLAttributes<HTMLElement>}
         // A long press is the grip of a finger, not a menu.
         onContextMenu={drag.handle ? event => { if ((event.nativeEvent as PointerEvent).pointerType === 'touch') event.preventDefault(); } : undefined}
-        className={cn('relative rounded-[17px] [--twist:0rem] touch:[--twist:1rem] data-[over]:ring-2 data-[over]:ring-accent', drag.handle && 'touch-manipulation touch:select-none touch:[-webkit-touch-callout:none]',
+        className={cn('relative rounded-[17px] [--twist:0rem] touch:[--twist:1.75rem] data-[over]:ring-2 data-[over]:ring-accent', drag.handle && 'touch-manipulation touch:select-none touch:[-webkit-touch-callout:none]',
           drag.dragging && 'outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:invisible', // The copy is narrower than a row, so the line under it shows on both sides.
           drag.overlay && 'mx-5 cursor-grabbing bg-muted shadow-lg ring-1 ring-accent',
           drag.line === 'before' && 'before:pointer-events-none before:absolute before:inset-x-1 before:-top-0.5 before:h-0.5 before:rounded-full before:bg-accent',
@@ -117,7 +118,7 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
           </Button>
         ) : undefined, row?.text, indent)}
         {twist && !drag.overlay && <button type="button" aria-expanded={isOpen} aria-label={`Subfolders of ${folder.label}`} onClick={() => fold(folder.id)}
-          className="absolute inset-y-0 left-0 rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" style={{ width: `calc(${row!.depth + 1}rem + var(--twist))` }}>{twist}</button>}
+          className="absolute inset-y-0 left-0 rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" style={{ width: `calc(${edge} + var(--twist) + ${row!.depth}rem)` }}>{twist}</button>}
         {/* The mouse and a finger grip the whole row, so the handle shows only under the keyboard's focus and takes no taps. */}
         {on && drag.handle && <DragHandle ref={ref} {...keys} label={`Move ${folder.label}`}
           className="pointer-events-none absolute left-2.5 top-1/2 h-7 w-7 -translate-y-1/2 bg-muted opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100" />}

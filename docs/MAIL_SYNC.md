@@ -600,11 +600,52 @@ program renamed is a new folder and has no pin. A restore maps the references
 to the restored folders. Offline, saved settings are not part of the snapshot,
 so no folder shows as pinned.
 
+### Subfolders
+
+UniHub keeps every IMAP mailbox as one folder whose `display_name` and remote
+name are its whole path on the server; that, the slugs and the paths stored
+with messages are unchanged. Since 0.40.22 the tree is worked out from them:
+
+- **The delimiter.** The folder listing passes each mailbox's hierarchy
+  delimiter on and folder discovery stores it in
+  `mail_remote_mailboxes.delimiter` ("" for a server without levels). A
+  mailbox no sync has read yet takes the delimiter of the account's other
+  mailboxes. Before 0.40.22 a scan wrote "/" for every mailbox; the first
+  discovery after the update replaces it.
+- **The listing.** `GET /api/mail/folders` answers for every row `parent_id`
+  (a row's id, or null), `name` (its own name under that parent) and
+  `selectable`. Only a folder of one mail account is placed; a system folder
+  and a Legacy shared folder stand alone. When every mailbox of an account
+  other than the inbox starts with "INBOX" and the delimiter, that level is
+  left out. A level that is no folder here (`\Noselect`, or only a
+  subfolder's path names it) is answered as a row of its own with
+  `selectable: false`, the id `path:<account id>:<path>`, no server copies
+  and no counts. It cannot be opened, pinned, deleted or moved to. The
+  offline copy carries the same fields.
+- **Creating.** `POST /api/mail/folders` takes `parent_id`: a folder of the
+  same account that has a server copy, or one of the levels above. The path
+  is the parent's path, the delimiter and the name; without a parent the
+  folder is made beside the account's others (under "INBOX." where that
+  level is shared). A name that contains the delimiter is refused (400). The
+  server's listing is read again before the CREATE: with another delimiter
+  than the stored one nothing is created (502, "Sync the account"). A
+  subfolder the server did not create is not kept locally either.
+- **Deleting.** A folder with rows under it is refused (409, "This folder has
+  2 subfolders. Delete them first.") before any server is reached.
+- **The screens.** Under "More folders" a folder stands under its parent
+  while that one is listed there too; a folder whose parent is pinned or a
+  system folder stands at the top with its whole name ("Archive › 2025"),
+  as every pinned folder does. Folded parents are kept on the device
+  (`unihub:mail:folded-folders`). The Move menu, the "Move to" sheet and a
+  sender rule's folder choice indent the same tree.
+
+Moving and renaming folders (IMAP RENAME) is not built.
+
 IMAP special-use attributes recognize localized Sent, Drafts, Archive, All Mail,
 Trash, Important and Junk boxes. Existing mappings take priority over new
 classification: a legacy folder can gain the appropriate icon without moving
 its contents. Newly discovered special boxes use the matching system view;
-Junk remains a distinct account folder. No-select namespace parents are skipped.
+Junk remains a distinct account folder. No-select namespace parents are no folders; they appear only as a level of the [tree](#subfolders).
 
 Moving messages between app folders remains a **local classification change**;
 it does not issue IMAP MOVE commands. The stored source account and remote
@@ -764,8 +805,8 @@ folder on that account's server.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/mail/folders` | List folders with total/unread counts and each folder's [pins](#pinned-folders) |
-| POST | `/api/mail/folders` | Create app-owned folder |
+| GET | `/api/mail/folders` | List folders with total/unread counts, each folder's [pins](#pinned-folders) and its place in the [tree](#subfolders) |
+| POST | `/api/mail/folders` | Create a folder on one account, inside `parent_id` when given |
 | PUT | `/api/mail/folders/:slug` | Reposition folders or rename system-folder display labels |
 | DELETE | `/api/mail/folders/:slug` | Delete a custom folder; `?server=1` with `{ copies }` deletes its server copies too |
 

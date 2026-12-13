@@ -334,8 +334,9 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
       const slash = await account(users.owner, 'owner-slash@example.test');
       const server = imap.account('owner-slash@example.test', { INBOX: { uidvalidity: 1 }, Clients: { uidvalidity: 2 }, 'Clients/Acme': { uidvalidity: 3 }, 'Lists/2026/News': { uidvalidity: 4 } });
       await discover(slash);
-      let { rows, tree } = await listed(slash);
-      assert.deepEqual(tree, [['2026', 'Lists', false], ['Acme', 'Clients', true], ['Clients', null, true], ['Lists', null, false], ['News', '2026', true]]);
+      const first = await listed(slash);
+      let rows = first.rows;
+      assert.deepEqual(first.tree, [['2026', 'Lists', false], ['Acme', 'Clients', true], ['Clients', null, true], ['Lists', null, false], ['News', '2026', true]]);
       assert.deepEqual(at(rows, 'Lists/2026').server_copies, [], 'a level that is no folder has nothing to delete');
 
       const inside = await owner('POST', '/mail/folders', { mail_account_id: slash, display_name: 'Birchwood', parent_id: at(rows, 'Clients').id });
