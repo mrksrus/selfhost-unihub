@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useQuery } from '@tanstack/react-query';
 import { addDays, addMonths, endOfDay, endOfMonth, endOfWeek, isWithinInterval, startOfDay, startOfMonth, startOfWeek, subDays, subMonths } from 'date-fns';
 import { selectUserSetting, userSettingsQueryOptions, type UserSettingValues } from '@/lib/settings-api';
+import { zonedDay } from '@/lib/calendar-api';
 
 /** 'work' is the work week: Monday to Friday with their hours, the weekend as one column. */
 export type CalendarViewMode = 'day' | 'work' | 'week' | 'month';
@@ -37,8 +38,8 @@ export function viewDateRange(viewMode: CalendarViewMode, baseDate: Date, weekSt
   return { start: startOfWeek(startOfMonth(baseDate), week), end: endOfWeek(endOfMonth(baseDate), week) };
 }
 
-/** Which period the Calendar page shows. */
-export function useCalendarView() {
+/** Which period the Calendar page shows; today is today in the person's zone. */
+export function useCalendarView(timezone: string | null = null) {
   const weekStart = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('week_start') }).data ?? 'monday';
   const weekStartsOn = WEEK_STARTS_ON[weekStart];
   const [viewMode, setViewMode] = useState<CalendarViewMode>(() => {
@@ -73,7 +74,7 @@ export function useCalendarView() {
   // Before the page is painted, so the place left behind is never shown first.
   useLayoutEffect(() => {
     if (!returnTo || returnTo === 'stay' || returnAfter === undefined || moved.current || back.away < returnAfter * 60_000) return;
-    const today = new Date();
+    const today = zonedDay(new Date(), timezone);
     setCurrentDate(today);
     setSelectedDate(picked => returnTo === 'period' && isWithinInterval(picked, viewDateRange(viewMode, today, weekStartsOn)) ? picked : today);
     // Once for each return, and once more when the settings arrive after it: a setting changed while the page is open moves nothing.
@@ -95,10 +96,10 @@ export function useCalendarView() {
   }, [viewMode]);
 
   const goToday = useCallback(() => {
-    const today = new Date();
+    const today = zonedDay(new Date(), timezone);
     setCurrentDate(today);
     setSelectedDate(today);
-  }, []);
+  }, [timezone]);
 
   /** Shows a day: selects it and moves the period there. */
   const selectDay = useCallback((day: Date) => {

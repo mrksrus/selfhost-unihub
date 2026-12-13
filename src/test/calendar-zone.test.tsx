@@ -1,0 +1,52 @@
+import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { afterAll, beforeEach, expect, it, vi } from 'vitest';
+import CalendarPage from '@/pages/CalendarPage';
+import { api } from '@/lib/api';
+
+// This device runs 21 hours behind the zone set in Settings.
+const deviceZone = vi.hoisted(() => { const before = process.env.TZ; process.env.TZ = 'America/Los_Angeles'; return before; });
+afterAll(() => { if (deviceZone === undefined) delete process.env.TZ; else process.env.TZ = deviceZone; });
+vi.mock('@/contexts/useAuth', () => ({ useAuth: () => ({ user: { id: 'owner', timezone: 'Pacific/Auckland' } }) }));
+
+const calendar = { id: 'calendar-1', user_id: 'owner', account_id: 'acc-1', name: 'Home', external_id: null, color: '#2563eb', is_visible: true,
+  auto_todo_enabled: false, read_only: false, is_primary: false, sync_token: null, created_at: '', updated_at: '' };
+const account = { id: 'acc-1', user_id: 'owner', provider: 'local', display_name: 'Home', account_email: null, provider_config: {}, capabilities: {},
+  is_active: true, sync_status: 'ok', last_synced_at: null, token_expires_at: null, created_at: '', updated_at: '' };
+const event = (id: string, title: string, start: string, end: string, allDay: boolean) => ({
+  id, user_id: 'owner', calendar_id: 'calendar-1', title, description: null, start_time: start, end_time: end, all_day: allDay,
+  color: '#2563eb', reminders: [], subtasks: [], attendees: [],
+});
+// 15 December in Auckland: midnight is 11:00 UTC the day before, when it is still 14 December on this device.
+const events = [
+  event('all-day', 'Whole day in Auckland', '2027-12-14T11:00:00Z', '2027-12-15T11:00:00Z', true),
+  event('early', 'Early in Auckland', '2027-12-14T17:00:00Z', '2027-12-14T18:00:00Z', false),
+];
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem('calendar_view_mode', 'day');
+  localStorage.setItem('calendar_current_date', '2027-12-15T12:00:00');
+  localStorage.setItem('calendar_selected_date', '2027-12-15T12:00:00');
+  localStorage.setItem('calendar_last_seen', String(Date.now()));
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+});
+
+it('places and requests a day by the Settings zone, not the device zone', async () => {
+  const get = vi.spyOn(api, 'get').mockImplementation(async endpoint => {
+    if (endpoint === '/calendar/accounts') return { data: { accounts: [account] } };
+    if (endpoint === '/calendar/calendars') return { data: { calendars: [calendar] } };
+    if (!endpoint.startsWith('/calendar/events?')) return { data: {} };
+    // Like the server: only events that overlap the asked range.
+    const query = new URLSearchParams(endpoint.split('?')[1]);
+    const [from, to] = [Date.parse(query.get('range_start')!), Date.parse(query.get('range_end')!)];
+    return { data: { events: events.filter(item => Date.parse(item.start_time) <= to && Date.parse(item.end_time) > from) } };
+  });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/calendar']}><CalendarPage /></MemoryRouter></QueryClientProvider>);
+
+  expect(await screen.findByText('Whole day in Auckland')).toBeInTheDocument();
+  expect(screen.getByText('Early in Auckland')).toBeInTheDocument();
+  const asked = get.mock.calls.map(([endpoint]) => endpoint).find(endpoint => endpoint.startsWith('/calendar/events?'))!;
+  expect(new URLSearchParams(asked.split('?')[1]).get('range_start')).toBe('2027-12-14T11:00:00.000Z');
+});

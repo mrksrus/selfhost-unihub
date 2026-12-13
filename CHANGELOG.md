@@ -6,6 +6,18 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.24
+
+Calendar days in your own time zone. No database upgrade; personal backups
+stay at data schema 10. The Android apps need no update.
+
+### Fixed
+
+- When the device's time zone differs from the one set in Settings, the
+  month, the Day view and the picked day's list now place all-day events and
+  events near midnight on their day in the Settings zone, load the events
+  early on the first day of the period, and mark today by that zone too.
+
 ## 0.40.23
 
 Mail folders, moved and renamed. No database upgrade; personal backups stay at

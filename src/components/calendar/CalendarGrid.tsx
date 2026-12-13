@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { eachDayOfInterval, format, isSameDay, isSameMonth, isToday, parseISO } from 'date-fns';
+import { eachDayOfInterval, format, isSameDay, isSameMonth } from 'date-fns';
 import { CheckCircle2, MapPin, Plus, Repeat } from 'lucide-react';
-import { eventTimeRange, formatEventTime, type CalendarEvent } from '@/lib/calendar-api';
+import { eventTimeRange, formatEventTime, zonedDay, zonedDayTime, type CalendarEvent } from '@/lib/calendar-api';
 import type { CalendarView } from '@/hooks/use-calendar-view';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -11,10 +11,11 @@ import { isRepeating } from '@/components/calendar/repeat';
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayKey = (date: Date) => format(date, 'yyyy-MM-dd');
 
-function groupByDay(events: CalendarEvent[]) {
+// Days are the person's zone's days (Settings), as the week's hours are, not this device's.
+function groupByDay(events: CalendarEvent[], timezone: string | null) {
   const map = new Map<string, CalendarEvent[]>();
   for (const event of events) {
-    const key = format(parseISO(event.start_time), 'yyyy-MM-dd');
+    const key = zonedDayTime(event.start_time, timezone).day;
     map.set(key, [...(map.get(key) || []), event]);
   }
   for (const list of map.values()) list.sort((a, b) => Number(b.all_day) - Number(a.all_day) || a.start_time.localeCompare(b.start_time));
@@ -67,7 +68,8 @@ interface GridProps {
 
 /** The period: a month of days, one day as a list, or on a phone the week as its days under each other. */
 export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProps) {
-  const byDay = useMemo(() => groupByDay(events), [events]);
+  const byDay = useMemo(() => groupByDay(events, timezone), [events, timezone]);
+  const today = zonedDay(new Date(), timezone);
   const { viewMode, currentDate, selectedDate, selectDay, weekStartsOn } = view;
 
   if (viewMode === 'day') {
@@ -103,9 +105,9 @@ export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProp
                 'min-h-[5.5rem] md:min-h-[6.75rem]', selected ? 'bg-muted' : 'hover:bg-muted/40', outside && 'text-muted-foreground/60')}>
               <button type="button" onClick={(click) => { click.stopPropagation(); selectDay(day); }}
                 aria-label={`${format(day, 'EEEE d MMMM')}${list.length ? `, ${list.length} ${list.length === 1 ? 'event' : 'events'}` : ''}`}
-                aria-pressed={selected} aria-current={isToday(day) ? 'date' : undefined}
+                aria-pressed={selected} aria-current={isSameDay(day, today) ? 'date' : undefined}
                 className={cn('tap-area mb-0.5 flex h-6 min-w-6 items-center justify-center self-start rounded-full px-1.5 text-xs tabular-nums touch:mb-1.5 touch:h-9 touch:min-w-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  isToday(day) ? 'bg-accent font-semibold text-accent-foreground' : selected ? 'font-semibold text-foreground' : '')}>
+                  isSameDay(day, today) ? 'bg-accent font-semibold text-accent-foreground' : selected ? 'font-semibold text-foreground' : '')}>
                 {format(day, 'd')}
               </button>
               {/* Phones show dots in the month; the selected day lists its events below. */}
@@ -137,10 +139,10 @@ function DayEmpty({ date, onNew }: { date: Date; onNew: (date: Date) => void }) 
 
 /** The events of the selected day, shown next to (or below) the month and week. */
 export function SelectedDay({ date, events, timezone, onOpen, onNew }: { date: Date; events: CalendarEvent[]; timezone: string | null; onOpen: (event: CalendarEvent) => void; onNew: (date: Date) => void }) {
-  const list = useMemo(() => groupByDay(events).get(dayKey(date)) || [], [events, date]);
+  const list = useMemo(() => groupByDay(events, timezone).get(dayKey(date)) || [], [events, date, timezone]);
   return (
     <SectionCard label={format(date, 'EEEE d MMMM')} className="self-start"
-      title={<>{isToday(date) ? 'Today' : format(date, 'EEEE')}<span className="ml-1.5 font-normal text-muted-foreground">{format(date, 'd MMMM')}</span></>}
+      title={<>{isSameDay(date, zonedDay(new Date(), timezone)) ? 'Today' : format(date, 'EEEE')}<span className="ml-1.5 font-normal text-muted-foreground">{format(date, 'd MMMM')}</span></>}
       action={<Button variant="ghost" size="sm" className="-mr-1.5 h-8" onClick={() => onNew(date)}><Plus aria-hidden="true" />Add</Button>}>
       {list.length === 0
         ? <p className="px-3 py-2.5 text-sm text-muted-foreground">Nothing scheduled.</p>

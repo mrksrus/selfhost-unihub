@@ -1,4 +1,4 @@
-import { format, parseISO, type Locale } from 'date-fns';
+import { format, parseISO, startOfDay, type Locale } from 'date-fns';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import type { QueryClient } from '@tanstack/react-query';
 import { api, type ApiResponse } from '@/lib/api';
@@ -686,4 +686,10 @@ export function zonedDayTime(iso: string | Date, timeZone?: string | null): { da
   } catch {
     return { day: '', time: '' };
   }
+}
+
+/** The day an instant falls on in the zone, as this device's midnight of that date: the calendar's days are dates, not instants. */
+export function zonedDay(instant: string | Date, timeZone?: string | null): Date {
+  const { day } = zonedDayTime(instant, timeZone);
+  return day ? parseISO(day) : startOfDay(typeof instant === 'string' ? parseISO(instant) : instant);
 }

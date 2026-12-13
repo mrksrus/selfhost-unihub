@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { format, isToday } from 'date-fns';
+import { format, isWithinInterval } from 'date-fns';
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useNotificationEventLink } from '@/hooks/use-notification-event-link';
@@ -11,7 +11,7 @@ import { useCalendarAccounts } from '@/hooks/use-calendar-accounts';
 import { useCalendarLayout } from '@/hooks/use-calendar-layout';
 import { useSetCalendarView } from '@/hooks/use-calendar-shares';
 import { useEventActions } from '@/hooks/use-event-actions';
-import { calendarApi, calendarQueryKeys, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
+import { calendarApi, calendarQueryKeys, localDatetimeToIso, zonedDay, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import { placeCalendar, shownStrips, tickCalendar } from '@/lib/calendar-strips';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -50,7 +50,7 @@ const CalendarPage = () => {
   const { user } = useAuth();
   const timezone = user?.timezone ?? null;
   const data = useCalendarAccounts();
-  const view = useCalendarView();
+  const view = useCalendarView(timezone);
   const actions = useEventActions();
   const [params, setParams] = useSearchParams();
   const [dialog, setDialog] = useState<EventDialogTarget>(null);
@@ -94,16 +94,18 @@ const CalendarPage = () => {
     if (!shownIds.includes(calendar.id)) tellServer(calendar, true);
     layout.update(current => placeCalendar(tickCalendar(current, calendar.id, true), calendar.id, index, own));
   };
+  // The period's days are dates in the person's zone: fetch from that zone's midnights, not this device's.
+  const zoned = (date: Date) => localDatetimeToIso(format(date, "yyyy-MM-dd'T'HH:mm:ss.SSS"), timezone);
   const filters = {
     includeTodos: false, includeDone: true, calendarIds: shownIds,
-    rangeStart: view.range.start.toISOString(), rangeEnd: view.range.end.toISOString(),
+    rangeStart: zoned(view.range.start), rangeEnd: zoned(view.range.end),
   };
   // No calendar switched on shows nothing; a request without calendars would answer every event.
   const eventsQuery = useQuery({ queryKey: calendarQueryKeys.list(filters), queryFn: ({ signal }) => calendarApi.fetchEvents(filters, signal), enabled: !calendarsKnown || shownIds.length > 0 });
   const events = (calendarsKnown && shownIds.length === 0 ? undefined : eventsQuery.data) ?? [];
 
   useNotificationEventLink((event) => {
-    view.selectDay(new Date(event.start_time));
+    view.selectDay(zonedDay(event.start_time, timezone));
     if (event.calendar_id) layout.update(current => tickCalendar(current, event.calendar_id!, true));
     setDialog({ kind: 'edit', event });
   });
@@ -143,7 +145,7 @@ const CalendarPage = () => {
     : mode === 'day' ? format(view.currentDate, 'EEE d MMM')
     : `${format(view.range.start, 'd MMM')} to ${format(view.range.end, 'd MMM')}`;
   const title = <><span className="md:hidden">{shortTitle}</span><span className="hidden md:inline">{longTitle}</span></>;
-  const showingToday = mode === 'day' ? isToday(view.currentDate) : view.range.start <= new Date() && new Date() <= view.range.end;
+  const showingToday = isWithinInterval(zonedDay(new Date(), timezone), view.range);
   const shownCount = shownIds.length;
   const scope = (data.calendars.length === 0 || shownCount === data.calendars.length ? 'All calendars'
     : shownCount === 0 ? 'No calendars' : `${shownCount} of ${data.calendars.length} calendars`) + (hours && strips.length > 1 ? `, ${strips.length} strips` : '');
