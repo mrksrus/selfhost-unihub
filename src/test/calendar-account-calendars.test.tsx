@@ -73,7 +73,7 @@ describe('calendars of an account', () => {
 
 function Settings() {
   const data = useCalendarAccounts();
-  return data.calendars.length ? <CalendarSettingsDialog calendar={data.calendars[0]} onClose={() => {}} data={data} /> : null;
+  return data.calendars.length ? <CalendarSettingsDialog calendar={data.calendars[0]} onClose={() => {}} data={data} strips={[]} onPlace={() => {}} /> : null;
 }
 
 describe('the colour of a Microsoft 365 calendar', () => {

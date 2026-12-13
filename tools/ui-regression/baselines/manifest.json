@@ -143,20 +143,20 @@
       "bytes": 135408
     },
     "calendar-account-calendars-wide-dark.png": {
-      "sha256": "7d37442b76d14fb4e9d0024848de58d71cfc87ec95f441d61e2763eed9a7a564",
-      "bytes": 106977
+      "sha256": "aacd474d92864d7fcb0833054abf63a4688a2ad7c2824955e8c65e168464c40a",
+      "bytes": 108641
     },
     "calendar-account-calendars-wide-light.png": {
-      "sha256": "897cd744b3302aad080af3af02f5ee30019028b7e73290efd948279c19dedfc8",
-      "bytes": 109713
+      "sha256": "550afa76f63d1716b25c066fd48417f90441ade0a03581f26cbcb2d45098d6db",
+      "bytes": 111327
     },
     "calendar-colour-wide-dark.png": {
-      "sha256": "14443f869af1a3dd0a5dc3547545d2942804541e39d4631a52e1e7d39b2707e4",
-      "bytes": 90641
+      "sha256": "7af1746bf1bf16f803971090ce9b86b15bc2bf1dad2469bc8f1ff00950b78584",
+      "bytes": 94877
     },
     "calendar-colour-wide-light.png": {
-      "sha256": "c2d7fcf5e4e09f8e2b2046d866685e0ff44250ed10e1628fa5b8b56e72ff9ce1",
-      "bytes": 92711
+      "sha256": "36626190040ca815c2d1fa6188d99cae79a774ae2c4d9a97b4a6f6b60e828d71",
+      "bytes": 96788
     },
     "calendar-hand-over-wide-dark.png": {
       "sha256": "07d1e6692e927271b99bfacd16c0a2c89437c0c52f33ccb5d9dc3eff159a2b01",
@@ -1824,7 +1824,7 @@
     },
     {
       "date": "2026-11-10T11:22:58.930Z",
-      "reason": "0.29.0 app lock screens (P-29): Settings \u2192 App lock (Wide, Phone), the whole-app lock screen (Phone), a module's lock screen (Wide), the required-by-your-administrator prompt (Phone), the Policies page at its App lock group (Wide) and Settings \u2192 Security with Devices (Wide), new screens designed by the frontend agent within UI_ACCEPTANCE for the integrator's approval",
+      "reason": "0.29.0 app lock screens (P-29): Settings → App lock (Wide, Phone), the whole-app lock screen (Phone), a module's lock screen (Wide), the required-by-your-administrator prompt (Phone), the Policies page at its App lock group (Wide) and Settings → Security with Devices (Wide), new screens designed by the frontend agent within UI_ACCEPTANCE for the integrator's approval",
       "source": {
         "commit": "43c1fd4bcc6eed34fde47a95df8222801619ca5e",
         "branch": "stream/0.29-e",
@@ -2246,7 +2246,7 @@
     },
     {
       "date": "2026-11-20T18:26:43.257Z",
-      "reason": "Chat screens II: the chat passphrase chosen and entered and Settings \u203a Chat (new); Chat in the app lock's module list, the Chat mark on devices, and the small Chat fixes (You in a quote, a failed message's reason after a full stop)",
+      "reason": "Chat screens II: the chat passphrase chosen and entered and Settings › Chat (new); Chat in the app lock's module list, the Chat mark on devices, and the small Chat fixes (You in a quote, a failed message's reason after a full stop)",
       "source": {
         "commit": "2313ebf7c2f0a914c46996d1344ff761a2d69333",
         "branch": "feat/0.33.0-p7-screens",
@@ -2374,7 +2374,7 @@
     },
     {
       "date": "2026-11-21T04:01:36.044Z",
-      "reason": "Group chats and the chat retention rule joined on one branch: Settings \u203a Chat shows the navigation count of the group chats together with the new Messages and files section. Agent rebase, same screens as approved in both parts.",
+      "reason": "Group chats and the chat retention rule joined on one branch: Settings › Chat shows the navigation count of the group chats together with the new Messages and files section. Agent rebase, same screens as approved in both parts.",
       "source": {
         "commit": "86496318859de0c6d79d50b89549d5c190288d00",
         "branch": "p7-034",
@@ -2537,7 +2537,7 @@
     },
     {
       "date": "2026-11-22T00:06:41.253Z",
-      "reason": "Device screens: a device that is not in Chat yet (as it opens, with a code, with no other device in Chat) and the dialog that approves one; Waiting for Chat in the devices list; the new reasons in a chat's people; the wording of the passphrase screens and of Settings \u203a Chat",
+      "reason": "Device screens: a device that is not in Chat yet (as it opens, with a code, with no other device in Chat) and the dialog that approves one; Waiting for Chat in the devices list; the new reasons in a chat's people; the wording of the passphrase screens and of Settings › Chat",
       "source": {
         "commit": "c554a7a14aebd0008f1137afffcc1d00bc607903",
         "branch": "feat/0.35.0-p3-device-screens",
@@ -3251,7 +3251,7 @@
     },
     {
       "date": "2026-12-03T05:56:53.652Z",
-      "reason": "S/MIME screens: Server settings \u203a S/MIME certificates (wide, phone), Settings \u203a Mail \u203a Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
+      "reason": "S/MIME screens: Server settings › S/MIME certificates (wide, phone), Settings › Mail › Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
       "source": {
         "commit": "14d87a04fdd429293b966deb90bf40e4eb6dcd61",
         "branch": "feat/0.39.2-p3-screens",
@@ -3308,7 +3308,7 @@
     },
     {
       "date": "2026-12-03T06:06:35.295Z",
-      "reason": "S/MIME screens: Server settings \u203a S/MIME certificates (wide, phone), Settings \u203a Mail \u203a Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
+      "reason": "S/MIME screens: Server settings › S/MIME certificates (wide, phone), Settings › Mail › Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
       "source": {
         "commit": "14d87a04fdd429293b966deb90bf40e4eb6dcd61",
         "branch": "feat/0.39.2-p3-screens",
@@ -5492,7 +5492,7 @@
     },
     {
       "date": "2026-12-12T22:15:52.321Z",
-      "reason": "0.40.20 strips: Calendar's panel has the entry Strips\u2026 above Bin; new pictures of the week in three strips (Wide) and in two strips (Low). Builder's record, for the integrator to decide.",
+      "reason": "0.40.20 strips: Calendar's panel has the entry Strips… above Bin; new pictures of the week in three strips (Wide) and in two strips (Low). Builder's record, for the integrator to decide.",
       "source": {
         "commit": "e45ca28672df118559d1f587361b40eb46a7b83e",
         "branch": "part/0.40.20-1-strips",
@@ -5579,6 +5579,48 @@
         "calendar-colour-wide-light.png"
       ],
       "changed": [],
+      "removed": []
+    },
+    {
+      "date": "2026-12-13T01:03:57.091Z",
+      "reason": "0.40.21 release: merged with 0.40.20 strips. The calendar account and Microsoft colour dialogs now stand over a panel with Strips…, and the colour dialog has the Shown in row. Integrator's record.",
+      "source": {
+        "commit": "27432b7e1799911d6b073b6e6fab86435b6baba2",
+        "branch": "release/0.40.21",
+        "dirty": true,
+        "digest": "745b828e839f7428ff0075b4c9c20b275b4b4cf281f011fa5182481d622b40f1"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "calendar-account-calendars-wide-dark.png",
+        "calendar-account-calendars-wide-light.png",
+        "calendar-colour-wide-dark.png",
+        "calendar-colour-wide-light.png"
+      ],
       "removed": []
     }
   ]
