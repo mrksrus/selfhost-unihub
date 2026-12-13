@@ -41,6 +41,69 @@ update.
   Until then a colour change is kept in UniHub only, as before. Nobody has to
   sign in again.
 
+## 0.40.20
+
+Calendar's week in strips. No database upgrade; personal backups stay at data
+schema 10. The Android apps need no update.
+
+### Added
+
+- **Strips in Calendar's week.** The week and the work week can be shown once
+  for each stack of calendars, one strip under the other: for example your own
+  calendars above and the team's below. Every strip has the same hours and
+  names its calendars at its left edge. The more strips, the fewer hour lines,
+  then lines of time and title, then one bar per day: the page still never
+  scrolls. A strip without an event with a time in the shown week is drawn low
+  and leaves its room to the others.
+- Strips are made by dragging: a calendar from the list, or its name at a
+  strip's edge, onto a strip joins that strip; dropped between two strips,
+  above the first or below the last, it gets a strip of its own there. Without
+  dragging, a calendar's settings have "Shown in", and "Strips…" under the
+  calendar list moves a strip up or down, joins it with the one above, gives
+  each of its calendars a strip of its own, or puts everything back into one.
+- A click on an empty place of a strip starts the new event in a calendar of
+  that strip.
+- On a phone the week shows one strip at a time: chips above the days choose
+  it, and "All" shows every ticked calendar.
+- The strips belong to the device (a browser, the installed app, the Android
+  app). Another device of yours can copy them: "Strips…", then "Copy from
+  another device…" lists your other devices with when each was last used and
+  what its layout holds. A device that has no layout yet offers the strips of
+  another one in the calendar list. The copy is taken at that moment; later
+  changes on the other device do not follow.
+
+### Changed
+
+- Which of your own calendars are ticked is part of the device's layout and is
+  kept with the device's record on the server, as the app lock's settings are,
+  so another device can copy it. What a browser had ticked before is taken
+  over. A new calendar starts ticked. A personal backup holds no layout.
+
+## 0.40.19
+
+Calendar's week shows the hours of the day. No database upgrade; personal
+backups stay at data schema 10. The Android apps need no update.
+
+### Changed
+
+- The week in Calendar has hours. An event stands at its time and is as long
+  as it lasts; events at the same time stand side by side, three at most, then
+  "1 more"; all-day events have a row of their own at the top; a line marks
+  the time now. An event over midnight or over several days is on each of its
+  days.
+- The week fills the window and never scrolls. A high window shows 06:00 to
+  22:00, a lower one 08:00 to 20:00 with fewer hour lines, and a very low one
+  the events as lines of time and title. An event before or after the shown
+  hours is named at the day's upper or lower edge, for example "05:00 Morning
+  run" or "2 later".
+- A click on an empty place in the week starts a new event at that time.
+- "Work week" is a new view beside Day, Week and Month: Monday to Friday with
+  their hours and the weekend's events in one narrow column.
+- On a phone the week is a list of its days, each with its events and "Add".
+- In a window narrower than 1280 px, "New event" is the round "+" at the top
+  right of Calendar, where a floating button would cover the week. In wider
+  windows it floats under the picked day's list, as before.
+
 ## 0.40.18
 
 Pinned mail folders and a rule for the company directory. No database

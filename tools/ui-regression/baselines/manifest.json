@@ -159,36 +159,76 @@
       "bytes": 92711
     },
     "calendar-hand-over-wide-dark.png": {
-      "sha256": "d95b9392b04cb0c3d8457e29ce47c0d282c13915ffa2cde4ddc6bdc22facfb8e",
-      "bytes": 93816
+      "sha256": "07d1e6692e927271b99bfacd16c0a2c89437c0c52f33ccb5d9dc3eff159a2b01",
+      "bytes": 94912
     },
     "calendar-hand-over-wide-light.png": {
-      "sha256": "5067418b65d83db61c3ce6eb3300680597a3f35e2efdf1a7ce8620a4bf07e5ea",
-      "bytes": 95121
+      "sha256": "ccd8b5aa89cb884f6d94689a061151a3adf241b63ff98db5e52079ec0928c122",
+      "bytes": 96510
     },
     "calendar-offer-wide-dark.png": {
-      "sha256": "31af2a90511d1d0f8e465d7e9f7a318903cf420b7f606bbb8fb6d331bc15aa1e",
-      "bytes": 109714
+      "sha256": "66da41babbe0e9840896cfc2703ec3fa4cf2f61985956058107b5046804c0aa0",
+      "bytes": 110688
     },
     "calendar-offer-wide-light.png": {
-      "sha256": "9bc728171590229aaac98ebac352303bd1b8edc5d760b8b75ce5a9cf576577fe",
-      "bytes": 110784
+      "sha256": "d4f3a6e6d592409f08f5275ac8bbfcf334ca322a641459442f2b0c76b99266db",
+      "bytes": 111716
     },
     "calendar-share-wide-dark.png": {
-      "sha256": "40d4b3d56e63d49c822714df7e718d9604721c8b2be7a92d00ee54f201cdd96e",
-      "bytes": 134509
+      "sha256": "243ace9d5102c3cf1ecd7682f507016adf057dd180311df2ccfe871d27740c2c",
+      "bytes": 134982
     },
     "calendar-share-wide-light.png": {
-      "sha256": "7d840eee921e7adc13a2256edccfd7a4477c498b495228bde2831612a341f9c5",
-      "bytes": 135541
+      "sha256": "d2ad2182048cb20cbd074c72617d29a6caaddc08f55cc022b0b1fa61251ed4b9",
+      "bytes": 136007
     },
     "calendar-shared-wide-dark.png": {
-      "sha256": "c1b431f8a8b93fe35134f25f084685ef4a95e4a307be51128d295e8fd6aa57de",
-      "bytes": 104001
+      "sha256": "95864a17e921730ac204bf4ee5979e686f412f94c0c580400fba04fd36f7d4a9",
+      "bytes": 104937
     },
     "calendar-shared-wide-light.png": {
-      "sha256": "6af74967a76a87a3c27b0c616cb3e174e76a47a21d5a55fa5be56755329c3043",
-      "bytes": 105193
+      "sha256": "ba23e5080c56b313d7d5cf3ead01a570caf72507e3ed7cc82ea86a019b69edf1",
+      "bytes": 106121
+    },
+    "calendar-strips-low-dark.png": {
+      "sha256": "f06bd97a199b1939bd27686fecf21fd87894f468756abec3ecf942a25e1320c2",
+      "bytes": 73763
+    },
+    "calendar-strips-low-light.png": {
+      "sha256": "f3a83ed56ffd07c3c8b170d74e01c2d80ed8367a0da467bae0fe4db8e6d8f9bf",
+      "bytes": 73704
+    },
+    "calendar-strips-wide-dark.png": {
+      "sha256": "3bbf4f6697a0638a0c98d852c84ce73acfc5a02f849ab7b862f53db9809c04ae",
+      "bytes": 123724
+    },
+    "calendar-strips-wide-light.png": {
+      "sha256": "f9a032fbe10917e92be0407cdee7e178988b7b8525d84584458b6c0ee9bee7ea",
+      "bytes": 124366
+    },
+    "calendar-week-low-dark.png": {
+      "sha256": "1e6905e48c3b848a742be01d36e381a09a6f4207950dc9c06c92c06be424e7de",
+      "bytes": 83106
+    },
+    "calendar-week-low-light.png": {
+      "sha256": "cad2186de9f58159545db56d265aeaa532b6d4f47bf7a7c82135e09c72aadb58",
+      "bytes": 83377
+    },
+    "calendar-week-wide-dark.png": {
+      "sha256": "2219ab35a4672ce4b0564acd88fdc0f5451d85fa738f53a2c533b044da61a39f",
+      "bytes": 139156
+    },
+    "calendar-week-wide-light.png": {
+      "sha256": "71f7a78a9ddaa03d86f5adf9a9c40fdc1f849fdd660613f802301a02d09a46d1",
+      "bytes": 140969
+    },
+    "calendar-work-week-wide-dark.png": {
+      "sha256": "fc3ccfe563fb8df2299af3fc40f5500ad6a994b3c6d6783fbf4b190a4deaa9c7",
+      "bytes": 134790
+    },
+    "calendar-work-week-wide-light.png": {
+      "sha256": "f5fb818ab6d84a4c87303cd6b58fb91731a50316574a173c0740cc38df5ae843",
+      "bytes": 136590
     },
     "call-active-phone-dark.png": {
       "sha256": "6d0d36bb50357913fa3a8382fdbff75b883f5ec1053de05f4a8ba210f1be1434",
@@ -719,20 +759,20 @@
       "bytes": 170042
     },
     "event-contribute-phone-dark.png": {
-      "sha256": "171aa577c10400b3dbb7cb452c50084fd214d4210bc9bc4bd9c71279cfced34f",
-      "bytes": 51022
+      "sha256": "98b2901d321de127bac41acb5136ea7a7c2ecb7732a6d3b4a35160151151f8ae",
+      "bytes": 51624
     },
     "event-contribute-phone-light.png": {
-      "sha256": "1bb5cf15db29bd39899cdcb38d430c1920231f067720b0730f901807aa651cbf",
-      "bytes": 50896
+      "sha256": "de279ae8811c7dd75a333c6f89cbac21c4583b31b7b793cce3ba2e13271ebc13",
+      "bytes": 51467
     },
     "event-repeat-phone-dark.png": {
-      "sha256": "7df7f9c4857bce566d58d06d9bac569a9e9779829ba3c5c141d6f56e67ac5eb8",
-      "bytes": 44605
+      "sha256": "616151202ce2a774e04598d3a5e558a6e867f403b4386be5b6557c7115ba265b",
+      "bytes": 45219
     },
     "event-repeat-phone-light.png": {
-      "sha256": "84622fd416315cf08e52acd04a00cfd15dfc178271619e02c9194c3914fe21aa",
-      "bytes": 45035
+      "sha256": "30d18e5c2a19f8c90e5a456db47e1d2a7b8203dbf409fe6f6031ef2907da1c24",
+      "bytes": 45628
     },
     "group-policies-wide-dark.png": {
       "sha256": "60999de38d5b07d7e11ba965c433191d48d46fe60fc1c967b7d3f0be5e8664a9",
@@ -1784,7 +1824,7 @@
     },
     {
       "date": "2026-11-10T11:22:58.930Z",
-      "reason": "0.29.0 app lock screens (P-29): Settings → App lock (Wide, Phone), the whole-app lock screen (Phone), a module's lock screen (Wide), the required-by-your-administrator prompt (Phone), the Policies page at its App lock group (Wide) and Settings → Security with Devices (Wide), new screens designed by the frontend agent within UI_ACCEPTANCE for the integrator's approval",
+      "reason": "0.29.0 app lock screens (P-29): Settings \u2192 App lock (Wide, Phone), the whole-app lock screen (Phone), a module's lock screen (Wide), the required-by-your-administrator prompt (Phone), the Policies page at its App lock group (Wide) and Settings \u2192 Security with Devices (Wide), new screens designed by the frontend agent within UI_ACCEPTANCE for the integrator's approval",
       "source": {
         "commit": "43c1fd4bcc6eed34fde47a95df8222801619ca5e",
         "branch": "stream/0.29-e",
@@ -2206,7 +2246,7 @@
     },
     {
       "date": "2026-11-20T18:26:43.257Z",
-      "reason": "Chat screens II: the chat passphrase chosen and entered and Settings › Chat (new); Chat in the app lock's module list, the Chat mark on devices, and the small Chat fixes (You in a quote, a failed message's reason after a full stop)",
+      "reason": "Chat screens II: the chat passphrase chosen and entered and Settings \u203a Chat (new); Chat in the app lock's module list, the Chat mark on devices, and the small Chat fixes (You in a quote, a failed message's reason after a full stop)",
       "source": {
         "commit": "2313ebf7c2f0a914c46996d1344ff761a2d69333",
         "branch": "feat/0.33.0-p7-screens",
@@ -2334,7 +2374,7 @@
     },
     {
       "date": "2026-11-21T04:01:36.044Z",
-      "reason": "Group chats and the chat retention rule joined on one branch: Settings › Chat shows the navigation count of the group chats together with the new Messages and files section. Agent rebase, same screens as approved in both parts.",
+      "reason": "Group chats and the chat retention rule joined on one branch: Settings \u203a Chat shows the navigation count of the group chats together with the new Messages and files section. Agent rebase, same screens as approved in both parts.",
       "source": {
         "commit": "86496318859de0c6d79d50b89549d5c190288d00",
         "branch": "p7-034",
@@ -2497,7 +2537,7 @@
     },
     {
       "date": "2026-11-22T00:06:41.253Z",
-      "reason": "Device screens: a device that is not in Chat yet (as it opens, with a code, with no other device in Chat) and the dialog that approves one; Waiting for Chat in the devices list; the new reasons in a chat's people; the wording of the passphrase screens and of Settings › Chat",
+      "reason": "Device screens: a device that is not in Chat yet (as it opens, with a code, with no other device in Chat) and the dialog that approves one; Waiting for Chat in the devices list; the new reasons in a chat's people; the wording of the passphrase screens and of Settings \u203a Chat",
       "source": {
         "commit": "c554a7a14aebd0008f1137afffcc1d00bc607903",
         "branch": "feat/0.35.0-p3-device-screens",
@@ -3211,7 +3251,7 @@
     },
     {
       "date": "2026-12-03T05:56:53.652Z",
-      "reason": "S/MIME screens: Server settings › S/MIME certificates (wide, phone), Settings › Mail › Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
+      "reason": "S/MIME screens: Server settings \u203a S/MIME certificates (wide, phone), Settings \u203a Mail \u203a Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
       "source": {
         "commit": "14d87a04fdd429293b966deb90bf40e4eb6dcd61",
         "branch": "feat/0.39.2-p3-screens",
@@ -3268,7 +3308,7 @@
     },
     {
       "date": "2026-12-03T06:06:35.295Z",
-      "reason": "S/MIME screens: Server settings › S/MIME certificates (wide, phone), Settings › Mail › Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
+      "reason": "S/MIME screens: Server settings \u203a S/MIME certificates (wide, phone), Settings \u203a Mail \u203a Signing, the reader's badge (wide, phone) and the composer's Security button are new; Server settings gains the row Mail security. Within the accepted design; for the release's integrator to decide.",
       "source": {
         "commit": "14d87a04fdd429293b966deb90bf40e4eb6dcd61",
         "branch": "feat/0.39.2-p3-screens",
@@ -5390,6 +5430,112 @@
         "mail-reader-wide-light.png",
         "mail-signed-wide-dark.png",
         "mail-signed-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-12T18:18:31.405Z",
+      "reason": "0.40.19: Calendar's week with hours and the work week (Wide), the week in a low window (new viewport Low, 960 x 540); the view switch gains Work week on every Wide Calendar picture",
+      "source": {
+        "commit": "0ba065f2d53b15e9eff508ff058332e3bdd008d2",
+        "branch": "part/0.40.19-1-week-hours",
+        "dirty": false,
+        "digest": "bd99ff24e35548c0a624509a46ed2e82f1f2e9229caeedcad56733528cdbe040"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "calendar-week-low-dark.png",
+        "calendar-week-low-light.png",
+        "calendar-week-wide-dark.png",
+        "calendar-week-wide-light.png",
+        "calendar-work-week-wide-dark.png",
+        "calendar-work-week-wide-light.png"
+      ],
+      "changed": [
+        "calendar-hand-over-wide-dark.png",
+        "calendar-hand-over-wide-light.png",
+        "calendar-offer-wide-dark.png",
+        "calendar-offer-wide-light.png",
+        "calendar-share-wide-dark.png",
+        "calendar-share-wide-light.png",
+        "calendar-shared-wide-dark.png",
+        "calendar-shared-wide-light.png",
+        "event-contribute-phone-dark.png",
+        "event-contribute-phone-light.png",
+        "event-repeat-phone-dark.png",
+        "event-repeat-phone-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-12T22:15:52.321Z",
+      "reason": "0.40.20 strips: Calendar's panel has the entry Strips\u2026 above Bin; new pictures of the week in three strips (Wide) and in two strips (Low). Builder's record, for the integrator to decide.",
+      "source": {
+        "commit": "e45ca28672df118559d1f587361b40eb46a7b83e",
+        "branch": "part/0.40.20-1-strips",
+        "dirty": true,
+        "digest": "42f7faaf91c769fb5c089d8703b969aa4c1479e0d1106c1761fb8000688af585"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "calendar-strips-low-dark.png",
+        "calendar-strips-low-light.png",
+        "calendar-strips-wide-dark.png",
+        "calendar-strips-wide-light.png"
+      ],
+      "changed": [
+        "calendar-hand-over-wide-dark.png",
+        "calendar-hand-over-wide-light.png",
+        "calendar-week-wide-dark.png",
+        "calendar-week-wide-light.png",
+        "calendar-work-week-wide-dark.png",
+        "calendar-work-week-wide-light.png"
       ],
       "removed": []
     },

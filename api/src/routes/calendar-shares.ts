@@ -3,9 +3,11 @@ import type {
   AdminCalendarsResponse, CalendarShareCandidatesResponse, CalendarSharesResponse, CalendarViewResponse, DeleteSharedCalendarResponse,
   RestoreSharedCalendarResponse, SharedCalendarResponse,
 } from '../contracts/calendar-shares';
+import type { CalendarLayoutsResponse } from '../contracts/devices';
+import { getAuthTokenFromRequest } from '../auth';
 import { defineRoutes } from '../http/route';
 import {
-  adminCalendars, calendarShareCandidates, calendarShares, createSharedCalendar, deleteSharedCalendar, restoreSharedCalendar, setCalendarShare,
+  adminCalendars, calendarLayouts, calendarShareCandidates, calendarShares, createSharedCalendar, deleteSharedCalendar, restoreSharedCalendar, setCalendarShare,
   setCalendarView, updateSharedCalendar,
 } from '../services/calendar-shares';
 
@@ -32,6 +34,11 @@ export = defineRoutes({
   } },
   'PUT /api/calendar/calendars/:id/view': { ...route, body: { limit: 1024 }, handler: async (req: Request, userId: string, body: unknown) => {
     return { view: await setCalendarView(userId, req.params.id, body) } satisfies CalendarViewResponse;
+  } },
+
+  // What the person's other devices show in Calendar, for copying to this one. A device's settings are in no personal backup.
+  'GET /api/calendar/layouts': { ...route, handler: async (req: Request, userId: string) => {
+    return { devices: await calendarLayouts(userId, getAuthTokenFromRequest(req)) } satisfies CalendarLayoutsResponse;
   } },
 
   'POST /api/calendar/shared-calendars': { ...route, body: { limit: 4096 }, handler: async (_req: Request, userId: string, body: unknown) => {

@@ -325,6 +325,7 @@ test('devices: binding at sign-in, key adoption, owner-scoped list and removal, 
     // --- Lock reports, lock state and the device's settings ----------------
     const current = await laptop('GET', '/devices/current');
     assert.deepEqual(current.settings, {
+      calendar_layout: { value: [], source: 'default', locked: false },
       app_lock_scope: { value: [], source: 'default', locked: false },
       app_lock_relock_after: { value: '60', source: 'default', locked: false },
       app_lock_on_device_lock: { value: true, source: 'default', locked: false },

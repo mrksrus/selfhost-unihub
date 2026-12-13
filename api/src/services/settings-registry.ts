@@ -116,6 +116,10 @@ export const SETTINGS = {
   // (device_settings) so the server can enforce a requirement and hide
   // notification content while the device is locked. Never in a backup.
   device: {
+    // How Calendar is laid out on the device, kept here so another device of the person can copy it
+    // (GET /api/calendar/layouts): one text of calendar ids per strip of the week, top to bottom,
+    // and one starting "off:" with the calendars that are not ticked. [] is no layout yet.
+    calendar_layout: { scope: 'device', kind: { type: 'list', item: /^(off:)?[0-9a-f-]{36}(,[0-9a-f-]{36}){0,255}$/, maxItems: 65, unique: true }, default: [] },
     app_lock_scope: { scope: 'device', kind: APP_LOCK_SCOPE, default: [], union: APP_LOCK_UNION },
     app_lock_relock_after: { scope: 'device', kind: { type: 'enum', values: RELOCK_AFTER }, default: '60', strictness: RELOCK_AFTER },
     app_lock_on_device_lock: { scope: 'device', kind: { type: 'boolean' }, default: true },

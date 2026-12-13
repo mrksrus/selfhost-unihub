@@ -183,7 +183,9 @@ Settings and Admin keep a column of their own beside the sidebar, so the pages
 stay in view; on a phone `/settings` is the list and a section opens with
 Back. Every page still renders through `PageShell` and hands its lists to the
 shell; no page draws a second sidebar. A page has at most one floating main
-action. Layout follows the window's width only, never touch capability: phone
+action. On Calendar below 1280 px the main action stands in the header: the
+week takes the whole width there and a floating button would cover its last
+day (decided with the week's design, built in 0.40.19). Layout follows the window's width only, never touch capability: phone
 layout below 768 px, folded sidebar below 1024 px, mail split view from
 1280 px.
 
@@ -268,8 +270,8 @@ notification choices, what a swipe on a phone's mail row does (since 0.40.3,
 Calendar shows when it is opened again and after how long out of sight
 (maintainer, 2026-12-11, for 0.40.16: where it was, the current week or
 month, or today; today after 15 minutes unless the person chooses otherwise).
-The place itself, the view and when Calendar was last on screen stay on the
-device.
+The place itself, the view (day, work week, week or month; four values since
+0.40.19) and when Calendar was last on screen stay on the device.
 
 Per mail account, also on the server: the pinned folders of Mail and their
 order (maintainer, 2026-12-11, for 0.40.18; the setting `pinned_folders`).
@@ -293,6 +295,15 @@ per person and device and gives only to a live session. It cannot be read
 offline, after sign-out or by another person, opens only after the app lock,
 is cleared with the offline data and has no switch
 ([P-54](#p-54-the-last-view-on-the-device-sealed)).
+
+Since 0.40.20 a fifth kind exists, Calendar's layout (maintainer, 2026-12-11:
+"per device with import"): the strips of the week with their calendars, and
+which of the person's own calendars are ticked. It is the device's, kept in
+the browser, and also with the device's record on the server (the device
+setting `calendar_layout`) so that another device of the person can copy it
+as it is at that moment; nothing follows afterwards. A personal backup does
+not hold it, and it goes with its device. Calendars others share stay ticked
+per account, as before.
 
 Evidence: `src/lib/theme.ts`, `src/lib/accent.ts`, `src/hooks/use-persisted-flag.ts`,
 `src/hooks/use-resizable-width.ts`, `src/lib/email-tasks.ts` (`email-task-list`),

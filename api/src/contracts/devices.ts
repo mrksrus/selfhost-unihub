@@ -70,6 +70,14 @@ export interface DeviceSummary {
   chat_waiting: boolean;
 }
 
+/** Another device of the person that keeps a calendar layout (DeviceSettingValues.calendar_layout), named as in the device list. */
+export interface DeviceCalendarLayout extends Pick<DeviceSummary, 'id' | 'kind' | 'app_version' | 'user_agent' | 'last_seen_at'> {
+  layout: string[];
+}
+
+/** GET /api/calendar/layouts: the person's other devices that keep a calendar layout, by last use, each without calendars the person no longer reaches. */
+export interface CalendarLayoutsResponse { devices: DeviceCalendarLayout[] }
+
 /** GET /api/devices: the person's devices with a live session, the current one first. */
 export interface DevicesResponse { devices: DeviceSummary[] }
 

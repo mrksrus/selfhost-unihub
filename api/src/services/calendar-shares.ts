@@ -3,6 +3,7 @@ import type { SqlExecutor } from '../types';
 import type { CalendarAccessFields, CalendarPermission, CalendarShare, CalendarView, CalendarShareCandidatesResponse, PersonRef, SharedCalendarSummary } from '../contracts/calendar-shares';
 import type { CalendarEvent } from '../types/calendar';
 import type { Principal } from '../contracts/organisation';
+import type { DeviceCalendarLayout } from '../contracts/devices';
 
 import crypto from 'node:crypto';
 import { db } from '../state';
@@ -11,6 +12,7 @@ import { can as roleCan } from '../security/permissions';
 import { withTransaction } from './transactions';
 import { accessLevel, assertCan, assertReach, grantsOn, lockGrant, namedGrants, reachCandidates, setGrant, shareCounts, visible } from './access';
 import { meetingSql, presentEvents, seriesKeySql } from './calendar';
+import { otherCalendarLayouts } from './devices';
 import { sourceEmailPresentSql } from './email-tasks';
 import { groupExists, groupMemberIds, groupNames, membershipOf } from './groups';
 import { log } from '../log';
@@ -287,6 +289,23 @@ async function reachedCalendars(userId: string, executor: SqlExecutor = db): Pro
   return levels;
 }
 
+/**
+ * GET /api/calendar/layouts: the calendar layouts of the person's other
+ * devices, for copying to this one. A calendar the person does not own or
+ * reach (any more) is left out, and so is a device with no strip left.
+ */
+async function calendarLayouts(userId: string, token: string | null): Promise<DeviceCalendarLayout[]> {
+  const devices = await otherCalendarLayouts(userId, token);
+  if (!devices.length) return [];
+  const [own] = await db.execute<RowDataPacket[]>('SELECT id FROM calendar_calendars WHERE user_id = ?', [userId]);
+  const known = new Set([...own.map(row => String(row.id)), ...(await reachedCalendars(userId)).keys()]);
+  return devices.map(device => ({ ...device, layout: device.layout.flatMap(text => {
+    const prefix = text.startsWith('off:') ? 'off:' : '';
+    const ids = text.slice(prefix.length).split(',').filter(id => known.has(id));
+    return ids.length ? [prefix + ids.join(',')] : [];
+  }) })).filter(device => device.layout.some(text => !text.startsWith('off:')));
+}
+
 async function people(ids: readonly (string | null)[], executor: SqlExecutor = db): Promise<Map<string, PersonRef>> {
   const wanted = [...new Set(ids.filter((id): id is string => !!id))];
   const [rows] = wanted.length ? await executor.execute<RowDataPacket[]>(`SELECT id, full_name, email FROM users WHERE id IN (${wanted.map(() => '?').join(', ')})`, wanted) : [[]];
@@ -451,7 +470,7 @@ async function restoreSharedCalendar(calendarId: string): Promise<SharedCalendar
 export {
   calendarWrite, atLeast, levelOn, eventTarget, lockEventWrite, lockAssigneeWrite, giveShare, reachesAnyone, calendarRow, setOwnReminders, remindersAreOwn, peopleReaching, afterEventWrite, hintCalendarReach,
   reachedCalendars, calendarsWithAccess, presentReached, reachedEvent, busy, viewsOfCalendars,
-  assertCalendar, calendarShares, setCalendarShare, calendarShareCandidates, setCalendarView,
+  assertCalendar, calendarShares, setCalendarShare, calendarShareCandidates, setCalendarView, calendarLayouts,
   createSharedCalendar, updateSharedCalendar, deleteSharedCalendar, adminCalendars, restoreSharedCalendar, summary,
 };
 export type { CalendarChange };

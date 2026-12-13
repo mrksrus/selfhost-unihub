@@ -31,7 +31,8 @@ import { RepeatField } from '@/components/calendar/RepeatField';
 import { followStart, isRepeating, sameRule, type RepeatRule } from '@/components/calendar/repeat';
 
 /** What the dialog shows: a new event (optionally on a day) or an existing one. */
-export type EventDialogTarget = { kind: 'new'; date?: Date } | { kind: 'edit'; event: CalendarEvent } | null;
+/** `timed`: the date's time of day is the new event's start; otherwise it starts at 09:00 of that day. */
+export type EventDialogTarget = { kind: 'new'; date?: Date; timed?: boolean; /** Where it starts instead of the default calendar. */ calendarId?: string } | { kind: 'edit'; event: CalendarEvent } | null;
 
 /** A question before a repeating event changes: this date or all, or (stop) the end of a local series. */
 type PendingScope = { kind: 'update' | 'delete' | 'stop'; event: CalendarEvent; recurring: boolean };
@@ -52,8 +53,9 @@ function formFor(target: Exclude<EventDialogTarget, null>, timezone: string | nu
     };
   }
   const day = target.date ?? new Date();
-  const start = new Date(day); start.setHours(9, 0, 0, 0);
-  const end = new Date(day); end.setHours(10, 0, 0, 0);
+  const start = new Date(day);
+  if (!target.timed) start.setHours(9, 0, 0, 0);
+  const end = new Date(start.getTime() + 3_600_000);
   return { ...emptyForm, calendar_id: calendarId, start_time: format(start, "yyyy-MM-dd'T'HH:mm"), end_time: format(end, "yyyy-MM-dd'T'HH:mm"),
     reminders: defaultReminder === null ? [] : [defaultReminder] };
 }
@@ -170,7 +172,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     // A new event starts in the calendar the server marks as the default (Settings → General, else UniHub's choice).
     if (target) {
       const calendar = target.kind === 'edit' && target.event.calendar_id ? calendarById.get(target.event.calendar_id) : undefined;
-      setForm(formFor(target, timezone, defaultEventCalendar(calendars)?.id || '', defaultReminder === undefined ? 0 : defaultReminder, !!calendar && isReached(calendar)));
+      setForm(formFor(target, timezone, (target.kind === 'new' && target.calendarId) || defaultEventCalendar(calendars)?.id || '', defaultReminder === undefined ? 0 : defaultReminder, !!calendar && isReached(calendar)));
     }
   }
 
