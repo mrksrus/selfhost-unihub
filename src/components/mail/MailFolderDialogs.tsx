@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Edit, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -50,7 +50,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
   // The folder a new one goes inside; none makes it beside the account's other folders.
   const [inside, setInside] = useState(NOT_INSIDE);
   // As a tree, each with its whole name; a level that only holds folders can take a new folder but is nothing to manage.
-  const rows = orderMailFolders(folders);
+  const rows = useMemo(() => orderMailFolders(folders), [folders]);
   const nameOf = (folder: MailFolder) => rows.find(row => row.folder === folder)?.path ?? folder.display_name;
   const parents = rows.filter(row => !row.folder.is_system && row.folder.mail_account_id === activeMailAccountId);
   const subfolders = folders.filter(folder => folderToDelete && folder.parent_id === folderToDelete.id).length;

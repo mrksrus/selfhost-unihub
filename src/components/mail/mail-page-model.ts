@@ -164,8 +164,12 @@ export function orderMailFolders(folders: MailFolder[], all: MailFolder[] = fold
   const above = (folder: MailFolder) => (folder.parent_id ? byId.get(folder.parent_id) : undefined);
   const name = (folder: MailFolder) => folder.name ?? folder.display_name;
   const path = (folder: MailFolder): string => { const parent = above(folder); return parent ? `${path(parent)} › ${name(folder)}` : name(folder); };
-  const listedUnder = (folder: MailFolder) => { const parent = above(folder); return parent && !parent.is_system && folders.includes(parent) ? parent : null; };
-  const under = (parent: MailFolder | null, depth: number): Row[] => folders.filter(folder => !folder.is_system && listedUnder(folder) === parent)
+  const listed = new Set(folders);
+  const listedUnder = (folder: MailFolder) => { const parent = above(folder); return parent && !parent.is_system && listed.has(parent) ? parent : null; };
+  // Children grouped once, so a large mailbox's tree is not rebuilt by filtering every folder per level.
+  const children = new Map<MailFolder | null, MailFolder[]>();
+  for (const folder of folders) if (!folder.is_system) { const parent = listedUnder(folder); children.set(parent, [...(children.get(parent) ?? []), folder]); }
+  const under = (parent: MailFolder | null, depth: number): Row[] => (children.get(parent) ?? [])
     .flatMap(folder => [{ folder, parent, depth, name: name(folder), path: path(folder) }, ...under(folder, depth + 1)]);
   return [...folders.filter(folder => folder.is_system).map((folder): Row => ({ folder, parent: null, depth: 0, name: name(folder), path: name(folder) })), ...under(null, 0)];
 }
