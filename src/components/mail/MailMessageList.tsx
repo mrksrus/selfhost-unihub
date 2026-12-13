@@ -19,7 +19,7 @@ import { MailRowGrip } from '@/components/mail/MailDragArea';
 import { MailMoveMenu } from '@/components/mail/MailListToolbar';
 import { RowAction, RowActions } from '@/components/ui/row-actions';
 import { SwipeRow, type SwipeAction } from '@/components/ui/swipe-row';
-import { ALL_ACCOUNTS, ALL_MAIL, SNOOZED, formatListDate, isBackFromSnooze, isSnoozed, type MailFolderItem } from '@/components/mail/mail-page-model';
+import { ALL_ACCOUNTS, ALL_MAIL, SNOOZED, folderMenu, formatListDate, isBackFromSnooze, isSnoozed, type MailFolderItem } from '@/components/mail/mail-page-model';
 
 // Lines of body text under each message (Settings, Mail): 0 to 5.
 const PREVIEW_CLAMP = ['', 'truncate', 'line-clamp-2', 'line-clamp-3', 'line-clamp-4', 'line-clamp-5'];
@@ -417,19 +417,20 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
           </button>
         ))}
         <div className="my-1 h-px bg-border" />
-        {movableFolders
-          .filter((folder) => folder.id !== target.email.folder)
-          .map((folder) => (
+        {folderMenu(movableFolders.filter((folder) => folder.id !== target.email.folder))
+          .map(({ folder, depth, text }) => (
             <button
               key={`context-move-${folder.id}`}
-              className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2"
+              className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
+              style={depth ? { paddingLeft: `${0.75 + depth * 1.25}rem` } : undefined}
+              disabled={folder.container}
               onClick={() => {
                 bulk.move([target.email.id], folder.id, undefined, folder.label);
                 onClose();
               }}
             >
               <folder.icon className="h-4 w-4" />
-              Move to {folder.label}
+              {folder.container ? text : `Move to ${text}`}
             </button>
           ))}
         <button

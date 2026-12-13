@@ -12,6 +12,8 @@ export interface MoveTarget {
   here?: boolean;
   /** Why this place cannot take the item; it stays in view, greyed. */
   reason?: string | null;
+  /** How deep it stands under the places listed before it (a subfolder). */
+  depth?: number;
 }
 
 /** From this many places on, the sheet has a search field. */
@@ -42,7 +44,7 @@ export function MoveSheet({ open, onClose, moving, targets, find, onPick }: {
             <CommandEmpty>Nothing by that name.</CommandEmpty>
             {targets.map(({ icon: Icon, ...target }) => (
               <CommandItem key={target.id} value={target.id} keywords={[target.label]} disabled={target.here || !!target.reason}
-                onSelect={() => { onClose(); onPick(target.id); }} className="min-h-12 gap-3 px-3 text-base data-[disabled=true]:pointer-events-auto data-[selected=true]:bg-muted data-[selected=true]:text-foreground">
+                onSelect={() => { onClose(); onPick(target.id); }} style={target.depth ? { paddingLeft: `${0.75 + target.depth * 1.5}rem` } : undefined} className="min-h-12 gap-3 px-3 text-base data-[disabled=true]:pointer-events-auto data-[selected=true]:bg-muted data-[selected=true]:text-foreground">
                 {Icon ? <Icon className="h-5 w-5 shrink-0" /> : <span aria-hidden="true" className="mx-1 h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: target.color }} />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{target.label}</span>

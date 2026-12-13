@@ -250,10 +250,12 @@ interface PanelItemProps {
   /** A slightly higher row: 36 px, 48 px on a touch screen. */
   tall?: boolean;
   title?: string;
+  /** A CSS length added to the row's left padding: a level of a tree, room for its twist. */
+  indent?: string;
 }
 
 /** One entry in a context panel: a folder, a list, a section. */
-export function PanelItem({ children, active = false, icon: Icon, color, count, countTone = 'default', countLabel, description, href, onSelect, trailing, control, tall = false, title }: PanelItemProps) {
+export function PanelItem({ children, active = false, icon: Icon, color, count, countTone = 'default', countLabel, description, href, onSelect, trailing, control, tall = false, title, indent }: PanelItemProps) {
   const panel = usePagePanel();
   const className = cn(
     'flex w-full min-w-0 items-center gap-2.5 rounded-[17px] px-3.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -278,9 +280,10 @@ export function PanelItem({ children, active = false, icon: Icon, color, count, 
     </> : control ? <span aria-hidden="true" className="w-5 shrink-0" /> : null}
   </>;
   const select = () => { onSelect?.(); panel.close(); };
+  const style = indent ? { paddingLeft: `calc(${panel.nested ? '1rem' : '0.875rem'} + ${indent})` } : undefined;
   const item = href
-    ? <Link to={href} className={className} aria-current={active ? 'page' : undefined} title={title} onClick={select}>{content}</Link>
-    : <button type="button" className={className} aria-current={active ? 'page' : undefined} title={title} onClick={select}>{content}</button>;
+    ? <Link to={href} className={className} style={style} aria-current={active ? 'page' : undefined} title={title} onClick={select}>{content}</Link>
+    : <button type="button" className={className} style={style} aria-current={active ? 'page' : undefined} title={title} onClick={select}>{content}</button>;
 
   if (!trailing && !control) return item;
   return (

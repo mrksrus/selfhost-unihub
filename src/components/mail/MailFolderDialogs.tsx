@@ -9,6 +9,9 @@ import { usePinFolders } from '@/hooks/use-mail-queries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { orderMailFolders } from '@/components/mail/mail-page-model';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   AlertDialog,
@@ -44,6 +47,13 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
   // A folder deleted on some of its servers only: what happened on each.
   const [partlyDeleted, setPartlyDeleted] = useState<{ name: string; details: FolderPartlyDeletedDetails } | null>(null);
   const [newFolderName, setNewFolderName] = useState('');
+  // The folder a new one goes inside; none makes it beside the account's other folders.
+  const [inside, setInside] = useState(NOT_INSIDE);
+  // As a tree, each with its whole name; a level that only holds folders can take a new folder but is nothing to manage.
+  const rows = orderMailFolders(folders);
+  const nameOf = (folder: MailFolder) => rows.find(row => row.folder === folder)?.path ?? folder.display_name;
+  const parents = rows.filter(row => !row.folder.is_system && row.folder.mail_account_id === activeMailAccountId);
+  const subfolders = folders.filter(folder => folderToDelete && folder.parent_id === folderToDelete.id).length;
   const [editingFolderSlug, setEditingFolderSlug] = useState<string | null>(null);
   const [editingFolderName, setEditingFolderName] = useState('');
   const pins = usePinFolders();
@@ -52,7 +62,8 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
 
   const createFolder = useMutation({
     mutationFn: async (displayName: string) => {
-      const response = await api.post<{ folder: MailFolder; remoteFolder?: { status: string } }>('/mail/folders', { display_name: displayName, mail_account_id: activeMailAccountId });
+      const response = await api.post<{ folder: MailFolder; remoteFolder?: { status: string } }>('/mail/folders',
+        { display_name: displayName, mail_account_id: activeMailAccountId, parent_id: parents.some(row => row.folder.id === inside) ? inside : undefined });
       if (response.error) throw new Error(response.error);
       return response.data;
     },
@@ -156,6 +167,16 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
               Add
             </Button>
           </div>
+          {activeMailAccountId && parents.length > 0 && <div className="flex items-center gap-3">
+            <Label htmlFor="new-folder-inside" className="shrink-0">Inside</Label>
+            <Select value={parents.some(row => row.folder.id === inside) ? inside : NOT_INSIDE} onValueChange={setInside}>
+              <SelectTrigger id="new-folder-inside"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NOT_INSIDE}>No folder</SelectItem>
+                {parents.map(row => <SelectItem key={row.folder.id} value={row.folder.id} style={row.depth ? { paddingLeft: `${2 + row.depth * 1.25}rem` } : undefined}>{row.depth ? row.name : row.path}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>}
           {onReset && <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">Unpins every folder {activeMailAccountId ? 'of this account' : 'shown here'} and folds "More folders". No folder and no message is touched.</p>
             <Button type="button" variant="outline" className="shrink-0" disabled={pins.isPending}
@@ -165,7 +186,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
             </Button>
           </div>}
           <div className="space-y-2 max-h-[360px] overflow-y-auto">
-            {folders.map((folder) => (
+            {rows.filter(row => row.folder.selectable !== false).map(({ folder, path }) => (
               <div key={folder.slug} className="flex items-center gap-2 rounded-row bg-muted px-3 py-2">
                 {editingFolderSlug === folder.slug ? (
                   <Input
@@ -175,7 +196,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
                   />
                 ) : (
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-sm truncate">{folder.display_name}</p>
+                    <p className="font-medium text-sm truncate">{path}</p>
                     <p className="text-xs text-muted-foreground">
                       {folder.total_count || 0} messages • {folder.is_system ? 'system' : folder.mail_account_id ? accounts.find(account => account.id === folder.mail_account_id)?.email_address : 'Shared server folder'}
                     </p>
@@ -216,7 +237,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
                       variant="ghost"
                       onClick={() => { setDeleteOnServer(false); setFolderToDelete(folder); }}
                       disabled={folder.is_system}
-                      aria-label={`Delete ${folder.display_name}`}
+                      aria-label={`Delete ${path}`}
                       title={folder.is_system ? 'System folders cannot be deleted' : 'Delete folder'}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -233,22 +254,23 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
     <AlertDialog open={!!folderToDelete} onOpenChange={(open) => !open && setFolderToDelete(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {folderToDelete?.display_name || 'this folder'}?</AlertDialogTitle>
+          <AlertDialogTitle>{subfolders ? `${folderToDelete ? nameOf(folderToDelete) : 'This folder'} has subfolders` : `Delete ${folderToDelete ? nameOf(folderToDelete) : 'this folder'}?`}</AlertDialogTitle>
           <AlertDialogDescription>
-            {onServer
+            {subfolders ? `Delete ${subfolders === 1 ? 'its subfolder' : `its ${subfolders} subfolders`} first. Mail servers differ in what they do with the subfolders of a deleted folder, so UniHub deletes one folder at a time.`
+              : onServer
               ? `This folder is on the mail server (${serverAccounts || 'your account'}), so it can only be deleted together with the server copy. ${count} in it ${count === '1 message' ? 'goes' : 'go'} with it; a message the server still has elsewhere, a draft or a local copy stays and is filed again. This cannot be undone.`
               : `${count} and the rules filing into it move back to Inbox.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {onServer && (
+        {onServer && !subfolders && (
           <label className="flex items-start gap-3 rounded-row bg-muted p-3 text-sm">
             <Checkbox checked={deleteOnServer} onCheckedChange={value => setDeleteOnServer(value === true)} className="mt-0.5" />
             <span>Delete it on the mail server as well, with its messages</span>
           </label>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
+          <AlertDialogCancel>{subfolders ? 'Close' : 'Cancel'}</AlertDialogCancel>
+          {!subfolders && <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             disabled={onServer && !deleteOnServer}
             onClick={() => {
@@ -259,7 +281,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
             }}
           >
             {onServer ? 'Delete on server and in UniHub' : 'Delete folder'}
-          </AlertDialogAction>
+          </AlertDialogAction>}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -297,6 +319,8 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
     </AlertDialog>
   </>;
 }
+
+const NOT_INSIDE = 'none';
 
 // What each server's copy needs after a partial delete, in the person's words.
 const COPY_OUTCOME: Record<FolderPartlyDeletedDetails['copies'][number]['outcome'], string> = {

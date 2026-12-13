@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/layout/PageShell';
 import { cn } from '@/lib/utils';
-import type { MailFolderItem } from '@/components/mail/mail-page-model';
+import { folderMenu, type MailFolderItem } from '@/components/mail/mail-page-model';
 
 /** Legacy view: recover checked messages into a receiving account and folder. */
 export function MailLegacyRecovery({ accounts, folders, selectedIds, onRecover }: {
@@ -29,7 +29,7 @@ export function MailLegacyRecovery({ accounts, folders, selectedIds, onRecover }
         </Select>
         <Select value={recoveryFolder} onValueChange={setRecoveryFolder}>
           <SelectTrigger className="w-48"><SelectValue placeholder="Destination folder" /></SelectTrigger>
-          <SelectContent>{folders.filter(folder => folder.is_system || folder.mail_account_id === recoveryAccount || folder.connected_account_ids?.includes(recoveryAccount)).map(folder =>
+          <SelectContent>{folders.filter(folder => folder.selectable !== false && (folder.is_system || folder.mail_account_id === recoveryAccount || folder.connected_account_ids?.includes(recoveryAccount))).map(folder =>
             <SelectItem key={folder.slug} value={folder.slug}>{folder.display_name}</SelectItem>)}</SelectContent>
         </Select>
         <Button disabled={!recoveryAccount} onClick={() => onRecover(recoveryAccount, recoveryFolder)}>Recover selected mail</Button>
@@ -38,15 +38,15 @@ export function MailLegacyRecovery({ accounts, folders, selectedIds, onRecover }
   );
 }
 
-/** The folders messages can move to, as the menu of its button (`children`). */
+/** The folders messages can move to, as the menu of its button (`children`): subfolders under their parent. */
 export function MailMoveMenu({ targets, onMove, align = 'start', children }: { targets: MailFolderItem[]; onMove: (folder: MailFolderItem) => void; align?: 'start' | 'end'; children: ReactNode }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="max-h-[60vh] overflow-y-auto">
-        {targets.map(folder => (
-          <DropdownMenuItem key={folder.id} onClick={() => onMove(folder)}>
-            <folder.icon className="mr-2 h-4 w-4" />Move to {folder.label}
+        {folderMenu(targets).map(({ folder, depth, text }) => (
+          <DropdownMenuItem key={folder.id} disabled={folder.container} onClick={() => onMove(folder)} style={depth ? { paddingLeft: `${0.5 + depth * 1.25}rem` } : undefined}>
+            <folder.icon className="mr-2 h-4 w-4" />{folder.container ? text : `Move to ${text}`}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
