@@ -1,0 +1,10 @@
+{
+  "mail": { "calls": 9, "rows": 31910, "scans": 1, "sorts": 6151, "median": 80, "p95": 199, "loadedMedian": 1149.1, "loadedP95": 2003.6 },
+  "open": { "calls": 10, "rows": 9, "scans": 0, "sorts": 0, "median": 80, "p95": 199, "loadedMedian": 57.3, "loadedP95": 389.8 },
+  "sync": { "calls": 8, "rows": 15, "scans": 0, "sorts": 0, "median": 80, "p95": 199, "loadedMedian": 89.9, "loadedP95": 207.3 },
+  "calendar": { "calls": 20, "rows": 1962, "scans": 0, "sorts": 0, "median": 80, "p95": 199, "loadedMedian": 411.4, "loadedP95": 1922.5 },
+  "todo": { "calls": 20, "rows": 2408, "scans": 0, "sorts": 0, "median": 80, "p95": 199, "loadedMedian": 541.9, "loadedP95": 1369.9 },
+  "contacts": { "calls": 7, "rows": 2003, "scans": 0, "sorts": 2, "median": 80, "p95": 199, "loadedMedian": 206.7, "loadedP95": 640.4 },
+  "chat": { "calls": 26, "rows": 892, "scans": 0, "sorts": 0, "median": 80, "p95": 199, "loadedMedian": 173.8, "loadedP95": 641.6 },
+  "search": { "calls": 18, "rows": 634, "scans": 0, "sorts": 0, "median": 80, "p95": 199, "loadedMedian": 218, "loadedP95": 520.9 }
+}

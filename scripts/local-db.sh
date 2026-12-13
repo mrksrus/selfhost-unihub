@@ -64,7 +64,7 @@ innodb_flush_log_at_trx_commit = 2
 max_connections = 200
 skip-name-resolve
 local_infile = 0
-performance_schema = OFF
+performance_schema = ${UNIHUB_E2E_SERVER_SPEED:-OFF}
 
 [client]
 socket = $SOCKET

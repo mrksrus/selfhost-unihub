@@ -128,18 +128,23 @@ sync is idle, then reloaded with the CPU slowed 4× and watched for ten
 seconds. The first screen is the first frame in which the seeded item of the
 page's list is visible. The live stream (`/api/events`) is left out, and so are
 repeated `/api/mail/sync/status` polls, which only a running sync causes.
+The two first-screen counts exclude known background work, such as the
+ToDo badge's events request on Calendar, mail writebacks and checks for calls.
+These requests still count toward the ten-second request and byte limits.
 
 | Measure | Limit from `start-budget.json` |
 | --- | --- |
-| `/api/` requests sent before the first screen | the number +1 |
-| Answers that had arrived when the page asked for its list | the number |
+| Foreground `/api/` requests sent before the first screen | the number +1 |
+| Foreground answers that had arrived when the page asked for its list | the number |
 | Requests in the first 10 s | the number +2 |
 | API bytes (`transferSize`) in the first 10 s | the number +25 % |
 | Blocked time (long tasks beyond 50 ms) until the first screen and in 10 s | the number +50 %, at least +50 ms |
 | Time to the first screen, and the app's marks (`unihub:start-answered`, `unihub:first-screen`, `unihub:chat-ready`) | printed only |
 
 The report prints the table and every request with its time. The numbers
-are the medians of five CI runs; the answers before the list take the number of requests sent before it,
+for the full window and blocked time are the medians of five CI runs. The
+foreground counts cover the start and the page's own requests. The answers
+before the list take the number of foreground requests sent before it,
 and a number is raised where one of the five went past its margin. A change
 that makes the start lighter lowers them; one that adds a request to a start
 raises its number in the same pull request and says why.
@@ -196,6 +201,50 @@ console.log(await measureClick(page, { name: 'calendar', href: '/calendar', mark
 [last view kept on the device](../../docs/OFFLINE.md#the-last-view-on-the-device):
 a reload shows the Mail list while its request is held back, sign-out leaves
 no kept record, and the next person signing in sees nothing of the first.
+
+### Server speed
+
+After the phone measurements the same CI job caps the app and MariaDB at
+two CPUs each and runs `server-speed.mts` on the same disposable stack.
+This runs for release candidates and changes to the API, frontend, schema,
+image or checks. The `unihub-section-speed` artifact includes the results
+in `server-speed.json`, one set per attempt.
+
+`support/server-speed.sql` adds 50 synthetic people, two mail accounts each,
+3,000 messages each for the five busiest, four weeks of hourly mail jobs,
+sync state, events, tasks, contacts and chats. Mail accounts are offline:
+the loaded run simulates a sync by reading recent flags and updating sync
+state across all 100 accounts while ten other signed-in people open lists.
+It measures database contention, not IMAP throughput.
+
+The check holds the stack's worker lock across an API restart so periodic
+jobs cannot change the seed or add queries. For each section, the median of
+five isolated requests gives database calls
+from `Server-Timing` and rows examined from MariaDB's statement history.
+Samples with a different statement count are discarded, not charged for a
+worker's queries. An extra full scan, full join or sort in statements examining
+at least 1,000 rows must pass a recheck. For time, 31 rounds per scenario give
+the median and p95 of the server's `total` in milliseconds, not network or
+browser time. The solo targets are 50–80 ms median and under 200 ms p95.
+The initial loaded budgets come from an uncapped local run. Compare them
+with the capped CI artifact before tightening them.
+
+Up to 10% over budget passes silently. Above that the job summary flags the
+measurement. Above 30%, or for an extra scan or sort, the job repeats once
+and fails if the same metric still breaks the limit. To increase a budget,
+change that section's number in `tools/e2e/server-speed.json` in the same
+PR and explain the extra work with the measured results.
+
+For a local run use a fresh, disposable instance. The check clears MariaDB's
+statement history between requests. Outside image mode the local stack has
+no CPU caps, so time is report-only. Work still blocks.
+
+```bash
+export UNIHUB_E2E_SERVER_SPEED=ON
+tools/e2e/stack.sh up
+(cd tools/e2e && node server-speed.mts)
+tools/e2e/stack.sh down
+```
 
 ## Android app tests
 

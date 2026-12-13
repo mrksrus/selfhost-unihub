@@ -48,6 +48,7 @@ android/local.properties
 
 # Development-only browser runner, downloads, fixtures and reference pictures.
 tools/ui-regression
+tools/e2e
 .agents
 .claude
 

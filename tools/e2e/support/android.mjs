@@ -4,6 +4,7 @@
 // permission dialogs, notifications) through adb and uiautomator.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { before, beforeEach } from 'node:test';
 import { _android as android } from 'playwright-core';
 import { people, setRules, stackSession } from './people.mjs';
 
@@ -17,6 +18,15 @@ export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export function adb(...args) {
   return execFileSync(`${SDK}/platform-tools/adb`, ['-s', serial, ...args], { encoding: 'utf8', timeout: 120_000 });
 }
+
+function connectStack() {
+  const port = `tcp:${8087 + Number(process.env.UNIHUB_E2E_INSTANCE ?? 1)}`;
+  adb('wait-for-device');
+  adb('reverse', port, port);
+}
+
+before(connectStack);
+beforeEach(connectStack);
 
 /**
  * Android's view hierarchy as uiautomator's XML. On a slow emulator the dump
