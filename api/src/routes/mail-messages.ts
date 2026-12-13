@@ -30,11 +30,13 @@ export = {
 
       // Use template literals for LIMIT/OFFSET since they're already sanitized integers
       // This avoids parameter binding issues with mysql2
+      // The order of idx_emails_user_date, as in the conversation list: the scan stops
+      // after one page. With id DESC the database read and sorted the whole view.
       query = `
         SELECT ${await mailListColumns(userId)}
         FROM emails
         WHERE ${whereSql}
-        ORDER BY received_at DESC, id DESC
+        ORDER BY received_at DESC, id ASC
         LIMIT ${limit} OFFSET ${offset}`;
 
       // Get total count for pagination

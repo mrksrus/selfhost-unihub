@@ -6,6 +6,16 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.25
+
+A faster inbox in large mailboxes. No database upgrade; personal backups stay
+at data schema 10. The Android apps need no update.
+
+### Fixed
+
+- The message list reads only the page it shows instead of sorting the whole
+  folder first. Messages received in the same second may swap places.
+
 ## 0.40.24
 
 Calendar days in your own time zone. No database upgrade; personal backups
