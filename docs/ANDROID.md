@@ -646,6 +646,13 @@ through Android's call handling) with the Kotlin libraries they need; none
 talks to the network or needs Google Play services
 ([THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md#android-app)).
 
+Gradle checks dependencies and build plugins against `android/gradle/verification-metadata.xml`.
+For dependency updates, including Dependabot pull requests, use an empty
+`GRADLE_USER_HOME` so Gradle fetches parent metadata too. From `android/`, run
+`./gradlew --write-verification-metadata sha256 testReleaseUnitTest assembleRelease assembleDebug lint`
+without a release key. Check new hashes against the publishers' artifacts before
+committing the XML with the update. Investigate any changed hash for an unchanged version.
+
 Android's build tools run only on x86-64 Linux, so this stage always builds as
 `linux/amd64`. On an ARM machine (Apple silicon, a Raspberry Pi) Docker needs
 x86-64 emulation: Docker Desktop has it; on Linux install it once with
