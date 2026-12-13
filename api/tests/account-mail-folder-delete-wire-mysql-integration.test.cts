@@ -17,8 +17,9 @@ const { createBackupRuntime } = require('./helpers/isolated-backup-runtime.cts')
 // deleted, absence counts only with the NONEXISTENT code, wildcard names are
 // literal, and only the owner's own accounts are reached.
 
-// uids: the messages a sync can read in it (EXAMINE and UID FETCH); mail: the Message-ID of each is <mail-uid@example.test>.
-interface Box { uidvalidity: number; mailboxId?: string; uids?: number[]; mail?: string }
+// uids: the messages a sync can read in it (EXAMINE and UID FETCH). The message at UID u is message n = u - (shift ?? 0)
+// of `mail`: Message-ID <mail-n@example.test> (none with noId), subject "Subject n", 1000 + n bytes.
+interface Box { uidvalidity: number; mailboxId?: string; uids?: number[]; mail?: string; shift?: number; noId?: boolean }
 // deleteReply: a tagged answer, or 'DROP' to close the connection without one.
 // statusItems: the STATUS item list a server sends instead of the right one.
 // delimiter: the hierarchy delimiter the server lists ("/" unless set).
@@ -104,11 +105,12 @@ async function folderServer() {
             });
             ok(); return;
           }
-          const envelopes = /^UID FETCH ([\d,]+) \(UID ENVELOPE\)$/.exec(cmd);
+          const envelopes = /^UID FETCH ([\d,:*]+) \(UID ENVELOPE INTERNALDATE RFC822\.SIZE\)$/.exec(cmd);
           if (envelopes && selected) {
-            const wanted = envelopes[1].split(',').map(Number);
-            (selected.uids ?? []).forEach((uid, index) => {
-              if (wanted.includes(uid)) send(`* ${index + 1} FETCH (UID ${uid} ENVELOPE (NIL NIL NIL NIL NIL NIL NIL NIL NIL "<${selected!.mail ?? 'm'}-${uid}@example.test>"))\r\n`);
+            const box = selected, wanted = (uid: number) => envelopes[1].split(',').some(part => part === '1:*' || Number(part) === uid);
+            box.uids?.forEach((uid, index) => {
+              const n = uid - (box.shift ?? 0), id = box.noId ? 'NIL' : `"<${box.mail ?? 'm'}-${n}@example.test>"`;
+              if (wanted(uid)) send(`* ${index + 1} FETCH (UID ${uid} INTERNALDATE "01-Nov-2026 09:00:00 +0000" RFC822.SIZE ${1000 + n} ENVELOPE (NIL "Subject ${n}" NIL NIL NIL NIL NIL NIL NIL ${id}))\r\n`);
             });
             ok(); return;
           }
@@ -790,7 +792,7 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
     const notes = () => count("SELECT COUNT(*) AS count FROM mail_engine_quarantine WHERE reason = 'folder_rename'", []);
     // The message the discovery's scan read in the folder (UID 5), then read, starred and snoozed.
     const item = async (accountId: string, path: string) => {
-      const [[email]] = await pool.query<RowDataPacket[]>('SELECT id FROM emails WHERE mail_account_id = ? AND remote_folder = ?', [accountId, path]);
+      const [[email]] = await pool.query<RowDataPacket[]>('SELECT id FROM emails WHERE mail_account_id = ? AND remote_folder = ? ORDER BY remote_uid LIMIT 1', [accountId, path]);
       await pool.execute("UPDATE emails SET is_read = TRUE, is_starred = TRUE, snoozed_until = '2030-01-01 00:00:00' WHERE id = ?", [email.id]);
       return email.id as string;
     };
@@ -930,9 +932,10 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
         assert.equal(await notes(), 0);
       });
 
-      // What the body import stored: each message's Message-ID, as the server's box gives it.
-      const imported = (accountId: string, path: string, mail: string) => pool.execute(`UPDATE emails SET message_id = CONCAT('<', ?, '-', remote_uid, '@example.test>')
-        WHERE mail_account_id = ? AND BINARY remote_folder = BINARY ?`, [mail, accountId, path]);
+      // What the body import stored for the messages of a box UniHub read: Message-ID, subject and size.
+      const imported = (accountId: string, path: string, { mail = 'm', shift = 0, noId = false }: Box) => pool.execute(`UPDATE emails
+        SET message_id = IF(?, NULL, CONCAT('<', ?, '-', remote_uid - ?, '@example.test>')), subject = CONCAT('Subject ', remote_uid - ?), raw_bytes = 1000 + remote_uid - ?
+        WHERE mail_account_id = ? AND BINARY remote_folder = BINARY ?`, [noId, mail, shift, shift, shift, accountId, path]);
       const items = (accountId: string) => count('SELECT COUNT(*) AS count FROM emails WHERE mail_account_id = ?', [accountId]);
       // Another mail program renames on the server: the box keeps its UIDVALIDITY, UIDs, mail and MAILBOXID.
       const renameAt = (login: Login, from: string, to: string) => {
@@ -947,7 +950,7 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
             'Clients/Acme': { uidvalidity: 21, mailboxId: 'F-acme', uids: [5], mail: 'acme' },
             Plain: { uidvalidity: 21, mailboxId: 'F-plain', uids: [5], mail: 'plain' } }, objectId);
           await discover(accountId);
-          for (const [path, mail] of [['Clients', 'clients'], ['Clients/Acme', 'acme'], ['Plain', 'plain']]) await imported(accountId, path, mail);
+          for (const path of ['Clients', 'Clients/Acme', 'Plain']) await imported(accountId, path, server.boxes.get(path)!);
           const before = await rows(accountId), clients = at(before, 'Clients'), acme = at(before, 'Clients/Acme'), plain = at(before, 'Plain');
           const state = [await item(accountId, 'Clients'), await item(accountId, 'Clients/Acme'), await item(accountId, 'Plain')];
           await owner('PUT', `/settings/values/mail-accounts/${accountId}`, { values: { pinned_folders: [`folder:${acme.id}`] } });
@@ -969,12 +972,43 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
         });
       }
 
+      for (const mode of ['download', 'sync']) {
+        await moves.test(`${mode} mode: without proof for the folder, its mail is followed message by message and the new folder takes the old one's place`, async () => {
+          const address = `owner-outside-mail-${mode}@example.test`, accountId = await account(users.owner, address, { mode });
+          const server = imap.account(address, { INBOX: { uidvalidity: 1, uids: [5], mail: 'inbox' }, Old: { uidvalidity: 41, uids: [5, 6], mail: 'old' },
+            Bare: { uidvalidity: 45, uids: [5], mail: 'bare', noId: true } });
+          await discover(accountId);
+          for (const path of ['INBOX', 'Old', 'Bare']) await imported(accountId, path, server.boxes.get(path)!);
+          const before = await rows(accountId), old = at(before, 'Old'), bare = at(before, 'Bare');
+          const state = [await item(accountId, 'Old'), await item(accountId, 'Bare')];
+          await owner('PUT', `/settings/values/mail-accounts/${accountId}`, { values: { pinned_folders: [`folder:${old.id}`] } });
+          const stored = await items(accountId);
+          // Another program rebuilt Old as New: the same UIDVALIDITY by chance, the messages under new UIDs. Bare (no Message-IDs)
+          // moved to another UIDVALIDITY, and the message in INBOX was also copied to a new folder: a second copy, not a move.
+          server.boxes.delete('Old'); server.boxes.set('New', { uidvalidity: 41, uids: [7, 8], mail: 'old', shift: 2 });
+          server.boxes.delete('Bare'); server.boxes.set('Bare 2', { uidvalidity: 46, uids: [9], mail: 'bare', shift: 4, noId: true });
+          server.boxes.set('Copies', { uidvalidity: 47, uids: [1], mail: 'inbox', shift: -4 });
+          await discover(accountId);
+          const after = await rows(accountId);
+          assert.deepEqual([at(after, 'New')?.id, at(after, 'New')?.slug, at(after, 'Bare 2')?.slug], [old.id, old.slug, bare.slug], 'the new folders took the old ones\' place');
+          assert.deepEqual(at(after, 'New').pins, { [accountId]: 0 });
+          assert.ok(!at(after, 'Old') && !at(after, 'Bare'), 'no old folder left behind');
+          assert.equal(await items(accountId), stored + 1, 'only the copy in Copies is new');
+          const local = mode === 'download' ? 1 : 0;
+          const [kept] = await pool.query<RowDataPacket[]>(`SELECT remote_folder, remote_uid, folder, is_read, is_starred, snoozed_until FROM emails WHERE id IN (?, ?) ORDER BY FIELD(id, ?, ?)`, [...state, ...state]);
+          assert.deepEqual(kept.map(row => [row.remote_folder, Number(row.remote_uid), row.folder, row.is_read, row.is_starred, !!row.snoozed_until]),
+            // Sync mode then shows the server's read and star (this server has none), as for any message.
+            [['New', 7, old.slug, local, local, true], ['Bare 2', 9, bare.slug, local, local, true]]);
+          assert.equal(await count("SELECT COUNT(*) AS count FROM emails WHERE mail_account_id = ? AND remote_folder = 'INBOX'", [accountId]), 1, 'the INBOX copy stays its own item');
+        });
+      }
+
       await moves.test('not followed without proof: a look-alike, two candidates, an empty folder', async () => {
         const address = 'owner-outside-doubt@example.test', accountId = await account(users.owner, address, { mode: 'download' });
         const server = imap.account(address, { INBOX: { uidvalidity: 1 }, Old: { uidvalidity: 41, uids: [5], mail: 'old' },
           Twin: { uidvalidity: 42, uids: [5], mail: 'twin' }, Empty: { uidvalidity: 43 } });
         await discover(accountId);
-        await imported(accountId, 'Old', 'old'); await imported(accountId, 'Twin', 'twin');
+        for (const path of ['Old', 'Twin']) await imported(accountId, path, server.boxes.get(path)!);
         const before = await rows(accountId), stored = await items(accountId);
         // A different folder with the same UIDVALIDITY and UID; a folder copied and renamed both answering the same mail; an empty folder renamed.
         server.boxes.delete('Old'); server.boxes.set('New', { uidvalidity: 41, uids: [5], mail: 'other' });

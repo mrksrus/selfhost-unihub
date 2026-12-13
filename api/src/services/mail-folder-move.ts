@@ -9,7 +9,7 @@ import { ApiError as HttpError, badRequest, conflict, notFound } from '../http/e
 import * as imapClient from './mail-imap-client';
 import { guardImapConnection, runGuardedImap, closeImapConnection } from './mail-imap-guard';
 import { buildImapConnectionConfig } from './mail-host-policy';
-import { mailboxGeneration, selectMailbox, fetchMessageIds } from './mail-engine/transport';
+import { mailboxGeneration, selectMailbox, fetchEnvelopes } from './mail-engine/transport';
 import { withTransaction } from './mail-engine/repository';
 import { enqueueJob } from './mail-engine/runtime';
 import { evictImapConnections } from './mail-engine/connection-pool';
@@ -293,6 +293,16 @@ async function settleFolderRenames(connection: ProtocolConnection, account: Acco
   }
 }
 
+// A message's identity across folders: Message-ID, size and arrival; without a Message-ID, size, arrival and subject.
+function mailKey(messageId: unknown, size: unknown, arrived: unknown, subject: unknown) {
+  const at = arrived ? new Date(arrived as string).getTime() : NaN;
+  if (!Number.isSafeInteger(Number(size)) || !Number.isFinite(at)) return null;
+  const id = bareMessageId(messageId), when = new Date(Math.floor(at / 1000) * 1000).toISOString();
+  return id ? `id\0${id}\0${size}\0${when}` : `subject\0${size}\0${when}\0${String(subject || '(No subject)').trim()}`;
+}
+const bareMessageId = (value: unknown) => String(value ?? '').trim().replace(/^<(.*)>$/, '$1');
+interface Matched { occurrence: string; email: string; source: string; slug: string | null; to: string; uid: number; uidvalidity: number }
+
 /**
  * Folder discovery, before it registers or retires anything: a folder renamed
  * or moved in another mail program is followed with the same local step, when
@@ -300,23 +310,35 @@ async function settleFolderRenames(connection: ProtocolConnection, account: Acco
  * folder; without one, a new path one level renamed (the folder itself or a
  * parent) with the same UIDVALIDITY whose sampled UIDs answer the stored
  * Message-IDs. Every folder under the renamed level must map the same way; an
- * empty one needs only its generation. Any doubt (two candidates, a mismatch,
- * nothing to compare, an error) follows nothing: the folders stay new ones.
+ * empty one needs only its generation. Where that proves nothing, the mail of
+ * each new folder is matched one to one to items whose only copies were in
+ * folders the server no longer lists (mailKey); the matches are returned for
+ * moveMatchedMail, and a new folder whose matches all came from one old folder
+ * takes over that folder (its link, so its id, slug, pins and rules). Any
+ * error follows nothing more: the rest is read as new, as before.
  */
-async function followOutsideRenames(account: Account, listed: readonly string[], delimiter: string, signal?: AbortSignal) {
+async function followOutsideRenames(account: Account, listed: readonly string[], delimiter: string, signal?: AbortSignal): Promise<Matched[]> {
   const userId = account.user_id, accountId = account.id;
-  const [rows] = await db.execute<RowDataPacket[]>(`SELECT m.id, m.remote_name, m.state, m.uidvalidity, m.provider_mailbox_id, m.special_use, f.is_system, f.mail_account_id AS owner
+  const [rows] = await db.execute<RowDataPacket[]>(`SELECT m.id, m.remote_name, m.state, m.uidvalidity, m.provider_mailbox_id, m.special_use,
+      f.id AS folder_id, f.slug, f.is_system, f.mail_account_id AS owner
     FROM mail_remote_mailboxes m
     LEFT JOIN mail_folder_remote_boxes b ON b.mail_account_id = m.mail_account_id AND BINARY b.remote_name = BINARY m.remote_name
     LEFT JOIN mail_folders f ON f.id = b.folder_id AND f.user_id = m.user_id
     WHERE m.user_id = ? AND m.mail_account_id = ?`, [userId, accountId]);
-  const known = new Set(rows.map(row => row.remote_name as string)), shown = new Set(listed);
+  const [links] = await db.execute<RowDataPacket[]>('SELECT remote_name FROM mail_folder_remote_boxes WHERE mail_account_id = ?', [accountId]);
+  const shown = new Set(listed), known = new Set([...rows, ...links].map(row => row.remote_name as string));
   const active = rows.filter(row => row.state === 'active');
   const vanished = active.filter(row => !shown.has(row.remote_name));
-  // A path with a retired row is a deleted folder coming back, not a renamed one.
+  // A path UniHub already has (a retired mailbox coming back, a folder made in UniHub) is never a renamed one.
   const fresh = listed.filter(name => !known.has(name) && !isVirtualMailFolderName(name));
-  if (!vanished.length || !fresh.length) return;
+  const gone = rows.filter(row => row.state === 'missing' || vanished.includes(row));
+  if (!gone.length || !fresh.length) return [];
+  // Nothing to follow: no folder vanished in this listing, and the retired ones hold no mail.
+  if (!vanished.length && !(await db.execute<RowDataPacket[]>(`SELECT 1 FROM mail_remote_occurrences WHERE user_id = ? AND presence = 'present'
+    AND mailbox_id IN (${gone.map(() => '?').join(',')}) LIMIT 1`, [userId, ...gone.map(row => row.id)]))[0].length) return [];
+  const own = (row: RowDataPacket) => !row.special_use && !Number(row.is_system) && row.owner === accountId;
   const split = (path: string) => delimiter ? path.split(delimiter) : [path];
+  const under = (path: string, level: string) => path === level || (!!delimiter && path.startsWith(level + delimiter));
   // The level two paths differ at, when they differ at exactly one: that level was renamed, with everything under it.
   const renamedLevel = (from: string, to: string) => {
     const a = split(from), b = split(to), differ = a.flatMap((part, index) => part === b[index] ? [] : [index]);
@@ -331,7 +353,7 @@ async function followOutsideRenames(account: Account, listed: readonly string[],
     // How `name` is proven to be the stored mailbox `row`: by its id, by its mail, as an empty one of the same generation, or not.
     const proof = async (row: RowDataPacket, name: string, placed: boolean): Promise<'id' | 'mail' | 'empty' | false> => {
       const now = generations.get(name);
-      if (!now || !row.uidvalidity || row.special_use || Number(row.is_system) || row.owner !== accountId) return false;
+      if (!now || !row.uidvalidity || !own(row)) return false;
       if (row.provider_mailbox_id && now.mailboxId) return row.provider_mailbox_id === now.mailboxId && 'id';
       if (!placed || now.uidvalidity !== String(row.uidvalidity)) return false;
       if (!samples.has(row.id)) samples.set(row.id, (await db.execute<RowDataPacket[]>(`SELECT o.uid, e.message_id FROM mail_remote_occurrences o
@@ -343,9 +365,8 @@ async function followOutsideRenames(account: Account, listed: readonly string[],
       const key = `${row.id}\0${name}`;
       if (!answers.has(key)) {
         const box = await selectMailbox(connection!, { folder: name, readOnly: true, signal });
-        const ids = await fetchMessageIds(connection!, { folder: name, uidvalidity: box.uidvalidity, uids: stored.map(item => Number(item.uid)) }, { signal });
-        const bare = (value: unknown) => String(value ?? '').trim().replace(/^<(.*)>$/, '$1');
-        answers.set(key, stored.every(item => bare(item.message_id) !== '' && bare(ids.get(Number(item.uid))) === bare(item.message_id)));
+        const mail = await fetchEnvelopes(connection!, { folder: name, uidvalidity: box.uidvalidity, range: stored.map(item => Number(item.uid)).join(',') }, { signal });
+        answers.set(key, stored.every(item => bareMessageId(item.message_id) !== '' && bareMessageId(mail.get(Number(item.uid))?.messageId) === bareMessageId(item.message_id)));
       }
       return answers.get(key)! && 'mail';
     };
@@ -364,28 +385,106 @@ async function followOutsideRenames(account: Account, listed: readonly string[],
         : { from: split(row.remote_name).slice(0, level + 1).join(delimiter), to: split(name).slice(0, level + 1).join(delimiter) };
       roots.set(`${root.from}\0${root.to}`, { ...root, id: row.id });
     }
-    const followed: string[] = [];
+    const followed: { from: string; to: string }[] = [], moved = new Set<string>();
     for (const { from, to, id } of [...roots.values()].sort((a, b) => a.from.length - b.from.length)) {
-      if (claims.get(pairs.get(id)!) !== 1 || followed.some(done => from === done || from.startsWith(done + delimiter))) continue;
+      if (claims.get(pairs.get(id)!) !== 1 || followed.some(done => under(from, done.from))) continue;
+      const members = active.filter(item => under(item.remote_name, from));
       let proven = true;
-      for (const row of active.filter(item => item.remote_name === from || (delimiter && item.remote_name.startsWith(from + delimiter)))) {
+      for (const row of members) {
         const name = to + row.remote_name.slice(from.length), pair = pairs.get(row.id);
         if (pair ? pair !== name || claims.get(name) !== 1 : !fresh.includes(name) || claims.has(name) || !await proof(row, name, true)) { proven = false; break; }
       }
       if (!proven) continue;
       try {
         await relink(userId, accountId, null, { from, to, delimiter });
-        followed.push(from);
+        followed.push({ from, to });
+        for (const row of members) moved.add(row.id);
       } catch (error) {
         log.warn('MAIL', 'A folder renamed in another mail program could not be followed; it is read as a new folder', undefined, error);
       }
     }
+
+    // Message by message: the mail of each new folder no proof covered, against items whose present copies are all in gone mailboxes.
+    const open = fresh.filter(name => !followed.some(done => under(name, done.to)));
+    const sources = gone.filter(row => !moved.has(row.id)), sourceIds = sources.map(row => row.id as string);
+    if (!open.length || !sources.length) return [];
+    const list = sourceIds.map(() => '?').join(',');
+    const [items] = await db.execute<RowDataPacket[]>(`SELECT o.id AS occurrence, o.mailbox_id, o.internal_date, e.id AS email, e.message_id, e.subject, e.raw_bytes, e.folder
+      FROM mail_remote_occurrences o JOIN emails e ON e.id = o.email_id AND e.user_id = o.user_id AND e.mail_account_id = o.mail_account_id
+      WHERE o.user_id = ? AND o.mail_account_id = ? AND o.presence = 'present' AND o.mailbox_id IN (${list})
+        AND e.is_legacy = FALSE AND COALESCE(e.is_draft, FALSE) = FALSE AND e.raw_bytes IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM mail_remote_occurrences live WHERE live.email_id = o.email_id AND live.user_id = o.user_id
+          AND live.presence = 'present' AND live.mailbox_id NOT IN (${list}))`, [userId, accountId, ...sourceIds, ...sourceIds]);
+    if (!items.length) return [];
+    const stored = new Map<string, RowDataPacket[]>(), served = new Map<string, { to: string; uid: number; uidvalidity: number }[]>();
+    const add = <T>(map: Map<string, T[]>, key: string | null, value: T) => { if (key) map.set(key, [...map.get(key) ?? [], value]); };
+    for (const item of items) add(stored, mailKey(item.message_id, item.raw_bytes, item.internal_date, item.subject), item);
+    for (const name of open) {
+      const box = await selectMailbox(connection, { folder: name, readOnly: true, signal });
+      if (!connection.mailbox || !connection.mailbox.exists) continue;
+      for (const [uid, mail] of await fetchEnvelopes(connection, { folder: name, uidvalidity: box.uidvalidity, range: '1:*' }, { signal }))
+        add(served, mailKey(mail.messageId, mail.size, mail.internalDate, mail.subject), { to: name, uid, uidvalidity: box.uidvalidity });
+    }
+    // One to one: a key that stands twice on either side matches nothing.
+    const matched: Matched[] = [];
+    for (const [key, [item, ...more]] of stored) {
+      const [at, ...others] = served.get(key) ?? [];
+      if (!at || more.length || others.length) continue;
+      const source = sources.find(row => row.id === item.mailbox_id)!;
+      matched.push({ occurrence: item.occurrence, email: item.email, source: source.id, slug: source.slug ?? null, ...at });
+    }
+    // A new folder takes over the old one when all its matched mail came from it and all of that went there.
+    for (const name of open) {
+      const into = matched.filter(item => item.to === name), from = new Set(into.map(item => item.source));
+      const source = sources.find(row => from.size === 1 && row.id === [...from][0]);
+      if (!source?.folder_id || !own(source) || matched.some(item => item.source === source.id && item.to !== name)) continue;
+      await withTransaction(async cx => {
+        await cx.execute('UPDATE mail_folder_remote_boxes SET remote_name = ? WHERE folder_id = ? AND mail_account_id = ? AND BINARY remote_name = BINARY ?', [name, source.folder_id, accountId, source.remote_name]);
+        await cx.execute('UPDATE mail_folders SET display_name = ? WHERE id = ? AND user_id = ?', [normalizeMailFolderDisplayName(name), source.folder_id, userId]);
+      });
+    }
+    return matched;
   } catch (error) {
     if (signal?.aborted) throw error;
-    log.warn('MAIL', 'Folders renamed in another mail program could not be checked; they are read as new folders', undefined, error);
+    log.warn('MAIL', 'Folders renamed in another mail program could not be checked; their mail is read as new', undefined, error);
+    return [];
   } finally {
     if (connection) closeImapConnection(connection);
   }
 }
 
-export { followOutsideRenames, moveMailFolder, movingFolderSlugs, runFolderRenameJob, settleFolderRenames };
+/**
+ * After discovery registered the new folders, before it retires the gone ones:
+ * each matched item's copy moves to its message in the new folder, so the scan
+ * knows it and nothing is downloaded again. An item filed in its old folder is
+ * filed in the new one; read, star, snooze, notes and links stay on the item.
+ */
+async function moveMatchedMail(account: Account, matched: Matched[], registered: { remoteName: string; slug: string }[]) {
+  for (const name of new Set(matched.map(item => item.to))) {
+    const slug = registered.find(folder => folder.remoteName === name)?.slug;
+    const [[mailbox]] = await db.execute<RowDataPacket[]>("SELECT id, uidvalidity FROM mail_remote_mailboxes WHERE mail_account_id = ? AND user_id = ? AND remote_name = ? AND state = 'active'",
+      [account.id, account.user_id, name]);
+    const into = matched.filter(item => item.to === name);
+    // The folder read since the listing is another generation: its mail is read as new.
+    if (!slug || !mailbox || Number(mailbox.uidvalidity) !== into[0].uidvalidity) continue;
+    try {
+      await withTransaction(async cx => {
+        for (const item of into) {
+          const [moved] = await cx.execute<import('mysql2/promise').ResultSetHeader>(`UPDATE mail_remote_occurrences SET mailbox_id = ?, uidvalidity = ?, uid = ?
+            WHERE id = ? AND mailbox_id = ? AND user_id = ? AND presence = 'present'`, [mailbox.id, item.uidvalidity, item.uid, item.occurrence, item.source, account.user_id]);
+          if (moved.affectedRows !== 1) continue;
+          await cx.execute(`UPDATE IGNORE mail_server_messages SET source_folder = ?, imap_uid = ?, imap_uidvalidity = ?
+            WHERE email_id = ? AND user_id = ? AND mail_account_id = ?`, [name, item.uid, item.uidvalidity, item.email, account.user_id, account.id]);
+          await cx.execute(`UPDATE emails SET remote_folder = ?, remote_uid = ?, remote_uidvalidity = ?, source_folder = ?, imap_uid = ?, imap_uidvalidity = ?,
+              folder = IF(folder <=> ?, ?, folder) WHERE id = ? AND user_id = ?`,
+          [name, item.uid, item.uidvalidity, name, item.uid, item.uidvalidity, item.slug, slug, item.email, account.user_id]);
+        }
+      });
+    } catch (error) {
+      log.warn('MAIL', 'Mail of a folder renamed in another mail program could not be followed; it is read as new', undefined, error);
+    }
+  }
+  if (matched.length) publishMailChanged(account.user_id, account.id, 'folders');
+}
+
+export { followOutsideRenames, moveMatchedMail, moveMailFolder, movingFolderSlugs, runFolderRenameJob, settleFolderRenames };

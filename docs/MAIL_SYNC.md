@@ -690,6 +690,29 @@ with messages are unchanged. Since 0.40.22 the tree is worked out from them:
   - *Discovery* settles every `sent` note of its account from its own
     listing, the same way, before it registers or retires any folder, and
     drops an expired `accepted` one. RENAME is never sent again by itself.
+- **Renamed or moved in another mail program.** Discovery follows it before
+  it registers or retires any folder, in Download and Sync mode alike. A
+  folder is that renamed one when the same listing proves it: the new path's
+  MAILBOXID equals the one stored for the vanished folder, or (without one)
+  the new path differs from the vanished one in one level, has the same
+  UIDVALIDITY, and the five newest stored messages with a Message-ID answer
+  the same Message-ID at the same UIDs there. UIDVALIDITY alone never
+  proves it: two folders can share one. Every folder under the renamed
+  level must map the same way (an empty one by its generation); two
+  candidates, a mismatch or an error prove nothing. A proven rename is the
+  same local step as above. Otherwise each new folder's messages (Message-ID,
+  RFC822.SIZE and INTERNALDATE; without a Message-ID, size, date and subject)
+  are matched one to one to items whose only present copies are in folders
+  the server no longer lists; a key found twice on either side matches
+  nothing. A matched item's copy moves to the new folder, so it keeps its
+  state and is not downloaded again; an item filed in its old folder is
+  filed in the new one. A new folder whose matched mail all came from one
+  old folder, and got all of that folder's matched mail, takes over the old
+  folder's link, so its id, slug, pins and rules. An item still present in a
+  listed folder is never matched: a copy in two folders stays two items.
+  Unmatched mail is read as new, and the old folder's unmatched items stay
+  in All mail, as for a deleted folder. On Gmail, messages are already known
+  by X-GM-MSGID; the rule keeps a renamed label from staying behind.
 
 IMAP special-use attributes recognize localized Sent, Drafts, Archive, All Mail,
 Trash, Important and Junk boxes. Existing mappings take priority over new

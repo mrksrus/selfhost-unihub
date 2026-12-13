@@ -261,8 +261,8 @@ async function runDurableMailJob(job: ClaimedJob, signal: AbortSignal, report: J
       // A folder moved in UniHub whose outcome is still open is settled first, so it is never registered as a new one.
       const moves = require('./mail-folder-move') as typeof import('./mail-folder-move');
       await moves.settleFolderRenames(connection, account, names);
-      // So is one renamed in another mail program, when this listing proves it.
-      await moves.followOutsideRenames(account, names, [...delimiters.values()].find(Boolean) ?? '', signal);
+      // So is one renamed in another mail program, by the folder or message by message.
+      const matched = await moves.followOutsideRenames(account, names, [...delimiters.values()].find(Boolean) ?? '', signal);
       for (const planned of pickImapSyncFolders(names)) {
         if (names.includes(planned.folderName) && !specialUses.has(planned.folderName)) specialUses.set(planned.folderName, planned.dbFolderName);
       }
@@ -293,6 +293,7 @@ async function runDurableMailJob(job: ClaimedJob, signal: AbortSignal, report: J
           await runtime.enqueueJob({ userId: account.user_id, accountId, mailboxId: mailbox.id, kind, priority, manualRefresh });
         }
       }
+      if (matched.length) await moves.moveMatchedMail(account, matched, registered);
       // A folder the server no longer lists was deleted or renamed there. Its
       // mail leaves the folder views (it stays in All mail, nothing is deleted)
       // and comes back if the folder does.

@@ -14,6 +14,11 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   folder or to the top level. The folder's messages, their read, star and
   snooze state, its pins and its sender rules stay, and nothing is downloaded
   again.
+- A folder renamed or moved in another mail program (Gmail on the web,
+  Outlook, Thunderbird, a phone) is followed at the next sync instead of
+  becoming a second folder: its messages keep their read, star, snooze,
+  notes and links, the folder keeps its pins and rules, and nothing is
+  downloaded twice.
 
 ## 0.40.22
 
