@@ -597,8 +597,9 @@ references `folder:<id>` in the person's order, and only folders of that
 person are accepted. `GET /api/mail/folders` answers each folder's `pins`, its
 place by mail account id, so the list needs no second request; a folder nobody
 pins has `{}`. A deleted folder drops out of the list; a folder moved or renamed in
-UniHub keeps its pin; a folder another mail program renamed is a new folder
-and has no pin. A restore maps the references
+UniHub keeps its pin; a folder another mail program renamed keeps it when
+discovery follows the rename (see below), otherwise it is a new folder and has
+no pin. A restore maps the references
 to the restored folders. Offline, saved settings are not part of the snapshot,
 so no folder shows as pinned.
 

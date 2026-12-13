@@ -38,7 +38,10 @@ data schema 10. The Android apps need no update.
   Outlook, Thunderbird, a phone) is followed at the next sync instead of
   becoming a second folder: its messages keep their read, star, snooze,
   notes and links, the folder keeps its pins and rules, and nothing is
-  downloaded twice.
+  downloaded twice. When the server cannot prove the rename, its messages
+  are matched one by one: those matched keep their state, a message that
+  cannot be matched is downloaded again, and the folder keeps its pins and
+  rules only when all of its matched mail came from one old folder.
 
 ### Changed
 

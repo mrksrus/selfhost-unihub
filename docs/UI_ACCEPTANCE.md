@@ -369,7 +369,8 @@ and since 0.40.14 the chat passphrase while the encryption is strengthened
 (Wide and Phone), and since 0.40.19 Calendar's week and work week (Wide) and
 its week in a low window (Low), and since 0.40.20 the week in three strips
 (Wide) and in two strips in a low window (Low), and since 0.40.22 Mail's
-folders with subfolders (Wide and Phone).
+folders with subfolders (Wide and Phone), and since 0.40.23 a folder held onto
+another and Manage folders' Move (Wide and Phone).
 Three hundred and thirty-four pictures in total; add
 a screen only when a
 decision depends on it. The Android widgets' eighteen pictures (0.32.0, D69)
