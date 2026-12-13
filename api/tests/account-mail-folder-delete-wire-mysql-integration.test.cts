@@ -17,8 +17,8 @@ const { createBackupRuntime } = require('./helpers/isolated-backup-runtime.cts')
 // deleted, absence counts only with the NONEXISTENT code, wildcard names are
 // literal, and only the owner's own accounts are reached.
 
-// uids: the messages a sync can read in it (EXAMINE and UID FETCH).
-interface Box { uidvalidity: number; mailboxId?: string; uids?: number[] }
+// uids: the messages a sync can read in it (EXAMINE and UID FETCH); mail: the Message-ID of each is <mail-uid@example.test>.
+interface Box { uidvalidity: number; mailboxId?: string; uids?: number[]; mail?: string }
 // deleteReply: a tagged answer, or 'DROP' to close the connection without one.
 // statusItems: the STATUS item list a server sends instead of the right one.
 // delimiter: the hierarchy delimiter the server lists ("/" unless set).
@@ -101,6 +101,14 @@ async function folderServer() {
             const [low, high] = [Number(fetch[1]), Number(fetch[2])];
             (selected.uids ?? []).forEach((uid, index) => {
               if (uid >= low && uid <= high) send(`* ${index + 1} FETCH (UID ${uid} FLAGS () INTERNALDATE "01-Nov-2026 09:00:00 +0000"${fetch[3] ? ` EMAILID (M${uid})` : ''})\r\n`);
+            });
+            ok(); return;
+          }
+          const envelopes = /^UID FETCH ([\d,]+) \(UID ENVELOPE\)$/.exec(cmd);
+          if (envelopes && selected) {
+            const wanted = envelopes[1].split(',').map(Number);
+            (selected.uids ?? []).forEach((uid, index) => {
+              if (wanted.includes(uid)) send(`* ${index + 1} FETCH (UID ${uid} ENVELOPE (NIL NIL NIL NIL NIL NIL NIL NIL NIL "<${selected!.mail ?? 'm'}-${uid}@example.test>"))\r\n`);
             });
             ok(); return;
           }
@@ -920,6 +928,63 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
         assert.equal(renames(address), 0);
         assert.ok(server.boxes.has('Projects') && server.boxes.has('Projects/Q1'));
         assert.equal(await notes(), 0);
+      });
+
+      // What the body import stored: each message's Message-ID, as the server's box gives it.
+      const imported = (accountId: string, path: string, mail: string) => pool.execute(`UPDATE emails SET message_id = CONCAT('<', ?, '-', remote_uid, '@example.test>')
+        WHERE mail_account_id = ? AND BINARY remote_folder = BINARY ?`, [mail, accountId, path]);
+      const items = (accountId: string) => count('SELECT COUNT(*) AS count FROM emails WHERE mail_account_id = ?', [accountId]);
+      // Another mail program renames on the server: the box keeps its UIDVALIDITY, UIDs, mail and MAILBOXID.
+      const renameAt = (login: Login, from: string, to: string) => {
+        for (const [name, box] of [...login.boxes]) if (name === from || name.startsWith(from + '/')) { login.boxes.delete(name); login.boxes.set(to + name.slice(from.length), box); }
+      };
+      for (const [mode, objectId] of [['download', false], ['download', true], ['sync', false], ['sync', true]] as const) {
+        await moves.test(`${mode} mode, ${objectId ? 'with' : 'without'} MAILBOXID: a parent with its subfolder and a second folder renamed in another mail program are followed; nothing is read again`, async () => {
+          const address = `owner-outside-${mode}-${objectId}@example.test`, accountId = await account(users.owner, address, { mode });
+          // All three with one UIDVALIDITY, as a real server can give them: only their mail tells them apart.
+          const server = imap.account(address, { INBOX: { uidvalidity: 1 },
+            Clients: { uidvalidity: 21, mailboxId: 'F-clients', uids: [5, 6], mail: 'clients' },
+            'Clients/Acme': { uidvalidity: 21, mailboxId: 'F-acme', uids: [5], mail: 'acme' },
+            Plain: { uidvalidity: 21, mailboxId: 'F-plain', uids: [5], mail: 'plain' } }, objectId);
+          await discover(accountId);
+          for (const [path, mail] of [['Clients', 'clients'], ['Clients/Acme', 'acme'], ['Plain', 'plain']]) await imported(accountId, path, mail);
+          const before = await rows(accountId), clients = at(before, 'Clients'), acme = at(before, 'Clients/Acme'), plain = at(before, 'Plain');
+          const state = [await item(accountId, 'Clients'), await item(accountId, 'Clients/Acme'), await item(accountId, 'Plain')];
+          await owner('PUT', `/settings/values/mail-accounts/${accountId}`, { values: { pinned_folders: [`folder:${acme.id}`] } });
+          const mailboxes = (await pool.query<RowDataPacket[]>('SELECT id FROM mail_remote_mailboxes WHERE mail_account_id = ? ORDER BY id', [accountId]))[0].map(row => row.id);
+          const stored = await items(accountId);
+
+          renameAt(server, 'Clients', 'Customers');
+          renameAt(server, 'Plain', 'Renamed');
+          await discover(accountId);
+          assert.deepEqual(await tree(accountId), [['Acme', 'Customers', acme.slug], ['Customers', null, clients.slug], ['Renamed', null, plain.slug]],
+            'the same folders under the new names, nothing left behind');
+          assert.deepEqual(at(await rows(accountId), 'Customers/Acme').pins, { [accountId]: 0 });
+          assert.deepEqual((await pool.query<RowDataPacket[]>("SELECT id FROM mail_remote_mailboxes WHERE mail_account_id = ? AND state = 'active' ORDER BY id", [accountId]))[0].map(row => row.id), mailboxes,
+            'the same mailbox rows, none retired');
+          assert.equal(await items(accountId), stored, 'nothing read again');
+          const [kept] = await pool.query<RowDataPacket[]>(`SELECT remote_folder, is_read, is_starred, snoozed_until FROM emails WHERE id IN (?, ?, ?) ORDER BY FIELD(id, ?, ?, ?)`, [...state, ...state]);
+          assert.deepEqual(kept.map(row => [row.remote_folder, row.is_read, row.is_starred, !!row.snoozed_until]),
+            [['Customers', 1, 1, true], ['Customers/Acme', 1, 1, true], ['Renamed', 1, 1, true]]);
+        });
+      }
+
+      await moves.test('not followed without proof: a look-alike, two candidates, an empty folder', async () => {
+        const address = 'owner-outside-doubt@example.test', accountId = await account(users.owner, address, { mode: 'download' });
+        const server = imap.account(address, { INBOX: { uidvalidity: 1 }, Old: { uidvalidity: 41, uids: [5], mail: 'old' },
+          Twin: { uidvalidity: 42, uids: [5], mail: 'twin' }, Empty: { uidvalidity: 43 } });
+        await discover(accountId);
+        await imported(accountId, 'Old', 'old'); await imported(accountId, 'Twin', 'twin');
+        const before = await rows(accountId), stored = await items(accountId);
+        // A different folder with the same UIDVALIDITY and UID; a folder copied and renamed both answering the same mail; an empty folder renamed.
+        server.boxes.delete('Old'); server.boxes.set('New', { uidvalidity: 41, uids: [5], mail: 'other' });
+        const twin = server.boxes.get('Twin')!; server.boxes.delete('Twin'); server.boxes.set('Twin A', twin); server.boxes.set('Twin B', { ...twin });
+        renameAt(server, 'Empty', 'Vacant');
+        await discover(accountId);
+        const after = await rows(accountId);
+        for (const name of ['New', 'Twin A', 'Twin B', 'Vacant']) assert.ok(!before.some((row: FixtureValue) => row.slug === at(after, name)?.slug), `${name} is a new folder`);
+        assert.equal(await count("SELECT COUNT(*) AS count FROM mail_remote_mailboxes WHERE mail_account_id = ? AND state = 'missing'", [accountId]), 3, 'Old, Twin and Empty retired, as before');
+        assert.equal(await items(accountId), stored + 3, 'their mail read as new, nothing lost');
       });
     } finally { hostPolicy.buildImapConnectionConfig = buildConfig; }
   });

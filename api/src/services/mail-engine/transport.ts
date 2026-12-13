@@ -309,4 +309,19 @@ async function mailboxGeneration(connection: ProtocolConnection, folder: string)
   if (!mailboxId) throw malformed('without a valid MAILBOXID although the server has OBJECTID');
   return { uidvalidity: String(uidvalidity), mailboxId };
 }
-export { selectMailbox, fetchMetadataWindow, fetchRawMessage, setFlag, nativeMove, mailboxGeneration, nonexistent };
+/** The Message-ID header of each of these UIDs in the selected mailbox, by UID; a UID the server does not answer is absent. */
+async function fetchMessageIds(connection: ProtocolConnection, { folder, uidvalidity, uids }: { folder: string; uidvalidity: number; uids: number[] }, { signal }: { signal?: AbortSignal } = {}) {
+  folderName(folder); uint32(uidvalidity, 'UIDVALIDITY');
+  if (!uids.length || uids.length > 20) throw new TypeError('Message-ID sample size');
+  const ids = new Map<number, string | null>();
+  selected(connection, folder, uidvalidity);
+  await fetchItems(connection, uids.map(uid => uint32(uid, 'UID')).join(','), { uid: true, envelope: true }, signal, message => {
+    const uid = uint32(message?.uid, 'fetched UID');
+    if (!uids.includes(uid) || ids.has(uid)) throw new Error('Malformed/duplicate/out-of-range UID envelope');
+    ids.set(uid, typeof message.envelope?.messageId === 'string' ? message.envelope.messageId : null);
+    return uid;
+  });
+  selected(connection, folder, uidvalidity);
+  return ids;
+}
+export { selectMailbox, fetchMetadataWindow, fetchRawMessage, fetchMessageIds, setFlag, nativeMove, mailboxGeneration, nonexistent };

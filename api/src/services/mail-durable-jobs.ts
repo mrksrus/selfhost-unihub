@@ -259,7 +259,10 @@ async function runDurableMailJob(job: ClaimedJob, signal: AbortSignal, report: J
       const specialUses = new Map<string, string>(), allMailboxes = new Set<string>(), delimiters = new Map<string, string>();
       const names = await listAvailableImapFolders(connection, specialUses, true, allMailboxes, delimiters);
       // A folder moved in UniHub whose outcome is still open is settled first, so it is never registered as a new one.
-      await (require('./mail-folder-move') as typeof import('./mail-folder-move')).settleFolderRenames(connection, account, names);
+      const moves = require('./mail-folder-move') as typeof import('./mail-folder-move');
+      await moves.settleFolderRenames(connection, account, names);
+      // So is one renamed in another mail program, when this listing proves it.
+      await moves.followOutsideRenames(account, names, [...delimiters.values()].find(Boolean) ?? '', signal);
       for (const planned of pickImapSyncFolders(names)) {
         if (names.includes(planned.folderName) && !specialUses.has(planned.folderName)) specialUses.set(planned.folderName, planned.dbFolderName);
       }

@@ -9,12 +9,12 @@ import { ApiError as HttpError, badRequest, conflict, notFound } from '../http/e
 import * as imapClient from './mail-imap-client';
 import { guardImapConnection, runGuardedImap, closeImapConnection } from './mail-imap-guard';
 import { buildImapConnectionConfig } from './mail-host-policy';
-import { mailboxGeneration } from './mail-engine/transport';
+import { mailboxGeneration, selectMailbox, fetchMessageIds } from './mail-engine/transport';
 import { withTransaction } from './mail-engine/repository';
 import { enqueueJob } from './mail-engine/runtime';
 import { evictImapConnections } from './mail-engine/connection-pool';
 import { SETTLED } from './mail-engine/operation-states';
-import { listAvailableImapFolders, loadMailFolderTree, normalizeMailFolderDisplayName } from './mail-folders';
+import { isVirtualMailFolderName, listAvailableImapFolders, loadMailFolderTree, normalizeMailFolderDisplayName } from './mail-folders';
 import { sameGeneration } from './mail-folder-delete';
 import { withPersonLock } from './person-lock';
 import { publishMailChanged } from './realtime';
@@ -157,8 +157,8 @@ async function connect(account: Account) {
 }
 
 // UniHub's rows under `from` to the same rows under `to`, in one transaction
-// with the note's removal. Ids, occurrences, cursors, jobs and slugs stay.
-async function relink(userId: string, accountId: string, sourceId: string, { from, to, delimiter }: Note) {
+// with the note's removal (if any). Ids, occurrences, cursors, jobs and slugs stay.
+async function relink(userId: string, accountId: string, sourceId: string | null, { from, to, delimiter }: Pick<Note, 'from' | 'to' | 'delimiter'>) {
   // The path itself and, on a server with levels, every path under it.
   const under = (column: string) => delimiter ? `(BINARY ${column} = BINARY ? OR BINARY LEFT(${column}, CHAR_LENGTH(?)) = BINARY ?)` : `BINARY ${column} = BINARY ?`;
   const scope = delimiter ? [from, from + delimiter, from + delimiter] : [from];
@@ -185,7 +185,7 @@ async function relink(userId: string, accountId: string, sourceId: string, { fro
         target_value = IF(action = 'move', ${next('target_value')}, target_value), base_value = IF(action = 'move', ${next('base_value')}, base_value)
       WHERE user_id = ? AND mail_account_id = ? AND (state IS NULL OR state NOT IN (${SETTLED.map(() => '?').join(',')}))`,
     [...nextParams, ...nextParams, ...nextParams, userId, accountId, ...SETTLED]);
-    await dropNote(cx, userId, sourceId);
+    if (sourceId) await dropNote(cx, userId, sourceId);
   });
   // A parked session may still have the old path selected.
   evictImapConnections(accountId);
@@ -293,4 +293,99 @@ async function settleFolderRenames(connection: ProtocolConnection, account: Acco
   }
 }
 
-export { moveMailFolder, movingFolderSlugs, runFolderRenameJob, settleFolderRenames };
+/**
+ * Folder discovery, before it registers or retires anything: a folder renamed
+ * or moved in another mail program is followed with the same local step, when
+ * this listing proves it. Proof is the MAILBOXID UniHub stored for the vanished
+ * folder; without one, a new path one level renamed (the folder itself or a
+ * parent) with the same UIDVALIDITY whose sampled UIDs answer the stored
+ * Message-IDs. Every folder under the renamed level must map the same way; an
+ * empty one needs only its generation. Any doubt (two candidates, a mismatch,
+ * nothing to compare, an error) follows nothing: the folders stay new ones.
+ */
+async function followOutsideRenames(account: Account, listed: readonly string[], delimiter: string, signal?: AbortSignal) {
+  const userId = account.user_id, accountId = account.id;
+  const [rows] = await db.execute<RowDataPacket[]>(`SELECT m.id, m.remote_name, m.state, m.uidvalidity, m.provider_mailbox_id, m.special_use, f.is_system, f.mail_account_id AS owner
+    FROM mail_remote_mailboxes m
+    LEFT JOIN mail_folder_remote_boxes b ON b.mail_account_id = m.mail_account_id AND BINARY b.remote_name = BINARY m.remote_name
+    LEFT JOIN mail_folders f ON f.id = b.folder_id AND f.user_id = m.user_id
+    WHERE m.user_id = ? AND m.mail_account_id = ?`, [userId, accountId]);
+  const known = new Set(rows.map(row => row.remote_name as string)), shown = new Set(listed);
+  const active = rows.filter(row => row.state === 'active');
+  const vanished = active.filter(row => !shown.has(row.remote_name));
+  // A path with a retired row is a deleted folder coming back, not a renamed one.
+  const fresh = listed.filter(name => !known.has(name) && !isVirtualMailFolderName(name));
+  if (!vanished.length || !fresh.length) return;
+  const split = (path: string) => delimiter ? path.split(delimiter) : [path];
+  // The level two paths differ at, when they differ at exactly one: that level was renamed, with everything under it.
+  const renamedLevel = (from: string, to: string) => {
+    const a = split(from), b = split(to), differ = a.flatMap((part, index) => part === b[index] ? [] : [index]);
+    return a.length === b.length && differ.length === 1 ? differ[0] : -1;
+  };
+  let connection: ProtocolConnection | undefined;
+  try {
+    connection = await connect(account);
+    const generations = new Map<string, Awaited<ReturnType<typeof mailboxGeneration>>>();
+    for (const name of fresh) generations.set(name, await mailboxGeneration(connection, name));
+    const samples = new Map<string, RowDataPacket[]>(), answers = new Map<string, boolean>();
+    // How `name` is proven to be the stored mailbox `row`: by its id, by its mail, as an empty one of the same generation, or not.
+    const proof = async (row: RowDataPacket, name: string, placed: boolean): Promise<'id' | 'mail' | 'empty' | false> => {
+      const now = generations.get(name);
+      if (!now || !row.uidvalidity || row.special_use || Number(row.is_system) || row.owner !== accountId) return false;
+      if (row.provider_mailbox_id && now.mailboxId) return row.provider_mailbox_id === now.mailboxId && 'id';
+      if (!placed || now.uidvalidity !== String(row.uidvalidity)) return false;
+      if (!samples.has(row.id)) samples.set(row.id, (await db.execute<RowDataPacket[]>(`SELECT o.uid, e.message_id FROM mail_remote_occurrences o
+        JOIN emails e ON e.id = o.email_id AND e.user_id = o.user_id
+        WHERE o.user_id = ? AND o.mailbox_id = ? AND o.uidvalidity = ? AND o.presence = 'present' AND e.message_id IS NOT NULL
+        ORDER BY o.uid DESC LIMIT 5`, [userId, row.id, row.uidvalidity]))[0]);
+      const stored = samples.get(row.id)!;
+      if (!stored.length) return 'empty';
+      const key = `${row.id}\0${name}`;
+      if (!answers.has(key)) {
+        const box = await selectMailbox(connection!, { folder: name, readOnly: true, signal });
+        const ids = await fetchMessageIds(connection!, { folder: name, uidvalidity: box.uidvalidity, uids: stored.map(item => Number(item.uid)) }, { signal });
+        const bare = (value: unknown) => String(value ?? '').trim().replace(/^<(.*)>$/, '$1');
+        answers.set(key, stored.every(item => bare(item.message_id) !== '' && bare(ids.get(Number(item.uid))) === bare(item.message_id)));
+      }
+      return answers.get(key)! && 'mail';
+    };
+    // Each vanished mailbox's one proven new path, and the level that was renamed.
+    const pairs = new Map<string, string>(), claims = new Map<string, number>(), roots = new Map<string, { from: string; to: string; id: string }>();
+    for (const row of vanished) {
+      const found: { name: string; how: string }[] = [];
+      for (const name of fresh) {
+        const how = await proof(row, name, renamedLevel(row.remote_name, name) >= 0);
+        if (how === 'id' || how === 'mail') found.push({ name, how });
+      }
+      if (found.length !== 1) continue;
+      const [{ name, how }] = found, level = renamedLevel(row.remote_name, name);
+      pairs.set(row.id, name); claims.set(name, (claims.get(name) ?? 0) + 1);
+      const root = how === 'id' || level < 0 ? { from: row.remote_name, to: name }
+        : { from: split(row.remote_name).slice(0, level + 1).join(delimiter), to: split(name).slice(0, level + 1).join(delimiter) };
+      roots.set(`${root.from}\0${root.to}`, { ...root, id: row.id });
+    }
+    const followed: string[] = [];
+    for (const { from, to, id } of [...roots.values()].sort((a, b) => a.from.length - b.from.length)) {
+      if (claims.get(pairs.get(id)!) !== 1 || followed.some(done => from === done || from.startsWith(done + delimiter))) continue;
+      let proven = true;
+      for (const row of active.filter(item => item.remote_name === from || (delimiter && item.remote_name.startsWith(from + delimiter)))) {
+        const name = to + row.remote_name.slice(from.length), pair = pairs.get(row.id);
+        if (pair ? pair !== name || claims.get(name) !== 1 : !fresh.includes(name) || claims.has(name) || !await proof(row, name, true)) { proven = false; break; }
+      }
+      if (!proven) continue;
+      try {
+        await relink(userId, accountId, null, { from, to, delimiter });
+        followed.push(from);
+      } catch (error) {
+        log.warn('MAIL', 'A folder renamed in another mail program could not be followed; it is read as a new folder', undefined, error);
+      }
+    }
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    log.warn('MAIL', 'Folders renamed in another mail program could not be checked; they are read as new folders', undefined, error);
+  } finally {
+    if (connection) closeImapConnection(connection);
+  }
+}
+
+export { followOutsideRenames, moveMailFolder, movingFolderSlugs, runFolderRenameJob, settleFolderRenames };
