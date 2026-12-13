@@ -8,17 +8,44 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## 0.40.23
 
+Mail folders, moved and renamed. No database upgrade; personal backups stay at
+data schema 10. The Android apps need no update.
+
 ### Added
 
-- Mail folders on a mail server can be renamed and moved into another
-  folder or to the top level. The folder's messages, their read, star and
-  snooze state, its pins and its sender rules stay, and nothing is downloaded
-  again.
+- A folder on a mail server can be moved in UniHub. Drag it onto the middle
+  of another folder of the same account and it stands inside that one (the
+  row takes a ring while you hold it there); under "More folders" a line
+  shows where letting go would take it to another level, the top level
+  included. With the mouse after 4 px, on a phone after holding the row.
+- Manage folders has Rename and Move for every folder of your own on a mail
+  server: a new name, or the folder to stand inside, or "Top level". This is
+  the way with the keyboard and a screen reader.
+- The folder's messages, their read, star and snooze state, its pins, its
+  sender rules and its notification choices stay, in Download and in Sync
+  mode, and nothing is downloaded again. Its subfolders move with it.
+- The list waits for the mail server: the folder keeps its place, marked with
+  a small hollow dot, until the server has answered. The notice then says
+  where it went, with Undo. A refusal says why (a name that exists there, a
+  folder that changed on the server, a server that says no) and nothing
+  changes. When the mail server takes longer than 25 seconds the notice says
+  the folder is still moving, and the list follows once it has answered.
+- System folders, an account's own Junk, Sent or Archive folder, folders
+  under "[Gmail]" and a level that only holds folders cannot be moved or
+  renamed; a level can take a folder. One folder of an account moves at a
+  time.
 - A folder renamed or moved in another mail program (Gmail on the web,
   Outlook, Thunderbird, a phone) is followed at the next sync instead of
   becoming a second folder: its messages keep their read, star, snooze,
   notes and links, the folder keeps its pins and rules, and nothing is
   downloaded twice.
+
+### Changed
+
+- Among the pinned folders, the top and the bottom quarter of a row put a
+  dragged folder before or after it; the middle now moves it inside.
+- A folder's move that the mail server refused reads "Folder not moved" in
+  the sync details, not "Sync failed".
 
 ## 0.40.22
 

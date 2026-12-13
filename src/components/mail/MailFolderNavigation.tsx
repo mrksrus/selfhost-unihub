@@ -1,16 +1,17 @@
-import { useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes } from 'react';
 import { ChevronDown, ChevronRight, FolderCog, Pin, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PanelGroup, PanelItem } from '@/components/layout/PageShell';
 import { usePagePanel } from '@/components/layout/page-panel';
-import { DropTarget, OuterDropTarget, SortableBoard, type BoardCardDrag, type BoardMove } from '@/components/ui/sortable-board';
+import { DropTarget, OuterDropTarget, SortableBoard, type Band, type BoardCardDrag, type BoardMove } from '@/components/ui/sortable-board';
 import { DragHandle, type HandleProps } from '@/components/ui/sortable-list';
-import { usePinFolders } from '@/hooks/use-mail-queries';
+import { useMoveFolder, usePinFolders } from '@/hooks/use-mail-queries';
 import { cn } from '@/lib/utils';
-import { folderMenu, type MailFolderItem } from '@/components/mail/mail-page-model';
+import { folderDestinations, folderMenu, type MailFolderItem } from '@/components/mail/mail-page-model';
+import { PendingDot } from '@/components/mail/MailPendingMark';
 
-type Folder = Pick<MailFolderItem, 'id' | 'label' | 'icon' | 'pin' | 'name' | 'parent' | 'container'>;
+type Folder = Pick<MailFolderItem, 'id' | 'label' | 'icon' | 'pin' | 'name' | 'parent' | 'container' | 'site' | 'moving'>;
 type Props = {
   folders: Folder[]; systemIds: string[]; selectedFolder: string; accountLabel: string;
   unreadByFolder: Record<string, number>;
@@ -19,7 +20,7 @@ type Props = {
   dropTargets?: string[];
   /** "More folders" is open (kept on the device by the page). */
   moreOpen: boolean; onMoreOpen: (open: boolean) => void;
-  /** Folders can be pinned and put in order (not offline). */
+  /** Folders can be pinned, put in order and moved (not offline). */
   canPin: boolean;
 };
 
@@ -28,6 +29,7 @@ const FILTER_FROM = 12;
 const PINNED = 'pinned', MORE = 'more';
 const folderId = (folder: Folder) => folder.id;
 const folderName = (folder: Folder) => folder.label;
+const ownName = (folder: Folder) => folder.name ?? folder.label;
 const isPinned = (folder: Folder) => folder.pin != null && folder.pin.place !== null;
 const NOTHING = <></>;
 // The folders whose subfolders are folded away, kept on the device.
@@ -39,12 +41,16 @@ const readFolded = (): string[] => { try { const ids = JSON.parse(localStorage.g
  * subfolders under their parent. A parent folds with its twist; a level that only holds folders is a row that only folds.
  * A folder of one's own is pinned by its pin or by dragging it above "More folders" (the mouse after 4 px, a finger
  * after a hold), and unpinned by its pin or by dragging it back; a pinned folder's handle takes the keyboard.
+ * A folder on a mail server is moved there by dragging it: onto the middle of a folder of its account to stand inside it
+ * (the row takes the ring), or under "More folders" to a line, which shows where letting go would give it the level of the
+ * row it stands against. The list waits for the mail server: the folder keeps its place, marked, until that has answered.
  */
 export default function MailFolderNavigation({ folders, systemIds, selectedFolder, accountLabel,
   unreadByFolder, onSelect, onManage, dropTargets = [], moreOpen, onMoreOpen, canPin }: Props) {
   const [search, setSearch] = useState('');
   const { nested } = usePagePanel();
   const pins = usePinFolders();
+  const mover = useMoveFolder();
   // The rows of one's own folders as drawn, for the message drags of the area around this list.
   const list = useRef<HTMLElement>(null);
   const rows = useRef(new Map<string, HTMLElement>());
@@ -75,11 +81,28 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
   const pinAt = (folder: Folder, index: number | null) => { const rest = pinned.filter(entry => entry.id !== folder.id); save(folder, [...rest.slice(0, index ?? rest.length), folder, ...rest.slice(index ?? rest.length)]); };
   const unpin = (folder: Folder) => save(folder, pinned.filter(entry => entry.id !== folder.id));
   const move = ({ item, to, index }: BoardMove<Folder>) => { if (to === PINNED) pinAt(item, index); else unpin(item); };
+  // Where `folder` would stand when let go at `at`: inside it (`onto`), or beside it, on the level that row shows (null: the top level).
+  // Undefined where that is its place already or not allowed: itself, its own subfolders, a system folder, another account's
+  // folder, a row whose level the list does not show, and while a move of the account runs.
+  const placeAt = (folder: Folder, at: Folder, band: Band): Folder | null | undefined => {
+    const from = folder.site, to = at.site;
+    if (!from || !to || own.some(other => other.moving && other.site?.account === from.account)) return undefined;
+    const places = folderDestinations(own, folder);
+    if (!places.includes(at)) return undefined;
+    if (band === 'onto') return to.id === from.parent ? undefined : at;
+    const row = tree.get(at.id);
+    if (isPinned(folder) || !row || (!row.depth && to.parent) || to.parent === from.parent) return undefined;
+    return to.parent ? places.find(other => other.site!.id === to.parent) : null;
+  };
+  const moveTo = (folder: Folder, at: Folder, band: Band) => {
+    const into = placeAt(folder, at, band);
+    if (into !== undefined) mover.mutate({ slug: folder.id, label: ownName(folder), parentId: into?.site!.id ?? null, parentLabel: into ? ownName(into) : undefined, back: { parentId: folder.site!.parent } });
+  };
 
   const item = (folder: Folder, control?: JSX.Element, text = folder.label, indent?: string) => (
-    <PanelItem key={folder.id} icon={folder.icon} active={selectedFolder === folder.id} onSelect={() => onSelect(folder.id)} tall control={control} title={control && folder.label}
+    <PanelItem key={folder.id} icon={folder.moving ? PendingDot : folder.icon} active={selectedFolder === folder.id} onSelect={() => onSelect(folder.id)} tall control={control} title={control && folder.label}
       count={folder.id !== 'all' ? unreadByFolder[folder.id] || 0 : 0} countLabel="unread" indent={indent}>
-      {text}
+      {text}{folder.moving && <span className="sr-only">, waiting for the mail server</span>}
     </PanelItem>
   );
   const ownRow = (folder: Folder, drag: BoardCardDrag) => {
@@ -92,8 +115,13 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
     const edge = nested ? '1rem' : '0.875rem';
     const twist = row && parents.has(folder.id) && <span className="absolute inset-y-0 flex items-center justify-center" style={{ left: `${row.depth}rem`, width: `calc(${edge} + var(--twist))` }}>
       {isOpen ? <ChevronDown aria-hidden="true" className="h-3 w-3" /> : <ChevronRight aria-hidden="true" className="h-3 w-3" />}</span>;
+    // Where a dragged folder would go: the ring on the row it would stand inside, or a line at the level it would take.
+    const mark = cn(drag.line === 'onto' && 'ring-2 ring-accent',
+      drag.line === 'before' && 'before:pointer-events-none before:absolute before:left-[calc(0.25rem+var(--level))] before:right-1 before:-top-0.5 before:h-0.5 before:rounded-full before:bg-accent',
+      drag.line === 'after' && 'after:pointer-events-none after:absolute after:left-[calc(0.25rem+var(--level))] after:right-1 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-accent');
+    const style = { ...drag.style, '--level': `${row?.depth ?? 0}rem` } as CSSProperties;
     if (folder.container) return (
-      <li key={folder.id} ref={drag.setNodeRef} style={drag.style} className="relative [--twist:0rem] touch:[--twist:1.75rem]">
+      <li key={folder.id} ref={drag.setNodeRef} style={style} className={cn('relative rounded-[17px] [--twist:0rem] touch:[--twist:1.75rem]', mark)}>
         <button type="button" aria-expanded={isOpen} onClick={() => fold(folder.id)} style={{ paddingLeft: `calc(${edge} + ${indent})` }}
           className="flex w-full min-w-0 items-center gap-2.5 rounded-[17px] py-2 pr-3.5 text-left text-sm text-muted-foreground touch:py-3.5 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {twist}<folder.icon aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{row?.text}</span>
@@ -101,14 +129,12 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
       </li>
     );
     return (
-      <li key={folder.id} ref={drag.setNodeRef} style={drag.style} data-folder={drag.overlay ? undefined : folder.id} {...{ onMouseDown, onTouchStart } as HTMLAttributes<HTMLElement>}
+      <li key={folder.id} ref={drag.setNodeRef} style={style} data-folder={drag.overlay ? undefined : folder.id} title={folder.moving ? 'Waiting for the mail server' : undefined} {...{ onMouseDown, onTouchStart } as HTMLAttributes<HTMLElement>}
         // A long press is the grip of a finger, not a menu.
         onContextMenu={drag.handle ? event => { if ((event.nativeEvent as PointerEvent).pointerType === 'touch') event.preventDefault(); } : undefined}
         className={cn('relative rounded-[17px] [--twist:0rem] touch:[--twist:1.75rem] data-[over]:ring-2 data-[over]:ring-accent', drag.handle && 'touch-manipulation touch:select-none touch:[-webkit-touch-callout:none]',
           drag.dragging && 'outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:invisible', // The copy is narrower than a row, so the line under it shows on both sides.
-          drag.overlay && 'mx-5 cursor-grabbing bg-muted shadow-lg ring-1 ring-accent',
-          drag.line === 'before' && 'before:pointer-events-none before:absolute before:inset-x-1 before:-top-0.5 before:h-0.5 before:rounded-full before:bg-accent',
-          drag.line === 'after' && 'after:pointer-events-none after:absolute after:inset-x-1 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-accent')}>
+          drag.overlay && 'mx-5 cursor-grabbing bg-muted shadow-lg ring-1 ring-accent', mark)}>
         {item(folder, folder.pin && canPin ? (
           // A folder that has no handle keeps the focus on its pin once the keyboard has moved it under "More folders".
           <Button ref={on ? undefined : ref} variant="ghost" size="icon-xs" aria-pressed={on} aria-label={`${on ? 'Unpin' : 'Pin'} ${folder.label}`} title={on ? 'Unpin' : 'Pin'}
@@ -139,7 +165,8 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
       {own.some(matches) && <PanelGroup className="py-1">
         {own.filter(folder => dropTargets.includes(folder.id)).map(folder => <OuterDropTarget key={folder.id} id={folder.id} label={folder.label} node={() => rows.current.get(folder.id)} />)}
         {/* A filtered list shows only some of the pinned folders, so nothing is put in order there. */}
-        <SortableBoard rows places getId={folderId} getName={folderName} canDrag={folder => canPin && !query && !!folder.pin} onMove={move}
+        <SortableBoard rows places getId={folderId} getName={folderName} canDrag={folder => canPin && !query && !!folder.pin && !folder.moving} onMove={move}
+          canDropOn={(folder, at, band) => placeAt(folder, at, band) !== undefined} onDropOn={moveTo}
           onDrop={folder => isPinned(folder) ? unpin(folder) : pinAt(folder, null)}
           columns={[{ id: PINNED, label: 'Pinned folders', items: pinned.filter(matches), empty: NOTHING }, { id: MORE, label: 'More folders', items: open ? more : [], empty: NOTHING, unordered: true }]}
           layout={(column, moved) => <>

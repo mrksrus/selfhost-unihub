@@ -92,6 +92,48 @@ async function pickUpRow(page: Page, title: string) {
   await expect(page.getByRole('status').filter({ hasText: `Picked up ${title}` })).toHaveCount(1);
 }
 
+// A folder of the Work account picked up and held over the middle of another, which takes the ring: with the mouse, or
+// with a finger after the hold. It is not let go; `release` ends the drag without a move.
+async function holdFolderOnto(page: Page, name: string, onto: string, touch: boolean) {
+  const row = (text: string) => page.getByRole('button', { name: text, exact: true });
+  const from = (await row(name).boundingBox())!, to = (await row(onto).boundingBox())!;
+  // Gripped at its left and held further right, the copy under the pointer leaves the other folder's name in view.
+  const start = { x: from.x + 40, y: from.y + from.height / 2 }, end = { x: to.x + 150, y: to.y + to.height / 2 };
+  const steps = [1, 2, 3, 4, 5, 6].map(step => ({ x: start.x + (end.x - start.x) * step / 6, y: start.y + (end.y - start.y) * step / 6 }));
+  if (touch) await page.evaluate(async ({ start, steps }) => {
+    const target = document.elementFromPoint(start.x, start.y)!;
+    const send = (type: string, point: { x: number; y: number }) => {
+      const finger = new Touch({ identifier: 7, target, clientX: point.x, clientY: point.y, radiusX: 2, radiusY: 2, force: 1 });
+      target.dispatchEvent(new TouchEvent(type, { touches: [finger], targetTouches: [finger], changedTouches: [finger], bubbles: true, cancelable: true, composed: true }));
+    };
+    send('touchstart', start);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    for (const point of steps) { send('touchmove', point); await new Promise(resolve => setTimeout(resolve, 30)); }
+  }, { start, steps });
+  else {
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    // The copy under the pointer takes no hover, so the picture does not depend on when the browser notices it there.
+    await page.addStyleTag({ content: 'nav :has(> ul > li.cursor-grabbing) { pointer-events: none; }' });
+    for (const point of steps) await page.mouse.move(point.x, point.y);
+  }
+  await expect(page.locator('nav[aria-label="Mail folders"] li.ring-2')).toHaveCount(1);
+}
+
+// Manage folders with one folder's Move open: the folder it stands inside is chosen. The list stands with that row at its top.
+async function moveInManageFolders(page: Page, path: string) {
+  await page.getByRole('button', { name: 'Manage folders' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Mail folders' });
+  await dialog.getByRole('button', { name: `Move ${path}`, exact: true }).click();
+  const chooser = dialog.getByRole('combobox', { name: `Move ${path} inside` });
+  await expect(chooser).toBeVisible();
+  await chooser.evaluate(node => {
+    let list = node.parentElement!;
+    while (!/auto|scroll/.test(getComputedStyle(list).overflowY)) list = list.parentElement!;
+    list.scrollTop += node.closest('.rounded-row')!.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  });
+}
+
 // The new-task dialog with its chooser open: the lists grouped by account,
 // the server calendar greyed out for a task without a date.
 // The tasks are asked for again behind the list (coming back to the window does it): the answer hangs, or fails.
@@ -492,6 +534,22 @@ for (const theme of THEMES) {
         await page.getByRole('button', { name: 'School', exact: true }).scrollIntoViewIfNeeded();
         await expect(page.getByRole('button', { name: 'Subfolders of Clients', exact: true })).toBeVisible();
         await expectBaseline(page, `mail-subfolders-wide-${theme}.png`);
+      });
+
+      test(`a mail folder held onto another (wide, ${theme})`, async ({ page, open }) => {
+        await mailPins(page, { tree: true });
+        await open('/mail');
+        await page.getByRole('button', { name: 'School', exact: true }).scrollIntoViewIfNeeded();
+        await holdFolderOnto(page, 'Receipts', 'Garden club', false);
+        await expectBaseline(page, `mail-folder-onto-wide-${theme}.png`, { hover: true });
+        await page.keyboard.press('Escape');
+      });
+
+      test(`manage folders with a folder's Move open (wide, ${theme})`, async ({ page, open }) => {
+        await mailPins(page, { tree: true });
+        await open('/mail');
+        await moveInManageFolders(page, 'Clients › Birchwood');
+        await expectBaseline(page, `mail-folder-move-wide-${theme}.png`);
       });
 
       test(`todo (wide, ${theme})`, async ({ page, open }) => {
@@ -1030,6 +1088,23 @@ for (const theme of THEMES) {
         await page.getByRole('button', { name: 'School', exact: true }).scrollIntoViewIfNeeded();
         await expect(page.getByRole('button', { name: 'Subfolders of Clients', exact: true })).toBeVisible();
         await expectBaseline(page, `mail-subfolders-phone-${theme}.png`);
+      });
+
+      test(`a mail folder held onto another (phone, ${theme})`, async ({ page, open }) => {
+        await mailPins(page, { tree: true });
+        await open('/mail');
+        await page.locator('h1 + button[aria-haspopup="dialog"]').click();
+        await page.getByRole('button', { name: 'School', exact: true }).scrollIntoViewIfNeeded();
+        await holdFolderOnto(page, 'Receipts', 'Garden club', true);
+        await expectBaseline(page, `mail-folder-onto-phone-${theme}.png`, { hover: true });
+      });
+
+      test(`manage folders with a folder's Move open (phone, ${theme})`, async ({ page, open }) => {
+        await mailPins(page, { tree: true });
+        await open('/mail');
+        await page.locator('h1 + button[aria-haspopup="dialog"]').click();
+        await moveInManageFolders(page, 'Clients › Birchwood');
+        await expectBaseline(page, `mail-folder-move-phone-${theme}.png`);
       });
 
       test(`a task from an email, given to someone (phone, ${theme})`, async ({ page, open, settle }) => {

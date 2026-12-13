@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { signInProvider } from '@/lib/sign-in-api';
 import type { MailListRow, MailThreadListResponse, MailThreadResponse, MailThreadSummary } from '../../api/src/contracts/mail-threads';
 import type { FolderServerCopy } from '../../api/src/contracts/mail';
-export type { FolderCopyOutcome, FolderDeleteRequest, FolderPartlyDeletedDetails, FolderServerCopy } from '../../api/src/contracts/mail';
+export type { FolderCopyOutcome, FolderDeleteRequest, FolderMoveRequest, FolderPartlyDeletedDetails, FolderServerCopy } from '../../api/src/contracts/mail';
 export type { MailListRow, MailThreadListResponse, MailThreadParticipant, MailThreadResponse, MailThreadSummary } from '../../api/src/contracts/mail-threads';
 
 /** A mailbox that waits for its owner to sign in at its provider (Microsoft, Google) again; one they disconnected themselves does not ask. */
@@ -215,6 +215,8 @@ export interface MailFolder {
   name?: string;
   /** false for a level of the mail server that is no folder: it has subfolders, holds no mail and cannot be opened. */
   selectable?: boolean;
+  /** A move or rename of it waits for the mail server's answer. */
+  moving?: boolean;
 }
 
 

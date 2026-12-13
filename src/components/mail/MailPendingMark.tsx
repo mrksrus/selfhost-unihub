@@ -9,6 +9,11 @@ interface Props {
   className?: string;
 }
 
+/** The hollow dot of a change the mail provider has not confirmed yet. */
+export const PendingDot = ({ className }: { className?: string }) => (
+  <span aria-hidden="true" className={cn('inline-flex items-center justify-center', className)}><span className="h-2 w-2 rounded-full border border-muted-foreground motion-safe:animate-pulse" /></span>
+);
+
 /**
  * A quiet hollow dot on a message whose read or star change is not confirmed
  * yet: on its way to UniHub, or accepted and waiting for the provider. The
@@ -21,7 +26,7 @@ export function MailPendingMark({ email, saving, className }: Props) {
   const label = saving ? 'Saving…' : flagPendingLabel(email);
   return (
     <span title={label} data-testid="mail-pending-mark" className={cn('inline-flex shrink-0 items-center justify-center', className)}>
-      <span aria-hidden="true" className="h-2 w-2 rounded-full border border-muted-foreground motion-safe:animate-pulse" />
+      <PendingDot />
       <span className="sr-only">{label}</span>
     </span>
   );

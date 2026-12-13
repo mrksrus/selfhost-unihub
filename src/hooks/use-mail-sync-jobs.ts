@@ -10,6 +10,8 @@ import { LIVE_POLL_MS } from '@/lib/server-events';
 export interface MailSyncJob {
   account_id: string;
   job_id?: string | null;
+  /** What the job does; `folder_rename` is a folder's move or rename, not a sync. */
+  kind?: string | null;
   state: 'queued' | 'running' | 'idle' | 'error' | 'cancelled' | 'paused';
   coverage?: Partial<Record<'recent' | 'history' | 'flags' | 'bodies', { complete?: boolean; current?: boolean; updated_at?: string | null } | null>>;
   cancellation_requested?: boolean;

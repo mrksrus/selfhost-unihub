@@ -216,7 +216,7 @@ async function getMailSyncState(accountId: unknown) {
   if (!accounts.length) return null;
   const job = await durableScheduler.state({ userId: accounts[0].user_id, accountId: id });
   if (!job) return null;
-  return { account_id: id, job_id: job.id, state: job.state, phase: job.phase,
+  return { account_id: id, job_id: job.id, kind: job.kind, state: job.state, phase: job.phase,
     processed: Number(job.processed || 0), total: job.total == null ? null : Number(job.total),
     coverage: typeof job.coverage_json === 'string' ? JSON.parse(job.coverage_json) : job.coverage_json,
     started_at: job.started_at, updated_at: job.updated_at, completed_at: job.completed_at,

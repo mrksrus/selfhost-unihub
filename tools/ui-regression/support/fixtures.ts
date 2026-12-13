@@ -64,6 +64,7 @@ const FOLDERS = [
 const ownFolder = (display_name: string, place?: number, unread_count = 0) => {
   const slug = display_name.toLowerCase().replace(/ /g, '-');
   return { id: `f-${slug}`, slug, display_name, is_system: false, position: 10, special_use: null, mail_account_id: 'acct-work', connected_account_ids: ['acct-work'],
+    server_copies: [{ account_id: 'acct-work', remote_name: display_name, uidvalidity: '7', mailbox_id: null }],
     legacy_count: 0, total_count: unread_count, unread_count, pins: place === undefined ? {} : { 'acct-work': place } };
 };
 export const MAIL_PINNED_FOLDERS = {
