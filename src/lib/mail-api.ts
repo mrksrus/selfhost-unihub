@@ -210,6 +210,11 @@ export interface MailFolder {
   pins?: Record<string, number>;
   /** System roles (inbox, sent, drafts, junk, trash, archive) by slug and the server's special-use flag; notification filters match them as `role:<name>`. */
   roles?: string[];
+  /** Its parent on the mail server (a row's id) and its own name under it; a folder that stands alone has no parent. */
+  parent_id?: string | null;
+  name?: string;
+  /** false for a level of the mail server that is no folder: it has subfolders, holds no mail and cannot be opened. */
+  selectable?: boolean;
 }
 
 

@@ -13,7 +13,7 @@ import {
   Megaphone,
   FileText,
 } from 'lucide-react';
-import { DEFAULT_SYNC_WINDOW_DAYS, DEFAULT_TRASH_WINDOW_DAYS, type Email, type MailAccount, type MailContact, type MailWindowDays } from '@/lib/mail-api';
+import { DEFAULT_SYNC_WINDOW_DAYS, DEFAULT_TRASH_WINDOW_DAYS, type Email, type MailAccount, type MailContact, type MailFolder, type MailWindowDays } from '@/lib/mail-api';
 
 export interface AccountFormState {
   email_address: string;
@@ -133,7 +133,14 @@ export interface ContactEmailSuggestion {
 /** A folder entry as shown in navigation and move menus. */
 export interface MailFolderItem {
   id: string;
+  /** Its whole name: a subfolder's with the folders it stands in ("Clients › Acme"). */
   label: string;
+  /** Its own name, shown where it stands under its parent. */
+  name?: string;
+  /** The folder it stands in, where that one is listed as a folder of one's own. */
+  parent?: string | null;
+  /** A level of the mail server that only holds folders: it folds, and nothing can be opened in or moved to it. */
+  container?: boolean;
   icon: ComponentType<{ className?: string }>;
   legacy: boolean;
   accountId: string | null;
@@ -145,6 +152,34 @@ export interface MailFolderItem {
 }
 
 export type FolderMode = string;
+
+/**
+ * Folders in the order of a tree: the system folders, then each folder of one's own followed by its subfolders.
+ * `parent` is the folder it is listed under (one of `folders` that is no system folder), `depth` how many stand above it; `path` names it with every
+ * folder it stands in, looked up among `all`.
+ */
+export function orderMailFolders(folders: MailFolder[], all: MailFolder[] = folders) {
+  type Row = { folder: MailFolder; parent: MailFolder | null; depth: number; name: string; path: string };
+  const byId = new Map(all.map(folder => [folder.id, folder]));
+  const above = (folder: MailFolder) => (folder.parent_id ? byId.get(folder.parent_id) : undefined);
+  const name = (folder: MailFolder) => folder.name ?? folder.display_name;
+  const path = (folder: MailFolder): string => { const parent = above(folder); return parent ? `${path(parent)} › ${name(folder)}` : name(folder); };
+  const listedUnder = (folder: MailFolder) => { const parent = above(folder); return parent && !parent.is_system && folders.includes(parent) ? parent : null; };
+  const under = (parent: MailFolder | null, depth: number): Row[] => folders.filter(folder => !folder.is_system && listedUnder(folder) === parent)
+    .flatMap(folder => [{ folder, parent, depth, name: name(folder), path: path(folder) }, ...under(folder, depth + 1)]);
+  return [...folders.filter(folder => folder.is_system).map((folder): Row => ({ folder, parent: null, depth: 0, name: name(folder), path: name(folder) })), ...under(null, 0)];
+}
+
+/**
+ * Folders as a menu or list shows them: how deep each stands under the folders listed with it, and its words there
+ * (its own name under its parent, its whole name without one). A level that only holds folders stays while one of them is listed.
+ */
+export function folderMenu<T extends Pick<MailFolderItem, 'id' | 'label' | 'name' | 'parent' | 'container'>>(folders: T[]) {
+  const listed = folders.filter(folder => !folder.container || folders.some(other => other.parent === folder.id));
+  const byId = new Map(listed.map(folder => [folder.id, folder]));
+  const depth = (folder: T): number => (folder.parent && byId.has(folder.parent) ? depth(byId.get(folder.parent)!) + 1 : 0);
+  return listed.map(folder => ({ folder, depth: depth(folder), text: depth(folder) ? folder.name ?? folder.label : folder.label }));
+}
 
 export const mailProviders = [
   { value: 'google', label: 'Gmail (sign in with Google)', imapHost: 'imap.gmail.com', smtpHost: 'smtp.gmail.com', imapPort: 993, smtpPort: 587 },

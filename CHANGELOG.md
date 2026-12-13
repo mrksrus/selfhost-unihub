@@ -6,6 +6,38 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.22
+
+Mail subfolders, shown. No database upgrade; personal backups stay at data
+schema 10. The Android apps need no update.
+
+### Added
+
+- Mail shows subfolders under their parent, as they stand on the mail server:
+  in the folder list under "More folders", in the Move menu, in the phone's
+  "Move to" sheet and in a sender rule's "Move to". A parent folds with the
+  twist left of it; which ones are folded is kept on the device. A level that
+  holds no mail of its own (Gmail's "[Gmail]", or a path only a subfolder
+  names) is a row that only folds. A pinned subfolder shows its whole name
+  ("Clients › Acme").
+- New folder has "Inside": the folder the new one is made in. Nothing else
+  changes on a mail server; folders are still moved and renamed at the
+  provider.
+
+### Changed
+
+- A folder is shown by its own name. A server that keeps every folder under
+  the inbox ("INBOX.Clients") no longer shows that level, and a new folder
+  there is made beside the others.
+- A folder's name can no longer contain the character the mail server
+  separates levels with ("/" or "."): until now such a name made a subfolder
+  by accident. The refusal says which character.
+- A folder that has subfolders is not deleted: the dialog says how many to
+  delete first. Mail servers differ in what they do with the subfolders of a
+  deleted folder.
+- After the update a server that separates levels with "." shows its
+  subfolders nested from the account's next sync on.
+
 ## 0.40.21
 
 Calendars of an account, and a calendar's colour both ways. No database

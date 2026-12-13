@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, EMAILS, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, RICH_TASK, TASKS } from '../support/fixtures.ts';
 import { touchViolations } from '../support/geometry.ts';
 import { expectOnlyKnown, KNOWN_DEFECTS } from '../support/known-defects.ts';
-import { attachChatFiles, customRepeat, expect, outlookColours, pointerIsCoarse, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, withSmime } from '../support/test.ts';
+import { attachChatFiles, customRepeat, expect, mailPins, outlookColours, pointerIsCoarse, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, withCall, withChat, importCertificates, withSmime } from '../support/test.ts';
 
 // Synthetic files for the composer's attachments.
 const SYNTHETIC_PDF = { name: 'quarterly-report.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 synthetic') };
@@ -379,6 +379,15 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
       expectOnlyKnown(await touchViolations(page), []);
     });
   }
+
+  // A parent's twist is a target of its own at the row's left edge; the row and its pin keep theirs.
+  test('Mail, the folders sheet with subfolders', async ({ page, open }) => {
+    await mailPins(page, { tree: true });
+    await open('/mail');
+    await page.locator('h1 + button[aria-haspopup="dialog"]').click();
+    await expect(page.getByRole('button', { name: 'Subfolders of Clients', exact: true })).toBeVisible();
+    expectOnlyKnown(await touchViolations(page, '[role="dialog"]'), []);
+  });
 
   test('Mail, the "Move to" sheet', async ({ page, open }) => {
     await open('/mail');

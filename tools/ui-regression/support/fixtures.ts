@@ -74,6 +74,20 @@ export const MAIL_PINNED_FOLDERS = {
   ],
   unread: { unreadByFolder: { inbox: 2, invoices: 2, newsletters: 14 }, unreadByFolderAccount: {} },
 };
+// The Work account with subfolders: a pinned subfolder, parents that fold, and "Lists", a level that only holds folders.
+const subfolder = (path: string, inside: string | null, place?: number, unread_count = 0) => ({ ...ownFolder(path, place, unread_count), id: `f-${path}`, slug: path.toLowerCase().replace(/[ /]/g, '-'),
+  name: path.split('/').pop()!, parent_id: inside === null ? null : `f-${inside}` });
+export const MAIL_SUBFOLDERS = {
+  folders: [
+    ...MAIL_PINNED_FOLDERS.folders.filter(folder => folder.is_system),
+    subfolder('Clients', null), subfolder('Clients/Acme', 'Clients', 0, 2), subfolder('Clients/Birchwood', 'Clients'), subfolder('Clients/Old clients', 'Clients'),
+    subfolder('Clients/Old clients/2024', 'Clients/Old clients'), subfolder('Clients/Old clients/2025', 'Clients/Old clients'),
+    subfolder('Garden club', null), subfolder('Invoices', null, 1),
+    { ...subfolder('Lists', null), selectable: false }, subfolder('Lists/Announcements', 'Lists', undefined, 14), subfolder('Lists/Planning', 'Lists'),
+    subfolder('Receipts', null), subfolder('School', null),
+  ],
+  unread: { unreadByFolder: { inbox: 2, 'clients-acme': 2, 'lists-announcements': 14 }, unreadByFolderAccount: {} },
+};
 
 const email = <T extends object>(id: string, account: string, minutesAgo: number, fields: T) => row({
   id, mail_account_id: account, folder: 'inbox', is_read: true, is_starred: false, is_draft: false,

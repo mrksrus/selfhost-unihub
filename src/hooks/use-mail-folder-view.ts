@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlarmClock, FolderOpen, Mail, ShieldAlert } from 'lucide-react';
 import type { MailAccount } from '@/lib/mail-api';
 import { useMailFolders, useMailUnreadCounts } from '@/hooks/use-mail-queries';
-import { ALL_ACCOUNTS, ALL_MAIL, LEGACY_ACCOUNT, SNOOZED, systemFolders, type FolderMode, type MailFolderItem } from '@/components/mail/mail-page-model';
+import { ALL_ACCOUNTS, ALL_MAIL, LEGACY_ACCOUNT, SNOOZED, orderMailFolders, systemFolders, type FolderMode, type MailFolderItem } from '@/components/mail/mail-page-model';
 
 /**
  * The selected folder and the folders shown for the selected account view
@@ -28,15 +28,17 @@ export function useMailFolderView(selectedAccount: string | null, accounts: Mail
   const folders = useMemo<MailFolderItem[]>(() => {
     const systemBySlug = new Map(systemFolders.map(folder => [folder.id, folder]));
     if (mailFolders.length === 0) return systemFolders.map(folder => ({ ...folder, legacy: false, accountId: null as string | null }));
-    return visibleMailFolders.map((folder) => {
+    return orderMailFolders(visibleMailFolders, mailFolders).map(({ folder, parent, name, path }) => {
+      const container = folder.selectable === false;
       const systemFolder = systemBySlug.get(folder.special_use || folder.slug);
       const account = accounts.find(account => account.id === folder.mail_account_id);
       // Pins are a mail account's: the one in view, or in the view of all accounts the folder's own.
-      const pinAccount = folder.is_system || selectedAccount === LEGACY_ACCOUNT ? -1 : accounts.findIndex(entry => entry.id === (selectedAccount === ALL_ACCOUNTS ? folder.mail_account_id : selectedAccount));
+      const pinAccount = folder.is_system || container || selectedAccount === LEGACY_ACCOUNT ? -1 : accounts.findIndex(entry => entry.id === (selectedAccount === ALL_ACCOUNTS ? folder.mail_account_id : selectedAccount));
       const place = folder.pins?.[accounts[pinAccount]?.id];
       return {
         id: folder.slug,
-        label: selectedAccount === ALL_ACCOUNTS && account ? `${folder.display_name} · ${account.email_address}` : folder.display_name,
+        label: selectedAccount === ALL_ACCOUNTS && account ? `${path} · ${account.email_address}` : path,
+        name, parent: parent?.slug ?? null, container,
         icon: folder.special_use === 'junk' ? ShieldAlert : systemFolder?.icon || FolderOpen,
         legacy: false,
         accountId: folder.mail_account_id || null,

@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { mailRulesApi, senderCandidatesQueryKey, type MailSenderRule, type RuleInput } from '@/lib/mail-rules-api';
 import { invalidateMailQueries } from '@/lib/mail-api';
 import { useMailAccounts, useMailFolders } from '@/hooks/use-mail-queries';
+import { orderMailFolders } from '@/components/mail/mail-page-model';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -32,8 +33,10 @@ export default function MailRuleSettings() {
   const { data: accounts = [] } = useMailAccounts();
   const { data: folderRows = [] } = useMailFolders();
   // Folders are listed per account; a rule names the folder by its slug.
-  const folders = useMemo(() => [...new Map(folderRows.map(folder => [folder.slug, folder])).values()], [folderRows]);
-  const folderName = (slug: string) => folders.find(folder => folder.slug === slug)?.display_name || slug;
+  // As a tree: a subfolder under its parent, a level that only holds folders greyed.
+  const folders = useMemo(() => orderMailFolders([...new Map(folderRows.map(folder => [folder.slug, folder])).values()])
+    .map(row => ({ slug: row.folder.slug, path: row.path, name: row.name, depth: row.depth, container: row.folder.selectable === false })), [folderRows]);
+  const folderName = (slug: string) => folders.find(folder => folder.slug === slug)?.path || slug;
 
   const refresh = () => client.invalidateQueries({ queryKey: senderCandidatesQueryKey });
   const failed = (title: string) => (error: Error) => toast({ title, description: error.message, variant: 'destructive' });
@@ -126,7 +129,7 @@ export default function MailRuleSettings() {
 function RuleDialog({ editing, onClose, accounts, folders, saving, onSave, onDelete }: {
   editing: Editing; onClose: () => void; saving: boolean;
   accounts: { id: string; email_address: string; display_name?: string | null }[];
-  folders: { slug: string; display_name: string }[];
+  folders: { slug: string; path: string; name: string; depth: number; container: boolean }[];
   onSave: (id: string | undefined, rule: RuleInput) => void; onDelete: (id: string) => void;
 }) {
   const [rule, setRule] = useState<RuleInput | null>(editing?.rule ?? null);
@@ -146,7 +149,7 @@ function RuleDialog({ editing, onClose, accounts, folders, saving, onSave, onDel
               <Label htmlFor="rule-folder">Move to</Label>
               <select id="rule-folder" className={selectClass} value={rule.target_folder} onChange={event => set('target_folder', event.target.value)}>
                 {!folders.some(folder => folder.slug === rule.target_folder) && <option value={rule.target_folder}>{rule.target_folder}</option>}
-                {folders.map(folder => <option key={folder.slug} value={folder.slug}>{folder.display_name}</option>)}
+                {folders.map(folder => <option key={folder.slug} value={folder.slug} disabled={folder.container}>{folder.depth ? `${'\u00a0\u00a0\u00a0'.repeat(folder.depth)}${folder.name}` : folder.path}</option>)}
               </select>
             </div>
             <div className="space-y-2">

@@ -485,6 +485,15 @@ for (const theme of THEMES) {
         await expectBaseline(page, `mail-pins-wide-${theme}.png`, { hover: true });
       });
 
+      // Subfolders under their parent: a pinned one with its whole name, a folded parent, a level that only holds folders.
+      test(`mail with subfolders (wide, ${theme})`, async ({ page, open }) => {
+        await mailPins(page, { tree: true });
+        await open('/mail');
+        await page.getByRole('button', { name: 'School', exact: true }).scrollIntoViewIfNeeded();
+        await expect(page.getByRole('button', { name: 'Subfolders of Clients', exact: true })).toBeVisible();
+        await expectBaseline(page, `mail-subfolders-wide-${theme}.png`);
+      });
+
       test(`todo (wide, ${theme})`, async ({ page, open }) => {
         await open('/todo');
         await expectBaseline(page, `todo-wide-${theme}.png`);
@@ -1011,6 +1020,16 @@ for (const theme of THEMES) {
         await page.getByRole('button', { name: 'Move selected' }).click();
         await expect(page.getByRole('dialog', { name: 'Move to' })).toBeVisible();
         await expectBaseline(page, `mail-move-sheet-phone-${theme}.png`);
+      });
+
+      // The phone's folders sheet with subfolders: each twist has a finger's room left of its row.
+      test(`mail folders with subfolders (phone, ${theme})`, async ({ page, open }) => {
+        await mailPins(page, { tree: true });
+        await open('/mail');
+        await page.locator('h1 + button[aria-haspopup="dialog"]').click();
+        await page.getByRole('button', { name: 'School', exact: true }).scrollIntoViewIfNeeded();
+        await expect(page.getByRole('button', { name: 'Subfolders of Clients', exact: true })).toBeVisible();
+        await expectBaseline(page, `mail-subfolders-phone-${theme}.png`);
       });
 
       test(`a task from an email, given to someone (phone, ${theme})`, async ({ page, open, settle }) => {

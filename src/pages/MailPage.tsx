@@ -44,7 +44,7 @@ import { MailAccountRemovalDialogs } from '@/components/mail/MailAccountRemovalD
 import { MailFolderDialogs } from '@/components/mail/MailFolderDialogs';
 import { MailSyncControl, type SyncPanelFocus } from '@/components/mail/MailSyncControl';
 import { WhenDialog } from '@/components/mail/WhenPicker';
-import { systemFolders, ALL_ACCOUNTS, LEGACY_ACCOUNT, ALL_MAIL, SNOOZED } from '@/components/mail/mail-page-model';
+import { folderMenu, systemFolders, ALL_ACCOUNTS, LEGACY_ACCOUNT, ALL_MAIL, SNOOZED } from '@/components/mail/mail-page-model';
 
 /**
  * Mail: account/folder sidebar, message list and reader (side by side on wide
@@ -196,13 +196,14 @@ const MailPage = () => {
       || (!selectedAccount && (accountsLoading || accounts.length > 0) ? 'Loading…' : 'No account selected');
   const movableFolders = folders.filter(folder => movableFolderIds.includes(folder.id));
   // A message is dragged onto exactly the folders its Move menu offers.
-  const dropTargets = readOnly ? [] : movableFolders.filter(folder => folder.id !== selectedFolder).map(folder => folder.id);
+  const dropTargets = readOnly ? [] : movableFolders.filter(folder => !folder.container && folder.id !== selectedFolder).map(folder => folder.id);
   // On a phone the ticked messages move through a sheet: the folders, with the open one marked, then Snooze for one message and Trash last.
   const [moveSheet, setMoveSheet] = useState(false);
   const ticked = selectedIds.length === 1 ? emails.find(email => email.id === selectedIds[0]) : undefined;
   const tickedAccount = accounts.find(account => account.id === ticked?.mail_account_id);
   const sheetTargets: MoveTarget[] = [
-    ...movableFolders.filter(folder => folder.id !== 'trash').map(folder => ({ id: folder.id, label: folder.label, icon: folder.icon, here: folder.id === selectedFolder })),
+    ...folderMenu(movableFolders.filter(folder => folder.id !== 'trash')).map(({ folder, depth, text }) => ({ id: folder.id, label: text, icon: folder.icon, depth,
+      here: folder.id === selectedFolder, reason: folder.container ? 'Holds only folders' : null })),
     ...(ticked && !ticked.is_draft && ticked.folder !== 'drafts' ? [{ id: SNOOZED, label: 'Snooze until…', icon: AlarmClock, reason: readOnly ? 'Not available offline' : null }] : []),
     ...movableFolders.filter(folder => folder.id === 'trash').map(folder => ({ id: folder.id, label: folder.label, icon: folder.icon, here: folder.id === selectedFolder })),
   ];

@@ -257,7 +257,8 @@ Evidence: `src/components/mail/MailReader.tsx` (`unihub:mail:reader-width`,
 Accepted, in source. Pinned 2026-10-16.
 
 Per device (browser storage, never sent to the server): theme mode, the look for
-each mode, the sidebar's fold, the fold of Mail's folder list (since 0.40.15),
+each mode, the sidebar's fold, the fold of Mail's folder list (since 0.40.15)
+and of each folder with subfolders in it (since 0.40.22),
 the mail reader share, the last task list
 used from an email, the install-prompt state, offline snapshots. A copy of the
 accent is kept on the device only so a reload does not flash blue before the
@@ -277,6 +278,14 @@ Per mail account, also on the server: the pinned folders of Mail and their
 order (maintainer, 2026-12-11, for 0.40.18; the setting `pinned_folders`).
 Each mail account has its own pins, on every device. Whether "More folders" is
 open stays on the device.
+
+Mail's subfolders come in two steps (maintainer, 2026-12-11, question 4 of the
+second round; the request itself is of the same day). 0.40.22 shows them:
+folders stand under their parent as on the mail server, in the folder list,
+Move and the rules, and a new folder can be made inside another. Nothing else
+is sent to a mail server; a folder with subfolders is not deleted. Moving and
+renaming folders is a later release with a plan of its own. The contract is
+in [docs/MAIL_SYNC.md](docs/MAIL_SYNC.md#subfolders).
 
 A device setting says "Saved on this device" in Settings; an account setting
 says it follows the account. When storage is unavailable, the default applies

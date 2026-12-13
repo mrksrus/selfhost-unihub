@@ -13,7 +13,7 @@ import { withTransaction, repointToLiveOccurrence } from './mail-engine/reposito
 import { SETTLED } from './mail-engine/operation-states';
 import { deleteEmailRows, removeUnreferencedFiles } from './mail-sync-policy';
 import { yieldMailReadWork } from './mail-sync-control';
-import { SYSTEM_MAIL_FOLDER_SET } from './mail-folders';
+import { SYSTEM_MAIL_FOLDER_SET, loadMailFolderTree } from './mail-folders';
 import { assertFinalStep, underFinalStep } from './final-step';
 import { accountSnapshot } from './account-identity';
 import { withPersonLock } from './person-lock';
@@ -215,6 +215,10 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
   const folder = folders[0];
   if (!folder) throw fail(404, 'Folder not found');
   if (folder.is_system || SYSTEM_MAIL_FOLDER_SET.has(slug)) throw fail(400, 'System folders cannot be deleted');
+  // What a mail server does with the subfolders of a deleted folder differs, so they go first.
+  const tree = await loadMailFolderTree(userId, pool);
+  const subfolders = [...tree.places.values(), ...tree.parents].filter(place => place.parent_id === folder.id).length;
+  if (subfolders) throw fail(409, subfolders === 1 ? 'This folder has a subfolder. Delete the subfolder first.' : `This folder has ${subfolders} subfolders. Delete them first.`);
   const boxes: RemoteBox[] = (await serverCopies(pool, userId, folder.id)).map(({ slug: _slug, ...box }) => box);
   if (boxes.length && !server) throw fail(409, 'This folder is on the mail server. Delete it there as well, or keep it.');
   if (boxes.length && copies === undefined) throw badRequest('FOLDER_COPIES_REQUIRED', 'This page is older than the server. Reload UniHub, then delete the folder again.');

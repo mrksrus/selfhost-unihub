@@ -253,8 +253,8 @@ async function runDurableMailJob(job: ClaimedJob, signal: AbortSignal, report: J
     connection = await acquireImapConnection(account, config, { signal });
     checkCancelled(signal);
     if (job.kind === 'sync') {
-      const specialUses = new Map<string, string>(), allMailboxes = new Set<string>();
-      const names = await listAvailableImapFolders(connection, specialUses, true, allMailboxes);
+      const specialUses = new Map<string, string>(), allMailboxes = new Set<string>(), delimiters = new Map<string, string>();
+      const names = await listAvailableImapFolders(connection, specialUses, true, allMailboxes, delimiters);
       for (const planned of pickImapSyncFolders(names)) {
         if (names.includes(planned.folderName) && !specialUses.has(planned.folderName)) specialUses.set(planned.folderName, planned.dbFolderName);
       }
@@ -269,7 +269,7 @@ async function runDurableMailJob(job: ClaimedJob, signal: AbortSignal, report: J
         const mailbox = await (require('./mail-engine/repository') as typeof import('./mail-engine/repository')).withTransaction((executor: SqlExecutor) =>
           (require('./mail-engine/repository') as typeof import('./mail-engine/repository')).ensureMailbox({ userId: account.user_id,
             accountId, folderName: folder.remoteName, epoch: selected.uidvalidity,
-            metadata: { localFolderSlug: folder.slug, providerMailboxId: selected.mailboxId,
+            metadata: { localFolderSlug: folder.slug, providerMailboxId: selected.mailboxId, delimiter: delimiters.get(folder.remoteName),
               specialUse: allMailboxes.has(folder.remoteName) ? 'all' : specialUses.get(folder.remoteName) || null } }, executor), db);
         // These are durable independent jobs, never a global inventory equality gate.
         for (const [kind, priority] of account.sync_mode === 'sync'
