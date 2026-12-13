@@ -3,6 +3,7 @@ import type { RouteRequest, ApiError, SqlExecutor } from '../types';
 import { folderConnections } from '../services/mail-folder-reconciliation';
 import { deleteMailFolder, folderServerCopies, SERVER_DELETE_VALUES } from '../services/mail-folder-delete';
 import { folderCounts, folderMembershipSql } from '../services/mail-folder-view';
+import { moveMailFolder, movingFolderSlugs } from '../services/mail-folder-move';
 import { keepsSnoozedInLists } from '../services/mail-snooze';
 import { getScopedSettings } from '../services/settings';
 import { filingAccountId, folderAcceptsAccount } from '../services/mail-filing';
@@ -117,6 +118,7 @@ async function getMailFolderRowsWithCounts(userId: string, accountId: string | n
   const links = await folderConnections(userId);
   const copies = await folderServerCopies(userId);
   const tree = await loadMailFolderTree(userId);
+  const moving = await movingFolderSlugs(userId);
   const pinned = Object.entries(await getScopedSettings('mail_account', userId)).map(([account, settings]) => [account, settings.pinned_folders.value] as const);
   const [legacyRows] = await db.execute<RowDataPacket[]>('SELECT folder, COUNT(*) AS count FROM emails WHERE user_id = ? AND is_legacy = TRUE GROUP BY folder', [userId]);
   const legacyCounts = new Map(legacyRows.map(row => [row.folder, Number(row.count)]));
@@ -139,6 +141,8 @@ async function getMailFolderRowsWithCounts(userId: string, accountId: string | n
     server_copies: copies.get(folder.slug) || [],
     // Its place among each mail account's pinned folders, by account id; a folder no account pins has none.
     pins: Object.fromEntries(pinned.flatMap(([account, refs]) => { const place = refs.indexOf(`folder:${folder.id}`); return place === -1 ? [] : [[account, place]]; })),
+    // A move or rename of it waits for the mail server's answer.
+    moving: moving.has(folder.slug),
     legacy_count: legacyCounts.get(folder.slug) || 0,
     total_count: countsByFolder.get(folder.slug)?.total_count || 0,
     unread_count: countsByFolder.get(folder.slug)?.unread_count || 0,
@@ -269,6 +273,8 @@ export = {
   'PUT /api/mail/folders/:slug': async (req: Request, userId: string | null, body: Input) => {
     if (!userId) return { error: 'Unauthorized', status: 401 };
     try {
+      // A level that holds only folders has no mailbox whose identity a move could keep.
+      if (String(req.params.slug).startsWith('path:')) return { error: 'Move its folders one by one.', status: 400 };
       const slug = normalizeMailFolderSlug(req.params.slug);
       if (!slug) return { error: 'Folder is required', status: 400 };
       const [folders] = await db.execute<RowDataPacket[]>(
@@ -277,12 +283,18 @@ export = {
       );
       if (!folders.length) return { error: 'Folder not found', status: 404 };
       const folder = folders[0];
-      if (!folder.is_system && (Object.prototype.hasOwnProperty.call(body || {}, 'display_name') || Object.prototype.hasOwnProperty.call(body || {}, 'name'))) {
-        return { error: 'Renaming synced custom folders is not supported; create a new folder instead.', status: 409 };
+      const has = (key: string) => Object.prototype.hasOwnProperty.call(body || {}, key);
+      const renaming = has('display_name') || has('name');
+      // A folder on a mail server is renamed and moved there (FolderMoveRequest); a system or UniHub-only folder is renamed here alone.
+      if (!folder.is_system && (renaming || has('parent_id'))) {
+        const moved = await moveMailFolder({ userId, folder: folder as Parameters<typeof moveMailFolder>[0]['folder'],
+          name: renaming ? body.display_name || body.name || '' : undefined, parentId: has('parent_id') ? body.parent_id : undefined });
+        if (moved) return { ...(moved.pending ? { pending: true, status: 202 } : {}), folders: await getMailFolderRowsWithCounts(userId) };
       }
+      if (has('parent_id')) return { error: folder.is_system ? 'System folders cannot be moved or renamed.' : 'Only a folder on a mail server can be moved.', status: 400 };
       const updates = [];
       const params = [];
-      if (Object.prototype.hasOwnProperty.call(body || {}, 'display_name') || Object.prototype.hasOwnProperty.call(body || {}, 'name')) {
+      if (renaming) {
         const displayName = normalizeMailFolderDisplayName(body.display_name || body.name);
         if (!displayName) return { error: 'Folder name is required', status: 400 };
         updates.push('display_name = ?');
@@ -300,7 +312,7 @@ export = {
       const updatedFolders = await getMailFolderRowsWithCounts(userId);
       return { folder: updatedFolders.find(item => item.slug === slug) || null, folders: updatedFolders };
     } catch (error) {
-      console.error('Update mail folder error:', error);
+      if (!(error as ApiError).status) console.error('Update mail folder error:', error);
       return routeError(error, 'Failed to update mail folder');
     }
   },

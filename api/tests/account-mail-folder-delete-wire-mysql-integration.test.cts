@@ -22,7 +22,10 @@ interface Box { uidvalidity: number; mailboxId?: string; uids?: number[] }
 // deleteReply: a tagged answer, or 'DROP' to close the connection without one.
 // statusItems: the STATUS item list a server sends instead of the right one.
 // delimiter: the hierarchy delimiter the server lists ("/" unless set).
-interface Login { boxes: Map<string, Box>; objectId: boolean; deleteReply?: (name: string) => string | null; list?: string; statusItems?: (name: string) => string | null; delimiter?: string }
+// renameReply: a tagged answer, 'DROP' to rename and close the connection, 'LOST' to close it without renaming.
+// refuseLogin: every LOGIN is refused (the server cannot be reached).
+interface Login { boxes: Map<string, Box>; objectId: boolean; deleteReply?: (name: string) => string | null; list?: string; statusItems?: (name: string) => string | null; delimiter?: string;
+  renameReply?: (from: string, to: string) => string | null; refuseLogin?: boolean }
 
 // One IMAP server for every test account, keyed by login. It records every
 // command per login; a command it does not expect fails the test.
@@ -61,10 +64,12 @@ async function folderServer() {
           if (cmd.startsWith('LOGIN ')) {
             login = mailbox(cmd.slice(6))[0];
             state = logins.get(login);
+            if (state?.refuseLogin) state = undefined;
             if (!state) { send(`${tag} NO [AUTHENTICATIONFAILED] unknown login\r\n`); return; }
             ok(`[CAPABILITY ${capabilities()}] logged in`); return;
           }
           if (cmd === 'LOGOUT') { send('* BYE bye\r\n'); ok(); return; }
+          if (cmd === 'NOOP') { ok(); return; } // a parked session's check before the next job reuses it
           if (!state) throw new Error(`${cmd} before LOGIN`);
           // ImapFlow's question for the hierarchy delimiter after login: no namespace prefix.
           if (cmd === 'LIST "" ""') { send(`* LIST (\\Noselect) "${state.delimiter ?? '/'}" ""\r\n`); ok(); return; }
@@ -113,6 +118,16 @@ async function folderServer() {
             if (!state.boxes.delete(name)) { send(`${tag} NO [NONEXISTENT] Mailbox doesn't exist\r\n`); return; }
             ok(); return;
           }
+          if (cmd.startsWith('RENAME ')) {
+            const [from, rest] = mailbox(cmd.slice(7)), [to] = mailbox(rest.trim()), level = from + (state.delimiter ?? '/');
+            // The server takes the subfolders along, each keeping its UIDVALIDITY and UIDs.
+            const rename = () => { for (const [name, box] of [...state!.boxes]) if (name === from || name.startsWith(level)) { state!.boxes.delete(name); state!.boxes.set(to + name.slice(from.length), box); } };
+            const reply = state.renameReply?.(from, to);
+            if (reply === 'LOST' || reply === 'DROP') { if (reply === 'DROP') rename(); socket.destroy(); return; }
+            if (reply) { send(`${tag} ${reply}\r\n`); return; }
+            if (!state.boxes.has(from) || state.boxes.has(to)) { send(`${tag} NO Cannot rename\r\n`); return; }
+            rename(); ok(); return;
+          }
           throw new Error(`Unexpected IMAP command: ${cmd}`);
         }).catch(error => { errors.push(error.message); socket.destroy(); });
       }
@@ -126,7 +141,7 @@ async function folderServer() {
     login(login: string) { return logins.get(login)!; },
     /** The folder commands one login sent (STATUS, DELETE, LIST), with the mailbox name as the server read it. */
     sent(login: string) {
-      return commands.filter(command => command.startsWith(`${login} `)).map(command => command.slice(login.length + 1)).filter(command => /^(STATUS|DELETE|LIST) /.test(command))
+      return commands.filter(command => command.startsWith(`${login} `)).map(command => command.slice(login.length + 1)).filter(command => /^(STATUS|DELETE|LIST|RENAME) /.test(command))
         .filter(command => command !== 'LIST "" ""')
         .map(command => { const verb = command.split(' ')[0]; if (verb === 'LIST') return command; const [name, rest] = mailbox(command.slice(verb.length + 1)); return `${verb} ${name}${rest}`; });
     },
@@ -723,6 +738,190 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
     assert.equal(await folderExists(team.id), 0);
     assert.equal(await folderExists(theirs.id), 1);
     assert.ok(imap.login('stranger-mail@example.test').boxes.has('Team'));
+  });
+
+  // Moving and renaming: PUT /mail/folders/:slug queues a folder_rename job;
+  // the test is the mail worker and runs each job while the request waits.
+  await t.test('moving and renaming folders', async moves => {
+    const hostPolicy = runtime('services/mail-host-policy'), buildConfig = hostPolicy.buildImapConnectionConfig;
+    hostPolicy.buildImapConnectionConfig = async (account: FixtureValue) => ({ imap: { host: '127.0.0.1', port: imap.port, user: account.email_address,
+      password: 'fixture', tls: false, keepalive: false, connTimeout: 2000, authTimeout: 2000, socketTimeout: 3000 } });
+    const jobs = runtime('services/mail-durable-jobs'), engine = runtime('services/mail-engine/runtime');
+    await jobs.durableScheduler.stop();
+    const work = async (accountId: string, kinds: string[]) => {
+      const claimed = await engine.claimDueJob({ workerId: 'move-worker', accountId, kinds }, pool);
+      if (!claimed) return null;
+      const result = await jobs.runDurableMailJob(claimed, new AbortController().signal, async () => {});
+      await engine.completeJob({ jobId: claimed.id, accountId, workerId: 'move-worker', generation: Number(claimed.worker_generation),
+        state: result?.paused ? 'paused' : result?.success ? 'idle' : 'error', error: result?.error || null }, pool);
+      return claimed;
+    };
+    const discover = async (accountId: string) => {
+      await engine.enqueueJob({ userId: users.owner, accountId, kind: 'sync' }, pool);
+      await work(accountId, ['sync']);
+      while (await work(accountId, ['recent'])); // the scans a discovery queues: a known UID is no new message
+    };
+    const queued = async (accountId: string) => {
+      for (let tries = 0; tries < 100; tries++) {
+        if (await count("SELECT COUNT(*) AS count FROM mail_engine_jobs WHERE mail_account_id = ? AND kind = 'folder_rename' AND state = 'queued'", [accountId])) return;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      throw new Error('no folder_rename job queued');
+    };
+    // The request, its job run by the worker, the answer.
+    const move = async (accountId: string, slug: string, body: unknown, expected = 200) => {
+      const answer = owner('PUT', `/mail/folders/${encodeURIComponent(slug)}`, body, expected);
+      await queued(accountId);
+      await work(accountId, ['folder_rename']);
+      return answer;
+    };
+    const rows = async (accountId: string) => (await owner('GET', '/mail/folders')).folders.filter((row: FixtureValue) => row.mail_account_id === accountId);
+    const tree = async (accountId: string) => { const list = await rows(accountId); return list.map((row: FixtureValue) => [row.name, list.find((parent: FixtureValue) => parent.id === row.parent_id)?.name ?? null, row.slug]).sort(); };
+    const at = (list: FixtureValue[], path: string) => list.find(row => row.display_name === path);
+    const renames = (address: string) => imap.sent(address).filter(command => command.startsWith('RENAME')).length;
+    const notes = () => count("SELECT COUNT(*) AS count FROM mail_engine_quarantine WHERE reason = 'folder_rename'", []);
+    // The message the discovery's scan read in the folder (UID 5), then read, starred and snoozed.
+    const item = async (accountId: string, path: string) => {
+      const [[email]] = await pool.query<RowDataPacket[]>('SELECT id FROM emails WHERE mail_account_id = ? AND remote_folder = ?', [accountId, path]);
+      await pool.execute("UPDATE emails SET is_read = TRUE, is_starred = TRUE, snoozed_until = '2030-01-01 00:00:00' WHERE id = ?", [email.id]);
+      return email.id as string;
+    };
+    try {
+      for (const [mode, objectId] of [['download', false], ['download', true], ['sync', false], ['sync', true]] as const) {
+        await moves.test(`${mode} mode, ${objectId ? 'with' : 'without'} MAILBOXID: every message, its state, the slugs, a pin, a rule and an unsettled change stay; nothing is read again`, async () => {
+          const address = `owner-move-${mode}-${objectId}@example.test`, accountId = await account(users.owner, address, { mode });
+          // A parent and its subfolder with the same UIDVALIDITY, as a real server can give them.
+          const server = imap.account(address, { INBOX: { uidvalidity: 1 }, Clients: { uidvalidity: 21, mailboxId: 'F-clients', uids: [5] },
+            'Clients/Acme': { uidvalidity: 21, mailboxId: 'F-acme', uids: [5] } }, objectId);
+          await discover(accountId);
+          let list = await rows(accountId);
+          const clients = at(list, 'Clients'), acme = at(list, 'Clients/Acme');
+          const mail = [await item(accountId, 'Clients'), await item(accountId, 'Clients/Acme')];
+          const [[mailbox]] = await pool.query<RowDataPacket[]>('SELECT id FROM mail_remote_mailboxes WHERE mail_account_id = ? AND remote_name = ?', [accountId, 'Clients/Acme']);
+          await owner('PUT', `/settings/values/mail-accounts/${accountId}`, { values: { pinned_folders: [`folder:${clients.id}`] } });
+          await owner('POST', '/mail/sender-rules', { match_type: 'domain', match_value: 'acme.example', target_folder: acme.slug, mail_account_id: accountId });
+          const change = crypto.randomUUID();
+          await pool.execute<ResultSetHeader>(`INSERT INTO mail_writebacks (id,user_id,mail_account_id,email_id,action,target_value,base_value,target_folder,remote_folder,remote_uid,remote_uidvalidity,state)
+            VALUES (?,?,?,?,'move','Clients','Clients/Acme',?,'Clients/Acme',5,21,'queued')`, [change, users.owner, accountId, mail[1], clients.slug]);
+          // A folder Customers that UniHub deleted earlier: its retired mailbox row holds the name.
+          const retired = (await repository.withTransaction((cx: FixtureValue) => repository.ensureMailbox({ userId: users.owner, accountId, folderName: 'Customers', epoch: 9 }, cx), pool)).id;
+          await pool.execute("UPDATE mail_remote_mailboxes SET state = 'missing' WHERE id = ?", [retired]);
+          imap.commands.length = 0;
+
+          await move(accountId, clients.slug, { name: 'Customers' });
+          assert.equal(renames(address), 1);
+          assert.deepEqual([...server.boxes.keys()].sort(), ['Customers', 'Customers/Acme', 'INBOX']);
+          assert.deepEqual(await tree(accountId), [['Acme', 'Customers', acme.slug], ['Customers', null, clients.slug]], 'the subfolder came along; both keep their slugs');
+          list = await rows(accountId);
+          assert.deepEqual(at(list, 'Customers').pins, { [accountId]: 0 });
+          assert.equal(at(list, 'Customers').moving, false);
+          const [[moved]] = await pool.query<RowDataPacket[]>('SELECT id FROM mail_remote_mailboxes WHERE mail_account_id = ? AND remote_name = ?', [accountId, 'Customers/Acme']);
+          assert.equal(moved.id, mailbox.id, 'the same mailbox row, so its occurrences and cursors follow');
+          assert.match((await pool.query<RowDataPacket[]>('SELECT remote_name FROM mail_remote_mailboxes WHERE id = ?', [retired]))[0][0].remote_name, /\0renamed /);
+          const [[writeback]] = await pool.query<RowDataPacket[]>('SELECT remote_folder, target_value, base_value FROM mail_writebacks WHERE id = ?', [change]);
+          assert.deepEqual({ ...writeback }, { remote_folder: 'Customers/Acme', target_value: 'Customers', base_value: 'Customers/Acme' });
+
+          await move(accountId, acme.slug, { parent_id: null });
+          assert.deepEqual([...server.boxes.keys()].sort(), ['Acme', 'Customers', 'INBOX']);
+          assert.deepEqual(await tree(accountId), [['Acme', null, acme.slug], ['Customers', null, clients.slug]]);
+          assert.equal(await notes(), 0);
+
+          await discover(accountId);
+          assert.deepEqual(await tree(accountId), [['Acme', null, acme.slug], ['Customers', null, clients.slug]], 'no new folder');
+          const [items] = await pool.query<RowDataPacket[]>('SELECT id, folder, remote_folder, source_folder, is_read, is_starred, snoozed_until FROM emails WHERE mail_account_id = ? ORDER BY remote_folder', [accountId]);
+          assert.deepEqual(items.map(row => [row.id, row.folder, row.remote_folder, row.source_folder, row.is_read, row.is_starred, !!row.snoozed_until]),
+            [[mail[1], acme.slug, 'Acme', 'Acme', 1, 1, true], [mail[0], clients.slug, 'Customers', 'Customers', 1, 1, true]], 'the same two messages, nothing read again');
+          assert.equal(await count("SELECT COUNT(*) AS count FROM mail_sender_rules WHERE user_id = ? AND target_folder = ?", [users.owner, acme.slug]), 1);
+        });
+      }
+
+      const address = 'owner-moves@example.test', accountId = await account(users.owner, address);
+      const server = imap.account(address, { INBOX: { uidvalidity: 1 }, Projects: { uidvalidity: 31 }, 'Projects/Q1': { uidvalidity: 32 },
+        Notes: { uidvalidity: 33 }, 'Lists/2026/News': { uidvalidity: 34 } });
+      await discover(accountId);
+      let list = await rows(accountId);
+      const projects = at(list, 'Projects'), q1 = at(list, 'Projects/Q1'), notesFolder = at(list, 'Notes');
+
+      await moves.test('every refusal is answered before anything is sent', async () => {
+        imap.commands.length = 0;
+        const refused = async (slug: string, body: unknown, status: number) => (await owner('PUT', `/mail/folders/${encodeURIComponent(slug)}`, body, status)).error;
+        assert.equal(await refused('inbox', { parent_id: projects.id }, 400), 'System folders cannot be moved or renamed.');
+        await pool.execute("UPDATE mail_folders SET special_use = 'junk' WHERE id = ?", [notesFolder.id]);
+        assert.equal(await refused(notesFolder.slug, { name: 'Spam' }, 400), 'System folders cannot be moved or renamed.');
+        await pool.execute('UPDATE mail_folders SET special_use = NULL WHERE id = ?', [notesFolder.id]);
+        assert.match(await refused(projects.slug, { parent_id: q1.id }, 400), /into itself/);
+        assert.match(await refused(projects.slug, { parent_id: projects.id }, 400), /into itself/);
+        assert.equal(await refused(q1.slug, { name: 'notes', parent_id: null }, 409), 'A folder with this name exists there.');
+        assert.equal(await refused(notesFolder.slug, { name: 'lists' }, 409), 'A folder with this name exists there.', 'also a level that holds only folders');
+        assert.match(await refused(notesFolder.slug, { name: 'A/B' }, 400), /cannot contain "\/"/);
+        assert.match(await refused(notesFolder.slug, { parent_id: at(await rows(ownerMail), 'Projects')?.id ?? 'path:elsewhere' }, 400), /not on this account/);
+        assert.equal(await refused(at(list, 'Lists').id, { parent_id: null }, 400), 'Move its folders one by one.');
+        assert.equal((await stranger('PUT', `/mail/folders/${projects.slug}`, { name: 'Mine' }, 404)).error, 'Folder not found');
+        // A folder made in UniHub that no sync has read yet.
+        const unread = crypto.randomUUID();
+        await pool.execute("INSERT INTO mail_folders (id,user_id,slug,display_name,is_system,mail_account_id) VALUES (?,?,'never-read','Unread',FALSE,?)", [unread, users.owner, accountId]);
+        await pool.execute("INSERT INTO mail_folder_remote_boxes (folder_id,mail_account_id,remote_name) VALUES (?,?,'Unread')", [unread, accountId]);
+        assert.match(await refused('never-read', { name: 'Read' }, 409), /Sync the account, then try again/);
+        const old = await folder(users.owner, 'old-move', 'Old Move', [[ownerOld, 8]]);
+        assert.match(await refused('old-move', { name: 'Older' }, 409), /disconnected/);
+        assert.equal(await folderExists(old.id), 1);
+        // The server replaced Notes since UniHub read it: the job's own STATUS tells, and nothing is renamed.
+        server.boxes.set('Notes', { uidvalidity: 99 });
+        assert.equal((await move(accountId, notesFolder.slug, { name: 'Notebook' }, 409)).code, 'FOLDER_CHANGED');
+        server.boxes.set('Notes', { uidvalidity: 33 });
+        // The server says no: its reason, nothing changed.
+        server.renameReply = () => 'NO [CANNOT] Shared folders cannot be renamed';
+        assert.match((await move(accountId, notesFolder.slug, { name: 'Notebook' }, 502)).error, /did not rename the folder: .*Shared folders/);
+        server.renameReply = undefined;
+        assert.equal(renames(address), 1, 'only the RENAME the server refused');
+        assert.ok(server.boxes.has('Notes'));
+        assert.equal(at(await rows(accountId), 'Notes').slug, notesFolder.slug);
+        assert.equal(await notes(), 0);
+      });
+
+      await moves.test('an answer that never comes: the server is asked again whether it renamed, never told again', async () => {
+        imap.commands.length = 0;
+        // Renamed, then the connection dropped: a new connection's listing shows it, and UniHub follows.
+        server.renameReply = () => 'DROP';
+        await move(accountId, notesFolder.slug, { name: 'Ideas' });
+        assert.deepEqual(await tree(accountId).then(all => all.find((row: FixtureValue[]) => row[2] === notesFolder.slug)), ['Ideas', null, notesFolder.slug]);
+        // Dropped without renaming: nothing changed.
+        server.renameReply = () => 'LOST';
+        assert.match((await move(accountId, notesFolder.slug, { name: 'Later' }, 502)).error, /did not rename the folder/);
+        assert.ok(server.boxes.has('Ideas'));
+        assert.equal(renames(address), 2);
+        // Renamed, then the server cannot be reached: the note stays, the folder shows as moving, and no other move starts.
+        server.renameReply = (_from, _to) => { server.refuseLogin = true; return 'DROP'; };
+        assert.match((await move(accountId, notesFolder.slug, { name: 'Goals' }, 502)).error, /did not answer/);
+        server.renameReply = undefined;
+        assert.equal(at(await rows(accountId), 'Ideas').moving, true);
+        assert.equal((await owner('PUT', `/mail/folders/${projects.slug}`, { name: 'Plans' }, 409)).error, 'A folder of this account is still being moved. Wait until it is done.');
+        // The next discovery settles it from its own listing before it registers any folder.
+        server.refuseLogin = false;
+        await discover(accountId);
+        list = await rows(accountId);
+        assert.deepEqual([at(list, 'Goals')?.slug, at(list, 'Goals')?.moving, list.filter((row: FixtureValue) => row.display_name === 'Ideas' || row.slug === 'goals').length],
+          [notesFolder.slug, false, 0]);
+        assert.equal(renames(address), 3, 'each RENAME sent once');
+        assert.equal(await notes(), 0);
+      });
+
+      await moves.test('a job run again after a lost lease sends nothing', async () => {
+        imap.commands.length = 0;
+        const answer = owner('PUT', `/mail/folders/${projects.slug}`, { name: 'Plans' }, 409);
+        await queued(accountId);
+        // The first run took the job and was lost before it sent anything; recovery gives it to a second run.
+        const first = await engine.claimDueJob({ workerId: 'lost-worker', accountId, kinds: ['folder_rename'] }, pool);
+        await pool.execute('UPDATE mail_engine_jobs SET lease_until = UTC_TIMESTAMP(), started_at = started_at - INTERVAL 40 SECOND WHERE id = ?', [first.id]);
+        await pool.execute('UPDATE mail_engine_accounts SET lease_until = UTC_TIMESTAMP() WHERE mail_account_id = ?', [accountId]);
+        await engine.recoverExpiredJobs(pool);
+        await work(accountId, ['folder_rename']);
+        assert.match((await answer).error, /waited too long/);
+        assert.equal(renames(address), 0);
+        assert.ok(server.boxes.has('Projects') && server.boxes.has('Projects/Q1'));
+        assert.equal(await notes(), 0);
+      });
+    } finally { hostPolicy.buildImapConnectionConfig = buildConfig; }
   });
 
   assert.deepEqual(imap.errors, []);

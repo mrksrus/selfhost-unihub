@@ -6,6 +6,15 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.23
+
+### Added
+
+- Mail folders on a mail server can be renamed and moved into another
+  folder or to the top level. The folder's messages, their read, star and
+  snooze state, its pins and its sender rules stay, and nothing is downloaded
+  again.
+
 ## 0.40.22
 
 Mail subfolders, shown. No database upgrade; personal backups stay at data

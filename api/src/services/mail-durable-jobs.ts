@@ -187,6 +187,9 @@ async function runDurableMutationJob(job: ClaimedJob, signal: AbortSignal, repor
       // Read after the claim's own queries, so an admission's turn, given just
       // after its commit, is already there.
       background = !foregroundJobs.has(job.id);
+      // A folder command, sent in Download mode too.
+      if (job.kind === 'folder_rename') return (require('./mail-folder-move') as typeof import('./mail-folder-move')).runFolderRenameJob({ job, account, fence,
+        runnable: !!account && toBooleanFlag(account.is_active) && !account.disconnected_at && await canRunModule(account.user_id, 'mail', { background }) });
       if (!account || account.sync_mode !== 'sync' || !toBooleanFlag(account.is_active) || account.disconnected_at
         || !await canRunModule(account.user_id, 'mail', { background })) return { paused: true };
       const config = await (require('./mail') as typeof import('./mail')).buildImapConnectionConfig(account, { keepalive: false });
@@ -255,6 +258,8 @@ async function runDurableMailJob(job: ClaimedJob, signal: AbortSignal, report: J
     if (job.kind === 'sync') {
       const specialUses = new Map<string, string>(), allMailboxes = new Set<string>(), delimiters = new Map<string, string>();
       const names = await listAvailableImapFolders(connection, specialUses, true, allMailboxes, delimiters);
+      // A folder moved in UniHub whose outcome is still open is settled first, so it is never registered as a new one.
+      await (require('./mail-folder-move') as typeof import('./mail-folder-move')).settleFolderRenames(connection, account, names);
       for (const planned of pickImapSyncFolders(names)) {
         if (names.includes(planned.folderName) && !specialUses.has(planned.folderName)) specialUses.set(planned.folderName, planned.dbFolderName);
       }

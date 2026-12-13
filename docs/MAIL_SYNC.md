@@ -437,12 +437,13 @@ INBOX mail is imported within seconds instead of at the next 30-second tick.
 
 ### One job runner
 
-Every mail job, including accepted provider changes (`operation`) and their
-outcome checks (`reconcile`), runs on the one durable scheduler
+Every mail job, including accepted provider changes (`operation`), their
+outcome checks (`reconcile`) and folder moves (`folder_rename`,
+[subfolders](#subfolders)), runs on the one durable scheduler
 (`api/src/services/mail-sync-scheduler.ts`, executor `runDurableMailJob` in
 `api/src/services/mail-durable-jobs.ts`). It runs at most three jobs at once, of which at
 most two may be read-only (`sync`, `recent`, `flags`, `history`, `presence`,
-`body`, and the local `prune`); the third slot only ever takes operation/reconcile work, so a click is
+`body`, and the local `prune`); the third slot only ever takes these provider changes, so a click is
 never queued behind other accounts' long scans. After a read/star/move is
 accepted (or retried), the API enqueues the job and nudges the scheduler: a
 read-only job of the same account, which holds the account lease, yields at a
@@ -595,8 +596,9 @@ The pins belong to the mail account: the mail-account setting `pinned_folders`
 references `folder:<id>` in the person's order, and only folders of that
 person are accepted. `GET /api/mail/folders` answers each folder's `pins`, its
 place by mail account id, so the list needs no second request; a folder nobody
-pins has `{}`. A deleted folder drops out of the list; a folder another mail
-program renamed is a new folder and has no pin. A restore maps the references
+pins has `{}`. A deleted folder drops out of the list; a folder moved or renamed in
+UniHub keeps its pin; a folder another mail program renamed is a new folder
+and has no pin. A restore maps the references
 to the restored folders. Offline, saved settings are not part of the snapshot,
 so no folder shows as pinned.
 
@@ -639,7 +641,55 @@ with messages are unchanged. Since 0.40.22 the tree is worked out from them:
   (`unihub:mail:folded-folders`). The Move menu, the "Move to" sheet and a
   sender rule's folder choice indent the same tree.
 
-Moving and renaming folders (IMAP RENAME) is not built.
+- **Moving and renaming.** `PUT /api/mail/folders/:slug` with
+  `{ name?, parent_id? }` (FolderMoveRequest; `parent_id: null` is the top
+  level, `display_name` is accepted as `name`) moves or renames a folder that
+  has a server copy, in Download and Sync mode alike. It is one IMAP RENAME of
+  the folder's path; the server takes the subfolders along. UniHub then
+  changes its own rows to the new paths in one transaction: the mailbox rows
+  (`mail_remote_mailboxes`, same ids, so occurrences, cursors and jobs
+  follow), the folder links and names, `emails.remote_folder` and
+  `source_folder`, `mail_server_messages.source_folder`, and the source,
+  move target and base of unsettled `mail_writebacks`. A retired mailbox row
+  on a new path moves aside under a name no server sends. The folder's id
+  and slug stay, so pins, sender rules, notification choices and the filing
+  of every message stay, and no message is read again. The slug no longer
+  resembles the name.
+  - *The request* is refused before anything is sent: a system folder, a
+    folder with a special use or under "[Gmail]" (400); into itself or a
+    subfolder, a name with the delimiter, a parent of another account, a
+    system folder as parent, a server without levels (400); a level that
+    holds only folders as the thing moved (400, "Move its folders one by
+    one."); a name that exists there, also as a level, case ignored (409
+    FOLDER_EXISTS); a folder no sync has read yet, a disconnected or paused
+    account, another move of the account not finished (409). A folder only
+    in UniHub is renamed in UniHub alone and cannot be moved.
+  - *The note.* The request writes a row in `mail_engine_quarantine`
+    (`source_table` `mail_remote_mailboxes`, `source_id` the folder's
+    mailbox row, `reason` `folder_rename`, evidence `{ from, to, delimiter,
+    uidvalidity, mailboxId, state, at }`) and queues a `folder_rename` job
+    with the person's turn, in one transaction; one note per account. The
+    request waits up to 25 seconds for the job and answers the folder list,
+    the refusal, or 202 `{ pending: true }`. `GET /api/mail/folders`
+    answers `moving: true` for a folder with a note.
+  - *The job* runs under the account lease and lock, so no discovery or scan
+    runs between the RENAME and the local step. An `accepted` note older
+    than 60 seconds, or a job run again after a lost lease, is dropped
+    without sending anything. The job reads a complete listing and the
+    folder's STATUS: the path must be listed with the generation UniHub
+    stored (409 FOLDER_CHANGED otherwise) and no new path may be listed. It
+    sets the note to `sent`, then sends RENAME once; a tagged NO or BAD
+    drops the note (502 with the server's reason). After the OK, or when no
+    answer came (checked on a new connection), the outcome check reads a
+    complete listing and STATUS of the new path: the new path listed, the
+    old one not, with the stored generation (or another one after the
+    server's OK: the folder then counts as reset) means the local step;
+    the old path listed and the new one not means nothing changed;
+    anything else drops the note and leaves the folders to discovery. A
+    server that cannot be reached keeps the note and the job fails.
+  - *Discovery* settles every `sent` note of its account from its own
+    listing, the same way, before it registers or retires any folder, and
+    drops an expired `accepted` one. RENAME is never sent again by itself.
 
 IMAP special-use attributes recognize localized Sent, Drafts, Archive, All Mail,
 Trash, Important and Junk boxes. Existing mappings take priority over new
@@ -653,8 +703,6 @@ identity stay unchanged. The server rejects an entire mixed-account selection
 when its target folder belongs to one account. Sender rules targeting an
 account folder must belong to that same account. In All Accounts, the move menu
 only offers shared/system destinations; select one account for its private folders.
-Renaming or deleting synced custom folders through UniHub remains disabled;
-change those folders at the provider.
 
 Missing system folders are inserted in one batch. Existing display names and
 positions are preserved. Sender rules and available folder slugs are loaded once
@@ -807,7 +855,7 @@ folder on that account's server.
 | --- | --- | --- |
 | GET | `/api/mail/folders` | List folders with total/unread counts, each folder's [pins](#pinned-folders) and its place in the [tree](#subfolders) |
 | POST | `/api/mail/folders` | Create a folder on one account, inside `parent_id` when given |
-| PUT | `/api/mail/folders/:slug` | Reposition folders or rename system-folder display labels |
+| PUT | `/api/mail/folders/:slug` | Reposition folders, rename system-folder display labels, or move and rename a folder on its server (`name`, `parent_id`) |
 | DELETE | `/api/mail/folders/:slug` | Delete a custom folder; `?server=1` with `{ copies }` deletes its server copies too |
 
 System folders cannot be deleted. A folder on a mail server goes only with

@@ -2,7 +2,7 @@
 // are spelled here once; SQL IN (...) lists are built from them so a literal in
 // a query cannot drift from the scheduler's own view of which kinds read and
 // which write.
-const JOB_KINDS = ['sync', 'recent', 'flags', 'history', 'presence', 'body', 'prune', 'operation', 'reconcile'] as const;
+const JOB_KINDS = ['sync', 'recent', 'flags', 'history', 'presence', 'body', 'prune', 'operation', 'reconcile', 'folder_rename'] as const;
 type JobKind = (typeof JOB_KINDS)[number];
 // Each literal is checked against the union; the lists stay plain string
 // arrays so a database column value (string) can be looked up in them.
@@ -13,7 +13,8 @@ const kinds = (...list: JobKind[]): readonly string[] => list;
 // provider read jobs.
 const READ_ONLY_KINDS = kinds('sync', 'recent', 'flags', 'history', 'presence', 'body', 'prune');
 // Provider writes and their outcome checks. Accepted user changes run as these.
-const MUTATION_KINDS = kinds('operation', 'reconcile');
+// folder_rename: one folder's IMAP RENAME and UniHub's rows following it (mail-folder-move.ts).
+const MUTATION_KINDS = kinds('operation', 'reconcile', 'folder_rename');
 // A manual refresh only promotes a scan of new mail, flags or presence.
 const MANUAL_REFRESH_KINDS = kinds('sync', 'flags', 'presence');
 
