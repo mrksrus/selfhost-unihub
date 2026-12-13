@@ -114,7 +114,7 @@ async function holdFolderOnto(page: Page, name: string, onto: string, touch: boo
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
     // The copy under the pointer takes no hover, so the picture does not depend on when the browser notices it there.
-    await page.addStyleTag({ content: 'nav li.cursor-grabbing { pointer-events: none; }' });
+    await page.addStyleTag({ content: 'nav :has(> ul > li.cursor-grabbing) { pointer-events: none; }' });
     for (const point of steps) await page.mouse.move(point.x, point.y);
   }
   await expect(page.locator('nav[aria-label="Mail folders"] li.ring-2')).toHaveCount(1);
