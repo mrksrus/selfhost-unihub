@@ -283,9 +283,14 @@ Mail's subfolders come in two steps (maintainer, 2026-12-11, question 4 of the
 second round; the request itself is of the same day). 0.40.22 shows them:
 folders stand under their parent as on the mail server, in the folder list,
 Move and the rules, and a new folder can be made inside another. Nothing else
-is sent to a mail server; a folder with subfolders is not deleted. Moving and
-renaming folders is a later release with a plan of its own. The contract is
-in [docs/MAIL_SYNC.md](docs/MAIL_SYNC.md#subfolders).
+is sent to a mail server; a folder with subfolders is not deleted. 0.40.23
+moves and renames them: by dragging a folder onto another or to another
+level, and with Rename and Move in Manage folders. A folder moved or renamed
+in UniHub keeps its messages and their state, its pins, rules and
+notification choices, and nothing is read again; the list waits for the mail
+server and moves nothing in advance. The contract is
+in [docs/MAIL_SYNC.md](docs/MAIL_SYNC.md#subfolders), the screens in
+[UI acceptance](docs/UI_ACCEPTANCE.md) M-29.
 
 A device setting says "Saved on this device" in Settings; an account setting
 says it follows the account. When storage is unavailable, the default applies
@@ -807,7 +812,9 @@ Accepted 2026-12-05 and 2026-12-06 (maintainer, for 0.40.3). Built in 0.40.3.
   stays the field's own (maintainer, 2026-12-11, for 0.40.16). Notices go with a sign-out, a change of account
   and the app lock, so an Undo never runs for another account. No Undo for
   what is gone (Delete for good, a draft, an emptied bin), for giving a task
-  to someone or for a deleted subtask.
+  to someone or for a deleted subtask. A mail folder's move and rename have
+  it too (0.40.23): the same request with the earlier place or name, and none
+  while the mail server has not answered yet.
 - **Swipe.** On a phone (below 768 px, touch only) a mail row follows the
   finger; a third of its width away it counts, by distance alone, and
   letting go acts at once. Short of that, slid back or taken over by

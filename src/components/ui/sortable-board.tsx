@@ -32,6 +32,9 @@ export interface BoardColumn<T> {
   unordered?: boolean;
 }
 
+/** Where on a card the moved one is held: above or below it, or on it. */
+export type Band = 'before' | 'onto' | 'after';
+
 /** A drop: into another column (`index` null; with `places`, where the line stood), or at a new place within its own. */
 export interface BoardMove<T> { item: T; from: string; to: string; index: number | null }
 
@@ -45,7 +48,7 @@ export interface BoardCardDrag {
   dragging: boolean;
   /** This is the copy under the pointer. */
   overlay: boolean;
-  /** With `places`: the moved card would go just above or below this one; the card draws the line. */
+  /** With `places`: the moved card would go just above or below this one (the card draws the line) or onto it (the card draws the ring). */
   line?: Band;
 }
 
@@ -63,6 +66,12 @@ interface Props<T> {
   onDrop?: (item: T, target: string) => void;
   /** Cards keep their places while one is moved, and a line shows where it would go, in another column too. */
   places?: boolean;
+  /**
+   * With `places` and a pointer: whether the moved card may be let go `onto` this card (its middle half), or `before` or
+   * `after` it in a column that keeps an order of its own. Letting go there calls `onDropOn` instead of `onMove`.
+   */
+  canDropOn?: (item: T, on: T, band: Band) => boolean;
+  onDropOn?: (item: T, on: T, band: Band) => void;
   /** Rows of a page rather than cards: the mouse grips the handle only, and a pointer let go outside every column and target changes nothing. */
   rows?: boolean;
   /** Lays the drag area out where it is wider than the columns (a page with its sidebar): `column(id)` draws one column's cards; `active` is the card being moved. */
@@ -73,15 +82,10 @@ interface Props<T> {
 const COLUMN = 'column:';
 const INSTRUCTIONS = { draggable: 'Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.' };
 const keepPlaces = () => null;
-// Where on a card the moved one is held: the card's outer quarters are "between" (above or below it), its middle half "onto" it.
-// Nothing goes onto a card yet, so the middle counts to the nearer side.
-const ONTO: boolean = false;
-type Band = 'before' | 'onto' | 'after';
-const bandOf = (part: number): Band => ONTO && part >= 0.25 && part < 0.75 ? 'onto' : part < 0.5 ? 'before' : 'after';
 // A DropTarget's id and name; a card or column carries other data.
 const targetOf = (over: Over | null) => over?.data.current?.target ? over.data.current as { target: string; label: string } : undefined;
 
-export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = true, onMove, canMoveTo, onDrop, places = false, rows = false, layout, children }: Props<T>) {
+export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = true, onMove, canMoveTo, onDrop, places = false, canDropOn, onDropOn, rows = false, layout, children }: Props<T>) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
@@ -112,40 +116,50 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
     return under.length || (rows && args.pointerCoordinates) ? under : closestCenter(scoped);
   }, [itemOf, columnOf, canMoveTo, rows]);
 
+  // With `places`: the card the moved one is held at, the band of it and the place that gives the moved card in that column
+  // (`on`: the card it would be let go on instead); null over no card and where nothing would change.
+  const placeOf = useCallback(({ active, over }: Pick<DragMoveEvent, 'active' | 'over'>) => {
+    const from = columnOf(active.id), to = columnOf(over?.id), item = itemOf(active.id);
+    const on = over && over.id !== active.id ? to?.items.find(entry => getId(entry) === over.id) : undefined;
+    if (!places || !over || !from || !to || !item || !on) return null;
+    const ids = to.items.map(getId), was = ids.indexOf(String(active.id));
+    // A card's outer quarters are "between" (above or below it), its middle half "onto" it where the card takes that; else the middle counts to the nearer side.
+    const part = pointer.current && (pointer.current.y - over.rect.top) / over.rect.height;
+    // The keyboard steps from card to card: past the cards below it, before the ones above.
+    const side: Band = part !== null ? (part < 0.5 ? 'before' : 'after') : to === from && ids.indexOf(String(over.id)) > was ? 'after' : 'before';
+    const band: Band = part !== null && part >= 0.25 && part < 0.75 && canDropOn?.(item, on, 'onto') ? 'onto' : side;
+    // In a column that keeps its own order no place can be chosen: a card only goes on another, or joins the column.
+    if (band === 'onto' || to.unordered) return band === 'onto' || (part !== null && canDropOn?.(item, on, band)) ? { id: String(over.id), band, on, index: null } : null;
+    const index = ids.filter(id => id !== active.id).indexOf(String(over.id)) + (band === 'after' ? 1 : 0);
+    return to === from && index === was ? null : { id: String(over.id), band, on: null, index };
+  }, [places, columnOf, itemOf, getId, canDropOn]);
+
   const announcements = useMemo<Announcements>(() => {
     const name = (id: UniqueIdentifier) => { const item = itemOf(id); return item ? getName(item) : 'Card'; };
     const place = (id: UniqueIdentifier, column: BoardColumn<T>) => `position ${column.items.findIndex(item => getId(item) === id) + 1} of ${column.items.length} in ${column.label}`;
     return {
       onDragStart: ({ active }) => { const column = columnOf(active.id); return column ? `Picked up ${name(active.id)}, ${place(active.id, column)}.` : undefined; },
       onDragOver: ({ active, over }) => {
-        const from = columnOf(active.id), to = columnOf(over?.id), target = targetOf(over);
+        const from = columnOf(active.id), to = columnOf(over?.id), target = targetOf(over), on = placeOf({ active, over })?.on;
         if (target) return `${name(active.id)} is over ${target.label}.`;
+        if (on) return `${name(active.id)} is at ${getName(on)}.`;
         if (!to) return `${name(active.id)} is over no column.`;
         if (to !== from) return `${name(active.id)} is over ${to.label}.`;
         return canSort && over && over.id !== active.id && !String(over.id).startsWith(COLUMN) ? `${name(active.id)} moved to ${place(over.id, to)}.` : undefined;
       },
       onDragEnd: ({ active, over }) => {
-        const from = columnOf(active.id), to = columnOf(over?.id), target = targetOf(over);
+        const from = columnOf(active.id), to = columnOf(over?.id), target = targetOf(over), held = placeOf({ active, over });
         if (target) return `${name(active.id)} dropped on ${target.label}.`;
+        if (held?.on) return `${name(active.id)} dropped ${held.band === 'onto' ? 'on' : 'beside'} ${getName(held.on)}.`;
         if (!to || !from) return `${name(active.id)} stays in ${from?.label}.`;
         if (to !== from) return `${name(active.id)} moved to ${to.label}.`;
         return canSort && over && over.id !== active.id && !String(over.id).startsWith(COLUMN) ? `${name(active.id)} dropped at ${place(over.id, to)}.` : `${name(active.id)} stays in ${from.label}.`;
       },
       onDragCancel: ({ active }) => `Moving cancelled. ${name(active.id)} stays in ${columnOf(active.id)?.label}.`,
     };
-  }, [columnOf, itemOf, getId, getName, canSort]);
+  }, [columnOf, itemOf, placeOf, getId, getName, canSort]);
 
-  // With `places`: the card the moved one is held at, the side of it and the place that gives the moved card in that column;
-  // null over no card, where nothing would change, and in a column that keeps its own order.
-  const placeOf = ({ active, over }: Pick<DragMoveEvent, 'active' | 'over'>) => {
-    const from = columnOf(active.id), to = columnOf(over?.id);
-    if (!places || !over || !from || !to || to.unordered || over.id === active.id || !to.items.some(item => getId(item) === over.id)) return null;
-    const ids = to.items.map(getId), was = ids.indexOf(String(active.id));
-    // The keyboard steps from card to card: past the cards below it, before the ones above.
-    const band = pointer.current ? bandOf((pointer.current.y - over.rect.top) / over.rect.height) : to === from && ids.indexOf(String(over.id)) > was ? 'after' : 'before';
-    const index = ids.filter(id => id !== active.id).indexOf(String(over.id)) + (band === 'after' ? 1 : 0);
-    return to === from && index === was ? null : { id: String(over.id), band, index };
-  };
+  // Asked on every move and when another card comes under the pointer, which the board learns one step after the move that brought it there.
   const showLine = (event: Pick<DragMoveEvent, 'active' | 'over'>) => {
     const place = placeOf(event);
     setLine(shown => shown?.id === place?.id && shown?.band === place?.band ? shown : place && { id: place.id, band: place.band });
@@ -162,7 +176,8 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
     dropped.current = to !== from && isKeyboardEvent(activatorEvent) ? active.id : null;
     if (places) {
       const place = placeOf({ active, over });
-      if (to !== from || place) onMove({ item, from: from.id, to: to.id, index: place?.index ?? null });
+      if (place?.on) onDropOn?.(item, place.on, place.band);
+      else if (to !== from || place) onMove({ item, from: from.id, to: to.id, index: place?.index ?? null });
       return;
     }
     if (to !== from) { onMove({ item, from: from.id, to: to.id, index: null }); return; }
@@ -171,7 +186,7 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
   };
 
   const cards = (column: BoardColumn<T>) => (
-    <Cards column={column} ids={column.items.map(getId)} over={over === column.id && (!places || !!column.unordered)} sorts={canSort && !places} tight={places}>
+    <Cards column={column} ids={column.items.map(getId)} over={over === column.id && (!places || (!!column.unordered && !line && !(active && column.items.includes(active))))} sorts={canSort && !places} tight={places}>
       {column.items.map(item => (
         <Card key={getId(item)} id={getId(item)} draggable={canDrag(item)} grip={rows ? 'handle' : 'card'} reducedMotion={reducedMotion} dropped={dropped}>
           {drag => children(item, line?.id === getId(item) ? { ...drag, line: line.band } : drag)}
@@ -183,7 +198,7 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
 
   return (
     <DndContext sensors={sensors} collisionDetection={collisions} accessibility={{ announcements, screenReaderInstructions: INSTRUCTIONS }}
-      onDragStart={({ active }) => { dropped.current = null; setActive(itemOf(active.id) ?? null); }} onDragOver={({ over }) => setOver(columnOf(over?.id)?.id ?? null)}
+      onDragStart={({ active }) => { dropped.current = null; setActive(itemOf(active.id) ?? null); }} onDragOver={event => { setOver(columnOf(event.over?.id)?.id ?? null); if (places) showLine(event); }}
       onDragMove={places ? showLine : undefined} onDragEnd={end} onDragCancel={() => { setActive(null); setOver(null); setLine(null); }}>
       {layout ? layout(column, active) : (
         // Side by side from 768 px, scrolling sideways inside the board when the columns do not fit; under each other on a phone.

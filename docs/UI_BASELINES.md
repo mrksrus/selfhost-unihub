@@ -34,7 +34,7 @@ names, kernels and paths are not recorded.
 config and runs these checks against it in Chromium.
 
 **Reference screens.** Each screen is captured in Dark Default and Light Default,
-three hundred and twenty-six pictures in all, compared with zero tolerance:
+three hundred and thirty-four pictures in all, compared with zero tolerance:
 
 | Picture | Viewport | Steps |
 | --- | --- | --- |
@@ -42,6 +42,8 @@ three hundred and twenty-six pictures in all, compared with zero tolerance:
 | `mail-conversation-wide-*` | Wide | Mail with the threaded view on, the conversation of Grace Hopper and Alan Turing open: its count filled in the accent (something is unread) and another's in the soft tone (all read) in the list; in the reader the subject, "Conversation of 3 messages", the two earlier messages as rows with initials and the open one marked. Since 0.40.16. |
 | `mail-pins-wide-*` | Wide | Mail on the Work account with folders of its own: two pinned in the person's order, each pin blue left of the unread count, "More folders (7)" with the rest, and the outline pin of the folder under the mouse. Since 0.40.18. |
 | `mail-subfolders-wide-*` | Wide | Mail on the Work account with subfolders: "Clients › Acme" and Invoices pinned, under "More folders (10)" Clients open with Birchwood and the folded "Old clients", and "Lists", a level that holds no mail, with its two folders. Since 0.40.22. |
+| `mail-folder-onto-wide-*` | Wide | The same folders with Receipts picked up by the mouse and held over the middle of "Garden club": the copy under the pointer, its place outlined, and the accent ring on the folder it would stand inside. Since 0.40.23. |
+| `mail-folder-move-wide-*` | Wide | Manage folders with Move open on "Clients › Birchwood": the chooser with the folder it stands inside, Move greyed until another place is chosen, Cancel; the other rows with Rename, Move and Delete. Since 0.40.23. |
 | `todo-wide-*`, `todo-phone-*` | Wide, Phone | ToDo, Open view, all lists. |
 | `todo-wide-dark-oled`, `-dark-dim`, `-dark-contrast`, `-dark-colour-safe`, `-dark-neon`, `-light-paper`, `-light-contrast`, `-light-colour-safe` | Wide | The same screen in each look that is not its mode's default: cards told from the page by tone, a border around every card and field in both High contrast looks, Neon's edge on cards (UI acceptance A-07). Since 0.40.0. |
 | `sidebar-folded-wide-*` | Wide | Mail with the sidebar folded: a column of icons with short names, the lists behind the pill in the title. Since 0.40.0. |
@@ -133,6 +135,8 @@ three hundred and twenty-six pictures in all, compared with zero tolerance:
 | `mail-signed-wide-*`, `mail-signed-phone-*` | Wide, Phone | The long-subject message as a signed one, its badge pressed. Wide: "Signed" in the success colour with the sentence, who signed, the issuer and "Valid until". Phone: "Signed, sender not confirmed" muted, naming the issuer the server does not know. Since 0.39.2. |
 | `mail-move-sheet-phone-*` | Phone | Mail, "Re: Design review" ticked, Move: the "Move to" sheet with the folders, the open one marked, "Snooze until…" and Trash. Since 0.40.3. |
 | `mail-subfolders-phone-*` | Phone | The same folders in the phone's sheet, scrolled to its end: each twist with a finger's room at the row's left edge, the pins always shown. Since 0.40.22. |
+| `mail-folder-onto-phone-*` | Phone | The folders sheet with Receipts held by a finger over the middle of "Garden club", which takes the ring. Since 0.40.23. |
+| `mail-folder-move-phone-*` | Phone | Manage folders with Move open on "Clients › Birchwood": the chooser on a line of its own under the name, Move and Cancel beside the name. Since 0.40.23. |
 | `mail-swipe-delete-phone-*` | Phone | Mail, a finger on "Garden club meeting moved to Saturday" moved 160 px to the right and not lifted: the row past its threshold over the red Delete band. Since 0.40.3. |
 | `settings-mail-swipe-phone-*` | Phone | Settings › Mail at Swipe: Swipe left and Swipe right with their choices. Since 0.40.3. |
 | `mail-task-assigned-phone-*` | Phone | The message from Alan Turing, Add task, "Assigned to" Blair Example: the email's task form. Since 0.40.3. |

@@ -53,8 +53,8 @@ test('[0.40.18] a folder is pinned, put in order, unpinned and reset, and the pi
       if (target === 'desktop') await mouseDrag(browser as never, from, await to());
       else await longPressDrag(browser, from, await to());
     };
-    /** Just above the middle of a row: the half that means "before it". */
-    const above = async (name: string) => { const centre = await boxCentre(row(name)); return { x: centre.x, y: centre.y - 8 }; };
+    /** The top quarter of a row, which means "before it" (its middle half would move the folder inside). */
+    const above = async (name: string) => { const box = (await row(name).boundingBox())!; return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 8) }; };
     const below = async (a: string, b: string) => (await boxCentre(row(a))).y > (await boxCentre(row(b))).y;
 
     await openFolders();

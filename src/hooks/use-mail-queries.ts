@@ -1,10 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useServerEventsConnected } from '@/hooks/use-server-events';
 import { LIVE_POLL_MS } from '@/lib/server-events';
 import { saveMailAccountSettings } from '@/lib/settings-api';
 import { useToast } from '@/hooks/use-toast';
-import { captureMailFlagReconciler, mailQueryKeys, fetchMailList, fetchMailThreads, type MailAccount, type MailFolder, type MailUnreadCountsResponse, type MailListFilters } from '@/lib/mail-api';
+import { useSessionMutation } from '@/hooks/use-session-mutation';
+import { undoNotice } from '@/components/ui/undo-notice';
+import { captureMailFlagReconciler, invalidateMailQueries, mailQueryKeys, fetchMailList, fetchMailThreads, type FolderMoveRequest, type MailAccount, type MailFolder, type MailUnreadCountsResponse, type MailListFilters } from '@/lib/mail-api';
 
 export async function fetchMailAccounts({ signal }: { signal?: AbortSignal } = {}) {
   const response = await api.get<{ accounts: MailAccount[] }>('/mail/accounts', { signal });
@@ -42,6 +44,51 @@ export function usePinFolders() {
     onSettled: () => queryClient.isMutating({ mutationKey: ['mail', 'pin-folders'] }) > 1 ? undefined : queryClient.invalidateQueries({ queryKey: mailQueryKeys.folders }),
   });
 }
+
+/** A folder's new own name or new place (`parentId`: a folder's or level's id, null for the top level), with the words for its notices. */
+export interface FolderMove {
+  slug: string;
+  /** Its own name before the request. */
+  label: string;
+  name?: string;
+  parentId?: string | null;
+  parentLabel?: string;
+  /** What Undo sends: the earlier name or place. The Undo itself has none. */
+  back?: { name?: string; parentId?: string | null };
+}
+const MOVE_FOLDER = ['mail', 'move-folder'];
+
+/**
+ * Renames a folder or moves it to another place on its mail server (FolderMoveRequest). Nothing moves on the screen in
+ * advance: the folder counts as moving until UniHub answers, then the folders are read again. The notice says what
+ * happened, with Undo, which is the same request with the earlier name or place; where the mail server has not answered
+ * yet it says so, offers none, and the list follows the server's next change.
+ */
+export function useMoveFolder() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  // An answer after an account switch shows no notice, so its Undo can never run in the next session.
+  const move = useSessionMutation({
+    mutationKey: MOVE_FOLDER,
+    mutationFn: async ({ slug, name, parentId }: FolderMove) => {
+      const response = await api.put<{ pending?: boolean }>(`/mail/folders/${encodeURIComponent(slug)}`, { name, parent_id: parentId } satisfies FolderMoveRequest);
+      if (response.error) throw new Error(response.error);
+      return !!response.data?.pending;
+    },
+    onSuccess: (pending, { slug, label, name, parentId, parentLabel, back }) => {
+      const renamed = name !== undefined;
+      if (pending) toast({ title: `Still ${renamed ? 'renaming' : 'moving'} “${label}”`, description: 'The list updates when the mail server answers.' });
+      else if (!back) toast({ title: renamed ? 'Renamed back' : 'Moved back' });
+      else toast({ title: renamed ? `Renamed to “${name}”` : parentId ? `Moved “${label}” into “${parentLabel}”` : `Moved “${label}” to the top level`,
+        ...undoNotice(`Undo: ${renamed ? 'rename' : 'move'} ${label} back`, () => move.mutate({ slug, label: name ?? label, ...back })) });
+    },
+    onError: (error: Error, { name }) => toast({ title: name === undefined ? 'Folder not moved' : 'Folder not renamed', description: error.message, variant: 'destructive', duration: 10000 }),
+    onSettled: () => invalidateMailQueries(queryClient),
+  });
+  return move;
+}
+/** The slugs of the folders whose move or rename UniHub has not answered yet. */
+export const useFoldersBeingMoved = () => useMutationState({ filters: { mutationKey: MOVE_FOLDER, status: 'pending' }, select: mutation => (mutation.state.variables as FolderMove).slug });
 
 /** One account's folders (GET /api/mail/folders?account_id=), for the notification folder picker. */
 export const useMailAccountFolders = (accountId: string) => useQuery({

@@ -1,17 +1,18 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Edit, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Edit, FolderInput, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { ApiError, hasCode } from '@/lib/api-error';
 import { invalidateMailQueries, type FolderDeleteRequest, type FolderPartlyDeletedDetails, type MailAccount, type MailFolder } from '@/lib/mail-api';
 import { useToast } from '@/hooks/use-toast';
-import { usePinFolders } from '@/hooks/use-mail-queries';
+import { useMoveFolder, usePinFolders } from '@/hooks/use-mail-queries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { orderMailFolders } from '@/components/mail/mail-page-model';
+import { folderDestinations, folderSite, orderMailFolders } from '@/components/mail/mail-page-model';
+import { PendingDot } from '@/components/mail/MailPendingMark';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   AlertDialog,
@@ -38,7 +39,10 @@ interface Props {
   onReset?: () => void;
 }
 
-/** Folder management dialog. Provider folders are renamed at the provider; deleting one here deletes the server copy too. */
+/**
+ * Folder management dialog. A folder on a mail server is renamed and moved there (Rename, and Move with the folder to
+ * stand inside: the way without dragging), and deleting one here deletes the server copy too.
+ */
 export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, folders, accounts, selectedFolder, onSelectFolder, onReset }: Props) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -50,12 +54,20 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
   // The folder a new one goes inside; none makes it beside the account's other folders.
   const [inside, setInside] = useState(NOT_INSIDE);
   // As a tree, each with its whole name; a level that only holds folders can take a new folder but is nothing to manage.
-  const rows = useMemo(() => orderMailFolders(folders), [folders]);
+  const rows = useMemo(() => orderMailFolders(folders).map(row => ({ ...row, site: folderSite(row.folder) })), [folders]);
   const nameOf = (folder: MailFolder) => rows.find(row => row.folder === folder)?.path ?? folder.display_name;
   const parents = rows.filter(row => !row.folder.is_system && row.folder.mail_account_id === activeMailAccountId);
   const subfolders = folders.filter(folder => folderToDelete && folder.parent_id === folderToDelete.id).length;
-  const [editingFolderSlug, setEditingFolderSlug] = useState<string | null>(null);
-  const [editingFolderName, setEditingFolderName] = useState('');
+  // The row being renamed (`value`: the name typed) or moved (`value`: the folder chosen to stand inside, or the top level).
+  const [editing, setEditing] = useState<{ slug: string; how: 'rename' | 'move'; value: string } | null>(null);
+  const mover = useMoveFolder();
+  const save = () => {
+    const row = rows.find(entry => entry.folder.slug === editing?.slug), into = rows.find(entry => entry.folder.id === editing?.value);
+    if (!editing || !row) return;
+    if (editing.how === 'rename') mover.mutate({ slug: editing.slug, label: row.name, name: editing.value.trim(), back: { name: row.name } });
+    else mover.mutate({ slug: editing.slug, label: row.name, parentId: into?.folder.id ?? null, parentLabel: into?.name, back: { parentId: row.folder.parent_id ?? null } });
+    setEditing(null);
+  };
   const pins = usePinFolders();
   // The accounts whose pins the list shows: the one in view, or each that pins a folder shown.
   const pinningAccounts = [...new Set(folders.flatMap(folder => Object.keys(folder.pins ?? {})))].filter(id => !activeMailAccountId || id === activeMailAccountId);
@@ -77,22 +89,6 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
     },
     onError: (error: Error) => {
       toast({ title: 'Failed to create folder', description: error.message, variant: 'destructive' });
-    },
-  });
-
-  const updateFolder = useMutation({
-    mutationFn: async ({ slug, displayName }: { slug: string; displayName: string }) => {
-      const response = await api.put(`/mail/folders/${encodeURIComponent(slug)}`, { display_name: displayName });
-      if (response.error) throw new Error(response.error);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['mail-folders'] });
-      setEditingFolderSlug(null);
-      setEditingFolderName('');
-      toast({ title: 'Folder updated' });
-    },
-    onError: (error: Error) => {
-      toast({ title: 'Failed to update folder', description: error.message, variant: 'destructive' });
     },
   });
 
@@ -144,7 +140,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
         <DialogHeader>
           <DialogTitle>Mail folders</DialogTitle>
           <DialogDescription>
-            Select one mail account to create a folder on that account. In Sync mode, new moves to connected server folders also move mail on the server. Download mode, local copies and Legacy mail keep moves local. Existing server folders are connected during sync. A server folder can be deleted here together with its server copy; rename it at your mail provider.
+            Select one mail account to create a folder on that account. In Sync mode, new moves to connected server folders also move mail on the server. Download mode, local copies and Legacy mail keep moves local. Existing server folders are connected during sync. A folder on a mail server can be renamed and moved here, and deleted together with its server copy.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -169,13 +165,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
           </div>
           {activeMailAccountId && parents.length > 0 && <div className="flex items-center gap-3">
             <Label htmlFor="new-folder-inside" className="shrink-0">Inside</Label>
-            <Select value={parents.some(row => row.folder.id === inside) ? inside : NOT_INSIDE} onValueChange={setInside}>
-              <SelectTrigger id="new-folder-inside"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NOT_INSIDE}>No folder</SelectItem>
-                {parents.map(row => <SelectItem key={row.folder.id} value={row.folder.id} style={row.depth ? { paddingLeft: `${2 + row.depth * 1.25}rem` } : undefined}>{row.depth ? row.name : row.path}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <Inside id="new-folder-inside" value={parents.some(row => row.folder.id === inside) ? inside : NOT_INSIDE} onChange={setInside} none="No folder" rows={parents} />
           </div>}
           {onReset && <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">Unpins every folder {activeMailAccountId ? 'of this account' : 'shown here'} and folds "More folders". No folder and no message is touched.</p>
@@ -186,66 +176,62 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
             </Button>
           </div>}
           <div className="space-y-2 max-h-[360px] overflow-y-auto">
-            {rows.filter(row => row.folder.selectable !== false).map(({ folder, path }) => (
-              <div key={folder.slug} className="flex items-center gap-2 rounded-row bg-muted px-3 py-2">
-                {editingFolderSlug === folder.slug ? (
-                  <Input
-                    value={editingFolderName}
-                    onChange={(event) => setEditingFolderName(event.target.value)}
-                    className="h-8"
-                  />
-                ) : (
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-sm truncate">{path}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {folder.total_count || 0} messages • {folder.is_system ? 'system' : folder.mail_account_id ? accounts.find(account => account.id === folder.mail_account_id)?.email_address : 'Shared server folder'}
-                    </p>
-                  </div>
-                )}
-                {editingFolderSlug === folder.slug ? (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => updateFolder.mutate({ slug: folder.slug, displayName: editingFolderName.trim() })}
-                      disabled={!editingFolderName.trim() || updateFolder.isPending}
-                    >
-                      Save
-                    </Button>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setEditingFolderSlug(null)}>
-                      Cancel
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => {
-                        setEditingFolderSlug(folder.slug);
-                        setEditingFolderName(folder.display_name);
-                      }}
-                      disabled
-                      title="Rename provider folders at your mail provider"
-                    >
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => { setDeleteOnServer(false); setFolderToDelete(folder); }}
-                      disabled={folder.is_system}
-                      aria-label={`Delete ${path}`}
-                      title={folder.is_system ? 'System folders cannot be deleted' : 'Delete folder'}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </>
-                )}
-              </div>
-            ))}
+            {rows.filter(row => row.folder.selectable !== false).map(row => {
+              const { folder, path, site } = row, edit = editing?.slug === folder.slug ? editing : null;
+              // Why this folder is not renamed or moved here; a folder only UniHub has is renamed, and has no place to move to.
+              const lock = folder.is_system || folder.special_use ? 'System folders cannot be moved or renamed'
+                : folders.some(other => other.moving && other.mail_account_id === folder.mail_account_id) ? 'A folder of this account is still being moved'
+                  : folder.server_copies?.length && !site?.movable ? 'Rename or move this folder at your mail provider' : null;
+              const changed = edit?.how === 'rename' ? !!edit.value.trim() && edit.value.trim() !== row.name : edit?.value !== (folder.parent_id ?? NOT_INSIDE);
+              return (
+                <div key={folder.slug} className="flex flex-wrap items-center gap-2 rounded-row bg-muted px-3 py-2">
+                  {edit?.how === 'rename' ? (
+                    <Input value={edit.value} onChange={event => setEditing({ ...edit, value: event.target.value })} onKeyDown={event => { if (event.key === 'Enter' && changed) save(); }}
+                      autoFocus aria-label={`New name of ${path}`} className="h-8 min-w-0 flex-1 bg-card" />
+                  ) : (
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-sm truncate">{path}</p>
+                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        {folder.moving ? <><PendingDot />Waiting for the mail server. If this stays, sync the account.</>
+                          : <>{folder.total_count || 0} messages • {folder.is_system ? 'system' : folder.mail_account_id ? accounts.find(account => account.id === folder.mail_account_id)?.email_address : 'Shared server folder'}</>}
+                      </p>
+                    </div>
+                  )}
+                  {edit?.how === 'move' && <div className="order-last flex w-full items-center gap-3">
+                    <span aria-hidden="true" className="shrink-0 text-sm font-medium">Inside</span>
+                    <Inside label={`Move ${path} inside`} className="bg-card" value={edit.value} onChange={value => setEditing({ ...edit, value })} none="Top level" rows={folderDestinations(rows, row)} />
+                  </div>}
+                  {edit ? (
+                    <>
+                      <Button type="button" size="sm" onClick={save} disabled={!changed}>{edit.how === 'move' ? 'Move' : 'Save'}</Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button type="button" size="icon" variant="ghost" onClick={() => setEditing({ slug: folder.slug, how: 'rename', value: row.name })}
+                        disabled={!!lock} aria-label={`Rename ${path}`} title={lock ?? 'Rename'}>
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button type="button" size="icon" variant="ghost" onClick={() => setEditing({ slug: folder.slug, how: 'move', value: folderDestinations(rows, row).find(place => place.folder.id === folder.parent_id)?.folder.id ?? NOT_INSIDE })}
+                        disabled={!!lock || !site?.movable} aria-label={`Move ${path}`} title={lock ?? (site?.movable ? 'Move' : 'Only a folder on a mail server can be moved')}>
+                        <FolderInput className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => { setDeleteOnServer(false); setFolderToDelete(folder); }}
+                        disabled={folder.is_system}
+                        aria-label={`Delete ${path}`}
+                        title={folder.is_system ? 'System folders cannot be deleted' : 'Delete folder'}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </DialogContent>
@@ -321,6 +307,20 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
 }
 
 const NOT_INSIDE = 'none';
+
+type InsideRow = { folder: MailFolder; depth: number; name: string; path: string };
+/** The folder another one is made or moved inside, as a tree; `none` are the words for no folder. */
+function Inside({ id, label, className, value, onChange, none, rows }: { id?: string; label?: string; className?: string; value: string; onChange: (value: string) => void; none: string; rows: InsideRow[] }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger id={id} aria-label={label} className={className}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NOT_INSIDE}>{none}</SelectItem>
+        {rows.map(row => <SelectItem key={row.folder.id} value={row.folder.id} style={row.depth ? { paddingLeft: `${2 + row.depth * 1.25}rem` } : undefined}>{row.depth ? row.name : row.path}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
 
 // What each server's copy needs after a partial delete, in the person's words.
 const COPY_OUTCOME: Record<FolderPartlyDeletedDetails['copies'][number]['outcome'], string> = {

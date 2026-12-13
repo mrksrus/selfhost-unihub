@@ -41,7 +41,9 @@ function accountStatus(account: MailAccount, job: MailSyncJob | undefined): { te
     case 'running': return { text: job.cancellation_requested ? join('Syncing', job.phase, 'Cancelling at the next safe point')
       : join('Syncing', job.phase, progress), coverage, error: false };
     case 'paused': return { text: join('Waiting', job.error || 'provider or credentials needed'), coverage, error: false };
-    case 'error': return { text: join('Sync failed', job.error || 'check the account and try again'), coverage, error: true };
+    // A folder's move that the mail server refused is no failed sync: its reason, without the answer's code.
+    case 'error': return job.kind === 'folder_rename' ? { text: join('Folder not moved', job.error?.replace(/^[A-Z_]+: /, '')), coverage, error: true }
+      : { text: join('Sync failed', job.error || 'check the account and try again'), coverage, error: true };
     case 'cancelled': return { text: join('Sync cancelled', last && `last sync ${last}`), coverage, error: false };
     default: {
       const current = job?.coverage?.recent?.current === true && job.coverage.history?.complete === true;

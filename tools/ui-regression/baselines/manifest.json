@@ -870,6 +870,38 @@
       "sha256": "a571103023ee3d7c37fdcc9a5d8c3cd43bd3d3565d70fb5fd0712d41c86a6e79",
       "bytes": 155905
     },
+    "mail-folder-move-phone-dark.png": {
+      "sha256": "7c2ad318916eff760fdd507ecbc237558a295cc803a3e178d7f8cd65e2c658ba",
+      "bytes": 80206
+    },
+    "mail-folder-move-phone-light.png": {
+      "sha256": "6fdd43c168121da5b740af49dcb1601ddef290daaacc3ee897081a88b3a5aedd",
+      "bytes": 79511
+    },
+    "mail-folder-move-wide-dark.png": {
+      "sha256": "79835e949bbc8d649c283c2d87b3098e650c88c4c1d97f1229d9175b2b64b9e8",
+      "bytes": 167479
+    },
+    "mail-folder-move-wide-light.png": {
+      "sha256": "ef38fd160f140cd39b2a06452cdd9fc639b9c551cf6289eb03bc7cf48ecc74ef",
+      "bytes": 171035
+    },
+    "mail-folder-onto-phone-dark.png": {
+      "sha256": "f161cc13adda6cd2da47b10dca777bd8f483e129de1a40cdd1d766047bf9e4dc",
+      "bytes": 45906
+    },
+    "mail-folder-onto-phone-light.png": {
+      "sha256": "44dd6d4ae512a7532c247dfcc7af565e55c5ddd24e0e4a90a64f6f226fa9bea4",
+      "bytes": 45417
+    },
+    "mail-folder-onto-wide-dark.png": {
+      "sha256": "a531ef41ee71258b64a08eaacb4024514c11367b4c4fbb0df7f689ac721f4715",
+      "bytes": 110498
+    },
+    "mail-folder-onto-wide-light.png": {
+      "sha256": "c045da8965e79e664eb1ef4cdb855d3cc90f215608e0b1905d21b69d6bd8667f",
+      "bytes": 114153
+    },
     "mail-google-account-phone-dark.png": {
       "sha256": "5c5ab20bda8de5e3beab2a765bbc00f31eeffa8e755cf5a4dc41cb25f7e8db47",
       "bytes": 80782
@@ -5677,6 +5709,52 @@
         "mail-subfolders-phone-light.png",
         "mail-subfolders-wide-dark.png",
         "mail-subfolders-wide-light.png"
+      ],
+      "changed": [],
+      "removed": []
+    },
+    {
+      "date": "2026-12-13T06:28:57.834Z",
+      "reason": "0.40.23: a mail folder held onto another, Manage folders with Move open (new pictures)",
+      "source": {
+        "commit": "8465edf7fce9d2d438a2b6e5362ed203cb874a1d",
+        "branch": "part/0.40.23-2-screens",
+        "dirty": true,
+        "digest": "55114dc279e54265b0e7ac8a10f85c92b05368e2d0e3554d9c25371c063247ee"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "mail-folder-move-phone-dark.png",
+        "mail-folder-move-phone-light.png",
+        "mail-folder-move-wide-dark.png",
+        "mail-folder-move-wide-light.png",
+        "mail-folder-onto-phone-dark.png",
+        "mail-folder-onto-phone-light.png",
+        "mail-folder-onto-wide-dark.png",
+        "mail-folder-onto-wide-light.png"
       ],
       "changed": [],
       "removed": []

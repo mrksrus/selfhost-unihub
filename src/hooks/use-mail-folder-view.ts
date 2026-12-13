@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlarmClock, FolderOpen, Mail, ShieldAlert } from 'lucide-react';
 import type { MailAccount } from '@/lib/mail-api';
-import { useMailFolders, useMailUnreadCounts } from '@/hooks/use-mail-queries';
-import { ALL_ACCOUNTS, ALL_MAIL, LEGACY_ACCOUNT, SNOOZED, orderMailFolders, systemFolders, type FolderMode, type MailFolderItem } from '@/components/mail/mail-page-model';
+import { useFoldersBeingMoved, useMailFolders, useMailUnreadCounts } from '@/hooks/use-mail-queries';
+import { ALL_ACCOUNTS, ALL_MAIL, LEGACY_ACCOUNT, SNOOZED, folderSite, orderMailFolders, systemFolders, type FolderMode, type MailFolderItem } from '@/components/mail/mail-page-model';
 
 /**
  * The selected folder and the folders shown for the selected account view
@@ -11,7 +11,9 @@ import { ALL_ACCOUNTS, ALL_MAIL, LEGACY_ACCOUNT, SNOOZED, orderMailFolders, syst
 export function useMailFolderView(selectedAccount: string | null, accounts: MailAccount[]) {
   const [selectedFolder, setSelectedFolder] = useState<FolderMode>('inbox');
   const { data: loadedFolders, isError: foldersFailed } = useMailFolders();
-  const mailFolders = useMemo(() => loadedFolders ?? [], [loadedFolders]);
+  // A folder whose move is still on its way to UniHub counts as moving, as one the server lists so.
+  const sent = useFoldersBeingMoved();
+  const mailFolders = useMemo(() => (loadedFolders ?? []).map(folder => sent.includes(folder.slug) ? { ...folder, moving: true } : folder), [loadedFolders, sent]);
   const foldersLoaded = loadedFolders !== undefined;
 
   // null: unknown because the folders could not be loaded, so Legacy stays reachable.
@@ -43,6 +45,7 @@ export function useMailFolderView(selectedAccount: string | null, accounts: Mail
         legacy: false,
         accountId: folder.mail_account_id || null,
         pin: pinAccount === -1 ? undefined : { account: accounts[pinAccount].id, ref: `folder:${folder.id}` as const, place: place === undefined ? null : pinAccount * 1000 + place },
+        site: selectedAccount === LEGACY_ACCOUNT ? undefined : folderSite(folder), moving: folder.moving,
       };
     }).sort((a, b) => Number(a.legacy) - Number(b.legacy));
   }, [mailFolders, visibleMailFolders, selectedAccount, accounts]);

@@ -149,6 +149,33 @@ export interface MailFolderItem {
    * `pinned_folders`, and its place among the pinned folders shown (by account, then in the account's order); null while not pinned.
    */
   pin?: { account: string; ref: `folder:${string}`; place: number | null };
+  /** Where it stands on its mail server (`folderSite`); none for a folder that no folder can be moved into. */
+  site?: FolderSite;
+  /** A move or rename of it waits for the mail server: it shows the mark and cannot be dragged. */
+  moving?: boolean;
+}
+
+/**
+ * A folder's place on its mail account's server: its id there (what a move names as the folder to go into), the id of
+ * the folder or level it stands in (null at the top), and whether it can itself be moved and renamed.
+ */
+export interface FolderSite { account: string; id: string; parent: string | null; movable: boolean }
+
+/** None for a system folder, one under Gmail's own level, one of several accounts and one only UniHub has; a level that only holds folders takes folders and is not moved. */
+export function folderSite(folder: MailFolder): FolderSite | undefined {
+  const account = folder.mail_account_id, copies = folder.server_copies ?? [], level = folder.selectable === false;
+  if (folder.is_system || !account || /^\[(Gmail|Google Mail)\]/i.test(folder.display_name)) return undefined;
+  if (!level && (copies.length !== 1 || copies[0].account_id !== account)) return undefined;
+  return { account, id: folder.id, parent: folder.parent_id ?? null, movable: !level && !folder.special_use };
+}
+
+/** The folders and levels `folder` could be moved into: those of its account, without itself and its own subfolders. */
+export function folderDestinations<T extends { site?: FolderSite }>(folders: readonly T[], folder: { site?: FolderSite }): T[] {
+  const from = folder.site;
+  if (!from?.movable) return [];
+  const sites = new Map(folders.flatMap(other => (other.site ? [[other.site.id, other.site] as const] : [])));
+  const under = (site: FolderSite | undefined): boolean => !!site && (site.id === from.id || under(site.parent ? sites.get(site.parent) : undefined));
+  return folders.filter(other => other.site?.account === from.account && !under(other.site));
 }
 
 export type FolderMode = string;
