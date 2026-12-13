@@ -19,6 +19,7 @@ import {
   allocateCollisionSafeMailFolderSlug,
   createRemoteMailFolderForUserAccounts,
   loadMailFoldersForUser,
+  loadMailFolderTree,
   mailFolderRoles,
   toBooleanFlag,
   resolveMailSenderTargetFolder,
@@ -33,6 +34,7 @@ interface Input {
   name?: unknown;
   position?: unknown;
   mail_account_id?: unknown;
+  parent_id?: unknown;
   match_type?: unknown;
   match_value?: unknown;
   target_folder?: unknown;
@@ -114,6 +116,7 @@ async function getMailFolderRowsWithCounts(userId: string, accountId: string | n
   }
   const links = await folderConnections(userId);
   const copies = await folderServerCopies(userId);
+  const tree = await loadMailFolderTree(userId);
   const pinned = Object.entries(await getScopedSettings('mail_account', userId)).map(([account, settings]) => [account, settings.pinned_folders.value] as const);
   const [legacyRows] = await db.execute<RowDataPacket[]>('SELECT folder, COUNT(*) AS count FROM emails WHERE user_id = ? AND is_legacy = TRUE GROUP BY folder', [userId]);
   const legacyCounts = new Map(legacyRows.map(row => [row.folder, Number(row.count)]));
@@ -121,8 +124,13 @@ async function getMailFolderRowsWithCounts(userId: string, accountId: string | n
     if (!folders.some(folder => folder.slug === row.folder)) folders.push({ id: `legacy:${row.folder}`, slug: row.folder,
       display_name: row.folder || '(Unnamed folder)', is_system: false, mail_account_id: null, position: 999 });
   }
-  return folders.filter(folder => !accountId || (accountId === 'legacy' ? legacyCounts.has(folder.slug)
-    : folderAcceptsAccount(folder, accountId, links))).map(folder => ({
+  return [...folders.filter(folder => !accountId || (accountId === 'legacy' ? legacyCounts.has(folder.slug)
+    : folderAcceptsAccount(folder, accountId, links))),
+  // A level on the mail server that is no folder here: listed so its subfolders have a parent; it cannot be opened.
+  ...tree.parents.filter(parent => !accountId || parent.mail_account_id === accountId).map(parent => ({ ...parent, slug: parent.id, is_system: false, position: 999, selectable: false })),
+  ].map((folder: Folder & { selectable?: boolean }) => ({
+    // Its parent in the tree and its own name there; a folder that stands alone has its whole name.
+    parent_id: null, name: folder.display_name, selectable: true, ...tree.places.get(folder.id),
     ...folder,
     // What a notification filter's 'role:<role>' matches (Settings' folder picker).
     roles: mailFolderRoles(folder),
@@ -191,8 +199,19 @@ export = {
       if (!accountId) return { error: 'Select one mail account before creating a folder', status: 400 };
       const [accounts] = await db.execute<RowDataPacket[]>('SELECT id FROM mail_accounts WHERE id = ? AND user_id = ? AND is_active = TRUE LIMIT 1', [accountId, userId]);
       if (!accounts.length) return { error: 'Active mail account not found', status: 400 };
-      const displayName = normalizeMailFolderDisplayName(body?.display_name || body?.name);
-      if (!displayName) return { error: 'Folder name is required', status: 400 };
+      const name = normalizeMailFolderDisplayName(body?.display_name || body?.name);
+      if (!name) return { error: 'Folder name is required', status: 400 };
+      // On the server a folder's name is its path: inside the chosen parent, or beside the account's other folders.
+      const tree = await loadMailFolderTree(userId);
+      const site = tree.sites.get(accountId) ?? { delimiter: '', root: '' };
+      if (site.delimiter && name.includes(site.delimiter)) return { error: `A folder name cannot contain "${site.delimiter}" on this mail server. To make a subfolder, choose the folder it goes inside.`, status: 400 };
+      const parentId = String(body?.parent_id || '');
+      const parentPath = tree.boxes.find(box => box.id === parentId && box.mail_account_id === accountId)?.remote_name
+        ?? tree.parents.find(parent => parent.id === parentId && parent.mail_account_id === accountId)?.display_name;
+      if (parentId && (parentPath === undefined || !site.delimiter)) return { error: 'The folder to create it in is not on this account\'s mail server', status: 400 };
+      const remoteName = parentPath === undefined ? site.root + name : parentPath + site.delimiter + name;
+      const displayName = normalizeMailFolderDisplayName(remoteName);
+      if (remoteName.length > 255) return { error: 'The folder name is too long', status: 400 };
       const requestedSlug = normalizeMailFolderSlug(body?.slug || displayName);
       if (!requestedSlug) return { error: 'Folder slug is invalid', status: 400 };
       if (requestedSlug === 'all' || requestedSlug === 'starred') {
@@ -218,7 +237,10 @@ export = {
       );
       const position = Number(positionRows[0]?.max_position || 90) + 10;
       // Remote creation may be partially successful. Persist successes so retrying is safe.
-      const remoteFolder = await createRemoteMailFolderForUserAccounts(userId, displayName, accountId);
+      const remoteFolder = await createRemoteMailFolderForUserAccounts(userId, remoteName, accountId, remoteName === name ? undefined : site.delimiter);
+      // A subfolder exists only on its server: one the server did not create is not kept.
+      const refused = remoteName === name ? undefined : remoteFolder.accounts.find(account => account.status === 'failed');
+      if (refused) return { error: `The mail server did not create the folder: ${'error' in refused ? refused.error : 'unknown error'}`, status: 502 };
       const folderId = crypto.randomUUID();
       const connection = await db.getConnection();
       try {

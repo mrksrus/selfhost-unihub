@@ -67,6 +67,7 @@ export const isMailRawPathUnderRoot = serverDelete.isMailRawPathUnderRoot;
 export const mailFolderRoles = folders.mailFolderRoles;
 export const imapListToFolders = folders.imapListToFolders;
 export const listAvailableImapFolders = folders.listAvailableImapFolders;
+export const loadMailFolderTree = folders.loadMailFolderTree;
 export const registerCustomImapFoldersForUser = folders.registerCustomImapFoldersForUser;
 export const pickImapSyncFolders = folders.pickImapSyncFolders;
 export const createImapBox = folders.createImapBox;

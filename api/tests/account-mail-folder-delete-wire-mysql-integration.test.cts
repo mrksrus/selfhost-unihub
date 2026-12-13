@@ -21,7 +21,8 @@ const { createBackupRuntime } = require('./helpers/isolated-backup-runtime.cts')
 interface Box { uidvalidity: number; mailboxId?: string; uids?: number[] }
 // deleteReply: a tagged answer, or 'DROP' to close the connection without one.
 // statusItems: the STATUS item list a server sends instead of the right one.
-interface Login { boxes: Map<string, Box>; objectId: boolean; deleteReply?: (name: string) => string | null; list?: string; statusItems?: (name: string) => string | null }
+// delimiter: the hierarchy delimiter the server lists ("/" unless set).
+interface Login { boxes: Map<string, Box>; objectId: boolean; deleteReply?: (name: string) => string | null; list?: string; statusItems?: (name: string) => string | null; delimiter?: string }
 
 // One IMAP server for every test account, keyed by login. It records every
 // command per login; a command it does not expect fails the test.
@@ -66,10 +67,10 @@ async function folderServer() {
           if (cmd === 'LOGOUT') { send('* BYE bye\r\n'); ok(); return; }
           if (!state) throw new Error(`${cmd} before LOGIN`);
           // ImapFlow's question for the hierarchy delimiter after login: no namespace prefix.
-          if (cmd === 'LIST "" ""') { send('* LIST (\\Noselect) "/" ""\r\n'); ok(); return; }
+          if (cmd === 'LIST "" ""') { send(`* LIST (\\Noselect) "${state.delimiter ?? '/'}" ""\r\n`); ok(); return; }
           if (cmd.startsWith('LIST ') || cmd.startsWith('LSUB ')) {
             // As configured (a listing that leaves folders out), else every mailbox.
-            send(cmd.startsWith('LSUB ') ? '' : state.list ?? [...state.boxes.keys()].map(name => `* LIST (\\HasNoChildren) "/" ${quoted(name)}\r\n`).join(''));
+            send(cmd.startsWith('LSUB ') ? '' : state.list ?? [...state.boxes.keys()].map(name => `* LIST (\\HasNoChildren) "${state!.delimiter ?? '/'}" ${quoted(name)}\r\n`).join(''));
             ok(); return;
           }
           if (cmd.startsWith('STATUS ')) {
@@ -306,6 +307,76 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
     await remove(owner, 'typo', copies);
     assert.deepEqual(imap.sent('owner-mail@example.test'), ['STATUS Typo (UIDVALIDITY)', 'STATUS Typo (UIDVALIDITY)', 'DELETE Typo']);
     assert.ok(!imap.login('owner-mail@example.test').boxes.has('Typo'));
+  });
+
+  await t.test('subfolders stand under their parent, on a server with "/" and on one that keeps every folder under "INBOX."; a folder is made inside another; one with subfolders is not deleted', async () => {
+    // Syncing and creating connect as the account does, to the synthetic server.
+    const hostPolicy = runtime('services/mail-host-policy'), buildConfig = hostPolicy.buildImapConnectionConfig;
+    hostPolicy.buildImapConnectionConfig = async (account: FixtureValue) => ({ imap: { host: '127.0.0.1', port: imap.port, user: account.email_address,
+      password: 'fixture', tls: false, keepalive: false, connTimeout: 2000, authTimeout: 2000, socketTimeout: 3000 } });
+    const jobs = runtime('services/mail-durable-jobs'), engine = runtime('services/mail-engine/runtime');
+    // The folder discovery of a sync, as the mail worker runs it.
+    const discover = async (accountId: string) => {
+      await engine.enqueueJob({ userId: users.owner, accountId, kind: 'sync' }, pool);
+      const claimed = await engine.claimDueJob({ workerId: 'tree-worker', accountId }, pool);
+      const result = await jobs.runDurableMailJob(claimed, new AbortController().signal, async () => {});
+      assert.equal(result?.success, true, JSON.stringify(result));
+      await engine.completeJob({ jobId: claimed.id, accountId, workerId: 'tree-worker', generation: Number(claimed.worker_generation) }, pool);
+    };
+    // The folders of one account as the folder list answers them: own name, the parent's name, whether it can be opened.
+    const listed = async (accountId: string) => {
+      const rows = (await owner('GET', '/mail/folders')).folders.filter((row: FixtureValue) => row.mail_account_id === accountId);
+      return { rows, tree: rows.map((row: FixtureValue) => [row.name, rows.find((parent: FixtureValue) => parent.id === row.parent_id)?.name ?? null, row.selectable]).sort() };
+    };
+    const at = (rows: FixtureValue[], path: string) => rows.find(row => row.display_name === path);
+    try {
+      // "/": Lists and Lists/2026 are no folders, only the path of News names them.
+      const slash = await account(users.owner, 'owner-slash@example.test');
+      const server = imap.account('owner-slash@example.test', { INBOX: { uidvalidity: 1 }, Clients: { uidvalidity: 2 }, 'Clients/Acme': { uidvalidity: 3 }, 'Lists/2026/News': { uidvalidity: 4 } });
+      await discover(slash);
+      let { rows, tree } = await listed(slash);
+      assert.deepEqual(tree, [['2026', 'Lists', false], ['Acme', 'Clients', true], ['Clients', null, true], ['Lists', null, false], ['News', '2026', true]]);
+      assert.deepEqual(at(rows, 'Lists/2026').server_copies, [], 'a level that is no folder has nothing to delete');
+
+      const inside = await owner('POST', '/mail/folders', { mail_account_id: slash, display_name: 'Birchwood', parent_id: at(rows, 'Clients').id });
+      assert.ok(server.boxes.has('Clients/Birchwood'), 'created inside Clients on the server');
+      assert.deepEqual([inside.folder.name, inside.folder.parent_id], ['Birchwood', at(rows, 'Clients').id]);
+      await owner('POST', '/mail/folders', { mail_account_id: slash, display_name: 'Old', parent_id: at(rows, 'Lists/2026').id });
+      assert.ok(server.boxes.has('Lists/2026/Old'), 'created inside a level that is no folder');
+      assert.match((await owner('POST', '/mail/folders', { mail_account_id: slash, display_name: 'Clients/Typed' }, 400)).error, /cannot contain "\/"/);
+      // Another person's folder, or a folder of another account, is no parent.
+      await stranger('POST', '/mail/folders', { mail_account_id: strangerMail, display_name: 'Theirs', parent_id: at(rows, 'Clients').id }, 400);
+      await owner('POST', '/mail/folders', { mail_account_id: ownerMail, display_name: 'Elsewhere', parent_id: at(rows, 'Clients').id }, 400);
+      assert.ok(!server.boxes.has('Clients/Theirs') && !imap.login('owner-mail@example.test').boxes.has('Clients/Elsewhere'));
+
+      imap.commands.length = 0;
+      const refused = await remove(owner, at(rows, 'Clients').slug, at(rows, 'Clients').server_copies, 409);
+      assert.equal(refused.error, 'This folder has 2 subfolders. Delete them first.');
+      assert.deepEqual(imap.sent('owner-slash@example.test'), [], 'the server is not asked');
+      assert.ok(server.boxes.has('Clients'));
+      // A folder without subfolders goes as before.
+      ({ rows } = await listed(slash));
+      await remove(owner, at(rows, 'Clients/Acme').slug, at(rows, 'Clients/Acme').server_copies);
+      assert.ok(!server.boxes.has('Clients/Acme'));
+      assert.equal((await remove(owner, at(rows, 'Clients').slug, at(rows, 'Clients').server_copies, 409)).error, 'This folder has a subfolder. Delete the subfolder first.');
+
+      // ".", every folder under the inbox: that level is not shown, and a new folder goes beside the others.
+      const dot = await account(users.owner, 'owner-dot@example.test');
+      const courier = imap.account('owner-dot@example.test', { INBOX: { uidvalidity: 1 }, 'INBOX.Clients': { uidvalidity: 2 }, 'INBOX.Clients.Acme': { uidvalidity: 3 } });
+      courier.delimiter = '.';
+      await discover(dot);
+      assert.deepEqual((await listed(dot)).tree, [['Acme', 'Clients', true], ['Clients', null, true]]);
+      const beside = await owner('POST', '/mail/folders', { mail_account_id: dot, display_name: 'Receipts' });
+      assert.ok(courier.boxes.has('INBOX.Receipts'));
+      assert.deepEqual([beside.folder.name, beside.folder.parent_id], ['Receipts', null]);
+      // A slash is an ordinary character here.
+      await owner('POST', '/mail/folders', { mail_account_id: dot, display_name: 'In/Out' });
+      assert.ok(courier.boxes.has('INBOX.In/Out'));
+      // Another program changed the server's delimiter since the last sync: nothing is created under a path built with the old one.
+      courier.delimiter = '/';
+      assert.match((await owner('POST', '/mail/folders', { mail_account_id: dot, display_name: 'Late' }, 502)).error, /Sync the account, then try again/);
+      assert.ok(![...courier.boxes.keys()].some(name => name.includes('Late')));
+    } finally { hostPolicy.buildImapConnectionConfig = buildConfig; }
   });
 
   await t.test('a DELETE answered "does not exist" without NONEXISTENT, beside a listing without the folder, settles nothing', async () => {

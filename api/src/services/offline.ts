@@ -6,6 +6,7 @@ import { db } from '../state';
 import { getOrderedUserModules, getUserPages } from './module-settings';
 import { presentMailFiling } from './mail-filing';
 import { folderConnections } from './mail-folder-reconciliation';
+import { loadMailFolderTree } from './mail-folders';
 import { keepsSnoozedInLists } from './mail-snooze';
 import { loadContacts } from './contacts';
 import { offlineBooks } from './address-books';
@@ -158,6 +159,7 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
     attachmentsByEmail.set(attachment.email_id, list);
   }
   const links = modules.get('mail') ? await folderConnections(userId, connection) : new Map();
+  const tree = modules.get('mail') ? await loadMailFolderTree(userId, connection) : null;
   // The lists offline show snoozed messages as the user's lists do online.
   const keepSnoozed = modules.get('mail') ? await keepsSnoozedInLists(userId, connection) : false;
   // A locked message's only file is its own ciphertext, as in the reader online.
@@ -178,7 +180,9 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
       color: ownViews.get(String(row.id))?.color ?? row.color, takes_assignees: local.has(row.account_id) && !!row.auto_todo_enabled })), ...reached.calendars],
     calendarAccounts: projectRows(data.calendarAccounts.map(serializeCalendarAccount), SECTIONS.calendarAccounts),
     mailAccounts: data.mailAccounts.map(row => ({ ...row, is_active: !!row.is_active })),
-    folders: data.folders.map(row => ({ ...row, is_system: !!row.is_system, connected_account_ids: links.get(row.slug) || [] })), emails, keepSnoozed,
+    // With each folder's place in the tree, and the levels that are no folder, as the folder list online has them.
+    folders: [...data.folders.map(row => ({ ...row, is_system: !!row.is_system, connected_account_ids: links.get(row.slug) || [], ...tree?.places.get(String(row.id)) })),
+      ...(tree?.parents ?? []).map(parent => ({ ...parent, slug: parent.id, is_system: false, position: 999, selectable: false, connected_account_ids: [] }))], emails, keepSnoozed,
     limits: { mail: OFFLINE_MAIL_LIMIT, bytes: OFFLINE_MAX_BYTES, attachments: false }, bytes: 0 };
   let measuredBytes;
   while ((measuredBytes = Buffer.byteLength(JSON.stringify(snapshot))) !== snapshot.bytes) snapshot.bytes = measuredBytes;

@@ -216,7 +216,9 @@ function mailFolderRoles(folder: { slug: string; special_use?: string | null }) 
 // allMailboxes (optional Set) collects mailboxes flagged \All (Gmail's All Mail).
 // Sync mode needs it: on Gmail only absence from every label *and* All Mail
 // proves deletion; without a visible All Mail, missing mail may be archived.
-function imapListToFolders(entries: readonly { path?: unknown; flags?: Iterable<unknown> }[] | null | undefined, specialUses: Map<string, string> = new Map(), allMailboxes: Set<string> | null = null) {
+// delimiters (optional Map) collects each mailbox's hierarchy delimiter as the
+// server lists it, '' for a server without levels.
+function imapListToFolders(entries: readonly { path?: unknown; flags?: Iterable<unknown>; delimiter?: unknown }[] | null | undefined, specialUses: Map<string, string> = new Map(), allMailboxes: Set<string> | null = null, delimiters: Map<string, string> | null = null) {
   const results = [];
   for (const entry of entries || []) {
     const fullName = typeof entry?.path === 'string' ? entry.path : '';
@@ -225,12 +227,14 @@ function imapListToFolders(entries: readonly { path?: unknown; flags?: Iterable<
     const role = attributes.map(attribute => SPECIAL_USE_ROLES[attribute]).find(Boolean);
     if (role) specialUses.set(fullName, role);
     if (allMailboxes && attributes.includes('\\all')) allMailboxes.add(fullName);
-    if (!attributes.includes('\\noselect') && !attributes.includes('\\nonexistent')) results.push(fullName);
+    if (attributes.includes('\\noselect') || attributes.includes('\\nonexistent')) continue;
+    results.push(fullName);
+    if (delimiters) delimiters.set(fullName, typeof entry.delimiter === 'string' ? entry.delimiter : '');
   }
   return results;
 }
 
-async function listAvailableImapFolders(connection: ProtocolConnection, specialUses: Map<string, string> = new Map(), strict = false, allMailboxes: Set<string> | null = null) {
+async function listAvailableImapFolders(connection: ProtocolConnection, specialUses: Map<string, string> = new Map(), strict = false, allMailboxes: Set<string> | null = null, delimiters: Map<string, string> | null = null) {
   try {
     if (typeof connection?.list !== 'function') {
       if (strict) throw new Error('Server folder listing unavailable');
@@ -238,7 +242,7 @@ async function listAvailableImapFolders(connection: ProtocolConnection, specialU
     }
     const entries = await runGuardedImap(connection, () => connection.list());
     if (strict && !Array.isArray(entries)) throw new Error('Invalid server folder listing');
-    const folders = imapListToFolders(entries, specialUses, allMailboxes);
+    const folders = imapListToFolders(entries, specialUses, allMailboxes, delimiters);
     if (strict && folders.length === 0) throw new Error('Server returned no selectable folders; retry required');
     return folders;
   } catch (error) {
@@ -246,6 +250,56 @@ async function listAvailableImapFolders(connection: ProtocolConnection, specialU
     console.log('[SYNC] Could not list IMAP folders, falling back to INBOX:', (error as Error).message);
     return ['INBOX'];
   }
+}
+
+// How many characters every folder of an account shares with its inbox ("INBOX." on servers that keep all
+// folders under it): that level is not shown as one, and a folder without a parent is created under it.
+function sharedInboxLevel(remoteNames: readonly string[], delimiter: string) {
+  const root = `INBOX${delimiter}`;
+  const others = remoteNames.filter(name => name.toUpperCase() !== 'INBOX');
+  return delimiter && others.length && others.every(name => name.slice(0, root.length).toUpperCase() === root) ? root.length : 0;
+}
+
+interface TreeBox { id: string; owner: string | null; is_system: StoredFlag; mail_account_id: string; remote_name: string; delimiter: string | null }
+interface TreePlace { parent_id: string | null; name: string }
+
+/**
+ * Where a person's folders stand on their mail servers. `places`: by folder id, the parent and the own name of each
+ * folder of one account, from its path and the delimiter the server lists. `parents`: a row for every level that is
+ * no folder here (it holds no mail, or only a subfolder's path names it); its id carries the account and the path.
+ * `sites`: by account, the delimiter and the level all its folders share. `boxes`: the server paths read.
+ */
+async function loadMailFolderTree(userId: string, connection: Pick<SqlExecutor, 'execute'> = db) {
+  const [boxes] = await connection.execute<(RowDataPacket & TreeBox)[]>(`SELECT f.id, f.mail_account_id AS owner, f.is_system, b.mail_account_id, b.remote_name, m.delimiter
+    FROM mail_folder_remote_boxes b
+    JOIN mail_folders f ON f.id = b.folder_id AND f.user_id = ?
+    LEFT JOIN mail_remote_mailboxes m ON m.user_id = f.user_id AND m.mail_account_id = b.mail_account_id AND BINARY m.remote_name = BINARY b.remote_name
+    ORDER BY b.mail_account_id, b.remote_name`, [userId]);
+  const places = new Map<string, TreePlace>();
+  const parents: (TreePlace & { id: string; mail_account_id: string; display_name: string })[] = [];
+  const sites = new Map<string, { delimiter: string; root: string }>();
+  for (const accountId of new Set(boxes.map(box => box.mail_account_id))) {
+    const own = boxes.filter(box => box.mail_account_id === accountId);
+    // A folder no sync has read yet has the delimiter of the account's other folders.
+    const known = own.find(box => box.delimiter)?.delimiter || '';
+    const cut = sharedInboxLevel(own.map(box => box.remote_name), known);
+    sites.set(accountId, { delimiter: known, root: cut ? own.find(box => box.remote_name.length > cut)!.remote_name.slice(0, cut) : '' });
+    const ids = new Map(own.map(box => [box.remote_name, box.id]));
+    const place = (remoteName: string, delimiter: string): TreePlace => {
+      const path = remoteName.slice(cut);
+      const at = delimiter ? path.lastIndexOf(delimiter) : -1;
+      // No level above it, or a path that starts or ends with the delimiter: shown as it is.
+      if (at <= 0 || at + delimiter.length === path.length) return { parent_id: null, name: path };
+      const above = remoteName.slice(0, cut + at);
+      if (!ids.has(above)) {
+        ids.set(above, `path:${accountId}:${above}`);
+        parents.push({ id: ids.get(above)!, mail_account_id: accountId, display_name: above, ...place(above, delimiter) });
+      }
+      return { parent_id: ids.get(above)!, name: path.slice(at + delimiter.length) };
+    };
+    for (const box of own) if (!box.is_system && box.owner === accountId) places.set(box.id, place(box.remote_name, box.delimiter ?? known));
+  }
+  return { places, parents, sites, boxes };
 }
 
 function isProviderManagedImapFolder(folderName: unknown) {
@@ -390,8 +444,10 @@ async function createImapBox(connection: ProtocolConnection, folderName: string)
   return { created: result?.created !== false };
 }
 
-async function createRemoteMailFolderForUserAccounts(userId: string, folderName: unknown, accountId: string) {
-  const displayName = normalizeMailFolderDisplayName(folderName);
+// folderName is the whole server path. delimiter: the one the path was built with (a parent, or the level all
+// folders share), from what the last sync stored; another one on the server now creates nothing.
+async function createRemoteMailFolderForUserAccounts(userId: string, folderName: string, accountId: string, delimiter?: string) {
+  const displayName = folderName;
   if (!userId || !displayName || !accountId) return { status: 'complete', retryable: false, created: 0, existing: 0, accounts: [] };
   const [accounts] = await db.execute<(RowDataPacket & { email_address: string; encrypted_password: string | null; allow_self_signed: StoredFlag; id: string })[]>(
     'SELECT * FROM mail_accounts WHERE user_id = ? AND id = ? AND is_active = TRUE',
@@ -404,7 +460,9 @@ async function createRemoteMailFolderForUserAccounts(userId: string, folderName:
       const config = await buildImapConnectionConfig(account);
       if (!config) throw new Error('No password configured');
       connection = guardImapConnection(await imapClient.connectImap(config));
-      const availableFolders = await listAvailableImapFolders(connection);
+      const delimiters = new Map<string, string>();
+      const availableFolders = await listAvailableImapFolders(connection, undefined, false, null, delimiters);
+      if (delimiter !== undefined && delimiters.get('INBOX') !== delimiter) throw new Error('The folders of this account have to be read again first. Sync the account, then try again.');
       if (availableFolders.some(name => String(name).toLowerCase() === displayName.toLowerCase())) {
         results.push({ accountId: account.id, remoteName: displayName, status: 'existing' });
       } else {
@@ -450,6 +508,7 @@ export {
   mailFolderRoles,
   imapListToFolders,
   listAvailableImapFolders,
+  loadMailFolderTree,
   isVirtualMailFolderName,
   registerCustomImapFoldersForUser,
   pickImapSyncFolders,

@@ -22,7 +22,7 @@ interface Account {
   sync_window_days?: number | null;
   trash_window_days?: number | null;
 }
-interface Folder { folderName: string; dbFolderName: string; delimiter?: string; specialUse?: string | null }
+interface Folder { folderName: string; dbFolderName: string; specialUse?: string | null }
 interface Window { start: number; end: number }
 interface Identity { userId: string; accountId: string; mailboxId: string; epoch: number }
 interface MappedOperation extends RowDataPacket { remote_uid: number | string; }
@@ -380,7 +380,7 @@ async function scanMailboxSlice({ db, connection, account, folder, stream = 'rec
       workerId: job.lease_owner, generation: Number(job.worker_generation) }, executor);
     return repository.ensureMailbox({
       userId: account.user_id, accountId: account.id, folderName: folder.folderName, epoch,
-      metadata: { localFolderSlug: folder.dbFolderName, delimiter: folder.delimiter || '/',
+      metadata: { localFolderSlug: folder.dbFolderName,
         specialUse: folder.specialUse || null, providerMailboxId: selected.mailboxId } }, executor);
   }, db);
   if (targetUid !== null && targetUid > remoteUpper) return { stream, mailboxId: mailbox.id,
