@@ -186,6 +186,8 @@ These items are not planned. Each one can come after 1.0, or never.
   containers
 - An AI assistant inside UniHub
 - New Music features
+- Several time zones in Calendar: showing or editing events in a zone other
+  than the one set in Settings
 
 ## Contributing
 
