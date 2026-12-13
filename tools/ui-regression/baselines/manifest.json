@@ -942,6 +942,22 @@
       "sha256": "2cf3cdea04d0b60ff933f215d1d09c21044c2a863ab4b0557b250b7d3463b8a8",
       "bytes": 241994
     },
+    "mail-subfolders-phone-dark.png": {
+      "sha256": "1c2e02443e17ecc6c2a4197f50e3acb65cb8af523344b42ac7963ed63bc72777",
+      "bytes": 42685
+    },
+    "mail-subfolders-phone-light.png": {
+      "sha256": "c1647cea1331caef8f51fcdd3861a8cf2009d2e825518d2cc733ea35ea46eb62",
+      "bytes": 42234
+    },
+    "mail-subfolders-wide-dark.png": {
+      "sha256": "6912557333881a695665cafe8372c75fbd317595202bdf5bbd80f1843ab803c2",
+      "bytes": 106535
+    },
+    "mail-subfolders-wide-light.png": {
+      "sha256": "9d7916f9869b37115d4a2192c55256afdb401eb72e74021d0ab2c63f520b5acb",
+      "bytes": 109602
+    },
     "mail-swipe-delete-phone-dark.png": {
       "sha256": "49292585347e393acdaab9f3d7b8eaf93733b46a0e87808d7edda400271cb734",
       "bytes": 73539
@@ -5621,6 +5637,48 @@
         "calendar-colour-wide-dark.png",
         "calendar-colour-wide-light.png"
       ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-13T02:37:10.178Z",
+      "reason": "0.40.22: four new pictures, Mail's folders with subfolders (Wide and Phone, dark and light); a new screen in the existing style (P-27). No existing picture changes.",
+      "source": {
+        "commit": "82b85aeb9cde78d4b980a3ae15aa52cab3f38300",
+        "branch": "part/0.40.22-1-subfolders",
+        "dirty": false,
+        "digest": "1e6818833d723519d91c2cf870da20bf2a3d657d775ed0706c209d16cb8dd14e"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "mail-subfolders-phone-dark.png",
+        "mail-subfolders-phone-light.png",
+        "mail-subfolders-wide-dark.png",
+        "mail-subfolders-wide-light.png"
+      ],
+      "changed": [],
       "removed": []
     }
   ]
