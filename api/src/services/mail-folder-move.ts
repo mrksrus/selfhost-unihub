@@ -392,6 +392,8 @@ async function followOutsideRenames(account: Account, listed: readonly string[],
       let proven = true;
       for (const row of members) {
         const name = to + row.remote_name.slice(from.length), pair = pairs.get(row.id);
+        // A folder still listed was not renamed, even when its path is under the renamed level.
+        if (shown.has(row.remote_name)) { proven = false; break; }
         if (pair ? pair !== name || claims.get(name) !== 1 : !fresh.includes(name) || claims.has(name) || !await proof(row, name, true)) { proven = false; break; }
       }
       if (!proven) continue;
@@ -437,11 +439,16 @@ async function followOutsideRenames(account: Account, listed: readonly string[],
     for (const name of open) {
       const into = matched.filter(item => item.to === name), from = new Set(into.map(item => item.source));
       const source = sources.find(row => from.size === 1 && row.id === [...from][0]);
-      if (!source?.folder_id || !own(source) || matched.some(item => item.source === source.id && item.to !== name)) continue;
-      await withTransaction(async cx => {
-        await cx.execute('UPDATE mail_folder_remote_boxes SET remote_name = ? WHERE folder_id = ? AND mail_account_id = ? AND BINARY remote_name = BINARY ?', [name, source.folder_id, accountId, source.remote_name]);
-        await cx.execute('UPDATE mail_folders SET display_name = ? WHERE id = ? AND user_id = ?', [normalizeMailFolderDisplayName(name), source.folder_id, userId]);
-      });
+      // Only a folder that vanished in this listing is taken over; one retired long ago keeps its own place.
+      if (!source?.folder_id || !own(source) || !vanished.includes(source) || matched.some(item => item.source === source.id && item.to !== name)) continue;
+      try {
+        await withTransaction(async cx => {
+          await cx.execute('UPDATE mail_folder_remote_boxes SET remote_name = ? WHERE folder_id = ? AND mail_account_id = ? AND BINARY remote_name = BINARY ?', [name, source.folder_id, accountId, source.remote_name]);
+          await cx.execute('UPDATE mail_folders SET display_name = ? WHERE id = ? AND user_id = ?', [normalizeMailFolderDisplayName(name), source.folder_id, userId]);
+        });
+      } catch (error) {
+        log.warn('MAIL', 'A folder renamed in another mail program kept a new name; its mail still follows', undefined, error);
+      }
     }
     return matched;
   } catch (error) {
