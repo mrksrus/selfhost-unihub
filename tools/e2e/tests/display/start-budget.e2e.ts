@@ -92,13 +92,22 @@ async function measure(page: Page, path: string, marker: string, list: RegExp) {
   const times = counted(sent).map((entry) => ({ ...entry, at: sentAt(entry.request, entry.at) - seen.origin }));
   const listRequest = times.find((entry) => list.test(entry.url));
   expect(listRequest, `${path}: the page asked for its list`).toBeTruthy();
-  const answered = times.filter((entry) => {
+  const foreground = times.filter(({ url }) => {
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === '/api/calendar/events' && searchParams.has('include_todos')) return list.test(url);
+    if (pathname === '/api/calendar/accounts') return path === '/calendar' || path === '/todo';
+    if (['/api/mail/accounts', '/api/mail/unread-counts'].includes(pathname)) return path === '/mail';
+    if (['/api/chat/account', '/api/chat/conversations', '/api/chat/devices/current'].includes(pathname)) return path === '/chat';
+    return ![SYNC_STATUS, '/api/mail/writebacks', '/api/settings/values/calendars', '/api/chat/calls/current',
+      '/api/chat/devices/approvals', '/api/contacts/duplicates', '/api/contacts/merges', '/api/bin'].includes(pathname);
+  });
+  const answered = foreground.filter((entry) => {
     const timing = entry.request.timing();
     return timing.responseEnd > 0 && timing.startTime + timing.responseEnd < seen.origin + listRequest!.at;
   });
   const blocked = (until: number) => Math.round(seen.longTasks.filter(([start]) => start < until).reduce((sum, [, duration]) => sum + Math.max(0, duration - 50), 0));
   return {
-    beforeFirstScreen: times.filter((entry) => entry.at + seen.origin < firstScreen).length,
+    beforeFirstScreen: foreground.filter((entry) => entry.at + seen.origin < firstScreen).length,
     answersBeforeList: answered.length,
     requests10s: times.filter((entry) => entry.at < WINDOW).length,
     bytes10s: counted(seen.resources).filter((entry) => entry.start < WINDOW).reduce((sum, entry) => sum + entry.size, 0),

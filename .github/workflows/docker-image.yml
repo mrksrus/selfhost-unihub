@@ -1003,6 +1003,17 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ matrix.part == 'section speed' && '2' || '1' }}
+
+      - name: Select the server speed check
+        if: matrix.part == 'section speed'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- \
+            api src docker/mariadb package.json package-lock.json Dockerfile tools/e2e scripts/local-db.sh .github/workflows/docker-image.yml; then
+            exit 0
+          fi
+          echo 'UNIHUB_E2E_SERVER_SPEED=ON' >> "$GITHUB_ENV"
 
       - name: Read the image's Node.js version
         id: node
@@ -1044,6 +1055,7 @@ jobs:
           else docker build --quiet --tag unihub:ci .; fi
 
       - name: Start the end-to-end stack
+        id: stack
         run: tools/e2e/stack.sh up
 
       - name: Sign in at the made-up Microsoft through the stack
@@ -1077,6 +1089,13 @@ jobs:
           fi
           npx e2e run --exclude-tag providers --target "$TARGET" "${files[@]}"
 
+      - name: Check server work and response time
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' && env.UNIHUB_E2E_SERVER_SPEED == 'ON' }}
+        working-directory: tools/e2e
+        run: |
+          docker update --cpus=2 unihub-e2e-app unihub-e2e-db
+          node server-speed.mts
+
       - name: Show the stack's logs
         if: failure()
         run: |
@@ -1088,7 +1107,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unihub-section-speed
-          path: tools/e2e/.e2e/section-speed.json
+          path: |
+            tools/e2e/.e2e/section-speed.json
+            tools/e2e/.e2e/server-speed.json
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 30

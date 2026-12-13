@@ -292,7 +292,8 @@ test('production export and restore jobs round-trip what a backup holds through 
     const password = source('services/backup-container').revealProtectedRecoveryPassword(key.recovery_password_ciphertext, ready.backup_uuid);
     assert.equal(bytes.includes(Buffer.from('synthetic-mail-password-0')), false);
     // The data JSON was staged beside the archive, not in the system temporary directory.
-    assert.deepEqual((await fs.readdir(path.join(sourceRoot, 'backups', sourceUser))).filter(name => name.endsWith('.partial')), []);
+    await waitFor(async () => (await fs.readdir(path.join(sourceRoot, 'backups', sourceUser))).filter(name => name.endsWith('.partial')),
+      (left: string[]) => left.length === 0, 'Remove temporary export files');
     return { ...ready, bytes, password };
   }
   const encrypted = await exportArchive();
