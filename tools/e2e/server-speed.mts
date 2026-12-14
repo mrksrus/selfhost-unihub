@@ -9,6 +9,7 @@ import { chatAccount, keyPackage } from './support/people.mjs';
 const mysql = apiRequire('mysql2/promise');
 const paths = {
   mail: '/api/mail/emails?limit=50&offset=0&folder=inbox',
+  mailPage: '/api/mail/emails?limit=50&offset=0&folder=inbox&include_count=false',
   open: '',
   sync: '/api/mail/sync/status',
   calendar: `/api/calendar/events?include_done=true&range_start=${new Date(Date.now() - 14 * 86400000).toISOString()}&range_end=${new Date(Date.now() + 21 * 86400000).toISOString()}`,
