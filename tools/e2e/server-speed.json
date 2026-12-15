@@ -1,5 +1,6 @@
 {
   "mail": { "calls": 9, "rows": 28928, "scans": 1, "sorts": 3000, "median": 80, "p95": 199, "loadedMedian": 1149.1, "loadedP95": 2003.6 },
+  "mailPage": { "calls": 8, "rows": 79, "scans": 0, "sorts": 0, "median": 80, "p95": 199, "loadedMedian": 1149.1, "loadedP95": 2003.6 },
   "open": { "calls": 10, "rows": 9, "scans": 0, "sorts": 0, "median": 80, "p95": 199, "loadedMedian": 57.3, "loadedP95": 389.8 },
   "sync": { "calls": 8, "rows": 15, "scans": 0, "sorts": 0, "median": 80, "p95": 199, "loadedMedian": 89.9, "loadedP95": 207.3 },
   "calendar": { "calls": 20, "rows": 1962, "scans": 0, "sorts": 0, "median": 80, "p95": 199, "loadedMedian": 411.4, "loadedP95": 1922.5 },
