@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AlarmClock, PenSquare, Plus } from 'lucide-react';
-import { captureMailFlagReconciler, fetchMailThread, mailQueryKeys, type Email } from '@/lib/mail-api';
+import { bodyPending, captureMailFlagReconciler, fetchMailThread, mailQueryKeys, type Email } from '@/lib/mail-api';
 import { selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import { snoozeChoices, snoozeDescription } from '@/lib/mail-times';
 import type { TaskSource } from '@/lib/email-tasks';
@@ -75,7 +75,7 @@ const MailPage = () => {
   const { flagRequests, requestFlag } = useMailFlags(setSelectedEmail, (kind, message, unknown) => {
     toast({ title: unknown ? 'No answer from UniHub yet' : kind === 'read' ? 'Failed to update read status' : 'Failed to update star', description: message, variant: 'destructive' });
   });
-  const { refreshSettledEmail, supersedeRefresh } = useMailReaderRefresh(selectedEmail?.id, setSelectedEmail);
+  const { refreshSettledEmail, supersedeRefresh } = useMailReaderRefresh(selectedEmail?.id, setSelectedEmail, !isReaderLoading && !!selectedEmail && bodyPending(selectedEmail));
   const accountEditor = useMailAccountEditor();
   const compose = useMailCompose({ activeMailAccountId, selectedAccount, isMobile });
   const accountRemoval = useMailAccountRemoval(() => setSelectedAccount(ALL_ACCOUNTS));

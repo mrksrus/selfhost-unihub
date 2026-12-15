@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Loader2, UserPlus } from 'lucide-react';
-import type { Email, EmailAttachment } from '@/lib/mail-api';
+import { bodyPending, type Email, type EmailAttachment } from '@/lib/mail-api';
 import { useContactActions } from '@/hooks/use-contact-actions';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/ui/page-states';
@@ -43,6 +43,7 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
   const [viewing, setViewing] = useState<{ emailId: string; attachmentId: string } | null>(null);
   const openId = viewing?.emailId === email.id ? viewing.attachmentId : null;
   const openAttachment = onOpenAttachment ?? ((attachment: EmailAttachment) => setViewing({ emailId: email.id, attachmentId: attachment.id }));
+  const waiting = loading || bodyPending(email);
   return (
     <div className="space-y-4">
       <div>
@@ -71,12 +72,12 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
 
       {!loading && email.tasks && <EmailTasks tasks={email.tasks} timezone={timezone} />}
 
-      {loading && <LoadingState label="Loading email…" compact />}
+      {waiting && <LoadingState label="Loading email…" compact />}
 
       {!loading && email.attachments && <AttachmentList attachments={email.attachments} onOpen={openAttachment} />}
       {!onOpenAttachment && email.attachments && <AttachmentViewer attachments={email.attachments} openId={openId} onClose={() => setViewing(null)} />}
 
-      {!loading && (
+      {!waiting && (
         <div className="pt-2">
           <SafeEmailContent emailId={email.id} bodyHtml={email.body_html} bodyText={email.body_text} readingFormat={readingFormat}
             couldBeChanged={email.smime_detail?.integrity !== 'none' ? undefined : email.smime_signature ? 'unconfirmed' : 'unsigned'} />

@@ -25,6 +25,8 @@ personal backups stay at data schema 10. The Android apps need no update.
   the time zone set in Settings, not the device's.
 - A calendar sync that found nothing new refreshes only the account's sync
   status, not every event on screen.
+- A message whose content is still downloading from the mail server shows as
+  loading in the reader instead of "(No content)", and appears when it arrives.
 
 ## 0.40.25
 

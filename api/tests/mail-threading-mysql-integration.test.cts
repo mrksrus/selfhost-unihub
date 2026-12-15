@@ -546,30 +546,30 @@ test('the message list pages by one row past the page and counts only when asked
     await pool.query('INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, from_name, to_addresses, folder, is_read, received_at) VALUES ?', [rows]);
   };
   type List = { emails: FixtureValue[]; pagination: FixtureValue };
-  const list = async (query: string) => {
-    const reply = await owner.request('GET', `/api/mail/emails?folder=inbox&limit=50&include_count=false${query}`);
+  const list = async (query: Record<string, string> = {}) => {
+    const reply = await owner.request('GET', `/api/mail/emails?${new URLSearchParams({ folder: 'inbox', limit: '50', include_count: 'false', ...query })}`);
     assert.equal(reply.status, 200, String(reply.body.error));
     const { emails, pagination } = reply.body as unknown as List;
     return { rows: emails.length, hasMore: pagination.hasMore, total: pagination.total };
   };
 
   await mail(first, 49);
-  assert.deepEqual(await list(''), { rows: 49, hasMore: false, total: null });
+  assert.deepEqual(await list(), { rows: 49, hasMore: false, total: null });
   await mail(first, 1);
-  assert.deepEqual(await list(''), { rows: 50, hasMore: false, total: null }, 'a final full page has no next page');
+  assert.deepEqual(await list(), { rows: 50, hasMore: false, total: null }, 'a final full page has no next page');
   // The combined view holds both accounts; one account alone still fits its page.
   await mail(second, 1);
-  assert.deepEqual(await list(''), { rows: 50, hasMore: true, total: null });
-  assert.deepEqual(await list('&offset=50'), { rows: 1, hasMore: false, total: null });
-  assert.deepEqual(await list(`&account_id=${first}`), { rows: 50, hasMore: false, total: null });
-  assert.deepEqual(await list(`&account_id=${second}`), { rows: 1, hasMore: false, total: null });
+  assert.deepEqual(await list(), { rows: 50, hasMore: true, total: null });
+  assert.deepEqual(await list({ offset: '50' }), { rows: 1, hasMore: false, total: null });
+  assert.deepEqual(await list({ account_id: first }), { rows: 50, hasMore: false, total: null });
+  assert.deepEqual(await list({ account_id: second }), { rows: 1, hasMore: false, total: null });
   // The explicit count stays for callers that need it, and the default still counts.
-  assert.deepEqual(await list('&include_count=true'), { rows: 50, hasMore: true, total: 51 });
+  assert.deepEqual(await list({ include_count: 'true' }), { rows: 50, hasMore: true, total: 51 });
   assert.equal(((await owner.request('GET', '/api/mail/emails?folder=inbox')).body as unknown as List).pagination.totalPages, 2);
   // Search and unread views page the same way.
-  assert.deepEqual(await list('&search=invoice&limit=3'), { rows: 3, hasMore: false, total: null });
-  assert.deepEqual(await list('&search=invoice&limit=2'), { rows: 2, hasMore: true, total: null });
-  assert.deepEqual(await list('&is_read=false&limit=3'), { rows: 3, hasMore: false, total: null });
-  assert.deepEqual(await list('&is_read=false&limit=2'), { rows: 2, hasMore: true, total: null });
+  assert.deepEqual(await list({ search: 'invoice', limit: '3' }), { rows: 3, hasMore: false, total: null });
+  assert.deepEqual(await list({ search: 'invoice', limit: '2' }), { rows: 2, hasMore: true, total: null });
+  assert.deepEqual(await list({ is_read: 'false', limit: '3' }), { rows: 3, hasMore: false, total: null });
+  assert.deepEqual(await list({ is_read: 'false', limit: '2' }), { rows: 2, hasMore: true, total: null });
 });
 

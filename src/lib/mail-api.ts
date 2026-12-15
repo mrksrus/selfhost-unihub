@@ -158,6 +158,9 @@ export interface Email {
   bcc_addresses?: string[];
   body_text: string | null;
   body_html: string | null;
+  /** Detail only (bodyPending). */
+  content_state?: string;
+  import_complete?: boolean | number;
   folder: string;
   is_read: boolean;
   is_starred: boolean;
@@ -575,6 +578,9 @@ export async function fetchMailThreads(filters: MailListFilters, signal?: AbortS
 }
 
 /** One message in full (body, attachments, tasks), as the reader and the peek show it. */
+/** The message's content is still on its way from the provider; it is not an empty message. */
+export const bodyPending = (email: Email) => !email.import_complete && (email.content_state === 'queued' || email.content_state === 'slow');
+
 export async function fetchMailDetail(emailId: string, signal?: AbortSignal): Promise<Email> {
   const response = await api.get<{ email: Email }>(`/mail/emails/${encodeURIComponent(emailId)}`, { signal });
   if (response.error || !response.data?.email) throw new Error(response.error || 'Could not load the message');

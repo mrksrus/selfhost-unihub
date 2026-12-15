@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MailPage from '@/pages/MailPage';
 import { api } from '@/lib/api';
-import { mailQueryKeys, type Email } from '@/lib/mail-api';
+import { invalidateChangedMail, mailQueryKeys, type Email } from '@/lib/mail-api';
 import { useMailUnreadCounts } from '@/hooks/use-mail-queries';
 import { closeMailPeek, openMailPeek } from '@/lib/mail-peek';
 import { setOfflineMode } from '@/lib/offline';
@@ -224,6 +224,27 @@ describe('MailPage UI regressions', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
     const opened = vi.mocked(api.get).mock.calls.filter(([endpoint]) => endpoint === '/mail/emails/email-1');
     expect(opened).toHaveLength(1);
     expect(api.put).not.toHaveBeenCalledWith('/mail/emails/email-1/read', { is_read: false }, expect.anything());
+    expect(screen.queryByText('Loading email…')).not.toBeInTheDocument();
+  });
+
+  it('shows a message whose content is still downloading as loading, and in full once a mail change brings it', async () => {
+    let downloaded = false;
+    const queued: Email = { ...inboxEmail, id: 'email-3', subject: '(Loading message)', body_text: null, body_html: null, is_read: true, content_state: 'queued', import_complete: 0 };
+    const queryClient = renderMailPageWithPeek([queued]);
+    const answer = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (endpoint: string, options?: unknown) => endpoint === '/mail/emails/email-3'
+      ? { data: { email: downloaded ? { ...queued, subject: 'Arrived subject', body_text: 'Arrived body', content_state: 'complete', import_complete: 1 } : queued } }
+      : answer(endpoint, options as never));
+    fireEvent.click(await screen.findByText('(Loading message)'));
+    expect(await screen.findByText('Loading email…')).toBeInTheDocument();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(screen.getByText('Loading email…')).toBeInTheDocument();
+    // The list row keeps its own preview line; the reader shows no empty message.
+    expect(screen.queryAllByText('(No content)').filter(element => !element.closest('li'))).toEqual([]);
+
+    downloaded = true;
+    await act(async () => { await invalidateChangedMail(queryClient, new Set(['account-1']), false); });
+    expect(await screen.findByText('Arrived body')).toBeInTheDocument();
     expect(screen.queryByText('Loading email…')).not.toBeInTheDocument();
   });
 

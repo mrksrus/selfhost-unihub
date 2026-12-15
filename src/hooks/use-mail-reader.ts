@@ -1,9 +1,9 @@
 import { isOnline } from '@/lib/platform';
 import { isOfflineMode } from '@/lib/offline';
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { captureMailFlagReconciler, type Email } from '@/lib/mail-api';
+import { bodyPending, captureMailFlagReconciler, fetchMailDetail, mailQueryKeys, type Email } from '@/lib/mail-api';
 
 interface ReaderActions {
   onDraft: (draft: Email) => void;
@@ -107,12 +107,27 @@ export function useMailReader(scope: string | null = null) {
 /**
  * Refreshes the read/star/folder state of the open message after one of its
  * provider writebacks settles. A refresh answers only for the message that
- * was open when it started and loses to any later load or refresh.
+ * was open when it started and loses to any later load or refresh. An open
+ * message whose content is still downloading is shown in full once a mail
+ * change brings it.
  */
-export function useMailReaderRefresh(selectedEmailId: string | undefined, setSelectedEmail: Dispatch<SetStateAction<Email | null>>) {
+export function useMailReaderRefresh(selectedEmailId: string | undefined, setSelectedEmail: Dispatch<SetStateAction<Email | null>>, waitingForBody = false) {
   const queryClient = useQueryClient();
   const revision = useRef(0);
   useEffect(() => { ++revision.current; }, [selectedEmailId]);
+
+  // The message's own query, which every mail change marks stale (invalidateChangedMail).
+  const arrived = useQuery({
+    queryKey: mailQueryKeys.detail(selectedEmailId ?? ''),
+    queryFn: ({ signal }) => fetchMailDetail(selectedEmailId!, signal),
+    enabled: waitingForBody && !!selectedEmailId,
+  }).data;
+  useEffect(() => {
+    if (!waitingForBody || !arrived || arrived.id !== selectedEmailId || bodyPending(arrived)) return;
+    // The reader's flags and folder may hold edits the server has not seen yet.
+    setSelectedEmail(current => current?.id === arrived.id ? { ...arrived, is_read: current.is_read, is_starred: current.is_starred,
+      read_sync_pending: current.read_sync_pending, star_sync_pending: current.star_sync_pending, folder: current.folder } : current);
+  }, [arrived, selectedEmailId, waitingForBody, setSelectedEmail]);
 
   const refreshSettledEmail = useCallback((emailIds: string[]) => {
     if (!selectedEmailId || !emailIds.includes(selectedEmailId)) return;
