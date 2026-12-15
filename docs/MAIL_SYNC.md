@@ -933,8 +933,10 @@ conflict response.
 | POST | `/api/mail/send` | Send mail through SMTP |
 
 `GET /api/mail/emails` supports `folder`, `account_id`, `is_read`,
-`is_starred`, `search`, `limit`, `offset`, and `include_count`. Each row carries
-its `thread_key`, `snoozed_until`, `snooze_returned_at`, and for a scheduled
+`is_starred`, `search`, `limit`, `offset`, and `include_count`. It counts the
+view (`total`, `totalPages`) unless `include_count=false`; the app sends that
+and pages by `hasMore`, which is exact: the page reads one row past `limit`.
+Each row carries its `thread_key`, `snoozed_until`, `snooze_returned_at`, and for a scheduled
 draft `scheduled_send_at` and `scheduled_send_status`. `folder=snoozed` lists
 the snoozed messages.
 

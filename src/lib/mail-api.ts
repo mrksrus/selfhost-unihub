@@ -298,7 +298,8 @@ export interface MailListFilters {
 }
 export interface MailListResponse {
   emails: Email[];
-  pagination?: { total: number; limit: number; offset: number; page: number; totalPages: number };
+  /** total and totalPages are null unless include_count=true was asked for. */
+  pagination?: { total: number | null; limit: number; offset: number; page: number; totalPages: number | null; hasMore?: boolean };
 }
 export type MailFlagKind = 'read' | 'star';
 export type MailFlagPatch = Partial<Pick<Email, 'is_read' | 'is_starred' | 'read_sync_pending' | 'star_sync_pending'>>;
@@ -404,7 +405,7 @@ export function showRequestedMoveInMailCaches(client: QueryClient, moved: MovedE
     const removed = current.emails.length - emails.length;
     client.setQueryData<MailListResponse>(query.queryKey, {
       ...current, emails,
-      ...(current.pagination && removed ? { pagination: { ...current.pagination, total: Math.max(0, current.pagination.total - removed) } } : {}),
+      ...(current.pagination?.total != null && removed ? { pagination: { ...current.pagination, total: Math.max(0, current.pagination.total - removed) } } : {}),
     });
   }
   const counts = moved.filter(email => !email.is_read && email.folder !== target).flatMap(email => [
@@ -451,7 +452,7 @@ export function showRequestedSnoozeInMailCaches(client: QueryClient, ids: Readon
     removed.push({ key: query.queryKey, threads: false, rows });
     const emails = current.emails.filter(email => !ids.has(email.id));
     client.setQueryData<MailListResponse>(query.queryKey, { ...current, emails,
-      ...(current.pagination ? { pagination: { ...current.pagination, total: Math.max(0, current.pagination.total - rows.length) } } : {}) });
+      ...(current.pagination?.total != null ? { pagination: { ...current.pagination, total: Math.max(0, current.pagination.total - rows.length) } } : {}) });
   }
   return () => {
     for (const { key, threads, rows } of removed) {
@@ -471,7 +472,7 @@ export function showRequestedSnoozeInMailCaches(client: QueryClient, ids: Readon
       if (!added) continue;
       if (threads && isThreadList(data)) client.setQueryData<MailThreadListResponse>(key, { ...data, threads: list as MailThreadSummary[] });
       else if (isMessageList(data)) client.setQueryData<MailListResponse>(key, { ...data, emails: list as Email[],
-        ...(data.pagination ? { pagination: { ...data.pagination, total: data.pagination.total + added } } : {}) });
+        ...(data.pagination?.total != null ? { pagination: { ...data.pagination, total: data.pagination.total + added } } : {}) });
     }
   };
 }
@@ -542,7 +543,7 @@ export function scheduleMailFlagRefresh(client: QueryClient, kind: MailFlagKind)
   }, MAIL_FLAG_REFRESH_MS);
 }
 function mailListParams(filters: MailListFilters) {
-  const params = new URLSearchParams({ limit: '50', offset: String((filters.page - 1) * 50) });
+  const params = new URLSearchParams({ limit: '50', offset: String((filters.page - 1) * 50), include_count: 'false' });
   if (filters.account && filters.account !== 'all') params.set('account_id', filters.account);
   if (filters.folder !== 'all') params.set('folder', filters.folder);
   if (filters.folder === 'starred') params.set('is_starred', 'true');

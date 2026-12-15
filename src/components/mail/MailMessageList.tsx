@@ -13,7 +13,6 @@ import { selectUserSetting, userSettingsQueryOptions, type UserSettingValues } f
 import { hapticTick } from '@/lib/platform';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatWhen } from '@/lib/mail-times';
-import { Pagination, PaginationContent, PaginationItem } from '@/components/ui/pagination';
 import { MailPendingMark } from '@/components/mail/MailPendingMark';
 import { MailRowGrip } from '@/components/mail/MailDragArea';
 import { MailMoveMenu } from '@/components/mail/MailListToolbar';
@@ -249,21 +248,16 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
         </ul>
       )}
 
-      {/* Search / filter results indicator */}
+      {/* Search / filter results indicator: the server counts nothing, so no number. */}
       {(list.searchQuery.trim() || list.showUnreadOnly) && emails.length > 0 && !threads && (
         <div className="p-4 text-center text-sm text-muted-foreground">
-          {list.searchQuery.trim() && (
-            <>Found {list.totalMatching} result{list.totalMatching !== 1 ? 's' : ''} for "{list.searchQuery}"{list.showUnreadOnly ? ' (unread only)' : ''}</>
-          )}
-          {!list.searchQuery.trim() && list.showUnreadOnly && (
-            <>Showing {list.totalMatching} unread email{list.totalMatching !== 1 ? 's' : ''}</>
-          )}
+          {list.searchQuery.trim() ? <>Results for "{list.searchQuery}"{list.showUnreadOnly ? ' (unread only)' : ''}</> : 'Unread only'}
         </div>
       )}
 
-      {/* Conversation pages follow the cursor each page returns; their total is not counted. */}
-      {threads && (list.page > 1 || list.hasNextPage) && (
-        <nav aria-label="Conversation pages" className="flex items-center justify-between gap-2 p-4">
+      {/* Pages: Next only when the server found a row past this page; no total is counted. */}
+      {(list.page > 1 || list.hasNextPage) && (
+        <nav aria-label={threads ? 'Conversation pages' : 'Message pages'} className="flex items-center justify-between gap-2 p-4">
           <Button variant="ghost" size="sm" className="gap-1" onClick={list.previousPage} disabled={list.page === 1}>
             <ChevronLeft aria-hidden="true" className="h-4 w-4" />Previous
           </Button>
@@ -272,67 +266,6 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
             Next<ChevronRight aria-hidden="true" className="h-4 w-4" />
           </Button>
         </nav>
-      )}
-
-      {/* Pagination */}
-      {!threads && list.totalPages > 1 && (
-        <div className="p-4">
-          <Pagination>
-            <PaginationContent>
-              <PaginationItem>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => list.setPage(p => Math.max(1, p - 1))}
-                  disabled={list.page === 1}
-                  className="gap-1"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  Previous
-                </Button>
-              </PaginationItem>
-              {Array.from({ length: Math.min(5, list.totalPages) }, (_, i) => {
-                let pageNum;
-                if (list.totalPages <= 5) {
-                  pageNum = i + 1;
-                } else if (list.page <= 3) {
-                  pageNum = i + 1;
-                } else if (list.page >= list.totalPages - 2) {
-                  pageNum = list.totalPages - 4 + i;
-                } else {
-                  pageNum = list.page - 2 + i;
-                }
-                return (
-                  <PaginationItem key={pageNum}>
-                    <Button
-                      variant={list.page === pageNum ? 'outline' : 'ghost'}
-                      size="icon"
-                      onClick={() => list.setPage(pageNum)}
-                      className={list.page === pageNum ? 'font-semibold' : ''}
-                    >
-                      {pageNum}
-                    </Button>
-                  </PaginationItem>
-                );
-              })}
-              <PaginationItem>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => list.setPage(p => Math.min(list.totalPages, p + 1))}
-                  disabled={list.page === list.totalPages}
-                  className="gap-1"
-                >
-                  Next
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
-          <div className="text-center text-sm text-muted-foreground mt-2">
-            Page {list.pagination?.page || list.page} of {list.totalPages} ({list.totalMatching} email{list.totalMatching !== 1 ? 's' : ''})
-          </div>
-        </div>
       )}
       {/* Room for the floating Compose under the list's end, as a page body leaves it. */}
       <div aria-hidden="true" className="h-24" />

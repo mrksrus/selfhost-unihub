@@ -520,3 +520,56 @@ test('the conversation list groups each person\'s own mail per view, pages stabl
   const flat = await owner.request('GET', '/api/mail/emails?folder=inbox');
   assert.deepEqual((flat.body.emails as FixtureValue[]).map(row => row.id), [late, starred, reply, unkeyed, first, oldest]);
 });
+
+test('the message list pages by one row past the page and counts only when asked', {
+  skip: !process.env.MYSQL_TEST_HOST, timeout: 120000,
+}, async t => {
+  const { captureLog } = require('../dist/src/log') as typeof import('../src/log');
+  t.after(captureLog(() => {}));
+  const pool = await withTestDatabase(t);
+  const api = await startTestApi(t);
+  const owner = api.client();
+  assert.equal((await owner.request('POST', '/api/auth/signin', { email: 'thread-list-admin@example.test', password: 'synthetic-thread-list-admin-password' })).status, 200);
+  const ownerId = ((await owner.request('GET', '/api/auth/me')).body.user as FixtureValue).id;
+  const [first, second] = [crypto.randomUUID(), crypto.randomUUID()];
+  for (const [id, address] of [[first, 'first@example.test'], [second, 'second@example.test']]) {
+    await pool.execute("INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active) VALUES (?, ?, ?, 'custom', 'download', TRUE)", [id, ownerId, address]);
+  }
+  const base = Date.UTC(2026, 9, 1, 12);
+  let added = 0;
+  // Three of every batch's newest are unread invoices.
+  const mail = async (accountId: string, count: number) => {
+    const rows = Array.from({ length: count }, () => {
+      const id = crypto.randomUUID(), n = added++;
+      return [id, ownerId, accountId, `<${id}@example.test>`, n < 3 ? `Invoice ${n}` : `Note ${n}`, 'alice@example.test', 'alice', '[]', 'inbox', n >= 3, new Date(base + n * 60_000)];
+    });
+    await pool.query('INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, from_name, to_addresses, folder, is_read, received_at) VALUES ?', [rows]);
+  };
+  type List = { emails: FixtureValue[]; pagination: FixtureValue };
+  const list = async (query: string) => {
+    const reply = await owner.request('GET', `/api/mail/emails?folder=inbox&limit=50&include_count=false${query}`);
+    assert.equal(reply.status, 200, String(reply.body.error));
+    const { emails, pagination } = reply.body as unknown as List;
+    return { rows: emails.length, hasMore: pagination.hasMore, total: pagination.total };
+  };
+
+  await mail(first, 49);
+  assert.deepEqual(await list(''), { rows: 49, hasMore: false, total: null });
+  await mail(first, 1);
+  assert.deepEqual(await list(''), { rows: 50, hasMore: false, total: null }, 'a final full page has no next page');
+  // The combined view holds both accounts; one account alone still fits its page.
+  await mail(second, 1);
+  assert.deepEqual(await list(''), { rows: 50, hasMore: true, total: null });
+  assert.deepEqual(await list('&offset=50'), { rows: 1, hasMore: false, total: null });
+  assert.deepEqual(await list(`&account_id=${first}`), { rows: 50, hasMore: false, total: null });
+  assert.deepEqual(await list(`&account_id=${second}`), { rows: 1, hasMore: false, total: null });
+  // The explicit count stays for callers that need it, and the default still counts.
+  assert.deepEqual(await list('&include_count=true'), { rows: 50, hasMore: true, total: 51 });
+  assert.equal(((await owner.request('GET', '/api/mail/emails?folder=inbox')).body as unknown as List).pagination.totalPages, 2);
+  // Search and unread views page the same way.
+  assert.deepEqual(await list('&search=invoice&limit=3'), { rows: 3, hasMore: false, total: null });
+  assert.deepEqual(await list('&search=invoice&limit=2'), { rows: 2, hasMore: true, total: null });
+  assert.deepEqual(await list('&is_read=false&limit=3'), { rows: 3, hasMore: false, total: null });
+  assert.deepEqual(await list('&is_read=false&limit=2'), { rows: 2, hasMore: true, total: null });
+});
+

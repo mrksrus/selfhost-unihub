@@ -6,6 +6,19 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.26
+
+Mail and Calendar open faster on what UniHub already has. No database upgrade;
+personal backups stay at data schema 10. The Android apps need no update.
+
+### Fixed
+
+- The message list no longer counts the whole folder before showing a page.
+  Its footer now reads Previous, "Page 2", Next, as in Conversations; Next is
+  offered only when another page exists, also after a last page that is
+  exactly full. Search reads "Results for …" and the unread filter "Unread
+  only", without a number.
+
 ## 0.40.25
 
 A faster inbox in large mailboxes. No database upgrade; personal backups stay

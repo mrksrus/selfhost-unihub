@@ -37,15 +37,17 @@ export = {
         FROM emails
         WHERE ${whereSql}
         ORDER BY received_at DESC, id ASC
-        LIMIT ${limit} OFFSET ${offset}`;
+        LIMIT ${limit + 1} OFFSET ${offset}`;
 
       // Get total count for pagination
       // The count and the page run at once.
-      const [countResult, [emails]] = await Promise.all([
+      const [countResult, [rows]] = await Promise.all([
         includeCount ? db.execute<RowDataPacket[]>(`SELECT COUNT(*) as total FROM emails WHERE ${whereSql}`, params) : null,
         db.execute<RowDataPacket[]>(query, params),
       ]);
       const total = countResult ? countResult[0][0]?.total || 0 : null;
+      // One row past the page says whether a next page exists, without a count.
+      const emails = rows.slice(0, limit);
       console.log(`[API] GET /api/mail/emails: Found ${emails.length} emails for user ${userId}, folder ${hasFolderFilter ? folder : 'all'}, account ${hasAccountFilter ? accountId : 'all'}, total ${includeCount ? total : 'not requested'}`);
 
       const parsedEmails = emails.map(email => presentMailListRow(email, view));
@@ -57,7 +59,7 @@ export = {
           offset,
           page,
           totalPages: includeCount ? Math.ceil(total / limit) : null,
-          hasMore: emails.length === limit,
+          hasMore: rows.length > limit,
         }
       };
     } catch (error) {
