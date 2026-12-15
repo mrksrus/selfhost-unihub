@@ -21,6 +21,8 @@ personal backups stay at data schema 10. The Android apps need no update.
 - Calendar asks for its events once, and only for the calendars you have
   ticked, also in a browser that has not opened it before. A calendar someone
   stops sharing with you leaves the screen at once.
+- In a browser that has not opened Calendar before, it starts on today in
+  the time zone set in Settings, not the device's.
 
 ## 0.40.25
 

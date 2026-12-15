@@ -24,10 +24,11 @@ function write(key: string, value: string) {
 }
 /** How long the calendar has been out of sight, in milliseconds; never seen counts as always. */
 const timeAway = () => Date.now() - Number(read(STORAGE_LAST_SEEN_KEY));
-function readDate(key: string) {
+// Nothing kept: today in the person's zone.
+function readDate(key: string, timezone: string | null) {
   const raw = read(key);
-  const date = raw ? new Date(raw) : new Date();
-  return Number.isNaN(date.getTime()) ? new Date() : date;
+  const date = raw ? new Date(raw) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : zonedDay(new Date(), timezone);
 }
 
 export function viewDateRange(viewMode: CalendarViewMode, baseDate: Date, weekStartsOn: WeekStartsOn = 1) {
@@ -46,8 +47,8 @@ export function useCalendarView(timezone: string | null = null) {
     const raw = read(STORAGE_VIEW_KEY);
     return raw === 'day' || raw === 'work' || raw === 'week' || raw === 'month' ? raw : 'month';
   });
-  const [currentDate, setCurrentDate] = useState(() => readDate(STORAGE_CURRENT_DATE_KEY));
-  const [selectedDate, setSelectedDate] = useState(() => readDate(STORAGE_SELECTED_DATE_KEY));
+  const [currentDate, setCurrentDate] = useState(() => readDate(STORAGE_CURRENT_DATE_KEY, timezone));
+  const [selectedDate, setSelectedDate] = useState(() => readDate(STORAGE_SELECTED_DATE_KEY, timezone));
 
   useEffect(() => { write(STORAGE_VIEW_KEY, viewMode); }, [viewMode]);
   useEffect(() => { write(STORAGE_CURRENT_DATE_KEY, currentDate.toISOString()); }, [currentDate]);

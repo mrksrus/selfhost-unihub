@@ -33,8 +33,7 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 });
 
-it('places and requests a day by the Settings zone, not the device zone', async () => {
-  const get = vi.spyOn(api, 'get').mockImplementation(async endpoint => {
+const answer = () => vi.spyOn(api, 'get').mockImplementation(async endpoint => {
     if (endpoint === '/calendar/accounts') return { data: { accounts: [account] } };
     if (endpoint === '/calendar/calendars') return { data: { calendars: [calendar] } };
     if (!endpoint.startsWith('/calendar/events?')) return { data: {} };
@@ -43,10 +42,32 @@ it('places and requests a day by the Settings zone, not the device zone', async 
     const [from, to] = [Date.parse(query.get('range_start')!), Date.parse(query.get('range_end')!)];
     return { data: { events: events.filter(item => Date.parse(item.start_time) <= to && Date.parse(item.end_time) > from) } };
   });
+const askedStart = (get: ReturnType<typeof answer>) => {
+  const asked = get.mock.calls.map(([endpoint]) => endpoint).find(endpoint => endpoint.startsWith('/calendar/events?'))!;
+  return new URLSearchParams(asked.split('?')[1]).get('range_start');
+};
+
+it('places and requests a day by the Settings zone, not the device zone', async () => {
+  const get = answer();
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/calendar']}><CalendarPage /></MemoryRouter></QueryClientProvider>);
 
   expect(await screen.findByText('Whole day in Auckland')).toBeInTheDocument();
   expect(screen.getByText('Early in Auckland')).toBeInTheDocument();
-  const asked = get.mock.calls.map(([endpoint]) => endpoint).find(endpoint => endpoint.startsWith('/calendar/events?'))!;
-  expect(new URLSearchParams(asked.split('?')[1]).get('range_start')).toBe('2027-12-14T11:00:00.000Z');
+  expect(askedStart(get)).toBe('2027-12-14T11:00:00.000Z');
+});
+
+it('opens on today in the Settings zone when this browser kept no day', async () => {
+  localStorage.removeItem('calendar_current_date');
+  localStorage.removeItem('calendar_selected_date');
+  // 06:30 on 15 December in Auckland, still 14 December on this device.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2027-12-14T17:30:00Z'));
+  try {
+    const get = answer();
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/calendar']}><CalendarPage /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText('Early in Auckland')).toBeInTheDocument();
+    expect(askedStart(get)).toBe('2027-12-14T11:00:00.000Z');
+  } finally {
+    vi.useRealTimers();
+  }
 });
