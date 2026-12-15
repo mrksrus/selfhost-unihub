@@ -100,9 +100,12 @@ const CalendarPage = () => {
     includeTodos: false, includeDone: true, calendarIds: shownIds,
     rangeStart: zoned(view.range.start), rangeEnd: zoned(view.range.end),
   };
-  // No calendar switched on shows nothing; a request without calendars would answer every event.
-  const eventsQuery = useQuery({ queryKey: calendarQueryKeys.list(filters), queryFn: ({ signal }) => calendarApi.fetchEvents(filters, signal), enabled: !calendarsKnown || shownIds.length > 0 });
-  const events = (calendarsKnown && shownIds.length === 0 ? undefined : eventsQuery.data) ?? [];
+  // A request without calendars would answer every event: none is sent until the ticked calendars are
+  // known, nor when none is ticked. Once the calendars are known, a calendar no longer listed (a revoked share) draws nothing.
+  const eventsQuery = useQuery({ queryKey: calendarQueryKeys.list(filters), queryFn: ({ signal }) => calendarApi.fetchEvents(filters, signal), enabled: layout.selectionKnown && shownIds.length > 0 });
+  const eventsData = shownIds.length === 0 ? undefined : eventsQuery.data;
+  const events = useMemo(() => !eventsData ? [] : calendarsKnown ? eventsData.filter(event => !event.calendar_id || byId.has(event.calendar_id)) : eventsData,
+    [eventsData, calendarsKnown, byId]);
 
   useNotificationEventLink((event) => {
     view.selectDay(zonedDay(event.start_time, timezone));

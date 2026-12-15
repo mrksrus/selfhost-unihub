@@ -266,7 +266,7 @@ const buildEventsQuery = (filters: CalendarEventFilters = {}) => {
   if (filters.rangeStart) params.set('range_start', filters.rangeStart);
   if (filters.rangeEnd) params.set('range_end', filters.rangeEnd);
   if (filters.calendarIds && filters.calendarIds.length > 0) {
-    params.set('calendar_ids', filters.calendarIds.join(','));
+    params.set('calendar_ids', [...filters.calendarIds].sort().join(','));
   }
   return params.toString();
 };
@@ -279,7 +279,8 @@ const stableFilterKey = (filters: CalendarEventFilters = {}) => (
     `visibleOnly=${filters.visibleOnly ? '1' : '0'}`,
     `rangeStart=${filters.rangeStart || ''}`,
     `rangeEnd=${filters.rangeEnd || ''}`,
-    `calendarIds=${(filters.calendarIds || []).join('|')}`,
+    // The set, not the strips' order, names the request.
+    `calendarIds=${[...(filters.calendarIds || [])].sort().join('|')}`,
   ].join(';')
 );
 

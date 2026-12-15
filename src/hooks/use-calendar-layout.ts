@@ -90,6 +90,8 @@ export function useCalendarLayout(calendars: readonly CalendarCalendar[], known:
 
   return {
     layout, shownIds, update,
+    /** Which calendars are ticked is known: the calendars arrived, or this browser kept a choice. */
+    selectionKnown: known || !!stored || !!oldTicked,
     /** Takes the layout another device keeps, as it is now. */
     copy: (device: DeviceCalendarLayout) => update(() => parseLayout(device.layout) ?? { strips: [], off: [] }),
     /** The device whose strips are offered to this one, which has none of its own yet. */

@@ -1,10 +1,11 @@
 import { test } from '@e2e-dev/web';
 import { expect, type Screen } from 'e2e';
 import { ok, signIn } from '../support/api.ts';
-import { people, runId, stack } from '../support/env.ts';
+import { people, runId, signInPassword, stack } from '../support/env.ts';
 import { mouseDrag, onlyOn } from '../support/ui.ts';
-import { secondBrowser, shows } from '../chat/chat-helpers.ts';
-import { makeCalendar, removeCalendars } from './shared-helpers.ts';
+import { confirmRules, removePeople, secondBrowser, shows } from '../chat/chat-helpers.ts';
+import { addPerson, createGroup, seededId } from '../organisation/organisation-helpers.ts';
+import { makeCalendar, removeCalendars, share } from './shared-helpers.ts';
 
 // The week's strips: the same week once for each stack of calendars. The layout
 // belongs to the device; another device of the person can copy it. What a device
@@ -120,3 +121,55 @@ test('a phone shows one strip at a time: its chip lists only that strip\'s event
     await removeCalendars(blair);
   }
 });
+
+test('a browser without a layout asks for its events once, for the ticked calendars only; none ticked asks nothing; a share taken away leaves at once', { session: 'alex', timeout: 300_000 }, async ({ browser }) => {
+  await onlyOn(browser, 'desktop');
+  const id = runId();
+  // A person of the test's own: unticking every calendar changes its owner's settings. Alex may share with them in a group of their own.
+  const group = await createGroup('Strips', [await seededId('alex')]);
+  const person = await addPerson('strips', { groups: [group.id] });
+  const alex = await signIn('alex');
+  let other: Awaited<ReturnType<typeof secondBrowser>> | undefined;
+  try {
+    await confirmRules(person);
+    const api = await signIn(person.email);
+    const home = await makeCalendar(api, `e2e Home ${id}`), lent = await makeCalendar(alex, `e2e Lent ${id}`);
+    await share(alex, lent.id, { kind: 'user', id: person.id }, 'read');
+    const at = (hour: number) => { const date = new Date(); date.setUTCHours(hour, 0, 0, 0); return date.toISOString(); };
+    ok(await api('POST', '/api/calendar/events', { title: `Paint ${id}`, calendar_id: home.id, start_time: at(10), end_time: at(11) }), 'own event');
+    ok(await alex('POST', '/api/calendar/events', { title: `Lent ${id}`, calendar_id: lent.id, start_time: at(12), end_time: at(13) }), 'shared event');
+
+    other = await secondBrowser(person, { device: `cold calendar ${id}` });
+    const page = other.page;
+    const asked: URL[] = [];
+    // The grid's requests carry its period; the reminders' own request (all visible calendars, no period) is not the grid's.
+    page.on('request', (request) => { const url = new URL(request.url()); if (url.pathname === '/api/calendar/events' && url.searchParams.has('range_start')) asked.push(url); });
+    await page.goto(`${stack.url}/calendar`);
+    await shows(page.getByText(`Paint ${id}`).first(), 60_000);
+    await shows(page.getByText(`Lent ${id}`).first());
+    // Neither an unfiltered request before the calendars are known nor a second one for the same calendars in another order.
+    expect(asked.map((url) => url.searchParams.get('calendar_ids'))).not.toContain(null);
+    expect(new Set(asked.map(String)).size, asked.map((url) => url.search).join('\n')).toBe(1);
+
+    // Alex takes the share back: its event leaves the open grid without a reload.
+    await share(alex, lent.id, { kind: 'user', id: person.id }, null);
+    await expect.poll(() => page.getByText(`Lent ${id}`).count(), { timeout: 30_000 }).toBe(0);
+
+    // None ticked: no request, since one without calendars would answer every event.
+    const ticked = page.locator('li input[type=checkbox]:checked');
+    while (await ticked.count() > 1) await ticked.first().uncheck();
+    await page.waitForTimeout(2_000);
+    const before = asked.length;
+    await ticked.first().uncheck();
+    await expect.poll(() => page.getByText(`Paint ${id}`).count()).toBe(0);
+    await page.waitForTimeout(2_000);
+    expect(asked.length, 'no request with nothing ticked').toBe(before);
+    expect(asked.map((url) => url.searchParams.get('calendar_ids'))).not.toContain(null);
+  } finally {
+    await other?.browser.close();
+    await removeCalendars(alex);
+    await removePeople([person]);
+    ok(await (await signIn('admin'))('DELETE', `/api/admin/groups/${group.id}`, { current_password: signInPassword }), 'remove the group');
+  }
+});
+

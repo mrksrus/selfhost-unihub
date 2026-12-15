@@ -18,6 +18,9 @@ personal backups stay at data schema 10. The Android apps need no update.
   offered only when another page exists, also after a last page that is
   exactly full. Search reads "Results for …" and the unread filter "Unread
   only", without a number.
+- Calendar asks for its events once, and only for the calendars you have
+  ticked, also in a browser that has not opened it before. A calendar someone
+  stops sharing with you leaves the screen at once.
 
 ## 0.40.25
 
