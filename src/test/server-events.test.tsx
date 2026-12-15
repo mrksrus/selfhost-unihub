@@ -115,9 +115,13 @@ describe('live status stream', () => {
     for (const key of queries) client.setQueryData(key, []);
     renderHook(() => useQueryClient(), { wrapper });
     await emit('ready');
+    const stale = () => queries.filter(key => client.getQueryState(key)?.isInvalidated).map(key => String(key[0]));
+    // A sync that changed no event refreshes only the account status.
+    await emit('calendar.changed', { accountId: 'c1', reason: 'status' });
+    expect(stale()).toEqual(['calendar-accounts', 'mail-calendar']);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
     await emit('calendar.changed', { accountId: 'c1', reason: 'sync' });
-    const stale = queries.filter(key => client.getQueryState(key)?.isInvalidated).map(key => String(key[0]));
-    expect(stale).toEqual(['calendar-events', 'calendar-accounts', 'calendar-calendars', 'upcoming-events', 'mail-calendar']);
+    expect(stale()).toEqual(['calendar-events', 'calendar-accounts', 'calendar-calendars', 'upcoming-events', 'mail-calendar']);
   });
 
   it('refreshes the shared books, their bins and personal contact details after a books hint, nothing else', async () => {

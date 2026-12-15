@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { invalidateChangedMail, mailQueryKeys } from '@/lib/mail-api';
-import { invalidateCalendarQueries } from '@/lib/calendar-api';
+import { calendarQueryKeys, invalidateCalendarQueries } from '@/lib/calendar-api';
 import { invalidateBookQueries } from '@/lib/address-books-api';
 import { emitAppEvent } from '@/lib/app-events';
 
@@ -26,7 +26,7 @@ const BACKOFF_MAX_MS = 5 * 60_000;
 // A connection that stayed open this long resets the backoff.
 const STABLE_MS = 30_000;
 
-type Group = 'jobs' | 'writebacks' | 'lists' | 'calendar' | 'books';
+type Group = 'jobs' | 'writebacks' | 'lists' | 'calendar' | 'calendarStatus' | 'books';
 
 interface Options {
   client: QueryClient;
@@ -97,6 +97,11 @@ export function startServerEvents({
     if (group === 'calendar') {
       // Calendar sync also changes the calendar section of a mail account.
       void invalidateCalendarQueries(client);
+      void client.invalidateQueries({ queryKey: ['mail-calendar'] });
+    }
+    // A sync that changed no event: only the accounts' status.
+    if (group === 'calendarStatus') {
+      void client.invalidateQueries({ queryKey: calendarQueryKeys.accounts });
       void client.invalidateQueries({ queryKey: ['mail-calendar'] });
     }
     // Shares, memberships, deleted or restored books, the directory.
@@ -178,7 +183,7 @@ export function startServerEvents({
       if (data?.reason === 'folders' || data?.reason === 'operation') foldersChanged = true;
       schedule('lists');
     }));
-    current.addEventListener('calendar.changed', live(() => schedule('calendar')));
+    current.addEventListener('calendar.changed', live(event => schedule(parse<{ reason?: string }>(event)?.reason === 'status' ? 'calendarStatus' : 'calendar')));
     current.addEventListener('contacts.books', live(() => schedule('books')));
     current.addEventListener('calendar.shares', live(() => schedule('calendar')));
     // Chat's engine fetches by itself (lib/chat/engine.ts); it holds no queries.

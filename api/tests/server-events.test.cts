@@ -11,6 +11,7 @@ const {
   publishMailJob,
   publishMailOperation,
   publishMailChanged,
+  publishCalendarChanged,
 } = require('../dist/src/services/realtime') as typeof import('../src/services/realtime');
 
 function fakeTimers() {
@@ -300,6 +301,20 @@ test('operation events coalesce ids and reject unknown values', () => {
   ]);
   publishMailChanged('u1', 'acc-1', 'not-a-reason', realtime);
   assert.deepEqual(events(res).at(-1), { type: 'mail.changed', data: { accountId: 'acc-1', reason: null } });
+});
+
+test('a calendar status coalesced after a data change keeps the data change', () => {
+  const { realtime, timers, open } = realtimeHub();
+  const { res } = open('u1', { modules: ['calendar'] });
+  const sent = () => events(res).filter((e: FixtureValue) => e.type === 'calendar.changed').map((e: FixtureValue) => e.data.reason);
+  publishCalendarChanged('u1', 'acc-1', 'status', realtime);
+  publishCalendarChanged('u1', 'acc-1', 'sync', realtime);
+  publishCalendarChanged('u1', 'acc-1', 'status', realtime);
+  timers.advance(1000);
+  assert.deepEqual(sent(), ['status', 'sync']);
+  publishCalendarChanged('u1', 'acc-1', 'status', realtime);
+  timers.advance(1000);
+  assert.deepEqual(sent(), ['status', 'sync', 'status']);
 });
 
 test('realtime closes a user on both channels and keeps module events off phones', () => {

@@ -414,6 +414,13 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
       const titles = async () => (await connection.execute<RowDataPacket[]>('SELECT title FROM calendar_events WHERE user_id = ? ORDER BY title', [userId]))[0].map(row => row.title);
       const sync = async () => { remote.ctag = crypto.randomUUID(); return calendarSync.syncCalendarAccount(accountId, { userId }) as Promise<FixtureValue>; };
       const { listCalendarObjects, listCalendars, resourceGone } = caldav;
+      // What each run tells the person's browser: 'sync' refetches the events, 'status' only the account.
+      const { realtime } = require('../dist/src/services/realtime') as typeof import('../src/services/realtime');
+      const { isOnline, publishToUser } = realtime;
+      const told: unknown[] = [];
+      realtime.isOnline = () => true;
+      realtime.publishToUser = ((user: unknown, type: string, data: FixtureValue) => { if (user === userId && type === 'calendar.changed') told.push(data.reason); return 0; }) as typeof publishToUser;
+      const lastTold = () => told.at(-1);
       const earlier = new Map(remote.objects);
       remote.objects.clear();
       remote.objects.set(planning, { etag: '"p1"', ics: eventIcs('planning@example.test', 'Planning', start) });
@@ -421,6 +428,7 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
       try {
         await sync();
         assert.deepEqual(await titles(), ['Planning', 'Review']);
+        assert.equal(lastTold(), 'sync');
 
         // The server's listing misses an object it still has in the window.
         caldav.listCalendarObjects = async args => (await listCalendarObjects(args)).filter(item => item.href !== planning);
@@ -430,10 +438,12 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
         // Unchanged on the server, it is not stored and applied again on every sync (B-07).
         assert.equal(gap.changedObjects, 0);
         assert.equal((await sync()).changedObjects, 0);
+        assert.equal(lastTold(), 'status', 'a run that changed nothing reloads no events');
         // Changed on the server, it is applied although the listing still leaves it out.
         remote.objects.set(planning, { etag: '"p2"', ics: eventIcs('planning@example.test', 'Planning moved', start) });
         assert.equal((await sync()).changedObjects, 1);
         assert.deepEqual(await titles(), ['Planning moved', 'Review']);
+        assert.equal(lastTold(), 'sync');
 
         // Gone from the listing and the multiget, but the check fails: kept.
         remote.objects.delete(planning);
@@ -458,7 +468,9 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
         caldav.resourceGone = async args => args.kind === 'calendar' ? true : resourceGone(args);
         await sync();
         assert.deepEqual(await titles(), [], 'a calendar the server confirms gone is removed');
+        assert.equal(lastTold(), 'sync', 'a removed calendar is a change');
       } finally {
+        Object.assign(realtime, { isOnline, publishToUser });
         Object.assign(caldav, { listCalendarObjects, listCalendars, resourceGone });
         remote.objects.clear();
         for (const [href, object] of earlier) remote.objects.set(href, object);

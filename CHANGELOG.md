@@ -23,6 +23,8 @@ personal backups stay at data schema 10. The Android apps need no update.
   stops sharing with you leaves the screen at once.
 - In a browser that has not opened Calendar before, it starts on today in
   the time zone set in Settings, not the device's.
+- A calendar sync that found nothing new refreshes only the account's sync
+  status, not every event on screen.
 
 ## 0.40.25
 

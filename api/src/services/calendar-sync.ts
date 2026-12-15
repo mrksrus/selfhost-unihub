@@ -72,7 +72,7 @@ interface Context {
   windowEndMs: number;
   notify: boolean;
   newEvents: string[];
-  stats: { calendars: number; changedObjects: number; removedObjects: number; events: number; removedEvents: number; unreadable: number };
+  stats: { calendars: number; changedObjects: number; removedObjects: number; events: number; removedEvents: number; unreadable: number; listChanges?: number };
   /** Aborted when the run must write nothing more; checked before each write. */
   signal?: AbortSignal;
 }
@@ -488,7 +488,9 @@ async function listRemoteCalendars(account: Account, login: Login) {
 
 // signal: the sync's; a stopped sync changes no calendar (connecting an account passes none).
 // A calendar the person took out is neither added nor synced; its row, if one is left, stays as it is.
-async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<ReturnType<typeof caldav.listCalendars>>, login: caldav.CalDavLogin & graph.GraphLogin & ews.EwsCalendarLogin, signal?: AbortSignal) {
+// stats.listChanges counts the calendars added, changed or removed.
+async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<ReturnType<typeof caldav.listCalendars>>, login: caldav.CalDavLogin & graph.GraphLogin & ews.EwsCalendarLogin, signal?: AbortSignal, stats?: Context['stats']) {
+  const changed = (count = 1) => { if (stats) stats.listChanges = (stats.listChanges ?? 0) + count; };
   const [rows] = await db.execute<(RowDataPacket & Calendar)[]>('SELECT * FROM calendar_calendars WHERE account_id = ? AND user_id = ? ORDER BY created_at ASC', [account.id, account.user_id]);
   // A Microsoft or Exchange calendar's id is no address.
   const byId = account.provider === 'graph' || account.provider === 'ews';
@@ -516,6 +518,7 @@ async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<
         await db.execute('UPDATE calendar_calendars SET name = ?, read_only = ?, external_id = ?, color = ? WHERE id = ?',
           [remote.displayName, remote.readOnly ? 1 : 0, remote.href, color, existing.id]);
         if (existing.color !== color) await db.execute('UPDATE calendar_events SET color = ? WHERE calendar_id = ? AND user_id = ?', [color, existing.id, account.user_id]);
+        changed();
       }
       result.push({ calendar: { ...existing, name: remote.displayName, read_only: remote.readOnly ? 1 : 0, external_id: remote.href, color }, remote, isNew: false });
       continue;
@@ -541,6 +544,7 @@ async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<
       });
       if (!added) continue;
     } else await insert(db);
+    changed();
     result.push({ calendar: { id, user_id: account.user_id, account_id: account.id, name: remote.displayName, external_id: remote.href, color,
       read_only: remote.readOnly ? 1 : 0, remote_ctag: null, remote_expanded_on: null }, remote, isNew: true });
   }
@@ -557,6 +561,7 @@ async function reconcileCalendarList(account: Account, remoteCalendars: Awaited<
     if (!url || await caldav.resourceGone({ url, kind: 'calendar', ...login })) vanished.push(row.id);
   }
   if (vanished.length) await inTransaction({ signal }, connection => deleteCalendarsWithEvents(connection, account.user_id, vanished));
+  changed(vanished.length);
   return result;
 }
 
@@ -956,7 +961,7 @@ async function syncCalDavAccount(ctx: Context, { full }: { full?: boolean }) {
   if (!login.password && !login.bearer) throw syncError('The calendar has no saved password. Reconnect the account.', 422, 'CALDAV_NO_PASSWORD');
   const remoteCalendars = await listRemoteCalendars(account, login) as Awaited<ReturnType<typeof caldav.listCalendars>>;
   ctx.signal?.throwIfAborted();
-  const calendars = await reconcileCalendarList(account, remoteCalendars, login, ctx.signal);
+  const calendars = await reconcileCalendarList(account, remoteCalendars, login, ctx.signal, ctx.stats);
   const today = todayUtc();
   for (const { calendar, remote, isNew } of calendars) {
     const expandAll = full || dateValue(calendar.remote_expanded_on) !== today;
@@ -996,7 +1001,7 @@ async function syncGraphAccount(ctx: Context, { full }: { full?: boolean }) {
   const adapter = adapterOf(account.provider);
   const remoteCalendars = await listRemoteCalendars(account, login);
   ctx.signal?.throwIfAborted();
-  const calendars = await reconcileCalendarList(account, remoteCalendars, login, ctx.signal);
+  const calendars = await reconcileCalendarList(account, remoteCalendars, login, ctx.signal, ctx.stats);
   const today = todayUtc();
   const window = { startMs: ctx.windowStartMs, endMs: ctx.windowEndMs, timeZone: ctx.timeZone };
   for (const { calendar, isNew } of calendars) {
@@ -1042,6 +1047,7 @@ async function syncIcsAccount(ctx: Context, { full }: { full?: boolean }) {
   if (!feedUrl) throw syncError('The subscription address is missing. Add the subscription again.', 422, 'ICS_URL_MISSING');
   ctx.signal?.throwIfAborted();
   const { calendar, isNew } = await ensureIcsCalendar(account);
+  if (isNew) ctx.stats.listChanges = 1;
   const today = todayUtc();
   const expandAll = full || dateValue(calendar.remote_expanded_on) !== today;
   const feed = await caldav.fetchIcsFeed({ url: feedUrl, etag: expandAll ? null : calendar.remote_ctag, signal: ctx.signal });
@@ -1243,7 +1249,9 @@ async function syncLocked(accountId: string, { userId, full, background = false 
     await enqueueCalendarNotification({ userId: account.user_id, eventId }).catch((error: Error) =>
       console.warn('[CALENDAR] New event notification failed:', error.message));
   }
-  publishCalendarChanged(account.user_id, account.id, 'sync');
+  // A run that changed nothing refreshes only the account's status in the browser.
+  const { changedObjects, removedObjects, events, removedEvents, listChanges = 0 } = ctx.stats;
+  publishCalendarChanged(account.user_id, account.id, changedObjects + removedObjects + events + removedEvents + listChanges ? 'sync' : 'status');
   return { ok: true, ...ctx.stats };
 }
 

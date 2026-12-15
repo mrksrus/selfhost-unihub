@@ -197,8 +197,9 @@ const CALENDAR_CHANGE_REASONS = new Set(['sync', 'status', 'local']);
 function publishCalendarChanged(userId: unknown, accountId: unknown, reason: string, hub: Realtime = realtime) {
   if (!userId || !hub.isOnline(userId)) return;
   const account = id(accountId);
+  // A status after a data change in the same interval must not hide that change.
   hub.publishToUser(userId, 'calendar.changed', { accountId: account, reason: CALENDAR_CHANGE_REASONS.has(reason) ? reason : null },
-    { module: 'calendar', throttleKey: `calendar.changed:${account || '*'}` });
+    { module: 'calendar', throttleKey: `calendar.changed:${account || '*'}`, merge: (previous, next) => next.reason === 'status' ? previous : next });
 }
 
 // --- Shared address books ------------------------------------------------
