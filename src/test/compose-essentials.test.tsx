@@ -165,6 +165,27 @@ describe('compose format', () => {
     expect(window.location.search).toBe('');
   });
 
+  it('suggests a teammate whose name starts with the typed text before personal contacts that only contain it', async () => {
+    const personal = Array.from({ length: 9 }, (_, i) => ({ id: `p-${i}`, display_name: `Natalie ${i}`, emails: [{ value: `natalie${i}@example.org`, preferred: true }] }));
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path.startsWith('/mail/accounts')) return { data: { accounts } };
+      if (path === '/settings/values') return userSettingsAnswer(state.settings);
+      if (path === '/address-books') return { data: { books: [{ id: 'company', name: 'Company', permission: 'read' }] } };
+      if (path.startsWith('/address-books/company/contacts')) {
+        return { data: { contacts: [{ id: 'u-1', display_name: 'Alice Teammate', emails: [{ value: 'alice@example.test', preferred: true }] }], has_more: false } };
+      }
+      if (path.startsWith('/contacts')) return { data: { contacts: personal, has_more: false } };
+      return { data: {} };
+    });
+    wrap();
+    fireEvent.click(screen.getByRole('button', { name: 'New message' }));
+    const to = await screen.findByLabelText('To');
+    fireEvent.focus(to);
+    fireEvent.change(to, { target: { value: 'ali' } });
+    expect(await screen.findByRole('button', { name: /Alice Teammate/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Natalie/ })).toHaveLength(7);
+  });
+
   it('a compose link waiting for slow settings does not replace a message started meanwhile', async () => {
     let answerSettings!: () => void;
     const settingsAnswered = new Promise<void>(resolve => { answerSettings = resolve; });
