@@ -13,7 +13,7 @@ import { withTransaction, repointToLiveOccurrence } from './mail-engine/reposito
 import { SETTLED } from './mail-engine/operation-states';
 import { deleteEmailRows, removeUnreferencedFiles } from './mail-sync-policy';
 import { yieldMailReadWork } from './mail-sync-control';
-import { SYSTEM_MAIL_FOLDER_SET, loadMailFolderTree } from './mail-folders';
+import { SYSTEM_MAIL_FOLDER_SET, listAvailableImapFolders, loadMailFolderTree } from './mail-folders';
 import { assertFinalStep, underFinalStep } from './final-step';
 import { accountSnapshot } from './account-identity';
 import { withPersonLock } from './person-lock';
@@ -21,7 +21,7 @@ import { publishMailChanged } from './realtime';
 import { log } from '../log';
 
 type AccountRow = RowDataPacket & { id: string; user_id: string; email_address: string };
-type FolderConnection = Pick<ProtocolConnection, 'mailboxDelete' | 'exec' | 'capabilities' | 'enabled'>;
+type FolderConnection = Pick<ProtocolConnection, 'mailboxDelete' | 'exec' | 'capabilities' | 'enabled' | 'list'>;
 /** A server copy of a folder and the generation UniHub knows of it (FolderServerCopy). */
 interface RemoteBox { mail_account_id: string; remote_name: string; uidvalidity: string | null; mailbox_id: string | null }
 interface Options {
@@ -84,8 +84,8 @@ function requestedCopies(value: unknown): FolderServerCopy[] {
   return value.map(copy => ({ account_id: copy.account_id, remote_name: copy.remote_name, uidvalidity: copy.uidvalidity, mailbox_id: copy.mailbox_id }));
 }
 
-// A DELETE answered NO with wording that says the mailbox is missing, but
-// without the NONEXISTENT code: no proof either way, so nothing is settled.
+// A STATUS or DELETE answered NO with wording that says the mailbox is missing,
+// but without the NONEXISTENT code: proof only together with a complete listing without it.
 const MISSING_TEXT = /\b(mailbox|folder)\b[^.]*\b(does not exist|doesn't exist|not found)\b|\bno such (mailbox|folder)\b|\bunknown mailbox\b/i;
 const missingWording = (error: unknown) => {
   const reply = error as ProtocolError & { responseText?: string };
@@ -179,9 +179,9 @@ async function settleBox(cx: SqlExecutor, { userId, slug, box }: { userId: strin
  *
  * A copy counts as deleted only on the server's word: its DELETE answered
  * OK, or the NONEXISTENT response code to its STATUS (then no DELETE is
- * sent) or to its DELETE. Wording alone ("Mailbox does not exist" without
- * the code) proves nothing: that copy is reported as changed, and the
- * folder listing retires it once the server no longer lists it. The local
+ * sent) or to its DELETE. Wording ("Mailbox does not exist" without the
+ * code) counts only when the server's complete listing lacks the name too;
+ * while it still lists it, that copy is reported as changed. The local
  * change follows for the deleted copies, in one transaction, and touches a
  * mailbox only while it still has the generation that was deleted.
  *
@@ -268,10 +268,17 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
       settled,
       copies: boxes.map(box => ({ account_id: box.mail_account_id, email_address: addressOf(box), outcome: outcomes.get(box)! })),
     });
+    // Some servers never send NONEXISTENT: their "does not exist" counts when the server's complete listing lacks the name too.
+    const goneUnlisted = async (box: RemoteBox, error: unknown) => missingWording(error)
+      && !(await listAvailableImapFolders(chosen.get(box.mail_account_id)!.connection as ProtocolConnection, undefined, true).catch(() => [box.remote_name])).includes(box.remote_name);
     // What each copy is now at its server: the generation shown, another
     // one (created again under the name), or gone (NONEXISTENT).
     const generationNow = async (box: RemoteBox) => {
-      const now = await mailboxGeneration(chosen.get(box.mail_account_id)!.connection as ProtocolConnection, box.remote_name);
+      let now;
+      try { now = await mailboxGeneration(chosen.get(box.mail_account_id)!.connection as ProtocolConnection, box.remote_name); } catch (error) {
+        if (await goneUnlisted(box, error)) return 'gone';
+        throw error;
+      }
       if (now === null) return 'gone';
       if (sameGeneration(box, { uidvalidity: now.uidvalidity, mailbox_id: now.mailboxId })) return 'same';
       // The server has an id UniHub has not stored for this folder yet (OBJECTID new, or not read since the update).
@@ -286,7 +293,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
         { changed_on: unreadBoxes.map(addressOf) });
     };
     // A STATUS or DELETE the server failed. "Does not exist" without the
-    // NONEXISTENT code is no proof the copy went: refresh and try again.
+    // NONEXISTENT code while the server still lists the folder is no proof the copy went.
     const failed = (box: RemoteBox, error: unknown, doing: string) => {
       log.warn('MAIL', `The mail server did not ${doing} a folder`, undefined, error);
       if (missingWording(error)) {
@@ -331,7 +338,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
               try {
                 await runGuardedImap(connection as ProtocolConnection, () => connection!.mailboxDelete(box.remote_name));
               } catch (error) {
-                if (!nonexistent(error)) { failure = failed(box, error, 'delete'); return; }
+                if (!nonexistent(error) && !await goneUnlisted(box, error)) { failure = failed(box, error, 'delete'); return; }
               }
             }
             removed.push(box);

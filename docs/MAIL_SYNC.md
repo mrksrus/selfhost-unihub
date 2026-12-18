@@ -140,12 +140,11 @@ with exactly one well-formed UIDVALIDITY, and MAILBOXID when the server
 advertises OBJECTID, is `502 MAIL_SERVER_ERROR` with nothing deleted. Each copy is read again right before its own IMAP DELETE. A copy
 counts as deleted only on the server's word: DELETE answered OK, or the
 `NONEXISTENT` response code to its STATUS (no DELETE is sent) or its DELETE. A
-"does not exist" reply without the code is no proof: nothing is settled, and
-the answer is `409 FOLDER_CHANGED` telling the person to sync the account,
-refresh the folders and try again. This is deliberate for servers that never
-send the code: such a folder is not settled by a delete from UniHub; the next
-complete folder listing retires its mailbox once the server stops listing it,
-and in Sync mode its mail leaves the folder views then (nothing is deleted).
+"does not exist" reply without the code (some servers never send it) counts
+the same only when the server's complete folder listing, read right then,
+lacks the name too. While the server still lists the folder, nothing is
+settled, and the answer is `409 FOLDER_CHANGED` telling the person to sync the
+account, refresh the folders and try again.
 A login or connection failure, or a refusal, changes nothing. Only then do
 local rows change, in one transaction, and only for a mailbox row that still
 has the deleted generation: a folder created again and read by a sync in
