@@ -1037,6 +1037,25 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
         assert.equal(await count("SELECT COUNT(*) AS count FROM mail_remote_mailboxes WHERE mail_account_id = ? AND state = 'missing'", [accountId]), 3, 'Old, Twin and Empty retired, as before');
         assert.equal(await items(accountId), stored + 3, 'their mail read as new, nothing lost');
       });
+
+      await moves.test('no takeover in doubt: a new folder with part of the old one\'s mail and other mail, or mail of a folder retired earlier', async () => {
+        const address = 'owner-outside-takeover@example.test', accountId = await account(users.owner, address, { mode: 'download' });
+        const server = imap.account(address, { INBOX: { uidvalidity: 1 }, Old: { uidvalidity: 41, uids: [5, 6], mail: 'old' }, Past: { uidvalidity: 51, uids: [5], mail: 'past' } });
+        await discover(accountId);
+        for (const path of ['Old', 'Past']) await imported(accountId, path, server.boxes.get(path)!);
+        // Past is deleted on the server, and a listing retires it.
+        server.boxes.delete('Past');
+        await discover(accountId);
+        const before = await rows(accountId), old = at(before, 'Old'), past = at(before, 'Past'), stored = await items(accountId);
+        // Old goes; New holds one of its two messages and one more. Past's message turns up in Later.
+        server.boxes.delete('Old'); server.boxes.set('New', { uidvalidity: 61, uids: [7, 9], mail: 'old', shift: 2 });
+        server.boxes.set('Later', { uidvalidity: 62, uids: [5], mail: 'past' });
+        await discover(accountId);
+        const after = await rows(accountId);
+        assert.deepEqual([at(after, 'Old')?.id, at(after, 'Past')?.id], [old.id, past.id], 'the old folders keep their own place');
+        assert.ok(![old.slug, past.slug].includes(at(after, 'New')?.slug) && ![old.slug, past.slug].includes(at(after, 'Later')?.slug), 'New and Later are new folders');
+        assert.equal(await items(accountId), stored + 1, 'the matched mail followed; only the message that was never in Old is new');
+      });
     } finally { hostPolicy.buildImapConnectionConfig = buildConfig; }
   });
 
