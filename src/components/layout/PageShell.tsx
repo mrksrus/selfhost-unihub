@@ -91,12 +91,12 @@ interface PageHeaderProps {
   back?: ReactNode;
   /** Hide the global search button on phones (when the page has its own search first). */
   hideSearch?: boolean;
-  /** The page's lists are being asked for again behind what it shows; a line along the header's lower edge says so. */
+  /** The page shows something that is not the asked-for view yet (a month's grid before its events); a line along the header's lower edge says so. Not for a refresh behind a view's own data. */
   updating?: boolean;
   className?: string;
 }
 
-// An ordinary refresh answers sooner than this and shows nothing, so a page does not flicker on every visit.
+// An ordinary answer comes sooner than this and shows nothing, so a page does not flicker on every move.
 const UPDATING_AFTER_MS = 300;
 
 function useLasting(on: boolean, ms: number) {

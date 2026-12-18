@@ -82,7 +82,7 @@ export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolea
   const entries = all.map(pageLink);
   if (!mini) entries.push(
     <div key="rule" aria-hidden="true" className="mx-1 mb-1 mt-2 shrink-0 border-t border-border [&:has(+:empty)]:hidden" />,
-    <div key="lists" ref={slotRef} className="shrink-0 empty:hidden tall:min-h-0 tall:shrink tall:overflow-y-auto" />,
+    <div key="lists" ref={slotRef} className="-mx-0.5 -mb-0.5 min-h-32 overflow-y-auto px-0.5 pb-0.5 empty:hidden" />,
   );
   const foldButton = !narrow && (
     <button ref={foldRef} type="button" className={roundClass} aria-expanded={!folded} aria-label={folded ? 'Unfold sidebar' : 'Fold sidebar'} title={folded ? 'Unfold sidebar' : 'Fold sidebar'} onClick={fold}>
@@ -123,7 +123,7 @@ export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolea
           <kbd aria-hidden="true" className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px]">Ctrl K</kbd>
         </>}
       </button>
-      {/* The lists scroll in their place while the window is tall enough to keep the pages above them in view; below that everything scrolls together. */}
+      {/* The lists scroll in their place under the pages, over the column's padding so a row's focus ring is not cut off; only a window too low for a few of their rows scrolls the pages along. */}
       <div className={cn('flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden p-0.5', mini && 'items-center')}>
         {entries}
       </div>

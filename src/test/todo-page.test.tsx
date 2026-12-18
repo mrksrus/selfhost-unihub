@@ -93,30 +93,17 @@ describe('ToDo', () => {
     expect(screen.getByText('Car service')).toBeInTheDocument();
   });
 
-  it('says that it is updating only when a refresh takes longer than a moment', async () => {
+  it('shows no updating line while a refresh behind the list takes its time', async () => {
     mount();
     await screen.findByText('Car service');
+    const asked = () => vi.mocked(api.get).mock.calls.filter(([path]) => path.startsWith('/calendar/events')).length;
+    const before = asked();
     vi.useFakeTimers();
-    let answer = (_: { data: unknown }) => {};
-    eventsAnswer(() => new Promise(resolve => { answer = resolve; }));
-    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-    // The page has drawn that it is asking before the time starts to count.
-    const askAndDraw = () => { askAgain(); return pass(0); };
-
-    await askAndDraw();
-    await pass(200);
-    answer({ data: { events: tasks } });
-    await pass(500);
+    eventsAnswer(() => new Promise(() => {}));
+    askAgain();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(asked()).toBe(before + 1);
     expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
-
-    await askAndDraw();
-    await pass(299);
-    expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
-    await pass(1);
-    expect(screen.getByText('Updating…').closest('[role=status]')).not.toBeNull();
     expect(screen.getByText('Car service')).toBeInTheDocument();
-    answer({ data: { events: tasks } });
-    await pass(0);
-    expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
   });
 });

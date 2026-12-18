@@ -31,6 +31,7 @@ const BottomNav = () => {
   return (
     <nav
       aria-label="Main"
+      data-bottom-bar
       className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid auto-cols-fr grid-flow-col bg-card"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0)' }}
     >

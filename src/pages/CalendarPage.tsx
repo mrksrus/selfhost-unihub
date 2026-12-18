@@ -191,7 +191,7 @@ const CalendarPage = () => {
       )}
     </PageHeader>
   ) : (
-    <PageHeader title={title} scope={scope} updating={eventsQuery.isFetching} actions={<>
+    <PageHeader title={title} scope={scope} updating={eventsQuery.isLoading} actions={<>
       <div className="hidden items-center gap-1 md:flex">
         <ModeSwitch value={mode} onChange={view.setViewMode} className="mr-2" />
         {periodNav}

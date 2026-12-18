@@ -136,10 +136,9 @@ async function moveInManageFolders(page: Page, path: string) {
 
 // The new-task dialog with its chooser open: the lists grouped by account,
 // the server calendar greyed out for a task without a date.
-// The tasks are asked for again behind the list (coming back to the window does it): the answer hangs, or fails.
-async function refreshTasks(page: Page, answer: 'hangs' | 'fails') {
-  await page.route(url => url.pathname === '/api/calendar/events', route => answer === 'fails'
-    ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Synthetic failure' }) }) : undefined);
+// The tasks are asked for again behind the list (coming back to the window does it), and the answer fails.
+async function refreshTasks(page: Page) {
+  await page.route(url => url.pathname === '/api/calendar/events', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Synthetic failure' }) }));
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
 }
 
@@ -559,7 +558,7 @@ for (const theme of THEMES) {
 
       test(`todo with a failed refresh (wide, ${theme})`, async ({ page, open }) => {
         await open('/todo');
-        await refreshTasks(page, 'fails');
+        await refreshTasks(page);
         // The request is tried again a few times before it counts as failed.
         await expect(page.getByText('Could not update.')).toBeVisible({ timeout: 20_000 });
         await expectBaseline(page, `todo-not-updated-wide-${theme}.png`);
@@ -1144,11 +1143,13 @@ for (const theme of THEMES) {
         await expectBaseline(page, `todo-phone-${theme}.png`);
       });
 
-      test(`todo while updating (phone, ${theme})`, async ({ page, open }) => {
-        await open('/todo');
-        await refreshTasks(page, 'hangs');
+      // A month not shown before: its grid at once, and the line while its events do not come.
+      test(`calendar while a month's events are asked for (phone, ${theme})`, async ({ page, open }) => {
+        await open('/calendar');
+        await page.route(url => url.pathname === '/api/calendar/events', () => {});
+        await page.getByRole('button', { name: 'Next month' }).click();
         await expect(page.getByRole('status').filter({ hasText: 'Updating…' })).toBeVisible();
-        await expectBaseline(page, `todo-updating-phone-${theme}.png`);
+        await expectBaseline(page, `calendar-updating-phone-${theme}.png`);
       });
 
       test(`board of a list (phone, ${theme})`, async ({ page, open }) => {

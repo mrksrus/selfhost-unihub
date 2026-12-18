@@ -18,9 +18,9 @@ const ToastViewport = React.forwardRef<
     // as "Send again" over the composer) reachable. "off": the toasts are
     // already announced once by their own live region.
     aria-live="off"
-    // Above the bottom bar on a phone; on a wide window above the page's main button where it has one.
+    // Above the bottom bar on a phone where the page has one; on a wide window above the page's main button where it has one.
     className={cn(
-      "fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] right-0 z-[100] flex max-h-screen w-full flex-col p-4 md:bottom-0 md:max-w-[420px] md:[:root:has([data-floating-action])_&]:bottom-20",
+      "fixed bottom-[env(safe-area-inset-bottom,0px)] max-md:[:root:has([data-bottom-bar])_&]:bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] right-0 z-[100] flex max-h-screen w-full flex-col p-4 md:bottom-0 md:max-w-[420px] md:[:root:has([data-floating-action])_&]:bottom-20",
       className,
     )}
     {...props}

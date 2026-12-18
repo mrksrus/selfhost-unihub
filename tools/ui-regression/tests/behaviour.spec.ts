@@ -171,8 +171,15 @@ test.describe('the page itself never scrolls', () => {
       await route.fulfill({ json: { ...counts, unreadByFolder: { ...counts.unreadByFolder, ...Object.fromEntries(labels.map(slug => [slug, 3])) } } });
     });
     await open('/mail');
-    await expect(page.getByRole('navigation', { name: 'Mail folders' }).getByText('Label 39')).toBeAttached();
+    const last = page.getByRole('navigation', { name: 'Mail folders' }).getByText('Label 39');
+    await expect(last).toBeAttached();
     expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(await page.evaluate(() => innerHeight));
+    // Keyboard focus on the last folder scrolls the lists to it; the pages above them stay where they are.
+    const mail = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Mail/ });
+    const before = await mail.boundingBox();
+    await last.evaluate(element => element.closest<HTMLElement>('a, button')!.focus());
+    await expect(last).toBeInViewport();
+    expect(await mail.boundingBox()).toEqual(before);
   });
 
   test('Mail with three accounts shows its folders in more than a sliver of the sidebar', async ({ page, open, api }) => {
@@ -1091,6 +1098,20 @@ test.describe('a notice stands clear of the page\'s main button', () => {
       await page.getByRole('button', { name: 'Delete selected' }).click();
       await expect(page.locator('li[data-state="open"]')).toContainText('Undo');
       await expect.poll(() => placement(page)).toEqual([]);
+    });
+
+    test('Sign in: with no bottom bar the notice stands at the bottom of the screen (Phone)', async ({ page, open }) => {
+      await page.route('**/api/auth/me', route => route.fulfill({ status: 401, json: { error: 'Not signed in' } }));
+      await page.route('**/api/auth/signup-mode', route => route.fulfill({ json: { signup_mode: 'open' } }));
+      await page.route('**/api/auth/signin', route => route.fulfill({ status: 401, json: { error: 'Invalid login credentials' } }));
+      startWith(page, null);
+      await open('/auth');
+      await page.getByLabel('Email').fill('ada@example.com');
+      await page.getByLabel('Password').fill('not the password');
+      await page.getByRole('button', { name: 'Sign in' }).click();
+      const notice = page.locator('li[data-state="open"]');
+      await expect(notice).toContainText('Sign in failed');
+      await expect.poll(() => notice.evaluate(element => innerHeight - element.getBoundingClientRect().bottom)).toBe(16);
     });
   });
 });
