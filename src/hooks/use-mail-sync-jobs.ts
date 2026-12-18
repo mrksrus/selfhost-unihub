@@ -87,19 +87,21 @@ export function useMailSyncJobs(accounts: MailAccount[]) {
           toast({ title: 'Mail sync failed', description: job.error || 'Check the account and try again.', variant: 'destructive' });
         }
         // A stopped job may have committed new mail, but does not imply all
-        // streams or all historical messages were covered.
-        void client.invalidateQueries({ queryKey: mailQueryKeys.all });
+        // streams or all historical messages were covered. While connected, the
+        // server's change event covers a job that finished; not one that failed or was stopped.
+        if (!live || job.state !== 'idle') void client.invalidateQueries({ queryKey: mailQueryKeys.all });
       }
     }
     // Long imports publish durable messages before the job finishes. Refresh
     // lists at most once per ten seconds of actual progress, not every poll;
-    // leave the open reader and unrelated account/folder queries alone.
-    if (progressAdvanced && Date.now() - lastProgressRefresh.current >= 10000) {
+    // leave the open reader and unrelated account/folder queries alone. While
+    // connected, each finished import slice sends its own change event.
+    if (!live && progressAdvanced && Date.now() - lastProgressRefresh.current >= 10000) {
       lastProgressRefresh.current = Date.now();
       void client.invalidateQueries({ queryKey: mailQueryKeys.all });
     }
     previous.current = new Map(jobs.data.map(job => [job.account_id, job]));
-  }, [jobs.data, accounts, client, toast]);
+  }, [jobs.data, accounts, client, toast, live]);
 
   const sync = useMutation({
     mutationFn: async (account_id: string) => {

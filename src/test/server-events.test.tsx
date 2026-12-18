@@ -7,8 +7,9 @@ import { ServerEventsProvider } from '@/components/ServerEventsProvider';
 import { SessionQueryProvider } from '@/components/SessionQueryProvider';
 import { useServerEventsConnected } from '@/hooks/use-server-events';
 import { useMailSyncJobs, type MailSyncJob } from '@/hooks/use-mail-sync-jobs';
+import { useMailList } from '@/hooks/use-mail-queries';
 import { setOfflineMode } from '@/lib/offline';
-import type { MailAccount } from '@/lib/mail-api';
+import { mailQueryKeys, type MailAccount } from '@/lib/mail-api';
 
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
@@ -231,5 +232,49 @@ describe('polling fallback', () => {
     await emit('mail.job', { accountId: 'account', jobId: 'j1', kind: 'history', state: 'idle', phase: null, processed: null, total: null });
     await tick();
     expect(api.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('while live, leaves a finished job\'s list refresh to the server\'s change event, but not a failed one\'s', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { accounts: [job('running')] } });
+    renderHook(() => useMailSyncJobs(accounts), { wrapper });
+    await tick();
+    await emit('ready');
+    const invalidation = vi.spyOn(client, 'invalidateQueries');
+    const lists = () => invalidation.mock.calls.filter(([filter]) => filter?.queryKey === mailQueryKeys.all).length;
+    const jobEnds = async (state: MailSyncJob['state']) => {
+      vi.mocked(api.get).mockResolvedValue({ data: { accounts: [job(state)] } });
+      await emit('mail.job', { accountId: 'account', state });
+      await tick(2000);
+    };
+    await jobEnds('idle');
+    expect(lists()).toBe(0);
+    await jobEnds('running');
+    await jobEnds('error');
+    expect(lists()).toBe(1);
+  });
+
+  it('while live, an open mail list is not asked again by the clock; without the stream it is', async () => {
+    const filters = { account: 'all', folder: 'inbox', page: 1, search: '', unreadOnly: false };
+    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/mail/sync/status' ? { data: { accounts: [] } }
+      : { data: { emails: [], pagination: { total: 0, limit: 50, offset: 0, page: 1, totalPages: 1 } } });
+    const listRequests = () => vi.mocked(api.get).mock.calls.filter(([path]) => String(path).startsWith('/mail/emails?')).length;
+    // Opening Mail is the list's query starting to be used again.
+    const view = renderHook(({ shown }) => useMailList(filters, shown), { wrapper, initialProps: { shown: true } });
+    const show = async (shown: boolean) => { view.rerender({ shown }); await tick(); };
+    await tick();
+    await show(false);
+    await emit('ready');
+    await tick(61_000);
+    await show(true);
+    expect(listRequests()).toBe(1);
+    // A list-change event still asks again.
+    await emit('mail.changed', { accountId: 'account', reason: 'import' });
+    await tick(2000);
+    expect(listRequests()).toBe(2);
+    await show(false);
+    act(() => MockEventSource.latest.fail());
+    await tick(61_000);
+    await show(true);
+    expect(listRequests()).toBe(3);
   });
 });
