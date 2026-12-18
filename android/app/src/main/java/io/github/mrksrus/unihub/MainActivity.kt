@@ -100,6 +100,9 @@ class MainActivity : Activity() {
     private var composeAfterSignIn = false
     // Chat is never captured: no screenshots and no recent-apps picture while the page is under /chat.
     private var inChat = false
+    // Each system Back gets a number; the page's answer to an earlier one is ignored.
+    private var backAsked = 0
+    private val backWait = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -366,6 +369,7 @@ class MainActivity : Activity() {
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                backAsked++
                 ContactsSync.pageShown(this@MainActivity, url)
                 hideError()
                 pageBridge.cancelFiles()
@@ -1120,13 +1124,35 @@ class MainActivity : Activity() {
 
     // The app targets Android 15 without opting in to predictive back, so the
     // classic callback still runs on every supported version.
+    // Back asks the page first, which closes its top dialog or open detail
+    // and answers true (systemBack in src/lib/platform.ts). Otherwise, also
+    // for a server without it or no answer in time, the previous page of this
+    // server in the WebView's history; leaving the app only when there is none.
     @Deprecated("See the comment above.")
     override fun onBackPressed() {
         val web = webView
-        if (web != null && errorView == null && web.canGoBack()) {
-            web.goBack()
-            return
+        val server = origin
+        if (web == null || server == null || errorView != null || cover != null || !ServerAddress.sameOrigin(server, web.url)) return leave()
+        val asked = ++backAsked
+        val noAnswer = Runnable { if (asked == backAsked) { backAsked++; historyBack(web, server) } }
+        backWait.postDelayed(noAnswer, BACK_ANSWER_MS)
+        web.evaluateJavascript(BACK_SCRIPT) { answer ->
+            // A later press, another page or server, or the wait ran out: this answer decides nothing.
+            if (asked != backAsked || web !== webView) return@evaluateJavascript
+            backAsked++
+            backWait.removeCallbacks(noAnswer)
+            if (answer != "true") historyBack(web, server)
         }
+    }
+
+    // A sign-in page is no place to go back to: what came before it was another session.
+    private fun historyBack(web: WebView, server: String) {
+        val history = web.copyBackForwardList()
+        val previous = history.getItemAtIndex(history.currentIndex - 1)?.url
+        if (previous != null && ServerAddress.sameOrigin(server, previous) && !isSignInPage(previous)) web.goBack() else leave()
+    }
+
+    private fun leave() {
         @Suppress("DEPRECATION")
         super.onBackPressed()
     }
@@ -1182,6 +1208,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         unlock.close()
         coverButton.removeCallbacksAndMessages(null)
+        backWait.removeCallbacksAndMessages(null)
         // Its window goes with the activity; a recreated one asks again (onSaveInstanceState).
         connectQuestion?.dismiss()
         destroyWeb()
@@ -1220,5 +1247,7 @@ class MainActivity : Activity() {
         private const val COVER_PAUSE = 2
         // The cover's own Unlock button, for a page that does not take over (it failed to load).
         private const val COVER_BUTTON_DELAY_MS = 3_000L
+        private const val BACK_ANSWER_MS = 1_000L
+        private const val BACK_SCRIPT = "(function(){var back=window.UniHubBack;return typeof back==='function'?back()===true:null})()"
     }
 }

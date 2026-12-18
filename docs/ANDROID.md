@@ -83,6 +83,16 @@ level 3, 0.34.0 level 4, 0.35.0 level 5 (calls) and 0.36.0 level 6 (group
 calls placed from the app). The page offers a feature only to apps whose level has it, so a
 development build needs no version number of its own.
 
+**System Back** walks back one layer per press, like a browser's history of
+what the person opened in UniHub: the app first asks the page
+(`window.UniHubBack`, `systemBack` in `src/lib/platform.ts`), which closes the
+top dialog, sheet or menu as Escape does, else a screen's open detail (the mail
+reader, as its own back arrow; a chat opened from a notification shows the
+chats first) and answers `true`. Otherwise, also with a server that has no
+such function or no answer within a second, the app goes to the previous page
+of this server in its WebView's history, never to a sign-in page, and leaves
+the app only when there is none.
+
 Links to other sites, `mailto:` and `tel:` open in the matching phone app
 (a `mailto:` link in UniHub's composer when UniHub is that app, below). The
 sign-in at Microsoft or Google for a mailbox of either opens in the phone's browser

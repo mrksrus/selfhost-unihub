@@ -24,6 +24,7 @@ import { AssignedToMe } from '@/components/todo/AssignedToMe';
 import { TaskBoard } from '@/components/todo/TaskBoard';
 import { TaskPanel } from '@/components/todo/TaskPanel';
 import { assignedTo, isPlanned, listRefusal, movingTo, onceInLater, orderTasks, taskSection, undatedRefusal, type TaskSection } from '@/lib/tasks';
+import { useSystemBack } from '@/hooks/use-system-back';
 import { EditTaskDialog, MoveListDialog, MoveTaskDialog, NewTaskDialog } from '@/components/todo/TaskDialogs';
 import { isReached, ownerName, sameOwner } from '@/components/calendar/calendar-access';
 
@@ -171,6 +172,7 @@ const TodoPage = () => {
   const besideTask = besideBoard && view === 'board' && !project ? boardTasks.find(task => task.id === beside) : undefined;
   useEffect(() => { if (beside && !besideTask) setBeside(null); }, [beside, besideTask]);
   const closeBeside = () => { setBeside(null); document.getElementById(`card-open-${beside}`)?.focus(); };
+  useSystemBack(besideTask && closeBeside);
   const calendarColor = (task: CalendarEvent) => shownLists.length > 1 ? listOf(task)?.color : undefined;
   const openCount = (id: string) => listed.filter(task => active(task) && task.calendar_id === id).length;
   // Reordering needs a server to keep it: not offline, and not while the list is still loading.
