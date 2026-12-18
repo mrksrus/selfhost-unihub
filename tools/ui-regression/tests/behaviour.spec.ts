@@ -1092,5 +1092,19 @@ test.describe('a notice stands clear of the page\'s main button', () => {
       await expect(page.locator('li[data-state="open"]')).toContainText('Undo');
       await expect.poll(() => placement(page)).toEqual([]);
     });
+
+    test('Sign in: with no bottom bar the notice stands at the bottom of the screen (Phone)', async ({ page, open }) => {
+      await page.route('**/api/auth/me', route => route.fulfill({ status: 401, json: { error: 'Not signed in' } }));
+      await page.route('**/api/auth/signup-mode', route => route.fulfill({ json: { signup_mode: 'open' } }));
+      await page.route('**/api/auth/signin', route => route.fulfill({ status: 401, json: { error: 'Invalid login credentials' } }));
+      startWith(page, null);
+      await open('/auth');
+      await page.getByLabel('Email').fill('ada@example.com');
+      await page.getByLabel('Password').fill('not the password');
+      await page.getByRole('button', { name: 'Sign in' }).click();
+      const notice = page.locator('li[data-state="open"]');
+      await expect(notice).toContainText('Sign in failed');
+      await expect.poll(() => notice.evaluate(element => innerHeight - element.getBoundingClientRect().bottom)).toBe(16);
+    });
   });
 });
