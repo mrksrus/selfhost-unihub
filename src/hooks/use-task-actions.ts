@@ -115,8 +115,9 @@ export function useTaskActions() {
       // Undo sets the earlier state back, or for a new time writes the earlier day back.
       const title = undoing ? 'Undone' : todo_status === 'done' ? 'Task done' : todo_status === 'cancelled' ? 'Task cancelled' : start_time ? 'Task moved' : `Moved to ${STATE_LABELS[taskState({ todo_status })]}`;
       toast({ title, ...(undoing || !earlier ? {} : undoNotice(`Undo: ${title.toLowerCase()}`, () => start_time
-        // The new time marked the task as moved: its earlier state goes back once the date has.
-        ? setDate.mutate({ id, date: dateOf(earlier), undoing: true }, earlier.todo_status === 'time_moved' ? undefined
+        // The new time marked the task as moved: its earlier state goes back once the date has, except a tick
+        // (done elsewhere while the move was open), which would tell the person who gave the task again.
+        ? setDate.mutate({ id, date: dateOf(earlier), undoing: true }, earlier.todo_status === 'time_moved' || earlier.todo_status === 'done' ? undefined
           : { onSuccess: () => setStatus.mutate({ id, todo_status: earlier.todo_status ?? null, undoing: true }) })
         // The state it showed: an edit mark (changed, time moved) is the giver's to set, and the tick replaced it anyway.
         : setStatus.mutate({ id, todo_status: earlier.todo_status === 'changed' || earlier.todo_status === 'time_moved' ? null : earlier.todo_status ?? null, undoing: true }))) });
