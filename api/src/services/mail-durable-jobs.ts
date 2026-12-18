@@ -260,9 +260,9 @@ async function runDurableMailJob(job: ClaimedJob, signal: AbortSignal, report: J
       const mailboxState = async () => JSON.stringify((await db.execute<RowDataPacket[]>(`SELECT COUNT(*) AS boxes, COALESCE(SUM(epoch_revision), 0) AS revisions,
           (SELECT COUNT(*) FROM mail_folder_remote_boxes WHERE mail_account_id = ?) AS links
         FROM mail_remote_mailboxes WHERE user_id = ? AND mail_account_id = ?`, [accountId, account.user_id, accountId]))[0][0]);
-      const before = await mailboxState();
       const specialUses = new Map<string, string>(), allMailboxes = new Set<string>(), delimiters = new Map<string, string>();
       const names = await listAvailableImapFolders(connection, specialUses, true, allMailboxes, delimiters);
+      const before = await mailboxState();
       // A folder moved in UniHub whose outcome is still open is settled first, so it is never registered as a new one.
       const moves = require('./mail-folder-move') as typeof import('./mail-folder-move');
       await moves.settleFolderRenames(connection, account, names);

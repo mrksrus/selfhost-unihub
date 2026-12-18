@@ -26,6 +26,11 @@ describe('Dark email reading', () => {
     expect(screen.getByText('Use <b> for bold.')).toBeInTheDocument();
   });
 
+  it('keeps a link\'s address in the reading view', () => {
+    render(<SafeEmailContent emailId="a" bodyHtml={'<p><a href="https://example.com/reset">Reset password</a></p>'} bodyText="Reset: https://example.com/reset" />);
+    expect(screen.getByText('Reset password (https://example.com/reset)')).toBeInTheDocument();
+  });
+
   it('keeps original appearance and remote content choices scoped to one message', () => {
     const body = '<img src="https://tracker.example/image" />';
     const view = render(<SafeEmailContent emailId="a" bodyHtml={body} bodyText="Mail A" />);
