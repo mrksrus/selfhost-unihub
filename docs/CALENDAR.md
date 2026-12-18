@@ -651,7 +651,8 @@ no owner change.
   organisation the settings are deleted). The shares stay, the new owner's
   own share goes, and the old owner keeps `edit`, which the new owner may
   remove. The events' reminders become the new owner's; the old owner gets a
-  copy as their own, and anyone's own reminders keep winning. A group
+  copy as their own, for a repeating event also for its later dates, and
+  anyone's own reminders keep winning. A group
   calendar handed to a person or the organisation loses its group link; the
   group's share stays. It is refused while either person's calendar restore
   runs or a move of one of its events is pending.

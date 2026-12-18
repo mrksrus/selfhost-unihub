@@ -106,8 +106,16 @@ test('calendar ownership: offers, a manager\'s hand-over, the administrator\'s h
   await call(alex, 'DELETE', hand(solo.id));
   assert.equal(await listedFor(alex), undefined, 'declined: gone from his list');
 
+  const tomorrow = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1, 9));
+  const daily = (await call(blair, 'POST', '/api/calendar/events', { title: 'Daily', start_time: tomorrow.toISOString(), end_time: new Date(tomorrow.getTime() + 1800000).toISOString(),
+    calendar_id: team.id, reminders: [30], repeat: { freq: 'DAILY', count: 2 }, time_zone: 'UTC' })).event;
   await call(blair, 'POST', hand(team.id), { to: ids.manager });
   assert.deepEqual(await call(alex, 'POST', `${hand(team.id)}/accept`), { calendar_id: team.id });
+  // The series' dates made after the hand-over carry Blair's reminders too.
+  await call(alex, 'PUT', ev(daily.id), { repeat: { freq: 'DAILY', count: 4 }, time_zone: 'UTC' });
+  const dailyDates = (await call(blair, 'GET', `/api/calendar/events?calendar_ids=${team.id}&range_start=2000-01-01T00:00:00Z&range_end=2100-01-01T00:00:00Z`)).events
+    .filter((found: FixtureValue) => found.title === 'Daily');
+  assert.deepEqual(dailyDates.map((found: FixtureValue) => found.reminders), [[30], [30], [30], [30]]);
   assert.deepEqual(await owners(team.id), [ids.manager], 'the calendar, its events, points and bin items are Alex\'s');
   assert.equal((await row('SELECT account_id FROM calendar_calendars WHERE id = ?', [team.id])).account_id, alexAccount);
   assert.deepEqual((await rows('SELECT user_id FROM calendar_settings WHERE calendar_id = ?', [team.id])).map(found => found.user_id), [ids.manager]);
