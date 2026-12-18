@@ -58,7 +58,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
   const nameOf = (folder: MailFolder) => rows.find(row => row.folder === folder)?.path ?? folder.display_name;
   const parents = rows.filter(row => !row.folder.is_system && row.folder.mail_account_id === activeMailAccountId);
   const subfolders = folders.filter(folder => folderToDelete && folder.parent_id === folderToDelete.id).length;
-  // The row being renamed (`value`: the name typed) or moved (`value`: the folder chosen to stand inside, or the top level).
+  // The row being renamed (`value`: the name typed) or moved (`value`: the folder chosen to stand inside, or the top level; none while nothing is chosen).
   const [editing, setEditing] = useState<{ slug: string; how: 'rename' | 'move'; value: string } | null>(null);
   const mover = useMoveFolder();
   const save = () => {
@@ -182,7 +182,7 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
               const lock = folder.is_system || folder.special_use ? 'System folders cannot be moved or renamed'
                 : folders.some(other => other.moving && other.mail_account_id === folder.mail_account_id) ? 'A folder of this account is still being moved'
                   : folder.server_copies?.length && !site?.movable ? 'Rename or move this folder at your mail provider' : null;
-              const changed = edit?.how === 'rename' ? !!edit.value.trim() && edit.value.trim() !== row.name : edit?.value !== (folder.parent_id ?? NOT_INSIDE);
+              const changed = edit?.how === 'rename' ? !!edit.value.trim() && edit.value.trim() !== row.name : !!edit?.value && edit.value !== (folder.parent_id ?? NOT_INSIDE);
               return (
                 <div key={folder.slug} className="flex flex-wrap items-center gap-2 rounded-row bg-muted px-3 py-2">
                   {edit?.how === 'rename' ? (
@@ -212,7 +212,8 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
                         disabled={!!lock} aria-label={`Rename ${path}`} title={lock ?? 'Rename'}>
                         <Edit className="h-4 w-4" />
                       </Button>
-                      <Button type="button" size="icon" variant="ghost" onClick={() => setEditing({ slug: folder.slug, how: 'move', value: folderDestinations(rows, row).find(place => place.folder.id === folder.parent_id)?.folder.id ?? NOT_INSIDE })}
+                      <Button type="button" size="icon" variant="ghost" // A folder inside one that cannot be chosen (the Inbox) opens with nothing chosen: the top level is a move for it.
+                        onClick={() => setEditing({ slug: folder.slug, how: 'move', value: !folder.parent_id ? NOT_INSIDE : folderDestinations(rows, row).find(place => place.folder.id === folder.parent_id)?.folder.id ?? '' })}
                         disabled={!!lock || !site?.movable} aria-label={`Move ${path}`} title={lock ?? (site?.movable ? 'Move' : 'Only a folder on a mail server can be moved')}>
                         <FolderInput className="h-4 w-4" />
                       </Button>
@@ -313,7 +314,7 @@ type InsideRow = { folder: MailFolder; depth: number; name: string; path: string
 function Inside({ id, label, className, value, onChange, none, rows }: { id?: string; label?: string; className?: string; value: string; onChange: (value: string) => void; none: string; rows: InsideRow[] }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id} aria-label={label} className={className}><SelectValue /></SelectTrigger>
+      <SelectTrigger id={id} aria-label={label} className={className}><SelectValue placeholder="Choose a place" /></SelectTrigger>
       <SelectContent>
         <SelectItem value={NOT_INSIDE}>{none}</SelectItem>
         {rows.map(row => <SelectItem key={row.folder.id} value={row.folder.id} style={row.depth ? { paddingLeft: `${2 + row.depth * 1.25}rem` } : undefined}>{row.depth ? row.name : row.path}</SelectItem>)}
