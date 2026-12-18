@@ -303,6 +303,20 @@ test('operation events coalesce ids and reject unknown values', () => {
   assert.deepEqual(events(res).at(-1), { type: 'mail.changed', data: { accountId: 'acc-1', reason: null } });
 });
 
+test('a mail change coalesced after a folder change keeps the folder refresh', () => {
+  const { realtime, timers, open } = realtimeHub();
+  const { res } = open('u1');
+  const sent = () => events(res).filter((e: FixtureValue) => e.type === 'mail.changed').map((e: FixtureValue) => e.data.reason);
+  publishMailChanged('u1', 'acc-1', 'flags', realtime);
+  publishMailChanged('u1', 'acc-1', 'folders', realtime);
+  publishMailChanged('u1', 'acc-1', 'import', realtime);
+  timers.advance(1000);
+  assert.deepEqual(sent(), ['flags', 'folders']);
+  publishMailChanged('u1', 'acc-1', 'import', realtime);
+  timers.advance(1000);
+  assert.deepEqual(sent(), ['flags', 'folders', 'import']);
+});
+
 test('a calendar status coalesced after a data change keeps the data change', () => {
   const { realtime, timers, open } = realtimeHub();
   const { res } = open('u1', { modules: ['calendar'] });

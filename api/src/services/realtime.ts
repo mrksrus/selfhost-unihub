@@ -186,8 +186,10 @@ function publishMailOperation(userId: unknown, { accountId = null, operationIds 
 function publishMailChanged(userId: unknown, accountId: unknown, reason: string, hub: Realtime = realtime) {
   if (!userId || !hub.isOnline(userId)) return;
   const account = id(accountId);
+  // The browser refreshes the folder list only for these reasons, so a later reason in the same interval must not hide one.
+  const refreshesFolders = (hint: { reason: string | null }) => hint.reason === 'folders' || hint.reason === 'operation';
   hub.publishToUser(userId, 'mail.changed', { accountId: account, reason: MAIL_CHANGE_REASONS.has(reason) ? reason : null },
-    { module: 'mail', throttleKey: `mail.changed:${account || '*'}` });
+    { module: 'mail', throttleKey: `mail.changed:${account || '*'}`, merge: (previous, next) => refreshesFolders(previous) && !refreshesFolders(next) ? previous : next });
 }
 
 // --- Calendar event producers ---------------------------------------------
