@@ -287,6 +287,18 @@ test('a quiet job does not announce a list change', () => {
   assert.deepEqual(events(res).map((e: FixtureValue) => e.type), ['ready', 'mail.job']);
 });
 
+test('a folder discovery announces a list change only when it changed the folders', () => {
+  const { realtime, timers, open } = realtimeHub();
+  const { res } = open('u1');
+  publishMailJob({ id: 'job-3', user_id: 'u1', mail_account_id: 'acc-1', kind: 'sync', state: 'idle',
+    result: { success: true, started: true, folders: 4, changed: false } as FixtureValue }, realtime);
+  assert.deepEqual(events(res).map((e: FixtureValue) => e.type), ['ready', 'mail.job']);
+  timers.advance(1000);
+  publishMailJob({ id: 'job-4', user_id: 'u1', mail_account_id: 'acc-1', kind: 'sync', state: 'idle',
+    result: { success: true, started: true, folders: 5, changed: true } as FixtureValue }, realtime);
+  assert.deepEqual(events(res).at(-1), { type: 'mail.changed', data: { accountId: 'acc-1', reason: 'folders' } });
+});
+
 test('operation events coalesce ids and reject unknown values', () => {
   const { realtime, timers, open } = realtimeHub();
   const { res } = open('u1');

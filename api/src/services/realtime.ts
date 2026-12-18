@@ -36,7 +36,7 @@ interface MailJobHint {
   operation_id?: string | null;
   processed?: unknown;
   total?: unknown;
-  result?: { inserted?: unknown; updated?: unknown; processed?: unknown };
+  result?: { inserted?: unknown; updated?: unknown; processed?: unknown; changed?: unknown };
 }
 interface OperationHint { accountId: string | null; operationIds: (string | null)[]; state: string | null }
 
@@ -154,7 +154,8 @@ function publishMailJob(job: MailJobHint | null | undefined, hub: Realtime = rea
   const changedRows = (count(result.inserted) || 0) + (count(result.updated) || 0);
   let reason = null;
   if (kind === 'operation' || kind === 'reconcile') reason = 'operation';
-  else if (kind === 'sync' && job.state === 'idle') reason = 'folders';
+  // A folder discovery announces itself only when it changed folders or mailboxes; its scans announce their own mail.
+  else if (kind === 'sync' && job.state === 'idle') reason = result.changed === true ? 'folders' : null;
   else if (kind === 'body' && (count(result.processed) || 0) > 0) reason = 'content';
   // Sync policy removed, merged or refiled local copies in this batch.
   else if (kind === 'prune' && (count(result.processed) || 0) > 0) reason = 'content';

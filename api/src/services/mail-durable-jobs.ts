@@ -256,6 +256,11 @@ async function runDurableMailJob(job: ClaimedJob, signal: AbortSignal, report: J
     connection = await acquireImapConnection(account, config, { signal });
     checkCancelled(signal);
     if (job.kind === 'sync') {
+      // What the folder views stand on: adding, retiring, reviving or resetting a mailbox bumps its count or a revision.
+      const mailboxState = async () => JSON.stringify((await db.execute<RowDataPacket[]>(`SELECT COUNT(*) AS boxes, COALESCE(SUM(epoch_revision), 0) AS revisions,
+          (SELECT COUNT(*) FROM mail_folder_remote_boxes WHERE mail_account_id = ?) AS links
+        FROM mail_remote_mailboxes WHERE user_id = ? AND mail_account_id = ?`, [accountId, account.user_id, accountId]))[0][0]);
+      const before = await mailboxState();
       const specialUses = new Map<string, string>(), allMailboxes = new Set<string>(), delimiters = new Map<string, string>();
       const names = await listAvailableImapFolders(connection, specialUses, true, allMailboxes, delimiters);
       // A folder moved in UniHub whose outcome is still open is settled first, so it is never registered as a new one.
@@ -307,7 +312,8 @@ async function runDurableMailJob(job: ClaimedJob, signal: AbortSignal, report: J
       // The server answered with its full folder list: that is what "last synced" means.
       await db.execute('UPDATE mail_accounts SET last_synced_at = UTC_TIMESTAMP() WHERE id = ? AND user_id = ?', [accountId, account.user_id]);
       // Stream jobs select a single mapped mailbox in account-scoped rounds.
-      return done({ success: true, started: true, folders: registered.length });
+      // A quiet discovery (every few minutes) must not make every open list and count reload.
+      return done({ success: true, started: true, folders: registered.length, changed: await mailboxState() !== before });
     }
     if (!['recent', 'flags', 'history', 'presence', 'body'].includes(job.kind))
       return { success: false, error: 'Unsupported mail job kind' };
