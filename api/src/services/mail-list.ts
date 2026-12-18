@@ -1,5 +1,5 @@
 import type { RowDataPacket } from 'mysql2/promise';
-import type { MailListRow, MailThreadListResponse, MailThreadResponse, MailThreadSummary } from '../contracts/mail-threads';
+import type { MailListRow, MailThreadListResponse, MailThreadMessage, MailThreadResponse, MailThreadSummary } from '../contracts/mail-threads';
 
 import { db } from '../state';
 import { FILING_ACCOUNT_SQL } from './mail-folder-reconciliation';
@@ -163,6 +163,7 @@ function parseCursor(value: string | null) {
   if (!match) throw badRequest('INVALID_CURSOR', 'Invalid cursor');
   return { receivedAt: new Date(Number(match[1])), id: match[2] };
 }
+const memberOf = ({ id, mail_account_id, folder, is_read, read_sync_pending }: MailListRow): MailThreadMessage => ({ id, mail_account_id, folder, is_read, read_sync_pending });
 const cursorOf = (row: RowDataPacket) => `${new Date(row.received_at).getTime()}.${row.id}`;
 
 /**
@@ -209,13 +210,19 @@ async function listMailThreads(userId: string, searchParams: URLSearchParams): P
   // A conversation's size and senders leave out its snoozed messages, except
   // where the view shows them (the Snoozed view, search, or kept in the lists).
   const snoozedSql = view.showsSnoozed ? '' : ` AND ${NOT_SNOOZED_SQL}`;
-  const inView = new Map<string, RowDataPacket>(), totals = new Map<string, number>(), senders = new Map<string, RowDataPacket[]>();
+  const inView = new Map<string, RowDataPacket>(), members = new Map<string, MailThreadMessage[]>(), totals = new Map<string, number>(), senders = new Map<string, RowDataPacket[]>();
   if (keys.length) {
     const [counted] = await db.execute<RowDataPacket[]>(`SELECT thread_key, COUNT(*) AS message_count,
         SUM(CASE WHEN ${EFFECTIVE_READ_SQL} = 0 THEN 1 ELSE 0 END) AS unread_count,
         MAX(has_attachments AND NOT (smime_encryption <=> 'locked')) AS has_attachments, MAX(${EFFECTIVE_STAR_SQL}) AS is_starred
       FROM emails WHERE ${view.whereSql} AND thread_key IN (${placeholders(keys)}) GROUP BY thread_key`, [...view.params, ...keys]);
     for (const row of counted) inView.set(row.thread_key, row);
+    const [listed] = await db.execute<RowDataPacket[]>(`SELECT thread_key, id, mail_account_id, filing_account_id, COALESCE(${pendingMoveSql}, folder) AS folder,
+        ${EFFECTIVE_READ_SQL} AS is_read, ${pendingFlagSql('read')} AS read_sync_pending
+      FROM emails WHERE ${view.whereSql} AND thread_key IN (${placeholders(keys)}) ORDER BY received_at DESC, id ASC`, [...view.params, ...keys]);
+    for (const row of listed) {
+      members.set(row.thread_key, [...(members.get(row.thread_key) || []), memberOf(presentMailListRow(row, view) as unknown as MailListRow)]);
+    }
     const [whole] = await db.execute<RowDataPacket[]>(`SELECT thread_key, COUNT(*) AS total_count FROM emails
       WHERE user_id = ? AND thread_key IN (${placeholders(keys)}) AND NOT COALESCE(is_draft, FALSE)${snoozedSql} GROUP BY thread_key`, [userId, ...keys]);
     for (const row of whole) totals.set(row.thread_key, Number(row.total_count) || 0);
@@ -234,6 +241,7 @@ async function listMailThreads(userId: string, searchParams: URLSearchParams): P
       thread_key: row.thread_key ?? null,
       latest,
       message_count: counts ? Number(counts.message_count) || 1 : 1,
+      messages: (row.thread_key && members.get(row.thread_key)) || [memberOf(latest)],
       unread_count: counts ? Number(counts.unread_count) || 0 : (latest.is_read ? 0 : 1),
       total_count: row.thread_key ? Math.max(totals.get(row.thread_key) || 0, 1) : 1,
       has_attachments: counts ? toBooleanFlag(counts.has_attachments) : !!row.has_attachments,

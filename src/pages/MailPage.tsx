@@ -104,7 +104,7 @@ const MailPage = () => {
   const { emails } = list;
   const selection = useMailListSelection(`${selectedAccount ?? ''}\n${selectedFolder}`, emails);
   const { selectedIds } = selection;
-  const bulk = useMailBulkActions({ emails, selectedEmail, selectedFolder, requestFlag, clearSelection: selection.clearSelection,
+  const bulk = useMailBulkActions({ emails, threads: list.threads, selectedEmail, selectedFolder, requestFlag, clearSelection: selection.clearSelection,
     // The open message left this folder: close it, unless a reply is being written.
     onMovedAway: ids => { if (selectedEmail && ids.includes(selectedEmail.id) && !compose.isReplying) closeReader(); } });
   useMailListShortcuts(selection, emails, bulk.trash);
@@ -255,8 +255,8 @@ const MailPage = () => {
         <MailListToolbar emailCount={emails.length}
           selection={selection} folderLabel={folderLabel} accountLabel={accountLabel} account={selectedAccount} list={list}
           bulk={bulk} moveTargets={movableFolders.filter(folder => folder.id !== selectedFolder)} onMoveSheet={isMobile ? () => setMoveSheet(true) : undefined}
-          canDeleteForGood={selectedFolder === 'trash' && !deleteForGoodPolicy.lock && selectedIds.length > 0 && selectedIds.every(id => {
-            const email = emails.find(item => item.id === id);
+          canDeleteForGood={selectedFolder === 'trash' && !deleteForGoodPolicy.lock && selectedIds.length > 0 && bulk.expand(selectedIds).every(id => {
+            const email = emails.find(item => item.id === id) ?? list.threads?.flatMap(thread => thread.messages ?? []).find(item => item.id === id);
             return !!email && accounts.some(account => account.id === email.mail_account_id && account.sync_mode === 'download');
           })}
           syncControl={

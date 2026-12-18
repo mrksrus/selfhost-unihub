@@ -69,6 +69,8 @@ export interface MailThreadSummary {
   latest: MailListRow;
   /** Messages of the conversation in this view. */
   message_count: number;
+  /** Those messages, newest first: what an action on the conversation's row acts on. */
+  messages?: MailThreadMessage[];
   /** Unread messages of the conversation in this view. */
   unread_count: number;
   /** Messages of the conversation in the whole mailbox (every folder and account), drafts excluded. */
@@ -78,6 +80,8 @@ export interface MailThreadSummary {
   /** Senders of the conversation, most recent first, at most five. */
   participants: MailThreadParticipant[];
 }
+
+export type MailThreadMessage = Pick<MailListRow, 'id' | 'mail_account_id' | 'folder' | 'is_read' | 'read_sync_pending'>;
 
 export interface MailThreadListResponse {
   threads: MailThreadSummary[];
