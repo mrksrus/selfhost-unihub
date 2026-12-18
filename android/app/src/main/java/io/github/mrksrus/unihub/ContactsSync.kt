@@ -177,6 +177,10 @@ object ContactsSync {
                 page.status == 401 -> Offer.SignedOut
                 page.status != 200 -> Offer.Unavailable
                 (JSONObject(page.body).optJSONArray("contacts")?.length() ?: 0) > 0 -> Offer.Ready
+                // Shared address books come to the phone too; a server without them answers 404.
+                get(context, origin, "/api/address-books/phone", session, current).let { books ->
+                    books.status == 200 && (JSONObject(books.body).optJSONArray("books")?.length() ?: 0) > 0
+                } -> Offer.Ready
                 else -> Offer.Empty
             }
         } catch (_: Exception) {

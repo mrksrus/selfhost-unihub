@@ -496,7 +496,7 @@ class MainActivity : Activity() {
 
     // ── Contacts on the phone (ContactsSync) ───────────────────────────
 
-    // Once per server, when the person is signed in and has contacts. Checks
+    // Once per server, when the person is signed in and has contacts or shared books. Checks
     // at most every few seconds; one skipped for that runs later, so signing
     // in right after a check still brings the question.
     private fun offerContacts(server: String) {

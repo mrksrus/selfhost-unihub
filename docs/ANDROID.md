@@ -200,8 +200,8 @@ syncs every field both sides have with a server that lists `contacts-vcard`
 in `GET /api/version` (0.26.0 and newer). From 0.40.2 the app does not sync
 contacts with an older server; the apps up to 0.40.1 synced its 3+3 fields.
 
-- **Turning it on.** Once signed in, with at least one contact, the app asks
-  once per server: **Show contacts** or **Not now**. Android then asks for
+- **Turning it on.** Once signed in, with at least one contact or a shared
+  address book for the phone, the app asks once per server: **Show contacts** or **Not now**. Android then asks for
   access to contacts. Later, Android's Settings → Accounts (Passwords &
   accounts on some phones) → Add account → UniHub asks again.
 - **What is shared (0.26.0 servers).** The name with all its parts (prefix,

@@ -8,7 +8,7 @@
 // The person is the test's own, in the seeded Support group.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PACKAGE, adb, contactsOn, contactsUri, openApp, query, requestSync, signOutApp, until } from '../support/android.mjs';
+import { PACKAGE, adb, contactsOn, contactsUri, dismissFirstRunOffers, openApp, query, requestSync, screenNodes, signOutApp, sleep, tapNative, until } from '../support/android.mjs';
 import { addPerson, ok, people, resetPeople, seedOrganisation, setRules } from '../support/people.mjs';
 
 const tag = `E2e${Date.now().toString(36).slice(-5)}`;
@@ -113,4 +113,50 @@ test('shared books and Company come to the phone read-only, one way, and leave i
   await setRules({ 'contacts.phone_sync': 'forbidden' }, { others: [api] });
   await until(() => copies().filter(row => row.deleted === '0').length === 0 && groups().length === 0 && personal().length === 0, 'everything off the phone');
   assert.equal((await ok(api('GET', '/api/contacts?limit=50'), 'personal contacts')).contacts.length, 1);
+});
+
+/** Connects the app to `server` through its connect screen, as a person would (file-actions.test.mjs). */
+async function switchServer(server) {
+  adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `'unihub://connect?server=https://other-server.example.invalid'`, PACKAGE);
+  let input;
+  for (let attempt = 0; attempt < 60 && !input; attempt++) {
+    await sleep(1000);
+    input = screenNodes().find(node => node.id.endsWith(':id/server_input') && node.text === 'other-server.example.invalid');
+  }
+  assert.ok(input, 'the link fills in the connect screen');
+  adb('shell', 'input', 'tap', `${input.x}`, `${input.y}`);
+  adb('shell', 'input', 'keyevent', 'KEYCODE_MOVE_END', ...Array(40).fill('KEYCODE_DEL'));
+  adb('shell', 'input', 'text', server);
+  await tapNative(/^connect$/i);
+  const saved = () => adb('shell', `run-as ${PACKAGE} cat shared_prefs/server.xml 2>/dev/null; true`);
+  for (let attempt = 0; attempt < 60 && !saved().includes(`>${server}<`); attempt++) await sleep(1000);
+  assert.ok(saved().includes(`>${server}<`), `the app switched to ${server}`);
+}
+
+test('someone with only shared address books is asked about contacts on the phone', { timeout: 900_000 }, async () => {
+  // The test before leaves phone contacts forbidden.
+  await resetPeople();
+  const person = await addPerson('books-only');
+  const [admin] = await people();
+  const book = (await ok(admin('POST', '/api/address-books', { name: `Only books ${tag}` }), 'book')).book;
+  await ok(admin('PUT', `/api/address-books/${book.id}/shares`, { principal: { kind: 'user', id: person.id }, permission: 'read' }), 'share with the person');
+  await ok(admin('POST', `/api/address-books/${book.id}/contacts`, { name: { given: 'Xena', family: tag } }), 'book contact');
+
+  const { device, page } = await openApp({ email: person.email });
+  const home = new URL(page.url()).origin;
+  await device.close();
+  // The stack under another name is another server: the question is asked there afresh.
+  const other = home.replace('127.0.0.1', 'localhost');
+  adb('shell', 'am', 'force-stop', PACKAGE);
+  adb('shell', `run-as ${PACKAGE} sed -i '/<set name="offered"/,/<\\/set>/d' shared_prefs/contacts.xml`);
+  const asked = () => adb('shell', `run-as ${PACKAGE} cat shared_prefs/contacts.xml 2>/dev/null; true`).includes(`>${other}<`);
+  assert.equal(asked(), false);
+  try {
+    await switchServer(other);
+    // The question is answered "Not now" as it comes; the app records that it asked.
+    await openApp({ email: person.email, restart: false }).then(({ device: signedIn }) => signedIn.close());
+    await until(async () => { await dismissFirstRunOffers(); return asked(); }, 'the contacts question for a person with only shared books', 90_000);
+  } finally {
+    await switchServer(home);
+  }
 });
