@@ -171,8 +171,15 @@ test.describe('the page itself never scrolls', () => {
       await route.fulfill({ json: { ...counts, unreadByFolder: { ...counts.unreadByFolder, ...Object.fromEntries(labels.map(slug => [slug, 3])) } } });
     });
     await open('/mail');
-    await expect(page.getByRole('navigation', { name: 'Mail folders' }).getByText('Label 39')).toBeAttached();
+    const last = page.getByRole('navigation', { name: 'Mail folders' }).getByText('Label 39');
+    await expect(last).toBeAttached();
     expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(await page.evaluate(() => innerHeight));
+    // Keyboard focus on the last folder scrolls the lists to it; the pages above them stay where they are.
+    const mail = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Mail/ });
+    const before = await mail.boundingBox();
+    await last.evaluate(element => element.closest<HTMLElement>('a, button')!.focus());
+    await expect(last).toBeInViewport();
+    expect(await mail.boundingBox()).toEqual(before);
   });
 
   test('Mail with three accounts shows its folders in more than a sliver of the sidebar', async ({ page, open, api }) => {
