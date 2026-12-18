@@ -244,6 +244,8 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       });
       sentCopyState = 'confirmed';
       sentCopyId = emailId;
+      // Other devices keep their lists until told: the Sent copy is new to them.
+      (require('./realtime') as typeof import('./realtime')).publishMailChanged(account.user_id, accountId, 'local');
       console.log(`✓ Saved sent email to database: ${emailId}`);
     } catch (saveError) {
       // Keep the files if COMMIT may have reached the server: their rows may exist.

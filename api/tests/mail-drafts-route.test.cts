@@ -283,6 +283,12 @@ async function createDraftRouteHarness(t: import('node:test').TestContext, optio
 
 test('draft routes create, update, and delete draft attachments', async (t) => {
   const { routes, state } = await createDraftRouteHarness(t);
+  // Another device learns of a new or removed draft; an autosave announces nothing.
+  const realtimePath = require.resolve('../dist/src/services/realtime');
+  const realRealtime = require.cache[realtimePath];
+  const announced: FixtureValue[] = [];
+  setRequireStub(realtimePath, { publishMailChanged: (...args: FixtureValue[]) => announced.push(args) });
+  t.after(() => { if (realRealtime) require.cache[realtimePath] = realRealtime; else delete require.cache[realtimePath]; });
   const attachmentA = Buffer.from('first attachment').toString('base64');
   const attachmentB = Buffer.from('second attachment').toString('base64');
 
@@ -332,6 +338,7 @@ test('draft routes create, update, and delete draft attachments', async (t) => {
 
   assert.equal(deleted.deleted, true);
   assert.equal(state.emails.has((created.draft! as FixtureValue).id), false);
+  assert.deepEqual(announced, [['user-1', 'account-1', 'local'], ['user-1', null, 'local']]);
   await assert.rejects(() => fs.stat(secondAttachmentPath));
 });
 

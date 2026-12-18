@@ -153,6 +153,7 @@ export = {
         },
       });
 
+      (require('../services/realtime') as typeof import('../services/realtime')).publishMailChanged(userId, account.id, 'local');
       return { draft: await loadDraftEmail(userId, draftId), uploaded: uploadedAttachments(body?.attachments, ids) };
     } catch (error) {
       console.error('Create draft error:', error);
@@ -246,7 +247,9 @@ export = {
       // Refused while the draft is being sent (by hand or scheduled).
       const draftId = extractMailRouteId(req)!;
       await releaseStoppedSend(userId, draftId);
-      return await deleteDraftUnlessSending(userId, draftId);
+      const result = await deleteDraftUnlessSending(userId, draftId);
+      if (!('error' in result)) (require('../services/realtime') as typeof import('../services/realtime')).publishMailChanged(userId, null, 'local');
+      return result;
     } catch (error) {
       console.error('Delete draft error:', error);
       return routeError(error, 'Failed to delete draft');
