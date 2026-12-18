@@ -522,9 +522,10 @@ object ContactsSync {
         // Photo transfers of this sync (intoSurvivor and the photo pass).
         private lateinit var budget: ContactPlan.PhotoBudget
 
-        // Whether UniHub changed the contact since the last sync, notes included.
+        // Whether UniHub changed the contact since the last sync, notes included. An older app's contact
+        // has no record of UniHub's side: the person's deletion goes through, to UniHub's bin.
         private fun changedInUniHub(row: Row, contact: ServerContact): Boolean {
-            if (row.format != FORMAT_FULL) return true
+            if (row.format != FORMAT_FULL) return false
             val state = row.serverState ?: return true
             return state.version != contact.version || !ContactPhone.same(state.card, contact.card) || state.photo != contact.photo
         }

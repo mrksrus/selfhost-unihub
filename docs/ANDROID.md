@@ -334,7 +334,9 @@ contacts with an older server; the apps up to 0.40.1 synced its 3+3 fields.
 - **Updating from an app before 0.26.0.** From 0.40.2 a contact the old
   3+3 sync linked is joined at the first sync as if it were new: each side
   keeps what the other lacks, a value both have stays once, and nothing is
-  removed.
+  removed. One deleted on the phone before that sync is deleted in UniHub
+  (to its bin): the old format has no record of UniHub's side to bring it
+  back for.
 
 Android keeps the contacts on the phone and other apps with the contacts
 permission can read them (WhatsApp, for example, uploads phone numbers to find

@@ -8,6 +8,8 @@
 // - 26-10 (agent part): photos both ways.
 // - 26-07: "Merge all" of twelve groups leaves one contact each, without
 //   Android's "Too many deletions"; an undone merge brings the contact back.
+// - A contact an older app stored in its old format, deleted on the phone,
+//   is deleted in UniHub.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { PACKAGE, adb, contactsOn, contactsUri, openApp, query, rawsFor, requestSync, sleep, until } from '../support/android.mjs';
@@ -149,6 +151,23 @@ test('[26-02] a contact with five numbers and four emails shows with its labels,
   assert.equal(now.notes, 'never on the phone 9d1b');
   assert.equal(now.phones.length, 5);
   assert.equal(now.phones.find(p => p.value === '+15550300').id, cleo.phones[0].id, 'unchanged values keep their identity');
+});
+
+test('a contact in an app\'s old format deleted on the phone is deleted in UniHub and does not come back', { timeout: 900_000 }, async () => {
+  await contactsOn();
+  const olga = await create({ name: { given: 'Olga', family: tag }, phones: [v('+15550310', 'mobile')] });
+  let raw;
+  await until(() => (raw = rawsFor(olga.id)[0]), 'Olga on the phone');
+  // As an app up to 0.25 left it (its format mark, no state of either side), written as a sync writes, then deleted by a contacts app.
+  adb('shell', 'content', 'update', '--uri', `'${contactsUri}/raw_contacts?caller_is_syncadapter=true'`, '--bind', 'sync1:s:2', '--bind', 'sync2:n:', '--bind', 'sync3:n:',
+    '--where', `"_id=${raw._id}"`);
+  adb('shell', 'content', 'delete', '--uri', `${contactsUri}/raw_contacts/${raw._id}`);
+  await until(async () => rawsFor(olga.id).length === 0 && await contact(olga.id).then(() => false, error => /: 404 /.test(error.message)),
+    'Olga deleted in UniHub and gone from the phone');
+  await sleep(10_000);
+  requestSync();
+  await sleep(10_000);
+  assert.equal(rawsFor(olga.id).length, 0, 'Olga did not come back');
 });
 
 test('[26-10] a photo set in UniHub reaches the phone, and one set on the phone reaches UniHub', { timeout: 900_000 }, async () => {
