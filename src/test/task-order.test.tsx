@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TodoPage from '@/pages/TodoPage';
@@ -606,6 +606,27 @@ describe('placements that overlap', () => {
     await waitFor(() => expect(cached('Plan holiday').sort_rank).toBe(400));
     await waitFor(() => expect(listCalls()).toBe(fetched + 2));
     expect(titles()).toEqual(['Pay rent', 'Call Sam', 'Plan holiday']);
+  });
+
+  it('sends a second state click of a task or subtask once the first has answered, so the last click is the one kept', async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const { result } = renderHook(() => useTaskActions(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+    const subtask = { id: 'sub-1', event_id: 'Pay rent', title: 'Find the form', is_done: false };
+    for (const [click, path, last] of [
+      [(state: 'in_progress' | 'done') => result.current.setStatus.mutate({ id: 'Pay rent', todo_status: state }), '/calendar/events/Pay rent/todo-status', { todo_status: 'done' }],
+      [(state: 'in_progress' | 'done') => result.current.setSubtaskState('Pay rent', 'sub-1', state), '/calendar/events/Pay rent/subtasks/sub-1', { state: 'done' }],
+    ] as const) {
+      vi.mocked(api.put).mockClear();
+      const first = deferred<unknown>();
+      vi.mocked(api.put).mockReturnValueOnce(first.promise as never).mockResolvedValueOnce({ data: { event: undated[0], subtask } });
+      act(() => { click('in_progress'); click('done'); });
+      await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+      expect(api.put).toHaveBeenCalledTimes(1);
+      await act(async () => { first.resolve({ data: { event: undated[0], subtask } }); });
+      await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+      expect(api.put).toHaveBeenLastCalledWith(path, expect.objectContaining(last));
+    }
   });
 
   it('keeps the requested place while neighbours tie on rank, whatever their sort_key', async () => {

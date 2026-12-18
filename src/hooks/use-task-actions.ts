@@ -101,7 +101,9 @@ export function useTaskActions() {
     onError: failed('Could not update the task'),
   });
 
+  // One state change after the other: sent in parallel, a slower earlier click could arrive last and be kept.
   const setStatus = useSessionMutation({
+    scope: { id: 'task-state' },
     mutationFn: ({ id, todo_status, start_time, end_time }: { id: string; todo_status: CalendarEvent['todo_status']; start_time?: string; end_time?: string; undoing?: boolean }) =>
       calendarApi.updateTodoStatus(id, { todo_status, start_time, end_time }),
     // To do, In progress and Done show at once; a cancellation or a new time waits for the answer.
@@ -241,6 +243,7 @@ export function useTaskActions() {
   });
 
   const updateSubtask = useSessionMutation({
+    scope: { id: 'subtask-update' },
     // `shown`: what the subtask shows until the answer (its state or assignee); a refusal puts back what was there.
     mutationFn: ({ eventId, subtaskId, update }: { eventId: string; subtaskId: string; update: SubtaskUpdate; shown?: Partial<CalendarSubtask> }) =>
       calendarApi.updateSubtask(eventId, subtaskId, update),
