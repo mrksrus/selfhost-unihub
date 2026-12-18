@@ -17,6 +17,7 @@ import { SYSTEM_MAIL_FOLDER_SET, loadMailFolderTree } from './mail-folders';
 import { assertFinalStep, underFinalStep } from './final-step';
 import { accountSnapshot } from './account-identity';
 import { withPersonLock } from './person-lock';
+import { publishMailChanged } from './realtime';
 import { log } from '../log';
 
 type AccountRow = RowDataPacket & { id: string; user_id: string; email_address: string };
@@ -364,6 +365,8 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
       log.warn('MAIL', 'Could not settle a partly deleted folder', undefined, error);
       throw partly(failure, false);
     }
+    // Other devices refresh their folders and the lists its mail moved to.
+    publishMailChanged(userId, null, 'folders');
     // Deleted at the server, but a sync has read a folder created again
     // under the name since: that one stays, linked to the folder.
     for (const box of outcome.replaced) outcomes.set(box, 'changed');

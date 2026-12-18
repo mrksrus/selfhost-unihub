@@ -76,6 +76,12 @@ test('real MySQL: a local folder empties into Inbox; a server folder goes only t
   await pool.execute<ResultSetHeader>("INSERT INTO mail_folder_rule_overrides (rule_id,mail_account_id,target_folder) VALUES (?,?,'projects')", [rule, account]);
 
   const { deleteMailFolder, folderServerCopies } = require('../dist/src/services/mail-folder-delete') as typeof import('../src/services/mail-folder-delete');
+  // The person's other devices hear of each deletion; a refused one changed nothing to hear of.
+  const { realtime } = require('../dist/src/services/realtime') as typeof import('../src/services/realtime');
+  const { isOnline, publishToUser } = realtime, told: unknown[] = [];
+  realtime.isOnline = () => true;
+  realtime.publishToUser = ((user: unknown, type: string, data: unknown) => { if (user === owner && type === 'mail.changed') told.push(data); return 0; }) as typeof publishToUser;
+  t.after(() => { Object.assign(realtime, { isOnline, publishToUser }); });
   // The copies the person's folder list shows.
   const shown = async (slug: string) => (await folderServerCopies(owner, pool)).get(slug) ?? [];
   const folderRows = async (slug: string) => (await pool.execute<RowDataPacket[]>('SELECT id FROM mail_folders WHERE user_id = ? AND slug = ?', [owner, slug]))[0].length;
@@ -94,6 +100,7 @@ test('real MySQL: a local folder empties into Inbox; a server folder goes only t
   assert.deepEqual(local.server, []);
   assert.equal(await folderRows('notes'), 0);
   assert.equal(await emailFolder(emails.inNotes), 'inbox');
+  assert.deepEqual(told.splice(0), [{ accountId: null, reason: 'folders' }]);
 
   // System folders and unknown folders are refused; a server folder needs the explicit choice.
   await assert.rejects(deleteMailFolder({ userId: owner, slug: 'inbox' }, { pool }), { status: 400 });
@@ -116,6 +123,7 @@ test('real MySQL: a local folder empties into Inbox; a server folder goes only t
   const missingWording = () => Promise.resolve(fakeConnection(async () => { throw commandFailed({ responseStatus: 'NO', responseText: 'Mailbox does not exist' }); }));
   await assert.rejects(deleteMailFolder({ userId: owner, slug: 'projects', server: true, copies: projects }, { pool, connect: missingWording }), { status: 409, code: 'FOLDER_CHANGED' });
   await untouched();
+  assert.deepEqual(told, []);
 
   // Deleted on the server: only the message whose last copy was there goes.
   const connect = () => Promise.resolve(fakeConnection(async (name: string) => { deletedNames.push(name); return { path: name }; }));
@@ -132,6 +140,7 @@ test('real MySQL: a local folder empties into Inbox; a server folder goes only t
   assert.equal(await emailFolder(emails.localOnly), 'inbox');
   assert.equal(await emailFolder(emails.draft), 'drafts');
   assert.equal(await emailFolder(emails.pending), 'inbox');
+  assert.deepEqual(told.splice(0), [{ accountId: null, reason: 'folders' }]);
   const [[pendingChange]] = await pool.execute<RowDataPacket[]>('SELECT state FROM mail_writebacks WHERE id = ?', [writeback]);
   assert.equal(pendingChange.state, 'queued');
   assert.equal(await emailFolder(emails.inInbox), 'inbox');
