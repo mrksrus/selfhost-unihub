@@ -3,13 +3,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { undoNotice } from '@/components/ui/undo-notice';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
-import { deleteMailForGood, invalidateMailMoveViews, mailQueryKeys, showRequestedMoveInMailCaches, type Email, type MailFlagKind, type MovedEmail } from '@/lib/mail-api';
+import { deleteMailForGood, invalidateMailMoveViews, mailQueryKeys, showRequestedMoveInMailCaches, type Email, type MailFlagKind, type MailThreadSummary, type MovedEmail } from '@/lib/mail-api';
 import { acceptMailCommand, newMailCommand, UnknownMailAcceptance } from '@/lib/mail-operations';
 import { ALL_MAIL, bulkKey } from '@/components/mail/mail-page-model';
 
 interface BulkOptions {
   /** Messages of the current list, used to find flags and source folders. */
   emails: Email[];
+  /** The conversations of the list in the threaded view: a row then stands for its messages in the view. */
+  threads?: MailThreadSummary[];
   selectedEmail: Email | null;
   selectedFolder: string;
   requestFlag: (email: Email, kind: MailFlagKind, value: boolean) => void;
@@ -28,7 +30,7 @@ const messages = (count: number) => count === 1 ? '' : `${count} messages `;
  * it after the first and never sends it on a guess. An identical request is
  * not sent again while it is in flight; `*Pending` report that for the toolbar.
  */
-export function useMailBulkActions({ emails, selectedEmail, selectedFolder, requestFlag, clearSelection, onMovedAway }: BulkOptions) {
+export function useMailBulkActions({ emails, threads, selectedEmail, selectedFolder, requestFlag, clearSelection, onMovedAway }: BulkOptions) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const bulkRequests = useRef(new Set<string>());
@@ -45,7 +47,10 @@ export function useMailBulkActions({ emails, selectedEmail, selectedFolder, requ
     });
   }, []);
 
-  const findEmail = (id: string) => emails.find(item => item.id === id) || (selectedEmail?.id === id ? selectedEmail : null);
+  const members = new Map((threads ?? []).flatMap(thread => (thread.messages ?? []).map(message => [message.id, { ...thread.latest, ...message }] as const)));
+  const findEmail = (id: string) => emails.find(item => item.id === id) || members.get(id) || (selectedEmail?.id === id ? selectedEmail : null);
+  // A conversation's row acts on all its messages in this view, as in Gmail.
+  const expand = (emailIds: string[]) => [...new Set(emailIds.flatMap(id => threads?.find(thread => thread.latest.id === id)?.messages?.map(message => message.id) ?? [id]))];
 
   // Before the request: rows leave the view, counts follow, the selection is
   // done with. Returns the undo for a rejection.
@@ -120,11 +125,14 @@ export function useMailBulkActions({ emails, selectedEmail, selectedFolder, requ
 
   // Bulk flag controls use the same per-email/field admission lanes as row and
   // reader clicks. A slow batch must not overtake a later single-message click.
-  const requestBulkFlags = (emailIds: string[], kind: MailFlagKind, value: boolean) => {
+  const flagAll = (emailIds: string[], kind: MailFlagKind, value: boolean) => {
     for (const id of emailIds) {
       const email = findEmail(id);
       if (email) requestFlag(email, kind, value);
     }
+  };
+  const requestBulkFlags = (emailIds: string[], kind: MailFlagKind, value: boolean) => {
+    flagAll(emailIds, kind, value);
     clearSelection();
     return Promise.resolve();
   };
@@ -140,19 +148,22 @@ export function useMailBulkActions({ emails, selectedEmail, selectedFolder, requ
   const movedFrom = (emailIds: string[], folder: string) => Object.fromEntries(emailIds.flatMap(id => { const from = findEmail(id)?.folder; return from && from !== folder && from !== 'trash' ? [[id, from]] : []; }));
 
   return {
-    setRead: (emailIds: string[], is_read: boolean) =>
-      runBulk('read', { emailIds, is_read }, ({ is_read: value }) => requestBulkFlags(emailIds, 'read', value)),
+    expand,
+    setRead: (rowIds: string[], is_read: boolean) => { const emailIds = expand(rowIds);
+      runBulk('read', { emailIds, is_read }, ({ is_read: value }) => requestBulkFlags(emailIds, 'read', value)); },
+    /** One row's read mark (its row action, swipe or menu); the ticked rows stay ticked. */
+    markRead: (email: Email, is_read: boolean) => flagAll(expand([email.id]), 'read', is_read),
     star: (emailIds: string[]) =>
       runBulk('star', { emailIds, is_starred: true }, ({ is_starred }) => requestBulkFlags(emailIds, 'star', is_starred)),
     // A recovery from Legacy (accountId) has no folder to go back to.
-    move: (emailIds: string[], folder: string, accountId?: string, folderLabel?: string) =>
-      runBulk('move', { emailIds, folder, ...(accountId === undefined ? { restoreFolders: movedFrom(emailIds, folder) } : { accountId }), ...(folderLabel === undefined ? {} : { folderLabel }) }, bulkMove.mutateAsync),
-    trash: (emailIds: string[]) => runBulk('delete', trashPayload(emailIds), bulkDelete.mutateAsync),
-    deleteForGood: (emailIds: string[]) => runBulk('delete-for-good', { emailIds }, bulkDeleteForGood.mutateAsync),
-    readPending: (emailIds: string[], is_read: boolean) => bulkPending.has(bulkKey('read', { emailIds, is_read })),
+    move: (rowIds: string[], folder: string, accountId?: string, folderLabel?: string) => { const emailIds = expand(rowIds);
+      runBulk('move', { emailIds, folder, ...(accountId === undefined ? { restoreFolders: movedFrom(emailIds, folder) } : { accountId }), ...(folderLabel === undefined ? {} : { folderLabel }) }, bulkMove.mutateAsync); },
+    trash: (rowIds: string[]) => runBulk('delete', trashPayload(expand(rowIds)), bulkDelete.mutateAsync),
+    deleteForGood: (rowIds: string[]) => runBulk('delete-for-good', { emailIds: expand(rowIds) }, bulkDeleteForGood.mutateAsync),
+    readPending: (rowIds: string[], is_read: boolean) => bulkPending.has(bulkKey('read', { emailIds: expand(rowIds), is_read })),
     starPending: (emailIds: string[]) => bulkPending.has(bulkKey('star', { emailIds, is_starred: true })),
-    trashPending: (emailIds: string[]) => bulkPending.has(bulkKey('delete', { emailIds })),
-    deleteForGoodPending: (emailIds: string[]) => bulkPending.has(bulkKey('delete-for-good', { emailIds })),
+    trashPending: (rowIds: string[]) => bulkPending.has(bulkKey('delete', { emailIds: expand(rowIds) })),
+    deleteForGoodPending: (rowIds: string[]) => bulkPending.has(bulkKey('delete-for-good', { emailIds: expand(rowIds) })),
   };
 }
 

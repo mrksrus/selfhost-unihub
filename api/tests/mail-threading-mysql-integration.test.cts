@@ -457,6 +457,8 @@ test('the conversation list groups each person\'s own mail per view, pages stabl
   assert.deepEqual(page1.threads[1], { ...page1.threads[1], thread_key: k1, message_count: 2, unread_count: 1, total_count: 3, has_attachments: false, is_starred: false,
     participants: [{ address: 'bob@example.test', name: 'bob' }, { address: 'thread-list-admin@example.test', name: 'thread-list-admin' }, { address: 'alice@example.test', name: 'alice' }] });
   assert.equal(page1.threads[0].is_starred, true);
+  // A conversation's row acts on its messages in the view: not the Sent copy, not the neighbour's message.
+  assert.deepEqual((page1.threads[1].messages as FixtureValue[]).map(message => [message.id, message.folder, message.is_read]), [[reply, 'inbox', false], [first, 'inbox', true]]);
   assert.deepEqual({ total: page1.pagination.total, hasMore: page1.pagination.hasMore }, { total: 4, hasMore: true });
 
   // Mail arriving between two pages moves its conversation to the top without
@@ -467,7 +469,7 @@ test('the conversation list groups each person\'s own mail per view, pages stabl
   assert.equal(page2.pagination.hasMore, false);
   assert.deepEqual((await list(owner, 'folder=inbox')).threads.map(thread => thread.latest.id), [late, starred, reply, unkeyed]);
   assert.deepEqual((await list(owner, 'folder=inbox&limit=2&offset=2')).threads.map(thread => thread.latest.id), [reply, unkeyed]);
-  assert.deepEqual((await list(owner, 'folder=inbox&is_read=false')).threads.map(thread => [thread.latest.id, thread.message_count]), [[late, 1], [starred, 1], [reply, 1]]);
+  assert.deepEqual((await list(owner, 'folder=inbox&is_read=false')).threads.map(thread => [thread.latest.id, (thread.messages as FixtureValue[]).map(message => message.id)]), [[late, [late]], [starred, [starred]], [reply, [reply]]]);
   assert.equal((await owner.request('GET', '/api/mail/threads?cursor=not-a-cursor')).status, 400);
   assert.equal((await list(owner, 'folder=inbox')).pagination.total, null, 'the view is counted only when asked');
 

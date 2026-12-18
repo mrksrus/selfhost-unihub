@@ -125,7 +125,7 @@ export function MailListToolbar({ emailCount, selection, folderLabel, accountLab
           <AlertDialog open={confirmForGood && canDeleteForGood} onOpenChange={setConfirmForGood}>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>{selectedIds.length === 1 ? 'Delete this message for good?' : `Delete ${selectedIds.length} messages for good?`}</AlertDialogTitle>
+                <AlertDialogTitle>{bulk.expand(selectedIds).length === 1 ? 'Delete this message for good?' : `Delete ${bulk.expand(selectedIds).length} messages for good?`}</AlertDialogTitle>
                 <AlertDialogDescription>UniHub's copy is deleted and cannot be restored. The copy on the mail server is not changed.</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

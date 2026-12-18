@@ -54,15 +54,17 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
     blockSuspectedTrackers,
   }), [bodyHtml, allowRemoteContent, blockSuspectedTrackers]);
   const readableText = useMemo(() => {
-    if (bodyText) return bodyText;
-    if (!bodyHtml) return '(No content)';
+    // Some senders put HTML into the text part, so the reading view reads the HTML part when there is one.
+    if (!bodyHtml) return bodyText || '(No content)';
     const template = document.createElement('template');
     template.innerHTML = bodyHtml;
     const content = template.content;
     content.querySelectorAll('script, style, noscript, template').forEach(node => node.remove());
     content.querySelectorAll('br').forEach(node => node.replaceWith('\n'));
+    // A link's address stays readable where its text does not already show it.
+    content.querySelectorAll('a[href^="http"]').forEach(node => { const href = node.getAttribute('href') || ''; if (!node.textContent?.includes(href)) node.append(` (${href})`); });
     content.querySelectorAll('p, div, tr, li, h1, h2, h3').forEach(node => node.append('\n'));
-    return content.textContent?.trim() || '(No text content. Open the original email to view it.)';
+    return content.textContent?.trim() || bodyText || '(No text content. Open the original email to view it.)';
   }, [bodyText, bodyHtml]);
   if (bodyHtml && !original) {
     return <div className="space-y-3">

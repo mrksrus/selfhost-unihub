@@ -113,8 +113,8 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
   // A swipe is a phone's gesture for one row: not while rows are ticked (they have the toolbar) and not offline.
   const swipes = useIsMobile() && !!bulk && !readOnly && selection.selectedEmails.size === 0;
   // It acts on the message the row stands for, as the toolbar does for a ticked row, and the band names what it will do to that message.
-  const swipeAction = (choice: UserSettingValues['mail_swipe_left'], email: Email, draft: boolean): SwipeAction | undefined => {
-    if (choice === 'read') return { label: email.is_read ? 'Unread' : 'Read', icon: email.is_read ? Mail : MailOpen, tone: 'accent', run: () => requestFlag(email, 'read', !email.is_read) };
+  const swipeAction = (choice: UserSettingValues['mail_swipe_left'], email: Email, draft: boolean, unread: boolean): SwipeAction | undefined => {
+    if (choice === 'read') return { label: unread ? 'Read' : 'Unread', icon: unread ? MailOpen : Mail, tone: 'accent', run: () => bulk?.markRead(email, unread) };
     if (choice === 'task') return onAddTask && { label: 'Add task', icon: ListTodo, tone: 'plain', run: () => onAddTask(email) };
     // A draft is gone once deleted, so it keeps its question; what is in Trash already has no delete to swipe.
     if (draft) return onDeleteDraft && { label: 'Delete', icon: Trash2, tone: 'destructive', run: () => onDeleteDraft(email) };
@@ -155,7 +155,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
             const moveTargets = movableFolders.filter(target => target.id !== email.folder);
             return (
               <MailRowGrip key={email.id} id={email.id} disabled={!draggable}>{grip => (
-              <SwipeRow disabled={!swipes} left={swipeAction(swipeLeft, email, draft)} right={swipeAction(swipeRight, email, draft)} onArmed={hapticTick}>{swipe => (
+              <SwipeRow disabled={!swipes} left={swipeAction(swipeLeft, email, draft, unread)} right={swipeAction(swipeRight, email, draft, unread)} onArmed={hapticTick}>{swipe => (
               <li ref={grip.ref} onMouseDown={grip.onMouseDown} {...swipe.row}
                 className={cn('group relative mx-2 rounded-row md:mx-3 touch:select-none', swipes && 'touch-pan-y touch-pinch-zoom')}
                 onContextMenu={(e) => {
@@ -229,8 +229,8 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
                 {/* Under the mouse, over the date: what the toolbar does once the row is ticked. Unsnooze keeps that place in the Snoozed view; offline nothing is moved. */}
                 {bulk && !readOnly && !(snoozed && folder === SNOOZED) && (
                   <RowActions className="absolute right-2 top-1 md:right-3">
-                    <RowAction icon={email.is_read ? Mail : MailOpen} label={`Mark ${name} as ${email.is_read ? 'unread' : 'read'}`} hint={email.is_read ? 'Mark as unread' : 'Mark as read'}
-                      onClick={() => requestFlag(email, 'read', !email.is_read)} />
+                    <RowAction icon={unread ? MailOpen : Mail} label={`Mark ${name} as ${unread ? 'read' : 'unread'}`} hint={unread ? 'Mark as read' : 'Mark as unread'}
+                      onClick={() => bulk.markRead(email, unread)} />
                     {moveTargets.length > 0 && (
                       <MailMoveMenu align="end" targets={moveTargets} onMove={target => bulk.move([email.id], target.id, undefined, target.label)}>
                         <RowAction icon={FolderOpen} label={`Move ${name}`} hint="Move" />
@@ -306,11 +306,7 @@ export function MailContextMenu({ target, onClose, requestFlag, movableFolders, 
         <button
           className="w-full text-left px-3 py-2 text-sm hover:bg-muted rounded-[10px] flex items-center gap-2"
           onClick={() => {
-            if (!target.email.is_read) {
-              requestFlag(target.email, 'read', true);
-            } else {
-              requestFlag(target.email, 'read', false);
-            }
+            bulk.markRead(target.email, !target.email.is_read);
             onClose();
           }}
         >

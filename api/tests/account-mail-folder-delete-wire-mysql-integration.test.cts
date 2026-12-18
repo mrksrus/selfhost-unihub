@@ -343,10 +343,11 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
     // The folder discovery of a sync, as the mail worker runs it.
     const discover = async (accountId: string) => {
       await engine.enqueueJob({ userId: users.owner, accountId, kind: 'sync' }, pool);
-      const claimed = await engine.claimDueJob({ workerId: 'tree-worker', accountId }, pool);
+      const claimed = await engine.claimDueJob({ workerId: 'tree-worker', accountId, kinds: ['sync'] }, pool);
       const result = await jobs.runDurableMailJob(claimed, new AbortController().signal, async () => {});
       assert.equal(result?.success, true, JSON.stringify(result));
       await engine.completeJob({ jobId: claimed.id, accountId, workerId: 'tree-worker', generation: Number(claimed.worker_generation) }, pool);
+      return result;
     };
     // The folders of one account as the folder list answers them: own name, the parent's name, whether it can be opened.
     const listed = async (accountId: string) => {
@@ -385,6 +386,13 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
       await remove(owner, at(rows, 'Clients/Acme').slug, at(rows, 'Clients/Acme').server_copies);
       assert.ok(!server.boxes.has('Clients/Acme'));
       assert.equal((await remove(owner, at(rows, 'Clients').slug, at(rows, 'Clients').server_copies, 409)).error, 'This folder has a subfolder. Delete the subfolder first.');
+      // A discovery says whether it changed the folders, so a quiet one does not make every open list reload.
+      await discover(slash);
+      assert.equal((await discover(slash)).changed, false);
+      server.boxes.set('Discovered', { uidvalidity: 9 });
+      assert.equal((await discover(slash)).changed, true);
+      server.boxes.delete('Discovered');
+      assert.equal((await discover(slash)).changed, true, 'a folder gone from the server');
 
       // ".", every folder under the inbox: that level is not shown, and a new folder goes beside the others.
       const dot = await account(users.owner, 'owner-dot@example.test');

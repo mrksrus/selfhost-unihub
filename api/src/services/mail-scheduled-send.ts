@@ -168,6 +168,7 @@ function failureText(error: unknown) {
 
 async function settle(row: ScheduleRow, status: 'failed' | 'unknown' | 'sent', lastError: string | null) {
   await db.execute('UPDATE mail_scheduled_sends SET status = ?, last_error = ? WHERE id = ? AND user_id = ?', [status, lastError, row.id, row.user_id]);
+  (require('./realtime') as typeof import('./realtime')).publishMailChanged(row.user_id, null, 'local');
   if (status === 'sent') return;
   const { enqueueScheduledSendProblem } = require('./notifications') as typeof import('./notifications');
   await enqueueScheduledSendProblem({ userId: row.user_id, emailId: row.email_id, scheduleId: row.id, sendKey: row.client_key, status })
@@ -237,6 +238,7 @@ async function runDueScheduledSends(now = new Date(), send: typeof sendStoredDra
       sent += 1;
       // The sent draft took its schedule with it; one that could not be removed keeps a 'sent' mark.
       await db.execute("UPDATE mail_scheduled_sends SET status = 'sent', last_error = NULL WHERE id = ? AND user_id = ?", [row.id, row.user_id]);
+      (require('./realtime') as typeof import('./realtime')).publishMailChanged(row.user_id, null, 'local');
     }, { userId: row.user_id, draftId: row.email_id });
   }
   return { sent };

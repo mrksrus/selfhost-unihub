@@ -344,8 +344,16 @@ export function showRequestedFlagInMailLists(client: QueryClient, ids: string[],
   // prefix is left alone.
   client.setQueriesData<MailListResponse | MailThreadListResponse>({ queryKey: mailQueryKeys.all }, current => {
     if (isMessageList(current)) return { ...current, emails: current.emails.map(email => selectedIds.has(email.id) ? { ...email, ...patch } : email) };
-    if (isThreadList(current)) return { ...current, threads: current.threads.map(thread => selectedIds.has(thread.latest.id)
-      ? { ...thread, latest: { ...thread.latest, ...patch }, ...(patch.is_starred === undefined ? {} : { is_starred: patch.is_starred }) } : thread) };
+    if (isThreadList(current)) return { ...current, threads: current.threads.map(thread => {
+      const { is_read } = patch;
+      // The row's unread mark counts the conversation's messages in the view.
+      const messages = is_read === undefined || !thread.messages?.some(message => selectedIds.has(message.id)) ? undefined
+        : thread.messages.map(message => selectedIds.has(message.id) ? { ...message, is_read } : message);
+      const latest = selectedIds.has(thread.latest.id);
+      return !latest && !messages ? thread : { ...thread,
+        ...(latest ? { latest: { ...thread.latest, ...patch }, ...(patch.is_starred === undefined ? {} : { is_starred: patch.is_starred }) } : {}),
+        ...(messages ? { messages, unread_count: messages.filter(message => !message.is_read).length } : {}) };
+    }) };
     return current;
   });
 }

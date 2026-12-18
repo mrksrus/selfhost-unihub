@@ -79,6 +79,7 @@ async function returnDueSnoozes(now = new Date()) {
         returned += 1;
         await enqueueSnoozeReturn({ userId: row.user_id, emailId: row.id, returnedAt: returnedAt.toISOString().replace(/\.\d{3}Z$/, 'Z') }, connection);
       });
+      (require('./realtime') as typeof import('./realtime')).publishMailChanged(row.user_id, null, 'local');
     } catch (error) {
       log.error('mail', 'a snoozed message could not come back', error, { userId: row.user_id });
     }

@@ -231,4 +231,29 @@ describe('conversation list', { timeout: MAIL_PAGE_TEST_TIMEOUT }, () => {
     expect(screen.queryByText('Subject c')).not.toBeInTheDocument();
     expect(screen.queryByText('Subject a')).not.toBeInTheDocument();
   });
+
+  it('acts on every message of a ticked conversation in the view, not only its newest', async () => {
+    settings = { mail_threaded_view: true };
+    const members = [{ id: 'a', is_read: true }, { id: 'a2', is_read: false }, { id: 'a3', is_read: true }]
+      .map(entry => ({ ...entry, mail_account_id: 'account-1', folder: 'inbox', read_sync_pending: false }));
+    threadPages['all|'] = { threads: [{ ...conversation('a', 3, 1), messages: members }, conversation('b', 1)], next_cursor: null };
+    vi.mocked(api.post).mockImplementation(async () => {
+      threadPages['all|'].threads = threadPages['all|'].threads.filter(thread => thread.latest.id !== 'a');
+      return { data: { sync_pending: false } };
+    });
+    mount();
+    await screen.findByText('Subject a');
+    expect(within(row('a')).getByRole('button', { name: 'Mark Subject a as read' })).toBeInTheDocument();
+    fireEvent.click(row('a').querySelector('.email-checkbox button') as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Mark selected as read' }));
+    // Only the unread older message needs a change; the newest is read already.
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/mail/emails/a2/read', { is_read: true }, expect.anything()));
+    // The row counts its messages: none is unread now.
+    await waitFor(() => expect(within(row('a')).getByRole('button', { name: 'Mark Subject a as unread' })).toBeInTheDocument());
+    fireEvent.click(row('a').querySelector('.email-checkbox button') as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete selected' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/mail/emails/bulk-delete', { email_ids: ['a', 'a2', 'a3'] }, expect.anything()));
+    await waitFor(() => expect(screen.queryByText('Subject a')).not.toBeInTheDocument());
+    expect(screen.getByText('Subject b')).toBeInTheDocument();
+  });
 });

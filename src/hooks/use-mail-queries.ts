@@ -125,7 +125,8 @@ export const useMailList = (filters: MailListFilters, enabled = true) => {
       return { ...result, emails: result.emails.map(reconcile) };
     },
     enabled: enabled && !!filters.account,
-    staleTime: 60000,
+    // While connected, list-change events and the reconnect catch-up mark it stale, not the clock.
+    staleTime: live ? Infinity : 60000,
     // Fetch the bounded list directly; row count alone misses deletes/read/star
     // changes. Live list-change events replace most of this while connected.
     refetchInterval: live ? LIVE_POLL_MS.mailList : 60000,
@@ -150,7 +151,7 @@ export const useMailThreads = (filters: MailListFilters, cursor: string | null, 
       return { ...result, threads: result.threads.map(thread => ({ ...thread, latest: reconcile(thread.latest) as typeof thread.latest })) };
     },
     enabled: enabled && !!filters.account,
-    staleTime: 60000,
+    staleTime: live ? Infinity : 60000,
     refetchInterval: live ? LIVE_POLL_MS.mailList : 60000,
     refetchIntervalInBackground: false,
   });
