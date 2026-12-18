@@ -6,6 +6,35 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.27
+
+Mail no longer looks busy when nothing is loading, and several mail and layout
+fixes. No database upgrade; personal backups stay at data schema 10. The
+Android apps need no update.
+
+### Fixed
+
+- Mail, ToDo and Contacts no longer show the thin moving line under the page
+  title while they quietly check for changes behind a list that is already on
+  screen. Calendar shows it only while a month's events have not arrived yet.
+  A failed refresh still says "Could not update".
+- Mail asks the server less often: while the live connection is up, opening
+  Mail again does not reload the list, a routine folder check that found
+  nothing new no longer reloads every list, and a finished sync no longer
+  reloads them a second time. New mail, moves from other devices, a returned
+  snooze and a scheduled send still appear on their own.
+- With Conversations on, Mark read, Mark unread, Delete, Move and Delete for
+  good act on every message of a ticked conversation in that folder, not only
+  on its newest message (#339).
+- The reading view shows the message's text instead of raw HTML when a sender
+  put HTML into the plain-text part, and keeps the address of each link
+  (#370).
+- Two quick mail changes no longer lose the refresh of the folder list (#368).
+- In a window less than about 1000 px tall, the sidebar's pages stay in place
+  and only the open page's lists scroll (#320).
+- On a phone, a notice on the sign-in and set-up pages sits at the bottom of
+  the screen instead of 68 px above it (#326).
+
 ## 0.40.26
 
 Mail and Calendar open faster on what UniHub already has. No database upgrade;

@@ -222,6 +222,19 @@ window size; nothing folds away"), `src/components/todo/TaskRow.tsx`,
 `src/components/ui/chips.tsx`, `src/components/ui/row-actions.tsx`, CHANGELOG
 0.20.0 (collapsed panels removed).
 
+#### P-76 No loading line behind a list already on screen
+
+Accepted 2026-12-18 (maintainer, for 0.40.27). Built in 0.40.27
+([UI acceptance](docs/UI_ACCEPTANCE.md) N-11).
+
+A page that already shows its own data refreshes it silently: no moving line,
+no spinner. The thin line under the page title is only for a screen that shows
+something other than what was asked for while it waits (a Calendar month whose
+events have not arrived). A failed refresh still says "Could not update" with
+Try again. While the live connection is up, Mail does not ask the server again
+on opening; changes arrive as events. The maintainer, and a friend using
+UniHub, read the line that showed on nearly every Mail open as "mail is slow".
+
 #### P-72 Settings in groups, Admin beside it
 
 Accepted 2026-12-02, changed 2026-12-05 (maintainer, for 0.40.0). Built in
