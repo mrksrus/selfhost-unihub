@@ -512,7 +512,9 @@ only while UniHub's notifications are on here) and "Allow in background"
 (reliable rings while the phone sleeps), each with "Allow…" opening Android's
 question or setting. While full-screen call screens are off (Android 14 and
 later, where an app can lose them), Chat says so above the chats with the same
-"Allow…".
+"Allow…". The app keeps no flag for them: it reads Android's grant whenever the
+app comes back to the front and never opens Android's page by itself, so a switch found off
+after an app update was turned off by Android or its installer, not by UniHub.
 
 **Group calls.** A group chat's call is one Telecom call, named as the
 server's notification is ("<starter> in <chat>"); Telecom is not told of the

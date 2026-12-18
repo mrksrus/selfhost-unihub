@@ -476,7 +476,7 @@ test('with the app\'s notifications off, the open app still rings', { timeout: 3
   assert.equal(on.ok, true, JSON.stringify(on));
 });
 
-test('a headset answers with nothing of the app on screen: the notification says to open UniHub, and sound flows once it is opened', { timeout: 400_000 }, async () => {
+test('a headset answers with nothing of the app on screen: the notification says to open UniHub, and sound flows once it is opened; full-screen call screens allowed again show without a restart', { timeout: 400_000 }, async () => {
   fullScreenIntents(false);
   // Chat says why a call shows only as a banner, and offers Android's setting.
   const page = await mainPage();
@@ -501,7 +501,16 @@ test('a headset answers with nothing of the app on screen: the notification says
   Object.assign(results.headset, { secondsFromOpeningToSound: seconds(opened), deskHeard3s: toDesk });
   await desk.getByRole('button', { name: 'Hang up', exact: true }).click();
   await callOver();
+  // Allowed again in Android's settings: Chat reads Android's answer when it shows again, nothing the app kept.
+  shell('am', 'start', '-n', `${PACKAGE}/.MainActivity`);
+  const chat = await mainPage();
+  await chat.goto(new URL('/chat', chat.url()).href);
+  const banner = chat.getByText('Calls show only as a banner on the lock screen.');
+  await banner.waitFor({ timeout: 30_000 });
+  shell('input', 'keyevent', 'KEYCODE_HOME');
   fullScreenIntents(true);
+  shell('am', 'start', '-n', `${PACKAGE}/.MainActivity`);
+  await banner.waitFor({ state: 'hidden', timeout: 30_000 });
 });
 
 test('an answer without the microphone permission ends the call at once: the caller reads that it failed, not a ring until the limit', { timeout: 300_000 }, async () => {

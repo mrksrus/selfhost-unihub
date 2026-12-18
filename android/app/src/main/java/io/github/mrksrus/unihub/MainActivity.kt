@@ -1179,6 +1179,8 @@ class MainActivity : Activity() {
         AppUpdate.inFront = true
         AppUpdate.offerReady(this)
         webView?.onResume()
+        // The page asks again what Android allows (src/lib/app-events.ts); the person may have changed it in Android's settings.
+        webView?.evaluateJavascript("dispatchEvent(new Event('unihub:app-resumed'))", null)
         // Copies for other apps expire after six hours even while the app stays open.
         FileActions.pruneLater(this)
         ContactsSync.renewSession(this)
