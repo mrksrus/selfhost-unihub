@@ -267,7 +267,7 @@ A calendar is in exactly one strip (`CalendarLayout` in
 | A strip's last calendar moved away: the strip is gone | "Strips…": "Join with the strip above", "Give each calendar its own strip", "One strip for everything" |
 
 A calendar that is in no strip (new, or newly shared) joins the first one and
-is ticked. A calendar moved to a strip is ticked. A strip whose calendars are
+is ticked, unless its account shows it hidden. A calendar moved to a strip is ticked. A strip whose calendars are
 all unticked is not drawn and keeps its place. An event whose calendar no
 strip names stands in the first strip.
 

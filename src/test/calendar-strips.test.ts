@@ -108,6 +108,8 @@ describe('the layout of a device', () => {
     expect(layout).toEqual({ strips: [['family', 'home', 'club', 'rota'], ['office']], off: ['club', 'rota'] });
     expect(parseLayout(layoutTexts(layout))).toEqual(layout);
     expect([parseLayout([]), parseLayout(['off:home']), parseLayout(undefined)]).toEqual([null, null, null]);
+    // A calendar that arrives hidden by its account starts unticked; one already in the layout stays as this device has it.
+    expect(resolveLayout(stored, [...calendars, own('synced', false)].map(c => c.id === 'family' ? own('family', false) : c)).off).toEqual(['club', 'rota', 'synced']);
   });
 
   it('does not draw a strip whose calendars are all unticked, and keeps its place for when one is ticked again', () => {
