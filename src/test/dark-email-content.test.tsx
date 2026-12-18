@@ -17,6 +17,15 @@ describe('Dark email reading', () => {
     expect(screen.queryByTitle('email-a')).not.toBeInTheDocument();
   });
 
+  it('reads the HTML part when the text part holds HTML too; a text-only message stays literal', () => {
+    const tagged = '<div><b>Your order</b> has shipped.</div>';
+    const view = render(<SafeEmailContent emailId="a" bodyHtml={tagged} bodyText={tagged} />);
+    expect(screen.getByText('Your order has shipped.')).toBeInTheDocument();
+    expect(screen.queryByText(/<b>/)).not.toBeInTheDocument();
+    view.rerender(<SafeEmailContent emailId="b" bodyHtml={null} bodyText="Use <b> for bold." />);
+    expect(screen.getByText('Use <b> for bold.')).toBeInTheDocument();
+  });
+
   it('keeps original appearance and remote content choices scoped to one message', () => {
     const body = '<img src="https://tracker.example/image" />';
     const view = render(<SafeEmailContent emailId="a" bodyHtml={body} bodyText="Mail A" />);
