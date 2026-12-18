@@ -318,7 +318,8 @@ contacts with an older server; the apps up to 0.40.1 synced its 3+3 fields.
   book) and applies to every phone of the person; every book is on by
   default. The books come one way, from the server: a copy edited or deleted
   on the phone (some contacts apps ignore the read-only flags) is written
-  again from UniHub's at the next sync, and nothing is sent to UniHub. A book
+  again from UniHub's at the next sync, keeping a star, ringtone or
+  "send to voicemail" set on the phone, and nothing is sent to UniHub. A book
   switched off, no longer shared with the person (also after leaving the
   group that holds the share), deleted, or forbidden with the Contacts module
   or phone contacts leaves the phone at the next sync with its copies, which

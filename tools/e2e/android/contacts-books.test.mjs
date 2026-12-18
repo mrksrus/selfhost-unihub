@@ -2,7 +2,7 @@
 // server that lists `contacts-books`, each book the person keeps on their
 // phones, Company included, is a read-only group of read-only copies, one way
 // from the server. An edit or deletion on the phone comes back at the next
-// sync and changes nothing in UniHub; a book switched off, a removal from the
+// sync and changes nothing in UniHub, keeping a star or "send to voicemail" set on the phone; a book switched off, a removal from the
 // group that holds the share and the phone rule take the copies off the phone
 // without "Too many deletions" and without making them personal contacts.
 // The person is the test's own, in the seeded Support group.
@@ -83,12 +83,23 @@ test('shared books and Company come to the phone read-only, one way, and leave i
   adb('shell', 'content', 'insert', '--uri', `${contactsUri}/data`, '--bind', `raw_contact_id:i:${vera._id}`,
     '--bind', 'mimetype:s:vnd.android.cursor.item/phone_v2', '--bind', 'data1:s:+15550799', '--bind', 'data2:i:2');
   assert.equal(copies().find(row => row._id === vera._id)?.dirty, '1', 'the added number is a change on the phone');
+  // A star and "send to voicemail" set in a contacts app (on the contact, as the copy is read-only) are the phone's own:
+  // they stay when the copy is written again for a change in UniHub.
+  const starredRaw = () => query(`${contactsUri}/raw_contacts`, ['_id', 'contact_id'], `account_type='${PACKAGE}' AND sourceid='${suppliers.id}:${supplier[1].id}' AND deleted=0`);
+  const [starred] = starredRaw();
+  adb('shell', 'content', 'update', '--uri', `${contactsUri}/contacts`, '--bind', 'starred:i:1', '--bind', 'send_to_voicemail:i:1', '--where', `"_id=${starred.contact_id}"`);
+  const phoneOnly = () => starredRaw().flatMap(raw => query(`${contactsUri}/contacts`, ['starred', 'send_to_voicemail'], `_id=${raw.contact_id}`).map(row => ({ ...row, raw: raw._id })));
+  assert.deepEqual(phoneOnly().map(row => [row.starred, row.send_to_voicemail]), [['1', '1']], 'starred on the phone');
+  await ok(admin('PUT', `/api/address-books/${suppliers.id}/contacts/${supplier[1].id}`, {
+    name: { given: 'Vera1', family: tag, middle: 'B' }, emails: [{ value: `vera1.${tag.toLowerCase()}@example.org`, label: 'work', custom_label: null, preferred: false }],
+    version: supplier[1].version }), 'change Vera1 in UniHub');
   await until(() => {
     const back = copyOf(partners.id, partner.id);
     const veraNow = copyOf(suppliers.id, supplier[0].id);
     return back.length === 1 && back[0]._id !== walt._id && veraNow.length === 1 && veraNow[0].dirty === '0' &&
-      !dataOf(veraNow[0]._id).some(row => row.data1 === '+15550799');
+      !dataOf(veraNow[0]._id).some(row => row.data1 === '+15550799') && phoneOnly().length === 1 && phoneOnly()[0].raw !== starred._id;
   }, 'the server\'s copies back on the phone');
+  assert.deepEqual(phoneOnly().map(row => [row.starred, row.send_to_voicemail]), [['1', '1']], 'the star and "send to voicemail" stayed');
   for (const [book, contact] of [[partners, partner], [suppliers, supplier[0]]]) {
     const now = (await ok(admin('GET', `/api/address-books/${book.id}/contacts/${contact.id}`), 'book contact')).contact;
     assert.equal(now.version, contact.version, 'unchanged in UniHub');
