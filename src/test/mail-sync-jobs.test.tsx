@@ -59,6 +59,26 @@ describe('mail job discovery and recovery', () => {
     expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'Mail sync coverage current' }));
   });
 
+  it('a refused folder move is no failed sync, also while a sync the person asked for has not caught up', async () => {
+    const view = mount();
+    await tick();
+    vi.mocked(api.post).mockResolvedValue({ data: { success: true, started: true, alreadyRunning: false, account_id: 'account', message: 'Queued' } });
+    act(() => view.result.current.requestSync('account'));
+    await tick();
+    const next = async (state: MailSyncJob['state'], more: Partial<MailSyncJob> = {}) => {
+      act(() => client.setQueryData(['mail-sync-jobs'], [{ ...job(state), ...more }]));
+      await tick();
+    };
+    // The sync ends without having covered the older mail: the request still waits for its end.
+    await next('idle');
+    await next('running', { kind: 'folder_rename' });
+    await next('error', { kind: 'folder_rename', error: 'FOLDER_EXISTS: A folder with this name exists there.' });
+    expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'Mail sync failed' }));
+    await next('running');
+    await next('error', { error: 'The mail server refused the sign-in.' });
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Mail sync failed', description: 'The mail server refused the sign-in.' }));
+  });
+
   it('refreshes partial imports at most every ten seconds, without invalidating job status or details', async () => {
     mount();
     await tick();

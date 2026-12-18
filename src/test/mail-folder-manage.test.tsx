@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import type { MailAccount, MailFolder } from '@/lib/mail-api';
 import { MailFolderDialogs } from '@/components/mail/MailFolderDialogs';
+import { setOfflineMode } from '@/lib/offline';
 
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
 
@@ -29,7 +30,7 @@ beforeAll(() => {
   Element.prototype.releasePointerCapture = vi.fn();
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); setOfflineMode(false); });
 
 describe('Manage folders', () => {
   it('Move opens on the folder\'s place, or on nothing where that cannot be chosen, and the keyboard takes such a folder to the top level', async () => {
@@ -49,5 +50,25 @@ describe('Manage folders', () => {
     expect(place).toHaveTextContent('Top level');
     fireEvent.click(button('Move'));
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/mail/folders/bills', { name: undefined, parent_id: null }));
+  });
+
+  it('Cancel and Save hand the focus back to the button that opened the row, and offline neither Rename nor Move can be pressed', async () => {
+    vi.mocked(api.put).mockResolvedValue({ data: { folders: [] } });
+    show();
+    fireEvent.click(button('Rename Clients'));
+    fireEvent.click(button('Cancel'));
+    expect(button('Rename Clients')).toHaveFocus();
+    fireEvent.click(button('Move Clients › Acme'));
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Move Clients › Acme inside' }), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('option', { name: 'Top level' }), { key: 'Enter' });
+    fireEvent.click(button('Move'));
+    expect(button('Move Clients › Acme')).toHaveFocus();
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/mail/folders/acme', { name: undefined, parent_id: null }));
+
+    act(() => setOfflineMode(true));
+    for (const name of ['Rename Clients', 'Move Clients › Acme']) {
+      expect(button(name)).toBeDisabled();
+      expect(button(name)).toHaveAttribute('title', 'Not available offline');
+    }
   });
 });
