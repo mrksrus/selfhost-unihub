@@ -212,6 +212,16 @@ describe('the board', () => {
     } finally { restore(); }
   });
 
+  it('goes back from a project opened on the board of all lists to all lists', async () => {
+    const point = { id: 'Book room', event_id: 'Launch', user_id: 'ada', title: 'Book room', is_done: false, position: 0, created_at: STAMP, updated_at: STAMP, assignee: null };
+    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/calendar/calendars'
+      ? { data: { calendars: [list('team', 'Team'), list('home', 'Home')] } }
+      : { data: { events: [task('Launch', { subtasks: [point] }), task('Buy milk', { calendar_id: 'home' })] } });
+    mount(undefined, '/todo?view=board');
+    await fromMenu('Launch', 'Open as board');
+    expect(await screen.findByRole('link', { name: 'Back to all lists' })).toHaveAttribute('href', '/todo?view=board');
+  });
+
   it('shows every list when the address names one the person does not have', async () => {
     mount(undefined, '/todo?list=gone');
     expect(await screen.findByText('Buy milk')).toBeInTheDocument();
