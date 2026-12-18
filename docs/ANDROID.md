@@ -587,7 +587,7 @@ hash of the session it came from.
   its own row; a free/busy calendar shows "Busy". ToDo lists at most 50 open
   tasks of the lists the person has on, in their own order, with the date in
   words and an overdue mark; a repeating task appears once among those not
-  yet due. The titles follow the person's notification detail and the
+  yet due (once per list, as on the ToDo page). The titles follow the person's notification detail and the
   administrator's least detail: at "none" events read "Event" and tasks have
   no title and no tick. The app lock does not hide the widgets; the
   notification detail is the setting for that.
@@ -608,13 +608,14 @@ hash of the session it came from.
   placed), when the app comes to the front or goes to the back, after a
   tick, and when a calendar or ToDo notification arrives. Without a
   connection the last answer stays, with "No connection. Updated 14:05"
-  under the rows.
+  under the rows; when the server answers with an error, "Server error.
+  Updated 14:05".
 - **Look and sizes**: a widget is a small UniHub page in the phone's light
   or dark theme (the page colour, a border, the app's blue for the one
   action), resizable from 3 by 2 cells to the whole screen. From about 300dp
   wide the type is larger and a title takes two lines; the size comes from
   the widget's options on every Android version. Calendar groups events
-  under their day with start and end beside the calendar's colour; ToDo
+  under their day (one that began earlier and still goes on under today) with start and end beside the calendar's colour; ToDo
   shows the count of open tasks, the date in words and overdue in the
   warning colour. The widget picker shows a picture of each
   (`res/drawable-nodpi/widget_*_preview.png` and its night twin, cut from
