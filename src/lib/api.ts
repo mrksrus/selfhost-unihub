@@ -186,7 +186,7 @@ class ApiClient {
     const isSessionAction = ['/auth/signin', '/auth/signup', '/auth/2fa/login', '/auth/signout'].includes(endpoint);
     if (method !== 'GET' && !isSessionAction && (isOfflineMode() || isBrowserOffline())) {
       this.probeConnection();
-      return { error: OFFLINE_WRITE_MESSAGE };
+      return { error: OFFLINE_WRITE_MESSAGE, code: 'OFFLINE_WRITE' };
     }
     if (this.csrfToken && ['POST', 'PUT', 'DELETE'].includes(method)) {
       headers['X-CSRF-Token'] = this.csrfToken;

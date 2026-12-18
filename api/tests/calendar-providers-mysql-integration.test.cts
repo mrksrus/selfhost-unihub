@@ -139,7 +139,11 @@ test('calendars of an account: in and out, created at the server, colours both w
   });
 
   await t.test('a calendar created at the server is in UniHub at once; colours both ways; a refused one is Blair\'s own', async () => {
-    const made = (await call(blair, 'POST', '/api/calendar/calendars', { account_id: accountId, name: 'Garden club', color: '#a855f7' })).calendar;
+    const garden = { account_id: accountId, name: 'Garden club', color: '#a855f7' };
+    const made = (await blair.request('POST', '/api/calendar/calendars', garden, { 'Idempotency-Key': 'garden-1' })).body.calendar as FixtureValue;
+    // A repeat whose first answer was lost gets the same calendar, not a second one at the server.
+    const again = await blair.request('POST', '/api/calendar/calendars', garden, { 'Idempotency-Key': 'garden-1' });
+    assert.deepEqual([again.status, (again.body.calendar as FixtureValue)?.id], [200, made.id]);
     assert.deepEqual([created.length, created[0].displayName, created[0].color], [1, 'Garden club', '#a855f7']);
     assert.ok(created[0].href.startsWith(HOME), 'in the account\'s calendar home');
     assert.deepEqual([made.external_id, made.name, made.color], [created[0].href, 'Garden club', '#a855f7']);

@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { db } from '../state';
 import { clientError, conflict, forbidden, notFound } from '../http/errors';
 import { withTransaction } from '../services/transactions';
+import { idempotencyKey } from './mail-route-helpers';
 import { sourceEmailPresentSql, snapshotSourceEmail, sourceEmailLinkRefusal } from '../services/email-tasks';
 import {
   CALENDAR_MULTI_ENABLED,
@@ -459,8 +460,9 @@ export = {
       if (accounts.length === 0) return { error: 'Calendar account not found', status: 404 };
       const account = accounts[0];
       if (isRemoteProvider(account.provider)) {
+        const clientKey = idempotencyKey(req);
         try {
-          const created = await calendarProviders.createProviderCalendar(userId, account as unknown as Parameters<typeof calendarProviders.createProviderCalendar>[1], body);
+          const created = await calendarProviders.createProviderCalendarOnce(userId, account as unknown as Parameters<typeof calendarProviders.createProviderCalendar>[1], body, clientKey);
           const [rows] = created ? await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [created, userId]) : [[]];
           return rows[0] ? { calendar: serializeCalendarCalendar(rows[0]) } : { calendar: null, message: 'Created at the server; it appears in UniHub with the next sync.' };
         } catch (error) {

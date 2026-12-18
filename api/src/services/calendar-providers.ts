@@ -2,6 +2,7 @@
 // now, taking one out of UniHub or back in, creating one at the server, and a
 // calendar's colour written through to the server (docs/CALENDAR.md,
 // "Calendars of an account" and "Colour"). Nothing is deleted at a server.
+import crypto from 'crypto';
 import type { RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 import type { CalendarColorFields, CalendarServerKind, ProviderCalendarsResponse, ProviderCalendarSwitchResponse } from '../contracts/calendar-providers';
@@ -17,6 +18,7 @@ import * as graph from './calendar-graph';
 import * as ews from './calendar-ews';
 import * as googleApi from './google-calendar-api';
 import * as google from './google-oauth';
+import { finishReceipt, recordReceipt } from './mail-engine/repository';
 
 type Account = sync.SyncAccount;
 type Login = Parameters<typeof sync.listRemoteCalendars>[1];
@@ -26,6 +28,7 @@ const ONE_CALENDAR = 'A subscription is one calendar.';
 const LEFT_OUT_MAX = 500;
 // How long a change waits for a sync of the account that is running.
 const SYNC_WAIT_SECONDS = 30;
+const outlookColors = () => badRequest('CALENDAR_COLOR_OUTLOOK', 'Outlook has nine calendar colours. Pick one of them.', { color_choices: Object.keys(graph.OUTLOOK_COLORS) });
 const syncRunning = () => conflict('CALENDAR_SYNC_RUNNING', 'This account is syncing. Try again in a moment.');
 
 const isGoogle = (account: Account) => account.provider === 'caldav' && google.atGoogleCalDav(account.base_url);
@@ -140,6 +143,7 @@ async function createProviderCalendar(userId: string, account: Account, input: {
   const color = input.color == null ? null : String(input.color).toLowerCase();
   if (!name || name.length > 255) throw badRequest('INVALID_INPUT', 'Enter a name of at most 255 characters.');
   if (color !== null && !COLOR.test(color)) throw badRequest('CALENDAR_COLOR_INVALID', 'A colour is written #rrggbb.');
+  if (account.provider === 'graph' && color !== null && !graph.OUTLOOK_COLORS[color]) throw outlookColors();
   if (account.provider === 'ics') throw badRequest('CALENDAR_CREATE_REFUSED', ONE_CALENDAR);
   assertActive(account);
   const done = await sync.withAccountLock(account.id, () => withLogin(account, async login => {
@@ -170,6 +174,32 @@ async function createProviderCalendar(userId: string, account: Account, input: {
 }
 
 /**
+ * createProviderCalendar once per Idempotency-Key: a repeat of a create whose
+ * answer was lost gets the first one's calendar, never a second one at the
+ * server. A failed create frees the key for another try.
+ */
+async function createProviderCalendarOnce(userId: string, account: Account, input: { name?: unknown; color?: unknown }, clientKey?: string) {
+  if (!clientKey) return createProviderCalendar(userId, account, input);
+  const requestHash = crypto.createHash('sha256').update(JSON.stringify({ kind: 'calendar-create', account: account.id, name: input.name, color: input.color })).digest('hex');
+  const receipt = { userId, clientKey, requestHash };
+  const claim = await recordReceipt({ ...receipt, response: { pending: true } });
+  if (claim.replayed) {
+    const known = claim.response as { pending?: boolean; calendar_id?: string | null };
+    if (known.pending) throw conflict('CALENDAR_CREATE_RUNNING', 'This calendar is still being created. Look at the list again in a moment.');
+    return known.calendar_id ?? null;
+  }
+  let created: string | null;
+  try {
+    created = await createProviderCalendar(userId, account, input);
+  } catch (error) {
+    await db.execute('DELETE FROM mail_command_receipts WHERE user_id = ? AND client_key = ? AND request_hash = ?', [userId, clientKey, requestHash]).catch(() => null);
+    throw error;
+  }
+  await finishReceipt({ ...receipt, response: { calendar_id: created } }).catch(() => null);
+  return created;
+}
+
+/**
  * The colour of an own calendar of a server account (PUT
  * /api/calendar/calendars/:id): written to the server first and kept as the
  * calendar's when the server took it; where the server keeps none or refuses,
@@ -184,9 +214,7 @@ async function setProviderCalendarColor(userId: string, target: sync.SyncTarget,
   }
   const color = typeof value === 'string' ? value.toLowerCase() : '';
   if (!COLOR.test(color)) throw badRequest('CALENDAR_COLOR_INVALID', 'A colour is written #rrggbb.');
-  if (account.provider === 'graph' && !graph.OUTLOOK_COLORS[color]) {
-    throw badRequest('CALENDAR_COLOR_OUTLOOK', 'Outlook has nine calendar colours. Pick one of them.', { color_choices: Object.keys(graph.OUTLOOK_COLORS) });
-  }
+  if (account.provider === 'graph' && !graph.OUTLOOK_COLORS[color]) throw outlookColors();
   let kept: string | null = null;
   if (account.provider === 'caldav' || account.provider === 'graph') {
     assertActive(account);
@@ -221,4 +249,4 @@ function colorFields(provider: string | null | undefined, own: boolean): Calenda
   };
 }
 
-export { providerCalendars, switchProviderCalendar, createProviderCalendar, setProviderCalendarColor, colorFields };
+export { providerCalendars, switchProviderCalendar, createProviderCalendar, createProviderCalendarOnce, setProviderCalendarColor, colorFields };

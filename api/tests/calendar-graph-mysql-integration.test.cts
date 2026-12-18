@@ -221,6 +221,7 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
 
   await t.test('a calendar created in Outlook; Outlook\'s nine colours both ways; a shared one\'s colour kept in UniHub', async () => {
     const own = async (id: string) => (await call('GET', '/api/calendar/calendars')).calendars.find((item: FixtureValue) => item.id === id);
+    assert.equal((await blair.request('POST', '/api/calendar/calendars', { account_id: accountId, name: 'Elsewhere', color: '#123456' })).body.code, 'CALENDAR_COLOR_OUTLOOK');
     const made = (await call('POST', '/api/calendar/calendars', { account_id: accountId, name: 'Projects', color: '#5ed3c4' })).calendar;
     const created = [...graph.calendars.values()].find(item => item.name === 'Projects')!;
     assert.deepEqual([made.external_id, created.color, made.color], [created.id, 'lightTeal', '#3fc1b0'], 'in UniHub at once, in the colour Microsoft answers');

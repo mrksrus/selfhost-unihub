@@ -112,7 +112,7 @@ describe('live status stream', () => {
 
   it('refreshes calendar queries and the mail account calendar section after a calendar change', async () => {
     const queries = [['calendar-events', 'x'], ['calendar-accounts'], ['calendar-calendars'], ['upcoming-events'], ['mail-calendar', 'm1'],
-      ['emails', 'a', 'inbox', 1, '', false]];
+      ['calendar-provider-calendars', 'c1'], ['emails', 'a', 'inbox', 1, '', false]];
     for (const key of queries) client.setQueryData(key, []);
     renderHook(() => useQueryClient(), { wrapper });
     await emit('ready');
@@ -122,7 +122,7 @@ describe('live status stream', () => {
     expect(stale()).toEqual(['calendar-accounts', 'mail-calendar']);
     await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
     await emit('calendar.changed', { accountId: 'c1', reason: 'sync' });
-    expect(stale()).toEqual(['calendar-events', 'calendar-accounts', 'calendar-calendars', 'upcoming-events', 'mail-calendar']);
+    expect(stale()).toEqual(['calendar-events', 'calendar-accounts', 'calendar-calendars', 'upcoming-events', 'mail-calendar', 'calendar-provider-calendars']);
   });
 
   it('refreshes the shared books, their bins and personal contact details after a books hint, nothing else', async () => {

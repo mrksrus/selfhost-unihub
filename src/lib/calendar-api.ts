@@ -456,9 +456,9 @@ export const calendarApi = {
     return response.data;
   },
 
-  /** Creates a calendar at the account's server; `calendar` is null with a `message` when the server does not list it yet. */
-  async createProviderCalendar(payload: { account_id: string; name: string; color?: string }): Promise<{ calendar: CalendarCalendar | null; message?: string }> {
-    const response = await api.post<{ calendar: CalendarCalendarRow | null; message?: string }>('/calendar/calendars', payload);
+  /** Creates a calendar at the account's server; `calendar` is null with a `message` when the server does not list it yet. A repeat with the same `key` creates none. */
+  async createProviderCalendar(payload: { account_id: string; name: string; color?: string }, key: string): Promise<{ calendar: CalendarCalendar | null; message?: string }> {
+    const response = await api.post<{ calendar: CalendarCalendarRow | null; message?: string }>('/calendar/calendars', payload, { headers: { 'Idempotency-Key': key } });
     if (response.error || !response.data) throw new ApiError(response);
     return { calendar: response.data.calendar ? normalizeCalendar(response.data.calendar) : null, message: response.data.message };
   },

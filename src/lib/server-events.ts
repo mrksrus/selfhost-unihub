@@ -98,6 +98,8 @@ export function startServerEvents({
       // Calendar sync also changes the calendar section of a mail account.
       void invalidateCalendarQueries(client);
       void client.invalidateQueries({ queryKey: ['mail-calendar'] });
+      // An open "Calendars of this account" shows a switch's outcome once the server has it.
+      void client.invalidateQueries({ queryKey: ['calendar-provider-calendars'] });
     }
     // A sync that changed no event: only the accounts' status.
     if (group === 'calendarStatus') {
