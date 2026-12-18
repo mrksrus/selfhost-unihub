@@ -73,7 +73,26 @@ object SharedFiles {
 
     /** A name the page or a chat's sender chose, as one bounded file name with no path in it. */
     fun safeFileName(name: String): String =
-        name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_").trim().trimStart('.').take(200).ifEmpty { "download" }
+        fitName(name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_").trim().trimStart('.').ifEmpty { "download" })
+
+    // Android's file names hold at most 255 bytes of UTF-8, less room for the " (1)" Downloads may add:
+    // a longer name is cut on whole characters before its extension.
+    private const val MAX_NAME_BYTES = 240
+
+    private fun fitName(name: String): String {
+        if (name.toByteArray().size <= MAX_NAME_BYTES) return name
+        val ending = extension(name)?.let { "." + name.takeLast(it.length) }.orEmpty()
+        val room = MAX_NAME_BYTES - ending.toByteArray().size
+        var end = 0
+        var bytes = 0
+        while (end < name.length - ending.length) {
+            val next = name.offsetByCodePoints(end, 1)
+            bytes += name.substring(end, next).toByteArray().size
+            if (bytes > room) break
+            end = next
+        }
+        return name.substring(0, end).trimEnd() + ending
+    }
 
     /**
      * Where a file the page hands over goes: "save" to Downloads (also when
