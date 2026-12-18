@@ -112,7 +112,7 @@ class MainActivity : Activity() {
         AppLock.attach(this, saved)
         applyLockWindow()
         if (saved != null) PageTheme.saved(this)?.let { (dark, background) -> applyTheme(dark, background) }
-        if (savedInstanceState == null) compose = mailtoPath(intent)
+        compose = if (savedInstanceState == null) mailtoPath(intent) else savedInstanceState.getString(STATE_COMPOSE)
         val opened = notificationPath(intent, saved)?.takeIf { savedInstanceState == null }
         if (saved != null) showWeb(saved, savedInstanceState, opened) else showConnect()
         ConnectLink.toAsk(connectRequest(intent), savedInstanceState != null, savedInstanceState?.getString(STATE_CONNECT_ASKED), saved)
@@ -455,7 +455,8 @@ class MainActivity : Activity() {
             pageBridge.download(url, URLUtil.guessFileName(url, contentDisposition, mimeType), userAgent)
         }
 
-        if (savedInstanceState?.let { web.restoreState(it) } == null) web.loadUrl(server + (path ?: compose ?: ""))
+        // A composer still waiting goes before the page restored with the activity, which would drop it.
+        if (compose != null || savedInstanceState?.let { web.restoreState(it) } == null) web.loadUrl(server + (path ?: compose ?: ""))
     }
 
     private fun destroyWeb() {
@@ -1161,6 +1162,7 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
         webView?.saveState(outState)
         connectAsked?.let { outState.putString(STATE_CONNECT_ASKED, it) }
+        compose?.let { outState.putString(STATE_COMPOSE, it) }
     }
 
     // Leaving the app is when contacts were most likely edited, or the
@@ -1233,6 +1235,7 @@ class MainActivity : Activity() {
         private const val REQUEST_CALL_MICROPHONE = 6
         private const val CONTACTS_CHECK_INTERVAL_MS = 15_000L
         private const val STATE_CONNECT_ASKED = "connectAsked"
+        private const val STATE_COMPOSE = "compose"
         // What the page may ask of WebBridge, announced in the user agent:
         // 1 up to 0.24 (files from the page, downloads, theme, notifications),
         // 2 from 0.25 (fileAction: open with, save, share with a download ticket),

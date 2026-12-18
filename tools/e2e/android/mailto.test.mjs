@@ -74,7 +74,7 @@ test('an email link opens the composer with to, cc, bcc, subject and body and se
   }
 });
 
-test('a link to an app that is not connected yet waits through connecting and signing in', { timeout: 900_000 }, async () => {
+test('a link to an app that is not connected yet waits through Android recreating the app, connecting and signing in', { timeout: 900_000 }, async () => {
   await signOutApp();
   adb('shell', 'am', 'force-stop', PACKAGE);
   adb('shell', `run-as ${PACKAGE} rm -f shared_prefs/server.xml`);
@@ -94,6 +94,17 @@ test('a link to an app that is not connected yet waits through connecting and si
     input = screenNodes().find(node => node.id.endsWith(':id/server_input'));
   }
   assert.ok(input, 'the connect screen asks for the server');
+  // Android recreating the app (here for a font size change) keeps the link waiting.
+  const fontScale = adb('shell', 'settings', 'get', 'system', 'font_scale').trim();
+  const created = () => (adb('logcat', '-d', '-b', 'events').match(/[aw]m_on_create_called: \[\d+,io\.github\.mrksrus\.unihub\.MainActivity/g) ?? []).length;
+  const before = created();
+  adb('shell', 'settings', 'put', 'system', 'font_scale', fontScale === '1.15' ? '1.0' : '1.15');
+  for (let i = 0; i < 30 && created() === before; i++) await sleep(1000);
+  if (/^null$|^$/.test(fontScale)) adb('shell', 'settings', 'delete', 'system', 'font_scale');
+  else adb('shell', 'settings', 'put', 'system', 'font_scale', fontScale);
+  assert.ok(created() > before, 'Android recreated the activity');
+  await sleep(3000);
+  input = screenNodes().find(node => node.id.endsWith(':id/server_input'));
   adb('shell', 'input', 'tap', `${input.x}`, `${input.y}`);
   adb('shell', 'input', 'text', base);
   try {
