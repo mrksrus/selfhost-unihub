@@ -6,7 +6,9 @@ import { PanelGroup, PanelItem } from '@/components/layout/PageShell';
 import { usePagePanel } from '@/components/layout/page-panel';
 import { DropTarget, OuterDropTarget, SortableBoard, type Band, type BoardCardDrag, type BoardMove } from '@/components/ui/sortable-board';
 import { DragHandle, type HandleProps } from '@/components/ui/sortable-list';
+import { useQueryClient } from '@tanstack/react-query';
 import { useMoveFolder, usePinFolders } from '@/hooks/use-mail-queries';
+import { mailQueryKeys, type MailFolder } from '@/lib/mail-api';
 import { cn } from '@/lib/utils';
 import { folderDestinations, folderMenu, type MailFolderItem } from '@/components/mail/mail-page-model';
 import { PendingDot } from '@/components/mail/MailPendingMark';
@@ -50,6 +52,7 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
   const [search, setSearch] = useState('');
   const { nested } = usePagePanel();
   const pins = usePinFolders();
+  const queryClient = useQueryClient();
   const mover = useMoveFolder();
   // The rows of one's own folders as drawn, for the message drags of the area around this list.
   const list = useRef<HTMLElement>(null);
@@ -77,7 +80,15 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
   const moreCount = [...tree.values()].filter(row => !row.folder.container && matches(row.folder)).length;
 
   // The folder's account keeps the pinned folders of that account, in the order now shown.
-  const save = (folder: Folder, order: Folder[]) => pins.mutate({ account: folder.pin!.account, refs: order.filter(entry => entry.pin!.account === folder.pin!.account).map(entry => entry.pin!.ref) });
+  const save = (folder: Folder, order: Folder[]) => {
+    const account = folder.pin!.account;
+    const refs = order.filter(entry => entry.pin!.account === account).map(entry => entry.pin!.ref);
+    // What the account pins and this view lists under another account, or not at all, keeps its place.
+    const listed = new Set(folders.filter(entry => entry.pin?.account === account).map(entry => entry.pin!.ref));
+    const unlisted = (queryClient.getQueryData<MailFolder[]>(mailQueryKeys.folders) ?? []).filter(stored => stored.pins?.[account] !== undefined && !listed.has(`folder:${stored.id}`));
+    for (const stored of unlisted.sort((a, b) => a.pins![account] - b.pins![account])) refs.splice(stored.pins![account], 0, `folder:${stored.id}`);
+    pins.mutate({ account, refs });
+  };
   const pinAt = (folder: Folder, index: number | null) => { const rest = pinned.filter(entry => entry.id !== folder.id); save(folder, [...rest.slice(0, index ?? rest.length), folder, ...rest.slice(index ?? rest.length)]); };
   const unpin = (folder: Folder) => save(folder, pinned.filter(entry => entry.id !== folder.id));
   const move = ({ item, to, index }: BoardMove<Folder>) => { if (to === PINNED) pinAt(item, index); else unpin(item); };

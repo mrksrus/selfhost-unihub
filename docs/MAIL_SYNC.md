@@ -601,7 +601,10 @@ UniHub keeps its pin; a folder another mail program renamed keeps it when
 discovery follows the rename (see below), otherwise it is a new folder and has
 no pin. A restore maps the references
 to the restored folders. Offline, saved settings are not part of the snapshot,
-so no folder shows as pinned.
+so no folder shows as pinned. Saves go out one after the other; a refused
+one puts its account's pins back. All accounts shows each folder under its own
+account's pins: a pin another account has on it is kept, at its place, when
+pins are changed there.
 
 ### Subfolders
 

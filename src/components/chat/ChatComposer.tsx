@@ -40,6 +40,9 @@ interface Props {
   /** The text typed and not sent, kept by the page while another chat is open. */
   draft: string;
   onDraft: (text: string) => void;
+  /** The files attached and not sent, kept like the draft. */
+  queued: ChatFileToSend[];
+  onQueued: (files: ChatFileToSend[]) => void;
   /** The other people of a group chat: typing "@" offers them. */
   people?: ChatMember[];
   /** `mentions`: the people whose "@name" the text has; `files`: what was attached, or a voice message on its own. */
@@ -61,7 +64,7 @@ interface Props {
  * field until the message is sent; the microphone records a voice message,
  * which is sent on its own.
  */
-export function ChatComposer({ peerName, mode, draft, people, onDraft, onSend, onCancel, fieldRef, attachRef }: Props) {
+export function ChatComposer({ peerName, mode, draft, queued, people, onDraft, onQueued, onSend, onCancel, fieldRef, attachRef }: Props) {
   const [text, setText] = useState(draft);
   const [caret, setCaret] = useState(draft.length);
   const [chosen, setChosen] = useState(0);
@@ -102,12 +105,14 @@ export function ChatComposer({ peerName, mode, draft, people, onDraft, onSend, o
   };
 
   // The files that go with the next message, and why one was not taken. An edit cannot change files.
-  const [files, setFiles] = useState<ChatFileToSend[]>([]);
+  const [files, setShown] = useState(queued);
+  const setFiles = (next: ChatFileToSend[]) => { setShown(next); onQueued(next); };
   const [notice, setNotice] = useState<string | null>(null);
   const maxFileMb = usePolicies().policies['chat.attachment_max_mb'].value;
   const picker = useRef<HTMLInputElement>(null);
-  const attach = (added: ChatFileToSend[]) => {
-    if (editing || !added.length) return;
+  const attach = (added: ChatFileToSend[], recorded = false) => {
+    // A recording that ends during an edit waits for the edit to end; nothing else is attached meanwhile.
+    if ((editing && !recorded) || !added.length) return;
     const fit = added.filter(file => file.blob.size <= maxFileMb * 1024 * 1024);
     setNotice(fit.length < added.length ? `Files in a chat can be at most ${maxFileMb} MB.` : files.length + fit.length > MAX_FILES ? `A message has at most ${MAX_FILES} files.` : null);
     setFiles([...files, ...fit].slice(0, MAX_FILES));
@@ -118,8 +123,8 @@ export function ChatComposer({ peerName, mode, draft, people, onDraft, onSend, o
   const sendVoice = useRef(false);
   const voice = useVoiceCapture(recording => {
     const file = { blob: recording.blob, name: recording.name, voice_seconds: recording.seconds };
-    if (sendVoice.current) onSend('', [], [file]);
-    else { attach([file]); setNotice(`The recording stopped at ${MAX_VOICE_SECONDS / 60} minutes, the longest a voice message can be.`); }
+    if (sendVoice.current && !editing) onSend('', [], [file]);
+    else { attach([file], true); if (!sendVoice.current) setNotice(`The recording stopped at ${MAX_VOICE_SECONDS / 60} minutes, the longest a voice message can be.`); }
   });
   const recording = voice.state !== 'idle';
   // The field comes back when a recording ends, and the focus with it.

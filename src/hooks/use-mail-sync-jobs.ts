@@ -76,8 +76,9 @@ export function useMailSyncJobs(accounts: MailAccount[]) {
         progressAdvanced = true;
       }
       if (old && active(old) && !active(job)) {
-        const userRequested = requested.current.has(job.account_id);
-        if (job.state === 'error' || job.state === 'cancelled' || (job.state === 'idle' && job.coverage?.history?.complete === true && job.coverage?.recent?.current === true)) requested.current.delete(job.account_id);
+        // A folder's move or rename is no sync: its end leaves a sync the person asked for waiting, and its refusal has its own notice.
+        const userRequested = job.kind !== 'folder_rename' && requested.current.has(job.account_id);
+        if (userRequested && (job.state === 'error' || job.state === 'cancelled' || (job.state === 'idle' && job.coverage?.history?.complete === true && job.coverage?.recent?.current === true))) requested.current.delete(job.account_id);
         const cancelledByUser = cancellationRequested.current.delete(job.account_id);
         if (job.state === 'cancelled' && (userRequested || cancelledByUser)) {
           toast({ title: 'Mail sync cancelled', description: accounts.find(a => a.id === job.account_id)?.email_address });

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Edit, FolderInput, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -6,6 +6,7 @@ import { ApiError, hasCode } from '@/lib/api-error';
 import { invalidateMailQueries, type FolderDeleteRequest, type FolderPartlyDeletedDetails, type MailAccount, type MailFolder } from '@/lib/mail-api';
 import { useToast } from '@/hooks/use-toast';
 import { useMoveFolder, usePinFolders } from '@/hooks/use-mail-queries';
+import { useOfflineReadOnly } from '@/hooks/use-offline-read-only';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -58,15 +59,20 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
   const nameOf = (folder: MailFolder) => rows.find(row => row.folder === folder)?.path ?? folder.display_name;
   const parents = rows.filter(row => !row.folder.is_system && row.folder.mail_account_id === activeMailAccountId);
   const subfolders = folders.filter(folder => folderToDelete && folder.parent_id === folderToDelete.id).length;
-  // The row being renamed (`value`: the name typed) or moved (`value`: the folder chosen to stand inside, or the top level).
+  // The row being renamed (`value`: the name typed) or moved (`value`: the folder chosen to stand inside, or the top level; none while nothing is chosen).
   const [editing, setEditing] = useState<{ slug: string; how: 'rename' | 'move'; value: string } | null>(null);
   const mover = useMoveFolder();
+  const offline = useOfflineReadOnly();
+  // The button that opened a row's edit takes the focus back when the edit ends.
+  const opener = useRef<string | null>(null);
+  const close = () => { opener.current = editing && `${editing.how}:${editing.slug}`; setEditing(null); };
+  const focusBack = (key: string) => (button: HTMLButtonElement | null) => { if (button && opener.current === key) { opener.current = null; button.focus(); } };
   const save = () => {
     const row = rows.find(entry => entry.folder.slug === editing?.slug), into = rows.find(entry => entry.folder.id === editing?.value);
     if (!editing || !row) return;
     if (editing.how === 'rename') mover.mutate({ slug: editing.slug, label: row.name, name: editing.value.trim(), back: { name: row.name } });
     else mover.mutate({ slug: editing.slug, label: row.name, parentId: into?.folder.id ?? null, parentLabel: into?.name, back: { parentId: row.folder.parent_id ?? null } });
-    setEditing(null);
+    close();
   };
   const pins = usePinFolders();
   // The accounts whose pins the list shows: the one in view, or each that pins a folder shown.
@@ -179,10 +185,11 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
             {rows.filter(row => row.folder.selectable !== false).map(row => {
               const { folder, path, site } = row, edit = editing?.slug === folder.slug ? editing : null;
               // Why this folder is not renamed or moved here; a folder only UniHub has is renamed, and has no place to move to.
-              const lock = folder.is_system || folder.special_use ? 'System folders cannot be moved or renamed'
+              const lock = offline ? 'Not available offline'
+                : folder.is_system || folder.special_use ? 'System folders cannot be moved or renamed'
                 : folders.some(other => other.moving && other.mail_account_id === folder.mail_account_id) ? 'A folder of this account is still being moved'
                   : folder.server_copies?.length && !site?.movable ? 'Rename or move this folder at your mail provider' : null;
-              const changed = edit?.how === 'rename' ? !!edit.value.trim() && edit.value.trim() !== row.name : edit?.value !== (folder.parent_id ?? NOT_INSIDE);
+              const changed = edit?.how === 'rename' ? !!edit.value.trim() && edit.value.trim() !== row.name : !!edit?.value && edit.value !== (folder.parent_id ?? NOT_INSIDE);
               return (
                 <div key={folder.slug} className="flex flex-wrap items-center gap-2 rounded-row bg-muted px-3 py-2">
                   {edit?.how === 'rename' ? (
@@ -203,16 +210,18 @@ export function MailFolderDialogs({ open, onOpenChange, activeMailAccountId, fol
                   </div>}
                   {edit ? (
                     <>
-                      <Button type="button" size="sm" onClick={save} disabled={!changed}>{edit.how === 'move' ? 'Move' : 'Save'}</Button>
-                      <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+                      <Button type="button" size="sm" onClick={save} disabled={!changed || offline}>{edit.how === 'move' ? 'Move' : 'Save'}</Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={close}>Cancel</Button>
                     </>
                   ) : (
                     <>
-                      <Button type="button" size="icon" variant="ghost" onClick={() => setEditing({ slug: folder.slug, how: 'rename', value: row.name })}
+                      <Button ref={focusBack(`rename:${folder.slug}`)} type="button" size="icon" variant="ghost" onClick={() => setEditing({ slug: folder.slug, how: 'rename', value: row.name })}
                         disabled={!!lock} aria-label={`Rename ${path}`} title={lock ?? 'Rename'}>
                         <Edit className="h-4 w-4" />
                       </Button>
-                      <Button type="button" size="icon" variant="ghost" onClick={() => setEditing({ slug: folder.slug, how: 'move', value: folderDestinations(rows, row).find(place => place.folder.id === folder.parent_id)?.folder.id ?? NOT_INSIDE })}
+                      <Button ref={focusBack(`move:${folder.slug}`)} type="button" size="icon" variant="ghost"
+                        // A folder inside one that cannot be chosen (the Inbox) opens with nothing chosen: the top level is a move for it.
+                        onClick={() => setEditing({ slug: folder.slug, how: 'move', value: !folder.parent_id ? NOT_INSIDE : folderDestinations(rows, row).find(place => place.folder.id === folder.parent_id)?.folder.id ?? '' })}
                         disabled={!!lock || !site?.movable} aria-label={`Move ${path}`} title={lock ?? (site?.movable ? 'Move' : 'Only a folder on a mail server can be moved')}>
                         <FolderInput className="h-4 w-4" />
                       </Button>
@@ -313,7 +322,7 @@ type InsideRow = { folder: MailFolder; depth: number; name: string; path: string
 function Inside({ id, label, className, value, onChange, none, rows }: { id?: string; label?: string; className?: string; value: string; onChange: (value: string) => void; none: string; rows: InsideRow[] }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id} aria-label={label} className={className}><SelectValue /></SelectTrigger>
+      <SelectTrigger id={id} aria-label={label} className={className}><SelectValue placeholder="Choose a place" /></SelectTrigger>
       <SelectContent>
         <SelectItem value={NOT_INSIDE}>{none}</SelectItem>
         {rows.map(row => <SelectItem key={row.folder.id} value={row.folder.id} style={row.depth ? { paddingLeft: `${2 + row.depth * 1.25}rem` } : undefined}>{row.depth ? row.name : row.path}</SelectItem>)}

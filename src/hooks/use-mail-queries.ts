@@ -24,24 +24,42 @@ export const useMailFolders = () => useQuery({
     return response.data?.folders ?? [];
   },
 });
-/** Saves one mail account's pinned folders, in their order. The folder list shows them at once and is read again, so a refused save puts them back. */
+const PIN_FOLDERS = ['mail', 'pin-folders'];
+type PinSave = { account: string; refs: `folder:${string}`[] };
+
+/**
+ * Saves one mail account's pinned folders, in their order, one save after the other. The folder list shows them at once
+ * and is read again after the last save; a refused save puts its account's pins back.
+ */
 export function usePinFolders() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   return useMutation({
-    mutationKey: ['mail', 'pin-folders'],
-    mutationFn: ({ account, refs }: { account: string; refs: `folder:${string}`[] }) => saveMailAccountSettings(account, { pinned_folders: refs }),
+    mutationKey: PIN_FOLDERS,
+    scope: { id: 'mail-pin-folders' },
+    mutationFn: ({ account, refs }: PinSave) => saveMailAccountSettings(account, { pinned_folders: refs }),
     onMutate: async ({ account, refs }) => {
       await queryClient.cancelQueries({ queryKey: mailQueryKeys.folders, exact: true });
+      const before = queryClient.getQueryData<MailFolder[]>(mailQueryKeys.folders);
       queryClient.setQueryData<MailFolder[]>(mailQueryKeys.folders, folders => folders?.map(folder => {
         const { [account]: _was, ...pins } = folder.pins ?? {};
         const place = refs.indexOf(`folder:${folder.id}`);
         return { ...folder, pins: place === -1 ? pins : { ...pins, [account]: place } };
       }));
+      return before;
     },
-    onError: (error: Error) => toast({ title: 'Pinned folders not saved', description: error.message, variant: 'destructive' }),
+    onError: (error: Error, { account }, before) => {
+      // A save of the same account that waits carries the account's whole list: its answer is the one that counts.
+      if (queryClient.getMutationCache().findAll({ mutationKey: PIN_FOLDERS, status: 'pending' }).filter(save => (save.state.variables as PinSave).account === account).length > 1) return;
+      toast({ title: 'Pinned folders not saved', description: error.message, variant: 'destructive' });
+      queryClient.setQueryData<MailFolder[]>(mailQueryKeys.folders, folders => folders?.map(folder => {
+        const { [account]: _unsaved, ...pins } = folder.pins ?? {};
+        const place = before?.find(was => was.id === folder.id)?.pins?.[account];
+        return { ...folder, pins: place === undefined ? pins : { ...pins, [account]: place } };
+      }));
+    },
     // A reload while a later pin is still saving would show the older pins and base the next pin on them.
-    onSettled: () => queryClient.isMutating({ mutationKey: ['mail', 'pin-folders'] }) > 1 ? undefined : queryClient.invalidateQueries({ queryKey: mailQueryKeys.folders }),
+    onSettled: () => queryClient.isMutating({ mutationKey: PIN_FOLDERS }) > 1 ? undefined : queryClient.invalidateQueries({ queryKey: mailQueryKeys.folders }),
   });
 }
 
