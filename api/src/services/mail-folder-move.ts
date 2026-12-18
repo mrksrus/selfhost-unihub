@@ -313,8 +313,9 @@ interface Matched { occurrence: string; email: string; source: string; slug: str
  * empty one needs only its generation. Where that proves nothing, the mail of
  * each new folder is matched one to one to items whose only copies were in
  * folders the server no longer lists (mailKey); the matches are returned for
- * moveMatchedMail, and a new folder whose matches all came from one old folder
- * takes over that folder (its link, so its id, slug, pins and rules). Any
+ * moveMatchedMail, and a new folder that holds exactly the mail of one old
+ * folder that vanished now takes over that folder (its link, so its id, slug,
+ * pins and rules). Any
  * error follows nothing more: the rest is read as new, as before.
  */
 async function followOutsideRenames(account: Account, listed: readonly string[], delimiter: string, signal?: AbortSignal): Promise<Matched[]> {
@@ -418,14 +419,15 @@ async function followOutsideRenames(account: Account, listed: readonly string[],
         AND NOT EXISTS (SELECT 1 FROM mail_remote_occurrences live WHERE live.email_id = o.email_id AND live.user_id = o.user_id
           AND live.presence = 'present' AND live.mailbox_id NOT IN (${list}))`, [userId, accountId, ...sourceIds, ...sourceIds]);
     if (!items.length) return [];
-    const stored = new Map<string, RowDataPacket[]>(), served = new Map<string, { to: string; uid: number; uidvalidity: number }[]>();
+    const stored = new Map<string, RowDataPacket[]>(), served = new Map<string, { to: string; uid: number; uidvalidity: number }[]>(), held = new Map<string, number>();
     const add = <T>(map: Map<string, T[]>, key: string | null, value: T) => { if (key) map.set(key, [...map.get(key) ?? [], value]); };
     for (const item of items) add(stored, mailKey(item.message_id, item.raw_bytes, item.internal_date, item.subject), item);
     for (const name of open) {
       const box = await selectMailbox(connection, { folder: name, readOnly: true, signal });
       if (!connection.mailbox || !connection.mailbox.exists) continue;
-      for (const [uid, mail] of await fetchEnvelopes(connection, { folder: name, uidvalidity: box.uidvalidity, range: '1:*' }, { signal }))
-        add(served, mailKey(mail.messageId, mail.size, mail.internalDate, mail.subject), { to: name, uid, uidvalidity: box.uidvalidity });
+      const mails = await fetchEnvelopes(connection, { folder: name, uidvalidity: box.uidvalidity, range: '1:*' }, { signal });
+      held.set(name, mails.size);
+      for (const [uid, mail] of mails) add(served, mailKey(mail.messageId, mail.size, mail.internalDate, mail.subject), { to: name, uid, uidvalidity: box.uidvalidity });
     }
     // One to one: a key that stands twice on either side matches nothing.
     const matched: Matched[] = [];
@@ -435,12 +437,13 @@ async function followOutsideRenames(account: Account, listed: readonly string[],
       const source = sources.find(row => row.id === item.mailbox_id)!;
       matched.push({ occurrence: item.occurrence, email: item.email, source: source.id, slug: source.slug ?? null, ...at });
     }
-    // A new folder takes over the old one when all its matched mail came from it and all of that went there.
+    // A new folder takes over the old one only when it holds exactly the old one's mail: all of it, and nothing else.
     for (const name of open) {
       const into = matched.filter(item => item.to === name), from = new Set(into.map(item => item.source));
       const source = sources.find(row => from.size === 1 && row.id === [...from][0]);
       // Only a folder that vanished in this listing is taken over; one retired long ago keeps its own place.
-      if (!source?.folder_id || !own(source) || !vanished.includes(source) || matched.some(item => item.source === source.id && item.to !== name)) continue;
+      if (!source?.folder_id || !own(source) || !vanished.includes(source) || into.length !== held.get(name)
+        || into.length !== items.filter(item => item.mailbox_id === source.id).length) continue;
       try {
         await withTransaction(async cx => {
           await cx.execute('UPDATE mail_folder_remote_boxes SET remote_name = ? WHERE folder_id = ? AND mail_account_id = ? AND BINARY remote_name = BINARY ?', [name, source.folder_id, accountId, source.remote_name]);

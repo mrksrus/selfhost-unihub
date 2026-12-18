@@ -350,6 +350,12 @@ test('send draft sends stored content and removes the local draft', async (t) =>
       return { success: true, messageId: '<sent@example.test>' };
     },
   });
+  // Another device learns that the draft left Drafts, once it is gone.
+  const realtimePath = require.resolve('../dist/src/services/realtime');
+  const realRealtime = require.cache[realtimePath];
+  const draftsAtAnnouncement: boolean[] = [];
+  setRequireStub(realtimePath, { publishMailChanged: () => draftsAtAnnouncement.push(state.emails.size > 0) });
+  t.after(() => { if (realRealtime) require.cache[realtimePath] = realRealtime; else delete require.cache[realtimePath]; });
 
   const created = await routes['POST /api/mail/drafts'](
     { url: '/api/mail/drafts', headers: { host: 'localhost' } } as FixtureValue,
@@ -381,6 +387,7 @@ test('send draft sends stored content and removes the local draft', async (t) =>
   assert.equal(sentPayload.payload.subject, 'Ready');
   assert.equal(sentPayload.payload.body, '<p>Send me</p>');
   assert.equal(state.emails.has((created.draft! as FixtureValue).id), false);
+  assert.equal(draftsAtAnnouncement.at(-1), false);
 });
 
 // The real sendEmail with only the SMTP transport, DNS policy and module settings stubbed.

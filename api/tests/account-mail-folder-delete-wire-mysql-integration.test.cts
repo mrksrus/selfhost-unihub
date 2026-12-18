@@ -14,7 +14,7 @@ const { createBackupRuntime } = require('./helpers/isolated-backup-runtime.cts')
 // MariaDB and ImapFlow talking to a synthetic IMAP server on loopback: the
 // copies the person was shown carry their generation (UIDVALIDITY, MAILBOXID
 // with OBJECTID), a folder created again under the same name is never
-// deleted, absence counts only with the NONEXISTENT code, wildcard names are
+// deleted, absence counts with the NONEXISTENT code or a listing without the folder, wildcard names are
 // literal, and only the owner's own accounts are reached.
 
 // uids: the messages a sync can read in it (EXAMINE and UID FETCH). The message at UID u is message n = u - (shift ?? 0)
@@ -25,8 +25,9 @@ interface Box { uidvalidity: number; mailboxId?: string; uids?: number[]; mail?:
 // delimiter: the hierarchy delimiter the server lists ("/" unless set).
 // renameReply: a tagged answer, 'DROP' to rename and close the connection, 'LOST' to close it without renaming.
 // refuseLogin: every LOGIN is refused (the server cannot be reached).
+// noCode: a missing mailbox is answered "does not exist" without the NONEXISTENT code.
 interface Login { boxes: Map<string, Box>; objectId: boolean; deleteReply?: (name: string) => string | null; list?: string; statusItems?: (name: string) => string | null; delimiter?: string;
-  renameReply?: (from: string, to: string) => string | null; refuseLogin?: boolean }
+  renameReply?: (from: string, to: string) => string | null; refuseLogin?: boolean; noCode?: boolean }
 
 // One IMAP server for every test account, keyed by login. It records every
 // command per login; a command it does not expect fails the test.
@@ -82,7 +83,7 @@ async function folderServer() {
           if (cmd.startsWith('STATUS ')) {
             const [name, rest] = mailbox(cmd.slice(7));
             const box = state.boxes.get(name);
-            if (!box) { send(`${tag} NO [NONEXISTENT] Mailbox doesn't exist\r\n`); return; }
+            if (!box) { send(`${tag} NO ${state.noCode ? '' : '[NONEXISTENT] '}Mailbox doesn't exist\r\n`); return; }
             const mailboxId = /MAILBOXID/.test(rest) && box.mailboxId ? ` MAILBOXID (${box.mailboxId})` : '';
             send(`* STATUS ${quoted(name)} (${state.statusItems?.(name) ?? `UIDVALIDITY ${box.uidvalidity}${mailboxId}`})\r\n`); ok(); return;
           }
@@ -125,7 +126,7 @@ async function folderServer() {
             const reply = state.deleteReply?.(name);
             if (reply === 'DROP') { state.boxes.delete(name); socket.destroy(); return; }
             if (reply) { send(`${tag} ${reply}\r\n`); return; }
-            if (!state.boxes.delete(name)) { send(`${tag} NO [NONEXISTENT] Mailbox doesn't exist\r\n`); return; }
+            if (!state.boxes.delete(name)) { send(`${tag} NO ${state.noCode ? '' : '[NONEXISTENT] '}Mailbox doesn't exist\r\n`); return; }
             ok(); return;
           }
           if (cmd.startsWith('RENAME ')) {
@@ -413,29 +414,37 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
     } finally { hostPolicy.buildImapConnectionConfig = buildConfig; }
   });
 
-  await t.test('a DELETE answered "does not exist" without NONEXISTENT, beside a listing without the folder, settles nothing', async () => {
+  await t.test('"does not exist" without NONEXISTENT settles a folder only when the server no longer lists it', async () => {
     const notes = await folder(users.owner, 'notes', 'Notes', [[ownerMail, 5]]);
     const login = imap.login('owner-mail@example.test');
     login.boxes.set('Notes', { uidvalidity: 5 });
-    // The server says the folder is missing, without the code, while STATUS still finds it; its LIST leaves it out.
+    // The server says the folder is missing, without the code, while it still lists it.
     login.deleteReply = name => name === 'Notes' ? 'NO Mailbox does not exist' : null;
-    login.list = '* LIST (\\HasNoChildren) "/" INBOX\r\n';
     imap.commands.length = 0;
     const refused = await remove(owner, 'notes', await shown(owner, 'notes'), 409);
     assert.equal(refused.code, 'FOLDER_CHANGED');
     assert.match(refused.error, /does not exist, but without confirming it.*Sync the account, then refresh the folders and try again/);
-    assert.deepEqual(imap.sent('owner-mail@example.test'), ['STATUS Notes (UIDVALIDITY)', 'STATUS Notes (UIDVALIDITY)', 'DELETE Notes'], 'no LIST taken as proof');
+    assert.deepEqual(imap.sent('owner-mail@example.test').filter(command => !command.startsWith('LIST')), ['STATUS Notes (UIDVALIDITY)', 'STATUS Notes (UIDVALIDITY)', 'DELETE Notes']);
     assert.equal(await folderExists(notes.id), 1);
     assert.equal(await mailExists(notes.mail), 1);
     assert.equal(await count("SELECT COUNT(*) AS count FROM mail_remote_mailboxes WHERE mail_account_id = ? AND remote_name = 'Notes' AND state = 'active'", [ownerMail]), 1);
     // The server's own word that it is gone (NONEXISTENT to STATUS) settles it, with no DELETE sent.
-    login.deleteReply = undefined; login.list = undefined;
+    login.deleteReply = undefined;
     login.boxes.delete('Notes');
     imap.commands.length = 0;
     await remove(owner, 'notes', await shown(owner, 'notes'));
     assert.deepEqual(imap.sent('owner-mail@example.test'), ['STATUS Notes (UIDVALIDITY)', 'STATUS Notes (UIDVALIDITY)']);
     assert.equal(await folderExists(notes.id), 0);
     assert.equal(await mailExists(notes.mail), 0, 'its only copy was there');
+    // A server that never sends the code, the folder gone there: its listing lacks it too, so it is settled the same way.
+    const old = await folder(users.owner, 'old-notes', 'Old notes', [[ownerMail, 6]]);
+    login.noCode = true;
+    imap.commands.length = 0;
+    await remove(owner, 'old-notes', await shown(owner, 'old-notes'));
+    assert.ok(!imap.sent('owner-mail@example.test').some(command => command.startsWith('DELETE')));
+    assert.equal(await folderExists(old.id), 0);
+    assert.equal(await mailExists(old.mail), 0, 'its only copy was there');
+    login.noCode = undefined;
   });
 
   await t.test('a wildcard name is read and deleted literally; its siblings stay', async () => {
@@ -1027,6 +1036,25 @@ test('deleting a mail folder at the provider deletes only the copy shown, of the
         for (const name of ['New', 'Twin A', 'Twin B', 'Vacant']) assert.ok(!before.some((row: FixtureValue) => row.slug === at(after, name)?.slug), `${name} is a new folder`);
         assert.equal(await count("SELECT COUNT(*) AS count FROM mail_remote_mailboxes WHERE mail_account_id = ? AND state = 'missing'", [accountId]), 3, 'Old, Twin and Empty retired, as before');
         assert.equal(await items(accountId), stored + 3, 'their mail read as new, nothing lost');
+      });
+
+      await moves.test('no takeover in doubt: a new folder with part of the old one\'s mail and other mail, or mail of a folder retired earlier', async () => {
+        const address = 'owner-outside-takeover@example.test', accountId = await account(users.owner, address, { mode: 'download' });
+        const server = imap.account(address, { INBOX: { uidvalidity: 1 }, Old: { uidvalidity: 41, uids: [5, 6], mail: 'old' }, Past: { uidvalidity: 51, uids: [5], mail: 'past' } });
+        await discover(accountId);
+        for (const path of ['Old', 'Past']) await imported(accountId, path, server.boxes.get(path)!);
+        // Past is deleted on the server, and a listing retires it.
+        server.boxes.delete('Past');
+        await discover(accountId);
+        const before = await rows(accountId), old = at(before, 'Old'), past = at(before, 'Past'), stored = await items(accountId);
+        // Old goes; New holds one of its two messages and one more. Past's message turns up in Later.
+        server.boxes.delete('Old'); server.boxes.set('New', { uidvalidity: 61, uids: [7, 9], mail: 'old', shift: 2 });
+        server.boxes.set('Later', { uidvalidity: 62, uids: [5], mail: 'past' });
+        await discover(accountId);
+        const after = await rows(accountId);
+        assert.deepEqual([at(after, 'Old')?.id, at(after, 'Past')?.id], [old.id, past.id], 'the old folders keep their own place');
+        assert.ok(![old.slug, past.slug].includes(at(after, 'New')?.slug) && ![old.slug, past.slug].includes(at(after, 'Later')?.slug), 'New and Later are new folders');
+        assert.equal(await items(accountId), stored + 1, 'the matched mail followed; only the message that was never in Old is new');
       });
     } finally { hostPolicy.buildImapConnectionConfig = buildConfig; }
   });

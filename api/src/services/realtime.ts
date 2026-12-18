@@ -156,6 +156,8 @@ function publishMailJob(job: MailJobHint | null | undefined, hub: Realtime = rea
   if (kind === 'operation' || kind === 'reconcile') reason = 'operation';
   // A folder discovery announces itself only when it changed folders or mailboxes; its scans announce their own mail.
   else if (kind === 'sync' && job.state === 'idle') reason = result.changed === true ? 'folders' : null;
+  // A folder move that ended, refused or not, takes the folder's moving mark away.
+  else if (kind === 'folder_rename') reason = job.state === 'queued' ? null : 'folders';
   else if (kind === 'body' && (count(result.processed) || 0) > 0) reason = 'content';
   // Sync policy removed, merged or refiled local copies in this batch.
   else if (kind === 'prune' && (count(result.processed) || 0) > 0) reason = 'content';

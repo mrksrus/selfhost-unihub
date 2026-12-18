@@ -152,7 +152,11 @@ async function sendDraftNow(userId: string, draftId: string, clientKey: string |
     // Refused before it left: the draft is free again. Sent: the draft took
     // its reservation with it; one that could not be removed keeps a 'sent' mark.
     if (result.error) await settleMine('DELETE FROM mail_scheduled_sends');
-    else await settleMine("UPDATE mail_scheduled_sends SET status = 'sent', last_error = NULL");
+    else {
+      await settleMine("UPDATE mail_scheduled_sends SET status = 'sent', last_error = NULL");
+      // Another device's Drafts list drops the sent draft only when told.
+      (require('./realtime') as typeof import('./realtime')).publishMailChanged(userId, null, 'local');
+    }
     return result;
   }, { userId, draftId });
 }

@@ -140,12 +140,11 @@ with exactly one well-formed UIDVALIDITY, and MAILBOXID when the server
 advertises OBJECTID, is `502 MAIL_SERVER_ERROR` with nothing deleted. Each copy is read again right before its own IMAP DELETE. A copy
 counts as deleted only on the server's word: DELETE answered OK, or the
 `NONEXISTENT` response code to its STATUS (no DELETE is sent) or its DELETE. A
-"does not exist" reply without the code is no proof: nothing is settled, and
-the answer is `409 FOLDER_CHANGED` telling the person to sync the account,
-refresh the folders and try again. This is deliberate for servers that never
-send the code: such a folder is not settled by a delete from UniHub; the next
-complete folder listing retires its mailbox once the server stops listing it,
-and in Sync mode its mail leaves the folder views then (nothing is deleted).
+"does not exist" reply without the code (some servers never send it) counts
+the same only when the server's complete folder listing, read right then,
+lacks the name too. While the server still lists the folder, nothing is
+settled, and the answer is `409 FOLDER_CHANGED` telling the person to sync the
+account, refresh the folders and try again.
 A login or connection failure, or a refusal, changes nothing. Only then do
 local rows change, in one transaction, and only for a mailbox row that still
 has the deleted generation: a folder created again and read by a sync in
@@ -710,9 +709,11 @@ with messages are unchanged. Since 0.40.22 the tree is worked out from them:
   the server no longer lists; a key found twice on either side matches
   nothing. A matched item's copy moves to the new folder, so it keeps its
   state and is not downloaded again; an item filed in its old folder is
-  filed in the new one. A new folder whose matched mail all came from one
-  old folder, and got all of that folder's matched mail, takes over the old
-  folder's link, so its id, slug, pins and rules. An item still present in a
+  filed in the new one. A new folder that holds exactly the mail of one old
+  folder that vanished in this listing (every message matched to it, and all
+  of its candidate items matched) takes over the old folder's link, so its id,
+  slug, pins and rules; anything less leaves it a new folder, and a folder
+  retired in an earlier listing is never taken over. An item still present in a
   listed folder is never matched: a copy in two folders stays two items.
   Unmatched mail is read as new, and the old folder's unmatched items stay
   in All mail, as for a deleted folder. On Gmail, messages are already known

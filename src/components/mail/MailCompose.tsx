@@ -121,9 +121,13 @@ function RecipientInput({ compose, field, inputId, autoFocus, inline = false, ch
   const typing = chips && typed !== '' && all[all.length - 1] === typed ? typed : '';
   const completed = typing ? all.slice(0, -1) : all;
   const searchTerm = chips ? typing.trim().toLowerCase() : getActiveRecipientSearchTerm(value);
+  // Matches at the start of a name's word or the address come before matches
+  // inside a word, so many personal contacts cannot push a teammate out of the eight.
+  const matchRank = (suggestion: { name: string; email: string }) => ` ${suggestion.name} ${suggestion.email}`.toLowerCase().includes(` ${searchTerm}`) ? 0 : 1;
   const suggestions = searchTerm
     ? compose.contactEmailSuggestions
       .filter((suggestion) => `${suggestion.name} ${suggestion.email}`.toLowerCase().includes(searchTerm))
+      .sort((a, b) => matchRank(a) - matchRank(b))
       .slice(0, 8)
     : [];
   const showSuggestions = compose.focusedRecipientInput === inputId && suggestions.length > 0;

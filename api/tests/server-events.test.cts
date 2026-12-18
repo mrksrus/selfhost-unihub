@@ -299,6 +299,14 @@ test('a folder discovery announces a list change only when it changed the folder
   assert.deepEqual(events(res).at(-1), { type: 'mail.changed', data: { accountId: 'acc-1', reason: 'folders' } });
 });
 
+test('a folder move that fails after the request stopped waiting refreshes the folders', () => {
+  const { realtime, open } = realtimeHub();
+  const { res } = open('u1');
+  publishMailJob({ id: 'job-5', user_id: 'u1', mail_account_id: 'acc-1', kind: 'folder_rename', state: 'error',
+    error: 'FOLDER_EXISTS: A folder with this name exists there.' } as FixtureValue, realtime);
+  assert.deepEqual(events(res).at(-1), { type: 'mail.changed', data: { accountId: 'acc-1', reason: 'folders' } });
+});
+
 test('operation events coalesce ids and reject unknown values', () => {
   const { realtime, timers, open } = realtimeHub();
   const { res } = open('u1');
