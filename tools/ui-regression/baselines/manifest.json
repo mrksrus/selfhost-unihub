@@ -475,8 +475,8 @@
       "bytes": 140919
     },
     "chat-files-wide-light.png": {
-      "sha256": "59c02012be2a4d6545e4847bf0cb06c8d694a10303fab91cd2846c5b9f7310c3",
-      "bytes": 142924
+      "sha256": "ab8f3f604f71fb0fc1afa427041c1c5091727155dbc85aea47e8981928278efd",
+      "bytes": 142914
     },
     "chat-group-phone-dark.png": {
       "sha256": "870ee2aee998fd7856ccce60061aa524ffb68e048622b6bda2925c3928b09f00",
@@ -579,8 +579,8 @@
       "bytes": 140502
     },
     "chat-recorder-wide-light.png": {
-      "sha256": "d08a19c8db93cd08fc4dba9c9da64c0459cdc35792bdc2736866d733384d8902",
-      "bytes": 142728
+      "sha256": "9e1452dda40eb197fffc83c1635ad74476754ba2457f39f78b8180e01efe07da",
+      "bytes": 142718
     },
     "chat-retention-dialog-phone-dark.png": {
       "sha256": "c79e037e53bc90d5916ce8b534014d35bad67e4659dad7b840f4a0d516971e6c",
@@ -5848,8 +5848,6 @@
         "calendar-strips-wide-light.png",
         "calendar-week-wide-light.png",
         "calendar-work-week-wide-light.png",
-        "chat-files-wide-light.png",
-        "chat-recorder-wide-light.png",
         "composer-encrypt-wide-light.png",
         "composer-security-wide-light.png",
         "contact-detail-wide-light.png",
