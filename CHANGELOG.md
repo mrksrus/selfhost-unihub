@@ -6,6 +6,35 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.28
+
+Mail folder, compose and chat fixes. No database upgrade; personal backups
+stay at data schema 10. The Android apps need no update.
+
+### Fixed
+
+- The To field suggests a teammate or a contact from a book shared with your
+  team even when more than eight other contacts contain the typed letters:
+  matches at the start of a name or address now come first (#371).
+- Files waiting above the chat message field stay with their chat when you
+  open another one, and a recording that ends while you edit a message waits
+  in that list instead of being lost. A reload still clears the list (#355).
+- After a mail folder is deleted, or a saved draft is sent, the Inbox and
+  Drafts lists on your other devices update at once (#378).
+- A folder move that the mail server refuses late no longer leaves the
+  folder's "moving" dot behind (#321).
+- Pinned folders match what is saved after a failed or quick pin change, and
+  reordering pins in All accounts keeps a pin on another account's folder
+  (#360).
+- Manage folders: Move opens with nothing chosen for a folder whose parent
+  cannot be picked, Rename and Move are greyed out offline, the focus returns
+  to the folder's button, and a refused move says "Folder not moved" instead
+  of "Mail sync failed" (#322, #323).
+- A folder already gone on mail servers that answer only "does not exist" can
+  be deleted from the list (#341).
+- A folder renamed in another mail program takes over the old folder's pins
+  and rules only when it holds exactly the old folder's mail (#364).
+
 ## 0.40.27
 
 Mail no longer looks busy when nothing is loading, and several mail and layout

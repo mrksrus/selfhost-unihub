@@ -222,6 +222,16 @@ window size; nothing folds away"), `src/components/todo/TaskRow.tsx`,
 `src/components/ui/chips.tsx`, `src/components/ui/row-actions.tsx`, CHANGELOG
 0.20.0 (collapsed panels removed).
 
+#### P-77 Queued chat files stay with their chat
+
+Accepted 2026-12-18 (maintainer, for 0.40.28). Built in 0.40.28
+([Chat](docs/CHAT.md)).
+
+Files waiting above the message field belong to their chat for as long as the
+app runs: opening another chat and coming back shows them again. A reload or a
+sign-out clears them, and another account never sees them. A recording that
+ends while a message is being edited joins that list instead of being lost.
+
 #### P-76 No loading line behind a list already on screen
 
 Accepted 2026-12-18 (maintainer, for 0.40.27). Built in 0.40.27
