@@ -265,4 +265,23 @@ test('repeating local events: dates in place, one or all, the bin, levels, remin
   await call(blair, 'DELETE', ev(w1));
   await call(blair, 'PUT', ev(w2), { start_time: at(change + 6, 7), end_time: at(change + 6, 8), repeat: { freq: 'WEEKLY', by_day: ['SA'], count: 3 } });
   assert.deepEqual((await datesOf(weekend.series_key)).map(date => [date.id, date.start_time]), [[w2, at(change + 6, 7)], [w3, at(change + 13, 7)]]);
+
+  // ── "Does not repeat" with another calendar: the date moves there as a single event ──
+  const standup = (await call(blair, 'POST', '/api/calendar/events', { title: 'Stand-up', start_time: at(monday + 2, 8), end_time: at(monday + 2, 9), calendar_id: team.id,
+    repeat: { freq: 'DAILY', count: 3 }, time_zone: 'UTC' })).event;
+  await call(blair, 'PUT', ev(standup.id), { repeat: null, calendar_id: other.id });
+  const unrepeated = (await call(blair, 'GET', ev(standup.id))).event;
+  assert.deepEqual([unrepeated.calendar_id, unrepeated.series_key, (await datesOf(standup.series_key)).length], [other.id, null, 0]);
+
+  // ── A single event made a series, then its backup restored with "replace": its date once, also after the daily extension ──
+  const once = (await call(blair, 'POST', '/api/calendar/events', { title: 'Once', start_time: at(monday + 3, 8), end_time: at(monday + 3, 9), calendar_id: team.id })).event;
+  const onceZip = path.join(scratch, 'once.zip');
+  await writeZip(await backup.buildBackupArchiveEntriesForUser(ids.member, 'calendar', { workDirectory: scratch }), onceZip);
+  const onceArchive = await backup.backupFromZipFile(onceZip);
+  await call(blair, 'PUT', ev(once.id), { repeat: { freq: 'DAILY', count: 3 }, time_zone: 'UTC' });
+  const restoredOnce = await backup.importBackupForUser(ids.member, onceArchive.backup, { mode: 'apply', conflict_mode: 'replace', fileSourcesByPath: onceArchive.fileSourcesByPath });
+  assert.equal(restoredOnce.valid, true, (restoredOnce as FixtureValue).errors?.join('\n'));
+  await pool.execute('UPDATE calendar_calendars SET remote_expanded_on = NULL WHERE id = ?', [team.id]);
+  await series.extendSeries();
+  assert.deepEqual((await listOf(blair)).filter(event => event.title === 'Once').map(event => event.start_time), [at(monday + 3, 8), at(monday + 4, 8), at(monday + 5, 8)]);
 });
