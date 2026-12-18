@@ -206,6 +206,14 @@
       "sha256": "f9a032fbe10917e92be0407cdee7e178988b7b8525d84584458b6c0ee9bee7ea",
       "bytes": 124366
     },
+    "calendar-updating-phone-dark.png": {
+      "sha256": "30525708318fb37c6cfc8b9828767cf75d8a555a972d3758a358b72bfd032c32",
+      "bytes": 35750
+    },
+    "calendar-updating-phone-light.png": {
+      "sha256": "6a47310e427b6fb49ad87be118d1e106a342fd5137864b95e5e25321c92faff4",
+      "bytes": 35784
+    },
     "calendar-week-low-dark.png": {
       "sha256": "1e6905e48c3b848a742be01d36e381a09a6f4207950dc9c06c92c06be424e7de",
       "bytes": 83106
@@ -1301,14 +1309,6 @@
     "todo-row-actions-wide-light.png": {
       "sha256": "f7d1da918d6584779d361f6aa760c2371ded4d1dce9058a6e2401333dbbc6fe1",
       "bytes": 118973
-    },
-    "todo-updating-phone-dark.png": {
-      "sha256": "b5f3db9a981a7f6428d202dc1eabfc8d14b5675bba5a343ca80328111b24d3ce",
-      "bytes": 67778
-    },
-    "todo-updating-phone-light.png": {
-      "sha256": "75830dfabbc0a987fa1016e76c917926d2209a6a87c36297877c5800fbd957b1",
-      "bytes": 67953
     },
     "todo-wide-dark-colour-safe.png": {
       "sha256": "b7945899f241fb08c45e050413151dd314497b46f7262ca21a7d02d8ad844e24",
@@ -5758,6 +5758,49 @@
       ],
       "changed": [],
       "removed": []
+    },
+    {
+      "date": "2026-12-18T15:01:30.683Z",
+      "reason": "0.40.27: the line under the page header shows only where the screen is not the asked-for view yet (maintainer decision 2026-12-18). Calendar on a month whose events have not come replaces ToDo during a refresh, which shows no line any more",
+      "source": {
+        "commit": "6e36cb7821888a534597c03ba0c63611aad5c2a8",
+        "branch": "part/0.40.27-B-screens",
+        "dirty": true,
+        "digest": "ed83df6f4fcb5ac6f57695b013b2f7acbc416127a3f3661be4e4b2ca67154890"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "calendar-updating-phone-dark.png",
+        "calendar-updating-phone-light.png"
+      ],
+      "changed": [],
+      "removed": [
+        "todo-updating-phone-dark.png",
+        "todo-updating-phone-light.png"
+      ]
     }
   ]
 }

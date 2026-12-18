@@ -301,7 +301,7 @@ const TodoPage = () => {
       layout={(column, moved) => (
     <PageShell panel={lists(moved) || undefined} panelLabel="Task lists">
       {/* On a phone the rows' handle and menu stand where a floating action would: New task stays in the top bar there. */}
-      <PageHeader title={title} updating={tasksFetching && !tasksQuery.isLoading} actions={phone && <Button size="icon" onClick={() => setCreating(true)} aria-label="New task"><Plus aria-hidden="true" /></Button>}>{filters}</PageHeader>
+      <PageHeader title={title} actions={phone && <Button size="icon" onClick={() => setCreating(true)} aria-label="New task"><Plus aria-hidden="true" /></Button>}>{filters}</PageHeader>
       {!phone && <FloatingAction><Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />New task</Button></FloatingAction>}
 
       <PageBody width={view === 'board' ? 'full' : columns.length > 1 ? 'wide' : 'reading'}>

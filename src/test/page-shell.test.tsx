@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -104,5 +104,19 @@ describe('the sidebar and a page\'s lists', () => {
     expect(sidebar().contains(sections)).toBe(false);
     expect(within(sidebar()).getByRole('link', { name: 'Contacts' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Profile', expanded: false })).not.toBeInTheDocument();
+  });
+});
+
+describe('the page header', () => {
+  it('draws the updating line only once the page has waited longer than a moment', async () => {
+    vi.useFakeTimers();
+    const view = render(<PageHeader title="Calendar" updating />);
+    await act(() => vi.advanceTimersByTimeAsync(299));
+    expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(screen.getByText('Updating…').closest('[role=status]')).not.toBeNull();
+    view.rerender(<PageHeader title="Calendar" />);
+    expect(screen.queryByText('Updating…')).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 });

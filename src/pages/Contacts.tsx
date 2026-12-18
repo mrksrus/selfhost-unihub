@@ -97,8 +97,6 @@ const Contacts = () => {
   const book = bookId ? listed ?? loneBook.data ?? null : null;
   const bookContacts = useBookContacts(book?.id);
   const bookContactOpen = !!bookContacts.data?.some(contact => contact.id === activeId);
-  // The list on screen: the open book's, or the person's own.
-  const shown = bookId ? bookContacts : contactsQuery;
   const editableBooks = books.filter(entry => entry.id !== COMPANY_BOOK && entry.permission !== 'read');
   const counts = useMemo(() => ({
     ...Object.fromEntries(LIST_VIEWS.map(id => [id, allContacts.filter(contact => inContactView(contact, id)).length])),
@@ -261,7 +259,7 @@ const Contacts = () => {
 
   return (
     <PageShell panel={panel} panelLabel="Contact lists">
-      <PageHeader title="Contacts" scope={bookId ? book?.name ?? 'Shared book' : CONTACT_VIEWS[view].label} updating={shown.isFetching && !shown.isLoading} className={active || bookContactOpen ? 'hidden lg:block' : undefined}>
+      <PageHeader title="Contacts" scope={bookId ? book?.name ?? 'Shared book' : CONTACT_VIEWS[view].label} className={active || bookContactOpen ? 'hidden lg:block' : undefined}>
         <div className="flex h-12 items-center gap-2 px-4 md:px-6">
           {selecting ? (
             <>
