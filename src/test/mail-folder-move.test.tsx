@@ -4,7 +4,10 @@ import { Folder } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import MailFolderNavigation from '@/components/mail/MailFolderNavigation';
-import type { MailFolderItem } from '@/components/mail/mail-page-model';
+import { Toaster } from '@/components/ui/toaster';
+import { useMailFolderView } from '@/hooks/use-mail-folder-view';
+import type { MailAccount, MailFolder } from '@/lib/mail-api';
+import { ALL_ACCOUNTS, type MailFolderItem } from '@/components/mail/mail-page-model';
 
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
 
@@ -21,13 +24,16 @@ const folders: MailFolderItem[] = [
 const rowOf = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) }).closest('li')!;
 const top = (name: string) => rowOf(name).getBoundingClientRect().top;
 
-function show() {
-  // The rows as a browser would lay them out: one under the other, 40 px each.
+// The rows as a browser would lay them out: one under the other, 40 px each.
+function layout() {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     const at = Array.from(document.querySelectorAll('nav li[data-folder]')).indexOf(this);
     const rect = at === -1 ? { x: 0, y: 0, width: 0, height: 0 } : { x: 0, y: at * ROW, width: 300, height: ROW };
     return { ...rect, left: rect.x, top: rect.y, right: rect.x + rect.width, bottom: rect.y + rect.height, toJSON: () => rect };
   });
+}
+function show() {
+  layout();
   vi.mocked(api.put).mockResolvedValue({ data: { folders: [] } });
   render(<QueryClientProvider client={new QueryClient()}>
     <MailFolderNavigation folders={folders} systemIds={['inbox']} selectedFolder="inbox" accountLabel="All accounts" unreadByFolder={{}}
@@ -60,5 +66,65 @@ describe('moving a mail folder by dragging it', () => {
     // The folder it stands in takes no ring either: held there the folder is beside it, and takes that row's level, the top.
     await drag('Acme', 'Clients', 0.5, noRing);
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/mail/folders/acme', { name: undefined, parent_id: null }));
+  });
+});
+
+describe('pinned mail folders in the view of all accounts', () => {
+  const accounts = [{ id: 'acc-1', email_address: 'one@example.com' }, { id: 'acc-2', email_address: 'two@example.com' }] as MailAccount[];
+  const stored = (slug: string, account: string, pins: Record<string, number> = {}): MailFolder =>
+    ({ id: `f-${slug}`, slug, display_name: slug[0].toUpperCase() + slug.slice(1), is_system: false, position: 0, mail_account_id: account, pins });
+  const one = (name: string) => `${name} · one@example.com`, two = (name: string) => `${name} · two@example.com`;
+  const pin = (label: string) => fireEvent.click(screen.getByRole('button', { name: `Pin ${label}` }));
+  const pinned = (label: string) => screen.queryByRole('button', { name: `Unpin ${label}` }) !== null;
+  // The list as the page shows it, from the folders the server answers; a save waits until the test answers it.
+  const server: { folders: MailFolder[]; saves: ((answer: { data?: unknown; error?: string }) => void)[] } = { folders: [], saves: [] };
+  function List() {
+    const view = useMailFolderView(ALL_ACCOUNTS, accounts);
+    return <MailFolderNavigation folders={view.folderFilters} systemIds={['starred']} selectedFolder="inbox" accountLabel="All accounts" unreadByFolder={{}}
+      onSelect={() => {}} onManage={() => {}} moreOpen onMoreOpen={() => {}} canPin />;
+  }
+  async function open(folders: MailFolder[]) {
+    Object.assign(server, { folders, saves: [] });
+    vi.mocked(api.get).mockImplementation(async path => ({ data: path === '/mail/folders' ? { folders: server.folders } : {} }));
+    vi.mocked(api.put).mockImplementation(() => new Promise(resolve => { server.saves.push(resolve); }));
+    render(<QueryClientProvider client={new QueryClient()}><Toaster /><List /></QueryClientProvider>);
+    await screen.findByRole('button', { name: new RegExp(`^${one('Clients')}`) });
+  }
+  const answer = (reply: { data?: unknown; error?: string }) => act(async () => { server.saves.shift()!(reply); });
+  const loads = () => vi.mocked(api.get).mock.calls.filter(([path]) => path === '/mail/folders').length;
+
+  it('a refused save puts its account\'s pins back while another account\'s save waits, and says nothing when a later save of the same account carries the pin', async () => {
+    await open([stored('clients', 'acc-1'), stored('receipts', 'acc-1'), stored('elsewhere', 'acc-2')]);
+    pin(one('Clients'));
+    pin(two('Elsewhere'));
+    await waitFor(() => expect(pinned(one('Clients')) && pinned(two('Elsewhere'))).toBe(true));
+    await answer({ error: 'The first save was refused.' });
+    expect(await screen.findByText('Pinned folders not saved')).toBeInTheDocument();
+    expect([pinned(one('Clients')), pinned(two('Elsewhere')), loads()]).toEqual([false, true, 1]);
+    server.folders = [stored('clients', 'acc-1'), stored('receipts', 'acc-1'), stored('elsewhere', 'acc-2', { 'acc-2': 0 })];
+    await answer({ data: { settings: {} } });
+    await waitFor(() => expect(loads()).toBe(2));
+    expect([pinned(one('Clients')), pinned(two('Elsewhere'))]).toEqual([false, true]);
+
+    // The second save names both folders: what it stores is what is shown, so the first one's refusal is no news.
+    pin(one('Clients'));
+    await waitFor(() => expect(pinned(one('Clients'))).toBe(true));
+    pin(one('Receipts'));
+    await answer({ error: 'The third save was refused.' });
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/settings/values/mail-accounts/acc-1', { values: { pinned_folders: ['folder:f-clients', 'folder:f-receipts'] } }));
+    server.folders = [stored('clients', 'acc-1', { 'acc-1': 0 }), stored('receipts', 'acc-1', { 'acc-1': 1 }), stored('elsewhere', 'acc-2', { 'acc-2': 0 })];
+    await answer({ data: { settings: {} } });
+    await waitFor(() => expect(loads()).toBe(3));
+    expect([pinned(one('Clients')), pinned(one('Receipts'))]).toEqual([true, true]);
+    expect(screen.queryByText('The third save was refused.')).not.toBeInTheDocument();
+  });
+
+  it('putting an account\'s pins in order keeps its pin on another account\'s folder, which this view does not show', async () => {
+    layout();
+    // The first account pins the second one's folder between its own two; here that folder stands under "More folders", as its own account has it.
+    await open([stored('clients', 'acc-1', { 'acc-1': 0 }), stored('shared', 'acc-2', { 'acc-1': 1 }), stored('receipts', 'acc-1', { 'acc-1': 2 })]);
+    expect([pinned(one('Clients')), pinned(one('Receipts')), pinned(two('Shared'))]).toEqual([true, true, false]);
+    await drag(one('Receipts'), one('Clients'), 0.1);
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/settings/values/mail-accounts/acc-1', { values: { pinned_folders: ['folder:f-receipts', 'folder:f-shared', 'folder:f-clients'] } }));
   });
 });
