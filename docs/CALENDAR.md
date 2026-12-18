@@ -286,7 +286,10 @@ the device:
   (`calendar_layout` of the [device scope](AUTH_ADMIN_SETTINGS.md#device-scope)),
   where it stays with the device's record: it goes when the device is removed
   or cleaned up, and no personal backup holds it. A write that fails is made
-  again with the next change or start.
+  again with the next change or start. Writes go one after the other, so the
+  last change is the one kept. The server keeps at most 64 strips of at most
+  256 calendars each; a larger layout stays on the device, and Calendar says
+  once that it cannot be copied.
 - Before 0.40.20 the browser kept only which calendars were ticked
   (`calendar_selected_ids`); that choice counts until the device keeps a
   layout.

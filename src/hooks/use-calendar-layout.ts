@@ -5,6 +5,8 @@ import { isReached } from '@/components/calendar/calendar-access';
 import type { CalendarCalendar } from '@/lib/calendar-api';
 import { layoutTexts, parseLayout, resolveLayout, type CalendarLayout } from '@/lib/calendar-strips';
 import { fetchCalendarLayouts, saveDeviceSettings, type DeviceCalendarLayout } from '@/lib/devices-api';
+import { hasCode } from '@/lib/api-error';
+import { toast } from '@/hooks/use-toast';
 
 // The browser's copy of the person's layout: Calendar draws from it at once, also offline.
 const LAYOUT_KEY = 'calendar_layout:';
@@ -25,6 +27,9 @@ function write(key: string, value: unknown) {
 
 // What the server holds for this device as far as this page knows, so that a layout is sent once.
 let sent: { key: string; text: string } | null = null;
+// One write after the other, each with the whole layout: the last one sent is the one the server keeps.
+let writing: Promise<unknown> = Promise.resolve();
+let toldRefused = false;
 
 /**
  * Calendar's layout on this device: the strips of the week and which calendars
@@ -71,7 +76,13 @@ export function useCalendarLayout(calendars: readonly CalendarCalendar[], known:
     // Several changes in a row, as a drag after a tick, are one write.
     const timer = setTimeout(() => {
       sent = { key, text };
-      saveDeviceSettings({ calendar_layout: texts }).catch(() => { if (sent?.text === text) sent = null; });
+      writing = writing.then(() => sent?.key !== key || sent.text !== text ? undefined : saveDeviceSettings({ calendar_layout: texts }).catch(error => {
+        if (sent?.text === text) sent = null;
+        if (hasCode(error, 'SETTING_INVALID') && !toldRefused) {
+          toldRefused = true;
+          toast({ title: 'This layout cannot be copied to another device', description: 'Another device can copy at most 64 strips of at most 256 calendars each. This device keeps its layout.', variant: 'destructive' });
+        }
+      }));
     }, 400);
     return () => clearTimeout(timer);
   }, [texts, onServer, person]);
