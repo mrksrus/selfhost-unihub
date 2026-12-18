@@ -30,6 +30,9 @@ const PAGE = 200;
 // What a chat notifies its reader of; the unread count shows every message either way.
 const NOTIFY = { all: { label: 'All messages', icon: Bell }, mentions: { label: 'Mentions only', icon: AtSign }, none: { label: 'Nothing', icon: BellOff } } as const;
 
+// Files attached and not sent, per chat, for as long as the person's engine runs: a reload or another account starts without them.
+const queued = new WeakMap<ChatEngine, Map<string, ChatFileToSend[]>>();
+
 interface Props {
   engine: ChatEngine;
   conversation: ChatConversationSummary;
@@ -108,6 +111,7 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
   }, [found]);
 
   const choose = (next: ComposerMode) => { setMode(next); focusField.current = true; };
+  const waiting = queued.get(engine) ?? queued.set(engine, new Map()).get(engine)!;
   const send = (text: string, mentions: string[], files: ChatFileToSend[]) => {
     try {
       if (mode?.kind === 'edit') engine.edit(mode.message.id, text);
@@ -229,7 +233,7 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
       </div>
 
       {peer.can_write
-        ? <ChatComposer peerName={peer.name} mode={mode} draft={draft} people={group ? members?.filter(member => member.active && member.user_id !== user?.id) : undefined} onDraft={onDraft} onSend={send} onCancel={() => setMode(null)} fieldRef={field} attachRef={attach} />
+        ? <ChatComposer peerName={peer.name} mode={mode} draft={draft} queued={waiting.get(conversation.id) ?? []} onQueued={files => { waiting.set(conversation.id, files); }} people={group ? members?.filter(member => member.active && member.user_id !== user?.id) : undefined} onDraft={onDraft} onSend={send} onCancel={() => setMode(null)} fieldRef={field} attachRef={attach} />
         // The server's words: the person is deactivated, has Chat off, has not set up Chat yet or is not signed in to Chat on any device.
         : <p className="shrink-0 px-4 py-3 text-sm text-muted-foreground max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">{peer.reason ?? `${peer.name} cannot be written to now.`}</p>}
 

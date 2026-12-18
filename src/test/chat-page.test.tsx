@@ -447,10 +447,10 @@ describe('files, voice messages and search', () => {
     vi.mocked(saveFile).mockClear();
   });
 
-  it('files wait above the field until the message is sent: picked, pasted and dropped, removed one by one, ten at most', () => {
+  it('files wait above the field until the message is sent: picked, pasted and dropped, removed one by one, ten at most, kept with their chat and their account', () => {
     const engine = createFixtureChatEngine();
     state.engine = engine;
-    render(<App user="A" at="/chat?c=chat-alex" />);
+    const { rerender } = render(<App user="A" at="/chat?c=chat-alex" />);
     const names = () => within(screen.getByRole('list', { name: 'Files to send' })).getAllByRole('listitem').map(item => item.querySelector('span span')!.textContent);
     const pick = (files: File[]) => fireEvent.change(screen.getByLabelText('Choose files to send'), { target: { files } });
     pick([picture('one.png'), new File(['abc'], 'notes.txt', { type: 'text/plain' })]);
@@ -473,6 +473,12 @@ describe('files, voice messages and search', () => {
     expect(screen.getByText('A message has at most 10 files.')).toBeInTheDocument();
     expect(sends(engine)).toEqual([]);
 
+    // Another chat has none of them, and they are back with their own.
+    fireEvent.click(screen.getByRole('link', { name: /Blair Example/ }));
+    expect(screen.queryByRole('list', { name: 'Files to send' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: /Alex Example/ }));
+    expect(names()).toHaveLength(10);
+
     // Files alone are a message: no text is needed.
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     const [[, chat, text, reply, mentions, files]] = sends(engine) as [[string, string, string, null, string[], { name: string }[]]];
@@ -480,9 +486,16 @@ describe('files, voice messages and search', () => {
     expect(files.map(file => file.name)).toEqual(['one.png', 'pasted.png', 'dropped.png', ...Array.from({ length: 7 }, (_, index) => `more-${index}.png`)]);
     expect(screen.queryByRole('list', { name: 'Files to send' })).not.toBeInTheDocument();
     expect(screen.queryByText('A message has at most 10 files.')).not.toBeInTheDocument();
+
+    // The next account on this page opens the chat it shares with the first without the first one's file.
+    pick([picture('private.png')]);
+    state.engine = createFixtureChatEngine();
+    rerender(<App user="B" at="/chat?c=chat-alex" />);
+    expect(field('Alex Example')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Files to send' })).not.toBeInTheDocument();
   });
 
-  it('the recorder waits for the microphone, counts, discards and sends; ten minutes end it as a file to send; a refused microphone says so', async () => {
+  it('the recorder waits for the microphone, counts, discards and sends; ten minutes end it as a file to send, also behind an edit; a refused microphone says so', async () => {
     const stopped = vi.fn();
     class Recorder {
       static isTypeSupported = (type: string) => type.startsWith('audio/webm');
@@ -529,6 +542,19 @@ describe('files, voice messages and search', () => {
       await pass(601);
       expect(within(screen.getByRole('list', { name: 'Files to send' })).getByRole('listitem')).toHaveTextContent('Voice message.webm10:00');
       expect(screen.getByText(/The recording stopped at 10 minutes/)).toBeInTheDocument();
+      expect(sends(engine)).toHaveLength(1);
+
+      // A message edited while the recorder runs: the recording waits among the files until the edit ends, whether the time or Send ended it.
+      for (const end of [() => pass(601), async () => { await pass(4); fireEvent.click(screen.getByRole('button', { name: 'Send the voice message' })); }]) {
+        await record();
+        await act(async () => { allow(); });
+        openMenu(/your message/);
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+        await end();
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel editing' }));
+      }
+      expect(within(screen.getByRole('list', { name: 'Files to send' })).getAllByRole('listitem').map(item => item.textContent)).toEqual(['Voice message.webm10:00', 'Voice message.webm10:00', 'Voice message.webm0:04']);
+      expect(engine.calls.filter(([name]) => name === 'edit')).toEqual([]);
       expect(sends(engine)).toHaveLength(1);
 
       getUserMedia.mockImplementationOnce(() => Promise.reject(new DOMException('Permission denied', 'NotAllowedError')));

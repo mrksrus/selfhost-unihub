@@ -570,6 +570,10 @@ starts one.
   takes the message back. An upload no message names is deleted after a
   day, so the app uploads a file again, under a new id, when its message
   is still waiting 12 hours after the upload.
+- **Waiting to be sent.** Files attached to a message that is not sent yet
+  stay with their chat while UniHub is open, also while another chat or
+  page is shown; a reload or signing out drops them. A recording that ends
+  while a message is edited waits among them until the edit is done.
 - **Fetched when opened.** Pictures show their preview; nothing else is
   downloaded until it is tapped. The page fetches the ciphertext with its
   own session and decrypts it in the page. Files are not kept on the device,
