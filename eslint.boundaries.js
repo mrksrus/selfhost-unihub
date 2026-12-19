@@ -60,7 +60,7 @@ export const VIEWS_USING_API_CLIENT = {
 // (database-readiness, service-supervisor, drop-privileges) run as their own
 // processes before the API; converting them is optional.
 export const API_FILES_USING_CONSOLE = {
-  ceiling: 34,
+  ceiling: 33,
   files: [
     "api/src/database-readiness.ts",
     "api/src/routes/admin.ts",
@@ -89,7 +89,6 @@ export const API_FILES_USING_CONSOLE = {
     "api/src/services/mail-engine/content.ts",
     "api/src/services/mail-engine/operations.ts",
     "api/src/services/mail-folders.ts",
-    "api/src/services/mail-host-policy.ts",
     "api/src/services/mail-idle.ts",
     "api/src/services/mail-send.ts",
     "api/src/services/mail-server-delete.ts",

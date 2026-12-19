@@ -226,8 +226,8 @@ function recordConfirmedFingerprint(protocol: 'imap' | 'smtp', account: Transpor
   return fingerprint256 => {
     account[column] = fingerprint256;
     db.execute(`UPDATE mail_accounts SET ${column} = ? WHERE id = ? AND allow_self_signed = TRUE AND ${column} IS NULL`, [fingerprint256, id])
-      .then(() => log.info('mail', 'kept the certificate of a confirmed server', { account: id, protocol }))
-      .catch((error: unknown) => log.warn('mail', 'could not keep a confirmed certificate', { account: id, protocol }, error));
+      .then(() => log.info('mail', 'kept the certificate of a confirmed server', { account_id: id, protocol }))
+      .catch((error: unknown) => log.warn('mail', 'could not keep a confirmed certificate', { account_id: id, protocol }, error));
   };
 }
 
@@ -303,7 +303,8 @@ async function testImapConnection(account: TransportAccount, { record }: { recor
     }
     const errorMsg = [(error as MailConnectionError).message || String(error), (error as MailConnectionError).responseText].filter(Boolean).join(': ');
     const tlsTrustError = isTlsTrustError(error);
-    console.error('[ACCOUNT] IMAP test failed:', {
+    log.error('ACCOUNT', 'IMAP test failed', undefined, {
+      provider: 'imap',
       host: account.imap_host,
       port: imapPort,
       rejectUnauthorized: !toBooleanFlag(account.allow_self_signed),

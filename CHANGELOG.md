@@ -57,6 +57,11 @@ Draft, completed with the release.
   managers the changes made in it while the Activity log is on.
 - What waits (the bell) names flagged items for administrators and a sign-in
   on a new device for the person.
+- App log lines name their section and, for a
+  mail, calendar or notification server, the provider, and keep the
+  provider's own error text.
+- The Activity log shows the current names of the calendars and lists an
+  entry moved between.
 
 ### Changed
 
@@ -67,6 +72,11 @@ Draft, completed with the release.
   Logs at Activity and Settings › Security at Recent sign-ins, wide and phone,
   dark and light). Every picture that shows the Admin list changed by its two
   new entries, and the Devices picture by the sections under it.
+- The web server's access log no longer writes query strings or the tokens
+  of file download links.
+- A burst of mass changes that goes on is one finding while it is open,
+  however long it lasts.
+- App log lines name the request as `request_id` (was `requestId`).
 
 ## 0.40.32
 

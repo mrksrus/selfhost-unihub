@@ -22,7 +22,7 @@ import {
 } from './http/request';
 import { parseSingleByteRange, fileValidators, rangeAllowed } from './http/range';
 import { clientError } from './http/errors';
-import { debugOn, log, newRequestId, requestOrigin, setRequestOrigin, withRequestId } from './log';
+import { debugOn, log, newRequestId, setRequestOrigin, withRequestId } from './log';
 import { recordBounded } from './services/security-events';
 import { noteRequest, timeRequest } from './http/server-timing';
 import { compileRouteMatcher } from './http/route-matcher';
@@ -93,7 +93,7 @@ async function handleRequest(req: RouteRequest, res: ServerResponse) {
       if (debugOn()) {
         let route = 'unmatched';
         try { route = matchRoute(req.method!, requestUrl(req).pathname)?.key ?? route; } catch { /* unmatched */ }
-        log.debug('HTTP', 'Request', { route, status: res.statusCode, ms: Date.now() - started, userId: requestOrigin()?.userId ?? null });
+        log.debug('HTTP', 'Request', { route, status: res.statusCode, ms: Date.now() - started });
       }
     }
   }));

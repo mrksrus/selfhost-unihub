@@ -30,6 +30,7 @@ export type AppLogSection = typeof APP_LOG_SECTIONS[number];
 /** What a line can be about outside UniHub: the viewer's Provider filter. */
 export const APP_LOG_PROVIDERS = ['imap', 'smtp', 'caldav', 'carddav', 'ics', 'google', 'microsoft', 'ews', 'push'] as const;
 export type AppLogProvider = typeof APP_LOG_PROVIDERS[number];
+export type AppLogLineLevel = 'debug' | 'info' | 'warn' | 'error';
 
 /**
  * One line of the app log as written: time, level, area, message, and ids,
@@ -39,7 +40,7 @@ export type AppLogProvider = typeof APP_LOG_PROVIDERS[number];
  */
 export interface AppLogLine {
   time: string;
-  level: 'debug' | 'info' | 'warn' | 'error';
+  level: AppLogLineLevel;
   area: string;
   msg: string;
   user_id?: string;
@@ -51,16 +52,6 @@ export interface AppLogLine {
 }
 
 /**
- * GET /api/admin/logs/app?day=YYYY-MM-DD&level=&area=&before= (audit.read):
- * the day's lines newest first, at least `level` (default warn) and of
- * `area` if given, up to 200; `next` is the `before` of the next page, null
- * at the start of the file. A day's download is the file ticket kind
- * 'app-log' with the day as its id (POST /api/files/tickets).
- * The query over a range of days below takes its place.
- */
-export interface AppLogPageResponse { day: string; lines: AppLogLine[]; next: number | null }
-
-/**
  * GET /api/admin/logs/app?from=&to=&level=&section=&provider=&user=&q=&before=
  * (audit.read). `from` and `to` are UTC days, both today by default, at most
  * 14 days apart and only kept days; `to` before `from` is refused. `level` is
@@ -68,7 +59,8 @@ export interface AppLogPageResponse { day: string; lines: AppLogLine[]; next: nu
  * `section` and `provider` are comma sets from the lists above; `user` is a
  * person's id; `q` is plain text of up to 100 characters, matched without
  * regard to case in the message and the line's text fields; `before` is the
- * `next` of the page above.
+ * `next` of the page above. A day's download is the file ticket kind
+ * 'app-log' with the day as its id (POST /api/files/tickets).
  */
 export interface AppLogQuery {
   from?: string;

@@ -6,6 +6,7 @@ import type { DeviceLockState } from './devices';
 
 import crypto from 'crypto';
 import { db } from '../state';
+import { log } from '../log';
 import { CHAT_MANIFEST } from '../modules/chat';
 import { appLockShortfall, currentDevice, deviceLockFor, ringsForCalls } from './devices';
 import { ApiError, badRequest } from '../http/errors';
@@ -849,6 +850,7 @@ async function deliverBatch(connection: SqlExecutor, now: Date, rows: DueDeliver
     } else if (outcome.targetGone) {
       await transportFor(target).discardTarget(connection, target);
     } else {
+      log.warn('NOTIFICATIONS', 'A notification could not be delivered', { user_id: row.user_id, provider: 'push', transport: target.kind, error: outcome.error, retry: !!outcome.retry });
       await connection.execute('UPDATE notification_deliveries SET status = ?, available_at = ?, last_error = ? WHERE event_id = ? AND subscription_id = ?',
         [outcome.retry ? 'pending' : 'failed', outcome.nextAttempt || now, outcome.error, row.event_id, row.subscription_id]);
     }

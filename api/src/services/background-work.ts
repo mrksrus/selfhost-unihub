@@ -200,8 +200,8 @@ async function runStartup(deps: BackgroundWorkDeps, state: { stopped: boolean },
         if (await deps.isSectionRestoreActive(account.user_id, 'mail')) continue;
         const job = await deps.schedulePeriodicMailWork(account.id);
         if (job.started) job.promise.then((result: { success?: boolean; error?: unknown } | null | undefined) => {
-          if (result?.success === false) log.error('SYNC', 'Account sync failed', result.error || 'Unknown error', { account: account.id });
-        }, (error: unknown) => log.error('SYNC', 'Account sync failed', error, { account: account.id }));
+          if (result?.success === false) log.error('SYNC', 'Account sync failed', result.error || 'Unknown error', { user_id: account.user_id, account_id: account.id, provider: 'imap' });
+        }, (error: unknown) => log.error('SYNC', 'Account sync failed', error, { user_id: account.user_id, account_id: account.id, provider: 'imap' }));
       }
     } catch (error) {
       log.error('SYNC', 'Periodic sync failed', error);

@@ -182,8 +182,9 @@ async function runSecurityRules(now = new Date()) {
   // Only while the Activity log records: it is what the rule reads.
   if (rules.mass_changes && await activityOn()) {
     for (const { userId, items, first } of await massChangers(new Date(now.getTime() - MASS.windowMs), now, MASS.items)) {
-      // Named after the burst's first entry, so a burst that crosses an hour is one finding.
-      await flag({ rule: 'mass', key: `mass:${userId}:${hourOf(first)}`, userId, hits: items, details: { items } });
+      // One finding a person while it is open: a burst that goes on refreshes it.
+      const [[open]] = await db.execute<RowDataPacket[]>("SELECT dedupe_key FROM security_findings WHERE rule = 'mass' AND user_id = ? AND state = 'open' ORDER BY created_at DESC LIMIT 1", [userId]);
+      await flag({ rule: 'mass', key: open ? String(open.dedupe_key) : `mass:${userId}:${hourOf(first)}`, userId, hits: items, details: { items } });
       made++;
     }
   }
