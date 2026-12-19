@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/page-states';
 import { ActivityNotice } from '@/components/settings/ActivityNotice';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
+import { logTime } from '@/components/security/LogTable';
 
 /**
  * Settings › Security › Your activity: what the Activity log holds about the
@@ -35,10 +36,10 @@ export function YourActivity() {
       {entries.map(entry => (
         <SettingsRow key={entry.id} label={activityWords(entry)}
           description={[
-            entry.actor?.id !== user?.id && `by ${activityActor(entry)}`,
+            entry.actor && entry.actor.id !== user?.id && `by ${activityActor(entry)}`,
             ACTIVITY_SOURCES[entry.source] ?? entry.source,
             entry.ip_address,
-            new Date(entry.created_at).toLocaleString(),
+            logTime(entry.created_at),
           ].filter(Boolean).join(' · ')} />
       ))}
       {query.hasNextPage && (

@@ -45,7 +45,7 @@
 // And a conversation in Mail's list and reader, and Mail with pinned folders (Wide).
 // See docs/UI_BASELINES.md.
 import { calendarStrips, chatPicturesDrawn, customRepeat, expect, expectBaseline, mailConversations, mailPins, outlookColours, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, weekWithHours, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
-import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER } from '../support/fixtures.ts';
+import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER, ACTIVITY_ENTRIES, ACTIVITY_NOTICE, SIGN_INS } from '../support/fixtures.ts';
 
 // The app lock's state is this browser's (a PIN record in IndexedDB
 // `unihub-lock-v1`, as src/lib/app-lock/pin.ts keeps it) plus the server's
@@ -489,6 +489,41 @@ for (const [theme, look] of [['dark', 'oled'], ['dark', 'dim'], ['dark', 'contra
   });
 }
 
+// Admin › Security at Review and Admin › Logs at Activity, and Settings › Security with the sign-ins and the person's own activity.
+function securityAndLogs(viewport: 'wide' | 'phone', theme: (typeof THEMES)[number]) {
+  test.describe(`security and logs, ${viewport}`, () => {
+    test.use({ ...VIEWPORTS[viewport], admin: true });
+
+    test(`security review (${viewport}, ${theme})`, async ({ page, open, settle }) => {
+      startWith(page, { security: { activity: true, new_sign_ins: { count: 0, latest: null }, findings: 3 } });
+      await open('/admin/security');
+      await expect(page.getByRole('button', { name: 'Acknowledge all (3)' })).toBeVisible();
+      await settle();
+      await expectBaseline(page, `admin-security-review-${viewport}-${theme}.png`);
+    });
+
+    test(`activity log (${viewport}, ${theme})`, async ({ page, open, settle }) => {
+      startWith(page, { security: { activity: true, new_sign_ins: { count: 0, latest: null }, findings: 0 } });
+      await open('/admin/logs');
+      await expect(page.getByText('Moved 3 emails · from Inbox to Archive')).toBeVisible();
+      await settle();
+      await expectBaseline(page, `admin-logs-activity-${viewport}-${theme}.png`);
+    });
+
+    test(`recent sign-ins and your activity (${viewport}, ${theme})`, async ({ page, open, settle }) => {
+      startWith(page, { security: { activity: true, new_sign_ins: { count: 1, latest: SIGN_INS[1].created_at }, findings: 0 } });
+      const own = ACTIVITY_ENTRIES.slice(0, 4).map(entry => entry.actor ? { ...entry, actor: USER, owner: USER } : { ...entry, owner: USER });
+      await page.route(url => url.pathname === '/api/activity', route => route.fulfill({ json: { on: true, entries: own, more: false, notice: ACTIVITY_NOTICE } }));
+      await open('/settings?section=security');
+      await expect(page.getByRole('button', { name: /^That wasn't me: Chrome on Windows/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'What is recorded' })).toBeVisible();
+      await page.getByRole('heading', { name: 'Recent sign-ins', exact: true }).evaluate(heading => heading.scrollIntoView({ block: 'start' }));
+      await settle();
+      await expectBaseline(page, `settings-sign-ins-${viewport}-${theme}.png`);
+    });
+  });
+}
+
 for (const theme of THEMES) {
   test.describe(`${theme} default`, () => {
     test.use({ theme, colorScheme: theme });
@@ -496,6 +531,7 @@ for (const theme of THEMES) {
     for (const viewport of ['wide', 'phone'] as const) chatPassphraseAndSettings(viewport, theme);
     for (const viewport of ['wide', 'phone'] as const) calls(viewport, theme);
     for (const viewport of ['wide', 'phone'] as const) chatRetention(viewport, theme);
+    for (const viewport of ['wide', 'phone'] as const) securityAndLogs(viewport, theme);
 
     test.describe('wide', () => {
       test.use(VIEWPORTS.wide);

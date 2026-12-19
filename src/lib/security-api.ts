@@ -147,6 +147,6 @@ export function findingFacts(finding: SecurityFinding): string[] {
     count(details.accounts) && plural(Number(details.accounts), 'account'),
     count(details.networks) && plural(Number(details.networks), 'network'),
     count(details.items) && plural(Number(details.items), 'item'),
-    !failures && finding.hits > 1 && finding.rule !== 'mass' && `seen ${finding.hits} times`,
+    finding.rule === 'guessed' ? finding.hits > 0 && `after ${plural(finding.hits, 'failed attempt')}` : !failures && finding.hits > 1 && finding.rule !== 'mass' && `seen ${finding.hits} times`,
   ].filter((fact): fact is string => !!fact);
 }

@@ -758,6 +758,90 @@ export const POLICIES_EFFECTIVE_TWO_FACTOR = {
 
 export interface ApiReply { status?: number; body: unknown }
 type Handler = (url: URL, method: string, body: unknown) => ApiReply | undefined;
+// ── Security and logs (0.41) ─────────────────────────────────────
+const FIREFOX_LINUX = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';
+const CHROME_WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+const ANDROID_APP = 'Mozilla/5.0 (Linux; Android 16) Chrome/140.0 Mobile UniHubAndroid/0.41.0 (41000)';
+const finding = (id: string, rule: string, fields: Record<string, unknown>) => ({
+  id, created_at: at('06-15T08:02:00.000Z'), last_seen_at: at('06-15T08:02:00.000Z'), rule, state: 'open', user: null, device: null, network: null, label: null, hits: 1,
+  details: null, acknowledged: false, reviewed_at: null, reviewed_by: null, ...fields,
+});
+export const SECURITY_FINDINGS = {
+  unacknowledged: 3,
+  open: [
+    finding('f-new-device', 'new-device', { user: { id: 'user-grace', email: 'grace@example.com', full_name: 'Grace Hopper' },
+      device: { id: 'dev-grace-new', user_agent: FIREFOX_LINUX, signed_in: true }, network: '203.0.113.0/24', label: { name: 'Office', mode: 'allowed' }, details: { entry: 'e-1' } }),
+    finding('f-attack', 'attack.network', { last_seen_at: at('06-15T07:40:00.000Z'), network: '198.51.100.0/24', hits: 14, details: { failures: 14, accounts: 3 } }),
+    finding('f-guessed', 'guessed', { last_seen_at: at('06-14T22:17:00.000Z'), user: { id: 'user-alex', email: 'alex@example.com', full_name: 'Alex Example' },
+      device: { id: 'dev-alex-new', user_agent: CHROME_WINDOWS, signed_in: true }, network: '192.0.2.0/24', hits: 6 }),
+    finding('f-admin-change', 'admin-change', { last_seen_at: at('06-13T16:05:00.000Z'), acknowledged: true, user: { id: 'user-grace', email: 'grace@example.com', full_name: 'Grace Hopper' },
+      details: { action: 'auth.two_factor_disabled', entry: 'e-2' } }),
+  ],
+  reviewed: [
+    finding('f-old-1', 'new-device', { state: 'fine', acknowledged: true, last_seen_at: at('06-10T09:12:00.000Z'), reviewed_at: at('06-10T10:00:00.000Z'), reviewed_by: { id: USER.id, email: USER.email },
+      user: { id: 'user-alex', email: 'alex@example.com', full_name: 'Alex Example' }, device: { id: 'dev-alex-app', user_agent: ANDROID_APP, signed_in: true }, network: '203.0.113.0/24', label: { name: 'Office', mode: 'allowed' } }),
+    finding('f-old-2', 'reported', { state: 'ended', acknowledged: true, last_seen_at: at('06-08T19:30:00.000Z'), reviewed_at: at('06-08T19:41:00.000Z'), reviewed_by: { id: 'user-grace', email: 'grace@example.com' },
+      user: { id: 'user-alex', email: 'alex@example.com', full_name: 'Alex Example' }, device: { id: 'dev-gone', user_agent: null, signed_in: false }, network: '198.51.100.0/24' }),
+  ],
+};
+export const SECURITY_SUMMARY = {
+  settings: { checks: true, rules: { attacks: true, new_device: true, admin_changes: true, mass_changes: false }, ip_retention_days: 90 },
+  open: 4, unacknowledged: 3, single_address: null,
+  proxies: { socket: '127.0.0.1', hops: [{ address: '203.0.113.7', trusted: false }, { address: '172.20.0.8', trusted: false }], resolved: '172.20.0.8', configured: ['127.0.0.1/32'], saved: null },
+};
+export const SECURITY_NETWORKS = [
+  { network: '203.0.113.0/24', label: { name: 'Office', mode: 'allowed' }, people: 5, sign_ins: 212, first_seen_at: at('01-08T08:00:00.000Z'), last_seen_at: at('06-15T08:02:00.000Z'), known_for: 2 },
+  { network: '192.0.2.0/24', label: null, people: 1, sign_ins: 3, first_seen_at: at('06-14T22:17:00.000Z'), last_seen_at: at('06-14T22:20:00.000Z'), known_for: 0 },
+  { network: '2001:db8:42::/64', label: { name: 'Hosting providers', mode: 'flag' }, people: 1, sign_ins: 1, first_seen_at: at('06-02T03:10:00.000Z'), last_seen_at: at('06-02T03:10:00.000Z'), known_for: 0 },
+];
+export const SECURITY_LABELS = [
+  { name: 'Hosting providers', mode: 'flag', range_count: 1840, updated_at: at('05-20T10:00:00.000Z') },
+  { name: 'Office', mode: 'allowed', range_count: 2, updated_at: at('01-08T09:00:00.000Z') },
+];
+const securityEvent = (id: string, createdAt: string, action: string, fields: Record<string, unknown> = {}) => ({
+  id, createdAt: at(createdAt), action, actor: { id: 'user-grace', email: 'grace@example.com' }, target: { id: 'user-grace', email: 'grace@example.com' },
+  ipAddress: '203.0.113.7', requestId: null, details: null, kind: 'signins', userAgent: FIREFOX_LINUX, source: 'web', label: { name: 'Office', mode: 'allowed' }, ...fields,
+});
+export const SECURITY_EVENTS = [
+  securityEvent('e-1', '06-15T08:02:00.000Z', 'auth.signin', { details: { new_device: true, new_network: false } }),
+  securityEvent('e-3', '06-15T07:40:00.000Z', 'auth.signin_failed', { kind: 'failed', actor: null, target: null, ipAddress: '198.51.100.23', label: null, userAgent: null }),
+  securityEvent('e-4', '06-14T16:30:00.000Z', 'admin.role_changed', { kind: 'administration', actor: { id: USER.id, email: USER.email }, target: { id: 'user-grace', email: 'grace@example.com' }, details: { role: 'admin' } }),
+  securityEvent('e-2', '06-13T16:05:00.000Z', 'auth.two_factor_disabled', { kind: 'account' }),
+  securityEvent('e-5', '06-13T09:00:00.000Z', 'auth.signin', { actor: { id: 'user-alex', email: 'alex@example.com' }, target: { id: 'user-alex', email: 'alex@example.com' }, userAgent: ANDROID_APP, source: 'android' }),
+];
+export const SIGN_INS = [
+  { id: 's-1', created_at: at('06-15T09:10:00.000Z'), kind: 'signin', user_agent: FIREFOX_LINUX, ip_address: '203.0.113.7', this_device: true, new_device: false, new_network: false, can_report: false },
+  { id: 's-2', created_at: at('06-14T22:17:00.000Z'), kind: 'signin', user_agent: CHROME_WINDOWS, ip_address: '192.0.2.44', this_device: false, new_device: true, new_network: true, can_report: true },
+  { id: 's-3', created_at: at('06-14T22:15:00.000Z'), kind: 'failed', user_agent: CHROME_WINDOWS, ip_address: '192.0.2.44', this_device: false, new_device: false, new_network: false, can_report: false },
+  { id: 's-4', created_at: at('06-12T07:55:00.000Z'), kind: 'signin', user_agent: ANDROID_APP, ip_address: '203.0.113.7', this_device: false, new_device: false, new_network: false, can_report: true },
+];
+export const LOGS_SUMMARY = {
+  settings: { activity_retention_days: 90, level: 'debug', debug_until: at('06-16T08:40:00.000Z') }, activity: true,
+  days: [{ day: '2026-06-15', bytes: 482_113 }, { day: '2026-06-14', bytes: 1_903_442 }, { day: '2026-06-13', bytes: 1_211_020 }],
+};
+const GRACE = { id: 'user-grace', email: 'grace@example.com', full_name: 'Grace Hopper' };
+const ALEX = { id: 'user-alex', email: 'alex@example.com', full_name: 'Alex Example' };
+const activity = (id: string, createdAt: string, fields: Record<string, unknown>) => ({
+  id, created_at: at(createdAt), actor: GRACE, owner: GRACE, source: 'web', ip_address: '203.0.113.7', device_id: 'dev-grace', module: 'mail', action: 'moved', item_type: 'email',
+  item_id: null, item_count: 1, item_ids: null, from_ref: null, to_ref: null, resource: null, request_id: null, details: null, ...fields,
+});
+export const ACTIVITY_ENTRIES = [
+  activity('a-1', '06-15T09:14:00.000Z', { item_count: 3, from_ref: 'inbox', to_ref: 'archive' }),
+  activity('a-2', '06-15T09:02:00.000Z', { actor: null, owner: ALEX, source: 'rule', ip_address: null, device_id: null, to_ref: 'newsletters' }),
+  activity('a-3', '06-15T08:47:00.000Z', { actor: ALEX, owner: ALEX, source: 'android', ip_address: '192.0.2.44', module: 'contacts', action: 'binned', item_type: 'contact', item_count: 12 }),
+  activity('a-4', '06-15T08:30:00.000Z', { module: 'settings', action: 'changed', item_type: 'user', details: { keys: ['mail.threaded', 'mail.signature'], values: { 'mail.threaded': [false, true] } } }),
+  activity('a-5', '06-15T08:12:00.000Z', { module: 'calendar', action: 'shared', item_type: 'calendar', resource: { kind: 'calendar', id: 'cal-team' } }),
+  activity('a-6', '06-15T07:58:00.000Z', { actor: null, owner: ALEX, source: 'sync', ip_address: null, device_id: null, action: 'deleted', item_count: 2 }),
+  activity('a-7', '06-15T07:31:00.000Z', { actor: ALEX, owner: ALEX, ip_address: '192.0.2.44', module: 'chat', action: 'wrote', item_type: 'message' }),
+];
+export const ACTIVITY_NOTICE = { turned_on_by: 'Ada Example', turned_on_at: at('06-01T10:00:00.000Z'), retention_days: 90, ip_retention_days: 90 };
+export const APP_LOG_LINES = [
+  { time: at('06-15T09:21:07.412Z'), level: 'error', area: 'MAIL', msg: 'Sync failed', account: 'acct-work', code: 'ETIMEDOUT', attempt: 3 },
+  { time: at('06-15T09:20:41.090Z'), level: 'warn', area: 'CALDAV', msg: 'Calendar server answered slowly', account: 'cal-acct-1', ms: 8412 },
+  { time: at('06-15T09:02:00.004Z'), level: 'warn', area: 'PUSH', msg: 'A push subscription has expired and was removed', device: 'dev-phone' },
+  { time: at('06-15T08:40:12.300Z'), level: 'warn', area: 'LOG', msg: 'Level set to debug for 24 hours' },
+];
+
 type Route = [method: string, path: RegExp, handler: Handler];
 
 const ok = (body: unknown): ApiReply => ({ body });
@@ -985,7 +1069,8 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/auth\/me$/, () => ok({ user: admin ? OWNER : { ...USER, permissions: [], manages_groups: false }, csrfToken: 'synthetic-csrf-token' })],
     // The start answer: the same parts as their own routes below (api/src/contracts/start.ts).
     ['GET', /^\/start$/, () => ok({ user: admin ? OWNER : { ...USER, permissions: [], manages_groups: false }, csrfToken: 'synthetic-csrf-token',
-      modules: MODULES, pages: PAGES, policies: POLICIES_EFFECTIVE, settings: SETTINGS, device: { ...CURRENT_DEVICE, keyed: true, reported: null }, view_key: 'A'.repeat(43) })],
+      modules: MODULES, pages: PAGES, policies: POLICIES_EFFECTIVE, settings: SETTINGS, device: { ...CURRENT_DEVICE, keyed: true, reported: null }, view_key: 'A'.repeat(43),
+      security: { activity: false, new_sign_ins: { count: 0, latest: null }, findings: admin ? 0 : null } })],
     ['GET', /^\/modules$/, () => ok({ modules: MODULES, pages: PAGES })],
     ['GET', /^\/settings\/preferences$/, () => ok({ preferences: PREFERENCES })],
     ['GET', /^\/settings\/values$/, () => ok({ settings: SETTINGS })],
@@ -1069,7 +1154,19 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['PUT', /^\/admin\/smime\/mail-servers$/, (_url, _method, body) => ok(body)],
     ['DELETE', /^\/admin\/smime\/certificates$/, (_url, _method, body) => ok(SMIME_REMOVED(body))],
     ['GET', /^\/admin\/storage$/, () => ok({ storage: SERVER_STORAGE })],
-    ['GET', /^\/admin\/audit$/, () => ok({ entries: [], cursor: null })],
+    ['GET', /^\/admin\/audit$/, () => ok({ entries: SECURITY_EVENTS, cursor: null })],
+    // 0.41 security and logs: the review, networks and labels, the checks, the Activity log and the app log.
+    ['GET', /^\/admin\/security$/, () => ok(SECURITY_SUMMARY)],
+    ['GET', /^\/admin\/security\/findings$/, () => ok(SECURITY_FINDINGS)],
+    ['GET', /^\/admin\/security\/networks$/, () => ok({ networks: SECURITY_NETWORKS })],
+    ['GET', /^\/admin\/security\/labels$/, () => ok({ labels: SECURITY_LABELS })],
+    ['GET', /^\/admin\/logs$/, () => ok(LOGS_SUMMARY)],
+    ['GET', /^\/admin\/logs\/app$/, () => ok({ day: '2026-06-15', lines: APP_LOG_LINES, next: null })],
+    ['GET', /^\/admin\/activity$/, () => ok({ on: true, entries: ACTIVITY_ENTRIES, more: true })],
+    ['GET', /^\/auth\/sign-ins$/, () => ok({ entries: SIGN_INS })],
+    // The person's own activity and a shared resource's: the log is off unless a screen switches it on.
+    ['GET', /^\/activity$/, () => ok({ on: false, entries: [], more: false })],
+    ['GET', /^\/activity\/resources\/[^/]+\/[^/]+$/, () => ok({ on: false, entries: [], more: false })],
     // 0.30 organisation: people, a person's devices and data, groups and their rules, the setup link's public check.
     ['GET', /^\/admin\/users$/, () => ok({ users: PEOPLE })],
     ['GET', /^\/admin\/users\/[^/]+\/devices$/, () => ok({ devices: DEVICES.slice(1) })],

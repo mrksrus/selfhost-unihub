@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
-import { LogTable } from '@/components/security/LogTable';
+import { LogTable, logTime } from '@/components/security/LogTable';
 import { FilterSelect, usePersonOptions } from '@/components/security/SecurityEvents';
 
 const RETENTIONS: ActivityRetentionDays[] = [30, 90, 180, 365];
@@ -70,8 +70,8 @@ export function LogsActivity() {
   return (
     <>
       <SettingsSection title="Activity log">
-        <SettingsRow label="Activity log" htmlFor={`${id}-on`} lock={edits ? undefined : NO_SETTINGS}
-          description="Notes what people change: created, moved, binned, deleted, sent, shared, settings; by whom, when and from where. Item numbers and folder names, never subjects, text or addresses. Everyone is told while it is on.">
+        <SettingsRow label="Note what people change" htmlFor={`${id}-on`} lock={edits ? undefined : NO_SETTINGS}
+          description="Created, moved, binned, deleted, sent, shared, settings: by whom, when and from where. Item numbers and folder names, never subjects, text or addresses. Everyone is told while it is on.">
           {summary.isLoading ? <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin text-muted-foreground" />
             : <Switch id={`${id}-on`} checked={!!on} disabled={!edits || on === undefined || turn.isPending} onCheckedChange={next => setSwitching(next ? 'on' : 'off')} />}
         </SettingsRow>
@@ -103,9 +103,9 @@ export function LogsActivity() {
             <LogTable label="Activity" columns={['When', 'What', 'Who', 'Source', 'Address']} rows={list.map(entry => ({
               key: entry.id,
               cells: [
-                new Date(entry.created_at).toLocaleString(),
+                logTime(entry.created_at),
                 <span className="font-medium">{activityWords(entry)}</span>,
-                <>{activityActor(entry)}{entry.owner && entry.owner.id !== entry.actor?.id && <span className="text-muted-foreground"> · data of {entry.owner.full_name || entry.owner.email || 'a deleted account'}</span>}</>,
+                <>{activityActor(entry)}{entry.owner && entry.owner.id !== entry.actor?.id && <span className="text-muted-foreground">{entry.actor ? ' · data' : 'Data'} of {entry.owner.full_name || entry.owner.email || 'a deleted account'}</span>}</>,
                 ACTIVITY_SOURCES[entry.source] ?? entry.source,
                 entry.ip_address ?? null,
               ],

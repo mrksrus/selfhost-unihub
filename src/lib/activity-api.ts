@@ -42,9 +42,10 @@ export const ACTIVITY_SOURCES: Record<ActivitySource, string> = {
   web: 'Browser', android: 'Android app', rule: 'Mail rule', sync: 'Seen in sync', job: 'UniHub itself',
 };
 
-const VERBS: Record<ActivityAction, string> = {
-  created: 'Created', changed: 'Changed', moved: 'Moved', binned: 'Moved to the bin', deleted: 'Deleted for good', restored: 'Restored', sent: 'Sent',
-  wrote: 'Wrote', call_started: 'Started', shared: 'Shared', unshared: 'Stopped sharing', permission_changed: 'Changed the share of',
+// The verb, and what follows the item: "Moved 3 emails to the bin".
+const VERBS: Record<ActivityAction, [string, string?]> = {
+  created: ['Created'], changed: ['Changed'], moved: ['Moved'], binned: ['Moved', 'to the bin'], deleted: ['Deleted', 'for good'], restored: ['Restored'], sent: ['Sent'],
+  wrote: ['Wrote'], call_started: ['Started'], shared: ['Shared'], unshared: ['Stopped sharing'], permission_changed: ['Changed the share of'],
 };
 // One and many; a kind the page does not know reads as "item".
 const NOUNS: Record<string, [string, string]> = {
@@ -54,8 +55,8 @@ const NOUNS: Record<string, [string, string]> = {
   conversation: ['chat', 'chats'], message: ['chat message', 'chat messages'], call: ['call', 'calls'], backup: ['backup', 'backups'],
 };
 const SETTING_SCOPES: Record<string, string> = {
-  user: 'own settings', mail_account: 'settings of a mail account', calendar: 'settings of a calendar', device: 'settings of a device',
-  mail_account_connection: 'connection of a mail account', calendar_connection: 'connection of a calendar account',
+  user: 'settings', mail_account: 'the settings of a mail account', calendar: 'the settings of a calendar', device: 'the settings of a device',
+  mail_account_connection: 'the connection of a mail account', calendar_connection: 'the connection of a calendar account',
 };
 const WHAT: Record<string, string> = {
   snooze: 'snoozed', unsnooze: 'snooze ended', snooze_return: 'back from snooze', merge: 'merged', cleared: 'all of it', restore_started: 'from a backup',
@@ -65,7 +66,7 @@ const WHAT: Record<string, string> = {
 const readable = (ref: string | null) => ref && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(ref) ? ref.replace(/^[a-z]/, letter => letter.toUpperCase()) : null;
 const shown = (value: unknown) => value === true ? 'on' : value === false ? 'off' : value === null || value === undefined ? 'not set' : String(value);
 
-/** What an entry says: "Moved 3 emails · Inbox → Archive"; a settings entry names its keys and, for simple settings, from and to. */
+/** What an entry says: "Moved 3 emails · from Inbox to Archive"; a settings entry names its keys and, for simple settings, the old and the new value. */
 export function activityWords(entry: ActivityEntry): string {
   const details = entry.details ?? {};
   if (entry.module === 'settings') {
@@ -73,21 +74,18 @@ export function activityWords(entry: ActivityEntry): string {
     const values = (details.values && typeof details.values === 'object' ? details.values : {}) as Record<string, unknown>;
     const changes = keys.map(key => {
       const pair = values[key];
-      return Array.isArray(pair) ? `${key}: ${shown(pair[0])} → ${shown(pair[1])}` : key;
+      return Array.isArray(pair) ? `${key}: ${shown(pair[1])} (was ${shown(pair[0])})` : key;
     });
     return [`Changed ${SETTING_SCOPES[entry.item_type] ?? 'settings'}`, ...changes].join(' · ');
   }
   const [one, many] = NOUNS[entry.item_type] ?? ['item', 'items'];
   const subject = entry.item_count > 1 ? plural(entry.item_count, one, many) : `${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one}`;
+  const [verb, after] = VERBS[entry.action] ?? [entry.action];
   const from = readable(entry.from_ref);
-  const to = readable(entry.to_ref);
-  const place = entry.action === 'moved' || entry.action === 'binned' ? (from && to ? `${from} → ${to}` : to ? `to ${to}` : from ? `from ${from}` : null)
-    : from ? `from ${from}` : null;
-  return [`${VERBS[entry.action] ?? entry.action} ${subject}`, place, typeof details.what === 'string' && (WHAT[details.what] ?? null)].filter(Boolean).join(' · ');
+  const to = entry.action === 'binned' ? null : readable(entry.to_ref);
+  const place = from && to ? `from ${from} to ${to}` : to ? `to ${to}` : from ? `from ${from}` : null;
+  return [[verb, subject, after].filter(Boolean).join(' '), place, typeof details.what === 'string' && (WHAT[details.what] ?? null)].filter(Boolean).join(' · ');
 }
 
-/** Who did it: the person, or what acted without one. */
-export function activityActor(entry: ActivityEntry): string {
-  if (entry.actor) return entry.actor.full_name || entry.actor.email || 'Deleted account';
-  return entry.source === 'rule' ? 'A mail rule' : entry.source === 'sync' ? 'The mail or calendar server' : 'UniHub';
-}
+/** Who did it; null when nobody did (a rule, the sync, UniHub itself: the source says which). */
+export const activityActor = (entry: ActivityEntry) => entry.actor ? entry.actor.full_name || entry.actor.email || 'Deleted account' : null;

@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
+/** When a log entry was made, to the second. */
+export const logTime = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
 /**
  * A log as a table: hairlines between its rows, the headings above the
  * columns on a wide window. On a phone each row is a block and each value

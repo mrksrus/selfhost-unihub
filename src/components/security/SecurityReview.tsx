@@ -102,21 +102,23 @@ export function SecurityReview() {
         {findings.isSuccess && !open.length && <SettingsBlock><p className="text-sm text-muted-foreground">Nothing to review.</p></SettingsBlock>}
         {open.map(finding => {
           const title = findingTitle(finding);
+          // Each button says which item it decides: several rows can carry the same title.
+          const named = [title, ...findingFacts(finding)].join(', ');
           const mine = fine.isPending && fine.variables?.id === finding.id;
           return (
             <SettingsRow key={finding.id}
-              label={<span className="flex items-baseline gap-2">
-                {!finding.acknowledged && <span className="h-2 w-2 shrink-0 self-center rounded-full bg-warning"><span className="sr-only">New: </span></span>}
+              label={<span className="flex items-start gap-2">
+                {!finding.acknowledged && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warning"><span className="sr-only">New: </span></span>}
                 <span>{title}</span>
               </span>}
               description={<><span className="block">{facts(finding)}</span><span className="block">{formatDayTime(finding.last_seen_at)}</span></>}
               lock={decides ? undefined : NO_DECISION}>
               {/* Both are the decision: the one row with two buttons. */}
-              <Button onClick={() => fine.mutate(finding)} disabled={!decides || busy} aria-label={`Fine: ${title}`}>
+              <Button onClick={() => fine.mutate(finding)} disabled={!decides || busy} aria-label={`Fine: ${named}`}>
                 {mine && <Loader2 aria-hidden="true" className="animate-spin" />}Fine
               </Button>
               {finding.user && finding.device && (
-                <Button variant="outline" className="text-destructive" onClick={() => { setDeactivate(false); setEnding(finding); }} disabled={!decides || busy} aria-label={`End it: ${title}`}>End it</Button>
+                <Button variant="outline" className="text-destructive" onClick={() => { setDeactivate(false); setEnding(finding); }} disabled={!decides || busy} aria-label={`End it: ${named}`}>End it</Button>
               )}
             </SettingsRow>
           );

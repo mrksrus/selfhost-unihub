@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ACTIVITY_SOURCES, activityActor, activityQueryKeys, activityWords, fetchResourceActivity, nextActivityPage, type ActivityResourceKind } from '@/lib/activity-api';
 import { Button } from '@/components/ui/button';
+import { logTime } from '@/components/security/LogTable';
 
 /**
  * "Changes" in the share dialog of a shared calendar, task list or address
@@ -27,7 +28,7 @@ export function ResourceActivity({ kind, id, open }: { kind: ActivityResourceKin
           {entries.map(entry => (
             <li key={entry.id} className="py-2">
               <span className="block text-sm">{activityWords(entry)}</span>
-              <span className="block text-xs text-muted-foreground">{activityActor(entry)} · {ACTIVITY_SOURCES[entry.source] ?? entry.source} · {new Date(entry.created_at).toLocaleString()}</span>
+              <span className="block text-xs text-muted-foreground">{[activityActor(entry), ACTIVITY_SOURCES[entry.source] ?? entry.source, logTime(entry.created_at)].filter(Boolean).join(' · ')}</span>
             </li>
           ))}
         </ul>

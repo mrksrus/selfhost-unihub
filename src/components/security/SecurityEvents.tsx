@@ -10,7 +10,7 @@ import { Chip, ChipGroup } from '@/components/ui/chips';
 import { ErrorState } from '@/components/ui/page-states';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { personName } from '@/components/admin/person-words';
-import { LogTable } from '@/components/security/LogTable';
+import { LogTable, logTime } from '@/components/security/LogTable';
 
 const KINDS: [AuditKind, string][] = [['signins', 'Sign-ins'], ['failed', 'Failed'], ['account', 'Account changes'], ['administration', 'Administration']];
 const SOURCES = { web: 'Browser', android: 'Android app' } as const;
@@ -74,7 +74,7 @@ export function SecurityEvents() {
           <LogTable label="Security events" columns={['When', 'What', 'Who', 'Device', 'Address']} rows={entries.map(entry => ({
             key: entry.id,
             cells: [
-              new Date(entry.createdAt).toLocaleString(),
+              logTime(entry.createdAt),
               <span className="font-medium">{auditActionLabel(entry)}{entry.details?.new_device === true && <Badge variant="secondary" className="ml-2">New device</Badge>}</span>,
               who(entry),
               entry.userAgent ? describeUserAgent(entry.userAgent) : entry.source ? SOURCES[entry.source as keyof typeof SOURCES] ?? entry.source : null,
