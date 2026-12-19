@@ -222,6 +222,17 @@ window size; nothing folds away"), `src/components/todo/TaskRow.tsx`,
 `src/components/ui/chips.tsx`, `src/components/ui/row-actions.tsx`, CHANGELOG
 0.20.0 (collapsed panels removed).
 
+#### P-78 Android Back walks back like browser history
+
+Accepted 2026-12-18 (maintainer, for 0.40.29). Built in 0.40.29
+([Android](docs/ANDROID.md)).
+
+Each Back press undoes one step: first an open dialog, sheet or menu, then the
+open detail (a message, a task card), then the screen the person was on before
+inside UniHub, section by section. The app leaves only when nothing is left.
+A detail closes the same way as its own back arrow, including the question
+about an unsaved reply.
+
 #### P-77 Queued chat files stay with their chat
 
 Accepted 2026-12-18 (maintainer, for 0.40.28). Built in 0.40.28

@@ -5,6 +5,16 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.40.29 Android app fixes
+
+No database upgrade and nothing to do on the server; personal backups stay at
+data schema 10. What changed is in the [changelog](../CHANGELOG.md#04029).
+
+- **Android app.** Update it to get the fixes (the app offers the update
+  itself). Older apps keep working: the app window is now 0.40.29 back to
+  0.40.26; the 0.40.25 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.40.28 Mail folders, compose and chat
 
 No database upgrade and nothing to do on the server; personal backups stay at
