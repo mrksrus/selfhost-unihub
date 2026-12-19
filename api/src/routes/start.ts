@@ -10,6 +10,7 @@ import { twoFactorRequirement } from '../services/sign-in-policies';
 import { describeStartDevice } from '../services/devices';
 import { currentUser } from '../services/sign-in';
 import { startSecurity } from '../services/security-findings';
+import { activityOn } from '../services/activity';
 
 // What a page needs before its first screen in one request (contracts/start.ts):
 // each part as its own route answers it, all for the session's person. Like
@@ -22,7 +23,7 @@ export = defineRoutes({
       twoFactorRequirement(userId), getSettings('user', userId), describeStartDevice(userId, getAuthTokenFromRequest(req)),
     ]);
     if (!user) return { error: 'User not found', status: 404 };
-    const security = { activity: false, ...await startSecurity(userId, device.device.id, user.permissions.includes('audit.read')) };
+    const security = { activity: await activityOn(), ...await startSecurity(userId, device.device.id, user.permissions.includes('audit.read')) };
     // The browser's existing token, as GET /api/auth/me hands it: other open tabs hold it.
     const csrfToken = getCsrfCookie(req) || generateCsrfToken();
     setCsrfCookie(res, csrfToken);

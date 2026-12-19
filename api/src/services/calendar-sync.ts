@@ -13,6 +13,8 @@
 // Edits made in UniHub are written to the server first (with If-Match); the
 // local rows are then rebuilt from the new server copy, so the server stays
 // the authority and a conflicting edit elsewhere is never overwritten.
+import { log } from '../log';
+import { recordActivity } from './activity';
 import type { PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { SqlExecutor, ApiError } from '../types';
 import type { CalendarAccount, CalendarCalendar, CalendarEvent } from '../types/calendar';
@@ -847,6 +849,10 @@ async function syncCalendarObjects(ctx: Context, calendar: Calendar, listing: Ob
   ctx.signal?.throwIfAborted();
   await removeObjects(ctx, removed, outsideWindow);
   ctx.stats.removedObjects += removed.length;
+  // Deleted at the calendar server (not merely outside the window): one Activity entry per calendar and sync.
+  const deleted = removed.filter(id => !outsideWindow.has(id));
+  if (deleted.length) await recordActivity({ module: 'calendar', action: 'deleted', itemType: 'remote_object', ownerId: ctx.account.user_id, itemIds: deleted,
+    resource: { kind: 'calendar', id: calendar.id }, source: 'sync', details: { what: 'deleted_on_server' } });
 
   const fetched = [...(changed.length ? await fetchObjects(changed) : []), ...kept];
   const applied = new Set();
@@ -1215,6 +1221,7 @@ async function syncLocked(accountId: string, { userId, full, background = false 
     // Everything readable is up to date; unreadable entries are reported
     // and downloaded again by the next sync.
     const unreadable = ctx.stats.unreadable;
+    log.debug('CALENDAR', 'Sync pass', { account: account.id, provider: account.provider, ...ctx.stats });
     if (signal.aborted) throw signal.reason;
     // Conditional: a pause after the last server response keeps its status.
     await db.execute(

@@ -31,6 +31,7 @@ import { withPersonLock } from './person-lock';
 import { SIGN_IN_PROVIDERS } from './oauth-providers';
 import * as calendarAccounts from './calendar-accounts';
 import { log } from '../log';
+import { recordSettingsChange } from './activity';
 
 // Adding and changing a mail account: POST and PUT /api/mail/accounts[/:id]
 // (routes/mail-accounts.ts) and the administrator's path for a person
@@ -572,6 +573,23 @@ async function updateMailAccountNow(userId: string, id: string, body: Input, act
         await assertFinalStep(cx, { userId, policies: modePolicyKeys(existingAccount, modeChange), actor, modules: ['mail'] });
         assertUnchangedRow(current, seen);
         await cx.execute(`UPDATE mail_accounts SET ${updates.join(', ')} WHERE id = ? AND user_id = ?`, params);
+        // An administrator's change is their security entry (routes/admin-people.ts).
+        if (!actor.adminId) {
+          const text = { type: 'text' }, number = { type: 'integer' }, flag = { type: 'boolean' };
+          const field = (key: string, kind: { type: string }, to: unknown) => to === undefined ? [] : [{ key, kind, from: (existingAccount as Record<string, unknown>)[key], to }];
+          await recordSettingsChange({ scope: 'mail_account_connection', ownerId: userId, itemId: id, changes: [
+            ...(modeChange.changed ? [{ key: 'sync_mode', kind: { type: 'enum' }, from: existingAccount.sync_mode, to: modeChange.mode }] : []),
+            ...field('sync_window_days', number, requestedSyncWindow === undefined ? undefined : nextWindows.sync),
+            ...field('trash_window_days', number, requestedTrashWindow === undefined ? undefined : nextWindows.trash),
+            ...field('email_address', text, email_address), ...field('display_name', text, display_name), ...field('username', text, username),
+            ...field('imap_host', text, imap_host), ...field('imap_port', number, imap_port === undefined ? undefined : Number(imap_port)),
+            ...field('smtp_host', text, smtp_host), ...field('smtp_port', number, smtp_port === undefined ? undefined : Number(smtp_port)),
+            ...(encrypted_password !== undefined ? [{ key: 'password', kind: text, from: 0, to: 1 }] : []),
+            ...(body.is_active === true ? [{ key: 'is_active', kind: flag, from: false, to: true }] : []),
+            ...(serverDeleteSettingProvided ? [{ key: 'delete_emails_on_server', kind: flag, from: currentServerDeleteEnabled, to: requestedServerDeleteEnabled }] : []),
+            ...field('sync_fetch_limit', text, sync_fetch_limit === undefined ? undefined : String(sync_fetch_limit)),
+          ] }, cx);
+        }
       });
       committed = true;
     }

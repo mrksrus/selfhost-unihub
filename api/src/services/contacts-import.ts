@@ -13,6 +13,7 @@
 // the bin and "Recently merged" undoes the merge like any other. Inline
 // photos are converted by the photo service (contact-photos.ts) before a
 // chunk's transaction and attached inside it.
+import { recordActivity } from './activity';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 import type {
@@ -664,6 +665,8 @@ async function runCommit(userId: string, id: string) {
       const [[final]] = await db.execute<ImportRow[]>('SELECT result FROM contact_imports WHERE id = ? AND user_id = ?', [id, userId]);
       const state = parseResult(final?.result);
       log.info('contacts', 'Contact import committed', { added: state?.added, merged: state?.merged, skipped: state?.skipped });
+      await recordActivity({ module: 'contacts', action: 'created', itemType: 'contact', ownerId: typeof owner === 'string' ? owner : null, count: Number(state?.added ?? 0),
+        resource: typeof owner === 'string' ? null : { kind: 'address_book', id: owner.bookId }, details: { what: 'import', merged: Number(state?.merged ?? 0), skipped: Number(state?.skipped ?? 0) } });
       return;
     }
   }

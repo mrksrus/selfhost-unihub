@@ -6,6 +6,7 @@
 // a calendar_events row (series_id, recurrence_id) applied in place by its
 // recurrence key, so it keeps its id and with it its ToDo state, points,
 // attendees, order and reminders. Every reader keeps reading rows.
+import { recordActivity } from './activity';
 import type { ExecuteValues, RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 import type { CalendarEvent } from '../types/calendar';
@@ -242,6 +243,8 @@ async function changeSeriesEvent(userId: string, target: { event: CalendarEvent;
       if ((await calendarWrite(cx, userId, moveTo, 'edit')).ownerId !== ownerId || !await isLocalCalendar(cx, moveTo)) {
         throw conflict('SERIES_MOVE_REFUSED', 'A repeating event moves only to another UniHub calendar of the same owner.');
       }
+      if (moveTo !== row.calendar_id) await recordActivity({ module: 'calendar', action: 'moved', itemType: 'event', ownerId, itemId: String(row.id),
+        from: row.calendar_id ? String(row.calendar_id) : null, to: moveTo, resource: { kind: 'calendar', id: moveTo } }, cx);
     }
     const setRow = (sets: string[], values: ExecuteValues[]) => sets.length ? cx.execute(`UPDATE calendar_events SET ${sets.join(', ')} WHERE id = ?`, [...values, row.id]) : null;
     const rowMove = moveTo && (!series || repeat === null) ? { sets: ['calendar_id = ?'], values: [moveTo] } : { sets: [], values: [] };

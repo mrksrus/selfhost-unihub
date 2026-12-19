@@ -12,6 +12,7 @@ import { isModuleEnabled } from './module-settings';
 import { getActiveRestoreSections } from './restore-locks';
 import { liveSessionId } from './sessions';
 import { appLockRefusal } from './devices';
+import { appLogFile, recordLogDownload } from './app-log';
 
 // Download tickets (F9). Whatever fetches a file outside the page (the Android
 // app's Open with, Save and Share, and its backup downloads) gets a ticket for
@@ -68,6 +69,8 @@ interface TicketKindPolicy {
 const KINDS: Readonly<Record<FileTicketKind, TicketKindPolicy>> = Object.freeze({
   'mail-attachment': { module: 'mail', restoreSection: 'mail', grant: false, file: (userId: string, id: string) => attachmentFileForUser(userId, id) },
   'backup-archive': { module: null, restoreSection: null, grant: true, file: backupArchiveFile, sent: markBackupDownloaded },
+  // A day of the app log (app-log.ts), for administrators who read the security log; the id is the day.
+  'app-log': { module: null, restoreSection: null, grant: false, file: appLogFile, sent: recordLogDownload },
 });
 
 let ticketKey: Buffer | null = null;

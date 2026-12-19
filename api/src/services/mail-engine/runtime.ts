@@ -1,4 +1,5 @@
 import type { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
+import { log } from '../../log';
 import type { SqlExecutor } from '../../types';
 import type { ClaimedJob, EngineExecutor, EngineJob, JobOwner, WorkerFence, EnqueueJob } from '../../types/mail-engine';
 
@@ -168,6 +169,7 @@ async function completeJob({ jobId, accountId, workerId, generation, state = 'id
     if (updated.affectedRows !== 1) throw fenced();
     await cx.execute(`UPDATE mail_engine_accounts SET lease_owner = NULL, lease_until = NULL
       WHERE mail_account_id = ? AND lease_owner = ? AND generation = ?`, [accountId, workerId, generation]);
+    log.debug('MAIL ENGINE', 'Job finished', { job: jobId, account: accountId, state, failed: !!error });
   });
 }
 async function requestCancellation({ userId, accountId, jobId }: JobOwner & { jobId: string }, executor: EngineExecutor = db) {

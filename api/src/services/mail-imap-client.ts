@@ -2,6 +2,7 @@
 // transport-neutral { imap: {...} } config in mail-host-policy.ts (pinned IP,
 // TLS hostname, trust decision); this module only translates it. Tests replace
 // connectImap through this module object, never the library.
+import { log } from '../log';
 import type { ProtocolConnection } from '../types/imap-protocol';
 import type { ImapFlowOptions } from 'imapflow';
 import type { ConnectionOptions } from 'node:tls';
@@ -100,11 +101,13 @@ async function connectImap(config: MailConnectionConfig) {
     await Promise.race([client.connect(), deadline]);
   } catch (error) {
     try { client.close(); } catch { /* already closed */ }
+    log.debug('IMAP', 'Connect failed', { code: timedOut ? 'TIMEOUT' : (error as NodeJS.ErrnoException)?.code ?? (error as Error)?.name ?? 'Error' });
     throw timedOut ? connectTimeoutError() : error;
   } finally {
     clearTimeout(timer);
     deadline.catch(() => {});
   }
+  log.debug('IMAP', 'Connected', { port: options.port });
   return client as ProtocolConnection;
 }
 

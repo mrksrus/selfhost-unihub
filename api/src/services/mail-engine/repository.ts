@@ -147,7 +147,8 @@ async function repointToLiveOccurrence({ userId, accountId, emailId, from }: { u
       AND COALESCE(filing_account_id, mail_account_id) = mail_account_id
       AND BINARY remote_folder = BINARY ? AND remote_uid = ? AND remote_uidvalidity = ?`,
   [live.remote_name, live.uid, live.uidvalidity, live.slug ?? null, emailId, userId, accountId, from.folder, from.uid, from.uidvalidity]);
-  return result.affectedRows === 1 ? { occurrenceId: live.id as string, folder: live.remote_name as string, uid: live.uid, uidvalidity: live.uidvalidity } : null;
+  return result.affectedRows === 1 ? { occurrenceId: live.id as string, folder: live.remote_name as string, uid: live.uid, uidvalidity: live.uidvalidity,
+    slug: (live.slug ?? null) as string | null } : null;
 }
 async function getOccurrence({ userId, accountId, mailboxId, epoch, uid }: OccurrenceInput, executor: SqlExecutor = db) {
   epoch = assertUid32(epoch); uid = assertUid32(uid);

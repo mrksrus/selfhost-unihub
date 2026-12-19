@@ -22,7 +22,7 @@ import {
 } from './http/request';
 import { parseSingleByteRange, fileValidators, rangeAllowed } from './http/range';
 import { clientError } from './http/errors';
-import { log, newRequestId, setRequestOrigin, withRequestId } from './log';
+import { debugOn, log, newRequestId, requestOrigin, setRequestOrigin, withRequestId } from './log';
 import { recordBounded } from './services/security-events';
 import { noteRequest, timeRequest } from './http/server-timing';
 import { compileRouteMatcher } from './http/route-matcher';
@@ -77,6 +77,7 @@ function requestUrl(req: RouteRequest) {
 async function handleRequest(req: RouteRequest, res: ServerResponse) {
   const requestId = newRequestId();
   res.setHeader('X-Request-Id', requestId);
+  const started = Date.now();
   return withRequestId(requestId, () => timeRequest(req.method, res, async () => {
     try {
       await dispatchRequest(req, res);
@@ -87,6 +88,13 @@ async function handleRequest(req: RouteRequest, res: ServerResponse) {
       if (res.headersSent) { res.destroy(); return; }
       res.writeHead(response.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(response.status >= 500 ? { ...response, requestId } : response));
+    } finally {
+      // The route as declared, never the path or its query.
+      if (debugOn()) {
+        let route = 'unmatched';
+        try { route = matchRoute(req.method!, requestUrl(req).pathname)?.key ?? route; } catch { /* unmatched */ }
+        log.debug('HTTP', 'Request', { route, status: res.statusCode, ms: Date.now() - started, userId: requestOrigin()?.userId ?? null });
+      }
     }
   }));
 }
@@ -412,7 +420,8 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
         headers['Content-Length'] = String(contentLength);
       }
       res.writeHead(status, headers);
-      const stream = fs.createReadStream(result.__streamPath, streamOptions);
+      // No further than the length announced: a file still being written (today's log) grows meanwhile.
+      const stream = fs.createReadStream(result.__streamPath, streamOptions ?? (Number.isSafeInteger(contentLength) && contentLength! > 0 ? { start: 0, end: contentLength! - 1 } : undefined));
       stream.on('error', (error) => {
         log.error('HTTP', 'Stream response failed', error, { route: routeKey });
         if (!res.headersSent) {

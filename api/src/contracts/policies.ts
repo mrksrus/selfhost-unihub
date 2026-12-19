@@ -104,6 +104,13 @@ export interface PolicyValues {
   'contacts.directory': 'organisation' | 'own_groups';
   /** Offline copies in browsers and the app; forbidden, new ones are refused and each device deletes its own. */
   'offline.copies': Allowance;
+  /**
+   * The Activity log (installation only; a group cannot set it): on, what
+   * people change is recorded, never content, and everyone is told through
+   * the rules notice. Off, nothing new is recorded; older entries stay until
+   * they age out.
+   */
+  'logs.activity': 'off' | 'on';
 }
 
 export type PolicyKey = keyof PolicyValues;

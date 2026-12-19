@@ -53,6 +53,7 @@ function deps(timers: ReturnType<typeof fakeTimers>) {
       stopInstanceBackup: () => { calls.push('stop instance backup'); },
       runSecurityRules: async () => { calls.push('security rules'); },
       eraseOldAddresses: async () => { calls.push('erase addresses'); return 0; },
+      pruneLogs: async () => { calls.push('prune logs'); return { activity: 0, files: 0 }; },
     } as FixtureValue,
   };
 }

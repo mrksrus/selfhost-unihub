@@ -10,6 +10,8 @@ import { withTransaction } from './transactions';
 import { getActiveRestoreSections, getActiveRestoreSectionsByUser } from './restore-locks';
 import { isModuleEnabled } from './module-settings';
 import { utcIso as iso, placeholders } from './sql';
+import { recordActivity } from './activity';
+import type { Activity } from './activity';
 
 // The bin (0.28, D13, P-31): what a person deletes in UniHub that has no
 // trash of its own at a provider. Contacts, events and tasks (also those of a
@@ -195,6 +197,17 @@ async function applyBinRetention(userId: string, executor: SqlExecutor = db) {
 
 // --- Putting items in the bin -------------------------------------------
 
+// The Activity entry of bin rows of one owner: the records' ids, never titles; a shared book's or calendar's names its resource.
+async function recordBin(cx: SqlExecutor, action: 'binned' | 'restored' | 'deleted', rows: readonly { module: BinModule; itemType: string; itemId: string; calendarId?: string | null }[],
+  owner: BinOwner, extra: Pick<Activity, 'source' | 'details'> = {}) {
+  if (!rows.length) return;
+  const calendarId = typeof owner === 'string' ? rows[0].calendarId ?? null : 'calendarId' in owner ? owner.calendarId : null;
+  await recordActivity({ module: rows[0].module, action, itemType: rows[0].itemType, ownerId: typeof owner === 'string' ? owner : null,
+    itemIds: rows.map(row => row.itemId), ...extra,
+    resource: typeof owner !== 'string' && 'bookId' in owner ? { kind: 'address_book', id: owner.bookId } : calendarId ? { kind: 'calendar', id: calendarId } : null }, cx);
+}
+const binRowsOf = (rows: readonly BinRow[]) => rows.map(row => ({ module: row.module, itemType: row.item_type, itemId: row.item_id, calendarId: row.calendar_id }));
+
 /**
  * Inside the transaction that removes the items' rows. Returns the bin ids.
  * The kinds call this with their own snapshots.
@@ -215,6 +228,8 @@ async function putInBin(connection: SqlExecutor, owner: BinOwner, items: readonl
     ]);
     ids.push(id);
   }
+  // A merge records itself (contact-merge.ts).
+  await recordBin(connection, 'binned', items.filter(item => item.reason !== 'merged'), owner);
   return ids;
 }
 
@@ -440,7 +455,10 @@ async function restoreFromBin(userId: string, input: unknown): Promise<BinRestor
     // A calendar's group is restored by the calendar; any other by its kind.
     const lead = group.find(row => row.item_type === 'calendar') ?? group[0];
     try {
-      restored.push(...await KINDS[lead.item_type]().restore(userId, group, choice));
+      const back = await KINDS[lead.item_type]().restore(userId, group, choice);
+      restored.push(...back);
+      const owner: BinOwner = lead.address_book_id ? { bookId: lead.address_book_id } : lead.user_id === userId ? userId : { calendarId: lead.calendar_id! };
+      await recordBin(db, 'restored', back.map(item => ({ module: lead.module, itemType: item.item_type, itemId: item.item_id, calendarId: lead.calendar_id })), owner);
     } catch (error) {
       const { status, code, message } = error as ApiError;
       if (!status || status >= 500) throw error;
@@ -501,6 +519,8 @@ async function deleteForGood(userId: string, rows: readonly BinRow[], { adminId,
     await assertFinalStep(connection, { userId, policies: ['bin.delete'], actor: { adminId }, modules: [...new Set(locked.map(row => row.module))] });
     await connection.execute(`DELETE FROM bin_items WHERE ${column} = ? AND id IN (${placeholders(locked.map(row => row.id))})`, [ownerId, ...locked.map(row => row.id)]);
     if (record) await record(connection, locked);
+    // An administrator's deletion is their security entry (`record`).
+    else await recordBin(connection, 'deleted', binRowsOf(locked), owner);
     return locked;
   });
   await releaseFiles(userId, deleted);
@@ -640,6 +660,7 @@ async function purgeBin({ now = new Date(), active = () => true }: PurgeOptions 
             const removed = locked.filter(row => !restoring.has(row.id) && row.purge_after && new Date(row.purge_after) <= now
               && (row.restored_at || now.getTime() - new Date(row.deleted_at).getTime() >= (row.reason === 'merged' ? Math.max(keep, MERGE_UNDO_DAYS) : keep) * 86400000));
             if (removed.length) await cx.execute(`DELETE FROM bin_items WHERE user_id = ? AND id IN (${placeholders(removed.map(row => row.id))})`, [userId, ...removed.map(row => row.id)]);
+            await recordBin(cx, 'deleted', binRowsOf(removed), userId, { source: 'job', details: { what: 'purge' } });
             return { removed, last: candidates.length === PURGE_BATCH ? last : null };
           });
           items += batch.removed.length;

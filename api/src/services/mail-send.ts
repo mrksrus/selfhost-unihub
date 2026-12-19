@@ -13,6 +13,7 @@ import { accountTlsOptions, mailLogin, toBooleanFlag } from './mail-host-policy'
 import { normalizeRecipients } from './mail-recipients';
 import { adoptReplies, boundReferences, messageIds, normalizeMessageId, resolveThreadKey, storedReferences } from './mail-threading';
 import { signedMessage } from './smime-send';
+import { recordActivity } from './activity';
 
 interface SmtpAccount {
   id: string;
@@ -190,6 +191,8 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       }
       throw error;
     });
+    // The status code only: the server's text can carry addresses.
+    log.debug('SMTP', 'Message accepted', { account: accountId, code: String(info?.response ?? '').slice(0, 3) || null });
     // Saving the copy is a separate effect from SMTP delivery. A failed local
     // copy must never become an overall send failure inviting a second SMTP send.
     let sentCopyState = 'failed';
@@ -254,6 +257,8 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       console.error('Sent message delivered but local Sent copy failed:', sentCopyError);
     }
 
+    // The Sent copy's id; a scheduled send runs in the worker, with no request, as a job.
+    await recordActivity({ module: 'mail', action: 'sent', itemType: 'email', ownerId: account.user_id, itemId: sentCopyId, details: { account: accountId } });
     return { success: true, sent: true, messageId: signed?.messageId || info.messageId,
       sent_copy_state: sentCopyState, sent_copy_id: sentCopyId,
       ...(sentCopyError ? { sent_copy_error: sentCopyError,

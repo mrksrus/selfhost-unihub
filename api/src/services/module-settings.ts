@@ -205,6 +205,9 @@ async function setUserModules(userId: string, input: unknown, connection: SqlExe
     const policy = off.pages.get(id);
     if (policy && changes.visible === true) throw policyForbids(policy.key, policy.reason);
   }
+  const activity = require('./activity') as typeof import('./activity');
+  const before = await activity.activityOn(connection) ? { modules: await getOwnModules(userId, connection),
+    pages: pagePreferencesFromValue(await readSetting(userId, PAGE_SETTING_KEY, connection)) } : null;
   // Merge in one database statement so concurrent updates to different controls
   // cannot overwrite one another. user_settings is already archived and owner-scoped.
   if (updates) await connection.execute(`INSERT INTO user_settings (user_id, setting_key, setting_value) VALUES (?, ?, ?)
@@ -219,6 +222,16 @@ async function setUserModules(userId: string, input: unknown, connection: SqlExe
   if (pageOrder) await connection.execute(`INSERT INTO user_settings (user_id, setting_key, setting_value) VALUES (?, ?, ?)
     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
   [userId, PAGE_ORDER_KEY, JSON.stringify(pageOrder)]);
+  if (before) {
+    const boolean = { type: 'boolean' };
+    await activity.recordSettingsChange({ scope: 'user', ownerId: userId, changes: [
+      ...Object.entries(updates ?? {}).flatMap(([id, changes]) => Object.entries(changes).map(([field, to]) => ({
+        key: `modules.${id}.${field}`, kind: boolean, from: (before.modules.find(module => module.id === id) as Record<string, unknown> | undefined)?.[field], to }))),
+      ...Object.entries(pages ?? {}).map(([id, changes]) => ({ key: `pages.${id}.visible`, kind: boolean, from: before.pages[id] ?? true, to: changes.visible })),
+      ...(order ? [{ key: 'module_order', kind: { type: 'list' }, from: null, to: order }] : []),
+      ...(pageOrder ? [{ key: 'page_order', kind: { type: 'list' }, from: null, to: pageOrder }] : []),
+    ] }, connection);
+  }
   return getOrderedUserModules(userId, connection);
 }
 // Per person, the modules whose background work is paused: switched off,

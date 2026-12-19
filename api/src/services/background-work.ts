@@ -82,6 +82,7 @@ interface BackgroundWorkDeps {
   stopInstanceBackup: () => void;
   runSecurityRules: () => Promise<unknown>;
   eraseOldAddresses: () => Promise<number>;
+  pruneLogs: () => Promise<{ activity: number; files: number }>;
 }
 interface BackgroundWorkHandle {
   /** Settles when the start-up has finished (or stopped early); rejects when it failed. */
@@ -118,6 +119,11 @@ function defaultDeps(): BackgroundWorkDeps {
     stopInstanceBackup: () => (require('./instance-backup') as typeof import('./instance-backup')).stopInstanceBackup(),
     runSecurityRules: () => runSecurityRules(),
     eraseOldAddresses: () => eraseOldAddresses(),
+    pruneLogs: async () => {
+      const appLog = require('./app-log') as typeof import('./app-log');
+      const { pruneActivity } = require('./activity') as typeof import('./activity');
+      return { activity: await pruneActivity((await appLog.getLogSettings()).activity_retention_days), files: await appLog.pruneAppLogs() };
+    },
     stopCalendarWork: () => (require('./calendar-sync') as typeof import('./calendar-sync')).stopAllCalendarWork(),
     runCalendarSyncPass: (...args) => (require('./calendar-sync') as typeof import('./calendar-sync')).runCalendarSyncPass(...args),
   };
@@ -318,11 +324,14 @@ async function runStartup(deps: BackgroundWorkDeps, state: { stopped: boolean },
   every('INSTANCE BACKUP', 60 * 1000, deps.runDueInstanceBackup);
 
   // The security rules over the last two minutes of security entries
-  // (security-rules.ts), and once an hour the erasure of old addresses.
+  // (security-rules.ts), and once an hour the erasure of old addresses,
+  // Activity entries past their period and app log files past 14 days.
   every('SECURITY', 30 * 1000, deps.runSecurityRules);
   every('CLEANUP', 60 * 60 * 1000, async () => {
     const erased = await deps.eraseOldAddresses();
     if (erased > 0) log.info('CLEANUP', 'Erased old addresses and device details, removed old findings and networks', { changed: erased });
+    const pruned = await deps.pruneLogs();
+    if (pruned.activity > 0 || pruned.files > 0) log.info('CLEANUP', 'Removed old activity entries and log files', pruned);
   });
 
   // Pool counts every 15 minutes, and every minute while work is queueing for
