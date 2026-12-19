@@ -6,6 +6,28 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.41.0
+
+Draft, completed with the release.
+
+### Added
+
+- Security checks: UniHub flags many failed sign-ins from one network or on
+  one account, a sign-in right after failed attempts, a sign-in on a new
+  device, sign-ins from a network an administrator labelled Flag, and
+  two-factor or role changes on an administrator's account. Administrators
+  review each finding (Fine, or End it to sign that device out); a person is
+  told of a sign-in on a new device and can answer "That wasn't me".
+  Nothing is blocked. Devices in use at the upgrade count as known.
+- The security log also records failed sign-ins for addresses that have no
+  account (kept only as a keyed hash), wrong two-factor codes, spent attempt
+  budgets and refused requests, each with its device and whether it came
+  from a browser or the Android app.
+- Trusted proxies can be set in Admin and take the place of
+  `TRUSTED_PROXY_CIDRS` without a restart.
+- Network addresses and device details in the security log are erased after
+  90 days by default (30, 90, 180 or 365).
+
 ## 0.40.32
 
 One small change. No database upgrade; personal backups stay at data schema 10.

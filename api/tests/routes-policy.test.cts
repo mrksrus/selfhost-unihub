@@ -62,16 +62,20 @@ test('every route that is not public answers 401 without a session and never rea
   assert.deepEqual(queries, [], 'no handler and no gate touched the database');
 });
 
-test('every route under /api/admin/ answers 403 to a signed-in user without the admin role, with no other query', async (t) => {
-  const { run, queries } = boundary(t, { userId: 'plain-user', role: 'user' });
+test('every route under /api/admin/ answers 403 to a signed-in user without the admin role, with no query but the refusal\'s security entry', async (t) => {
+  const recorded: string[] = [];
+  const { run, queries } = boundary(t, { userId: 'plain-user', role: 'user', answer: sql => /^(INSERT INTO login_attempts|UPDATE login_attempts|INSERT INTO audit_log)/.test(sql.trim())
+    ? (recorded.push(sql), { affectedRows: 1 } as unknown as unknown[]) : undefined });
   const adminKeys = Object.keys(routes).filter(key => key.split(' ')[1].startsWith('/api/admin/'));
   assert.ok(adminKeys.length >= 9, `${adminKeys.length} admin routes`);
   for (const key of adminKeys) {
     const result = await run(key);
     assert.deepEqual([result.status, result.body.error], [403, 'Forbidden'], key);
   }
-  assert.ok(queries.every(sql => sql.startsWith('SELECT role FROM users WHERE id = ?')), `only the role lookup ran: ${queries.join(' | ')}`);
-  assert.equal(queries.length, adminKeys.length);
+  const lookups = queries.filter(sql => !recorded.includes(sql));
+  assert.ok(lookups.every(sql => sql.startsWith('SELECT role FROM users WHERE id = ?')), `only the role lookup ran: ${lookups.join(' | ')}`);
+  assert.equal(lookups.length, adminKeys.length);
+  assert.ok(recorded.some(sql => sql.includes("INSERT INTO audit_log")), 'the refusal is a security entry');
 });
 
 test('the two live streams and the vCard export are the only routes that own their response', () => {
@@ -146,6 +150,8 @@ const APP_LOCK_EXEMPT: Readonly<Record<string, string>> = {
   'GET /api/auth/me': 'who is signed in; the page needs it to show the prompt',
   'POST /api/auth/signout': 'signing out never needs the lock',
   'GET /api/auth/sessions': 'the sign-ins of pages from before 0.29',
+  'GET /api/auth/sign-ins': "the person's own sign-ins, like their sessions",
+  'POST /api/auth/sign-ins/:id/not-me': 'signing a stranger\'s device out never waits for the lock or two-factor set-up',
   'DELETE /api/auth/sessions/:id': 'signing a lost device out, from pages from before 0.29',
   'PUT /api/auth/password': 'a password change protects the account; it shows no data',
   'PUT /api/auth/profile': 'name and email of the account, as auth/me shows them',
@@ -370,6 +376,7 @@ const NOT_DESTRUCTIVE: Readonly<Record<string, string>> = {
   'DELETE /api/mail/accounts/:id/certificates/:certificateId': 'a credential; no mail',
   'DELETE /api/admin/smime/certificates': 'credentials; no mail',
   'DELETE /api/admin/smime/issuers/:fingerprint': 'server configuration; no data',
+  'DELETE /api/admin/security/labels/:name': 'server configuration: a named list of address ranges; no data',
 };
 const removesData = (key: string) => {
   const [method, path] = key.split(' ');

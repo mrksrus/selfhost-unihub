@@ -31,7 +31,10 @@ test('GET /api/start answers what the five start routes answer, for the session\
     const start = await get(client, '/api/start');
     const [me, modules, policies, settings, device] = await Promise.all(['/api/auth/me', '/api/modules', '/api/policies/effective', '/api/settings/values', '/api/devices/current'].map(path => get(client, path)));
     const { keyed, reported, ...current } = start.device;
-    assert.deepEqual({ ...start, device: steady(current), view_key: undefined },
+    // The bell's security facts have no route of their own (security-rules-mysql-integration).
+    const { security, ...parts } = start;
+    assert.deepEqual(Object.keys(security).sort(), ['activity', 'findings', 'new_sign_ins']);
+    assert.deepEqual({ ...parts, device: steady(current), view_key: undefined },
       { user: me.user, csrfToken: me.csrfToken, modules: modules.modules, pages: modules.pages, policies, settings: settings.settings, device: steady(device), view_key: undefined });
     assert.match(start.view_key, /^[A-Za-z0-9_-]{43}$/);
     return start;

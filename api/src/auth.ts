@@ -8,13 +8,11 @@ import bcrypt from 'bcryptjs';
 import { db } from './state';
 import {
   JWT_SECRET,
-  TRUST_PROXY_HEADERS,
-  TRUSTED_PROXY_CIDRS,
   AUTH_COOKIE_NAME,
   COOKIE_SECURE,
 } from './config';
-import { createClientIpResolver } from './security/client-ip';
-import { consumeAuthAttempt } from './security/login-limits';
+import { getClientIP } from './security/client-ip';
+import { consumeAuthAttempt as consumeBudget } from './security/login-limits';
 import { log } from './log';
 import { can } from './security/permissions';
 import type { Permission } from './security/permissions';
@@ -64,10 +62,12 @@ function sessionNeedsRenewal(expiresAt: string | number | Date, now = new Date()
   return getSessionExpiry(now).getTime() - new Date(expiresAt).getTime() >= SESSION_RENEW_AFTER_MS;
 }
 
-const getClientIP = createClientIpResolver({
-  trustProxyHeaders: TRUST_PROXY_HEADERS,
-  trustedProxyCidrs: TRUSTED_PROXY_CIDRS,
-});
+// A spent budget of a sign-in path is a security entry, once per window.
+async function consumeAuthAttempt(scope: Parameters<typeof consumeBudget>[0], identity: unknown) {
+  const retryAfter = await consumeBudget(scope, identity);
+  if (retryAfter) await (require('./services/security-events') as typeof import('./services/security-events')).recordLimitHit(scope, String(identity), retryAfter);
+  return retryAfter;
+}
 
 // CSRF token validation. `policy` is the matched route's csrf declaration
 // (http/route.ts): 'none' for the routes that issue the token (sign-in,

@@ -190,7 +190,7 @@ function kindOf(claimed: DeviceKind, userAgent: string | null) {
  * the new session's. Runs on the executor that creates the session, so the
  * two commit together.
  */
-async function bindDevice(userId: string, claim: DeviceClaim, userAgent: string | null, executor: SqlExecutor = db): Promise<string> {
+async function bindDevice(userId: string, claim: DeviceClaim, userAgent: string | null, executor: SqlExecutor = db): Promise<{ id: string; isNew: boolean; first: boolean }> {
   const id = crypto.randomUUID();
   const { kind, app_version, bridge_level } = kindOf(claim.kind, userAgent);
   await executor.execute(`INSERT INTO devices (id, user_id, key_hash, kind, app_version, bridge_level, user_agent, created_at, last_seen_at)
@@ -198,9 +198,12 @@ async function bindDevice(userId: string, claim: DeviceClaim, userAgent: string 
     ON DUPLICATE KEY UPDATE kind = VALUES(kind), app_version = VALUES(app_version), bridge_level = VALUES(bridge_level),
       user_agent = VALUES(user_agent), last_seen_at = VALUES(last_seen_at)`,
   [id, userId, claim.keyHash, kind, app_version, bridge_level, userAgent?.slice(0, 512) || null]);
-  if (!claim.keyHash) return id;
-  const [rows] = await executor.execute<RowDataPacket[]>('SELECT id FROM devices WHERE user_id = ? AND key_hash = ?', [userId, claim.keyHash]);
-  return String(rows[0].id);
+  const [rows] = claim.keyHash ? await executor.execute<RowDataPacket[]>('SELECT id FROM devices WHERE user_id = ? AND key_hash = ?', [userId, claim.keyHash]) : [[{ id }]];
+  const bound = String(rows[0].id);
+  if (bound !== id) return { id: bound, isNew: false, first: false };
+  // A new device, and whether it is the person's only one (their first sign-in, or the first after a restore).
+  const [others] = await executor.execute<RowDataPacket[]>('SELECT 1 FROM devices WHERE user_id = ? AND id <> ? LIMIT 1', [userId, id]);
+  return { id, isNew: true, first: !others.length };
 }
 
 /**
@@ -214,7 +217,7 @@ async function currentDevice(userId: string, token: string | null, executor: Sql
   if (!session) throw unauthorized('SESSION_EXPIRED', 'Session expired');
   if (session.device_id) return { sessionId: session.id, deviceId: session.device_id };
   const [rows] = await executor.execute<RowDataPacket[]>('SELECT user_agent FROM sessions WHERE id = ?', [session.id]);
-  const made = await bindDevice(userId, { keyHash: null, kind: 'web' }, rows[0]?.user_agent ?? null, executor);
+  const { id: made } = await bindDevice(userId, { keyHash: null, kind: 'web' }, rows[0]?.user_agent ?? null, executor);
   const [bound] = await executor.execute<ResultSetHeader>('UPDATE sessions SET device_id = ? WHERE id = ? AND device_id IS NULL', [made, session.id]);
   if (bound.affectedRows) return { sessionId: session.id, deviceId: made };
   await executor.execute('DELETE FROM devices WHERE id = ? AND user_id = ?', [made, userId]);
@@ -475,6 +478,16 @@ async function signedInDeviceNames(userId: string, deviceIds: readonly string[],
   return rows.map(row => ({ id: String(row.id), kind: KINDS.includes(row.kind as DeviceKind) ? row.kind as DeviceKind : 'web', app_version: row.app_version, user_agent: row.user_agent }));
 }
 
+/** The user agent of each named device and whether it has a live session (security findings); an unknown id is absent. */
+async function deviceAgents(deviceIds: readonly string[]): Promise<Map<string, { user_agent: string | null; signed_in: boolean }>> {
+  const ids = [...new Set(deviceIds)];
+  if (!ids.length) return new Map();
+  const [rows] = await db.execute<RowDataPacket[]>(`SELECT d.id, d.user_agent,
+      EXISTS (SELECT 1 FROM sessions s WHERE s.device_id = d.id AND s.user_id = d.user_id AND s.expires_at > UTC_TIMESTAMP()) AS signed_in
+    FROM devices d WHERE d.id IN (${ids.map(() => '?').join(', ')})`, ids);
+  return new Map(rows.map(row => [String(row.id), { user_agent: row.user_agent ?? null, signed_in: !!Number(row.signed_in) }]));
+}
+
 /** The last use of any of each person's devices, for the People list. */
 async function lastActiveByUser(executor: SqlExecutor = db): Promise<Map<string, string>> {
   const [rows] = await executor.execute<RowDataPacket[]>('SELECT user_id, MAX(last_seen_at) AS last_seen_at FROM devices GROUP BY user_id');
@@ -549,6 +562,6 @@ export {
   deviceFromUserAgent, parseLockApplied, deviceForSession, deviceLockFor, lockCovers, appLockShortfall, appLockRefusal,
   deviceKeyHash, deviceClaim, bindDevice, currentDevice, adoptDeviceKey, listDevices, describeCurrentDevice, describeStartDevice,
   reportDeviceLock, reportLockState, removeDevice, touchDevice, pruneIdleDevices, otherCalendarLayouts,
-  personDevices, signedInDeviceNames, lastActiveByUser, endPersonDevices, ringsForCalls,
+  personDevices, signedInDeviceNames, lastActiveByUser, endPersonDevices, ringsForCalls, deviceAgents,
 };
 export type { DeviceLockState, DeviceClaim };

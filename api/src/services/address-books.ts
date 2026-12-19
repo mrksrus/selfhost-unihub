@@ -7,6 +7,7 @@ import type { Principal } from '../contracts/organisation';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { db } from '../state';
+import { recordAuditAfter } from './audit';
 import { badRequest, forbidden, notFound } from '../http/errors';
 import { withTransaction } from './transactions';
 import { accessLevel, assertCan, assertReach, grantsOn, heldBy, lockGrant, namedGrants, reachCandidates, setGrant, visible } from './access';
@@ -170,11 +171,12 @@ async function adminBooks(bookId?: string): Promise<AdminAddressBook[]> {
 }
 
 /** POST /api/admin/address-books/:id/restore (contacts.books.manage, checked by the route): a deleted book back as it was. */
-async function restoreBook(bookId: string): Promise<AdminAddressBook> {
+async function restoreBook(adminId: string, bookId: string): Promise<AdminAddressBook> {
   if (!UUID.test(bookId)) throw hidden();
   const [[row]] = await db.execute<RowDataPacket[]>('SELECT id FROM address_books WHERE id = ?', [bookId]);
   if (!row) throw hidden();
   await db.execute('UPDATE address_books SET deleted_at = NULL WHERE id = ?', [bookId]);
+  await recordAuditAfter({ action: 'admin.address_book_restored', actorId: adminId, details: { book: bookId } });
   await hintBookReach(bookId);
   return (await adminBooks(bookId))[0];
 }

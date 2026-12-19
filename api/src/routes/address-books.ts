@@ -162,7 +162,7 @@ export = defineRoutes({
   'GET /api/admin/address-books': { auth: 'admin', permission: 'contacts.books.manage', module: null, handler: async () => {
     return { books: await adminBooks() } satisfies AdminAddressBooksResponse;
   } },
-  'POST /api/admin/address-books/:id/restore': { auth: 'admin', permission: 'contacts.books.manage', module: null, restoreSection: null, handler: async (req: Request) => {
-    return { book: await restoreBook(req.params.id) } satisfies RestoreAddressBookResponse;
+  'POST /api/admin/address-books/:id/restore': { auth: 'admin', permission: 'contacts.books.manage', module: null, restoreSection: null, handler: async (req: Request, userId: string) => {
+    return { book: await restoreBook(userId, req.params.id) } satisfies RestoreAddressBookResponse;
   } },
 });

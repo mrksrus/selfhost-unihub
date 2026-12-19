@@ -294,6 +294,20 @@ async function enqueueRegistrationNotice(key: string, body: string, { title, url
       title, body, url, expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
   }
 }
+/** Tells everyone who reads the security log about a finding (security-rules.ts); keyed on the finding's id, once. Never an address. */
+async function enqueueSecurityFinding(findingId: string, { title, body }: Rendering) {
+  const roles = Object.entries(ROLE_PERMISSIONS).filter(([, granted]) => granted.includes('audit.read')).map(([role]) => role);
+  const [people] = await db.execute<RowDataPacket[]>(`SELECT id FROM users WHERE is_active = TRUE AND role IN (${roles.map(() => '?').join(', ')})`, roles);
+  for (const { id } of people) {
+    await inTransaction(db, connection => enqueueEvent({ userId: String(id), dedupeKey: `security:${findingId}`, kind: 'security-finding', sourceId: findingId,
+      title, body, url: '/admin/security', expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
+  }
+}
+/** "New sign-in to your account" for a sign-in on a new device; nobody can switch it off. */
+async function enqueueNewSignIn(userId: string, dedupeKey: string, body: string) {
+  return inTransaction(db, connection => enqueueEvent({ userId, dedupeKey: `new-sign-in:${dedupeKey}`, kind: 'new-sign-in',
+    title: 'New sign-in to your account', body, url: '/settings?section=security', expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
+}
 /** Announces a snoozed message that came back, in the transaction that returned it. */
 async function enqueueSnoozeReturn({ userId, emailId, returnedAt }: { userId: string; emailId: string; returnedAt: string }, connection: SqlExecutor) {
   return enqueueFromSource({ kind: 'snooze', userId, sourceId: emailId, dedupeKey: `snooze:${emailId}:${returnedAt}`,
@@ -471,6 +485,20 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   'provider-registration': {
     module: null,
     none: { title: 'Server settings need attention', body: '' },
+  },
+  // A security finding, to administrators while it is open (security-rules.ts). Never an address.
+  'security-finding': {
+    module: null,
+    async current(row: EventRow, _payload: NotificationPayload, connection: SqlExecutor) {
+      const [rows] = await connection.execute<RowDataPacket[]>("SELECT id FROM security_findings WHERE id = ? AND state = 'open'", [row.source_id]);
+      return rows.length > 0;
+    },
+    none: { title: 'Security: review a sign-in', body: '' },
+  },
+  // A sign-in to the person's account on a new device; the device in words only.
+  'new-sign-in': {
+    module: null,
+    none: { title: 'New sign-in to your account', body: '' },
   },
   session: {
     module: null,
@@ -920,6 +948,8 @@ export {
   enqueueChatDeviceApproval,
   enqueueMailSignIn,
   enqueueRegistrationNotice,
+  enqueueSecurityFinding,
+  enqueueNewSignIn,
   enqueueScheduledSendProblem,
   enqueueTestNotification,
   enqueueEvent,
