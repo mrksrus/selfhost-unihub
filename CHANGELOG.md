@@ -6,6 +6,19 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.31
+
+Two small fixes. No database upgrade; personal backups stay at data schema 10.
+The Android apps need no update.
+
+### Fixed
+
+- Offline, the banner no longer says "read-only": some changes, such as ticking
+  a task done, are kept and sent when you are back online (#393).
+- Creating an event or a task no longer sends a "New Calendar Event" or
+  "New ToDo" notification to your own devices. People who follow changes to a
+  shared calendar, and the person a task is given to, are still notified (#394).
+
 ## 0.40.30
 
 Calendar and ToDo fixes. No database upgrade; personal backups stay at data
