@@ -177,6 +177,10 @@ object ContactsSync {
                 page.status == 401 -> Offer.SignedOut
                 page.status != 200 -> Offer.Unavailable
                 (JSONObject(page.body).optJSONArray("contacts")?.length() ?: 0) > 0 -> Offer.Ready
+                // Shared address books come to the phone too; a server without them answers 404.
+                get(context, origin, "/api/address-books/phone", session, current).let { books ->
+                    books.status == 200 && (JSONObject(books.body).optJSONArray("books")?.length() ?: 0) > 0
+                } -> Offer.Ready
                 else -> Offer.Empty
             }
         } catch (_: Exception) {
@@ -518,9 +522,10 @@ object ContactsSync {
         // Photo transfers of this sync (intoSurvivor and the photo pass).
         private lateinit var budget: ContactPlan.PhotoBudget
 
-        // Whether UniHub changed the contact since the last sync, notes included.
+        // Whether UniHub changed the contact since the last sync, notes included. An older app's contact
+        // has no record of UniHub's side: the person's deletion goes through, to UniHub's bin.
         private fun changedInUniHub(row: Row, contact: ServerContact): Boolean {
-            if (row.format != FORMAT_FULL) return true
+            if (row.format != FORMAT_FULL) return false
             val state = row.serverState ?: return true
             return state.version != contact.version || !ContactPhone.same(state.card, contact.card) || state.photo != contact.photo
         }
@@ -964,8 +969,24 @@ object ContactsSync {
         val budget = ContactPlan.PhotoBudget(
             server?.context?.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true, MAX_PHOTO_TRANSFERS)
         val kept = HashSet<String>()
+        // A star, ringtone or "send to voicemail" set on a read-only copy lives only on its aggregate contact:
+        // it goes onto the copy itself, so neither writing the copy again nor Android's re-aggregation drops it.
+        val options = HashMap<String, ContentValues>()
+        provider.query(syncUri(ContactsContract.Data.CONTENT_URI, account),
+            arrayOf(RawContacts.SOURCE_ID, ContactsContract.Contacts.STARRED, ContactsContract.Contacts.CUSTOM_RINGTONE, ContactsContract.Contacts.SEND_TO_VOICEMAIL),
+            // Every copy is in its book's group; the data view has no SYNC1, and only a copy's SOURCE_ID is looked up.
+            "${RawContacts.ACCOUNT_NAME} = ? AND ${RawContacts.ACCOUNT_TYPE} = ? AND ${ContactsContract.Data.MIMETYPE} = ?",
+            arrayOf(account.name, account.type, ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE), null,
+        )?.use { c ->
+            while (c.moveToNext()) options[c.getString(0).orEmpty()] = ContentValues().apply {
+                put(RawContacts.STARRED, c.getInt(1))
+                put(RawContacts.CUSTOM_RINGTONE, c.getString(2))
+                put(RawContacts.SEND_TO_VOICEMAIL, c.getInt(3))
+            }
+        }
         var removed = 0
-        provider.query(syncUri(RawContacts.CONTENT_URI, account), arrayOf(RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC3, RawContacts.DELETED, RawContacts.DIRTY),
+        provider.query(syncUri(RawContacts.CONTENT_URI, account), arrayOf(RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC3, RawContacts.DELETED, RawContacts.DIRTY,
+            RawContacts.STARRED, RawContacts.CUSTOM_RINGTONE, RawContacts.SEND_TO_VOICEMAIL),
             "${RawContacts.ACCOUNT_NAME} = ? AND ${RawContacts.ACCOUNT_TYPE} = ? AND ${RawContacts.SYNC1} = ?",
             arrayOf(account.name, account.type, FORMAT_BOOK), null,
         )?.use { c ->
@@ -976,6 +997,10 @@ object ContactsSync {
                 val mark = c.getString(2)
                 if (want != null && intact && (mark == want.mark || (mark == want.withoutPhoto && budget.metered))) {
                     kept += key
+                    options[key]?.takeIf {
+                        it.getAsInteger(RawContacts.STARRED) != c.getInt(5) || it.getAsString(RawContacts.CUSTOM_RINGTONE) != c.getString(6) ||
+                            it.getAsInteger(RawContacts.SEND_TO_VOICEMAIL) != c.getInt(7)
+                    }?.let { batch += updateRow(account, c.getLong(0)) { putAll(it) } }
                     continue
                 }
                 batch += deleteRow(account, c.getLong(0))
@@ -999,6 +1024,7 @@ object ContactsSync {
                 .withValue(RawContacts.SYNC1, FORMAT_BOOK)
                 .withValue(RawContacts.SYNC3, if (want.contact.photo.isEmpty() || alone) want.mark else want.withoutPhoto)
                 .withValue(RawContacts.RAW_CONTACT_IS_READ_ONLY, 1)
+                .withValues(options[key] ?: ContentValues())
                 .build()
             val data = ContactPhone.rows(want.contact.card).map { dataValues(it, withMime = true) } +
                 data(ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE) {

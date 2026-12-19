@@ -100,6 +100,9 @@ class MainActivity : Activity() {
     private var composeAfterSignIn = false
     // Chat is never captured: no screenshots and no recent-apps picture while the page is under /chat.
     private var inChat = false
+    // Each system Back gets a number; the page's answer to an earlier one is ignored.
+    private var backAsked = 0
+    private val backWait = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -109,7 +112,7 @@ class MainActivity : Activity() {
         AppLock.attach(this, saved)
         applyLockWindow()
         if (saved != null) PageTheme.saved(this)?.let { (dark, background) -> applyTheme(dark, background) }
-        if (savedInstanceState == null) compose = mailtoPath(intent)
+        compose = if (savedInstanceState == null) mailtoPath(intent) else savedInstanceState.getString(STATE_COMPOSE)
         val opened = notificationPath(intent, saved)?.takeIf { savedInstanceState == null }
         if (saved != null) showWeb(saved, savedInstanceState, opened) else showConnect()
         ConnectLink.toAsk(connectRequest(intent), savedInstanceState != null, savedInstanceState?.getString(STATE_CONNECT_ASKED), saved)
@@ -366,6 +369,7 @@ class MainActivity : Activity() {
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                backAsked++
                 ContactsSync.pageShown(this@MainActivity, url)
                 hideError()
                 pageBridge.cancelFiles()
@@ -451,7 +455,8 @@ class MainActivity : Activity() {
             pageBridge.download(url, URLUtil.guessFileName(url, contentDisposition, mimeType), userAgent)
         }
 
-        if (savedInstanceState?.let { web.restoreState(it) } == null) web.loadUrl(server + (path ?: compose ?: ""))
+        // A composer still waiting goes before the page restored with the activity, which would drop it.
+        if (compose != null || savedInstanceState?.let { web.restoreState(it) } == null) web.loadUrl(server + (path ?: compose ?: ""))
     }
 
     private fun destroyWeb() {
@@ -491,7 +496,7 @@ class MainActivity : Activity() {
 
     // ── Contacts on the phone (ContactsSync) ───────────────────────────
 
-    // Once per server, when the person is signed in and has contacts. Checks
+    // Once per server, when the person is signed in and has contacts or shared books. Checks
     // at most every few seconds; one skipped for that runs later, so signing
     // in right after a check still brings the question.
     private fun offerContacts(server: String) {
@@ -1120,13 +1125,35 @@ class MainActivity : Activity() {
 
     // The app targets Android 15 without opting in to predictive back, so the
     // classic callback still runs on every supported version.
+    // Back asks the page first, which closes its top dialog or open detail
+    // and answers true (systemBack in src/lib/platform.ts). Otherwise, also
+    // for a server without it or no answer in time, the previous page of this
+    // server in the WebView's history; leaving the app only when there is none.
     @Deprecated("See the comment above.")
     override fun onBackPressed() {
         val web = webView
-        if (web != null && errorView == null && web.canGoBack()) {
-            web.goBack()
-            return
+        val server = origin
+        if (web == null || server == null || errorView != null || cover != null || !ServerAddress.sameOrigin(server, web.url)) return leave()
+        val asked = ++backAsked
+        val noAnswer = Runnable { if (asked == backAsked) { backAsked++; historyBack(web, server) } }
+        backWait.postDelayed(noAnswer, BACK_ANSWER_MS)
+        web.evaluateJavascript(BACK_SCRIPT) { answer ->
+            // A later press, another page or server, or the wait ran out: this answer decides nothing.
+            if (asked != backAsked || web !== webView) return@evaluateJavascript
+            backAsked++
+            backWait.removeCallbacks(noAnswer)
+            if (answer != "true") historyBack(web, server)
         }
+    }
+
+    // A sign-in page is no place to go back to: what came before it was another session.
+    private fun historyBack(web: WebView, server: String) {
+        val history = web.copyBackForwardList()
+        val previous = history.getItemAtIndex(history.currentIndex - 1)?.url
+        if (previous != null && ServerAddress.sameOrigin(server, previous) && !isSignInPage(previous)) web.goBack() else leave()
+    }
+
+    private fun leave() {
         @Suppress("DEPRECATION")
         super.onBackPressed()
     }
@@ -1135,6 +1162,7 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
         webView?.saveState(outState)
         connectAsked?.let { outState.putString(STATE_CONNECT_ASKED, it) }
+        compose?.let { outState.putString(STATE_COMPOSE, it) }
     }
 
     // Leaving the app is when contacts were most likely edited, or the
@@ -1151,6 +1179,8 @@ class MainActivity : Activity() {
         AppUpdate.inFront = true
         AppUpdate.offerReady(this)
         webView?.onResume()
+        // The page asks again what Android allows (src/lib/app-events.ts); the person may have changed it in Android's settings.
+        webView?.evaluateJavascript("dispatchEvent(new Event('unihub:app-resumed'))", null)
         // Copies for other apps expire after six hours even while the app stays open.
         FileActions.pruneLater(this)
         ContactsSync.renewSession(this)
@@ -1182,6 +1212,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         unlock.close()
         coverButton.removeCallbacksAndMessages(null)
+        backWait.removeCallbacksAndMessages(null)
         // Its window goes with the activity; a recreated one asks again (onSaveInstanceState).
         connectQuestion?.dismiss()
         destroyWeb()
@@ -1206,6 +1237,7 @@ class MainActivity : Activity() {
         private const val REQUEST_CALL_MICROPHONE = 6
         private const val CONTACTS_CHECK_INTERVAL_MS = 15_000L
         private const val STATE_CONNECT_ASKED = "connectAsked"
+        private const val STATE_COMPOSE = "compose"
         // What the page may ask of WebBridge, announced in the user agent:
         // 1 up to 0.24 (files from the page, downloads, theme, notifications),
         // 2 from 0.25 (fileAction: open with, save, share with a download ticket),
@@ -1220,5 +1252,7 @@ class MainActivity : Activity() {
         private const val COVER_PAUSE = 2
         // The cover's own Unlock button, for a page that does not take over (it failed to load).
         private const val COVER_BUTTON_DELAY_MS = 3_000L
+        private const val BACK_ANSWER_MS = 1_000L
+        private const val BACK_SCRIPT = "(function(){var back=window.UniHubBack;return typeof back==='function'?back()===true:null})()"
     }
 }

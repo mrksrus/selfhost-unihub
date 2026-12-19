@@ -104,6 +104,8 @@
     <string name="widget_loading">Loading…</string>
     <string name="widget_offline">No connection</string>
     <string name="widget_stale">No connection. Updated %1$s</string>
+    <string name="widget_server_error">The server returned an error</string>
+    <string name="widget_server_stale">Server error. Updated %1$s</string>
     <string name="widget_titles_hidden">Titles hidden, as in notifications</string>
     <string name="widget_more_tasks">and %1$d more in UniHub</string>
     <string name="widget_open_count">%1$d open</string>

@@ -10,7 +10,8 @@ const { seedPeople } = require('./helpers/people.cts') as import('./helpers/peop
 // his own items, Blair's calendar shared with him to edit, her free/busy
 // calendar as "Busy" without tasks, and the Support group calendar where he
 // manages; Blair contributes to it and gets its tasks without a tick; a
-// repeating task shows once among the tasks not yet due; a removed share, a
+// repeating task shows once among the tasks not yet due, an invitation in
+// two of his calendars once in each; a removed share, a
 // stranger and a former member see nothing; detail "none" hides titles and
 // ticks; the module switch and an ended two-factor grace refuse the route,
 // also for the app's background requests.
@@ -72,13 +73,23 @@ test('widgets: agenda and tasks of own, shared and group calendars at the person
   await pool.execute('INSERT INTO calendar_events (id, user_id, calendar_id, title, start_time, end_time) VALUES (?, NULL, ?, \'Rota\', ?, ?)',
     [rota, support.id, day(4).slice(0, 19).replace('T', ' '), day(4, 10).slice(0, 19).replace('T', ' ')]);
 
+  // An invitation synced into two of Alex's calendars under one UID, as one occurrence of its series in each.
+  const work = await calendarOf(alex, 'Work');
+  const invitation = [alexCal, work].map(() => crypto.randomUUID());
+  for (const [index, calendar] of [alexCal, work].entries()) {
+    await pool.execute(`INSERT INTO calendar_events (id, user_id, calendar_id, uid, title, start_time, end_time) VALUES (?, ?, ?, 'invitation@example.test', 'Review', ?, ?)`,
+      [invitation[index], ids.manager, calendar.id, day(5).slice(0, 19).replace('T', ' '), day(5, 10).slice(0, 19).replace('T', ' ')]);
+    await pool.execute(`INSERT INTO calendar_event_external_refs (id, user_id, event_id, calendar_id, account_id, provider, external_event_id, recurrence_id)
+      VALUES (?, ?, ?, ?, ?, 'caldav', ?, '20260105T090000Z')`, [crypto.randomUUID(), ids.manager, invitation[index], calendar.id, alexCal.account_id, `invitation-${index}.ics`]);
+  }
+
   // Alex places Buy stamps first by hand: his order, not the dates.
   await call(alex, 'PUT', `/api/calendar/events/${undated.id}/position`, { before: late.id, after: null });
 
   const seen = await widgets(alex);
   assert.equal(seen.detail, 'full');
   const agenda = new Map((seen.agenda as FixtureValue[]).map(item => [item.id, item]));
-  assert.deepEqual([...agenda.keys()].sort(), [tomorrow.id, planning.id, weekly[0], weekly[1], doctor.id, rota].sort(),
+  assert.deepEqual([...agenda.keys()].sort(), [tomorrow.id, planning.id, weekly[0], weekly[1], doctor.id, rota, ...invitation].sort(),
     'the next 14 days of every calendar he has on, each date of a series as its own row');
   assert.ok(!agenda.has(far.id) && !agenda.has(late.id), 'nothing past or beyond 14 days');
   assert.deepEqual([agenda.get(doctor.id).title, agenda.get(planning.id).title, agenda.get(rota).title, agenda.get(rota).color], ['Busy', 'Planning', 'Rota', '#0f766e']);
@@ -89,6 +100,7 @@ test('widgets: agenda and tasks of own, shared and group calendars at the person
   assert.deepEqual([byId.get(late.id).overdue, byId.get(late.id).can_tick, byId.get(tomorrow.id).date_text, byId.get(tomorrow.id).overdue, byId.get(undated.id).date_text],
     [true, true, `Tomorrow ${new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(day(1)))}`, false, null]);
   assert.deepEqual(tasks.filter(task => weekly.includes(task.id)).map(task => task.id), [weekly[0]], 'a repeating task once, with its next date');
+  assert.deepEqual(tasks.filter(task => invitation.includes(task.id)).map(task => task.id).sort(), [...invitation].sort(), 'an invitation in two calendars once in each');
   assert.deepEqual([byId.get(planning.id).can_tick, byId.get(rota).can_tick], [true, true], 'edit and manage tick');
   assert.ok(!byId.has(doctor.id) && !byId.has(secret.id) && !byId.has(done.id), 'no tasks from free/busy, none done');
   assert.equal(seen.more_tasks, 0);

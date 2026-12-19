@@ -42,6 +42,8 @@ export interface AppEvents {
   'unihub:chat-call': string;
   /** The live stream said a chat partner came online or left. */
   'unihub:chat-presence': { user_id: string; online: boolean };
+  /** The Android app came back to the front (MainActivity.onResume): what Android's settings allow may have changed meanwhile. */
+  'unihub:app-resumed': undefined;
   /** The API refused a request with 403 TWO_FACTOR_REQUIRED (lib/api.ts): show the two-factor set-up prompt. */
   'unihub:two-factor-required': TwoFactorRequiredDetails;
 }

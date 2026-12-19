@@ -29,7 +29,7 @@ interface AndroidBridge {
   addEventListener?(type: 'message', listener: (event: { data: string }) => void): void;
   removeEventListener?(type: 'message', listener: (event: { data: string }) => void): void;
 }
-declare global { interface Window { UniHubAndroid?: AndroidBridge } }
+declare global { interface Window { UniHubAndroid?: AndroidBridge; UniHubBack?: () => boolean } }
 
 export interface AndroidApp { versionName: string; versionCode: number }
 
@@ -70,6 +70,27 @@ function postToApp(message: Record<string, unknown>) {
   bridge.postMessage(JSON.stringify(message));
   return true;
 }
+
+// ── System Back in the Android app ──────────────────────────────────
+// The app asks `window.UniHubBack` first and goes back in its own history only
+// when it answers false (MainActivity.onBackPressed); a browser never calls it.
+const backSteps: (() => boolean)[] = [];
+
+/** A screen's own way back (closing an open detail), tried newest first; it answers whether it closed something. */
+export function onSystemBack(step: () => boolean) {
+  backSteps.push(step);
+  return () => { const at = backSteps.lastIndexOf(step); if (at >= 0) backSteps.splice(at, 1); };
+}
+
+/** One layer per press: the top dialog, sheet or menu, as Escape closes it; then a screen's open detail. */
+export function systemBack() {
+  if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"][data-state="open"]')) {
+    (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    return true;
+  }
+  return [...backSteps].reverse().some(step => step());
+}
+if (typeof window !== 'undefined') window.UniHubBack = systemBack;
 
 /** One tick of the phone's touch feedback, in the Android app; apps that do not know the message ignore it, and a browser has none. */
 export const hapticTick = () => { postToApp({ type: 'haptic' }); };

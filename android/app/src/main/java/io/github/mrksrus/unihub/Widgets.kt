@@ -101,8 +101,11 @@ object Widgets {
 
     private fun offline(context: Context) = prefs(context).getBoolean("offline", false)
 
+    // The last fetch reached the server and it failed, rather than no connection.
+    private fun serverError(context: Context) = prefs(context).getBoolean("server_error", false)
+
     private fun line(context: Context, kind: String): Pair<String, Boolean> = when (val state = prefs(context).getString("state", null)) {
-        null -> context.getString(if (offline(context)) R.string.widget_offline else R.string.widget_loading) to false
+        null -> context.getString(if (serverError(context)) R.string.widget_server_error else if (offline(context)) R.string.widget_offline else R.string.widget_loading) to false
         READY -> context.getString(if (kind == "agenda") R.string.widget_agenda_empty else R.string.widget_tasks_empty) to false
         SIGNED_OUT -> context.getString(R.string.widget_signed_out) to true
         FEATURE -> context.getString(R.string.widget_server_update) to true
@@ -116,9 +119,12 @@ object Widgets {
     private fun note(context: Context, kind: String, answer: JSONObject?): String? {
         if (answer == null) return null
         if (offline(context)) {
-            val at = try { Instant.parse(answer.getString("generated_at")).atZone(zone(answer)) } catch (_: Exception) { return context.getString(R.string.widget_offline) }
+            val failed = serverError(context)
+            val at = try { Instant.parse(answer.getString("generated_at")).atZone(zone(answer)) } catch (_: Exception) {
+                return context.getString(if (failed) R.string.widget_server_error else R.string.widget_offline)
+            }
             val pattern = if (at.toLocalDate() == LocalDate.now(at.zone)) "HH:mm" else "EEE d MMM, HH:mm"
-            return context.getString(R.string.widget_stale, at.format(DateTimeFormatter.ofPattern(pattern, Locale.UK)))
+            return context.getString(if (failed) R.string.widget_server_stale else R.string.widget_stale, at.format(DateTimeFormatter.ofPattern(pattern, Locale.UK)))
         }
         if (answer.optString("detail") == "none") return context.getString(R.string.widget_titles_hidden)
         val more = answer.optInt("more_tasks")
@@ -152,7 +158,7 @@ object Widgets {
                     200 -> { store(context, origin, session, READY, answer.body); null }
                     401 -> SIGNED_OUT
                     403 -> answer.json()?.optString("code")?.takeIf { it.isNotEmpty() } ?: "403"
-                    else -> throw IOException("HTTP ${answer.status}")
+                    else -> throw ServerError(answer.status)
                 }
             }
             current.check()
@@ -161,10 +167,12 @@ object Widgets {
             return
         } catch (error: Exception) {
             Log.i(TAG, "Widgets kept as they were: ${error.javaClass.simpleName}")
-            prefs.edit().putBoolean("offline", true).commit()
+            prefs.edit().putBoolean("offline", true).putBoolean("server_error", error is ServerError).commit()
         }
         render(context)
     }
+
+    private class ServerError(status: Int) : Exception("HTTP $status")
 
     /** Marks a task done on the server, then fetches again; no queue when it fails. */
     private fun tick(context: Context, id: String) {
@@ -326,7 +334,7 @@ object Widgets {
             val answer = answer(context)
             zone = zone(answer)
             // Grouped by local day: all-day events sit at UTC midnight, so the server's order can split a day.
-            rows = items(answer, kind).let { if (kind == "agenda") it.sortedWith(compareBy({ start(it)?.toLocalDate() }, { !it.optBoolean("all_day") }, { start(it)?.toInstant() })) else it }
+            rows = items(answer, kind).let { if (kind == "agenda") it.sortedWith(compareBy({ day(it) }, { !it.optBoolean("all_day") }, { start(it)?.toInstant() })) else it }
             roomy = roomy(context, widgetId)
         }
         override fun onDestroy() {}
@@ -350,8 +358,8 @@ object Widgets {
             var rule = position > 0
             if (agenda) {
                 val start = start(row)
-                val day = start?.toLocalDate()
-                val first = day != rows.getOrNull(position - 1)?.let(::start)?.toLocalDate()
+                val day = day(row)
+                val first = day != rows.getOrNull(position - 1)?.let(::day)
                 rule = rule && first
                 views.setViewVisibility(R.id.row_day, if (first) View.VISIBLE else View.GONE)
                 views.setTextViewText(R.id.row_day, day?.let(::dayText).orEmpty())
@@ -386,6 +394,9 @@ object Widgets {
         // An all-day date is stored at UTC midnight; another zone would move it a day.
         private fun start(row: JSONObject): ZonedDateTime? =
             try { Instant.parse(row.getString("start_time")).atZone(if (row.optBoolean("all_day")) ZoneOffset.UTC else zone) } catch (_: Exception) { null }
+
+        // An event that began before today and still goes on is today's, as on the Calendar page.
+        private fun day(row: JSONObject): LocalDate? = start(row)?.toLocalDate()?.let { maxOf(it, LocalDate.now(zone)) }
 
         private fun dayText(day: LocalDate): String = when (day) {
             LocalDate.now(zone) -> context.getString(R.string.widget_today)
