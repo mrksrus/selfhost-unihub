@@ -1,11 +1,12 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import type { AuthRequest } from '../types';
-import type { ActivityRetentionDays, AppLogLevel, AppLogLine, AppLogPageResponse, LogSettings } from '../contracts/logs';
+import type { ActivityRetentionDays, AppLogLevel, AppLogLine, AppLogLineLevel, AppLogPageResponse, LogSettings } from '../contracts/logs';
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { db } from '../state';
-import { badRequest, forbidden, notFound } from '../http/errors';
+import { APP_LOG_PROVIDERS, APP_LOG_SECTIONS } from '../contracts/logs';
+import { badRequest, forbidden } from '../http/errors';
 import { log, setDebugUntil } from '../log';
 import { hasPermission } from '../auth';
 import { recordAudit } from './audit';
@@ -25,7 +26,9 @@ const FILE = /^unihub-(\d{4}-\d{2}-\d{2})\.log$/;
 const CHUNK = 64 * 1024;
 const READ_BUDGET = 4 * 1024 * 1024;
 const PAGE_LINES = 200;
-const RANK = { debug: 0, info: 1, warn: 2, error: 3 } as const;
+const LEVELS: readonly AppLogLineLevel[] = ['debug', 'info', 'warn', 'error'];
+const RANGE_DAYS = 14;
+const ID = /^[A-Za-z0-9._:@-]{1,64}$/;
 
 const logDir = () => process.env.LOG_DIR || '/app/uploads/logs';
 
@@ -122,30 +125,77 @@ async function dayFile(day: unknown): Promise<{ path: string; bytes: number } | 
   return found ? { path: path.join(logDir(), `unihub-${found.day}.log`), bytes: found.bytes } : null;
 }
 
-/**
- * A page of a day's lines, newest first: read backwards from `before` in
- * 64 KB chunks, at most 4 MB a request. `next` is where the next page ends.
- */
-async function readAppLog(query: { day?: string | null; level?: string | null; area?: string | null; before?: string | null }): Promise<AppLogPageResponse> {
-  const found = await dayFile(query.day);
-  if (!found) throw notFound('LOG_DAY_NOT_FOUND', 'There is no log for that day');
-  const level = (query.level || 'warn') as keyof typeof RANK;
-  if (!Object.hasOwn(RANK, level)) throw badRequest('LOG_FILTER_INVALID', 'level is debug, info, warn or error');
-  const area = query.area || null;
-  if (area !== null && !/^[A-Za-z0-9 _.-]{1,40}$/.test(area)) throw badRequest('LOG_FILTER_INVALID', 'Unknown area');
-  const before = query.before == null || query.before === '' ? found.bytes : Number(query.before);
-  if (!Number.isSafeInteger(before) || before < 0) throw badRequest('LOG_FILTER_INVALID', 'before is a byte offset');
+interface AppLogQuery {
+  from?: string | null; to?: string | null; level?: string | null; section?: string | null; provider?: string | null;
+  user?: string | null; q?: string | null; before?: string | null;
+}
 
+const invalid = (message: string) => badRequest('LOG_FILTER_INVALID', message);
+
+/** A comma set of known values; `fallback` when not given. */
+function setOf(value: string | null | undefined, allowed: readonly string[], name: string, fallback: string[] | null = null) {
+  if (!value) return fallback && new Set(fallback);
+  const chosen = value.split(',');
+  if (!chosen.every(entry => allowed.includes(entry))) throw invalid(`${name} is a comma list of ${allowed.join(', ')}`);
+  return new Set(chosen);
+}
+
+/**
+ * A page of the lines of the days `from` to `to`, newest first: each day's
+ * file read backwards in 64 KB chunks, at most 4 MB and 200 lines a request.
+ * `next` (`day:offset`) is where the next page goes on.
+ */
+async function readAppLog(query: AppLogQuery, now = new Date()): Promise<AppLogPageResponse> {
+  const today = now.toISOString().slice(0, 10);
+  const from = query.from || today, to = query.to || today;
+  if (!DAY.test(from) || !DAY.test(to) || Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to))) throw invalid('from and to are days (YYYY-MM-DD)');
+  if (to < from) throw invalid('to is before from');
+  if (Date.parse(to) - Date.parse(from) > RANGE_DAYS * 86400000) throw invalid(`from and to are at most ${RANGE_DAYS} days apart`);
+  const levels = setOf(query.level, LEVELS, 'level', ['error', 'warn'])!;
+  const sections = setOf(query.section, APP_LOG_SECTIONS, 'section');
+  const providers = setOf(query.provider, APP_LOG_PROVIDERS, 'provider');
+  if (query.user && !ID.test(query.user)) throw invalid('user is a person\'s id');
+  if (query.q && query.q.length > 100) throw invalid('q is at most 100 characters');
+  const text = query.q?.toLowerCase() || null;
+  const keep = (line: AppLogLine) => levels.has(line.level) && (!sections || sections.has(line.section ?? 'system'))
+    && (!providers || (!!line.provider && providers.has(line.provider))) && (!query.user || line.user_id === query.user)
+    && (!text || Object.values(line).some(value => typeof value === 'string' && value.toLowerCase().includes(text)));
+
+  // Only days the directory lists, never a day joined into a path as typed.
+  const days = (await listLogDays()).filter(entry => entry.day >= from && entry.day <= to);
+  let index = 0, end = days[0]?.bytes ?? 0;
+  if (query.before) {
+    const cursor = /^(\d{4}-\d{2}-\d{2}):(\d{1,15})$/.exec(query.before);
+    index = cursor ? days.findIndex(entry => entry.day === cursor[1]) : -1;
+    if (!cursor || index < 0) throw invalid('before is the next of an earlier page');
+    end = Math.min(Number(cursor[2]), days[index].bytes);
+  }
   const lines: AppLogLine[] = [];
-  const handle = await fs.promises.open(found.path, 'r');
-  let end = Math.min(before, found.bytes);
+  let scanned = 0, next: string | null = null;
+  for (; index < days.length; index++, end = days[index]?.bytes ?? 0) {
+    const day = days[index];
+    const stopped = await readBackwards(path.join(logDir(), `unihub-${day.day}.log`), end, READ_BUDGET - scanned, lines, keep);
+    scanned += stopped.read;
+    if (stopped.at > 0) { next = `${day.day}:${stopped.at}`; break; }
+    const older = days[index + 1];
+    if (older && (lines.length >= PAGE_LINES || scanned >= READ_BUDGET)) { next = `${older.day}:${older.bytes}`; break; }
+  }
+  return { from, to, lines, next, scanned_bytes: scanned };
+}
+
+/**
+ * Reads a file backwards from `end`, adding kept lines until the page is
+ * full or `budget` bytes are read. Answers the bytes read and where it
+ * stopped (0: at the file's start).
+ */
+async function readBackwards(file: string, end: number, budget: number, lines: AppLogLine[], keep: (line: AppLogLine) => boolean) {
+  const handle = await fs.promises.open(file, 'r');
   let carry = Buffer.alloc(0);
   let read = 0;
-  let next: number | null = null;
   try {
-    pages: while (end > 0) {
+    while (end > 0) {
       // `carry` is the start of a line whose beginning lies before `end`.
-      if (read >= READ_BUDGET) { next = end + carry.length; break; }
+      if (read >= budget) return { read, at: end + carry.length };
       const start = Math.max(0, end - CHUNK);
       const chunk = Buffer.alloc(end - start);
       await handle.read(chunk, 0, chunk.length, start);
@@ -156,8 +206,11 @@ async function readAppLog(query: { day?: string | null; level?: string | null; a
         const at = lineEnd > 0 ? text.lastIndexOf(0x0a, lineEnd - 1) : -1;
         // The first piece is whole only at the file's start.
         if (at < 0 && start > 0) break;
-        const line = text.subarray(at + 1, lineEnd).toString('utf8');
-        if (line && keep(line, level, area, lines) && lines.length >= PAGE_LINES) { next = start + at + 1; break pages; }
+        const line = parsed(text.subarray(at + 1, lineEnd).toString('utf8'));
+        if (line && keep(line)) {
+          lines.push(line);
+          if (lines.length >= PAGE_LINES) return { read, at: start + at + 1 };
+        }
         lineEnd = at;
         if (at < 0) break;
       }
@@ -167,15 +220,17 @@ async function readAppLog(query: { day?: string | null; level?: string | null; a
   } finally {
     await handle.close();
   }
-  return { day: String(query.day), lines, next: next === 0 ? null : next };
+  return { read, at: 0 };
 }
 
-function keep(text: string, level: keyof typeof RANK, area: string | null, lines: AppLogLine[]) {
-  let line: AppLogLine;
-  try { line = JSON.parse(text); } catch { return false; }
-  if (!line || typeof line !== 'object' || (RANK[line.level] ?? -1) < RANK[level] || (area !== null && line.area !== area)) return false;
-  lines.push(line);
-  return true;
+function parsed(text: string): AppLogLine | null {
+  if (!text) return null;
+  try {
+    const line = JSON.parse(text);
+    return line && typeof line === 'object' && LEVELS.includes(line.level) ? line : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Files older than 14 days; at start and hourly. */

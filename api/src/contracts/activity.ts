@@ -37,6 +37,9 @@ export interface ActivityEntry {
   /** Folder slugs, calendar or list ids, or a setting's scope. */
   from_ref: string | null;
   to_ref: string | null;
+  /** Calendar entries: the current name of the calendar or task list in from_ref/to_ref, null once it is gone. */
+  from_label?: string | null;
+  to_label?: string | null;
   resource: { kind: ActivityResourceKind; id: string } | null;
   request_id: string | null;
   /** Ids, counts and kinds only. A settings entry: `keys`, and `values` `{ key: [from, to] }` for on/off, choice and number settings. */

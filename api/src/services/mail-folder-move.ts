@@ -240,7 +240,7 @@ async function runFolderRenameJob({ job, account, runnable, fence }: { job: Clai
   let connection: ProtocolConnection | undefined, sent = note.state === 'sent';
   try {
     try { connection = await connect(account); } catch (error) {
-      log.warn('MAIL', 'Could not connect to move a folder', undefined, error);
+      log.warn('MAIL', 'Could not connect to move a folder', { provider: 'imap' }, error);
       if (note.state === 'accepted') await dropNote(db, userId, found.sourceId);
       return failed('MAIL_SERVER_ERROR', `Could not connect to the mail server (${account.email_address}).`);
     }
@@ -267,7 +267,7 @@ async function runFolderRenameJob({ job, account, runnable, fence }: { job: Clai
         return failed('MAIL_SERVER_ERROR', `The mail server did not rename the folder: ${String(reply.responseText || reply.responseStatus).slice(0, 150)}`);
       }
       // No answer: the RENAME may have run. Checked on a new connection, never sent again.
-      log.warn('MAIL', 'A folder RENAME went unanswered', undefined, error);
+      log.warn('MAIL', 'A folder RENAME went unanswered', { provider: 'imap' }, error);
       closeImapConnection(connection);
       connection = undefined;
       connection = await connect(account);
@@ -278,7 +278,7 @@ async function runFolderRenameJob({ job, account, runnable, fence }: { job: Clai
     // Before the RENAME nothing happened; after it, the note stays for the next discovery.
     if (!sent) await dropNote(db, userId, found.sourceId);
     if ((error as ApiError).code === 'MAIL_WORKER_FENCED') throw error;
-    log.warn('MAIL', 'A folder move could not be checked on the mail server', undefined, error);
+    log.warn('MAIL', 'A folder move could not be checked on the mail server', { provider: 'imap' }, error);
     return failed('MAIL_SERVER_ERROR', 'The mail server did not answer. UniHub checks the folder again at the next sync.');
   } finally {
     if (connection) closeImapConnection(connection);
@@ -456,7 +456,7 @@ async function followOutsideRenames(account: Account, listed: readonly string[],
     return matched;
   } catch (error) {
     if (signal?.aborted) throw error;
-    log.warn('MAIL', 'Folders renamed in another mail program could not be checked; their mail is read as new', undefined, error);
+    log.warn('MAIL', 'Folders renamed in another mail program could not be checked; their mail is read as new', { provider: 'imap' }, error);
     return [];
   } finally {
     if (connection) closeImapConnection(connection);

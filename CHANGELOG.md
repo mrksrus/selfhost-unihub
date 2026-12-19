@@ -42,6 +42,20 @@ Draft, completed with the release.
   (`logs/`), kept 14 days and in no backup. Administrators read and download
   it in Admin; Debug adds detail for 24 hours, then the level goes back to
   Normal by itself (`LOG_LEVEL=debug` starts in Debug).
+- The app log viewer reads a range of up to 14 days and filters by level,
+  section, provider, person and text. Lines name their section and, for a
+  mail, calendar or notification server, the provider, and keep the
+  provider's own error text.
+- The Activity log shows the current names of the calendars and lists an
+  entry moved between.
+
+### Changed
+
+- The web server's access log no longer writes query strings or the tokens
+  of file download links.
+- A burst of mass changes that goes on is one finding while it is open,
+  however long it lasts.
+- App log lines name the request as `request_id` (was `requestId`).
 
 ## 0.40.32
 

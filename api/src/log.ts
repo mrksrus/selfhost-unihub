@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import util from 'node:util';
+import type { AppLogProvider, AppLogSection } from './contracts/logs';
 
 type Level = 'debug' | 'info' | 'warn' | 'error';
 type Fields = Record<string, unknown>;
@@ -75,13 +76,30 @@ function text(value: unknown) {
   return /^[^\s"=]+$/.test(plain ?? '') ? plain : JSON.stringify(plain);
 }
 
+// The section (and provider) a line's area names, so the app log can be filtered; a caller's own fields win.
+const AREAS: Record<string, AppLogSection | [AppLogSection, AppLogProvider]> = {
+  MAIL: 'mail', SYNC: 'mail', ACCOUNT: 'mail', SMIME: 'mail', 'MAIL ENGINE': 'mail', 'MAIL BODY': 'mail', ATTACH: 'mail', BULK: 'mail', API: 'mail',
+  OAUTH: 'mail', IMAP: ['mail', 'imap'], SMTP: ['mail', 'smtp'], 'SERVER DELETE': ['mail', 'imap'], 'MAIL WRITEBACK': ['mail', 'imap'], 'MAIL OPERATION': ['mail', 'imap'], 'MAIL JOB': ['mail', 'imap'],
+  GOOGLE: ['mail', 'google'], MICROSOFT: ['mail', 'microsoft'],
+  CALENDAR: 'calendar', CALDAV: ['calendar', 'caldav'], CONTACTS: 'contacts', CHAT: 'chat', CALLS: 'calls', FILES: 'files', AUTH: 'auth',
+  USERS: 'admin', POLICY: 'admin', OWNER: 'admin', AUDIT: 'admin', ACTIVITY: 'admin', BACKUP: 'backup', 'BACKUP RESTORE': 'backup', 'INSTANCE BACKUP': 'backup',
+};
+
+/** A file line's known fields: its section and provider from its area (else system), and the person of the request. */
+function lineFields(area: string): Fields {
+  const known = AREAS[area.toUpperCase()] ?? 'system';
+  const [section, provider] = typeof known === 'string' ? [known] : known;
+  const userId = requestOrigin()?.userId;
+  return { section, ...(provider ? { provider } : {}), ...(userId ? { user_id: userId } : {}) };
+}
+
 function write(level: Level, area: string, message: string, fields: Fields = {}, error?: unknown) {
   if (level === 'debug' && !debugOn()) return;
   const requestId = currentRequestId();
   const { stack, ...failure } = errorFields(error) as Fields & { stack?: string };
-  const all: Fields = { ...fields, ...failure, ...(requestId ? { requestId } : {}) };
+  const all: Fields = { ...fields, ...failure, ...(requestId ? { request_id: requestId } : {}) };
   const now = new Date();
-  const record = () => JSON.stringify({ time: now.toISOString(), level, area, msg: message, ...all, ...(stack ? { stack } : {}) });
+  const record = () => JSON.stringify({ time: now.toISOString(), level, area, msg: message, ...lineFields(area), ...all, ...(stack ? { stack } : {}) });
   if (file) toFile(level, record(), now);
   if (json) {
     sink(level, record());
@@ -169,8 +187,9 @@ function startFileLog(dir = process.env.LOG_DIR || '/app/uploads/logs', now = ne
       if (ownLine) return;
       const failure = args.find((arg): arg is Error => arg instanceof Error);
       const message = util.format(...args.filter(arg => !(arg instanceof Error))).slice(0, 2000);
-      toFile(level, JSON.stringify({ time: new Date().toISOString(), level, area: 'CONSOLE', msg: message, ...errorFields(failure),
-        ...(currentRequestId() ? { requestId: currentRequestId() } : {}) }), new Date());
+      // The "[AREA]" an older message starts with names its section.
+      toFile(level, JSON.stringify({ time: new Date().toISOString(), level, area: 'CONSOLE', msg: message, ...lineFields(/^\[([A-Z][A-Z _-]*)\]/.exec(message)?.[1] ?? ''),
+        ...errorFields(failure), ...(currentRequestId() ? { request_id: currentRequestId() } : {}) }), new Date());
     };
   }
   return true;

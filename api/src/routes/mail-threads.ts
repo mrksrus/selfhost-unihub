@@ -17,7 +17,7 @@ export = defineRoutes({
       const { threads, pagination } = await listMailThreads(userId, url.searchParams);
       return { threads, pagination } satisfies MailThreadListResponse;
     } catch (error) {
-      if (!(error as ApiError).status) log.error('mail', 'Listing conversations failed', error, { userId });
+      if (!(error as ApiError).status) log.error('mail', 'Listing conversations failed', error, { user_id: userId });
       return clientError(error, 'Failed to get conversations');
     }
   } },
@@ -26,7 +26,7 @@ export = defineRoutes({
       const { thread_key, messages, truncated } = await mailThreadMessages(userId, req.params.id);
       return { thread_key, messages, truncated } satisfies MailThreadResponse;
     } catch (error) {
-      if (!(error as ApiError).status) log.error('mail', 'Loading a conversation failed', error, { userId });
+      if (!(error as ApiError).status) log.error('mail', 'Loading a conversation failed', error, { user_id: userId });
       return clientError(error, 'Failed to get conversation');
     }
   } },

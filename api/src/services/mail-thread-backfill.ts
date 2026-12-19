@@ -93,7 +93,7 @@ async function runMailThreadBackfill(overrides: Partial<BackfillDeps> = {}, { ma
         const keyed = await backfillRow(deps, userId, row).catch(error => {
           if (!reported.has(row.id) && reported.size < 10_000) {
             reported.add(row.id);
-            log.warn('mail', 'Could not thread a stored message; it is tried again later', { userId, emailId: row.id }, error);
+            log.warn('mail', 'Could not thread a stored message; it is tried again later', { user_id: userId, emailId: row.id }, error);
           }
           return false;
         });
@@ -115,7 +115,7 @@ async function rawStorageReachable(db: SqlExecutor, userId: string) {
   try {
     return (await fs.stat(path.join(rawRoot(), userId))).isDirectory();
   } catch {
-    log.warn('mail', 'The raw mail directory of a user is not reachable; threading of their older mail waits', { userId });
+    log.warn('mail', 'The raw mail directory of a user is not reachable; threading of their older mail waits', { user_id: userId });
     return false;
   }
 }

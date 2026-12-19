@@ -259,7 +259,7 @@ async function sendStoredDraft(userId: string, draftId: string, replyTo?: unknow
   });
   // The message is out: a draft that cannot be removed now stays, and the send still succeeded.
   const deleteResult = await deleteDraftWithFiles(userId, draftId).catch((error: unknown) => {
-    log.warn('mail', 'a sent draft could not be removed', { userId, code: (error as Error)?.name || 'Error' });
+    log.warn('mail', 'a sent draft could not be removed', { user_id: userId, code: (error as Error)?.name || 'Error' });
     return { deletedAttachmentFiles: 0, failedAttachmentFiles: 0 };
   });
 
