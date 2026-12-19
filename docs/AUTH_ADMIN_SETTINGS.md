@@ -141,7 +141,9 @@ installation: backups never carry them and an instance restore deletes them.
 starting at the actual socket peer. Only hops listed in `TRUSTED_PROXY_CIDRS`
 are trusted. The first untrusted address is the client; earlier supplied values
 are ignored. `X-Real-IP` is not used. IPv4-mapped and equivalent IPv6 spellings
-are normalized. Invalid proxy configuration prevents startup.
+are normalized. Invalid proxy configuration prevents startup. A value saved
+in Admin › Security takes the place of `TRUSTED_PROXY_CIDRS` at once, without
+a restart ([Trusted proxies](SECURITY_AND_LOGS.md#trusted-proxies)).
 
 The default trusts `127.0.0.1/32,::1/128`, covering nginx bundled in this image.
 If an additional HTTPS proxy connects from `172.20.0.8`, set the following in
@@ -392,7 +394,7 @@ that follows any group or everyone, and manage a followed chat they are in
 | POST | `/api/admin/server-mail/test` | Send the test mail to one's own address (`server.settings`) |
 | GET, POST, DELETE | `/api/admin/smime`, `/api/admin/smime/import`, `/api/admin/smime/certificates` | Server settings › S/MIME certificates: the installed certificates, the import of .p12 files by login and the confirmation of accounts that wait, removal in bulk; admin's password (`users.manage`; [S/MIME](SMIME.md#the-administrators-import)) |
 | PUT, POST, DELETE | `/api/admin/smime/mail-servers`, `/api/admin/smime/issuers[/:fingerprint]` | The organisation's mail servers and the trusted issuers; admin's password (`server.settings`) |
-| GET | `/api/admin/audit` | Activity log, newest first; `?before=<cursor>` for the next page |
+| GET | `/api/admin/audit` | Security events, newest first; `?before=<cursor>` for the next page, `kind`, `user` and `source` filter ([Security and logs](SECURITY_AND_LOGS.md#routes), with the other routes of Admin › Security and Admin › Logs) |
 | GET | `/api/admin/instance-backup` | Instance backup: on or off (and what is missing), the read-only destination, the key's fingerprint, the schedule in force (`scheduled`: whether the daily run is on, `time_utc`, `keep`, `schedule_source`, `schedule_defaults`), next run, kept count and size, the latest runs and the restore command (`server.settings`) |
 | POST | `/api/admin/instance-backup/run` | "Back up now": `202` with the started run; `409 INSTANCE_BACKUP_OFF` or `INSTANCE_BACKUP_RUNNING`, `503 INSTANCE_BACKUP_NOT_READY` while the process does not run the background work yet (`server.settings`) |
 | PUT | `/api/admin/instance-backup/settings` | The time of the daily run (`HH:MM`, UTC), how many backups are kept (1 to 1000) and optionally `scheduled` (`true` or `false`) to turn the daily run on or off, with the admin's password (`server.settings`) |
@@ -426,7 +428,7 @@ reads the kept count when it succeeds, so a change needs no restart; a lower
 count removes the oldest backups at the next verified success, as the count
 always does.
 
-### Activity log
+### Security log
 
 `audit_log` (upgrade step 19) records sign-ins and failed sign-ins, password,
 2FA and recovery-code changes, signing out another device, account deletion,
@@ -480,9 +482,14 @@ or to `unknown` with the `status` and `code` of an error answer (adding or
 changing an account). An entry that cannot be written stops the change; one
 left `pending` or `unknown` means the change may have happened, as an error
 answer does not prove nothing was written before it.
-Entries older than 365 days are deleted by the hourly session cleanup. The
-log is server-local: backups and restores do not carry it. Admins read it in
-Admin > Server settings > Activity.
+Since 0.41.0 each entry also names the device, the user agent and whether
+the request came from a browser or the Android app, and the log records
+failed sign-ins for unknown addresses, wrong second-factor codes, spent
+budgets, refused requests and the security review: [Security and
+logs](SECURITY_AND_LOGS.md#the-security-log) holds that list, the checks
+that read it and how long addresses are kept. Entries older than 365 days
+are deleted by the hourly cleanup. Personal backups do not carry the log.
+Administrators read it in Admin › Security › Events.
 
 Safety checks:
 
@@ -628,7 +635,7 @@ calendars that go with them.
 An administrator sees a person's devices (`GET /api/admin/users/:id/devices`)
 and signs one or all of them out with their password. Live connections
 close, the Android app finds itself signed out at its next request, and the
-person's data stays. The activity log records `admin.device_removed` or
+person's data stays. The security log records `admin.device_removed` or
 `admin.devices_ended`.
 
 ## Groups and managers
@@ -692,7 +699,7 @@ in a book, its bin and the routes are in
 **The directory correction.** A person fills in their phone, job title and
 department under Settings › Profile. An administrator with `users.manage`
 corrects them on the person's page under Admin › People; only the changed
-fields are sent, and the activity log records `admin.directory_changed`.
+fields are sent, and the security log records `admin.directory_changed`.
 Members cannot change another person's entry.
 
 ## Shared calendars
@@ -866,7 +873,7 @@ table (a lint fence keeps its SQL there).
 | DELETE | `/api/devices/:id` | Sign another device out: its sessions and push channels go with it |
 
 Removing a device needs no policy key: it deletes no data, only a sign-in.
-The activity log records it as `device.removed`. A device without a session
+The security log records it as `device.removed`. A device without a session
 that was last used more than 30 days ago is removed by the hourly cleanup.
 Devices are never in a personal backup and an instance restore deletes them.
 Settings → Security → Devices shows the list in place of the signed-in
@@ -1239,7 +1246,7 @@ stays open too, because older apps read any other `403` as a refused change.
 
 A rule that forbids a person something never makes it impossible: an
 administrator does it for them on Admin > People > the person, with their own
-password, and the activity log records it with the person as the account
+password, and the security log records it with the person as the account
 concerned (routes in [Admin Endpoints](#admin-endpoints)). Each route calls the
 service of the person's own route with the person's id and the administrator
 as actor, so the person's policies do not stop it; the request boundary checks

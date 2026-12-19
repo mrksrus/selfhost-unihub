@@ -232,7 +232,7 @@ IP address, and with a dot in the name), or `http://localhost`; without
 `ALLOWED_ORIGINS`, the request's own host when it qualifies. Saving and
 removing write `admin.google_registration_changed` (client ID, whether the
 secret changed; never the secret) and `admin.google_registration_removed`
-to the activity log.
+to the security log.
 
 When Google refuses the client ID or secret (at a sign-in or a renewal),
 the page shows "Google refuses the client ID or secret. Enter them again;

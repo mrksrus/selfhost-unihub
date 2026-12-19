@@ -26,7 +26,7 @@ for one person or a family.
 - **The Android app and the server stay compatible** within a published
   support window.
 - **Administrators control the organisation:** users, groups, roles,
-  policies, the activity log and devices. Data-safety policies let them make
+  policies, the security and activity logs and devices. Data-safety policies let them make
   sure users cannot delete or lose data the organisation needs.
 - **AI access stays under control:** an outside AI assistant can reach a
   person's mail, contacts, calendar, ToDo and recordings, and an
@@ -108,8 +108,7 @@ UniHub servers, an AI model inside UniHub and new Music features.
 | 0.40.x | Opening a page at once | What the device already holds shows at once when a page opens, also one left a while ago, and is brought up to date behind it. Two tests with realistic amounts of data measure it, a first start and a return to a page: under one second for the return, preferably for the first start too. |
 | 0.40.x | Security check | A security review of the web app, its server and the Android app, and the fixes for what it finds. |
 | 0.40.14 | Post-quantum chat and calls | Chat messages, each person's chat history, the approval of a new device and calls are protected by a post-quantum method beside the classical one, so that what is recorded today cannot be opened by a later quantum computer: each person enters their chat passphrase once and their own devices seal the earlier messages again; chats switch as their devices open UniHub, within 30 days; a notification no longer carries a message's text; the administrator sees how far it is and can remove backups from before. SECURITY.md lists what is encrypted how, and what stays classical. |
-| 0.41.0 | Security and logs | Sign-ins and failures with their network and device, refused requests and administrator changes, recorded without any message content and kept for a year, their network and device details only as long as the administrator chooses. A Security page that flags attacks, sign-ins from new devices, sensitive changes to administrator accounts and mass deletions, and tells the administrators; network labels that mark address ranges as allowed or always flagged. Each person gets a "New sign-in" notice with "That wasn't me" and a list of recent sign-ins. An optional Activity log of what people change (created, moved, binned, deleted, shared; never what they read or wrote) for administrators, and for each person their own. The log level, and the log viewable and downloadable by administrators. |
-| 0.41.x | Updates | Dependency and Node updates. |
+| 0.41.0 | Security and logs | Sign-ins and failures with their network and device, refused requests and administrator changes, recorded without any message content and kept for a year, their network and device details only as long as the administrator chooses. A Security page that flags attacks, sign-ins from new devices, sensitive changes to administrator accounts and mass deletions, and tells the administrators; network labels that mark address ranges as allowed or always flagged. Each person gets a "New sign-in" notice with "That wasn't me" and a list of recent sign-ins. An optional Activity log of what people, the mail and calendar servers and UniHub's own jobs change (created, moved, binned, deleted, sent, shared, settings; never content or what anyone reads), with who, from where and from which device, for administrators, for each person their own and for the managers of a shared calendar or address book; everyone is told while it is on. The server's log in a file a day: its level (Debug for 24 hours) set in Admin, and the log searched by level, section, provider, person and text over up to 14 days, and downloaded, by administrators. |
 | 0.42.0 | Backups | One backup for the whole server, on by default for administrators: everything only UniHub holds (people, groups, permissions, settings, local calendars, tasks, contacts, recordings, encrypted chats), without mail that syncs again from the provider; one key restores it, including the server's own keys; restore on a fresh installation from the backup folder, so no large upload goes through a proxy. People export their own data in standard formats. |
 | 0.43.0 | AI access (MCP) | An MCP endpoint in UniHub for AI assistants that run elsewhere, in two kinds. For a person, their own mail, contacts, calendar, ToDo and recordings, each read, write or off, set per group and per person; chats only as "who wrote, when", never their content, and no calls. For an administrator, the server's state, security events, logs and people, and the ranges of a network label. Only with two-factor sign-in, and every action is in the Activity log. Turning it on warns that prompt injection and data reaching the AI provider are risks of any AI. |
 | 0.44.0 | iOS app I | An iPhone app (iOS 26 or later) around the web app, built and signed in CI: sign-in to the person's own server, Face ID lock, files and sharing, notifications through Apple's push service with content encrypted end to end. Tested through TestFlight first. |
@@ -158,8 +157,13 @@ These items are not planned. Each one can come after 1.0, or never.
   across people
 - Calendars in the phone's own calendar app
 - Contact sync with Microsoft, Google, Exchange and CardDAV servers
-- Meetings in synced calendars with their attendees, accepting and declining
-- Changing at the provider who a calendar is shared with
+- Meetings at the provider from UniHub: inviting attendees, a Teams or Meet
+  link, and Accept, Tentative or Decline for invitations received (#373)
+- Sharing a Microsoft 365, Google or Exchange calendar from UniHub, written
+  to the provider's own permissions (#372)
+- Sign in with Apple for iCloud Mail, Calendar and Contacts (waits on Apple)
+- Sharing voice recordings and handing them to a transcription service, with
+  an optional local transcription behind an administrator's switch
 - Microsoft 365: sending through Microsoft Graph, Microsoft's change
   notices, shared mailboxes, the national clouds
 - Google: Google Tasks, creating calendars at Google, Google's Calendar API

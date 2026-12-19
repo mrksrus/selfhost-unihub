@@ -634,7 +634,7 @@ POLICY_FORBIDS` and the rule's reason before anything changes:
 | `backup.server_retention_days` | 30, 90 or 365: deleting a backup younger than that, or one still being made, is refused with the date from which it can go (`services/backup-policy.ts`); it is read again in the transaction that deletes the row |
 
 An administrator can still delete a person's backup, also before its minimum
-age, on Admin > Users with their password; the activity log records it
+age, on Admin > Users with their password; the security log records it
 ([the administrator's path](AUTH_ADMIN_SETTINGS.md#the-administrators-path-for-a-person)).
 
 ## API Reference

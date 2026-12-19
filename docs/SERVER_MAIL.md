@@ -166,7 +166,7 @@ nothing of server mail.
 page should offer "Forgot password?". The public routes carry no session and
 no CSRF token.
 
-The activity log records `admin.server_mail_changed` (host, port, security,
+The security log records `admin.server_mail_changed` (host, port, security,
 sender, whether the password changed; never the password),
 `admin.server_mail_removed`, `admin.invitation_mailed` (the person, whether
 it was sent), `auth.password_reset_requested` (with the caller's network address)

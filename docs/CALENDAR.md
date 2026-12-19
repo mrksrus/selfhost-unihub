@@ -660,8 +660,8 @@ no owner change.
   an offer, the old owner after an accept or a hand-over at once ("<calendar>
   now belongs to <name>"), and the owner after an archive; never the person
   who acted, "A calendar's owner changed" at the detail none. A hand-over at
-  once and every administrator action leave an activity-log entry
-  ([Auth and admin](AUTH_ADMIN_SETTINGS.md#activity-log)).
+  once and every administrator action leave a security log entry
+  ([Auth and admin](AUTH_ADMIN_SETTINGS.md#security-log)).
 - **Archive.** Read-only for everyone, the owner included: no event,
   subtask, tick, share, offer, move into or out of it, RSVP or delete.
   Everyone it is shared with still sets their own reminders on its events,
