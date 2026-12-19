@@ -3,7 +3,34 @@
 -- Schema changes are numbered migrations in api/src/services/database.ts; the app
 -- creates and upgrades its own schema on startup. This file is a reviewable
 -- reference, and a database test fails when it differs from a freshly migrated database.
--- Through migration 39.
+-- Through migration 40.
+
+CREATE TABLE `activity_log` (
+  `id` char(36) NOT NULL DEFAULT uuid(),
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `owner_id` char(36) DEFAULT NULL,
+  `actor_id` char(36) DEFAULT NULL,
+  `source` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `device_id` char(36) DEFAULT NULL,
+  `module` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `action` varchar(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `item_type` varchar(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `item_id` varchar(64) DEFAULT NULL,
+  `item_count` int(11) NOT NULL DEFAULT 1,
+  `item_ids` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`item_ids`)),
+  `from_ref` varchar(191) DEFAULT NULL,
+  `to_ref` varchar(191) DEFAULT NULL,
+  `resource_kind` varchar(16) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `resource_id` char(36) DEFAULT NULL,
+  `request_id` varchar(64) DEFAULT NULL,
+  `details` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`details`)),
+  PRIMARY KEY (`id`),
+  KEY `idx_activity_created` (`created_at`,`id`),
+  KEY `idx_activity_actor` (`actor_id`,`created_at`),
+  KEY `idx_activity_owner` (`owner_id`,`created_at`),
+  KEY `idx_activity_resource` (`resource_kind`,`resource_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `address_books` (
   `id` char(36) NOT NULL,
@@ -30,10 +57,14 @@ CREATE TABLE `audit_log` (
   `ip_address` varchar(45) DEFAULT NULL,
   `request_id` varchar(64) DEFAULT NULL,
   `details` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`details`)),
+  `device_id` char(36) DEFAULT NULL,
+  `user_agent` varchar(512) DEFAULT NULL,
+  `source` varchar(16) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_audit_created` (`created_at`),
   KEY `idx_audit_target` (`target_user_id`,`created_at`),
-  KEY `idx_audit_actor` (`actor_id`,`created_at`)
+  KEY `idx_audit_actor` (`actor_id`,`created_at`),
+  KEY `idx_audit_action` (`action`,`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `backup_archive_keys` (
@@ -1554,6 +1585,16 @@ CREATE TABLE `mail_writebacks` (
   CONSTRAINT `mail_writebacks_ibfk_3` FOREIGN KEY (`email_id`) REFERENCES `emails` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `network_labels` (
+  `name` varchar(64) NOT NULL,
+  `mode` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `ranges` longtext NOT NULL,
+  `range_count` int(11) NOT NULL,
+  `updated_at` datetime NOT NULL,
+  `updated_by` char(36) DEFAULT NULL,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `notification_config` (
   `id` tinyint(4) NOT NULL,
   `public_key` varchar(128) NOT NULL,
@@ -1771,6 +1812,29 @@ CREATE TABLE `schema_migrations` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `security_findings` (
+  `id` char(36) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `last_seen_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `rule` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `dedupe_key` varchar(160) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `user_id` char(36) DEFAULT NULL,
+  `device_id` char(36) DEFAULT NULL,
+  `network` varchar(43) DEFAULT NULL,
+  `hits` int(11) NOT NULL DEFAULT 1,
+  `details` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`details`)),
+  `source` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'rule',
+  `state` varchar(12) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'open',
+  `acknowledged_at` datetime DEFAULT NULL,
+  `acknowledged_by` char(36) DEFAULT NULL,
+  `reviewed_at` datetime DEFAULT NULL,
+  `reviewed_by` char(36) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_security_findings_dedupe` (`dedupe_key`),
+  KEY `idx_security_findings_state` (`state`,`created_at`),
+  KEY `idx_security_findings_user` (`user_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `sessions` (
   `id` char(36) NOT NULL DEFAULT uuid(),
   `user_id` char(36) NOT NULL,
@@ -1799,6 +1863,20 @@ CREATE TABLE `setting_policies` (
   `updated_by` char(36) DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`target_kind`,`target_id`,`setting_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `sign_in_networks` (
+  `user_id` char(36) NOT NULL,
+  `network` varchar(43) NOT NULL,
+  `first_seen_at` datetime NOT NULL,
+  `last_seen_at` datetime NOT NULL,
+  `sign_ins` int(11) NOT NULL DEFAULT 1,
+  `known` tinyint(1) NOT NULL DEFAULT 0,
+  `known_by` char(36) DEFAULT NULL,
+  PRIMARY KEY (`user_id`,`network`),
+  KEY `idx_sign_in_networks_network` (`network`),
+  KEY `idx_sign_in_networks_seen` (`last_seen_at`),
+  CONSTRAINT `fk_sign_in_networks_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `smime_certificates` (

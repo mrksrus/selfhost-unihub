@@ -24,6 +24,7 @@ import { addChatCallMembers, addChatCalls, verifyChatCallMembers, verifyChatCall
 import { addTeamTasks, verifyTeamTasks } from './team-tasks-migration';
 import { addSmime, verifySmime } from './smime-migration';
 import { addChatPostQuantum, verifyChatPostQuantum } from './chat-pq-migration';
+import { addSecurityLogs, verifySecurityLogs } from './security-logs-migration';
 import { log } from '../log';
 
 type FieldRow = RowDataPacket & { Field: string };
@@ -607,6 +608,18 @@ const MIGRATIONS: readonly Migration[] = [
     verify: async (connection: PoolConnection) => {
       await verifyDatabaseInventory(connection, { throughMigration: 39 });
       await verifyChatPostQuantum(connection);
+    },
+  },
+  {
+    // Security events gain their device and source; the activity log,
+    // security findings, sign-in networks and network labels
+    // (security-logs-migration.ts). No row changes.
+    id: 40,
+    name: 'security-logs',
+    up: addSecurityLogs,
+    verify: async (connection: PoolConnection) => {
+      await verifyDatabaseInventory(connection, { throughMigration: 40 });
+      await verifySecurityLogs(connection);
     },
   },
 ];

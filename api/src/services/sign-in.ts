@@ -1,10 +1,12 @@
-import type { RowDataPacket } from 'mysql2/promise';
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { RouteRequest, SqlExecutor } from '../types';
 import type { DeviceClaim } from './devices';
 import type { StartUser } from '../contracts/start';
 
 import { db } from '../state';
+import type { AuditEntry } from './audit';
 import { generateToken, getClientIP, getSessionExpiry } from '../auth';
+import { networkOf } from '../security/client-ip';
 import { bindDevice } from './devices';
 import { createSession } from './sessions';
 import { withTransaction } from './transactions';
@@ -19,19 +21,32 @@ function sessionOrigin(req: RouteRequest) {
   return { ipAddress, userAgent: typeof agent === 'string' ? agent : null };
 }
 
+interface OpenedSession { token: string; deviceId: string; newDevice: boolean; firstDevice: boolean; newNetwork: boolean }
+
 // A new session on the device the sign-in names (F5): the device and the
-// session commit together, in the caller's transaction or in one of their own.
+// session commit together, in the caller's transaction or in one of their own,
+// with the person's sign-in network (IPv4 /24, IPv6 /64) counted. Whether the
+// device and the network are new tags the sign-in's security entry.
 // Sign-in, sign-up and a used setup link (routes/auth.ts, routes/invites.ts).
-async function openSession(userId: string, device: DeviceClaim, req: RouteRequest, connection: SqlExecutor = db) {
+async function openSession(userId: string, device: DeviceClaim, req: RouteRequest, connection: SqlExecutor = db): Promise<OpenedSession> {
   const token = generateToken(userId);
   const expiresAt = getSessionExpiry();
   const origin = sessionOrigin(req);
+  const network = networkOf(origin.ipAddress);
   const open = async (cx: SqlExecutor) => {
-    const deviceId = await bindDevice(userId, device, origin.userAgent, cx);
-    await createSession({ userId, token, expiresAt, deviceId, ...origin }, cx);
+    const bound = await bindDevice(userId, device, origin.userAgent, cx);
+    await createSession({ userId, token, expiresAt, deviceId: bound.id, ...origin }, cx);
+    const [seen] = network ? await cx.execute<ResultSetHeader>(`INSERT INTO sign_in_networks (user_id, network, first_seen_at, last_seen_at)
+      VALUES (?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE last_seen_at = VALUES(last_seen_at), sign_ins = sign_ins + 1`, [userId, network]) : [null];
+    return { token, deviceId: bound.id, newDevice: bound.isNew, firstDevice: bound.first, newNetwork: seen?.affectedRows === 1 };
   };
-  if (connection === db) await withTransaction(open); else await open(connection);
-  return token;
+  return connection === db ? withTransaction(open) : open(connection);
+}
+
+/** The security entry of a session `openSession` opened. */
+function signInEntry(userId: string, opened: OpenedSession, req: RouteRequest): AuditEntry {
+  return { action: 'auth.signin', actorId: userId, targetUserId: userId, req, deviceId: opened.deviceId,
+    details: { new_device: opened.newDevice, new_network: opened.newNetwork, ...(opened.firstDevice ? { first_device: true } : {}) } };
 }
 
 /** The signed-in person as GET /api/auth/me and GET /api/start answer it; null when the account is gone. */
@@ -41,4 +56,5 @@ async function currentUser(userId: string): Promise<StartUser | null> {
   return { ...row as StartUser, two_factor_enabled: !!Number(row.two_factor_enabled), permissions: permissionsOf(row.role), manages_groups: await managesAnyGroup(userId) };
 }
 
-export { openSession, sessionOrigin, currentUser };
+export { openSession, signInEntry, sessionOrigin, currentUser };
+export type { OpenedSession };

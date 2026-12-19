@@ -52,8 +52,10 @@ const NON_ARCHIVE_POLICIES: Readonly<Record<string, ExcludedPolicy>> = Object.fr
     // device_id (step 26): the device the session signed in on.
     introducedIn: Object.freeze({ device_id: 26 }) }),
   audit_log: Object.freeze({ ...excluded('deliberately_excluded', 'The audit trail records what happened on this installation; a restore must neither carry it elsewhere nor rewrite it.',
-    'id created_at actor_id action target_user_id ip_address request_id details'),
-  introducedIn: Object.freeze(Object.fromEntries('id created_at actor_id action target_user_id ip_address request_id details'.split(' ').map(column => [column, 19]))) }),
+    'id created_at actor_id action target_user_id ip_address request_id details device_id user_agent source'),
+  // Step 40: the device, user agent and source of an entry.
+  introducedIn: Object.freeze({ ...Object.fromEntries('id created_at actor_id action target_user_id ip_address request_id details'.split(' ').map(column => [column, 19])),
+    device_id: 40, user_agent: 40, source: 40 }) }),
   two_factor_challenges: excluded('security_only', 'Login challenges expire and must not be restored.', 'id user_id token_hash expires_at ip_address user_agent created_at'),
   system_settings: excluded('deliberately_excluded', 'Server administration and installation migration markers are outside user recovery.', 'setting_key setting_value updated_at'),
   mail_server_messages: excluded('rebuilt', 'Provider deletion bookkeeping is rediscovered; restore must not replay remote deletes.', 'id user_id mail_account_id email_id source_folder imap_uid imap_uidvalidity delete_status delete_attempts delete_error deleted_at created_at updated_at'),
@@ -171,6 +173,18 @@ const NON_ARCHIVE_POLICIES: Readonly<Record<string, ExcludedPolicy>> = Object.fr
       'email fingerprint256 certificate chain not_before not_after first_seen_at last_seen_at'],
   ].map(([name, treatment, reason, columns]) => [name, Object.freeze({ ...excluded(treatment, reason, columns),
     introducedIn: Object.fromEntries(columns.split(' ').map(column => [column, 37])) })])),
+  // Upgrade step 40: security and activity logs, never in a personal backup.
+  ...Object.fromEntries([
+    ['activity_log', 'deliberately_excluded', 'What people changed on this installation; a restore must neither carry it elsewhere nor rewrite it.',
+      'id created_at owner_id actor_id source ip_address device_id module action item_type item_id item_count item_ids from_ref to_ref resource_kind resource_id request_id details'],
+    ['security_findings', 'deliberately_excluded', 'What the security rules flagged on this installation and how it was reviewed.',
+      'id created_at last_seen_at rule dedupe_key user_id device_id network hits details source state acknowledged_at acknowledged_by reviewed_at reviewed_by'],
+    ['sign_in_networks', 'security_only', "The networks a person signed in from on this installation; a restore must not bring them back, and an instance restore deletes them with the devices.",
+      'user_id network first_seen_at last_seen_at sign_ins known known_by'],
+    ['network_labels', 'deliberately_excluded', 'Named address ranges are installation configuration; only the instance backup carries them.',
+      'name mode ranges range_count updated_at updated_by'],
+  ].map(([name, treatment, reason, columns]) => [name, Object.freeze({ ...excluded(treatment, reason, columns),
+    introducedIn: Object.fromEntries(columns.split(' ').map(column => [column, 40])) })])),
   // The Chat module's tables (its manifest): none is in a personal backup.
   ...Object.fromEntries(Object.entries(CHAT_MANIFEST.tables).map(([name, table]) => [name, Object.freeze({ ...excluded('deliberately_excluded', CHAT_MANIFEST.excludedReason, table.columns),
     introducedIn: Object.fromEntries(table.columns.split(' ').map(column => [column, table.added?.[column] ?? table.introducedIn ?? CHAT_MANIFEST.introducedIn])) })])),
@@ -239,6 +253,11 @@ const TABLE_DECLARATIONS: Readonly<Record<string, TableDeclaration>> = Object.fr
   two_factor_challenges: { owner: 'user', shareable: false, dataClass: 'installation', module: null, restore: 'Never restored: login challenges expire.' },
   audit_log: { owner: 'installation', shareable: false, dataClass: 'installation', module: null, restore: 'Never in personal backups: the trail of this installation.' },
   system_settings: { owner: 'installation', shareable: false, dataClass: 'config', module: null, restore: 'Not in personal backups; the instance backup carries it.' },
+  // Upgrade step 40: security and activity logs.
+  activity_log: { owner: 'installation', shareable: false, dataClass: 'installation', module: null, restore: 'Never in personal backups: what people changed on this installation.' },
+  security_findings: { owner: 'installation', shareable: false, dataClass: 'installation', module: null, restore: 'Never in personal backups: the review of this installation\'s sign-ins.' },
+  sign_in_networks: { owner: 'user', shareable: false, dataClass: 'installation', module: null, restore: 'Never restored: an instance restore deletes them with the devices.' },
+  network_labels: { owner: 'installation', shareable: false, dataClass: 'config', module: null, restore: 'Not in personal backups; the instance backup carries it.' },
   schema_migrations: { owner: 'installation', shareable: false, dataClass: 'installation', module: null, restore: 'Never restored: the upgrade history of this database.' },
   setting_policies: { owner: 'installation', shareable: false, dataClass: 'config', module: null, restore: 'Not in personal backups; the instance backup carries it.' },
   // Upgrade step 25 (0.28.0).
