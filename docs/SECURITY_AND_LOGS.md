@@ -42,8 +42,11 @@ Recorded besides what is listed in [Auth, admin and settings](AUTH_ADMIN_SETTING
 | `request.csrf_refused`, `request.admin_refused` | A signed-in request refused by the CSRF check, or an administrator's page asked for without the permission, with the route |
 | `security.*`, `auth.sign_in_reported`, `logs.*` | The review, the switches, labels and trusted proxies, a person's "That wasn't me", the app log's level, retention and downloads |
 
-An address may cause at most 30 entries of the first five kinds in 15
-minutes, so a public route cannot fill the table; the checks need 10.
+An address may cause at most 30 entries in 15 minutes of the kinds anyone
+can cause without an account: a sign-in with an address no account has, a
+spent budget and a refused request. So a public route cannot fill the table;
+the checks need 10. Wrong passwords and codes on an existing account are held
+back by the sign-in budgets instead.
 
 Not recorded: a request refused because its session expired, a 404, and the
 refusals of a switched-off module, a running restore, a policy, the app lock
@@ -72,13 +75,14 @@ fixed:
 | Mass changes (mass_changes) | One person binning, deleting or moving 500 items or more in 10 minutes, by their own hand (web or app) | The Activity log is off: it is what this check reads |
 | Flag label | Every sign-in from a network with a Flag label | |
 
-A burst of failures or mass changes is one finding per network or person and
-hour (a mass-change burst is named after its first entry, so it stays one
-finding while it goes on). A new address or network alone never flags: the
-lists tag it "New network". A script without a device key is a new device at
-every sign-in; an Allowed label for its address quiets it, and so does a
-browser that clears its storage, which a Fine on its first finding answers
-for that network only.
+Failed sign-ins make one finding per network, or per account, and hour.
+Mass changes make one finding per person while it is open: a burst that goes
+on, or another before the review, only raises its count. A new address or
+network alone never flags: the lists tag it "New network". A script without a
+device key is a new device at every sign-in, and so is a browser that clears
+its storage. An Allowed label for the script's address quiets it; for the
+browser, a Fine on its first finding makes that network known for the person,
+so their later sign-ins from it are not flagged.
 
 **Every sign-in from one address.** When the network check would fire and
 every sign-in of the last 7 days, to at least two accounts, came from one
@@ -110,9 +114,10 @@ them off (the check's switch is the control):
   attempts. It links to Settings › Security and devices and is kept 7 days.
 
 The bell (what waits) shows administrators "Security: 3 items to review"
-until they acknowledge, and a person a sign-in on a new device of the last 7
-days, from another device than this one, until they open that section. Both
-come with the start of the app; no request of their own.
+until they acknowledge, and a person a sign-in of the last 7 days on another
+device than this one that the checks flagged as a new device or as following
+failed attempts, until they open that section. Both come with the app's start
+answer, which the app reads again every few minutes.
 
 ### Review
 

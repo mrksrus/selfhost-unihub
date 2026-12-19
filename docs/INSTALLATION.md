@@ -164,7 +164,7 @@ These settings have different purposes. None is a visitor-IP firewall.
 | Setting | Where you currently edit it | What it means |
 | --- | --- | --- |
 | `ALLOWED_ORIGINS` | `services.unihub.environment` in `docker-compose.yml` | The exact browser addresses allowed to call the API. Include scheme and any nonstandard port, with no path or trailing slash. Signing in at Microsoft runs on one of them over HTTPS ([Microsoft 365 setup](MICROSOFT_365_SETUP.md)); nothing else is configured for it. Signing in at Google needs one under a real domain name, not an IP address ([Google setup](GOOGLE_SETUP.md#before-you-start)). |
-| `UNIHUB_TRUSTED_PROXY_CIDRS` | `.env` | Addresses of proxies you control that may report the visitor's IP. Compose passes this as `TRUSTED_PROXY_CIDRS`. A value saved in Admin › Security takes its place. |
+| `UNIHUB_TRUSTED_PROXY_CIDRS` | `.env` | Addresses of proxies you control that may report the visitor's IP. Compose passes this as `TRUSTED_PROXY_CIDRS`. |
 | `TRUST_PROXY_HEADERS` | App environment in Compose | Keep `"true"` for the bundled Nginx proxy and configured outer proxy. |
 | `TRUSTED_MAIL_HOSTS` | App environment in Compose | Optional exceptions allowing outgoing mail/CalDAV connections to private addresses. Not an inbound access list. |
 
@@ -200,11 +200,10 @@ copying this example. The outer proxy must preserve the browser Host and set or
 append `X-Forwarded-For` using the actual client connection. Without the correct
 trusted outer address, multiple visitors can share the proxy's IP rate limit.
 Malformed proxy addresses prevent startup. See [proxy details](AUTH_ADMIN_SETTINGS.md#trusted-proxies).
-An administrator can also set the trusted proxies in Admin › Security ›
-Checks, which shows the address each request came from and what UniHub
-would make of a proposed value. A value saved there takes the place of
-`UNIHUB_TRUSTED_PROXY_CIDRS` at once, without a restart, and "Use the
-installation's value" goes back ([Trusted proxies](SECURITY_AND_LOGS.md#trusted-proxies)).
+An administrator can instead save the trusted proxies in Admin › Security ›
+Checks. That value takes the place of `UNIHUB_TRUSTED_PROXY_CIDRS` at once,
+without a restart, and a changed `.env` value has no effect until "Use the
+installation's value" removes it ([Trusted proxies](SECURITY_AND_LOGS.md#trusted-proxies)).
 For calls between networks the outer proxy must also pass WebSockets for
 `/api/` ([Calls between networks](#calls-between-networks)).
 
@@ -337,12 +336,11 @@ server error returns the same id in its response (`requestId`, and the
 <id>` finds what happened. `UNIHUB_LOG_FORMAT=json` in `.env` writes one JSON
 object per line instead, for a log collector.
 
-The server also writes its log to a file a day, `logs/` in the uploads
-volume, kept 14 days and in no backup; administrators read, filter and
-download it in Admin › Logs › App log. Its level is set there, without a
-restart: Debug adds detail and goes back to Normal by itself after 24 hours.
+The server also writes its log to `logs/` in the uploads volume: a file a
+day, at most 60 MB, kept 14 days and in no backup ([App log](SECURITY_AND_LOGS.md#the-app-log)).
 `UNIHUB_LOG_LEVEL=debug` in `.env` (Compose passes it as `LOG_LEVEL`) starts
-in Debug for 24 hours from each start ([App log](SECURITY_AND_LOGS.md#the-app-log)).
+in Debug for 24 hours from each start; Admin › Logs sets the level without a
+restart.
 
 ## Calls between networks
 

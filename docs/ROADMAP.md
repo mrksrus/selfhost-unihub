@@ -26,7 +26,7 @@ for one person or a family.
 - **The Android app and the server stay compatible** within a published
   support window.
 - **Administrators control the organisation:** users, groups, roles,
-  policies, the security and activity logs and devices. Data-safety policies let them make
+  policies, the security log, the Activity log and devices. Data-safety policies let them make
   sure users cannot delete or lose data the organisation needs.
 - **AI access stays under control:** an outside AI assistant can reach a
   person's mail, contacts, calendar, ToDo and recordings, and an

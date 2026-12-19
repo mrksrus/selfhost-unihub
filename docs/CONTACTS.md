@@ -390,7 +390,8 @@ to Everyone.
   are activated again. Deleting a person removes their grants; deleting a
   group removes the group's grants. The book stays, and administrators
   manage it. Before deactivating or deleting someone, the dialog names the
-  books they manage. Changes to books write no security log entry.
+  books they manage. Changes to books write no security log entry; while the
+  Activity log is on, it notes them ([Security and logs](SECURITY_AND_LOGS.md#the-activity-log)).
 
 ### Getting contacts into a book
 

@@ -19,16 +19,17 @@ upgrade; personal backups stay at data schema 10.
 - Security checks flag many failed sign-ins from one network or on one
   account, a sign-in right after failed attempts, a sign-in on a new device,
   sign-ins from a network labelled Flag, two-factor and role changes on an
-  administrator's account, and one person moving or deleting 500 items or
-  more in ten minutes. Nothing is blocked. Devices in use at the upgrade
+  administrator's account, and, while the Activity log is on, one person
+  binning, moving or deleting 500 items or more in ten minutes. Nothing is blocked. Devices in use at the upgrade
   count as known, so the upgrade flags nothing.
 - Admin › Security: Review the flagged items (Acknowledge all, Fine, or End
   it to sign that device out, optionally deactivating the account), Events,
   Networks with labels that mark address ranges Allowed or Flag, and Checks
   with a switch for all checks and one for each.
-- Administrators are told of each flagged item, through the bell and a
-  notification; a person is told "New sign-in to your account" for a sign-in
-  on a new device.
+- Administrators see flagged items in the bell and get a notification for
+  each, except a member's sign-in on a new device. A person is told "New
+  sign-in to your account" for a sign-in on a new device or right after
+  failed attempts.
 - Settings › Security and devices › Recent sign-ins: the last 20 sign-ins
   and failed attempts on your account, with "That wasn't me", which signs
   that device out, tells the administrators and asks for a new password.
@@ -71,7 +72,9 @@ upgrade; personal backups stay at data schema 10.
   Security, with filters by kind, person and source.
 - The web server's access log no longer writes query strings or the tokens
   of file download links.
-- App log lines name the request as `request_id` (was `requestId`).
+- Server log lines, on the console and in the app log, name the request as
+  `request_id` (was `requestId`); the `requestId` in a server error's answer
+  is unchanged ([upgrade note](docs/UPGRADING.md#0410-security-and-logs)).
 - Reference pictures: twelve new ones (Admin › Security at Review, Admin ›
   Logs at Activity and Settings › Security at Recent sign-ins, Wide and Phone,
   Dark and Light). Every picture that shows the Admin list changed by its two

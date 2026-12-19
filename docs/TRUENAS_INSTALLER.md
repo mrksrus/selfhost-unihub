@@ -49,7 +49,8 @@ Everything else goes into **Additional Environment Variables**, described in the
   ([proxy trust](INSTALLATION.md#4-configure-browser-access-and-proxy-trust)).
   Instead, an administrator can save the trusted proxies in Admin › Security
   › Checks, which shows the address UniHub sees; a value saved there takes
-  the place of this one without a restart.
+  the place of this one without a restart, until "Use the installation's
+  value" removes it.
 - `LOG_LEVEL`: `debug` starts the app log in Debug for 24 hours from each
   start. The form has no field for it; Admin › Logs sets the level without
   a restart ([App log](SECURITY_AND_LOGS.md#the-app-log)). The log files are
