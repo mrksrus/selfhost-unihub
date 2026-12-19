@@ -191,6 +191,8 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       }
       throw error;
     });
+    // The status code only: the server's text can carry addresses.
+    log.debug('SMTP', 'Message accepted', { account: accountId, code: String(info?.response ?? '').slice(0, 3) || null });
     // Saving the copy is a separate effect from SMTP delivery. A failed local
     // copy must never become an overall send failure inviting a second SMTP send.
     let sentCopyState = 'failed';

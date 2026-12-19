@@ -8,12 +8,12 @@
  * redemption opens a download grant that allows Range requests for an hour,
  * because archives are large and the download manager resumes them.
  */
-export type FileTicketKind = 'mail-attachment' | 'backup-archive';
+export type FileTicketKind = 'mail-attachment' | 'backup-archive' | 'app-log';
 
 /** POST /api/files/tickets */
 export interface FileTicketRequest {
   kind: FileTicketKind;
-  /** The record's id: the attachment's, or the export job's for a backup archive. */
+  /** The record's id: the attachment's, the export job's for a backup archive, or the day (YYYY-MM-DD) of an app log. */
   id: string;
 }
 

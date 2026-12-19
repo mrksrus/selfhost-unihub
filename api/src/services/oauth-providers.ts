@@ -192,6 +192,7 @@ function providerEngine<R extends BaseRegistration, S extends string>(provider: 
       throw failure('grant', (error as OAuthFailure).code);
     }
     await registrationAccepted(registration);
+    log.debug('OAUTH', 'Token refreshed', { account: account.id, service });
     let secret = account.encrypted_password!;
     // A provider that hands out a new refresh token on renewal (Microsoft, whose old one stays valid): the newest is kept once a day.
     if (answer.refresh_token && Date.now() - (rotatedAt.get(account.id) ?? 0) > DAY_MS) {

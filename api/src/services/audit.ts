@@ -56,7 +56,7 @@ const AUDIT_ACTIONS = [
   'admin.address_book_restored', 'admin.calendar_restored',
   'auth.two_factor_failed', 'auth.limit_hit', 'request.csrf_refused', 'request.admin_refused',
   'security.finding_reviewed', 'security.findings_acknowledged', 'security.settings_changed', 'security.label_saved',
-  'security.label_removed', 'security.trusted_proxies_changed', 'auth.sign_in_reported', 'logs.level_changed', 'logs.downloaded',
+  'security.label_removed', 'security.trusted_proxies_changed', 'auth.sign_in_reported', 'logs.level_changed', 'logs.downloaded', 'logs.settings_changed',
 ] as const;
 type AuditAction = typeof AUDIT_ACTIONS[number];
 type AuditDetails = Record<string, string | number | boolean | null>;

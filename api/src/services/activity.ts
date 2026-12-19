@@ -42,13 +42,18 @@ interface Activity {
 
 let switchCache: { on: boolean; until: number } | null = null;
 
-/** Whether the Activity log records now (the policy logs.activity), cached for a minute and refreshed on save. */
+/** Whether the Activity log records now (the policy logs.activity), cached for a minute and refreshed on save. Never throws: unknown is off. */
 async function activityOn(): Promise<boolean> {
   if (switchCache && switchCache.until > Date.now()) return switchCache.on;
-  const { policyForEveryone } = require('./settings') as typeof import('./settings');
-  const on = (await policyForEveryone('logs.activity')).everyone.value === 'on';
-  switchCache = { on, until: Date.now() + SWITCH_TTL_MS };
-  return on;
+  try {
+    const { policyForEveryone } = require('./settings') as typeof import('./settings');
+    const on = (await policyForEveryone('logs.activity')).everyone.value === 'on';
+    switchCache = { on, until: Date.now() + SWITCH_TTL_MS };
+    return on;
+  } catch (error) {
+    log.error('ACTIVITY', 'Could not read whether the Activity log is on', error);
+    return false;
+  }
 }
 
 /** After a save of the policy or an instance restore: the next entry reads it again. */

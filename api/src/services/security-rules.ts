@@ -7,6 +7,7 @@ import { networkOf } from '../security/client-ip';
 import { getSecuritySettings, quietUntil } from './security-settings';
 import { labelOf } from './network-labels';
 import { enqueueNewSignIn, enqueueSecurityFinding } from './notifications';
+import { activityOn, massChangers } from './activity';
 
 // The security rules, run every 30 seconds by background work over
 // the security entries of the last two minutes, with the hour before for
@@ -19,6 +20,8 @@ const NETWORK_ATTACK = { failures: 10, windowMs: 15 * MINUTE };
 const ACCOUNT_ATTACK = { failures: 5, networks: 3, windowMs: 60 * MINUTE };
 const GUESSED = { failures: 5, windowMs: 30 * MINUTE };
 const SINGLE_ADDRESS_DAYS = 7;
+// One person binning, deleting or moving this many items themselves in ten minutes (the Activity log).
+const MASS = { items: 500, windowMs: 10 * MINUTE };
 const FAILURES = ['auth.signin_failed', 'auth.two_factor_failed', 'auth.limit_hit'];
 const ADMIN_CHANGES = ['auth.two_factor_disabled', 'admin.two_factor_reset', 'auth.recovery_codes_replaced', 'admin.role_changed', 'owner.transferred'];
 const ADMIN_ROLES = ['owner', 'admin'];
@@ -173,6 +176,13 @@ async function runSecurityRules(now = new Date()) {
     for (const change of changes) {
       if (change.action === 'admin.role_changed' && change.role !== 'admin') continue;
       await flag({ rule: 'admin-change', key: `admin-change:${change.id}`, userId: String(change.target_user_id), details: { action: String(change.action), entry: String(change.id) } });
+      made++;
+    }
+  }
+  // Only while the Activity log records: it is what the rule reads.
+  if (rules.mass_changes && await activityOn()) {
+    for (const { userId, items } of await massChangers(new Date(now.getTime() - MASS.windowMs), now, MASS.items)) {
+      await flag({ rule: 'mass', key: `mass:${userId}:${hourOf(now)}`, userId, hits: items, details: { items } });
       made++;
     }
   }
