@@ -768,8 +768,6 @@ export = {
           }
           const seriesId = body.repeat != null ? await calendarSeries.startSeries(connection, userId, ownerId, eventId, body.repeat, body.time_zone) : null;
           if (!own && (reminders || reminder_minutes != null)) await calendarShares.setOwnReminders(connection, userId, seriesId ? { seriesId } : eventId, remindersOf(body));
-
-          await (require('../services/notifications') as typeof import('../services/notifications')).enqueueCalendarNotification({ userId, eventId }, connection);
           await connection.commit();
         } catch (error) {
           await connection.rollback();
