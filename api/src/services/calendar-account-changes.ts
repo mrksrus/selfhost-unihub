@@ -196,7 +196,7 @@ async function updateNow(userId: string, id: string, body: Input, actor: PolicyA
     // An administrator's change is their security entry (routes/admin-people.ts).
     if (!actor.adminId) {
       const text = { type: 'text' };
-      await recordSettingsChange({ scope: 'calendar_account_connection', ownerId: userId, itemId: id, changes: [
+      await recordSettingsChange({ scope: 'calendar_connection', ownerId: userId, itemId: id, changes: [
         ...(has(body, 'account_email') ? [{ key: 'account_email', kind: text, from: account.account_email, to: body.account_email?.trim() || null }] : []),
         ...(has(body, 'display_name') ? [{ key: 'display_name', kind: text, from: account.display_name, to: body.display_name?.trim() || null }] : []),
         ...(has(body, 'password') && body.password ? [{ key: 'password', kind: text, from: 0, to: 1 }] : []),

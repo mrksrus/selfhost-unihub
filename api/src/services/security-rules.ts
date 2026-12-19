@@ -181,8 +181,9 @@ async function runSecurityRules(now = new Date()) {
   }
   // Only while the Activity log records: it is what the rule reads.
   if (rules.mass_changes && await activityOn()) {
-    for (const { userId, items } of await massChangers(new Date(now.getTime() - MASS.windowMs), now, MASS.items)) {
-      await flag({ rule: 'mass', key: `mass:${userId}:${hourOf(now)}`, userId, hits: items, details: { items } });
+    for (const { userId, items, first } of await massChangers(new Date(now.getTime() - MASS.windowMs), now, MASS.items)) {
+      // Named after the burst's first entry, so a burst that crosses an hour is one finding.
+      await flag({ rule: 'mass', key: `mass:${userId}:${hourOf(first)}`, userId, hits: items, details: { items } });
       made++;
     }
   }
