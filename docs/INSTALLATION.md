@@ -4,7 +4,9 @@
 
 [Back to the main page](../README.md) · [Existing installation? Read the upgrade guide](UPGRADING.md)
 
-This guide describes the supplied Compose deployment for **0.18.2**. It separates
+This guide describes the [supplied Docker Compose deployment](../docker-compose.yml). For the catalog build, use the [TrueNAS guide](TRUENAS_INSTALLER.md).
+
+It separates
 settings that stop startup from settings needed for browser access. Examples are
 illustrations, not working passwords or addresses. Never replace existing keys or
 volumes by following the fresh-install steps on an existing installation.
