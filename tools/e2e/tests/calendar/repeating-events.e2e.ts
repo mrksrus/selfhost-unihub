@@ -26,13 +26,14 @@ test('[32-17] alex makes a weekly meeting, moves all its dates to the next weekd
     const title = `Team meeting ${run}`;
     const dates = async () => ok(await alex<{ events: Occurrence[] }>('GET', `/api/calendar/events?calendar_ids=${calendar.id}`), 'the dates').events
       .sort((a, b) => a.start_time.localeCompare(b.start_time));
-    const today = new Date();
-    const tomorrow = new Date(today.getTime() + DAY);
 
     await app.open('/calendar');
     await screen.getByRole('radio', 'Day', { exact: true }).tap();
     await screen.getByRole('button', 'New event', { visible: true }).first().tap();
     const create = screen.getByRole('dialog', 'New event');
+    // The day the app proposes is today in alex's zone, which late in the UTC evening is already tomorrow's date.
+    const today = new Date(`${(await create.getByLabel('Start', { exact: true }).inputValue()).slice(0, 10)}T00:00Z`);
+    const tomorrow = new Date(today.getTime() + DAY);
     await create.getByLabel('Title', { exact: true }).fill(title);
     await create.getByLabel('Calendar', { exact: true }).tap();
     await screen.getByRole('option', calendar.name, { exact: true }).tap();
