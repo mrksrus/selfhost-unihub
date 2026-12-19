@@ -4,8 +4,7 @@
 
 [Installation guide](INSTALLATION.md) · [Main page](../README.md)
 
-UniHub is in the TrueNAS Community catalog
-([added here](https://github.com/truenas/apps/pull/5975)): install it from
+UniHub is in the [TrueNAS Community catalog](https://apps.truenas.com/catalog/unihub_community/): install it from
 the Apps page of TrueNAS. TrueNAS can also run UniHub as a custom app from
 the [Compose file](../docker-compose.yml).
 
