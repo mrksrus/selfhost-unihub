@@ -51,7 +51,8 @@ Draft, completed with the release.
 
 ### Changed
 
-- The web server's access log no longer writes query strings.
+- The web server's access log no longer writes query strings or the tokens
+  of file download links.
 - A burst of mass changes that goes on is one finding while it is open,
   however long it lasts.
 - App log lines name the request as `request_id` (was `requestId`).
