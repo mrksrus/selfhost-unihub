@@ -911,28 +911,28 @@
       "bytes": 112259
     },
     "mail-google-account-phone-dark.png": {
-      "sha256": "5c5ab20bda8de5e3beab2a765bbc00f31eeffa8e755cf5a4dc41cb25f7e8db47",
-      "bytes": 80782
+      "sha256": "a9ccda9a79930bdd64f33984c50e165a12b2786d5a5a27da717e7987a1f1dc58",
+      "bytes": 80904
     },
     "mail-google-account-phone-light.png": {
-      "sha256": "ad3fcb8df436c2a2f221643fbab56aa88493bec68ce81c6be17487b8af377468",
-      "bytes": 81334
+      "sha256": "af7fac55a039fcde03c0241971fdcadbbf16e7acccf805df6a780b6f2bf9ff16",
+      "bytes": 81545
     },
     "mail-google-add-wide-dark.png": {
-      "sha256": "23bfa7a632c89bd597b22cc9172779275053cd1693c47ddcfcefb20a95e2d145",
-      "bytes": 191028
+      "sha256": "f153b774ca05eb5cb4fec7af36dd3fd207a6783717a9cd4635309d832e68697a",
+      "bytes": 191136
     },
     "mail-google-add-wide-light.png": {
-      "sha256": "dda37e6071978a437dcce8c60be0081e8b7b3500809ecfba3de70fdbd5533f25",
-      "bytes": 195672
+      "sha256": "6a5af1defec0595e0d8a8796314a73065612ba5e80f443101569783a8fd655ab",
+      "bytes": 195768
     },
     "mail-microsoft-add-wide-dark.png": {
-      "sha256": "031e4bdad6964a5c1dfa69326a2fd1b973b9223421d6f9e3e3ebb2ab75f30e12",
-      "bytes": 189130
+      "sha256": "b4bf808cbcc40e0f9f5678edacecab3ed7ed506e8e820721313a4d6fc7eb1b73",
+      "bytes": 190829
     },
     "mail-microsoft-add-wide-light.png": {
-      "sha256": "8ee3cfc4953093a959b64aa0905febddcb09bce13f2cf9afe63ccf56cebc7c0f",
-      "bytes": 194300
+      "sha256": "ed94395f66286f7ec58e5d3968cc81cc0254a2acfbdfec5fb91821c88064b393",
+      "bytes": 195887
     },
     "mail-microsoft-sign-in-again-phone-dark.png": {
       "sha256": "fe55de42ffda42d8a6009558daa86027d7d74b783799dcd339383a13e9f27128",
@@ -5867,6 +5867,50 @@
         "mail-subfolders-wide-dark.png",
         "mail-subfolders-wide-light.png",
         "merge-review-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-19T16:11:15.902Z",
+      "reason": "Download mode labelled experimental in the mail account mode picker (#386); text decided by the maintainer (D252)",
+      "source": {
+        "commit": "3b5241004cc9f18b02c8acf2e850d4ace27f2294",
+        "branch": "fix/0.40.32-download-experimental",
+        "dirty": true,
+        "digest": "b922962d74e0d7d1eabea8d5e29eb73a956207b92239582f4e13e40be627b19a"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "mail-google-account-phone-dark.png",
+        "mail-google-account-phone-light.png",
+        "mail-google-add-wide-dark.png",
+        "mail-google-add-wide-light.png",
+        "mail-microsoft-add-wide-dark.png",
+        "mail-microsoft-add-wide-light.png"
       ],
       "removed": []
     }
