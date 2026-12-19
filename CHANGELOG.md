@@ -6,6 +6,34 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.30
+
+Calendar and ToDo fixes. No database upgrade; personal backups stay at data
+schema 10. The Android apps need no update.
+
+### Fixed
+
+- Creating a calendar at a provider again after a lost connection no longer
+  makes a second calendar, the switch of a calendar that was taken out turns
+  off once the server is done, and offline the error no longer says the
+  calendar "may already exist". Microsoft 365 refuses a colour outside
+  Outlook's nine instead of dropping it silently (#363).
+- An event opened from a notification ticks its hidden calendar also on a
+  device without a saved calendar layout (#362).
+- Copying a calendar layout to another device keeps the last change of two
+  quick saves, and a layout too large to copy says so (#361).
+- A calendar new to a device starts hidden when its account hides it (#325).
+- Repeating events: "Does not repeat" can be chosen together with another
+  calendar, the repeat interval can be cleared while typing, and a series
+  restored with replace no longer shows its first date twice (#352).
+- After a calendar is handed over, the previous owner's reminders also cover
+  dates added to a repeating event later (#350).
+- ToDo: a project board opened from the all-lists board goes back to all
+  lists (#358).
+- ToDo: quick state clicks on a slow connection end on the last click (#359).
+- ToDo: Undo of "Move to another time" for a task ticked done meanwhile no
+  longer marks it done again or notifies the person who gave it twice (#342).
+
 ## 0.40.29
 
 Android app fixes. No database upgrade; personal backups stay at data schema
