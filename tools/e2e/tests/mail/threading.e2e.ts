@@ -54,8 +54,9 @@ test('[23-24 23-05 24-14] a reply finished from Drafts is threaded, and the conv
   expect.soft(reply.inReplyTo, 'In-Reply-To of the reply sent from Drafts').toBe(original);
   expect.soft(reply.references, 'References of the reply sent from Drafts').toContain(original);
 
+  // Dated a minute later: in the same second as the reply, the conversation's order would be a tie.
   await sendMail({ from: `Sam Sender <${outside.sam}>`, to: [mailbox], subject: `Re: ${subject}`, text: 'Thanks, got it.',
-    inReplyTo: reply.messageId, references: [original, reply.messageId!] });
+    inReplyTo: reply.messageId, references: [original, reply.messageId!], date: new Date(Date.now() + 60_000) });
   await setSettings(browser, { mail_threaded_view: true });
   try {
     await app.open('/mail');
