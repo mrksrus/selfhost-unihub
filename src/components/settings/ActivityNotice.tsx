@@ -50,7 +50,7 @@ export function ActivityNotice({ notice }: { notice?: NoticeFacts }) {
           onCloseAutoFocus={event => { if (!returning.current) event.preventDefault(); }}>
           <div>
             <p className="font-medium">What is noted</p>
-            <p className="text-muted-foreground">Each change you make: what kind (created, changed, moved, binned, deleted, restored, sent, wrote in a chat, started a call, sharing, a setting), the item's internal number, the time, and the device and network address (IP) it came from. Changes a mail rule, your mail server or UniHub itself made to your data are noted too. Example:</p>
+            <p className="text-muted-foreground">Each change you make: what kind (created, changed, moved, binned, deleted, restored, sent, wrote in a chat, started a call, sharing, a setting), the item's internal number, the time, and the device and network address (IP) it came from. Changes your mail server or UniHub itself made to your data are noted too. Example:</p>
             <p className="mt-1 break-words font-mono text-xs">6 Dec 2026 14:02 · moved 1 email · from Inbox to Archive · browser · 203.0.113.7</p>
           </div>
           <div>

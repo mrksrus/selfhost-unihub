@@ -116,6 +116,7 @@ test('security rules flag, tell and are reviewed', { skip: !process.env.MYSQL_TE
   await browser(PEOPLE.manager.email, '100.64.9.10');
   await runSecurityRules();
   assert.equal((await findings()).length, before, 'an Allowed network is quiet');
+  assert.equal(((await clients.manager.request('GET', '/api/start')).body.security as FixtureValue).new_sign_ins.count, 0, 'the bell only counts what the person was told of');
   await browser(PEOPLE.revoked.email, '198.18.0.5');
   await runSecurityRules();
   assert.deepEqual((await findings()).filter(row => !seenBefore.has(row.id)).map(row => row.rule).sort(), ['label', 'new-device']);
