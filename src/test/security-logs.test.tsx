@@ -37,21 +37,55 @@ describe('Admin › Security › Events', () => {
 });
 
 describe('Admin › Logs › App log', () => {
+  const line = (msg: string, level: string) => ({ time: '2026-12-06T14:02:00.000Z', level, area: 'MAIL', section: 'mail', msg });
+  // The ten days up to 6 December, newest first.
+  const days = Array.from({ length: 10 }, (_, index) => ({ day: new Date(Date.UTC(2026, 11, 6 - index)).toISOString().slice(0, 10), bytes: 2048 }));
+  const summary = { data: { settings: { activity_retention_days: 90, level: 'normal', debug_until: null }, activity: false, days } };
+  const page = (lines: unknown[], next: string | null = null, scanned_bytes = 2048) => ({ data: { from: days[0].day, to: days[0].day, lines, next, scanned_bytes } });
+  const asked = () => vi.mocked(api.get).mock.calls.map(([path]) => String(path)).filter(path => path.startsWith('/admin/logs/app'));
+
   it('never shows a late answer for a level that is no longer chosen', async () => {
-    const line = (msg: string, level: string) => ({ time: '2026-12-06T14:02:00.000Z', level, area: 'MAIL', msg });
     let answerWarnings: (answer: { data: unknown }) => void = () => {};
     vi.mocked(api.get).mockImplementation((path: string) => {
-      if (path === '/admin/logs') return Promise.resolve({ data: { settings: { activity_retention_days: 90, level: 'normal', debug_until: null }, activity: false, days: [{ day: '2026-12-06', bytes: 2048 }] } });
-      if (path.includes('level=warn')) return new Promise(resolve => { answerWarnings = resolve; });
-      return Promise.resolve({ data: { day: '2026-12-06', lines: [line('Sync failed', 'error')], next: null } });
+      if (path === '/admin/logs') return Promise.resolve(summary);
+      if (path.startsWith('/admin/users')) return Promise.resolve({ data: { users: [] } });
+      if (/level=error%2Cwarn(&|$)/.test(path)) return new Promise(resolve => { answerWarnings = resolve; });
+      return Promise.resolve(page([line('Sync failed', 'error')]));
     });
     mountSignedIn(<LogsAppLog />, { user: ADMIN });
 
-    fireEvent.click(await screen.findByRole('radio', { name: 'Errors' }));
+    // It opens on the newest day, errors and warnings.
+    await waitFor(() => expect(asked()).toEqual(['/admin/logs/app?from=2026-12-06&to=2026-12-06&level=error%2Cwarn']));
+    fireEvent.click(screen.getByRole('radio', { name: 'Errors' }));
     expect(await screen.findByText('Sync failed')).toBeInTheDocument();
-    await act(async () => { answerWarnings({ data: { day: '2026-12-06', lines: [line('Slow answer for the level left behind', 'warn')], next: null } }); });
+    await act(async () => { answerWarnings(page([line('Slow answer for the level left behind', 'warn')])); });
     expect(screen.queryByText('Slow answer for the level left behind')).not.toBeInTheDocument();
     expect(screen.getByText('Sync failed')).toBeInTheDocument();
+  });
+
+  it('asks before searching more than 7 days, says how much a short page searched, and loads more from the server\'s cursor', async () => {
+    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/admin/logs' ? summary
+      : path.startsWith('/admin/users') ? { data: { users: [] } }
+      : path.includes('before=') ? page([line('Older line', 'warn')], null, 1024 * 1024)
+      : page([line('Newest line', 'error')], path.includes('from=2026-11-') ? '2026-12-02:4096' : null, 4 * 1024 * 1024));
+    mountSignedIn(<LogsAppLog />, { user: ADMIN });
+    expect(await screen.findByText('Newest line')).toBeInTheDocument();
+
+    // Ten days back: nothing is asked of the server until the question is answered.
+    fireEvent.click(screen.getByRole('combobox', { name: 'From' }));
+    fireEvent.click(await screen.findByRole('option', { name: /27 November|November 27/ }));
+    const question = await screen.findByRole('alertdialog');
+    expect(question).toHaveTextContent('Searching more than 7 days can take a while.');
+    expect(asked()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    await waitFor(() => expect(asked().at(-1)).toBe('/admin/logs/app?from=2026-11-27&to=2026-12-06&level=error%2Cwarn'));
+
+    // The server stopped reading before 200 lines: the page says so and offers the rest.
+    expect(await screen.findByText('1 line from 4.0 MB searched. Older lines are not searched yet.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('Older line')).toBeInTheDocument();
+    expect(asked().at(-1)).toBe(`/admin/logs/app?from=2026-11-27&to=2026-12-06&level=error%2Cwarn&before=${encodeURIComponent('2026-12-02:4096')}`);
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
   });
 });
 

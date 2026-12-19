@@ -3,11 +3,13 @@
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import { createFileTicket } from '@/lib/file-tickets-api';
-import type { AppLogLine, AppLogPageResponse, LogsSummaryResponse, LogSettings, SaveLogSettingsRequest } from '../../api/src/contracts/logs';
+import type { AppLogQuery, AppLogSearchResponse, LogsSummaryResponse, LogSettings, SaveLogSettingsRequest } from '../../api/src/contracts/logs';
 
-export type { ActivityRetentionDays, AppLogLevel, AppLogLine, AppLogPageResponse, LogsSummaryResponse, LogSettings } from '../../api/src/contracts/logs';
+export { APP_LOG_PROVIDERS, APP_LOG_SECTIONS } from '../../api/src/contracts/logs';
+export type { ActivityRetentionDays, AppLogLevel, AppLogLine, AppLogSearchResponse, LogsSummaryResponse, LogSettings } from '../../api/src/contracts/logs';
 
-export type AppLogFilter = { day: string; level: AppLogLine['level']; area: string };
+/** What the viewer asks for: a range of kept days and the chosen filters (`before` is the page's own). */
+export type AppLogFilter = Omit<AppLogQuery, 'before'> & { from: string; to: string };
 
 export const logsQueryKeys = {
   summary: ['admin', 'logs'] as const,
@@ -26,11 +28,11 @@ export async function saveLogSettings(change: SaveLogSettingsRequest): Promise<L
   return answer.settings;
 }
 
-/** A page of a day's lines, newest first; `before` is the `next` of the page above it. */
-export async function fetchAppLog({ day, level, area }: AppLogFilter, before: number | null, signal?: AbortSignal): Promise<AppLogPageResponse> {
-  const query = new URLSearchParams({ day, level, ...(area ? { area } : {}), ...(before === null ? {} : { before: String(before) }) });
-  const answer = unwrap(await api.get<AppLogPageResponse>(`/admin/logs/app?${query}`, { signal }));
-  return { day: answer?.day ?? day, lines: answer?.lines ?? [], next: answer?.next ?? null };
+/** A page of the lines of a range of days, newest first; `before` is the `next` of the page above it. */
+export async function fetchAppLog(filter: AppLogFilter, before: string | null, signal?: AbortSignal): Promise<AppLogSearchResponse> {
+  const query = new URLSearchParams(Object.entries({ ...filter, before }).filter((pair): pair is [string, string] => !!pair[1]));
+  const answer = unwrap(await api.get<AppLogSearchResponse>(`/admin/logs/app?${query}`, { signal }));
+  return { from: answer?.from ?? filter.from, to: answer?.to ?? filter.to, lines: answer?.lines ?? [], next: answer?.next ?? null, scanned_bytes: answer?.scanned_bytes ?? 0 };
 }
 
 /** The ticket of a day's file, for `downloadTicket` (lib/platform.ts). */

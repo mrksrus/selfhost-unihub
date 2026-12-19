@@ -836,10 +836,10 @@ export const ACTIVITY_ENTRIES = [
 ];
 export const ACTIVITY_NOTICE = { turned_on_by: 'Ada Example', turned_on_at: at('06-01T10:00:00.000Z'), retention_days: 90, ip_retention_days: 90 };
 export const APP_LOG_LINES = [
-  { time: at('06-15T09:21:07.412Z'), level: 'error', area: 'MAIL', msg: 'Sync failed', account: 'acct-work', code: 'ETIMEDOUT', attempt: 3 },
-  { time: at('06-15T09:20:41.090Z'), level: 'warn', area: 'CALDAV', msg: 'Calendar server answered slowly', account: 'cal-acct-1', ms: 8412 },
-  { time: at('06-15T09:02:00.004Z'), level: 'warn', area: 'PUSH', msg: 'A push subscription has expired and was removed', device: 'dev-phone' },
-  { time: at('06-15T08:40:12.300Z'), level: 'warn', area: 'LOG', msg: 'Level set to debug for 24 hours' },
+  { time: at('06-15T09:21:07.412Z'), level: 'error', area: 'MAIL', section: 'mail', provider: 'imap', msg: 'Sync failed', account_id: 'acct-work', user_id: 'user-grace', error: 'A0004 NO [UNAVAILABLE] Temporary authentication failure', attempt: 3 },
+  { time: at('06-15T09:20:41.090Z'), level: 'warn', area: 'CALDAV', section: 'calendar', provider: 'caldav', msg: 'Calendar server answered slowly', account_id: 'cal-acct-1', ms: 8412 },
+  { time: at('06-15T09:02:00.004Z'), level: 'warn', area: 'PUSH', section: 'system', provider: 'push', msg: 'A push subscription has expired and was removed', device: 'dev-phone' },
+  { time: at('06-15T08:40:12.300Z'), level: 'warn', area: 'LOG', section: 'admin', msg: 'Level set to debug for 24 hours' },
 ];
 
 type Route = [method: string, path: RegExp, handler: Handler];
@@ -1161,7 +1161,7 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/admin\/security\/networks$/, () => ok({ networks: SECURITY_NETWORKS })],
     ['GET', /^\/admin\/security\/labels$/, () => ok({ labels: SECURITY_LABELS })],
     ['GET', /^\/admin\/logs$/, () => ok(LOGS_SUMMARY)],
-    ['GET', /^\/admin\/logs\/app$/, () => ok({ day: '2026-06-15', lines: APP_LOG_LINES, next: null })],
+    ['GET', /^\/admin\/logs\/app$/, () => ok({ from: '2026-06-15', to: '2026-06-15', lines: APP_LOG_LINES, next: '2026-06-15:181204', scanned_bytes: 4 * 1024 * 1024 })],
     ['GET', /^\/admin\/activity$/, () => ok({ on: true, entries: ACTIVITY_ENTRIES, more: true })],
     ['GET', /^\/auth\/sign-ins$/, () => ok({ entries: SIGN_INS })],
     // The person's own activity and a shared resource's: the log is off unless a screen switches it on.

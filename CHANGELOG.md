@@ -46,7 +46,10 @@ Draft, completed with the release.
   Fine and End it), Events, Networks with their labels, and Checks with the
   switches, how long addresses are kept and the trusted proxies. Logs: the
   Activity log with its switch and filters by person, module, source and item
-  number, and the app log by day, level and area with its download.
+  number, and the app log: a search over up to the 14 kept days by level,
+  section, provider, person and text (it opens on today's errors and warnings
+  and asks before searching more than 7 days), 200 lines at a time, and a
+  day's file to download.
 - Settings › Security and devices lists Recent sign-ins, with "That wasn't
   me", and, while the Activity log is on or entries remain, Your activity with
   what is and is never noted behind an info button.

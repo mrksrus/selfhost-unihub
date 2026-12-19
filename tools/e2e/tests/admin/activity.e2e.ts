@@ -101,12 +101,11 @@ test('[41-A2] an administrator switches the Activity log on with their password,
     await expect(entries.getByText(/^Changed settings · mail_threaded_view: off \(was on\)$/).first()).toBeVisible();
     await expect(entries).toContainText(people.alex.name);
 
-    // The app log: today's file, its lines filtered on the server, and the download.
+    // The app log: its level and a day's file to download. Its search by day, level, section, provider, person and text is the server's (real-file test).
     await screen.getByRole('link', 'App log', { exact: true }).tap();
     await expect(screen.getByRole('combobox', 'Level', { exact: true })).toBeVisible();
-    await expect(screen.getByRole('button', 'Download this day', { exact: true })).toBeVisible();
-    await screen.getByRole('radio', 'Everything', { exact: true }).tap();
-    await expect(screen.getByRole('table', /^App log of /)).toBeVisible();
+    await expect(screen.getByRole('combobox', 'Download a day', { exact: true })).toBeVisible();
+    await expect(screen.getByRole('button', 'Download', { exact: true })).toBeVisible();
   } finally {
     await activityLog('off');
   }

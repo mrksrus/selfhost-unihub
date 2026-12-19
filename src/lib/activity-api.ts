@@ -81,8 +81,9 @@ export function activityWords(entry: ActivityEntry): string {
   const [one, many] = NOUNS[entry.item_type] ?? ['item', 'items'];
   const subject = entry.item_count > 1 ? plural(entry.item_count, one, many) : `${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one}`;
   const [verb, after] = VERBS[entry.action] ?? [entry.action];
-  const from = readable(entry.from_ref);
-  const to = entry.action === 'binned' ? null : readable(entry.to_ref);
+  // A calendar or list by its name where the server sent one, else the stored value.
+  const from = entry.from_label ?? readable(entry.from_ref);
+  const to = entry.action === 'binned' ? null : entry.to_label ?? readable(entry.to_ref);
   const place = from && to ? `from ${from} to ${to}` : to ? `to ${to}` : from ? `from ${from}` : null;
   return [[verb, subject, after].filter(Boolean).join(' '), place, typeof details.what === 'string' && (WHAT[details.what] ?? null)].filter(Boolean).join(' · ');
 }
