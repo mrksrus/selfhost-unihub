@@ -1,6 +1,7 @@
 # Backup and Restore Guide
 
-**ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
+> [!CAUTION]
+> **ALPHA: account backup, import and restore are experimental and need substantially more testing. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
 Since 0.12.0 (Games removed), Tetris scores in older archives are skipped
 with a warning.
