@@ -10,6 +10,8 @@ import { mailQueryKeys, needsSignIn, needsSyncPolicyDecision } from '@/lib/mail-
 import { microsoftRegistrationQueryOptions, registrationWarning } from '@/lib/microsoft-api';
 import { googleRegistrationQueryOptions, googleRegistrationWarning } from '@/lib/google-api';
 import { SIGN_IN_PROVIDERS, signInProvider } from '@/lib/sign-in-api';
+import { signInsSeen, startSecurityQueryOptions } from '@/lib/security-api';
+import { settingsHref } from '@/components/settings/settings-sections';
 import { calendarApi, calendarQueryKeys } from '@/lib/calendar-api';
 import { isOfflineMode } from '@/lib/offline';
 import { useAndroidAppUpdate } from '@/lib/install-prompt';
@@ -61,7 +63,25 @@ export function useAttentionItems(): AttentionItem[] {
   const registration = registrationWarning(useQuery({ ...microsoftRegistrationQueryOptions, enabled: false }).data?.registration);
   const googleRegistration = googleRegistrationWarning(useQuery({ ...googleRegistrationQueryOptions, enabled: false }).data?.registration);
 
+  // Seeded by the start answer, so a start asks nothing; afterwards the same request refreshes it.
+  const security = useQuery({ ...startSecurityQueryOptions, enabled: online, ...OBSERVE }).data;
+
   const items: AttentionItem[] = [];
+  if (security?.findings) items.push({
+    id: 'security-findings',
+    title: `Security: ${plural(security.findings, 'item')} to review`,
+    detail: 'Sign-ins and changes that UniHub flagged.',
+    href: '/admin/security',
+    actionLabel: 'Review',
+  });
+  // Until the person has opened Recent sign-ins since (lib/security-api.ts markSignInsSeen).
+  if (user && security?.new_sign_ins.latest && security.new_sign_ins.latest !== signInsSeen(user.id)) items.push({
+    id: 'new-sign-in',
+    title: 'New sign-in to your account',
+    detail: 'A device that had not signed in before. If it was not you, say so under Recent sign-ins.',
+    href: settingsHref('security'),
+    actionLabel: 'Look',
+  });
   if (registration) items.push({ id: 'microsoft-registration', title: 'Microsoft 365 sign-in', detail: registration, href: '/admin/microsoft', actionLabel: 'Open' });
   if (googleRegistration) items.push({ id: 'google-registration', title: 'Google sign-in', detail: googleRegistration, href: '/admin/google', actionLabel: 'Open' });
   if (mailOn) {

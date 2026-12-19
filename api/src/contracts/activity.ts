@@ -56,4 +56,14 @@ export interface ActivityListResponse {
   on: boolean;
   entries: ActivityEntry[];
   more: boolean;
+  /** GET /api/activity only. */
+  notice?: ActivityNotice;
+}
+
+/** What a person is told about the log: who switched it on and when (null when no entry says), and how long entries and addresses are kept. */
+export interface ActivityNotice {
+  turned_on_by: string | null;
+  turned_on_at: string | null;
+  retention_days: number;
+  ip_retention_days: number;
 }

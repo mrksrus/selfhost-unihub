@@ -135,10 +135,10 @@ interface AuditRow extends RowDataPacket {
   device_id: string | null; user_agent: string | null; source: string | null;
 }
 
-interface AuditFilter { limit?: number; before?: { createdAt: string; id: string } | null; kind?: AuditKind | null; user?: string | null }
+interface AuditFilter { limit?: number; before?: { createdAt: string; id: string } | null; kind?: AuditKind | null; user?: string | null; source?: string | null }
 
-/** Newest first; `before` is the created_at/id of the last entry of the previous page; `user` is the actor or the target. */
-async function listAuditLog({ limit = 50, before = null, kind = null, user = null }: AuditFilter = {}) {
+/** Newest first; `before` is the created_at/id of the last entry of the previous page; `user` is the actor or the target; `source` is where the request came from. */
+async function listAuditLog({ limit = 50, before = null, kind = null, user = null, source = null }: AuditFilter = {}) {
   const size = Math.min(Math.max(Math.trunc(limit) || 50, 1), 200);
   const where: string[] = [];
   const values: unknown[] = [];
@@ -149,11 +149,13 @@ async function listAuditLog({ limit = 50, before = null, kind = null, user = nul
     values.push(...actions);
   }
   if (user) { where.push('(a.actor_id = ? OR a.target_user_id = ?)'); values.push(user, user); }
+  if (source) { where.push('a.source = ?'); values.push(source); }
   const [rows] = await db.query<AuditRow[]>(`SELECT a.id, a.created_at, a.action, a.actor_id, actor.email AS actor_email,
       a.target_user_id, target.email AS target_email, a.ip_address, a.request_id, a.details, a.device_id, a.user_agent, a.source
     FROM audit_log a LEFT JOIN users actor ON actor.id = a.actor_id LEFT JOIN users target ON target.id = a.target_user_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY a.created_at DESC, a.id DESC LIMIT ${size + 1}`, values);
-  const entries = rows.slice(0, size).map(row => ({
+  const { labelOf } = require('./network-labels') as typeof import('./network-labels');
+  const entries = await Promise.all(rows.slice(0, size).map(async row => ({
     id: row.id,
     createdAt: new Date(row.created_at).toISOString(),
     action: row.action,
@@ -166,7 +168,8 @@ async function listAuditLog({ limit = 50, before = null, kind = null, user = nul
     deviceId: row.device_id,
     userAgent: row.user_agent,
     source: row.source,
-  }));
+    label: await labelOf(row.ip_address),
+  })));
   return { entries, more: rows.length > size };
 }
 

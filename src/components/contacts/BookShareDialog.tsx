@@ -7,6 +7,7 @@ import { useToast } from '@/hooks/use-toast';
 import { addressBooksApi, addressBooksQueryKeys, type AddressBook, type SharePermission } from '@/lib/address-books-api';
 import { can } from '@/lib/permissions';
 import { ShareDialog, type ShareChange } from '@/components/organisation/ShareDialog';
+import { ResourceActivity } from '@/components/security/ResourceActivity';
 
 const LEVELS: Record<SharePermission, string> = { read: 'Can read', edit: 'Can edit' };
 
@@ -30,6 +31,8 @@ export function BookShareDialog({ book, open, onClose }: { book: Pick<AddressBoo
     <ShareDialog open={open} onClose={onClose} title={<>Share {book.name}</>} description="They find it under Contacts, in Shared. A change applies as soon as you make it."
       noun="book" levels={LEVELS} fixed="Manages it" shares={shares} query={query} onQuery={setQuery} candidates={candidates}
       notes={[!can(user, 'contacts.books.manage') && 'You can share with the groups you are in and the people in them. An administrator can share with anyone.']}
-      pending={change.isPending} onChange={change.mutate} />
+      pending={change.isPending} onChange={change.mutate}>
+      <ResourceActivity kind="address_book" id={book.id} open={open} />
+    </ShareDialog>
   );
 }

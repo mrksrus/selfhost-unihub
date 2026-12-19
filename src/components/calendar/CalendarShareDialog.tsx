@@ -9,6 +9,7 @@ import type { CalendarCalendar } from '@/lib/calendar-api';
 import { calendarSharesApi, calendarSharesQueryKeys, type CalendarPermission } from '@/lib/calendar-shares-api';
 import { can } from '@/lib/permissions';
 import { ShareDialog, type ShareChange } from '@/components/organisation/ShareDialog';
+import { ResourceActivity } from '@/components/security/ResourceActivity';
 import { LEVELS } from '@/components/calendar/calendar-access';
 
 /** Who a calendar is shared with, each at one of the five levels. A level above a share's own is offered only where the server will take it. */
@@ -37,6 +38,8 @@ export function CalendarShareDialog({ calendar, open, onClose }: { calendar: Pic
         '“Sees busy times” shows only when something is on, as “Busy”. “Can add subtasks” reads everything, adds subtasks to events and tasks and changes only their own.',
         !can(user, 'calendars.manage') && (reach.value === 'organisation' && reach.reason ? reach.reason : 'You can share with the groups you are in and the people in them. An administrator can share with anyone.'),
       ]}
-      pending={change.isPending} onChange={change.mutate} />
+      pending={change.isPending} onChange={change.mutate}>
+      <ResourceActivity kind="calendar" id={calendar.id} open={open} />
+    </ShareDialog>
   );
 }

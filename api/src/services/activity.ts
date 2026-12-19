@@ -1,6 +1,6 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
-import type { ActivityAction, ActivityEntry, ActivityListResponse, ActivityModule, ActivityResourceKind, ActivitySource } from '../contracts/activity';
+import type { ActivityAction, ActivityEntry, ActivityListResponse, ActivityModule, ActivityNotice, ActivityResourceKind, ActivitySource } from '../contracts/activity';
 import type { SettingScope } from '../contracts/settings';
 
 import { db } from '../state';
@@ -204,7 +204,22 @@ async function listAllActivity(query: ActivityQuery) {
 
 /** GET /api/activity: what the person did, and what a rule, the sync, a job or an administrator did to their data. Addresses only of their own actions. */
 async function listOwnActivity(userId: string, query: ActivityQuery) {
-  return listEntries('(a.actor_id = ? OR a.owner_id = ?)', [userId, userId], query, row => row.actor_id === userId);
+  return { ...await listEntries('(a.actor_id = ? OR a.owner_id = ?)', [userId, userId], query, row => row.actor_id === userId), notice: await activityNotice() };
+}
+
+/** Who switched the log on last, and how long its entries and their addresses are kept. */
+async function activityNotice(): Promise<ActivityNotice> {
+  const [[by]] = await db.execute<RowDataPacket[]>(`SELECT a.created_at, u.full_name, u.email FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
+    WHERE a.action = 'admin.policy_changed' AND JSON_VALUE(a.details, '$.key') = 'logs.activity' AND JSON_VALUE(a.details, '$.to') = 'on'
+    ORDER BY a.created_at DESC LIMIT 1`);
+  const { getLogSettings } = require('./app-log') as typeof import('./app-log');
+  const { getSecuritySettings } = require('./security-settings') as typeof import('./security-settings');
+  return {
+    turned_on_by: by ? by.full_name || by.email || null : null,
+    turned_on_at: by ? new Date(by.created_at).toISOString() : null,
+    retention_days: (await getLogSettings()).activity_retention_days,
+    ip_retention_days: (await getSecuritySettings()).ip_retention_days,
+  };
 }
 
 /** GET /api/activity/resources/:kind/:id: for a manager of the calendar or address book; colleagues' addresses are not shown. */
