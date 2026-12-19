@@ -28,6 +28,31 @@ Draft, completed with the release.
 - Network addresses and device details in the security log are erased after
   90 days by default (30, 90, 180 or 365).
 
+## 0.40.32
+
+One small change. No database upgrade; personal backups stay at data schema 10.
+The Android apps need no update.
+
+### Changed
+
+- Mail: Download mode is marked experimental. The mode picker and the switch
+  that deletes mail on the server say it is not a backup and that UniHub has no
+  reliable export yet; use it only for mail you can afford to lose. Sync mode
+  and existing accounts work as before (#386).
+
+## 0.40.31
+
+Two small fixes. No database upgrade; personal backups stay at data schema 10.
+The Android apps need no update.
+
+### Fixed
+
+- Offline, the banner no longer says "read-only": some changes, such as ticking
+  a task done, are kept and sent when you are back online (#393).
+- Creating an event or a task no longer sends a "New Calendar Event" or
+  "New ToDo" notification to your own devices. People who follow changes to a
+  shared calendar, and the person a task is given to, are still notified (#394).
+
 ## 0.40.30
 
 Calendar and ToDo fixes. No database upgrade; personal backups stay at data

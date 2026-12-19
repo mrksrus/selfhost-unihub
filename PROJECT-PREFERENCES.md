@@ -222,6 +222,38 @@ window size; nothing folds away"), `src/components/todo/TaskRow.tsx`,
 `src/components/ui/chips.tsx`, `src/components/ui/row-actions.tsx`, CHANGELOG
 0.20.0 (collapsed panels removed).
 
+#### P-81 Download mode is experimental
+
+Accepted 2026-12-19 (maintainer, for 0.40.32). Built in 0.40.32
+([Download and Sync](docs/MAIL_MODES.md#download)).
+
+Download mode is labelled experimental in the mode picker, where server
+deletion is switched on, and in the mail modes page: "Experimental. Not a
+backup, and UniHub has no reliable export yet. Use it only for mail you can
+afford to lose." Sync mode and existing accounts are unchanged and nothing is
+migrated. Whether Download mode stays once backups and mail export are reliable
+is open.
+
+#### P-80 No notification about your own new items
+
+Accepted 2026-12-19 (maintainer, for 0.40.31). Built in 0.40.31
+([Notifications](docs/PWA.md)).
+
+Creating an event or a task in UniHub notifies nobody about it as a new item,
+not even the person's own other devices: they already know. People who follow
+changes to a shared calendar and the person a task is given to are still
+notified. Items that arrive from a provider's calendar sync still announce
+themselves to the account's owner.
+
+#### P-79 Offline: some changes wait, and the banner says so
+
+Accepted 2026-12-19 (maintainer, for 0.40.31). Built in 0.40.31
+([Offline](docs/OFFLINE.md)).
+
+Offline, the changes the app already queues (such as ticking a task done) stay
+allowed and are sent when the connection returns. The offline banner does not
+promise "read-only"; it says that some changes are sent later.
+
 #### P-78 Android Back walks back like browser history
 
 Accepted 2026-12-18 (maintainer, for 0.40.29). Built in 0.40.29

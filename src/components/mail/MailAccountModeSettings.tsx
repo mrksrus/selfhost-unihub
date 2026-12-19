@@ -10,6 +10,9 @@ import { policyLock } from '@/lib/policies-api';
 
 type Mode = 'download' | 'sync';
 
+// Download mode keeps the only copy of mail that backups and exports cannot yet reliably return.
+export const ExperimentalNote = () => <span className="block"><span className="font-medium text-warning">Experimental. </span>Not a backup, and UniHub has no reliable export yet. Use it only for mail you can afford to lose.</span>;
+
 interface Props {
   mode: Mode;
   syncWindow: MailWindowDays;
@@ -38,7 +41,7 @@ const modes: { value: Mode; title: string; summary: string; details: string[] }[
   },
   {
     value: 'download',
-    title: 'Download — keep an archive',
+    title: 'Download — keep a local copy',
     summary: 'UniHub copies mail and never changes the server.',
     details: [
       'Everything stays in UniHub, even after it is deleted on the server.',
@@ -105,6 +108,7 @@ export function MailAccountModeSettings(props: Props) {
             <span id={`mail-mode-${option.value}-details`} className="block space-y-1 text-xs text-muted-foreground">
               <span className="block text-foreground/80">{option.summary}</span>
               {option.details.map(line => <span key={line} className="block">{line}</span>)}
+              {option.value === 'download' && <ExperimentalNote />}
               {lock && <PolicyNote reason={lock} />}
             </span>
           </span>
@@ -125,7 +129,7 @@ export function MailAccountModeSettings(props: Props) {
       <Checkbox checked={props.deleteOnServer} disabled={!!deleteLock} onCheckedChange={checked => props.onDeleteChange(checked === true)} />
       <span><span className="font-medium">Delete emails on server after download</span>
         <span className="block text-muted-foreground">Off by default. When on, UniHub waits 10 minutes before deleting imported server copies. Switching modes turns this off.</span>
-        <span className="mt-1 block text-muted-foreground">Keep a backup before deleting server copies; the local copy may become your only remaining email. Backups then always include this account's mail.</span>
+        <span className="mt-1 block text-muted-foreground"><ExperimentalNote />The local copy may become your only remaining email. Backups then always include this account's mail.</span>
         {deleteLock && <PolicyNote reason={deleteLock} />}
       </span>
     </label>}

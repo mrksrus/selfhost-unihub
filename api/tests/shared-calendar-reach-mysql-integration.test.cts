@@ -88,6 +88,7 @@ test('shared calendars beyond the page: reminders, change notifications, revocat
   await call(alex, 'POST', '/api/calendar/events', { title: 'Planning retro', start_time: soon(120), end_time: soon(180), calendar_id: team.id });
   await pass();
   assert.deepEqual(sentTo(endpoints.blair, 'calendar-change').slice(1).map(payload => [payload.title, payload.body]), [['A shared calendar changed', '']]);
+  assert.deepEqual(pushed.filter(item => ['calendar', 'todo'].includes(item.payload.kind)), [], 'nobody is told of an event or task they made themselves');
   // A queued notice to a person whose share ends is not sent.
   await call(blair, 'PUT', `/api/calendar/events/${standup.id}`, { title: 'Planning standup 3' });
   assert.equal((await rows("SELECT COUNT(*) AS n FROM notification_events WHERE kind = 'calendar-change' AND user_id = ?", [ids.manager]))[0].n, 1, 'queued for Alex');
