@@ -420,7 +420,8 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
         headers['Content-Length'] = String(contentLength);
       }
       res.writeHead(status, headers);
-      const stream = fs.createReadStream(result.__streamPath, streamOptions);
+      // No further than the length announced: a file still being written (today's log) grows meanwhile.
+      const stream = fs.createReadStream(result.__streamPath, streamOptions ?? (Number.isSafeInteger(contentLength) && contentLength! > 0 ? { start: 0, end: contentLength! - 1 } : undefined));
       stream.on('error', (error) => {
         log.error('HTTP', 'Stream response failed', error, { route: routeKey });
         if (!res.headersSent) {

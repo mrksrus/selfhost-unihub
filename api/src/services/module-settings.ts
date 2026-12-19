@@ -206,7 +206,7 @@ async function setUserModules(userId: string, input: unknown, connection: SqlExe
     if (policy && changes.visible === true) throw policyForbids(policy.key, policy.reason);
   }
   const activity = require('./activity') as typeof import('./activity');
-  const before = await activity.activityOn() ? { modules: await getOwnModules(userId, connection),
+  const before = await activity.activityOn(connection) ? { modules: await getOwnModules(userId, connection),
     pages: pagePreferencesFromValue(await readSetting(userId, PAGE_SETTING_KEY, connection)) } : null;
   // Merge in one database statement so concurrent updates to different controls
   // cannot overwrite one another. user_settings is already archived and owner-scoped.

@@ -271,7 +271,7 @@ async function updateSettings<S extends SettingScope>(scope: S, userId: string, 
   }
   const { table, idColumn } = STORAGE[scope];
   const activity = require('./activity') as typeof import('./activity');
-  const before = await activity.activityOn() ? await settingValues(scope, userId, id, executor) as unknown as Record<string, unknown> : null;
+  const before = await activity.activityOn(executor) ? await settingValues(scope, userId, id, executor) as unknown as Record<string, unknown> : null;
   for (const [key, text] of updates) {
     if (scope === 'user') {
       await executor.execute(`INSERT INTO user_settings (user_id, setting_key, setting_value) VALUES (?, ?, ?)

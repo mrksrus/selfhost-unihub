@@ -27,6 +27,21 @@ Draft, completed with the release.
   `TRUSTED_PROXY_CIDRS` without a restart.
 - Network addresses and device details in the security log are erased after
   90 days by default (30, 90, 180 or 365).
+- Activity log, off until an administrator switches it on for everyone: what
+  people change (moves, deletions, sends, shares, settings and more), what a
+  mail rule, the mail or calendar server in sync or a background job changed,
+  with who, from where and from which device. Entries hold ids, counts and
+  folder, calendar or list names, never subjects, titles, text or addresses.
+  While it is on, everyone is told through the rules notice. Each person sees
+  their own; the managers of a shared calendar or address book see its
+  changes; administrators see everything. Kept 90 days by default (30, 90,
+  180 or 365); switched off, older entries stay until they age out.
+- A new security check flags one person binning, deleting or moving 500 items
+  or more in ten minutes, while the Activity log is on.
+- The server writes its log to a file a day in the uploads volume
+  (`logs/`), kept 14 days and in no backup. Administrators read and download
+  it in Admin; Debug adds detail for 24 hours, then the level goes back to
+  Normal by itself (`LOG_LEVEL=debug` starts in Debug).
 
 ## 0.40.32
 

@@ -42,12 +42,16 @@ interface Activity {
 
 let switchCache: { on: boolean; until: number } | null = null;
 
-/** Whether the Activity log records now (the policy logs.activity), cached for a minute and refreshed on save. Never throws: unknown is off. */
-async function activityOn(): Promise<boolean> {
+/**
+ * Whether the Activity log records now (the policy logs.activity), cached for
+ * a minute and refreshed on save; read on the caller's executor, so a
+ * transaction never waits for a second connection. Never throws: unknown is off.
+ */
+async function activityOn(executor: SqlExecutor = db): Promise<boolean> {
   if (switchCache && switchCache.until > Date.now()) return switchCache.on;
   try {
     const { policyForEveryone } = require('./settings') as typeof import('./settings');
-    const on = (await policyForEveryone('logs.activity')).everyone.value === 'on';
+    const on = (await policyForEveryone('logs.activity', executor)).everyone.value === 'on';
     switchCache = { on, until: Date.now() + SWITCH_TTL_MS };
     return on;
   } catch (error) {
@@ -64,7 +68,7 @@ function forgetActivitySwitch() {
 /** Records one entry; nothing while the log is off. Never throws. */
 async function recordActivity(entry: Activity, executor: SqlExecutor = db): Promise<void> {
   try {
-    if (!await activityOn()) return;
+    if (!await activityOn(executor)) return;
     const origin = entry.source ? null : requestOrigin();
     const ids = entry.itemIds ? [...new Set(entry.itemIds)] : null;
     const count = entry.count ?? ids?.length ?? 1;

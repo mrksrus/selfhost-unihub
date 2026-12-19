@@ -75,6 +75,8 @@ services:
       INSTANCE_BACKUP_KEEP: ${UNIHUB_INSTANCE_BACKUP_KEEP:-}
       # ── Log lines: readable text by default, "json" for a log collector ──
       LOG_FORMAT: ${UNIHUB_LOG_FORMAT:-text}
+      # debug starts the app log in Debug for 24 hours (Admin › Logs sets it without a restart).
+      LOG_LEVEL: ${UNIHUB_LOG_LEVEL:-normal}
       # ── First-run admin bootstrap (required when users table is empty) ──
       BOOTSTRAP_ADMIN_EMAIL: ${UNIHUB_BOOTSTRAP_ADMIN_EMAIL:?Set UNIHUB_BOOTSTRAP_ADMIN_EMAIL before first startup}
       BOOTSTRAP_ADMIN_PASSWORD: ${UNIHUB_BOOTSTRAP_ADMIN_PASSWORD:?Set UNIHUB_BOOTSTRAP_ADMIN_PASSWORD before first startup}
