@@ -6,7 +6,8 @@ import { consumeAuthAttempt, generateCsrfToken, getClientIP, hashPassword, setAu
 import { defineRoutes } from '../http/route';
 import { acceptInvite, assertPasswordLength, checkInvite, inviteeOf } from '../services/invites';
 import { deviceClaim } from '../services/devices';
-import { openSession } from '../services/sign-in';
+import { openSession, signInEntry } from '../services/sign-in';
+import { recordAudit } from '../services/audit';
 import { listPeople } from '../services/user-lifecycle';
 import { permissionsOf } from '../security/permissions';
 
@@ -43,7 +44,11 @@ export = defineRoutes({
     const passwordHash = await hashPassword(password);
     const device = deviceClaim(body?.device);
     const { userId, session: token } = await acceptInvite({ token: body?.token, password, passwordHash, fullName, rulesRevision: body?.rules_revision },
-      (cx, id) => openSession(id, device, req, cx), req);
+      async (cx, id) => {
+        const opened = await openSession(id, device, req, cx);
+        await recordAudit(signInEntry(id, opened, req), cx);
+        return opened.token;
+      }, req);
     const csrfToken = generateCsrfToken();
     setAuthCookie(res, token);
     setCsrfCookie(res, csrfToken);

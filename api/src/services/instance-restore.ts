@@ -88,7 +88,7 @@ async function clearInstallationState(connection: Connection, run: { id: string;
   // upgrade adds the table, empty.
   const [devicesTable] = await connection.query<RowDataPacket[]>("SHOW TABLES LIKE 'devices'");
   // A backup from before 0.30 (upgrade step 27) has neither table.
-  const [organisationTables] = await connection.query<RowDataPacket[]>("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('invites', 'login_attempts')");
+  const [organisationTables] = await connection.query<RowDataPacket[]>("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('invites', 'login_attempts', 'sign_in_networks')");
   const present = new Set(organisationTables.map(row => String(row.name)));
   const statements: [string, ExecuteValues[]][] = [
     ['DELETE FROM sessions', []],
@@ -99,6 +99,11 @@ async function clearInstallationState(connection: Connection, run: { id: string;
     // installation starts without either; groups and their policies stay.
     ...(present.has('invites') ? [['DELETE FROM invites', []] as [string, ExecuteValues[]]] : []),
     ...(present.has('login_attempts') ? [['DELETE FROM login_attempts', []] as [string, ExecuteValues[]]] : []),
+    // With the devices gone every sign-in is a new device: the networks go too
+    // (a backup from before 0.41 has none), and the new-device rule waits a week.
+    ...(present.has('sign_in_networks') ? [['DELETE FROM sign_in_networks', []] as [string, ExecuteValues[]]] : []),
+    [`INSERT INTO system_settings (setting_key, setting_value) VALUES ('security_quiet_until', DATE_FORMAT(UTC_TIMESTAMP() + INTERVAL 7 DAY, '%Y-%m-%dT%H:%i:%sZ'))
+      ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, []],
     ['DELETE FROM file_tickets', []],
     ['DELETE FROM two_factor_challenges', []],
     ['UPDATE mail_engine_accounts SET lease_owner = NULL, lease_until = NULL', []],

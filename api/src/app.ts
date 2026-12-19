@@ -8,6 +8,7 @@ import { suspendPendingBackupJobs, DISABLED_BACKUP_ROUTES } from './services/bac
 import { resumePendingDataExportJobs } from './services/export-jobs';
 import { resumePendingRestoreJobs } from './services/backup-restore-jobs';
 import { verifyDatabaseInventory } from './services/data-inventory';
+import { loadSecuritySettings } from './services/security-settings';
 import { handleRequest, handleUpgrade } from './request-handler';
 import { callMedia } from './services/call-media';
 import { installShutdownHandler } from './services/server-events';
@@ -45,6 +46,8 @@ async function start() {
   assertConfiguration(instanceBackupSetupErrors());
   await initDatabase();
   await verifyDatabaseInventory(db);
+  // The trusted proxies an administrator saved, before the first request.
+  await loadSecuritySettings();
   // The Web Push identity is generated once, at startup rather than on first delivery.
   await getVapidKeys();
   await prepareFolderReconciliation();

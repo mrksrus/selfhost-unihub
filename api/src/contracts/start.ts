@@ -7,6 +7,7 @@ import type { CurrentDeviceResponse, DeviceLockReport } from './devices';
 import type { MeOrganisation, Role } from './organisation';
 import type { EffectivePoliciesResponse, PolicyKey } from './policies';
 import type { ResolvedSettings, UserSettingValues } from './settings';
+import type { StartSecurity } from './security';
 
 /** The signed-in person, as GET /api/auth/me answers it. */
 export interface StartUser extends MeOrganisation {
@@ -64,6 +65,8 @@ export interface StartResponse {
   policies: EffectivePoliciesResponse;
   settings: ResolvedSettings<UserSettingValues>;
   device: StartDevice;
+  /** The bell's security facts (contracts/security.ts). */
+  security: StartSecurity;
   /**
    * 32 bytes as base64url, for sealing what the page keeps of its last view
    * on this device. Derived per person and device, stored nowhere; given only

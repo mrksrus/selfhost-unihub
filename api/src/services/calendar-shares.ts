@@ -7,6 +7,7 @@ import type { DeviceCalendarLayout } from '../contracts/devices';
 
 import crypto from 'node:crypto';
 import { db } from '../state';
+import { recordAuditAfter } from './audit';
 import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { can as roleCan } from '../security/permissions';
 import { withTransaction } from './transactions';
@@ -459,10 +460,11 @@ async function adminCalendars(): Promise<SharedCalendarSummary[]> {
 }
 
 /** POST /api/admin/calendars/:id/restore (calendars.manage, checked by the route): a deleted group or organisation calendar back as it was. */
-async function restoreSharedCalendar(calendarId: string): Promise<SharedCalendarSummary> {
+async function restoreSharedCalendar(adminId: string, calendarId: string): Promise<SharedCalendarSummary> {
   if (!UUID.test(calendarId)) throw notFound('CALENDAR_NOT_FOUND', 'Calendar not found');
   const [result] = await db.execute<ResultSetHeader>('UPDATE calendar_calendars SET deleted_at = NULL WHERE id = ? AND user_id IS NULL', [calendarId]);
   if (!result.affectedRows) throw notFound('CALENDAR_NOT_FOUND', 'Calendar not found');
+  await recordAuditAfter({ action: 'admin.calendar_restored', actorId: adminId, details: { calendar: calendarId } });
   await hintCalendarReach(calendarId);
   return summary(calendarId);
 }

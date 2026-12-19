@@ -4,7 +4,10 @@ import crypto from 'crypto';
 import { db } from '../state';
 import { JWT_SECRET } from '../config';
 
-type AuthAttemptScope = 'ip' | 'signup' | 'password' | 'secondFactor' | 'resetIp' | 'reset' | 'serverMail';
+type AuthAttemptScope = 'ip' | 'signup' | 'password' | 'secondFactor' | 'resetIp' | 'reset' | 'serverMail' | 'record';
+
+/** The keyed hash of an identity, as budgets and security entries store it. */
+const identityHash = (identity: string) => crypto.createHmac('sha256', JWT_SECRET || '').update(identity).digest('hex');
 
 // Separate short network budgets from account budgets. Successful logins do
 // not reset either: authenticating one account must not erase another's limits.
@@ -13,7 +16,6 @@ type AuthAttemptScope = 'ip' | 'signup' | 'password' | 'secondFactor' | 'resetIp
 // and an unkeyed hash of an IPv4 address is reversed by trying them all. A
 // database that cannot answer fails the request, as the sign-in would anyway.
 function createLoginLimiter({ now = () => new Date(), executor = db as SqlExecutor } = {}) {
-  const identityHash = (identity: string) => crypto.createHmac('sha256', JWT_SECRET || '').update(identity).digest('hex');
   async function consume(scope: string, identity: string, limit: number, windowMs: number): Promise<number | null> {
     const time = now();
     const key = [scope, identityHash(identity)];
@@ -48,6 +50,8 @@ function consumeAuthAttempt(scope: AuthAttemptScope, identity: unknown) {
     resetIp: [10, 3600000],
     reset: [3, 3600000],
     serverMail: [6, 3600000],
+    // Security entries a public route or a refusal may write per address.
+    record: [30, 900000],
   };
   const budget = budgets[scope];
   if (!budget) throw new Error('Unknown authentication rate limit');
@@ -73,4 +77,4 @@ async function pruneLoginAttempts(executor: SqlExecutor = db) {
   return result.affectedRows;
 }
 
-export { createLoginLimiter, consumeAuthAttempt, reserveReauth, refundReauth, pruneLoginAttempts };
+export { identityHash, createLoginLimiter, consumeAuthAttempt, reserveReauth, refundReauth, pruneLoginAttempts };
