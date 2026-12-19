@@ -14,7 +14,7 @@ The snapshot refreshes while an authenticated UniHub window is open, visible and
 
 ## Use it offline
 
-After one completed save and application-shell installation, launch the installed PWA without connectivity. UniHub can reopen the last signed-in account's local snapshot and shows an offline, read-only banner with the saved time. Viewing a message does not mark it read. Editing, sending, deleting, importing, uploading and other server mutations require a connection and authenticated server session.
+After one completed save and application-shell installation, launch the installed PWA without connectivity. UniHub can reopen the last signed-in account's local snapshot and shows an offline banner with the saved time; it says that some changes are sent when the connection returns, because a few task changes (such as Mark done) wait and are sent then. Viewing a message does not mark it read. Editing, sending, deleting, importing, uploading and other server mutations require a connection and authenticated server session.
 
 The cached profile is only a local viewing identity. A network failure can open saved data; a confirmed 401/403 invalid session removes it. Reconnect revalidates the session before enabling writes.
 
