@@ -53,9 +53,10 @@ test('[0-11 23-20] a CalDAV event made in UniHub reaches the server and another 
   // Another client renames it (keeping its UID and replacing only the version it read).
   const renamed = `${title} renamed elsewhere`;
   await editObject(calendar, mailbox, title, (ics) => withValue(ics, 'SUMMARY', renamed));
-  // And adds an event of its own, tomorrow at noon UTC.
+  // And adds an event of its own, in two days at noon UTC: late in the UTC evening tomorrow is
+  // already today in admin's zone, and the week view lists the selected day's events a second time.
   const external = `External event ${id}`;
-  const noon = new Date(Date.now() + 86_400_000);
+  const noon = new Date(Date.now() + 2 * 86_400_000);
   noon.setUTCHours(12, 0, 0, 0);
   await putObject(`${calendar}e2e-${id}.ics`, mailbox,
     eventIcs({ uid: `e2e-${id}@example.org`, summary: external, start: noon, end: new Date(noon.getTime() + 3_600_000) }));
