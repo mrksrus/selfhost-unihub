@@ -144,7 +144,7 @@ export = defineRoutes({
     const values = withoutPassword(body);
     return audited({ action: 'admin.calendar_account_changed', actorId: adminId, targetUserId: userId, req,
       details: { calendar_account: accountId, fields: Object.keys(values).filter(key => key !== 'password').sort().join(',') || null, password: 'password' in values } },
-    async () => await updateCalendarAccount(userId, accountId, values) as RouteResponse);
+    async () => await updateCalendarAccount(userId, accountId, values, { adminId }) as RouteResponse);
   }, 50000),
 
   'DELETE /api/admin/users/:id/calendar-accounts/:accountId': change(async (req, adminId) => {

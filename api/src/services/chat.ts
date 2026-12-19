@@ -1,4 +1,5 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { recordActivity } from './activity';
 import type { SqlExecutor } from '../types';
 import type {
   ChatArchiveEntry, ChatConversation, ChatGroupStaleDetails, ChatMarksResponse, ChatMember, ChatMessage, ChatMessagesResponse, ChatNotify, ChatPeer,
@@ -247,6 +248,7 @@ async function startConversation(userId: string, input: unknown): Promise<{ conv
       created = insert.affectedRows > 0;
       const [[row]] = await cx.execute<RowDataPacket[]>('SELECT id FROM chat_conversations WHERE direct_key = ? FOR UPDATE', [key]);
       for (const person of [userId, peerId]) await setGrant(cx, conversationOf(String(row.id)), { kind: 'user', id: person }, 'member', userId);
+      if (created) await recordActivity({ module: 'chat', action: 'created', itemType: 'conversation', ownerId: userId, itemId: String(row.id), details: { kind: 'direct' } }, cx);
       return String(row.id);
     });
     publishChatChanged([userId, peerId], id);
@@ -289,6 +291,7 @@ async function startGroupChat(userId: string, body: Record<string, unknown>) {
       await setGrant(cx, conversation, principal, 'member', userId);
       const reached = await conversationPeople(id, cx);
       if (reached.length > MAX_PEOPLE) throw tooMany();
+      await recordActivity({ module: 'chat', action: 'created', itemType: 'conversation', ownerId: userId, itemId: id, details: { kind: 'group', follows: principal.kind } }, cx);
       return reached;
     }
     const others = userIds(body.user_ids).filter(person => person !== userId);
@@ -298,6 +301,7 @@ async function startGroupChat(userId: string, body: Record<string, unknown>) {
     await create();
     await setGrant(cx, conversation, { kind: 'user', id: userId }, 'manage', userId);
     for (const person of others) await setGrant(cx, conversation, { kind: 'user', id: person }, 'member', userId);
+    await recordActivity({ module: 'chat', action: 'created', itemType: 'conversation', ownerId: userId, itemId: id, count: others.length + 1, details: { kind: 'group' } }, cx);
     return [userId, ...others];
   });
   publishChatChanged(people, id);
@@ -345,6 +349,7 @@ async function addChatMembers(userId: string, conversationId: string, input: unk
     const wide = await reachesAnyone(userId, cx);
     for (const person of added) await assertAddable(cx, userId, wide, person);
     for (const person of added) await setGrant(cx, conversationOf(conversationId), { kind: 'user', id: person }, 'member', userId);
+    if (added.length) await recordActivity({ module: 'chat', action: 'shared', itemType: 'conversation', ownerId: userId, itemId: conversationId, details: { people: added } }, cx);
     return [...present, ...added];
   });
   publishChatChanged(people, conversationId);
@@ -360,6 +365,7 @@ async function removeChatMember(userId: string, conversationId: string, personId
     if (!present.includes(personId)) throw notFound('USER_NOT_FOUND', 'This person is not in the chat.');
     await setGrant(cx, conversationOf(conversationId), { kind: 'user', id: personId }, null, null);
     await dropMember(cx, conversationId, personId);
+    await recordActivity({ module: 'chat', action: 'unshared', itemType: 'conversation', ownerId: userId, itemId: conversationId, details: { people: [personId] } }, cx);
     return present;
   });
   publishChatChanged(people, conversationId);
@@ -609,6 +615,9 @@ async function postMessage(userId: string, token: string | null, conversationId:
     await cx.execute('INSERT INTO chat_archive (user_id, message_id, sealed, format) VALUES (?, ?, ?, ?)',
       [userId, message.id, message.archive, archiveFormat(message.archive, await sealsFormat2(userId, cx))]);
     await tieAttachments(cx, conversationId, userId, message.id, !!message.replaces, object(input).attachments);
+    // The chat and the message's id, never its text; an edit is a change of it.
+    await recordActivity({ module: 'chat', action: message.replaces ? 'changed' : 'wrote', itemType: 'message', ownerId: userId, itemId: message.replaces ?? message.id,
+      to: conversationId }, cx);
     // An edit is not news. Each person's choice for the chat is applied when it is sent (notificationSource).
     // A preview an old page sealed is not kept: a notification never carries a message's text.
     for (const person of message.replaces ? [] : people.filter(id => id !== userId)) {
@@ -693,6 +702,7 @@ async function deleteMessage(userId: string, token: string | null, messageId: st
     await cx.execute('UPDATE chat_conversations SET last_seq = ? WHERE id = ?', [next, conversationId]);
     await cx.execute(`INSERT INTO chat_messages (id, conversation_id, seq, group_id, sender_user_id, sender_chat_device_id, kind, replaces, ciphertext)
       VALUES (?, ?, ?, ?, ?, ?, 'delete', ?, NULL)`, [crypto.randomUUID(), conversationId, next, conversation.current_group_id ?? message.group_id, userId, own, messageId]);
+    await recordActivity({ module: 'chat', action: 'deleted', itemType: 'message', ownerId: userId, itemId: messageId, from: conversationId }, cx);
     return next;
   });
   await deleteMessageFiles(messageId);

@@ -1,5 +1,6 @@
 import { db } from '../state';
 import { badRequest, notFound } from '../http/errors';
+import { recordActivity } from './activity';
 
 // A signature belongs to its mail account (a column, not a setting): rich
 // text with a plain-text version for plain mail. The HTML is the person's
@@ -27,6 +28,7 @@ async function saveSignature(userId: string, accountId: string, input: unknown) 
   const [result] = await db.execute<import('mysql2/promise').ResultSetHeader>('UPDATE mail_accounts SET signature_html = ?, signature_text = ? WHERE id = ? AND user_id = ?',
     [signature.html, signature.text, accountId, userId]);
   if (!result.affectedRows) throw notFound('MAIL_ACCOUNT_NOT_FOUND', 'Account not found');
+  await recordActivity({ module: 'settings', action: 'changed', itemType: 'mail_account', ownerId: userId, itemId: accountId, details: { keys: ['signature'] } });
   return { id: accountId, signature_html: signature.html, signature_text: signature.text };
 }
 

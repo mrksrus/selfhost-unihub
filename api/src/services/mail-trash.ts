@@ -5,6 +5,7 @@ import { isSectionRestoreActive } from './restore-locks';
 import { SETTLED } from './mail-engine/operation-states';
 import { deleteEmailRows, removeUnreferencedFiles } from './mail-sync-policy';
 import { publishMailChanged } from './realtime';
+import { recordActivity } from './activity';
 
 function fail(message: string, status = 409, code?: string) { return Object.assign(new Error(message), { status, ...code ? { code } : {} }); }
 
@@ -44,6 +45,7 @@ async function deleteTrashForGood(userId: string, ids: unknown) {
       result.attachmentPaths.push(...outcome.attachmentPaths);
       result.rawPaths.push(...outcome.rawPaths);
     }
+    await recordActivity({ module: 'mail', action: 'deleted', itemType: 'email', ownerId: userId, itemIds: unique, from: 'trash' }, cx);
     return result;
   }, db);
   await removeUnreferencedFiles({ userId, attachmentPaths: removed.attachmentPaths, rawPaths: removed.rawPaths });

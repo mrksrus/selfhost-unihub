@@ -8,6 +8,7 @@ import { filingAccountId, folderAcceptsAccount } from '../services/mail-filing';
 import crypto from 'crypto';
 import { db } from '../state';
 import { validateUserMailFolder, extractMailRouteId, routeError, idempotencyKey } from './mail-route-helpers';
+import { recordActivity } from '../services/activity';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 interface Input {
@@ -173,6 +174,9 @@ export = {
             await connection.execute(`UPDATE emails SET folder = ? WHERE id IN (${placeholders}) AND user_id = ?`,
               [folderValidation.folder!, ...email_ids, userId]);
           }
+          const from = new Set(selected.map(email => String(email.folder)));
+          await recordActivity({ module: 'mail', action: 'moved', itemType: 'email', ownerId: userId, itemIds: email_ids,
+            from: from.size === 1 ? [...from][0] : null, to: folderValidation.folder! }, connection);
           return response;
         }, db);
       } catch (error) {

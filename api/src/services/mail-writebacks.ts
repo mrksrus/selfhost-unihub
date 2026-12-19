@@ -11,6 +11,8 @@ import * as repository from './mail-engine/repository';
 import { WAITING, UNRESOLVED, UNPROVEN, ACTIVE, CANCELLABLE, MOVE_RECHECK, sqlStates,
   dispatchedMove, canRetry, canCancel, canAcceptServerState, operationReason } from './mail-engine/operation-states';
 import { sqlList } from './mail-engine/job-kinds';
+import { recordActivity } from './activity';
+import type { Activity } from './activity';
 import { publishMailChanged, publishMailOperation } from './realtime';
 
 interface EmailRow extends RowDataPacket {
@@ -28,7 +30,9 @@ interface EmailRow extends RowDataPacket {
   remote_uidvalidity: number | string | null;
 }
 interface OperationRow extends RowDataPacket, ProviderOperation { dispatched: StoredFlag; is_current: StoredFlag }
-interface MutationOptions { idempotencyKey?: string | null; operationIds?: string[]; revisions?: number[]; jobIds?: Map<string, string[]> }
+interface MutationOptions { idempotencyKey?: string | null; operationIds?: string[]; revisions?: number[]; jobIds?: Map<string, string[]>;
+  /** What the Activity entry of a move adds (a rule's backfill names the rule). */
+  activity?: Pick<Activity, 'details'> }
 interface ReceiptResponse extends Record<string, unknown> {
   recovery_required?: boolean;
   operation_ids?: string[];
@@ -190,6 +194,14 @@ async function queueChanges(cx: SqlExecutor, userId: string, emails: EmailRow[],
   }
   return accounts;
 }
+// A move of the person's messages as one entry: to Trash it is binned; `from` is their folder when they share one.
+async function recordMove(cx: SqlExecutor, userId: string, emails: readonly EmailRow[], to: string, extra: MutationOptions['activity'] = {}) {
+  const moved = emails.filter(email => email.folder !== to);
+  if (!moved.length) return;
+  const from = new Set(moved.map(email => email.folder));
+  await recordActivity({ module: 'mail', action: to === 'trash' ? 'binned' : 'moved', itemType: 'email', ownerId: userId, itemIds: moved.map(email => email.id),
+    from: from.size === 1 ? String([...from][0]) : null, to, ...extra }, cx);
+}
 async function mutateMessages(userId: string, ids: string[], changes: Record<string, unknown>, validate: (cx: SqlExecutor, emails: EmailRow[]) => Promise<unknown> = async () => {}, options: MutationOptions = {}) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some(id => typeof id !== 'string')) throw fail('Select between 1 and 500 messages.', 400);
   ids = [...new Set(ids)].sort();
@@ -213,6 +225,7 @@ async function mutateMessages(userId: string, ids: string[], changes: Record<str
     await validate(cx, emails);
     const operationIds: string[] = [], revisions: number[] = [];
     accounts = await queueChanges(cx, userId, emails, changes, { idempotencyKey: key, operationIds, revisions, jobIds });
+    if (changes.move !== undefined) await recordMove(cx, userId, emails, String(changes.move), options.activity);
     const result = { message: accounts.size ? 'Provider changes queued' : 'Messages updated', sync_pending: accounts.size > 0,
       operation_ids: operationIds, accepted_revision: revisions.length ? Math.max(...revisions) : null };
     if (key) await repository.finishReceipt({ userId, clientKey: key, requestHash, response: result }, cx);

@@ -1,4 +1,5 @@
 import type { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
+import { recordActivity } from './activity';
 import type { SqlExecutor, StoredFlag } from '../types';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -671,6 +672,7 @@ async function completeRecordingUpload(userId: string, uploadId: string, input: 
       );
       await ensureRecordingTags(userId, recordingId, parseTagsJson(upload.tags), connection);
       await connection.execute('DELETE FROM recording_uploads WHERE id = ? AND user_id = ?', [uploadId, userId]);
+      await recordActivity({ module: 'recordings', action: 'created', itemType: 'recording', ownerId: userId, itemId: recordingId }, connection);
       await connection.commit();
     } catch (error) {
       if (connection) await connection.rollback().catch(() => {});
@@ -736,6 +738,7 @@ async function updateRecording(userId: string, recordingId: string, input: Uploa
   if (Object.prototype.hasOwnProperty.call(input, 'tags')) {
     await ensureRecordingTags(userId, recordingId, input.tags);
   }
+  if (updates.length || Object.prototype.hasOwnProperty.call(input, 'tags')) await recordActivity({ module: 'recordings', action: 'changed', itemType: 'recording', ownerId: userId, itemId: recordingId });
   const recording = await getRecordingForUser(userId, recordingId);
   return { recording: serializeRecording(recording!) };
 }

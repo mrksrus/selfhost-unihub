@@ -12,6 +12,7 @@ import { withTransaction } from './transactions';
 import { assertFinalStep } from './final-step';
 import { accountSnapshot, lockUnchanged, storedAccountId } from './account-identity';
 import { withPersonLock } from './person-lock';
+import { recordSettingsChange } from './activity';
 
 // Adding, changing and removing a calendar account: POST, PUT and DELETE
 // /api/calendar/accounts[/:id] (routes/calendar.ts) and the administrator's
@@ -47,8 +48,8 @@ async function createCalendarAccount(userId: string, body: Input, actor: PolicyA
   return withPersonLock(userId, () => createNow(userId, body, actor));
 }
 
-async function updateCalendarAccount(userId: string, id: string, body: Input) {
-  return withPersonLock(userId, async () => updateNow(userId, await storedAccountId('calendar', userId, id), body));
+async function updateCalendarAccount(userId: string, id: string, body: Input, actor: PolicyActor = {}) {
+  return withPersonLock(userId, async () => updateNow(userId, await storedAccountId('calendar', userId, id), body, actor));
 }
 
 async function deleteCalendarAccount(userId: string, id: string, options: { actor?: PolicyActor; record?: (connection: SqlExecutor) => Promise<unknown> } = {}) {
@@ -130,7 +131,7 @@ async function createNow(userId: string, body: Input, actor: PolicyActor) {
   return { account };
 }
 
-async function updateNow(userId: string, id: string, body: Input) {
+async function updateNow(userId: string, id: string, body: Input, actor: PolicyActor) {
   if (!CALENDAR_MULTI_ENABLED) return disabled();
   if (!id) return { error: 'Invalid account id', status: 400 };
   const [existing] = await db.execute<AccountRow[]>('SELECT * FROM calendar_accounts WHERE id = ? AND user_id = ?', [id, userId]);
@@ -192,6 +193,16 @@ async function updateNow(userId: string, id: string, body: Input) {
     await lockUnchanged(cx, userId, seen);
     await assertFinalStep(cx, { userId, modules: ['calendar'] });
     await cx.execute(`UPDATE calendar_accounts SET ${updates.join(', ')} WHERE id = ? AND user_id = ?`, params);
+    // An administrator's change is their security entry (routes/admin-people.ts).
+    if (!actor.adminId) {
+      const text = { type: 'text' };
+      await recordSettingsChange({ scope: 'calendar_account_connection', ownerId: userId, itemId: id, changes: [
+        ...(has(body, 'account_email') ? [{ key: 'account_email', kind: text, from: account.account_email, to: body.account_email?.trim() || null }] : []),
+        ...(has(body, 'display_name') ? [{ key: 'display_name', kind: text, from: account.display_name, to: body.display_name?.trim() || null }] : []),
+        ...(has(body, 'password') && body.password ? [{ key: 'password', kind: text, from: 0, to: 1 }] : []),
+        ...(has(body, 'is_active') ? [{ key: 'is_active', kind: { type: 'boolean' }, from: !!account.is_active, to: body.is_active !== false }] : []),
+      ] }, cx);
+    }
   });
   if (resume) calendarSync.syncCalendarAccountInBackground(id, { userId, reason: 'manual' });
   // Paused: a sync or change under way stops now and writes nothing more.

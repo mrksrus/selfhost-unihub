@@ -1,4 +1,5 @@
 import type { RowDataPacket, ResultSetHeader, ExecuteValues } from 'mysql2/promise';
+import { recordActivity } from './activity';
 import type { ApiError, SqlExecutor, StoredFlag } from '../types';
 import type { ImportOptions } from '../types/backup-restore';
 import crypto from 'crypto';
@@ -770,6 +771,7 @@ async function startRestoreJob(userId: string, jobId: string | null): Promise<Jo
     );
     // Under the row lock only the deadline can have moved since the read.
     if (moved.affectedRows !== 1) return expiredUpload();
+    if (!retryValidation) await recordActivity({ module: 'data', action: 'restored', itemType: 'backup', ownerId: userId, itemId: jobId, details: { what: 'restore_started' } }, connection);
     return { started: true };
   }));
   if (!('started' in admitted)) return admitted;

@@ -12,6 +12,7 @@
 // stays NULL for accounts upgraded from 0.12, so nothing is removed until the
 // user confirms per account. All work runs in bounded, fenced, resumable
 // 'prune' jobs (no provider connection), never in one large transaction.
+import { recordActivity } from './activity';
 import type { RowDataPacket, ResultSetHeader, ExecuteValues } from 'mysql2/promise';
 import type { SqlExecutor, ApiError } from '../types';
 import type { EngineJob } from '../types/mail-engine';
@@ -257,7 +258,8 @@ async function deleteEmailRows(cx: SqlExecutor, { userId, accountId, ids }: { us
 }
 // Select candidates outside a transaction, then recheck the same condition on
 // locked rows: a concurrent observation can make an item present again.
-async function removeMatching({ account, fence, conditionSql, params, limit = PRUNE_BATCH }: { account: Account; fence: Fence; conditionSql: string; params: ExecuteValues[]; limit?: number }) {
+async function removeMatching({ account, fence, conditionSql, params, limit = PRUNE_BATCH, activity }: { account: Account; fence: Fence; conditionSql: string; params: ExecuteValues[]; limit?: number;
+  activity?: { source: 'sync' | 'job'; what: string } }) {
   const owner = [account.user_id, account.id];
   const [candidates] = await db.execute<RowDataPacket[]>(`SELECT e.id FROM emails e WHERE ${ELIGIBLE_SQL} AND ${conditionSql}
     ORDER BY e.id LIMIT ${Number(limit)}`, [...owner, ...params]);
@@ -269,6 +271,8 @@ async function removeMatching({ account, fence, conditionSql, params, limit = PR
     const marks = ids.map(() => '?').join(',');
     const [locked] = await cx.execute<RowDataPacket[]>(`SELECT e.id FROM emails e WHERE ${ELIGIBLE_SQL} AND e.id IN (${marks}) AND ${conditionSql}
       FOR UPDATE`, [...owner, ...ids, ...params]);
+    if (activity && locked.length) await recordActivity({ module: 'mail', action: 'deleted', itemType: 'email', ownerId: account.user_id, itemIds: locked.map(row => String(row.id)),
+      source: activity.source, details: { what: activity.what, account: account.id } }, cx);
     return deleteEmailRows(cx, { userId: account.user_id, accountId: account.id, ids: locked.map(row => row.id) });
   }, db);
   await removeUnreferencedFiles({ userId: account.user_id, attachmentPaths: outcome.attachmentPaths, rawPaths: outcome.rawPaths });
@@ -470,7 +474,10 @@ async function fileRetainedAsArchived({ account, fence }: { account: Account; fe
       WHERE e.user_id = ? AND e.mail_account_id = ? AND COALESCE(e.is_draft, FALSE) = FALSE AND e.is_legacy = FALSE
         AND COALESCE(e.filing_account_id, e.mail_account_id) = e.mail_account_id
         AND COALESCE(e.folder, '') <> 'archive' AND ${ABSENT_SQL} LIMIT ${PRUNE_BATCH}`, [account.user_id, account.id]);
-    return Number(result.affectedRows) || 0;
+    const filed = Number(result.affectedRows) || 0;
+    if (filed) await recordActivity({ module: 'mail', action: 'moved', itemType: 'email', ownerId: account.user_id, count: filed, to: 'archive', source: 'job',
+      details: { what: 'kept_as_archived', account: account.id } }, cx);
+    return filed;
   }, db);
 }
 
@@ -497,13 +504,14 @@ async function runPruneSlice({ account, job = null, signal = null, report = asyn
   removed += unlinked.removed;
   if (unlinked.candidates >= PRUNE_BATCH) return { processed: filed + removed, filed, merged: gmail.merged, removed, more: true };
   if (!hidden) {
-    const absent = await removeMatching({ account, fence, conditionSql: `(${ABSENT_SQL})`, params: [] });
+    // Gone from every folder on the server: another client deleted it.
+    const absent = await removeMatching({ account, fence, conditionSql: `(${ABSENT_SQL})`, params: [], activity: { source: 'sync', what: 'deleted_on_server' } });
     removed += absent.removed;
     if (absent.candidates >= PRUNE_BATCH) return { processed: filed + removed, filed, merged: gmail.merged, removed, more: true };
   }
   const windows = storedWindows(account);
   if (windows.sync !== null || windows.trash !== null) {
-    const retention = await removeMatching({ account, fence, conditionSql: `(${OUTSIDE_SQL})`, params: windowParams(windows) });
+    const retention = await removeMatching({ account, fence, conditionSql: `(${OUTSIDE_SQL})`, params: windowParams(windows), activity: { source: 'job', what: 'sync_window' } });
     removed += retention.removed;
     if (retention.candidates >= PRUNE_BATCH) return { processed: filed + removed, filed, merged: gmail.merged, removed, more: true };
   }

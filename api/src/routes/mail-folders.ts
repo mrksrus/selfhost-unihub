@@ -27,6 +27,7 @@ import {
   createMailRoutingContext,
 } from '../services/mail';
 import { validateUserMailFolder, routeError } from './mail-route-helpers';
+import { recordActivity } from '../services/activity';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 interface Input {
@@ -47,7 +48,7 @@ interface Input {
   cursor?: unknown;
   limit?: unknown;
 }
-interface Move { email_id: string; next_folder: string }
+interface Move { email_id: string; next_folder: string; rule_id?: string | null }
 interface Original extends RowDataPacket {
   id: string;
   folder: string;
@@ -83,8 +84,11 @@ async function applySenderRuleMoves(userId: string, updates: Move[], originals: 
       }
     }
   };
+  const ruleOf = new Map(updates.map(item => [item.email_id, item.rule_id ?? null]));
   const move = async (ids: string[], folder: string) => {
-    const result = await mailWritebacks.mutateMessages(userId, ids, { move: folder }, unchanged);
+    // One Activity entry per batch, naming the rules that filed it.
+    const rules = [...new Set(ids.map(id => ruleOf.get(id)).filter((id): id is string => !!id))];
+    const result = await mailWritebacks.mutateMessages(userId, ids, { move: folder }, unchanged, { activity: { details: { what: 'sort_now', rules } } });
     totals.applied += ids.length;
     totals.queued += result.operation_ids?.length || 0;
   };
@@ -255,6 +259,7 @@ export = {
           [folderId, userId, accountId, slug, displayName, position]
         );
         await persistRemoteMailFolderBoxes(userId, folderId, remoteFolder, connection);
+        await recordActivity({ module: 'mail', action: 'created', itemType: 'folder', ownerId: userId, itemId: slug, details: { account: accountId } }, connection);
         await connection.commit();
       } catch (error) {
         await connection.rollback();
@@ -289,7 +294,10 @@ export = {
       if (!folder.is_system && (renaming || has('parent_id'))) {
         const moved = await moveMailFolder({ userId, folder: folder as Parameters<typeof moveMailFolder>[0]['folder'],
           name: renaming ? body.display_name || body.name || '' : undefined, parentId: has('parent_id') ? body.parent_id : undefined });
-        if (moved) return { ...(moved.pending ? { pending: true, status: 202 } : {}), folders: await getMailFolderRowsWithCounts(userId) };
+        if (moved) {
+          await recordActivity({ module: 'mail', action: has('parent_id') ? 'moved' : 'changed', itemType: 'folder', ownerId: userId, itemId: slug });
+          return { ...(moved.pending ? { pending: true, status: 202 } : {}), folders: await getMailFolderRowsWithCounts(userId) };
+        }
       }
       if (has('parent_id')) return { error: folder.is_system ? 'System folders cannot be moved or renamed.' : 'Only a folder on a mail server can be moved.', status: 400 };
       const updates = [];
@@ -309,6 +317,8 @@ export = {
       if (updates.length === 0) return { error: 'No fields to update', status: 400 };
       params.push(folder.id, userId);
       await db.execute(`UPDATE mail_folders SET ${updates.join(', ')} WHERE id = ? AND user_id = ?`, params);
+      // A new position alone is reordering, which is not recorded.
+      if (renaming) await recordActivity({ module: 'mail', action: 'changed', itemType: 'folder', ownerId: userId, itemId: slug });
       const updatedFolders = await getMailFolderRowsWithCounts(userId);
       return { folder: updatedFolders.find(item => item.slug === slug) || null, folders: updatedFolders };
     } catch (error) {
@@ -328,6 +338,7 @@ export = {
       const url = new URL(req.url, `http://${req.headers.host}`);
       const server = SERVER_DELETE_VALUES.includes(url.searchParams.get('server') || '');
       const result = await deleteMailFolder({ userId, slug, server, copies: (body as { copies?: unknown } | null)?.copies });
+      await recordActivity({ module: 'mail', action: 'deleted', itemType: 'folder', ownerId: userId, itemId: slug, details: { server } });
       return { deleted: true, ...result, folders: await getMailFolderRowsWithCounts(userId) };
     } catch (error) {
       if (!(error as ApiError).status) console.error('Delete mail folder error:', error);
@@ -395,6 +406,7 @@ export = {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [ruleId, userId, accountId, parsed.matchType!, parsed.matchValue!, targetFolder, priority, isActive ? 1 : 0]
       );
+      await recordActivity({ module: 'mail', action: 'created', itemType: 'rule', ownerId: userId, itemId: ruleId, to: targetFolder });
       const [rows] = await db.execute<RowDataPacket[]>(
         'SELECT id, user_id, mail_account_id, match_type, match_value, target_folder, priority, is_active, created_at, updated_at FROM mail_sender_rules WHERE id = ? LIMIT 1',
         [ruleId]
@@ -442,6 +454,7 @@ export = {
         [accountId, parsed.matchType!, parsed.matchValue!, nextTargetFolder, priority, isActive ? 1 : 0, ruleId, userId]
       );
       await db.execute('DELETE FROM mail_folder_rule_overrides WHERE rule_id = ?', [ruleId]);
+      await recordActivity({ module: 'mail', action: 'changed', itemType: 'rule', ownerId: userId, itemId: ruleId, from: String(existing.target_folder), to: nextTargetFolder });
       const [rows] = await db.execute<RowDataPacket[]>(
         'SELECT id, user_id, mail_account_id, match_type, match_value, target_folder, priority, is_active, created_at, updated_at FROM mail_sender_rules WHERE id = ? LIMIT 1',
         [ruleId]
@@ -460,6 +473,7 @@ export = {
     try {
       const [result] = await db.execute<ResultSetHeader>('DELETE FROM mail_sender_rules WHERE id = ? AND user_id = ? LIMIT 1', [ruleId, userId]);
       if (!result.affectedRows) return { error: 'Rule not found', status: 404 };
+      await recordActivity({ module: 'mail', action: 'deleted', itemType: 'rule', ownerId: userId, itemId: ruleId });
       return { deleted: true };
     } catch (error) {
       console.error('Delete mail sender rule error:', error);

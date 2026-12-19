@@ -270,6 +270,8 @@ async function updateSettings<S extends SettingScope>(scope: S, userId: string, 
     updates.push([key, text]);
   }
   const { table, idColumn } = STORAGE[scope];
+  const activity = require('./activity') as typeof import('./activity');
+  const before = await activity.activityOn() ? await settingValues(scope, userId, id, executor) as unknown as Record<string, unknown> : null;
   for (const [key, text] of updates) {
     if (scope === 'user') {
       await executor.execute(`INSERT INTO user_settings (user_id, setting_key, setting_value) VALUES (?, ?, ?)
@@ -279,7 +281,12 @@ async function updateSettings<S extends SettingScope>(scope: S, userId: string, 
         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, [id, userId, key, text]);
     }
   }
-  return getSettings(scope, userId, id, executor);
+  const after = await getSettings(scope, userId, id, executor);
+  if (before) {
+    await activity.recordSettingsChange({ scope, ownerId: userId, itemId: scope === 'user' ? null : id, changes: updates.map(([key]) => ({
+      key, kind: entryOf(scope, key)!.kind, from: before[key], to: (after as Record<string, { value: unknown }>)[key]?.value })) }, executor);
+  }
+  return after;
 }
 
 /** A calendar's settings go with it to its new owner; a calendar no person owns keeps none. */
@@ -1077,6 +1084,8 @@ async function deleteGroupPolicies(executor: SqlExecutor, groupId: string): Prom
 }
 
 interface PolicyUpdate { key: StoredPolicyKey; value: Value }
+// Keys only Everyone's page sets.
+const INSTALLATION_ONLY: readonly PolicyKey[] = ['logs.activity'];
 
 function parsePolicyUpdates(input: unknown, { group = false } = {}): { updates: PolicyUpdate[]; clear: StoredPolicyKey[] } {
   const body = input as { values?: unknown; bin_min_retention?: unknown; clear?: unknown } | null;
@@ -1085,6 +1094,7 @@ function parsePolicyUpdates(input: unknown, { group = false } = {}): { updates: 
   const updates: PolicyUpdate[] = [];
   for (const [key, raw] of Object.entries(values)) {
     if (!isPolicyKey(key)) throw badRequest('POLICY_UNKNOWN', `Unknown policy ${key}`);
+    if (group && INSTALLATION_ONLY.includes(key)) throw badRequest('POLICY_INVALID', `${key} applies to everyone and cannot be set for a group.`);
     const value = accept(POLICIES[key].kind, raw);
     if (value === undefined) throw badRequest('POLICY_INVALID', `Invalid value for ${key}`);
     updates.push({ key, value });
@@ -1154,6 +1164,7 @@ async function savePolicies(adminId: string, groupId: string | null, input: unkn
       await recordAudit({ action: 'admin.policy_changed', actorId: adminId, req, details: { key, from: plainValue(from), to: plainValue(shown), ...(groupId ? { target: groupId } : {}) } }, cx);
     }
   }, { actorId: adminId, actorSawRules: true });
+  if (updates.some(update => update.key === 'logs.activity')) (require('./activity') as typeof import('./activity')).forgetActivitySwitch();
   return groupId ? groupView(rules, groupId, revision) : adminView(rules, revision);
 }
 

@@ -1,4 +1,5 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { recordActivity } from './activity';
 import type { AuthRequest, SqlExecutor } from '../types';
 import type { AdminClearModule } from '../contracts/admin-accounts';
 import { db } from '../state';
@@ -186,12 +187,10 @@ async function clearModuleData(userId: string, target: ClearTarget, actor: Clear
 
 async function clearNow(userId: string, target: ClearTarget, actor: ClearActor): Promise<ClearResult> {
   await assertClearable(userId, target, actor);
-  switch (target) {
-    case 'contacts': return clearContacts(userId, actor);
-    case 'calendar': return clearCalendar(userId, actor);
-    case 'mail-accounts': return clearMailAccounts(userId, actor);
-    case 'recordings': return clearRecordingsData(userId, actor);
-  }
+  const result = await ({ contacts: clearContacts, calendar: clearCalendar, 'mail-accounts': clearMailAccounts, recordings: clearRecordingsData })[target](userId, actor);
+  // An administrator's clearing is their security entry. A count, no ids.
+  if (!actor.adminId) await recordActivity({ module: 'data', action: 'deleted', itemType: target, ownerId: userId, count: result.deleted, details: { what: 'cleared', module: MODULE_OF[target] } });
+  return result;
 }
 
 export { clearModuleData, isClearTarget, CLEAR_TARGETS, MODULE_OF as CLEAR_MODULES };

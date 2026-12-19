@@ -12,6 +12,7 @@
 // Bin payloads and the survivor's snapshot are the stored rows verbatim
 // (ids, positions, import details, versions and times), because an undo puts
 // back exactly what was there; the store's writes would renumber them.
+import { recordActivity } from './activity';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 import type {
@@ -510,6 +511,7 @@ async function mergeLocked(cx: SqlExecutor, userId: string, { ids, survivorId, c
     [userId, member.contact.uid_hash, member.contact.uid, survivorId, mergeId]);
   }
   await cx.execute(`DELETE FROM contacts WHERE user_id = ? AND id IN (${placeholders(otherIds)})`, [userId, ...otherIds]);
+  await recordActivity({ module: 'contacts', action: 'changed', itemType: 'contact', ownerId: userId, itemId: survivorId, details: { what: 'merge', merged: otherIds } }, cx);
   return { mergeId, mergedIds: otherIds, conflicts };
 }
 

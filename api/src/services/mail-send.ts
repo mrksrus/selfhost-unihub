@@ -13,6 +13,7 @@ import { accountTlsOptions, mailLogin, toBooleanFlag } from './mail-host-policy'
 import { normalizeRecipients } from './mail-recipients';
 import { adoptReplies, boundReferences, messageIds, normalizeMessageId, resolveThreadKey, storedReferences } from './mail-threading';
 import { signedMessage } from './smime-send';
+import { recordActivity } from './activity';
 
 interface SmtpAccount {
   id: string;
@@ -254,6 +255,8 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       console.error('Sent message delivered but local Sent copy failed:', sentCopyError);
     }
 
+    // The Sent copy's id; a scheduled send runs in the worker, with no request, as a job.
+    await recordActivity({ module: 'mail', action: 'sent', itemType: 'email', ownerId: account.user_id, itemId: sentCopyId, details: { account: accountId } });
     return { success: true, sent: true, messageId: signed?.messageId || info.messageId,
       sent_copy_state: sentCopyState, sent_copy_id: sentCopyId,
       ...(sentCopyError ? { sent_copy_error: sentCopyError,
