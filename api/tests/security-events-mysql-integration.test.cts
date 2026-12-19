@@ -126,7 +126,9 @@ test('security events: sign-ins and failures are recorded with origin and bounds
   await pool.execute("UPDATE sign_in_networks SET last_seen_at = UTC_TIMESTAMP() - INTERVAL 100 DAY WHERE network = '198.51.100.0/24'");
   await pool.execute(`INSERT INTO activity_log (owner_id, actor_id, source, ip_address, device_id, module, action, item_type, created_at)
     VALUES (?, ?, 'web', '203.0.113.7', ?, 'mail', 'moved', 'email', UTC_TIMESTAMP() - INTERVAL 100 DAY)`, [ids.member, ids.member, blair[1].device_id]);
-  await pool.execute("INSERT INTO security_findings (id, rule, dedupe_key, network, created_at) VALUES (UUID(), 'attack.network', 'old', '203.0.113.0/24', UTC_TIMESTAMP() - INTERVAL 100 DAY), (UUID(), 'attack.network', 'older', NULL, UTC_TIMESTAMP() - INTERVAL 400 DAY)");
+  const oldFinding = 'f0000000-0000-4000-8000-000000000001';
+  await pool.execute(`INSERT INTO security_findings (id, rule, dedupe_key, network, created_at) VALUES (?, 'attack.network', 'attack.network:203.0.113.0/24:old', '203.0.113.0/24', UTC_TIMESTAMP() - INTERVAL 100 DAY),
+    (UUID(), 'attack.network', 'older', NULL, UTC_TIMESTAMP() - INTERVAL 400 DAY)`, [oldFinding]);
   assert.ok(await settings.eraseOldAddresses() > 0);
   const [[erasedUnknown]] = await pool.query<RowDataPacket[]>('SELECT ip_address, user_agent, details FROM audit_log WHERE id = ?', [unknown.id]);
   assert.deepEqual([erasedUnknown.ip_address, erasedUnknown.user_agent, json(erasedUnknown.details)], [null, null, { unknown: true }]);
@@ -134,8 +136,9 @@ test('security events: sign-ins and failures are recorded with origin and bounds
   assert.deepEqual([erasedSignIn.ip_address, erasedSignIn.user_agent, erasedSignIn.device_id], [null, null, blair[1].device_id]);
   const [[activity]] = await pool.query<RowDataPacket[]>('SELECT ip_address, device_id FROM activity_log');
   assert.deepEqual([activity.ip_address, activity.device_id], [null, null]);
-  const [findings] = await pool.query<RowDataPacket[]>("SELECT dedupe_key, network FROM security_findings WHERE dedupe_key IN ('old', 'older')");
-  assert.deepEqual(findings.map(row => [row.dedupe_key, row.network]), [['old', null]], 'a finding is kept a year, its network for the period');
+  const [findings] = await pool.query<RowDataPacket[]>("SELECT id, dedupe_key, network FROM security_findings WHERE id = ? OR dedupe_key = 'older'", [oldFinding]);
+  assert.deepEqual(findings.map(row => [row.dedupe_key, row.network]), [[`attack.network:${oldFinding}`, null]],
+    'a finding is kept a year, its network (also inside its key) for the period');
   const [left] = await pool.query<RowDataPacket[]>('SELECT network FROM sign_in_networks WHERE user_id = ? ORDER BY network', [ids.member]);
   assert.ok(!left.some(row => row.network === '198.51.100.0/24'), 'a network not seen for the period goes');
   const [[recent]] = await pool.query<RowDataPacket[]>('SELECT ip_address FROM audit_log WHERE id = ?', [blair[2].id]);

@@ -294,12 +294,12 @@ async function enqueueRegistrationNotice(key: string, body: string, { title, url
       title, body, url, expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
   }
 }
-/** Tells everyone who reads the security log about a finding (security-rules.ts); its dedupe key makes it once. Never an address. */
-async function enqueueSecurityFinding(findingId: string, dedupeKey: string, { title, body }: Rendering) {
+/** Tells everyone who reads the security log about a finding (security-rules.ts); keyed on the finding's id, once. Never an address. */
+async function enqueueSecurityFinding(findingId: string, { title, body }: Rendering) {
   const roles = Object.entries(ROLE_PERMISSIONS).filter(([, granted]) => granted.includes('audit.read')).map(([role]) => role);
   const [people] = await db.execute<RowDataPacket[]>(`SELECT id FROM users WHERE is_active = TRUE AND role IN (${roles.map(() => '?').join(', ')})`, roles);
   for (const { id } of people) {
-    await inTransaction(db, connection => enqueueEvent({ userId: String(id), dedupeKey: `security:${dedupeKey}`, kind: 'security-finding', sourceId: findingId,
+    await inTransaction(db, connection => enqueueEvent({ userId: String(id), dedupeKey: `security:${findingId}`, kind: 'security-finding', sourceId: findingId,
       title, body, url: '/admin/security', expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
   }
 }

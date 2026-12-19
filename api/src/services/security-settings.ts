@@ -160,7 +160,9 @@ async function eraseOldAddresses(now = new Date()) {
     await run(`UPDATE audit_log SET ip_address = NULL, user_agent = NULL, details = JSON_REMOVE(details, '$.email_hash')
       WHERE created_at >= ? AND created_at < ? AND (ip_address IS NOT NULL OR user_agent IS NOT NULL OR JSON_EXISTS(details, '$.email_hash'))`, [from, cutoff]);
     await run('UPDATE activity_log SET ip_address = NULL, device_id = NULL WHERE created_at >= ? AND created_at < ? AND (ip_address IS NOT NULL OR device_id IS NOT NULL)', [from, cutoff]);
-    await run('UPDATE security_findings SET network = NULL WHERE created_at >= ? AND created_at < ? AND network IS NOT NULL', [from, cutoff]);
+    // The dedupe key names the network or the hashed address; it is only needed within its hour, so it becomes the finding's own id.
+    await run(`UPDATE security_findings SET network = NULL, dedupe_key = CONCAT(rule, ':', id)
+      WHERE created_at >= ? AND created_at < ? AND (network IS NOT NULL OR dedupe_key <> CONCAT(rule, ':', id))`, [from, cutoff]);
     await db.execute('INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)',
       [ERASED_KEY, cutoff.toISOString()]);
   }

@@ -57,7 +57,7 @@ async function flag(finding: Finding, { quiet = false } = {}): Promise<string> {
     finding.details ? JSON.stringify(finding.details) : null]);
   const [[row]] = await db.execute<RowDataPacket[]>('SELECT id, state FROM security_findings WHERE dedupe_key = ?', [finding.key]);
   // Again each pass while it is open: a notice lost to a crash is sent then, and its key keeps it to one.
-  if (!quiet && row.state === 'open') await enqueueSecurityFinding(String(row.id), finding.key, { title: `Security: ${TITLES[finding.rule].toLowerCase()}`, body: await whoOf(finding) });
+  if (!quiet && row.state === 'open') await enqueueSecurityFinding(String(row.id), { title: `Security: ${TITLES[finding.rule].toLowerCase()}`, body: await whoOf(finding) });
   return String(row.id);
 }
 
