@@ -45,6 +45,7 @@ import { MailFolderDialogs } from '@/components/mail/MailFolderDialogs';
 import { MailSyncControl, type SyncPanelFocus } from '@/components/mail/MailSyncControl';
 import { WhenDialog } from '@/components/mail/WhenPicker';
 import { folderMenu, systemFolders, ALL_ACCOUNTS, LEGACY_ACCOUNT, ALL_MAIL, SNOOZED } from '@/components/mail/mail-page-model';
+import { useSystemBack } from '@/hooks/use-system-back';
 
 /**
  * Mail: account/folder sidebar, message list and reader (side by side on wide
@@ -216,6 +217,16 @@ const MailPage = () => {
     ? compose.contactEmailSuggestions.some((suggestion) => suggestion.email.toLowerCase() === selectedEmail.from_address.toLowerCase())
     : false;
 
+  const backFromReader = () => {
+    if (compose.isReplying && compose.isDirty) {
+      compose.closeComposeFlow();
+      return;
+    }
+    closeReader();
+    compose.resetComposeState();
+  };
+  useSystemBack(selectedEmail ? backFromReader : isReaderLoading && closeReader);
+
   const panel = (
     <MailPanel>
       <MailAccountList accounts={accounts} loading={accountsLoading} selectedAccount={selectedAccount} legacyCount={folderView.legacyCount}
@@ -308,14 +319,7 @@ const MailPage = () => {
         <MailReader email={selectedEmail} loading={isReaderLoading} accounts={accounts} location={`${accountLabel} / ${folderLabel}`}
           backLabel={`Back to ${accountLabel}, ${folderLabel}`} isMobile={isMobile} isReplying={compose.isReplying}
           flagRequests={flagRequests} requestFlag={requestFlag} senderInContacts={senderAlreadyInContacts}
-          onBack={() => {
-            if (compose.isReplying && compose.isDirty) {
-              compose.closeComposeFlow();
-              return;
-            }
-            closeReader();
-            compose.resetComposeState();
-          }}
+          onBack={backFromReader}
           onReply={() => compose.startResponse(selectedEmail, 'reply')}
           onReplyAll={() => compose.startResponse(selectedEmail, 'replyAll')}
           onForward={() => compose.startResponse(selectedEmail, 'forward')}

@@ -2,13 +2,13 @@
 // server that lists `contacts-books`, each book the person keeps on their
 // phones, Company included, is a read-only group of read-only copies, one way
 // from the server. An edit or deletion on the phone comes back at the next
-// sync and changes nothing in UniHub; a book switched off, a removal from the
+// sync and changes nothing in UniHub, keeping a star or "send to voicemail" set on the phone; a book switched off, a removal from the
 // group that holds the share and the phone rule take the copies off the phone
 // without "Too many deletions" and without making them personal contacts.
 // The person is the test's own, in the seeded Support group.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PACKAGE, adb, contactsOn, contactsUri, openApp, query, requestSync, signOutApp, until } from '../support/android.mjs';
+import { PACKAGE, adb, contactsOn, contactsUri, dismissFirstRunOffers, openApp, query, requestSync, screenNodes, signOutApp, sleep, tapNative, until } from '../support/android.mjs';
 import { addPerson, ok, people, resetPeople, seedOrganisation, setRules } from '../support/people.mjs';
 
 const tag = `E2e${Date.now().toString(36).slice(-5)}`;
@@ -83,12 +83,23 @@ test('shared books and Company come to the phone read-only, one way, and leave i
   adb('shell', 'content', 'insert', '--uri', `${contactsUri}/data`, '--bind', `raw_contact_id:i:${vera._id}`,
     '--bind', 'mimetype:s:vnd.android.cursor.item/phone_v2', '--bind', 'data1:s:+15550799', '--bind', 'data2:i:2');
   assert.equal(copies().find(row => row._id === vera._id)?.dirty, '1', 'the added number is a change on the phone');
+  // A star and "send to voicemail" set in a contacts app (on the contact, as the copy is read-only) are the phone's own:
+  // they stay when the copy is written again for a change in UniHub.
+  const starredRaw = () => query(`${contactsUri}/raw_contacts`, ['_id', 'contact_id'], `account_type='${PACKAGE}' AND sourceid='${suppliers.id}:${supplier[1].id}' AND deleted=0`);
+  const [starred] = starredRaw();
+  adb('shell', 'content', 'update', '--uri', `${contactsUri}/contacts`, '--bind', 'starred:i:1', '--bind', 'send_to_voicemail:i:1', '--where', `"_id=${starred.contact_id}"`);
+  const phoneOnly = () => starredRaw().flatMap(raw => query(`${contactsUri}/contacts`, ['starred', 'send_to_voicemail'], `_id=${raw.contact_id}`).map(row => ({ ...row, raw: raw._id })));
+  assert.deepEqual(phoneOnly().map(row => [row.starred, row.send_to_voicemail]), [['1', '1']], 'starred on the phone');
+  await ok(admin('PUT', `/api/address-books/${suppliers.id}/contacts/${supplier[1].id}`, {
+    name: { given: 'Vera1', family: tag, middle: 'B' }, emails: [{ value: `vera1.${tag.toLowerCase()}@example.org`, label: 'work', custom_label: null, preferred: false }],
+    version: supplier[1].version }), 'change Vera1 in UniHub');
   await until(() => {
     const back = copyOf(partners.id, partner.id);
     const veraNow = copyOf(suppliers.id, supplier[0].id);
     return back.length === 1 && back[0]._id !== walt._id && veraNow.length === 1 && veraNow[0].dirty === '0' &&
-      !dataOf(veraNow[0]._id).some(row => row.data1 === '+15550799');
+      !dataOf(veraNow[0]._id).some(row => row.data1 === '+15550799') && phoneOnly().length === 1 && phoneOnly()[0].raw !== starred._id;
   }, 'the server\'s copies back on the phone');
+  assert.deepEqual(phoneOnly().map(row => [row.starred, row.send_to_voicemail]), [['1', '1']], 'the star and "send to voicemail" stayed');
   for (const [book, contact] of [[partners, partner], [suppliers, supplier[0]]]) {
     const now = (await ok(admin('GET', `/api/address-books/${book.id}/contacts/${contact.id}`), 'book contact')).contact;
     assert.equal(now.version, contact.version, 'unchanged in UniHub');
@@ -113,4 +124,50 @@ test('shared books and Company come to the phone read-only, one way, and leave i
   await setRules({ 'contacts.phone_sync': 'forbidden' }, { others: [api] });
   await until(() => copies().filter(row => row.deleted === '0').length === 0 && groups().length === 0 && personal().length === 0, 'everything off the phone');
   assert.equal((await ok(api('GET', '/api/contacts?limit=50'), 'personal contacts')).contacts.length, 1);
+});
+
+/** Connects the app to `server` through its connect screen, as a person would (file-actions.test.mjs). */
+async function switchServer(server) {
+  adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `'unihub://connect?server=https://other-server.example.invalid'`, PACKAGE);
+  let input;
+  for (let attempt = 0; attempt < 60 && !input; attempt++) {
+    await sleep(1000);
+    input = screenNodes().find(node => node.id.endsWith(':id/server_input') && node.text === 'other-server.example.invalid');
+  }
+  assert.ok(input, 'the link fills in the connect screen');
+  adb('shell', 'input', 'tap', `${input.x}`, `${input.y}`);
+  adb('shell', 'input', 'keyevent', 'KEYCODE_MOVE_END', ...Array(40).fill('KEYCODE_DEL'));
+  adb('shell', 'input', 'text', server);
+  await tapNative(/^connect$/i);
+  const saved = () => adb('shell', `run-as ${PACKAGE} cat shared_prefs/server.xml 2>/dev/null; true`);
+  for (let attempt = 0; attempt < 60 && !saved().includes(`>${server}<`); attempt++) await sleep(1000);
+  assert.ok(saved().includes(`>${server}<`), `the app switched to ${server}`);
+}
+
+test('someone with only shared address books is asked about contacts on the phone', { timeout: 900_000 }, async () => {
+  // The test before leaves phone contacts forbidden.
+  await resetPeople();
+  const person = await addPerson('books-only');
+  const [admin] = await people();
+  const book = (await ok(admin('POST', '/api/address-books', { name: `Only books ${tag}` }), 'book')).book;
+  await ok(admin('PUT', `/api/address-books/${book.id}/shares`, { principal: { kind: 'user', id: person.id }, permission: 'read' }), 'share with the person');
+  await ok(admin('POST', `/api/address-books/${book.id}/contacts`, { name: { given: 'Xena', family: tag } }), 'book contact');
+
+  const { device, page } = await openApp({ email: person.email });
+  const home = new URL(page.url()).origin;
+  await device.close();
+  // The stack under another name is another server: the question is asked there afresh.
+  const other = home.replace('127.0.0.1', 'localhost');
+  adb('shell', 'am', 'force-stop', PACKAGE);
+  adb('shell', `run-as ${PACKAGE} sed -i '/<set name="offered"/,/<\\/set>/d' shared_prefs/contacts.xml`);
+  const asked = () => adb('shell', `run-as ${PACKAGE} cat shared_prefs/contacts.xml 2>/dev/null; true`).includes(`>${other}<`);
+  assert.equal(asked(), false);
+  try {
+    await switchServer(other);
+    // The question is answered "Not now" as it comes; the app records that it asked.
+    await openApp({ email: person.email, restart: false }).then(({ device: signedIn }) => signedIn.close());
+    await until(async () => { await dismissFirstRunOffers(); return asked(); }, 'the contacts question for a person with only shared books', 90_000);
+  } finally {
+    await switchServer(home);
+  }
 });

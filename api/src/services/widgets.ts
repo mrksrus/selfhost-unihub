@@ -84,10 +84,12 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
     const start = new Date(iso(row.start_time));
     const overdue = !undated && new Date(iso(row.end_time)).getTime() < now.getTime();
     const today = !undated && new Intl.DateTimeFormat('en-CA', { timeZone: row.all_day ? 'UTC' : zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(start) === todayKey;
-    // A repeating item shows once among the tasks not yet due: its next date.
+    // A repeating item shows once among the tasks not yet due: its next date. Once per calendar, as on the ToDo
+    // page: a synced invitation can sit in two of the person's calendars under one UID.
+    const series = `${row.calendar_id}:${row.series_key}`;
     if (!undated && !overdue && !today && row.series_key != null) {
-      if (seen.has(String(row.series_key))) return [];
-      seen.add(String(row.series_key));
+      if (seen.has(series)) return [];
+      seen.add(series);
     }
     const mine = row.user_id === userId;
     const level: CalendarPermission | undefined = mine ? (row.archived_at ? 'read' : 'manage') : levels.get(String(row.calendar_id));

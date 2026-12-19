@@ -6,6 +6,33 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.29
+
+Android app fixes. No database upgrade; personal backups stay at data schema
+10. Update the Android app to get them; older apps in the window keep working.
+
+### Fixed
+
+- Android's Back goes back one step at a time, like a browser: it closes an
+  open dialog or menu, then the open message (asking first about an unsaved
+  reply), then returns to the screen you were on before. It leaves the app only
+  when there is nothing left to go back to (#369).
+- An email link opened while Android recreates the app still opens the
+  composer (#346).
+- Sharing or handing over a file with a very long name in a non-Latin script
+  works; the name is shortened to what Android allows (#356).
+- After you allow full-screen call screens in Android's settings, UniHub shows
+  that at once when you come back, without a restart (#374).
+- Widgets: an invitation held in two calendars shows in each, an event still
+  running since yesterday shows under today, and a server error no longer says
+  "No connection" (#351).
+- Phone contacts sync is also offered to people who only have shared address
+  books (#345).
+- A star, ringtone or "send to voicemail" set on the phone for a shared
+  address-book contact survives the next sync (#344).
+- A contact stored by a much older app version and deleted on the phone is
+  deleted in UniHub too (into the bin) instead of coming back (#343).
+
 ## 0.40.28
 
 Mail folder, compose and chat fixes. No database upgrade; personal backups

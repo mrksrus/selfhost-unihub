@@ -17,6 +17,7 @@ import { ChatThread } from '@/components/chat/ChatThread';
 import { ConversationList } from '@/components/chat/ConversationList';
 import { NewGroupDialog } from '@/components/chat/NewGroupDialog';
 import { useChatSnapshot } from '@/components/chat/chat-state';
+import { onSystemBack } from '@/lib/platform';
 import { UPDATE_APP_TO_LOCK_CHAT } from '@/components/app-lock/area-names';
 import type { ChatEngine } from '@/lib/chat/types';
 
@@ -65,6 +66,8 @@ export default function ChatPage() {
     if (active) opened.current = active.id;
     else if (ready && activeId && opened.current === activeId) navigate('/chat', { replace: true });
   }, [active, activeId, ready, navigate]);
+  // A chat opened from a notification with nothing before it in the app: system Back shows the chats before it leaves.
+  useEffect(() => activeId ? onSystemBack(() => (window.history.state?.idx ?? 0) === 0 && (navigate('/chat', { replace: true }), true)) : undefined, [activeId, navigate]);
 
   return (
     <PageShell>

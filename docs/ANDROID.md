@@ -83,6 +83,16 @@ level 3, 0.34.0 level 4, 0.35.0 level 5 (calls) and 0.36.0 level 6 (group
 calls placed from the app). The page offers a feature only to apps whose level has it, so a
 development build needs no version number of its own.
 
+**System Back** walks back one layer per press, like a browser's history of
+what the person opened in UniHub: the app first asks the page
+(`window.UniHubBack`, `systemBack` in `src/lib/platform.ts`), which closes the
+top dialog, sheet or menu as Escape does, else a screen's open detail (the mail
+reader, as its own back arrow; a chat opened from a notification shows the
+chats first) and answers `true`. Otherwise, also with a server that has no
+such function or no answer within a second, the app goes to the previous page
+of this server in its WebView's history, never to a sign-in page, and leaves
+the app only when there is none.
+
 Links to other sites, `mailto:` and `tel:` open in the matching phone app
 (a `mailto:` link in UniHub's composer when UniHub is that app, below). The
 sign-in at Microsoft or Google for a mailbox of either opens in the phone's browser
@@ -190,8 +200,8 @@ syncs every field both sides have with a server that lists `contacts-vcard`
 in `GET /api/version` (0.26.0 and newer). From 0.40.2 the app does not sync
 contacts with an older server; the apps up to 0.40.1 synced its 3+3 fields.
 
-- **Turning it on.** Once signed in, with at least one contact, the app asks
-  once per server: **Show contacts** or **Not now**. Android then asks for
+- **Turning it on.** Once signed in, with at least one contact or a shared
+  address book for the phone, the app asks once per server: **Show contacts** or **Not now**. Android then asks for
   access to contacts. Later, Android's Settings → Accounts (Passwords &
   accounts on some phones) → Add account → UniHub asks again.
 - **What is shared (0.26.0 servers).** The name with all its parts (prefix,
@@ -308,7 +318,8 @@ contacts with an older server; the apps up to 0.40.1 synced its 3+3 fields.
   book) and applies to every phone of the person; every book is on by
   default. The books come one way, from the server: a copy edited or deleted
   on the phone (some contacts apps ignore the read-only flags) is written
-  again from UniHub's at the next sync, and nothing is sent to UniHub. A book
+  again from UniHub's at the next sync, keeping a star, ringtone or
+  "send to voicemail" set on the phone, and nothing is sent to UniHub. A book
   switched off, no longer shared with the person (also after leaving the
   group that holds the share), deleted, or forbidden with the Contacts module
   or phone contacts leaves the phone at the next sync with its copies, which
@@ -323,7 +334,9 @@ contacts with an older server; the apps up to 0.40.1 synced its 3+3 fields.
 - **Updating from an app before 0.26.0.** From 0.40.2 a contact the old
   3+3 sync linked is joined at the first sync as if it were new: each side
   keeps what the other lacks, a value both have stays once, and nothing is
-  removed.
+  removed. One deleted on the phone before that sync is deleted in UniHub
+  (to its bin): the old format has no record of UniHub's side to bring it
+  back for.
 
 Android keeps the contacts on the phone and other apps with the contacts
 permission can read them (WhatsApp, for example, uploads phone numbers to find
@@ -502,7 +515,9 @@ only while UniHub's notifications are on here) and "Allow in background"
 (reliable rings while the phone sleeps), each with "Allow…" opening Android's
 question or setting. While full-screen call screens are off (Android 14 and
 later, where an app can lose them), Chat says so above the chats with the same
-"Allow…".
+"Allow…". The app keeps no flag for them: it reads Android's grant whenever the
+app comes back to the front and never opens Android's page by itself, so a switch found off
+after an app update was turned off by Android or its installer, not by UniHub.
 
 **Group calls.** A group chat's call is one Telecom call, named as the
 server's notification is ("<starter> in <chat>"); Telecom is not told of the
@@ -575,7 +590,7 @@ hash of the session it came from.
   its own row; a free/busy calendar shows "Busy". ToDo lists at most 50 open
   tasks of the lists the person has on, in their own order, with the date in
   words and an overdue mark; a repeating task appears once among those not
-  yet due. The titles follow the person's notification detail and the
+  yet due (once per list, as on the ToDo page). The titles follow the person's notification detail and the
   administrator's least detail: at "none" events read "Event" and tasks have
   no title and no tick. The app lock does not hide the widgets; the
   notification detail is the setting for that.
@@ -596,13 +611,14 @@ hash of the session it came from.
   placed), when the app comes to the front or goes to the back, after a
   tick, and when a calendar or ToDo notification arrives. Without a
   connection the last answer stays, with "No connection. Updated 14:05"
-  under the rows.
+  under the rows; when the server answers with an error, "Server error.
+  Updated 14:05".
 - **Look and sizes**: a widget is a small UniHub page in the phone's light
   or dark theme (the page colour, a border, the app's blue for the one
   action), resizable from 3 by 2 cells to the whole screen. From about 300dp
   wide the type is larger and a title takes two lines; the size comes from
   the widget's options on every Android version. Calendar groups events
-  under their day with start and end beside the calendar's colour; ToDo
+  under their day (one that began earlier and still goes on under today) with start and end beside the calendar's colour; ToDo
   shows the count of open tasks, the date in words and overdue in the
   warning colour. The widget picker shows a picture of each
   (`res/drawable-nodpi/widget_*_preview.png` and its night twin, cut from

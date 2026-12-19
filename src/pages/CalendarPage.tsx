@@ -26,6 +26,7 @@ import { stripName } from '@/components/calendar/strip-words';
 import { MailDragArea } from '@/components/mail/MailDragArea';
 import { EventDialog, type EventDialogTarget } from '@/components/calendar/EventDialog';
 import { AccountCalendarsDialog, AddCalendarAccountDialog, AddCalendarDialog, CalendarSettingsDialog } from '@/components/calendar/CalendarAccountDialogs';
+import { useSystemBack } from '@/hooks/use-system-back';
 import { atLeast, isReached, ownerName } from '@/components/calendar/calendar-access';
 import { Chip, ChipGroup } from '@/components/ui/chips';
 
@@ -138,6 +139,7 @@ const CalendarPage = () => {
     if (open && calendarId) next.set('calendar', calendarId); else next.delete('calendar');
     setParams(next, { replace: true });
   };
+  useSystemBack(binOpen && (() => setBinOpen(false)));
   // What was deleted from a calendar others share waits in that calendar's own bin, for everyone who may edit it.
   const sharedBins = data.calendars.filter(calendar => isReached(calendar) && atLeast(calendar, 'edit'));
   const binOf = binOpen ? sharedBins.find(calendar => calendar.id === params.get('calendar')) : undefined;

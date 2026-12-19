@@ -10,6 +10,7 @@
 // eye; the tick's 48dp target and the rows' way into UniHub are measured.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { addPerson, resetPeople } from '../support/people.mjs';
 import {
   PACKAGE, adb, answerPromptWithPin, deviceScreenshot, openApp, resetAppLock, screenNodes, setDevicePin, setPolicies, sleep, stackSession, tapNative, touch,
@@ -20,6 +21,7 @@ const evidence = process.env.UNIHUB_E2E_EVIDENCE ?? `${process.env.TMPDIR ?? '/t
 
 const run = Date.now().toString(36);
 const MEETING = `Widget meeting ${run}`;
+const ONGOING = `Widget ongoing ${run}`;
 const TASK = `Widget task ${run}`;
 const LOCKED_TASK = `Locked task ${run}`;
 
@@ -96,6 +98,8 @@ test('[32-08..32-11] both widgets on the home screen: a tick reaches the server,
     return data.event;
   };
   const meeting = await create({ title: MEETING, start_time: tomorrow.toISOString(), end_time: new Date(tomorrow.getTime() + 3_600_000).toISOString() });
+  // Began yesterday and still goes on.
+  const ongoing = await create({ title: ONGOING, start_time: new Date(Date.now() - 86_400_000).toISOString(), end_time: new Date(Date.now() + 86_400_000).toISOString() });
   const task = await create({ title: TASK, is_todo_only: true });
   const locked = await create({ title: LOCKED_TASK, is_todo_only: true });
   // First in the administrator's own order, so the widget shows them above the seeded tasks.
@@ -112,7 +116,11 @@ test('[32-08..32-11] both widgets on the home screen: a tick reaches the server,
     // The launcher may put each on a page of its own: each is read where it was put, the ToDo widget last.
     await place('agenda');
     await refreshed();
-    await home(shows(MEETING), 'the Calendar widget shows the meeting');
+    const agenda = await home(nodes => shows(MEETING)(nodes) && shows(ONGOING)(nodes), 'the Calendar widget shows the meeting and the ongoing event');
+    // The ongoing event is today's, as on the Calendar page: the nearest day above it is Today.
+    const days = agenda.filter(node => /^(Today|Tomorrow|\w{3} \d{1,2} \w{3})$/.test(node.text));
+    const ongoingRow = agenda.find(node => node.text === ONGOING);
+    assert.equal(days.filter(node => node.y < ongoingRow.y).sort((a, b) => a.y - b.y).at(-1)?.text, 'Today', 'the ongoing event is under Today');
     await place('tasks');
     await refreshed();
     await home(shows(TASK), 'the ToDo widget shows the task');
@@ -177,7 +185,7 @@ test('[32-08..32-11] both widgets on the home screen: a tick reaches the server,
     assert.ok(!theirs.some(node => [MEETING, LOCKED_TASK].includes(node.text) || node.text === hidden.title), 'nothing of the administrator\'s');
     await api('DELETE', `/api/calendar/events/${hidden.id}`);
   } finally {
-    for (const item of [meeting, task, locked]) await api('DELETE', `/api/calendar/events/${item.id}`).catch(() => {});
+    for (const item of [meeting, ongoing, task, locked]) await api('DELETE', `/api/calendar/events/${item.id}`).catch(() => {});
     await device.close().catch(() => {});
   }
 });
@@ -216,6 +224,8 @@ test('[32-08] the widgets\' look at three sizes, light and dark, and their state
 
   adb('shell', 'appwidget', 'grantbind', '--package', PACKAGE, '--user', '0');
   const { device, page } = await openApp({ email: person.email });
+  const appPort = `tcp:${new URL(page.url()).port}`;
+  let failing;
   try {
     adb('shell', 'cmd', 'uimode', 'night', 'no');
     await hosted('agenda', sizes.small, shows('Nothing in the next 14 days'), 'the empty Calendar widget');
@@ -272,6 +282,20 @@ test('[32-08] the widgets\' look at three sizes, light and dark, and their state
     shot('tasks-no-connection');
     for (const [port, to] of reversed) adb('reverse', port, to);
 
+    // A server that answers with an error says so, not "No connection": the widgets' request fails, the rest passes.
+    const [serverPort, serverTo] = reversed.find(([port]) => port === appPort);
+    failing = http.createServer((request, response) => {
+      if (request.url.startsWith('/api/widgets')) return response.writeHead(500).end();
+      request.pipe(http.request({ host: '127.0.0.1', port: Number(serverTo.slice(4)), path: request.url, method: request.method, headers: request.headers }, answer => {
+        response.writeHead(answer.statusCode, answer.headers);
+        answer.pipe(response);
+      }));
+    });
+    await new Promise(listening => failing.listen(0, '127.0.0.1', listening));
+    adb('reverse', serverPort, `tcp:${failing.address().port}`);
+    await hosted('tasks', sizes.small, nodes => shows(CONTRACT)(nodes) && nodes.some(node => /^Server error\. Updated \d\d:\d\d$/.test(node.text)), 'the ToDo widget after a server error');
+    adb('reverse', serverPort, serverTo);
+
     // The least detail: times, "Event" and "Task", faint circles, and the reason under the rows.
     await setPolicies({ 'notifications.detail': 'none' });
     const hiddenNote = nodes => nodes.some(node => node.text === 'Titles hidden, as in notifications');
@@ -288,6 +312,7 @@ test('[32-08] the widgets\' look at three sizes, light and dark, and their state
     shot('tasks-signed-out');
   } finally {
     for (const [port, to] of reversed) adb('reverse', port, to);
+    failing?.close();
     adb('shell', 'cmd', 'uimode', 'night', wasNight ? 'yes' : 'no');
     await setPolicies({ 'notifications.detail': 'full' });
     await device.close().catch(() => {});

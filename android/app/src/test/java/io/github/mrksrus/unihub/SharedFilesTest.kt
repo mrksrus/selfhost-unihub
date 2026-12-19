@@ -75,7 +75,12 @@ class SharedFilesTest {
         assertEquals("download", SharedFiles.safeFileName(".."))
         assertEquals("download", SharedFiles.safeFileName("  "))
         assertEquals("env", SharedFiles.safeFileName(".env"))
-        assertEquals(200, SharedFiles.safeFileName("x".repeat(500) + ".pdf").length)
+        // Android's limit is 255 bytes of UTF-8: a long name is cut before its extension, on whole characters.
+        assertEquals("x".repeat(236) + ".pdf", SharedFiles.safeFileName("x".repeat(500) + ".pdf"))
+        val cyrillic = SharedFiles.safeFileName("Отчёт ".repeat(33) + "😀😀.pdf")
+        assertTrue(cyrillic.toByteArray().size <= 255 && cyrillic.startsWith("Отчёт Отчёт") && cyrillic.endsWith(".pdf"))
+        assertEquals(cyrillic, String(cyrillic.toByteArray()))
+        assertEquals("Отчёт.pdf", SharedFiles.safeFileName("Отчёт.pdf"))
     }
 
     @Test
