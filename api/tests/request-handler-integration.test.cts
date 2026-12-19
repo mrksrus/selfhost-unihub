@@ -202,6 +202,6 @@ test('a thrown error with a 4xx status reaches the client with its status and co
   assert.deepEqual([result.status, result.body], [500, { error: 'Internal Server Error', status: 500, requestId }]);
   assert.equal(logged.length, 1);
   assert.match(String(logged[0][0]), /^\[HTTP\] Request failed route="PUT \/api\/recordings\/:id" error="Data too long/);
-  assert.ok(String(logged[0][0]).includes(`requestId=${requestId}`));
+  assert.ok(String(logged[0][0]).includes(`request_id=${requestId}`));
   assert.ok(!JSON.stringify(logged[0]).includes('"title"'), 'the log line carries the route, not the request body');
 });

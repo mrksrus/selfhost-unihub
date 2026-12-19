@@ -255,7 +255,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
       try {
         entry.connection = await connect(entry.account);
       } catch (error) {
-        log.warn('MAIL', 'Could not connect to delete a folder', undefined, error);
+        log.warn('MAIL', 'Could not connect to delete a folder', { provider: 'imap' }, error);
         throw serverFailure(`Could not connect to the mail server (${entry.account.email_address}). Nothing was changed.`);
       }
     }
@@ -295,7 +295,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
     // A STATUS or DELETE the server failed. "Does not exist" without the
     // NONEXISTENT code while the server still lists the folder is no proof the copy went.
     const failed = (box: RemoteBox, error: unknown, doing: string) => {
-      log.warn('MAIL', `The mail server did not ${doing} a folder`, undefined, error);
+      log.warn('MAIL', `The mail server did not ${doing} a folder`, { provider: 'imap' }, error);
       if (missingWording(error)) {
         outcomes.set(box, 'changed');
         return conflict('FOLDER_CHANGED', `The mail server (${addressOf(box)}) answered that this folder does not exist, but without confirming it, so nothing was deleted there. `
@@ -350,7 +350,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
         // Once one did, what the servers answered counts, whatever the
         // check's own end (its COMMIT) did.
         if (!removed.length) throw error;
-        log.warn('MAIL', 'The final check of a folder deletion ended with an error after its DELETEs', undefined, error);
+        log.warn('MAIL', 'The final check of a folder deletion ended with an error after its DELETEs', { provider: 'imap' }, error);
       }
     }
     // Nothing confirmed deleted anywhere: the server's answer in UniHub's words. A DELETE

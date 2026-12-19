@@ -1221,7 +1221,7 @@ async function syncLocked(accountId: string, { userId, full, background = false 
     // Everything readable is up to date; unreadable entries are reported
     // and downloaded again by the next sync.
     const unreadable = ctx.stats.unreadable;
-    log.debug('CALENDAR', 'Sync pass', { account: account.id, provider: account.provider, ...ctx.stats });
+    log.debug('CALENDAR', 'Sync pass', { account_id: account.id, provider: logProvider(account.provider), ...ctx.stats });
     if (signal.aborted) throw signal.reason;
     // Conditional: a pause after the last server response keeps its status.
     await db.execute(
@@ -1239,6 +1239,7 @@ async function syncLocked(accountId: string, { userId, full, background = false 
       if (account.provider !== 'ics') await noteMissingLogin(account, (signal.reason as Error | undefined)?.message || MAIL_DISCONNECTED_MESSAGE).catch(() => {});
       throw signal.reason;
     }
+    log.warn('CALENDAR', 'Sync failed', { user_id: account.user_id, account_id: account.id, provider: logProvider(account.provider) }, error);
     const status = (error as ApiError | undefined)?.status;
     const retryMs = status === 401 || status === 403 ? AUTH_ERROR_RETRY_MS : ERROR_RETRY_MS;
     await db.execute(
@@ -1276,6 +1277,9 @@ function syncCalendarAccount(accountId: string, { userId = null, reason = 'manua
   inFlight.set(key, run);
   return run;
 }
+
+// The app log names Microsoft's calendars by the company, as their mail.
+const logProvider = (provider: string) => provider === 'graph' ? 'microsoft' : provider;
 
 // Not under the lock of a change that starts it: the sync takes the person's
 // lock itself around its own account writes (person-lock.ts).

@@ -8,6 +8,7 @@ const fs = require('node:fs') as typeof import('node:fs');
 const os = require('node:os') as typeof import('node:os');
 const path = require('node:path') as typeof import('node:path');
 process.env.ENCRYPTION_KEY ||= 'activity-test-encryption-key';
+process.env.TRUSTED_MAIL_HOSTS = '127.0.0.1';
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
 
@@ -23,8 +24,10 @@ const PLANTED = {
 // switch is a policy of everyone only, and people are told; entries hold ids,
 // from/to and sources, never content; settings entries name keys, values only
 // of on/off, choice and number settings; the three views keep to their
-// readers; the mass-change rule; and Admin › Logs: the app log at Debug holds
-// none of the planted content, a day is read and downloaded by administrators only.
+// readers, with the current names of calendars they name; the mass-change
+// rule; and Admin › Logs: the app log at Debug holds none of the planted
+// content, also from a provider's error, and a day is read and downloaded by
+// administrators only.
 test('activity log and app log: recording, views, the switch and never content', { skip: !process.env.MYSQL_TEST_HOST, timeout: 600000 }, async t => {
   const logDir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'unihub-activity-logs-'));
   process.env.LOG_DIR = logDir;
@@ -100,6 +103,14 @@ test('activity log and app log: recording, views, the switch and never content',
   await call(blair, 'POST', '/api/mail/emails/bulk-delete', { email_ids: emails.slice(0, 1) });
   entry = await last();
   assert.deepEqual([entry.action, entry.item_id, entry.from_ref, entry.to_ref], ['binned', emails[0], 'archive', 'trash']);
+  // A send the mail server refuses with words that repeat the subject.
+  await pool.execute("UPDATE mail_accounts SET smtp_host = '127.0.0.1' WHERE id = ?", [account]);
+  const smtp = t.mock.method(require('nodemailer'), 'createTransport', () => ({ sendMail: async () => {
+    throw Object.assign(new Error(`552 5.3.4 Message "${PLANTED.subject}" refused`), { code: 'EMESSAGE', responseCode: 552 });
+  } }));
+  const refused = await blair.request('POST', '/api/mail/send', { account_id: account, to: 'reader@example.test', subject: PLANTED.subject, body: '<p>Hello</p>', isHtml: true });
+  smtp.mock.restore();
+  assert.ok(refused.status >= 400 && smtp.mock.callCount() === 1, `send: ${refused.status}`);
 
   // A shared calendar: Alex's event there carries the calendar, which its managers read.
   const calendar = (await call(admin, 'POST', '/api/calendar/shared-calendars', { name: 'Support rota', group_id: groups.support })).calendar ?? null;
@@ -116,6 +127,16 @@ test('activity log and app log: recording, views, the switch and never content',
     assert.ok([403, 404].includes(reply.status), `${who}: ${reply.status}`);
   }
   assert.equal((await call(admin, 'GET', resource)).entries.length > 0, true);
+
+  // A move between calendars names them; the lists show their current names.
+  const localAccount = (await call(blair, 'GET', '/api/calendar/calendars')).calendars[0].account_id;
+  const home = (await call(blair, 'POST', '/api/calendar/calendars', { account_id: localAccount, name: 'Home' })).calendar;
+  const work = (await call(blair, 'POST', '/api/calendar/calendars', { account_id: localAccount, name: 'Work' })).calendar;
+  const shifted = (await call(blair, 'POST', '/api/calendar/events', { title: PLANTED.title, start_time: '2026-12-22T09:00:00.000Z', end_time: '2026-12-22T10:00:00.000Z', calendar_id: home.id })).event;
+  await call(blair, 'PUT', `/api/calendar/events/${shifted.id}`, { calendar_id: work.id });
+  await call(blair, 'PUT', `/api/calendar/calendars/${work.id}`, { name: 'Work, renamed' });
+  const movedEvent = (await call(blair, 'GET', `/api/activity?item=${shifted.id}`)).entries.find((row: FixtureValue) => row.action === 'moved');
+  assert.deepEqual([movedEvent.from_ref, movedEvent.to_ref, movedEvent.from_label, movedEvent.to_label], [home.id, work.id, 'Home', 'Work, renamed']);
 
   // Own view: what Blair did and what was done to Blair's data; Casey sees none of it.
   const own = await call(blair, 'GET', '/api/activity');
@@ -140,7 +161,7 @@ test('activity log and app log: recording, views, the switch and never content',
   entry = await last();
   assert.deepEqual([entry.source, entry.actor_id, entry.ip_address, entry.request_id, entry.owner_id], ['sync', null, null, null, ids.member]);
 
-  // Mass changes: 500 items one person binned in ten minutes is one finding, however often the pass runs.
+  // Mass changes: 500 items one person binned in ten minutes is one finding, however often the pass runs, and while it is open a burst that goes on into the next hour refreshes it.
   await pool.execute(`INSERT INTO activity_log (owner_id, actor_id, source, module, action, item_type, item_count) VALUES (?, ?, 'web', 'mail', 'binned', 'email', 499), (?, ?, 'android', 'contacts', 'binned', 'contact', 1)`,
     [ids.stranger, ids.stranger, ids.stranger, ids.stranger]);
   const { runSecurityRules } = require('../dist/src/services/security-rules') as typeof import('../src/services/security-rules');
@@ -148,6 +169,12 @@ test('activity log and app log: recording, views, the switch and never content',
   await runSecurityRules();
   const [mass] = await pool.query<RowDataPacket[]>("SELECT user_id, hits FROM security_findings WHERE rule = 'mass'");
   assert.deepEqual(mass.map(row => [row.user_id, Number(row.hits)]), [[ids.stranger, 500]]);
+  const later = new Date(Date.now() + 65 * 60000);
+  await pool.execute(`INSERT INTO activity_log (created_at, owner_id, actor_id, source, module, action, item_type, item_count) VALUES (?, ?, ?, 'web', 'mail', 'binned', 'email', 600)`,
+    [later, ids.stranger, ids.stranger]);
+  await runSecurityRules(new Date(later.getTime() + 60000));
+  const [burst] = await pool.query<RowDataPacket[]>("SELECT user_id, hits FROM security_findings WHERE rule = 'mass'");
+  assert.deepEqual(burst.map(row => [row.user_id, Number(row.hits)]), [[ids.stranger, 600]]);
   // A sync's or a job's changes are not a person's.
   assert.ok(!mass.some(row => row.user_id === ids.member));
 
@@ -170,14 +197,18 @@ test('activity log and app log: recording, views, the switch and never content',
     assert.ok(!file.toLowerCase().includes(planted.toLowerCase()), `${planted} in the app log`);
   }
   assert.ok(file.split('\n').some(line => line.includes('"level":"debug"') && line.includes('"route":"POST /api/contacts"')), 'Debug wrote request lines');
+  // The refused send is found by its provider and person, with the server's code.
+  const failed = file.split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(line => line.provider === 'smtp' && line.level === 'warn');
+  assert.ok(failed.some(line => line.code === 'EMESSAGE' && line.account_id === account && line.user_id === ids.member && line.section === 'mail'), JSON.stringify(failed));
 
   // The viewer and the download: administrators only; a day is only one the directory lists.
   const summary = await call(admin, 'GET', '/api/admin/logs');
   assert.ok(summary.days.some((day: FixtureValue) => day.day === today) && summary.settings.level === 'debug' && summary.activity === false);
-  const page = await call(admin, 'GET', `/api/admin/logs/app?day=${today}&level=debug&area=HTTP`);
-  assert.ok(page.lines.length > 0 && page.lines.every((line: FixtureValue) => line.area === 'HTTP'));
-  for (const day of ['../../etc/passwd', '2001-01-01', `${today}/../x`]) await call(admin, 'GET', `/api/admin/logs/app?day=${encodeURIComponent(day)}`, undefined, 404);
-  await call(blair, 'GET', `/api/admin/logs/app?day=${today}`, undefined, 403);
+  const page = await call(admin, 'GET', `/api/admin/logs/app?from=${today}&to=${today}&level=warn&provider=smtp&user=${ids.member}`);
+  assert.ok(page.lines.length > 0 && page.lines.every((line: FixtureValue) => line.provider === 'smtp' && line.user_id === ids.member) && page.next === null);
+  for (const day of ['../../etc/passwd', `${today}/../x`]) await call(admin, 'GET', `/api/admin/logs/app?from=${encodeURIComponent(day)}`, undefined, 400);
+  assert.deepEqual((await call(admin, 'GET', '/api/admin/logs/app?from=2001-01-01&to=2001-01-02')).lines, []);
+  await call(blair, 'GET', `/api/admin/logs/app?from=${today}`, undefined, 403);
   await call(blair, 'POST', '/api/files/tickets', { kind: 'app-log', id: today }, 403);
   await call(admin, 'POST', '/api/files/tickets', { kind: 'app-log', id: '..%2F..' }, 400);
   const ticket = await call(admin, 'POST', '/api/files/tickets', { kind: 'app-log', id: today });

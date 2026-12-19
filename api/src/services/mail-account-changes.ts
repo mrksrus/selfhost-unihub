@@ -52,9 +52,9 @@ async function startMailSyncInBackground(accountId: string, label = accountId, o
   if (job.skipped) return null;
   job.promise
     .then((result: { success?: boolean; error?: string } | null | undefined) => {
-      if (result?.success === false) log.error('SYNC', `Background sync failed for ${label}`, result.error || 'Unknown error');
+      if (result?.success === false) log.error('SYNC', `Background sync failed for ${label}`, result.error || 'Unknown error', { account_id: accountId, provider: 'imap' });
     })
-    .catch((error: Error) => log.error('SYNC', `Background sync failed for ${label}`, error));
+    .catch((error: Error) => log.error('SYNC', `Background sync failed for ${label}`, error, { account_id: accountId, provider: 'imap' }));
   return job.started;
 }
 
@@ -238,7 +238,7 @@ async function createMailAccountNow(userId: string, input: Input, actor: PolicyA
   if (!testResult.success) {
     // After a confirmation this means the certificate changed since it was shown: show the new one.
     if (testResult.tlsTrustError) {
-      log.warn('ACCOUNT', `IMAP TLS trust confirmation required for ${email_address}: ${testResult.details || testResult.error}`);
+      log.warn('ACCOUNT', `IMAP TLS trust confirmation required for ${email_address}: ${testResult.details || testResult.error}`, { provider: 'imap' });
       return buildHostTrustConfirmationResponse({
         imap_host,
         imap_port,
@@ -460,7 +460,7 @@ async function updateMailAccountNow(userId: string, id: string, body: Input, act
     if (!testResult.success) {
       // Unconfirmed, or the server now presents a different certificate than the confirmed one.
       if (testResult.tlsTrustError) {
-        log.warn('ACCOUNT', `IMAP TLS trust confirmation required for updated account ${nextEmailAddress}: ${testResult.details || testResult.error}`);
+        log.warn('ACCOUNT', `IMAP TLS trust confirmation required for updated account ${nextEmailAddress}: ${testResult.details || testResult.error}`, { account_id: id, provider: 'imap' });
         return buildHostTrustConfirmationResponse({
           imap_host: nextImapHost,
           imap_port: nextImapPort,

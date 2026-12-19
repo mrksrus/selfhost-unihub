@@ -20,6 +20,8 @@ export = defineRoutes({
 
   'GET /api/admin/logs/app': { ...admin('audit.read'), handler: async (req: Request) => {
     const query = new URL(req.url || '/', 'http://localhost').searchParams;
-    return { ...await readAppLog({ day: query.get('day'), level: query.get('level'), area: query.get('area'), before: query.get('before') }) } satisfies AppLogPageResponse;
+    const get = (name: string) => query.get(name);
+    return { ...await readAppLog({ from: get('from'), to: get('to'), level: get('level'), section: get('section'), provider: get('provider'),
+      user: get('user'), q: get('q'), before: get('before') }) } satisfies AppLogPageResponse;
   } },
 });

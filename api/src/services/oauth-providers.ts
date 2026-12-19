@@ -192,7 +192,7 @@ function providerEngine<R extends BaseRegistration, S extends string>(provider: 
       throw failure('grant', (error as OAuthFailure).code);
     }
     await registrationAccepted(registration);
-    log.debug('OAUTH', 'Token refreshed', { account: account.id, service });
+    log.debug('OAUTH', 'Token refreshed', { account_id: account.id, service });
     let secret = account.encrypted_password!;
     // A provider that hands out a new refresh token on renewal (Microsoft, whose old one stays valid): the newest is kept once a day.
     if (answer.refresh_token && Date.now() - (rotatedAt.get(account.id) ?? 0) > DAY_MS) {
@@ -212,7 +212,7 @@ function providerEngine<R extends BaseRegistration, S extends string>(provider: 
       WHERE id = ? AND user_id = ? AND provider = ? AND encrypted_password = ?`, [account.id, account.user_id, provider.id, account.encrypted_password]);
     if (!result.affectedRows) return;
     for (const service of Object.keys(provider.scopes)) tokens.delete(`${account.id}:${service}`);
-    log.warn(provider.logTag, `${provider.label} ended the sign-in of a mail account; it waits to be signed in again`, { account: account.id });
+    log.warn(provider.logTag, `${provider.label} ended the sign-in of a mail account; it waits to be signed in again`, { account_id: account.id });
     await (require('./calendar-sync') as typeof import('./calendar-sync')).stopLinkedCalendarWork(account.user_id, account.id)
       .catch((error: Error) => log.warn(provider.logTag, 'Could not stop linked calendar work', undefined, error));
     (require('./realtime') as typeof import('./realtime')).publishMailChanged(account.user_id, account.id, 'local');
