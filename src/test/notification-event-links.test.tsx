@@ -51,6 +51,23 @@ describe('notification event navigation', () => {
     });
   }
 
+  it('ticks the event\'s hidden calendar on a device with no kept layout, also when the calendars arrive after the event', async () => {
+    const own = (id: string, is_visible: boolean) => ({ id, user_id: 'owner', account_id: 'acc-1', name: id, color: '#2563eb', is_visible, auto_todo_enabled: false, read_only: false, mine: true });
+    let calendarsArrive!: () => void;
+    const listed = new Promise<void>(resolve => { calendarsArrive = resolve; });
+    const get = vi.spyOn(api, 'get').mockImplementation(async endpoint => {
+      if (endpoint === '/calendar/events/target') return { data: { event: event() } };
+      if (endpoint === '/calendar/accounts') return { data: { accounts: [] } };
+      if (endpoint === '/calendar/calendars') { await listed; return { data: { calendars: [own('calendar-0', true), own('calendar-1', false)] } }; }
+      return { data: { events: [] } };
+    });
+    renderPage(<CalendarPage />, '/calendar?event=target');
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/calendar/events/target', expect.anything()));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); calendarsArrive(); });
+    await screen.findByRole('dialog', { name: 'Edit event' });
+    await waitFor(() => expect(get.mock.calls.some(([endpoint]) => endpoint.startsWith('/calendar/events?') && endpoint.includes('calendar-1'))).toBe(true));
+  });
+
   it('rejects an event from another account without opening details', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ data: { event: event('other') } });
     const open = vi.fn();

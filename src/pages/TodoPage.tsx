@@ -259,7 +259,8 @@ const TodoPage = () => {
       )}
     </div>
   );
-  const openBoard = (task: CalendarEvent) => show({ view: 'board', project: task.id, list: task.calendar_id });
+  // From a board its list stays, so Back returns there; elsewhere the board of the task's list.
+  const openBoard = (task: CalendarEvent) => show({ view: 'board', project: task.id, list: view === 'board' ? calendarId : task.calendar_id });
 
   const shared = (task: CalendarEvent) => ({
     task, actions, timezone, calendarColor: calendarColor(task), onEdit: setEditing, onMove: setMoving,
@@ -321,7 +322,7 @@ const TodoPage = () => {
                   <div className="min-w-0 flex-1">
                     <TaskBoard tasks={boardTasks} project={project} listOf={listOf} showLists={!calendarId && shownLists.length > 1} by={byPerson ? 'person' : 'state'} actions={actions} timezone={timezone}
                       paused={reorderable ? null : 'Moving cards needs a connection.'} onEdit={besideBoard ? task => setBeside(task.id) : setEditing} openId={besideTask?.id} onBoard={openBoard}
-                      listBoard={`/todo?view=board${project?.calendar_id ? `&list=${encodeURIComponent(project.calendar_id)}` : ''}`} doneView={`/todo?view=done${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} />
+                      listBoard={`/todo?view=board${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} doneView={`/todo?view=done${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} />
                   </div>
                   {besideTask && <TaskPanel key={besideTask.id} {...shared(besideTask)} onClose={closeBeside} />}
                 </div>

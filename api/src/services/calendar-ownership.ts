@@ -99,6 +99,11 @@ async function handOver(cx: SqlExecutor, row: Row, to: string | null, actorId: s
       SELECT UUID(), ?, e.id, IF(JSON_LENGTH(e.reminders) > 0, e.reminders, JSON_ARRAY(e.reminder_minutes)) FROM calendar_events e
       WHERE e.calendar_id = ? AND (JSON_LENGTH(e.reminders) > 0 OR e.reminder_minutes IS NOT NULL)
       ON DUPLICATE KEY UPDATE reminders = calendar_reminders.reminders`, [from, row.id]);
+    // A repeating event's: also for the dates its series makes later.
+    await cx.execute(`INSERT INTO calendar_reminders (id, user_id, series_id, reminders)
+      SELECT UUID(), ?, e.series_id, MIN(e.reminders) FROM calendar_events e
+      WHERE e.calendar_id = ? AND e.series_id IS NOT NULL AND JSON_LENGTH(e.reminders) > 0 GROUP BY e.series_id
+      ON DUPLICATE KEY UPDATE reminders = calendar_reminders.reminders`, [from, row.id]);
   }
   await cx.execute('UPDATE calendar_event_subtasks s JOIN calendar_events e ON e.id = s.event_id SET s.user_id = ? WHERE e.calendar_id = ?', [to, row.id]);
   await cx.execute('UPDATE calendar_event_attendees t JOIN calendar_events e ON e.id = t.event_id SET t.user_id = ? WHERE e.calendar_id = ?', [to, row.id]);

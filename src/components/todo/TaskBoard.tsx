@@ -131,7 +131,7 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
     <>
       {project && (
         <header className="mb-5 space-y-1.5">
-          <Link to={listBoard} className={`${ROW_LINK} text-sm text-muted-foreground`}><ChevronLeft aria-hidden="true" className="-ml-1 mr-0.5 inline h-4 w-4 align-[-3px]" />Back to {projectList?.name ?? 'the board'}</Link>
+          <Link to={listBoard} className={`${ROW_LINK} text-sm text-muted-foreground`}><ChevronLeft aria-hidden="true" className="-ml-1 mr-0.5 inline h-4 w-4 align-[-3px]" />Back to {showLists ? 'all lists' : projectList?.name ?? 'the board'}</Link>
           <h2 className="break-words text-lg font-semibold">{project.title}</h2>
           <div className="text-xs text-muted-foreground"><TaskProgress task={project} color={projectList?.color} /></div>
         </header>

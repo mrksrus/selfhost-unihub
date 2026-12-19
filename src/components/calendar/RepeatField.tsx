@@ -21,6 +21,8 @@ export function RepeatField({ value, start: given, onChange, disabled }: { value
   const preset = choices.findIndex(choice => sameRule(choice.rule, value));
   // A custom rule that happens to equal a ready-made one stays open while it is being edited.
   const [custom, setCustom] = useState(false);
+  // The number as typed: it may be empty while it is changed, and the form asks for one on save.
+  const [intervalText, setIntervalText] = useState<string | null>(null);
   const open = !!value && (custom || preset === -1);
   const weekly = choices[2].rule!;
   const monthly = monthlyRules(start);
@@ -47,8 +49,9 @@ export function RepeatField({ value, start: given, onChange, disabled }: { value
         <div role="group" aria-label="Custom repeat" className="space-y-3 rounded-md bg-muted/60 p-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span>Every</span>
-            <Input type="number" inputMode="numeric" min={1} max={99} aria-label="Every how many" className="w-20" value={rule.interval ?? 1}
-              onChange={event => set({ interval: bounded(event.target.value, 99) })} />
+            <Input type="number" inputMode="numeric" min={1} max={99} required aria-label="Every how many" className="w-20" value={intervalText ?? rule.interval ?? 1}
+              onChange={event => { setIntervalText(event.target.value); if (event.target.value) set({ interval: bounded(event.target.value, 99) }); }}
+              onBlur={() => { if (intervalText) setIntervalText(null); }} />
             <Select value={rule.freq} onValueChange={next => {
               const freq = next as RepeatRule['freq'];
               const base: RepeatRule = freq === 'WEEKLY' ? weekly : freq === 'MONTHLY' ? monthly[0].rule : { freq };

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TodoPage from '@/pages/TodoPage';
@@ -302,6 +302,24 @@ describe('a task moved to another date section', () => {
     await waitFor(() => expect(lastNotice().title).toBe('Moved to In progress'));
     await act(async () => { lastNotice().action!.props.onClick(); });
     expect(api.put).toHaveBeenLastCalledWith('/calendar/events/Pay rent/todo-status', expect.objectContaining({ todo_status: null }));
+  });
+
+  it('Undo of a new time for a task done elsewhere meanwhile puts the date back without ticking it again', async () => {
+    const standup = task('Standup', { start_time: iso(30 * hour), end_time: iso(31 * hour) });
+    serverEvents = [standup, ...undated];
+    answerWrites();
+    const { client } = mount(<TodoPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Move Standup to another time' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Move to another time' });
+    // Ticked on another device while the dialog was open.
+    client.setQueriesData<CalendarEvent[]>({ queryKey: calendarQueryKeys.all }, events => events?.map(event => event.id === 'Standup' ? { ...event, todo_status: 'done' as const } : event));
+    fireEvent.change(within(dialog).getByLabelText('New start'), { target: { value: '2026-06-20T09:00' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+    await waitFor(() => expect(lastNotice().title).toBe('Task moved'));
+    await act(async () => { lastNotice().action!.props.onClick(); });
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/calendar/events/Standup', expect.objectContaining({ start_time: standup.start_time })));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    expect(api.put).not.toHaveBeenCalledWith('/calendar/events/Standup/todo-status', expect.objectContaining({ todo_status: 'done' }));
   });
 
   it('Undo of a new time puts the earlier date back, then the state the task showed instead of the Moved mark', async () => {
@@ -606,6 +624,27 @@ describe('placements that overlap', () => {
     await waitFor(() => expect(cached('Plan holiday').sort_rank).toBe(400));
     await waitFor(() => expect(listCalls()).toBe(fetched + 2));
     expect(titles()).toEqual(['Pay rent', 'Call Sam', 'Plan holiday']);
+  });
+
+  it('sends a second state click of a task or subtask once the first has answered, so the last click is the one kept', async () => {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const { result } = renderHook(() => useTaskActions(), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+    const subtask = { id: 'sub-1', event_id: 'Pay rent', title: 'Find the form', is_done: false };
+    for (const [click, path, last] of [
+      [(state: 'in_progress' | 'done') => result.current.setStatus.mutate({ id: 'Pay rent', todo_status: state }), '/calendar/events/Pay rent/todo-status', { todo_status: 'done' }],
+      [(state: 'in_progress' | 'done') => result.current.setSubtaskState('Pay rent', 'sub-1', state), '/calendar/events/Pay rent/subtasks/sub-1', { state: 'done' }],
+    ] as const) {
+      vi.mocked(api.put).mockClear();
+      const first = deferred<unknown>();
+      vi.mocked(api.put).mockReturnValueOnce(first.promise as never).mockResolvedValueOnce({ data: { event: undated[0], subtask } });
+      act(() => { click('in_progress'); click('done'); });
+      await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+      expect(api.put).toHaveBeenCalledTimes(1);
+      await act(async () => { first.resolve({ data: { event: undated[0], subtask } }); });
+      await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+      expect(api.put).toHaveBeenLastCalledWith(path, expect.objectContaining(last));
+    }
   });
 
   it('keeps the requested place while neighbours tie on rank, whatever their sort_key', async () => {

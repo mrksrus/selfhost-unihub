@@ -267,7 +267,7 @@ A calendar is in exactly one strip (`CalendarLayout` in
 | A strip's last calendar moved away: the strip is gone | "Strips…": "Join with the strip above", "Give each calendar its own strip", "One strip for everything" |
 
 A calendar that is in no strip (new, or newly shared) joins the first one and
-is ticked. A calendar moved to a strip is ticked. A strip whose calendars are
+is ticked, unless its account shows it hidden. A calendar moved to a strip is ticked. A strip whose calendars are
 all unticked is not drawn and keeps its place. An event whose calendar no
 strip names stands in the first strip.
 
@@ -286,7 +286,10 @@ the device:
   (`calendar_layout` of the [device scope](AUTH_ADMIN_SETTINGS.md#device-scope)),
   where it stays with the device's record: it goes when the device is removed
   or cleaned up, and no personal backup holds it. A write that fails is made
-  again with the next change or start.
+  again with the next change or start. Writes go one after the other, so the
+  last change is the one kept. The server keeps at most 64 strips of at most
+  256 calendars each; a larger layout stays on the device, and Calendar says
+  once that it cannot be copied.
 - Before 0.40.20 the browser kept only which calendars were ticked
   (`calendar_selected_ids`); that choice counts until the device keeps a
   layout.
@@ -648,7 +651,8 @@ no owner change.
   organisation the settings are deleted). The shares stay, the new owner's
   own share goes, and the old owner keeps `edit`, which the new owner may
   remove. The events' reminders become the new owner's; the old owner gets a
-  copy as their own, and anyone's own reminders keep winning. A group
+  copy as their own, for a repeating event also for its later dates, and
+  anyone's own reminders keep winning. A group
   calendar handed to a person or the organisation loses its group link; the
   group's share stays. It is refused while either person's calendar restore
   runs or a move of one of its events is pending.

@@ -54,9 +54,15 @@ describe('calendars of an account', () => {
   it('a create without an answer says the calendar may exist and reads the list again; one not listed yet shows the server\'s message', { timeout: 20_000 }, async () => {
     mountSignedIn(<AccountCalendarsDialog account={GOOGLE} onClose={() => {}} />);
     const name = await screen.findByLabelText('New calendar at Google');
+    // Offline nothing was sent: a plain error, not "may already exist".
+    vi.mocked(api.post).mockResolvedValueOnce({ error: 'Offline mode is read-only.', code: 'OFFLINE_WRITE' } as never);
+    fireEvent.change(name, { target: { value: 'Allotment' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline mode is read-only.');
+    expect(screen.queryByText(/may already exist/)).toBeNull();
+
     const before = lists();
     vi.mocked(api.post).mockResolvedValueOnce({ error: 'No network connection.' } as never);
-    fireEvent.change(name, { target: { value: 'Allotment' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(await screen.findByText(/The calendar may already exist at Google/)).toBeInTheDocument();
     await waitFor(() => expect(lists()).toBeGreaterThan(before));
@@ -66,6 +72,9 @@ describe('calendars of an account', () => {
     vi.mocked(api.post).mockResolvedValueOnce({ data: { calendar: null, message: 'Created at the server; it appears in UniHub with the next sync.' } } as never);
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(await screen.findByRole('status')).toHaveTextContent('it appears in UniHub with the next sync');
+    // The try after a lost answer repeats the key, so the server makes no second calendar.
+    const keys = vi.mocked(api.post).mock.calls.map(([, , options]) => (options as { headers: Record<string, string> }).headers['Idempotency-Key']);
+    expect(keys[2]).toBe(keys[1]);
     expect(screen.queryByText(/may already exist/)).toBeNull();
     expect(name).toHaveValue('');
   });

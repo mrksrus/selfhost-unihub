@@ -101,7 +101,9 @@ export function useTaskActions() {
     onError: failed('Could not update the task'),
   });
 
+  // One state change after the other: sent in parallel, a slower earlier click could arrive last and be kept.
   const setStatus = useSessionMutation({
+    scope: { id: 'task-state' },
     mutationFn: ({ id, todo_status, start_time, end_time }: { id: string; todo_status: CalendarEvent['todo_status']; start_time?: string; end_time?: string; undoing?: boolean }) =>
       calendarApi.updateTodoStatus(id, { todo_status, start_time, end_time }),
     // To do, In progress and Done show at once; a cancellation or a new time waits for the answer.
@@ -113,8 +115,9 @@ export function useTaskActions() {
       // Undo sets the earlier state back, or for a new time writes the earlier day back.
       const title = undoing ? 'Undone' : todo_status === 'done' ? 'Task done' : todo_status === 'cancelled' ? 'Task cancelled' : start_time ? 'Task moved' : `Moved to ${STATE_LABELS[taskState({ todo_status })]}`;
       toast({ title, ...(undoing || !earlier ? {} : undoNotice(`Undo: ${title.toLowerCase()}`, () => start_time
-        // The new time marked the task as moved: its earlier state goes back once the date has.
-        ? setDate.mutate({ id, date: dateOf(earlier), undoing: true }, earlier.todo_status === 'time_moved' ? undefined
+        // The new time marked the task as moved: its earlier state goes back once the date has, except a tick
+        // (done elsewhere while the move was open), which would tell the person who gave the task again.
+        ? setDate.mutate({ id, date: dateOf(earlier), undoing: true }, earlier.todo_status === 'time_moved' || earlier.todo_status === 'done' ? undefined
           : { onSuccess: () => setStatus.mutate({ id, todo_status: earlier.todo_status ?? null, undoing: true }) })
         // The state it showed: an edit mark (changed, time moved) is the giver's to set, and the tick replaced it anyway.
         : setStatus.mutate({ id, todo_status: earlier.todo_status === 'changed' || earlier.todo_status === 'time_moved' ? null : earlier.todo_status ?? null, undoing: true }))) });
@@ -241,6 +244,7 @@ export function useTaskActions() {
   });
 
   const updateSubtask = useSessionMutation({
+    scope: { id: 'subtask-update' },
     // `shown`: what the subtask shows until the answer (its state or assignee); a refusal puts back what was there.
     mutationFn: ({ eventId, subtaskId, update }: { eventId: string; subtaskId: string; update: SubtaskUpdate; shown?: Partial<CalendarSubtask> }) =>
       calendarApi.updateSubtask(eventId, subtaskId, update),

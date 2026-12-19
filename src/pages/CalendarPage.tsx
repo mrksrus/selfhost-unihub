@@ -107,9 +107,17 @@ const CalendarPage = () => {
   const events = useMemo(() => !eventsData ? [] : calendarsKnown ? eventsData.filter(event => !event.calendar_id || byId.has(event.calendar_id)) : eventsData,
     [eventsData, calendarsKnown, byId]);
 
+  // A device without a kept layout has none to tick in until the calendars are known.
+  const [tickWhenKnown, setTickWhenKnown] = useState<string | null>(null);
+  const { update: updateLayout } = layout;
+  useEffect(() => {
+    if (!tickWhenKnown || !calendarsKnown) return;
+    updateLayout(current => tickCalendar(current, tickWhenKnown, true));
+    setTickWhenKnown(null);
+  }, [tickWhenKnown, calendarsKnown, updateLayout]);
   useNotificationEventLink((event) => {
     view.selectDay(zonedDay(event.start_time, timezone));
-    if (event.calendar_id) layout.update(current => tickCalendar(current, event.calendar_id!, true));
+    if (event.calendar_id) setTickWhenKnown(event.calendar_id);
     setDialog({ kind: 'edit', event });
   });
 

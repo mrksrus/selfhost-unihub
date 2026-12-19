@@ -596,7 +596,17 @@ async function importBackupForUser(userId: string, backup: ArchiveEnvelope, {
         calendarEventIdMap.set(row.id, targetEventId);
         claimedCalendarEventIds.add(targetEventId);
         if (!shouldWriteExisting(existingEventId, targetEventId, conflictMode)) continue;
-        if (existingEventId === targetEventId) overwrittenEventIds.add(targetEventId);
+        if (existingEventId === targetEventId) {
+          overwrittenEventIds.add(targetEventId);
+          // A date the archive holds outside its series leaves that series' rule, or the series would make the date again.
+          const [[was]] = await connection.execute<RowDataPacket[]>(`SELECT series_id, SUBSTRING_INDEX(recurrence_id, '~', 1) AS recurrence_id
+            FROM calendar_events WHERE id = ? AND series_id IS NOT NULL`, [targetEventId]);
+          if (was && String(was.series_id) !== seriesId) {
+            const [[series]] = await connection.execute<RowDataPacket[]>('SELECT ics FROM calendar_series WHERE id = ?', [was.series_id]);
+            const left = series && ical.removeOccurrenceIcs(series.ics, String(was.recurrence_id), { userTimeZone: ical.seriesRule(series.ics).timeZone });
+            if (left) await connection.execute('UPDATE calendar_series SET ics = ? WHERE id = ?', [left, was.series_id]);
+          }
+        }
         const eventIdentity = await restoredIdentity(connection, 'calendar_events', userId, row, !!existingEventId && targetEventId !== existingEventId);
         // created_at and the order key too (0.27): a task without a date is
         // ordered by when it was made, and ties by the archived task's key.

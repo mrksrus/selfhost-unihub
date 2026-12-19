@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Loader2, Monitor, RefreshCw } from 'lucide-react';
 import { calendarApi, calendarServerLabel, invalidateCalendarQueries, isRemoteCalendarAccount, type CalendarAccount, type CalendarCalendar, type CalendarProvider } from '@/lib/calendar-api';
@@ -196,11 +196,15 @@ function AccountCalendars({ account }: { account: CalendarAccount }) {
     },
   });
 
-  const [form, setForm] = useState({ name: '', color: '#3b82f6' });
+  const [form, setFormState] = useState({ name: '', color: '#3b82f6' });
+  // One key per calendar asked for: another try after a lost answer makes no second one.
+  const createKey = useRef<string | null>(null);
+  const setForm: typeof setFormState = update => { createKey.current = null; setFormState(update); };
   const [note, setNote] = useState<CreateNote | null>(null);
   const create = useMutation({
     // Outlook takes only its nine colours: a new calendar gets Outlook's own, changed in the calendar's settings.
-    mutationFn: () => calendarApi.createProviderCalendar({ account_id: account.id, name: form.name.trim(), ...(account.provider === 'graph' ? {} : { color: form.color }) }),
+    mutationFn: () => calendarApi.createProviderCalendar({ account_id: account.id, name: form.name.trim(), ...(account.provider === 'graph' ? {} : { color: form.color }) },
+      createKey.current ??= crypto.randomUUID()),
     onMutate: () => setNote(null),
     onSuccess: result => {
       setForm(prev => ({ ...prev, name: '' }));
@@ -209,9 +213,10 @@ function AccountCalendars({ account }: { account: CalendarAccount }) {
     },
     onError: (error: Error) => {
       const status = error instanceof ApiError ? error.status : undefined;
-      // No answer, or the server failed on the way: the calendar may have been made, so another try could make a second one.
-      if (!status || status >= 500) {
-        setNote({ kind: 'unknown', text: `${error.message} The calendar may already exist at ${place}. Look at the list above before you try again.` });
+      // No answer, or the server failed on the way: the calendar may have been made. Offline, nothing was sent.
+      if (hasCode(error, 'CALENDAR_CREATE_RUNNING') || (status === undefined ? !hasCode(error, 'OFFLINE_WRITE') : status >= 500)) {
+        setNote({ kind: 'unknown', text: hasCode(error, 'CALENDAR_CREATE_RUNNING') ? error.message
+          : `${error.message} The calendar may already exist at ${place}. Look at the list above before you try again.` });
         void list.refetch();
       } else {
         const apiOff = hasCode(error, 'GOOGLE_CALENDAR_API_OFF');

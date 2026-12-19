@@ -237,13 +237,14 @@ async function changeSeriesEvent(userId: string, target: { event: CalendarEvent;
     const series = row.series_id ? await lockSeries(cx, String(row.series_id)) : null;
     const wholeSeries = !!series && (scope === 'series' || (repeat !== undefined && repeat !== null));
     if (moveTo) {
-      if (series && !wholeSeries) throw conflict('SERIES_MOVE_REFUSED', 'A repeating event moves only as a whole.');
+      // A date whose rule is removed is single, and moves as one.
+      if (series && !wholeSeries && repeat !== null) throw conflict('SERIES_MOVE_REFUSED', 'A repeating event moves only as a whole.');
       if ((await calendarWrite(cx, userId, moveTo, 'edit')).ownerId !== ownerId || !await isLocalCalendar(cx, moveTo)) {
         throw conflict('SERIES_MOVE_REFUSED', 'A repeating event moves only to another UniHub calendar of the same owner.');
       }
     }
     const setRow = (sets: string[], values: ExecuteValues[]) => sets.length ? cx.execute(`UPDATE calendar_events SET ${sets.join(', ')} WHERE id = ?`, [...values, row.id]) : null;
-    const rowMove = moveTo && !series ? { sets: ['calendar_id = ?'], values: [moveTo] } : { sets: [], values: [] };
+    const rowMove = moveTo && (!series || repeat === null) ? { sets: ['calendar_id = ?'], values: [moveTo] } : { sets: [], values: [] };
     if (!series || repeat === null) {
       // A single event (a rule added makes it the first date), or the date a removed rule leaves single.
       await setRow([...updates, ...rowMove.sets, ...(series ? ['series_id = NULL', 'recurrence_id = NULL', 'recurrence = NULL'] : [])], [...params, ...rowMove.values]);

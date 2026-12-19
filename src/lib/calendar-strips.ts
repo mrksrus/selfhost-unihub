@@ -204,7 +204,7 @@ export function layoutTexts(layout: CalendarLayout): string[] {
 /**
  * The layout over the calendars there are now. A calendar the layout names
  * that is gone is left out, one in no strip (new, or newly shared) joins the
- * first, and a strip left without calendars is gone. Without a stored layout
+ * first (ticked unless its account hides it), and a strip left without calendars is gone. Without a stored layout
  * everything is one strip, with the calendars ticked that `ticked` names (the
  * choice kept before there were layouts) or else those the account shows.
  */
@@ -217,7 +217,8 @@ export function resolveLayout(stored: CalendarLayout | null, calendars: readonly
   const own = calendars.filter(calendar => !calendar.reached);
   const hidden = own.filter(calendar => !calendar.visible);
   // An earlier choice that names none of these calendars was another person's in this browser.
-  const off = new Set(stored ? stored.off
+  // A calendar new to a kept layout starts as its account shows it.
+  const off = new Set(stored ? [...stored.off, ...hidden.filter(calendar => rest.includes(calendar.id)).map(calendar => calendar.id)]
     : ticked?.some(id => known.has(id)) ? own.filter(calendar => !ticked.includes(calendar.id)).map(calendar => calendar.id)
     : hidden.length < own.length ? hidden.map(calendar => calendar.id) : []);
   return { strips, off: calendars.filter(calendar => calendar.reached ? !calendar.visible : off.has(calendar.id)).map(calendar => calendar.id) };
