@@ -137,6 +137,9 @@ test('activity log and app log: recording, views, the switch and never content',
   await call(blair, 'PUT', `/api/calendar/calendars/${work.id}`, { name: 'Work, renamed' });
   const movedEvent = (await call(blair, 'GET', `/api/activity?item=${shifted.id}`)).entries.find((row: FixtureValue) => row.action === 'moved');
   assert.deepEqual([movedEvent.from_ref, movedEvent.to_ref, movedEvent.from_label, movedEvent.to_label], [home.id, work.id, 'Home', 'Work, renamed']);
+  // A manager's view of the target names only that calendar: the other end may be one they cannot see.
+  const managedMove = (await call(blair, 'GET', `/api/activity/resources/calendar/${work.id}`)).entries.find((row: FixtureValue) => row.action === 'moved');
+  assert.deepEqual([managedMove.from_label, managedMove.to_label], [null, 'Work, renamed']);
 
   // Own view: what Blair did and what was done to Blair's data; Casey sees none of it.
   const own = await call(blair, 'GET', '/api/activity');

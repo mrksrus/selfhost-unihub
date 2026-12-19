@@ -217,7 +217,13 @@ async function listResourceActivity(userId: string, kind: string, id: string, qu
   if (kind !== 'calendar' && kind !== 'address_book') throw badRequest('ACTIVITY_FILTER_INVALID', 'kind is calendar or address_book');
   if (!ID.test(id)) throw badRequest('ACTIVITY_FILTER_INVALID', 'id is an id');
   await assertCan(userId, { kind, id }, 'manage');
-  return listEntries('a.resource_kind = ? AND a.resource_id = ?', [kind, id], query, () => false);
+  const page = await listEntries('a.resource_kind = ? AND a.resource_id = ?', [kind, id], query, () => false);
+  // The other end of a move may be a calendar this manager cannot see: only this one is named.
+  for (const entry of page.entries) {
+    if (entry.from_ref !== id && entry.from_label) entry.from_label = null;
+    if (entry.to_ref !== id && entry.to_label) entry.to_label = null;
+  }
+  return page;
 }
 
 // --- Retention and the mass-change rule ----------------------------------------------
