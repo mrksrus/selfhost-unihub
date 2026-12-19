@@ -42,6 +42,28 @@ Draft, completed with the release.
   (`logs/`), kept 14 days and in no backup. Administrators read and download
   it in Admin; Debug adds detail for 24 hours, then the level goes back to
   Normal by itself (`LOG_LEVEL=debug` starts in Debug).
+- Admin has two new pages. Security: Review (what the checks flagged, with
+  Fine and End it), Events, Networks with their labels, and Checks with the
+  switches, how long addresses are kept and the trusted proxies. Logs: the
+  Activity log with its switch and filters by person, module, source and item
+  number, and the app log by day, level and area with its download.
+- Settings › Security and devices lists Recent sign-ins, with "That wasn't
+  me", and, while the Activity log is on or entries remain, Your activity with
+  what is and is never noted behind an info button.
+- The share dialog of a shared calendar, task list or address book shows its
+  managers the changes made in it while the Activity log is on.
+- What waits (the bell) names flagged items for administrators and a sign-in
+  on a new device for the person.
+
+### Changed
+
+- The list "Activity" at the end of Server settings is now Events on Admin ›
+  Security, as a table with filters by kind, person and source. "Activity"
+  now means the Activity log.
+- Reference pictures: twelve new ones (Admin › Security at Review, Admin ›
+  Logs at Activity and Settings › Security at Recent sign-ins, wide and phone,
+  dark and light). Every picture that shows the Admin list changed by its two
+  new entries, and the Devices picture by the sections under it.
 
 ## 0.40.32
 
