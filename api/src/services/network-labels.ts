@@ -8,7 +8,7 @@ import { badRequest, notFound } from '../http/errors';
 import { recordAudit } from './audit';
 import { withTransaction } from './transactions';
 
-// Named address ranges an administrator imports (D199, D201): an Allowed
+// Named address ranges an administrator imports: an Allowed
 // label is never flagged, a Flag label flags every sign-in from it; both
 // show their name beside an address. Nothing is blocked. The ranges are kept
 // as text in one row and matched in memory, rebuilt when a label changes.

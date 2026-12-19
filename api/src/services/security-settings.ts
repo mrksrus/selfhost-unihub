@@ -143,7 +143,7 @@ async function quietUntil(now = new Date()): Promise<Date | null> {
 }
 
 /**
- * The hourly clean-up of addresses and device details (D183): past the
+ * The hourly clean-up of addresses and device details: past the
  * administrator's period the address, user agent and hashed address of
  * security entries, the address and device of activity entries and the
  * network of findings are erased, the rows stay; networks not seen for that

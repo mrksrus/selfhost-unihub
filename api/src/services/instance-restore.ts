@@ -100,7 +100,7 @@ async function clearInstallationState(connection: Connection, run: { id: string;
     ...(present.has('invites') ? [['DELETE FROM invites', []] as [string, ExecuteValues[]]] : []),
     ...(present.has('login_attempts') ? [['DELETE FROM login_attempts', []] as [string, ExecuteValues[]]] : []),
     // With the devices gone every sign-in is a new device: the networks go too
-    // (a backup from before 0.41 has none), and the new-device rule waits a week.
+    // (an older backup has none), and the new-device rule waits a week.
     ...(present.has('sign_in_networks') ? [['DELETE FROM sign_in_networks', []] as [string, ExecuteValues[]]] : []),
     [`INSERT INTO system_settings (setting_key, setting_value) VALUES ('security_quiet_until', DATE_FORMAT(UTC_TIMESTAMP() + INTERVAL 7 DAY, '%Y-%m-%dT%H:%i:%sZ'))
       ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, []],

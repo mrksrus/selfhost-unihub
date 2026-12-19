@@ -13,7 +13,7 @@ import { currentDevice, deviceAgents, endPersonDevices, removeDevice } from './d
 import { labelOfNetwork } from './network-labels';
 import { flag } from './security-rules';
 
-// The review of findings (D185, D194): Acknowledge clears the count for
+// The review of findings: Acknowledge clears the count for
 // every administrator, Fine remembers the network as known for the person,
 // End it signs the named device out (endPersonDevices, after the route
 // checked the password). A person reports a sign-in of their own as not
@@ -87,7 +87,7 @@ async function settle(adminId: string, id: string, state: 'fine' | 'ended', req:
     if (!row) throw notFound('FINDING_NOT_FOUND', 'Finding not found');
     if (row.state !== 'open') throw conflict('FINDING_REVIEWED', 'This finding was reviewed already');
     await cx.execute('UPDATE security_findings SET state = ?, reviewed_at = UTC_TIMESTAMP(), reviewed_by = ?, acknowledged_at = COALESCE(acknowledged_at, UTC_TIMESTAMP()) WHERE id = ?', [state, adminId, id]);
-    // Fine remembers the network for the person (D194): their next sign-in from it is quiet.
+    // Fine remembers the network for the person: their next sign-in from it is quiet.
     if (state === 'fine' && row.user_id && row.network) {
       await cx.execute(`INSERT INTO sign_in_networks (user_id, network, first_seen_at, last_seen_at, sign_ins, known, known_by)
         VALUES (?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP(), 0, TRUE, ?) ON DUPLICATE KEY UPDATE known = TRUE, known_by = VALUES(known_by)`, [row.user_id, row.network, adminId]);

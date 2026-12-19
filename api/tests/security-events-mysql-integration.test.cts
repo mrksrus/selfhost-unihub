@@ -16,7 +16,7 @@ const APP = 'Mozilla/5.0 (Linux; Android 16) UniHubAndroid/0.41.0 (41000) UniHub
 const from = (ip: string, agent = FIREFOX) => ({ 'x-forwarded-for': ip, 'user-agent': agent });
 const json = (value: unknown) => typeof value === 'string' ? JSON.parse(value) : value;
 
-// What the request boundary and the sign-in paths record (D182): the
+// What the request boundary and the sign-in paths record: the
 // sign-in with its device and network tags, failures (an unknown address
 // only as a keyed hash), a spent budget once, refused requests, and nothing
 // for an expired session; public routes write at most 30 entries per

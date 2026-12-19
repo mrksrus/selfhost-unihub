@@ -12,7 +12,7 @@ const { seedPeople, PEOPLE } = require('./helpers/people.cts') as import('./help
 const key = () => crypto.randomBytes(32).toString('base64url');
 const from = (ip: string) => ({ 'x-forwarded-for': ip, 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Firefox/140.0' });
 
-// The rules pass (D200) over what the sign-in paths recorded, and the
+// The rules pass over what the sign-in paths recorded, and the
 // review: a member's new device is told to them, an administrator's to the
 // administrators too; known networks, Allowed labels, the quiet days and the
 // switches keep it quiet; a Flag label, attacks, a guessed password and

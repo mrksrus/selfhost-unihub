@@ -8,7 +8,7 @@ import { getSecuritySettings, quietUntil } from './security-settings';
 import { labelOf } from './network-labels';
 import { enqueueNewSignIn, enqueueSecurityFinding } from './notifications';
 
-// The security rules (D200), run every 30 seconds by background work over
+// The security rules, run every 30 seconds by background work over
 // the security entries of the last two minutes, with the hour before for
 // the counts. Recording happens on write; nothing here sits in a sign-in.
 // Every finding and notice has a permanent dedupe key, so a pass that runs
@@ -114,7 +114,7 @@ async function runSecurityRules(now = new Date()) {
     for (const [network, group] of groupBy(failure => failure.network, failures)) {
       const window = windows(group, NETWORK_ATTACK.windowMs);
       if (!window || window.within.length < NETWORK_ATTACK.failures || await allowed(network, allowedCache)) continue;
-      // Every sign-in arriving from one address is the proxy, not an attack (D184).
+      // Every sign-in arriving from one address is the proxy, not an attack.
       address ??= await singleAddress(now);
       if (address) {
         await flag({ rule: 'single-address', key: `single-address:${now.toISOString().slice(0, 10)}`, network: address });

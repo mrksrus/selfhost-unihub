@@ -51,7 +51,7 @@ const AUDIT_ACTIONS = [
   // S/MIME certificates and trusted issuers (routes/smime.ts): fingerprints, never a key, a password or a file.
   'admin.smime_import', 'admin.smime_certificate_removed', 'admin.smime_issuer_added', 'admin.smime_issuer_removed', 'admin.smime_mail_servers_changed',
   'mail.smime_certificate_installed', 'mail.smime_certificate_removed',
-  // Security events (0.41): failed sign-ins (an unknown address only as a
+  // Security events: failed sign-ins (an unknown address only as a
   // keyed hash), spent budgets, refused requests, and the security review.
   'admin.address_book_restored', 'admin.calendar_restored',
   'auth.two_factor_failed', 'auth.limit_hit', 'request.csrf_refused', 'request.admin_refused',
