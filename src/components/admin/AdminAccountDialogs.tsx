@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TargetLine } from '@/components/admin/PasswordConfirmDialog';
 import { mailProviders } from '@/components/mail/mail-page-model';
+import { ExperimentalNote } from '@/components/mail/MailAccountModeSettings';
 import { signInProvider } from '@/lib/sign-in-api';
 
 // The administrator's dialogs for a person's accounts (F13, accounts.admin_manage):
@@ -112,7 +113,7 @@ export function AdminMailAccountDialog({ account, open, onClose, pending, onSubm
             {fields.sync_mode === 'download' && (
               <label className="flex items-start gap-3 px-2 py-2 text-sm">
                 <Checkbox checked={!!fields.delete_emails_on_server} onCheckedChange={checked => set('delete_emails_on_server', checked === true)} />
-                <span>Delete downloaded mail at the provider<span className="block text-xs text-muted-foreground">After a 10-minute grace. Their backups then always include this account's mail.</span></span>
+                <span>Delete downloaded mail at the provider<span className="block text-xs text-muted-foreground"><ExperimentalNote />After a 10-minute grace. Their backups then always include this account's mail.</span></span>
               </label>
             )}
           </fieldset>
