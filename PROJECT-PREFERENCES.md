@@ -222,6 +222,18 @@ window size; nothing folds away"), `src/components/todo/TaskRow.tsx`,
 `src/components/ui/chips.tsx`, `src/components/ui/row-actions.tsx`, CHANGELOG
 0.20.0 (collapsed panels removed).
 
+#### P-81 Download mode is experimental
+
+Accepted 2026-12-19 (maintainer, for 0.40.32). Built in 0.40.32
+([Download and Sync](docs/MAIL_MODES.md#download)).
+
+Download mode is labelled experimental in the mode picker, where server
+deletion is switched on, and in the mail modes page: "Experimental. Not a
+backup, and UniHub has no reliable export yet. Use it only for mail you can
+afford to lose." Sync mode and existing accounts are unchanged and nothing is
+migrated. Whether Download mode stays once backups and mail export are reliable
+is open.
+
 #### P-80 No notification about your own new items
 
 Accepted 2026-12-19 (maintainer, for 0.40.31). Built in 0.40.31

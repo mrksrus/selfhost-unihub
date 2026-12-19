@@ -6,6 +6,18 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.40.32
+
+One small change. No database upgrade; personal backups stay at data schema 10.
+The Android apps need no update.
+
+### Changed
+
+- Mail: Download mode is marked experimental. The mode picker and the switch
+  that deletes mail on the server say it is not a backup and that UniHub has no
+  reliable export yet; use it only for mail you can afford to lose. Sync mode
+  and existing accounts work as before (#386).
+
 ## 0.40.31
 
 Two small fixes. No database upgrade; personal backups stay at data schema 10.
