@@ -14,20 +14,21 @@ export function ActivityNotice({ notice }: { notice?: NoticeFacts }) {
   const [open, setOpen] = useState(false);
   // Opened by pressing: the popover takes the focus, and gives it back when it closes.
   const pressed = useRef(false);
-  // The focus Radix hands back to the button must not open it again.
+  // The focus handed back to the button must not open it again.
   const returning = useRef(false);
   // A press focuses the button too: only focus that comes without one is the keyboard's.
   const pressing = useRef(false);
   const leave = useRef<ReturnType<typeof setTimeout>>();
+  const close = () => { returning.current = pressed.current; pressed.current = false; setOpen(false); };
   const hover = (inside: boolean) => (event: React.PointerEvent) => {
     if (event.pointerType !== 'mouse') return;
     clearTimeout(leave.current);
-    if (inside) { if (!open) { pressed.current = false; setOpen(true); } } else if (!pressed.current) leave.current = setTimeout(() => setOpen(false), 150);
+    if (inside) { if (!open) { pressed.current = false; setOpen(true); } } else if (!pressed.current) leave.current = setTimeout(close, 150);
   };
   return (
     <span className="inline-flex items-center gap-1 align-middle">
       Your administrator keeps a record of your actions.
-      <Popover open={open} onOpenChange={next => { if (!next) { returning.current = true; pressed.current = false; } setOpen(next); }}>
+      <Popover open={open} onOpenChange={next => { if (next) setOpen(true); else close(); }}>
         <PopoverTrigger asChild>
           <button type="button" aria-label="What is recorded"
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:h-10 touch:w-10"
@@ -44,7 +45,9 @@ export function ActivityNotice({ notice }: { notice?: NoticeFacts }) {
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" collisionPadding={8} className="max-h-[var(--radix-popover-content-available-height)] w-[min(26rem,calc(100vw-2rem))] space-y-3 overflow-y-auto text-sm" onPointerEnter={hover(true)} onPointerLeave={hover(false)}
-          onOpenAutoFocus={event => { if (!pressed.current) event.preventDefault(); }}>
+          onOpenAutoFocus={event => { if (!pressed.current) event.preventDefault(); }}
+          // Only a popover that took the focus hands it back; one that closes as the mouse leaves moves no focus.
+          onCloseAutoFocus={event => { if (!returning.current) event.preventDefault(); }}>
           <div>
             <p className="font-medium">What is noted</p>
             <p className="text-muted-foreground">Each change you make: what kind (created, changed, moved, binned, deleted, restored, sent, wrote in a chat, started a call, sharing, a setting), the item's internal number, the time, and the device and network address (IP) it came from. Changes a mail rule, your mail server or UniHub itself made to your data are noted too. Example:</p>

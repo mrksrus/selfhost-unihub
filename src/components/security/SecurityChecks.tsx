@@ -129,7 +129,7 @@ export function SecurityChecks() {
 
   return (
     <>
-      <SettingsSection title="Security checks" description="What UniHub flags for review and tells administrators about. Nothing is blocked. Sign-ins are recorded either way.">
+      <SettingsSection title="What is flagged" description="What UniHub puts under Review and tells administrators about. Nothing is blocked. Sign-ins are recorded either way.">
         <SettingsRow label="Security checks" htmlFor={`${id}-checks`} lock={edits ? undefined : NO_SETTINGS}
           description={settings.checks ? 'On: the checks below flag what they find.' : 'Off: nothing is flagged and nobody is told of a new sign-in.'}>
           <Switch id={`${id}-checks`} checked={settings.checks} disabled={fixed} onCheckedChange={checks => save.mutate({ checks })} />

@@ -20,7 +20,7 @@ const person = (who: NonNullable<AuditEntry['actor']>) => who.email ?? 'Deleted 
 // An action on one's own account names the person once; a failed sign-in for an unknown address has nobody.
 function who(entry: AuditEntry) {
   if (entry.target && entry.target.id === entry.actor?.id) return person(entry.target);
-  return [entry.target && person(entry.target), entry.actor && `by ${person(entry.actor)}`].filter(Boolean).join(' · ') || 'Nobody known';
+  return [entry.target && person(entry.target), entry.actor && `by ${person(entry.actor)}`].filter(Boolean).join(' · ') || (entry.details?.unknown ? 'An address without an account' : 'Nobody signed in');
 }
 
 /** A filter as a select with "all" first. */
