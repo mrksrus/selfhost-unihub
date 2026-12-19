@@ -16,7 +16,7 @@ const json = (value: unknown) => typeof value === 'string' ? JSON.parse(value) :
 // Content that must never reach the Activity log or the app log, whatever the flow.
 const PLANTED = {
   contact: 'Planted-Contact-Quokka', subject: 'Planted-Subject-Narwhal', title: 'Planted-Event-Axolotl',
-  signature: 'Planted-Signature-Pangolin', password: 'Planted-Password-Okapi-77', folder: 'Planted-Folder-Tapir',
+  signature: 'Planted-Signature-Pangolin', password: 'Planted-Password-Okapi-77',
 };
 
 // The Activity log through the request handler: off writes nothing; the

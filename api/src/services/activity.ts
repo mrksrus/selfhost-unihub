@@ -104,7 +104,7 @@ type SettingChange = { key: string; kind: SettingKind; from: unknown; to: unknow
  * kinds above. `scope` is the registry's scope or a connection ('mail_account_connection').
  */
 async function recordSettingsChange({ scope, ownerId, itemId = null, changes, source }: {
-  scope: SettingScope | 'mail_account_connection' | 'calendar_account_connection'; ownerId: string; itemId?: string | null;
+  scope: SettingScope | 'mail_account_connection' | 'calendar_connection'; ownerId: string; itemId?: string | null;
   changes: readonly SettingChange[]; source?: Activity['source'];
 }, executor: SqlExecutor = db) {
   const changed = changes.filter(change => JSON.stringify(change.from ?? null) !== JSON.stringify(change.to ?? null));
@@ -246,11 +246,11 @@ async function pruneActivity(retentionDays: number) {
 }
 
 /** People who binned, deleted or moved at least `threshold` items themselves since `since`. */
-async function massChangers(since: Date, until: Date, threshold: number): Promise<{ userId: string; items: number }[]> {
-  const [rows] = await db.execute<RowDataPacket[]>(`SELECT actor_id, SUM(item_count) AS items FROM activity_log
+async function massChangers(since: Date, until: Date, threshold: number): Promise<{ userId: string; items: number; first: Date }[]> {
+  const [rows] = await db.execute<RowDataPacket[]>(`SELECT actor_id, SUM(item_count) AS items, MIN(created_at) AS first FROM activity_log
     WHERE created_at >= ? AND created_at <= ? AND actor_id IS NOT NULL AND source IN ('web', 'android') AND action IN ('binned', 'deleted', 'moved') AND module <> 'settings'
     GROUP BY actor_id HAVING items >= ?`, [since, until, threshold]);
-  return rows.map(row => ({ userId: String(row.actor_id), items: Number(row.items) }));
+  return rows.map(row => ({ userId: String(row.actor_id), items: Number(row.items), first: new Date(row.first) }));
 }
 
 export { activityOn, forgetActivitySwitch, recordActivity, recordShare, recordSettingsChange, listAllActivity, listOwnActivity, listResourceActivity, pruneActivity, massChangers };

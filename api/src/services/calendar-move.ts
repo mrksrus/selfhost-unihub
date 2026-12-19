@@ -560,9 +560,9 @@ async function moveEvent(userId: string, eventId: string, targetCalendarId: stri
     for (let round = 1; ; round += 1) {
       const outcome = await admitMove(userId, eventId, targetCalendarId, changes);
       if (outcome !== STALE) {
-        if (from && from.calendar_id !== targetCalendarId) {
+        if (from && from.calendar_id !== targetCalendarId && !outcome.ended) {
           await recordActivity({ module: 'calendar', action: 'moved', itemType: Number(from.is_todo_only) ? 'task' : 'event', ownerId: userId, itemId: eventId,
-            from: from.calendar_id ? String(from.calendar_id) : null, to: targetCalendarId });
+            from: from.calendar_id ? String(from.calendar_id) : null, to: targetCalendarId, resource: { kind: 'calendar', id: targetCalendarId } });
         }
         return outcome;
       }
