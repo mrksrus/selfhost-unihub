@@ -33,7 +33,13 @@ export const INSTALLATION_RULES: Readonly<Record<string, Rule>> = Object.freeze(
   // (services/instance-restore.ts), so every entry must be the source's, in
   // full, and none may be added.
   audit_log: { reason: 'The activity log comes back entry by entry.' },
-  system_settings: { reason: 'The installation settings come back.' },
+  // The restore keeps the new-device rule quiet for a week: every device signs in anew.
+  system_settings: { reason: 'The installation settings come back, with the week the new-device rule stays quiet.',
+    mayAdd: row => row.key === 'security_quiet_until',
+    mayChange: (column, source) => column === 'setting_value' && source.key === 'security_quiet_until' },
+  activity_log: { reason: 'What people changed comes back entry by entry.' },
+  security_findings: { reason: 'The security findings come back with their reviews.' },
+  network_labels: { reason: 'The network labels come back.' },
   setting_policies: { reason: 'The administrator policies come back.' },
   // The drill restores with the image that made the backup, so no upgrade step runs.
   schema_migrations: { reason: 'The database upgrade history comes back; the same release adds no step.' },
