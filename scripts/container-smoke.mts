@@ -184,6 +184,9 @@ try {
   assert.equal(withoutPhoto.data.contact.photo, null);
   dockerNode(`const fs=require('fs');if(fs.readdirSync(require('path').join('/app/uploads/contact-photos',process.env.SMOKE_USER_ID)).length)throw new Error('Contact photo files remain after removal');`, { SMOKE_USER_ID: userId });
   await primary.request('DELETE', `/api/contacts/${contactId}`); contactId = null;
+
+  const mp3 = await primary.request('GET', `/api/recordings/${recordingId}/file?format=mp3`, undefined, { binary: true });
+  assert.match(mp3.response.headers.get('content-type')!, /audio\/mpeg/); assert(mp3.bytes.length > 100);
   dockerNode(`const fs=require('fs'),path=require('path');const root='/app/uploads/recordings';
     const dir=path.join(root,process.env.SMOKE_USER_ID);const files=fs.readdirSync(dir).filter(name=>name.startsWith(process.env.SMOKE_RECORDING_ID));
     if(files.length<2)throw new Error('Expected isolated source and converted files');
