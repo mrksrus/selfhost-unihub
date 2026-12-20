@@ -97,6 +97,17 @@ const readKey = (data: Record<string, unknown>) => typeof data.key === 'string' 
 export const revealInstanceKey = (currentPassword: string, how: 'reveal' | 'replace') =>
   revealOnce(`/admin/instance-backup/key/${how}`, { current_password: currentPassword } satisfies InstanceBackupKeyRequest, readKey);
 
+/** Why the last key shown in this tab may not have been saved; the stored flag holds no key material. */
+export type KeyLost = 'uncertain' | 'already' | 'unsaved';
+const keyFlag = (userId: string) => `unihub.backup-key-lost.${userId}`;
+export function keyLostHere(userId: string | undefined): KeyLost | null {
+  try { return userId ? sessionStorage.getItem(keyFlag(userId)) as KeyLost | null : null; } catch { return null; }
+}
+export function markKeyLost(userId: string | undefined, why: KeyLost | null) {
+  if (!userId) return;
+  try { if (why) sessionStorage.setItem(keyFlag(userId), why); else sessionStorage.removeItem(keyFlag(userId)); } catch { /* storage off: the page still says it until it is left */ }
+}
+
 /** A download ticket for one kept backup, with the administrator's password; the download is in the security log. */
 export const instanceBackupTicket = (runId: string, currentPassword: string) =>
   post<FileTicketResponse>(`/admin/instance-backup/runs/${encodeURIComponent(runId)}/download`, { current_password: currentPassword } satisfies InstanceBackupDownloadRequest, 'a download');

@@ -74,7 +74,7 @@ beforeEach(() => {
   vi.mocked(api.post).mockResolvedValue({ data: { account: MAIL_ACCOUNT } });
   vi.mocked(api.delete).mockResolvedValue({ data: { deleted: 1 } });
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear(); });
 
 describe('Server settings → Policies', () => {
   it('the App lock group: chosen modules and a longest time save only their keys, with the password', { timeout: 40_000 }, async () => {
@@ -363,8 +363,8 @@ describe('Admin → Backups', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/instance-backup/run'));
   });
 
-  // The key is shown once: the dialog with it holds against Escape and Close until "I have saved the key" is ticked.
-  it('the key dialog cannot close before the tick, and a lost answer asks for a new key', { timeout: 20_000 }, async () => {
+  // The key is shown once: the dialog with it holds against Escape, Close, Back and leaving until "I have saved the key" is ticked.
+  it('the key dialog cannot close or be left before the tick, and a lost answer asks for a new key, also after a reload', { timeout: 20_000 }, async () => {
     const generated = { enabled: true, destination_problem: null, key_source: 'generated' as const, key_shown: false, key_fingerprint: '3f9a12c477e0a1b2' };
     vi.mocked(api.get).mockImplementation(async (path: string) => {
       if (path === '/admin/personal-backups') return { data: { files: 0, left: null } };
@@ -386,9 +386,20 @@ describe('Admin → Backups', () => {
     fireEvent.click(cross);
     expect(screen.getByRole('dialog', { name: 'The backup key' })).toBeInTheDocument();
     expect(close).toBeDisabled();
+    // Leaving the page asks first, and Back never reaches the router.
+    const leaving = () => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; };
+    const router = vi.fn();
+    window.addEventListener('popstate', router);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(router).not.toHaveBeenCalled();
+    expect(leaving()).toBe(true);
     fireEvent.click(within(shown).getByRole('checkbox', { name: 'I have saved the key.' }));
     fireEvent.click(close);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'The backup key' })).not.toBeInTheDocument());
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(router).toHaveBeenCalledOnce();
+    window.removeEventListener('popstate', router);
+    expect(leaving()).toBe(false);
     unmount();
 
     // The server answered 500 after the reveal: it may count as shown, so only a new key helps.
@@ -400,6 +411,15 @@ describe('Admin → Backups', () => {
     fireEvent.click(within(again).getByRole('button', { name: 'Show the key' }));
     expect(await screen.findByText('The key was shown but did not arrive. Replace it and save the new one.')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Save the backup key' })).getByRole('button', { name: 'Replace the key…' })).toBeInTheDocument();
+    // A reload: the server now counts the key as shown, and the page still asks for a new one.
+    cleanup();
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/admin/personal-backups') return { data: { files: 0, left: null } };
+      if (path === '/admin/instance-backup') return { data: instanceStatus({ ...generated, key_shown: true }) };
+      throw new Error(`unexpected GET ${path}`);
+    });
+    mountSignedIn(<AdminBackups />, { user: ADMIN });
+    expect(await screen.findByText('The key was shown but did not arrive. Replace it and save the new one.')).toBeInTheDocument();
   });
 
   it('marks the kept backups that hold chat history under the old encryption and removes the older ones with the password', async () => {

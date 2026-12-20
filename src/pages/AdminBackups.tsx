@@ -7,9 +7,9 @@ import { useToast } from '@/hooks/use-toast';
 import { useSecretMutation } from '@/hooks/use-secret-mutation';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import {
-  holdsOldChatHistory, INSTANCE_BACKUP_KEEP_MAX, INSTANCE_BACKUP_KEEP_MIN, dismissLastRestore, instanceBackupQueryKey, instanceBackupQueryOptions, instanceBackupTicket, localTimeOf,
+  holdsOldChatHistory, INSTANCE_BACKUP_KEEP_MAX, keyLostHere, INSTANCE_BACKUP_KEEP_MIN, dismissLastRestore, instanceBackupQueryKey, instanceBackupQueryOptions, instanceBackupTicket, localTimeOf,
   personalBackupsQueryKey, personalBackupsStatus, backupsOffReason, removeOldChatBackups, removePersonalBackups, runInstanceBackup, saveInstanceBackupSchedule, shortFingerprint,
-  type InstanceBackupRun, type InstanceBackupSchedule, type PersonalBackupsRemoveResponse,
+  type InstanceBackupRun, type InstanceBackupSchedule, type KeyLost, type PersonalBackupsRemoveResponse,
 } from '@/lib/instance-backup-api';
 import { downloadTicket } from '@/lib/platform';
 import { plural } from '@/lib/utils';
@@ -38,6 +38,11 @@ const RUN_STATUS: Record<InstanceBackupRun['status'], string> = { running: 'Runn
 const KEEP_MIN = INSTANCE_BACKUP_KEEP_MIN;
 const KEEP_MAX = INSTANCE_BACKUP_KEEP_MAX;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const KEY_LOST: Record<KeyLost, string> = {
+  uncertain: 'The key was shown but did not arrive. Replace it and save the new one.',
+  already: 'The key was already shown, here or to another administrator. If it was not saved, replace it and save the new one.',
+  unsaved: 'The key was shown but its saving was not confirmed. If it was not saved, replace it and save the new one.',
+};
 
 function runLine(run: InstanceBackupRun) {
   return [RUN_STATUS[run.status], formatWhen(run.finished_at ?? run.started_at), run.size_bytes ? formatBytes(run.size_bytes) : null,
@@ -120,8 +125,8 @@ const AdminBackups = () => {
   const local = status ? localTimeOf(status.time_utc, user?.timezone) : null;
 
   const [keyDialog, setKeyDialog] = useState<'reveal' | 'replace' | null>(null);
-  // The key was shown on the server but its answer never arrived here: only a new key helps.
-  const [keyLost, setKeyLost] = useState(false);
+  // The key was shown on the server but may not have been saved here: only a new key helps.
+  const [keyLost, setKeyLost] = useState<KeyLost | null>(() => keyLostHere(user?.id));
 
   const [downloading, setDownloading] = useState<InstanceBackupRun | null>(null);
   // The ticket goes to the browser only in the session-guarded callback: a late answer starts no download.
@@ -151,8 +156,8 @@ const AdminBackups = () => {
   const leftovers = personal.data;
   const showLeftovers = !!leftovers && (leftovers.files > 0 || !!leftovers.left || !!cleaned);
 
-  const keyCard = status && (keyLost
-    ? { text: 'The key was shown but did not arrive. Replace it and save the new one.', action: 'Replace the key…', how: 'replace' as const }
+  const keyCard = status && (keyLost && status.key_source === 'generated'
+    ? { text: KEY_LOST[keyLost], action: 'Replace the key…', how: 'replace' as const }
     : status.key_source === 'generated' && !status.key_shown
       ? { text: 'Backups are encrypted with a key this server made. Without it no backup can be restored, by anyone.', action: 'Show the key…', how: 'reveal' as const } : null);
 

@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Copy, Download } from 'lucide-react';
+import { useAuth } from '@/contexts/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { useSecretMutation } from '@/hooks/use-secret-mutation';
-import { instanceBackupQueryKey, revealInstanceKey, shortFingerprint } from '@/lib/instance-backup-api';
+import { instanceBackupQueryKey, markKeyLost, revealInstanceKey, shortFingerprint, type KeyLost } from '@/lib/instance-backup-api';
 import { RevealAlreadyShown, RevealUncertain } from '@/lib/reveal-once';
 import { copyText, saveFile } from '@/lib/platform';
 import { Button } from '@/components/ui/button';
@@ -13,9 +14,11 @@ import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog'
 // The backup key, shown once after the administrator's password: show the
 // generated key, or replace it with a new one. Without the key no backup can
 // be restored, so the dialog with the key cannot be closed (Escape, outside
-// click, Close) until "I have saved the key" is ticked. A reveal whose answer
-// was lost counts as shown on the server: `onLost(true)` lets the page say so,
-// and a key that arrived ends that.
+// click, Close, Back, leaving the page) until "I have saved the key" is ticked.
+// A reveal whose answer was lost counts as shown on the server: `onLost` lets
+// the page say so, and a key that arrived ends that. The reason also stays in
+// this tab's sessionStorage, for this account, until the tick and Close: a
+// reload or a route change that got past the guard still asks for a new key.
 
 const TEXT = {
   reveal: {
@@ -30,8 +33,9 @@ const TEXT = {
   },
 } as const;
 
-export function BackupKeyDialog({ how, open, onClose, onLost }: { how: 'reveal' | 'replace'; open: boolean; onClose: () => void; onLost: (lost: boolean) => void }) {
+export function BackupKeyDialog({ how, open, onClose, onLost }: { how: 'reveal' | 'replace'; open: boolean; onClose: () => void; onLost: (lost: KeyLost | null) => void }) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const client = useQueryClient();
   const [shown, setShown] = useState<{ key: string; key_fingerprint: string } | null>(null);
   const [saved, setSaved] = useState(false);
@@ -39,14 +43,28 @@ export function BackupKeyDialog({ how, open, onClose, onLost }: { how: 'reveal' 
   const opening = useRef(0);
   const reveal = useSecretMutation({
     mutationFn: (password: string) => revealInstanceKey(password, how),
-    onSuccess: answer => { setShown(answer); setSaved(false); onLost(false); onClose(); },
+    onSuccess: answer => { markKeyLost(user?.id, 'unsaved'); setShown(answer); setSaved(false); onLost(null); onClose(); },
     onError: (error: Error) => {
-      if (error instanceof RevealUncertain || error instanceof RevealAlreadyShown) { onLost(true); onClose(); return; }
+      if (error instanceof RevealUncertain || error instanceof RevealAlreadyShown) {
+        const why = error instanceof RevealAlreadyShown ? 'already' : 'uncertain';
+        markKeyLost(user?.id, why); onLost(why); onClose(); return;
+      }
       toast({ title: 'The key was not shown', description: error.message, variant: 'destructive' });
     },
     onSettled: () => { void client.invalidateQueries({ queryKey: instanceBackupQueryKey }); },
   });
-  const closeKey = () => { opening.current++; setShown(null); setSaved(false); };
+  const closeKey = () => { opening.current++; markKeyLost(user?.id, null); setShown(null); setSaved(false); };
+  const holding = !!shown && !saved;
+  useEffect(() => {
+    if (!holding) return undefined;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    // BrowserRouter has no blocker: a capturing listener on window runs before the router's, swallows Back and puts this page back.
+    const here = { state: window.history.state as unknown, url: window.location.href };
+    const stay = (event: PopStateEvent) => { event.stopImmediatePropagation(); window.history.pushState(here.state, '', here.url); };
+    window.addEventListener('beforeunload', warn);
+    window.addEventListener('popstate', stay, true);
+    return () => { window.removeEventListener('beforeunload', warn); window.removeEventListener('popstate', stay, true); };
+  }, [holding]);
   const keep = (work: Promise<boolean>) => {
     const at = opening.current;
     void work.then(done => { if (at === opening.current) setSaved(current => current || done); });

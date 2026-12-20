@@ -324,7 +324,8 @@ const AdminUserDetail = () => {
             : exportsQuery.data!.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{name} has no exports on this server.</p></SettingsBlock>
             : exportsQuery.data!.map(job => (
               <SettingsRow key={job.id} label={`Export of ${formatWhen(job.created_at)}`}
-                description={[sentenceCase(job.status), job.file_size ? formatBytes(job.file_size) : null, job.expires_at ? `removed ${formatWhen(job.expires_at)}` : null].filter(Boolean).join(' · ')}>
+                description={[sentenceCase(job.status), job.file_size ? formatBytes(job.file_size) : null, job.expires_at ? `removed ${formatWhen(job.expires_at)}` : null,
+                  ['queued', 'running', 'cancelling'].includes(job.status) ? 'can be deleted once it has finished' : null].filter(Boolean).join(' · ')}>
                 <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" disabled={!!dataLock || ['queued', 'running', 'cancelling'].includes(job.status)} onClick={() => openConfirm({
                   userId: id, title: `Delete this export of ${name}?`, description: 'The archive is removed from the server. A copy they downloaded is not affected.', action: 'Delete export', destructive: true,
                   run: (password, generation) => removeExport.mutate({ userId: id, generation, jobId: job.id, password }) })}>Delete</Button>
