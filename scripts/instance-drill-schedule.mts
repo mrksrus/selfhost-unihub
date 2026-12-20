@@ -12,6 +12,7 @@
 
 type Row = Record<string, unknown>;
 export interface StatusSession { json<T = Record<string, unknown>>(method: string, path: string): Promise<T> }
+interface RunSession extends StatusSession { send(method: string, path: string, body?: unknown, options?: { expected?: number | number[] }): Promise<Response> }
 export interface BackupStatus { running: boolean; runs: Row[]; key_fingerprint: string | null }
 interface Poll { timeoutMs: number; pollMs?: number; sleep?: (ms: number) => Promise<void> }
 
@@ -63,4 +64,17 @@ export async function waitForRun(session: StatusSession, id: string, options: Po
     if (run?.status === 'failed') throw new Error(`The instance backup failed: ${run.error}`);
     return run?.status === 'succeeded' && !status.running ? { run, fingerprint: status.key_fingerprint } : null;
   }, () => `The instance backup ${id} did not finish`);
+}
+
+/** "Back up now" as an administrator presses it, once the server runs its background work; the finished run and the key's fingerprint. */
+export async function backUpNow(admin: RunSession, { timeoutMs = 480000 } = {}) {
+  const deadline = Date.now() + 120000;
+  let started: Row | null = null;
+  while (!started) {
+    const response = await admin.send('POST', '/api/admin/instance-backup/run', {}, { expected: [202, 503] });
+    if (response.status === 202) started = ((await response.json()) as { run: Row }).run;
+    else if (Date.now() > deadline) throw new Error('The server did not start its background work within two minutes');
+    else await pause(2000);
+  }
+  return waitForRun(admin, String(started.id), { timeoutMs });
 }

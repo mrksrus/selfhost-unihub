@@ -3,7 +3,9 @@ import type { RowDataPacket } from 'mysql2/promise';
 // for one user, what only the server can see: rows per table, stored files, references, credentials and
 // background state. Read-only; prints JSON without any secret.
 //
-// mirror: empty; the personal backup's class rules are gone.
+// leftOut, mirror: the messages a default instance backup leaves out (its
+// provider copies, by the release's own rule) and, per table, this person's
+// rows that go with them; a stored file of theirs is marked mirror.
 const crypto = (require('node:crypto') as typeof import('node:crypto'));
 const fs = (require('node:fs') as typeof import('node:fs'));
 const path = (require('node:path') as typeof import('node:path'));
@@ -16,6 +18,7 @@ const catalog = {"SECTION_POLICIES": {"settings": {"tables": ["user", "user_sett
   FILE_POLICIES: Record<string, { table: string; column: string }>; CONTENT_FILE_POLICIES: Record<string, { table: string; columns: string[] }>;
 };
 const { decrypt } = require(path.join(apiRoot, 'src/security/encryption')) as typeof import('../../src/security/encryption');
+const { providerCopySql } = require(path.join(apiRoot, 'src/services/instance-backup-scope')) as typeof import('../../src/services/instance-backup-scope');
 
 const userId = process.env.INSPECT_USER_ID!;
 const expectedSecrets = JSON.parse(process.env.INSPECT_SECRETS || '{"mail":[],"calendar":null}') as { mail: string[]; calendar: string | null };
@@ -50,9 +53,17 @@ async function main() {
         tables[`${section}.${table}`] = shared ? data[table].filter(row => row[shared] === section).length : data[table].length;
       }
     }
+    const leftOut = await rows(`SELECT e.id, a.email_address AS account, e.message_id, e.folder FROM emails e JOIN mail_accounts a ON a.id = e.mail_account_id
+      WHERE e.user_id = ? AND ${providerCopySql('e')} ORDER BY e.id`, [userId]);
+    const leftOutIds = new Set(leftOut.map(row => String(row.id)));
+    // shortcut: counts the rows that name a left-out message directly, not rows two keys away (none in the seed); count deeper when the seed has them.
+    const goesWith = (table: string, row: RowDataPacket) => leftOutIds.has(String(table === 'emails' ? row.id : row.email_id));
     const mirror: Record<string, number> = {};
-    // Ids of the stored-file rows a user backup leaves out (Sync-mode mail and its attachments).
-    const mirrorFileRows = new Set<string>();
+    for (const [section, policy] of Object.entries(catalog.SECTION_POLICIES)) {
+      for (const table of policy.tables) if (data[table]?.some(row => goesWith(table, row))) mirror[`${section}.${table}`] = data[table].filter(row => goesWith(table, row)).length;
+    }
+    // Ids of the stored-file rows a default instance backup leaves out (provider copies and their attachments).
+    const mirrorFileRows = new Set([...leftOutIds, ...data.email_attachments.filter(row => leftOutIds.has(String(row.email_id))).map(row => String(row.id))]);
     // Every reference of this user's rows resolves to a row this user owns.
     for (const [table, references] of Object.entries(catalog.REFERENCES)) {
       for (const row of data[table] || []) {
@@ -119,7 +130,7 @@ async function main() {
     const jobs = await rows('SELECT state, lease_owner, lease_until FROM mail_engine_jobs WHERE user_id = ?', [userId]);
     const [{ sessions }] = await rows('SELECT COUNT(*) AS sessions FROM sessions WHERE user_id = ?', [userId]);
     const [{ legacy }] = await rows('SELECT COUNT(*) AS legacy FROM tetris_scores WHERE user_id = ?', [userId]);
-    console.log(JSON.stringify({ tables, mirror, problems, files, leftovers, credentials, writebacks, sessions: Number(sessions), legacyScores: Number(legacy),
+    console.log(JSON.stringify({ tables, mirror, leftOut: leftOut.map(row => ({ id: row.id, account: row.account, message_id: row.message_id, folder: row.folder })), problems, files, leftovers, credentials, writebacks, sessions: Number(sessions), legacyScores: Number(legacy),
       activeJobs: jobs.filter(job => ['queued', 'running'].includes(job.state) || job.lease_owner != null).length,
       sourceEmailLinks: linkedEvents.length, uploadsOwner: fs.statSync(UPLOADS).uid }));
   } finally { await db.end(); }

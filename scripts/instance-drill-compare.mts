@@ -34,9 +34,11 @@ export const INSTALLATION_RULES: Readonly<Record<string, Rule>> = Object.freeze(
   audit_log: { reason: 'The activity log comes back entry by entry, with the restore\'s own entry.',
     mayAdd: row => row.plain.action === 'admin.instance_backup_restored' },
   // The restore keeps the new-device rule quiet for a week (every device signs in anew) and ends the first run.
-  system_settings: { reason: 'The installation settings come back, with the week the new-device rule stays quiet and the first run over.',
-    mayAdd: row => row.key === 'security_quiet_until' || row.key === 'first_run',
-    mayChange: (column, source) => column === 'setting_value' && (source.key === 'security_quiet_until' || source.key === 'first_run') },
+  // Under another ENCRYPTION_KEY it stores the source's key as the ring, and the start seals the generated backup key again with its own.
+  system_settings: { reason: 'The installation settings come back, with the week the new-device rule stays quiet, the first run over, the old encryption key kept and the backup key sealed anew.',
+    mayAdd: row => ['security_quiet_until', 'first_run', 'restored_encryption_keys'].includes(row.key),
+    mayChange: (column, source) => (column === 'setting_value' && (source.key === 'security_quiet_until' || source.key === 'first_run'))
+      || (source.key === 'instance_backup_key' && ['setting_value', 'updated_at'].includes(column)) },
   activity_log: { reason: 'What people changed comes back entry by entry.' },
   security_findings: { reason: 'The security findings come back with their reviews.' },
   network_labels: { reason: 'The network labels come back.' },
