@@ -142,7 +142,7 @@ Signing in names the device by a random key the page keeps in local storage
 its device. **Settings → Security → Devices** lists the person's devices with
 a live session: the kind, browser or app version, last use, the lock it
 reports and whether it gets notifications. **Sign out** on another device ends
-its sessions and push channels and removes it; the activity log records it.
+its sessions and push channels and removes it; the security log records it.
 A device without a session that was last used more than 30 days ago is
 removed.
 

@@ -390,7 +390,8 @@ to Everyone.
   are activated again. Deleting a person removes their grants; deleting a
   group removes the group's grants. The book stays, and administrators
   manage it. Before deactivating or deleting someone, the dialog names the
-  books they manage. Changes to books write no activity-log entry.
+  books they manage. Changes to books write no security log entry; while the
+  Activity log is on, it notes them ([Security and logs](SECURITY_AND_LOGS.md#the-activity-log)).
 
 ### Getting contacts into a book
 
@@ -451,7 +452,7 @@ it shows changes. The shapes are in `api/src/contracts/directory.ts`.
   (`GET` and `PUT /api/directory/me`), also with Contacts off.
 - An administrator (`users.manage`) corrects anyone's entry on the person's
   page under Admin › People (`GET` and `PUT /api/admin/users/:id/directory`),
-  recorded in the activity log as `admin.directory_changed`.
+  recorded in the security log as `admin.directory_changed`.
 - Nobody writes through the book: every write route answers
   `403 BOOK_FORBIDDEN` for `company`.
 - A directory edit sends no hint; open pages show it when they next fetch.

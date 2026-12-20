@@ -237,7 +237,7 @@ Security and devices) that enrolled for Chat.
   devices) while another joined device of the person is signed in: that
   device holds the key, or must be signed out first. Otherwise the account
   password alone would join every chat. A new key is written to the
-  activity log (`chat.new_key`).
+  security log (`chat.new_key`).
 - **Devices from before 0.35.0** stayed joined when the upgrade ran (step
   33).
 - **What it does not protect.** A waiting device can fetch the key backup
@@ -651,10 +651,10 @@ Settings › Chat tells each person how long their messages are kept.
   are deleted here"), and the Policies page shows the change that waits;
   right after the save it offers "Undo", which saves the earlier value
   again. Adding someone under a shorter rule to a chat says so in the add
-  dialog before it is confirmed. The change is written to the activity log,
+  dialog before it is confirmed. The change is written to the security log,
   as every policy change is.
 - **Only the owner skips the wait**, with "Apply now…" and their password
-  (`admin.chat_retention_applied` in the activity log). Deleting then
+  (`admin.chat_retention_applied` in the security log). Deleting then
   happens at the next hourly pass, within the hour.
 - **What goes.** Every hour, in each chat whose moment has passed, the
   messages older than its time, with their edits, deletion entries, archive
@@ -1122,7 +1122,7 @@ included).
 | `GET /api/chat/account` | The person's history public key and key backup; null before the first passphrase |
 | `POST /api/chat/account` | The first passphrase, with an X-Wing key (`409 CHAT_ACCOUNT_EXISTS` after; `409 CHAT_RELOAD` for a P-256 key, as a page from before 0.40.14 sends) |
 | `PUT /api/chat/account/key-backup` | A new passphrase for the same key, with the account password |
-| `POST /api/chat/account/upgrade` | From a joined device of a person whose history key is still P-256: the opened challenge, the X-Wing key with its key backup and the old private key sealed to the new one. The account takes the new key and every archive copy stays (`403 CHAT_PROOF_INVALID`, `409 CHAT_ACCOUNT_UPGRADED`); written to the activity log (`chat.key_upgraded`) |
+| `POST /api/chat/account/upgrade` | From a joined device of a person whose history key is still P-256: the opened challenge, the X-Wing key with its key backup and the old private key sealed to the new one. The account takes the new key and every archive copy stays (`403 CHAT_PROOF_INVALID`, `409 CHAT_ACCOUNT_UPGRADED`); written to the security log (`chat.key_upgraded`) |
 | `POST /api/chat/account/new-key` | A new key and passphrase, with the account password; drops the person's archive |
 | `POST /api/chat/devices` | Enrol this device; an earlier chat device of it is removed |
 | `GET /api/chat/devices/current` | This device's chat device (`404 CHAT_DEVICE_NOT_ENROLLED` without one) |

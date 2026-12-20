@@ -10,73 +10,75 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 Draft, completed with the release.
 
+Security checks, Recent sign-ins, an optional Activity log and the server's
+log in Admin ([Security and logs](docs/SECURITY_AND_LOGS.md)). One database
+upgrade; personal backups stay at data schema 10.
+
 ### Added
 
-- Security checks: UniHub flags many failed sign-ins from one network or on
-  one account, a sign-in right after failed attempts, a sign-in on a new
-  device, sign-ins from a network an administrator labelled Flag, and
-  two-factor or role changes on an administrator's account. Administrators
-  review each finding (Fine, or End it to sign that device out); a person is
-  told of a sign-in on a new device and can answer "That wasn't me".
-  Nothing is blocked. Devices in use at the upgrade count as known.
-- The security log also records failed sign-ins for addresses that have no
+- Security checks flag many failed sign-ins from one network or on one
+  account, a sign-in right after failed attempts, a sign-in on a new device,
+  sign-ins from a network labelled Flag, two-factor and role changes on an
+  administrator's account, and, while the Activity log is on, one person
+  binning, moving or deleting 500 items or more in ten minutes. Nothing is blocked. Devices in use at the upgrade
+  count as known, so the upgrade flags nothing.
+- Admin › Security: Review the flagged items (Acknowledge all, Fine, or End
+  it to sign that device out, optionally deactivating the account), Events,
+  Networks with labels that mark address ranges Allowed or Flag, and Checks
+  with a switch for all checks and one for each.
+- Administrators see flagged items in the bell and get a notification for
+  each, except a member's sign-in on a new device. A person is told "New
+  sign-in to your account" for a sign-in on a new device or right after
+  failed attempts.
+- Settings › Security and devices › Recent sign-ins: the last 20 sign-ins
+  and failed attempts on your account, with "That wasn't me", which signs
+  that device out, tells the administrators and asks for a new password.
+- The security log also records failed sign-ins with an address that has no
   account (kept only as a keyed hash), wrong two-factor codes, spent attempt
   budgets and refused requests, each with its device and whether it came
   from a browser or the Android app.
-- Trusted proxies can be set in Admin and take the place of
+- Trusted proxies can be set in Admin › Security › Checks, which shows the
+  address UniHub sees; a saved value takes the place of
   `TRUSTED_PROXY_CIDRS` without a restart.
-- Network addresses and device details in the security log are erased after
-  90 days by default (30, 90, 180 or 365).
-- Activity log, off until an administrator switches it on for everyone: what
-  people change (moves, deletions, sends, shares, settings and more), what a
-  mail rule, the mail or calendar server in sync or a background job changed,
-  with who, from where and from which device. Entries hold ids, counts and
-  folder, calendar or list names, never subjects, titles, text or addresses.
-  While it is on, everyone is told through the rules notice. Each person sees
-  their own; the managers of a shared calendar or address book see its
-  changes; administrators see everything. Kept 90 days by default (30, 90,
-  180 or 365); switched off, older entries stay until they age out.
-- A new security check flags one person binning, deleting or moving 500 items
-  or more in ten minutes, while the Activity log is on.
-- The server writes its log to a file a day in the uploads volume
-  (`logs/`), kept 14 days and in no backup. Administrators read and download
-  it in Admin; Debug adds detail for 24 hours, then the level goes back to
-  Normal by itself (`LOG_LEVEL=debug` starts in Debug).
-- Admin has two new pages. Security: Review (what the checks flagged, with
-  Fine and End it), Events, Networks with their labels, and Checks with the
-  switches, how long addresses are kept and the trusted proxies. Logs: the
-  Activity log with its switch and filters by person, module, source and item
-  number, and the app log: a search over up to the 14 kept days by level,
-  section, provider, person and text (it opens on today's errors and warnings
-  and asks before searching more than 7 days), 200 lines at a time, and a
-  day's file to download.
-- Settings › Security and devices lists Recent sign-ins, with "That wasn't
-  me", and, while the Activity log is on or entries remain, Your activity with
-  what is and is never noted behind an info button.
-- The share dialog of a shared calendar, task list or address book shows its
-  managers the changes made in it while the Activity log is on.
-- What waits (the bell) names flagged items for administrators and a sign-in
-  on a new device for the person.
-- App log lines name their section and, for a
-  mail, calendar or notification server, the provider, and keep the
-  provider's own error text.
-- The Activity log shows the current names of the calendars and lists an
-  entry moved between.
+- Addresses and device details in the logs are erased after 90 days by
+  default (30, 90, 180 or 365).
+- Activity log, off until an administrator turns it on in Admin › Logs: what
+  people change (moves, deletions, sends, shares, chat messages written,
+  calls started and more), and what the mail or calendar server in sync or
+  UniHub's own jobs changed, with who, from where and from which device.
+  Entries hold ids, counts and folder, calendar or list names, never
+  subjects, titles, text or addresses, and nothing anyone only reads.
+- Settings changes are in the Activity log: which settings, and from and to
+  only for on/off, choice and number settings.
+- While the Activity log is on, everyone is told "Your administrator keeps a
+  record of your actions." in the rules notice, with what is and is never
+  noted under Settings › Security and devices › Your activity, where each
+  person sees their own entries. Administrators see everything, with filters
+  by person, module, source and item number; the managers of a shared
+  calendar, task list or address book see its changes in the share dialog.
+  Entries are kept 90 days by default (30, 90, 180 or 365); turned off, the
+  earlier entries stay until they reach their age.
+- The server writes its log to a file a day in the uploads volume (`logs/`),
+  kept 14 days and in no backup. Admin › Logs › App log searches it by level,
+  section, provider, person and text over up to 14 days (asking first past
+  7), 200 lines at a time, and downloads a day's file.
+- The app log's level is set in Admin: Debug adds detail and goes back to
+  Normal by itself after 24 hours. `UNIHUB_LOG_LEVEL=debug` starts in Debug.
+- A mail or calendar server's own error text stays in the app log line.
 
 ### Changed
 
-- The list "Activity" at the end of Server settings is now Events on Admin ›
-  Security, as a table with filters by kind, person and source. "Activity"
-  now means the Activity log.
-- Reference pictures: twelve new ones (Admin › Security at Review, Admin ›
-  Logs at Activity and Settings › Security at Recent sign-ins, wide and phone,
-  dark and light). Every picture that shows the Admin list changed by its two
-  new entries, and the Devices picture by the sections under it.
+- The list "Activity" at the end of Server settings is now Events in Admin ›
+  Security, with filters by kind, person and source.
 - The web server's access log no longer writes query strings or the tokens
   of file download links.
-- A burst of mass changes that goes on is one finding while it is open,
-  however long it lasts.
-- App log lines name the request as `request_id` (was `requestId`).
+- Server log lines, on the console and in the app log, name the request as
+  `request_id` (was `requestId`); the `requestId` in a server error's answer
+  is unchanged ([upgrade note](docs/UPGRADING.md#0410-security-and-logs)).
+- Reference pictures: twelve new ones (Admin › Security at Review, Admin ›
+  Logs at Activity and Settings › Security at Recent sign-ins, Wide and Phone,
+  Dark and Light). Every picture that shows the Admin list changed by its two
+  new entries, and the Devices picture by the sections under it.
 
 ## 0.40.32
 

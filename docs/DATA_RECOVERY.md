@@ -67,7 +67,7 @@ run is on (it is off until an administrator turns it on, as the instance
 backup is experimental; "Back up now" works either way), its time and how many
 backups are kept, is an installation setting the
 administrator changes on that page with their password
-(`PUT /api/admin/instance-backup/settings`, activity-log entry
+(`PUT /api/admin/instance-backup/settings`, security log entry
 `admin.instance_backup_settings_changed`); until then the variables below
 apply. It takes effect without a restart.
 
@@ -85,7 +85,7 @@ says what is missing. The defaults are `INSTANCE_BACKUP_DEFAULT_TIME_UTC` and
 **A run.** The worker owner runs one at a time: daily while the daily run is on, once the set time has
 passed without a scheduled run (so a server that was down at that time catches
 up when it starts), and on "Back up now" (`POST /api/admin/instance-backup/run`,
-permission `server.settings`, activity-log entry `admin.instance_backup_started`).
+permission `server.settings`, security log entry `admin.instance_backup_started`).
 Each run is a row of `instance_backups`.
 
 1. It checks the destination and its free space (about the last backup's size,
@@ -143,7 +143,7 @@ restore. For a very large installation a volume snapshot stays the faster
 copy.
 
 **What is in the file.** Every table, including users, policies, the
-activity log, the push identity and the runs of `instance_backups`, and the
+security and Activity logs, the push identity and the runs of `instance_backups`, and the
 stored files: mail attachments and originals, recordings, contact photos and
 the account backups kept on the server, chat files (the root `chat`, as
 ciphertext; a backup made before 0.34.0 has no such root and restores with
@@ -239,7 +239,7 @@ bins, the directory's fields, shared, group and organisation calendars with
 their shares, views, personal reminders, offers, archive marks and bins,
 chats with their messages, archive copies and key backups (as ciphertext),
 the policies for everyone and for each group, the
-activity log, the push identity (the VAPID keys; subscriptions go with the
+security and Activity logs, the push identity (the VAPID keys; subscriptions go with the
 devices below, and with the same keys a browser or app registers again once
 it is signed in again, [Notifications](PWA.md)), and
 the [server mail](SERVER_MAIL.md#stored-data-and-backups) settings, whose
@@ -345,7 +345,7 @@ could one day open.
 - **Removing them at once.** When older backups are marked, the page offers
   to remove them: every marked backup but the newest succeeded one, which
   always stays, marked or not; with the administrator's password, written
-  to the activity log (`admin.instance_backup_legacy_removed`). So: wait
+  to the security log (`admin.instance_backup_legacy_removed`). So: wait
   until Server settings › Chat encryption shows that everyone has finished,
   run "Back up now", then remove the older ones (`POST
   /api/admin/instance-backup/remove-legacy`; `409

@@ -200,6 +200,10 @@ copying this example. The outer proxy must preserve the browser Host and set or
 append `X-Forwarded-For` using the actual client connection. Without the correct
 trusted outer address, multiple visitors can share the proxy's IP rate limit.
 Malformed proxy addresses prevent startup. See [proxy details](AUTH_ADMIN_SETTINGS.md#trusted-proxies).
+An administrator can instead save the trusted proxies in Admin › Security ›
+Checks. That value takes the place of `UNIHUB_TRUSTED_PROXY_CIDRS` at once,
+without a restart, and a changed `.env` value has no effect until "Use the
+installation's value" removes it ([Trusted proxies](SECURITY_AND_LOGS.md#trusted-proxies)).
 For calls between networks the outer proxy must also pass WebSockets for
 `/api/` ([Calls between networks](#calls-between-networks)).
 
@@ -331,6 +335,12 @@ server error returns the same id in its response (`requestId`, and the
 `X-Request-Id` header on every response), so `docker compose logs unihub | grep
 <id>` finds what happened. `UNIHUB_LOG_FORMAT=json` in `.env` writes one JSON
 object per line instead, for a log collector.
+
+The server also writes its log to `logs/` in the uploads volume: a file a
+day, at most 60 MB, kept 14 days and in no backup ([App log](SECURITY_AND_LOGS.md#the-app-log)).
+`UNIHUB_LOG_LEVEL=debug` in `.env` (Compose passes it as `LOG_LEVEL`) starts
+in Debug for 24 hours from each start; Admin › Logs sets the level without a
+restart.
 
 ## Calls between networks
 
