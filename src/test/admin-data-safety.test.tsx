@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { api } from '@/lib/api';
 import AdminPolicies from '@/pages/AdminPolicies';
-import AdminInstanceBackup from '@/pages/AdminInstanceBackup';
+import AdminBackups from '@/pages/AdminBackups';
 import AdminUserDetail from '@/pages/AdminUserDetail';
 import AdminUsers from '@/pages/AdminUsers';
 import { SessionQueryProvider } from '@/components/SessionQueryProvider';
@@ -17,7 +17,7 @@ import { ADMIN, mountSignedIn, person, policiesAnswer, stubBrowserApis, testClie
 const state = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: state.toast }), clearToasts: vi.fn() }));
 vi.mock('@/contexts/useAuth', () => ({ useAuth: () => ({ user: { id: 'user-admin', email: 'admin@example.com', role: 'admin', permissions: ['users.read', 'users.manage', 'server.settings', 'storage.read', 'audit.read', 'groups.manage'] } }) }));
-vi.mock('@/hooks/use-modules', () => ({ useModules: () => ({ isPending: false, isEnabled: () => true, canAccess: () => true, modules: [], pages: [] }) }));
+vi.mock('@/hooks/use-modules', () => ({ useModules: () => ({ isPending: false, isEnabled: () => true, canAccess: () => true, modules: [], pages: [] }), moduleForPath: () => undefined }));
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
 const VALUES: Record<string, unknown[]> = {
@@ -50,15 +50,16 @@ beforeEach(() => {
     if (path === '/admin/policies') return { data: adminPolicies() };
     if (path === '/policies/effective') return policiesAnswer();
     if (path === '/admin/instance-backup') return { data: instanceStatus() };
+    if (path === '/admin/personal-backups') return { data: { files: 0, left: null } };
     if (path === '/admin/users') return { data: { users: USERS } };
     // 0.30: the person page also shows their groups and devices, the policies page its scope chooser.
     if (path === '/admin/groups') return { data: { groups: [] } };
     if (/^\/admin\/users\/[^/]+\/devices$/.test(path)) return { data: { devices: [] } };
     if (path === '/admin/users/user-alex/accounts') return { data: { user_id: 'user-alex', mail_accounts: [MAIL_ACCOUNT], calendar_accounts: [] } };
-    if (path === '/admin/users/user-alex/backups') return { data: { jobs: [] } };
+    if (path === '/admin/users/user-alex/exports') return { data: { exports: [] } };
     if (path === '/admin/users/user-alex/bin') return { data: { items: BIN_ITEMS, retention: '30' } };
     if (path === '/admin/users/user-blair/accounts') return { data: { user_id: 'user-blair', mail_accounts: [], calendar_accounts: [] } };
-    if (path === '/admin/users/user-blair/backups') return { data: { jobs: [] } };
+    if (path === '/admin/users/user-blair/exports') return { data: { exports: [] } };
     if (path === '/admin/users/user-blair/bin') return { data: { items: [], retention: '30' } };
     throw new Error(`unexpected GET ${path}`);
   });
@@ -221,10 +222,11 @@ describe('Server settings → Policies: the bin\'s minimum', () => {
   });
 });
 
-describe('Server settings → Instance backup', () => {
-  // The instance backup schedule is set here with the administrator's password; destination and key stay read-only.
+describe('Admin → Backups', () => {
+  // The schedule is set here with the administrator's password; the folder and an environment key stay read-only.
   it('saves the schedule with the administrator\'s password and shows the time in their zone too', { timeout: 20_000 }, async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/admin/personal-backups') return { data: { files: 0, left: null } };
       if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1' }) };
       throw new Error(`unexpected GET ${path}`);
     });
@@ -232,28 +234,27 @@ describe('Server settings → Instance backup', () => {
       if (path === '/admin/instance-backup/settings') { const { time_utc, keep, scheduled } = body as { time_utc: string; keep: number; scheduled: boolean }; return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1', time_utc, keep, scheduled, schedule_source: 'admin' }) }; }
       throw new Error(`unexpected PUT ${path}`);
     });
-    mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
+    mountSignedIn(<AdminBackups />, { user: ADMIN });
     expect(await screen.findByText('03:30 UTC')).toBeInTheDocument();
     // The browser's zone in tests is UTC: the local reading is the same clock time with its zone's name.
     expect(screen.getAllByText(/3:30.*(UTC|GMT|Universal).*for you/).length).toBeGreaterThan(0);
-    // Destination and key cannot be edited: they are text, not inputs.
-    expect(screen.queryByRole('textbox', { name: /Destination|Key/ })).not.toBeInTheDocument();
-    // The daily run is off by default (experimental) until the administrator turns it on.
+    // Folder and key cannot be edited: they are text, not inputs.
+    expect(screen.queryByRole('textbox', { name: /Folder|Key/ })).not.toBeInTheDocument();
     expect(screen.getByText('Off: no backup runs by itself.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Change schedule…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change the schedule?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Change the backup settings?' });
     fireEvent.click(within(dialog).getByRole('switch', { name: 'Daily backup' }));
     fireEvent.change(within(dialog).getByLabelText('Time (UTC)'), { target: { value: '22:15' } });
     fireEvent.change(within(dialog).getByLabelText('Backups kept'), { target: { value: '7' } });
-    const save = within(dialog).getByRole('button', { name: 'Save schedule' });
+    const save = within(dialog).getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
     fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
     fireEvent.click(save);
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/instance-backup/settings', { scheduled: true, time_utc: '22:15', keep: 7, current_password: 'admin-pw' }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/instance-backup/settings', { scheduled: true, time_utc: '22:15', keep: 7, include_synced_mail: false, current_password: 'admin-pw' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByText('22:15 UTC')).toBeInTheDocument();
     expect(screen.getByText('On.')).toBeInTheDocument();
-    expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Schedule saved' }));
+    expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Settings saved' }));
   });
 
   // The status polls every three seconds while a backup runs. A changed answer
@@ -261,6 +262,7 @@ describe('Server settings → Instance backup', () => {
   it('a status answer that arrives while the schedule is being edited leaves the typed values alone', { timeout: 20_000 }, async () => {
     let status = instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1', running: true });
     vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/admin/personal-backups') return { data: { files: 0, left: null } };
       if (path === '/admin/instance-backup') return { data: status };
       throw new Error(`unexpected GET ${path}`);
     });
@@ -269,9 +271,9 @@ describe('Server settings → Instance backup', () => {
       throw new Error(`unexpected PUT ${path}`);
     });
     const client = testClient();
-    mountSignedIn(<AdminInstanceBackup />, { user: ADMIN, client });
+    mountSignedIn(<AdminBackups />, { user: ADMIN, client });
     fireEvent.click(await screen.findByRole('button', { name: 'Change schedule…' }, { timeout: 5000 }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change the schedule?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Change the backup settings?' });
     fireEvent.change(within(dialog).getByLabelText('Time (UTC)'), { target: { value: '22:15' } });
     fireEvent.change(within(dialog).getByLabelText('Backups kept'), { target: { value: '7' } });
     // The run finishes and the server reports another schedule (set by a second administrator meanwhile).
@@ -281,74 +283,78 @@ describe('Server settings → Instance backup', () => {
     expect(within(dialog).getByLabelText('Time (UTC)')).toHaveValue('22:15');
     expect(within(dialog).getByLabelText('Backups kept')).toHaveValue(7);
     fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save schedule' }));
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/instance-backup/settings', { scheduled: false, time_utc: '22:15', keep: 7, current_password: 'admin-pw' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/instance-backup/settings', { scheduled: false, time_utc: '22:15', keep: 7, include_synced_mail: false, current_password: 'admin-pw' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     // Opened again, the fields start from what the server holds now.
     fireEvent.click(screen.getByRole('button', { name: 'Change schedule…' }));
-    const again = await screen.findByRole('dialog', { name: 'Change the schedule?' });
+    const again = await screen.findByRole('dialog', { name: 'Change the backup settings?' });
     expect(within(again).getByLabelText('Time (UTC)')).toHaveValue('22:15');
     expect(within(again).getByLabelText('Backups kept')).toHaveValue(7);
   });
 
   it('a refused password empties the field and keeps the dialog open for another try', { timeout: 20_000 }, async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/admin/personal-backups') return { data: { files: 0, left: null } };
       if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1' }) };
       throw new Error(`unexpected GET ${path}`);
     });
     vi.mocked(api.put).mockResolvedValueOnce({ error: 'The password is not correct.', status: 403, code: 'ADMIN_PASSWORD_INCORRECT' });
-    mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
+    mountSignedIn(<AdminBackups />, { user: ADMIN });
     fireEvent.click(await screen.findByRole('button', { name: 'Change schedule…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change the schedule?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Change the backup settings?' });
     const password = within(dialog).getByLabelText('Your password');
     fireEvent.change(password, { target: { value: 'wrong-pw' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save schedule' }));
-    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not save the schedule', description: 'The password is not correct.' })));
-    expect(screen.getByRole('dialog', { name: 'Change the schedule?' })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not save the settings', description: 'The password is not correct.' })));
+    expect(screen.getByRole('dialog', { name: 'Change the backup settings?' })).toBeInTheDocument();
     await waitFor(() => expect((password as HTMLInputElement).value).toBe(''));
-    expect(within(dialog).getByRole('button', { name: 'Save schedule' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
   it('refuses an impossible number of kept backups before asking for the password', async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/admin/personal-backups') return { data: { files: 0, left: null } };
       if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1' }) };
       throw new Error(`unexpected GET ${path}`);
     });
-    mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
+    mountSignedIn(<AdminBackups />, { user: ADMIN });
     fireEvent.click(await screen.findByRole('button', { name: 'Change schedule…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change the schedule?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Change the backup settings?' });
     fireEvent.change(within(dialog).getByLabelText('Backups kept'), { target: { value: '0' } });
     fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
     expect(within(dialog).getByRole('alert')).toHaveTextContent(/between 1 and 1000/);
-    expect(within(dialog).getByRole('button', { name: 'Save schedule' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(api.put).not.toHaveBeenCalled();
   });
 
   it('shows the server\'s restore command and says why a run was refused', { timeout: 20_000 }, async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/admin/personal-backups') return { data: { files: 0, left: null } };
       if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1', restore_command: 'node /app/api/dist/scripts/instance-restore.js --file <backup.uhib> --key-file <key>' }) };
       throw new Error(`unexpected GET ${path}`);
     });
     vi.mocked(api.post).mockResolvedValue({ error: 'Conflict', status: 409, code: 'INSTANCE_BACKUP_RUNNING' } as never);
-    mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
+    mountSignedIn(<AdminBackups />, { user: ADMIN });
     expect(await screen.findByText('node /app/api/dist/scripts/instance-restore.js --file <backup.uhib> --key-file <key>')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back up now' }));
     await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not start the backup', description: 'A backup is already running; it shows on the page when it finishes.' })), { timeout: 5000 });
   });
 
   it('says why it is off and starts a run while on', async () => {
-    const { unmount } = mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
-    expect(await screen.findByText(/backup folder \/app\/uploads\/instance-backups cannot be used \(not mounted\)/)).toBeInTheDocument();
+    const { unmount } = mountSignedIn(<AdminBackups />, { user: ADMIN });
+    expect(await screen.findByText(/\/app\/uploads is not a mounted volume/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back up now' })).toBeDisabled();
     unmount();
 
     vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/admin/personal-backups') return { data: { files: 0, left: null } };
       if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1', next_run_at: '2026-06-16T03:30:00.000Z', kept: { count: 3, bytes: 3_000_000, legacy: 0 },
         last_run: { id: 'run-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_000_000, app_version: '0.28.0', error: null, started_at: '2026-06-15T03:30:00.000Z', finished_at: '2026-06-15T03:31:00.000Z', legacy_chat_copies: null, removed: false, downloadable: true, key_matches: true } }) };
       throw new Error(`unexpected GET ${path}`);
     });
     vi.mocked(api.post).mockResolvedValue({ data: { run: { id: 'run-2', trigger: 'manual', actor_email: 'admin@example.com', status: 'running', file_name: null, size_bytes: null, app_version: '0.28.0', error: null, started_at: '2026-06-15T09:30:00.000Z', finished_at: null } } });
-    mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
+    mountSignedIn(<AdminBackups />, { user: ADMIN });
     const run = await screen.findByRole('button', { name: 'Back up now' });
     expect(run).toBeEnabled();
     expect(screen.getByText('/backups')).toBeInTheDocument();
@@ -357,16 +363,56 @@ describe('Server settings → Instance backup', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/instance-backup/run'));
   });
 
+  // The key is shown once: the dialog with it holds against Escape and Close until "I have saved the key" is ticked.
+  it('the key dialog cannot close before the tick, and a lost answer asks for a new key', { timeout: 20_000 }, async () => {
+    const generated = { enabled: true, destination_problem: null, key_source: 'generated' as const, key_shown: false, key_fingerprint: '3f9a12c477e0a1b2' };
+    vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/admin/personal-backups') return { data: { files: 0, left: null } };
+      if (path === '/admin/instance-backup') return { data: instanceStatus(generated) };
+      throw new Error(`unexpected GET ${path}`);
+    });
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { key: 'c3ludGhldGljLWtleS1mb3ItdGhlLXRlc3Qtb25seS0wMQ==', key_fingerprint: '3f9a12c477e0a1b2' } });
+    const { unmount } = mountSignedIn(<AdminBackups />, { user: ADMIN });
+    fireEvent.click(await screen.findByRole('button', { name: 'Show the key…' }));
+    const ask = await screen.findByRole('dialog', { name: 'Show the backup key?' });
+    fireEvent.change(within(ask).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Show the key' }));
+    const shown = await screen.findByRole('dialog', { name: 'The backup key' });
+    expect(api.post).toHaveBeenCalledWith('/admin/instance-backup/key/reveal', { current_password: 'admin-pw' }, expect.anything());
+    expect(within(shown).getByLabelText('Backup key')).toHaveTextContent('c3ludGhldGljLWtleS1mb3ItdGhlLXRlc3Qtb25seS0wMQ==');
+    // The text button and the dialog's corner cross.
+    const [close, cross] = within(shown).getAllByRole('button', { name: 'Close' });
+    fireEvent.keyDown(shown, { key: 'Escape' });
+    fireEvent.click(cross);
+    expect(screen.getByRole('dialog', { name: 'The backup key' })).toBeInTheDocument();
+    expect(close).toBeDisabled();
+    fireEvent.click(within(shown).getByRole('checkbox', { name: 'I have saved the key.' }));
+    fireEvent.click(close);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'The backup key' })).not.toBeInTheDocument());
+    unmount();
+
+    // The server answered 500 after the reveal: it may count as shown, so only a new key helps.
+    vi.mocked(api.post).mockResolvedValueOnce({ error: 'Internal error', status: 500 } as never);
+    mountSignedIn(<AdminBackups />, { user: ADMIN });
+    fireEvent.click(await screen.findByRole('button', { name: 'Show the key…' }));
+    const again = await screen.findByRole('dialog', { name: 'Show the backup key?' });
+    fireEvent.change(within(again).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
+    fireEvent.click(within(again).getByRole('button', { name: 'Show the key' }));
+    expect(await screen.findByText('The key was shown but did not arrive. Replace it and save the new one.')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Save the backup key' })).getByRole('button', { name: 'Replace the key…' })).toBeInTheDocument();
+  });
+
   it('marks the kept backups that hold chat history under the old encryption and removes the older ones with the password', async () => {
     const backup = (id: string, fields: object) => ({ id, trigger: 'schedule' as const, actor_email: null, status: 'succeeded' as const, file_name: `unihub-instance-${id}.uhib`, size_bytes: 1_000_000, app_version: '0.40.14', error: null,
       started_at: '2026-06-15T03:30:00.000Z', finished_at: '2026-06-15T03:31:00.000Z', legacy_chat_copies: 0, removed: false, downloadable: true, key_matches: true, ...fields });
     const runs = [backup('new', {}), backup('old', { legacy_chat_copies: 12 }), backup('before', { legacy_chat_copies: null }), backup('gone', { legacy_chat_copies: null, removed: true })];
     vi.mocked(api.get).mockImplementation(async (path: string) => {
+      if (path === '/admin/personal-backups') return { data: { files: 0, left: null } };
       if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1', kept: { count: 3, bytes: 3_000_000, legacy: 2 }, last_run: runs[0], last_success: runs[0], runs }) };
       throw new Error(`unexpected GET ${path}`);
     });
     vi.mocked(api.post).mockResolvedValue({ data: { removed: 2 } });
-    mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
+    mountSignedIn(<AdminBackups />, { user: ADMIN });
     // Only files that are still there are marked: not the clean one, and not the one already removed.
     expect(await screen.findAllByText('Holds chat history under the old encryption')).toHaveLength(1);
     expect(screen.getAllByText(/^From before 0\.40\.14/)).toHaveLength(1);
@@ -485,23 +531,20 @@ describe('Admin → Users → a person', () => {
       if (path === '/admin/users') return { data: { users: USERS } };
       if (path === '/admin/users/user-alex/accounts') return { data: { user_id: 'user-alex', mail_accounts: [], calendar_accounts: [] } };
       if (path === '/admin/users/user-alex/bin') return { data: { items: [], retention: '30' } };
-      if (path === '/admin/users/user-alex/backups') return { data: { jobs: [{ id: 'bk-1', scope: 'full', status: 'ready', phase: 'done', progress: 100, cancel_requested: false, requested_sections: [], file_size: 1_000_000, file_sha256: 'x', content_type: 'application/vnd.unihub.backup', encryption_enabled: true, backup_uuid: 'u', recovery_password_available: false, recovery_password_revealed: true, server_unlock_available: true, keep_until: '2099-01-01T00:00:00.000Z', contents: null, error: null, created_at: '2026-06-01T10:00:00.000Z', updated_at: '2026-06-01T10:00:00.000Z', started_at: null, completed_at: '2026-06-01T10:05:00.000Z', downloaded_at: null }] } };
+      if (path === '/admin/users/user-alex/exports') return { data: { exports: [{ id: 'ex-1', status: 'ready', file_size: 1_000_000, created_at: '2026-06-01T10:00:00.000Z', completed_at: '2026-06-01T10:05:00.000Z', expires_at: '2026-06-08T10:05:00.000Z' }] } };
       if (path === '/policies/effective') return policiesAnswer();
       throw new Error(`unexpected GET ${path}`);
     });
     mountSignedIn(<AdminUserDetail />, { user: ADMIN, path: '/admin/users/user-alex?tab=data', routePath: '/admin/users/:id' });
-    // Nothing of theirs but a backup: the sections say so with their name.
+    // Nothing of theirs but an export: the sections say so with their name.
     expect(await screen.findByText('Alex Example has no mail accounts.')).toBeInTheDocument();
     expect(screen.getByText('Alex Example has no calendar accounts.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Delete this backup of Alex Example?' });
+    const confirm = await screen.findByRole('dialog', { name: 'Delete this export of Alex Example?' });
     expect(within(confirm).getByTestId('confirm-target')).toHaveTextContent('For Alex Example (alex@example.com)');
-    // The administrator's path is not held by the minimum; the row shows no deadline, since the job's stored one may be stale.
-    expect(within(confirm).getByText(/whatever the minimum your rule keeps it for/)).toBeInTheDocument();
-    expect(screen.queryByText(/kept at least until/)).not.toBeInTheDocument();
     fireEvent.change(within(confirm).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete backup' }));
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/admin/users/user-alex/backups/bk-1', { current_password: 'admin-pw' }));
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete export' }));
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/admin/users/user-alex/exports/ex-1', { current_password: 'admin-pw' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add calendar account' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add a calendar account' });
     expect(within(dialog).getByTestId('confirm-target')).toHaveTextContent('For Alex Example (alex@example.com)');

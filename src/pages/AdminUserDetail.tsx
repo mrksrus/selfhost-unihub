@@ -4,19 +4,19 @@ import { useSecretMutation } from '@/hooks/use-secret-mutation';
 import { useSessionScope } from '@/lib/session-scope';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { TAB } from '@/components/settings/PageTabs';
-import { ChevronLeft, Loader2, LockKeyhole, MoreHorizontal, Plus } from 'lucide-react';
+import { ChevronLeft, Loader2, MoreHorizontal, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { hasCode } from '@/lib/api-error';
 import {
-  AdminHostTrustError, addAdminCalendarAccount, addAdminMailAccount, adminUserQueryKeys, clearAdminUserModule, deleteAdminUserBackup, deleteAdminUserBinItem, emptyAdminUserBin,
-  fetchAdminUserAccounts, fetchAdminUserBackups, fetchAdminUserBin, removeAdminCalendarAccount, removeAdminMailAccount, updateAdminCalendarAccount, updateAdminMailAccount,
+  AdminHostTrustError, addAdminCalendarAccount, addAdminMailAccount, adminUserQueryKeys, clearAdminUserModule, deleteAdminUserBinItem, emptyAdminUserBin,
+  fetchAdminUserAccounts, fetchAdminUserBin, removeAdminCalendarAccount, removeAdminMailAccount, updateAdminCalendarAccount, updateAdminMailAccount,
   type AdminCalendarAccount, type AdminClearModule, type AdminMailAccount,
 } from '@/lib/admin-api';
 import { BIN_MODULES, groupBinItems, type BinItem, type BinModule } from '@/lib/bin-api';
 import type { MailHostTrustResult } from '@/components/mail/mail-page-model';
 import { HostTrustDetails } from '@/components/mail/MailAccountDialog';
-import type { BackupJob } from '@/lib/backup-api';
+import { deleteAdminUserExport, fetchAdminUserExports } from '@/lib/export-api';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
@@ -36,12 +36,11 @@ import { AdminCalendarAccountDialog, AdminMailAccountDialog } from '@/components
 const sentenceCase = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 // Server › People › a person: who they are here (role, groups, devices, the
-// account itself; 0.30), then their mail and calendar accounts, backups, bin
+// account itself; 0.30), then their mail and calendar accounts, exports, bin
 // and data (F13, accounts.admin_manage). A rule that forbids the person an
 // action never makes it impossible: the administrator does it here, with
 // their own password, and the activity log records it. The routes call the
-// same services as the person's own, and check the person's modules and
-// restore locks.
+// same services as the person's own, and check the person's modules.
 //
 // Every action is bound to the person it was opened for: the confirmation
 // holds their id, the request takes it from its variables, and a change of
@@ -107,7 +106,7 @@ const AdminUserDetail = () => {
   const dataLock = person ? personAbilities(user, person).dataLock : undefined;
   const actions = usePersonActions({ people: usersQuery.data, onDeleted: () => navigate('/admin/users', { replace: true }) });
   const accountsQuery = useQuery({ queryKey: adminUserQueryKeys.accounts(id), queryFn: ({ signal }) => fetchAdminUserAccounts(id, signal), enabled: manage && !!id });
-  const backupsQuery = useQuery({ queryKey: adminUserQueryKeys.backups(id), queryFn: ({ signal }) => fetchAdminUserBackups(id, signal), enabled: manage && !!id });
+  const exportsQuery = useQuery({ queryKey: adminUserQueryKeys.exports(id), queryFn: ({ signal }) => fetchAdminUserExports(id, signal), enabled: manage && !!id });
   // The bin a page at a time, as the person's own (whole groups, newest first); "Show older items" appends the next page.
   const binQuery = useInfiniteQuery({
     queryKey: adminUserQueryKeys.bin(id), queryFn: ({ pageParam, signal }) => fetchAdminUserBin(id, pageParam, signal),
@@ -121,7 +120,7 @@ const AdminUserDetail = () => {
     void client.resetQueries({ queryKey: adminUserQueryKeys.bin(id), exact: true });
   }, [invalidCursor, client, id, toast]);
   const refreshAccounts = (userId: string) => { void client.invalidateQueries({ queryKey: adminUserQueryKeys.accounts(userId) }); };
-  const refreshBackups = (userId: string) => { void client.invalidateQueries({ queryKey: adminUserQueryKeys.backups(userId) }); };
+  const refreshExports = (userId: string) => { void client.invalidateQueries({ queryKey: adminUserQueryKeys.exports(userId) }); };
   const refreshBin = (userId: string) => { void client.invalidateQueries({ queryKey: adminUserQueryKeys.bin(userId) }); };
   // What was confirmed often removes the row whose button opened the dialog: focus then goes to the open tab's link instead of nowhere.
   const acted = useRef(false);
@@ -133,7 +132,7 @@ const AdminUserDetail = () => {
     if (personGone(error)) { toast(GONE); navigate('/admin/users', { replace: true }); return; }
     toast({ title, description: error.message, variant: 'destructive' });
   };
-  const goneError = [accountsQuery.error, backupsQuery.error, binQuery.error].find(personGone);
+  const goneError = [accountsQuery.error, exportsQuery.error, binQuery.error].find(personGone);
   useEffect(() => {
     if (!goneError) return;
     toast({ title: 'This person no longer exists', description: 'The account was deleted or never existed.' });
@@ -173,10 +172,10 @@ const AdminUserDetail = () => {
     onSuccess: (_result, { userId, generation }) => done('Calendar account removed', generation, () => refreshAccounts(userId)),
     onError: failed('Could not remove the calendar account'),
   });
-  const removeBackup = useSecretMutation({
-    mutationFn: ({ userId, jobId, password }: For<{ jobId: string }>) => deleteAdminUserBackup(userId, jobId, password),
-    onSuccess: (_result, { userId, generation }) => done('Backup deleted', generation, () => refreshBackups(userId)),
-    onError: failed('Could not delete the backup'),
+  const removeExport = useSecretMutation({
+    mutationFn: ({ userId, jobId, password }: For<{ jobId: string }>) => deleteAdminUserExport(userId, jobId, password),
+    onSuccess: (_result, { userId, generation }) => done('Export deleted', generation, () => refreshExports(userId)),
+    onError: failed('Could not delete the export'),
   });
   const emptyBin = useSecretMutation({
     mutationFn: ({ userId, module, password }: For<{ module?: BinModule }>) => emptyAdminUserBin(userId, password, module),
@@ -217,10 +216,10 @@ const AdminUserDetail = () => {
   });
   const clear = useSecretMutation({
     mutationFn: ({ userId, module, password }: For<{ module: AdminClearModule }>) => clearAdminUserModule(userId, module, password),
-    onSuccess: (_result, { userId, module, generation }) => done(`${CLEAR_TARGETS.find(target => target.module === module)?.label} deleted`, generation, () => { refreshAccounts(userId); refreshBackups(userId); }),
+    onSuccess: (_result, { userId, module, generation }) => done(`${CLEAR_TARGETS.find(target => target.module === module)?.label} deleted`, generation, () => { refreshAccounts(userId); refreshExports(userId); }),
     onError: failed('Could not delete the data'),
   });
-  const pending = removeMail.isPending || removeCalendar.isPending || removeBackup.isPending || emptyBin.isPending || removeBinItem.isPending || clear.isPending;
+  const pending = removeMail.isPending || removeCalendar.isPending || removeExport.isPending || emptyBin.isPending || removeBinItem.isPending || clear.isPending;
 
   const name = person?.full_name || person?.email || 'this person';
   // Every dialog names the person it acts for, with the address so that two people of one name stay apart.
@@ -228,7 +227,7 @@ const AdminUserDetail = () => {
   const binItems = binQuery.data?.pages.flatMap(page => page.items) ?? [];
   const olderItems = binQuery.hasNextPage;
   const binCount = (module: BinModule) => binItems.filter(item => item.module === module).length;
-  const nothingAtAll = accountsQuery.data && backupsQuery.data && binQuery.data && accountsQuery.data.mail_accounts.length === 0 && accountsQuery.data.calendar_accounts.length === 0 && backupsQuery.data.length === 0 && binItems.length === 0;
+  const nothingAtAll = accountsQuery.data && exportsQuery.data && binQuery.data && accountsQuery.data.mail_accounts.length === 0 && accountsQuery.data.calendar_accounts.length === 0 && exportsQuery.data.length === 0 && binItems.length === 0;
   // The page in tabs, each an address of its own, so a reload and Back keep the open one.
   const [params] = useSearchParams();
   const tabs = [['overview', 'Overview'], ['sign-in', 'Sign-in and devices'], ['groups', 'Groups and rules'], ...(manage ? [['data', 'Accounts and data']] : [])];
@@ -240,7 +239,7 @@ const AdminUserDetail = () => {
   useEffect(() => { openTab(tabStrip.current)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [tab, person?.id]);
   const dataLines = [
     accountsQuery.data && plural(accountsQuery.data.mail_accounts.length, 'mail account'), accountsQuery.data && plural(accountsQuery.data.calendar_accounts.length, 'calendar account'),
-    backupsQuery.data && `${plural(backupsQuery.data.length, 'backup')} on this server`, binQuery.data && `${binItems.length}${olderItems ? ' or more' : ''} in the bin`,
+    exportsQuery.data && `${plural(exportsQuery.data.length, 'export')} on this server`, binQuery.data && `${binItems.length}${olderItems ? ' or more' : ''} in the bin`,
   ].filter((line): line is string => !!line);
   const body = !admin ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p>
     : usersQuery.isLoading ? <LoadingState label="Loading the account…" />
@@ -271,7 +270,7 @@ const AdminUserDetail = () => {
         </p>
         {dataLock && <PolicyNote reason={dataLock} className="mb-8 max-w-prose text-sm" />}
         {nothingAtAll && (
-          <p role="status" className="mb-8 max-w-prose text-sm text-muted-foreground">{name} has no mail or calendar accounts, no backups on this server and nothing in their bin yet. Their data can still be deleted below.</p>
+          <p role="status" className="mb-8 max-w-prose text-sm text-muted-foreground">{name} has no mail or calendar accounts, no exports on this server and nothing in their bin yet. Their data can still be deleted below.</p>
         )}
 
         <SettingsSection title="Mail accounts" action={<Button size="sm" variant="outline" disabled={!!dataLock} onClick={() => openMailDialog(null)}><Plus aria-hidden="true" />Add mail account</Button>}>
@@ -319,16 +318,16 @@ const AdminUserDetail = () => {
             ))}
         </SettingsSection>
 
-        <SettingsSection title="Backups" description="Backups kept on this server for this person. They cannot be downloaded here.">
-          {backupsQuery.isLoading ? <SettingsBlock><LoadingState compact label="Loading backups…" /></SettingsBlock>
-            : backupsQuery.error ? <SettingsBlock><ErrorState title="Could not load the backups" error={backupsQuery.error} onRetry={() => void backupsQuery.refetch()} retrying={backupsQuery.isFetching} /></SettingsBlock>
-            : backupsQuery.data!.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{name} has no backups on this server.</p></SettingsBlock>
-            : backupsQuery.data!.map((job: BackupJob) => (
-              <SettingsRow key={job.id} label={<span className="flex items-center gap-1.5">{job.encryption_enabled && <LockKeyhole aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />}{job.scope === 'full' ? 'Full backup' : `${job.requested_sections.map(sentenceCase).join(', ')} backup`}</span>}
-                description={[sentenceCase(job.status), formatWhen(job.completed_at || job.created_at), job.file_size ? formatBytes(job.file_size) : null, ].filter(Boolean).join(' · ')}>
+        <SettingsSection title="Exports" description={`Exports ${name} made of their data. Only they can download one; each is removed days after it is ready.`}>
+          {exportsQuery.isLoading ? <SettingsBlock><LoadingState compact label="Loading exports…" /></SettingsBlock>
+            : exportsQuery.error ? <SettingsBlock><ErrorState title="Could not load the exports" error={exportsQuery.error} onRetry={() => void exportsQuery.refetch()} retrying={exportsQuery.isFetching} /></SettingsBlock>
+            : exportsQuery.data!.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{name} has no exports on this server.</p></SettingsBlock>
+            : exportsQuery.data!.map(job => (
+              <SettingsRow key={job.id} label={`Export of ${formatWhen(job.created_at)}`}
+                description={[sentenceCase(job.status), job.file_size ? formatBytes(job.file_size) : null, job.expires_at ? `removed ${formatWhen(job.expires_at)}` : null].filter(Boolean).join(' · ')}>
                 <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" disabled={!!dataLock || ['queued', 'running', 'cancelling'].includes(job.status)} onClick={() => openConfirm({
-                  userId: id, title: `Delete this backup of ${name}?`, description: 'The archive is removed from the server, whatever the minimum your rule keeps it for. A copy they downloaded is not affected.', action: 'Delete backup', destructive: true,
-                  run: (password, generation) => removeBackup.mutate({ userId: id, generation, jobId: job.id, password }) })}>Delete</Button>
+                  userId: id, title: `Delete this export of ${name}?`, description: 'The archive is removed from the server. A copy they downloaded is not affected.', action: 'Delete export', destructive: true,
+                  run: (password, generation) => removeExport.mutate({ userId: id, generation, jobId: job.id, password }) })}>Delete</Button>
               </SettingsRow>
             ))}
         </SettingsSection>

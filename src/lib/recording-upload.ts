@@ -89,11 +89,6 @@ function completedRecording(response: UploadResponse) {
   return response.status === 200 && recording && typeof recording.id === 'string' ? recording : null;
 }
 
-// While Recordings is being restored the server refuses writes with this 409.
-// It ends with the restore, so the upload waits and tries again.
-class RestoreInProgress extends Error {}
-const restoreInProgress = (response: UploadResponse) => response.status === 409 && response.body?.code === 'RESTORE_IN_PROGRESS';
-
 function classify(response: UploadResponse, fallback: string, bytesUploaded: number): RecordingUploadOutcome {
   const error = errorText(response, fallback);
   if (response.status === 401) return { kind: 'signed-out', bytesUploaded };
@@ -110,18 +105,7 @@ function classify(response: UploadResponse, fallback: string, bytesUploaded: num
 // finished upload returns its recording. A lost response therefore never
 // corrupts or duplicates the recording.
 export async function runRecordingUpload(job: RecordingUploadJob, options: RunOptions): Promise<RecordingUploadOutcome> {
-  let bytesUploaded = 0;
-  const request: UploadRequest = async (method, path, body) => {
-    const response = await options.request(method, path, body);
-    if (restoreInProgress(response)) throw new RestoreInProgress(errorText(response, 'Restore in progress'));
-    return response;
-  };
-  try {
-    return await uploadSteps(job, { ...options, request, onProgress: value => { bytesUploaded = value; options.onProgress?.(value); } });
-  } catch (error) {
-    if (error instanceof RestoreInProgress) return { kind: 'retry', error: error.message, bytesUploaded };
-    throw error;
-  }
+  return uploadSteps(job, options);
 }
 
 async function uploadSteps(job: RecordingUploadJob, options: RunOptions): Promise<RecordingUploadOutcome> {

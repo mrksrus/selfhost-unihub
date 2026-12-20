@@ -37,7 +37,7 @@ describe('optional module access', () => {
     const mounted = vi.fn(); function Page() { mounted(); return <p>Private content</p>; }
     renderWithClient(<ModuleGuard id="contacts"><Page /></ModuleGuard>, [module('contacts', 'Contacts', { enabled: false })]);
     expect(mounted).not.toHaveBeenCalled();
-    expect(screen.getByRole('link', { name: 'Backup and restore' })).toHaveAttribute('href', '/settings?section=backup');
+    expect(screen.getByRole('link', { name: 'Export my data' })).toHaveAttribute('href', '/settings?section=export');
     expect(screen.getByText('Contacts is disabled')).toBeInTheDocument();
   });
   it('a page mounted after the navigation asks for the modules once', async () => {

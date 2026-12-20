@@ -38,10 +38,10 @@ export default function ModuleGuard({ id, page, children }: { id: ModuleId; page
   if (!isEnabled(id)) return (
     <EmptyState icon={PowerOff} className="min-h-full px-6"
       title={`${modules.find(module => module.id === id)?.label || id} is disabled`}
-      description="Its data is kept and included in full backups."
+      description="Its data is kept and included in the server's backups."
       action={<div className="flex flex-wrap justify-center gap-2">
         <Button asChild><Link to="/settings?section=pages">Module settings</Link></Button>
-        <Button asChild variant="outline"><Link to="/settings?section=backup">Backup and restore</Link></Button>
+        <Button asChild variant="outline"><Link to="/settings?section=export">Export my data</Link></Button>
       </div>} />
   );
   // The module's lock sits inside its page: header and body, nothing of the module itself.

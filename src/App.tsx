@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { lazy, Suspense } from "react";
 import { SessionQueryProvider } from "@/components/SessionQueryProvider";
 import { useAuth } from "@/contexts/useAuth";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { AppLockProvider } from "@/contexts/AppLockProvider";
 import AppLayout from "@/components/layout/AppLayout";
@@ -32,7 +32,7 @@ const pageCode = {
   "/more": () => import("./pages/More"),
   "/admin/settings": () => import("./pages/AdminSettings"),
   "/admin/policies": () => import("./pages/AdminPolicies"),
-  "/admin/instance-backup": () => import("./pages/AdminInstanceBackup"),
+  "/admin/backups": () => import("./pages/AdminBackups"),
   "/admin/microsoft": () => import("./pages/AdminProviderRegistration"),
   "/admin/google": () => import("./pages/AdminProviderRegistration"),
   "/admin/server-mail": () => import("./pages/AdminServerMail"),
@@ -62,7 +62,7 @@ const CallPage = lazy(pageCode["/call"]);
 const More = lazy(pageCode["/more"]);
 const AdminSettings = lazy(pageCode["/admin/settings"]);
 const AdminPolicies = lazy(pageCode["/admin/policies"]);
-const AdminInstanceBackup = lazy(pageCode["/admin/instance-backup"]);
+const AdminBackups = lazy(pageCode["/admin/backups"]);
 const AdminProviderRegistration = lazy(pageCode["/admin/microsoft"]);
 const AdminServerMail = lazy(pageCode["/admin/server-mail"]);
 const AdminSmime = lazy(pageCode["/admin/smime"]);
@@ -121,7 +121,8 @@ const AuthenticatedApp = () => {
               <Route path="/groups/:id" element={<GroupPage />} />
               <Route path="/admin/settings" element={<AdminSettings />} />
               <Route path="/admin/policies" element={<AdminPolicies />} />
-              <Route path="/admin/instance-backup" element={<AdminInstanceBackup />} />
+              <Route path="/admin/backups" element={<AdminBackups />} />
+              <Route path="/admin/instance-backup" element={<Navigate to="/admin/backups" replace />} />
               <Route path="/admin/microsoft" element={<AdminProviderRegistration provider="microsoft" />} />
               <Route path="/admin/google" element={<AdminProviderRegistration provider="google" />} />
               <Route path="/admin/server-mail" element={<AdminServerMail />} />

@@ -4,7 +4,7 @@
 // the contact detail, the contact editor and the merge review (Wide and
 // Phone), and since 0.27.0 a ToDo row picked up by its handle, the new-task
 // dialog with its list chooser open (Wide and Phone) and Settings -> Pages
-// (Wide), and since 0.28.0 Settings -> Backup and restore (Wide), the bin
+// (Wide), and since 0.28.0 the bin
 // (Wide and Phone) and Server settings -> Policies (Wide), and since 0.29.0
 // Settings -> App lock (Wide and Phone), the whole-app lock screen (Phone), a
 // module's lock screen (Wide), the required-by-your-administrator prompt
@@ -43,9 +43,11 @@
 // Settings -> Mail at its Swipe section (Phone).
 // And ToDo while its list is asked for again (Phone) and after that failed (Wide).
 // And a conversation in Mail's list and reader, and Mail with pinned folders (Wide).
+// And Admin -> Backups with and without the key card, Settings -> Export my
+// data and the first-run page of a new installation (Wide and Phone).
 // See docs/UI_BASELINES.md.
 import { calendarStrips, chatPicturesDrawn, customRepeat, expect, expectBaseline, mailConversations, mailPins, outlookColours, sharedCalendars, silentMicrophone, startWith, teamTasks, test, THEMES, VIEWPORTS, weekWithHours, withCall, withChat, importCertificates, scrollToTop, withSmime, type Page } from '../support/test.ts';
-import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER, ACTIVITY_ENTRIES, ACTIVITY_NOTICE, SIGN_INS } from '../support/fixtures.ts';
+import { MAIL_ACCOUNTS_WITH_EXCHANGE, MAIL_ACCOUNTS_WITH_GOOGLE, MAIL_ACCOUNTS_WITH_MICROSOFT, CALL_ANSWERED_AT, CHAT_APPROVAL, CHAT_CALL_THREAD, CHAT_DEVICES_IN_CHAT, CHAT_GROUP_CALL_THREAD, GROUP_CALL_RINGING, groupCall, groupCallGoingOn, CURRENT_DEVICE_LOCKED, POLICIES_ADMIN_APP_LOCK, POLICIES_ADMIN_RETENTION, POLICIES_EFFECTIVE_APP_LOCK, POLICIES_EFFECTIVE_TWO_FACTOR, RETENTION_WAITING, USER, ACTIVITY_ENTRIES, ACTIVITY_NOTICE, SIGN_INS, INSTANCE_BACKUP } from '../support/fixtures.ts';
 
 // The app lock's state is this browser's (a PIN record in IndexedDB
 // `unihub-lock-v1`, as src/lib/app-lock/pin.ts keeps it) plus the server's
@@ -524,6 +526,48 @@ function securityAndLogs(viewport: 'wide' | 'phone', theme: (typeof THEMES)[numb
   });
 }
 
+// Admin › Backups with the key card and without, Settings › Export my data, and a new installation's first run.
+function backupsAndExport(viewport: 'wide' | 'phone', theme: (typeof THEMES)[number]) {
+  test.describe(`backups and export, ${viewport}`, () => {
+    test.use({ ...VIEWPORTS[viewport], admin: true });
+
+    test(`backups with the key card (${viewport}, ${theme})`, async ({ page, open, settle }) => {
+      await page.route(url => url.pathname === '/api/admin/instance-backup', route => route.fulfill({ json: { ...INSTANCE_BACKUP, key_shown: false } }));
+      await open('/admin/backups');
+      await expect(page.getByRole('button', { name: 'Show the key…' })).toBeVisible();
+      await settle();
+      await expectBaseline(page, `admin-backups-key-${viewport}-${theme}.png`);
+    });
+
+    test(`backups (${viewport}, ${theme})`, async ({ page, open, settle }) => {
+      await open('/admin/backups');
+      await expect(page.getByText('Needs the earlier key')).toBeVisible();
+      await settle();
+      await expectBaseline(page, `admin-backups-${viewport}-${theme}.png`);
+    });
+
+    test(`export my data (${viewport}, ${theme})`, async ({ page, open, settle }) => {
+      await open('/settings?section=export');
+      await expect(page.getByRole('button', { name: 'Create export' })).toBeVisible();
+      await expect(page.getByText(/^Collecting 35%/)).toBeVisible();
+      await settle();
+      await expectBaseline(page, `settings-export-${viewport}-${theme}.png`);
+    });
+
+    test(`first run (${viewport}, ${theme})`, async ({ page, open, settle }) => {
+      startWith(page, { first_run: true });
+      const candidate = (day: string, version: string, restorable = true) => ({ file_name: `unihub-instance-202606${day}T033000Z-${version}.uhib`, created_at: `2026-06-${day}T03:30:00.000Z`,
+        app_version: version, key_fingerprint: '3f9a12c477e0a1b2', size_bytes: 412_000_000, restorable });
+      await page.route(url => url.pathname === '/api/admin/instance-backup/restore', route => route.fulfill({ json: {
+        candidates: [candidate('16', '0.43.0', false), candidate('15', '0.42.0'), candidate('14', '0.42.0')], state: 'idle', error: null, last_restore: null } }));
+      await open('/dashboard');
+      await expect(page.getByRole('button', { name: 'Restore and restart' })).toBeVisible();
+      await settle();
+      await expectBaseline(page, `first-run-${viewport}-${theme}.png`);
+    });
+  });
+}
+
 for (const theme of THEMES) {
   test.describe(`${theme} default`, () => {
     test.use({ theme, colorScheme: theme });
@@ -532,6 +576,7 @@ for (const theme of THEMES) {
     for (const viewport of ['wide', 'phone'] as const) calls(viewport, theme);
     for (const viewport of ['wide', 'phone'] as const) chatRetention(viewport, theme);
     for (const viewport of ['wide', 'phone'] as const) securityAndLogs(viewport, theme);
+    for (const viewport of ['wide', 'phone'] as const) backupsAndExport(viewport, theme);
 
     test.describe('wide', () => {
       test.use(VIEWPORTS.wide);
@@ -674,15 +719,7 @@ for (const theme of THEMES) {
         await expectBaseline(page, `settings-pages-wide-${theme}.png`);
       });
 
-      // 0.28 (P-29, D29): Backup and restore, the bin and the policies page.
-      test(`settings backup (wide, ${theme})`, async ({ page, open, settle }) => {
-        await open('/settings?section=backup');
-        await expect(page.getByRole('button', { name: 'Create backup' })).toBeVisible();
-        await expect(page.getByText('Not encrypted, made before 0.28.')).toBeVisible();
-        await settle();
-        await expectBaseline(page, `settings-backup-wide-${theme}.png`);
-      });
-
+      // 0.28 (P-29, D29): the bin and the policies page.
       test(`bin (wide, ${theme})`, async ({ page, open, settle }) => {
         await open('/settings?section=bin');
         await expect(page.getByRole('list', { name: 'Deleted items' })).toBeVisible();
@@ -923,7 +960,7 @@ for (const theme of THEMES) {
       });
         test(`admin policies (wide, ${theme})`, async ({ page, open, settle }) => {
           await open('/admin/policies');
-          await expect(page.getByRole('combobox', { name: 'Creating backups' })).toBeVisible();
+          await expect(page.getByRole('combobox', { name: 'Settings › Export my data' })).toBeVisible();
           await settle();
           await expectBaseline(page, `admin-policies-wide-${theme}.png`);
         });

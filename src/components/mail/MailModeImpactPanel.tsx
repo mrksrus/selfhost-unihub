@@ -1,8 +1,9 @@
-import { Loader2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Download, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { MailAccountBackupButton } from '@/components/mail/MailAccountBackupButton';
+import { settingsHref } from '@/components/settings/settings-sections';
 import type { MailModeImpactReview } from '@/hooks/use-mail-mode-impact';
 import { emailCount, type MailAccount } from '@/lib/mail-api';
 
@@ -68,9 +69,16 @@ export function MailModeImpactPanel({ account, review, typedAddress, onTypedAddr
         {impact.notes.map(note => <li key={note}>{note}</li>)}
       </ul>}
     </div>}
-    {(removals > 0 || review.switchingToSync || review.error) && <MailAccountBackupButton accountId={account.id} />}
+    {(removals > 0 || review.switchingToSync || review.error) && <ExportFirstLink />}
     {review.requiresAddress && <TypedAddressConfirm id="mail-mode-confirm-address" address={account.email_address}
       value={typedAddress} onChange={onTypedAddressChange} matches={review.addressOk} />}
     {saveError && <p role="alert" className="text-destructive">{saveError}</p>}
   </section>;
+}
+
+/** A copy of the mail before UniHub removes some: Settings › Export my data. */
+export function ExportFirstLink({ label = 'Export my mail first' }: { label?: string }) {
+  return <Button asChild size="sm" variant="outline" className="h-8 text-xs">
+    <Link to={settingsHref('export')}><Download aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{label}</Link>
+  </Button>;
 }
