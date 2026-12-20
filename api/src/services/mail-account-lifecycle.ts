@@ -4,7 +4,6 @@ import fs from 'node:fs/promises';
 import { ownedMailPath, realOwnedMailPath } from './mail-storage';
 import { db } from '../state';
 import { withMailAccountLock } from './mail-account-lock';
-import { isSectionRestoreActive } from './restore-locks';
 import { isModuleEnabled } from './module-settings';
 import { publishCalendarChanged } from './realtime';
 import { addressConfirmed } from './mail-account-mode';
@@ -55,12 +54,10 @@ async function purgePreview(userId: string, accountId: string, executor: SqlExec
   }
   const calendarAccounts = Number(calendar.calendar_accounts) || 0;
   // Purging also removes the linked calendar: Calendar data changes only while
-  // that module is on and no calendar restore is writing it.
+  // that module is on.
   const calendarOff = calendarAccounts > 0 && !await isModuleEnabled(userId, 'calendar', executor);
-  const calendarRestoring = calendarAccounts > 0 && await isSectionRestoreActive(userId, 'calendar', executor);
   const reason = enabled(account.is_active) && !disconnecting ? 'Disconnect this account before permanently removing its retained mail.'
     : calendarOff ? 'This account has a linked calendar and Calendar is turned off. Turn Calendar on to delete it with the account.'
-    : calendarRestoring ? 'Calendar restore is in progress. Try again when it has finished.'
     : Number(counts.recovered_elsewhere) ? 'This account is the source of mail retained in another account.'
       : Number(operations.unresolved_operations) ? 'Provider changes have an unresolved outcome. Reconnect and reconcile them before purging.' : null;
   return { account_id: accountId, email_count: Number(counts.email_count), raw_count: Number(counts.raw_count) || 0,
@@ -80,7 +77,6 @@ async function disconnectAccount(userId: string, accountId: string, requested: R
 }
 
 async function disconnectNow(userId: string, accountId: string, { req = null, adminId }: Requested) {
-  if (await isSectionRestoreActive(userId, 'mail')) throw fail('Mail restore is in progress');
   const [[owned]] = await db.execute<RowDataPacket[]>('SELECT * FROM mail_accounts WHERE id = ? AND user_id = ?', [accountId, userId]);
   if (!owned) throw fail('Account not found', 404);
   // The account as this change found it: its credential goes only if it is still the one seen (account-identity.ts).
@@ -167,7 +163,6 @@ async function purgeAccount(userId: string, accountId: string, confirmation: unk
 
 async function purgeNow(userId: string, accountId: string, confirmation: unknown, { req = null, adminId }: Requested) {
   await assertPurgeConfirmed(userId, accountId, confirmation, { adminId });
-  if (await isSectionRestoreActive(userId, 'mail')) throw fail('Mail restore is in progress');
   const initialPreview = await purgePreview(userId, accountId);
   if (initialPreview.blocked) throw fail(initialPreview.reason);
   return withOwnedStop(accountId, 'Account purging', committed => withMailAccountLock(accountId, async () => {
@@ -246,7 +241,6 @@ async function disconnectAndPurgeAccount(userId: string, accountId: string, conf
 
 async function disconnectAndPurgeNow(userId: string, accountId: string, confirmation: unknown, requested: Requested) {
   await assertPurgeConfirmed(userId, accountId, confirmation, requested);
-  if (await isSectionRestoreActive(userId, 'mail')) throw fail('Mail restore is in progress');
   const preview = await purgePreview(userId, accountId, db, { disconnecting: true });
   if (preview.blocked) throw fail(preview.reason);
   await disconnectNow(userId, accountId, requested);

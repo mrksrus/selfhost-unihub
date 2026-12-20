@@ -23,8 +23,21 @@ Draft; the release completes it.
 - A backup carries the server's `ENCRYPTION_KEY`, so the instance key alone
   restores stored passwords, sign-in keys and S/MIME keys on a new
   installation with keys of its own.
+- Personal backups and their restore are gone, with their five rules; the
+  instance backup is the one way back. The upgrade deletes no file: the old
+  archives stay until an administrator removes them with "Remove old personal
+  backups", which removes only the files the old backups named and counts
+  what it leaves. The rules notice shows once if an administrator had set one
+  of the backup rules.
 
 ### Added
+
+- "Export my data": a person's own mail (.eml), contacts (.vcf), calendars
+  and tasks (.ics) and recordings in one password-protected ZIP that 7-Zip
+  and other archivers open. Mail and calendar entries a provider also holds
+  are left out unless chosen. The password shows once; the export is deleted
+  after 7 days or with "Delete now". A new rule, allowed by default, can
+  forbid new exports for everyone or for a group.
 
 - A backup downloads from Admin › Backups after the administrator's password,
   recorded in the security log.

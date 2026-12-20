@@ -128,14 +128,14 @@ test('roles: only the owner removes another administrator or changes their sign-
   await pool.execute('UPDATE users SET is_active = TRUE WHERE id = ?', [d]);
 
   // Their data and the owner's are the owner's to change on the administrator's
-  // path too: B cannot delete them, empty their bin, delete a backup or revoke a link.
+  // path too: B cannot delete them, empty their bin, delete an export or revoke a link.
   const contactOf = async (id: string) => { await pool.execute("INSERT INTO contacts (id, user_id, uid, uid_hash, first_name) VALUES (UUID(), ?, UUID(), SHA2(UUID(), 256), 'Kept')", [id]); };
   const contacts = async (id: string) => Number((await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM contacts WHERE user_id = ?', [id]))[0][0].n);
   for (const id of [ids.admin, c, member]) await contactOf(id);
   for (const id of [ids.admin, c]) {
     assert.deepEqual(await status(b.request('POST', `/api/admin/users/${id}/clear/contacts`, { current_password: bPassword })), refused, 'delete data');
     assert.deepEqual(await status(b.request('POST', `/api/admin/users/${id}/bin/empty`, { current_password: bPassword })), refused, 'empty the bin');
-    assert.deepEqual(await status(b.request('DELETE', `/api/admin/users/${id}/backups/${crypto.randomUUID()}`, { current_password: bPassword })), refused, 'delete a backup');
+    assert.deepEqual(await status(b.request('DELETE', `/api/admin/users/${id}/exports/${crypto.randomUUID()}`, { current_password: bPassword })), refused, 'delete an export');
     assert.equal(await contacts(id), 1);
   }
   assert.equal((await owner.request('POST', `/api/admin/users/${d}/setup-link`, { current_password: password })).status, 200);

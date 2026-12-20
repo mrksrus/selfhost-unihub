@@ -160,8 +160,8 @@ async function mappedMoveFor(executor: SqlExecutor, { userId, accountId, folderN
 }
 
 // An item that still holds this exact provider address but no occurrence:
-// mail a backup kept and a restore brought back with its address (archived
-// occurrences are evidence only, backup-mail-engine.ts). The live SELECT and
+// mail a restore brought back with its address (archived occurrences are
+// evidence only). The live SELECT and
 // listing just confirmed that address (account, mailbox, UIDVALIDITY, UID),
 // which IMAP never gives to another message, so the item is that message and
 // takes the occurrence instead of a second download beside it. Never by

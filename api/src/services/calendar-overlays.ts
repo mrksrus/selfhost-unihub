@@ -357,32 +357,6 @@ function keyOf(overlay: Omit<PendingOverlay, 'state'>) {
   return key;
 }
 
-/**
- * Keeps overlays an archive carries as set aside (failed): as they were,
- * never applied, never replaced by a waiting one. The same one twice (a
- * second restore of the archive) is kept once. Returns how many it holds.
- */
-async function insertFailedOverlays(connection: SqlExecutor, overlays: readonly FailedOverlay[]) {
-  let kept = 0;
-  for (const overlay of overlays) {
-    const key = keyOf(overlay);
-    if ((overlay.matchKind ?? 'uid') !== 'shape' ? !key.uid : !key.shapeTitle || !key.shapeStart) continue;
-    const [owned] = await connection.execute<RowDataPacket[]>('SELECT id FROM calendar_calendars WHERE id = ? AND user_id = ? FOR UPDATE', [overlay.calendarId, overlay.userId]);
-    if (!owned.length) continue;
-    kept += 1;
-    const [same] = await connection.execute<RowDataPacket[]>(`SELECT id FROM calendar_overlay_restores WHERE user_id = ? AND calendar_id = ? AND failed_at IS NOT NULL
-      AND match_kind = ? AND uid <=> ? ${EXACT} AND recurrence_id = ? ${EXACT} AND shape_title <=> ? ${EXACT} AND shape_start <=> ? AND payload = ? ${EXACT} LIMIT 1`,
-    [overlay.userId, overlay.calendarId, overlay.matchKind ?? 'uid', key.uid, key.recurrenceId, key.shapeTitle, key.shapeStart, overlay.payload]);
-    if (same.length) continue;
-    await connection.execute(`INSERT INTO calendar_overlay_restores
-      (id, user_id, calendar_id, account_identity, uid, recurrence_id, match_kind, shape_title, shape_start, payload, expires_at, failed_at, failure)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
-      crypto.randomUUID(), overlay.userId, overlay.calendarId, key.accountIdentity, key.uid, key.recurrenceId, overlay.matchKind ?? 'uid', key.shapeTitle, key.shapeStart,
-      overlay.payload, overlay.expiresAt ? sqlTime(overlay.expiresAt) : null, overlay.failedAt, overlay.failure,
-    ]);
-  }
-  return kept;
-}
 
 /**
  * In the sync's transaction, for a row it has just created: the overlay
@@ -523,8 +497,6 @@ export {
   overlayPayloadProblem,
   rowKeyKind,
   overlayKeyProblem,
-  insertFailedOverlays,
-  sqlTime as overlaySqlTime,
   overlayStateOf,
   applyOverlayState,
   insertOverlays,

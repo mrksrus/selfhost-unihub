@@ -12,10 +12,9 @@ function fixture(t: import('node:test').TestContext, settings: FixtureValue = {}
   const modulesPath = require.resolve('../dist/src/services/module-settings');
   const savedService = require.cache[servicePath], savedLifecycle = require.cache[lifecyclePath], savedModules = require.cache[modulesPath];
   const calls: FixtureValue[] = [], cancellations: FixtureValue[] = [];
-  const state = { owned: true, active: false, unresolved: 0, recovered: 0, calendars: 0, calendarEnabled: true, restoring: [], unresolvedAfterDisconnect: 0, audit: [] as string[], ...settings };
+  const state = { owned: true, active: false, unresolved: 0, recovered: 0, calendars: 0, calendarEnabled: true, unresolvedAfterDisconnect: 0, audit: [] as string[], ...settings };
   const execute = async (sql: string, params: FixtureValue[] = []) => {
     calls.push({ sql, params });
-    if (sql.includes('FROM backup_restore_jobs')) return [state.restoring.length ? [{ status: 'running', requested_sections: JSON.stringify(state.restoring) }] : []];
     // The final step's reads (final-step.ts): no rules revision, every policy at its default.
     if (sql.includes('FROM system_settings') || sql.includes('FROM setting_policies')) return [[]];
     if (sql.startsWith('SELECT COUNT(DISTINCT ca.id)')) return [[{ calendar_accounts: state.calendars, calendar_events: state.calendars * 3 }]];
@@ -103,15 +102,6 @@ test('purge protects unresolved provider effects and original source of recovere
   state.unresolved = 0; state.recovered = 1;
   await assert.rejects(api.purgeAccount('owner', 'account', 'Owner@Example.test '), /source of mail retained/);
   assert.ok(calls.every(call => !call.sql.startsWith('DELETE FROM')));
-});
-
-test('purge waits for a calendar restore only when a linked calendar would be removed', async t => {
-  const { api, calls, state } = fixture(t, { calendars: 1, restoring: ['calendar'] });
-  assert.match((await api.purgePreview('owner', 'account')).reason!, /Calendar restore/);
-  await assert.rejects(api.purgeAccount('owner', 'account', 'Owner@Example.test '), /Calendar restore/);
-  assert.ok(calls.every(call => !call.sql.startsWith('DELETE FROM')));
-  state.calendars = 0;
-  assert.equal((await api.purgePreview('owner', 'account')).blocked, false);
 });
 
 test('disconnect and delete changes nothing without confirmation or when the purge is blocked', async t => {

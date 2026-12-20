@@ -172,20 +172,7 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
       required: 'New mail accounts delete downloaded mail at the provider, as your administrator requires.',
     },
   },
-  'backup.download_mail': {
-    kind: { type: 'enum', values: ['user_choice', 'always'] }, default: 'user_choice', strictness: ['user_choice', 'always'], refuses: [],
-    reasons: { always: 'Your backups always include downloaded mail, as your administrator requires.' },
-  },
-  // Personal backups are experimental: off until an administrator allows them.
-  'backup.create': { ...allowance('Your administrator does not allow creating backups.'), default: 'forbidden' },
-  'backup.restore': { ...allowance('Your administrator does not allow restoring backups.'), default: 'forbidden' },
-  'backup.delete': allowance('Your administrator does not allow deleting backups.'),
-  // A minimum: the backup routes refuse deleting a younger backup
-  // (services/backup-policy.ts); nothing is deleted automatically.
-  'backup.server_retention_days': {
-    kind: { type: 'integer', min: 30, max: 365, values: [30, 90, 365], nullable: true }, default: null, strictness: ['null', '30', '90', '365'], refuses: [],
-    reasons: Object.fromEntries([30, 90, 365].map(days => [String(days), `Your backups are kept at least ${days} days: until then nobody can delete them.`])),
-  },
+  'data.export': allowance('Your administrator does not allow exporting your data.'),
   'accounts.add': allowance('Your administrator does not allow adding accounts.'),
   'accounts.remove': allowance('Your administrator does not allow removing accounts.'),
   'accounts.reset': allowance('Your administrator does not allow deleting UniHub\'s copy of an account\'s mail.'),
@@ -318,9 +305,7 @@ export const POLICY_EFFECTS: Readonly<Partial<Record<PolicyKey | 'bin.min_retent
   'mail.mode.sync': 'Existing Sync accounts keep working; adding one or switching to Sync is refused.',
   'mail.mode.new_accounts': 'Existing accounts keep their mode.',
   'mail.provider_delete': 'Not allowed: accounts that delete at the provider stop deleting there. Required: applies to new Download accounts only.',
-  'backup.download_mail': 'Applies to backups made from now on.',
-  'backup.delete': 'Existing backups stay until an administrator deletes them.',
-  'backup.server_retention_days': 'A backup younger than this cannot be deleted by its owner; nothing is deleted automatically.',
+  'data.export': 'Exports already made can still be downloaded and deleted.',
   'accounts.remove': 'Existing accounts keep working.',
   'account.delete': 'Administrators can still delete accounts.',
   'bin.delete': 'The automatic purge then keeps items for the minimum below.',

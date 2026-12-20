@@ -9,8 +9,7 @@ import { runDueWritebacks } from './mail-writebacks';
 import { pruneFinishedJobs } from './mail-engine/runtime';
 import { pruneCommandReceipts } from './mail-engine/repository';
 import { cleanupExpiredRecordingUploads } from './recordings';
-import { cleanupExpiredRestoreArchives } from './backup-restore-jobs';
-import { isSectionRestoreActive } from './restore-locks';
+import { removeExpiredExports } from './export-jobs';
 import { idleSupervisor } from './mail-idle';
 import { processNotificationJobs } from './notifications';
 import { pruneAuditLog } from './audit';
@@ -62,8 +61,7 @@ interface BackgroundWorkDeps {
   runDueWritebacks: typeof runDueWritebacks;
   pruneFinishedJobs: typeof pruneFinishedJobs;
   cleanupExpiredRecordingUploads: typeof cleanupExpiredRecordingUploads;
-  cleanupExpiredRestoreArchives: typeof cleanupExpiredRestoreArchives;
-  isSectionRestoreActive: typeof isSectionRestoreActive;
+  removeExpiredExports: typeof removeExpiredExports;
   idleSupervisor: Pick<typeof idleSupervisor, 'start' | 'stop' | 'options'>;
   runCalendarSyncPass: () => Promise<unknown>;
   stopCalendarWork: () => void;
@@ -101,8 +99,7 @@ function defaultDeps(): BackgroundWorkDeps {
     runDueWritebacks,
     pruneFinishedJobs,
     cleanupExpiredRecordingUploads,
-    cleanupExpiredRestoreArchives,
-    isSectionRestoreActive,
+    removeExpiredExports,
     idleSupervisor,
     pruneAuditLog: () => pruneAuditLog(),
     runMailThreadBackfill: () => runMailThreadBackfill(),
@@ -197,7 +194,6 @@ async function runStartup(deps: BackgroundWorkDeps, state: { stopped: boolean },
       log.info('SYNC', 'Periodic mail sync', { accounts: accounts.length });
       for (const account of accounts) {
         if (!active()) break;
-        if (await deps.isSectionRestoreActive(account.user_id, 'mail')) continue;
         const job = await deps.schedulePeriodicMailWork(account.id);
         if (job.started) job.promise.then((result: { success?: boolean; error?: unknown } | null | undefined) => {
           if (result?.success === false) log.error('SYNC', 'Account sync failed', result.error || 'Unknown error', { user_id: account.user_id, account_id: account.id, provider: 'imap' });
@@ -276,15 +272,14 @@ async function runStartup(deps: BackgroundWorkDeps, state: { stopped: boolean },
     if (deleted > 0) log.info('CLEANUP', 'Deleted expired recording uploads', { deleted });
   });
 
-  // Uploaded restore archives 7 days after their upload, never while a
-  // restore uses one (backup-restore-jobs.ts). Backups people made stay.
+  // Exports 7 days after they ended (export-jobs.ts).
   every('CLEANUP', 60 * 60 * 1000, async () => {
-    const expired = await deps.cleanupExpiredRestoreArchives();
-    if (expired > 0) log.info('CLEANUP', 'Deleted expired restore uploads', { expired });
+    const expired = await deps.removeExpiredExports();
+    if (expired > 0) log.info('CLEANUP', 'Deleted expired exports', { expired });
   });
 
   // Bin items past their retention and merge records past their undo window
-  // (bin.purge, services/bin.ts). A module that is off or being restored
+  // (bin.purge, services/bin.ts). A module that is off
   // keeps its items for a later hour, and nothing goes that the person's
   // retention, as the policies resolve it now, still keeps.
   // Sweeps that delete files wait while an instance backup copies them
@@ -298,8 +293,7 @@ async function runStartup(deps: BackgroundWorkDeps, state: { stopped: boolean },
   // Contact imports past their 24 hours and their staged files
   // (contacts.expireImports), and contact photo files no row and no undo
   // needs any more (contacts.sweepPhotos, daily and once soon after a start).
-  // Both skip people whose contacts are being restored or whose Contacts
-  // module is off.
+  // Both skip people whose Contacts module is off.
   every('CLEANUP', 60 * 60 * 1000, async () => {
     const { expired, orphans } = await deps.sweepContactImports();
     if (expired > 0 || orphans > 0) log.info('CLEANUP', 'Deleted expired contact imports', { expired, orphans });

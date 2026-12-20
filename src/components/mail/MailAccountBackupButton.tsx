@@ -19,7 +19,7 @@ export function MailAccountBackupButton({ accountId, label = 'Download a backup 
   const job = backup.job;
   const running = job && ['queued', 'running', 'cancelling'].includes(job.status);
   const buttonClass = cn(size === 'sm' && 'h-8 text-xs');
-  const createPolicy = usePolicy('backup.create');
+  const createPolicy = usePolicy('data.export');
   // A backup the rules refuse would only answer 403; one already made can still be downloaded.
   if (createPolicy.lock && !job) return null;
 

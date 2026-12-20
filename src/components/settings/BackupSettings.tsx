@@ -140,10 +140,9 @@ export default function BackupSettings({ active }: { active: boolean }) {
   const { toast } = useToast();
   const scope = useSessionScope();
   const queryClient = useQueryClient();
-  const createPolicy = usePolicy('backup.create');
-  const restorePolicy = usePolicy('backup.restore');
-  const deletePolicy = usePolicy('backup.delete');
-  const retentionPolicy = usePolicy('backup.server_retention_days');
+  const createPolicy = usePolicy('data.export');
+  const restorePolicy = createPolicy;
+  const deletePolicy = createPolicy;
   const enabled = !!user && active;
 
   const capabilitiesQuery = useQuery({ queryKey: backupQueryKeys.capabilities, queryFn: ({ signal }) => backupApi.capabilities(signal), enabled });
@@ -332,7 +331,7 @@ export default function BackupSettings({ active }: { active: boolean }) {
     ...(capabilities?.exclusions ?? []).map(entry => entry.replace(/\.$/, '').replace(/^./, c => c.toLowerCase())),
   ].filter((entry): entry is string => !!entry);
   // backup.server_retention_days: the administrator's days are a minimum, never an expiry.
-  const minimumDays = retentionPolicy.value;
+  const minimumDays: number | null = null;
   const retentionText = minimumDays ? `Your administrator keeps each backup at least ${minimumDays} days; after that you can delete it. Nothing is deleted on its own.` : 'The server keeps them until you delete them.';
   const busy = create.isPending || upload.isPending || unlock.isPending;
   const now = Date.now();
@@ -397,7 +396,7 @@ export default function BackupSettings({ active }: { active: boolean }) {
           const held = !!opens && Date.parse(opens) > now;
           // The server's own words for the rule, then the date this backup opens.
           const deleteLock = deletePolicy.lock ?? (!held ? undefined
-            : `${retentionPolicy.reason ?? (minimumDays ? `Your backups are kept at least ${minimumDays} days.` : 'Your administrator keeps this backup for now.')} This one can be deleted from ${formatDay(opens)}.`);
+            : `${minimumDays ? `Your backups are kept at least ${minimumDays} days.` : 'Your administrator keeps this backup for now.'} This one can be deleted from ${formatDay(opens)}.`);
           const meta = [
             job.status === 'running' ? `Creating ${job.progress}%` : BACKUP_STATUS[job.status],
             formatWhen(job.completed_at || job.started_at || job.created_at),

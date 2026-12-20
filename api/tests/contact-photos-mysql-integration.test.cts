@@ -147,21 +147,17 @@ test('contact photos: upload, formats, refusals, ETag, replace, delete, owner sc
   assert.deepEqual(files('stranger'), []);
   assert.ok(files('owner').includes(`${firstRow.sha256}.jpg`), 'removing the stranger\'s copy leaves the owner\'s file');
 
-  // ── Gates: the module switch and a running contacts restore ──
+  // ── Gate: the module switch ──
   await call(owner, 'PUT', '/api/modules', { modules: { contacts: { enabled: false } } });
   assert.equal((await call(owner, 'GET', `/api/contacts/${ann.id}/photo`, undefined, 403)).body.code, 'MODULE_DISABLED');
   assert.equal((await upload(owner, ann.id, png, 'image/png', 403)).body.code, 'MODULE_DISABLED');
   assert.equal((await call(owner, 'DELETE', `/api/contacts/${ann.id}/photo`, undefined, 403)).body.code, 'MODULE_DISABLED');
   await call(owner, 'PUT', '/api/modules', { modules: { contacts: { enabled: true } } });
-  const restoreId = crypto.randomUUID();
-  await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '[\"contacts\"]')", [restoreId, users.owner]);
-  assert.equal((await upload(owner, ann.id, png, 'image/png', 409)).body.code, 'RESTORE_IN_PROGRESS');
-  assert.equal((await call(owner, 'DELETE', `/api/contacts/${ann.id}/photo`, undefined, 409)).body.code, 'RESTORE_IN_PROGRESS');
   await call(owner, 'GET', `/api/contacts/${ann.id}/photo`);
   await spoolEmpty('no upload is left by a refused one');
   assert.equal((await stored(ann.id)).sha256, first.photo.etag);
 
-  // ── The sweep skips a user under restore, then removes only unreferenced old files ──
+  // ── The sweep removes only unreferenced old files ──
   const { sweepContactPhotos } = require('../dist/src/services/contact-photos') as typeof import('../src/services/contact-photos');
   const orphan = path.join(userDir('owner'), `${'a'.repeat(64)}.jpg`);
   const leftover = path.join(userDir('owner'), `.${'b'.repeat(64)}.jpg.tmp`);
@@ -169,8 +165,6 @@ test('contact photos: upload, formats, refusals, ETag, replace, delete, owner sc
   for (const target of [orphan, leftover, fresh]) fs.writeFileSync(target, 'synthetic');
   const old = (Date.now() - 2 * 60 * 60 * 1000) / 1000;
   for (const target of [orphan, leftover, ...files('owner').filter(name => name.endsWith('.jpg') && !name.startsWith('c')).map(name => path.join(userDir('owner'), name))]) fs.utimesSync(target, old, old);
-  assert.equal(await sweepContactPhotos(), 0, 'a user under restore is left alone');
-  await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
   assert.equal(await sweepContactPhotos(), 2);
   assert.equal(fs.existsSync(orphan) || fs.existsSync(leftover), false);
   assert.equal(fs.existsSync(fresh), true, 'a file younger than an hour may belong to an upload not yet committed');

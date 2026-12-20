@@ -587,26 +587,15 @@ jobs:
       - name: Test container startup, auth and recording round-trip
         run: bash scripts/container-smoke.sh
 
-      # Two installations of the image with their own MariaDB, uploads and
-      # keys: a full backup of synthetic data in every section moves to the
-      # other after the first is deleted, without the provider data, survives
-      # a restart there, and its passwords sign in to the test providers, from
-      # which the Sync-mode mail and the CalDAV event come back
-      # (docs/RELEASE_CONTRACT.md).
-      - name: Restore a full backup into a fresh, independent installation
-        env:
-          UNIHUB_RECOVERY_EVIDENCE: release-evidence/recovery.json
-        run: |
-          mkdir -p release-evidence
-          node scripts/recovery-fresh-install.mts --image unihub:ci
-
       # Back up now on an installation with the instance backup on (test key
       # and destination), then the restore command in the image into an
       # empty installation with the old keys.
       - name: Restore an instance backup into an empty installation
         env:
           UNIHUB_INSTANCE_DRILL_EVIDENCE: release-evidence/instance-drill.json
-        run: node scripts/instance-backup-drill.mts --image unihub:ci
+        run: |
+          mkdir -p release-evidence
+          node scripts/instance-backup-drill.mts --image unihub:ci
 
       # The same on MariaDB 11.8, which installations from before 0.40.9 still
       # run: the image's own client tools dump and load an older server too.

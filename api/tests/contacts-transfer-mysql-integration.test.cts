@@ -201,21 +201,11 @@ test('contacts import and export: preview before writing, decisions, idempotent 
   assert.equal((await owner.call('POST', '/api/contacts/imports', fixture('google.csv'), 403)).code, 'MODULE_DISABLED');
   assert.equal((await owner.call('GET', '/api/contacts/export', undefined, 403)).code, 'MODULE_DISABLED');
   await owner.call('PUT', '/api/modules', { modules: { contacts: { enabled: true } } });
-  const restoreId = crypto.randomUUID();
-  await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '[\"contacts\"]')", [restoreId, users.owner]);
-  assert.equal((await owner.call('POST', '/api/contacts/imports', fixture('google.csv'), 409)).code, 'RESTORE_IN_PROGRESS');
-  await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
 
-  // ── A restore that starts after the commit was accepted stops it before the next chunk ──
+  // ── A staged import committed later ──
   const later = await owner.call('POST', '/api/contacts/imports', fixture('outlook-en.csv'), 200, 'text/csv');
-  await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '[\"contacts\"]')", [restoreId, users.owner]);
-  await pool.execute("UPDATE contact_imports SET status = 'committing', result = ? WHERE id = ?",
-    [JSON.stringify({ decisions: { g1: 'add' }, next: 0, added: 0, merged: 0, skipped: 0, kept_conflicts: [], warnings: [] }), later.id]);
-  const stopped = await waitFor(later.id);
-  assert.deepEqual([stopped.state, stopped.error.code, stopped.result.added], ['failed', 'RESTORE_IN_PROGRESS', 0]);
-  await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
   await owner.call('POST', `/api/contacts/imports/${later.id}/commit`, {});
-  assert.deepEqual([(await waitFor(later.id)).state, (await waitFor(later.id)).result.added], ['committed', 1], 'committing again resumes');
+  assert.deepEqual([(await waitFor(later.id)).state, (await waitFor(later.id)).result.added], ['committed', 1], 'committed');
 
   // ── An interrupted chunk is rolled back whole and resumes without duplicates ──
   const cards = Array.from({ length: 450 }, (_, at) => `BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Bulk ${at}\r\nN:Card${at};Bulk;;;\r\nEMAIL:bulk${at}@example.test\r\nEND:VCARD\r\n`).join('');
@@ -573,7 +563,7 @@ test('contacts review probes: long values, undo and purge under the photo lock, 
   assert.equal(await count(), before, 'nothing was written');
   await owner.call('PUT', '/api/modules', { modules: { contacts: { enabled: true } } });
   const resumed = await commit(waiting);
-  assert.deepEqual([resumed.state, resumed.result.added], ['committed', 1], 'committing again resumes');
+  assert.deepEqual([resumed.state, resumed.result.added], ['committed', 1], 'committed');
 
   // ── 6. Three hundred copies of one person: one large group, well within a second ──
   const ids = Array.from({ length: 300 }, () => crypto.randomUUID());

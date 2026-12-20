@@ -340,7 +340,6 @@ async function extendSeries() {
   for (const calendar of calendars) {
     const ownerId = calendar.user_id == null ? null : String(calendar.user_id);
     const refusal = ownerId ? await calendarAdmission(ownerId) : null;
-    if (refusal?.code === 'RESTORE_IN_PROGRESS') continue;
     added += await withTransaction(async cx => {
       await cx.execute('SELECT id FROM calendar_calendars WHERE id = ? FOR UPDATE', [calendar.id]);
       let count = 0;

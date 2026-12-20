@@ -17,14 +17,14 @@ export = defineRoutes({
   'GET /api/directory/me': { auth: 'user', module: null, handler: async (_req: Request, userId: string) => {
     return { entry: await directoryEntry(userId) } satisfies DirectoryEntryResponse;
   } },
-  'PUT /api/directory/me': { auth: 'user', module: null, restoreSection: null, body: { limit: 4096 }, handler: async (_req: Request, userId: string, body: unknown) => {
+  'PUT /api/directory/me': { auth: 'user', module: null, body: { limit: 4096 }, handler: async (_req: Request, userId: string, body: unknown) => {
     return { entry: await updateDirectoryEntry(userId, body) } satisfies DirectoryEntryResponse;
   } },
   // An administrator's correction, recorded in the activity log.
   'GET /api/admin/users/:id/directory': { auth: 'admin', permission: 'users.manage', module: null, handler: async (req: Request) => {
     return { entry: await directoryEntry(await personFromParam(req.params.id)) } satisfies DirectoryEntryResponse;
   } },
-  'PUT /api/admin/users/:id/directory': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, adminId: string, body: unknown) => {
+  'PUT /api/admin/users/:id/directory': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, adminId: string, body: unknown) => {
     return { entry: await updateDirectoryEntry(await personFromParam(req.params.id), body, { adminId, req }) } satisfies DirectoryEntryResponse;
   } },
 });

@@ -2,7 +2,8 @@ import type { RowDataPacket } from 'mysql2/promise';
 // Piped into an installation by scripts/instance-backup-drill.mts and run there
 // with its configuration.
 //   DRILL_MODE=seed DRILL_ADMIN_ID=<id>: installation rows a fresh one does
-//     not have: a policy (backup.download_mail = always, locked), stored as an
+//     not have: a recorded old personal backup file (the row only), a
+//     policy (data.export = forbidden, locked), stored as an
 //     administrator's policy is (setting_policies; the admin routes come with
 //     stream C2), two earlier instance backup runs, and mail upgrade progress
 //     other than the defaults a new database starts with (nothing reads it
@@ -40,7 +41,10 @@ const mysql = require(require.resolve('mysql2/promise', { paths: [apiRoot] })) a
 // The inventory of the release under test, as built into the installation.
 const path = require('node:path') as typeof import('node:path');
 const fs = require('node:fs') as typeof import('node:fs');
-const { TABLE_DECLARATIONS, BOOK_ROWS, CALENDAR_ROWS } = require(path.join(apiRoot, 'src/services/data-inventory.js')) as typeof import('../../src/services/data-inventory');
+const { TABLE_DECLARATIONS } = require(path.join(apiRoot, 'src/services/data-inventory.js')) as typeof import('../../src/services/data-inventory');
+// The person-owned tables whose rows a shared book, or a calendar no person owns, holds as well.
+const BOOK_ROWS = { tables: ['contacts', 'contact_values', 'contact_properties', 'contact_photos', 'bin_items'] };
+const CALENDAR_ROWS = { tables: ['calendar_calendars', 'calendar_events', 'calendar_event_subtasks', 'calendar_event_attendees', 'bin_items'] };
 const CHAT_TABLES = Object.keys(TABLE_DECLARATIONS).filter(table => TABLE_DECLARATIONS[table].module === 'chat').sort();
 // Where the installation keeps a shared book's photos (services/contact-photos.ts photoPath).
 const bookPhotos = path.resolve(process.env.CONTACT_PHOTOS_ROOT || '/app/uploads/contact-photos', 'books');
@@ -68,7 +72,9 @@ async function main() {
       const admin = String(process.env.DRILL_ADMIN_ID || '');
       if (!/^[0-9a-f-]{36}$/.test(admin)) throw new Error('DRILL_ADMIN_ID is required');
       await db.execute(`INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked, updated_by)
-        VALUES ('installation', '', 'policy.backup.download_mail', 'always', 1, ?)`, [admin]);
+        VALUES ('installation', '', 'policy.data.export', 'forbidden', 1, ?)`, [admin]);
+      const oldBackup = `/app/uploads/backups/${admin}/${crypto.randomUUID()}.zip`;
+      await db.execute("INSERT INTO legacy_personal_backups (path_hash, path, kind) VALUES (SHA2(?, 256), ?, 'file')", [oldBackup, oldBackup]);
       // Earlier runs: one that failed, and a scheduled one whose file the retention removed.
       await db.execute(`INSERT INTO instance_backups (id, trigger_kind, actor_id, status, file_name, size_bytes, sha256, key_fingerprint, app_version, migration_id, error, started_at, finished_at, removed_at)
         SELECT UUID(), 'manual', ?, 'failed', NULL, NULL, NULL, 'drillearlier0001', '0.27.0', MAX(id), 'The destination was full.', '2026-01-02 03:30:00', '2026-01-02 03:31:00', NULL FROM schema_migrations
@@ -222,13 +228,13 @@ async function main() {
     }
     // A shared book's rows in the person-owned tables, and its photo files, are the organisation's.
     for (const table of BOOK_ROWS.tables) installation[`${table} of books`] = await report(table, 'organisation', 'address_book_id IS NOT NULL');
-    // Calendars no person owns and their rows; every series, view and personal reminder (no personal backup carries them); offers of people's calendars.
+    // Calendars no person owns and their rows; every series, view and personal reminder; offers of people's calendars.
     for (const table of CALENDAR_ROWS.tables) {
       installation[`${table} of organisation calendars`] = await report(table, 'organisation', table === 'bin_items' ? 'user_id IS NULL AND calendar_id IS NOT NULL' : 'user_id IS NULL');
     }
     for (const table of ['calendar_series', 'calendar_views', 'calendar_reminders']) installation[table] = await report(table, 'organisation');
     installation['calendar offers'] = await report('calendar_calendars', 'organisation', 'offer_to IS NOT NULL');
-    // A person's chat rows too: no personal backup carries them.
+    // A person's chat rows too.
     for (const table of CHAT_TABLES) installation[table] ??= await report(table, 'user');
     const files = fs.existsSync(bookPhotos) ? (fs.readdirSync(bookPhotos, { recursive: true }) as string[]).filter(name => fs.statSync(path.join(bookPhotos, name)).isFile()).sort() : [];
     installation['photo files of books'] = { owner: 'organisation', rows: files.map(name => ({ key: name, columns: { content: hash(fs.readFileSync(path.join(bookPhotos, name))) }, plain: {} })) };

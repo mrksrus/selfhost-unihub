@@ -176,7 +176,7 @@ test('cancellation or lease loss between SELECT and FETCH prevents every subsequ
   t.mock.method(transport, 'setFlag', () => assert.fail('STORE after cancellation/fence loss'));
   setDb({ execute: (async (sql: string) => {
     if (sql.includes('SELECT observation_revision FROM emails')) return [[{ observation_revision: 0 }]];
-    if (sql.includes('backup_restore_jobs') || sql.includes('user_settings')) return [[]];
+    if (sql.includes('user_settings')) return [[]];
     throw new Error(`Unexpected SQL ${sql}`);
   }) } as FixtureValue);
   await assert.rejects(ops.applyFlag(op as FixtureValue, {} as FixtureValue, 1, null as FixtureValue, 'worker', 'job'), { code: 'MAIL_WORKER_FENCED' });

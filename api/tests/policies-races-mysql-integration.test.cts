@@ -16,7 +16,7 @@ const ROOTS = { raw: 'mail-raw', attachments: 'attachments', backups: 'backups',
 const root = (name: keyof typeof ROOTS) => path.join(storage, ROOTS[name]);
 Object.assign(process.env, { MAIL_RAW_STORAGE_ROOT: root('raw'), MAIL_ATTACHMENT_UPLOAD_ROOT: root('attachments'), BACKUP_ARCHIVES_ROOT: root('backups'),
   RECORDINGS_ROOT: root('recordings'), CONTACT_PHOTOS_ROOT: root('photos'), UPLOAD_SPOOL_ROOT: root('spool') });
-const { withTestDatabase, startTestApi, allowPersonalBackups } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
+const { withTestDatabase, startTestApi } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 
 // Data-safety rules an administrator changes while a destructive step is
 // under way (0.28 C2, review r1), through the real request handler and
@@ -25,8 +25,7 @@ const { withTestDatabase, startTestApi, allowPersonalBackups } = require('./help
 // check, a row lock, a read), commits the administrator's change there and
 // lets the step go on: the step acts on the rules in force when it acts.
 // The other cases: an activity-log entry that cannot be written stops the
-// administrator's deletion; Calendar's restore lock and a refused calendar
-// change leave the calendar as it was. Each case starts with every policy
+// administrator's deletion; a refused calendar change leaves the calendar as it was. Each case starts with every policy
 // at its default, so one that fails leaves the others their own evidence.
 test('a destructive step follows the rules in force when it acts, with an owner, a stranger and an administrator', {
   skip: !process.env.MYSQL_TEST_HOST, timeout: 300000,
@@ -125,10 +124,9 @@ test('a destructive step follows the rules in force when it acts, with an owner,
   const shownCopies = async (slug: string) => (await (require('../dist/src/services/mail-folder-delete') as typeof import('../src/services/mail-folder-delete')).folderServerCopies(users.alex)).get(slug) ?? [];
   // A DELETE of a folder the server no longer has, answered as Dovecot does.
   const nonexistent = (name: string) => Object.assign(new Error(`Mailbox doesn't exist: ${name}`), { responseStatus: 'NO', serverResponseCode: 'NONEXISTENT' });
-  // Each case starts with every policy at its default and no restore, whatever an earlier one left.
+  // Each case starts with every policy at its default, whatever an earlier one left.
   const fromDefaults = (name: string, body: () => Promise<void>) => t.test(name, async () => {
-    await pool.query("DELETE FROM setting_policies WHERE target_kind = 'installation'"); await allowPersonalBackups(pool);
-    await pool.query('DELETE FROM backup_restore_jobs');
+    await pool.query("DELETE FROM setting_policies WHERE target_kind = 'installation'");
     await body();
   });
 
@@ -196,31 +194,6 @@ test('a destructive step follows the rules in force when it acts, with an owner,
     assert.equal(await count('SELECT COUNT(*) AS count FROM bin_items WHERE id = ?', [item]), 0);
     await setPolicies({ 'bin.delete': 'allowed' }, { bin_min_retention: 'forever' });
     await call(alex, 'PUT', '/api/settings/values', { values: { bin_retention: '30' } });
-  });
-
-  await fromDefaults('R3: a backup that becomes ready between the minimum-age check and the delete stays', async () => {
-    await setPolicies({ 'backup.server_retention_days': 30 });
-    const job = crypto.randomUUID();
-    const file = write(path.join(root('backups'), users.alex, `${job}.unihub-backup`), 'synthetic encrypted archive');
-    await pool.execute("INSERT INTO data_export_jobs (id, user_id, status, phase, created_at, file_path) VALUES (?, ?, 'running', 'collecting', UTC_TIMESTAMP(), ?)", [job, users.alex, file]);
-    const pause = pauseAfter('AS deletable_from');
-    const pending = alex.request('DELETE', `/api/backup/jobs/${job}`);
-    try {
-      await pause.reached();
-      await pool.execute("UPDATE data_export_jobs SET status = 'ready', phase = 'complete', completed_at = UTC_TIMESTAMP() WHERE id = ?", [job]);
-      pause.release();
-      const reply = await pending;
-      assert.deepEqual([reply.status, reply.body.code, (reply.body.details as FixtureValue)?.policy], [403, 'POLICY_FORBIDS', 'backup.server_retention_days']);
-    } finally { pause.restore(); await pending; }
-    assert.equal(await count('SELECT COUNT(*) AS count FROM data_export_jobs WHERE id = ?', [job]), 1);
-    assert.ok(fs.existsSync(file), 'its archive stays');
-    // A failed job holds no backup: it goes at once, a stranger's request finds nothing.
-    const failed = crypto.randomUUID();
-    await pool.execute("INSERT INTO data_export_jobs (id, user_id, status, phase, created_at) VALUES (?, ?, 'failed', 'failed', UTC_TIMESTAMP())", [failed, users.alex]);
-    await call(blair, 'DELETE', `/api/backup/jobs/${failed}`, {}, 404);
-    await call(alex, 'DELETE', `/api/backup/jobs/${failed}`);
-    await setPolicies({ 'backup.server_retention_days': null });
-    await pool.execute('DELETE FROM data_export_jobs WHERE id = ?', [job]);
   });
 
   // Provider deletion: one Download account of alex's that deletes there, its mail archived exactly.
@@ -364,18 +337,18 @@ test('a destructive step follows the rules in force when it acts, with an owner,
     } finally { await pool.query('DROP TRIGGER policy_races_audit'); }
     assert.equal(await count('SELECT COUNT(*) AS count FROM bin_items WHERE id = ?', [item]), 0, 'emptying, with its own entry, took it');
     assert.equal(await count("SELECT COUNT(*) AS count FROM audit_log WHERE action = 'admin.bin_emptied' AND target_user_id = ?", [users.alex]), 1);
-    // A backup's row and entry go in one transaction too.
+    // An export's row and entry go in one transaction too.
     const job = crypto.randomUUID();
     await pool.execute("INSERT INTO data_export_jobs (id, user_id, status, phase, progress, created_at) VALUES (?, ?, 'ready', 'complete', 100, UTC_TIMESTAMP())", [job, users.alex]);
-    await reject('admin.backup_deleted');
+    await reject('admin.export_deleted');
     try {
-      await call(admin, 'DELETE', `/api/admin/users/${users.alex}/backups/${job}`, { current_password: password }, 500);
+      await call(admin, 'DELETE', `/api/admin/users/${users.alex}/exports/${job}`, { current_password: password }, 500);
     } finally { await pool.query('DROP TRIGGER policy_races_audit'); }
     assert.equal(await count('SELECT COUNT(*) AS count FROM data_export_jobs WHERE id = ?', [job]), 1);
-    await call(admin, 'DELETE', `/api/admin/users/${users.alex}/backups/${job}`, { current_password: password });
-    const [[entry]] = await pool.query<RowDataPacket[]>("SELECT actor_id, target_user_id, details FROM audit_log WHERE action = 'admin.backup_deleted'");
+    await call(admin, 'DELETE', `/api/admin/users/${users.alex}/exports/${job}`, { current_password: password });
+    const [[entry]] = await pool.query<RowDataPacket[]>("SELECT actor_id, target_user_id, details FROM audit_log WHERE action = 'admin.export_deleted'");
     const details = typeof entry.details === 'string' ? JSON.parse(entry.details) : entry.details;
-    assert.deepEqual([entry.actor_id, entry.target_user_id, details], [users.admin, users.alex, { backup_job: job }]);
+    assert.deepEqual([entry.actor_id, entry.target_user_id, details], [users.admin, users.alex, { export_job: job }]);
   });
 
   // A mail account of alex's with a calendar connected from it.
@@ -384,24 +357,6 @@ test('a destructive step follows the rules in force when it acts, with an owner,
     await pool.execute("INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active) VALUES (?, ?, ?, 'custom', 'download', FALSE)", [mail, users.alex, address]);
     return mail;
   }
-
-  await fromDefaults('R6: clearing mail, which unlinks a connected calendar, waits for Calendar\'s restore', async () => {
-    const mail = await mailWithCalendar('linked@example.test');
-    const linked = crypto.randomUUID(), restore = crypto.randomUUID();
-    await pool.execute(`INSERT INTO calendar_accounts (id, user_id, provider, account_email, mail_account_id, provider_config) VALUES (?, ?, 'caldav', 'linked@example.test', ?, '{"mailLinked":true}')`, [linked, users.alex, mail]);
-    await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["calendar"]')`, [restore, users.alex]);
-    // Refused for the person and for the administrator.
-    assert.equal((await call(alex, 'POST', '/api/settings/clear-mail-accounts', {}, 409)).code, 'RESTORE_IN_PROGRESS');
-    assert.equal((await call(admin, 'POST', `/api/admin/users/${users.alex}/clear/mail-accounts`, { current_password: password }, 409)).code, 'RESTORE_IN_PROGRESS');
-    assert.deepEqual((await pool.query<RowDataPacket[]>('SELECT mail_account_id FROM calendar_accounts WHERE id = ?', [linked]))[0].map(row => row.mail_account_id), [mail]);
-    assert.equal(await count('SELECT COUNT(*) AS count FROM mail_accounts WHERE id = ?', [mail]), 1);
-    // After the restore, the administrator's clear goes through and unlinks it.
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
-    const accounts = await count('SELECT COUNT(*) AS count FROM mail_accounts WHERE user_id = ?', [users.alex]);
-    assert.equal((await call(admin, 'POST', `/api/admin/users/${users.alex}/clear/mail-accounts`, { current_password: password })).deleted, accounts);
-    assert.deepEqual((await pool.query<RowDataPacket[]>('SELECT mail_account_id FROM calendar_accounts WHERE id = ?', [linked]))[0].map(row => row.mail_account_id), [null]);
-    await pool.execute('DELETE FROM calendar_accounts WHERE id = ?', [linked]);
-  });
 
   await fromDefaults('R7: a refused calendar-off leaves a restored calendar unlinked with its password', async () => {
     // A restored calendar of the mail account's address, not linked yet, with its own password.
@@ -451,28 +406,6 @@ test('a destructive step follows the rules in force when it acts, with an owner,
     }
   });
 
-  await fromDefaults('Q2: a backup minimum raised while the person\'s delete runs keeps the backup and its archive', async () => {
-    await setPolicies({ 'backup.server_retention_days': 30 });
-    const job = crypto.randomUUID();
-    const file = write(path.join(root('backups'), users.alex, `${job}.unihub-backup`), 'synthetic encrypted archive');
-    await pool.execute("INSERT INTO data_export_jobs (id, user_id, status, phase, progress, created_at, completed_at, file_path) VALUES (?, ?, 'ready', 'complete', 100, UTC_TIMESTAMP() - INTERVAL 40 DAY, UTC_TIMESTAMP() - INTERVAL 40 DAY, ?)", [job, users.alex, file]);
-    // Old enough for 30 days when it is first checked; 90 days are committed before it goes.
-    const pause = pauseAfter('AS deletable_from');
-    const pending = alex.request('DELETE', `/api/backup/jobs/${job}`);
-    try {
-      await pause.reached();
-      await setPolicies({ 'backup.server_retention_days': 90 });
-      pause.release();
-      const reply = await pending;
-      assert.deepEqual([reply.status, reply.body.code, (reply.body.details as FixtureValue)?.policy], [403, 'POLICY_FORBIDS', 'backup.server_retention_days']);
-    } finally { pause.restore(); await pending; }
-    assert.equal(await count('SELECT COUNT(*) AS count FROM data_export_jobs WHERE id = ?', [job]), 1);
-    assert.ok(fs.existsSync(file), 'its archive stays');
-    // The administrator's path may still delete it.
-    await call(admin, 'DELETE', `/api/admin/users/${users.alex}/backups/${job}`, { current_password: password });
-    assert.equal(fs.existsSync(file), false);
-  });
-
   await fromDefaults('S2: resuming a restored calendar while its mail account is disconnected is refused and changes nothing', async () => {
     const secret = encrypt('synthetic-calendar-password');
     // The person's mail link, the person's own calendar route and the administrator's path.
@@ -495,26 +428,6 @@ test('a destructive step follows the rules in force when it acts, with an owner,
         assert.deepEqual([details.outcome, details.status, details.code], ['unknown', 409, 'MAIL_ACCOUNT_DISCONNECTED']);
       }
       await pool.execute('DELETE FROM calendar_accounts WHERE id = ?', [calendar]);
-      await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [mail]);
-    }
-  });
-
-  await fromDefaults('Q3: clearing mail waits for a Mail restore that starts while it stops the accounts\' work', async () => {
-    for (const caller of ['person', 'administrator'] as const) {
-      const mail = crypto.randomUUID(), restore = crypto.randomUUID();
-      await pool.execute("INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active) VALUES (?, ?, 'clear@example.test', 'custom', 'download', FALSE)", [mail, users.alex]);
-      const pause = pauseAfter('SELECT id FROM mail_accounts WHERE user_id = ? ORDER BY id');
-      const pending = caller === 'person' ? alex.request('POST', '/api/settings/clear-mail-accounts', {})
-        : admin.request('POST', `/api/admin/users/${users.alex}/clear/mail-accounts`, { current_password: password });
-      try {
-        await pause.reached();
-        await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["mail"]')`, [restore, users.alex]);
-        pause.release();
-        const reply = await pending;
-        assert.deepEqual([caller, reply.status, reply.body.code], [caller, 409, 'RESTORE_IN_PROGRESS'], JSON.stringify(reply.body));
-      } finally { pause.restore(); await pending; }
-      assert.equal(await count('SELECT COUNT(*) AS count FROM mail_accounts WHERE id = ?', [mail]), 1, `${caller}: the account stays`);
-      await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
       await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [mail]);
     }
   });
@@ -620,93 +533,7 @@ test('a destructive step follows the rules in force when it acts, with an owner,
   });
 
   // Review r3: each destructive step checks again in its final transaction,
-  // with current reads, and a restore's admission locks what that check
-  // reads (services/final-step.ts, docs/AUTH_ADMIN_SETTINGS.md "Lock order").
-
-  // The restore worker is held after its scan, so a started restore stays
-  // queued while the case looks at it; `settle` lets it go on to nothing.
-  function holdRestoreWorker() {
-    const hold = pauseAfter("WHERE status IN ('uploaded', 'queued')");
-    return { restore: hold.restore };
-  }
-  async function readyBackup() {
-    const job = crypto.randomUUID();
-    const file = write(path.join(root('backups'), users.alex, `${job}.unihub-backup`), 'synthetic encrypted archive');
-    await pool.execute(`INSERT INTO data_export_jobs (id, user_id, status, phase, progress, created_at, completed_at, file_path)
-      VALUES (?, ?, 'ready', 'complete', 100, UTC_TIMESTAMP() - INTERVAL 40 DAY, UTC_TIMESTAMP() - INTERVAL 40 DAY, ?)`, [job, users.alex, file]);
-    return { job, file };
-  }
-
-  await fromDefaults('S1: a restore started from a backup while its deletion runs keeps its source, and the deletion answers 409', async () => {
-    // The minimum makes the deletion read the backup again in its transaction (its snapshot then).
-    await setPolicies({ 'backup.server_retention_days': 30 });
-    const { job, file } = await readyBackup();
-    const restore = crypto.randomUUID();
-    await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, source_type, source_export_job_id, status, operation, phase, requested_sections, archive_path, validation_result)
-      VALUES (?, ?, 'generated', ?, 'failed', 'restore', 'failed', '["contacts"]', ?, '{"valid":true,"errors":[]}')`, [restore, users.alex, job, file]);
-    const worker = holdRestoreWorker();
-    const pause = pauseAfter('AS deletable_from', { onConnection: true });
-    const pending = alex.request('DELETE', `/api/backup/jobs/${job}`);
-    try {
-      await pause.reached();
-      // Retrying the failed restore, committed while the deletion holds the backup's row.
-      const started = await alex.request('POST', `/api/backup/restore-jobs/${restore}/start`, {});
-      assert.equal(started.status, 202, JSON.stringify(started.body));
-      pause.release();
-      const reply = await pending;
-      assert.equal(reply.status, 409, JSON.stringify(reply.body));
-    } finally { pause.restore(); await pending; }
-    const [[row]] = await pool.query<RowDataPacket[]>('SELECT status, source_export_job_id, archive_path FROM backup_restore_jobs WHERE id = ?', [restore]);
-    assert.deepEqual([row.status, row.source_export_job_id, row.archive_path], ['queued', job, file], 'the restore keeps its source');
-    assert.equal(await count('SELECT COUNT(*) AS count FROM data_export_jobs WHERE id = ?', [job]), 1);
-    assert.ok(fs.existsSync(file), 'and its archive');
-    await pool.execute("UPDATE backup_restore_jobs SET status = 'failed' WHERE id = ?", [restore]);
-    worker.restore();
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
-    await pool.execute('DELETE FROM data_export_jobs WHERE id = ?', [job]);
-    await setPolicies({ 'backup.server_retention_days': null });
-  });
-
-  await fromDefaults('S1: a restore created from a backup while its deletion runs waits, then finds the backup gone', async () => {
-    await setPolicies({ 'backup.server_retention_days': 30 });
-    const { job, file } = await readyBackup();
-    const worker = holdRestoreWorker();
-    const pause = pauseAfter('AS deletable_from', { onConnection: true });
-    const pending = alex.request('DELETE', `/api/backup/jobs/${job}`);
-    let created: ReturnType<typeof alex.request> | undefined;
-    try {
-      await pause.reached();
-      created = alex.request('POST', `/api/backup/jobs/${job}/restore`, {});
-      // Long enough for an admission that does not wait for the backup's row to commit.
-      await new Promise(resolve => setTimeout(resolve, 500));
-      pause.release();
-      const [deletion, restore] = await Promise.all([pending, created]);
-      assert.deepEqual([deletion.status, restore.status], [200, 404], JSON.stringify([deletion.body, restore.body]));
-    } finally { pause.restore(); await pending; await created; }
-    assert.equal(await count('SELECT COUNT(*) AS count FROM backup_restore_jobs WHERE user_id = ?', [users.alex]), 0, 'no restore without its source');
-    assert.equal(fs.existsSync(file), false);
-    worker.restore();
-    await setPolicies({ 'backup.server_retention_days': null });
-  });
-
-  await fromDefaults('Q2: backup.delete forbidden while the person\'s delete runs keeps the backup', async () => {
-    await setPolicies({ 'backup.server_retention_days': 30 });
-    const { job, file } = await readyBackup();
-    // Past the boundary and the early check, before the transaction.
-    const pause = pauseAfter('AS deletable_from');
-    const pending = alex.request('DELETE', `/api/backup/jobs/${job}`);
-    try {
-      await pause.reached();
-      await setPolicies({ 'backup.delete': 'forbidden' });
-      pause.release();
-      const reply = await pending;
-      assert.deepEqual([reply.status, reply.body.code, (reply.body.details as FixtureValue)?.policy], [403, 'POLICY_FORBIDS', 'backup.delete'], JSON.stringify(reply.body));
-    } finally { pause.restore(); await pending; }
-    assert.equal(await count('SELECT COUNT(*) AS count FROM data_export_jobs WHERE id = ?', [job]), 1);
-    assert.ok(fs.existsSync(file), 'its archive stays');
-    await setPolicies({ 'backup.delete': 'allowed', 'backup.server_retention_days': null });
-    await pool.execute('DELETE FROM data_export_jobs WHERE id = ?', [job]);
-  });
+  // with current reads (services/final-step.ts).
 
   await fromDefaults('Q3: a policy of clearing mail forbidden while the clear stops the accounts\' work keeps the accounts', async () => {
     const mail = crypto.randomUUID();
@@ -722,24 +549,6 @@ test('a destructive step follows the rules in force when it acts, with an owner,
     } finally { pause.restore(); await pending; }
     assert.equal(await count('SELECT COUNT(*) AS count FROM mail_accounts WHERE id = ?', [mail]), 1, 'the account stays');
     await setPolicies({ 'accounts.reset': 'allowed' });
-    await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [mail]);
-  });
-
-  await fromDefaults('S2: clearing mail sees a Mail restore committed after its transaction first read', async () => {
-    const mail = crypto.randomUUID(), restore = crypto.randomUUID();
-    await pool.execute("INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active) VALUES (?, ?, 'clear-snapshot@example.test', 'custom', 'download', FALSE)", [mail, users.alex]);
-    // In the clear's transaction, once it has read the module switches.
-    const pause = pauseAfter('FROM user_settings WHERE user_id = ? AND setting_key = ?', { onConnection: true });
-    const pending = alex.request('POST', '/api/settings/clear-mail-accounts', {});
-    try {
-      await pause.reached();
-      await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["mail"]')`, [restore, users.alex]);
-      pause.release();
-      const reply = await pending;
-      assert.deepEqual([reply.status, reply.body.code], [409, 'RESTORE_IN_PROGRESS'], JSON.stringify(reply.body));
-    } finally { pause.restore(); await pending; }
-    assert.equal(await count('SELECT COUNT(*) AS count FROM mail_accounts WHERE id = ?', [mail]), 1, 'the account stays');
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
     await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [mail]);
   });
 
@@ -816,17 +625,17 @@ test('a destructive step follows the rules in force when it acts, with an owner,
 
   // Review r4: a restored calendar's relink, and a mail calendar's address
   // replaced, write only under Calendar's final check (final-step.ts).
-  await fromDefaults('S1 r4: a restored calendar is not linked, nor its password dropped, once Calendar is restored or off meanwhile', async () => {
+  await fromDefaults('S1 r4: a restored calendar is not linked, nor its password dropped, once Calendar is off meanwhile', async () => {
     const calendarAccounts = require('../dist/src/services/calendar-accounts') as typeof import('../src/services/calendar-accounts');
     const calendarSync = require('../dist/src/services/calendar-sync') as typeof import('../src/services/calendar-sync');
     const inBackground = calendarSync.syncCalendarAccountInBackground;
     (calendarSync as { syncCalendarAccountInBackground: unknown }).syncCalendarAccountInBackground = () => undefined;
     try {
       for (const caller of ['person', 'administrator'] as const) {
-        for (const late of ['restore', 'module off'] as const) {
+        for (const late of ['module off'] as const) {
           const what = `${caller}, ${late}`;
           const address = `relink-${caller}-${late.replace(' ', '-')}@example.test`;
-          const mail = crypto.randomUUID(), calendar = crypto.randomUUID(), restore = crypto.randomUUID();
+          const mail = crypto.randomUUID(), calendar = crypto.randomUUID();
           const secret = encrypt('synthetic-calendar-password');
           await pool.execute("INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active, encrypted_password) VALUES (?, ?, ?, 'custom', 'download', TRUE, ?)",
             [mail, users.alex, address, encrypt('synthetic-mail-password')]);
@@ -840,16 +649,14 @@ test('a destructive step follows the rules in force when it acts, with an owner,
               .then(() => ({ status: 200, code: undefined }), (error: FixtureValue) => ({ status: error.status, code: error.code }));
           try {
             await pause.reached();
-            if (late === 'restore') await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["calendar"]')`, [restore, users.alex]);
-            else await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: false } } });
+            await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: false } } });
             pause.release();
             const answer = await pending;
-            assert.deepEqual([what, answer.status, answer.code], [what, late === 'restore' ? 409 : 403, late === 'restore' ? 'RESTORE_IN_PROGRESS' : 'MODULE_DISABLED']);
+            assert.deepEqual([what, answer.status, answer.code], [what, 403, 'MODULE_DISABLED']);
           } finally { pause.restore(); await pending; }
           const [[row]] = await pool.query<RowDataPacket[]>('SELECT mail_account_id, encrypted_password FROM calendar_accounts WHERE id = ?', [calendar]);
           assert.deepEqual([what, row.mail_account_id, row.encrypted_password], [what, null, secret], 'still unlinked, with its password');
-          await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
-          if (late === 'module off') await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: true } } });
+          await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: true } } });
           await pool.execute('DELETE FROM calendar_accounts WHERE id = ?', [calendar]);
           await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [mail]);
         }
@@ -931,45 +738,6 @@ test('a destructive step follows the rules in force when it acts, with an owner,
     await restored.unchanged('read');
     assert.deepEqual([answer.calendar.enabled, answer.calendar.link_pending, answer.calendar.account?.id], [true, true, restored.calendar]);
     await call(blair, 'GET', `/api/mail/accounts/${restored.mail}/calendar`, undefined, 404);
-    await restored.remove();
-  });
-
-  await fromDefaults('r5: a read while a Calendar restore is admitted leaves the restored calendar as it was', async () => {
-    const restored = await restoredUnlinked('read-during-restore@example.test');
-    const restore = crypto.randomUUID();
-    // Held once the read has found the restored calendar, past its early checks.
-    const pause = pauseAfter('AND mail_account_id IS NULL AND LOWER(account_email)');
-    const pending = alex.request('GET', `/api/mail/accounts/${restored.mail}/calendar`);
-    try {
-      await pause.reached();
-      await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["calendar"]')`, [restore, users.alex]);
-      pause.release();
-      await pending;
-    } finally { pause.restore(); await pending; }
-    await restored.unchanged('read during a restore');
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
-    await restored.remove();
-  });
-
-  await fromDefaults('r5: a sync that would link a restored calendar stops when a Calendar restore is admitted under its lock', async () => {
-    const caldav = require('../dist/src/services/caldav') as FixtureValue;
-    const calendarSync = require('../dist/src/services/calendar-sync') as typeof import('../src/services/calendar-sync');
-    const restored = await restoredUnlinked('sync-during-restore@example.test');
-    const restore = crypto.randomUUID();
-    // No calendar server: a sync that got past its login fails there, which this case does not need.
-    const listCalendars = caldav.listCalendars;
-    caldav.listCalendars = async () => { throw new Error('synthetic: no calendar server'); };
-    // Held at the sync's login, under its account lock and past its gate.
-    const pause = pauseAfter('SELECT ca.provider, ca.provider_config, ca.account_email');
-    const pending = calendarSync.syncCalendarAccount(restored.calendar, { userId: users.alex }).then(result => result, (error: Error) => ({ error: error.message }));
-    try {
-      await pause.reached();
-      await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["calendar"]')`, [restore, users.alex]);
-      pause.release();
-      assert.deepEqual(await pending, { skipped: true, reason: 'paused' });
-    } finally { pause.restore(); await pending; caldav.listCalendars = listCalendars; }
-    await restored.unchanged('sync during a restore');
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
     await restored.remove();
   });
 
@@ -1094,31 +862,6 @@ test('a destructive step follows the rules in force when it acts, with an owner,
     await pool.execute('DELETE FROM mail_accounts WHERE id IN (?, ?)', [first, second]);
   });
 
-  await fromDefaults('S2 r5: a sync dropping a link to a deleted mail account changes nothing once a Calendar restore is admitted', async () => {
-    const caldav = require('../dist/src/services/caldav') as FixtureValue;
-    const calendarSync = require('../dist/src/services/calendar-sync') as typeof import('../src/services/calendar-sync');
-    const account = crypto.randomUUID(), restore = crypto.randomUUID();
-    const secret = encrypt('synthetic-calendar-password');
-    // Linked to a mail account that no longer exists.
-    await pool.execute(`INSERT INTO calendar_accounts (id, user_id, provider, account_email, is_active, encrypted_password, base_url, mail_account_id, provider_config, sync_status)
-      VALUES (?, ?, 'caldav', 'dangling@example.test', TRUE, ?, 'https://caldav.example.test/', ?, '{"mailLinked":true}', 'idle')`, [account, users.alex, secret, crypto.randomUUID()]);
-    const rowOf = async () => (await pool.query<RowDataPacket[]>('SELECT mail_account_id, encrypted_password, sync_status, sync_error FROM calendar_accounts WHERE id = ?', [account]))[0][0];
-    const before = await rowOf();
-    const listCalendars = caldav.listCalendars;
-    caldav.listCalendars = async () => { throw new Error('synthetic: no calendar server'); };
-    const pause = pauseAfter('SELECT ca.provider, ca.provider_config, ca.account_email');
-    const pending = calendarSync.syncCalendarAccount(account, { userId: users.alex }).then(result => result, (error: Error) => ({ error: error.message }));
-    try {
-      await pause.reached();
-      await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["calendar"]')`, [restore, users.alex]);
-      pause.release();
-      assert.deepEqual(await pending, { skipped: true, reason: 'paused' });
-    } finally { pause.restore(); await pending; caldav.listCalendars = listCalendars; }
-    assert.deepEqual(await rowOf(), before, 'link, password and status as they were');
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
-    await pool.execute('DELETE FROM calendar_accounts WHERE id = ?', [account]);
-  });
-
   await fromDefaults('Q3 r5: a mail calendar change that waits too long for a lock answers 503 CHANGE_IN_PROGRESS and changes nothing', async () => {
     const address = 'lock-wait@example.test', url = 'https://lock-wait.example.test/dav/';
     const mail = await mailOf(address);
@@ -1150,62 +893,6 @@ test('a destructive step follows the rules in force when it acts, with an owner,
     }
     assert.deepEqual(await linksOf(mail), [linked.account], 'the calendar stays');
     await pool.execute('DELETE FROM calendar_accounts WHERE id = ?', [linked.account]);
-    await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [mail]);
-  });
-
-  await fromDefaults('sweep r5: a calendar account\'s new password is not saved once a Calendar restore is admitted', async () => {
-    const calendarSync = require('../dist/src/services/calendar-sync') as FixtureValue;
-    const account = crypto.randomUUID(), restore = crypto.randomUUID();
-    const secret = encrypt('synthetic-calendar-password');
-    await pool.execute(`INSERT INTO calendar_accounts (id, user_id, provider, account_email, username, is_active, encrypted_password, base_url, provider_config)
-      VALUES (?, ?, 'caldav', 'own-login@example.test', 'own-login', FALSE, ?, 'https://caldav.example.test/', '{}')`, [account, users.alex, secret]);
-    const inBackground = calendarSync.syncCalendarAccountInBackground;
-    calendarSync.syncCalendarAccountInBackground = () => undefined;
-    const pause = pauseAfter('SELECT * FROM calendar_accounts WHERE id = ? AND user_id = ?');
-    const pending = alex.request('PUT', `/api/calendar/accounts/${account}`, { password: 'synthetic-new-password' });
-    try {
-      await pause.reached();
-      await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["calendar"]')`, [restore, users.alex]);
-      pause.release();
-      const reply = await pending;
-      assert.deepEqual([reply.status, reply.body.code], [409, 'RESTORE_IN_PROGRESS'], JSON.stringify(reply.body));
-    } finally { pause.restore(); await pending; calendarSync.syncCalendarAccountInBackground = inBackground; }
-    const [[row]] = await pool.query<RowDataPacket[]>('SELECT encrypted_password, is_active FROM calendar_accounts WHERE id = ?', [account]);
-    assert.deepEqual([row.encrypted_password, Number(row.is_active)], [secret, 0], 'its password and pause as they were');
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
-    await pool.execute('DELETE FROM calendar_accounts WHERE id = ?', [account]);
-  });
-
-  await fromDefaults('sweep r5: a mail account is neither changed nor added once a Mail restore is admitted', async () => {
-    const mail = await mailOf('settings-change@example.test');
-    for (const what of ['change', 'add'] as const) {
-      const restore = crypto.randomUUID();
-      const mailService = require('../dist/src/services/mail') as FixtureValue;
-      const testImap = mailService.testImapConnection, hostPolicy = mailService.validateMailHostPolicy;
-      const reached = deferred(), go = deferred();
-      // A change is held after it read the account; an addition at its login test, which succeeds.
-      const pause = what === 'change' ? pauseAfter('SELECT * FROM mail_accounts WHERE id = ? AND user_id = ?') : null;
-      // The synthetic hosts do not resolve: the host policy and the login test answer here.
-      if (what === 'add') {
-        mailService.validateMailHostPolicy = async () => ({});
-        mailService.testImapConnection = async () => { reached.resolve(); await go.promise; return { success: true }; };
-      }
-      const before = await count('SELECT COUNT(*) AS count FROM mail_accounts WHERE user_id = ?', [users.alex]);
-      const pending = what === 'change'
-        ? alex.request('PUT', `/api/mail/accounts/${mail}`, { display_name: 'Changed meanwhile' })
-        : alex.request('POST', '/api/mail/accounts', { email_address: 'added-meanwhile@mail.example.test', provider: 'custom', encrypted_password: 'synthetic-mail-password',
-          imap_host: 'imap.mail.example.test', imap_port: 993, smtp_host: 'smtp.mail.example.test', smtp_port: 465 });
-      try {
-        if (pause) await pause.reached(); else await within(reached.promise);
-        await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["mail"]')`, [restore, users.alex]);
-        if (pause) pause.release(); else go.resolve();
-        const reply = await pending;
-        assert.deepEqual([what, reply.status, reply.body.code], [what, 409, 'RESTORE_IN_PROGRESS'], JSON.stringify(reply.body));
-      } finally { pause?.restore(); go.resolve(); mailService.testImapConnection = testImap; mailService.validateMailHostPolicy = hostPolicy; await pending; }
-      assert.equal(await count('SELECT COUNT(*) AS count FROM mail_accounts WHERE user_id = ?', [users.alex]), before, `${what}: no account added`);
-      assert.deepEqual((await pool.query<RowDataPacket[]>('SELECT display_name FROM mail_accounts WHERE id = ?', [mail]))[0].map(row => row.display_name), [null], `${what}: unchanged`);
-      await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
-    }
     await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [mail]);
   });
 
@@ -1412,7 +1099,7 @@ test('a destructive step follows the rules in force when it acts, with an owner,
     mailService.scheduleMailAccountSync = async () => ({ started: false, alreadyRunning: false, promise: Promise.resolve({ success: true }) });
     try {
       for (const [index, [values, key]] of ([[{ 'mail.mode.new_accounts': 'sync' }, 'mail.mode.new_accounts'], [{ 'mail.provider_delete': 'required' }, 'mail.provider_delete']] as const).entries()) {
-        await pool.query("DELETE FROM setting_policies WHERE target_kind = 'installation'"); await allowPersonalBackups(pool);
+        await pool.query("DELETE FROM setting_policies WHERE target_kind = 'installation'");
         const address = `forced-r6-${index}@example.test`, reached = deferred(), go = deferred();
         mailService.testImapConnection = async () => { reached.resolve(); await go.promise; return { success: true }; };
         const pending = alex.request('POST', '/api/mail/accounts', { email_address: address, provider: 'custom', encrypted_password: 'synthetic-password', imap_host: 'imap.example.test',
@@ -1427,28 +1114,6 @@ test('a destructive step follows the rules in force when it acts, with an owner,
         assert.equal(await count('SELECT COUNT(*) AS count FROM mail_accounts WHERE email_address = ?', [address]), 0, `${key}: nothing stored`);
       }
     } finally { mailService.testImapConnection = testImap; mailService.validateMailHostPolicy = hostPolicy; mailService.scheduleMailAccountSync = schedule; }
-  });
-
-  await fromDefaults('Q1 r6: a password change refused by a Mail restore admitted meanwhile answers RESTORE_IN_PROGRESS and leaves the restore\'s pause', async () => {
-    const mail = await mailOf('restore-error-r6@example.test'), restore = crypto.randomUUID();
-    const mailService = mailServiceOf(), testImap = mailService.testImapConnection;
-    const reached = deferred(), go = deferred();
-    mailService.testImapConnection = async () => { reached.resolve(); await go.promise; return { success: true }; };
-    const before = await rowOf('mail_accounts', mail);
-    const pending = alex.request('PUT', `/api/mail/accounts/${mail}`, { encrypted_password: 'synthetic-new-password' });
-    try {
-      await within(reached.promise);
-      await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["mail"]')`, [restore, users.alex]);
-      // The pause a restore writes when it starts restoring mail.
-      await (require('../dist/src/services/backup-mail-engine') as FixtureValue).pauseMailRestore(pool, users.alex);
-      go.resolve();
-      const reply = await pending;
-      assert.deepEqual([reply.status, reply.body.code], [409, 'RESTORE_IN_PROGRESS'], JSON.stringify(reply.body));
-    } finally { go.resolve(); await pending; mailService.testImapConnection = testImap; }
-    const row = await rowOf('mail_accounts', mail);
-    assert.deepEqual([row.encrypted_password, Number(row.is_active)], [before.encrypted_password, 0], 'its password as it was, paused by the restore');
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
-    await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [mail]);
   });
 
   // Review r7: a person's account changes run one at a time (person-lock.ts).
@@ -1605,7 +1270,7 @@ test('a destructive step follows the rules in force when it acts, with an owner,
     const stubs = mailStubbed();
     try {
       for (const mode of ['standalone', 'subscription', 'optional'] as const) {
-        await pool.query("DELETE FROM setting_policies WHERE target_kind = 'installation'"); await allowPersonalBackups(pool);
+        await pool.query("DELETE FROM setting_policies WHERE target_kind = 'installation'");
         const discovery = discoveryHeld(), url = `https://${mode}-add-r7.example.test/dav/`, address = `${mode}-add-r7@example.test`;
         const caldav = require('../dist/src/services/caldav') as FixtureValue, fetchIcs = caldav.fetchIcsFeed, validate = caldav.validateDavUrlPolicy;
         const feed = { reached: deferred(), go: deferred() };
@@ -1646,7 +1311,7 @@ test('a destructive step follows the rules in force when it acts, with an owner,
       ['deleting the person', users.dana, 'account.delete', () => dana.request('DELETE', '/api/settings/account', { current_password: password })],
     ];
     for (const [what, owner, policy, request] of cases) {
-      await pool.query("DELETE FROM setting_policies WHERE target_kind = 'installation'"); await allowPersonalBackups(pool);
+      await pool.query("DELETE FROM setting_policies WHERE target_kind = 'installation'");
       const mail = crypto.randomUUID();
       await pool.execute("INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active, encrypted_password) VALUES (?, ?, ?, 'custom', 'download', TRUE, ?)",
         [mail, owner, `${what.replace(/ /g, '-')}-r7@example.test`, encrypt('synthetic-mail-password')]);
@@ -1809,8 +1474,6 @@ test('a destructive step follows the rules in force when it acts, with an owner,
       ['remove a calendar account', () => alex.request('DELETE', `/api/calendar/accounts/${removed}`)],
       ['delete a folder at the provider', () => alex.request('DELETE', '/api/mail/folders/fence-missing?server=1')],
       ['clear a module', () => alex.request('POST', '/api/settings/clear-contacts', {})],
-      ['start a restore', () => alex.request('POST', `/api/backup/restore-jobs/${crypto.randomUUID()}/start`, {})],
-      ['restore a backup', () => alex.request('POST', `/api/backup/jobs/${crypto.randomUUID()}/restore`, {})],
       ['an administrator adds a calendar account', () => admin.request('POST', `/api/admin/users/${users.alex}/calendar-accounts`, { provider: 'local', display_name: 'Fenced by admin', ...admin_ })],
       ['an administrator removes a mail account', () => admin.request('DELETE', `/api/admin/users/${users.alex}/mail-accounts/${byAdmin}`, admin_)],
       ['an administrator clears a module', () => admin.request('POST', `/api/admin/users/${users.alex}/clear/contacts`, admin_)],
@@ -1885,7 +1548,7 @@ test('a destructive step follows the rules in force when it acts, with an owner,
     await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [mail]);
   });
 
-  await fromDefaults('r8: confirming a Sync policy waits for a change of the account in progress, and is refused once a Mail restore is admitted', async () => {
+  await fromDefaults('r8: confirming a Sync policy waits for a change of the account in progress', async () => {
     const stubs = mailStubbed();
     const scheduler = (require('../dist/src/services/mail-durable-jobs') as FixtureValue).durableScheduler, enqueue = scheduler.enqueue;
     scheduler.enqueue = async () => ({});
@@ -1904,21 +1567,7 @@ test('a destructive step follows the rules in force when it acts, with an owner,
         assert.equal((await pending).status, 200, JSON.stringify((await pending).body));
         assert.equal((await change).status, 200, JSON.stringify((await change).body));
       } finally { pause.restore(); await pending; await change; }
-      const restore = crypto.randomUUID(), again = await mailOf('confirm-restore@example.test');
-      await pool.execute("UPDATE mail_accounts SET sync_mode = 'sync', sync_policy_confirmed_at = NULL WHERE id = ?", [again]);
-      const held = pauseAfter('FROM mail_accounts WHERE id = ? AND user_id = ?');
-      const refused = alex.request('POST', `/api/mail/accounts/${again}/confirm-sync-policy`, { confirm_address: 'confirm-restore@example.test' });
-      try {
-        await held.reached();
-        await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["mail"]')`, [restore, users.alex]);
-        held.release();
-        const reply = await refused;
-        assert.deepEqual([reply.status, reply.body.code], [409, 'RESTORE_IN_PROGRESS'], JSON.stringify(reply.body));
-      } finally { held.restore(); await refused; }
-      assert.equal((await rowOf('mail_accounts', again)).sync_policy_confirmed_at, null, 'not confirmed');
-      assert.equal(await count("SELECT COUNT(*) AS count FROM mail_engine_jobs WHERE mail_account_id = ? AND kind = 'prune'", [again]), 0, 'and no removal admitted');
-      await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
-      await pool.execute('DELETE FROM mail_accounts WHERE id IN (?, ?)', [mail, again]);
+      await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [mail]);
     } finally { stubs.restore(); scheduler.enqueue = enqueue; }
   });
 
@@ -1983,7 +1632,7 @@ test('a destructive step follows the rules in force when it acts, with an owner,
         ['settings change', 'mail.mode.download', (mail: string) => alex.request('PUT', `/api/mail/accounts/${mail}`, { sync_mode: 'download' })],
         ['disconnect', 'accounts.remove', (mail: string) => alex.request('DELETE', `/api/mail/accounts/${mail}`)],
       ] as [string, string, (mail: string) => ReturnType<typeof alex.request>][]) {
-        await pool.query("DELETE FROM setting_policies WHERE target_kind = 'installation'"); await allowPersonalBackups(pool);
+        await pool.query("DELETE FROM setting_policies WHERE target_kind = 'installation'");
         const mail = await mailOf(`intent-${what.replace(/ /g, '-')}-r8@example.test`), email = crypto.randomUUID(), folder = crypto.randomUUID();
         await pool.execute("UPDATE mail_accounts SET sync_mode = 'sync' WHERE id = ?", [mail]);
         await pool.execute("INSERT INTO mail_folders (id, user_id, slug, display_name, is_system) VALUES (?, ?, ?, 'Archive', FALSE)", [folder, users.alex, `archive-${folder.slice(0, 8)}`]);
@@ -2548,7 +2197,7 @@ test('a destructive step follows the rules in force when it acts, with an owner,
         const refused = await alex.request('DELETE', `/api/mail/accounts/${mail}`);
         assert.deepEqual([refused.status, refused.body.code], [403, 'POLICY_FORBIDS'], JSON.stringify(refused.body));
       } finally { svc.stopOwnedMailAccountWork = saved.stop; }
-      await pool.query("DELETE FROM setting_policies WHERE target_kind = 'installation'"); await allowPersonalBackups(pool);
+      await pool.query("DELETE FROM setting_policies WHERE target_kind = 'installation'");
       return captured;
     };
     const cleanup = async (running: Promise<unknown> = Promise.resolve()) => {
@@ -2753,49 +2402,4 @@ test('a destructive step follows the rules in force when it acts, with an owner,
     } finally { await fx.cleanup(); }
   });
 
-  await fromDefaults('r11: a restore start that waited is refused once restoring is forbidden, and a queued restore a later rule forbids applies nothing', async () => {
-    const created = await alex.request('POST', '/api/contacts', { name: { given: 'Archived rule r11' } });
-    assert.ok([200, 201].includes(created.status), JSON.stringify(created.body));
-    const contact = String((created.body.contact as FixtureValue).id);
-    const backup = require('../dist/src/services/backup') as FixtureValue, exportJobs = require('../dist/src/services/export-jobs') as FixtureValue;
-    const restoreJobs = require('../dist/src/services/backup-restore-jobs') as FixtureValue;
-    const entries = await backup.buildBackupArchiveEntriesForUser(users.alex, ['contacts'], { workDirectory: storage });
-    const job = crypto.randomUUID(), restore = crypto.randomUUID(), file = path.join(root('backups'), users.alex, `${job}.zip`);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    await exportJobs.writeZip(entries, file);
-    const edited = await alex.request('PUT', `/api/contacts/${contact}`, { name: { given: 'Newer rule r11' }, version: (created.body.contact as FixtureValue).version });
-    assert.equal(edited.status, 200, JSON.stringify(edited.body));
-    await pool.execute("INSERT INTO data_export_jobs (id, user_id, status, phase, progress, file_path) VALUES (?, ?, 'ready', 'complete', 100, ?)", [job, users.alex, file]);
-    await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, source_type, source_export_job_id, status, operation, phase, requested_sections, conflict_mode, archive_path, validation_result)
-      VALUES (?, ?, 'generated', ?, 'validated', 'restore', 'validated', '["contacts"]', 'replace', ?, '{"valid":true,"errors":[]}')`, [restore, users.alex, job, file]);
-    const names = async () => (await pool.query<RowDataPacket[]>('SELECT first_name FROM contacts WHERE id = ?', [contact]))[0].map(row => row.first_name);
-    const restoreRow = async () => (await pool.query<RowDataPacket[]>('SELECT status, error FROM backup_restore_jobs WHERE id = ?', [restore]))[0][0];
-    const locks = require('../dist/src/services/person-lock') as FixtureValue, original = locks.withPersonLock, arrived = deferred(), go = deferred();
-    const holder = original(users.alex, () => go.promise);
-    locks.withPersonLock = async (...args: FixtureValue[]) => { if (args[0] === users.alex) arrived.resolve(); return original(...args); };
-    const pending = alex.request('POST', `/api/backup/restore-jobs/${restore}/start`, {});
-    try {
-      // The start passed the boundary and waits for the person's lock; the administrator forbids restoring meanwhile.
-      await within(arrived.promise); locks.withPersonLock = original;
-      await setPolicies({ 'backup.restore': 'forbidden' });
-      go.resolve(); await holder;
-      const reply = await pending;
-      assert.deepEqual([reply.status, reply.body.code], [403, 'POLICY_FORBIDS'], JSON.stringify(reply.body));
-      assert.equal((await restoreRow()).status, 'validated', 'not queued');
-      assert.deepEqual(await names(), ['Newer rule r11']);
-      // Queued while it was allowed, forbidden before the worker took it: it fails with the rule and applies nothing.
-      await pool.execute("UPDATE backup_restore_jobs SET status = 'queued', phase = 'queued' WHERE id = ?", [restore]);
-      await restoreJobs.runRestoreJob(restore);
-      const after = await restoreRow();
-      assert.equal(after.status, 'failed', 'with the rule\'s reason');
-      assert.ok(after.error);
-      assert.deepEqual(await names(), ['Newer rule r11'], 'the newer contact stays');
-    } finally {
-      go.resolve(); await holder; await pending; locks.withPersonLock = original;
-      await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
-      await pool.execute('DELETE FROM data_export_jobs WHERE id = ?', [job]);
-      await pool.execute('DELETE FROM contacts WHERE id = ?', [contact]);
-      fs.rmSync(file, { force: true });
-    }
-  });
 });

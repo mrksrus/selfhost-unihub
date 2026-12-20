@@ -50,7 +50,7 @@ export = defineRoutes({
       origins: redirectOrigins(req), accounts: await connectedAccounts() } satisfies MicrosoftRegistrationResponse;
   } },
 
-  'PUT /api/admin/microsoft': { ...admin, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
+  'PUT /api/admin/microsoft': { ...admin, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
     const stored = await loadRegistration();
@@ -77,7 +77,7 @@ export = defineRoutes({
     return { registration: publicRegistration(registration), redirect_uri: redirectUri(registration) };
   } },
 
-  'DELETE /api/admin/microsoft': { ...admin, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
+  'DELETE /api/admin/microsoft': { ...admin, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
     const unconfirmed = await accountsConfirmed(body);
@@ -87,7 +87,7 @@ export = defineRoutes({
     return { removed: true };
   } },
 
-  'POST /api/admin/microsoft/test': { ...admin, restoreSection: null, body: { kind: 'none' }, handler: async () => {
+  'POST /api/admin/microsoft/test': { ...admin, body: { kind: 'none' }, handler: async () => {
     const result = await testRegistration();
     return { result, message: TEST_MESSAGES[result] } satisfies MicrosoftTestResponse;
   } },
@@ -95,7 +95,7 @@ export = defineRoutes({
   'GET /api/mail/oauth/microsoft': { auth: 'user', module: 'mail', handler: async () => {
     return { available: !!(await loadRegistration())?.secret } satisfies MicrosoftAvailability;
   } },
-  'POST /api/mail/oauth/microsoft': { auth: 'user', module: 'mail', restoreSection: 'mail', body: { limit: 4096 }, handler: async (req: Request, userId: string, body: unknown) => {
+  'POST /api/mail/oauth/microsoft': { auth: 'user', module: 'mail', body: { limit: 4096 }, handler: async (req: Request, userId: string, body: unknown) => {
     return startSignIn(req, userId, body);
   } },
   'GET /api/mail/oauth/microsoft/:flow': { auth: 'user', module: 'mail', handler: async (req: Request, userId: string) => {
@@ -107,7 +107,7 @@ export = defineRoutes({
   'GET /api/oauth/microsoft/go': { auth: 'public', module: null, handler: async (req: Request, userId: string | null, _body: unknown, res: ServerResponse) => {
     return goToMicrosoft(req, userId, res, false);
   } },
-  'POST /api/oauth/microsoft/go': { auth: 'public', module: null, restoreSection: null, csrf: 'none', body: { kind: 'none' },
+  'POST /api/oauth/microsoft/go': { auth: 'public', module: null, csrf: 'none', body: { kind: 'none' },
     handler: async (req: Request, userId: string | null, _body: unknown, res: ServerResponse) => goToMicrosoft(req, userId, res, true) },
   'GET /api/oauth/microsoft/callback': { auth: 'public', module: null, handler: async (req: Request, _userId: string | null, _body: unknown, res: ServerResponse) => {
     return finishSignIn(req, res);

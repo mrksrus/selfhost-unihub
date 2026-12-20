@@ -43,7 +43,7 @@ export = defineRoutes({
       origins: redirectOrigins(req), accounts: await connectedAccounts() } satisfies GoogleRegistrationResponse;
   } },
 
-  'PUT /api/admin/google': { ...admin, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
+  'PUT /api/admin/google': { ...admin, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
     const stored = await loadRegistration();
@@ -65,7 +65,7 @@ export = defineRoutes({
     return { registration: publicRegistration(registration), redirect_uri: redirectUri(registration) };
   } },
 
-  'DELETE /api/admin/google': { ...admin, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
+  'DELETE /api/admin/google': { ...admin, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
     const unconfirmed = await accountsConfirmed(body);
@@ -78,7 +78,7 @@ export = defineRoutes({
   'GET /api/mail/oauth/google': { auth: 'user', module: 'mail', handler: async () => {
     return { available: !!(await loadRegistration())?.secret } satisfies GoogleAvailability;
   } },
-  'POST /api/mail/oauth/google': { auth: 'user', module: 'mail', restoreSection: 'mail', body: { limit: 4096 }, handler: async (req: Request, userId: string, body: unknown) => {
+  'POST /api/mail/oauth/google': { auth: 'user', module: 'mail', body: { limit: 4096 }, handler: async (req: Request, userId: string, body: unknown) => {
     return startSignIn(req, userId, body);
   } },
   'GET /api/mail/oauth/google/:flow': { auth: 'user', module: 'mail', handler: async (req: Request, userId: string) => {
@@ -90,7 +90,7 @@ export = defineRoutes({
   'GET /api/oauth/google/go': { auth: 'public', module: null, handler: async (req: Request, userId: string | null, _body: unknown, res: ServerResponse) => {
     return goToProvider(req, userId, res, false);
   } },
-  'POST /api/oauth/google/go': { auth: 'public', module: null, restoreSection: null, csrf: 'none', body: { kind: 'none' },
+  'POST /api/oauth/google/go': { auth: 'public', module: null, csrf: 'none', body: { kind: 'none' },
     handler: async (req: Request, userId: string | null, _body: unknown, res: ServerResponse) => goToProvider(req, userId, res, true) },
   'GET /api/oauth/google/callback': { auth: 'public', module: null, handler: async (req: Request, _userId: string | null, _body: unknown, res: ServerResponse) => {
     return finishSignIn(req, res);

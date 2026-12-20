@@ -46,8 +46,8 @@ async function storedPhoto(userId: string, contactId: string) {
 
 /**
  * Contacts with their kept properties, the import details of their values
- * and, when asked, their photos. `executor` reads them: a backup passes its
- * snapshot's connection (backup-export.ts), so they match the snapshot.
+ * and, when asked, their photos. `executor` reads them, so a caller holding a
+ * snapshot's connection gets rows that match it.
  */
 async function exportContacts(userId: string, ids: readonly string[], { photos = false, executor = db }: { photos?: boolean; executor?: SqlExecutor } = {}): Promise<ExportContact[]> {
   const out: ExportContact[] = [];

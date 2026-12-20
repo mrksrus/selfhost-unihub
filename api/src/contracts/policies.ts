@@ -6,7 +6,7 @@
 
 import type { AppLockArea, RelockAfter } from './devices';
 
-/** Allowed is the default of every key but backup.create, backup.restore and auth.password_reset_email, which are forbidden until an administrator allows them. */
+/** Allowed is the default of every key but auth.password_reset_email, which is forbidden until an administrator allows it. */
 export type Allowance = 'allowed' | 'forbidden';
 
 /** The value of every policy key. Key names are final and stay fixed at 1.0. */
@@ -19,25 +19,15 @@ export interface PolicyValues {
   'mail.mode.new_accounts': 'user_choice' | 'download' | 'download_delete' | 'sync';
   /** Deleting downloaded mail at the provider; `required` applies to new accounts only. */
   'mail.provider_delete': 'user_choice' | 'forbidden' | 'required';
-  /** Whether a user backup holds Download-mode mail: the person's choice, or always. */
-  'backup.download_mail': 'user_choice' | 'always';
-  'backup.create': Allowance;
-  'backup.restore': Allowance;
-  'backup.delete': Allowance;
-  /**
-   * The minimum age of a user backup before its owner may delete it:
-   * a DELETE of a younger one is refused with POLICY_FORBIDS. Nothing is
-   * ever deleted automatically; the administrator's path can delete earlier.
-   * null sets no minimum.
-   */
-  'backup.server_retention_days': 30 | 90 | 365 | null;
+  /** Creating an export under Export my data; downloading and deleting one stay possible. */
+  'data.export': Allowance;
   /** Adding mail and calendar accounts, and turning a mail account's linked calendar on. */
   'accounts.add': Allowance;
   /** Disconnecting or removing mail and calendar accounts, and turning a linked calendar off. */
   'accounts.remove': Allowance;
   /** Deleting UniHub's copy of an account's mail; the provider keeps it. */
   'accounts.reset': Allowance;
-  /** Administrators acting on a person's accounts, backups, bin and data; always available. */
+  /** Administrators acting on a person's accounts, exports, bin and data; always available. */
   'accounts.admin_manage': 'available';
   /** Deleting one's own UniHub account. */
   'account.delete': Allowance;

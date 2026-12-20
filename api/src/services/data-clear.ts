@@ -6,7 +6,6 @@ import { db } from '../state';
 import { conflict, forbidden } from '../http/errors';
 import { withTransaction } from './transactions';
 import { isModuleEnabled } from './module-settings';
-import { isSectionRestoreActive } from './restore-locks';
 import { assertAllowed } from './settings';
 import { assertFinalStep } from './final-step';
 import { recordAudit } from './audit';
@@ -43,7 +42,6 @@ const isClearTarget = (value: unknown): value is ClearTarget => typeof value ===
 
 async function assertModuleWritable(userId: string, module: string, executor: SqlExecutor = db) {
   if (!await isModuleEnabled(userId, module, executor)) throw forbidden('MODULE_DISABLED', 'This module is disabled. Enable it in Settings.', { module });
-  if (await isSectionRestoreActive(userId, module, executor)) throw conflict('RESTORE_IN_PROGRESS', `Restore in progress for ${module}. This section is temporarily read-only.`);
 }
 
 async function assertClearable(userId: string, target: ClearTarget, actor: ClearActor) {

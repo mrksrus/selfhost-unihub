@@ -65,7 +65,7 @@ function harness(t: import('node:test').TestContext, { rows = [row('A')], connec
   return { supervisor, enqueued, clients, connects, setRows: (next: FixtureValue) => { eligible = next; } };
 }
 
-test('eligibility: active, connected, unpaused accounts with a mapped INBOX, mail background on, no restore', async t => {
+test('eligibility: active, connected, unpaused accounts with a mapped INBOX, mail background on', async t => {
   const old = getDb(); t.after(() => setDb(old));
   let sql = '';
   setDb({ execute: (async (query: string) => {
@@ -75,18 +75,16 @@ test('eligibility: active, connected, unpaused accounts with a mapped INBOX, mai
         { id: 'A', user_id: 'u1', sync_mode: 'sync', imap_host: 'imap.example.test', mailbox_id: 'm1', remote_name: 'INBOX' },
         { id: 'B', user_id: 'u2', sync_mode: 'download', imap_host: 'imap.example.test', mailbox_id: 'm2', remote_name: 'INBOX' },
         { id: 'C', user_id: 'u3', sync_mode: 'sync', imap_host: 'imap.example.test', mailbox_id: 'm3', remote_name: 'INBOX' },
-        { id: 'D', user_id: 'u4', sync_mode: 'sync', imap_host: 'imap.example.test', mailbox_id: 'm4', remote_name: 'INBOX' },
       ]];
     }
     if (query.includes('FROM user_settings')) return [[
       { user_id: 'u3', setting_value: JSON.stringify({ mail: { background: false } }) },
     ]];
-    if (query.includes('FROM backup_restore_jobs')) return [[{ user_id: 'u4', requested_sections: JSON.stringify(['mail']) }]];
     assert.fail(`Unexpected SQL: ${query}`);
   }) } as FixtureValue);
   const rows = await defaultListEligible();
   assert.deepEqual(rows.map((r) => [r.accountId, r.syncMode, r.mailboxId]), [['A', 'sync', 'm1'], ['B', 'download', 'm2']],
-    'background off (u3) and a running mail restore (u4) are not eligible; both modes import new mail');
+    'background off (u3) is not eligible; both modes import new mail');
   for (const clause of ['a.is_active = TRUE', 'a.disconnected_at IS NULL', 'e.paused_reason IS NULL',
     "a.sync_mode IN ('sync','download')", "f.slug = 'inbox'", "m.state = 'active'"]) assert.ok(sql.includes(clause), clause);
   assert.match(rows[0].fingerprint, /^[0-9a-f]{64}$/);
@@ -213,7 +211,7 @@ test('ineligible accounts lose their session at the next eligibility pass', asyn
   const { supervisor, clients, setRows } = harness(t, { rows: [row('A'), row('B')] });
   await supervisor.start();
   await until(() => clients.length === 2 && supervisor.isHealthy('B'));
-  setRows([row('A')]); // B paused, disconnected, background off or restoring
+  setRows([row('A')]); // B paused, disconnected, or background off
   await supervisor.refresh();
   assert.equal(supervisor.isHealthy('B'), false);
   assert.equal(clients[1].raw.isClosed, true);
@@ -281,7 +279,6 @@ function admissionDb({ background = true, account = { user_id: 'owner', sync_mod
   return { execute: async (query: string) => {
     if (query.includes('LEFT JOIN mail_engine_accounts')) return [account ? [account] : []];
     if (query.includes('FROM user_settings')) return [[{ setting_value: JSON.stringify({ mail: { background } }) }]];
-    if (query.includes('FROM backup_restore_jobs')) return [[]];
     assert.fail(`Unexpected SQL: ${query}`);
   } };
 }

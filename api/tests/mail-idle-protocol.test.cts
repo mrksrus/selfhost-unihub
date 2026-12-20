@@ -83,7 +83,6 @@ test('`* N EXISTS` during IDLE enqueues a durable recent job for the account INB
     if (query.includes('LEFT JOIN mail_engine_accounts')) return [[{ user_id: 'owner', sync_mode: 'sync' }]];
     if (query.includes('FROM mail_remote_occurrences')) return [[{ n: present }]];
     if (query.includes('FROM user_settings')) return [[]];
-    if (query.includes('FROM backup_restore_jobs')) return [[]];
     assert.fail(`Unexpected SQL: ${query}`);
   }) } as FixtureValue);
   const jobs: FixtureValue[] = [];

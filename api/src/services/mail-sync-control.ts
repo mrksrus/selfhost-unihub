@@ -7,7 +7,6 @@ import { evictImapConnections } from './mail-engine/connection-pool';
 import { db } from '../state';
 import { log } from '../log';
 import { isModuleEnabled, isModuleBackgroundEnabled } from './module-settings';
-import { isSectionRestoreActive } from './restore-locks';
 import { canRunModule } from './access-policy';
 import { toBooleanFlag } from './mail-host-policy';
 import { durableScheduler, dropEndedForegroundJobs, foregroundJobs, foregroundJobsOf, giveForegroundTurns, normalizeMailAccountId } from './mail-durable-jobs';
@@ -195,7 +194,7 @@ async function scheduleMailAccountSync(accountId: unknown, options: SyncOptions 
   }
   const manual = !options.background && !options.followUp;
   // A manual request may reopen only a background/module pause, never a
-  // disconnect, settings fence or active restore. The route calls this entry
+  // disconnect, settings fence. The route calls this entry
   // directly, so the resume belongs at admission, not only syncMailAccount.
   if (manual && await canRunModule(accounts[0].user_id, 'mail'))
     await (require('./mail-engine/runtime') as typeof import('./mail-engine/runtime')).resumeAccount({ userId: accounts[0].user_id,

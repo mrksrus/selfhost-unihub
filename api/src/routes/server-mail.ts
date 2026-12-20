@@ -42,7 +42,7 @@ export = defineRoutes({
     return { settings: settings && publicServerMail(settings), origins: publicOrigins(req) } satisfies ServerMailResponse;
   } },
 
-  'PUT /api/admin/server-mail': { ...admin, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
+  'PUT /api/admin/server-mail': { ...admin, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
     if (!await hasPermission(userId, 'admins.manage')) return ownerOnly();
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
@@ -73,7 +73,7 @@ export = defineRoutes({
     return { settings: publicServerMail(settings), origins: publicOrigins(req) } satisfies ServerMailResponse;
   } },
 
-  'DELETE /api/admin/server-mail': { ...admin, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
+  'DELETE /api/admin/server-mail': { ...admin, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
     if (!await hasPermission(userId, 'admins.manage')) return ownerOnly();
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
@@ -83,7 +83,7 @@ export = defineRoutes({
   } },
 
   // A fixed text to the administrator's own account address, never a typed one.
-  'POST /api/admin/server-mail/test': { ...admin, restoreSection: null, body: { kind: 'none' }, handler: async (_req: Request, userId: string) => {
+  'POST /api/admin/server-mail/test': { ...admin, body: { kind: 'none' }, handler: async (_req: Request, userId: string) => {
     return { ...await sendTestMail(userId) } satisfies ServerMailTestResponse;
   } },
 });

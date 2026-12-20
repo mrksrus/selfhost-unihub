@@ -19,7 +19,7 @@ function failed(error: unknown, fallback: string) {
 
 export = defineRoutes({
   // Writes only the ticket, which no restore carries.
-  'POST /api/files/tickets': { auth: 'user', module: null, restoreSection: null, body: { limit: 1024 },
+  'POST /api/files/tickets': { auth: 'user', module: null, body: { limit: 1024 },
     handler: async (req: Request, userId: string, body: unknown) => {
       try {
         const ticket: FileTicketResponse = await createFileTicket(userId, getAuthTokenFromRequest(req), body);

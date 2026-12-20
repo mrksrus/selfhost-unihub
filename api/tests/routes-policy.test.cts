@@ -83,13 +83,13 @@ test('the two live streams and the vCard export are the only routes that own the
   assert.deepEqual(streaming, ['GET /api/contacts/export', 'GET /api/events', 'GET /api/notifications/android/stream', 'POST /api/contacts/export']);
   // A WebSocket reaches only these, and only a GET may take one.
   assert.deepEqual(Object.keys(routes).filter(key => routes[key].response === 'upgrade').sort(), ['GET /api/chat/calls/:id/media', 'GET /api/chat/calls/check']);
-  assert.throws(() => defineRoutes({ 'POST /api/chat/x': { auth: 'user', module: 'chat', restoreSection: null, response: 'upgrade', handler: async () => ({}) } }), /only a GET route takes a WebSocket/);
+  assert.throws(() => defineRoutes({ 'POST /api/chat/x': { auth: 'user', module: 'chat', response: 'upgrade', handler: async () => ({}) } }), /only a GET route takes a WebSocket/);
 });
 
 test('the public routes are exactly the ones a client needs before signing in, the password reset, the download ticket and the providers\' sign-in navigations', () => {
   const publicKeys = Object.keys(routes).filter(key => routes[key].auth === 'public').sort();
   assert.deepEqual(publicKeys, [
-    'GET /api/auth/signup-mode', 'GET /api/backup/export', 'GET /api/files/tickets/:token', 'GET /api/oauth/google/callback', 'GET /api/oauth/google/go',
+    'GET /api/auth/signup-mode', 'GET /api/files/tickets/:token', 'GET /api/oauth/google/callback', 'GET /api/oauth/google/go',
     'GET /api/oauth/microsoft/callback', 'GET /api/oauth/microsoft/go',
     'GET /api/version', 'GET /health', 'POST /api/auth/2fa/login', 'POST /api/auth/invite/accept', 'POST /api/auth/invite/check',
     'POST /api/auth/password-reset/check', 'POST /api/auth/password-reset/complete', 'POST /api/auth/password-reset/request', 'POST /api/auth/signin', 'POST /api/auth/signup',
@@ -101,33 +101,16 @@ test('the production table passes the whole-table invariants, and a table that b
   const moduleIds = MODULE_CATALOG.map(module => module.id);
   assert.doesNotThrow(() => assertRouteTable(routes, { moduleIds }));
   const handler = async () => ({});
-  assert.throws(() => assertRouteTable(defineRoutes({ 'POST /api/contacts/x': { auth: 'user', module: null, restoreSection: 'contacts', handler } }), { moduleIds }),
+  assert.throws(() => assertRouteTable(defineRoutes({ 'POST /api/contacts/x': { auth: 'user', module: null, handler } }), { moduleIds }),
     /must declare module "contacts"/);
-  assert.throws(() => assertRouteTable(defineRoutes({ 'POST /api/things': { auth: 'user', module: null, handler } }), { moduleIds }),
-    /must declare restoreSection/);
   assert.throws(() => assertRouteTable(defineRoutes({ 'GET /api/admin/things': { auth: 'user', module: null, handler } }), { moduleIds }),
     /must declare auth "admin"/);
-  assert.doesNotThrow(() => assertRouteTable(defineRoutes({ 'POST /api/things': { auth: 'user', module: null, restoreSection: null, handler } }), { moduleIds }));
+  assert.doesNotThrow(() => assertRouteTable(defineRoutes({ 'POST /api/things': { auth: 'user', module: null, handler } }), { moduleIds }));
   assert.throws(() => assertRouteTable(defineRoutes({ 'GET /api/things/:id': { auth: 'user', handler }, 'GET /api/things/:other': { auth: 'user', handler } }), { moduleIds }),
     /does not resolve/);
   assert.throws(() => defineRoutes({ 'PATCH /api/things': { auth: 'user', handler } } as FixtureValue), /key must be "METHOD \/path"/);
   assert.throws(() => defineRoutes({ 'GET /api/things': { auth: 'owner', handler } } as FixtureValue), /unknown auth/);
   assert.throws(() => defineRoutes({ 'GET /api/things': { auth: 'user', body: { limit: 0 }, handler } }), /body.limit/);
-});
-
-test('restore sections: every section has a write route, destructive settings lock their module, backup and account deletion are declared', () => {
-  const { SECTION_POLICIES } = require('../dist/src/services/backup-catalog') as typeof import('../src/services/backup-catalog');
-  for (const section of Object.keys(SECTION_POLICIES)) assert.ok(Object.values(routes).some(spec => spec.restoreSection === section), section);
-  for (const [key, section] of [
-    ['PUT /api/contacts/:id', 'contacts'], ['POST /api/calendar/events', 'calendar'], ['POST /api/mail/emails/bulk-delete', 'mail'], ['PUT /api/recordings/:id', 'recordings'],
-    ['POST /api/settings/clear-contacts', 'contacts'], ['POST /api/settings/clear-calendar', 'calendar'], ['POST /api/settings/clear-mail-accounts', 'mail'],
-    ['POST /api/settings/clear-recordings', 'recordings'], ['PUT /api/settings/preferences', 'settings'], ['PUT /api/auth/profile', 'settings'],
-    ['PUT /api/modules', 'settings'], ['DELETE /api/settings/account', '*'], ['POST /api/backup/restore-jobs/:id/cancel', null], ['POST /api/notifications/test', null],
-  ] as const) assert.equal(routes[key].restoreSection, section, key);
-  const { MODULE_CATALOG } = require('../dist/src/services/module-catalog') as typeof import('../src/services/module-catalog');
-  const handler = async () => ({});
-  assert.throws(() => assertRouteTable(defineRoutes({ 'POST /api/things': { auth: 'user', module: null, restoreSection: 'settings', handler } }),
-    { moduleIds: MODULE_CATALOG.map(module => module.id), sections: ['settings', 'contacts'] }), /no route writes section contacts/);
 });
 
 test('CSRF: sign-in, sign-up and the providers\' sign-in page need no token, exactly the service-worker routes accept the background header', () => {
@@ -208,14 +191,11 @@ test('the compliance gates: the exempt routes are pinned with their reasons, and
   assert.throws(() => defineRoutes({ 'GET /api/things': { auth: 'user', appLock: 'exempt', handler } } as FixtureValue), /appLock is now gates/);
 });
 
-// An administrator turned personal backups on (they are off by default), so the data-safety gate lets the backup routes through.
-const BACKUPS_ON = ['backup.create', 'backup.restore'].map(key => ({ target_kind: 'installation', setting_key: `policy.${key}`, setting_value: 'allowed', locked: 0 }));
-// The gates before the app lock's, answered for a person with every module on and no restore running.
+// The gates before the app lock's, answered for a person with every module on.
 const openGates = (required: string[]) => (sql: string) => {
   if (sql.startsWith('SELECT setting_value FROM user_settings')) return [];
-  if (sql.includes('FROM backup_restore_jobs')) return [];
   if (sql.startsWith('SELECT target_kind, setting_key, setting_value, locked FROM setting_policies')) {
-    return [{ target_kind: 'installation', setting_key: 'policy.app_lock.required', setting_value: JSON.stringify(required), locked: 0 }, ...BACKUPS_ON];
+    return [{ target_kind: 'installation', setting_key: 'policy.app_lock.required', setting_value: JSON.stringify(required), locked: 0 }];
   }
   return undefined;
 };
@@ -229,7 +209,7 @@ test('with the whole app required, every signed-in route that is not exempt refu
     assert.deepEqual([result.status, result.body.code, result.body.error], [403, 'APP_LOCK_REQUIRED', 'Your administrator requires the app lock for the whole app.'], key);
     assert.deepEqual(result.body.details, { required: ['app'], max_background: null, reason: 'Your administrator requires the app lock for the whole app.' }, key);
   }
-  assert.ok(queries.every(sql => /^SELECT (role FROM users|setting_value FROM user_settings|requested_sections|target_kind, setting_key, setting_value, locked FROM setting_policies)/.test(sql.trim())), 'no handler ran');
+  assert.ok(queries.every(sql => /^SELECT (role FROM users|setting_value FROM user_settings|target_kind, setting_key, setting_value, locked FROM setting_policies)/.test(sql.trim())), 'no handler ran');
   // The gates (module, data safety, app lock) share one read of the person's rules.
   assert.equal(queries.filter(sql => sql.includes('FROM setting_policies')).length, keys.length, 'one policy read per request');
 });
@@ -274,8 +254,7 @@ test('every chat route refuses a device that has not joined Chat before its hand
 // 2FA required (0.30) for a person without it whose grace started `daysAgo`.
 const twoFactorGates = (daysAgo: number) => (sql: string) => {
   if (sql.startsWith('SELECT setting_value FROM user_settings')) return [];
-  if (sql.includes('FROM backup_restore_jobs')) return [];
-  if (sql.startsWith('SELECT target_kind, setting_key, setting_value, locked FROM setting_policies')) return [{ target_kind: 'installation', setting_key: 'policy.auth.two_factor', setting_value: 'required', locked: 0 }, ...BACKUPS_ON];
+  if (sql.startsWith('SELECT target_kind, setting_key, setting_value, locked FROM setting_policies')) return [{ target_kind: 'installation', setting_key: 'policy.auth.two_factor', setting_value: 'required', locked: 0 }];
   if (sql.startsWith('SELECT two_factor_enabled, two_factor_required_since FROM users')) return [{ two_factor_enabled: 0, two_factor_required_since: new Date(Date.now() - daysAgo * 86400000) }];
   return undefined;
 };
@@ -289,7 +268,7 @@ test('after the 2FA grace every signed-in route that is not exempt refuses befor
     assert.equal(result.body.details.reason, 'Your administrator requires two-factor authentication.', key);
     assert.ok(Date.parse(result.body.details.grace_ended_at) < Date.now(), key);
   }
-  assert.ok(queries.every(sql => /^SELECT (role FROM users|setting_value FROM user_settings|requested_sections|target_kind, setting_key, setting_value, locked FROM setting_policies|two_factor_enabled, two_factor_required_since FROM users)/.test(sql.trim())), 'no handler ran');
+  assert.ok(queries.every(sql => /^SELECT (role FROM users|setting_value FROM user_settings|target_kind, setting_key, setting_value, locked FROM setting_policies|two_factor_enabled, two_factor_required_since FROM users)/.test(sql.trim())), 'no handler ran');
   // Setting it up, the Android app's contacts sync and an exempt route stay open.
   for (const [key, headers] of [['POST /api/auth/2fa/setup/start', {}], ['GET /api/policies/effective', {}], ['GET /api/contacts', { 'x-background-sync': '1' }]] as const) {
     assert.notEqual((await run(key, headers)).body?.code, 'TWO_FACTOR_REQUIRED', key);
@@ -342,10 +321,13 @@ const NOT_DESTRUCTIVE: Readonly<Record<string, string>> = {
   'POST /api/admin/users/:id/2fa/reset': 'admin path, as above',
   // The administrator's path for a person (routes/admin-people.ts): what a
   // policy forbids the person; password and activity log, the person's
-  // module switch and restore lock checked in the service.
+  // module switch checked in the service.
   'DELETE /api/admin/users/:id/mail-accounts/:accountId': 'admin path, as above',
   'DELETE /api/admin/users/:id/calendar-accounts/:accountId': 'admin path, as above',
-  'DELETE /api/admin/users/:id/backups/:jobId': 'admin path, as above; also before backup.server_retention_days',
+  'DELETE /api/admin/users/:id/exports/:jobId': 'admin path, as above',
+  // An export is a copy; deleting it is allowed when creating one is not (data.export).
+  'DELETE /api/export/jobs/:id': 'a copy of the person\'s data; the data stays',
+  'POST /api/admin/personal-backups/remove': 'the personal backup files of older releases, which nothing restores any more; with the password and the activity log',
   'DELETE /api/admin/users/:id/bin/:itemId': 'admin path, as above',
   'POST /api/admin/users/:id/bin/empty': 'admin path, as above',
   'POST /api/admin/users/:id/clear/:module': 'admin path, as above',
@@ -383,7 +365,7 @@ const removesData = (key: string) => {
   return method === 'DELETE' || (method === 'POST' && /delete|clear|purge|reset|remove|empty|merge/.test(path));
 };
 const DESTRUCTIVE = [
-  'DELETE /api/address-books/:id/contacts/:contactId/photo', 'DELETE /api/backup/jobs/:id', 'DELETE /api/backup/restore-jobs/:id', 'DELETE /api/bin/:id', 'DELETE /api/calendar/accounts/:id',
+  'DELETE /api/address-books/:id/contacts/:contactId/photo', 'DELETE /api/bin/:id', 'DELETE /api/calendar/accounts/:id',
   'DELETE /api/chat/messages/:id',
   'DELETE /api/contacts/:id/photo', 'DELETE /api/mail/accounts/:id', 'DELETE /api/mail/folders/:slug', 'DELETE /api/settings/account', 'POST /api/bin/empty',
   'POST /api/mail/emails/bulk-delete',
@@ -398,15 +380,13 @@ test('every route that removes data declares its policies or is on the reasoned 
   for (const key of Object.keys(NOT_DESTRUCTIVE)) assert.ok(key in routes, `${key} is listed but has no route`);
   assert.deepEqual(Object.keys(routes).filter(key => routes[key].destructive).sort(), DESTRUCTIVE);
   assert.deepEqual(Object.keys(routes).filter(key => routes[key].requires).sort(), [
-    'GET /api/offline/snapshot', 'POST /api/auth/2fa/disable', 'POST /api/backup/import', 'POST /api/backup/jobs', 'POST /api/backup/jobs/:id/restore', 'POST /api/backup/restore-jobs/:id/start',
-    'POST /api/calendar/accounts', 'POST /api/mail/accounts', 'POST /api/mail/accounts/:id/backup-export',
+    'GET /api/offline/snapshot', 'POST /api/auth/2fa/disable', 'POST /api/calendar/accounts', 'POST /api/export/jobs', 'POST /api/mail/accounts',
   ]);
 });
 
 test('each destructive route names the policies of what it removes', () => {
   const none = new URLSearchParams();
   const expected: Record<string, string[]> = {
-    'DELETE /api/backup/jobs/:id': ['backup.delete'], 'DELETE /api/backup/restore-jobs/:id': ['backup.delete'],
     'DELETE /api/calendar/accounts/:id': ['accounts.remove'],
     // Deleting from the bin for good and emptying it; a contact's photo is
     // removed for good, not kept in the bin.
@@ -445,7 +425,7 @@ test('each destructive route names the policies of what it removes', () => {
   // Deleting a Download account's Trash for good, as the route reads it (the first value).
   assert.deepEqual(routePolicies(routes['POST /api/mail/emails/bulk-delete'], new URLSearchParams('permanent=true')), ['bin.delete']);
   assert.deepEqual(routePolicies(routes['POST /api/mail/accounts'], none), ['accounts.add']);
-  assert.deepEqual(routePolicies(routes['POST /api/backup/import'], none), ['backup.restore']);
+  assert.deepEqual(routePolicies(routes['POST /api/export/jobs'], none), ['data.export']);
 });
 
 test('a route declares only keys that can refuse, only on a user route (destructive ones on a mutating route), with named query values', () => {
@@ -455,16 +435,16 @@ test('a route declares only keys that can refuse, only on a user route (destruct
   for (const key of [...DESTRUCTIVE, 'POST /api/mail/accounts']) {
     for (const policy of routePolicies(routes[key], new URLSearchParams('purge=true&server=true'))) assert.ok(POLICIES[policy].refuses.length, `${key}: ${policy}`);
   }
-  assert.ok(!policyKeys.includes('backup.server_retention_days') && !policyKeys.includes('accounts.admin_manage'));
+  assert.ok(!policyKeys.includes('chat.retention_days') && !policyKeys.includes('accounts.admin_manage'));
   assert.throws(() => defineRoutes({ 'GET /api/things': { auth: 'user', destructive: ['accounts.remove'], handler } }), /only a mutating route/);
   assert.throws(() => defineRoutes({ 'POST /api/things': { auth: 'public', requires: ['accounts.add'], handler } }), /only a user route/);
   assert.throws(() => defineRoutes({ 'DELETE /api/admin/things': { auth: 'admin', permission: 'users.manage', destructive: ['accounts.remove'], handler } }), /only a user route/);
   assert.throws(() => defineRoutes({ 'DELETE /api/things': { auth: 'user', destructive: [], handler } }), /lists at least one policy/);
   assert.throws(() => defineRoutes({ 'DELETE /api/things': { auth: 'user', destructive: [{ policy: 'accounts.reset', query: {} }], handler } }), /names its query values/);
   assert.throws(() => defineRoutes({ 'DELETE /api/things': { auth: 'user', destructive: [{ policy: 'accounts.reset', query: { purge: [] } }], handler } }), /names its query values/);
-  assert.throws(() => assertRouteTable(defineRoutes({ 'DELETE /api/things': { auth: 'user', restoreSection: null, destructive: ['things.remove'], handler } } as FixtureValue), { moduleIds, policyKeys }),
+  assert.throws(() => assertRouteTable(defineRoutes({ 'DELETE /api/things': { auth: 'user', destructive: ['things.remove'], handler } } as FixtureValue), { moduleIds, policyKeys }),
     /unknown policy things.remove/);
-  assert.throws(() => assertRouteTable(defineRoutes({ 'POST /api/things': { auth: 'user', restoreSection: null, requires: ['accounts.admin_manage'], handler } }), { moduleIds, policyKeys }),
+  assert.throws(() => assertRouteTable(defineRoutes({ 'POST /api/things': { auth: 'user', requires: ['accounts.admin_manage'], handler } }), { moduleIds, policyKeys }),
     /unknown policy accounts.admin_manage/);
 });
 

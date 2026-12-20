@@ -21,7 +21,7 @@ test('Add person: a setup link works once and only for its person, or the admini
   const add = (body: Record<string, unknown>) => admin.request('POST', '/api/admin/users', { role: 'user', current_password: password, ...body });
 
   // A rule in force, so the page has a revision to show.
-  assert.equal((await admin.request('PUT', '/api/admin/policies', { values: { 'backup.delete': 'forbidden' }, current_password: password })).status, 200);
+  assert.equal((await admin.request('PUT', '/api/admin/policies', { values: { 'bin.delete': 'forbidden' }, current_password: password })).status, 200);
   const [[revisionRow]] = await pool.query<RowDataPacket[]>("SELECT setting_value FROM system_settings WHERE setting_key = 'policy_revision'");
   const revision = Number(revisionRow.setting_value);
 

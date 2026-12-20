@@ -20,7 +20,7 @@ import { IMPORT_LIMITS } from '../services/contacts-vcard-read';
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 
 const readRoute = { auth: 'user' as const, module: 'contacts' };
-const contactRoute = { ...readRoute, restoreSection: 'contacts' };
+const contactRoute = { ...readRoute };
 // One id per contact; at most the cards one import may hold.
 const EXPORT_MAX_IDS = IMPORT_LIMITS.cards;
 const COMMIT_BODY_LIMIT = 4 * 1024 * 1024;
@@ -82,7 +82,7 @@ export = defineRoutes({
   } },
 
   // Reads only; POST because a selection does not fit a URL.
-  'POST /api/contacts/export': { ...readRoute, restoreSection: null, response: 'stream', body: { limit: EXPORT_BODY_LIMIT },
+  'POST /api/contacts/export': { ...readRoute, response: 'stream', body: { limit: EXPORT_BODY_LIMIT },
     handler: async (_req: Request, userId: string, body: unknown, res: ServerResponse) => {
     const { ids, format } = (body || {}) as { ids?: unknown; format?: unknown };
     if (!Array.isArray(ids) || !ids.length) return { error: 'ids array is required', status: 400 };

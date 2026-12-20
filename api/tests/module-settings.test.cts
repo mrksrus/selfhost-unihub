@@ -3,18 +3,14 @@ const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const { MODULE_CATALOG, getModuleForPath } = require('../dist/src/services/module-catalog') as typeof import('../src/services/module-catalog');
 const { SETTING_KEY, PAGE_SETTING_KEY, PAGE_ORDER_KEY, getUserPages, pageOrderFromValue, pagesFromValues, modulesFromValue, orderFromValue, validateModuleUpdates, validateModuleRequest, getUserModules, setUserModules, isModuleEnabled, isModuleBackgroundEnabled } = require('../dist/src/services/module-settings') as typeof import('../src/services/module-settings');
-const { SECTION_POLICIES } = require('../dist/src/services/backup-catalog') as typeof import('../src/services/backup-catalog');
-const { validateBackupPayload } = require('../dist/src/services/backup-validate') as typeof import('../src/services/backup-validate');
 
-test('all modules default on and reference recoverable data, except Chat, which no personal backup carries', () => {
+test('all modules default on', () => {
   const modules = modulesFromValue(null);
   assert.deepEqual(modules.map((m) => m.id), ['mail', 'calendar', 'contacts', 'recordings', 'chat']);
   for (const module of modules) {
     assert.equal(module.visible && module.enabled && module.background, true);
-    assert.ok(module.recoverySection === null ? module.id === 'chat' : SECTION_POLICIES[module.recoverySection]);
   }
   assert.equal(MODULE_CATALOG.some((m) => m.id === 'settings'), false);
-  assert.deepEqual(modules.map((module) => module.recoverySection).filter(Boolean).sort(), Object.keys(SECTION_POLICIES).filter(id => id !== 'settings').sort());
 });
 test('module updates reject unknown IDs, controls, owner injection and non-booleans', () => {
   for (const input of [null, {}, { modules: [] }, { modules: { unknown: {} } }, { modules: { mail: { enabled: 0 } } }, { modules: { mail: { owner: 'other' } } }, { modules: {}, userId: 'other' }]) {
@@ -49,14 +45,11 @@ test('saved owner settings retain independent hide, disable and background choic
   await assert.rejects(setUserModules('owner', { modules: { mail: { enabled: 'no' } } }, connection as FixtureValue));
   assert.equal(writes.length, 2);
 });
-test('legacy saved games and notes choices are ignored on read, backup validation and later saves', async () => {
+test('legacy saved games and notes choices are ignored on read and later saves', async () => {
   const stored: FixtureValue = { games: { visible: false }, notes: { enabled: false }, mail: { visible: false } };
   const modules = modulesFromValue(JSON.stringify(stored));
   assert.deepEqual(modules.map((m) => m.id), ['mail', 'calendar', 'contacts', 'recordings', 'chat']);
   assert.equal(modules.find((m) => m.id === 'mail')!.visible, false);
-  assert.deepEqual(validateBackupPayload({ version: 1, user: { id: 'u', email: 'a@example.com' },
-    data: { user_settings: [{ user_id: 'u', setting_key: 'module_preferences', setting_value: JSON.stringify(stored) }] } } as FixtureValue)
-    .errors.filter((error) => /module preferences/.test(error)), []);
   const connection = { async execute(sql: string, params: FixtureValue) {
     if (sql.includes('FROM setting_policies')) return [[]]; // no policies
     if (sql.startsWith('INSERT INTO user_settings')) {
@@ -86,7 +79,7 @@ test('module path gates include attachments and destructive settings while prese
     assert.equal(routes[key].module, moduleId, key);
   }
   assert.equal(getModuleForPath('/api/recordings/id/audio'), 'recordings');
-  for (const path of ['/api/settings/preferences', '/api/settings/account', '/api/backup/export', '/api/auth/profile', '/api/modules']) assert.equal(getModuleForPath(path), null);
+  for (const path of ['/api/settings/preferences', '/api/settings/account', '/api/export/jobs', '/api/auth/profile', '/api/modules']) assert.equal(getModuleForPath(path), null);
 });
 
 function keyedSettings(initial: FixtureValue = {}) {

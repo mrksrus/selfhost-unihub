@@ -1,4 +1,4 @@
-import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type { RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 import type {
   ResolvedSetting,
@@ -29,7 +29,7 @@ import { ApiError, badRequest, forbidden, notFound } from '../http/errors';
 import { log } from '../log';
 import { SETTINGS, POLICIES, BIN_MIN_RETENTION, POLICY_EFFECTS } from './settings-registry';
 import { MODULE_CATALOG, PAGE_CATALOG } from './module-catalog';
-import type { Entry, Kind, PolicyEntry, ReferenceTarget, Union, Value } from './settings-registry';
+import type { Entry, Kind, PolicyEntry, Union, Value } from './settings-registry';
 
 // The one owner of settings and policies (F1). Every option is one entry of
 // the registry (settings-registry.ts). Values are stored per scope:
@@ -295,25 +295,7 @@ async function moveCalendarSettings(cx: SqlExecutor, calendarId: string, toUserI
   else await cx.execute('DELETE FROM calendar_settings WHERE calendar_id = ?', [calendarId]);
 }
 
-// Restore keeps archived values only for keys and values the registry knows;
-// references are remapped by the caller.
-function restorableValue(scope: SettingScope, key: string, text: unknown): string | null {
-  const entry = entryOf(scope, key);
-  if (!entry || typeof text !== 'string') return null;
-  return decode(entry.kind, text) === undefined ? null : text;
-}
 
-/**
- * The registry's user keys whose values name a record of the target, for
- * restore: each is remapped with its own target's id map ('task_list' and
- * 'calendar' both name calendars).
- */
-function referenceKeys(...targets: ReferenceTarget[]): string[] {
-  return Object.entries(SETTINGS.user).filter(([, entry]) => {
-    const kind = entry.kind as Kind;
-    return kind.type === 'reference' && targets.includes(kind.target);
-  }).map(([key]) => key);
-}
 
 // The four preferences before 0.24 (GET/PUT /api/settings/preferences), kept
 // for clients from before the settings registry.
@@ -765,21 +747,6 @@ async function groupsWithPolicies(executor: SqlExecutor = db): Promise<Set<strin
   return new Set(rows.map(row => String(row.target_id)));
 }
 
-// Personal backups became forbidden by default. A default is no saved rule,
-// so on an installation that existed before, the rules revision moves once and
-// everyone is shown the rules notice; a new one has nothing to announce.
-const DEFAULTS_KEY = 'policy_defaults';
-async function announceChangedDefaults({ existing }: { existing: boolean }) {
-  const { withTransaction } = require('./transactions') as typeof import('./transactions');
-  await withTransaction(async cx => {
-    const [added] = await cx.execute<ResultSetHeader>("INSERT IGNORE INTO system_settings (setting_key, setting_value) VALUES (?, 'personal-backups-off')", [DEFAULTS_KEY]);
-    if (!added.affectedRows || !existing) return;
-    await cx.execute("INSERT IGNORE INTO system_settings (setting_key, setting_value) VALUES (?, '0')", [REVISION_KEY]);
-    const revision = await policyRevision(cx, { lock: true });
-    await cx.execute('UPDATE system_settings SET setting_value = ? WHERE setting_key = ?', [String(revision + 1), REVISION_KEY]);
-  });
-}
-
 /** The installation's rules revision (system_settings policy_revision); 0 before any rule changed. */
 async function policyRevision(executor: SqlExecutor = db, { lock = false, share = false } = {}): Promise<number> {
   const [rows] = await executor.execute<RowDataPacket[]>(`SELECT setting_value FROM system_settings WHERE setting_key = ?${lock ? ' FOR UPDATE' : share ? ' LOCK IN SHARE MODE' : ''}`, [REVISION_KEY]);
@@ -1211,7 +1178,6 @@ export {
   signupRules,
   lockedPolicies,
   policyRevision,
-  announceChangedDefaults,
   lockRules,
   checkPeoplePolicies,
   groupsWithPolicies,
@@ -1238,8 +1204,6 @@ export {
   defaultSettingValues,
   updateSettings,
   valuesOf,
-  restorableValue,
-  referenceKeys,
   getUserPreferences,
   setUserPreferences,
   SIGNUP_MODES,

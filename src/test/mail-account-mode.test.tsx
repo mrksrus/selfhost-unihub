@@ -208,7 +208,7 @@ describe('backups forbidden by the rules', () => {
   it('offers no backup before switching Download to Sync', async () => {
     const auth = { user: { id: 'owner' }, isOffline: false } as unknown as AuthContextType;
     vi.mocked(api.get).mockImplementation(async (endpoint: string) => endpoint.startsWith('/policies')
-      ? policiesAnswer({ 'backup.create': { value: 'forbidden', reason: 'Your administrator has turned off backups.' } })
+      ? policiesAnswer({ 'data.export': { value: 'forbidden', reason: 'Your administrator has turned off backups.' } })
       : { data: impact({ local_only: 2, total_removals: 2 }) });
     render(<AuthContext.Provider value={auth}><QueryClientProvider client={client}><EditorHarness account={downloadAccount} /></QueryClientProvider></AuthContext.Provider>);
     fireEvent.click(screen.getByRole('button', { name: 'Edit account' }));

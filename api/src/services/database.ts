@@ -25,6 +25,7 @@ import { addTeamTasks, verifyTeamTasks } from './team-tasks-migration';
 import { addSmime, verifySmime } from './smime-migration';
 import { addChatPostQuantum, verifyChatPostQuantum } from './chat-pq-migration';
 import { addSecurityLogs, verifySecurityLogs } from './security-logs-migration';
+import { removePersonalBackups, verifyPersonalBackupsRemoved } from './personal-backups-migration';
 import { log } from '../log';
 
 type FieldRow = RowDataPacket & { Field: string };
@@ -622,6 +623,17 @@ const MIGRATIONS: readonly Migration[] = [
       await verifySecurityLogs(connection);
     },
   },
+  {
+    // Personal backups out, "Export my data" in (personal-backups-migration.ts):
+    // the files the old jobs name are recorded, none is deleted.
+    id: 41,
+    name: 'personal-backups-removed',
+    up: removePersonalBackups,
+    verify: async (connection: PoolConnection) => {
+      await verifyDatabaseInventory(connection, { throughMigration: 41 });
+      await verifyPersonalBackupsRemoved(connection);
+    },
+  },
 ];
 const LATEST_MIGRATION_ID = MIGRATIONS[MIGRATIONS.length - 1].id;
 
@@ -642,7 +654,6 @@ async function ensureSchema() {
   const existing = await setUpBefore();
   await runMigrations(getDb()!, MIGRATIONS, BASELINE);
   await (require('./instance-backup-key') as typeof import('./instance-backup-key')).recordFirstRun(!existing);
-  await (require('./settings') as typeof import('./settings')).announceChangedDefaults({ existing });
 }
 
 // CalDAV accounts of a mail account: linked; marked and not linked again yet

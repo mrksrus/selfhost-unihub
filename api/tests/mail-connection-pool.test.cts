@@ -141,7 +141,7 @@ function durableFixture(t: import('node:test').TestContext, { due = new Set<Fixt
   t.mock.method(runtime, 'assertFence', async () => ({ cancellationRequested: false }));
   setDb({ execute: (async (sql: string, params: FixtureValue) => {
     if (sql.includes('SELECT * FROM mail_accounts')) return [[row]];
-    if (sql.includes('FROM user_settings') || sql.includes('FROM backup_restore_jobs')) return [[]];
+    if (sql.includes('FROM user_settings')) return [[]];
     if (sql.includes('FROM mail_writebacks WHERE id=?')) return [due.has(params[0]) ? [{ id: params[0] }] : []];
     if (sql.includes('FROM mail_writebacks WHERE mail_account_id=?')) return [siblings.filter((id: FixtureValue) => due.has(id)).map((id: FixtureValue) => ({ id }))];
     if (sql.includes('FROM mail_engine_cursors')) return [throttled ? [{ mailbox_id: params[0] }] : []];

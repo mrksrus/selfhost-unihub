@@ -88,9 +88,6 @@ for (const person of people) {
     console.log(`seed: CalDAV account ${person.mailbox} for ${person.email}`);
   }
 }
-// Personal backups are off by default; this stack has them on, as an
-// administrator turns them on, and everyone has seen the rules since.
-await (await session(people[0].email))('PUT', '/api/admin/policies', { values: { 'backup.create': 'allowed', 'backup.restore': 'allowed' }, current_password: password });
 // The tests sign in from loopback without a device key, a new device every
 // time: an Allowed label keeps the security checks from flagging them and
 // from sending "New sign-in" notices to the phones under test.

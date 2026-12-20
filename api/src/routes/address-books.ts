@@ -30,7 +30,7 @@ const CONTACT_BODY_LIMIT = 512 * 1024;
 const BULK_BODY_LIMIT = 250000;
 const PHOTO_HEADERS = { 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff' };
 
-const route = { auth: 'user' as const, module: 'contacts', restoreSection: null };
+const route = { auth: 'user' as const, module: 'contacts' };
 const owner = (req: Request) => ({ bookId: req.params.id });
 const query = (req: Request) => new URL(req.url, 'http://unihub.invalid').searchParams;
 
@@ -162,7 +162,7 @@ export = defineRoutes({
   'GET /api/admin/address-books': { auth: 'admin', permission: 'contacts.books.manage', module: null, handler: async () => {
     return { books: await adminBooks() } satisfies AdminAddressBooksResponse;
   } },
-  'POST /api/admin/address-books/:id/restore': { auth: 'admin', permission: 'contacts.books.manage', module: null, restoreSection: null, handler: async (req: Request, userId: string) => {
+  'POST /api/admin/address-books/:id/restore': { auth: 'admin', permission: 'contacts.books.manage', module: null, handler: async (req: Request, userId: string) => {
     return { book: await restoreBook(userId, req.params.id) } satisfies RestoreAddressBookResponse;
   } },
 });

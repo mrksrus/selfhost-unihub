@@ -106,7 +106,7 @@ for (const action of ['read', 'star', 'move']) {
       rollback: async () => trace.push('rollback'), release() {},
       execute: async (sql: string, args: FixtureValue[] = []) => {
         trace.push(sql);
-        if (sql.includes('FROM backup_restore_jobs') || sql.includes('FROM user_settings')) return [[]];
+        if (sql.includes('FROM user_settings')) return [[]];
         if (sql.includes('SELECT observation_revision FROM emails')) return [[{ observation_revision: 0 }]];
         if (sql.includes('SELECT remote_folder,remote_uid,remote_uidvalidity FROM emails'))
           return [[{ remote_folder: 'INBOX', remote_uid: 12, remote_uidvalidity: 9 }]];

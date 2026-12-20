@@ -214,15 +214,7 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   assert.equal((await listed(drew, support.id)).permission, 'freebusy');
   assert.deepEqual((await eventsOf(drew)).filter(event => event.calendar_id === support.id).map(event => event.title), ['Busy']);
 
-  // ── (7) Isolation: nothing of a calendar no person owns in a personal backup, a clear or a person's paths ──
-  const backup = require('../dist/src/services/backup') as typeof import('../src/services/backup');
-  for (const person of ['member', 'manager'] as const) {
-    const exported = await backup.buildBackupForUser(ids[person], { sections: ['calendar'], includeFileData: false });
-    const exportedIds = (table: string) => ((exported.data as FixtureValue)[table] as FixtureValue[]).map(row => row.id ?? row.calendar_id);
-    assert.ok(![support.id, company.id].some(id => exportedIds('calendar_calendars').includes(id)), `${person}: no organisation calendar`);
-    assert.ok(!exportedIds('calendar_events').includes(supportEvent), `${person}: no organisation event`);
-    assert.ok(((exported.data as FixtureValue).calendar_event_subtasks as FixtureValue[]).every(row => row.event_id !== supportEvent));
-  }
+  // ── (7) Isolation: nothing of a calendar no person owns in a clear or a person's paths ──
   await call(blair, 'POST', '/api/settings/clear-calendar', {});
   assert.equal(await count('SELECT COUNT(*) AS n FROM calendar_events WHERE id = ?', [supportEvent]), 1, 'clearing a person\'s calendar leaves the group\'s');
   assert.equal(await count('SELECT COUNT(*) AS n FROM calendar_event_subtasks WHERE event_id = ?', [supportEvent]), 1);

@@ -7,7 +7,6 @@ import { log } from '../log';
 import { KEY_PATH, opensslStatus, runOpenssl } from '../security/openssl';
 import { addressesOf, decryptionKeys, purposesOf } from './smime-certificates';
 import { fingerprintOf, nameOf, pemBlocks, trustList } from './smime-trust';
-import { isSectionRestoreActive } from './restore-locks';
 import { publishMailChanged } from './realtime';
 
 // S/MIME of a received message. Only a whole message is handled (its own
@@ -183,7 +182,7 @@ async function checkOnOpening(userId: string, emailId: string) {
     const neverChecked = row.smime_signature === null && row.smime_encryption === null && row.smime_detail === null && !!Number(row.has_pkcs7) && !!row.raw_storage_path;
     const trustChanged = ['valid', 'unverified'].includes(row.smime_signature) && smimeDetail(row.smime_detail)?.trust !== (await trustList()).version;
     const keyArrived = row.smime_encryption === 'locked' && !!Number(row.has_key) && !!row.raw_storage_path;
-    if ((!neverChecked && !trustChanged && !keyArrived) || await isSectionRestoreActive(userId, 'mail')) return false;
+    if (!neverChecked && !trustChanged && !keyArrived) return false;
     const content = require('./mail-engine/content') as typeof import('./mail-engine/content');
     const raw = await content.readVerifiedArchive(row as Parameters<typeof content.readVerifiedArchive>[0], { root: (require('./mail') as typeof import('./mail')).MAIL_RAW_STORAGE_ROOT, userId });
     // Written only if no other check changed the row meanwhile.

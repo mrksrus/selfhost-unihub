@@ -106,56 +106,12 @@ test('upgrade 25 gives every event, calendar and recording its stable identity, 
   assert.equal(Number(count.n), 1);
 });
 
-// A backup queued before the upgrade was asked for when every backup held
-// downloaded mail; "Include downloaded mail" did not exist yet. Resumed
-// after the upgrade, it still holds that mail.
-test('upgrade 25: an export queued before it still includes downloaded mail', { skip: !process.env.MYSQL_TEST_HOST, timeout: 120000 }, async t => {
-  const fs = require('node:fs/promises') as typeof import('node:fs/promises');
-  const os = require('node:os') as typeof import('node:os');
-  const path = require('node:path') as typeof import('node:path');
-  const { createBackupRuntime } = require('./helpers/isolated-backup-runtime.cts');
-  const pool = await withTestDatabase(t, { migrate: false });
-  const { runMigrations } = require('../dist/src/services/database-migrations') as typeof import('../src/services/database-migrations');
-  const { MIGRATIONS } = require('../dist/src/services/database') as typeof import('../src/services/database');
-  const { BASELINE } = require('../dist/src/services/database-baseline') as typeof import('../src/services/database-baseline');
-  await runMigrations(pool, MIGRATIONS.filter(step => step.id <= 24), BASELINE);
-  const id = () => crypto.randomUUID();
-  const [owner, account, jobId] = [id(), id(), id()];
-  await pool.execute("INSERT INTO users (id, email, password_hash) VALUES (?, 'queued@example.test', 'x')", [owner]);
-  await pool.execute("INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode) VALUES (?, ?, 'inbox@example.test', 'custom', 'download')", [account, owner]);
-  await pool.execute("INSERT INTO emails (id, user_id, mail_account_id, subject, from_address, to_addresses, folder) VALUES (?, ?, ?, 'Downloaded message', 'sender@example.test', '[]', 'inbox')", [id(), owner, account]);
-  await pool.execute("INSERT INTO data_export_jobs (id, user_id, scope, status, requested_sections, encryption_enabled) VALUES (?, ?, 'full', 'queued', '[\"mail\"]', 0)", [jobId, owner]);
-  await runMigrations(pool, MIGRATIONS, BASELINE);
-  const [[queued]] = await pool.query<RowDataPacket[]>('SELECT include_download_mail FROM data_export_jobs WHERE id = ?', [jobId]);
-  assert.equal(Number(queued.include_download_mail), 1);
-
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'unihub-queued-export-'));
-  const runtime = createBackupRuntime(directory, 'queued-export-synthetic-key', pool);
-  try {
-    const jobs = runtime('services/export-jobs');
-    await jobs.resumePendingDataExportJobs({ schedule: false });
-    await jobs.runDataExportJob(jobId);
-    const job = await jobs.getDataExportJob(owner, jobId);
-    assert.equal(job.status, 'ready', job.error);
-    const [[key]] = await pool.query<RowDataPacket[]>('SELECT server_wrapped_key FROM backup_archive_keys WHERE export_job_id = ?', [jobId]);
-    const container = runtime('services/backup-container');
-    const zip = path.join(directory, 'queued.zip');
-    await runtime('services/backup-envelope').openBackupEnvelope(job.file_path, zip, container.unwrapEnvelopePasswordFromServer(key.server_wrapped_key, job.backup_uuid));
-    const { backup } = await runtime('services/backup').backupFromZipFile(zip);
-    assert.deepEqual(backup.data.emails.map((row: { subject: string }) => row.subject), ['Downloaded message']);
-    assert.deepEqual(backup.contents.left_out, []);
-  } finally {
-    await runtime('services/side-pools').endSidePools(pool);
-    await fs.rm(directory, { recursive: true, force: true });
-  }
-});
-
 // 0.27 cut a synced object's UID to 500 UTF-16 code units, so two items whose
 // UIDs agree that far (250 and 251 emoji; 500 and 501 letters) shared one.
 // After the upgrade each is keyed by its own UID, or by its own row when no
-// column holds it: a backup and a Replace restore, before and after a full
-// sync, give neither the other's ToDo state or subtasks.
-test('upgrade 25: items 0.27 gave one cut UID are told apart, and a restore gives neither the other\'s state', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
+// column holds it: before and after a full sync, neither gets the other's
+// ToDo state or subtasks.
+test('upgrade 25: items 0.27 gave one cut UID are told apart, and a sync gives neither the other\'s state', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const fs = require('node:fs/promises') as typeof import('node:fs/promises');
   const os = require('node:os') as typeof import('node:os');
   const path = require('node:path') as typeof import('node:path');
@@ -197,7 +153,7 @@ test('upgrade 25: items 0.27 gave one cut UID are told apart, and a restore give
   const cases = [
     { label: 'emoji', short: '🦊'.repeat(250), long: '🦊'.repeat(251), keepable: true, longState: false },
     { label: 'letters', short: 'q'.repeat(500), long: 'q'.repeat(501), keepable: false, longState: false },
-    // The long item has its own state: keyed by its own row, a restore brings it back to that row.
+    // The long item has its own state, keyed by its own row.
     { label: 'own letters', short: 'w'.repeat(500), long: 'w'.repeat(501), keepable: false, longState: true },
   ].map(entry => ({ ...entry, shortId: '', longId: '' }));
   for (const [index, entry] of cases.entries()) {
@@ -225,23 +181,7 @@ test('upgrade 25: items 0.27 gave one cut UID are told apart, and a restore give
   const [[unkept]] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM calendar_remote_objects WHERE user_id = ? AND uid IS NULL", [owner]);
   assert.equal(Number(unkept.n), 2, 'the objects whose UIDs no column holds have none');
 
-  // An unmodified backup, restored with Replace, then again after a full sync.
-  const backup = runtime('services/backup');
-  const archive = await backup.buildBackupForUser(owner, { sections: ['calendar'], includeFileData: false });
-  const restore = async () => {
-    // The long item's own state lost here: the restore brings it back.
-    for (const entry of cases.filter(entry => entry.longState)) {
-      await pool.execute('UPDATE calendar_events SET todo_status = NULL, done_at = NULL WHERE id = ?', [entry.longId]);
-      await pool.execute('DELETE FROM calendar_event_subtasks WHERE event_id = ?', [entry.longId]);
-    }
-    const result = await backup.importBackupForUser(owner, structuredClone(archive), { mode: 'apply', sections: ['calendar'], conflict_mode: 'replace', startAccountSync: async () => {} });
-    assert.equal(result.valid, true, JSON.stringify(result));
-  };
-  await restore();
-  await check('after a Replace restore');
   await pool.execute('UPDATE calendar_accounts SET is_active = TRUE, encrypted_password = ? WHERE id = ?', [encrypt('synthetic-dav-password'), account]);
   await runtime('services/calendar-sync').syncCalendarAccount(account, { userId: owner, full: true });
   await check('after a full sync');
-  await restore();
-  await check('after the restore that follows it');
 });

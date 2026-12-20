@@ -38,7 +38,9 @@ import { RetentionPending, RetentionWarning } from '@/components/organisation/Ch
 /** The bin's minimum is not a policy key: it travels as its own field and has this row key here. */
 const BIN_MINIMUM_KEY = 'bin.min_retention';
 const RETENTION_KEY = 'chat.retention_days';
-type RowKey = PolicyKey | typeof BIN_MINIMUM_KEY;
+// The personal backup rows show only while a server still answers them.
+type BackupKey = 'backup.create' | 'backup.restore' | 'backup.delete' | 'backup.server_retention_days' | 'backup.download_mail';
+type RowKey = PolicyKey | typeof BIN_MINIMUM_KEY | BackupKey;
 type Row = { key: RowKey; label: string; description: string };
 
 const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
@@ -299,7 +301,7 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
   const binMinimum = query.data?.bin_min_retention;
   const policyOf = (key: RowKey): AdminPolicy | undefined => key === BIN_MINIMUM_KEY
     ? (binMinimum ? binMinimum as unknown as AdminPolicy : BIN_MINIMUM_FALLBACK)
-    : policies?.[key];
+    : policies?.[key as PolicyKey];
   const changed = Object.keys(draft) as RowKey[];
   const current = (key: RowKey): unknown => (key in draft ? draft[key] : policyOf(key)?.value);
   const retention = policyOf(RETENTION_KEY);
@@ -321,7 +323,7 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
       const keys = Object.keys(set) as RowKey[];
       const cleared = group ? keys.filter(key => sameValue(set[key], policyOf(key)?.default)) : [];
       const { [BIN_MINIMUM_KEY]: binValue, ...values } = Object.fromEntries(keys.filter(key => !cleared.includes(key)).map(key => [key, set[key]])) as Partial<Record<RowKey, unknown>>;
-      return saveAdminPolicies(values as Partial<PolicyValues>, password, binValue as BinMinimum | undefined, scope, cleared);
+      return saveAdminPolicies(values as Partial<PolicyValues>, password, binValue as BinMinimum | undefined, scope, cleared as PolicyKey[]);
     },
     onSuccess: (answer, { set, undo, shortens }) => {
       client.setQueryData(adminPoliciesQueryKeyFor(scope), answer);
