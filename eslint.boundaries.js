@@ -40,7 +40,6 @@ export const VIEWS_USING_API_CLIENT = {
     "src/components/settings/AccountSettings.tsx",
     "src/components/settings/DeleteDataSettings.tsx",
     "src/hooks/use-attachment-download.ts",
-    "src/hooks/use-mail-account-backup.ts",
     "src/hooks/use-mail-account-editor.ts",
     "src/hooks/use-mail-account-removal.ts",
     "src/hooks/use-mail-queries.ts",

@@ -138,7 +138,7 @@ app_env() {
   [ -f "$PROVIDERS_FILE" ] && real_hosts=$(sed -n -E 's/^E2E_[A-Z0-9_]+_(IMAP_HOST|SMTP_HOST)=([^[:space:]]+).*/\2/p; s#^E2E_[A-Z0-9_]+_CALDAV_URL=https?://([^/:[:space:]]+).*#\1#p' "$PROVIDERS_FILE" | sort -u | paste -sd, -)
   export TRUST_PROXY_HEADERS=true TRUSTED_MAIL_HOSTS=$PROVIDER_HOST${real_hosts:+,$real_hosts} NODE_EXTRA_CA_CERTS=$CA_DIR/ca.pem
   export MAIL_ATTACHMENT_UPLOAD_ROOT=$STATE/uploads/attachments MAIL_RAW_STORAGE_ROOT=$STATE/uploads/mail-raw
-  export RECORDINGS_ROOT=$STATE/uploads/recordings BACKUP_ARCHIVES_ROOT=$STATE/uploads/backups
+  export RECORDINGS_ROOT=$STATE/uploads/recordings DATA_EXPORT_ROOT=$STATE/uploads/exports
   export UPLOAD_SPOOL_ROOT=$STATE/uploads/spool CONTACT_PHOTOS_ROOT=$STATE/uploads/contact-photos
   export CONTACT_IMPORTS_ROOT=$STATE/uploads/contacts/imports CHAT_FILES_ROOT=$STATE/uploads/chat LOG_DIR=$STATE/uploads/logs
   # As an installation upgraded with a variable of the removed relay for calls still set.
