@@ -227,6 +227,8 @@ interface TableDeclaration {
   dataClass: DataClass | readonly DataClass[];
   module: string | null;
   restore: string;
+  /** An instance backup without synced mail keeps only the rows of kept mail (instance-backup-scope.ts); absent: the whole table. */
+  instanceBackup?: 'kept-mail';
 }
 // Mail rows follow their account's mode: Download-mode mail is local by
 // policy, Sync-mode mail with a server copy is a mirror, mail without one
@@ -329,11 +331,11 @@ const TABLE_DECLARATIONS: Readonly<Record<string, TableDeclaration>> = Object.fr
   mail_folder_remote_boxes: { owner: 'user', shareable: false, dataClass: 'config', module: 'mail', restore: 'Restored with its folder and account.' },
   mail_sender_rules: { owner: 'user', shareable: false, dataClass: 'local', module: 'mail', restore: 'Restored with the Mail section.' },
   mail_folder_rule_overrides: { owner: 'user', shareable: false, dataClass: 'local', module: 'mail', restore: 'Restored with its rule and account.' },
-  emails: { owner: 'user', shareable: false, dataClass: MAIL_CONTENT, module: 'mail', restore: 'Restored with the Mail section, with its files; matched by id, server identity, then Message-ID.' },
-  email_attachments: { owner: 'user', shareable: false, dataClass: MAIL_CONTENT, module: 'mail', restore: 'Restored with its email and file.' },
-  mail_email_scores: { owner: 'user', shareable: false, dataClass: MAIL_CONTENT, module: 'mail', restore: 'Restored with its email.' },
+  emails: { owner: 'user', shareable: false, dataClass: MAIL_CONTENT, module: 'mail', restore: 'Restored with the Mail section, with its files; matched by id, server identity, then Message-ID.', instanceBackup: 'kept-mail' },
+  email_attachments: { owner: 'user', shareable: false, dataClass: MAIL_CONTENT, module: 'mail', restore: 'Restored with its email and file.', instanceBackup: 'kept-mail' },
+  mail_email_scores: { owner: 'user', shareable: false, dataClass: MAIL_CONTENT, module: 'mail', restore: 'Restored with its email.', instanceBackup: 'kept-mail' },
   mail_folder_reconciliations: { owner: 'user', shareable: false, dataClass: 'local', module: 'mail', restore: 'Restored with its account, also a Sync one: the folder moves it records are not made again.' },
-  mail_folder_recovery_items: { owner: 'user', shareable: false, dataClass: MAIL_CONTENT, module: 'mail', restore: 'Restored with its email as filing history.' },
+  mail_folder_recovery_items: { owner: 'user', shareable: false, dataClass: MAIL_CONTENT, module: 'mail', restore: 'Restored with its email as filing history.', instanceBackup: 'kept-mail' },
   mail_scheduled_sends: { owner: 'user', shareable: false, dataClass: 'installation', module: 'mail', restore: 'Never restored: the draft comes back unscheduled.' },
   mail_server_messages: { owner: 'user', shareable: false, dataClass: 'installation', module: 'mail', restore: 'Never restored: provider deletion bookkeeping; a restore replays no remote delete.' },
   mail_sync_state: { owner: 'user', shareable: false, dataClass: 'installation', module: 'mail', restore: 'Never restored: provider progress is found again after sign-in.' },

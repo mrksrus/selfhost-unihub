@@ -197,6 +197,21 @@ test('MySQL Sync policy: proven absence, Gmail merge, retention, confirmation ga
     provider.delete('INBOX');
   });
 
+  await t.test('After an instance restore without the provider\'s copies, reading the account again imports them once and keeps the restored items', async () => {
+    const account = await createAccount('restored');
+    for (const uid of [1, 2, 3]) deliver('Restored', uid, {});
+    await scan(account, 'Restored', 'recent');
+    const [copyA, copyB, kept] = await Promise.all([1, 2, 3].map(async uid => (await itemAt(account, 'Restored', uid)).email_id));
+    // What the restore leaves (services/instance-restore.ts): the provider's copies and their occurrences gone, the coverage reset; UniHub's own item stays.
+    await pool.execute<ResultSetHeader>('UPDATE emails SET is_draft = TRUE WHERE id = ?', [kept]);
+    await pool.execute<ResultSetHeader>('DELETE FROM emails WHERE id IN (?, ?)', [copyA, copyB]);
+    for (let pass = 0; pass < 2; pass++) await scan(account, 'Restored', 'recent', { fresh: pass === 0 });
+    assert.equal(await emailCount(account), 3, 'each message once');
+    assert.equal((await itemAt(account, 'Restored', 3)).email_id, kept, 'the restored item keeps its id');
+    assert.ok(![copyA, copyB].includes((await itemAt(account, 'Restored', 1)).email_id), 'the left-out copies come back as new items');
+    provider.delete('Restored');
+  });
+
   await t.test('Gmail: one item per X-GM-MSGID; copies merged after confirmation; All Mail keeps archived mail', async () => {
     const accountId = await createAccount('gmail', { confirmed: false, host: 'imap.gmail.com' });
     const gmail = { gmail: true };

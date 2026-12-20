@@ -16,9 +16,10 @@ const USAGE = `Usage: node instance-restore.js --file <backup.uhib> [--key-file 
 Restores an instance backup into an empty installation (an empty database and
 empty storage), or with --verify-only checks it with the key and changes
 nothing. The key comes from --key-file, else INSTANCE_BACKUP_KEY_FILE or
-INSTANCE_BACKUP_KEY. Start the restored installation with the old
-installation's ENCRYPTION_KEY and BACKUP_MASTER_KEY: they are not in the
-backup, and stored passwords, two-step sign-in and user backups need them.`;
+INSTANCE_BACKUP_KEY. Run it with the new installation's environment: a
+backup of 0.42 or later carries the old ENCRYPTION_KEY, which is kept sealed
+with the new one. An older backup needs the restored installation started
+with the old installation's ENCRYPTION_KEY and BACKUP_MASTER_KEY.`;
 
 function parseArgs(argv: readonly string[]) {
   const options: { file?: string; keyFile?: string; verifyOnly: boolean; help: boolean } = { verifyOnly: false, help: false };
@@ -71,7 +72,7 @@ async function main(argv: readonly string[], print: (line: string) => void = out
     const { restoreInstanceBackup } = require('./services/instance-restore') as typeof import('./services/instance-restore');
     const result = await restoreInstanceBackup({ file: options.file, key, database: database!, verifyOnly: options.verifyOnly, owner: apiOwner(), print });
     print(result.restored
-      ? 'Done. Start UniHub with the old installation\'s ENCRYPTION_KEY and BACKUP_MASTER_KEY; everyone signs in again.'
+      ? 'Done. Start UniHub; everyone signs in again.'
       : 'The backup is complete and readable with this key.');
     return 0;
   } catch (error) {

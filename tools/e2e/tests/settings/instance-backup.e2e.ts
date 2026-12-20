@@ -21,7 +21,6 @@ test('[28-06] the instance backup page is off with what is missing, or backs up 
   const status = ok(await pageApi<Status>(browser, 'GET', '/api/admin/instance-backup'), 'status');
   if (!status.enabled) {
     await expect(screen.getByText('Off', { exact: true })).toBeVisible();
-    await expect(screen.getByText(/Set INSTANCE_BACKUP_/)).toBeVisible();
     await expect(screen.getByRole('button', 'Back up now')).toBeDisabled();
     // A non-admin cannot read or start it.
     const alex = await signIn('alex');

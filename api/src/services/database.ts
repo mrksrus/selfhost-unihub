@@ -641,6 +641,7 @@ async function ensureSchema() {
   // Read before the upgrade writes.
   const existing = await setUpBefore();
   await runMigrations(getDb()!, MIGRATIONS, BASELINE);
+  await (require('./instance-backup-key') as typeof import('./instance-backup-key')).recordFirstRun(!existing);
   await (require('./settings') as typeof import('./settings')).announceChangedDefaults({ existing });
 }
 

@@ -48,6 +48,8 @@ const AUDIT_ACTIONS = [
   'chat.new_key', 'chat.key_upgraded',
   // Instance backups that hold chat history under the old encryption, removed by an administrator.
   'admin.instance_backup_legacy_removed',
+  // The generated backup key shown once or replaced, a backup downloaded, an installation restored (no actor of the old one).
+  'admin.instance_backup_key_shown', 'admin.instance_backup_key_replaced', 'admin.instance_backup_downloaded', 'admin.instance_backup_restored',
   // S/MIME certificates and trusted issuers (routes/smime.ts): fingerprints, never a key, a password or a file.
   'admin.smime_import', 'admin.smime_certificate_removed', 'admin.smime_issuer_added', 'admin.smime_issuer_removed', 'admin.smime_mail_servers_changed',
   'mail.smime_certificate_installed', 'mail.smime_certificate_removed',

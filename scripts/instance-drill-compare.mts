@@ -29,14 +29,14 @@ interface Rule {
 }
 
 export const INSTALLATION_RULES: Readonly<Record<string, Rule>> = Object.freeze({
-  // The restore and the app's start write no activity entry
-  // (services/instance-restore.ts), so every entry must be the source's, in
-  // full, and none may be added.
-  audit_log: { reason: 'The activity log comes back entry by entry.' },
-  // The restore keeps the new-device rule quiet for a week: every device signs in anew.
-  system_settings: { reason: 'The installation settings come back, with the week the new-device rule stays quiet.',
-    mayAdd: row => row.key === 'security_quiet_until',
-    mayChange: (column, source) => column === 'setting_value' && source.key === 'security_quiet_until' },
+  // Every entry must be the source's, in full; the restore adds only its own
+  // (services/instance-restore.ts), and the app's start none.
+  audit_log: { reason: 'The activity log comes back entry by entry, with the restore\'s own entry.',
+    mayAdd: row => row.plain.action === 'admin.instance_backup_restored' },
+  // The restore keeps the new-device rule quiet for a week (every device signs in anew) and ends the first run.
+  system_settings: { reason: 'The installation settings come back, with the week the new-device rule stays quiet and the first run over.',
+    mayAdd: row => row.key === 'security_quiet_until' || row.key === 'first_run',
+    mayChange: (column, source) => column === 'setting_value' && (source.key === 'security_quiet_until' || source.key === 'first_run') },
   activity_log: { reason: 'What people changed comes back entry by entry.' },
   security_findings: { reason: 'The security findings come back with their reviews.' },
   network_labels: { reason: 'The network labels come back.' },
