@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Bell, BookUser, CalendarDays, CloudOff, HardDriveDownload, LayoutGrid, ListFilter, Lock, Mail, MessageCircle, Palette, Server, Shield, ShieldCheck, Trash2, UserRound, Users, UsersRound } from 'lucide-react';
+import { Archive, ArchiveRestore, Bell, BookUser, CalendarDays, CloudOff, HardDriveDownload, LayoutGrid, ListFilter, Lock, Mail, MessageCircle, Palette, ScrollText, Server, Shield, ShieldAlert, ShieldCheck, Trash2, UserRound, Users, UsersRound } from 'lucide-react';
 import { createContext } from 'react';
 import type { ModuleId } from '@/lib/modules';
 import type { Permission } from '@/lib/permissions';
@@ -17,7 +17,7 @@ export interface SettingsSection {
 export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] = [
   { label: 'You', sections: [
     { id: 'account', label: 'Profile', icon: UserRound, words: 'name email time zone phone job title department directory rules' },
-    { id: 'security', label: 'Security and devices', icon: Shield, words: 'password two-factor 2fa authenticator recovery codes sign out sessions' },
+    { id: 'security', label: 'Security and devices', icon: Shield, words: 'password two-factor 2fa authenticator recovery codes sign out sessions sign-ins activity log record' },
     { id: 'notifications', label: 'Notifications', icon: Bell, words: 'push reminders alerts sound calls ring' },
   ] },
   { label: 'This device', sections: [
@@ -56,6 +56,8 @@ export const ADMIN_GROUPS: { label: string; pages: AdminPage[] }[] = [
   { label: 'Server', pages: [
     { id: 'admin-settings', label: 'Server settings', href: '/admin/settings', icon: Server, permission: 'server.settings' },
     { id: 'admin-instance-backup', label: 'Instance backup', href: '/admin/instance-backup', icon: HardDriveDownload, permission: 'server.settings' },
+    { id: 'admin-security', label: 'Security', href: '/admin/security', icon: ShieldAlert, permission: 'audit.read' },
+    { id: 'admin-logs', label: 'Logs', href: '/admin/logs', icon: ScrollText, permission: 'audit.read' },
   ] },
 ];
 /** Every Admin page in the list's order; the first one a person may open is where "Admin" leads. */

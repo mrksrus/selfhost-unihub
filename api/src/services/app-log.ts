@@ -1,6 +1,6 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import type { AuthRequest } from '../types';
-import type { ActivityRetentionDays, AppLogLevel, AppLogLine, AppLogLineLevel, AppLogPageResponse, LogSettings } from '../contracts/logs';
+import type { ActivityRetentionDays, AppLogLevel, AppLogLine, AppLogLineLevel, AppLogSearchResponse, LogSettings } from '../contracts/logs';
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -145,7 +145,7 @@ function setOf(value: string | null | undefined, allowed: readonly string[], nam
  * file read backwards in 64 KB chunks, at most 4 MB and 200 lines a request.
  * `next` (`day:offset`) is where the next page goes on.
  */
-async function readAppLog(query: AppLogQuery, now = new Date()): Promise<AppLogPageResponse> {
+async function readAppLog(query: AppLogQuery, now = new Date()): Promise<AppLogSearchResponse> {
   const today = now.toISOString().slice(0, 10);
   const from = query.from || today, to = query.to || today;
   if (!DAY.test(from) || !DAY.test(to) || Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to))) throw invalid('from and to are days (YYYY-MM-DD)');

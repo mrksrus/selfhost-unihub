@@ -1,7 +1,6 @@
 // Admin › Logs (routes/logs.ts): the Activity log's retention, the app log's
 // level, and its files. The Activity log is switched by the policy
-// logs.activity (PUT /api/admin/policies). Besides the types, the fixed lists of
-// sections and providers the app log's filters offer.
+// logs.activity (PUT /api/admin/policies). The frontend imports these as types, and the two lists of the viewer's filters.
 
 export type ActivityRetentionDays = 30 | 90 | 180 | 365;
 export type AppLogLevel = 'normal' | 'debug';
@@ -25,40 +24,65 @@ export interface LogsSummaryResponse {
 /** PUT /api/admin/logs/settings (server.settings): either or both; Debug starts its 24 hours now. Answers the settings. */
 export interface SaveLogSettingsRequest { activity_retention_days?: ActivityRetentionDays; level?: AppLogLevel }
 
-/** The app log's sections and providers: a line names them where known (log.ts). */
+/** The parts of UniHub a line can belong to: the viewer's Section filter. */
 export const APP_LOG_SECTIONS = ['mail', 'calendar', 'tasks', 'contacts', 'chat', 'calls', 'recordings', 'files', 'auth', 'admin', 'backup', 'system'] as const;
-export const APP_LOG_PROVIDERS = ['imap', 'smtp', 'caldav', 'carddav', 'ics', 'google', 'microsoft', 'ews', 'push'] as const;
 export type AppLogSection = typeof APP_LOG_SECTIONS[number];
+/** What a line can be about outside UniHub: the viewer's Provider filter. */
+export const APP_LOG_PROVIDERS = ['imap', 'smtp', 'caldav', 'carddav', 'ics', 'google', 'microsoft', 'ews', 'push'] as const;
 export type AppLogProvider = typeof APP_LOG_PROVIDERS[number];
 export type AppLogLineLevel = 'debug' | 'info' | 'warn' | 'error';
 
 /**
  * One line of the app log as written: time, level, area, message, and ids,
- * counts, codes and a provider's error text; never message content.
+ * counts and codes. Where known it names the person and account it is about,
+ * its section and, when it is about a provider, the provider (whose own error
+ * text a line may carry; never message content).
  */
 export interface AppLogLine {
   time: string;
   level: AppLogLineLevel;
   area: string;
   msg: string;
-  section?: AppLogSection;
-  provider?: AppLogProvider;
   user_id?: string;
   account_id?: string;
+  provider?: AppLogProvider;
+  section?: AppLogSection;
   request_id?: string;
   [field: string]: unknown;
 }
 
 /**
- * GET /api/admin/logs/app?from=YYYY-MM-DD&to=YYYY-MM-DD&level=error,warn&section=mail,contacts&provider=imap,google&user=<id>&q=<text>&before=<cursor>
- * (audit.read): the lines of the UTC days from `from` to `to` (default both
- * today, at most 14 days apart), newest first. `level`, `section` and
- * `provider` are comma sets (level default error,warn); `user` a person's
- * id; `q` up to 100 characters, case-insensitive, in the message and text
- * fields. Up to 200 lines and 4 MB read a request: `next` is the `before` of
- * the next page (opaque), null at the start of `from`; a page may be short
- * when the read budget ended first (`scanned_bytes` says how much was read).
- * A day's download is the file ticket kind 'app-log' with the day as its id
- * (POST /api/files/tickets).
+ * GET /api/admin/logs/app?from=&to=&level=&section=&provider=&user=&q=&before=
+ * (audit.read). `from` and `to` are UTC days, both today by default, at most
+ * 14 days apart and only kept days; `to` before `from` is refused. `level` is
+ * a comma set of error, warn, info and debug (default `error,warn`);
+ * `section` and `provider` are comma sets from the lists above; `user` is a
+ * person's id; `q` is plain text of up to 100 characters, matched without
+ * regard to case in the message and the line's text fields; `before` is the
+ * `next` of the page above. A day's download is the file ticket kind
+ * 'app-log' with the day as its id (POST /api/files/tickets).
  */
-export interface AppLogPageResponse { from: string; to: string; lines: AppLogLine[]; next: string | null; scanned_bytes: number }
+export interface AppLogQuery {
+  from?: string;
+  to?: string;
+  level?: string;
+  section?: string;
+  provider?: string;
+  user?: string;
+  q?: string;
+  before?: string;
+}
+
+/**
+ * The lines newest first across the days: at most 200, and at most 4 MB read
+ * for one answer. `next` is an opaque cursor, null at the start of `from`;
+ * when the reading budget ends before 200 lines it is set and the page is
+ * short. `scanned_bytes` is how much of the files this answer read.
+ */
+export interface AppLogSearchResponse {
+  from: string;
+  to: string;
+  lines: AppLogLine[];
+  next: string | null;
+  scanned_bytes: number;
+}

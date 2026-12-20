@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useSecretMutation } from '@/hooks/use-secret-mutation';
 import { useSessionScope } from '@/lib/session-scope';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { TAB } from '@/components/settings/PageTabs';
 import { ChevronLeft, Loader2, LockKeyhole, MoreHorizontal, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useToast } from '@/hooks/use-toast';
@@ -66,7 +67,6 @@ const CLOSED = { open: false, account: null, generation: 0 };
 /** A mail server the administrator may trust: the fields of the refused request, to send again with the fingerprints. */
 type HostTrustAsk = { userId: string; generation: number; account: AdminMailAccount | null; fields: Parameters<typeof updateAdminMailAccount>[2]; trust: MailHostTrustResult };
 const openTab = (strip: HTMLElement | null) => strip?.querySelector<HTMLElement>('[aria-current="page"]');
-const TAB = 'inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring touch:h-10';
 const BIN_KINDS: Record<BinItem['item_type'], string> = { contact: 'contact', event: 'event', task: 'task', recording: 'recording', calendar: 'calendar' };
 
 function mailMeta(account: AdminMailAccount) {

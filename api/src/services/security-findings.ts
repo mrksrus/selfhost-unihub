@@ -173,12 +173,13 @@ async function reportSignIn(userId: string, token: string | null, id: unknown, r
   return { reported: true as const };
 }
 
-/** The security part of GET /api/start. */
+/** The security part of GET /api/start: new sign-ins count only when the checks told the person. */
 async function startSecurity(userId: string, thisDevice: string, readsAudit: boolean): Promise<Omit<StartSecurity, 'activity'>> {
   const [[row]] = await db.execute<RowDataPacket[]>(`SELECT COUNT(*) AS count, MAX(a.created_at) AS latest FROM audit_log a
     WHERE a.target_user_id = ? AND a.action = 'auth.signin' AND a.created_at > UTC_TIMESTAMP() - INTERVAL 7 DAY
       AND JSON_VALUE(a.details, '$.new_device') IN ('true', '1')
-      AND NOT (a.device_id <=> ?)`, [userId, thisDevice]);
+      AND NOT (a.device_id <=> ?)
+      AND EXISTS (SELECT 1 FROM security_findings f WHERE f.user_id = a.target_user_id AND f.device_id <=> a.device_id AND f.rule IN ('new-device', 'guessed'))`, [userId, thisDevice]);
   return {
     new_sign_ins: { count: Number(row.count), latest: iso(row.latest) },
     findings: readsAudit ? (await countOpen()).unacknowledged : null,

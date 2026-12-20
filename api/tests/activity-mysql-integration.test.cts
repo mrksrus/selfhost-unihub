@@ -144,6 +144,8 @@ test('activity log and app log: recording, views, the switch and never content',
   // Own view: what Blair did and what was done to Blair's data; Casey sees none of it.
   const own = await call(blair, 'GET', '/api/activity');
   assert.equal(own.on, true);
+  // What the page tells the person: who switched the log on, and how long entries and their addresses are kept.
+  assert.deepEqual([own.notice.turned_on_by, typeof own.notice.turned_on_at, own.notice.retention_days, own.notice.ip_retention_days], ['Ada Admin', 'string', 90, 90]);
   assert.ok(own.entries.length >= 6 && own.entries.every((row: FixtureValue) => row.actor?.id === ids.member || row.owner?.id === ids.member));
   assert.deepEqual((await call(casey, 'GET', '/api/activity')).entries, []);
   // "Why did my email move": the id inside a bulk entry finds it.
