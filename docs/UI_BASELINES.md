@@ -34,7 +34,7 @@ names, kernels and paths are not recorded.
 config and runs these checks against it in Chromium.
 
 **Reference screens.** Each screen is captured in Dark Default and Light Default,
-three hundred and thirty-four pictures in all, compared with zero tolerance:
+three hundred and forty-six pictures in all, compared with zero tolerance:
 
 | Picture | Viewport | Steps |
 | --- | --- | --- |
@@ -148,6 +148,9 @@ three hundred and thirty-four pictures in all, compared with zero tolerance:
 | `mail-encrypted-locked-phone-*`, `mail-encrypted-unsigned-phone-*` | Phone | The same message as one that no installed certificate opens: the lock, the sentence and the link "Certificates in Settings". And as one opened without a signature inside, in its original appearance: the lock, the warning line, and "Remote images stay blocked" with no button. Since 0.39.3. |
 | `chat-retention-dialog-wide-*`, `chat-retention-dialog-phone-*` | Wide, Phone | Admin → Policies as the owner: "Delete chat messages after" changed from Never to 30 days and "Save changes…" pressed: the server's count, what follows, "Type DELETE to confirm" with the focus, the password, and "Save changes" in red, greyed out. Since 0.34.0. Since 0.35.0 the Chat group has the row "Calls". |
 | `chat-retention-pending-wide-*`, `chat-retention-pending-phone-*` | Wide, Phone | The Chat group of Admin → Policies with 30 days set and three chats in their 24 hours: the note under the rule with the server's date and "Apply now…", then "Largest file in a chat" and "Who members may add to a group chat". Since 0.34.0. Since 0.35.0 the Chat group has the row "Calls". |
+| `admin-security-review-wide-*`, `admin-security-review-phone-*` | Wide, Phone | Admin → Security as the owner, at Review: the tabs, "Acknowledge all (3)", four flagged items (a new device with Fine and End it, failed sign-ins from one network, a sign-in after failed attempts, two-factor authentication turned off on an administrator's account, the first three with the dot of an item not acknowledged yet) and two reviewed ones; on Wide the Admin list with Security and Logs and the line of what waits. Since 0.41.0. |
+| `admin-logs-activity-wide-*`, `admin-logs-activity-phone-*` | Wide, Phone | Admin → Logs at Activity: the switch and "Keep entries for", the filters by person, module and source with the item number, and the entries as a table on Wide (a move with its folders, a mail rule's and the mail server's changes, a settings entry with its keys and values) and as blocks on Phone. Since 0.41.0. |
+| `settings-sign-ins-wide-*`, `settings-sign-ins-phone-*` | Wide, Phone | Settings → Security and devices from Recent sign-ins on: this device, a sign-in on a new device from a new network with "That wasn't me", a failed attempt, and Your activity with the notice, its info button and the person's entries. Since 0.41.0. |
 
 **Behaviour checks.** These run against the same build and the same data.
 

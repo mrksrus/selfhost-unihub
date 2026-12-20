@@ -383,8 +383,10 @@ and since 0.40.14 the chat passphrase while the encryption is strengthened
 its week in a low window (Low), and since 0.40.20 the week in three strips
 (Wide) and in two strips in a low window (Low), and since 0.40.22 Mail's
 folders with subfolders (Wide and Phone), and since 0.40.23 a folder held onto
-another and Manage folders' Move (Wide and Phone).
-Three hundred and thirty-four pictures in total; add
+another and Manage folders' Move (Wide and Phone), and since 0.41.0 Admin →
+Security at Review, Admin → Logs at Activity and Settings → Security from
+Recent sign-ins on (Wide and Phone).
+Three hundred and forty-six pictures in total; add
 a screen only when a
 decision depends on it. The Android widgets' eighteen pictures (0.32.0, D69)
 are kept apart, in `tools/e2e/android/baselines/`, and compared by eye (see

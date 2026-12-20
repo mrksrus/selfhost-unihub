@@ -140,7 +140,7 @@ app_env() {
   export MAIL_ATTACHMENT_UPLOAD_ROOT=$STATE/uploads/attachments MAIL_RAW_STORAGE_ROOT=$STATE/uploads/mail-raw
   export RECORDINGS_ROOT=$STATE/uploads/recordings BACKUP_ARCHIVES_ROOT=$STATE/uploads/backups
   export UPLOAD_SPOOL_ROOT=$STATE/uploads/spool CONTACT_PHOTOS_ROOT=$STATE/uploads/contact-photos
-  export CONTACT_IMPORTS_ROOT=$STATE/uploads/contacts/imports CHAT_FILES_ROOT=$STATE/uploads/chat
+  export CONTACT_IMPORTS_ROOT=$STATE/uploads/contacts/imports CHAT_FILES_ROOT=$STATE/uploads/chat LOG_DIR=$STATE/uploads/logs
   # As an installation upgraded with a variable of the removed relay for calls still set.
   export TURN_URLS=turn:relay.example.test:3478
   # Test-only: Microsoft's addresses point at the made-up Microsoft.

@@ -9,6 +9,7 @@ import { deleteOwnOfflineCopy } from '@/lib/offline';
 import { keptModule } from '@/lib/kept-view';
 import { policiesQueryKey, resolvePolicies } from '@/lib/policies-api';
 import { DEFAULT_USER_SETTINGS, defaultsResolved, userSettingsQueryKey } from '@/lib/settings-api';
+import { securityQueryKeys } from '@/lib/security-api';
 import type { StartResponse } from '../../api/src/contracts/start';
 
 /** The start answer fills the session's first queries as their own requests would. */
@@ -19,6 +20,8 @@ function seed(client: QueryClient, start: StartResponse) {
   client.setQueryData(policiesQueryKey, policies);
   if (policies.policies['offline.copies'].allowed === false) void deleteOwnOfflineCopy().catch(() => false);
   client.setQueryData(userSettingsQueryKey, { ...defaultsResolved(DEFAULT_USER_SETTINGS), ...start.settings });
+  // A server from before the security log has none.
+  if (start.security) client.setQueryData(securityQueryKeys.start, start.security);
 }
 
 /**

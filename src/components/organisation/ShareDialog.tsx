@@ -43,6 +43,8 @@ interface Props<L extends string> {
   pending: boolean;
   onChange: (change: ShareChange<L>) => void;
   levelClassName?: string;
+  /** More about what is shared, under the people: the changes made in it. */
+  children?: ReactNode;
 }
 
 function Who({ name, detail }: { name: string; detail?: string | null }) {
@@ -54,7 +56,7 @@ function Who({ name, detail }: { name: string; detail?: string | null }) {
   );
 }
 
-export function ShareDialog<L extends string>({ open, onClose, title, description, noun, levels, fixed, shares, query, onQuery, candidates, mayRaise, notes = [], pending, onChange, levelClassName = 'w-28' }: Props<L>) {
+export function ShareDialog<L extends string>({ open, onClose, title, description, noun, levels, fixed, shares, query, onQuery, candidates, mayRaise, notes = [], pending, onChange, levelClassName = 'w-28', children }: Props<L>) {
   const order = Object.keys(levels) as L[];
   const first = order[0];
   const [level, setLevel] = useState<L>(first);
@@ -133,6 +135,7 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
                 </ul>
               )}
           </section>
+          {children}
         </div>
         <DialogFooter className="shrink-0">
           <Button type="button" onClick={onClose}>Done</Button>

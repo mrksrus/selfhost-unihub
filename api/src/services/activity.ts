@@ -1,6 +1,6 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
-import type { ActivityAction, ActivityEntry, ActivityListResponse, ActivityModule, ActivityResourceKind, ActivitySource } from '../contracts/activity';
+import type { ActivityAction, ActivityEntry, ActivityListResponse, ActivityModule, ActivityNotice, ActivityResourceKind, ActivitySource } from '../contracts/activity';
 import type { SettingScope } from '../contracts/settings';
 
 import { db } from '../state';
@@ -121,7 +121,7 @@ interface ActivityRow extends RowDataPacket {
   id: string; created_at: Date | string; owner_id: string | null; owner_email: string | null; owner_name: string | null;
   actor_id: string | null; actor_email: string | null; actor_name: string | null; source: ActivitySource; ip_address: string | null; device_id: string | null;
   module: ActivityModule; action: ActivityAction; item_type: string; item_id: string | null; item_count: number; item_ids: unknown;
-  from_ref: string | null; to_ref: string | null; resource_kind: ActivityResourceKind | null; resource_id: string | null; request_id: string | null; details: unknown;
+  from_ref: string | null; to_ref: string | null; from_label: string | null; to_label: string | null; resource_kind: ActivityResourceKind | null; resource_id: string | null; request_id: string | null; details: unknown;
 }
 
 interface ActivityQuery {
@@ -160,8 +160,11 @@ async function listEntries(where: string, values: unknown[], query: ActivityQuer
     if (!ID.test(query.item)) throw badRequest('ACTIVITY_FILTER_INVALID', 'item is an id');
     conditions.push('(a.item_id = ? OR JSON_CONTAINS(a.item_ids, JSON_QUOTE(?)))'); values.push(query.item, query.item);
   }
-  const [rows] = await db.query<ActivityRow[]>(`SELECT a.*, o.email AS owner_email, o.full_name AS owner_name, u.email AS actor_email, u.full_name AS actor_name
+  // A calendar's or list's current name for its id in from/to (null once it is gone).
+  const [rows] = await db.query<ActivityRow[]>(`SELECT a.*, o.email AS owner_email, o.full_name AS owner_name, u.email AS actor_email, u.full_name AS actor_name,
+      cf.name AS from_label, ct.name AS to_label
     FROM activity_log a LEFT JOIN users o ON o.id = a.owner_id LEFT JOIN users u ON u.id = a.actor_id
+      LEFT JOIN calendar_calendars cf ON a.module = 'calendar' AND cf.id = a.from_ref LEFT JOIN calendar_calendars ct ON a.module = 'calendar' AND ct.id = a.to_ref
     WHERE ${conditions.join(' AND ')} ORDER BY a.created_at DESC, a.id DESC LIMIT ${size + 1}`, values);
   const entries: ActivityEntry[] = rows.slice(0, size).map(row => ({
     id: row.id,
@@ -178,6 +181,7 @@ async function listEntries(where: string, values: unknown[], query: ActivityQuer
     item_ids: json(row.item_ids),
     from_ref: row.from_ref,
     to_ref: row.to_ref,
+    ...(row.module === 'calendar' ? { from_label: row.from_label, to_label: row.to_label } : {}),
     resource: row.resource_kind && row.resource_id ? { kind: row.resource_kind, id: row.resource_id } : null,
     request_id: row.request_id,
     details: json(row.details),
@@ -204,7 +208,22 @@ async function listAllActivity(query: ActivityQuery) {
 
 /** GET /api/activity: what the person did, and what a rule, the sync, a job or an administrator did to their data. Addresses only of their own actions. */
 async function listOwnActivity(userId: string, query: ActivityQuery) {
-  return listEntries('(a.actor_id = ? OR a.owner_id = ?)', [userId, userId], query, row => row.actor_id === userId);
+  return { ...await listEntries('(a.actor_id = ? OR a.owner_id = ?)', [userId, userId], query, row => row.actor_id === userId), notice: await activityNotice() };
+}
+
+/** Who switched the log on last, and how long its entries and their addresses are kept. */
+async function activityNotice(): Promise<ActivityNotice> {
+  const [[by]] = await db.execute<RowDataPacket[]>(`SELECT a.created_at, u.full_name, u.email FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
+    WHERE a.action = 'admin.policy_changed' AND JSON_VALUE(a.details, '$.key') = 'logs.activity' AND JSON_VALUE(a.details, '$.to') = 'on'
+    ORDER BY a.created_at DESC LIMIT 1`);
+  const { getLogSettings } = require('./app-log') as typeof import('./app-log');
+  const { getSecuritySettings } = require('./security-settings') as typeof import('./security-settings');
+  return {
+    turned_on_by: by ? by.full_name || by.email || null : null,
+    turned_on_at: by ? new Date(by.created_at).toISOString() : null,
+    retention_days: (await getLogSettings()).activity_retention_days,
+    ip_retention_days: (await getSecuritySettings()).ip_retention_days,
+  };
 }
 
 /** GET /api/activity/resources/:kind/:id: for a manager of the calendar or address book; colleagues' addresses are not shown. */
@@ -213,7 +232,13 @@ async function listResourceActivity(userId: string, kind: string, id: string, qu
   if (kind !== 'calendar' && kind !== 'address_book') throw badRequest('ACTIVITY_FILTER_INVALID', 'kind is calendar or address_book');
   if (!ID.test(id)) throw badRequest('ACTIVITY_FILTER_INVALID', 'id is an id');
   await assertCan(userId, { kind, id }, 'manage');
-  return listEntries('a.resource_kind = ? AND a.resource_id = ?', [kind, id], query, () => false);
+  const page = await listEntries('a.resource_kind = ? AND a.resource_id = ?', [kind, id], query, () => false);
+  // The other end of a move may be a calendar this manager cannot see: only this one is named.
+  for (const entry of page.entries) {
+    if (entry.from_ref !== id && entry.from_label) entry.from_label = null;
+    if (entry.to_ref !== id && entry.to_label) entry.to_label = null;
+  }
+  return page;
 }
 
 // --- Retention and the mass-change rule ----------------------------------------------

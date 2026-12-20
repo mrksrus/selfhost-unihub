@@ -13,7 +13,6 @@ import { useToast } from '@/hooks/use-toast';
 import { KeyRound, Loader2 } from 'lucide-react';
 import { PageBody } from '@/components/layout/PageShell';
 import { SettingsShell } from '@/components/settings/SettingsPanel';
-import { AuditLog } from '@/components/settings/AuditLog';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { ROW_LINK } from '@/components/admin/person-words';
 import { ChatEncryptionCard } from '@/components/admin/ChatEncryptionCard';
@@ -226,7 +225,6 @@ const AdminSettings = () => {
           description={<span className="block max-w-prose text-warning">{server.shortKeys.join(' and ')} {server.shortKeys.length > 1 ? 'have' : 'has'} fewer than 32 characters and could be guessed. A new installation refuses such a key. Changing it can make stored passwords or old backups unreadable: read the upgrade notes for 0.40.11 first.</span>} />}
       </SettingsSection>
 
-      <AuditLog />
     </>
   );
 

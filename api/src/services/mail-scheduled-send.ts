@@ -139,7 +139,7 @@ async function sendDraftNow(userId: string, draftId: string, clientKey: string |
     });
     const mine = "WHERE email_id = ? AND user_id = ? AND origin = 'send_now' AND client_key = ?";
     const settleMine = (sql: string, values: string[] = []) => reserved ? db.execute(`${sql} ${mine}`, [...values, draftId, userId, reservationKey])
-      .catch((error: unknown) => log.warn('mail', 'could not settle the reservation of a draft sent by hand', { userId }, error)) : undefined;
+      .catch((error: unknown) => log.warn('mail', 'could not settle the reservation of a draft sent by hand', { user_id: userId }, error)) : undefined;
     let result: Record<string, unknown>;
     try {
       result = await sendOnce({ userId, clientKey, request: { draftId, replyTo } }, () => send(userId, draftId, replyTo));
@@ -176,7 +176,7 @@ async function settle(row: ScheduleRow, status: 'failed' | 'unknown' | 'sent', l
   if (status === 'sent') return;
   const { enqueueScheduledSendProblem } = require('./notifications') as typeof import('./notifications');
   await enqueueScheduledSendProblem({ userId: row.user_id, emailId: row.email_id, scheduleId: row.id, sendKey: row.client_key, status })
-    .catch((error: unknown) => log.warn('mail', 'could not announce a scheduled send that did not go out', { userId: row.user_id }, error));
+    .catch((error: unknown) => log.warn('mail', 'could not announce a scheduled send that did not go out', { user_id: row.user_id }, error));
 }
 
 // A send by hand whose process stopped (a live one in this process is skipped

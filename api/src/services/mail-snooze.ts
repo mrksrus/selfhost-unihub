@@ -85,7 +85,7 @@ async function returnDueSnoozes(now = new Date()) {
       });
       (require('./realtime') as typeof import('./realtime')).publishMailChanged(row.user_id, null, 'local');
     } catch (error) {
-      log.error('mail', 'a snoozed message could not come back', error, { userId: row.user_id });
+      log.error('mail', 'a snoozed message could not come back', error, { user_id: row.user_id });
     }
   }
   return { returned };

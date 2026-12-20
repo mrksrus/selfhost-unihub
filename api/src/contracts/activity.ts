@@ -37,6 +37,9 @@ export interface ActivityEntry {
   /** Folder slugs, calendar or list ids, or a setting's scope. */
   from_ref: string | null;
   to_ref: string | null;
+  /** The current name of the calendar or task list `from_ref` or `to_ref` names by id; null when it is gone, absent for a mail folder (its slug reads as it is). */
+  from_label?: string | null;
+  to_label?: string | null;
   resource: { kind: ActivityResourceKind; id: string } | null;
   request_id: string | null;
   /** Ids, counts and kinds only. A settings entry: `keys`, and `values` `{ key: [from, to] }` for on/off, choice and number settings. */
@@ -56,4 +59,14 @@ export interface ActivityListResponse {
   on: boolean;
   entries: ActivityEntry[];
   more: boolean;
+  /** GET /api/activity only. */
+  notice?: ActivityNotice;
+}
+
+/** What a person is told about the log: who switched it on and when (null when no entry says), and how long entries and addresses are kept. */
+export interface ActivityNotice {
+  turned_on_by: string | null;
+  turned_on_at: string | null;
+  retention_days: number;
+  ip_retention_days: number;
 }

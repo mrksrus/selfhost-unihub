@@ -48,6 +48,10 @@ test('security events: sign-ins and failures are recorded with origin and bounds
   assert.deepEqual(networks.map(row => [row.network, row.sign_ins]), [['127.0.0.0/24', 1], ['198.51.100.0/24', 1], ['203.0.113.0/24', 2]]);
   assert.equal((await signIn(api.client(), PEOPLE.member.email, '203.0.113.9', key(), password, APP)).status, 200);
   assert.equal((await entries('auth.signin')).at(-1)!.source, 'android');
+  // The events list filters by where a request came from, and rejects what is no source.
+  const fromApp = await clients.admin.request('GET', '/api/admin/audit?source=android');
+  assert.deepEqual([fromApp.status, (fromApp.body.entries as FixtureValue[]).map(entry => [entry.action, entry.source, entry.label])], [200, [['auth.signin', 'android', null]]]);
+  assert.equal((await clients.admin.request('GET', '/api/admin/audit?source=Not%20one')).status, 400);
 
   // An unknown address is kept as its keyed hash, never as typed: it may be a password in the wrong field.
   const typed = 'Typed-Secret-Not-An-Address@example.test';

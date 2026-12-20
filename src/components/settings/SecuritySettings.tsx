@@ -13,6 +13,8 @@ import { ErrorState } from '@/components/ui/page-states';
 import { RecoveryCodes, TwoFactorSetupDialog } from '@/components/settings/TwoFactorSetupDialog';
 import { PolicyNote } from '@/components/ui/policy-note';
 import { Devices } from '@/components/settings/Devices';
+import { RecentSignIns } from '@/components/settings/RecentSignIns';
+import { YourActivity } from '@/components/settings/YourActivity';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 
 
@@ -184,6 +186,8 @@ export default function SecuritySettings() {
       </SettingsSection>
 
       <Devices />
+      <RecentSignIns onReported={() => setPasswordOpen(true)} />
+      <YourActivity />
 
       <PasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
 
