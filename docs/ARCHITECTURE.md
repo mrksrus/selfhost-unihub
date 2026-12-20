@@ -104,6 +104,7 @@ can ring and be heard.
 | `api/src/security/encryption.ts` | AES-256-GCM helpers |
 | `api/src/security/openssl.ts`; `services/smime-*.ts`, `routes/smime.ts` | S/MIME: the image's `openssl` command (keys only through a pipe, four calls at once), certificates and the administrator's import, trust, checking received signatures, signing sent mail ([S/MIME](SMIME.md)) |
 | `api/src/security/client-ip.ts`, `login-limits.ts` | Explicit proxy trust and separate IP/account attempt budgets |
+| `api/src/services/audit.ts`, `security-events.ts`, `security-rules.ts`, `security-findings.ts`, `security-settings.ts`, `network-labels.ts`, `activity.ts`, `app-log.ts`; `routes/security.ts`, `routes/activity.ts`, `routes/logs.ts` | The security log and its checks, findings, labels and trusted proxies saved in Admin; the Activity log; the app log's settings and files ([Security and logs](SECURITY_AND_LOGS.md)) |
 | `api/src/security/outbound-network.ts`, `caldav-transport.ts` | Checked-address connections (mail, CalDAV, subscriptions and the Exchange server) and same-origin CalDAV credentials |
 | `api/tests/` | Backend `node:test` coverage |
 
@@ -366,10 +367,28 @@ database driver's or file system's message never reaches the browser.
 Every response carries `X-Request-Id`, and a 5xx body adds `requestId`. The id
 is on every line `api/src/log.ts` writes while that request runs (an
 `AsyncLocalStorage` context set in `handleRequest`), so a reported failure can
-be found in the log. `log.info/warn/error(area, message, …)` writes
+be found in the log. `log.debug/info/warn/error(area, message, …)` writes
 `[AREA] message key=value` text, or one JSON object per line with
 `LOG_FORMAT=json`. `no-console` keeps new API code on the logger; the files that
 still call `console` are listed in `eslint.boundaries.js` and only shrink.
+The same context carries the request's origin once `admit` knows the
+session: the person, the resolved address, the session's device, the user
+agent and the source (`web`, or `android` for the app's user agent).
+`recordAudit` and `recordActivity` read it, so a security or Activity entry
+names where its change came from without the route passing it; work that
+names its own source (sync, a job) takes nothing from it, as a job started
+inside a request inherits the request's context.
+
+The server process (`startFileLog`, from `server.ts` only) also writes every
+line as JSON to a file a day in `/app/uploads/logs/` (`LOG_DIR`), with the
+line's `section` and `provider` derived from its area and the request's
+person; console warnings and errors of older code are copied in as area
+`CONSOLE`. Writes are synchronous and a failing write turns the file off,
+never a request. `log.debug` writes only while Debug is on, until a time
+`app-log.ts` sets from the `logs` installation setting or `LOG_LEVEL=debug`
+at start. The files are kept 14 days, are outside every backup root, and are
+read and filtered by `app-log.ts` for Admin › Logs ([Security and
+logs](SECURITY_AND_LOGS.md#the-app-log)).
 `api/src/http/server-timing.ts` adds `Server-Timing: db;dur=…, dbn;desc=…,
 total;dur=…` (time up to the response head) to signed-in responses and logs
 `[TIMING]` lines for slow requests and a delayed event loop.
@@ -652,7 +671,7 @@ released its lock.
 `api/src/services/background-work.ts` holds the periodic work of the API
 process. `app.ts` starts it once after the server listens and stops it on
 shutdown, before the event streams close. Each timer skips a tick while its
-previous run is still going (`services/timers.ts`). These nineteen run:
+previous run is still going (`services/timers.ts`). These twenty-one run:
 
 | Interval | Job |
 | --- | --- |
@@ -662,6 +681,7 @@ previous run is still going (`services/timers.ts`). These nineteen run:
 | 15 seconds | Send the scheduled drafts that are due, each at most once (`mail-scheduled-send.ts`); a send claimed 10 minutes ago (2 for a send by hand) without an outcome is settled from its send-once receipt |
 | 30 seconds | Bring back snoozed messages whose time has come, each with its notification (`mail-snooze.ts`) |
 | 30 seconds | Reconcile due reminders and process durable notification deliveries |
+| 30 seconds | The security checks over the last two minutes of security entries (`security-rules.ts`; [Security and logs](SECURITY_AND_LOGS.md#the-security-checks)) |
 | 30 seconds | Mail INBOX follow-up per active account (every 5 minutes while its IMAP IDLE session is healthy); folder discovery at most every 5 minutes |
 | 1 minute | Calendar accounts whose `next_sync_at` is due |
 | 1 minute | Process eligible mail-server deletion queue rows |
@@ -670,6 +690,7 @@ previous run is still going (`services/timers.ts`). These nineteen run:
 | 1 hour | Delete expired sessions, devices unused for 30 days that no session holds, removed chat devices no current group names, ended sign-in attempt budgets, audit entries older than a year and mail request receipts older than 30 days; check the Microsoft 365 secret's expiry |
 | 1 hour | Delete superseded finished mail engine jobs (also one minute after start; [Mail sync](MAIL_SYNC.md#one-job-runner)) |
 | 1 hour | Delete expired recording upload temp files |
+| 1 hour | Erase addresses and device details past the administrator's period, delete networks not seen for that long, findings older than a year, Activity entries past their period and app log files older than 14 days (`security-settings.ts`, `activity.ts`, `app-log.ts`) |
 | 1 hour | Delete uploaded restore archives seven days after their upload, except while a restore validates or runs from one (`backup-restore-jobs.ts`) |
 | 1 hour | Delete bin items past the person's retention (a merged contact waits at least its 30-day undo window, and nothing goes below the administrator's minimum) and merge records past that window (`bin.ts`); skips a module that is off or being restored |
 | 1 hour | Delete contact imports past their 24 hours and their staged files (`contacts-import.ts`); skips people with a running contacts restore or the Contacts module off |

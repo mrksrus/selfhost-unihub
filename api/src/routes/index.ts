@@ -42,6 +42,9 @@ import googleRoutes = require('./google');
 import serverMailRoutes = require('./server-mail');
 import passwordResetRoutes = require('./password-reset');
 import smimeRoutes = require('./smime');
+import securityRoutes = require('./security');
+import activityRoutes = require('./activity');
+import logsRoutes = require('./logs');
 import { assertRouteTable, mergeRouteTables } from '../http/route';
 import { legacyRoutes } from './legacy-spec';
 import { MODULE_CATALOG } from '../services/module-catalog';
@@ -95,6 +98,9 @@ const routes = mergeRouteTables(
   serverMailRoutes,
   passwordResetRoutes,
   smimeRoutes,
+  securityRoutes,
+  activityRoutes,
+  logsRoutes,
 );
 // A route declares only policy keys that can refuse an action.
 const refusablePolicies = Object.entries(POLICIES).filter(([, entry]) => entry.refuses.length).map(([key]) => key);

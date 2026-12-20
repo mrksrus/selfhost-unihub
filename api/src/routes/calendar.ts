@@ -1,4 +1,5 @@
 import type { ExecuteValues, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { recordActivity } from '../services/activity';
 import type { RouteRequest, ApiError, StoredFlag } from '../types';
 import type { CalendarAccount, CalendarCalendar, CalendarEvent, CalendarAttendee, CalendarSubtask } from '../types/calendar';
 import crypto from 'crypto';
@@ -206,6 +207,8 @@ async function updateReachedEvent(userId: string, target: { event: CalendarEvent
       }
       updates.push('calendar_id = ?');
       params.push(moveTo);
+      await recordActivity({ module: 'calendar', action: 'moved', itemType: 'event', ownerId, itemId: event.id, from: event.calendar_id ?? null, to: moveTo,
+        resource: { kind: 'calendar', id: moveTo } }, cx);
     }
     if (updates.length) await cx.execute(`UPDATE calendar_events SET ${updates.join(', ')} WHERE id = ? AND user_id <=> ?`, [...params, event.id, ownerId]);
     if (Array.isArray(body.attendees)) await replaceEventAttendees(ownerId, event.id, body.attendees, cx);

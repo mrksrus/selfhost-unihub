@@ -1,4 +1,5 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { recordActivity } from './activity';
 import type { SqlExecutor } from '../types';
 import type { ChatCall, ChatCallMember, ChatCallOutcome, ChatCallSignal } from '../contracts/chat';
 
@@ -280,6 +281,7 @@ async function startCall(userId: string, token: string | null, input: unknown) {
       data: { call: { id: callId, event: 'ring' } } }, cx);
     return { id: callId, started: true };
   });
+  if (started) await recordActivity({ module: 'chat', action: 'call_started', itemType: 'call', ownerId: userId, itemId: id, to: conversationId });
   const row = await loadCall(userId, id);
   await announce(row, row.state === 'ended');
   if (row.outcome === 'busy') throw conflict('CHAT_CALL_BUSY', `${peer?.name} is on another call.`);

@@ -46,7 +46,8 @@ import type { DeviceClaim } from '../services/devices';
 import { withTransaction } from '../services/transactions';
 import { recordAudit, recordAuditAfter } from '../services/audit';
 import { defineRoutes } from '../http/route';
-import { currentUser, openSession } from '../services/sign-in';
+import { currentUser, openSession, signInEntry } from '../services/sign-in';
+import { recordUnknownSignIn } from '../services/security-events';
 import { removeChatDeviceOfSession } from '../services/chat-devices';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
@@ -78,9 +79,10 @@ interface UserRow extends RowDataPacket {
 }
 
 async function createSessionResponse(user: Pick<UserRow, 'id' | 'email' | 'full_name' | 'avatar_url' | 'role' | 'timezone' | 'two_factor_enabled'>, device: DeviceClaim, req: Request, res: ServerResponse, connection: SqlExecutor = db, afterCommit: (() => void)[] | null = null) {
-  const token = await openSession(user.id, device, req, connection);
+  const opened = await openSession(user.id, device, req, connection);
+  const { token } = opened;
   const csrfToken = generateCsrfToken();
-  const signin = { action: 'auth.signin', actorId: user.id, targetUserId: user.id, req } as const;
+  const signin = signInEntry(user.id, opened, req);
   if (connection === db) await recordAuditAfter(signin); else await recordAudit(signin, connection);
 
   const sendCookies = () => { setAuthCookie(res, token); setCsrfCookie(res, csrfToken); };
@@ -189,7 +191,9 @@ export = defineRoutes({
         };
       }
 
-      const token = await openSession(newUserId, device, req);
+      const opened = await openSession(newUserId, device, req);
+      await recordAuditAfter(signInEntry(newUserId, opened, req));
+      const { token } = opened;
       const csrfToken = generateCsrfToken();
 
       const result = { csrfToken, user: { id: newUserId, email, full_name, role: 'user', timezone: null, two_factor_enabled: false, permissions: [], manages_groups: false } };
@@ -239,6 +243,7 @@ export = defineRoutes({
       const accountLimited = await checkLoginBudget(res, 'password', accountIdentity);
       if (accountLimited) return accountLimited;
       if (users.length === 0) {
+        await recordUnknownSignIn(email);
         return { error: 'Invalid credentials', status: 401 };
       }
 
@@ -314,6 +319,7 @@ export = defineRoutes({
       const verification = await verifyUserSecondFactor(challengeUser, code, connection);
       if (!verification.ok) {
         await connection.rollback();
+        await recordAuditAfter({ action: 'auth.two_factor_failed', actorId: null, targetUserId: challengeUser.id, req }, connection);
         return { error: 'Invalid authentication code', status: 401 };
       }
 

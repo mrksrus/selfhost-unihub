@@ -28,7 +28,7 @@ interface NewSession { userId: string; token: SessionToken; expiresAt: Date; dev
 // The address and browser are shown to the user in Settings > Security so they
 // can recognize a device and sign it out.
 async function createSession({ userId, token, expiresAt, deviceId, ipAddress = null, userAgent = null }: NewSession, executor: SqlExecutor = db) {
-  const device = deviceId ?? await (require('./devices') as typeof import('./devices')).bindDevice(userId, { keyHash: null, kind: 'web' }, userAgent, executor);
+  const device = deviceId ?? (await (require('./devices') as typeof import('./devices')).bindDevice(userId, { keyHash: null, kind: 'web' }, userAgent, executor)).id;
   await executor.execute('INSERT INTO sessions (user_id, token, expires_at, device_id, ip_address, user_agent) VALUES (?, ?, ?, ?, ?, ?)',
     [userId, sessionKey(token), expiresAt, device, ipAddress?.slice(0, 45) || null, userAgent?.slice(0, 512) || null]);
 }

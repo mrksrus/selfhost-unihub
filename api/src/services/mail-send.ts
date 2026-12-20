@@ -13,6 +13,7 @@ import { accountTlsOptions, mailLogin, toBooleanFlag } from './mail-host-policy'
 import { normalizeRecipients } from './mail-recipients';
 import { adoptReplies, boundReferences, messageIds, normalizeMessageId, resolveThreadKey, storedReferences } from './mail-threading';
 import { signedMessage } from './smime-send';
+import { recordActivity } from './activity';
 
 interface SmtpAccount {
   id: string;
@@ -185,11 +186,13 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       if (phase.dataSent && !refusedByServer(error)) {
         // The kind only: SMTP errors can carry recipient addresses.
         log.warn('mail', 'the connection ended after DATA; the send outcome is unknown',
-          { userId: account.user_id, code: (error as NodeJS.ErrnoException)?.code || (error as Error)?.name || 'Error' });
+          { user_id: account.user_id, account_id: accountId, provider: 'smtp', code: (error as NodeJS.ErrnoException)?.code || (error as Error)?.name || 'Error' });
         throw outcomeUnknown();
       }
       throw error;
     });
+    // The status code only: the server's text can carry addresses.
+    log.debug('SMTP', 'Message accepted', { account_id: accountId, code: String(info?.response ?? '').slice(0, 3) || null });
     // Saving the copy is a separate effect from SMTP delivery. A failed local
     // copy must never become an overall send failure inviting a second SMTP send.
     let sentCopyState = 'failed';
@@ -254,12 +257,14 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       console.error('Sent message delivered but local Sent copy failed:', sentCopyError);
     }
 
+    // The Sent copy's id; a scheduled send runs in the worker, with no request, as a job.
+    await recordActivity({ module: 'mail', action: 'sent', itemType: 'email', ownerId: account.user_id, itemId: sentCopyId, details: { account: accountId } });
     return { success: true, sent: true, messageId: signed?.messageId || info.messageId,
       sent_copy_state: sentCopyState, sent_copy_id: sentCopyId,
       ...(sentCopyError ? { sent_copy_error: sentCopyError,
         message: 'Message sent, but the local Sent copy failed. Do not resend the message.' } : {}) };
   } catch (error) {
-    console.error('Mail send failed for account', accountId, (error as NodeJS.ErrnoException)?.code || (error as Error)?.name || 'Error');
+    log.warn('mail', 'A send failed', { account_id: accountId, provider: 'smtp', code: (error as NodeJS.ErrnoException)?.code || (error as Error)?.name || 'Error' });
     throw error;
   }
 }
@@ -322,7 +327,7 @@ async function sendOnce<T extends Record<string, unknown>>({ userId, clientKey, 
   sendsInFlight.add(flightKey);
   try {
     const release = () => db.execute('DELETE FROM mail_command_receipts WHERE user_id = ? AND client_key = ? AND request_hash = ?', [userId, clientKey, requestHash])
-      .catch((cleanup: unknown) => log.warn('mail', 'could not release the key of a failed send', { userId }, cleanup));
+      .catch((cleanup: unknown) => log.warn('mail', 'could not release the key of a failed send', { user_id: userId }, cleanup));
     let result: T;
     try {
       result = await send();
@@ -330,7 +335,7 @@ async function sendOnce<T extends Record<string, unknown>>({ userId, clientKey, 
       if ((error as { code?: unknown }).code === 'SEND_OUTCOME_UNKNOWN') {
         // A failure to record this leaves the key pending, which becomes unknown later.
         await finishReceipt({ userId, clientKey, requestHash, response: SEND_UNKNOWN })
-          .catch((recordError: unknown) => log.warn('mail', 'could not record an unknown send outcome', { userId }, recordError));
+          .catch((recordError: unknown) => log.warn('mail', 'could not record an unknown send outcome', { user_id: userId }, recordError));
       } else {
         await release();
       }
@@ -339,7 +344,7 @@ async function sendOnce<T extends Record<string, unknown>>({ userId, clientKey, 
     if (result.error) { await release(); return result; }
     // The message is out; a failure to record that leaves the key pending, which refuses a resend.
     await finishReceipt({ userId, clientKey, requestHash, response: result })
-      .catch((error: unknown) => log.warn('mail', 'could not record a sent message', { userId }, error));
+      .catch((error: unknown) => log.warn('mail', 'could not record a sent message', { user_id: userId }, error));
     return result;
   } finally {
     sendsInFlight.delete(flightKey);

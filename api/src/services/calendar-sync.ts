@@ -13,6 +13,8 @@
 // Edits made in UniHub are written to the server first (with If-Match); the
 // local rows are then rebuilt from the new server copy, so the server stays
 // the authority and a conflicting edit elsewhere is never overwritten.
+import { log } from '../log';
+import { recordActivity } from './activity';
 import type { PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { SqlExecutor, ApiError } from '../types';
 import type { CalendarAccount, CalendarCalendar, CalendarEvent } from '../types/calendar';
@@ -847,6 +849,10 @@ async function syncCalendarObjects(ctx: Context, calendar: Calendar, listing: Ob
   ctx.signal?.throwIfAborted();
   await removeObjects(ctx, removed, outsideWindow);
   ctx.stats.removedObjects += removed.length;
+  // Deleted at the calendar server (not merely outside the window): one Activity entry per calendar and sync.
+  const deleted = removed.filter(id => !outsideWindow.has(id));
+  if (deleted.length) await recordActivity({ module: 'calendar', action: 'deleted', itemType: 'remote_object', ownerId: ctx.account.user_id, itemIds: deleted,
+    resource: { kind: 'calendar', id: calendar.id }, source: 'sync', details: { what: 'deleted_on_server' } });
 
   const fetched = [...(changed.length ? await fetchObjects(changed) : []), ...kept];
   const applied = new Set();
@@ -1215,6 +1221,7 @@ async function syncLocked(accountId: string, { userId, full, background = false 
     // Everything readable is up to date; unreadable entries are reported
     // and downloaded again by the next sync.
     const unreadable = ctx.stats.unreadable;
+    log.debug('CALENDAR', 'Sync pass', { account_id: account.id, provider: logProvider(account.provider), ...ctx.stats });
     if (signal.aborted) throw signal.reason;
     // Conditional: a pause after the last server response keeps its status.
     await db.execute(
@@ -1232,6 +1239,7 @@ async function syncLocked(accountId: string, { userId, full, background = false 
       if (account.provider !== 'ics') await noteMissingLogin(account, (signal.reason as Error | undefined)?.message || MAIL_DISCONNECTED_MESSAGE).catch(() => {});
       throw signal.reason;
     }
+    log.warn('CALENDAR', 'Sync failed', { user_id: account.user_id, account_id: account.id, provider: logProvider(account.provider) }, error);
     const status = (error as ApiError | undefined)?.status;
     const retryMs = status === 401 || status === 403 ? AUTH_ERROR_RETRY_MS : ERROR_RETRY_MS;
     await db.execute(
@@ -1269,6 +1277,9 @@ function syncCalendarAccount(accountId: string, { userId = null, reason = 'manua
   inFlight.set(key, run);
   return run;
 }
+
+// The app log names Microsoft's calendars by the company, as their mail.
+const logProvider = (provider: string) => provider === 'graph' ? 'microsoft' : provider;
 
 // Not under the lock of a change that starts it: the sync takes the person's
 // lock itself around its own account writes (person-lock.ts).

@@ -280,6 +280,11 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
     reasons: { own_groups: 'The company directory shows you the people of your groups, as your administrator set.' },
   },
   'offline.copies': allowance('Your administrator does not allow offline copies.'),
+  // Installation only (settings.ts refuses it for a group). Its sentence joins the rules people are told about.
+  'logs.activity': {
+    kind: { type: 'enum', values: ['off', 'on'] }, default: 'off', refuses: [],
+    reasons: { on: 'Your administrator keeps a record of your actions.' },
+  },
 };
 
 const APP_LOCK_AREA_NAMES: Readonly<Record<Exclude<AppLockArea, 'app'>, string>> = {
@@ -344,6 +349,7 @@ export const POLICY_EFFECTS: Readonly<Partial<Record<PolicyKey | 'bin.min_retent
   'contacts.phone_sync': 'Phones remove UniHub contacts at their next sync; they stay in UniHub. Changes made on a phone since its last sync are lost.',
   'contacts.directory': 'People see only those they share a group with; administrators see everyone. Phones drop the others at their next sync. Nothing is deleted.',
   'offline.copies': 'New offline copies are refused; each browser and app deletes its own copy the next time it is online.',
+  'logs.activity': 'Everyone is told at their next start. Switched off, nothing new is recorded; older entries stay until they age out.',
 };
 
 export { APP_LOCK_AREAS };

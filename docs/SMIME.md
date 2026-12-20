@@ -153,7 +153,7 @@ signatures), its validity, whether it may sign and may encrypt (OpenSSL's
 S/MIME purposes), who installed it (`admin` or `person`) and its private key.
 
 - **The key** is stored only as `encrypt()` output (AES-256-GCM under
-  `ENCRYPTION_KEY`, like mail passwords). No answer, log line, activity-log
+  `ENCRYPTION_KEY`, like mail passwords). No answer, log line, security log
   entry or error carries a key, a .p12 file or its password; the password is
   used once and not stored. Answers are built field by field and carry
   fingerprints.
@@ -187,8 +187,8 @@ person (`409 SMIME_BUSY`).
 
 Server settings › S/MIME certificates, for administrators with `users.manage`
 (the mail servers and the issuers need `server.settings`). Every change asks
-for the administrator's password and writes an activity-log entry
-([Auth, admin and settings](AUTH_ADMIN_SETTINGS.md#activity-log)).
+for the administrator's password and writes a security log entry
+([Auth, admin and settings](AUTH_ADMIN_SETTINGS.md#security-log)).
 
 **Organisation mail servers** come first: the IMAP host names of the
 organisation's own mail, one per line, at most 50, compared without regard to

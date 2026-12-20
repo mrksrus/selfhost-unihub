@@ -1,4 +1,5 @@
 import type { Pool, RowDataPacket } from 'mysql2/promise';
+import { recordActivity } from './activity';
 import type { SqlExecutor, ApiError } from '../types';
 import type { ProtocolConnection, ProtocolError } from '../types/imap-protocol';
 import { withMailAccountLock } from './mail-account-lock';
@@ -346,6 +347,7 @@ async function processMailServerDeletionForAccountUnlocked(accountId: string, { 
     let failed = 0;
     let skipped = 0;
     let stopped = false;
+    const erasedIds: string[] = [];
 
     const { whileFinalStepAllows } = require('./final-step') as typeof import('./final-step');
     const chosen = (require('./account-identity') as typeof import('./account-identity')).accountSnapshot('mail', account as RowDataPacket & { id: string });
@@ -435,6 +437,7 @@ async function processMailServerDeletionForAccountUnlocked(accountId: string, { 
         });
         if (!erased) { stopped = true; break; }
         await markMailServerMessageDeleteStatus({ id: message.id, status: 'deleted', error: null });
+        erasedIds.push(String(message.email_id));
         deleted++;
         processed++;
       } catch (error) {
@@ -445,6 +448,8 @@ async function processMailServerDeletionForAccountUnlocked(accountId: string, { 
     }
 
     await db.execute('UPDATE mail_accounts SET server_delete_last_run_at = UTC_TIMESTAMP() WHERE id = ?', [normalizedAccountId]);
+    if (erasedIds.length) await recordActivity({ module: 'mail', action: 'deleted', itemType: 'email', ownerId: String(account.user_id), itemIds: erasedIds, source: 'job',
+      details: { what: 'deleted_at_provider', account: normalizedAccountId } });
     console.log(`[SERVER DELETE] ${account.email_address}: deleted=${deleted}, missing=${missing}, failed=${failed}, skipped=${skipped}, stopped=${stopped}`);
     return { accountId: normalizedAccountId, success: failed === 0, processed, deleted, missing, failed, skipped, stopped };
   } catch (error) {

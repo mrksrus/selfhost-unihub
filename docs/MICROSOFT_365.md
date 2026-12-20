@@ -195,7 +195,7 @@ The addresses that may be chosen are the server's `ALLOWED_ORIGINS` that are
 HTTPS (or `http://localhost`), or the request's own host when none are set.
 Saving and removing write `admin.microsoft_registration_changed` (client ID,
 tenant ID, who may sign in, whether the secret changed; never the secret) and
-`admin.microsoft_registration_removed` to the activity log. Everyone with
+`admin.microsoft_registration_removed` to the security log. Everyone with
 `server.settings` gets the notification kind `provider-registration`
 ("Microsoft 365 sign-in") 30 and 7 days before the secret's date, on the day,
 and at most once a day while Microsoft refuses the secret; Microsoft's

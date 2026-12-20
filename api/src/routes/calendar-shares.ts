@@ -56,7 +56,7 @@ export = defineRoutes({
   'GET /api/admin/calendars': { ...admin, handler: async () => {
     return { calendars: await adminCalendars() } satisfies AdminCalendarsResponse;
   } },
-  'POST /api/admin/calendars/:id/restore': { ...admin, handler: async (req: Request) => {
-    return { calendar: await restoreSharedCalendar(req.params.id) } satisfies RestoreSharedCalendarResponse;
+  'POST /api/admin/calendars/:id/restore': { ...admin, handler: async (req: Request, userId: string) => {
+    return { calendar: await restoreSharedCalendar(userId, req.params.id) } satisfies RestoreSharedCalendarResponse;
   } },
 });

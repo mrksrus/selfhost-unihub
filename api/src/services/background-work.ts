@@ -14,6 +14,8 @@ import { isSectionRestoreActive } from './restore-locks';
 import { idleSupervisor } from './mail-idle';
 import { processNotificationJobs } from './notifications';
 import { pruneAuditLog } from './audit';
+import { runSecurityRules } from './security-rules';
+import { eraseOldAddresses } from './security-settings';
 import { pruneIdleDevices } from './devices';
 import { pruneRemovedChatDevices } from './chat-devices';
 import { pruneLoginAttempts } from '../security/login-limits';
@@ -31,7 +33,7 @@ import { isWorkerOwner } from './worker-owner';
 import { fileRemovalGate } from './file-removal-gate';
 import { log } from '../log';
 
-// The periodic work of this API process: the nineteen timers listed in
+// The periodic work of this API process: the timers listed in
 // docs/ARCHITECTURE.md "Scheduled Jobs", the startup resets they rely on and
 // the mail IDLE supervisor they start. app.ts starts it once after the server
 // listens and stops it on shutdown. UniHub runs one API process; everything
@@ -78,6 +80,9 @@ interface BackgroundWorkDeps {
   recoverInstanceBackups: () => Promise<unknown>;
   runDueInstanceBackup: () => Promise<unknown>;
   stopInstanceBackup: () => void;
+  runSecurityRules: () => Promise<unknown>;
+  eraseOldAddresses: () => Promise<number>;
+  pruneLogs: () => Promise<{ activity: number; files: number }>;
 }
 interface BackgroundWorkHandle {
   /** Settles when the start-up has finished (or stopped early); rejects when it failed. */
@@ -112,6 +117,13 @@ function defaultDeps(): BackgroundWorkDeps {
     recoverInstanceBackups: () => (require('./instance-backup') as typeof import('./instance-backup')).recoverInterruptedInstanceBackups(),
     runDueInstanceBackup: () => (require('./instance-backup') as typeof import('./instance-backup')).runDueInstanceBackup(),
     stopInstanceBackup: () => (require('./instance-backup') as typeof import('./instance-backup')).stopInstanceBackup(),
+    runSecurityRules: () => runSecurityRules(),
+    eraseOldAddresses: () => eraseOldAddresses(),
+    pruneLogs: async () => {
+      const appLog = require('./app-log') as typeof import('./app-log');
+      const { pruneActivity } = require('./activity') as typeof import('./activity');
+      return { activity: await pruneActivity((await appLog.getLogSettings()).activity_retention_days), files: await appLog.pruneAppLogs() };
+    },
     stopCalendarWork: () => (require('./calendar-sync') as typeof import('./calendar-sync')).stopAllCalendarWork(),
     runCalendarSyncPass: (...args) => (require('./calendar-sync') as typeof import('./calendar-sync')).runCalendarSyncPass(...args),
   };
@@ -188,8 +200,8 @@ async function runStartup(deps: BackgroundWorkDeps, state: { stopped: boolean },
         if (await deps.isSectionRestoreActive(account.user_id, 'mail')) continue;
         const job = await deps.schedulePeriodicMailWork(account.id);
         if (job.started) job.promise.then((result: { success?: boolean; error?: unknown } | null | undefined) => {
-          if (result?.success === false) log.error('SYNC', 'Account sync failed', result.error || 'Unknown error', { account: account.id });
-        }, (error: unknown) => log.error('SYNC', 'Account sync failed', error, { account: account.id }));
+          if (result?.success === false) log.error('SYNC', 'Account sync failed', result.error || 'Unknown error', { user_id: account.user_id, account_id: account.id, provider: 'imap' });
+        }, (error: unknown) => log.error('SYNC', 'Account sync failed', error, { user_id: account.user_id, account_id: account.id, provider: 'imap' }));
       }
     } catch (error) {
       log.error('SYNC', 'Periodic sync failed', error);
@@ -310,6 +322,17 @@ async function runStartup(deps: BackgroundWorkDeps, state: { stopped: boolean },
   if (!active()) return;
   await deps.recoverInstanceBackups().catch(error => log.error('INSTANCE BACKUP', 'Could not record interrupted runs', error));
   every('INSTANCE BACKUP', 60 * 1000, deps.runDueInstanceBackup);
+
+  // The security rules over the last two minutes of security entries
+  // (security-rules.ts), and once an hour the erasure of old addresses,
+  // Activity entries past their period and app log files past 14 days.
+  every('SECURITY', 30 * 1000, deps.runSecurityRules);
+  every('CLEANUP', 60 * 60 * 1000, async () => {
+    const erased = await deps.eraseOldAddresses();
+    if (erased > 0) log.info('CLEANUP', 'Erased old addresses and device details, removed old findings and networks', { changed: erased });
+    const pruned = await deps.pruneLogs();
+    if (pruned.activity > 0 || pruned.files > 0) log.info('CLEANUP', 'Removed old activity entries and log files', pruned);
+  });
 
   // Pool counts every 15 minutes, and every minute while work is queueing for
   // a connection: a pile-up then shows in the log as it builds, not after it.

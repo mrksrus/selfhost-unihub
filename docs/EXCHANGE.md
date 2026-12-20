@@ -129,7 +129,7 @@ checked address with strict TLS, and no redirect is followed, with or
 without the password. UniHub does not use Autodiscover, which sends the
 password to addresses derived from the mail domain. Every request names the
 program as `UniHub/<version>`. Nothing of the login is kept in an answer, a
-log line or the activity log; of Exchange's error texts, which can carry
+log line or the security log; of Exchange's error texts, which can carry
 names, only the error code is kept.
 
 **When it changes.** After the password is changed at the organisation, the

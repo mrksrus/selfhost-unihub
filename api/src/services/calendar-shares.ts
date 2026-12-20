@@ -1,4 +1,5 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { activityOn, recordActivity, recordShare } from './activity';
 import type { SqlExecutor } from '../types';
 import type { CalendarAccessFields, CalendarPermission, CalendarShare, CalendarView, CalendarShareCandidatesResponse, PersonRef, SharedCalendarSummary } from '../contracts/calendar-shares';
 import type { CalendarEvent } from '../types/calendar';
@@ -7,6 +8,7 @@ import type { DeviceCalendarLayout } from '../contracts/devices';
 
 import crypto from 'node:crypto';
 import { db } from '../state';
+import { recordAuditAfter } from './audit';
 import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { can as roleCan } from '../security/permissions';
 import { withTransaction } from './transactions';
@@ -156,6 +158,13 @@ async function peopleReaching(calendarId: string, executor: SqlExecutor = db): P
 async function afterEventWrite(userId: string, calendarId: string | null, change: { eventId: string; seriesKey?: string | null; action: CalendarChange; notified?: string | null }) {
   if (!calendarId) return;
   try {
+    // Deleting is recorded by the bin; a shared calendar's entry is seen by its managers.
+    if (change.action !== 'deleted' && await activityOn()) {
+      const [[target]] = await db.execute<RowDataPacket[]>('SELECT user_id FROM calendar_calendars WHERE id = ?', [calendarId]);
+      await recordActivity({ module: 'calendar', action: change.action === 'created' ? 'created' : 'changed', itemType: 'event', ownerId: target?.user_id ?? null,
+        itemId: change.eventId, resource: { kind: 'calendar', id: calendarId },
+        ...(change.action === 'ticked' || change.action === 'point' ? { details: { what: change.action === 'ticked' ? 'state' : 'point' } } : {}) });
+    }
     for (const person of await peopleReaching(calendarId)) if (person !== userId) publishCalendarChanged(person, null, 'local');
     const { enqueueCalendarChange } = require('./notifications') as typeof import('./notifications');
     await enqueueCalendarChange({ actorId: userId, calendarId, ...change });
@@ -200,7 +209,10 @@ async function giveShare(cx: SqlExecutor, userId: string, calendarId: string, pr
   const current = await lockGrant(cx, calendar(calendarId), principal);
   const raised = permission !== null && (current === null || LEVELS.indexOf(permission) > LEVELS.indexOf(current as CalendarPermission));
   if (raised) await assertReach(cx, userId, principal, 'calendars.manage', await reachesAnyone(userId, cx));
-  if (current !== permission) await setGrant(cx, calendar(calendarId), principal, permission, userId);
+  if (current !== permission) {
+    await setGrant(cx, calendar(calendarId), principal, permission, userId);
+    await recordShare(cx, calendar(calendarId), row.userId, principal, current, permission);
+  }
 }
 
 /** PUT /api/calendar/calendars/:id/shares (manage): gives, changes or removes one share. */
@@ -413,6 +425,7 @@ async function createSharedCalendar(userId: string, input: unknown): Promise<Sha
     await cx.execute(`INSERT INTO calendar_calendars (id, user_id, account_id, group_id, name, color, is_visible, auto_todo_enabled, read_only, is_primary)
       VALUES (?, NULL, NULL, ?, ?, ?, TRUE, TRUE, FALSE, FALSE)`, [id, groupId, name!, color ?? '#2563eb']);
     if (groupId) await setGrant(cx, calendar(id), { kind: 'group', id: groupId }, 'contribute', userId);
+    await recordActivity({ module: 'calendar', action: 'created', itemType: 'calendar', ownerId: null, itemId: id, resource: calendar(id), details: { group: groupId } }, cx);
   });
   await hintCalendarReach(id);
   return summary(id);
@@ -447,6 +460,7 @@ async function deleteSharedCalendar(userId: string, calendarId: string): Promise
     await cx.execute('SELECT id FROM calendar_calendars WHERE id = ? FOR UPDATE', [calendarId]);
     await assertMayDelete(cx, userId, calendarId);
     await cx.execute('UPDATE calendar_calendars SET deleted_at = UTC_TIMESTAMP() WHERE id = ?', [calendarId]);
+    await recordActivity({ module: 'calendar', action: 'deleted', itemType: 'calendar', ownerId: null, itemId: calendarId, resource: calendar(calendarId) }, cx);
   });
   await hintCalendarReach(calendarId);
   return { deleted: true };
@@ -459,10 +473,11 @@ async function adminCalendars(): Promise<SharedCalendarSummary[]> {
 }
 
 /** POST /api/admin/calendars/:id/restore (calendars.manage, checked by the route): a deleted group or organisation calendar back as it was. */
-async function restoreSharedCalendar(calendarId: string): Promise<SharedCalendarSummary> {
+async function restoreSharedCalendar(adminId: string, calendarId: string): Promise<SharedCalendarSummary> {
   if (!UUID.test(calendarId)) throw notFound('CALENDAR_NOT_FOUND', 'Calendar not found');
   const [result] = await db.execute<ResultSetHeader>('UPDATE calendar_calendars SET deleted_at = NULL WHERE id = ? AND user_id IS NULL', [calendarId]);
   if (!result.affectedRows) throw notFound('CALENDAR_NOT_FOUND', 'Calendar not found');
+  await recordAuditAfter({ action: 'admin.calendar_restored', actorId: adminId, details: { calendar: calendarId } });
   await hintCalendarReach(calendarId);
   return summary(calendarId);
 }

@@ -5,6 +5,21 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.41.0 Security and logs
+
+One database upgrade, run at start; personal backups stay at data schema 10.
+What changed is in the [changelog](../CHANGELOG.md#0410) and
+[Security and logs](SECURITY_AND_LOGS.md).
+
+- **Log collectors.** If a log collector or saved search reads the request id
+  from UniHub's log lines, change `requestId` to `request_id`: from 0.41.0 the
+  server's lines name it so, in the text format and with
+  `UNIHUB_LOG_FORMAT=json`. The `requestId` in a server error's answer and the
+  `X-Request-Id` header stay.
+- **Android app.** No update needed. The app window is now 0.41.0 back to
+  0.40.30; the 0.40.29 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.40.32 Download mode marked experimental
 
 No database upgrade and nothing to do on the server; personal backups stay at

@@ -1,4 +1,5 @@
 import type { RowDataPacket } from 'mysql2/promise';
+import { recordActivity, recordShare } from './activity';
 import type { SqlExecutor } from '../types';
 import type { AddressBook, AdminAddressBook, AlsoIn, BookPermission, BookShare, ManagedBook, ShareCandidatesResponse, SharePermission } from '../contracts/address-books';
 import type { ContactDetail, ContactRecord, KeptProperty } from '../contracts/contacts';
@@ -7,6 +8,7 @@ import type { Principal } from '../contracts/organisation';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { db } from '../state';
+import { recordAuditAfter } from './audit';
 import { badRequest, forbidden, notFound } from '../http/errors';
 import { withTransaction } from './transactions';
 import { accessLevel, assertCan, assertReach, grantsOn, heldBy, lockGrant, namedGrants, reachCandidates, setGrant, visible } from './access';
@@ -129,6 +131,7 @@ async function createBook(userId: string, input: unknown): Promise<AddressBook> 
   await withTransaction(async cx => {
     await cx.execute('INSERT INTO address_books (id, name, description, created_by) VALUES (?, ?, ?, ?)', [id, name, description, userId]);
     await setGrant(cx, book(id), { kind: 'user', id: userId }, 'manage', userId);
+    await recordActivity({ module: 'contacts', action: 'created', itemType: 'address_book', ownerId: null, itemId: id, resource: book(id) }, cx);
   });
   return getBook(userId, id);
 }
@@ -152,6 +155,7 @@ async function deleteBook(userId: string, bookId: string): Promise<{ deleted: tr
     await cx.execute('SELECT id FROM address_books WHERE id = ? FOR UPDATE', [bookId]);
     await assertBook(userId, bookId, 'manage', cx);
     await cx.execute('UPDATE address_books SET deleted_at = UTC_TIMESTAMP() WHERE id = ?', [bookId]);
+    await recordActivity({ module: 'contacts', action: 'deleted', itemType: 'address_book', ownerId: null, itemId: bookId, resource: book(bookId) }, cx);
   });
   await hintBookReach(bookId);
   return { deleted: true };
@@ -170,11 +174,12 @@ async function adminBooks(bookId?: string): Promise<AdminAddressBook[]> {
 }
 
 /** POST /api/admin/address-books/:id/restore (contacts.books.manage, checked by the route): a deleted book back as it was. */
-async function restoreBook(bookId: string): Promise<AdminAddressBook> {
+async function restoreBook(adminId: string, bookId: string): Promise<AdminAddressBook> {
   if (!UUID.test(bookId)) throw hidden();
   const [[row]] = await db.execute<RowDataPacket[]>('SELECT id FROM address_books WHERE id = ?', [bookId]);
   if (!row) throw hidden();
   await db.execute('UPDATE address_books SET deleted_at = NULL WHERE id = ?', [bookId]);
+  await recordAuditAfter({ action: 'admin.address_book_restored', actorId: adminId, details: { book: bookId } });
   await hintBookReach(bookId);
   return (await adminBooks(bookId))[0];
 }
@@ -208,7 +213,10 @@ async function setShare(userId: string, bookId: string, input: unknown): Promise
     if (current === 'manage') throw badRequest('SHARE_IS_CREATOR', 'The person who created the book manages it; that stays as it is.');
     const raised = permission !== null && (current === null || SHARE_ORDER.indexOf(permission) > SHARE_ORDER.indexOf(current as BookPermission));
     if (raised) await assertReach(cx, userId, principal, 'contacts.books.manage');
-    if (current !== permission) await setGrant(cx, book(bookId), principal, permission, userId);
+    if (current !== permission) {
+      await setGrant(cx, book(bookId), principal, permission, userId);
+      await recordShare(cx, book(bookId), null, principal, current, permission);
+    }
     return bookShares(userId, bookId, cx);
   }).then(async shares => { publishBooksChanged(await peopleOf([principal]).catch(() => [])); return shares; });
 }

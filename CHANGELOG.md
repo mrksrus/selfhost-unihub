@@ -6,6 +6,79 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.41.0
+
+Security checks, Recent sign-ins, an optional Activity log and the server's
+log in Admin ([Security and logs](docs/SECURITY_AND_LOGS.md)). One database
+upgrade; personal backups stay at data schema 10. The Android apps need no
+update.
+
+### Added
+
+- Security checks flag many failed sign-ins from one network or on one
+  account, a sign-in right after failed attempts, a sign-in on a new device,
+  sign-ins from a network labelled Flag, two-factor and role changes on an
+  administrator's account, and, while the Activity log is on, one person
+  binning, moving or deleting 500 items or more in ten minutes. Nothing is blocked. Devices in use at the upgrade
+  count as known, so the upgrade flags nothing.
+- Admin › Security: Review the flagged items (Acknowledge all, Fine, or End
+  it to sign that device out, optionally deactivating the account), Events,
+  Networks with labels that mark address ranges Allowed or Flag, and Checks
+  with a switch for all checks and one for each.
+- Administrators see flagged items in the bell and get a notification for
+  each, except a member's sign-in on a new device. A person is told "New
+  sign-in to your account" for a sign-in on a new device or right after
+  failed attempts.
+- Settings › Security and devices › Recent sign-ins: the last 20 sign-ins
+  and failed attempts on your account, with "That wasn't me", which signs
+  that device out, tells the administrators and asks for a new password.
+- The security log also records failed sign-ins with an address that has no
+  account (kept only as a keyed hash), wrong two-factor codes, spent attempt
+  budgets and refused requests, each with its device and whether it came
+  from a browser or the Android app.
+- Trusted proxies can be set in Admin › Security › Checks, which shows the
+  address UniHub sees; a saved value takes the place of
+  `TRUSTED_PROXY_CIDRS` without a restart.
+- Addresses and device details in the logs are erased after 90 days by
+  default (30, 90, 180 or 365).
+- Activity log, off until an administrator turns it on in Admin › Logs: what
+  people change (moves, deletions, sends, shares, chat messages written,
+  calls started and more), and what the mail or calendar server in sync or
+  UniHub's own jobs changed, with who, from where and from which device.
+  Entries hold ids, counts and folder, calendar or list names, never
+  subjects, titles, text or addresses, and nothing anyone only reads.
+- Settings changes are in the Activity log: which settings, and from and to
+  only for on/off, choice and number settings.
+- While the Activity log is on, everyone is told "Your administrator keeps a
+  record of your actions." in the rules notice, with what is and is never
+  noted under Settings › Security and devices › Your activity, where each
+  person sees their own entries. Administrators see everything, with filters
+  by person, module, source and item number; the managers of a shared
+  calendar, task list or address book see its changes in the share dialog.
+  Entries are kept 90 days by default (30, 90, 180 or 365); turned off, the
+  earlier entries stay until they reach their age.
+- The server writes its log to a file a day in the uploads volume (`logs/`),
+  kept 14 days and in no backup. Admin › Logs › App log searches it by level,
+  section, provider, person and text over up to 14 days (asking first past
+  7), 200 lines at a time, and downloads a day's file.
+- The app log's level is set in Admin: Debug adds detail and goes back to
+  Normal by itself after 24 hours. `UNIHUB_LOG_LEVEL=debug` starts in Debug.
+- A mail or calendar server's own error text stays in the app log line.
+
+### Changed
+
+- The list "Activity" at the end of Server settings is now Events in Admin ›
+  Security, with filters by kind, person and source.
+- The web server's access log no longer writes query strings or the tokens
+  of file download links.
+- Server log lines, on the console and in the app log, name the request as
+  `request_id` (was `requestId`); the `requestId` in a server error's answer
+  is unchanged ([upgrade note](docs/UPGRADING.md#0410-security-and-logs)).
+- Reference pictures: twelve new ones (Admin › Security at Review, Admin ›
+  Logs at Activity and Settings › Security at Recent sign-ins, Wide and Phone,
+  Dark and Light). Every picture that shows the Admin list changed by its two
+  new entries, and the Devices picture by the sections under it.
+
 ## 0.40.32
 
 One small change. No database upgrade; personal backups stay at data schema 10.

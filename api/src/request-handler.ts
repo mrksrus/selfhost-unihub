@@ -11,6 +11,7 @@ import { ServerResponse } from 'node:http';
 import path from 'path';
 import routes = require('./routes');
 import { verifyToken, validateCsrfToken, refreshSessionCookies, hasPermission } from './auth';
+import { getClientIP } from './security/client-ip';
 import {
   parseBody,
   parseRawBodyToFile,
@@ -21,14 +22,15 @@ import {
 } from './http/request';
 import { parseSingleByteRange, fileValidators, rangeAllowed } from './http/range';
 import { clientError } from './http/errors';
-import { log, newRequestId, withRequestId } from './log';
+import { debugOn, log, newRequestId, setRequestOrigin, withRequestId } from './log';
+import { recordBounded } from './services/security-events';
 import { noteRequest, timeRequest } from './http/server-timing';
 import { compileRouteMatcher } from './http/route-matcher';
 import { DEFAULT_BODY_LIMIT, routePolicies } from './http/route';
 import { getUserModules, isModuleEnabled } from './services/module-settings';
 import { getActiveRestoreSections } from './services/restore-locks';
 import { assertAllowed, resolvePolicy, withRequestPolicies } from './services/settings';
-import { appLockRefusal } from './services/devices';
+import { appLockRefusal, deviceFromUserAgent } from './services/devices';
 import { twoFactorRequirement } from './services/sign-in-policies';
 import { buildContentDisposition } from './http/content-disposition';
 import { BACKUP_IMPORTS_ROOT } from './services/export-jobs';
@@ -75,6 +77,7 @@ function requestUrl(req: RouteRequest) {
 async function handleRequest(req: RouteRequest, res: ServerResponse) {
   const requestId = newRequestId();
   res.setHeader('X-Request-Id', requestId);
+  const started = Date.now();
   return withRequestId(requestId, () => timeRequest(req.method, res, async () => {
     try {
       await dispatchRequest(req, res);
@@ -85,6 +88,13 @@ async function handleRequest(req: RouteRequest, res: ServerResponse) {
       if (res.headersSent) { res.destroy(); return; }
       res.writeHead(response.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(response.status >= 500 ? { ...response, requestId } : response));
+    } finally {
+      // The route as declared, never the path or its query.
+      if (debugOn()) {
+        let route = 'unmatched';
+        try { route = matchRoute(req.method!, requestUrl(req).pathname)?.key ?? route; } catch { /* unmatched */ }
+        log.debug('HTTP', 'Request', { route, status: res.statusCode, ms: Date.now() - started });
+      }
     }
   }));
 }
@@ -180,6 +190,10 @@ async function gateRefusal(spec: RouteSpec, req: RouteRequest, routeKey: string,
 async function admit(spec: RouteSpec, req: RouteRequest, res: ServerResponse, routeKey: string, url: URL): Promise<{ userId: string | null } | null> {
   const userId = (await verifyToken(req, { renew: true })) ?? null;
   if (userId) refreshSessionCookies(req, res);
+  // Who and where from, for the security and activity entries of this request.
+  const agent = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : null;
+  setRequestOrigin({ userId, ip: getClientIP(req), deviceId: userId ? req.sessionDeviceId ?? null : null, userAgent: agent,
+    source: deviceFromUserAgent(agent).kind === 'android' ? 'android' : 'web' });
   if (!userId && spec.auth !== 'public') {
     res.writeHead(401, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'Unauthorized', status: 401 }));
@@ -188,12 +202,14 @@ async function admit(spec: RouteSpec, req: RouteRequest, res: ServerResponse, ro
 
   // Validate CSRF token for authenticated state-changing requests
   if (userId && !validateCsrfToken(req, spec.csrf)) {
+    await recordBounded({ action: 'request.csrf_refused', actorId: userId, targetUserId: userId, details: { route: routeKey } });
     res.writeHead(403, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'CSRF token validation failed', status: 403 }));
     return null;
   }
 
   if (spec.auth === 'admin' && !(await hasPermission(userId, spec.permission!))) {
+    await recordBounded({ action: 'request.admin_refused', actorId: userId, targetUserId: userId, details: { route: routeKey } });
     res.writeHead(403, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'Forbidden', status: 403 }));
     return null;
@@ -404,7 +420,8 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
         headers['Content-Length'] = String(contentLength);
       }
       res.writeHead(status, headers);
-      const stream = fs.createReadStream(result.__streamPath, streamOptions);
+      // No further than the length announced: a file still being written (today's log) grows meanwhile.
+      const stream = fs.createReadStream(result.__streamPath, streamOptions ?? (Number.isSafeInteger(contentLength) && contentLength! > 0 ? { start: 0, end: contentLength! - 1 } : undefined));
       stream.on('error', (error) => {
         log.error('HTTP', 'Stream response failed', error, { route: routeKey });
         if (!res.headersSent) {

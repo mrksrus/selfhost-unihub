@@ -65,7 +65,6 @@ export = {
     } catch (error) {
       console.error(`[API] GET /api/mail/emails ERROR:`, (error as ApiError).message);
       console.error(`[API] Query:`, query || 'N/A');
-      console.error(`[API] Params:`, params || 'N/A');
       console.error(`[API] Folder:`, folder || 'N/A', `AccountId:`, accountId || 'N/A');
       console.error(`[API] Error stack:`, (error as ApiError).stack);
       return routeError(error, 'Failed to get emails');

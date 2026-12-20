@@ -1,4 +1,5 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { recordActivity } from './activity';
 import type { SqlExecutor } from '../types';
 
 import { db } from '../state';
@@ -44,6 +45,7 @@ async function snoozeEmail(userId: string, emailId: string, input: unknown) {
   const [result] = await db.execute<ResultSetHeader>(`UPDATE emails SET snoozed_until = ?, snooze_returned_at = NULL
     WHERE id = ? AND user_id = ? AND is_draft = FALSE`, [until, emailId, userId]);
   if (!result.affectedRows) throw notFound('EMAIL_NOT_FOUND', 'Message not found');
+  await recordActivity({ module: 'mail', action: 'changed', itemType: 'email', ownerId: userId, itemId: emailId, details: { what: 'snooze' } });
   return { id: emailId, snoozed_until: until.toISOString() };
 }
 
@@ -52,6 +54,7 @@ async function unsnoozeEmail(userId: string, emailId: string) {
   const [rows] = await db.execute<RowDataPacket[]>('SELECT id FROM emails WHERE id = ? AND user_id = ? AND is_draft = FALSE', [emailId, userId]);
   if (!rows.length) throw notFound('EMAIL_NOT_FOUND', 'Message not found');
   await db.execute('UPDATE emails SET snoozed_until = NULL WHERE id = ? AND user_id = ?', [emailId, userId]);
+  await recordActivity({ module: 'mail', action: 'changed', itemType: 'email', ownerId: userId, itemId: emailId, details: { what: 'unsnooze' } });
   return { id: emailId, snoozed_until: null };
 }
 
@@ -77,11 +80,12 @@ async function returnDueSnoozes(now = new Date()) {
           WHERE id = ? AND user_id = ? AND snoozed_until IS NOT NULL AND snoozed_until <= ?`, [returnedAt, row.id, row.user_id, now]);
         if (!result.affectedRows) return;
         returned += 1;
+        await recordActivity({ module: 'mail', action: 'changed', itemType: 'email', ownerId: row.user_id, itemId: row.id, source: 'job', details: { what: 'snooze_return' } }, connection);
         await enqueueSnoozeReturn({ userId: row.user_id, emailId: row.id, returnedAt: returnedAt.toISOString().replace(/\.\d{3}Z$/, 'Z') }, connection);
       });
       (require('./realtime') as typeof import('./realtime')).publishMailChanged(row.user_id, null, 'local');
     } catch (error) {
-      log.error('mail', 'a snoozed message could not come back', error, { userId: row.user_id });
+      log.error('mail', 'a snoozed message could not come back', error, { user_id: row.user_id });
     }
   }
   return { returned };

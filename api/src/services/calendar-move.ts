@@ -1,4 +1,5 @@
 import type { RowDataPacket } from 'mysql2/promise';
+import { recordActivity } from './activity';
 import type { ApiError, SqlExecutor } from '../types';
 import type { CalendarEvent } from '../types/calendar';
 import type { TaskMoveCancelResponse, TaskMoveResponse } from '../contracts/tasks';
@@ -555,9 +556,16 @@ async function moveEvent(userId: string, eventId: string, targetCalendarId: stri
   // runs meanwhile (the item's lock); a sync changing it in between makes
   // the admission start over from what is there now.
   return withEventLock(userId, eventId, async () => {
+    const [[from]] = await db.execute<RowDataPacket[]>('SELECT calendar_id, is_todo_only FROM calendar_events WHERE id = ? AND user_id = ?', [eventId, userId]);
     for (let round = 1; ; round += 1) {
       const outcome = await admitMove(userId, eventId, targetCalendarId, changes);
-      if (outcome !== STALE) return outcome;
+      if (outcome !== STALE) {
+        if (from && from.calendar_id !== targetCalendarId && !outcome.ended) {
+          await recordActivity({ module: 'calendar', action: 'moved', itemType: Number(from.is_todo_only) ? 'task' : 'event', ownerId: userId, itemId: eventId,
+            from: from.calendar_id ? String(from.calendar_id) : null, to: targetCalendarId, resource: { kind: 'calendar', id: targetCalendarId } });
+        }
+        return outcome;
+      }
       if (round === 3) throw movePending();
     }
   });

@@ -656,7 +656,13 @@ function currentManualUrl(account: AccountRow | null) {
 // Under the person's lock (person-lock.ts), from the first read through
 // discovery to the commit.
 async function setMailCalendar(userId: string, mailAccountId: string, body: { enabled?: unknown; caldav_url?: unknown; ews_url?: unknown; shared?: unknown; time_zone?: unknown } = {}, actor: PolicyActor = {}) {
-  return withPersonLock(userId, async () => setMailCalendarNow(userId, await storedAccountId('mail', userId, mailAccountId), body, actor));
+  const result = await withPersonLock(userId, async () => setMailCalendarNow(userId, await storedAccountId('mail', userId, mailAccountId), body, actor));
+  if (!actor.adminId) {
+    await (require('./activity') as typeof import('./activity')).recordActivity({ module: 'settings', action: 'changed', itemType: 'mail_account_connection', ownerId: userId,
+      itemId: mailAccountId, details: { keys: ['calendar', ...['caldav_url', 'ews_url', 'shared', 'time_zone'].filter(key => (body as Record<string, unknown>)[key] != null)],
+        values: { calendar: [null, body.enabled === true] } } });
+  }
+  return result;
 }
 
 async function setMailCalendarNow(userId: string, mailAccountId: string, { enabled, caldav_url: caldavUrl, ews_url: ewsUrl, shared, time_zone: timeZone }: { enabled?: unknown; caldav_url?: unknown; ews_url?: unknown; shared?: unknown; time_zone?: unknown }, actor: PolicyActor) {

@@ -3,6 +3,8 @@
 // and keeps the old apps' 3+3 places that the restore of an older backup
 // format writes through (P-21). Routes, the import,
 // merges and restore call it; none of them writes contact_values itself.
+import { recordActivity } from './activity';
+import type { Activity } from './activity';
 import type { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 import type {
@@ -783,6 +785,12 @@ async function applyLegacyUpdate(cx: SqlExecutor, owner: ContactOwner, id: strin
 
 // ── Route operations ───────────────────────────────────────────────────
 
+// The Activity entry of a person's or a book's contacts: ids only.
+async function recordContact(cx: SqlExecutor, action: 'created' | 'changed', owner: ContactOwner, ids: readonly string[], details?: Activity['details']) {
+  await recordActivity({ module: 'contacts', action, itemType: 'contact', ownerId: typeof owner === 'string' ? owner : null, itemIds: ids,
+    resource: typeof owner === 'string' ? null : { kind: 'address_book', id: owner.bookId }, details }, cx);
+}
+
 // A book's write runs `check` in its transaction first (the access service
 // asks again there); a book contact has no favourite.
 type WriteCheck = (cx: SqlExecutor) => Promise<unknown>;
@@ -790,7 +798,12 @@ type WriteCheck = (cx: SqlExecutor) => Promise<unknown>;
 async function createContact(owner: ContactOwner, body: unknown, check?: WriteCheck) {
   const { draft } = parseContactBody(body, { create: true });
   if (typeof owner !== 'string') draft.is_favorite = false;
-  const id = await withTransaction(async cx => { await check?.(cx); return insertContact(cx, owner, draft); });
+  const id = await withTransaction(async cx => {
+    await check?.(cx);
+    const created = await insertContact(cx, owner, draft);
+    await recordContact(cx, 'created', owner, [created]);
+    return created;
+  });
   return (await loadContacts(db, owner, [id]))[0];
 }
 
@@ -799,7 +812,11 @@ async function updateContact(owner: ContactOwner, id: string, body: unknown, ifM
   const expectedVersion = parsed.version ?? versionFromHeader(ifMatch);
   if (expectedVersion === null) throw badRequest('VERSION_REQUIRED', 'Send the contact version (version or If-Match) with a full update');
   if (typeof owner !== 'string') parsed.draft.is_favorite = false;
-  await withTransaction(async cx => { await check?.(cx); await replaceContact(cx, owner, id, parsed.draft, { expectedVersion, clearKept: parsed.clearKept }); });
+  await withTransaction(async cx => {
+    await check?.(cx);
+    await replaceContact(cx, owner, id, parsed.draft, { expectedVersion, clearKept: parsed.clearKept });
+    await recordContact(cx, 'changed', owner, [id]);
+  });
   const [contact] = await loadContacts(db, owner, [id]);
   if (!contact) throw notFound('CONTACT_NOT_FOUND', 'Contact not found');
   return contact;
@@ -827,6 +844,7 @@ async function bulkUpdateContacts(userId: string, ids: readonly string[], change
   }
   const [result] = await db.execute<ResultSetHeader>(`UPDATE contacts SET ${sets.join(', ')}, version = version + 1 WHERE user_id = ? AND id IN (${placeholders(ids)})`,
     [...values, userId, ...ids]);
+  if (result.affectedRows) await recordContact(db, 'changed', userId, ids, { fields: entries.map(([field]) => field) });
   return result.affectedRows || 0;
 }
 

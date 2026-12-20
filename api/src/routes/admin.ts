@@ -18,6 +18,7 @@ import type { AddPersonResponse, EndDevicesResponse, PeopleResponse, PersonDevic
 import { asCaller, assertCaller } from '../services/caller-proof';
 import { withTransaction } from '../services/transactions';
 import { listAuditLog, recordAudit, recordAuditAfter } from '../services/audit';
+import type { AuditKind } from '../contracts/security';
 import { clientError } from '../http/errors';
 import {
   hashPassword,
@@ -585,13 +586,19 @@ export = defineRoutes({
     }
   } },
 
-  // Newest first; `before` is the `cursor` of the previous page.
+  // Newest first; `before` is the `cursor` of the previous page; `kind`, `user` (actor or target) and `source` filter.
   'GET /api/admin/audit': { auth: 'admin', permission: 'audit.read', module: null, handler: async (req: Request) => {
     const url = new URL(req.url || '/', 'http://localhost');
     const cursor = url.searchParams.get('before');
     const [createdAt, id] = cursor ? cursor.split('|') : [];
     const before = createdAt && id && !Number.isNaN(Date.parse(createdAt)) && /^[0-9a-f-]{36}$/i.test(id) ? { createdAt, id } : null;
-    const { entries, more } = await listAuditLog({ limit: Number(url.searchParams.get('limit')) || 50, before });
+    const kind = url.searchParams.get('kind');
+    if (kind !== null && !['signins', 'failed', 'account', 'administration'].includes(kind)) return { error: 'Unknown kind', code: 'KIND_INVALID', status: 400 };
+    const user = url.searchParams.get('user');
+    if (user !== null && !/^[0-9a-f-]{36}$/i.test(user)) return { error: 'Unknown person', code: 'USER_INVALID', status: 400 };
+    const source = url.searchParams.get('source');
+    if (source !== null && !/^[a-z]{1,16}$/.test(source)) return { error: 'Unknown source', code: 'SOURCE_INVALID', status: 400 };
+    const { entries, more } = await listAuditLog({ limit: Number(url.searchParams.get('limit')) || 50, before, kind: kind as AuditKind | null, user, source });
     const last = entries[entries.length - 1];
     return { entries, cursor: more && last ? `${last.createdAt}|${last.id}` : null };
   } },

@@ -222,6 +222,54 @@ window size; nothing folds away"), `src/components/todo/TaskRow.tsx`,
 `src/components/ui/chips.tsx`, `src/components/ui/row-actions.tsx`, CHANGELOG
 0.20.0 (collapsed panels removed).
 
+#### P-85 The app log stays out of backups
+
+Accepted 2026-12-06 (maintainer, for 0.41.0). Built in 0.41.0
+([App log](docs/SECURITY_AND_LOGS.md#the-app-log)).
+
+The server's log is a file a day in the uploads volume, at most 60 MB, kept
+14 days and in no backup. It never holds message content; a mail or calendar
+server's own error text stays in it, because finding a cause depends on it.
+Its level is set in Admin; Debug ends by itself after 24 hours.
+
+#### P-84 People are told while the Activity log is on
+
+Accepted 2026-12-06 (maintainer, for 0.41.0). Built in 0.41.0
+([The Activity log](docs/SECURITY_AND_LOGS.md#the-activity-log)).
+
+The Activity log is off until an administrator switches it on for everyone.
+While it is on, everyone sees "Your administrator keeps a record of your
+actions." in the rules notice, on the sign-up form and in Settings, with an
+info button saying what is and is never noted, who turned it on, how long
+entries are kept and where to see your own. Turned off, earlier entries stay
+until they reach their age.
+
+#### P-83 Nothing is blocked in the app
+
+Accepted 2026-12-06 (maintainer, for 0.41.0). Built in 0.41.0
+([Security and logs](docs/SECURITY_AND_LOGS.md)).
+
+The security checks flag; administrators decide: Fine remembers the network
+for that person, End it signs the device out and can deactivate the account.
+Network labels only name address ranges Allowed or Flag. Blocking addresses
+belongs to the reverse proxy.
+
+#### P-82 Logs hold ids, never content
+
+Accepted 2026-12-06 (maintainer, for 0.41.0; settings and admin actions
+2026-12-19). Built in 0.41.0 ([Security and logs](docs/SECURITY_AND_LOGS.md)).
+
+The security log, the Activity log and the app log hold ids, counts, codes and
+folder, calendar or list names, never subjects, bodies, titles, contact
+fields, chat text, file names, search words or secrets. Settings changes name
+the setting, with from and to only for on/off, choice and number settings.
+Administrators read everything, and their own actions are security log
+entries with source, address and device. Each person reads their own entries,
+with addresses only of their own actions. The managers of a shared calendar,
+task list or address book see its changes without addresses, naming only
+that calendar or list. Reads are not recorded, except downloads of the app
+log.
+
 #### P-81 Download mode is experimental
 
 Accepted 2026-12-19 (maintainer, for 0.40.32). Built in 0.40.32

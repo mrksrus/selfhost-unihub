@@ -74,6 +74,10 @@ async function main() {
         SELECT UUID(), 'manual', ?, 'failed', NULL, NULL, NULL, 'drillearlier0001', '0.27.0', MAX(id), 'The destination was full.', '2026-01-02 03:30:00', '2026-01-02 03:31:00', NULL FROM schema_migrations
         UNION ALL SELECT UUID(), 'schedule', NULL, 'succeeded', 'unihub-instance-20260103T033000Z-0.27.0.uhib', 4096, REPEAT('a', 64), 'drillearlier0001', '0.27.0', MAX(id), NULL,
           '2026-01-03 03:30:00', '2026-01-03 03:32:00', '2026-01-10 03:33:00' FROM schema_migrations`, [admin]);
+      // Security and activity logs: an activity entry and a network label come back.
+      await db.execute(`INSERT INTO activity_log (owner_id, actor_id, source, ip_address, module, action, item_type, item_id)
+        VALUES (?, ?, 'web', '192.0.2.10', 'mail', 'moved', 'email', 'drill-item')`, [admin, admin]);
+      await db.execute("INSERT INTO network_labels (name, mode, ranges, range_count, updated_at, updated_by) VALUES ('Drill office', 'allowed', '192.0.2.0/24', 1, UTC_TIMESTAMP(), ?)", [admin]);
       // The organisation (0.30): a group with its manager come back; a setup
       // link and a sign-in attempt budget do not.
       await db.execute("INSERT INTO org_groups (id, name, description, created_by) VALUES (UUID(), 'Drill group', 'Synthetic', ?)", [admin]);

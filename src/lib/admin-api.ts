@@ -4,6 +4,8 @@ import type {
   AddPersonRequest, AddPersonResponse, DeleteGroupRequest, EndDevicesResponse, GroupInput, GroupResponse, GroupsAdminResponse, GroupSummary, OwnerTransferRequest,
   PeopleResponse, Person, PersonDevicesResponse, Role, SetManagerRequest, SetupLinkRequest, SetupLinkResponse,
 } from '../../api/src/contracts/organisation';
+import type { AuditKind, NetworkLabelRef } from '../../api/src/contracts/security';
+export type { AuditKind } from '../../api/src/contracts/security';
 export type {
   AddPersonRequest, AddPersonResponse, GroupSummary, Person, PersonGroup, PersonStatus, Role, SetupLink,
 } from '../../api/src/contracts/organisation';
@@ -167,7 +169,7 @@ export async function fetchStorageOverview(signal?: AbortSignal) {
   return unwrap(await api.get<{ storage: StorageOverview }>('/admin/storage', { signal }))?.storage || null;
 }
 
-/** One entry of the server's audit trail (GET /api/admin/audit). */
+/** One entry of the security events (GET /api/admin/audit). */
 export interface AuditEntry {
   id: string;
   createdAt: string;
@@ -177,15 +179,22 @@ export interface AuditEntry {
   ipAddress: string | null;
   requestId: string | null;
   details: Record<string, string | number | boolean | null> | null;
+  kind?: AuditKind;
+  userAgent?: string | null;
+  /** Where the request came from: a browser or the Android app; none for the server's own work. */
+  source?: string | null;
+  /** The network label the address falls under. */
+  label?: NetworkLabelRef | null;
 }
 
 export interface AuditPage { entries: AuditEntry[]; cursor: string | null }
+export interface AuditFilter { kind?: AuditKind; user?: string; source?: string }
 
 export const auditLogQueryKey = ['admin', 'audit'] as const;
 
-export async function fetchAuditLog(before: string | null, signal?: AbortSignal): Promise<AuditPage> {
-  const query = before ? `?before=${encodeURIComponent(before)}` : '';
-  const page = unwrap(await api.get<AuditPage>(`/admin/audit${query}`, { signal }));
+export async function fetchAuditLog(before: string | null, signal?: AbortSignal, filter: AuditFilter = {}): Promise<AuditPage> {
+  const query = new URLSearchParams(Object.entries({ ...filter, before }).filter((pair): pair is [string, string] => !!pair[1])).toString();
+  const page = unwrap(await api.get<AuditPage>(`/admin/audit${query ? `?${query}` : ''}`, { signal }));
   return { entries: page?.entries ?? [], cursor: page?.cursor ?? null };
 }
 
@@ -262,6 +271,23 @@ const ACTIONS: Record<string, string> = {
   'admin.calendar_unarchived': 'Unarchived a calendar',
   'admin.calendar_binned': 'Deleted a calendar to its owner\'s bin',
   'admin.chat_retention_applied': 'Started deleting old chat messages without the 24 hours',
+  'admin.address_book_restored': 'Restored a shared address book',
+  'admin.calendar_restored': 'Restored a calendar',
+  // Security and logs.
+  'auth.two_factor_failed': 'Wrong two-factor code',
+  'auth.limit_hit': 'Too many sign-in attempts',
+  'request.csrf_refused': 'Refused a request without its page token',
+  'request.admin_refused': 'Refused an administrator-only request',
+  'auth.sign_in_reported': 'Reported a sign-in as not theirs',
+  'security.finding_reviewed': 'Reviewed a flagged item',
+  'security.findings_acknowledged': 'Acknowledged the flagged items',
+  'security.settings_changed': 'Changed the security checks',
+  'security.label_saved': 'Saved a network label',
+  'security.label_removed': 'Removed a network label',
+  'security.trusted_proxies_changed': 'Changed the trusted proxies',
+  'logs.level_changed': 'Changed the app log level',
+  'logs.settings_changed': 'Changed the log settings',
+  'logs.downloaded': 'Downloaded a day of the app log',
 };
 const ROLE_NAMES: Record<string, string> = { owner: 'owner', admin: 'admin', user: 'member' };
 

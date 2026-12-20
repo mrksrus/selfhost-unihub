@@ -46,6 +46,14 @@ Everything else goes into **Additional Environment Variables**, described in the
   the two loopback entries (`127.0.0.1/32,::1/128,172.16.0.5/32`), so the
   sign-in limits count each visitor and not the proxy
   ([proxy trust](INSTALLATION.md#4-configure-browser-access-and-proxy-trust)).
+  Instead, an administrator can save the trusted proxies in Admin › Security
+  › Checks, which shows the address UniHub sees; a value saved there takes
+  the place of this one without a restart, until "Use the installation's
+  value" removes it.
+- `LOG_LEVEL`: `debug` starts the app log in Debug for 24 hours from each
+  start. The form has no field for it; Admin › Logs sets the level without
+  a restart ([App log](SECURITY_AND_LOGS.md#the-app-log)). The log files are
+  in Uploads Storage, under `logs/`.
 - `TRUSTED_MAIL_HOSTS`: mail, CalDAV or Exchange servers at private
   addresses. An Exchange server with a certificate from the organisation's
   own authority also needs `NODE_EXTRA_CA_CERTS` and an Additional Storage

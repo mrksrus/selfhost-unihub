@@ -1,4 +1,5 @@
 import type { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
+import { recordActivity } from '../activity';
 import type { SqlExecutor } from '../../types';
 import type { ClaimedJob, MailCursor, RemoteMailbox } from '../../types/mail-engine';
 import type { ProtocolConnection, CopyUidMapping } from '../../types/imap-protocol';
@@ -334,15 +335,24 @@ async function commitWindow({ db, account, folder, mailbox, stream, epoch, upper
         )`, [userId, accountId, userId, accountId, mailbox.id, epoch, window.start, window.end]);
       // Items still addressed at a copy this window proved gone act on another
       // live copy from now on, so later changes are not sent to a dead address.
-      const [stale] = await executor.execute<RowDataPacket[]>(`SELECT e.id, gone.uid FROM emails e
+      const [stale] = await executor.execute<RowDataPacket[]>(`SELECT e.id, e.folder, gone.uid,
+          EXISTS (SELECT 1 FROM mail_writebacks w WHERE w.email_id = e.id AND w.user_id = e.user_id AND w.action = 'move' AND w.is_current = TRUE) AS own_move FROM emails e
         JOIN mail_remote_occurrences gone ON gone.email_id = e.id AND gone.user_id = e.user_id
           AND gone.mail_account_id = e.mail_account_id AND gone.mailbox_id = ? AND gone.uidvalidity = ?
           AND gone.uid BETWEEN ? AND ? AND gone.presence = 'absent'
         WHERE e.user_id = ? AND e.mail_account_id = ? AND BINARY e.remote_folder = BINARY ?
           AND e.remote_uidvalidity = gone.uidvalidity AND e.remote_uid = gone.uid`,
       [mailbox.id, epoch, window.start, window.end, userId, accountId, folder.folderName]);
-      for (const row of stale) await repository.repointToLiveOccurrence({ userId, accountId, emailId: row.id,
-        from: { folder: folder.folderName, uid: row.uid, uidvalidity: epoch } }, executor);
+      // Moved by another client: one Activity entry for this window's moves into each folder.
+      const movedTo = new Map<string, string[]>();
+      for (const row of stale) {
+        const live = await repository.repointToLiveOccurrence({ userId, accountId, emailId: row.id,
+          from: { folder: folder.folderName, uid: row.uid, uidvalidity: epoch } }, executor);
+        // The person's own move, still settling, was recorded when they made it.
+        if (live?.slug && live.slug !== row.folder && !Number(row.own_move)) movedTo.set(live.slug, [...movedTo.get(live.slug) ?? [], String(row.id)]);
+      }
+      for (const [to, ids] of movedTo) await recordActivity({ module: 'mail', action: to === 'trash' ? 'binned' : 'moved', itemType: 'email', ownerId: userId,
+        itemIds: ids, from: folder.dbFolderName || null, to, source: 'sync', details: { account: accountId } }, executor);
     }
     if (saveCoverage) await repository.saveCursor({ userId, accountId, mailboxId: mailbox.id, stream, epoch,
       windowStart: window.start, windowEnd: window.end, coveredThrough: window.end,

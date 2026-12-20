@@ -282,8 +282,9 @@ kept do not matter to it).
    with their roles, passwords and two-step sign-in. Every table the data
    inventory of the release under test declares as owned by the installation
    or an organisation is compared row by row, every column of every row
-   (`scripts/instance-drill-compare.mts`): the activity log, the installation
-   settings and policies, the push identity, the backup runs, the database
+   (`scripts/instance-drill-compare.mts`): the security log and the Activity
+   log, the findings and network labels, the installation settings and
+   policies, the push identity, the backup runs, the database
    upgrade history and the mail upgrade progress. Nothing may be added, and
    a newly declared table fails the drill until it gets a rule there. The
    rules allow only what the restore is documented to change
