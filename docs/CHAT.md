@@ -783,10 +783,9 @@ Delivery details are in [PWA](PWA.md#enable-notifications) and
 
 ## Backups
 
-- **No personal backup.** Chats are in no personal backup: the server cannot
-  write a copy that opens outside UniHub, and a chat names other people.
-  Every backup says "Chats are not in this backup. They are restored with
-  your chat passphrase." Settings › Delete data has no Chat entry.
+- **Not in an export.** Chats are in no [export](DATA_EXPORT.md): the server
+  cannot write a copy that opens outside UniHub, and a chat names other
+  people. Settings › Delete data has no Chat entry.
 - **Instance backup and restore.** The instance backup carries every chat
   table as stored, and the chat files (its file root `chat`): ciphertext
   stays ciphertext, and the history key stays wrapped by each person's
@@ -1109,7 +1108,7 @@ is in [Android](ANDROID.md#calls).
 ### Routes
 
 Every route under `/api/chat/` is in the module `chat` and the app lock area
-`chat`, and none is gated by a restore section. The request and response
+`chat`. The request and response
 shapes are in [`api/src/contracts/chat.ts`](../api/src/contracts/chat.ts).
 Shared refusals: `403 MODULE_DISABLED` while Chat is off for the person,
 `403 APP_LOCK_REQUIRED` for a device short of a required lock on Chat,
@@ -1218,7 +1217,7 @@ old seal, 2 X-Wing, 9 an old copy the old key could not open), to
 `chat_key_packages` and `chat_groups` the suite (1 or 82), and room for an
 X-Wing one-time key in `chat_devices`. Every row from before keeps its
 meaning: format 1 and suite 1. The moment step 39 ran starts the 30 days.
-None is in a personal backup; the instance backup carries each as stored. The manifest is
+The instance backup carries each as stored; an export holds none. The manifest is
 `api/src/modules/chat.ts`.
 
 | Table | Holds | Owner | Class |

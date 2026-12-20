@@ -166,15 +166,10 @@ takes the link (Teams, Zoom). Nothing of the notes is shown as HTML.
 | A sign-in under way | In memory for ten minutes |
 | Microsoft calendars and events | A `calendar_accounts` row with `provider = 'graph'` linked to the mail account, no secret of its own; events as iCalendar text in `calendar_remote_objects`, like CalDAV's |
 
-No table, migration or backup format changed. A personal backup carries the
-refresh token in its credential bundle as it carries passwords; a restore of
-mail pauses the mailbox as every mail account, and the person signs in again
-(on another server the old token is useless anyway). A restore of account
-settings only adds a mailbox that is not connected yet and starts it with the
-restored sign-in, like any account it adds. The Microsoft calendar is
-restored without a link and finds its mailbox by address; its events sync
-again, and UniHub's own additions to them wait by UID. The instance backup
-holds the registration and needs the same `ENCRYPTION_KEY`.
+The instance backup holds the registration and the refresh token, sealed as
+stored, with the `ENCRYPTION_KEY` that opens them inside the backup. A restore
+pauses the mailbox as every mail account, and the person signs in again
+([After an instance restore](DATA_RECOVERY.md#after-an-instance-restore)).
 
 UniHub does not withdraw its access at Microsoft when a mailbox is removed
 from UniHub; the access ends with the registration, or when the person or an

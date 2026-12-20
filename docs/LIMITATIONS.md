@@ -3,7 +3,7 @@
 [Back to UniHub](../README.md) · [Features](FEATURES.md) · [Encryption and privacy](ENCRYPTION.md) · [Road to 1.0](ROADMAP.md)
 
 > [!CAUTION]
-> **Backup, import and restore are ALPHA and need substantially more testing.** Keep an independent, consistent backup of your database, uploads, deployment configuration and secrets. See [Backup and restore](BACKUP_RESTORE.md) and [instance recovery](DATA_RECOVERY.md#instance-backup).
+> **Backup and restore are ALPHA and need substantially more testing.** Keep an independent, consistent backup of your database, uploads, deployment configuration and secrets as well. See [Backups and data recovery](DATA_RECOVERY.md).
 
 > [!WARNING]
 > **Download mode is experimental and may be removed in a future release.** It is not a backup or dependable export. Keep the provider copy of mail you need. See [Mail modes](MAIL_MODES.md#download).

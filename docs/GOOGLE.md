@@ -202,14 +202,10 @@ with an app-password mailbox is refused by Google, as before.
 | A sign-in under way | In memory for ten minutes |
 | Google calendars and events | A `calendar_accounts` row with `provider = 'caldav'` and the server source `google`, linked to the mail account, no secret of its own; events as for CalDAV |
 
-No table, migration or backup format changed. A personal backup carries the
-refresh token in its credential bundle as it carries passwords; a restore of
-mail pauses the mailbox as every mail account, and the person signs in again.
-A restore of account settings only adds a mailbox that is not connected yet
-and starts it with the restored sign-in, like any account it adds. The
-Google calendar is restored without a link and finds its mailbox by address.
-The instance backup holds the OAuth client and needs the same
-`ENCRYPTION_KEY`.
+The instance backup holds the OAuth client and the refresh token, sealed as
+stored, with the `ENCRYPTION_KEY` that opens them inside the backup. A restore
+pauses the mailbox as every mail account, and the person signs in again
+([After an instance restore](DATA_RECOVERY.md#after-an-instance-restore)).
 
 UniHub does not withdraw its access at Google when a mailbox is removed from
 UniHub; the person removes it in their Google account, or it ends with the

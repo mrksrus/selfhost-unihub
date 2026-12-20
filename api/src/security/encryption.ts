@@ -10,8 +10,8 @@ import { ENCRYPTION_KEY, ENCRYPTION_KEY_PREVIOUS } from '../config';
 // ENCRYPTION_KEY_PREVIOUS, so changing the key does not lose what is stored;
 // every write uses ENCRYPTION_KEY. After a restore of an instance backup made
 // under other keys, those keys are a ring (instance-backup-key.ts) tried last.
-// Backups seal with BACKUP_MASTER_KEY
-// (default ENCRYPTION_KEY) on their own, see services/backup-container.ts.
+// The instance backup has a key of its own (instance-backup-key.ts) and
+// carries these keys inside its encrypted file.
 const VERSION = 'v1';
 
 function deriveKey(secret: string | undefined) {

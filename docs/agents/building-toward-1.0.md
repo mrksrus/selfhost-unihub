@@ -5,17 +5,17 @@ Part of the [agent guide](../../AGENTS.md). Read it before adding a table, route
 
 Architecture and security rules for new work, so each version fits the 1.0 end state without rework. The F numbers refer to the foundations listed in [docs/ROADMAP.md](../ROADMAP.md#foundations); the private `ARCHITECTURE-AND-SECURITY.md` (see [the version flow](version-flow.md)) explains them in detail. Design a foundation for its later users, and build only the slice the current version needs, together with its first feature, never as a refactor-only change. Until a foundation lands, the contracts in the agent guide apply.
 
-- **Declare data, don't infer it.** A new table states five things, and the recovery catalog and data inventory carry them:
+- **Declare data, don't infer it.** A new table states five things, and the data inventory (`data-inventory.ts`) carries them:
   - its owner: user, organisation or installation
   - whether it can be shared (grants)
   - its data class
   - its module
-  - what restore does with it
+  - what an instance restore does with it: restored, restored and paused, cleared, or left out and downloaded again
 
   The data classes (F2) are:
   - `local`: only UniHub holds it
   - `local-by-policy`: Download-mode mail
-  - `mirror`: a provider holds it; it is re-synced, not backed up per user
+  - `mirror`: a provider holds it; it is downloaded again after a restore, not kept in a backup by default
   - `org`
   - `config`
   - `installation`: never restored
@@ -44,7 +44,7 @@ Architecture and security rules for new work, so each version fits the 1.0 end s
 - **Keys and encryption (F10, F14).**
   - Every secret can be given as a file (`*_FILE`) or an environment variable.
   - Every ciphertext carries a key version.
-  - No key is stored in a backup it protects, and the instance backup has its own key.
+  - The instance backup has its own key, never another secret's. The server's `ENCRYPTION_KEY` travels inside the encrypted backup, so the backup key alone restores it; the backup key never does, and a key the server made is kept sealed with `ENCRYPTION_KEY`.
   - Encryption at rest is the volume's job, documented as an installation requirement.
   - End-to-end encryption is reserved for chat and calls: MLS through OpenMLS, compiled to WebAssembly from a small crate of our own and run in the page (the Android WebView runs the same module; no native bindings), and WebRTC media; key backups are passphrase-protected. The server's device list is trusted, so this protects against a read of the server's data, not against a changed server ([Chat](../CHAT.md#what-the-encryption-protects)). What the server needs to route and notify stays metadata it can read, and the documents say so: who is in a chat, a group chat's name, who was mentioned, file sizes ([Chat](../CHAT.md#what-the-server-sees)).
 - **Dependencies fit the licence.** New libraries must be compatible with PolyForm Noncommercial plus the paid commercial licence; AGPL or GPL code (for example libsignal) is not linked in.
