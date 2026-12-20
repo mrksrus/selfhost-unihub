@@ -259,7 +259,9 @@ try {
   const { targetState, sessions } = await compareRestored(inApp, inAppRestore);
   await new Session(inApp.url).send('POST', '/api/auth/signin', { email: restorer.email, password: restorer.password }, { expected: [400, 401] });
   const user = sessions.get(admin.email)!;
-  const after = await user.json<Row>('GET', '/api/admin/instance-backup');
+  // The server loads the key once it runs its background work, a little after it answers.
+  let after = await user.json<Row>('GET', '/api/admin/instance-backup');
+  for (const deadline = Date.now() + 180000; !after.key_source && Date.now() < deadline; after = await user.json<Row>('GET', '/api/admin/instance-backup')) await sleep(2000);
   assert.deepEqual({ last_restore: { ok: (after.last_restore as Row | null)?.ok, file: (after.last_restore as Row | null)?.file }, key_fingerprint: after.key_fingerprint, key_source: after.key_source, first_run: after.first_run },
     { last_restore: { ok: true, file }, key_fingerprint: fingerprint, key_source: 'generated', first_run: false }, `The restored installation keeps the source's key and reports the restore: ${JSON.stringify(after)}`);
   console.log('The in-app restore matches the source; reconnecting the mail.');
