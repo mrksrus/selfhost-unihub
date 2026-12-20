@@ -84,8 +84,8 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
   assert.equal(longKeys.status, 0, longKeys.stderr);
   assert.doesNotMatch(longKeys.stderr, /shorter than/);
   const [settings] = await db.query<RowDataPacket[]>('SELECT setting_key, setting_value FROM system_settings ORDER BY setting_key');
-  assert.deepEqual(settings.map((row) => [row.setting_key, row.setting_value]), [['policy_defaults', 'personal-backups-off'], ['signup_mode', 'disabled'], ['signup_secure_default_applied', 'true']],
-    'a new installation starts with the current defaults and no rules notice');
+  assert.deepEqual(settings.map((row) => [row.setting_key, row.setting_value]), [['first_run', 'open'], ['policy_defaults', 'personal-backups-off'], ['signup_mode', 'disabled'], ['signup_secure_default_applied', 'true']],
+    'a new installation starts with the current defaults, its first run open and no rules notice');
   // One from before personal backups were off by default shows everyone the rules notice, once.
   await db.execute("DELETE FROM system_settings WHERE setting_key = 'policy_defaults'");
   for (let start = 0; start < 2; start++) { await getDb()!.end(); await initDatabase(); }
