@@ -17,7 +17,8 @@ import { decrypt, encrypt, sealedWithCurrentKey, useRestoredKeys } from '../secu
 //    restore came from (instance-restore.ts), sealed the same way; decrypt
 //    tries them after the installation's own keys.
 //  - first_run: 'open' only on a database this start created, until its
-//    owner chooses, a second person exists or a restore replaces it.
+//    owner chooses, a second person or a stored file exists, or a restore
+//    replaces it.
 const KEY_SETTING = 'instance_backup_key';
 const REVEALED_SETTING = 'instance_backup_key_revealed_at';
 const RING_SETTING = 'restored_encryption_keys';
@@ -25,6 +26,7 @@ const FIRST_RUN_SETTING = 'first_run';
 
 let generated: Buffer | null = null;
 let config = INSTANCE_BACKUP;
+let unreadableLogged = false;
 
 /** Replaces the configuration read at start (tests). */
 function useKeyConfig(next: typeof INSTANCE_BACKUP) {
@@ -88,12 +90,21 @@ async function storeRestoredKeys(executor: SqlExecutor, keys: readonly string[])
 
 // ── First run ─────────────────────────────────────────────────────────
 
-/** Whether the first run is open: the row says so and its owner is still alone. Ends it when a second person exists. */
+/** Whether the first run is open: the row says so, its owner is still alone and nothing is stored. Ends it otherwise. */
 async function firstRunOpen(executor: SqlExecutor = db) {
   if (await readSetting(FIRST_RUN_SETTING, executor) !== 'open') return false;
   const [[people]] = await executor.execute<RowDataPacket[]>('SELECT COUNT(*) AS count FROM users');
-  if (Number(people.count) === 1) return true;
+  if (Number(people.count) === 1 && !await holdsStoredFiles()) return true;
   await endFirstRun(executor);
+  return false;
+}
+
+/** A stored file makes the restore here impossible (instance-restore.ts), so it ends the first run too. */
+async function holdsStoredFiles() {
+  // Typed by shape: database.ts loads this file, and the scripts' type check must not reach the backup modules.
+  const { fileRoots } = require('./instance-backup') as { fileRoots(): { dir: string }[] };
+  const { holdsFiles } = require('./instance-restore') as { holdsFiles(dir: string): Promise<boolean> };
+  for (const root of fileRoots()) if (await holdsFiles(root.dir)) return true;
   return false;
 }
 
@@ -124,7 +135,9 @@ async function ensureInstanceKey() {
   }
   const clear = sealed ? await openSealed(KEY_SETTING, sealed) : null;
   if (clear === null) {
-    log.error('INSTANCE BACKUP', 'The stored instance backup key cannot be opened with ENCRYPTION_KEY; backups are off until it is replaced');
+    // The schedule's tick asks every minute: once per process is enough.
+    if (!unreadableLogged) log.error('INSTANCE BACKUP', 'The stored instance backup key cannot be opened with ENCRYPTION_KEY; backups are off until it is replaced');
+    unreadableLogged = true;
     generated = null;
     return null;
   }

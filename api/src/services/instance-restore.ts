@@ -11,7 +11,7 @@ import { fileRoots, spawnClient, INSTANCE_BACKUP_ROOTS } from './instance-backup
 import { readInstanceBackupHeader, scanInstanceBackup, type FileSink } from './instance-backup-format';
 import { pauseMailRestore } from './backup-mail-engine';
 import { firstRunOpen, storeRestoredKeys } from './instance-backup-key';
-import { rereadAccountSql } from './instance-backup-scope';
+import { syncAccountSql } from './instance-backup-scope';
 import { ensureDefaultMailFoldersForUser } from './mail-folders';
 
 // Restores an instance backup (instance-backup.ts) into an empty
@@ -154,10 +154,10 @@ async function repairScopedRestore(connection: Connection, print: (line: string)
     WHERE NOT EXISTS (SELECT 1 FROM mail_folders f WHERE f.user_id = r.user_id AND f.slug = r.target_folder)`);
   if (recovery) print(`Mail of a removed folder waiting for a folder that is not in the backup: ${recovery}.`);
 
-  // The accounts whose provider copies were left out read every mailbox again.
-  const [cursors] = await connection.execute<ResultSetHeader>(`DELETE FROM mail_engine_cursors WHERE ${rereadAccountSql('mail_engine_cursors.mail_account_id')}`);
+  // The Sync accounts, whose provider copies were left out, read every mailbox again.
+  const [cursors] = await connection.execute<ResultSetHeader>(`DELETE FROM mail_engine_cursors WHERE ${syncAccountSql('mail_engine_cursors.mail_account_id')}`);
   const [originals] = await connection.query<RowDataPacket[]>(`SELECT id, raw_storage_path FROM emails
-    WHERE raw_storage_path IS NOT NULL AND ${rereadAccountSql('emails.mail_account_id')}`);
+    WHERE raw_storage_path IS NOT NULL AND ${syncAccountSql('emails.mail_account_id')}`);
   const missing = [];
   for (const row of originals) if (!fs.existsSync(String(row.raw_storage_path))) missing.push(String(row.id));
   for (let at = 0; at < missing.length; at += 500) {
@@ -172,6 +172,22 @@ const inside = (child: string, parent: string) => {
   const relative = path.relative(parent, child);
   return !!relative && !relative.startsWith('..') && !path.isAbsolute(relative);
 };
+
+/**
+ * The first run's check, again on the restore's own connection, and its
+ * people dropped under the same table lock: no sign-up gets in between.
+ */
+async function dropFreshPeople(connection: Connection) {
+  await connection.query('LOCK TABLES users WRITE, system_settings WRITE');
+  try {
+    if (!await firstRunOpen(connection)) throw new Error('This installation is no longer new: it has a second person, a stored file, or its first run is over.');
+    await connection.query('SET FOREIGN_KEY_CHECKS = 0');
+    await connection.query('DROP TABLE users');
+  } finally {
+    await connection.query('UNLOCK TABLES');
+    await connection.query('SET FOREIGN_KEY_CHECKS = 1');
+  }
+}
 
 async function dropTables(connection: Connection) {
   await connection.query('SET FOREIGN_KEY_CHECKS = 0');
@@ -269,15 +285,13 @@ async function restoreInstanceBackup({ file, key, database, verifyOnly = false, 
   const connection = await connect(database);
   let wrote = false;
   try {
-    if (replaceFresh) {
-      // Checked again here, on the restore's own connection, right before the tables go.
-      if (!await firstRunOpen(connection)) throw new Error('This installation is no longer new: it has a second person or its first run is over.');
-    } else if ((await tableNames(connection)).length) throw new Error(`The database ${database.database} is not empty. Restore into a new, empty database.`);
+    if (!replaceFresh && (await tableNames(connection)).length) throw new Error(`The database ${database.database} is not empty. Restore into a new, empty database.`);
     for (const root of roots) {
       if (await holdsFiles(root.dir)) throw new Error(`${root.dir} holds files. Restore into an installation with empty storage.`);
     }
 
     print('Restoring the database and the files...');
+    if (replaceFresh) await dropFreshPeople(connection);
     wrote = true;
     if (replaceFresh) await dropTables(connection);
     const realRoots = new Map<string, string>();
@@ -323,8 +337,10 @@ async function restoreInstanceBackup({ file, key, database, verifyOnly = false, 
 
     if (manifest.scope?.synced_mail === false) await repairScopedRestore(connection, print);
     const ring = checked.keys ? await storeRestoredKeys(connection, checked.keys) : 0;
-    await connection.execute("INSERT INTO audit_log (actor_id, action, details) VALUES (NULL, 'admin.instance_backup_restored', ?)",
-      [JSON.stringify({ backup: header.backup_id, file: path.basename(file) })]);
+    // A backup from before upgrade step 40 has no source column; its upgrade adds it.
+    const [sourced] = await connection.query<RowDataPacket[]>("SHOW COLUMNS FROM audit_log WHERE Field = 'source'");
+    await connection.execute(`INSERT INTO audit_log (actor_id, action, details${sourced.length ? ', source' : ''})
+      VALUES (NULL, 'admin.instance_backup_restored', ?${sourced.length ? ", 'job'" : ''})`, [JSON.stringify({ backup: header.backup_id, file: path.basename(file) })]);
 
     await clearInstallationState(connection, { id: header.backup_id, fileName: path.basename(file), size: (await fs.promises.stat(file)).size, sha256: checked.sha256 });
     if (owner) for (const root of roots) await chownTree(root.dir, owner);

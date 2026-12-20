@@ -3,16 +3,17 @@ import type { SqlExecutor } from '../types';
 import path from 'node:path';
 import { SETTLED } from './mail-engine/operation-states';
 
-// What a default instance backup leaves out (D261, D272): mail the provider
+// What a default instance backup leaves out: Sync-mode mail the provider
 // still holds, which reading the account again brings back. Everything else is
-// in: every other table whole, and of mail what only UniHub has.
+// in: every other table whole, all Download-mode mail, and of Sync mail what
+// only UniHub has.
 //
 // A provider copy is a message, not a draft, not Legacy, not missing at the
 // provider, filed in its own account and without an unsettled change of the
 // person's, with a present occurrence in an active mailbox of the same
 // UIDVALIDITY: the evidence the Sync policy (mail-sync-policy.ts) acts on. It
-// counts only in a Sync account, or in a Download account that keeps the
-// provider's copies (one that deletes at the provider may hold the only copy).
+// counts only in a Sync account: Download mode never checks that the provider
+// still holds a message, so its mail stays in whole.
 // The rule is text with no parameters (table and column names only): it
 // travels to mariadb-dump as one argument, never through a shell.
 
@@ -28,12 +29,8 @@ const serverLinkedEmailSql = (email: string) => `(COALESCE(${email}.is_draft, FA
       AND class_mb.user_id = class_o.user_id AND class_mb.mail_account_id = class_o.mail_account_id AND class_mb.state = 'active' AND class_mb.uidvalidity = class_o.uidvalidity
     WHERE class_o.email_id = ${email}.id AND class_o.user_id = ${email}.user_id AND class_o.mail_account_id = ${email}.mail_account_id AND class_o.presence = 'present'))`;
 const syncAccountSql = (accountId: string) => `EXISTS (SELECT 1 FROM mail_accounts class_m WHERE class_m.id = ${accountId} AND class_m.sync_mode = 'sync')`;
-/** An account whose mail is read again after a restore: Sync, or Download that leaves the provider's copies there. */
-const rereadAccountSql = (accountId: string) => `EXISTS (SELECT 1 FROM mail_accounts class_r WHERE class_r.id = ${accountId}
-  AND (class_r.sync_mode = 'sync' OR COALESCE(class_r.delete_emails_on_server, FALSE) = FALSE))`;
-
 /** A message a default backup leaves out, on the alias `email`. */
-const providerCopySql = (email: string) => `(${rereadAccountSql(`${email}.mail_account_id`)} AND ${serverLinkedEmailSql(email)})`;
+const providerCopySql = (email: string) => `(${syncAccountSql(`${email}.mail_account_id`)} AND ${serverLinkedEmailSql(email)})`;
 /** The rows of a kept-mail table that a default backup holds; no alias (mariadb-dump's --where). */
 function keptRowsWhere(table: typeof KEPT_MAIL_TABLES[number]) {
   return table === 'emails'
@@ -50,4 +47,4 @@ async function leftOutFiles(executor: SqlExecutor, userId: string, root: 'attach
   return rows.map(row => path.resolve(String(row.file)));
 }
 
-export { KEPT_MAIL_TABLES, serverLinkedEmailSql, syncAccountSql, rereadAccountSql, providerCopySql, keptRowsWhere, leftOutFiles };
+export { KEPT_MAIL_TABLES, serverLinkedEmailSql, syncAccountSql, providerCopySql, keptRowsWhere, leftOutFiles };

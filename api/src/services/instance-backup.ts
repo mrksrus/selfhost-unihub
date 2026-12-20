@@ -66,7 +66,7 @@ const LEFT_OUT = [
   'personal backup archives and exports, the app log files',
   'uploads in progress, restore staging, spooled request bodies and partial files',
 ];
-const LEFT_OUT_MAIL = 'mail the providers still hold, with its files: it downloads again after the accounts reconnect';
+const LEFT_OUT_MAIL = 'Sync-mode mail the providers still hold, with its files: it downloads again after the accounts reconnect';
 const SYNCED_MAIL_SETTING = 'instance_backup_synced_mail';
 // What a run on the shared data volume leaves free beyond the backup itself: the installation keeps working.
 const SHARED_DISK_RESERVE = { bytes: 1024 * 1024 * 1024, share: 0.05 };

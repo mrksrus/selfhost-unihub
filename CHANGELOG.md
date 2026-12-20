@@ -17,9 +17,9 @@ Draft; the release completes it.
   an administrator. `INSTANCE_BACKUP_DIR` and `INSTANCE_BACKUP_KEY` stay
   optional; the daily run stays off where an administrator switched it off.
   Backups stay off, and say why, when `/app/uploads` is not a mounted volume.
-- A backup leaves out the mail the providers still hold: Sync-mode mail, and
-  Download-mode mail of accounts that keep the provider's copy. It downloads
-  again after the accounts reconnect. "Include synced mail" puts it back in.
+- A backup leaves out the Sync-mode mail the providers still hold; it
+  downloads again after the accounts reconnect. Download-mode mail is always
+  in. "Include synced mail" puts it back in.
 - A backup carries the server's `ENCRYPTION_KEY`, so the instance key alone
   restores stored passwords, sign-in keys and S/MIME keys on a new
   installation with keys of its own.

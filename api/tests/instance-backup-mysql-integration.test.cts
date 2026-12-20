@@ -10,6 +10,7 @@ const fs = require('node:fs') as typeof import('node:fs');
 const os = require('node:os') as typeof import('node:os');
 const path = require('node:path') as typeof import('node:path');
 const { spawnSync } = require('node:child_process') as typeof import('node:child_process');
+const net = require('node:net') as typeof import('node:net');
 
 // The stored-file roots are read when the services load: point them at a
 // scratch tree first (made by the test, so a skipped run leaves nothing).
@@ -1043,7 +1044,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.match(JSON.stringify(contacts.body), /casey@example\.test/);
   });
 
-  await t.test('a backup made while data changes between its snapshots restores without mail the providers hold, under another ENCRYPTION_KEY, with its bin', async () => {
+  await t.test('a backup made while data changes between its snapshots restores without the Sync mail the providers hold, under another ENCRYPTION_KEY, with its bin', async () => {
     const { encrypt, deriveKey } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
     const admin2 = await signIn('admin'), alex2 = await signIn('alex');
     const id = () => crypto.randomUUID();
@@ -1084,7 +1085,14 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     await pool.execute(`INSERT INTO mail_writebacks (id, user_id, mail_account_id, email_id, action, target_value, base_value, target_folder, remote_folder,
         remote_uid, remote_uidvalidity, status, state, is_current, available_at)
       VALUES (?, ?, ?, ?, 'move', 'trash', 'inbox', 'trash', 'INBOX', 1, 1, 'pending', 'queued', TRUE, UTC_TIMESTAMP())`, [id(), users.alex, account.sync, mail.syncUnsettled]);
-    const providerCopies = [mail.syncCopy, mail.keepsCopy];
+    const providerCopies = [mail.syncCopy];
+    await pool.execute('UPDATE emails SET is_read = TRUE, is_starred = TRUE WHERE id = ?', [mail.keepsCopy]);
+    // A Download account whose provider keeps its copies comes back whole: its messages in their folders, read/star state, occurrences and coverage.
+    const downloadAccount = async () => [
+      await q('SELECT id, folder, is_read, is_starred FROM emails WHERE mail_account_id = ? ORDER BY id', [account.keeps]),
+      await q('SELECT email_id FROM mail_remote_occurrences WHERE mail_account_id = ? ORDER BY email_id', [account.keeps]),
+      await q('SELECT mailbox_id, covered_through FROM mail_engine_cursors WHERE mail_account_id = ?', [account.keeps]),
+    ];
     // A task and a contact in the bin before the backup (#340), and a generated key sealed with this installation's key.
     const task = await alex2.request('POST', '/api/calendar/events', { title: 'Synthetic binned task', is_todo_only: true });
     assert.ok([200, 201].includes(task.status), JSON.stringify(task.body));
@@ -1106,6 +1114,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.equal((typeof switched.details === 'string' ? JSON.parse(switched.details) : switched.details).include_synced_mail, false);
 
     // The default backup, with changes in the gaps between its snapshots.
+    const keptDownload = await downloadAccount();
     const late = id();
     const run = (await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin, hooks: { betweenDumps: async index => {
       if (index === 2) {
@@ -1134,7 +1143,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.ok(scanned.keys?.includes(process.env.ENCRYPTION_KEY!), 'the key travels inside the file');
     assert.equal(JSON.stringify(scanned.manifest).includes(process.env.ENCRYPTION_KEY!), false, 'never in the manifest');
     for (const email of providerCopies) assert.equal(copied.some(entry => entry.includes(email)), false, 'a provider copy\'s files stay out');
-    for (const email of [mail.keepsOnly, mail.syncDraft]) assert.ok(copied.some(entry => entry.includes(email)), `${email}: ${JSON.stringify(copied.filter(entry => entry.includes(users.alex)))}`);
+    for (const email of [mail.keepsCopy, mail.keepsOnly, mail.syncDraft]) assert.ok(copied.some(entry => entry.includes(email)), `${email}: ${JSON.stringify(copied.filter(entry => entry.includes(users.alex)))}`);
 
     // Into an empty installation, by the command, under another ENCRYPTION_KEY.
     const cx = await pool.getConnection();
@@ -1161,20 +1170,21 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     }
     const present = new Set((await q('SELECT id FROM emails')).map(row => String(row.id)));
     for (const email of providerCopies) assert.equal(present.has(email), false, 'provider copies are not restored');
-    for (const name of ['syncDraft', 'syncMissing', 'syncUnsettled', 'syncFiled', 'syncNoFile', 'keepsOnly', 'deletesCopy', 'inOldFolder'] as const) {
+    for (const name of ['syncDraft', 'syncMissing', 'syncUnsettled', 'syncFiled', 'syncNoFile', 'keepsCopy', 'keepsOnly', 'deletesCopy', 'inOldFolder'] as const) {
       assert.ok(present.has(mail[name]), `${name} is kept: ${restored.stdout}`);
     }
     assert.equal(present.has(mail.gone) || present.has(late), false, 'nothing of the deleted account, no message the file lacks');
     assert.equal(Number((await q('SELECT COUNT(*) AS n FROM mail_accounts WHERE id = ?', [account.gone]))[0].n), 0);
     assert.equal(Number((await q(`SELECT COUNT(*) AS n FROM emails e WHERE NOT EXISTS (SELECT 1 FROM mail_folders f WHERE f.user_id = e.user_id AND f.slug = e.folder)`))[0].n), 0, 'every kept message is in a listed folder');
-    // Coverage: the accounts read again start over; the Download account that deletes at the provider keeps its own.
-    assert.deepEqual((await q('SELECT mail_account_id FROM mail_engine_cursors')).map(row => String(row.mail_account_id)), [account.deletes]);
+    // Coverage: the Sync account starts over; the Download accounts keep theirs.
+    assert.deepEqual((await q('SELECT mail_account_id FROM mail_engine_cursors')).map(row => String(row.mail_account_id)).sort(), [account.deletes, account.keeps].sort());
+    assert.deepEqual(await downloadAccount(), keptDownload, 'the Download account comes back whole');
     const [noFile] = await q('SELECT content_state, import_complete FROM emails WHERE id = ?', [mail.syncNoFile]);
     assert.deepEqual([noFile.content_state, Number(noFile.import_complete)], ['queued', 0], 'a kept message without its original is fetched again');
     assert.ok(fs.existsSync(path.join(rootDirs['mail-raw'], users.alex, `${mail.syncDraft}.eml`)));
     assert.equal(fs.existsSync(path.join(rootDirs['mail-raw'], users.alex, `${mail.syncCopy}.eml`)), false);
-    const [[restoredEntry]] = await pool.query<RowDataPacket[]>("SELECT actor_id FROM audit_log WHERE action = 'admin.instance_backup_restored'");
-    assert.equal(restoredEntry.actor_id, null);
+    const [[restoredEntry]] = await pool.query<RowDataPacket[]>("SELECT actor_id, source FROM audit_log WHERE action = 'admin.instance_backup_restored'");
+    assert.deepEqual([restoredEntry.actor_id, restoredEntry.source], [null, 'job']);
 
     // The keys: the old ENCRYPTION_KEY rides in the ring, sealed with the new one, and opens what it sealed.
     const open = (secret: string, sealedText: string) => {
@@ -1244,7 +1254,7 @@ test('the first run: its owner restores a backup from the folder in place of the
   assert.deepEqual(code(await restore({ key: crypto.randomBytes(32).toString('base64') })), [400, 'INSTANCE_RESTORE_KEY_WRONG']);
   assert.deepEqual(code(await restore({ file_name: '../../etc/passwd' })), [400, 'INSTANCE_RESTORE_FILE_INVALID']);
   write(path.join(rootDirs.recordings, 'stray.webm'), 'a stored file');
-  assert.deepEqual(code(await restore({})), [409, 'INSTANCE_RESTORE_NOT_EMPTY']);
+  assert.deepEqual(code(await restore({})), [409, 'FIRST_RUN_OVER'], 'a stored file ends the first run');
   fs.rmSync(rootDirs.recordings, { recursive: true, force: true });
 
   // A second person ends the first run: the owner is refused, another administrator never gets in.
@@ -1279,6 +1289,12 @@ test('the first run: its owner restores a backup from the folder in place of the
   const outcome = JSON.parse(fs.readFileSync(path.join(destination, '.last-restore.json'), 'utf8'));
   assert.deepEqual([outcome.ok, outcome.file, outcome.error], [true, made.file_name, null]);
   assert.deepEqual(code(await owner.request('GET', '/api/start')), [503, 'RESTORE_IN_PROGRESS'], 'until the restart, only the health checks answer');
+  const upgrade = await new Promise<string>(resolve => {
+    const socket = net.connect(Number(new URL(api.origin).port), '127.0.0.1', () => socket.write(`GET /api/chat/calls/check HTTP/1.1\r\nhost: 127.0.0.1\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-key: ${crypto.randomBytes(16).toString('base64')}\r\nsec-websocket-version: 13\r\n\r\n`));
+    socket.once('data', data => { resolve(data.toString().split('\r\n')[0]); socket.destroy(); });
+    socket.on('error', error => resolve(String(error)));
+  });
+  assert.match(upgrade, / 503 /, 'a WebSocket too');
   assert.equal((await owner.request('GET', '/health')).status, 200);
   const [[firstRun]] = await pool.query<RowDataPacket[]>("SELECT setting_value FROM system_settings WHERE setting_key = 'first_run'");
   assert.equal(firstRun.setting_value, 'done', 'the restored installation is past its first run');
