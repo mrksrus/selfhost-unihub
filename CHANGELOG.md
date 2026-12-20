@@ -6,6 +6,18 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.41.1
+
+Documentation only. No database upgrade; personal backups stay at data schema
+10. The Android apps need no update.
+
+### Changed
+
+- The README is a short product and install guide. The detailed feature list,
+  the limitations and the encryption and privacy reference moved to
+  [Features](docs/FEATURES.md), [Limitations](docs/LIMITATIONS.md) and
+  [Encryption and privacy](docs/ENCRYPTION.md) (#399).
+
 ## 0.41.0
 
 Security checks, Recent sign-ins, an optional Activity log and the server's
