@@ -9,8 +9,8 @@ import Settings from '@/pages/Settings';
 import { fakeAppLock } from './helpers/app-lock';
 import { OWNER, policiesAnswer, stubBrowserApis, testClient } from './helpers/data-safety';
 
-// Settings sections that reach several modules under the app lock: Backup and
-// restore keeps polling once visited, the Bin lists deleted items of Contacts,
+// Settings sections that reach several modules under the app lock: Export
+// my data keeps polling once visited, the Bin lists deleted items of Contacts,
 // Calendar and Recordings. Both stay covered while a lock is on.
 
 const state = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -18,7 +18,7 @@ vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: state.toast }) }
 vi.mock('@/hooks/use-modules', () => ({ useModules: () => ({ isPending: false, isEnabled: () => true, canAccess: () => true, pages: [],
   modules: [{ id: 'mail', label: 'Mail' }, { id: 'calendar', label: 'Calendar and ToDo' }, { id: 'contacts', label: 'Contacts' }, { id: 'recordings', label: 'Recordings and Music' }] }) }));
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
-vi.mock('@/components/settings/BackupSettings', () => ({ default: ({ active }: { active: boolean }) => <p>Backup content, {active ? 'polling' : 'paused'}</p> }));
+vi.mock('@/components/settings/ExportSettings', () => ({ default: ({ active }: { active: boolean }) => <p>Export content, {active ? 'polling' : 'paused'}</p> }));
 vi.mock('@/components/settings/BinSettings', () => ({ default: () => <p>Bin content: deleted contact Grace Hopper</p> }));
 
 function mount(lock: AppLockValue, section: string) {
@@ -46,18 +46,18 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('Settings under the app lock', () => {
-  it('a relock hides the visited Backup and restore section and stops its polling', async () => {
-    const { relock } = mount(fakeAppLock({ status: 'unlocked', scope: ['mail'] }), 'backup');
-    expect(await screen.findByText('Backup content, polling')).toBeVisible();
+  it('a relock hides the visited Export my data section and stops its polling', async () => {
+    const { relock } = mount(fakeAppLock({ status: 'unlocked', scope: ['mail'] }), 'export');
+    expect(await screen.findByText('Export content, polling')).toBeVisible();
 
     relock(fakeAppLock({ status: 'locked', scope: ['mail'] }));
     expect(screen.getByRole('heading', { name: 'Unlock to continue' })).toBeInTheDocument();
-    expect(screen.queryByText('Backup content, polling')).not.toBeInTheDocument();
-    const kept = screen.queryByText('Backup content, paused');
+    expect(screen.queryByText('Export content, polling')).not.toBeInTheDocument();
+    const kept = screen.queryByText('Export content, paused');
     if (kept) expect(kept).not.toBeVisible();
 
     relock(fakeAppLock({ status: 'unlocked', scope: ['mail'] }));
-    expect(await screen.findByText('Backup content, polling')).toBeVisible();
+    expect(await screen.findByText('Export content, polling')).toBeVisible();
   });
 
   it('the Bin waits for the unlock while a module it holds items of is locked, not for Mail alone', async () => {

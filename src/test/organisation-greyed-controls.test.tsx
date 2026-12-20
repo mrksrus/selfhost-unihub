@@ -65,7 +65,7 @@ describe('greyed controls with the server\'s reason', () => {
 
 describe('navigation follows permissions', () => {
   const panel = (user: User, list = <AdminPanel active="admin-users" />) => mountSignedIn(<PageShell panel={list} panelLabel="Admin pages" panelBeside><p>page</p></PageShell>, { user: signInAs(user) });
-  const SERVER = ['Server settings', 'Policies', 'Instance backup', 'People', 'Groups'];
+  const SERVER = ['Server settings', 'Policies', 'Backups', 'People', 'Groups'];
 
   it('Admin lists the pages a permission opens, and Settings lists Your groups for a manager', { timeout: 20_000 }, async () => {
     answer(policiesAnswer());

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useTheme } from 'next-themes';
-import { format } from 'date-fns';
 import { useAuth } from '@/contexts/useAuth';
 import { useModules } from '@/hooks/use-modules';
 import { useAppLock, type LockMethod } from '@/hooks/use-app-lock';
@@ -9,7 +8,7 @@ import { fetchMailAccounts } from '@/hooks/use-mail-queries';
 import { mailQueryKeys } from '@/lib/mail-api';
 import { devicesQueryOptions } from '@/lib/devices-api';
 import { binQueryOptions } from '@/lib/bin-api';
-import { backupApi, backupQueryKeys } from '@/lib/backup-api';
+import { exportApi, exportQueryKeys } from '@/lib/export-api';
 import { getOfflineSnapshotInfo } from '@/lib/offline';
 import { onAppEvent } from '@/lib/app-events';
 import { appNotifications } from '@/lib/platform';
@@ -58,20 +57,20 @@ export function useSettingsValues(): Partial<Record<SettingsSectionId, string>> 
 
   const known = lock.status !== 'checking';
   const online = !!user && !isOffline && known;
-  // Backup reaches every module and the Bin three of them: their sections ask for the unlock, and so do their values.
+  // Export reaches every module and the Bin three of them: their sections ask for the unlock, and so do their values.
   const anyLocked = lock.status === 'locked' || lock.status === 'setup';
   const mailShown = isEnabled('mail') && !lock.locked('mail');
   const binShown = !BIN_MODULES.some(module => lock.locked(module));
   const accounts = useQuery({ queryKey: mailQueryKeys.accounts, queryFn: fetchMailAccounts, enabled: online && mailShown }).data;
   const devices = useQuery({ ...devicesQueryOptions, enabled: online }).data;
   const bin = useInfiniteQuery({ ...binQueryOptions(), enabled: online && binShown }).data?.pages;
-  const backups = useQuery({ queryKey: backupQueryKeys.jobs, queryFn: ({ signal }) => backupApi.jobs(signal), enabled: online && !anyLocked }).data;
+  const exports = useQuery({ queryKey: exportQueryKeys.jobs, queryFn: ({ signal }) => exportApi.jobs(signal), enabled: online && !anyLocked }).data;
   if (!known) return {};
 
   const mode = resolvedTheme === 'light' ? 'light' : 'dark';
   const look = themeById(mode, looks[mode]);
   const binItems = bin?.reduce((sum, page) => sum + page.items.length, 0) ?? 0;
-  const lastBackup = backups?.find(job => job.status === 'ready' && job.completed_at)?.completed_at;
+  const readyExports = exports?.filter(job => job.status === 'ready').length ?? 0;
   return {
     security: devices?.length ? count(devices.length, 'device') : undefined,
     notifications: blocked ? 'Blocked here' : undefined,
@@ -81,6 +80,6 @@ export function useSettingsValues(): Partial<Record<SettingsSectionId, string>> 
     // What was loaded before a lock came back stays in the cache: the lock decides again here.
     mail: mailShown && accounts?.length ? count(accounts.length, 'account') : undefined,
     bin: binShown && binItems ? `${binItems}${bin?.[bin.length - 1]?.next_cursor ? '+' : ''}` : undefined,
-    backup: !anyLocked && lastBackup ? format(new Date(lastBackup), 'd MMM') : undefined,
+    export: !anyLocked && readyExports ? `${readyExports} ready` : undefined,
   };
 }

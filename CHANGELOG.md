@@ -29,6 +29,11 @@ Draft; the release completes it.
   backups", which removes only the files the old backups named and counts
   what it leaves. The rules notice shows once if an administrator had set one
   of the backup rules.
+- Admin › Instance backup is now Admin › Backups (the old address leads
+  there), and Settings › Backup and restore is now Settings › Export my data.
+  The bell asks an administrator to save the backup key and says when
+  backups are off. Before a mail account switches to Sync, the dialog links
+  to Export my data instead of offering an account backup.
 
 ### Added
 

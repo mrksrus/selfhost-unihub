@@ -461,13 +461,13 @@ const KEPT_PROPERTIES = [
 ];
 
 
-// ── 0.28 data safety: policies, backups, the bin, the admin pages ──
+// ── 0.28 data safety: policies, exports, the bin, the admin pages ──
 // The default rules allow everything; the pictures of the greyed state set
 // one rule through the admin answer below (the policies page) and the
 // person's answer (POLICIES_EFFECTIVE) alike.
 const POLICY_DEFAULTS: Record<string, unknown> = {
   'mail.mode.download': 'allowed', 'mail.mode.sync': 'allowed', 'mail.mode.new_accounts': 'user_choice', 'mail.provider_delete': 'user_choice',
-  'backup.download_mail': 'user_choice', 'backup.create': 'allowed', 'backup.restore': 'allowed', 'backup.delete': 'allowed', 'backup.server_retention_days': null,
+  'data.export': 'allowed',
   'accounts.add': 'allowed', 'accounts.remove': 'allowed', 'accounts.reset': 'allowed', 'accounts.admin_manage': 'available', 'account.delete': 'allowed', 'data.clear': 'allowed', 'bin.delete': 'allowed',
   'app_lock.required': [], 'app_lock.max_background': 'none', 'app_lock.screenshots': 'allowed',
   // 0.30: sign-in, modules and pages, notifications, phone and offline.
@@ -479,7 +479,7 @@ const POLICY_DEFAULTS: Record<string, unknown> = {
 };
 const POLICY_VALUES: Record<string, unknown[]> = {
   'mail.mode.new_accounts': ['user_choice', 'download', 'download_delete', 'sync'], 'mail.provider_delete': ['user_choice', 'forbidden', 'required'],
-  'backup.download_mail': ['user_choice', 'always'], 'backup.server_retention_days': [null, 30, 90, 365], 'accounts.admin_manage': ['available'],
+  'accounts.admin_manage': ['available'],
   'app_lock.required': [[]], 'app_lock.max_background': ['none', '900', '300', '60', '0'],
   'auth.two_factor': ['optional', 'required'], 'auth.password_min_length': [12, 14, 16, 20], 'auth.session_max_days': ['none', '30', '14', '7', '1'],
   'notifications.detail': ['full', 'sender', 'none'],
@@ -530,27 +530,21 @@ export const POLICIES_ADMIN_RETENTION = {
     effect: 'Messages older than this are deleted from the chats it applies to, starting 24 hours after a chat\'s time gets shorter; devices delete their copies when next opened. Instance backups made before keep them.' } },
 };
 
-const BACKUP_CAPABILITIES = {
-  enabled: true, version: 7,
-  sections: [{ id: 'settings', label: 'Settings' }, { id: 'contacts', label: 'Contacts' }, { id: 'calendar', label: 'Calendar and ToDo' }, { id: 'mail', label: 'Mail' }, { id: 'recordings', label: 'Recordings' }],
-  exclusions: [],
-  download_mail: { value: true, forced: false, reason: null, forced_account_ids: ['acct-home'] },
+// Settings › Export my data: one export being made, one ready whose password waits, one downloaded.
+export const EXPORT_CAPABILITIES = {
+  allowed: true, reason: null as string | null, provider_copies_default: false, keep_days: 7,
+  sections: [{ id: 'mail', label: 'Mail' }, { id: 'contacts', label: 'Contacts' }, { id: 'calendar', label: 'Calendar and ToDo' }, { id: 'recordings', label: 'Recordings and Music' }],
 };
-const backupJob = <T extends object>(id: string, fields: T) => row({
-  id, scope: 'full', status: 'ready', phase: 'done', progress: 100, cancel_requested: false, requested_sections: [], file_size: 12_400_000, file_sha256: 'synthetic', content_type: 'application/vnd.unihub.backup',
-  encryption_enabled: true, backup_uuid: `uuid-${id}`, recovery_password_available: false, recovery_password_revealed: true, server_unlock_available: true, keep_until: null,
-  contents: { included: ['local', 'local-by-policy', 'config'], left_out: [
-    { section: 'mail', what: 'Sync-mode mail', reason: 'It downloads again from the provider after the account reconnects.', count: 1204 },
-    { section: 'calendar', what: 'Events and tasks of the calendar server', reason: 'They sync again from the calendar server.', count: 88 },
-  ], notes: [] },
-  error: null, created_at: at('06-14T03:30:00.000Z'), updated_at: at('06-14T03:35:00.000Z'), started_at: at('06-14T03:30:00.000Z'), completed_at: at('06-14T03:35:00.000Z'), downloaded_at: null,
+const exportJob = <T extends object>(id: string, fields: T) => row({
+  id, status: 'ready', phase: 'ready', progress: 100, sections: ['mail', 'contacts'], provider_copies: false, file_size: 1_840_000_000, password_available: true, password_revealed: false,
+  error: null, created_at: at('06-15T09:02:00.000Z'), completed_at: at('06-15T09:14:00.000Z'), downloaded_at: null, expires_at: at('06-22T09:14:00.000Z'),
 }, fields);
-const BACKUP_JOBS = [
-  backupJob('bk-running', { status: 'running', phase: 'files', progress: 45, file_size: null, completed_at: null, created_at: at('06-15T09:28:00.000Z'), started_at: at('06-15T09:28:00.000Z'), recovery_password_available: true, recovery_password_revealed: false }),
-  backupJob('bk-full', { recovery_password_available: true, recovery_password_revealed: false }),
-  backupJob('bk-contacts', { scope: 'partial', requested_sections: ['contacts'], file_size: 320_000, created_at: at('06-10T18:00:00.000Z'), completed_at: at('06-10T18:00:20.000Z'),
-    contents: { included: ['local'], left_out: [], notes: [] } }),
-  backupJob('bk-old', { encryption_enabled: false, content_type: 'application/zip', contents: null, file_size: 48_000_000, created_at: at('05-02T10:00:00.000Z'), completed_at: at('05-02T10:04:00.000Z') }),
+export const EXPORT_JOBS = [
+  exportJob('ex-running', { status: 'running', phase: 'collecting', progress: 35, sections: ['mail', 'contacts', 'calendar', 'recordings'], file_size: null, password_available: false,
+    created_at: at('06-15T09:28:00.000Z'), completed_at: null, expires_at: null }),
+  exportJob('ex-ready', {}),
+  exportJob('ex-done', { sections: ['contacts'], file_size: 320_000, password_available: false, password_revealed: true, created_at: at('06-13T18:00:00.000Z'),
+    completed_at: at('06-13T18:00:20.000Z'), downloaded_at: at('06-13T18:02:00.000Z'), expires_at: at('06-20T18:00:20.000Z') }),
 ];
 
 const binItem = <T extends object>(id: string, fields: T) => row({
@@ -572,15 +566,23 @@ const CHAT_ENCRYPTION = {
   old_copies: 1946, unreadable_copies: 0, classical_chats: 2, window_ends_at: at('07-01T02:10:00.000Z'),
 };
 
-const INSTANCE_BACKUP = {
-  enabled: true, missing: [], destination: '/backups/unihub', key_fingerprint: 'k1:7f3a…c9e2', time_utc: '03:30', keep: 14, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: at('06-16T03:30:00.000Z'),
-  last_run: { id: 'ib-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_310_000_000, app_version: '0.28.0', error: null, started_at: at('06-15T03:30:00.000Z'), finished_at: at('06-15T03:41:00.000Z'), legacy_chat_copies: 0, removed: false },
-  last_success: null, kept: { count: 14, bytes: 18_000_000_000, legacy: 0 }, running: false,
-  restore_command: 'node /app/api/dist/scripts/instance-restore.js --file <backup.uhib> --key-file <instance key>',
-  runs: [
-    { id: 'ib-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_310_000_000, app_version: '0.28.0', error: null, started_at: at('06-15T03:30:00.000Z'), finished_at: at('06-15T03:41:00.000Z'), legacy_chat_copies: 0, removed: false },
-    { id: 'ib-0', trigger: 'manual', actor_email: 'ada@example.com', status: 'failed', file_name: null, size_bytes: null, app_version: '0.28.0', error: 'Not enough free space at the destination.', started_at: at('06-14T14:02:00.000Z'), finished_at: at('06-14T14:02:30.000Z') },
-  ],
+// Admin › Backups on an installation whose key was saved; the pictures of the key card, the off state and the old personal backups change this through page.route.
+const instanceRun = <T extends object>(id: string, fields: T) => row({
+  id, trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: `unihub-instance-202606${id}T033000Z-0.42.0.uhib`, size_bytes: 412_000_000, app_version: '0.42.0', error: null,
+  started_at: at('06-15T03:30:00.000Z'), finished_at: at('06-15T03:41:00.000Z'), legacy_chat_copies: 0, removed: false, downloadable: true, key_matches: true,
+}, fields);
+const INSTANCE_RUNS = [
+  instanceRun('15', {}),
+  instanceRun('14', { trigger: 'manual', actor_email: 'ada@example.com', status: 'failed', file_name: null, size_bytes: null, error: 'Not enough free space on the shared disk: the backup would leave less than 2 GB.',
+    started_at: at('06-14T14:02:00.000Z'), finished_at: at('06-14T14:02:30.000Z'), downloadable: false }),
+  instanceRun('13', { size_bytes: 409_000_000, started_at: at('06-13T03:30:00.000Z'), finished_at: at('06-13T03:40:00.000Z'), key_matches: false }),
+];
+export const INSTANCE_BACKUP = {
+  enabled: true, destination: '/app/uploads/instance-backups', destination_source: 'default', destination_problem: null, destination_warning: null,
+  key_source: 'generated', key_shown: true, key_fingerprint: '3f9a12c477e0a1b2', include_synced_mail: false, first_run: false, last_restore: null,
+  time_utc: '03:30', keep: 14, scheduled: true, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: at('06-16T03:30:00.000Z'),
+  last_run: INSTANCE_RUNS[0], last_success: INSTANCE_RUNS[0], kept: { count: 14, bytes: 5_600_000_000, legacy: 0 }, running: false, runs: INSTANCE_RUNS,
+  restore_command: 'node /app/api/src/instance-restore.js --file <backup.uhib> --key-file <key>',
 };
 
 // ── 0.29 app lock: this person's devices and this device's lock settings ──
@@ -1119,16 +1121,15 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
       const category = url.searchParams.get('category');
       return ok({ recordings: RECORDINGS.filter(row => !category || row.category === category) });
     }],
-    // 0.28 data safety. The person's own rules; the bin by module; backups; the admin pages.
+    // 0.28 data safety. The person's own rules; the bin by module; exports; the admin pages.
     ['GET', /^\/policies\/effective$/, () => ok(POLICIES_EFFECTIVE)],
     ['GET', /^\/bin$/, url => {
       const module = url.searchParams.get('module');
       if (url.searchParams.get('book')) return ok({ items: BOOK_BIN, retention: '30' });
       return ok({ items: BIN_ITEMS.filter(item => !module || item.module === module), retention: '30' });
     }],
-    ['GET', /^\/backup\/capabilities$/, () => ok(BACKUP_CAPABILITIES)],
-    ['GET', /^\/backup\/jobs$/, () => ok({ jobs: BACKUP_JOBS })],
-    ['GET', /^\/backup\/restore-jobs$/, () => ok({ jobs: [] })],
+    ['GET', /^\/export$/, () => ok(EXPORT_CAPABILITIES)],
+    ['GET', /^\/export\/jobs$/, () => ok({ jobs: EXPORT_JOBS })],
     ['GET', /^\/admin\/policies$/, () => ok(POLICIES_ADMIN)],
     ['GET', /^\/admin\/chat\/encryption$/, () => ok(CHAT_ENCRYPTION)],
     ['GET', /^\/admin\/chat\/retention-preview$/, url => ok(url.searchParams.get('days') === '30' ? RETENTION_PREVIEW_30 : RETENTION_PREVIEW)],
@@ -1143,6 +1144,7 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['PUT', /^\/settings\/values\/device$/, () => ok({ device_id: DEVICES[0].id, settings: CURRENT_DEVICE.settings })],
     ['GET', /^\/calendar\/layouts$/, () => ok({ devices: [] })],
     ['GET', /^\/admin\/instance-backup$/, () => ok(INSTANCE_BACKUP)],
+    ['GET', /^\/admin\/personal-backups$/, () => ok({ files: 0, left: null })],
     // Server settings, on an installation that still sets a variable of the removed relay. The calls' check: the harness passes no WebSocket, and the plain request gets UniHub's answer to that.
     ['GET', /^\/admin\/settings\/signup-mode$/, () => ok({ signup_mode: 'approval', calls_relay_leftover: true })],
     ['GET', /^\/chat\/calls\/check$/, () => ({ status: 426, body: { error: 'This address takes a WebSocket. The reverse proxy in front of UniHub may not pass WebSockets.', code: 'CHAT_CALL_MEDIA_UPGRADE' } })],
@@ -1173,7 +1175,7 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/admin\/users\/[^/]+\/accounts$/, url => ok({ user_id: url.pathname.split('/')[4], mail_accounts: [], calendar_accounts: [],
       managed_books: url.pathname.split('/')[4] === 'user-grace' ? [{ id: 'book-press', name: 'Press contacts' }] : [], shared_calendars: sharedCalendarsOf(url.pathname.split('/')[4]) })],
     ['GET', /^\/admin\/calendars$/, () => ok({ calendars: ADMIN_CALENDARS })],
-    ['GET', /^\/admin\/users\/[^/]+\/backups$/, () => ok({ jobs: [] })],
+    ['GET', /^\/admin\/users\/[^/]+\/exports$/, () => ok({ exports: [] })],
     ['GET', /^\/admin\/users\/[^/]+\/bin$/, () => ok({ items: [], retention: '30', next_cursor: null })],
     ['GET', /^\/admin\/groups$/, () => ok({ groups: GROUPS })],
     ['GET', /^\/admin\/groups\/[^/]+\/policies$/, url => { const body = groupPolicies(url.pathname.split('/')[4]); return body ? ok(body) : { status: 404, body: { error: 'Group not found', code: 'GROUP_NOT_FOUND' } }; }],

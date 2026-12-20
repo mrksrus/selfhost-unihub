@@ -411,7 +411,7 @@ export async function applyRetentionNow(currentPassword: string) {
   return unwrap(await api.post<ChatRetentionApplyNowResponse>('/admin/chat/retention/apply-now', { current_password: currentPassword } satisfies ChatRetentionApplyNowRequest));
 }
 
-// ── A person's accounts, backups and bin (the admin path, F13) ───
+// ── A person's accounts and bin (the admin path, F13) ───
 // Every change carries the administrator's own password; the activity log
 // records it. The routes call the same services as the person's own.
 import type {
@@ -419,7 +419,6 @@ import type {
   AdminClearModule, AdminDeleteResponse, AdminMailAccount, AdminMailAccountCreateRequest, AdminMailAccountUpdateRequest,
   AdminUserAccountsResponse,
 } from '../../api/src/contracts/admin-accounts';
-import type { BackupJob } from '../../api/src/contracts/backup';
 import type { BinDeleteResponse, BinListResponse, BinModule } from '../../api/src/contracts/bin';
 import type { MailHostTrustResult } from '@/components/mail/mail-page-model';
 export type {
@@ -429,7 +428,7 @@ export type {
 
 export const adminUserQueryKeys = {
   accounts: (userId: string) => ['admin', 'users', userId, 'accounts'] as const,
-  backups: (userId: string) => ['admin', 'users', userId, 'backups'] as const,
+  exports: (userId: string) => ['admin', 'users', userId, 'exports'] as const,
   bin: (userId: string) => ['admin', 'users', userId, 'bin'] as const,
 };
 
@@ -457,9 +456,6 @@ export async function fetchAdminUserAccounts(userId: string, signal?: AbortSigna
   const answer = unwrap(await api.get<AdminUserAccountsResponse>(userPath(userId, '/accounts'), { signal }));
   return { user_id: userId, mail_accounts: answer?.mail_accounts ?? [], calendar_accounts: answer?.calendar_accounts ?? [], managed_books: answer?.managed_books ?? [], shared_calendars: answer?.shared_calendars ?? [] };
 }
-export async function fetchAdminUserBackups(userId: string, signal?: AbortSignal) {
-  return unwrap(await api.get<{ jobs: BackupJob[] }>(userPath(userId, '/backups'), { signal }))?.jobs ?? [];
-}
 export async function addAdminMailAccount(userId: string, account: Omit<AdminMailAccountCreateRequest, 'current_password'>, currentPassword: string) {
   return unwrapAccount(await api.post<AdminAccountResponse<AdminMailAccount>>(userPath(userId, '/mail-accounts'), withPassword(account, currentPassword)))?.account;
 }
@@ -478,9 +474,6 @@ export async function updateAdminCalendarAccount(userId: string, accountId: stri
 }
 export async function removeAdminCalendarAccount(userId: string, accountId: string, currentPassword: string) {
   return deleted(unwrap(await api.delete<AdminDeleteResponse>(userPath(userId, `/calendar-accounts/${encodeURIComponent(accountId)}`), { current_password: currentPassword })));
-}
-export async function deleteAdminUserBackup(userId: string, jobId: string, currentPassword: string) {
-  return deleted(unwrap(await api.delete<AdminDeleteResponse>(userPath(userId, `/backups/${encodeURIComponent(jobId)}`), { current_password: currentPassword })));
 }
 /** The person's bin as they see it (GET /api/admin/users/:id/bin). */
 export async function fetchAdminUserBin(userId: string, before?: string | null, signal?: AbortSignal): Promise<BinListResponse> {

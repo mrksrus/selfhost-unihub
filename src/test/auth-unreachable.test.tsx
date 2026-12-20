@@ -1,5 +1,6 @@
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { useAuth } from '@/contexts/useAuth';
@@ -72,14 +73,14 @@ describe('a server that gives no answer', () => {
   it('shows the waiting screen instead of the sign-in page', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ error: 'Request failed (503 Service Unavailable).', status: 503 });
     render(
-      <AuthProvider>
+      <AuthProvider><QueryClientProvider client={new QueryClient()}>
         <MemoryRouter initialEntries={['/mail']}>
           <Routes>
             <Route element={<AppLayout />}><Route path="/mail" element={<p>Mail page</p>} /></Route>
             <Route path="/auth" element={<p>Sign in</p>} />
           </Routes>
         </MemoryRouter>
-      </AuthProvider>,
+      </QueryClientProvider></AuthProvider>,
     );
     expect(await screen.findByText("UniHub's server is not answering")).toBeInTheDocument();
     expect(screen.queryByText('Sign in')).not.toBeInTheDocument();

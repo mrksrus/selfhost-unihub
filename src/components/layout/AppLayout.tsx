@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ServerOff } from 'lucide-react';
 import OfflineBanner from '@/components/offline/OfflineBanner';
 import { Outlet, Navigate, useLocation } from 'react-router-dom';
@@ -25,6 +26,9 @@ import { TwoFactorReminder, useTwoFactorPrompt } from '@/components/organisation
 import { Button } from '@/components/ui/button';
 import { EmptyState, StartingScreen } from '@/components/ui/page-states';
 import { useKeptView } from '@/lib/kept-view';
+import { fetchInstanceBackup, firstRunQueryKey } from '@/lib/instance-backup-api';
+
+const FirstRun = lazy(() => import('@/pages/FirstRun'));
 
 const SERVER_RETRY_MS = 10_000;
 
@@ -66,8 +70,14 @@ function TwoFactorGate({ children }: { children: ReactNode }) {
 // Global navigation only: the sidebar on wide windows, the bottom bar on phones.
 // Each page renders its own header through PageShell and hands its panel to the sidebar.
 const AppLayout = () => {
-  const { user, loading, serverUnavailable, retrySession } = useAuth();
+  const { user, loading, serverUnavailable, retrySession, start, isOffline } = useAuth();
   const lock = useAppLock();
+  // A new installation's owner chooses Start or Restore before anything else (FirstRun.tsx). The start
+  // answer says so; after a sign-in on the page, which brings none, the backup status is asked once.
+  const owner = user?.role === 'owner' && !isOffline;
+  const firstRunKnown = start && start.user.id === user?.id ? start.first_run === true : undefined;
+  const firstRun = useQuery({ queryKey: firstRunQueryKey, queryFn: async ({ signal }) => (await fetchInstanceBackup(signal)).first_run,
+    enabled: owner && firstRunKnown === undefined, initialData: owner ? firstRunKnown : undefined, staleTime: Infinity, retry: false });
   // These stay mounted while the app is locked: an upload must not stop, and
   // notifications keep being checked.
   useBackgroundNotificationChecks();
@@ -106,6 +116,9 @@ const AppLayout = () => {
       </div>
     );
   }
+
+  if (firstRun.isLoading) return <StartingScreen />;
+  if (owner && firstRun.data === true) return <Suspense fallback={<StartingScreen />}><FirstRun /></Suspense>;
 
   // The last lists are opened only now, after the lock; the start screen waits a moment for them.
   if (!keptViewReady) return <StartingScreen />;

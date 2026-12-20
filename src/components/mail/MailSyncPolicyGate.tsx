@@ -4,8 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
-import { MailAccountBackupButton } from '@/components/mail/MailAccountBackupButton';
-import { TypedAddressConfirm } from '@/components/mail/MailModeImpactPanel';
+import { ExportFirstLink, TypedAddressConfirm } from '@/components/mail/MailModeImpactPanel';
 import { useToast } from '@/hooks/use-toast';
 import { ACCOUNT_CHANGED, hasCode } from '@/lib/api-error';
 import { addressMatches, confirmMailSyncPolicy, emailCount, mailQueryKeys, mailSyncWarnings, type MailAccount } from '@/lib/mail-api';
@@ -58,7 +57,7 @@ export function MailSyncPolicyConfirmDialog({ account, open, onOpenChange, touch
     onError: error => {
       // The confirmation waited for another change and was refused: nothing was written. The account is read
       // again; the dialog stays with the server's sentence for another try, except when Mail itself is off.
-      if (hasCode(error, ACCOUNT_CHANGED) || hasCode(error, 'RESTORE_IN_PROGRESS') || hasCode(error, 'MODULE_DISABLED')) {
+      if (hasCode(error, ACCOUNT_CHANGED) || hasCode(error, 'MODULE_DISABLED')) {
         void client.invalidateQueries({ queryKey: mailQueryKeys.accounts });
       }
       if (hasCode(error, 'MODULE_DISABLED')) {
@@ -81,7 +80,7 @@ export function MailSyncPolicyConfirmDialog({ account, open, onOpenChange, touch
           ? <><span className="font-medium">{emailCount(removals)}</span> that {removals === 1 ? 'is' : 'are'} no longer on the server will be removed from UniHub, including attachments. UniHub can’t bring them back afterwards.</>
           : <>Nothing is removed now. From then on, mail deleted or moved on the server is removed or moved here too, including attachments.</>}
       </p>
-      <MailAccountBackupButton accountId={account.id} />
+      <ExportFirstLink />
       <TypedAddressConfirm id={`mail-sync-policy-address-${account.id}`} address={account.email_address}
         value={typed} onChange={setTyped} matches={matches} />
       {confirm.isError && <p role="alert" className="text-destructive">{confirm.error.message}</p>}
@@ -116,7 +115,7 @@ export function MailSyncPolicyNotice({ account, touch, autoFocus, className }: {
         : <>nothing is removed now; from then on, mail deleted or moved on the server is removed or moved here too.</>}
     </p>
     <div className="flex flex-wrap items-start gap-2">
-      <MailAccountBackupButton accountId={account.id} label="Back up first" />
+      <ExportFirstLink label="Export first" />
       <Button type="button" size="sm" className="h-8 text-xs" disabled={isOfflineMode()} onClick={() => setOpen(true)}>Confirm…</Button>
     </div>
     <MailSyncPolicyConfirmDialog account={account} open={open} onOpenChange={setOpen} touch={touch} />

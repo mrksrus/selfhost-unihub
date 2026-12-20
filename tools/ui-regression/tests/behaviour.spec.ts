@@ -711,10 +711,10 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     expectOnlyKnown(await touchViolations(page), []);
   });
 
-  // 0.28: the backup rows' Download and menu, the bin rows' Restore and menu.
-  test('Settings, Backup and restore', async ({ page, open, settle }) => {
-    await open('/settings?section=backup');
-    await expect(page.getByRole('button', { name: 'Create backup' })).toBeVisible();
+  // The export rows' Download, Stop and Delete; the bin rows' Restore and menu.
+  test('Settings, Export my data', async ({ page, open, settle }) => {
+    await open('/settings?section=export');
+    await expect(page.getByRole('button', { name: 'Create export' })).toBeVisible();
     await settle();
     expectOnlyKnown(await touchViolations(page), []);
   });
@@ -789,7 +789,8 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
 
     // Security and logs: the two buttons of a flagged item, the tabs, a table's rows as blocks, the labels' buttons.
     for (const [name, path, shows] of [['Security, Review', '/admin/security', 'Acknowledge all (3)'], ['Security, Networks', '/admin/security?tab=networks', 'Add label'],
-      ['Security, Checks', '/admin/security?tab=checks', 'Trust 172.20.0.8'], ['Logs, Activity', '/admin/logs', 'Find'], ['Logs, App log', '/admin/logs?tab=app', 'Load more']] as const) {
+      ['Security, Checks', '/admin/security?tab=checks', 'Trust 172.20.0.8'], ['Logs, Activity', '/admin/logs', 'Find'], ['Logs, App log', '/admin/logs?tab=app', 'Load more'],
+      ['Backups', '/admin/backups', 'Back up now']] as const) {
       test(`Server, ${name}`, async ({ page, open, settle }) => {
         await open(path);
         await expect(page.getByRole('button', { name: shows, exact: true })).toBeVisible();
