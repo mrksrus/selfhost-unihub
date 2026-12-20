@@ -172,7 +172,7 @@ try {
   // 3. The whole installation is back, with only the documented resets.
   const targetState = state(target);
   assert.deepEqual(targetState.users, sourceState.users, 'Every person comes back with their account as it was (role, password, two-step sign-in)');
-  assert.ok(sourceState.policies.some(policy => policy.setting_key === 'policy.backup.download_mail' && policy.setting_value === 'always'), 'The seeded policy was there to compare');
+  assert.ok(sourceState.policies.some(policy => policy.setting_key === 'policy.data.export' && policy.setting_value === 'forbidden'), 'The seeded policy was there to compare');
   // Read through the driver as the comparison reads it, a BIGINT past 2^53 keeps its last digit.
   const progress = (report: InstallationState) => report.installation.mail_engine_migration_progress?.rows.find(row => row.key === 'emails')?.plain.processed;
   assert.equal(progress(sourceState), '9007199254740993', 'The seeded mail upgrade progress reads with every digit');
