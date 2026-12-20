@@ -41,6 +41,7 @@ export const INSTALLATION_RULES: Readonly<Record<string, Rule>> = Object.freeze(
   security_findings: { reason: 'The security findings come back with their reviews.' },
   network_labels: { reason: 'The network labels come back.' },
   setting_policies: { reason: 'The administrator policies come back.' },
+  legacy_personal_backups: { reason: 'The list of old personal backup files for the administrator\'s clean-up comes back.' },
   // The drill restores with the image that made the backup, so no upgrade step runs.
   schema_migrations: { reason: 'The database upgrade history comes back; the same release adds no step.' },
   mail_engine_migration_progress: { reason: 'The progress of the mail upgrade comes back.' },
