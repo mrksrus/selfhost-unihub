@@ -2,7 +2,8 @@ import type { RowDataPacket } from 'mysql2/promise';
 // Piped into an installation by scripts/instance-backup-drill.mts and run there
 // with its configuration.
 //   DRILL_MODE=seed DRILL_ADMIN_ID=<id>: installation rows a fresh one does
-//     not have: a policy (data.export = forbidden, locked), stored as an
+//     not have: a recorded old personal backup file (the row only), a
+//     policy (data.export = forbidden, locked), stored as an
 //     administrator's policy is (setting_policies; the admin routes come with
 //     stream C2), two earlier instance backup runs, and mail upgrade progress
 //     other than the defaults a new database starts with (nothing reads it
@@ -72,6 +73,8 @@ async function main() {
       if (!/^[0-9a-f-]{36}$/.test(admin)) throw new Error('DRILL_ADMIN_ID is required');
       await db.execute(`INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked, updated_by)
         VALUES ('installation', '', 'policy.data.export', 'forbidden', 1, ?)`, [admin]);
+      const oldBackup = `/app/uploads/backups/${admin}/${crypto.randomUUID()}.zip`;
+      await db.execute("INSERT INTO legacy_personal_backups (path_hash, path, kind) VALUES (SHA2(?, 256), ?, 'file')", [oldBackup, oldBackup]);
       // Earlier runs: one that failed, and a scheduled one whose file the retention removed.
       await db.execute(`INSERT INTO instance_backups (id, trigger_kind, actor_id, status, file_name, size_bytes, sha256, key_fingerprint, app_version, migration_id, error, started_at, finished_at, removed_at)
         SELECT UUID(), 'manual', ?, 'failed', NULL, NULL, NULL, 'drillearlier0001', '0.27.0', MAX(id), 'The destination was full.', '2026-01-02 03:30:00', '2026-01-02 03:31:00', NULL FROM schema_migrations
