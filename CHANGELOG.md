@@ -6,6 +6,33 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.42.0
+
+Draft; the release completes it.
+
+### Changed
+
+- The instance backup is on by default: every night to
+  `/app/uploads/instance-backups`, with a key UniHub makes and shows once to
+  an administrator. `INSTANCE_BACKUP_DIR` and `INSTANCE_BACKUP_KEY` stay
+  optional; the daily run stays off where an administrator switched it off.
+  Backups stay off, and say why, when `/app/uploads` is not a mounted volume.
+- A backup leaves out the Sync-mode mail the providers still hold; it
+  downloads again after the accounts reconnect. Download-mode mail is always
+  in. "Include synced mail" puts it back in.
+- A backup carries the server's `ENCRYPTION_KEY`, so the instance key alone
+  restores stored passwords, sign-in keys and S/MIME keys on a new
+  installation with keys of its own.
+
+### Added
+
+- A backup downloads from Admin › Backups after the administrator's password,
+  recorded in the security log.
+- "Replace the key": a new key, shown once; older backups keep needing the old
+  one and are marked.
+- On a new installation its owner can restore a backup from the backup folder
+  after signing in, instead of starting empty.
+
 ## 0.41.1
 
 Documentation only. No database upgrade; personal backups stay at data schema

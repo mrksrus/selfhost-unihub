@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { db } from '../state';
 import { resolvePolicy } from './settings';
 import { SETTLED } from './mail-engine/operation-states';
+import { serverLinkedEmailSql, syncAccountSql } from './instance-backup-scope';
 import { overlayAttendee, parseOverlayState } from './calendar-overlays';
 
 // Row classes as SQL on a row alias. A local calendar belongs to an account
@@ -19,22 +20,7 @@ import { overlayAttendee, parseOverlayState } from './calendar-overlays';
 const localEventSql = (event: string) => `(${event}.calendar_id IS NULL OR EXISTS (SELECT 1 FROM calendar_calendars class_c
   JOIN calendar_accounts class_a ON class_a.id = class_c.account_id AND class_a.user_id = class_c.user_id
   WHERE class_c.id = ${event}.calendar_id AND class_c.user_id = ${event}.user_id AND class_a.provider = 'local'))`;
-// A Sync-mode message is the provider's copy, which a re-sync brings back,
-// only on the evidence the Sync policy (mail-sync-policy.ts) acts on: a
-// present occurrence in an active mailbox of the same UIDVALIDITY, and none
-// of what that policy never removes (a draft, Legacy mail, mail filed in
-// another account, an unsettled provider change). A copy marked missing at
-// the provider, or one only historical IMAP ids point at, is UniHub's own.
-// providerCopyIds applies the same rule to an archive's rows.
-const UNSETTLED_SQL = SETTLED.map(state => `'${state}'`).join(', ');
-const serverLinkedEmailSql = (email: string) => `(COALESCE(${email}.is_draft, FALSE) = FALSE AND COALESCE(${email}.is_legacy, FALSE) = FALSE
-  AND COALESCE(${email}.remote_missing, FALSE) = FALSE AND COALESCE(${email}.filing_account_id, ${email}.mail_account_id) = ${email}.mail_account_id
-  AND NOT EXISTS (SELECT 1 FROM mail_writebacks class_w WHERE class_w.email_id = ${email}.id AND class_w.user_id = ${email}.user_id
-    AND (class_w.state IS NULL OR class_w.state NOT IN (${UNSETTLED_SQL})))
-  AND EXISTS (SELECT 1 FROM mail_remote_occurrences class_o JOIN mail_remote_mailboxes class_mb ON class_mb.id = class_o.mailbox_id
-      AND class_mb.user_id = class_o.user_id AND class_mb.mail_account_id = class_o.mail_account_id AND class_mb.state = 'active' AND class_mb.uidvalidity = class_o.uidvalidity
-    WHERE class_o.email_id = ${email}.id AND class_o.user_id = ${email}.user_id AND class_o.mail_account_id = ${email}.mail_account_id AND class_o.presence = 'present'))`;
-
+// A Sync-mode message's provider copy: the rule of instance-backup-scope.ts.
 const asRows = (value: unknown) => Array.isArray(value) ? value as BackupRow[] : [];
 const flag = (value: unknown) => value === true || value === 1 || value === '1';
 /** The archive's Sync-mode messages that are the provider's copy, by the rule of serverLinkedEmailSql. */
@@ -51,7 +37,6 @@ function providerCopyIds(data: Record<string, unknown>, syncAccounts: ReadonlySe
     && (row.filing_account_id == null || String(row.filing_account_id) === String(row.mail_account_id)) && !unsettled.has(String(row.id))
     && live.has(`${row.id}|${row.mail_account_id}`)).map(row => String(row.id)));
 }
-const syncAccountSql = (accountId: string) => `EXISTS (SELECT 1 FROM mail_accounts class_m WHERE class_m.id = ${accountId} AND class_m.sync_mode = 'sync')`;
 
 /**
  * A message a user backup keeps: a Download-mode one of an included account,

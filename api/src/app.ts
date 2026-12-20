@@ -4,6 +4,8 @@ import { API_LISTEN_HOST, PORT, assertConfiguration } from './config';
 import { db } from './state';
 import { initDatabase } from './services/database';
 import { instanceBackupSetupErrors } from './services/instance-backup';
+import { loadKeyRing } from './services/instance-backup-key';
+import { useBackgroundWorkStop } from './services/instance-restore-here';
 import { suspendPendingBackupJobs, DISABLED_BACKUP_ROUTES } from './services/backup-availability';
 import { resumePendingDataExportJobs } from './services/export-jobs';
 import { resumePendingRestoreJobs } from './services/backup-restore-jobs';
@@ -46,6 +48,8 @@ async function start() {
   // destination inside the stored files). An unset backup is no refusal.
   assertConfiguration(instanceBackupSetupErrors());
   await initDatabase();
+  // The keys of the installation a restore came from, before anything decrypts.
+  await loadKeyRing();
   await verifyDatabaseInventory(db);
   // The trusted proxies an administrator saved, before the first request.
   await loadSecuritySettings();
@@ -84,6 +88,8 @@ async function start() {
   let work: BackgroundWorkHandle | null = null;
   let ownership: Awaited<ReturnType<typeof startWorkerOwnership>> | null = null;
   let stopping = false;
+  // The first run's restore stops the background work before it replaces the database.
+  useBackgroundWorkStop(() => { work?.stop(); });
   const serverClosed = new Promise(resolve => server.once('close', resolve));
   installShutdownHandler({ server, onShutdown: [() => { stopping = true; work?.stop(); }, closeAndroidStreams, callMedia.closeAll], drainMs: 8000,
     drain: () => drainProcess({ serverClosed, scheduler: durableScheduler, expireWorkerLeases,

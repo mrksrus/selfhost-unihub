@@ -128,13 +128,14 @@ test('the instance backup is off without a destination and a key, and refuses a 
   const parse = (env: NodeJS.ProcessEnv) => config.parseInstanceBackupConfig(env, others);
 
   const off = parse({});
-  assert.deepEqual([off.dir, off.key, off.missing, off.errors], [null, null, ['destination', 'key'], []]);
+  // Unset: the folder in /app/uploads, and the key the server makes.
+  assert.deepEqual([off.dir, off.dirSource, off.key, off.errors], [config.INSTANCE_BACKUP_DEFAULT_DIR, 'default', null, []]);
   // The instance backup schedule's defaults stay one named pair.
   assert.deepEqual([off.timeUtc, off.keep], [config.INSTANCE_BACKUP_DEFAULT_TIME_UTC, config.INSTANCE_BACKUP_DEFAULT_KEEP]);
-  assert.deepEqual(parse({ INSTANCE_BACKUP_DIR: '/backup/instance' }).missing, ['key']);
+  assert.deepEqual([parse({ INSTANCE_BACKUP_DIR: '/backup/instance' }).dirSource, parse({ INSTANCE_BACKUP_DIR: '/backup/instance' }).key], ['environment', null]);
 
   const on = parse({ INSTANCE_BACKUP_DIR: '/backup/instance/', INSTANCE_BACKUP_KEY_FILE: file('key', `${key.toString('base64')}\n`), INSTANCE_BACKUP_TIME: '01:05', INSTANCE_BACKUP_KEEP: '30' });
-  assert.deepEqual([on.dir, on.missing, on.errors, on.timeUtc, on.keep], ['/backup/instance', [], [], '01:05', 30]);
+  assert.deepEqual([on.dir, on.errors, on.timeUtc, on.keep], ['/backup/instance', [], '01:05', 30]);
   assert.ok(on.key!.equals(key));
   assert.ok(parse({ INSTANCE_BACKUP_KEY: key.toString('hex') }).key!.equals(key), 'hex works too');
   assert.ok(parse({ INSTANCE_BACKUP_KEY: key.toString('base64url') }).key!.equals(key), 'base64url works too');
@@ -215,8 +216,10 @@ test('the instance backup is off without a destination and a key, and refuses a 
 
 test('the instance backup destination is refused inside the stored files, and the schedule catches up a missed day', () => {
   const backup = require('../dist/src/services/instance-backup') as typeof import('../src/services/instance-backup');
-  const settings = (dir: string) => ({ dir, key: crypto.randomBytes(32), timeUtc: '03:30', keep: 14, missing: [], errors: [] });
-  assert.match(backup.instanceBackupSetupErrors(settings('/app/uploads/instance-backups')).join(), /outside \/app\/uploads/);
+  const settings = (dir: string) => ({ dir, dirSource: 'environment' as const, key: crypto.randomBytes(32), timeUtc: '03:30', keep: 14, errors: [] });
+  // The default folder is the one place inside /app/uploads.
+  assert.deepEqual(backup.instanceBackupSetupErrors(settings('/app/uploads/instance-backups')), []);
+  assert.match(backup.instanceBackupSetupErrors(settings('/app/uploads/elsewhere')).join(), /outside \/app\/uploads/);
   assert.match(backup.instanceBackupSetupErrors(settings('/app')).join(), /outside \/app\/uploads/);
   assert.deepEqual(backup.instanceBackupSetupErrors(settings('/backup/instance')), []);
 

@@ -13,6 +13,8 @@ import { getActiveRestoreSections } from './restore-locks';
 import { liveSessionId } from './sessions';
 import { appLockRefusal } from './devices';
 import { appLogFile, recordLogDownload } from './app-log';
+import { can } from '../security/permissions';
+import { backupFileForDownload } from './instance-backup';
 
 // Download tickets (F9). Whatever fetches a file outside the page (the Android
 // app's Open with, Save and Share, and its backup downloads) gets a ticket for
@@ -60,10 +62,12 @@ interface TicketKindPolicy {
   restoreSection: string | null;
   /** The first use opens a download grant with ranges instead of using the ticket up. */
   grant: boolean;
-  /** The user's own file for this record, or null; it may refuse with an ApiError. */
-  file(userId: string, resourceId: string): Promise<TicketFile | null>;
+  /** The user's own file for this record, or null; it may refuse with an ApiError. `executor`: the caller's transaction. */
+  file(userId: string, resourceId: string, executor?: SqlExecutor): Promise<TicketFile | null>;
   /** Called when a request is answered with the file. */
   sent?(userId: string, resourceId: string): Promise<void>;
+  /** Issued only by its own route (after the password and a security entry), never by POST /api/files/tickets. */
+  ownRoute?: true;
 }
 
 const KINDS: Readonly<Record<FileTicketKind, TicketKindPolicy>> = Object.freeze({
@@ -71,6 +75,12 @@ const KINDS: Readonly<Record<FileTicketKind, TicketKindPolicy>> = Object.freeze(
   'backup-archive': { module: null, restoreSection: null, grant: true, file: backupArchiveFile, sent: markBackupDownloaded },
   // A day of the app log (app-log.ts), for administrators who read the security log; the id is the day.
   'app-log': { module: null, restoreSection: null, grant: false, file: appLogFile, sent: recordLogDownload },
+  // An instance backup file (instance-backup.ts), for a person who still holds server.settings; the id is the run's.
+  'instance-backup': { module: null, restoreSection: null, grant: true, ownRoute: true, file: async (userId: string, runId: string, executor: SqlExecutor = db) => {
+    const [[person]] = await executor.execute<RowDataPacket[]>('SELECT role FROM users WHERE id = ?', [userId]);
+    if (!person || !can(String(person.role), 'server.settings')) throw forbidden('FORBIDDEN', 'Forbidden');
+    return backupFileForDownload(runId, executor);
+  } },
 });
 
 let ticketKey: Buffer | null = null;
@@ -81,9 +91,9 @@ function tokenHash(token: string) {
 
 const gone = () => new ApiError(410, 'TICKET_INVALID', 'This download link has expired or was already used. Try again from UniHub.');
 
-function parseRequest(body: unknown): { kind: FileTicketKind; id: string } {
+function parseRequest(body: unknown, ownRoute: boolean): { kind: FileTicketKind; id: string } {
   const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
-  if (typeof input.kind !== 'string' || !Object.hasOwn(KINDS, input.kind)) throw badRequest('TICKET_KIND_INVALID', 'Unknown file kind');
+  if (typeof input.kind !== 'string' || !Object.hasOwn(KINDS, input.kind) || (KINDS[input.kind as FileTicketKind].ownRoute && !ownRoute)) throw badRequest('TICKET_KIND_INVALID', 'Unknown file kind');
   if (typeof input.id !== 'string' || !RESOURCE_ID_PATTERN.test(input.id)) throw badRequest('TICKET_ID_INVALID', 'Invalid file id');
   return { kind: input.kind as FileTicketKind, id: input.id };
 }
@@ -98,14 +108,14 @@ async function assertAvailable(userId: string, policy: TicketKindPolicy) {
   }
 }
 
-/** Issues a ticket for one of the user's files, bound to the session that asks (its token). */
-async function createFileTicket(userId: string, sessionToken: string | null, body: unknown, executor: SqlExecutor = db): Promise<FileTicketResponse> {
-  const { kind, id } = parseRequest(body);
+/** Issues a ticket for one of the user's files, bound to the session that asks (its token). `ownRoute`: the kind's own route asks. */
+async function createFileTicket(userId: string, sessionToken: string | null, body: unknown, executor: SqlExecutor = db, { ownRoute = false } = {}): Promise<FileTicketResponse> {
+  const { kind, id } = parseRequest(body, ownRoute);
   const sessionId = await liveSessionId(userId, sessionToken, executor);
   if (!sessionId) throw unauthorized('SESSION_REQUIRED', 'Unauthorized');
   const policy = KINDS[kind];
   await assertAvailable(userId, policy);
-  const file = await policy.file(userId, id);
+  const file = await policy.file(userId, id, executor);
   if (!file) throw notFound('FILE_NOT_FOUND', 'File not found');
 
   // Expired tickets are only ever left behind by this route; tidy a batch each time.

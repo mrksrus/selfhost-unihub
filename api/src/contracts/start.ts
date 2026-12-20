@@ -73,4 +73,6 @@ export interface StartResponse {
    * to a live session. The page keeps it in memory only.
    */
   view_key: string;
+  /** Only for the owner while the first run is open: the page offers "Start empty" or "Restore from a backup" (contracts/instance-backup.ts). */
+  first_run?: true;
 }

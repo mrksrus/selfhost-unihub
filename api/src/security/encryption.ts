@@ -8,7 +8,9 @@ import { ENCRYPTION_KEY, ENCRYPTION_KEY_PREVIOUS } from '../config';
 // The version names the algorithm and key derivation, so a later format can
 // be told apart. Values are read with ENCRYPTION_KEY, then with
 // ENCRYPTION_KEY_PREVIOUS, so changing the key does not lose what is stored;
-// every write uses ENCRYPTION_KEY. Backups seal with BACKUP_MASTER_KEY
+// every write uses ENCRYPTION_KEY. After a restore of an instance backup made
+// under other keys, those keys are a ring (instance-backup-key.ts) tried last.
+// Backups seal with BACKUP_MASTER_KEY
 // (default ENCRYPTION_KEY) on their own, see services/backup-container.ts.
 const VERSION = 'v1';
 
@@ -39,13 +41,29 @@ function decryptWith(secret: string | undefined, [ivHex, authTagHex, encrypted]:
   }
 }
 
-/** The stored value in clear, or null when it is unreadable with either key. */
+let ring: readonly string[] = [];
+
+/** The earlier installations' ENCRYPTION_KEYs a restore brought; read after this installation's own. */
+function useRestoredKeys(keys: readonly string[]) {
+  ring = [...keys];
+}
+
+/** The stored value in clear, or null when no key opens it. */
 function decrypt(encryptedText: string) {
   const fields = parts(encryptedText);
   if (!fields) return null;
-  const current = decryptWith(ENCRYPTION_KEY, fields);
-  if (current !== null || !ENCRYPTION_KEY_PREVIOUS) return current;
-  return decryptWith(ENCRYPTION_KEY_PREVIOUS, fields);
+  for (const secret of [ENCRYPTION_KEY, ENCRYPTION_KEY_PREVIOUS, ...ring]) {
+    if (!secret) continue;
+    const clear = decryptWith(secret, fields);
+    if (clear !== null) return clear;
+  }
+  return null;
+}
+
+/** Whether the installation's own current key opens a stored value. */
+function sealedWithCurrentKey(encryptedText: string) {
+  const fields = parts(encryptedText);
+  return !!fields && decryptWith(ENCRYPTION_KEY, fields) !== null;
 }
 
 /**
@@ -62,4 +80,6 @@ export {
   viewKey,
   encrypt,
   decrypt,
+  sealedWithCurrentKey,
+  useRestoredKeys,
 };

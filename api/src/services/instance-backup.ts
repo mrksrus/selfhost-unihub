@@ -9,41 +9,47 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import packageJson = require('../../package.json');
 import { db } from '../state';
-import { INSTANCE_BACKUP, INSTANCE_BACKUP_MAX_KEEP, mayBeSecretGeneration, readSecretFile, rememberSecretGeneration, secretGenerationNames } from '../config';
+import { ENCRYPTION_KEY, ENCRYPTION_KEY_PREVIOUS, INSTANCE_BACKUP, INSTANCE_BACKUP_DEFAULT_DIR, INSTANCE_BACKUP_MAX_KEEP, mayBeSecretGeneration, readSecretFile, rememberSecretGeneration, secretGenerationNames } from '../config';
 import { log } from '../log';
 import { badRequest, conflict } from '../http/errors';
 import { getDatabaseConfig } from './database-config';
 import { fileRemovalGate } from './file-removal-gate';
 import { attachmentsRoot, rawRoot } from './mail-storage';
 import { RECORDINGS_ROOT } from './recordings';
-import { BACKUPS_ROOT } from './export-jobs';
 import { photosRoot } from './contact-photos';
 import { chatFilesRoot } from './chat-attachments';
 import { isWorkerOwner } from './worker-owner';
+import { ensureInstanceKey, firstRunOpen, instanceKey, keyShown, restoredKeys, useKeyConfig } from './instance-backup-key';
+import { KEPT_MAIL_TABLES, keptRowsWhere, leftOutFiles } from './instance-backup-scope';
 import {
   EncryptedWriter, TarWriter, InstanceBackupFormatError, INSTANCE_BACKUP_PART_BYTES, keyFingerprint, scanInstanceBackup,
   type IndexLine, type InstanceBackupManifest,
 } from './instance-backup-format';
 
-// The instance backup (D4, F10): a scheduled, encrypted copy of the whole
-// installation, the database and the stored files, written by the worker
-// owner to a mounted destination. Its configuration comes only from the
-// environment (config.ts INSTANCE_BACKUP): the admin page shows it and can
-// start a run, nothing more; the files are never offered for download.
+// The instance backup (D4, F10): a daily, encrypted copy of the installation,
+// the database and the stored files, written by the worker owner to
+// /app/uploads/instance-backups (or INSTANCE_BACKUP_DIR), never only to the
+// container's own layer. By default mail the provider still holds is left out
+// (instance-backup-scope.ts); an administrator can include it. The key is the
+// environment's or the generated one (instance-backup-key.ts); a file is
+// downloaded only through its own ticket after the administrator's password.
 //
 // A run, one at a time:
 //  1. closes the file removal gate (file-removal-gate.ts), so a file whose row
 //     is deleted after the dump stays until the copy has ended
-//  2. streams mariadb-dump (one consistent snapshot) and then the files into
-//     the tar of instance-backup-format.ts, encrypted as it is written, to
-//     <name>.uhib.partial; nothing goes through /tmp
+//  2. streams mariadb-dump and then the files into the tar of
+//     instance-backup-format.ts, encrypted as it is written, to
+//     <name>.uhib.partial; nothing goes through /tmp. With mail left out the
+//     dump is four runs, snapshots a moment apart that the restore's repair
+//     pass joins
 //  3. reads the whole file back with the key and checks every hash; only then
 //     renames it to <name>.uhib and records the run as succeeded
 //  4. removes the oldest succeeded backups beyond the kept count
 // A failed or interrupted run removes its partial file and is never counted.
-// Not in the file: ENCRYPTION_KEY, BACKUP_MASTER_KEY, JWT_SECRET and the
-// instance key (the admin keeps them in a password manager), uploads in
-// progress, restore staging and spooled request bodies.
+// In the file, never in its manifest: ENCRYPTION_KEY and the keys it
+// replaced (keys.json), so the instance key alone restores everything. Not in
+// it: JWT_SECRET, BACKUP_MASTER_KEY, the instance key, uploads in progress,
+// restore staging and spooled request bodies.
 
 const LOG = 'INSTANCE BACKUP';
 const EXTENSION = '.uhib';
@@ -56,9 +62,14 @@ const RUNS_SHOWN = 20;
 const STDERR_BYTES = 4096;
 const INDEX_FLUSH_BYTES = 1024 * 1024;
 const LEFT_OUT = [
-  'the keys: ENCRYPTION_KEY, ENCRYPTION_KEY_PREVIOUS, BACKUP_MASTER_KEY, JWT_SECRET and the instance backup key',
+  'the keys: JWT_SECRET, BACKUP_MASTER_KEY and the instance backup key',
+  'personal backup archives and exports, the app log files',
   'uploads in progress, restore staging, spooled request bodies and partial files',
 ];
+const LEFT_OUT_MAIL = 'Sync-mode mail the providers still hold, with its files: it downloads again after the accounts reconnect';
+const SYNCED_MAIL_SETTING = 'instance_backup_synced_mail';
+// What a run on the shared data volume leaves free beyond the backup itself: the installation keeps working.
+const SHARED_DISK_RESERVE = { bytes: 1024 * 1024 * 1024, share: 0.05 };
 const RESTORE_COMMAND = 'node /app/api/src/instance-restore.js --file <backup.uhib> --key-file <instance key file>';
 
 class InstanceBackupError extends Error {}
@@ -70,10 +81,68 @@ let config: InstanceBackupConfig = INSTANCE_BACKUP;
 /** Replaces the configuration read at start (tests; the restore command). */
 function useInstanceBackupConfig(next: InstanceBackupConfig) {
   config = next;
+  useKeyConfig(next);
 }
 
-function enabled(settings = config): settings is InstanceBackupConfig & { dir: string; key: Buffer } {
-  return !!settings.dir && !!settings.key && !settings.errors.length;
+// ── Where backups go ──────────────────────────────────────────────────
+
+/** The mount point a path lies on: the longest one in mountinfo above its real path; null when unknown. */
+function mountedAt(dir: string, mountinfo: string | null) {
+  if (mountinfo === null) return null;
+  let real = path.resolve(dir);
+  for (let probe = real; ; probe = path.dirname(probe)) {
+    try { real = path.join(fs.realpathSync(probe), path.relative(probe, real)); break; } catch { if (probe === path.dirname(probe)) break; }
+  }
+  let best: string | null = null;
+  for (const line of mountinfo.split('\n')) {
+    const point = line.split(' ')[4]?.replace(/\\([0-7]{3})/g, (_, octal: string) => String.fromCharCode(parseInt(octal, 8)));
+    if (point && inside(real, point) && (!best || point.length > best.length)) best = point;
+  }
+  return best;
+}
+
+let mountinfoOverride: string | null | undefined;
+/** Tests: the mountinfo text the check reads (null: none to read). */
+function useMountinfo(text: string | null | undefined) { mountinfoOverride = text; }
+const readMountinfo = () => mountinfoOverride !== undefined ? mountinfoOverride : (() => {
+  try { return fs.readFileSync('/proc/self/mountinfo', 'utf8'); } catch { return null; }
+})();
+
+type DestinationProblem = 'not_mounted' | 'not_writable' | 'missing';
+
+/** Why backups cannot be written to the folder, and what only warns. */
+function destinationState(settings = config): { problem: DestinationProblem | null; warning: string | null } {
+  const stat = (() => { try { return fs.statSync(settings.dir); } catch { return null; } })();
+  if (!stat?.isDirectory()) return { problem: 'missing', warning: null };
+  try { fs.accessSync(settings.dir, fs.constants.W_OK); } catch { return { problem: 'not_writable', warning: null }; }
+  const mount = mountedAt(settings.dir, readMountinfo());
+  if (mount === null) return { problem: null, warning: 'UniHub cannot tell whether the backup folder is on a mounted volume; make sure it is not only inside the container.' };
+  if (mount !== '/') return { problem: null, warning: null };
+  if (settings.dirSource === 'default') return { problem: 'not_mounted', warning: null };
+  return { problem: null, warning: 'INSTANCE_BACKUP_DIR is inside the container, not on a mounted volume: its backups are lost when the container is recreated.' };
+}
+
+const PROBLEMS: Record<DestinationProblem, string> = {
+  not_mounted: 'Backups are off: /app/uploads is not a mounted volume, so a backup would be lost with the container. Mount storage at /app/uploads (see Installation).',
+  not_writable: 'Backups are off: the API user cannot write the backup folder.',
+  missing: 'Backups are off: the backup folder does not exist; is its volume mounted?',
+};
+
+/** The key and the folder a run writes with, or why it cannot run. */
+function runSettings(settings = config): { ok: true; settings: InstanceBackupConfig & { key: Buffer } } | { ok: false; reason: string } {
+  if (settings.errors.length) return { ok: false, reason: `The instance backup is off: ${settings.errors.join(' ')}` };
+  const { problem } = destinationState(settings);
+  if (problem) return { ok: false, reason: PROBLEMS[problem] };
+  const key = instanceKey();
+  if (!key) return { ok: false, reason: 'Backups are off until the first run is over: the key is made then.' };
+  return { ok: true, settings: { ...settings, key: key.key } };
+}
+
+/** At the worker owner's start: the default folder exists, the API user's alone. */
+async function prepareDestination(settings = config) {
+  if (settings.dirSource !== 'default') return;
+  await fs.promises.mkdir(settings.dir, { recursive: true, mode: 0o700 }).catch(error => log.warn(LOG, 'Could not create the backup folder', { dir: settings.dir }, error));
+  await fs.promises.chmod(settings.dir, 0o700).catch(() => {});
 }
 
 /** The stored-file roots, by the name they have in a backup (as user-lifecycle.ts lists them). */
@@ -83,11 +152,12 @@ function fileRoots() {
     { name: 'mail-raw', dir: path.resolve(rawRoot()) },
     { name: 'recordings', dir: path.resolve(RECORDINGS_ROOT) },
     { name: 'contact-photos', dir: path.resolve(photosRoot()) },
-    { name: 'backups', dir: path.resolve(BACKUPS_ROOT) },
     { name: 'chat', dir: chatFilesRoot() },
   ];
 }
-// A backup without one of them (made before it existed) restores with that root empty.
+// A backup without one of them (made before it existed) restores with that
+// root empty. 'backups' (personal backup archives) is read from backups made
+// before 0.42 and never written back.
 const ROOT_NAMES = ['attachments', 'mail-raw', 'recordings', 'contact-photos', 'backups', 'chat'];
 
 // What a backup leaves out of a root: only the work in progress of the app's
@@ -122,10 +192,10 @@ function leftOut(root: string, segments: readonly string[], isDirectory: boolean
   return !!temporary && (temporary.depth === undefined || temporary.depth.includes(segments.length)) && temporary.name.test(name);
 }
 
-const inside = (child: string, parent: string) => {
+function inside(child: string, parent: string) {
   const relative = path.relative(parent, child);
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
-};
+}
 
 // A path and the path it really is (symbolic links resolved), for a check
 // that an alias must not pass.
@@ -134,8 +204,8 @@ function bothPaths(target: string) {
   try { return [...new Set([resolved, fs.realpathSync(resolved)])]; } catch { return [resolved]; }
 }
 
-function storedDataDirs() {
-  return [...new Set(['/app/uploads', ...fileRoots().map(root => root.dir)].flatMap(bothPaths))];
+function storedDataDirs(withUploads = true) {
+  return [...new Set([...withUploads ? ['/app/uploads'] : [], ...fileRoots().map(root => root.dir)].flatMap(bothPaths))];
 }
 
 /** The secret files the deployment names (every NAME_FILE that is set). */
@@ -145,14 +215,17 @@ function secretFiles(env: NodeJS.ProcessEnv = process.env) {
 
 /**
  * Startup refusals the configuration alone cannot see: a destination inside
- * the stored data, and a secret file inside what the backup copies (the
- * backup must never carry a key, F10), also through a symbolic link.
+ * the stored data (only the default folder, beside the file roots, may be in
+ * /app/uploads), and a secret file inside what the backup copies (the backup
+ * must never carry a key, F10), also through a symbolic link.
  */
 function instanceBackupSetupErrors(settings = config, env: NodeJS.ProcessEnv = process.env) {
   const errors: string[] = [];
-  const data = storedDataDirs();
-  if (settings.dir && bothPaths(settings.dir).some(dir => data.some(root => inside(dir, root) || inside(root, dir)))) {
-    errors.push('INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.');
+  const data = storedDataDirs(path.resolve(settings.dir) !== INSTANCE_BACKUP_DEFAULT_DIR);
+  if (bothPaths(settings.dir).some(dir => data.some(root => inside(dir, root) || inside(root, dir)))) {
+    errors.push(settings.dirSource === 'default'
+      ? `A storage root (one of the *_ROOT settings) contains ${settings.dir}, where backups go; move that root.`
+      : 'INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.');
   }
   for (const secret of secretFiles(env)) {
     if (bothPaths(secret.path).some(file => data.some(root => inside(file, root)))) {
@@ -235,7 +308,10 @@ interface RunRow extends RowDataPacket {
 const iso = (value: Date | string | null) => value === null ? null : new Date(value instanceof Date ? value : `${String(value).replace(' ', 'T')}Z`).toISOString();
 
 function serializeRun(row: RunRow): InstanceBackupRun {
+  const key = instanceKey();
   return {
+    key_matches: !!key && row.key_fingerprint === keyFingerprint(key.key),
+    downloadable: row.status === 'succeeded' && row.removed_at === null && !!row.file_name,
     id: row.id, trigger: row.trigger_kind, actor_email: row.actor_email ?? null, status: row.status, file_name: row.file_name,
     size_bytes: row.size_bytes === null ? null : Number(row.size_bytes), app_version: row.app_version, error: row.error,
     started_at: iso(row.started_at)!, finished_at: iso(row.finished_at), legacy_chat_copies: row.legacy_chat_copies == null ? null : Number(row.legacy_chat_copies),
@@ -255,6 +331,8 @@ const appVersion = () => String((packageJson as { version?: string }).version ||
 interface RunHooks {
   /** After the dump, before the files are copied (tests: a removal that must wait). */
   afterDump?: () => Promise<void>;
+  /** Before each later dump of a backup without synced mail (tests: changes between the snapshots). */
+  betweenDumps?: (index: number) => Promise<void>;
 }
 
 type Slot = { id: string; abort: AbortController; done: Promise<RunRow | null> };
@@ -281,8 +359,9 @@ function releaseSlot(slot: Slot) {
  * `done` settles with the finished row. Refused while a run is going on.
  */
 async function startInstanceBackup({ trigger, actorId = null, hooks = {} }: { trigger: 'schedule' | 'manual'; actorId?: string | null; hooks?: RunHooks }) {
-  const settings = config;
-  if (!enabled(settings)) throw conflict('INSTANCE_BACKUP_OFF', `The instance backup is off: set ${settings.missing.map(part => part === 'destination' ? 'INSTANCE_BACKUP_DIR' : 'INSTANCE_BACKUP_KEY or INSTANCE_BACKUP_KEY_FILE').join(' and ') || 'a valid configuration'} and restart.`);
+  const ready = runSettings();
+  if (!ready.ok) throw conflict('INSTANCE_BACKUP_OFF', ready.reason);
+  const settings = ready.settings;
   if (current) throw conflict('INSTANCE_BACKUP_RUNNING', 'An instance backup is already running.');
   const id = timeOrderedId();
   const abort = new AbortController();
@@ -342,7 +421,7 @@ function shownError(error: unknown) {
   return 'The backup failed; the server log has the details.';
 }
 
-async function execute(row: RunRow, settings: InstanceBackupConfig & { dir: string; key: Buffer }, signal: AbortSignal, hooks: RunHooks) {
+async function execute(row: RunRow, settings: InstanceBackupConfig & { key: Buffer }, signal: AbortSignal, hooks: RunHooks) {
   const startedAt = Date.now();
   const name = `unihub-instance-${timestamp(new Date(iso(row.started_at)!))}-${row.app_version}-${row.id}${EXTENSION}`;
   const finalPath = path.join(settings.dir, name);
@@ -355,12 +434,13 @@ async function execute(row: RunRow, settings: InstanceBackupConfig & { dir: stri
   log.info(LOG, 'Started', { run: row.id, trigger: row.trigger_kind });
   let published = false;
   try {
-    await checkDestination(settings.dir);
+    await checkDestination(settings);
     // The setup checks of the start, again: secret files can have moved since.
     const refused = instanceBackupSetupErrors(settings);
     if (refused.length) throw new InstanceBackupError(`The backup did not run: ${refused.join(' ')}`);
     const secrets = sampleSecretsAtStart();
-    const { bytes, sha256, manifest } = await writeBackup(partialPath, row, settings, controller.signal, hooks);
+    const syncedMail = await includesSyncedMail();
+    const { bytes, sha256, manifest } = await writeBackup(partialPath, row, settings, controller.signal, hooks, syncedMail);
     // Counted only once the whole file reads back with the key.
     const verified = await scanInstanceBackup(partialPath, settings.key, ROOT_NAMES, { signal: controller.signal });
     if (verified.sha256 !== sha256 || verified.header.backup_id !== row.id) throw new InstanceBackupError('The backup did not read back as written.');
@@ -414,7 +494,7 @@ const NO_HARD_LINKS = new Set(['EOPNOTSUPP', 'EPERM', 'ENOSYS']);
  * destination is UniHub's alone (DATA_RECOVERY.md).
  */
 async function publish(partialPath: string, finalPath: string, name: string) {
-  const taken = () => new InstanceBackupError(`${name} already exists at INSTANCE_BACKUP_DIR; the backup does not replace it.`);
+  const taken = () => new InstanceBackupError(`${name} already exists in the backup folder; the backup does not replace it.`);
   try {
     await fs.promises.link(partialPath, finalPath);
   } catch (error) {
@@ -430,17 +510,18 @@ async function publish(partialPath: string, finalPath: string, name: string) {
   }
 }
 
-async function checkDestination(dir: string) {
-  const stat = await fs.promises.stat(dir).catch(() => null);
-  if (!stat?.isDirectory()) throw new InstanceBackupError('INSTANCE_BACKUP_DIR does not exist; is its volume mounted?');
-  await fs.promises.access(dir, fs.constants.W_OK).catch(() => { throw new InstanceBackupError('INSTANCE_BACKUP_DIR cannot be written by the API user.'); });
+async function checkDestination(settings: InstanceBackupConfig) {
+  const { problem } = destinationState(settings);
+  if (problem) throw new InstanceBackupError(PROBLEMS[problem]);
   // A run needs about as much as the last one, or the database's size before the first.
   const [[last]] = await db.execute<RowDataPacket[]>("SELECT size_bytes FROM instance_backups WHERE status = 'succeeded' ORDER BY completion_seq DESC LIMIT 1");
   const [[size]] = await db.execute<RowDataPacket[]>('SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) AS bytes FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()');
-  const needed = Math.ceil(Math.max(Number(last?.size_bytes) || 0, Number(size?.bytes) || 0) * 1.1) + MIN_FREE_BYTES;
-  const space = await fs.promises.statfs(dir);
+  const space = await fs.promises.statfs(settings.dir);
+  // In the default folder the backups share the disk with the installation's data: it keeps room to work.
+  const reserve = settings.dirSource === 'default' ? Math.max(SHARED_DISK_RESERVE.bytes, Number(space.blocks) * Number(space.bsize) * SHARED_DISK_RESERVE.share) : 0;
+  const needed = Math.ceil(Math.max(Number(last?.size_bytes) || 0, Number(size?.bytes) || 0) * 1.1 + reserve) + MIN_FREE_BYTES;
   const free = Number(space.bavail) * Number(space.bsize);
-  if (free < needed) throw new InstanceBackupError(`Not enough free space at INSTANCE_BACKUP_DIR: about ${Math.ceil(needed / 1048576)} MiB needed, ${Math.floor(free / 1048576)} MiB free.`);
+  if (free < needed) throw new InstanceBackupError(`Not enough free space in the backup folder: about ${Math.ceil(needed / 1048576)} MiB needed${reserve ? ' (with room left for the installation)' : ''}, ${Math.floor(free / 1048576)} MiB free. Nothing was written.`);
 }
 
 async function syncDirectory(dir: string) {
@@ -508,19 +589,30 @@ async function inTransaction<T>(begin: string, work: (connection: PoolConnection
   return result;
 }
 
-async function tableCounts() {
+const keptWhere = (table: string) => (KEPT_MAIL_TABLES as readonly string[]).includes(table) ? keptRowsWhere(table as typeof KEPT_MAIL_TABLES[number]).replace(/\s+/g, ' ') : null;
+
+/** `work` in one transaction, after checking the route's caller under its locks (caller-proof.ts). */
+async function inCallerTransaction<T>(work: (connection: PoolConnection) => Promise<T>) {
+  return inTransaction('START TRANSACTION', async connection => {
+    await (require('./caller-proof') as typeof import('./caller-proof')).assertCaller(connection);
+    return work(connection);
+  });
+}
+
+async function tableCounts(syncedMail: boolean) {
   return inTransaction(SNAPSHOT, async connection => {
     const [tables] = await connection.query<RowDataPacket[]>("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME");
     const counts: Record<string, number> = {};
     for (const { name } of tables) {
-      const [[row]] = await connection.query<RowDataPacket[]>(`SELECT COUNT(*) AS count FROM ${connection.escapeId(name)}`);
+      const where = syncedMail ? null : keptWhere(name);
+      const [[row]] = await connection.query<RowDataPacket[]>(`SELECT COUNT(*) AS count FROM ${connection.escapeId(name)}${where ? ` WHERE ${where}` : ''}`);
       counts[name] = Number(row.count);
     }
     return counts;
   });
 }
 
-async function writeBackup(partialPath: string, row: RunRow, settings: { key: Buffer }, signal: AbortSignal, hooks: RunHooks) {
+async function writeBackup(partialPath: string, row: RunRow, settings: { key: Buffer }, signal: AbortSignal, hooks: RunHooks, syncedMail: boolean) {
   const database = getDatabaseConfig();
   if (!database) throw new InstanceBackupError('The database configuration is missing.');
   const handle = await fs.promises.open(partialPath, 'wx', 0o600);
@@ -533,11 +625,22 @@ async function writeBackup(partialPath: string, row: RunRow, settings: { key: Bu
     });
     const tar = new TarWriter(buffer => writer.write(buffer));
 
-    // 1. The dump: one snapshot, in parts the tar can size.
-    const tables = await tableCounts();
-    const dump = spawnClient('mariadb-dump', ['--single-transaction', '--routines', '--triggers', '--hex-blob', '--default-character-set=utf8mb4', database.database], database, 'ignore');
-    const kill = () => dump.child.kill('SIGTERM');
-    signal.addEventListener('abort', kill, { once: true });
+    // 1. The dump, in parts the tar can size: one snapshot, or with mail left
+    //    out four runs appended in this order: the schema, the kept messages,
+    //    their rows, every other table's rows. The rows that mail hangs on
+    //    (people, accounts, folders) come from the latest snapshot, so mail of
+    //    an account deleted meanwhile is a row without its parent, which the
+    //    restore removes (instance-restore.ts repairScopedRestore).
+    const tables = await tableCounts(syncedMail);
+    const common = ['--single-transaction', '--hex-blob', '--default-character-set=utf8mb4'];
+    const rows = [...common, '--no-create-info', '--skip-triggers'];
+    const [, ...children] = KEPT_MAIL_TABLES;
+    const dumps = syncedMail ? [[...common, '--routines', '--triggers', database.database]] : [
+      [...common, '--no-data', '--routines', '--triggers', database.database],
+      [...rows, `--where=${keptWhere('emails')}`, database.database, 'emails'],
+      [...rows, `--where=${keptWhere(children[0])}`, database.database, ...children],
+      [...rows, ...KEPT_MAIL_TABLES.map(table => `--ignore-table=${database.database}.${table}`), database.database],
+    ];
     const dbHash = crypto.createHash('sha256');
     let dbParts = 0, dbBytes = 0, part: Buffer[] = [], partBytes = 0;
     const flushPart = async () => {
@@ -546,25 +649,31 @@ async function writeBackup(partialPath: string, row: RunRow, settings: { key: Bu
       await tar.add(`db/${String(dbParts).padStart(6, '0')}.sql`, Buffer.concat(part, partBytes));
       part = []; partBytes = 0;
     };
-    try {
-      for await (const chunk of dump.child.stdout! as AsyncIterable<Buffer>) {
-        signal.throwIfAborted();
-        dbHash.update(chunk);
-        dbBytes += chunk.length;
-        for (let offset = 0; offset < chunk.length;) {
-          const take = Math.min(chunk.length - offset, INSTANCE_BACKUP_PART_BYTES - partBytes);
-          part.push(chunk.subarray(offset, offset + take));
-          partBytes += take;
-          offset += take;
-          if (partBytes === INSTANCE_BACKUP_PART_BYTES) await flushPart();
+    for (const [index, args] of dumps.entries()) {
+      if (index) await hooks.betweenDumps?.(index);
+      const dump = spawnClient('mariadb-dump', args, database, 'ignore');
+      const kill = () => dump.child.kill('SIGTERM');
+      signal.addEventListener('abort', kill, { once: true });
+      try {
+        for await (const chunk of dump.child.stdout! as AsyncIterable<Buffer>) {
+          signal.throwIfAborted();
+          dbHash.update(chunk);
+          dbBytes += chunk.length;
+          for (let offset = 0; offset < chunk.length;) {
+            const take = Math.min(chunk.length - offset, INSTANCE_BACKUP_PART_BYTES - partBytes);
+            part.push(chunk.subarray(offset, offset + take));
+            partBytes += take;
+            offset += take;
+            if (partBytes === INSTANCE_BACKUP_PART_BYTES) await flushPart();
+          }
         }
+        await dump.exited;
+      } finally {
+        signal.removeEventListener('abort', kill);
+        if (dump.child.exitCode === null) dump.child.kill('SIGTERM');
       }
-      await dump.exited;
-    } finally {
-      signal.removeEventListener('abort', kill);
-      if (dump.child.exitCode === null) dump.child.kill('SIGTERM');
+      signal.throwIfAborted();
     }
-    signal.throwIfAborted();
     await flushPart();
     if (!dbParts) throw new InstanceBackupError('mariadb-dump wrote nothing.');
     await hooks.afterDump?.();
@@ -581,11 +690,18 @@ async function writeBackup(partialPath: string, row: RunRow, settings: { key: Bu
       index = []; indexBytes = 0;
     };
     const roots = fileRoots();
-    let secretsLeftOut = 0;
+    let secretsLeftOut = 0, mailFilesLeftOut = 0;
     const secretNames = new Set<string>();
     for (const root of roots) {
+      // The walk finishes one person's directory before the next: their left-out files are read once.
+      let person = null as { id: string; files: Set<string> } | null;
       for await (const relative of walk(root.name, root.dir, signal)) {
         if (DEPLOYMENT_FILE.test(path.basename(relative))) { secretsLeftOut++; continue; }
+        if (!syncedMail && (root.name === 'attachments' || root.name === 'mail-raw')) {
+          const id = relative.split('/')[0];
+          if (person?.id !== id) person = { id, files: new Set(await leftOutFiles(db, id, root.name)) };
+          if (person.files.has(path.join(root.dir, relative))) { mailFilesLeftOut++; continue; }
+        }
         const copied = await copyFile(tar, root, relative, signal);
         if (copied && 'secret' in copied) {
           secretsLeftOut++;
@@ -606,14 +722,21 @@ async function writeBackup(partialPath: string, row: RunRow, settings: { key: Bu
     await flushIndex();
     await reopen();
     if (secretsLeftOut) log.warn(LOG, 'Left deployment secret files found among the stored files out of the backup', { run: row.id, files: secretsLeftOut, secrets: [...secretNames] });
+    if (mailFilesLeftOut) log.info(LOG, 'Left the files of mail the providers hold out', { run: row.id, files: mailFilesLeftOut });
 
-    // 3. The manifest, then the end.
+    // 3. The server's keys, so the instance key alone restores what they sealed.
+    const keys = [...new Set([ENCRYPTION_KEY, ENCRYPTION_KEY_PREVIOUS, ...await restoredKeys()].filter((key): key is string => !!key))];
+    await tar.add('keys.json', Buffer.from(JSON.stringify({ format: 'unihub-instance-backup-keys', version: 1, encryption_keys: keys }), 'utf8'));
+
+    // 4. The manifest, then the end.
     const manifest: InstanceBackupManifest = {
       format: 'unihub-instance-backup-manifest', version: 1, backup_id: row.id, created_at: createdAt, app_version: header.app_version,
       migration_id: header.migration_id,
       database: { name: database.database, parts: dbParts, bytes: dbBytes, sha256: dbHash.digest('hex'), tables },
       files: { roots: roots.map(root => root.name), count: fileCount, bytes: fileBytes, changed, index_parts: indexParts, index_sha256: indexHash.digest('hex') },
-      left_out: LEFT_OUT,
+      left_out: syncedMail ? LEFT_OUT : [LEFT_OUT_MAIL, ...LEFT_OUT],
+      scope: { synced_mail: syncedMail },
+      keys: true,
     };
     await tar.add('manifest.json', Buffer.from(JSON.stringify(manifest), 'utf8'));
     await tar.finish();
@@ -763,8 +886,7 @@ async function removeBackupFiles(dir: string, names: readonly string[]) {
 }
 
 /** Removes the oldest succeeded backups beyond the kept count (a run does this as it succeeds). */
-async function applyRetention(settings: { dir: string | null; keep: number } = config) {
-  if (!settings.dir) return 0;
+async function applyRetention(settings: { dir: string; keep: number } = config) {
   const removing = await inTransaction('START TRANSACTION', connection => markBeyondKept(connection, settings.keep));
   await removeBackupFiles(settings.dir, removing);
   return removing.length;
@@ -779,7 +901,6 @@ async function applyRetention(settings: { dir: string | null; keep: number } = c
  */
 async function removeLegacyBackups(adminId: string, req: AuthRequest | null) {
   const settings = config;
-  if (!settings.dir) throw conflict('INSTANCE_BACKUP_OFF', 'The instance backup is off: set INSTANCE_BACKUP_DIR and restart.');
   const { recordAudit } = require('./audit') as typeof import('./audit');
   const removing = await inTransaction('START TRANSACTION', async connection => {
     await (require('./caller-proof') as typeof import('./caller-proof')).assertCaller(connection);
@@ -795,16 +916,21 @@ async function removeLegacyBackups(adminId: string, req: AuthRequest | null) {
   return { removed: removing.length };
 }
 
-/** At the worker owner's start: a run the last process left running failed, and its partial file goes. */
+/**
+ * At the worker owner's start: the folder and the key are ready, a run the
+ * last process left running failed, and its partial file goes.
+ */
 async function recoverInterruptedInstanceBackups() {
+  await prepareDestination();
+  const { warning } = destinationState();
+  if (warning) log.warn(LOG, warning, { dir: config.dir });
+  await ensureInstanceKey();
   const [result] = await db.execute<ResultSetHeader>(`UPDATE instance_backups SET status = 'failed', finished_at = UTC_TIMESTAMP(),
     error = 'The server stopped during the backup.' WHERE status = 'running'`);
-  if (config.dir) {
-    const names = await fs.promises.readdir(config.dir).catch(() => [] as string[]);
-    for (const name of names) {
-      if (name.endsWith(EXTENSION + PARTIAL) && NAME_PATTERN.test(name.slice(0, -PARTIAL.length))) {
-        await fs.promises.rm(path.join(config.dir, name), { force: true }).catch(error => log.error(LOG, 'Could not remove a partial backup', error));
-      }
+  const names = await fs.promises.readdir(config.dir).catch(() => [] as string[]);
+  for (const name of names) {
+    if (name.endsWith(EXTENSION + PARTIAL) && NAME_PATTERN.test(name.slice(0, -PARTIAL.length))) {
+      await fs.promises.rm(path.join(config.dir, name), { force: true }).catch(error => log.error(LOG, 'Could not remove a partial backup', error));
     }
   }
   if (result.affectedRows) log.warn(LOG, 'Recorded interrupted runs as failed', { runs: result.affectedRows });
@@ -839,8 +965,8 @@ function nextRun(now: Date, timeUtc: string, lastScheduled: Date | null = null) 
 // The schedule's tick reads them every minute and a run reads the count when
 // it succeeds, so a change needs no restart. A lower count removes the
 // oldest backups at the next verified success, as the count always does.
-// The daily run itself is off until an administrator turns it on here: the
-// instance backup is experimental. Back up now works either way.
+// The daily run is on unless an administrator switched it off here.
+// Whether mail the providers hold is included is saved with them.
 
 const TIME_SETTING = 'instance_backup_time_utc';
 const KEEP_SETTING = 'instance_backup_keep';
@@ -856,8 +982,13 @@ async function scheduleSettings(executor: SqlExecutor = db): Promise<ScheduleSet
   const time = stored.get(TIME_SETTING), keepText = stored.get(KEEP_SETTING), keep = Number(keepText);
   const timeOk = time !== undefined && TIME_PATTERN.test(time);
   const keepOk = keepText !== undefined && /^\d+$/.test(keepText) && keep >= 1 && keep <= INSTANCE_BACKUP_MAX_KEEP;
-  return { timeUtc: timeOk ? time : config.timeUtc, keep: keepOk ? keep : config.keep, scheduled: stored.get(SCHEDULED_SETTING) === 'on',
+  return { timeUtc: timeOk ? time : config.timeUtc, keep: keepOk ? keep : config.keep, scheduled: stored.get(SCHEDULED_SETTING) !== 'off',
     source: timeOk || keepOk ? 'admin' : 'environment' };
+}
+
+async function includesSyncedMail(executor: SqlExecutor = db) {
+  const [[row]] = await executor.execute<RowDataPacket[]>('SELECT setting_value FROM system_settings WHERE setting_key = ?', [SYNCED_MAIL_SETTING]);
+  return row?.setting_value === 'on';
 }
 
 /**
@@ -866,31 +997,38 @@ async function scheduleSettings(executor: SqlExecutor = db): Promise<ScheduleSet
  * activity-log entry. Deletes nothing by itself.
  */
 async function updateInstanceBackupSchedule(adminId: string, input: unknown, { req = null }: { req?: AuthRequest | null } = {}): Promise<InstanceBackupStatus> {
-  const body = (input ?? {}) as { time_utc?: unknown; keep?: unknown; scheduled?: unknown };
+  const body = (input ?? {}) as { time_utc?: unknown; keep?: unknown; scheduled?: unknown; include_synced_mail?: unknown };
   if (typeof body.time_utc !== 'string' || !TIME_PATTERN.test(body.time_utc)) throw badRequest('INSTANCE_BACKUP_TIME_INVALID', 'The time must be HH:MM, 24-hour, in UTC.');
   if (!Number.isSafeInteger(body.keep) || (body.keep as number) < 1 || (body.keep as number) > INSTANCE_BACKUP_MAX_KEEP) {
     throw badRequest('INSTANCE_BACKUP_KEEP_INVALID', `Keep a whole number of backups from 1 to ${INSTANCE_BACKUP_MAX_KEEP}.`);
   }
   if (body.scheduled !== undefined && typeof body.scheduled !== 'boolean') throw badRequest('INSTANCE_BACKUP_SCHEDULED_INVALID', 'Turn the daily backup on or off with true or false.');
+  if (body.include_synced_mail !== undefined && typeof body.include_synced_mail !== 'boolean') throw badRequest('INSTANCE_BACKUP_SYNCED_MAIL_INVALID', 'Include synced mail with true or false.');
   const { recordAudit } = require('./audit') as typeof import('./audit');
   await inTransaction('START TRANSACTION', async connection => {
     // Locked in a fixed order, so two administrators saving at once take turns.
-    for (const key of [KEEP_SETTING, SCHEDULED_SETTING, TIME_SETTING]) await connection.execute('SELECT setting_value FROM system_settings WHERE setting_key = ? FOR UPDATE', [key]);
+    for (const key of [KEEP_SETTING, SCHEDULED_SETTING, SYNCED_MAIL_SETTING, TIME_SETTING]) await connection.execute('SELECT setting_value FROM system_settings WHERE setting_key = ? FOR UPDATE', [key]);
     // Then the administrator still as their route proved them (caller-proof.ts).
     await (require('./caller-proof') as typeof import('./caller-proof')).assertCaller(connection);
-    const before = await scheduleSettings(connection);
-    const next = { timeUtc: body.time_utc as string, keep: body.keep as number, scheduled: typeof body.scheduled === 'boolean' ? body.scheduled : before.scheduled };
-    await connection.execute(`INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?), (?, ?), (?, ?)
-      ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, [TIME_SETTING, next.timeUtc, KEEP_SETTING, String(next.keep), SCHEDULED_SETTING, next.scheduled ? 'on' : 'off']);
+    const before = { ...await scheduleSettings(connection), syncedMail: await includesSyncedMail(connection) };
+    const next = { timeUtc: body.time_utc as string, keep: body.keep as number, scheduled: typeof body.scheduled === 'boolean' ? body.scheduled : before.scheduled,
+      syncedMail: typeof body.include_synced_mail === 'boolean' ? body.include_synced_mail : before.syncedMail };
+    await connection.execute(`INSERT INTO system_settings (setting_key, setting_value) VALUES (?, ?), (?, ?), (?, ?), (?, ?)
+      ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, [TIME_SETTING, next.timeUtc, KEEP_SETTING, String(next.keep), SCHEDULED_SETTING, next.scheduled ? 'on' : 'off',
+      SYNCED_MAIL_SETTING, next.syncedMail ? 'on' : 'off']);
     await recordAudit({ action: 'admin.instance_backup_settings_changed', actorId: adminId, req,
-      details: { from_time_utc: before.timeUtc, time_utc: next.timeUtc, from_keep: before.keep, keep: next.keep, from_scheduled: before.scheduled, scheduled: next.scheduled } }, connection);
+      details: { from_time_utc: before.timeUtc, time_utc: next.timeUtc, from_keep: before.keep, keep: next.keep, from_scheduled: before.scheduled, scheduled: next.scheduled,
+        ...before.syncedMail !== next.syncedMail ? { from_include_synced_mail: before.syncedMail, include_synced_mail: next.syncedMail } : {} } }, connection);
   });
   return getInstanceBackupStatus();
 }
 
 /** The schedule's tick (background-work.ts): one scheduled run per day, also when the server was down at the time. */
 async function runDueInstanceBackup(now = new Date()) {
-  if (!enabled() || current || !isWorkerOwner()) return null;
+  if (current || !isWorkerOwner()) return null;
+  // The key is made once the first run is over, which may happen without a restart.
+  if (!instanceKey()) await ensureInstanceKey();
+  if (!runSettings().ok || await firstRunOpen()) return null;
   const schedule = await scheduleSettings();
   if (!schedule.scheduled) return null;
   const day = utcDay(latestSlot(now, schedule.timeUtc));
@@ -909,9 +1047,13 @@ async function runDueInstanceBackup(now = new Date()) {
  * retention has removed the old files) or the database shows one.
  */
 async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackupStatus> {
-  const on = enabled();
+  const on = runSettings().ok;
+  const destinationNow = destinationState();
+  const key = instanceKey();
   const active = current !== null;
   const schedule = await scheduleSettings();
+  const [syncedMail, shown, firstRun, lastRestore] = await Promise.all([includesSyncedMail(), keyShown(), firstRunOpen(),
+    (require('./instance-restore-here') as typeof import('./instance-restore-here')).lastRestore()]);
   const { rows, success, kept, runningRows, lastScheduled } = await inTransaction(SNAPSHOT, async connection => {
     const [runs] = await connection.execute<RunRow[]>(`SELECT b.*, u.email AS actor_email FROM instance_backups b LEFT JOIN users u ON u.id = b.actor_id
       ORDER BY b.started_at DESC, b.id DESC LIMIT ${RUNS_SHOWN}`);
@@ -926,15 +1068,22 @@ async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackup
   });
   return {
     enabled: on,
-    missing: [...config.missing],
     destination: config.dir,
-    key_fingerprint: on ? keyFingerprint(config.key!) : null,
+    destination_source: config.dirSource,
+    destination_problem: destinationNow.problem,
+    destination_warning: destinationNow.warning,
+    key_source: key?.source ?? null,
+    key_shown: shown,
+    key_fingerprint: key ? keyFingerprint(key.key) : null,
+    include_synced_mail: syncedMail,
+    first_run: firstRun,
+    last_restore: lastRestore,
     time_utc: schedule.timeUtc,
     keep: schedule.keep,
     scheduled: schedule.scheduled,
     schedule_source: schedule.source,
     schedule_defaults: { time_utc: config.timeUtc, keep: config.keep },
-    next_run_at: on && schedule.scheduled ? nextRun(now, schedule.timeUtc, lastScheduled).toISOString() : null,
+    next_run_at: on && schedule.scheduled && !firstRun ? nextRun(now, schedule.timeUtc, lastScheduled).toISOString() : null,
     last_run: rows[0] ? serializeRun(rows[0]) : null,
     last_success: success ? serializeRun(success) : null,
     kept: { count: Number(kept.count), bytes: Number(kept.bytes), legacy: Number(kept.legacy) },
@@ -944,7 +1093,29 @@ async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackup
   };
 }
 
+/**
+ * A kept backup's file for its download ticket: the run succeeded, was not
+ * removed, and its file is in the folder. null otherwise.
+ */
+async function backupFileForDownload(runId: string, executor: SqlExecutor = db) {
+  const [[row]] = await executor.execute<RunRow[]>("SELECT file_name, size_bytes FROM instance_backups WHERE id = ? AND status = 'succeeded' AND removed_at IS NULL", [runId]);
+  if (!row?.file_name || !NAME_PATTERN.test(row.file_name)) return null;
+  const file = path.join(config.dir, row.file_name);
+  const stat = await fs.promises.stat(file).catch(() => null);
+  return stat?.isFile() ? { path: file, size: stat.size, filename: row.file_name, contentType: 'application/octet-stream' } : null;
+}
+
+/** The backup folder as configured (the in-app restore lists it). */
+const backupFolder = () => config.dir;
+
 export {
+  NAME_PATTERN as INSTANCE_BACKUP_NAME_PATTERN,
+  backupFileForDownload,
+  backupFolder,
+  inCallerTransaction,
+  mountedAt,
+  useMountinfo,
+  destinationState,
   ROOT_NAMES as INSTANCE_BACKUP_ROOTS,
   RESTORE_COMMAND as INSTANCE_RESTORE_COMMAND,
   InstanceBackupError,

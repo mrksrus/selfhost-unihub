@@ -30,7 +30,8 @@ const adminPolicies = (): AdminPoliciesResponse => ({
   policies: Object.fromEntries(POLICY_KEYS.map(key => [key, { value: DEFAULT_POLICY_VALUES[key], source: 'default', default: DEFAULT_POLICY_VALUES[key], values: VALUES[key] ?? ['allowed', 'forbidden'], effect: key === 'mail.mode.sync' ? 'Existing Sync accounts keep working.' : null }])) as AdminPoliciesResponse['policies'],
 });
 const instanceStatus = (fields: Partial<InstanceBackupStatus> = {}): InstanceBackupStatus => ({
-  enabled: false, missing: ['destination', 'key'], destination: null, key_fingerprint: null, time_utc: '03:30', keep: 14, scheduled: false, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: null, last_run: null, last_success: null,
+  enabled: false, destination: '/app/uploads/instance-backups', destination_source: 'default', destination_problem: 'not_mounted', destination_warning: null,
+  key_source: null, key_shown: false, key_fingerprint: null, include_synced_mail: false, first_run: false, last_restore: null, time_utc: '03:30', keep: 14, scheduled: false, schedule_source: 'environment', schedule_defaults: { time_utc: '03:30', keep: 14 }, next_run_at: null, last_run: null, last_success: null,
   kept: { count: 0, bytes: 0, legacy: 0 }, running: false, runs: [], restore_command: 'node /app/api/dist/scripts/instance-restore.js --file <backup.uhib> --key-file <key>', ...fields,
 });
 const USERS = [person({ id: 'user-admin', email: 'admin@example.com', full_name: 'Avery Admin', role: 'admin' }),
@@ -226,11 +227,11 @@ describe('Server settings → Instance backup', () => {
   // The instance backup schedule is set here with the administrator's password; destination and key stay read-only.
   it('saves the schedule with the administrator\'s password and shows the time in their zone too', { timeout: 20_000 }, async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
-      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, missing: [], destination: '/backups', key_fingerprint: 'k1' }) };
+      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1' }) };
       throw new Error(`unexpected GET ${path}`);
     });
     vi.mocked(api.put).mockImplementation(async (path: string, body: unknown) => {
-      if (path === '/admin/instance-backup/settings') { const { time_utc, keep, scheduled } = body as { time_utc: string; keep: number; scheduled: boolean }; return { data: instanceStatus({ enabled: true, missing: [], destination: '/backups', key_fingerprint: 'k1', time_utc, keep, scheduled, schedule_source: 'admin' }) }; }
+      if (path === '/admin/instance-backup/settings') { const { time_utc, keep, scheduled } = body as { time_utc: string; keep: number; scheduled: boolean }; return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1', time_utc, keep, scheduled, schedule_source: 'admin' }) }; }
       throw new Error(`unexpected PUT ${path}`);
     });
     mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
@@ -260,7 +261,7 @@ describe('Server settings → Instance backup', () => {
   // The status polls every three seconds while a backup runs. A changed answer
   // must leave the administrator's unsaved fields alone; Save sends what they typed.
   it('a status answer that arrives while the schedule is being edited leaves the typed values alone', { timeout: 20_000 }, async () => {
-    let status = instanceStatus({ enabled: true, missing: [], destination: '/backups', key_fingerprint: 'k1', running: true });
+    let status = instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1', running: true });
     vi.mocked(api.get).mockImplementation(async (path: string) => {
       if (path === '/admin/instance-backup') return { data: status };
       throw new Error(`unexpected GET ${path}`);
@@ -294,7 +295,7 @@ describe('Server settings → Instance backup', () => {
 
   it('a refused password empties the field and keeps the dialog open for another try', { timeout: 20_000 }, async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
-      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, missing: [], destination: '/backups', key_fingerprint: 'k1' }) };
+      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1' }) };
       throw new Error(`unexpected GET ${path}`);
     });
     vi.mocked(api.put).mockResolvedValueOnce({ error: 'The password is not correct.', status: 403, code: 'ADMIN_PASSWORD_INCORRECT' });
@@ -312,7 +313,7 @@ describe('Server settings → Instance backup', () => {
 
   it('refuses an impossible number of kept backups before asking for the password', async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
-      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, missing: [], destination: '/backups', key_fingerprint: 'k1' }) };
+      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1' }) };
       throw new Error(`unexpected GET ${path}`);
     });
     mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
@@ -325,16 +326,9 @@ describe('Server settings → Instance backup', () => {
     expect(api.put).not.toHaveBeenCalled();
   });
 
-  it('says destination and key are not configured and where to set them', async () => {
-    mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
-    expect(await screen.findAllByText('Not configured')).toHaveLength(2);
-    expect(screen.getByText(/set INSTANCE_BACKUP_DIR to a mount outside the uploads folder, then restart/)).toBeInTheDocument();
-    expect(screen.getByText(/set INSTANCE_BACKUP_KEY or INSTANCE_BACKUP_KEY_FILE \(at least 32 random bytes\), then restart/)).toBeInTheDocument();
-  });
-
   it('shows the server\'s restore command and says why a run was refused', { timeout: 20_000 }, async () => {
     vi.mocked(api.get).mockImplementation(async (path: string) => {
-      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, missing: [], destination: '/backups', key_fingerprint: 'k1', restore_command: 'node /app/api/dist/scripts/instance-restore.js --file <backup.uhib> --key-file <key>' }) };
+      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1', restore_command: 'node /app/api/dist/scripts/instance-restore.js --file <backup.uhib> --key-file <key>' }) };
       throw new Error(`unexpected GET ${path}`);
     });
     vi.mocked(api.post).mockResolvedValue({ error: 'Conflict', status: 409, code: 'INSTANCE_BACKUP_RUNNING' } as never);
@@ -344,15 +338,15 @@ describe('Server settings → Instance backup', () => {
     await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not start the backup', description: 'A backup is already running; it shows on the page when it finishes.' })), { timeout: 5000 });
   });
 
-  it('says what is missing while off and starts a run while on', async () => {
+  it('says why it is off and starts a run while on', async () => {
     const { unmount } = mountSignedIn(<AdminInstanceBackup />, { user: ADMIN });
-    expect(await screen.findByText(/Set INSTANCE_BACKUP_DIR and INSTANCE_BACKUP_KEY or INSTANCE_BACKUP_KEY_FILE/)).toBeInTheDocument();
+    expect(await screen.findByText(/backup folder \/app\/uploads\/instance-backups cannot be used \(not mounted\)/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back up now' })).toBeDisabled();
     unmount();
 
     vi.mocked(api.get).mockImplementation(async (path: string) => {
-      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, missing: [], destination: '/backups', key_fingerprint: 'k1', next_run_at: '2026-06-16T03:30:00.000Z', kept: { count: 3, bytes: 3_000_000, legacy: 0 },
-        last_run: { id: 'run-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_000_000, app_version: '0.28.0', error: null, started_at: '2026-06-15T03:30:00.000Z', finished_at: '2026-06-15T03:31:00.000Z', legacy_chat_copies: null, removed: false } }) };
+      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1', next_run_at: '2026-06-16T03:30:00.000Z', kept: { count: 3, bytes: 3_000_000, legacy: 0 },
+        last_run: { id: 'run-1', trigger: 'schedule', actor_email: null, status: 'succeeded', file_name: 'unihub-instance-20260615T0330Z-0.28.0.uhib', size_bytes: 1_000_000, app_version: '0.28.0', error: null, started_at: '2026-06-15T03:30:00.000Z', finished_at: '2026-06-15T03:31:00.000Z', legacy_chat_copies: null, removed: false, downloadable: true, key_matches: true } }) };
       throw new Error(`unexpected GET ${path}`);
     });
     vi.mocked(api.post).mockResolvedValue({ data: { run: { id: 'run-2', trigger: 'manual', actor_email: 'admin@example.com', status: 'running', file_name: null, size_bytes: null, app_version: '0.28.0', error: null, started_at: '2026-06-15T09:30:00.000Z', finished_at: null } } });
@@ -367,10 +361,10 @@ describe('Server settings → Instance backup', () => {
 
   it('marks the kept backups that hold chat history under the old encryption and removes the older ones with the password', async () => {
     const backup = (id: string, fields: object) => ({ id, trigger: 'schedule' as const, actor_email: null, status: 'succeeded' as const, file_name: `unihub-instance-${id}.uhib`, size_bytes: 1_000_000, app_version: '0.40.14', error: null,
-      started_at: '2026-06-15T03:30:00.000Z', finished_at: '2026-06-15T03:31:00.000Z', legacy_chat_copies: 0, removed: false, ...fields });
+      started_at: '2026-06-15T03:30:00.000Z', finished_at: '2026-06-15T03:31:00.000Z', legacy_chat_copies: 0, removed: false, downloadable: true, key_matches: true, ...fields });
     const runs = [backup('new', {}), backup('old', { legacy_chat_copies: 12 }), backup('before', { legacy_chat_copies: null }), backup('gone', { legacy_chat_copies: null, removed: true })];
     vi.mocked(api.get).mockImplementation(async (path: string) => {
-      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, missing: [], destination: '/backups', key_fingerprint: 'k1', kept: { count: 3, bytes: 3_000_000, legacy: 2 }, last_run: runs[0], last_success: runs[0], runs }) };
+      if (path === '/admin/instance-backup') return { data: instanceStatus({ enabled: true, destination: '/backups', destination_problem: null, key_source: 'environment', key_shown: true, key_fingerprint: 'k1', kept: { count: 3, bytes: 3_000_000, legacy: 2 }, last_run: runs[0], last_success: runs[0], runs }) };
       throw new Error(`unexpected GET ${path}`);
     });
     vi.mocked(api.post).mockResolvedValue({ data: { removed: 2 } });

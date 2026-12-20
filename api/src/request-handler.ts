@@ -34,6 +34,7 @@ import { appLockRefusal, deviceFromUserAgent } from './services/devices';
 import { twoFactorRequirement } from './services/sign-in-policies';
 import { buildContentDisposition } from './http/content-disposition';
 import { BACKUP_IMPORTS_ROOT } from './services/export-jobs';
+import { restoreInProgress } from './services/instance-restore-here';
 
 // Every route is a spec (http/route.ts); the boundary reads policy from it and
 // nothing else. Bodies are untrusted at dispatch; each route keeps its validation.
@@ -244,6 +245,13 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
   // Every header the client sends: a browser drops a cross-origin request
   // whose preflight leaves one out, and mail changes then look lost.
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-CSRF-Token, Idempotency-Key, X-Background-Sync');
+
+  // The first run's restore replaces the database (instance-restore-here.ts): only the health checks answer.
+  if (restoreInProgress() && routeKey !== 'GET /health' && routeKey !== 'GET /api/version') {
+    res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '30' });
+    res.end(JSON.stringify({ error: 'A backup is being restored; UniHub restarts when it is done.', code: 'RESTORE_IN_PROGRESS' }));
+    return;
+  }
 
   if (req.method === 'OPTIONS') {
     if (req.headers.origin && !allowedOrigin) {

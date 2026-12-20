@@ -32,7 +32,6 @@ import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog'
 const formatBytes = (bytes: number) => bytes < 1024 ** 2 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : bytes < 1024 ** 3 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 const formatWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const RUN_STATUS: Record<InstanceBackupRun['status'], string> = { running: 'Running', succeeded: 'Succeeded', failed: 'Failed' };
-const MISSING: Record<'destination' | 'key', string> = { destination: 'INSTANCE_BACKUP_DIR', key: 'INSTANCE_BACKUP_KEY or INSTANCE_BACKUP_KEY_FILE' };
 const KEEP_MIN = INSTANCE_BACKUP_KEEP_MIN;
 const KEEP_MAX = INSTANCE_BACKUP_KEEP_MAX;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -124,7 +123,7 @@ const AdminInstanceBackup = () => {
           <SettingsRow label={status.enabled ? 'On' : 'Off'} description={status.enabled
             ? status.scheduled ? `Runs daily at ${status.time_utc} UTC${status.next_run_at ? `; next ${formatWhen(status.next_run_at)}` : ''}.`
               : 'The daily backup is off until you turn it on under Schedule. Back up now works.'
-            : `Set ${status.missing.map(part => MISSING[part]).join(' and ')} in the server's environment, then restart. The server runs normally without a backup.`}>
+            : status.destination_problem ? `The backup folder ${status.destination} cannot be used (${status.destination_problem.replace('_', ' ')}).` : 'There is no backup key yet.'}>
             <Button onClick={() => run.mutate()} disabled={!status.enabled || status.running || run.isPending}>
               {status.running || run.isPending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Play aria-hidden="true" />}
               {status.running ? 'Backing up…' : 'Back up now'}

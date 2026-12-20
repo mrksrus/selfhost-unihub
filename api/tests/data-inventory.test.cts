@@ -137,6 +137,13 @@ test('chat tables never travel in a personal backup, and a backup says where cha
   assert.ok(backupContents(['settings'], {}).notes.includes('Chats are not in this backup. They are restored with your chat passphrase.'));
 });
 
+test('the instance backup cuts by row exactly the tables the inventory declares as kept mail', () => {
+  const { TABLE_DECLARATIONS } = require('../dist/src/services/data-inventory') as typeof import('../src/services/data-inventory');
+  const { KEPT_MAIL_TABLES } = require('../dist/src/services/instance-backup-scope') as typeof import('../src/services/instance-backup-scope');
+  const declared = Object.entries(TABLE_DECLARATIONS).filter(([, declaration]) => declaration.instanceBackup === 'kept-mail').map(([table]) => table);
+  assert.deepEqual(declared.sort(), [...KEPT_MAIL_TABLES].sort());
+});
+
 test('every runtime schema table and field has an explicit recovery policy', () => {
   const columns = productionColumns();
   assert.ok(columns.length > 400, 'The DDL reader must inspect the full production schema');
