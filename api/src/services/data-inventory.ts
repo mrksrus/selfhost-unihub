@@ -1,3 +1,4 @@
+import type { DataClass } from '../modules/data-class';
 import type { RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 
@@ -8,8 +9,6 @@ import { CHAT_MANIFEST } from '../modules/chat';
 // class, module and what an instance restore does with it (AGENTS.md,
 // Building toward 1.0).
 
-/** What a row's data is: UniHub's own, kept by a mail account's mode, a provider's copy, the organisation's, configuration, this installation's state, or end-to-end ciphertext. */
-type DataClass = 'local' | 'local-by-policy' | 'mirror' | 'org' | 'config' | 'installation' | 'ciphertext';
 /** What an instance restore does with a table (instance-restore.ts). */
 type InstanceRestore = 'restored' | 'restored and paused' | 'cleared' | 'left out and downloaded again';
 interface InventoryField { introducedIn: number; removedIn: number }

@@ -1,4 +1,4 @@
-import type { DataClass } from '../services/data-inventory';
+import type { DataClass } from './data-class';
 
 // The manifest of the Chat module (F11): what the module catalog, the page
 // list, the data inventory and the notification kinds read about it. Data

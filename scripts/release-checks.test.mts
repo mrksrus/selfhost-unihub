@@ -89,7 +89,7 @@ test('the release evidence is complete only with the drill and an upgrade from e
   delete withoutDrill['unihub-evidence-part-container-attempt1/instance-drill.json'];
   const noDrill = collect(withoutDrill);
   assert.equal(noDrill.status, 1);
-  assert.match(noDrill.manifest.parts.container.problem, /missing instance-drill\.json/);
+  assert.match(noDrill.manifest.parts.container.problem, /no upload in any attempt/);
 
   const failedUpgrade = complete();
   failedUpgrade['unihub-evidence-part-upgrade-2-attempt1/upgrade/previous-2.json'] = { result: 'failed', from: '0.27.0' };

@@ -20,7 +20,7 @@ function sourceColumns(source: FixtureValue) {
   }
   // Columns and tables a later step drops (step 23: the fixed contact fields; step 41: personal backups).
   for (const match of source.matchAll(/ALTER TABLE (\w+)\s+([^`';]*)/g)) {
-    for (const column of match[2].matchAll(/DROP COLUMN (\w+)/g)) rows.delete(`${match[1]}.${column[1]}`);
+    for (const column of match[2].matchAll(/DROP COLUMN (?:IF EXISTS )?(\w+)/g)) rows.delete(`${match[1]}.${column[1]}`);
   }
   for (const match of source.matchAll(/DROP TABLE IF EXISTS ([\w, ]+)/g)) {
     for (const table of match[1].split(/,\s*/)) for (const [key, row] of rows) if (row.table_name === table) rows.delete(key);

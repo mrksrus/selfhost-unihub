@@ -36,7 +36,7 @@ function response() {
   return { headers, setHeader(key: string, value: FixtureValue) { headers.set(key, value); }, getHeader(key: string) { return headers.get(key); } };
 }
 
-test('deleting a user removes their rows and files under every root, nothing of another user (their chats stay with the other person), and never during their restore',
+test('deleting a user removes their rows and files under every root, nothing of another user (their chats stay with the other person)',
   { skip: !process.env.MYSQL_TEST_HOST, timeout: 120000 }, async (t) => {
     const options = { host: process.env.MYSQL_TEST_HOST, port: Number(process.env.MYSQL_TEST_PORT || 3306),
       user: process.env.MYSQL_TEST_USER || 'unihub_test', password: process.env.MYSQL_TEST_PASSWORD || 'test-db-password',
@@ -105,8 +105,8 @@ test('deleting a user removes their rows and files under every root, nothing of 
       await connection.execute<ResultSetHeader>(`INSERT INTO recordings (id, user_id, title, content_type, size_bytes, storage_path)
         VALUES (?, ?, 'Talk', 'audio/webm', 9, ?)`, [crypto.randomUUID(), user, recording]);
       const archive = write(path.join(ROOTS.backups, user, 'full.unihub-backup'));
-      await connection.execute<ResultSetHeader>(`INSERT INTO data_export_jobs (id, user_id, scope, status, phase, progress, file_path)
-        VALUES (?, ?, 'full', 'completed', 'completed', 100, ?)`, [crypto.randomUUID(), user, archive]);
+      await connection.execute<ResultSetHeader>(`INSERT INTO data_export_jobs (id, user_id, status, phase, progress, file_path)
+        VALUES (?, ?, 'ready', 'complete', 100, ?)`, [crypto.randomUUID(), user, archive]);
       const stray = write(path.join(ROOTS.attachments, user, 'unreferenced.bin'));
       const photo = write(path.join(ROOTS.photos, user, `${'a'.repeat(64)}.jpg`));
       files.push(recording, converted, archive, stray, photo);
@@ -148,7 +148,7 @@ test('deleting a user removes their rows and files under every root, nothing of 
       adminRoutes['DELETE /api/admin/users/:id'].handler({ url: `/api/admin/users/${target}`, headers: { cookie: `auth-token=${adminToken}` }, params: { id: target } } as FixtureValue, actor,
         { current_password: 'synthetic-lifecycle-admin-password' } as FixtureValue, response() as FixtureValue);
 
-    // A restore writing for A: the admin's request is refused and nothing of A changes.
+    // The administrator deletes A.
     assert.deepEqual(await adminDelete(admin, a.user), { message: 'User deleted' });
     assert.deepEqual(await everythingOf(a), { user: false, rows: [0, 0, 0, 0, 0, 0, 0, 0], files: 0 });
     assert.deepEqual(await chatMessageRow(), [null, null, 'synthetic-ciphertext'], "A's message stays in B's conversation, with the sender empty");

@@ -43,12 +43,12 @@ test('groups: administrators create them, managers keep their members, members r
   assert.deepEqual([finance.can_manage, finance.members], [false, []], 'a member of Finance sees its managers only (it has none)');
   // Its manager reads the rules the group adds on top of everyone's, read-only; a member does not.
   await pool.execute(`INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES
-    ('group', ?, 'policy.bin.delete', 'forbidden', FALSE), ('installation', '', 'policy.data.export', 'forbidden', FALSE)
+    ('group', ?, 'policy.accounts.add', 'forbidden', FALSE), ('installation', '', 'policy.data.export', 'forbidden', FALSE)
     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, [groups.support]);
-  assert.deepEqual((await alex.request('GET', `/api/groups/${groups.support}`)).body.rules, ['Your administrator does not allow deleting items from the bin for good.']);
+  assert.deepEqual((await alex.request('GET', `/api/groups/${groups.support}`)).body.rules, ['Your administrator does not allow adding accounts.']);
   assert.equal((await blair.request('GET', `/api/groups/${groups.support}`)).body.rules, null);
   assert.equal((await alex.request('GET', `/api/groups/${groups.finance}`)).body.rules, null);
-  await pool.execute("DELETE FROM setting_policies WHERE setting_key IN ('policy.bin.delete', 'policy.data.export')");
+  await pool.execute("DELETE FROM setting_policies WHERE setting_key IN ('policy.accounts.add', 'policy.data.export')");
 
   // Alex keeps Support's members: finds Casey, adds them, renames the group.
   const candidates = (await alex.request('GET', `/api/groups/${groups.support}/candidates?q=cas`)).body.people as FixtureValue[];

@@ -32,16 +32,14 @@ async function removePersonalBackups(connection: Executor) {
   const restores = await hasTable(connection, 'backup_restore_jobs');
   await recordLegacyFiles(connection, [...oldExports ? ['data_export_jobs' as const] : [], ...restores ? ['backup_restore_jobs' as const] : []]);
   await connection.execute('DROP TABLE IF EXISTS backup_archive_keys, backup_restore_jobs');
-  if (oldExports) {
-    await connection.execute('DELETE FROM data_export_jobs');
-    await connection.execute(`ALTER TABLE data_export_jobs
-      DROP INDEX IF EXISTS idx_data_export_jobs_user_backup, DROP INDEX IF EXISTS idx_data_export_jobs_keep_until,
-      DROP COLUMN scope, DROP COLUMN content_type, DROP COLUMN encryption_enabled, DROP COLUMN backup_uuid,
-      DROP COLUMN mail_account_id, DROP COLUMN keep_until, DROP COLUMN include_download_mail, DROP COLUMN contents,
-      ADD COLUMN password_ciphertext TEXT NULL, ADD COLUMN password_revealed_at DATETIME NULL,
-      ADD COLUMN expires_at DATETIME NULL, ADD COLUMN provider_copies TINYINT(1) NOT NULL DEFAULT 0,
-      ADD KEY idx_data_export_jobs_expires (expires_at)`);
-  }
+  if (oldExports) await connection.execute('DELETE FROM data_export_jobs');
+  await connection.execute(`ALTER TABLE data_export_jobs
+    DROP INDEX IF EXISTS idx_data_export_jobs_user_backup, DROP INDEX IF EXISTS idx_data_export_jobs_keep_until,
+    DROP COLUMN IF EXISTS scope, DROP COLUMN IF EXISTS content_type, DROP COLUMN IF EXISTS encryption_enabled, DROP COLUMN IF EXISTS backup_uuid,
+    DROP COLUMN IF EXISTS mail_account_id, DROP COLUMN IF EXISTS keep_until, DROP COLUMN IF EXISTS include_download_mail, DROP COLUMN IF EXISTS contents,
+    ADD COLUMN IF NOT EXISTS password_ciphertext TEXT NULL, ADD COLUMN IF NOT EXISTS password_revealed_at DATETIME NULL,
+    ADD COLUMN IF NOT EXISTS expires_at DATETIME NULL, ADD COLUMN IF NOT EXISTS provider_copies TINYINT(1) NOT NULL DEFAULT 0,
+    ADD KEY IF NOT EXISTS idx_data_export_jobs_expires (expires_at)`);
   const [removed] = await connection.query<ResultSetHeader>('DELETE FROM setting_policies WHERE setting_key IN (?)', [BACKUP_POLICIES.map(key => `policy.${key}`)]);
   if (removed.affectedRows) {
     await connection.execute("INSERT IGNORE INTO system_settings (setting_key, setting_value) VALUES ('policy_revision', '0')");
