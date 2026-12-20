@@ -43,7 +43,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createPeerCertificates, PEER_HOST, repo, Session, startContainerInstallation, type Installation } from './fresh-installations.mts';
-import { backUpNow } from './instance-drill-schedule.mts';
+import { backUpNow, restoreHere } from './instance-drill-schedule.mts';
 import { compareVersions, IMAGE_REPOSITORY, isPublished, previousReleases } from './published-image.mts';
 import { helper, openExport, png, sevenZip, sleep, uploadRecording, waitForJob, wav, type Row } from './recovery-data.mts';
 import { icsEvent, startProviders, type ProviderAccount, type Providers } from './test-providers.mts';
@@ -338,7 +338,7 @@ try {
     const file = path.basename(oldInstanceBackup);
     const offered = await first.json<{ candidates: Row[] }>('GET', '/api/admin/instance-backup/restore');
     assert.ok(offered.candidates.some(candidate => candidate.file_name === file && candidate.restorable === true), `The ${from} backup is offered: ${JSON.stringify(offered)}`);
-    await first.json('POST', '/api/admin/instance-backup/restore', { file_name: file, key: instanceKey, current_password: restorer.password }, { expected: 202 });
+    await restoreHere(first, { file_name: file, key: instanceKey, current_password: restorer.password }, 202);
     for (const deadline = Date.now() + 600000; !(await fresh.exited(2));) {
       if (Date.now() > deadline) throw new Error('The in-app restore did not end within 10 minutes');
       const response = await first.send('GET', '/api/admin/instance-backup/restore', undefined, { expected: [200, 503] }).catch(() => null);

@@ -43,7 +43,7 @@ import path from 'node:path';
 import { createPeerCertificates, installationFactory, Session, type Installation } from './fresh-installations.mts';
 import { helper, inspect, providerAccounts, providerSecrets, publicView, seedProviders, seedSource, sha256, sleep, type Inspection, type PublicView, type Row } from './recovery-data.mts';
 import { installationProblems, type InstallationReport } from './instance-drill-compare.mts';
-import { backUpNow, drillSchedule, waitForQuietSchedule } from './instance-drill-schedule.mts';
+import { backUpNow, drillSchedule, restoreHere, waitForQuietSchedule } from './instance-drill-schedule.mts';
 import { startProviders, type Providers } from './test-providers.mts';
 
 // The default backup folder is /app/uploads itself: only a private /app/uploads (container or sandbox) will do.
@@ -244,9 +244,9 @@ try {
   const offered = await firstOwner.json<{ candidates: Row[]; state: string }>('GET', '/api/admin/instance-backup/restore');
   assert.ok(offered.candidates.some(candidate => candidate.file_name === file && candidate.restorable === true && candidate.key_fingerprint === fingerprint),
     `The backup is offered for the restore: ${JSON.stringify(offered)}`);
-  await firstOwner.send('POST', '/api/admin/instance-backup/restore', { file_name: file, key: wrongKey, current_password: restorer.password }, { expected: 400 });
+  await restoreHere(firstOwner, { file_name: file, key: wrongKey, current_password: restorer.password }, 400);
   const inAppWindow = { from: new Date() };
-  await firstOwner.json('POST', '/api/admin/instance-backup/restore', { file_name: file, key: revealed.key, current_password: restorer.password }, { expected: 202 });
+  await restoreHere(firstOwner, { file_name: file, key: revealed.key, current_password: restorer.password }, 202);
   // The file is checked while the server runs, then restored; the process ends for its restart.
   for (const deadline = Date.now() + 900000; !(await inApp.exited(2));) {
     if (Date.now() > deadline) throw new Error('The in-app restore did not end within 15 minutes');

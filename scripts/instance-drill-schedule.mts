@@ -78,3 +78,14 @@ export async function backUpNow(admin: RunSession, { timeoutMs = 480000 } = {}) 
   }
   return waitForRun(admin, String(started.id), { timeoutMs });
 }
+
+/** POST .../instance-backup/restore (the first run's restore), again while the just-started server is not yet running its background work. */
+export async function restoreHere(owner: RunSession, body: Record<string, unknown>, expected: number) {
+  for (const deadline = Date.now() + 120000; ;) {
+    const response = await owner.send('POST', '/api/admin/instance-backup/restore', body, { expected: [expected, 409] });
+    if (response.status === expected) return response;
+    const answer = await response.json() as { code?: string };
+    if (answer.code !== 'INSTANCE_RESTORE_NOT_READY' || Date.now() > deadline) throw new Error(`The restore answered 409: ${JSON.stringify(answer)}`);
+    await pause(2000);
+  }
+}
