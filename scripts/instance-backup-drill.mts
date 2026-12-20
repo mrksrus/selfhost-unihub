@@ -112,8 +112,8 @@ try {
   await owner.json('PUT', `/api/admin/users/${secondAdmin.id}/role`, { role: 'admin', current_password: admin.password });
   await secondAdmin.session.json('POST', '/api/contacts', { name: { given: 'Admin', family: 'Contact' }, emails: ['admin.contact@example.test'] });
   state(source, 'seed', { DRILL_ADMIN_ID: ownerId });
-  const forced = async (session: Session) => (await session.json<{ download_mail: { forced: boolean } }>('GET', '/api/backup/capabilities')).download_mail.forced;
-  assert.equal(await forced(second.session), true, 'The installation policy applies on the source');
+  const refused = async (session: Session) => !(await session.json<{ allowed: boolean }>('GET', '/api/export')).allowed;
+  assert.equal(await refused(second.session), true, 'The installation policy applies on the source');
 
   // The schedule's catch-up run for the current slot finishes before anything is compared; then no run starts until the next slot.
   await waitForQuietSchedule(owner, schedule.slot, { timeoutMs: 600000, pollMs: 2000 });
@@ -209,7 +209,7 @@ try {
     const signedIn = await session.signIn(person.email, person.password);
     assert.equal(signedIn.user.id, person.id, `${person.email} signs in again as the same person`);
     assert.deepEqual(await publicView(session), person.view, `${person.email} sees exactly the source's data, under the same ids`);
-    if (person === people[1]) assert.equal(await forced(session), true, 'The installation policy still applies');
+    if (person === people[1]) assert.equal(await refused(session), true, 'The installation policy still applies');
     if (person === people[2]) await session.json('GET', '/api/admin/instance-backup');
   }
 

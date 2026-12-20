@@ -110,9 +110,8 @@ published.
 | The release checks' own logic (evidence, release window, provider log) | Test the release checks | `npm run typecheck:scripts && node --test scripts/release-checks.test.mts` |
 | Pinned interface reference pictures and browser behavior | Verify the pinned interface | `npm --prefix tools/ui-regression run verify` ([setup](UI_BASELINES.md#commands)) |
 | The image starts as in production, serves the app and the Android download, isolates users, and survives a stop and an API crash | `scripts/container-smoke.sh` | needs Docker and a disposable `_test` database |
-| A user backup moves to a fresh, independent installation, and the provider data it leaves out comes back from the providers | `scripts/recovery-fresh-install.mts --image unihub:ci` | `npm --prefix api run build && node scripts/recovery-fresh-install.mts --local` (needs `bwrap` and the [test providers](#the-test-providers)) |
 | An instance backup restores the whole installation into an empty one with the command in the image | `scripts/instance-backup-drill.mts --image unihub:ci` (`container`; again with `UNIHUB_DB_IMAGE=mariadb:11.8`, the image's client tools against an older server) | `npm --prefix api run build && node scripts/instance-backup-drill.mts --local` (without `bwrap`: `UNIHUB_LOCAL_WITHOUT_SANDBOX=1`) |
-| The three previous releases upgrade to this one with their data, and their exports import into a fresh installation | `scripts/upgrade-check.mts --previous k` (`upgrade`, k = 1 to 3) | needs Docker: `node scripts/upgrade-check.mts --from <version> --image <image>` |
+| The three previous releases upgrade to this one with their data | `scripts/upgrade-check.mts --previous k` (`upgrade`, k = 1 to 3) | needs Docker: `node scripts/upgrade-check.mts --from <version> --image <image>` |
 | An open web app updates without losing work, and earlier releases in the support window update to this one | `scripts/pwa-update-check.mts` | `npm run build && node scripts/pwa-update-check.mts --local` |
 | The Android apps of the support window behave as recorded on Android 10, 16 and 17 (17 on a real phone while its emulator image is broken, see [Android compatibility](ANDROID_COMPATIBILITY.md)), and updating keeps the saved server | `scripts/android-support-window.mts`, then `android/scripts/window-test.sh` on each emulator | an emulator and `adb` ([Android compatibility](ANDROID_COMPATIBILITY.md)) |
 | The candidate app's contacts sync both ways with the server (added, edited, joined and deleted on either side, many deletions held for an answer), survive the update from the previous release's app, and follow a session end and a server change | `android/scripts/contacts-test.sh` on each emulator | an emulator and `adb` ([Android](ANDROID.md#contacts-on-the-phone)) |
@@ -154,8 +153,7 @@ rows. Do not describe a green CI run as full release acceptance.
 `scripts/local-db.sh` uses (`UNIHUB_DB_HOME`) and `bwrap` to give each
 installation its own `/app/uploads`. Without `bwrap`,
 `UNIHUB_LOCAL_WITHOUT_SANDBOX=1` points every storage root into the
-installation's own directory (since 0.28.1 a user backup's uploads and
-restore staging follow them too) and resolves the providers' name in the API
+installation's own directory and resolves the providers' name in the API
 process only, where the sandbox gives each installation its own `/etc/hosts`.
 The API still names `/app/uploads` itself in two places: the instance
 backup's list of data folders, and the expiry of uploads that 0.28.0 kept in
@@ -166,7 +164,7 @@ databases and directories and never touch `unihub_dev` or a live server.
 
 ## The test providers
 
-The recovery checks reach mail and calendar providers that exist only for the
+The instance backup drill and the upgrade check reach mail and calendar providers that exist only for the
 check (`scripts/test-providers.mts`): GreenMail for IMAP and SMTP and Radicale
 for CalDAV, the providers of the [end-to-end suite](../tools/e2e/README.md),
 on loopback ports of their own. Each sits behind a proxy of the check with a
@@ -181,72 +179,6 @@ also answer as a provider that is temporarily down. They need
 end-to-end stack does; CI installs them with
 `scripts/install-test-providers.sh`.
 
-## What the recovery check proves
-
-`scripts/recovery-fresh-install.mts` starts two installations, each with its
-own MariaDB server, uploads, `ENCRYPTION_KEY`, `BACKUP_MASTER_KEY` and
-`JWT_SECRET`, and the [test providers](#the-test-providers), which stay down
-while the source runs. A user backup holds UniHub's own data by data class
-([data recovery](DATA_RECOVERY.md)): what only UniHub holds, the settings and
-connections, Download-mode mail, and UniHub's state on synced tasks as
-overlays; Sync-mode mail with a provider copy and the events of CalDAV and ICS
-calendars are provider data, which comes back from the provider.
-
-1. The source gets synthetic data in every recovery section
-   (`scripts/recovery-data.mts`): through the API (profile, preferences,
-   contacts with a photo, an uploaded recording, a ToDo made from an email with
-   subtasks, a local event, tasks in a hand order) and on the server
-   (`api/tests/helpers/fresh-install-seed.cts`: a Download-mode and a Sync-mode
-   mail account with passwords and synced mail with raw files and attachments,
-   folder history, an unsent provider change, a CalDAV account whose event is a
-   synced task with UniHub's own state (done, a subtask), completed and failed
-   transcripts, settings and scores from removed modules).
-2. The sections offered by `GET /api/backup/capabilities` must be exactly the
-   ones the check knows, and every recovery table except a short, named list
-   (rare provider evidence, and overlays, which exist only while a restored
-   task waits for its sync) must hold source rows. A new section or table
-   fails the check until it is seeded and compared. The installation's own
-   class rules must count the Sync-mode mail and the CalDAV event as provider
-   data.
-3. A full encrypted backup is made, revealed and downloaded as in the browser.
-   It must not contain a plain password. The source installation, its database
-   and keys are then deleted.
-4. Another user of the destination imports the file with the recovery
-   password. The restore must state what the archive holds (UniHub's own data,
-   settings, downloaded mail, never provider data) and what it left out, with
-   the counts of the Sync-mode mail and the CalDAV event. Everything the API
-   shows (texts, dates, links between sections, folders, rules, file bytes)
-   must equal the source less that provider data, under new IDs. On the server
-   (`fresh-install-inspect.cts`): row counts per table (the source's less its
-   provider rows, and one waiting overlay), every reference owned by the user,
-   files inside the user's directories with the recorded bytes (and owned by
-   the API user in the image) and none of the provider mail's files, no
-   leftover upload or staging file, credentials re-encrypted with the
-   destination key, no provider job, worker lease or runnable provider change,
-   server deletion off, mail accounts paused.
-5. A second destination user sees none of it.
-6. The destination restarts (app and database); all of step 4 is checked again
-   with the session from before the restart.
-7. The providers come up holding what the source's providers held: the
-   Sync-mode messages in their mailboxes and the CalDAV event. Reconnecting
-   each restored mail account must sign in with its restored password, and a
-   calendar sync must authenticate with the restored calendar password and
-   succeed. The Sync-mode mail must come back into its folders and the CalDAV
-   event once, as the provider has it, with the task's ToDo state and subtask
-   from its overlay, which is then used up. The restored data must not change.
-8. The providers then answer as if temporarily down; no mail or event may
-   disappear. No destructive IMAP command may have arrived.
-
-With `UNIHUB_RECOVERY_EVIDENCE=<file>` it writes the image ID, archive hash,
-the contents the restore stated, restored row counts, the provider rows left
-out, and the commands the providers saw. CI keeps it in the release evidence
-(`unihub-release-evidence-attempt<n>`).
-
-The frozen old-archive tests in `api/tests/` (0.9.23, 0.10.3 and 0.27.1
-exports) stay part of `test:ci`. Archives of the three previous releases,
-exported by those releases' own images, are restored by the
-[upgrade check](#what-the-upgrade-check-proves).
-
 ## What the instance backup drill proves
 
 `scripts/instance-backup-drill.mts` runs the instance backup the way an
@@ -256,10 +188,10 @@ kept do not matter to it).
 
 1. The source runs with the instance backup on (a destination volume of its
    own and the key as a file). Three people get data: the owner and a second
-   person get the synthetic data of the recovery check, each with mail
+   person get the synthetic data of `scripts/recovery-data.mts`, each with mail
    accounts whose mail has originals, and a second administrator, promoted by
    the owner, gets a contact. The installation gets a policy that is not the
-   default (`backup.download_mail` forced, locked), which must apply to the
+   default (`data.export` forbidden, locked), which must apply to the
    second person, two earlier backup runs, and mail upgrade progress other
    than a new database's, one value past 2^53. The test providers stay
    down, so nothing changes the data.
@@ -330,7 +262,7 @@ release's image from the registry, the image under test by digest, MariaDB
    another list), a local event, a recording, a Sync-mode and a
    Download-mode mail account that download their mail from the providers
    (MIME messages with a text part and a binary attachment), a CalDAV account that syncs an event, and UniHub's state on that event (done,
-   a subtask). It makes an encrypted full export.
+   a subtask).
 2. Its app stops, and the database and storage are copied with the database
    stopped: a snapshot to go back to, since an earlier release cannot undo a
    database upgrade (kept until the check ends).
@@ -345,22 +277,11 @@ release's image from the registry, the image under test by digest, MariaDB
    as the provider's exact octets, before the upgrade and after it, so mail
    that keeps its subject but loses its contents fails. Writes work: a contact, an event, a task with a
    subtask, a recording, and a message sent through the Sync-mode account that
-   arrives at the provider and in the Download-mode account. A new full backup
-   holds no plain password and restores into a second person, who then has
-   the first person's own data, mail contents included.
-4. A fresh candidate installation imports the earlier release's export. The
-   restore must state what the archive holds and what it left out (the
-   Sync-mode mail and the CalDAV event, with their counts), and the person's
-   own data from the earlier release must be there, the Download-mode mail in
-   full. Reconnected, the Sync-mode mail comes back from the provider with the
-   same contents and originals, the CalDAV event comes back
-   once with its ToDo state and subtask, every restored password signs in, and
-   no destructive IMAP command is sent.
+   arrives at the provider and in the Download-mode account.
 
 With `--evidence <file>` it writes the release and its image digest, the image
 under test, the upgrade steps before and after and the last one the
-candidate knows, the snapshot's size, what was seeded, the hashes of both
-archives, the contents each restore stated, the steps with their durations
+candidate knows, the snapshot's size, what was seeded, the steps with their durations
 and the result. CI keeps one per release
 (`unihub-evidence-part-upgrade-<k>-attempt<n>`, 7 days) in the release
 evidence; the evidence check requires all three, each passed and each from a
@@ -494,9 +415,8 @@ These are not covered yet; do not report them as passing.
   (Doze, manufacturer task killers).
 - **Upgrades from further back.** The upgrade check starts from the three
   previous releases only; an installation more than three releases behind
-  follows [the upgrade guide](UPGRADING.md) release by release, and archives
-  older than those are covered by the frozen archives in `test:ci` only.
-- **Providers.** The recovery and upgrade checks use GreenMail and Radicale,
+  follows [the upgrade guide](UPGRADING.md) release by release.
+- **Providers.** The instance backup drill and the upgrade check use GreenMail and Radicale,
   not real providers; Gmail labels, provider quotas and other providers'
   CalDAV dialects stay with [live mail testing](LIVE_MAIL_TESTING.md) and the
   maintainer's real accounts.

@@ -1,6 +1,5 @@
 // Release gate: an installation of an earlier release upgrades to the
-// candidate with its data, and that release's export imports into a fresh
-// candidate installation.
+// candidate with its data.
 //
 //   node scripts/upgrade-check.mts --previous <k> --image <candidate> [--evidence <file>]
 //   node scripts/upgrade-check.mts --from <version> --image <candidate> [--evidence <file>]
@@ -17,7 +16,7 @@
 //     a photo, local tasks with done state and subtasks (one moved to another
 //     list, from 0.27.0), a recording, a Sync and a Download mail account and a
 //     CalDAV account at the test providers, and UniHub's state on the synced
-//     event. It makes an encrypted full export.
+//     event.
 //  2. The app stops; the database and the storage are copied with the
 //     database stopped (a snapshot, kept until the end for diagnosis).
 //  3. The candidate starts on the same database, storage, keys and settings:
@@ -26,11 +25,7 @@
 //     channel (0.29), and everything the person saw reads
 //     the same. Writes work: a contact, an event, a task with a subtask, a
 //     recording, and a message sent through the Sync account that arrives at
-//     the provider. A new full backup restores into a second person.
-//  4. A fresh candidate installation imports the earlier release's export:
-//     its contents and what it left out are stated, UniHub's own data is
-//     there, the Sync-mode mail and the CalDAV event come back from the
-//     providers with the task's state, and no destructive IMAP command is sent.
+//     the provider and in the Download account.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -39,9 +34,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { createPeerCertificates, PEER_HOST, repo, Session, startContainerInstallation, type Installation } from './fresh-installations.mts';
 import { compareVersions, IMAGE_REPOSITORY, isPublished, previousReleases } from './published-image.mts';
-import { helper, png, sha256, sleep, uploadRecording, waitForJob, wav, type Row } from './recovery-data.mts';
+import { helper, png, sleep, uploadRecording, wav, type Row } from './recovery-data.mts';
 import { icsEvent, startProviders, type ProviderAccount, type Providers } from './test-providers.mts';
-import { assertSeededMail, coreView as readView, seedMessage, seededMailProblems, type CoreView, type RawEntry } from './upgrade-view.mts';
+import { assertSeededMail, coreView as readView, seedMessage, seededMailProblems, type RawEntry } from './upgrade-view.mts';
 
 const argument = (name: string) => { const index = process.argv.indexOf(name); return index >= 0 ? process.argv[index + 1] : undefined; };
 const candidateVersion = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version as string;
@@ -111,15 +106,11 @@ const seeds = {
     { mailbox: 'INBOX', seed: seedMessage({ account: mail.download.user, folder: 'inbox', id: 'upgrade-download-2', subject: 'Travel booking' }) },
   ],
 };
-const syncSeeds = seeds.sync.map(entry => entry.seed), downloadSeeds = seeds.download.map(entry => entry.seed), allSeeds = [...syncSeeds, ...downloadSeeds];
+const allSeeds = [...seeds.sync, ...seeds.download].map(entry => entry.seed);
 
 /** What the person sees, with each message's original as the installation keeps it. */
 const coreView = (session: Session, installation: Installation, person: string) => readView(session,
   () => JSON.parse(installation.exec(helper('upgrade-mail-raw.cts'), { RAW_USER_EMAIL: person })) as Record<string, RawEntry>);
-/** The person's own data: what a user backup holds (no Sync-mode mail with a provider copy, no CalDAV event). */
-const ownData = (view: CoreView) => ({ ...view, emails: view.emails.filter(email => email.account !== mail.sync.user), events: view.events.filter(event => event.calendar !== SYNCED_CALENDAR) });
-/** The same data as a restore gives it back: each original kept, not yet verified at the provider again. */
-const asRestored = (view: CoreView): CoreView => ({ ...view, emails: view.emails.map(email => email.original ? { ...email, original: { ...email.original, verified: false } } : email) });
 
 async function until<T>(what: string, read: () => Promise<T>, done: (value: T) => boolean, { seconds = 180, nudge }: { seconds?: number; nudge?: () => Promise<unknown> } = {}) {
   const deadline = Date.now() + seconds * 1000;
@@ -133,25 +124,6 @@ async function until<T>(what: string, read: () => Promise<T>, done: (value: T) =
   return value;
 }
 const syncMail = (session: Session, accountId: unknown) => session.json('POST', '/api/mail/sync', { account_id: accountId }, { expected: [200, 202, 409] });
-
-async function exportFull(session: Session) {
-  const job = (await session.json<{ job: Row }>('POST', '/api/backup/jobs', { sections: 'full', encrypt: true }, { expected: 202 })).job;
-  const ready = await waitForJob(session, `/api/backup/jobs/${job.id}`, 'ready');
-  const { recovery_password: password } = await session.json<{ recovery_password: string }>('POST', `/api/backup/jobs/${job.id}/recovery-password/reveal`, {});
-  const archive = await session.bytes(`/api/backup/jobs/${job.id}/download`);
-  assert.equal(sha256(archive), ready.file_sha256, 'The download is the archive the job made');
-  return { archive, password, sha256: sha256(archive) };
-}
-async function importFull(session: Session, archive: Buffer, password: string) {
-  const imported = (await session.json<{ job: Row }>('POST', '/api/backup/import?sections=full&conflict_mode=replace&credentials_mode=restore', archive,
-    { expected: 202, raw: true, headers: { 'Content-Type': 'application/vnd.unihub.backup' } })).job;
-  assert.equal(imported.status, 'awaiting_password');
-  await session.json('POST', `/api/backup/restore-jobs/${imported.id}/unlock`, { password }, { expected: 202 });
-  const validated = await waitForJob(session, `/api/backup/restore-jobs/${imported.id}`, 'validated');
-  await session.json('POST', `/api/backup/restore-jobs/${imported.id}/start`, {}, { expected: 202 });
-  await waitForJob(session, `/api/backup/restore-jobs/${imported.id}`, 'completed', job => !job.archive_available);
-  return (validated.validation_result as { contents?: { included: string[]; left_out: { section: string; what: string; count?: number }[]; notes: string[] } } | null)?.contents;
-}
 
 const installations: Installation[] = [];
 let providers: Providers | null = null;
@@ -197,7 +169,7 @@ try {
     await owner.json('PUT', `/api/calendar/events/${done.id}/todo-status`, { todo_status: 'done' });
     await owner.json('POST', '/api/calendar/events', { title: 'Local meeting', start_time: '2030-05-07T12:00:00.000Z', end_time: '2030-05-07T13:00:00.000Z', location: 'Graz' }, { expected: [200, 201] });
     if (atLeast('0.27.0')) {
-      // A task moved to another list (0.27): the move must survive the upgrade and the restore.
+      // A task moved to another list (0.27): the move must survive the upgrade.
       const local = (await owner.json<{ accounts: Row[] }>('GET', '/api/calendar/accounts')).accounts.find(account => account.provider === 'local');
       assert.ok(local, 'The person has a local calendar account');
       const { calendar: errands } = await owner.json<{ calendar: Row }>('POST', '/api/calendar/calendars', { account_id: local.id, name: 'Errands' }, { expected: [200, 201] });
@@ -237,12 +209,7 @@ try {
   assertSeededMail(before.emails, allSeeds, from);
   const beforeSteps = JSON.parse(installation.exec(helper('upgrade-inspect.cts'))) as { latestApplied: number; latestKnown: number };
   assert.equal(beforeSteps.latestApplied, beforeSteps.latestKnown, `${from} finished its own upgrade steps`);
-  const oldExport = await step(`Export a full backup with ${from}`, async () => {
-    // From 0.30.3 personal backups are off until the administrator turns them on.
-    if (atLeast('0.30.3')) await owner.json('PUT', '/api/admin/policies', { values: { 'backup.create': 'allowed' }, current_password: admin.password });
-    return exportFull(owner);
-  });
-  evidence.seeded = { contacts: before.contacts.length, events: before.events.length, recordings: before.recordings.length, emails: before.emails.length, archive: { sha256: oldExport.sha256, bytes: oldExport.archive.length } };
+  evidence.seeded = { contacts: before.contacts.length, events: before.events.length, recordings: before.recordings.length, emails: before.emails.length };
 
   // 2. A copy of the database and the storage, taken with both stopped.
   evidence.snapshot = await step('Snapshot the database and the storage', () => installation.snapshot());
@@ -280,7 +247,7 @@ try {
     const subject = `Sent after the upgrade from ${from}`;
     await owner.json('POST', '/api/mail/send', { account_id: seeded.ids.sync, to: mail.download.user, subject, body: 'Synthetic message', isHtml: false }, { expected: [200, 201, 202] });
     await until('The message arrives at the provider', () => peers.messages(mail.download, 'INBOX'), messages => messages.some(entry => entry.subject === subject), { seconds: 120 });
-    // And in the Download account, so the backup below and the view it is compared with hold the same mail.
+    // And in the Download account, in full.
     const view = await until('The Download account downloads it', () => coreView(owner, installation, admin.email),
       current => current.emails.some(email => email.account === mail.download.user && email.subject === subject && typeof email.body_text === 'string'
         && email.original?.format === 'exact_octets' && !!email.original.stored && email.original.stored === email.original.recorded),
@@ -288,79 +255,9 @@ try {
     for (const title of ['After the upgrade', 'New task after the upgrade']) assert.ok(view.events.some(event => event.title === title), `${title} reads back`);
     assert.ok(view.contacts.some(contact => contact.family === 'After') && view.recordings.some(recording => recording.title === 'After the upgrade'));
   });
-  const upgradedView = await coreView(owner, installation, admin.email);
-  await step('A new backup restores into a second person', async () => {
-    // Personal backups are off after the upgrade until the administrator turns them on.
-    if (!atLeast('0.30.3')) await owner.json('POST', '/api/backup/jobs', { sections: 'full', encrypt: true }, { expected: 403 });
-    await owner.json('PUT', '/api/admin/policies', { values: { 'backup.create': 'allowed', 'backup.restore': 'allowed' }, current_password: admin.password });
-    const fresh = await exportFull(owner);
-    for (const secret of [mail.sync.password, mail.download.password, dav.password, admin.password]) assert.equal(fresh.archive.includes(Buffer.from(secret)), false, 'No plain password in the backup');
-    await owner.json('PUT', '/api/admin/settings/signup-mode', { signup_mode: 'open' });
-    const second = { email: 'upgrade-second@example.test', password: random('second') };
-    await new Session(installation.url).json('POST', '/api/auth/signup', { email: second.email, password: second.password, full_name: 'Second person' }, { expected: [200, 201] });
-    const person = new Session(installation.url);
-    await person.signIn(second.email, second.password);
-    const contents = await importFull(person, fresh.archive, fresh.password);
-    assert.ok(contents && !contents.included.includes('mirror'), `The new backup holds the person's own data: ${JSON.stringify(contents)}`);
-    const restored = await coreView(person, installation, second.email);
-    assertSeededMail(restored.emails, downloadSeeds, 'Restored into a second person', { restored: true });
-    assert.deepEqual(ownData(restored), ownData(asRestored(upgradedView)), 'The second person has the first person\'s own data, with its contents');
-    evidence.newBackup = { sha256: fresh.sha256, bytes: fresh.archive.length, contents };
-  });
-  // Only the fresh installation below may talk to the providers from here on.
-  await installation.destroy();
-  installations.splice(installations.indexOf(installation), 1);
-
-  // 4. The earlier release's export in a fresh candidate installation.
-  const freshAdmin = { email: 'upgrade-fresh@example.test', password: random('fresh') };
-  const fresh = await step('Start a fresh candidate installation', async () => {
-    const started = await startContainerInstallation(candidateImage, { name: `fresh-from-${from}`, adminEmail: freshAdmin.email, adminPassword: freshAdmin.password, caFile: certificates.ca });
-    installations.push(started);
-    return started;
-  });
-  const freshOwner = new Session(fresh.url);
-  await freshOwner.signIn(freshAdmin.email, freshAdmin.password);
-  await freshOwner.json('PUT', '/api/admin/policies', { values: { 'backup.restore': 'allowed' }, current_password: freshAdmin.password });
-  const destructiveBefore = peers.log.destructive.length, failedLoginsBefore = peers.log.logins.filter(login => !login.ok).length;
-  await step(`Import the ${from} export`, async () => {
-    const contents = await importFull(freshOwner, oldExport.archive, oldExport.password);
-    assert.ok(contents, 'The restore states what the older archive holds');
-    const leftOut = (section: string) => contents.left_out.filter(entry => entry.section === section).reduce((sum, entry) => sum + (entry.count ?? 0), 0);
-    assert.equal(leftOut('mail'), before.emails.filter(email => email.account === mail.sync.user).length, `Sync-mode mail is left out: ${JSON.stringify(contents.left_out)}`);
-    assert.equal(leftOut('calendar'), before.events.filter(event => event.calendar === SYNCED_CALENDAR).length, `CalDAV events are left out: ${JSON.stringify(contents.left_out)}`);
-    assert.ok(contents.included.includes('local-by-policy'), 'Downloaded mail is in the restore');
-    const restored = await coreView(freshOwner, fresh, freshAdmin.email);
-    assertSeededMail(restored.emails, downloadSeeds, `The ${from} export`, { restored: true });
-    assert.deepEqual(ownData(restored), ownData(asRestored(before)), 'The person\'s own data from the older release is there, with its contents');
-    evidence.oldExportImport = { contents };
-  });
-  await step('The provider data comes back from the providers', async () => {
-    const accounts = (await freshOwner.json<{ accounts: Row[] }>('GET', '/api/mail/accounts')).accounts;
-    for (const account of accounts) await freshOwner.json('PUT', `/api/mail/accounts/${account.id}`, { is_active: true });
-    const sync = accounts.find(account => account.email_address === mail.sync.user)!;
-    const wanted = before.emails.filter(email => email.account === mail.sync.user).map(email => JSON.stringify(email));
-    // In full: the same bodies, attachments and original octets as before the export.
-    const back = await until('The Sync-mode mail comes back', () => coreView(freshOwner, fresh, freshAdmin.email), view => wanted.every(row => view.emails.some(email => JSON.stringify(email) === row)),
-      { seconds: 240, nudge: () => syncMail(freshOwner, sync.id) });
-    assertSeededMail(back.emails, syncSeeds, 'Back from the provider');
-    const calendarAccount = (await freshOwner.json<{ accounts: Row[] }>('GET', '/api/calendar/accounts')).accounts.find(account => account.provider === 'caldav')!;
-    const synced = await freshOwner.json<{ result: Row }>('POST', `/api/calendar/accounts/${calendarAccount.id}/sync`, {});
-    assert.equal(synced.result.ok, true, `The restored CalDAV account syncs: ${JSON.stringify(synced.result)}`);
-    const providerFields = ({ todo_status: _state, subtasks: _subtasks, ...fields }: CoreView['events'][number]) => fields;
-    const event = (await coreView(freshOwner, fresh, freshAdmin.email)).events.filter(entry => entry.calendar === SYNCED_CALENDAR);
-    assert.deepEqual(event.map(providerFields), before.events.filter(entry => entry.calendar === SYNCED_CALENDAR).map(providerFields), 'The CalDAV event comes back once');
-    assert.deepEqual(peers.log.destructive.slice(destructiveBefore), [], 'No destructive IMAP command after the restore');
-    assert.equal(peers.log.logins.filter(login => !login.ok).length, failedLoginsBefore, 'Every restored password signs in');
-    evidence.resynced = { mail: wanted.length, events: event.length };
-  });
-  await step('The synced task gets its state back', async () => {
-    // The older archive's state on the synced task is an overlay matched by title and start, applied by the sync.
-    const event = (await coreView(freshOwner, fresh, freshAdmin.email)).events.filter(entry => entry.calendar === SYNCED_CALENDAR);
-    assert.deepEqual(event, before.events.filter(entry => entry.calendar === SYNCED_CALENDAR), 'The CalDAV event has its ToDo state and subtask');
-  });
   evidence.providers = { imapCommands: [...new Set(peers.log.commands)], logins: peers.log.logins.length, smtp: peers.log.smtp.connections, davRequests: peers.log.dav.length };
   failed = false;
-  console.log(`Upgrade check passed: ${from} upgraded to the candidate with its data, and its export imported into a fresh installation.`);
+  console.log(`Upgrade check passed: ${from} upgraded to the candidate with its data.`);
 } finally {
   if (failed && providers) console.error('Provider log:', JSON.stringify(providers.log, null, 1));
   await providers?.close().catch(error => console.error(error));

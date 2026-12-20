@@ -5,8 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 
 interface SmokeUser { id: string; email: string; role: string }
-interface SmokeItem { id: string; emails?: { value: string }[]; title: string; notes: string; size_bytes: number }
-interface SmokeJob { id: string; status: string; error?: string; archive_available: boolean; file_size: number; file_sha256: string }
+interface SmokeItem { id: string; title: string; size_bytes: number }
 interface RequestOptions { expected?: number; authenticated?: boolean; headers?: Record<string, string>; binary?: boolean; rawBody?: boolean }
 interface JsonResult<T> { response: Response; data: T }
 interface BinaryResult { response: Response; bytes: Buffer }
@@ -49,17 +48,6 @@ class Session {
     return { response, data };
   }
 }
-async function waitForJob(session: Session, path: string, status: string, { uploadCleaned = false } = {}) {
-  const deadline = Date.now() + 60000;
-  while (Date.now() < deadline) {
-    const { data } = await session.request<{ job?: SmokeJob }>('GET', path);
-    assert(data.job, `${path} must return a job`);
-    assert.notEqual(data.job.status, 'failed', `${path}: ${data.job.error || 'job failed'}`);
-    if (data.job.status === status && (!uploadCleaned || !data.job.archive_available)) return data.job;
-    await new Promise(resolve => setTimeout(resolve, 250));
-  }
-  throw new Error(`${path} did not reach ${status} within 60 seconds`);
-}
 function dockerNode(script: string, extraEnv: Record<string, string> = {}) {
   return execFileSync('docker', ['exec', ...Object.entries(extraEnv).flatMap(([key, value]) => ['-e', `${key}=${value}`]), container!, 'node', '-e', script], { encoding: 'utf8', timeout: 30000 }).trim();
 }
@@ -70,7 +58,6 @@ const primary = new Session();
 let otherId: string | null = null;
 let recordingId: string | null = null;
 let contactId: string | null = null;
-let backupId: string | null = null;
 try {
   const health = await primary.request<{ health: string; database: string }>('GET', '/health', undefined, { authenticated: false });
   assert.equal(health.data.health, 'ok'); assert.equal(health.data.database, 'ok');
@@ -197,61 +184,6 @@ try {
   assert.equal(withoutPhoto.data.contact.photo, null);
   dockerNode(`const fs=require('fs');if(fs.readdirSync(require('path').join('/app/uploads/contact-photos',process.env.SMOKE_USER_ID)).length)throw new Error('Contact photo files remain after removal');`, { SMOKE_USER_ID: userId });
   await primary.request('DELETE', `/api/contacts/${contactId}`); contactId = null;
-
-  // Exercise the browser's backup workflow through nginx, auth/CSRF, the raw
-  // upload parser and actual job workers. The second synthetic user has no
-  // server-side key for this archive and must supply its recovery password.
-  // Personal backups are off by default; the administrator turns them on for everyone.
-  await primary.request('PUT', '/api/admin/policies', { values: { 'backup.create': 'allowed', 'backup.restore': 'allowed' }, current_password: password });
-  const contactEmail = `ci-backup-${crypto.randomUUID()}@example.test`;
-  const contact = await primary.request<{ contact: SmokeItem }>('POST', '/api/contacts', { name: { given: 'CI Grüße', family: 'Backup' }, emails: [contactEmail], notes: 'Preserve this contact\nAnd its second line' });
-  contactId = contact.data.contact.id;
-  const sourceContacts = (await primary.request<{ contacts: SmokeItem[] }>('GET', '/api/contacts')).data.contacts;
-  const sourceRecordings = (await primary.request<{ recordings: SmokeItem[] }>('GET', '/api/recordings')).data.recordings;
-  const exported = await primary.request<{ job: SmokeJob }>('POST', '/api/backup/jobs', { sections: ['contacts', 'recordings'], encrypt: true }, { expected: 202 });
-  backupId = exported.data.job.id;
-  const readyBackup = await waitForJob(primary, `/api/backup/jobs/${backupId}`, 'ready');
-  await other.request('GET', `/api/backup/jobs/${backupId}`, undefined, { expected: 404 });
-  await primary.request('GET', `/api/backup/jobs/${backupId}/download`, undefined, { expected: 409 });
-  const revealed = await primary.request<{ recovery_password: string }>('POST', `/api/backup/jobs/${backupId}/recovery-password/reveal`, {});
-  const recoveryPassword = revealed.data.recovery_password;
-  assert(typeof recoveryPassword === 'string' && recoveryPassword.length > 16, 'Recovery password must be available exactly once');
-  await primary.request('POST', `/api/backup/jobs/${backupId}/recovery-password/reveal`, {}, { expected: 410 });
-  const archive = await primary.request('GET', `/api/backup/jobs/${backupId}/download`, undefined, { binary: true });
-  // 0.28 backups are AES-encrypted ZIP files (P-35); older .unihub-backup containers still import.
-  assert.match(archive.response.headers.get('content-type')!, /application\/zip/);
-  assert.equal(archive.bytes.length, readyBackup.file_size);
-  assert.equal(crypto.createHash('sha256').update(archive.bytes).digest('hex'), readyBackup.file_sha256);
-  const imported = await other.request<{ job: SmokeJob }>('POST', '/api/backup/import?sections=contacts,recordings&conflict_mode=replace', archive.bytes, {
-    expected: 202, rawBody: true, headers: { 'Content-Type': 'application/zip' },
-  });
-  const restoreId = imported.data.job.id;
-  assert.equal(imported.data.job.status, 'awaiting_password');
-  await primary.request('GET', `/api/backup/restore-jobs/${restoreId}`, undefined, { expected: 404 });
-  await other.request('POST', `/api/backup/restore-jobs/${restoreId}/unlock`, { password: 'incorrect-ci-recovery-password' }, { expected: 400 });
-  await other.request('POST', `/api/backup/restore-jobs/${restoreId}/unlock`, { password: recoveryPassword }, { expected: 202 });
-  await waitForJob(other, `/api/backup/restore-jobs/${restoreId}`, 'validated');
-  await other.request('POST', `/api/backup/restore-jobs/${restoreId}/start`, {}, { expected: 202 });
-  await waitForJob(other, `/api/backup/restore-jobs/${restoreId}`, 'completed', { uploadCleaned: true });
-  const restoredContacts = (await other.request<{ contacts: SmokeItem[] }>('GET', '/api/contacts')).data.contacts;
-  const restoredRecordings = (await other.request<{ recordings: SmokeItem[] }>('GET', '/api/recordings')).data.recordings;
-  assert.equal(restoredContacts.length, sourceContacts.length);
-  assert.equal(restoredRecordings.length, sourceRecordings.length);
-  const restoredContact = restoredContacts.find(item => item.emails?.[0]?.value === contactEmail);
-  assert(restoredContact && restoredContact.id !== contactId);
-  assert.equal(restoredContact.notes, contact.data.contact.notes);
-  const restoredRecording = restoredRecordings.find(item => item.title === completed.data.recording.title);
-  assert(restoredRecording && restoredRecording.id !== recordingId);
-  const restoredAudio = await other.request('GET', `/api/recordings/${restoredRecording.id}/file?download=1`, undefined, { binary: true });
-  assert.deepEqual(restoredAudio.bytes, wav);
-  await primary.request('GET', `/api/recordings/${restoredRecording.id}/file`, undefined, { expected: 404 });
-  await other.request('DELETE', `/api/backup/restore-jobs/${restoreId}`);
-  await primary.request('DELETE', `/api/backup/jobs/${backupId}`); backupId = null;
-  for (const item of restoredRecordings) await other.request('DELETE', `/api/recordings/${item.id}`);
-  await primary.request('DELETE', `/api/contacts/${contactId}`); contactId = null;
-
-  const mp3 = await primary.request('GET', `/api/recordings/${recordingId}/file?format=mp3`, undefined, { binary: true });
-  assert.match(mp3.response.headers.get('content-type')!, /audio\/mpeg/); assert(mp3.bytes.length > 100);
   dockerNode(`const fs=require('fs'),path=require('path');const root='/app/uploads/recordings';
     const dir=path.join(root,process.env.SMOKE_USER_ID);const files=fs.readdirSync(dir).filter(name=>name.startsWith(process.env.SMOKE_RECORDING_ID));
     if(files.length<2)throw new Error('Expected isolated source and converted files');
@@ -264,11 +196,10 @@ try {
   recordingId = null;
   await primary.request('POST', '/api/auth/signout', {});
   await primary.request('GET', '/api/auth/me', undefined, { expected: 401 });
-  console.log('HTTP recording/auth/isolation and encrypted backup/restore round-trip smoke passed.');
+  console.log('HTTP recording/auth/isolation smoke passed.');
 } finally {
   if (recordingId) await primary.request('DELETE', `/api/recordings/${recordingId}`).catch(() => {});
   if (contactId) await primary.request('DELETE', `/api/contacts/${contactId}`).catch(() => {});
-  if (backupId) await primary.request('DELETE', `/api/backup/jobs/${backupId}`).catch(() => {});
   if (otherId) dockerNode(databasePrelude + `(async()=>{const db=await mysql.createConnection(config);try{
     await db.execute('DELETE FROM users WHERE id = ? AND email LIKE ?', [process.env.SMOKE_OTHER_ID,'ci-isolation-%@example.test']);
     }finally{await db.end();}})().catch(error=>{console.error(error.code||error.name);process.exit(1)});`, { SMOKE_OTHER_ID: otherId });
