@@ -17,7 +17,7 @@ const catalog = {"SECTION_POLICIES": {"settings": {"tables": ["user", "user_sett
   SECTION_POLICIES: Record<string, { tables: string[] }>; TABLE_POLICIES: Record<string, { rowSection?: string }>; REFERENCES: Record<string, Record<string, string>>;
   FILE_POLICIES: Record<string, { table: string; column: string }>; CONTENT_FILE_POLICIES: Record<string, { table: string; columns: string[] }>;
 };
-const { decrypt } = require(path.join(apiRoot, 'src/security/encryption')) as typeof import('../../src/security/encryption');
+const { decrypt, useRestoredKeys } = require(path.join(apiRoot, 'src/security/encryption')) as typeof import('../../src/security/encryption');
 const { providerCopySql } = require(path.join(apiRoot, 'src/services/instance-backup-scope')) as typeof import('../../src/services/instance-backup-scope');
 
 const userId = process.env.INSPECT_USER_ID!;
@@ -33,6 +33,10 @@ async function main() {
     user: process.env.MYSQL_USER, password: process.env.MYSQL_PASSWORD, timezone: '+00:00' });
   const rows = async (sql: string, params: unknown[] = []) => (await db.query<RowDataPacket[]>(sql, params))[0];
   try {
+    // The ENCRYPTION_KEYs a restore brought, as the API loads them at its start (instance-backup-key.ts loadKeyRing).
+    const [ring] = await rows("SELECT setting_value FROM system_settings WHERE setting_key = 'restored_encryption_keys'");
+    const opened = ring ? decrypt(String(ring.setting_value)) : null;
+    if (opened) useRestoredKeys(JSON.parse(opened) as string[]);
     const columns = async (table: string) => (await rows('SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', [table])).map(row => row.name as string);
     const owned = async (table: string) => {
       if ((await columns(table)).includes('user_id')) return rows(`SELECT * FROM \`${table}\` WHERE user_id = ?`, [userId]);
