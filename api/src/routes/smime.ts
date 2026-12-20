@@ -36,7 +36,7 @@ function hostList(value: unknown) {
 
 const person = { auth: 'user', module: 'mail' } as const;
 const manage = { auth: 'admin', permission: 'users.manage', module: null } as const;
-const settings = { auth: 'admin', permission: 'server.settings', module: null, restoreSection: null } as const;
+const settings = { auth: 'admin', permission: 'server.settings', module: null } as const;
 
 function importInput(body: Body): SmimeImportInput | null {
   const files = Array.isArray(body?.files) ? body.files as Record<string, unknown>[] : null;
@@ -61,7 +61,7 @@ export = defineRoutes({
     return { certificates: await accountCertificates(userId, req.params.id) } satisfies SmimeCertificatesResponse;
   } },
 
-  'POST /api/mail/accounts/:id/certificates': { ...person, restoreSection: 'mail', body: { limit: 128 * 1024 }, handler: async (req: Request, userId: string, body: Body) => {
+  'POST /api/mail/accounts/:id/certificates': { ...person, body: { limit: 128 * 1024 }, handler: async (req: Request, userId: string, body: Body) => {
     const file = text(body?.file_base64, 96 * 1024), password = text(body?.password);
     if (file === null || password === null) throw badRequest('SMIME_FILE_REQUIRED', 'Choose a .p12 file and enter its password.');
     if (!(await opensslStatus()).available) return unavailable();
@@ -70,7 +70,7 @@ export = defineRoutes({
     return installed;
   } },
 
-  'DELETE /api/mail/accounts/:id/certificates/:certificateId': { ...person, restoreSection: 'mail', handler: async (req: Request, userId: string) => {
+  'DELETE /api/mail/accounts/:id/certificates/:certificateId': { ...person, handler: async (req: Request, userId: string) => {
     await removeOwn(userId, req.params.id, req.params.certificateId, req);
     return { certificates: await accountCertificates(userId, req.params.id) } satisfies SmimeCertificatesResponse;
   } },
@@ -81,7 +81,7 @@ export = defineRoutes({
     return { ...tool, ...await allCertificates(), mail_servers: await mailServers(), issuers } satisfies SmimeAdminResponse;
   } },
 
-  'POST /api/admin/smime/import': { ...manage, restoreSection: null, body: { limit: 6 * 1024 * 1024 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
+  'POST /api/admin/smime/import': { ...manage, body: { limit: 6 * 1024 * 1024 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
     const input = importInput(body);
@@ -94,14 +94,14 @@ export = defineRoutes({
     return { results } satisfies SmimeImportResponse;
   } },
 
-  'POST /api/mail/smime/recipients': { ...person, restoreSection: null, body: { limit: 64 * 1024 }, handler: async (_req: Request, _userId: string, body: Body) => {
+  'POST /api/mail/smime/recipients': { ...person, body: { limit: 64 * 1024 }, handler: async (_req: Request, _userId: string, body: Body) => {
     const asked = Array.isArray(body?.addresses) && body.addresses.length <= 100 && body.addresses.every(address => text(address, 320) !== null) ? body.addresses as string[] : null;
     if (!asked) throw badRequest('SMIME_RECIPIENTS_INVALID', 'Send up to 100 addresses.');
     const found = await recipientCertificates([...new Set(asked.map(address => address.trim().toLowerCase()).filter(Boolean))]);
     return { recipients: [...found].map(([address, { state }]) => ({ address, state })) } satisfies SmimeRecipientsResponse;
   } },
 
-  'DELETE /api/admin/smime/certificates': { ...manage, restoreSection: null, body: { limit: 64 * 1024 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
+  'DELETE /api/admin/smime/certificates': { ...manage, body: { limit: 64 * 1024 }, handler: async (req: Request, userId: string, body: Body, res: ServerResponse) => {
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
     const chosen = ids(body?.ids);

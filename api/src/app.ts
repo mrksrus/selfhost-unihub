@@ -6,9 +6,7 @@ import { initDatabase } from './services/database';
 import { instanceBackupSetupErrors } from './services/instance-backup';
 import { loadKeyRing } from './services/instance-backup-key';
 import { useBackgroundWorkStop } from './services/instance-restore-here';
-import { suspendPendingBackupJobs, DISABLED_BACKUP_ROUTES } from './services/backup-availability';
 import { resumePendingDataExportJobs } from './services/export-jobs';
-import { resumePendingRestoreJobs } from './services/backup-restore-jobs';
 import { verifyDatabaseInventory } from './services/data-inventory';
 import { loadSecuritySettings } from './services/security-settings';
 import { loadLogSettings, pruneAppLogs } from './services/app-log';
@@ -59,16 +57,7 @@ async function start() {
   // The Web Push identity is generated once, at startup rather than on first delivery.
   await getVapidKeys();
   await prepareFolderReconciliation();
-  if (DISABLED_BACKUP_ROUTES.size) {
-    await suspendPendingBackupJobs(db);
-    log.info('BACKUP', 'Creation and restore suspended; existing archives retained');
-  } else {
-    await resumePendingDataExportJobs();
-    await resumePendingRestoreJobs();
-    log.info('BACKUP', 'Versioned backup and restore workers enabled');
-  }
-  // Previously retained restore uploads stay available until explicitly deleted.
-  // Re-enabling backup must not suddenly expire archives retained during suspension.
+  await resumePendingDataExportJobs();
 
   // Any other Upgrade (h2c through a proxy that passes the header) stays an ordinary request.
   const server = http.createServer({ shouldUpgradeCallback: req => String(req.headers.upgrade).toLowerCase() === 'websocket' }, (req, res) => {

@@ -3,7 +3,7 @@
 -- Schema changes are numbered migrations in api/src/services/database.ts; the app
 -- creates and upgrades its own schema on startup. This file is a reviewable
 -- reference, and a database test fails when it differs from a freshly migrated database.
--- Through migration 40.
+-- Through migration 41.
 
 CREATE TABLE `activity_log` (
   `id` char(36) NOT NULL DEFAULT uuid(),
@@ -65,61 +65,6 @@ CREATE TABLE `audit_log` (
   KEY `idx_audit_target` (`target_user_id`,`created_at`),
   KEY `idx_audit_actor` (`actor_id`,`created_at`),
   KEY `idx_audit_action` (`action`,`created_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `backup_archive_keys` (
-  `backup_uuid` char(36) NOT NULL,
-  `user_id` char(36) NOT NULL,
-  `export_job_id` char(36) DEFAULT NULL,
-  `restore_job_id` char(36) DEFAULT NULL,
-  `server_wrapped_key` longtext NOT NULL,
-  `recovery_password_ciphertext` longtext DEFAULT NULL,
-  `recovery_password_revealed_at` timestamp NULL DEFAULT NULL,
-  `expires_at` timestamp NULL DEFAULT NULL,
-  `created_at` timestamp NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  PRIMARY KEY (`backup_uuid`,`user_id`),
-  KEY `user_id` (`user_id`),
-  KEY `idx_backup_archive_keys_export` (`export_job_id`),
-  KEY `idx_backup_archive_keys_restore` (`restore_job_id`),
-  KEY `idx_backup_archive_keys_expiry` (`expires_at`),
-  CONSTRAINT `backup_archive_keys_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE `backup_restore_jobs` (
-  `id` char(36) NOT NULL,
-  `user_id` char(36) NOT NULL,
-  `source_type` varchar(32) NOT NULL DEFAULT 'upload',
-  `source_export_job_id` char(36) DEFAULT NULL,
-  `status` varchar(32) NOT NULL DEFAULT 'uploaded',
-  `operation` varchar(32) NOT NULL DEFAULT 'validate',
-  `phase` varchar(32) NOT NULL DEFAULT 'uploaded',
-  `progress` int(11) NOT NULL DEFAULT 0,
-  `cancel_requested` tinyint(1) NOT NULL DEFAULT 0,
-  `requested_sections` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`requested_sections`)),
-  `conflict_mode` varchar(32) NOT NULL DEFAULT 'keep_existing',
-  `calendar_mode` varchar(32) NOT NULL DEFAULT 'merge_same_name',
-  `credentials_mode` varchar(32) NOT NULL DEFAULT 'keep_existing',
-  `archive_path` text DEFAULT NULL,
-  `archive_size` bigint(20) DEFAULT NULL,
-  `archive_sha256` char(64) DEFAULT NULL,
-  `backup_uuid` char(36) DEFAULT NULL,
-  `is_encrypted` tinyint(1) NOT NULL DEFAULT 0,
-  `validation_result` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`validation_result`)),
-  `result_counts` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`result_counts`)),
-  `error` text DEFAULT NULL,
-  `attempt_count` int(11) NOT NULL DEFAULT 0,
-  `created_at` timestamp NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  `started_at` timestamp NULL DEFAULT NULL,
-  `completed_at` timestamp NULL DEFAULT NULL,
-  `expires_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `idx_backup_restore_jobs_user_created` (`user_id`,`created_at` DESC),
-  KEY `idx_backup_restore_jobs_status` (`status`),
-  KEY `idx_backup_restore_jobs_backup_uuid` (`backup_uuid`),
-  KEY `idx_backup_restore_jobs_user_backup` (`user_id`,`backup_uuid`),
-  CONSTRAINT `backup_restore_jobs_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `bin_items` (
@@ -863,7 +808,6 @@ CREATE TABLE `contacts` (
 CREATE TABLE `data_export_jobs` (
   `id` char(36) NOT NULL DEFAULT uuid(),
   `user_id` char(36) NOT NULL,
-  `scope` varchar(32) NOT NULL DEFAULT 'full',
   `status` varchar(32) NOT NULL DEFAULT 'queued',
   `phase` varchar(32) NOT NULL DEFAULT 'queued',
   `progress` int(11) NOT NULL DEFAULT 0,
@@ -872,24 +816,20 @@ CREATE TABLE `data_export_jobs` (
   `file_path` text DEFAULT NULL,
   `file_size` bigint(20) DEFAULT NULL,
   `file_sha256` char(64) DEFAULT NULL,
-  `content_type` varchar(128) DEFAULT NULL,
-  `encryption_enabled` tinyint(1) NOT NULL DEFAULT 1,
-  `backup_uuid` char(36) DEFAULT NULL,
   `error` text DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `started_at` timestamp NULL DEFAULT NULL,
   `completed_at` timestamp NULL DEFAULT NULL,
   `downloaded_at` timestamp NULL DEFAULT NULL,
-  `mail_account_id` char(36) DEFAULT NULL,
-  `keep_until` datetime DEFAULT NULL,
-  `include_download_mail` tinyint(1) NOT NULL DEFAULT 1,
-  `contents` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`contents`)),
+  `password_ciphertext` text DEFAULT NULL,
+  `password_revealed_at` datetime DEFAULT NULL,
+  `expires_at` datetime DEFAULT NULL,
+  `provider_copies` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_data_export_jobs_user_created` (`user_id`,`created_at` DESC),
   KEY `idx_data_export_jobs_status` (`status`),
-  KEY `idx_data_export_jobs_user_backup` (`user_id`,`backup_uuid`),
-  KEY `idx_data_export_jobs_keep_until` (`keep_until`),
+  KEY `idx_data_export_jobs_expires` (`expires_at`),
   CONSTRAINT `data_export_jobs_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -1101,6 +1041,14 @@ CREATE TABLE `invites` (
   KEY `fk_invites_created_by` (`created_by`),
   CONSTRAINT `fk_invites_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_invites_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `legacy_personal_backups` (
+  `path_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `path` text NOT NULL,
+  `kind` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`path_hash`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `login_attempts` (

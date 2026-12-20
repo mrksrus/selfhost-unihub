@@ -9,7 +9,7 @@ import { activityOn } from '../services/activity';
 // security log, the settings are server settings. A day's file is
 // downloaded with a file ticket of kind 'app-log'.
 type Request = RouteRequest & { url: string };
-const admin = (permission: 'audit.read' | 'server.settings') => ({ auth: 'admin', permission, module: null, restoreSection: null } as const);
+const admin = (permission: 'audit.read' | 'server.settings') => ({ auth: 'admin', permission, module: null } as const);
 
 export = defineRoutes({
   'GET /api/admin/logs': { ...admin('audit.read'), handler: async () =>

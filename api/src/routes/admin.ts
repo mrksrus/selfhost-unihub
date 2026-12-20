@@ -6,7 +6,7 @@ import { db } from '../state';
 import { passwordMinimum } from '../services/sign-in-policies';
 import { attachmentsRoot, rawRoot } from '../services/mail-storage';
 import { RECORDINGS_ROOT } from '../services/recordings';
-import { BACKUPS_ROOT } from '../services/export-jobs';
+import { exportsRoot } from '../services/export-jobs';
 import { chatFilesRoot } from '../services/chat-attachments';
 import { realtime } from '../services/realtime';
 import { hintEveryone } from '../services/address-books';
@@ -199,11 +199,11 @@ async function buildAdminStorageOverview() {
     sumFilesUnder(attachmentsRoot()),
     sumFilesUnder(rawRoot()),
     sumFilesUnder(RECORDINGS_ROOT),
-    sumFilesUnder(BACKUPS_ROOT),
+    sumFilesUnder(exportsRoot()),
     sumFilesByImmediateChild(attachmentsRoot()),
     sumFilesByImmediateChild(rawRoot()),
     sumFilesByImmediateChild(RECORDINGS_ROOT, new Set(['.tmp'])),
-    sumFilesByImmediateChild(BACKUPS_ROOT),
+    sumFilesByImmediateChild(exportsRoot()),
     sumFilesUnder(chatFilesRoot()),
     // Chat files belong to their chat; each counts toward its uploader, a deleted one's under former colleagues (uploader emptied).
     db.execute<RowDataPacket[]>('SELECT uploader_user_id, COUNT(*) AS files, COALESCE(SUM(size_bytes), 0) AS bytes FROM chat_attachments GROUP BY uploader_user_id'),
@@ -338,7 +338,7 @@ export = defineRoutes({
 
   // Add person: the account exists at once; a setup link unless the
   // administrator typed an initial password. An administrator only by the owner.
-  'POST /api/admin/users': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+  'POST /api/admin/users': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
     if ((body as { role?: unknown })?.role === 'admin' && !await hasPermission(userId, 'admins.manage')) {
       return { error: 'Only the owner can make or remove administrators; nothing was changed.', code: 'ADMINS_MANAGE_REQUIRED', status: 403 };
     }
@@ -350,7 +350,7 @@ export = defineRoutes({
     });
   } },
 
-  'POST /api/admin/users/:id/setup-link': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+  'POST /api/admin/users/:id/setup-link': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
     const target = await storedPerson(req);
     if ('refused' in target) return target.refused;
     return confirmedChange(req, userId, body, res, 'users.manage', async () => {
@@ -361,13 +361,13 @@ export = defineRoutes({
   } },
 
   // Revokes a sign-up link; no data.
-  'DELETE /api/admin/users/:id/setup-link': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, handler: async (req: Request, userId: string) => {
+  'DELETE /api/admin/users/:id/setup-link': { auth: 'admin', permission: 'users.manage', module: null, handler: async (req: Request, userId: string) => {
     const target = await storedPerson(req);
     if ('refused' in target) return target.refused;
     return asAdmin(req, userId, null, () => revokeSetupLink(userId, target.id, req));
   } },
 
-  'POST /api/admin/owner/transfer': { auth: 'admin', permission: 'owner.transfer', module: null, restoreSection: null, body: { limit: 1024 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+  'POST /api/admin/owner/transfer': { auth: 'admin', permission: 'owner.transfer', module: null, body: { limit: 1024 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
     return confirmedChange(req, userId, body, res, 'owner.transfer', () => transferOwnership(userId, (body as { user_id?: unknown })?.user_id, req));
   } },
 
@@ -378,19 +378,19 @@ export = defineRoutes({
   } },
 
   // Admin path: signs devices out; no data.
-  'DELETE /api/admin/users/:id/devices/:deviceId': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+  'DELETE /api/admin/users/:id/devices/:deviceId': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
     const target = await storedPerson(req);
     if ('refused' in target) return target.refused;
     return confirmedChange(req, userId, body, res, 'users.manage', async () => ({ ...await endPersonDevices(userId, target.id, req.params.deviceId, req) } satisfies EndDevicesResponse));
   } },
 
-  'DELETE /api/admin/users/:id/devices': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+  'DELETE /api/admin/users/:id/devices': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
     const target = await storedPerson(req);
     if ('refused' in target) return target.refused;
     return confirmedChange(req, userId, body, res, 'users.manage', async () => ({ ...await endPersonDevices(userId, target.id, null, req) } satisfies EndDevicesResponse));
   } },
 
-  'PUT /api/admin/users/:id/password': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+  'PUT /api/admin/users/:id/password': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
 
     const target = await storedPerson(req);
     if ('refused' in target) return target.refused;
@@ -430,7 +430,7 @@ export = defineRoutes({
   // For a user who lost both the authenticator and the recovery codes. The admin
   // confirms with their own password; their own 2FA is turned off in Settings,
   // which needs a code, so a stolen admin session cannot remove it.
-  'POST /api/admin/users/:id/2fa/reset': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+  'POST /api/admin/users/:id/2fa/reset': { auth: 'admin', permission: 'users.manage', module: null, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
 
     const target = await storedPerson(req);
     if ('refused' in target) return target.refused;
@@ -484,7 +484,7 @@ export = defineRoutes({
     }
   } },
 
-  'DELETE /api/admin/users/:id': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+  'DELETE /api/admin/users/:id': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
 
     const target = await storedPerson(req);
     if ('refused' in target) return target.refused;
@@ -513,7 +513,7 @@ export = defineRoutes({
     }
   } },
 
-  'PUT /api/admin/users/:id/role': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+  'PUT /api/admin/users/:id/role': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
 
     const target = await storedPerson(req);
     if ('refused' in target) return target.refused;
@@ -548,7 +548,7 @@ export = defineRoutes({
     }
   } },
 
-  'PUT /api/admin/users/:id/activate': { auth: 'admin', permission: 'users.manage', module: null, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+  'PUT /api/admin/users/:id/activate': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
 
     const target = await storedPerson(req);
     if ('refused' in target) return target.refused;
@@ -615,7 +615,7 @@ export = defineRoutes({
     }
   } },
 
-  'PUT /api/admin/settings/signup-mode': { auth: 'admin', permission: 'server.settings', module: null, restoreSection: null, handler: async (req: Request, userId: string, body: Input) => {
+  'PUT /api/admin/settings/signup-mode': { auth: 'admin', permission: 'server.settings', module: null, handler: async (req: Request, userId: string, body: Input) => {
 
     const { signup_mode } = body;
     if (!isSignupMode(signup_mode)) {

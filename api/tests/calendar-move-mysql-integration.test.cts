@@ -571,29 +571,22 @@ test('moving a task between lists and calendars: one copy, the same row, through
     assert.equal((await rowsTitled('Mine to move'))[0].calendar_id, inbox);
   });
 
-  await t.test('the Calendar module and a calendar restore stop the route and the background move', async () => {
+  await t.test('the Calendar module stops the route and the background move', async () => {
     const title = 'Call bank';
     const bank = await localTask(title);
     await setUserModules(ids.owner, { modules: { calendar: { enabled: false } } });
     assert.equal((await owner('POST', `/calendar/events/${bank}/move`, { calendar_id: work }, 403)).code, 'MODULE_DISABLED');
     await setUserModules(ids.owner, { modules: { calendar: { enabled: true } } });
-    const restoreId = crypto.randomUUID();
-    await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restoreId, ids.owner, JSON.stringify(['calendar'])]);
-    assert.equal((await owner('POST', `/calendar/events/${bank}/move`, { calendar_id: work }, 409)).code, 'RESTORE_IN_PROGRESS');
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
 
-    // A move waiting for the server does not go on while either holds.
+    // A move waiting for the server does not go on while the module is off.
     faults.put = () => 'lose';
     await owner('POST', `/calendar/events/${bank}/move`, { calendar_id: work }, 202);
     faults.put = undefined;
     remote.writes.length = 0;
     await setUserModules(ids.owner, { modules: { calendar: { enabled: false } } });
     assert.equal((await resume()).resumed, 0);
-    await setUserModules(ids.owner, { modules: { calendar: { enabled: true } } });
-    await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restoreId, ids.owner, JSON.stringify(['calendar'])]);
-    assert.equal((await resume()).resumed, 0);
     assert.deepEqual(remote.writes, []);
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
+    await setUserModules(ids.owner, { modules: { calendar: { enabled: true } } });
     // The sync pass goes on with it afterwards.
     await pool.execute('UPDATE calendar_event_moves SET next_attempt_at = UTC_TIMESTAMP() - INTERVAL 1 SECOND');
     await pool.execute('UPDATE calendar_accounts SET next_sync_at = UTC_TIMESTAMP() + INTERVAL 1 HOUR WHERE id = ?', [accountId]);
@@ -1129,36 +1122,6 @@ test('moving a task between lists and calendars: one copy, the same row, through
     await sync();
   });
 
-  await t.test('a deletion that waited for the task is refused when a calendar restore began meanwhile', async () => {
-    const task = await serverTask('Deleted during restore');
-    // An edit holds the task, after its server write (applied to the row too).
-    const gate = hold(); const original = calendarSync.pushEventUpdate; let once = true;
-    calendarSync.pushEventUpdate = async (opts: FixtureValue) => {
-      const answer = await original(opts);
-      if (once && opts.event.id === task) { once = false; gate.reached(); await gate.go; }
-      return answer;
-    };
-    const restoreId = crypto.randomUUID();
-    try {
-      const editing = owner('PUT', `/calendar/events/${task}`, { title: 'Edited before restore' }, null);
-      await gate.at;
-      const deleting = owner('DELETE', `/calendar/events/${task}`, undefined, null);
-      await lockWaiters(1);
-      await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restoreId, ids.owner, JSON.stringify(['calendar'])]);
-      gate.release();
-      // Its last local write is refused once the restore has begun (the
-      // server copy, and the row from it, already hold the new title).
-      const edited = await editing;
-      assert.deepEqual([edited.status, edited.body.code], [409, 'RESTORE_IN_PROGRESS']);
-      const deleted = await deleting;
-      assert.deepEqual([deleted.status, deleted.body.code], [409, 'RESTORE_IN_PROGRESS']);
-    } finally {
-      calendarSync.pushEventUpdate = original; gate.release();
-      await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
-    }
-    await assertOnce('Edited before restore', task, work);
-  });
-
   await t.test('a sync that found a task\'s server copy gone does not delete the task a move took to a list meanwhile', async () => {
     const title = 'Vanished while moved';
     const task = await serverTask(title);
@@ -1286,271 +1249,6 @@ test('moving a task between lists and calendars: one copy, the same row, through
       await assertOnce(title, task, privateNow);
       assert.equal(copiesOf('Older applied fields').length, 0);
     }
-  });
-
-  // A calendar restore through the real restore service (an empty archive
-  // of calendar data the test just exported, so nothing else changes).
-  const archiveCalendar = () => runtime('services/backup-export').buildBackupForUser(ids.owner, { sections: ['calendar'] });
-  async function restoreCalendar(archive: FixtureValue, conflictMode: 'replace' | 'keep_existing' | 'keep_both') {
-    const result = await runtime('services/backup-import').importBackupForUser(ids.owner, archive, { mode: 'apply', sections: ['calendar'], conflict_mode: conflictMode, startAccountSync: () => {} });
-    assert.equal(result.valid, true, JSON.stringify(result.errors));
-    // The restored account row is the archived one: the test's server again.
-    await pool.execute("UPDATE calendar_accounts SET is_active = TRUE, sync_status = 'ok' WHERE id = ?", [accountId]);
-    return result;
-  }
-
-  await t.test('a Replace restore ends a move it overtakes: the task is as archived, nothing is deleted, a copy that arrived shows once', async () => {
-    for (const fault of ['lose', 'store-then-lose'] as const) {
-      const archived = `Archived title ${fault}`;
-      const renamed = `Renamed before restore ${fault}`;
-      const task = await localTask(archived);
-      const before = await kept(task);
-      const archive = await archiveCalendar();
-      await owner('PUT', `/calendar/events/${task}`, { title: renamed });
-      faults.put = () => fault;
-      await owner('POST', `/calendar/events/${task}/move`, { calendar_id: work }, 202);
-      faults.put = undefined;
-      assert.equal((await journal(task))[0].state, 'creating');
-      await restoreCalendar(archive, 'replace');
-      assert.equal((await journal(task)).length, 0, 'the move ended with the restore');
-      assert.equal((await owner('GET', `/calendar/events/${task}`)).event.move_pending, null);
-      // Nothing goes on: no write to a server, and the archived task stays where it was.
-      remote.writes.length = 0;
-      await resume();
-      await sync();
-      assert.deepEqual(remote.writes.filter(([kind]) => kind !== 'get'), []);
-      assert.deepEqual((await rowsTitled(archived)).map(row => [row.id, row.calendar_id]), [[task, inbox]]);
-      assert.deepEqual(await kept(task), before);
-      // A copy the server took after all is Work's own event, once; nothing deleted it.
-      const late = await rowsTitled(renamed);
-      if (fault === 'store-then-lose') {
-        assert.deepEqual([late.length, late[0]?.calendar_id, late[0]?.id !== task, copiesOf(renamed).length], [1, work, true, 1]);
-        await sync();
-        assert.equal((await rowsTitled(renamed)).length, 1);
-        remote.objects.delete(copiesOf(renamed)[0]); remote.version += 1;
-        await sync();
-      } else {
-        assert.deepEqual([late.length, copiesOf(renamed).length], [0, 0]);
-      }
-    }
-  });
-
-  await t.test('Keep existing and Keep both restores leave the task and its move: the move finishes with what it froze', async () => {
-    for (const mode of ['keep_existing', 'keep_both'] as const) {
-      const archived = `Archived ${mode}`;
-      const current = `Destination ${mode}`;
-      const task = await localTask(archived);
-      const archive = await archiveCalendar();
-      await owner('PUT', `/calendar/events/${task}`, { title: current });
-      faults.put = () => 'lose';
-      await owner('POST', `/calendar/events/${task}/move`, { calendar_id: work }, 202);
-      faults.put = undefined;
-      await restoreCalendar(archive, mode);
-      assert.equal((await journal(task))[0]?.state, 'creating');
-      await resume();
-      await assertOnce(current, task, work);
-      assert.equal((await journal(task)).length, 0);
-      // Keep both adds the archived task beside it: a row of its own, in a restored list, with no move.
-      const copies = await rowsTitled(archived);
-      if (mode === 'keep_both') {
-        assert.deepEqual([copies.length, copies[0]?.id !== task, ![inbox, work].includes(copies[0]?.calendar_id), (await journal(copies[0]?.id)).length], [1, true, true, 0]);
-      } else assert.deepEqual(copies, []);
-    }
-  });
-
-  await t.test('a Replace restore and a move only removing an old copy: the old copy still goes, and the task stays once, where the move took it', async () => {
-    for (const archivedWhere of ['after the move', 'before the move']) {
-      const title = `Old copy ${archivedWhere}`;
-      const task = await serverTask(title);
-      const before = await kept(task);
-      const [source] = copiesOf(title);
-      const early = archivedWhere === 'before the move' ? await archiveCalendar() : null;
-      faults.remove = () => 'fail';
-      await owner('POST', `/calendar/events/${task}/move`, { calendar_id: errands }, 202);
-      faults.remove = undefined;
-      assert.equal((await journal(task))[0].state, 'removing');
-      await restoreCalendar(early ?? await archiveCalendar(), 'replace');
-      // Written over where the move took it (after), or restored as a
-      // separate row in Work linked to the old copy (before): the move goes on.
-      assert.equal((await journal(task))[0]?.state, 'removing');
-      await resume();
-      await sync(); await expandAll();
-      assert.equal(remote.objects.has(source), false);
-      // The row the archive brought back for the removed copy goes with it: no second task.
-      await assertOnce(title, task, errands, { copies: 0 });
-      assert.deepEqual(await kept(task), before);
-      assert.equal((await journal(task)).length, 0);
-    }
-  });
-
-  // The origin of every write to a server (the stub server itself only looks at paths).
-  async function writesWithOrigins<T>(work: (origins: string[][]) => Promise<T>) {
-    const origins: string[][] = []; const put = caldav.putCalendarObject; const remove = caldav.deleteCalendarObject;
-    caldav.putCalendarObject = (opts: FixtureValue) => { origins.push(['put', new URL(opts.url).origin]); return put(opts); };
-    caldav.deleteCalendarObject = (opts: FixtureValue) => { origins.push(['delete', new URL(opts.url).origin]); return remove(opts); };
-    try { return await work(origins); } finally { caldav.putCalendarObject = put; caldav.deleteCalendarObject = remove; }
-  }
-  const OTHER_ORIGIN = 'https://new-dav.example.test';
-  const [[{ base_url: homeUrl }]] = await pool.query<RowDataPacket[]>('SELECT base_url FROM calendar_accounts WHERE id = ?', [accountId]);
-  const pointAccountAt = (url: string) => pool.execute('UPDATE calendar_accounts SET base_url = ? WHERE id = ?', [url, accountId]);
-
-  await t.test('a restore that points the target account at another server ends a move creating its copy there; nothing is written at either', async () => {
-    const archive = await archiveCalendar();
-    // Since the backup the account moved to another server; a task the archive does not have is moved there.
-    await pointAccountAt(homeUrl.replace(new URL(homeUrl).origin, OTHER_ORIGIN));
-    const task = await localTask('Moved to the new server');
-    await writesWithOrigins(async origins => {
-      faults.put = () => 'lose';
-      await owner('POST', `/calendar/events/${task}/move`, { calendar_id: work }, 202);
-      faults.put = undefined;
-      assert.deepEqual(origins, [['put', OTHER_ORIGIN]]);
-      await restoreCalendar(archive, 'replace');
-      assert.equal((await pool.query<RowDataPacket[]>('SELECT base_url FROM calendar_accounts WHERE id = ?', [accountId]))[0][0].base_url, homeUrl);
-      assert.equal((await journal(task)).length, 0, 'the move ended with the restore');
-      await resume();
-      assert.deepEqual(origins, [['put', OTHER_ORIGIN]], 'nothing written at the restored server');
-    });
-    assert.deepEqual((await rowsTitled('Moved to the new server')).map(row => [row.id, row.calendar_id]), [[task, inbox]]);
-    assert.equal(copiesOf('Moved to the new server').length, 0);
-  });
-
-  await t.test('a restore that points the source account at another server ends a move removing the old copy; nothing is deleted at either', async () => {
-    // The archive has the account at another server.
-    await pointAccountAt(homeUrl.replace(new URL(homeUrl).origin, OTHER_ORIGIN));
-    const archive = await archiveCalendar();
-    await pointAccountAt(homeUrl);
-    const title = 'Removal at a restored server';
-    const task = await serverTask(title);
-    const before = await kept(task);
-    const [source] = copiesOf(title);
-    try {
-      await writesWithOrigins(async origins => {
-        faults.remove = () => 'fail';
-        await owner('POST', `/calendar/events/${task}/move`, { calendar_id: errands }, 202);
-        faults.remove = undefined;
-        assert.equal((await journal(task))[0].state, 'removing');
-        origins.length = 0;
-        await restoreCalendar(archive, 'replace');
-        assert.equal((await journal(task)).length, 0, 'the move ended with the restore');
-        await resume();
-        assert.deepEqual(origins, [], 'nothing deleted at the restored server');
-      });
-    } finally { await pointAccountAt(homeUrl); }
-    // The old copy is kept, and shows with the next sync as Work's own event; the task stays where it was moved.
-    await sync();
-    assert.equal(remote.objects.has(source), true);
-    const rows = await rowsTitled(title);
-    assert.deepEqual(rows.map(row => row.calendar_id).sort(), [errands, work].sort());
-    assert.equal(rows.find(row => row.calendar_id === errands)?.id, task);
-    assert.deepEqual(await kept(task), before);
-    await pool.execute('DELETE FROM calendar_events WHERE user_id = ? AND title = ? AND id <> ?', [ids.owner, title, task]);
-    remote.objects.delete(source); remote.version += 1;
-    await sync();
-  });
-
-  await t.test('a restore that points the account at another server ends the move although the calendar has an absolute address', async () => {
-    // The collection address is absolute (unchanged by the account's server); the move's own address is not.
-    await pool.execute('UPDATE calendar_calendars SET external_id = ? WHERE id = ?', [`${BASE}${WORK}`, work]);
-    try {
-      const archive = await archiveCalendar();
-      await pointAccountAt(homeUrl.replace(new URL(homeUrl).origin, OTHER_ORIGIN));
-      const task = await localTask('Moved under an absolute collection');
-      await writesWithOrigins(async origins => {
-        faults.put = () => 'lose';
-        await owner('POST', `/calendar/events/${task}/move`, { calendar_id: work }, 202);
-        faults.put = undefined;
-        assert.deepEqual(origins, [['put', OTHER_ORIGIN]]);
-        assert.ok(!(await journal(task))[0].target_href.startsWith('http'), 'the move keeps an address relative to the server');
-        await restoreCalendar(archive, 'replace');
-        assert.equal((await journal(task)).length, 0, 'the move ended with the restore');
-        await resume();
-        assert.deepEqual(origins, [['put', OTHER_ORIGIN]], 'nothing written at the restored server');
-      });
-      assert.deepEqual((await rowsTitled('Moved under an absolute collection')).map(row => [row.id, row.calendar_id]), [[task, inbox]]);
-    } finally {
-      await pointAccountAt(homeUrl);
-      await pool.execute('UPDATE calendar_calendars SET external_id = ? WHERE id = ?', [WORK, work]);
-    }
-  });
-
-  await t.test('a restore that changes the login a move writes with (an address standing in for a username) ends the move', async () => {
-    const [[account]] = await pool.query<RowDataPacket[]>('SELECT username, account_email FROM calendar_accounts WHERE id = ?', [accountId]);
-    // Without a username the account logs in with its address.
-    await pool.execute("UPDATE calendar_accounts SET username = NULL, account_email = 'previous@example.test' WHERE id = ?", [accountId]);
-    const logins: (string | null)[] = []; const put = caldav.putCalendarObject;
-    caldav.putCalendarObject = (opts: FixtureValue) => { logins.push(opts.username ?? null); return put(opts); };
-    try {
-      const archive = await archiveCalendar();
-      await pool.execute("UPDATE calendar_accounts SET account_email = 'current@example.test' WHERE id = ?", [accountId]);
-      const task = await localTask('Moved with the current login');
-      faults.put = () => 'lose';
-      await owner('POST', `/calendar/events/${task}/move`, { calendar_id: work }, 202);
-      faults.put = undefined;
-      assert.deepEqual(logins, ['current@example.test']);
-      await restoreCalendar(archive, 'replace');
-      assert.equal((await journal(task)).length, 0, 'the move ended with the restore');
-      await resume();
-      assert.deepEqual(logins, ['current@example.test'], 'nothing written with the restored login');
-      assert.deepEqual((await rowsTitled('Moved with the current login')).map(row => [row.id, row.calendar_id]), [[task, inbox]]);
-    } finally {
-      caldav.putCalendarObject = put;
-      await pool.execute('UPDATE calendar_accounts SET username = ?, account_email = ? WHERE id = ?', [account.username, account.account_email, accountId]);
-    }
-  });
-
-  await t.test('a restore that marks the calendar as a mail account\'s (so it would log in as that mail account) ends the move', async () => {
-    const [[account]] = await pool.query<RowDataPacket[]>('SELECT account_email, provider_config, mail_account_id, encrypted_password FROM calendar_accounts WHERE id = ?', [accountId]);
-    // A mail account with the calendar's address and a login of its own; the calendar, connected on its own, does not use it.
-    const mailId = crypto.randomUUID();
-    await pool.execute(`INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active, username, encrypted_password)
-      VALUES (?, ?, ?, 'custom', 'sync', TRUE, 'mail-login-current', ?)`, [mailId, ids.owner, account.account_email, encrypt('synthetic-mail-password')]);
-    const logins: (string | null)[] = []; const put = caldav.putCalendarObject;
-    caldav.putCalendarObject = (opts: FixtureValue) => { logins.push(opts.username ?? null); return put(opts); };
-    try {
-      // In the archive the calendar was the mail account's (its mark; the link itself is never archived).
-      await pool.execute("UPDATE calendar_accounts SET provider_config = JSON_SET(provider_config, '$.mailLinked', TRUE) WHERE id = ?", [accountId]);
-      const archive = await archiveCalendar();
-      await pool.execute('UPDATE calendar_accounts SET provider_config = ? WHERE id = ?', [account.provider_config, accountId]);
-      const task = await localTask('Moved with the calendar login');
-      faults.put = () => 'lose';
-      await owner('POST', `/calendar/events/${task}/move`, { calendar_id: work }, 202);
-      faults.put = undefined;
-      assert.deepEqual(logins, ['owner']);
-      await restoreCalendar(archive, 'replace');
-      assert.equal((await journal(task)).length, 0, 'the move ended with the restore');
-      await resume();
-      assert.deepEqual(logins, ['owner'], 'nothing written as the mail account');
-      assert.deepEqual((await rowsTitled('Moved with the calendar login')).map(row => [row.id, row.calendar_id]), [[task, inbox]]);
-    } finally {
-      caldav.putCalendarObject = put;
-      await pool.execute('UPDATE calendar_accounts SET provider_config = ?, mail_account_id = ?, encrypted_password = ? WHERE id = ?',
-        [account.provider_config, account.mail_account_id, account.encrypted_password, accountId]);
-      await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [mailId]);
-    }
-  });
-
-  await t.test('a move holding the task when a calendar restore begins writes nothing', async () => {
-    const task = await localTask('Moved as a restore begins');
-    // The move holds the task's lock and stops before it is admitted.
-    gates.timeZone = hold();
-    const gate = gates.timeZone;
-    const restoreId = crypto.randomUUID();
-    remote.writes.length = 0;
-    try {
-      const moving = owner('POST', `/calendar/events/${task}/move`, { calendar_id: work }, null);
-      await gate.at;
-      await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restoreId, ids.owner, JSON.stringify(['calendar'])]);
-      gate.release();
-      const answer = await moving;
-      assert.deepEqual([answer.status, answer.body.code], [409, 'RESTORE_IN_PROGRESS']);
-      assert.deepEqual(remote.writes, []);
-      assert.equal((await journal(task)).length, 0);
-    } finally {
-      gate.release();
-      await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
-    }
-    await owner('POST', `/calendar/events/${task}/move`, { calendar_id: work });
-    await assertOnce('Moved as a restore begins', task, work);
   });
 
   // Fails (instead of waiting for ever) when requests stop answering.

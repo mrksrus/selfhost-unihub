@@ -1,5 +1,5 @@
 import type { ResultSetHeader } from 'mysql2/promise';
-// Piped into the source installation by scripts/recovery-fresh-install.mts and
+// Piped into the source installation by scripts/instance-backup-drill.mts and
 // run there as its API user, with its database, keys and /app/uploads. Adds the
 // synthetic data the public API cannot create without a live provider: synced
 // mail with stored files, provider credentials, folder history, a CalDAV

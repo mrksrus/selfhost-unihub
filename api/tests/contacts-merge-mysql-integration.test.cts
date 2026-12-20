@@ -254,19 +254,11 @@ test('contact duplicates and merges: detection, merge review, Merge all, undo, p
     assert.equal((await call(owner, method, path, method === 'GET' ? undefined : {}, 403)).code, 'MODULE_DISABLED', `${method} ${path}`);
   }
   await call(owner, 'PUT', '/api/modules', { modules: { contacts: { enabled: true } } });
-  const restoreId = crypto.randomUUID();
-  await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '[\"contacts\"]')", [restoreId, users.owner]);
-  for (const path of ['/api/contacts/merges', '/api/contacts/merges/auto', '/api/contacts/duplicates/dismiss', `/api/contacts/merges/${last.id}/undo`]) {
-    assert.equal((await call(owner, 'POST', path, {}, 409)).code, 'RESTORE_IN_PROGRESS', path);
-  }
-  assert.ok(Array.isArray(await duplicates('medium')), 'reading stays possible');
 
-  // ── Purge after 30 days: skipped during a restore and with the module off, then done ──
+  // ── Purge after 30 days: skipped with the module off, then done ──
   const later = new Date(Date.now() + 31 * 24 * 3600 * 1000);
   const [[{ binBefore }]] = await pool.execute<RowDataPacket[]>('SELECT COUNT(*) AS binBefore FROM bin_items WHERE user_id = ?', [users.owner]);
   assert.ok(Number(binBefore) >= 3);
-  assert.deepEqual(await purgeBin({ now: later }), { items: 0, merges: 0 }, 'a running restore waits');
-  await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
   await call(owner, 'PUT', '/api/modules', { modules: { contacts: { enabled: false } } });
   assert.deepEqual(await purgeBin({ now: later }), { items: 0, merges: 0 }, 'a paused module waits');
   await call(owner, 'PUT', '/api/modules', { modules: { contacts: { enabled: true } } });

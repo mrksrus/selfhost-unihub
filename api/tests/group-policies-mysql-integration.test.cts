@@ -4,7 +4,7 @@ import type { FixtureValue } from './helpers/test-types.cts';
 const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const crypto = require('node:crypto') as typeof import('node:crypto');
-const { withTestDatabase, allowPersonalBackups } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
+const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
 
 const skip = !process.env.MYSQL_TEST_HOST;
@@ -36,40 +36,40 @@ test('group policies: stricter only, the strictest group wins, floors, the notic
     for (const client of Object.values(clients)) await call(client, 'POST', '/api/policies/acknowledge', { revision: (await call(client, 'GET', '/api/policies/effective')).revision });
   };
   const noticeDue = async (client: Client) => { const effective = await call(client, 'GET', '/api/policies/effective'); return effective.acknowledged_revision < effective.revision; };
-  const clean = async () => { await pool.query('DELETE FROM setting_policies'); await allowPersonalBackups(pool); await acknowledgeAll(); };
+  const clean = async () => { await pool.query('DELETE FROM setting_policies'); await acknowledgeAll(); };
 
   await t.test('a group makes a key stricter for its members only; a looser value is refused and has no effect', async () => {
     await clean();
-    await group(groups.support, { values: { 'backup.create': 'forbidden' } });
-    for (const client of [alex, blair]) assert.equal((await policy(client, 'backup.create')).allowed, false);
-    for (const client of [casey, drew, admin]) assert.equal((await policy(client, 'backup.create')).allowed, true);
+    await group(groups.support, { values: { 'data.export': 'forbidden' } });
+    for (const client of [alex, blair]) assert.equal((await policy(client, 'data.export')).allowed, false);
+    for (const client of [casey, drew, admin]) assert.equal((await policy(client, 'data.export')).allowed, true);
     // The boundary refuses it for a member, before any side effect.
-    const refused = await call(blair, 'POST', '/api/backup/jobs', {}, 403);
-    assert.deepEqual([refused.code, refused.details.policy], ['POLICY_FORBIDS', 'backup.create']);
+    const refused = await call(blair, 'POST', '/api/export/jobs', {}, 403);
+    assert.deepEqual([refused.code, refused.details.policy], ['POLICY_FORBIDS', 'data.export']);
     assert.equal(Number(((await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM data_export_jobs'))[0][0]).n), 0);
 
     // Looser than Everyone: refused on save, and a stored looser value (Everyone got stricter later) changes nothing.
-    await everyone({ 'backup.server_retention_days': 90 });
-    assert.equal((await group(groups.support, { values: { 'backup.server_retention_days': 30 } }, 400)).code, 'POLICY_INVALID');
-    await group(groups.support, { values: { 'backup.server_retention_days': 90 } });
-    await everyone({ 'backup.server_retention_days': 365 });
-    assert.equal(await value(blair, 'backup.server_retention_days'), 365);
+    await everyone({ 'chat.retention_days': 90 });
+    assert.equal((await group(groups.support, { values: { 'chat.retention_days': 180 } }, 400)).code, 'POLICY_INVALID');
+    await group(groups.support, { values: { 'chat.retention_days': 90 } });
+    await everyone({ 'chat.retention_days': 30 });
+    assert.equal(await value(blair, 'chat.retention_days'), 30);
     // The group's page offers only values at least as strict as Everyone's.
     const page = await call(admin, 'GET', `/api/admin/groups/${groups.support}/policies`);
     assert.deepEqual(page.target, { kind: 'group', id: groups.support, name: 'Support' });
-    assert.deepEqual([page.policies['backup.server_retention_days'].value, page.policies['backup.server_retention_days'].values], [90, [365]]);
-    assert.deepEqual([page.policies['backup.create'].value, page.policies['backup.create'].source, page.policies['backup.create'].default], ['forbidden', 'policy', 'allowed']);
+    assert.deepEqual([page.policies['chat.retention_days'].value, page.policies['chat.retention_days'].values], [90, [30]]);
+    assert.deepEqual([page.policies['data.export'].value, page.policies['data.export'].source, page.policies['data.export'].default], ['forbidden', 'policy', 'allowed']);
     // Removing the group's value lets Everyone's hold again.
-    await group(groups.support, { clear: ['backup.create'] });
-    assert.equal((await policy(blair, 'backup.create')).allowed, true);
+    await group(groups.support, { clear: ['data.export'] });
+    assert.equal((await policy(blair, 'data.export')).allowed, true);
     // Only administrators with server.settings reach the pages; an unknown group is 404.
     await call(alex, 'GET', `/api/admin/groups/${groups.support}/policies`, undefined, 403);
     assert.equal((await call(admin, 'GET', `/api/admin/groups/${crypto.randomUUID()}/policies`, undefined, 404)).code, 'GROUP_NOT_FOUND');
     // The activity log names the group.
     const [logged] = await pool.query<RowDataPacket[]>("SELECT details FROM audit_log WHERE action = 'admin.policy_changed' ORDER BY created_at, id");
     const details = logged.map(row => typeof row.details === 'string' ? JSON.parse(row.details) : row.details);
-    assert.ok(details.some(entry => entry.key === 'backup.create' && entry.target === groups.support && entry.to === 'forbidden'));
-    assert.ok(details.some(entry => entry.key === 'backup.server_retention_days' && entry.target === undefined), 'Everyone\'s change has no target');
+    assert.ok(details.some(entry => entry.key === 'data.export' && entry.target === groups.support && entry.to === 'forbidden'));
+    assert.ok(details.some(entry => entry.key === 'chat.retention_days' && entry.target === undefined), 'Everyone\'s change has no target');
   });
 
   await t.test('a person in two groups gets the strictest; a key without an order applies only where the groups agree', async () => {

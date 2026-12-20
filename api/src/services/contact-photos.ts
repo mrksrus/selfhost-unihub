@@ -27,7 +27,6 @@ import { ApiError, badRequest, notFound } from '../http/errors';
 import { log } from '../log';
 import { withTransaction } from './transactions';
 import { assertFinalStep } from './final-step';
-import { getActiveRestoreSections } from './restore-locks';
 import { fileRemovalGate } from './file-removal-gate';
 import { ownerOf } from './contacts';
 
@@ -339,28 +338,6 @@ async function writePhotoFiles(owner: ContactOwner, photo: ConvertedPhoto) {
   await writeFileAtomically(photoPath(owner, photo.thumbSha256), photo.thumb);
 }
 
-/**
- * Places a restored photo file under its SHA-256 name. `write` fills the
- * given temporary path and must verify the bytes against `sha` (the backup's
- * file writer does). Answers whether the file is new, so a restore that does
- * not commit can release exactly what it added. Call inside
- * withContactPhotoLock, before the row is committed.
- */
-async function writeRestoredPhotoFile(userId: string, sha: string, write: (temporary: string) => Promise<void>) {
-  const target = photoPath(userId, sha);
-  await userDirectory(userId, { create: true });
-  const existed = !!(await fs.promises.lstat(target).catch(() => null));
-  const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${crypto.randomUUID()}.tmp`);
-  try {
-    await write(temporary);
-    // Also refreshes the time of an existing file, as writeFileAtomically does.
-    await fs.promises.rename(temporary, target);
-  } catch (error) {
-    await fs.promises.rm(temporary, { force: true }).catch(() => {});
-    throw error;
-  }
-  return !existed;
-}
 
 // Whether any row of the user still names the file: a contact photo, a bin
 // item (merged-away contacts keep their photo until purged) or a merge's
@@ -552,8 +529,6 @@ async function sweepContactPhotos({ now = Date.now(), executor = db as SqlExecut
     if (!entry.isDirectory() || !USER_ID_PATTERN.test(entry.name)) continue;
     if (entry.name === BOOKS_DIRECTORY) continue;
     const userId = entry.name;
-    const restoring = await getActiveRestoreSections(userId).catch(() => new Set(['*']));
-    if (restoring.has('contacts') || restoring.has('*')) continue;
     if (!await moduleEnabled(userId).catch(() => false)) continue;
     removed += await sweep(userId, () => heldForUndo(userId));
   }
@@ -577,7 +552,6 @@ export {
   contactPhotoFile,
   attachContactPhoto,
   writePhotoFiles,
-  writeRestoredPhotoFile,
   releasePhotoFiles,
   withContactPhotoLock,
   sweepContactPhotos,

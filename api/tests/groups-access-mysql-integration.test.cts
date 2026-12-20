@@ -43,12 +43,12 @@ test('groups: administrators create them, managers keep their members, members r
   assert.deepEqual([finance.can_manage, finance.members], [false, []], 'a member of Finance sees its managers only (it has none)');
   // Its manager reads the rules the group adds on top of everyone's, read-only; a member does not.
   await pool.execute(`INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES
-    ('group', ?, 'policy.backup.delete', 'forbidden', FALSE), ('installation', '', 'policy.backup.create', 'forbidden', FALSE)
+    ('group', ?, 'policy.bin.delete', 'forbidden', FALSE), ('installation', '', 'policy.data.export', 'forbidden', FALSE)
     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, [groups.support]);
-  assert.deepEqual((await alex.request('GET', `/api/groups/${groups.support}`)).body.rules, ['Your administrator does not allow deleting backups.']);
+  assert.deepEqual((await alex.request('GET', `/api/groups/${groups.support}`)).body.rules, ['Your administrator does not allow deleting items from the bin for good.']);
   assert.equal((await blair.request('GET', `/api/groups/${groups.support}`)).body.rules, null);
   assert.equal((await alex.request('GET', `/api/groups/${groups.finance}`)).body.rules, null);
-  await pool.execute("DELETE FROM setting_policies WHERE setting_key IN ('policy.backup.delete', 'policy.backup.create')");
+  await pool.execute("DELETE FROM setting_policies WHERE setting_key IN ('policy.bin.delete', 'policy.data.export')");
 
   // Alex keeps Support's members: finds Casey, adds them, renames the group.
   const candidates = (await alex.request('GET', `/api/groups/${groups.support}/candidates?q=cas`)).body.people as FixtureValue[];
@@ -118,7 +118,7 @@ test('groups: administrators create them, managers keep their members, members r
   assert.ok(!(await members(groups.support)).some(([id]) => id === ids.revoked), 'nobody was added');
 
   // Deleting a group needs the password and takes its memberships and policies; nobody's account goes.
-  await pool.execute("INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES ('group', ?, 'policy.backup.delete', 'forbidden', FALSE)", [groups.support]);
+  await pool.execute("INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES ('group', ?, 'policy.bin.delete', 'forbidden', FALSE)", [groups.support]);
   assert.equal(((await admin.request('GET', '/api/admin/groups')).body.groups as FixtureValue[]).find(group => group.id === groups.support)?.has_policies, true);
   assert.equal((await admin.request('DELETE', `/api/admin/groups/${groups.support}`, { current_password: 'not-the-password' })).status, 403);
   assert.equal((await admin.request('DELETE', `/api/admin/groups/${groups.support}`, { current_password: password })).status, 200);

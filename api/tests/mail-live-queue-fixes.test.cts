@@ -97,7 +97,7 @@ test('a failing operation is counted, backs off, and does not block the next cha
   ];
   const updates: FixtureValue[] = [];
   const execute = async (sql: string, args: FixtureValue[] = []) => {
-    if (sql.includes('FROM user_settings') || sql.includes('backup_restore_jobs')) return [[]];
+    if (sql.includes('FROM user_settings')) return [[]];
     if (sql.startsWith('SELECT * FROM mail_writebacks WHERE mail_account_id=?')) return [ops];
     if (sql.includes('SELECT * FROM mail_writebacks WHERE id=?')) return [[ops.find(op => op.id === args[0])]];
     if (sql.includes('SELECT e.generation, a.is_active')) return [[{ generation: 1, is_active: 1, sync_mode: 'sync' }]];

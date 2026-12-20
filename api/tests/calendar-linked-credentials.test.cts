@@ -10,8 +10,7 @@ const MAIL_LOGIN = { username: 'owner@example.test', encrypted_password: 'mail-l
 // calendar-sync with a database fake. account: the calendar_accounts row;
 // mail: the connected mail login, or null while it is disconnected.
 function calendarFixture(t: import('node:test').TestContext, { account = {}, mail = MAIL_LOGIN, caldav = {} }: FixtureValue = {}) {
-  const paths = ['../dist/src/services/module-settings', '../dist/src/services/restore-locks', '../dist/src/services/caldav', '../dist/src/services/calendar-sync',
-    '../dist/src/security/encryption', '../dist/src/services/calendar-accounts', '../dist/src/services/realtime'].map(path => require.resolve(path));
+  const paths = ['../dist/src/services/module-settings', '../dist/src/services/caldav', '../dist/src/services/calendar-sync', '../dist/src/security/encryption', '../dist/src/services/calendar-accounts', '../dist/src/services/realtime'].map(path => require.resolve(path));
   const saved = paths.map(path => require.cache[path]);
   const savedDb = getDb();
   t.after(() => {
@@ -22,18 +21,17 @@ function calendarFixture(t: import('node:test').TestContext, { account = {}, mai
   // The final check's reads (final-step.ts) too: Calendar on, no restore.
   stub(paths[0], { isModuleEnabled: async () => true, isModuleBackgroundEnabled: async () => true,
     lockedUserModules: async () => [{ id: 'calendar', enabled: true, background: true }] });
-  stub(paths[1], { isSectionRestoreActive: async () => false, lockedRestoreSections: async () => new Set() });
-  stub(paths[2], new Proxy({ accountCredentialScope: () => null, ...caldav }, {
+  stub(paths[1], new Proxy({ accountCredentialScope: () => null, ...caldav }, {
     get: (target, name) => name in target ? target[name] : () => assert.fail(`CalDAV ${String(name)} must not be called`),
   }));
-  stub(paths[4], { decrypt: (value: FixtureValue) => value, encrypt: (value: FixtureValue) => value });
-  stub(paths[5], { relinkRestoredCalendar: async (calendar: FixtureValue) => {
+  stub(paths[3], { decrypt: (value: FixtureValue) => value, encrypt: (value: FixtureValue) => value });
+  stub(paths[4], { relinkRestoredCalendar: async (calendar: FixtureValue) => {
     state.relinked.push(calendar.id);
     if (state.relinkTo) row.mail_account_id = state.relinkTo;
     return state.relinkTo || null;
   } });
-  stub(paths[6], { publishCalendarChanged: (...args: FixtureValue[]) => state.published.push(args) });
-  delete require.cache[paths[3]];
+  stub(paths[5], { publishCalendarChanged: (...args: FixtureValue[]) => state.published.push(args) });
+  delete require.cache[paths[2]];
   const row = { id: 'linked', user_id: 'owner', provider: 'caldav', mail_account_id: 'mail', is_active: 1, encrypted_password: null,
     username: 'stale-user', base_url: 'https://dav.example.test/', last_synced_at: '2026-10-01 00:00:00', sync_status: 'ok', ...account };
   const writes: FixtureValue[] = [];

@@ -78,7 +78,7 @@ interface MoveRow extends RowDataPacket {
   /** 0 for a journal from before 0.28, whose count may miss a stored attempt. */
   counted_before_send: number;
 }
-/** ended: its journal ended before anything was sent (a calendar restore overtook it). */
+/** ended: its journal ended before anything was sent. */
 interface MoveOutcome { pending?: MoveState; sourceKept?: boolean; ended?: true }
 /** The new server copy of a moved event, stored or about to be. */
 interface NewCopy { account: SyncAccount; calendar: SyncCalendar; timeZone: string; object: { id?: string; href: string; etag: string | null; ics: string } }
@@ -299,7 +299,7 @@ async function createCopy(move: MoveRow): Promise<NewCopy | null | typeof ENDED>
       await db.execute('UPDATE calendar_event_moves SET attempts = GREATEST(attempts, ?) WHERE id = ?', [Number(move.attempts) + 1, move.id]);
       // That statement waits for whoever holds the journal row (a sync, a
       // restore): the journal and the gates are read again before sending.
-      // A journal ended meanwhile (a restore overtook it) sends nothing.
+      // A journal ended meanwhile sends nothing.
       const current = await loadMove(db, move.id);
       if (current?.state !== 'creating') return { ended: true };
       const fields = ['target_calendar_id', 'target_uid', 'target_href', 'target_ics', 'bin_item_id'] as const;
@@ -835,63 +835,7 @@ async function moveDestinations(executor: SqlExecutor, userId: string) {
   })]));
 }
 
-/**
- * At the start of a calendar restore's transaction, before it writes any
- * account or calendar: the person's moves are locked until it commits (a move
- * committing meanwhile is waited for, and its result is what the restore
- * finds; none starts), and where and as whom each move writes is noted
- * (moveDestinations), for settleMovesForRestore to compare with what the
- * restore leaves.
- */
-async function lockMovesForRestore(connection: SqlExecutor, userId: string) {
-  await connection.execute('SELECT id FROM calendar_event_moves WHERE user_id = ? FOR UPDATE', [userId]);
-  return { destinations: await moveDestinations(connection, userId) };
-}
-
-/**
- * In a restore's transaction, once its accounts, calendars and events are
- * written: the moves the restore overtook end.
- * - An item the restore wrote over is as the archive has it, so a move still
- *   creating its new copy must not go on with what it froze before (the copy
- *   would bring the overwritten fields back).
- * - A move whose writes the restore pointed elsewhere (its new copy's or old
- *   copy's address resolving to another server, the new calendar at another
- *   collection, another kind of account or another login) would write its
- *   copy, or remove the old one, at the wrong place or as someone else. It
- *   ends, whatever its state.
- * Ending is the cancel's (cancelMove): nothing is deleted at any server, and
- * a copy a server took after all shows with its next sync, once, as its
- * calendar's own item; an old copy a move was removing is kept and shows the
- * same way.
- *
- * A move only removing an old copy had already moved the item in UniHub. A
- * restore matches an item in the calendar it is in, so one it wrote over is
- * where the move took it, as the archive has it, and (its calendars where
- * they were) the old copy is still removed; an archive from before the move
- * restores a separate row in the old calendar, linked to the old copy, which
- * is gone with that removal. Returns how many moves ended.
- */
-async function settleMovesForRestore(connection: SqlExecutor, userId: string, { overwrittenEventIds, before }: { overwrittenEventIds: ReadonlySet<string>; before: Awaited<ReturnType<typeof lockMovesForRestore>> }) {
-  const destinations = await moveDestinations(connection, userId);
-  const [rows] = await connection.execute<MoveRow[]>('SELECT * FROM calendar_event_moves WHERE user_id = ? FOR UPDATE', [userId]);
-  let ended = 0;
-  for (const move of rows) {
-    const relocated = before.destinations.get(move.id) !== destinations.get(move.id);
-    const overwritten = !!move.event_id && overwrittenEventIds.has(move.event_id);
-    if (!relocated && !(overwritten && move.state === 'creating')) continue;
-    await connection.execute('DELETE FROM calendar_event_moves WHERE id = ?', [move.id]);
-    if (move.state === 'removing' && move.source_object_id) {
-      await connection.execute('UPDATE calendar_remote_objects SET etag = NULL WHERE id = ? AND user_id = ?', [move.source_object_id, userId]);
-      await connection.execute('UPDATE calendar_calendars SET remote_ctag = NULL WHERE id = ? AND user_id = ?', [move.source_calendar_id, userId]);
-    }
-    ended += 1;
-  }
-  return ended;
-}
-
 export {
-  lockMovesForRestore,
-  settleMovesForRestore,
   moveEvent,
   moveTask,
   cancelMove,

@@ -17,7 +17,7 @@ import { listLabels, removeLabel, saveLabel } from '../services/network-labels';
 // Reading is for whoever reads the security log; deciding on a person's
 // device is people management; labels, switches and proxies are server settings.
 type Request = RouteRequest & { url: string; params: Record<string, string> };
-const admin = (permission: 'audit.read' | 'users.manage' | 'server.settings') => ({ auth: 'admin', permission, module: null, restoreSection: null } as const);
+const admin = (permission: 'audit.read' | 'users.manage' | 'server.settings') => ({ auth: 'admin', permission, module: null } as const);
 
 export = defineRoutes({
   'GET /api/admin/security': { ...admin('audit.read'), handler: async (req: Request) => {

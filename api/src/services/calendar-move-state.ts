@@ -5,7 +5,6 @@ import type { TaskMovePending } from '../contracts/tasks';
 import { db } from '../state';
 import { conflict, forbidden } from '../http/errors';
 import { isModuleEnabled } from './module-settings';
-import { getActiveRestoreSectionsByUser } from './restore-locks';
 import { withNamedLock, stillHeld } from './named-locks';
 import type { Lease } from './named-locks';
 import { withTransaction } from './transactions';
@@ -88,19 +87,10 @@ async function assertStillAdmitted(userId: string) {
   if (refusal) throw refusal;
 }
 
-/** Why the person's calendar work may not go on now (module off, a calendar restore), or null; read on executor. */
+/** Why the person's calendar work may not go on now (module off), or null; read on executor. */
 async function calendarAdmission(userId: string, executor: SqlExecutor = db) {
   if (!await isModuleEnabled(userId, 'calendar', executor)) return forbidden('MODULE_DISABLED', 'This module is disabled. Enable it in Settings.');
-  if ((await getActiveRestoreSectionsByUser(executor, userId)).get(userId)?.has('calendar')) return restoreRunning();
   return null;
-}
-const restoreRunning = () => conflict('RESTORE_IN_PROGRESS', 'Restore in progress for calendar. This section is temporarily read-only.');
-
-// Read on executor: inside a fenced write, the write's own connection. A
-// second connection taken from the pool while the write holds one would let
-// as many writes as the pool has connections wait for each other for ever.
-async function assertNoCalendarRestore(userId: string, executor: SqlExecutor = db) {
-  if ((await getActiveRestoreSectionsByUser(executor, userId)).get(userId)?.has('calendar')) throw restoreRunning();
 }
 
 /**
@@ -133,9 +123,7 @@ async function underEventLock<T>(userId: string, eventId: string, fn: () => Prom
  * Before a write to a server, and inside the transaction of a local write,
  * of work holding items' locks: refuses (409 CALENDAR_EVENT_CHANGED) when
  * one of them was lost meanwhile, as its connection's session ended, so the
- * work writes nothing more after another change may have taken the lock;
- * and (409 RESTORE_IN_PROGRESS) once a calendar restore of the person has
- * begun, which may write over the item (a move it overtakes ends there).
+ * work writes nothing more after another change may have taken the lock.
  * Nothing to check outside such work (a sync, a test calling a service).
  */
 async function fenceTaskLocks(executor: SqlExecutor = db) {
@@ -143,7 +131,6 @@ async function fenceTaskLocks(executor: SqlExecutor = db) {
   for (const lock of held) {
     if (!await stillHeld(executor, lock.lease)) throw eventChanged();
   }
-  for (const userId of new Set(held.map(lock => lock.userId))) await assertNoCalendarRestore(userId, executor);
 }
 
 /** A local write of work holding items' locks, in a transaction fenced by them. */

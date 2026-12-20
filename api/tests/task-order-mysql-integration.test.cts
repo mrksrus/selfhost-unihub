@@ -11,9 +11,8 @@ const { createBackupRuntime } = require('./helpers/isolated-backup-runtime.cts')
 
 // The hand order of tasks (0.27, D31, D32) and where new tasks and events
 // go, through the real request handler and database: an owner and a
-// stranger, the module switch, a running restore, a synced task's order over
-// a re-sync, a restore and a deletion at the server, and the restore of the
-// order and of the default settings with remapped ids.
+// stranger, the module switch, and a synced task's order over a re-sync and
+// a deletion at the server.
 const BASE = 'https://dav.example.test';
 const CALENDAR_HREF = '/dav/calendars/person/work/';
 const DAY = 86400000;
@@ -27,7 +26,7 @@ function eventIcs(uid: string, title: string, startMs: number) {
 }
 const sqlTime = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 
-test('task order and calendar defaults: owner-scoped, gated, kept over re-sync and restore', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
+test('task order and calendar defaults: owner-scoped, gated, kept over re-sync', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const mysql = require('mysql2/promise') as typeof import('mysql2/promise');
   assert.match((process.env.MYSQL_TEST_DATABASE as string), /_test$/);
   const pool = mysql.createPool({ host: process.env.MYSQL_TEST_HOST, port: Number(process.env.MYSQL_TEST_PORT || 3306), database: process.env.MYSQL_TEST_DATABASE,
@@ -211,20 +210,13 @@ test('task order and calendar defaults: owner-scoped, gated, kept over re-sync a
     assert.deepEqual(await titles(stranger), ['Their task', 'Their other task'], 'the stranger sees only their own order');
   });
 
-  await t.test('the module switch and a running calendar restore refuse placing', async () => {
+  await t.test('the module switch refuses placing', async () => {
     const [first, second] = (await order()).map(event => event.id);
     await setUserModules(ids.owner, { modules: { calendar: { enabled: false } } });
     const off = await owner('PUT', `/calendar/events/${second}/position`, { after: null, before: first }, 403);
     assert.equal(off.code, 'MODULE_DISABLED');
     await setUserModules(ids.owner, { modules: { calendar: { enabled: true } } });
-    const restoreId = crypto.randomUUID();
-    await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restoreId, ids.owner, JSON.stringify(['calendar'])]);
-    const locked = await owner('PUT', `/calendar/events/${second}/position`, { after: null, before: first }, 409);
-    assert.equal(locked.code, 'RESTORE_IN_PROGRESS');
-    // Another section's restore leaves the order writable.
-    await pool.execute("UPDATE backup_restore_jobs SET requested_sections = ? WHERE id = ?", [JSON.stringify(['mail']), restoreId]);
     await owner('PUT', `/calendar/events/${second}/position`, { after: null, before: first });
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
   });
 
   await t.test('a date changed in UniHub returns the task to its date place', async () => {
@@ -314,7 +306,7 @@ test('task order and calendar defaults: owner-scoped, gated, kept over re-sync a
     await setValue({ default_calendar_id: '' });
   });
 
-  await t.test('a synced task keeps its hand place over a rebuilt sync, a restore and a deletion at the server', async () => {
+  await t.test('a synced task keeps its hand place over a rebuilt sync and a deletion at the server', async () => {
     const caldav = runtime('services/caldav');
     const calendarSync = runtime('services/calendar-sync');
     const remote = { ctag: '1', objects: new Map<string, { etag: string; ics: string }>() };
@@ -350,7 +342,7 @@ test('task order and calendar defaults: owner-scoped, gated, kept over re-sync a
     await calendarSync.syncCalendarAccount(accountId, { userId: ids.owner });
     assert.deepEqual(await titles(), ['Review (room 2)', 'Standup']);
 
-    // The server copies are gone locally (as after a restore): the next sync
+    // The server copies are gone locally: the next sync
     // builds new rows, and the order finds them by UID.
     await pool.execute('DELETE FROM calendar_remote_objects WHERE account_id = ?', [accountId]);
     await pool.execute('UPDATE calendar_calendars SET remote_ctag = NULL, remote_expanded_on = NULL, sync_token = NULL WHERE account_id = ?', [accountId]);
@@ -360,31 +352,10 @@ test('task order and calendar defaults: owner-scoped, gated, kept over re-sync a
     assert.deepEqual(await titles(), ['Review (room 2)', 'Standup']);
     assert.equal((await order())[0].hand_ordered, true);
 
-    // A restore of the calendar section into the same person, the account
-    // removed in between: new ids, and the order comes back with its UID.
-    const backup = await runtime('services/backup').buildBackupForUser(ids.owner, { sections: ['calendar'] });
-    assert.equal((backup.data.task_order as FixtureValue[]).length, 1);
-    // As the account's removal does: its events, then the account.
-    await pool.execute('DELETE e FROM calendar_events e JOIN calendar_calendars c ON c.id = e.calendar_id WHERE c.account_id = ?', [accountId]);
-    await pool.execute('DELETE FROM calendar_accounts WHERE id = ?', [accountId]);
-    assert.equal(await orderRows(), 0, 'removing the account removes its order');
-    const result = await runtime('services/backup').importBackupForUser(ids.owner, backup, { mode: 'apply', sections: ['calendar'], startAccountSync: () => {} });
-    assert.equal(result.valid, true, JSON.stringify(result.errors));
-    const [[restoredAccount]] = await pool.query<RowDataPacket[]>("SELECT id FROM calendar_accounts WHERE user_id = ? AND provider = 'caldav'", [ids.owner]);
-    assert.notEqual(restoredAccount.id, accountId);
-    const [[restoredRank]] = await pool.query<RowDataPacket[]>('SELECT t.calendar_id, c.account_id FROM task_order t JOIN calendar_calendars c ON c.id = t.calendar_id WHERE t.user_id = ?', [ids.owner]);
-    assert.equal(restoredRank.account_id, restoredAccount.id, 'the calendar id was remapped');
-    // The synthetic server name does not resolve, so the restore pauses the
-    // account; signing in again is outside this test.
-    await pool.execute('UPDATE calendar_accounts SET is_active = TRUE WHERE id = ?', [restoredAccount.id]);
-    await calendarSync.syncCalendarAccount(restoredAccount.id, { userId: ids.owner });
-    assert.deepEqual(await titles(), ['Review (room 2)', 'Standup']);
-    assert.equal((await order())[0].hand_ordered, true);
-
     // Deleted at the server: the order of the item goes with it.
     remote.ctag = '3';
     remote.objects.delete(`${CALENDAR_HREF}review.ics`);
-    await calendarSync.syncCalendarAccount(restoredAccount.id, { userId: ids.owner });
+    await calendarSync.syncCalendarAccount(accountId, { userId: ids.owner });
     assert.deepEqual(await titles(), ['Standup']);
     assert.equal(await orderRows(), 0);
     await pool.execute("DELETE FROM calendar_accounts WHERE user_id = ? AND provider = 'caldav'", [ids.owner]);
@@ -483,208 +454,6 @@ test('task order and calendar defaults: owner-scoped, gated, kept over re-sync a
     await pool.execute('DELETE FROM calendar_accounts WHERE id = ?', [accountId]);
   });
 
-  await t.test('restore keeps local order and calendar defaults with remapped ids', async () => {
-    await pool.execute('DELETE FROM calendar_events WHERE user_id = ?', [ids.owner]);
-    const first = await task(ids.owner, inbox, 'First', { createdMs: t0 });
-    const second = await task(ids.owner, inbox, 'Second', { createdMs: t0 + 60000 });
-    await owner('PUT', `/calendar/events/${second}/position`, { after: null, before: first });
-    await owner('PUT', '/settings/values', { values: { default_task_list_id: inbox, default_calendar_id: inbox } });
-    const backup = await runtime('services/backup').buildBackupForUser(ids.owner, { sections: ['settings', 'calendar'] });
-    assert.equal(backup.version, 10);
-
-    // Keep both: the copies get their own calendar, events and order rows,
-    // and the defaults follow the restored calendar (the calendar id map,
-    // never the mail account map).
-    const kept = await runtime('services/backup').importBackupForUser(ids.owner, backup, { mode: 'apply', sections: ['settings', 'calendar'], conflict_mode: 'keep_both', startAccountSync: () => {} });
-    assert.equal(kept.valid, true, JSON.stringify(kept.errors));
-    // The local account is kept beside the original, with its own Inbox.
-    const [[copy]] = await pool.query<RowDataPacket[]>("SELECT id FROM calendar_calendars WHERE user_id = ? AND name = 'Inbox' AND id <> ?", [ids.owner, inbox]);
-    assert.ok(copy, 'the calendar was kept beside the original');
-    const { settings } = await owner('GET', '/settings/values');
-    assert.equal(settings.default_task_list_id.value, copy.id);
-    assert.equal(settings.default_calendar_id.value, copy.id);
-    assert.equal(await orderRows(), 2, 'the restore adds only the archived hand places');
-    const restored = (await order()).filter(event => event.calendar_id === copy.id).map(event => [event.title, event.hand_ordered]);
-    assert.deepEqual(restored, [['Second', true], ['First', false]]);
-    // Restoring again with Keep existing adds no rows.
-    const rowsBefore = await orderRows();
-    await runtime('services/backup').importBackupForUser(ids.owner, backup, { mode: 'apply', sections: ['settings', 'calendar'], conflict_mode: 'keep_existing', startAccountSync: () => {} });
-    assert.equal(await orderRows(), rowsBefore);
-
-    // Settings alone: a calendar still the person's stays; one that names
-    // nothing of theirs becomes UniHub's choice.
-    await pool.execute("DELETE FROM user_settings WHERE user_id IN (?, ?) AND setting_key IN ('default_task_list_id', 'default_calendar_id')", [ids.owner, ids.stranger]);
-    await runtime('services/backup').importBackupForUser(ids.owner, backup, { mode: 'apply', sections: ['settings'], startAccountSync: () => {} });
-    assert.equal((await owner('GET', '/settings/values')).settings.default_task_list_id.value, inbox);
-    await runtime('services/backup').importBackupForUser(ids.stranger, backup, { mode: 'apply', sections: ['settings'], startAccountSync: () => {} });
-    const [strangerRefs] = await pool.query<RowDataPacket[]>("SELECT setting_value FROM user_settings WHERE user_id = ? AND setting_key IN ('default_task_list_id', 'default_calendar_id')", [ids.stranger]);
-    assert.deepEqual(strangerRefs.map(row => row.setting_value), ['', '']);
-
-    // An archive whose order names a task outside it is refused.
-    const broken = structuredClone(backup);
-    (broken.data.task_order as FixtureValue[])[0].event_id = crypto.randomUUID();
-    const refused = await runtime('services/backup').importBackupForUser(ids.owner, broken, { mode: 'dry-run', sections: ['calendar'] });
-    assert.equal(refused.valid, false);
-    assert.match(refused.errors.join('\n'), /task order row that names no task/);
-  });
-  await t.test('a restore on a later day brings back the exact order, next to tasks placed by hand', async () => {
-    const chores = await localCalendar(ids.owner, 'Chores');
-    const at = (text: string) => Date.parse(`${text}Z`);
-    const made: Record<string, string> = {};
-    for (const [title, created] of [['First', '2026-10-01T08:00:00'], ['Second', '2026-10-01T08:01:00'], ['Pair A', '2026-10-01T09:00:00'],
-      ['Pair B', '2026-10-01T09:00:00'], ['Pair C', '2026-10-01T09:00:00'], ['Close', '2026-10-01T09:00:01'], ['Last', '2026-10-01T10:00:00']] as const) {
-      made[title] = await task(ids.owner, chores, title, { createdMs: at(created) });
-    }
-    const listOf = async (request: FixtureValue, calendarId: string) => (await order(request)).filter(event => event.calendar_id === calendarId)
-      .map(event => [event.title, event.hand_ordered]);
-    // First goes after Second; Close goes between two tasks of one second.
-    await owner('PUT', `/calendar/events/${made.First}/position`, { after: made.Second, before: (await order()).find(event => event.title === 'Pair A' || event.title === 'Pair B' || event.title === 'Pair C')!.id });
-    const pairs = (await order()).filter(event => event.title.startsWith('Pair'));
-    await owner('PUT', `/calendar/events/${made.Close}/position`, { after: pairs[0].id, before: pairs[1].id });
-    const saved = await listOf(owner, chores);
-    assert.deepEqual(saved.map(([title]) => title), ['Second', 'First', pairs[0].title, 'Close', pairs[1].title, pairs[2].title, 'Last']);
-    const backup = await runtime('services/backup').buildBackupForUser(ids.owner, { sections: ['calendar'] });
-    const restoreInto = async (userId: string, conflict_mode: string) => {
-      const result = await runtime('services/backup').importBackupForUser(userId, structuredClone(backup), { mode: 'apply', sections: ['calendar'], conflict_mode, startAccountSync: () => {} });
-      assert.equal(result.valid, true, JSON.stringify(result.errors));
-    };
-
-    // Into a new person, weeks later: new ids, the creation times kept.
-    const freshId = crypto.randomUUID();
-    await pool.execute<ResultSetHeader>('INSERT INTO users (id,email,password_hash,full_name) VALUES (?,?,?,?)', [freshId, 'fresh@example.test', passwordHash, 'fresh']);
-    await restoreInto(freshId, 'keep_existing');
-    const fresh = await signIn('fresh');
-    const [[freshChores]] = await pool.query<RowDataPacket[]>("SELECT id FROM calendar_calendars WHERE user_id = ? AND name = 'Chores'", [freshId]);
-    assert.deepEqual(await listOf(fresh, freshChores.id), saved);
-    // Only the archived hand places became rows; the rest follows the
-    // restored order keys and creation times.
-    assert.equal(await orderRows(freshId), (backup.data.task_order as FixtureValue[]).length);
-
-    // Into the same person: Replace keeps the rows, Keep both makes a copy.
-    await restoreInto(ids.owner, 'replace');
-    assert.deepEqual(await listOf(owner, chores), saved);
-    await restoreInto(ids.owner, 'keep_both');
-    assert.deepEqual(await listOf(owner, chores), saved);
-    const [copies] = await pool.query<RowDataPacket[]>("SELECT id FROM calendar_calendars WHERE user_id = ? AND name LIKE 'Chores%' AND id <> ?", [ids.owner, chores]);
-    assert.equal(copies.length, 1);
-    assert.deepEqual(await listOf(owner, copies[0].id), saved);
-  });
-
-  await t.test('Replace makes the order the archive\'s; Keep existing and Keep both leave the destination\'s', async () => {
-    const errands = await localCalendar(ids.owner, 'Shopping');
-    const milk = await task(ids.owner, errands, 'Milk', { createdMs: Date.UTC(2026, 9, 2, 8) });
-    const bread = await task(ids.owner, errands, 'Bread', { createdMs: Date.UTC(2026, 9, 2, 8, 1) });
-    const listOf = async (calendarId: string) => (await order()).filter(event => event.calendar_id === calendarId).map(event => [event.title, event.hand_ordered]);
-    const archived = await listOf(errands);
-    assert.deepEqual(archived, [['Milk', false], ['Bread', false]]);
-    const backup = await runtime('services/backup').buildBackupForUser(ids.owner, { sections: ['calendar'] });
-    const restore = async (conflict_mode: string) => {
-      const result = await runtime('services/backup').importBackupForUser(ids.owner, structuredClone(backup), { mode: 'apply', sections: ['calendar'], conflict_mode, startAccountSync: () => {} });
-      assert.equal(result.valid, true, JSON.stringify(result.errors));
-    };
-    // Placed after the backup.
-    const dragged = [['Bread', true], ['Milk', false]];
-    await owner('PUT', `/calendar/events/${bread}/position`, { after: null, before: milk });
-    assert.deepEqual(await listOf(errands), dragged);
-    // Keep existing: the existing tasks and their order stay.
-    await restore('keep_existing');
-    assert.deepEqual(await listOf(errands), dragged);
-    // Keep both: the original keeps its order, the copy has the archive's.
-    await restore('keep_both');
-    assert.deepEqual(await listOf(errands), dragged);
-    const [[copy]] = await pool.query<RowDataPacket[]>("SELECT id FROM calendar_calendars WHERE user_id = ? AND name = 'Shopping' AND id <> ?", [ids.owner, errands]);
-    assert.deepEqual(await listOf(copy.id), archived);
-    // Replace: the archive's order, the later placement gone.
-    await restore('replace');
-    assert.deepEqual(await listOf(errands), archived);
-  });
-
-  await t.test('tasks with equal ranks keep their order over a restore with new ids', async () => {
-    const ties = await localCalendar(ids.owner, 'Ties');
-    // Two ids whose date-rank offsets collide (2467), made in the same second.
-    const created = '2026-10-03 08:00:00';
-    for (const [id, title] of [['7f0c2c4e-0000-4000-8000-000000000027', 'Twenty-seven'], ['7f0c2c4e-0000-4000-8000-000000000009', 'Nine']]) {
-      await pool.execute(`INSERT INTO calendar_events (id, user_id, calendar_id, title, start_time, end_time, is_todo_only, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, TRUE, ?)`, [id, ids.owner, ties, title, created, created, created]);
-    }
-    const listOf = async (request: FixtureValue, calendarId: string) => (await order(request)).filter(event => event.calendar_id === calendarId);
-    const saved = await listOf(owner, ties);
-    assert.equal(saved[0].sort_rank, saved[1].sort_rank, 'the two ranks tie');
-    assert.deepEqual(saved.map(event => event.title), ['Nine', 'Twenty-seven'], 'the tie is ordered by the stable key');
-    const backup = await runtime('services/backup').buildBackupForUser(ids.owner, { sections: ['calendar'] });
-    const tiedId = crypto.randomUUID();
-    await pool.execute<ResultSetHeader>('INSERT INTO users (id,email,password_hash,full_name) VALUES (?,?,?,?)', [tiedId, 'tied@example.test', passwordHash, 'tied']);
-    const result = await runtime('services/backup').importBackupForUser(tiedId, backup, { mode: 'apply', sections: ['calendar'], startAccountSync: () => {} });
-    assert.equal(result.valid, true, JSON.stringify(result.errors));
-    const tied = await signIn('tied');
-    const [[restoredTies]] = await pool.query<RowDataPacket[]>("SELECT id FROM calendar_calendars WHERE user_id = ? AND name = 'Ties'", [tiedId]);
-    const restored = await listOf(tied, restoredTies.id);
-    assert.deepEqual(restored.map(event => [event.title, event.sort_rank, event.sort_key]), saved.map(event => [event.title, event.sort_rank, event.sort_key]));
-    assert.ok(restored.every(event => !saved.some(source => source.id === event.id)), 'the restored tasks have new ids');
-    assert.equal(await orderRows(tiedId), (backup.data.task_order as FixtureValue[]).length, 'only the archived hand places, no rows for the tie');
-  });
-
-  await t.test('a copy kept beside its original gets its own key: a fixed order that survives the next restore', async () => {
-    const desk = await localCalendar(ids.owner, 'Desk');
-    const original = await task(ids.owner, desk, 'Archived copy', { createdMs: Date.UTC(2026, 9, 4, 8) });
-    const backup = await runtime('services/backup').buildBackupForUser(ids.owner, { sections: ['calendar'] });
-    await owner('PUT', `/calendar/events/${original}`, { title: 'Destination original' });
-    const kept = await runtime('services/backup').importBackupForUser(ids.owner, structuredClone(backup), { mode: 'apply', sections: ['calendar'], conflict_mode: 'keep_both', startAccountSync: () => {} });
-    assert.equal(kept.valid, true, JSON.stringify(kept.errors));
-    const [[copy]] = await pool.query<RowDataPacket[]>("SELECT id FROM calendar_events WHERE user_id = ? AND title = 'Archived copy'", [ids.owner]);
-    await owner('PUT', `/calendar/events/${copy.id}`, { calendar_id: desk });
-    const listOf = async (request: FixtureValue, calendarId: string) => (await order(request)).filter(event => event.calendar_id === calendarId);
-    const together = await listOf(owner, desk);
-    assert.deepEqual(together.map(event => event.title), ['Destination original', 'Archived copy'], 'the original first, then its copy');
-    assert.equal(together[0].sort_rank, together[1].sort_rank, 'a copy ranks like its original');
-    assert.notEqual(together[0].sort_key, together[1].sort_key, 'but has its own key');
-    assert.ok(together[1].sort_key.startsWith(`${together[0].sort_key}~`));
-
-    // The next backup and restore under new ids keeps that order.
-    const again = await runtime('services/backup').buildBackupForUser(ids.owner, { sections: ['calendar'] });
-    const laterId = crypto.randomUUID();
-    await pool.execute<ResultSetHeader>('INSERT INTO users (id,email,password_hash,full_name) VALUES (?,?,?,?)', [laterId, 'later@example.test', passwordHash, 'later']);
-    const restored = await runtime('services/backup').importBackupForUser(laterId, again, { mode: 'apply', sections: ['calendar'], startAccountSync: () => {} });
-    assert.equal(restored.valid, true, JSON.stringify(restored.errors));
-    const later = await signIn('later');
-    const [[laterDesk]] = await pool.query<RowDataPacket[]>("SELECT id FROM calendar_calendars WHERE user_id = ? AND name = 'Desk'", [laterId]);
-    assert.deepEqual((await listOf(later, laterDesk.id)).map(event => [event.title, event.sort_rank, event.sort_key]),
-      together.map(event => [event.title, event.sort_rank, event.sort_key]));
-
-    // Copies restored together keep the archive's order, ties included, and
-    // follow their originals.
-    const [tieLists] = await pool.query<RowDataPacket[]>("SELECT id FROM calendar_calendars WHERE user_id = ? AND name = 'Ties' ORDER BY created_at, id", [ids.owner]);
-    assert.equal(tieLists.length, 2);
-    const ties = await Promise.all(tieLists.map(list => listOf(owner, list.id)));
-    for (const list of ties) assert.deepEqual(list.map(event => event.title), ['Nine', 'Twenty-seven']);
-    const all = (await order()).filter(event => tieLists.some(list => list.id === event.calendar_id));
-    assert.equal(new Set(all.map(event => event.sort_rank)).size, 1, 'four tasks of one rank');
-    assert.equal(new Set(all.map(event => event.sort_key)).size, 4, 'four keys');
-    assert.deepEqual(all.map(event => [event.title, tieLists.findIndex(list => list.id === event.calendar_id) === 0 ? 'original' : 'copy']),
-      [['Nine', 'original'], ['Nine', 'copy'], ['Twenty-seven', 'original'], ['Twenty-seven', 'copy']]);
-  });
-
-  await t.test('a restored original and its copy keep their order when only one of them collides', async () => {
-    const pots = await localCalendar(ids.owner, 'Pots');
-    const plant = await task(ids.owner, pots, 'Plant', { createdMs: Date.UTC(2026, 9, 5, 8) });
-    const restoreKeepBoth = async () => {
-      const backup = await runtime('services/backup').buildBackupForUser(ids.owner, { sections: ['calendar'] });
-      const result = await runtime('services/backup').importBackupForUser(ids.owner, backup, { mode: 'apply', sections: ['calendar'], conflict_mode: 'keep_both', startAccountSync: () => {} });
-      assert.equal(result.valid, true, JSON.stringify(result.errors));
-    };
-    await restoreKeepBoth();
-    const [[copy]] = await pool.query<RowDataPacket[]>("SELECT id FROM calendar_events WHERE user_id = ? AND title = 'Plant' AND id <> ?", [ids.owner, plant]);
-    await owner('PUT', `/calendar/events/${copy.id}`, { title: 'Plant (copy)' });
-    // The archive holds the original and its copy; the copy is then deleted here.
-    const backup = await runtime('services/backup').buildBackupForUser(ids.owner, { sections: ['calendar'] });
-    await owner('DELETE', `/calendar/events/${copy.id}`);
-    const result = await runtime('services/backup').importBackupForUser(ids.owner, backup, { mode: 'apply', sections: ['calendar'], conflict_mode: 'keep_both', startAccountSync: () => {} });
-    assert.equal(result.valid, true, JSON.stringify(result.errors));
-    const plants = (await order()).filter(event => String(event.title).startsWith('Plant'));
-    assert.equal(new Set(plants.map(event => event.sort_rank)).size, 1);
-    assert.deepEqual(plants.map(event => event.id === plant ? 'original here' : event.title), ['original here', 'Plant', 'Plant (copy)']);
-  });
-
   await t.test('two subscriptions on one host give the same UID different keys, without their addresses', async () => {
     const start = Date.now() + 5 * DAY;
     const made: string[] = [];
@@ -708,21 +477,5 @@ test('task order and calendar defaults: owner-scoped, gated, kept over re-sync a
     assert.ok(holidays.every(event => !/feeds|token|synthetic/.test(event.sort_key)));
     await pool.execute('DELETE e FROM calendar_events e JOIN calendar_calendars c ON c.id = e.calendar_id WHERE c.account_id IN (?, ?)', made);
     await pool.execute('DELETE FROM calendar_accounts WHERE id IN (?, ?)', made);
-  });
-
-  await t.test('an order key the column cannot hold is refused before the restore writes anything', async () => {
-    const odd = await localCalendar(ids.owner, 'Odd');
-    const eventId = await task(ids.owner, odd, 'Odd key', { createdMs: Date.UTC(2026, 9, 6, 8) });
-    await pool.execute('UPDATE calendar_events SET order_key = ? WHERE id = ?', ['a'.repeat(64), eventId]);
-    const backup = await runtime('services/backup').buildBackupForUser(ids.owner, { sections: ['calendar'] });
-    const count = async () => Number((await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM calendar_events WHERE user_id = ?', [ids.owner]))[0][0].n);
-    const before = await count();
-    for (const mode of ['dry-run', 'apply']) {
-      const result = await runtime('services/backup').importBackupForUser(ids.owner, structuredClone(backup), { mode, sections: ['calendar'], conflict_mode: 'keep_both', startAccountSync: () => {} });
-      assert.equal(result.valid, false, mode);
-      assert.match(result.errors.join('\n'), /invalid task order key/);
-    }
-    assert.equal(await count(), before, 'nothing was written');
-    await pool.execute('DELETE FROM calendar_events WHERE id = ?', [eventId]);
   });
 });

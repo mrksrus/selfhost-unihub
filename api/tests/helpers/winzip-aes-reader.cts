@@ -1,6 +1,6 @@
 // A reader for WinZip AES (AE-1/AE-2) ZIP files written only for tests, apart
-// from api/src/services/backup-envelope.ts, so a test can open a backup the
-// way another program would. It walks the local headers from the start (the
+// from api/src/services/export-zip.ts, so a test can open an export the way
+// another program would. It walks the local headers from the start (the
 // writer's reader uses the central directory), derives the keys with PBKDF2,
 // checks the password verifier and the HMAC, and decrypts block by block
 // with its own little-endian counter. Stored and deflated entries are read.
@@ -49,12 +49,16 @@ function readZip(bytes: Buffer, password: string | null = null): ReadEntry[] {
   while (at + 4 <= bytes.length && bytes.readUInt32LE(at) === 0x04034b50) {
     const flags = bytes.readUInt16LE(at + 6);
     let method = bytes.readUInt16LE(at + 8);
-    const size = bytes.readUInt32LE(at + 18);
+    let size = bytes.readUInt32LE(at + 18);
     const nameLength = bytes.readUInt16LE(at + 26);
     const extraLength = bytes.readUInt16LE(at + 28);
     if (flags & 0x0008) throw new Error('data descriptors are not read by this test reader');
     const name = bytes.subarray(at + 30, at + 30 + nameLength).toString(flags & 0x0800 ? 'utf8' : 'latin1');
     const extra = bytes.subarray(at + 30 + nameLength, at + 30 + nameLength + extraLength);
+    // ZIP64: the local field carries the original size, then the stored one.
+    for (let offset = 0; size === 0xffffffff && offset + 4 <= extra.length; offset += 4 + extra.readUInt16LE(offset + 2)) {
+      if (extra.readUInt16LE(offset) === 0x0001) size = Number(extra.readBigUInt64LE(offset + 4 + 8));
+    }
     const start = at + 30 + nameLength + extraLength;
     let data = bytes.subarray(start, start + size);
     const encrypted = Boolean(flags & 1);

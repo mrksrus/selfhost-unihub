@@ -93,13 +93,6 @@ test('calendars of an account: in and out, created at the server, colours both w
       assert.deepEqual(await refused(blair, method, url, body), [403, 'MODULE_DISABLED'], `${method} ${url}`);
     }
     await call(blair, 'PUT', '/api/modules', { modules: { calendar: { enabled: true } } });
-    const restore = crypto.randomUUID();
-    await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restore, userId, JSON.stringify(['calendar'])]);
-    for (const [method, url, body] of [['PUT', list, { external_id: WORK, in_unihub: false }], ['POST', '/api/calendar/calendars', { account_id: accountId, name: 'Garden' }],
-      ['PUT', `/api/calendar/calendars/${work.id}`, { color: '#112233' }]] as const) {
-      assert.deepEqual(await refused(blair, method, url, body), [409, 'RESTORE_IN_PROGRESS'], `${method} ${url}`);
-    }
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
     assert.deepEqual([created.length, colors.size, (await calendarAt(WORK)).id], [0, 0, work.id]);
   });
 

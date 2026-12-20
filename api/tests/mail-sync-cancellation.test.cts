@@ -33,7 +33,7 @@ for (const failure of ['cancel', 'socket', 'deadline']) test(`stalled durable sy
   setDb({ execute: (async (sql: string) => {
     queries.push(sql);
     if (sql.includes('SELECT * FROM mail_accounts')) return [[account]];
-    if (sql.includes('FROM user_settings') || sql.includes('FROM backup_restore_jobs')) return [[]];
+    if (sql.includes('FROM user_settings')) return [[]];
     assert.fail(`No mail/folder mutations expected: ${sql}`);
   }) } as FixtureValue);
   const controller = new AbortController();
@@ -55,11 +55,10 @@ for (const failure of ['cancel', 'socket', 'deadline']) test(`stalled durable sy
 test('manual sync admission resumes only eligible module/background pauses; scheduled background work never resumes', async t => {
   const old = getDb(); t.after(() => setDb(old));
   const resumes: FixtureValue[] = [], enqueued = [];
-  let enabled = true, restoring = false;
+  let enabled = true;
   setDb({ execute: (async (sql: string) => {
     if (sql.includes('SELECT user_id FROM mail_accounts')) return [[{ user_id: 'owner' }]];
     if (sql.includes('FROM user_settings')) return [[{ setting_value: JSON.stringify({ mail: { enabled } }) }]];
-    if (sql.includes('FROM backup_restore_jobs')) return [restoring ? [{ requested_sections: '["mail"]' }] : []];
     assert.fail(`Unexpected SQL: ${sql}`);
   }) } as FixtureValue);
   t.mock.method(runtime, 'resumeAccount', async (input: FixtureValue) => { resumes.push(input); return { resumed: 0 }; });
@@ -75,8 +74,5 @@ test('manual sync admission resumes only eligible module/background pauses; sche
   enabled = false;
   await mail.scheduleMailAccountSync('A');
   assert.equal(resumes.length, 1, 'manual sync cannot lift a disabled-module fence');
-  enabled = true; restoring = true;
-  await mail.scheduleMailAccountSync('A');
-  assert.equal(resumes.length, 1, 'manual sync cannot reopen an active restore');
-  assert.equal(enqueued.length, 4);
+  assert.equal(enqueued.length, 3);
 });

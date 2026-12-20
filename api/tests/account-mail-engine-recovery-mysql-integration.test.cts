@@ -233,61 +233,6 @@ test('MySQL 8 mail-engine migration, identity, durable recovery and restore safe
     await runtime.completeJob({jobId:kept.id,accountId:otherAccount,workerId:'other-worker',generation:Number(theirs!.worker_generation)},pool);
   });
 
-  await t.test('restore retains accepted journal, remaps receipt and quarantines provider evidence without executable mappings', async () => {
-    const { restoreMailEngineEvidence } = require('../dist/src/services/backup-mail-engine') as typeof import('../src/services/backup-mail-engine');
-    const prior = await insertOp({emailId:uuid(2),state:'executing',dispatched:1,uid:20,folder:'Archive'});
-    const pendingSync = await runtime.enqueueJob({userId:owner,accountId:account,kind:'sync'},pool);
-    const sourceId = randomUUID(), receiptKey = 'restore-unknown';
-    const archived = {id:sourceId,user_id:other,mail_account_id:account,email_id:uuid(2),action:'move',target_value:'Archive',
-      base_value:'INBOX',target_folder:'archive',remote_folder:'Archive',remote_uid:20,remote_uidvalidity:7,
-      state:'reconciling',status:'pending',dispatched:1,attempts:1,intent_revision:'2'};
-    const options = () => ({accountIds:new Map([[account,account]]),emailIds:new Map([[uuid(2),uuid(2)]]),
-      writtenEmailIds:new Set<FixtureValue>(),restoredPaths:new Map(),checkCancelled:async () => {},warnings:[]});
-    const data = {mail_accounts:[{id:account}],mail_writebacks:[archived],mail_command_receipts:[{
-      user_id:other,client_key:receiptKey,request_hash:hash('restored request'),
-      response_json:{operation_ids:[sourceId],sync_pending:true},
-    }],mail_remote_occurrences:[{id:randomUUID(),user_id:other,mail_account_id:account,email_id:uuid(2),
-      mailbox_id:randomUUID(),uidvalidity:7,uid:20,presence:'present'}],
-      mail_operation_attempts:[{id:randomUUID(),user_id:other,mail_account_id:account,operation_id:sourceId,
-        worker_generation:1,outcome:'uncertain',transmission:'unknown'}]};
-    const opts = options();
-    await txn((cx) => restoreMailEngineEvidence(cx,owner,data as FixtureValue,opts));
-    const restored = await one(pool,'SELECT * FROM mail_writebacks WHERE user_id=? AND id<>? AND JSON_UNQUOTE(JSON_EXTRACT(evidence_json,"$.archive_operation_id"))=?',
-      [owner,prior,sourceId]);
-    assert.ok(restored); assert.notEqual(restored.id,sourceId);
-    assert.equal(restored.state,'needs_attention'); assert.equal(restored.status,'conflict');
-    assert.equal(restored.dispatched,1); assert.equal(restored.is_current,0);
-    const existing = await one(pool,'SELECT state FROM mail_writebacks WHERE id=?',[prior]);
-    assert.equal(existing.state,'needs_attention','Existing accepted operation survives but is paused');
-    const receipt = await repo.getReceipt({userId:owner,clientKey:receiptKey},pool);
-    assert.deepEqual(json(receipt.response_json).operation_ids,[restored.id]);
-    assert.equal(json(receipt.response_json).recovery_required,true);
-    assert.deepEqual((await rows(pool,'SELECT source_table,COUNT(*) AS n FROM mail_engine_quarantine WHERE user_id=? AND reason="restored_evidence" GROUP BY source_table ORDER BY source_table',[owner])),
-      [{source_table:'mail_operation_attempts',n:1},{source_table:'mail_remote_occurrences',n:1}]);
-    assert.equal((await one(pool,'SELECT COUNT(*) AS n FROM mail_remote_occurrences WHERE email_id=?',[uuid(2)])).n,1,
-      'Existing migration occurrence survives; archived mapping was not activated');
-    assert.equal((await one(pool,'SELECT COUNT(*) AS n FROM mail_operation_attempts WHERE operation_id=?',[restored.id])).n,0);
-    assert.equal((await one(pool,'SELECT is_active,delete_emails_on_server FROM mail_accounts WHERE id=?',[account])).is_active,0);
-    assert.ok(opts.warnings.some(w => /never blindly replayed/.test(w)));
-    await assert.rejects(txn((cx) => restoreMailEngineEvidence(cx,owner,{mail_command_receipts:[({
-      client_key:receiptKey,request_hash:hash('conflicting request'),response_json:{operation_ids:[]},
-    } as FixtureValue)]},options())),/conflicts with an existing accepted request/);
-    assert.equal((await repo.getReceipt({userId:owner,clientKey:receiptKey},pool)).request_hash,hash('restored request'));
-    assert.equal((await one(pool,'SELECT COUNT(*) AS n FROM mail_engine_jobs WHERE operation_id=?',[restored.id])).n,0);
-    assert.equal((await one(pool,'SELECT state FROM mail_engine_jobs WHERE id=?',[pendingSync.id])).state,'paused');
-    // Reconnection's DB transition alone cannot leave a coalesced paused job
-    // permanently blocking fresh sync work; no provider call is needed here.
-    await assert.rejects(runtime.resumeAccount({userId:owner,accountId:account},pool),/Reconnect and verify/);
-    await pool.execute<ResultSetHeader>('UPDATE mail_accounts SET is_active=TRUE, disconnected_at=NULL WHERE id=? AND user_id=?',[account,owner]);
-    await runtime.resumeAccount({userId:owner,accountId:account},pool);
-    assert.equal((await one(pool,'SELECT state FROM mail_writebacks WHERE id=?',[restored.id])).state,'needs_attention','Reconnection must not replay archived provider effects');
-    const resumedSync = await runtime.enqueueJob({userId:owner,accountId:account,kind:'sync'},pool);
-    assert.equal(resumedSync.state,'queued','Reconnection must make paused same-kind work runnable');
-    const claimedSync = await runtime.claimDueJob({workerId:'reconnected-worker',kinds:['sync']},pool);
-    assert.equal(claimedSync?.id,resumedSync.id,'Paused job may not suppress work after reconnect');
-    await runtime.completeJob({jobId:claimedSync.id,accountId:account,workerId:'reconnected-worker',
-      generation:Number(claimedSync.worker_generation)},pool);
-  });
   await t.test('foreground flags resume only module-paused writes; later Sync resumes reads without fencing a writer or bypassing restore', async () => {
     const reasons=['Mail module disabled','Mail background paused'];
     const readJob=await runtime.enqueueJob({userId:owner,accountId:account,kind:'sync'},pool);

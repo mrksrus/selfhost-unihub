@@ -27,16 +27,16 @@ export = defineRoutes({
   'GET /api/admin/groups': { auth: 'admin', permission: 'users.read', module: null, handler: async () => {
     return { groups: await listGroups() } satisfies GroupsAdminResponse;
   } },
-  'POST /api/admin/groups': { auth: 'admin', permission: 'groups.manage', module: null, restoreSection: null, body: { limit: 2048 }, handler: async (req: Request, userId: string, body: unknown) => {
+  'POST /api/admin/groups': { auth: 'admin', permission: 'groups.manage', module: null, body: { limit: 2048 }, handler: async (req: Request, userId: string, body: unknown) => {
     return { group: await asCaller({ userId, token: getAuthTokenFromRequest(req), permission: 'groups.manage' }, () => createGroup(userId, body, req)) } satisfies { group: GroupSummary };
   } },
   // Admin path: a group, its memberships and its policies; no person's data.
-  'DELETE /api/admin/groups/:id': { auth: 'admin', permission: 'groups.manage', module: null, restoreSection: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: { current_password?: unknown } | null, res: ServerResponse) => {
+  'DELETE /api/admin/groups/:id': { auth: 'admin', permission: 'groups.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: { current_password?: unknown } | null, res: ServerResponse) => {
     const confirmed = await confirmPasswordHash(userId, body?.current_password, res);
     if ('refused' in confirmed) return confirmed.refused;
     return { ...await asCaller({ userId, token: getAuthTokenFromRequest(req), permission: 'groups.manage', passwordHash: confirmed.passwordHash }, () => deleteGroup(userId, req.params.id, req)) };
   } },
-  'PUT /api/admin/groups/:id/managers/:userId': { auth: 'admin', permission: 'groups.manage', module: null, restoreSection: null, body: { limit: 1024 }, handler: async (req: Request, userId: string, body: unknown) => {
+  'PUT /api/admin/groups/:id/managers/:userId': { auth: 'admin', permission: 'groups.manage', module: null, body: { limit: 1024 }, handler: async (req: Request, userId: string, body: unknown) => {
     return { ...await asCaller({ userId, token: getAuthTokenFromRequest(req), permission: 'groups.manage' }, () => setManager(userId, req.params.id, req.params.userId, body, req)) } satisfies GroupResponse;
   } },
 
@@ -46,18 +46,18 @@ export = defineRoutes({
   'GET /api/groups/:id': { auth: 'user', module: null, handler: async (req: Request, userId: string) => {
     return { ...await groupDetail(userId, req.params.id) } satisfies GroupResponse;
   } },
-  'PUT /api/groups/:id': { auth: 'user', module: null, restoreSection: null, body: { limit: 2048 }, handler: async (req: Request, userId: string, body: unknown) => {
+  'PUT /api/groups/:id': { auth: 'user', module: null, body: { limit: 2048 }, handler: async (req: Request, userId: string, body: unknown) => {
     return { group: await asPerson(req, userId, () => renameGroup(userId, req.params.id, body, req)) } satisfies { group: GroupSummary };
   } },
   'GET /api/groups/:id/candidates': { auth: 'user', module: null, handler: async (req: Request, userId: string) => {
     const query = new URL(req.url, 'http://localhost').searchParams.get('q') ?? '';
     return { people: await groupCandidates(userId, req.params.id, query) } satisfies GroupCandidatesResponse;
   } },
-  'POST /api/groups/:id/members': { auth: 'user', module: null, restoreSection: null, body: { limit: 16384 }, handler: async (req: Request, userId: string, body: unknown) => {
+  'POST /api/groups/:id/members': { auth: 'user', module: null, body: { limit: 16384 }, handler: async (req: Request, userId: string, body: unknown) => {
     return { ...await asPerson(req, userId, () => addMembers(userId, req.params.id, body, req)) } satisfies GroupResponse;
   } },
   // A membership; no data.
-  'DELETE /api/groups/:id/members/:userId': { auth: 'user', module: null, restoreSection: null, handler: async (req: Request, userId: string) => {
+  'DELETE /api/groups/:id/members/:userId': { auth: 'user', module: null, handler: async (req: Request, userId: string) => {
     return { ...await asPerson(req, userId, () => removeMember(userId, req.params.id, req.params.userId, req)) };
   } },
 });

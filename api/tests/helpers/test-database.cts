@@ -43,17 +43,8 @@ async function withTestDatabase(t: TestContext, { migrate = true } = {}): Promis
   state.setDb(pool);
   if (migrate) {
     await (require('../../dist/src/services/database') as typeof import('../../src/services/database')).ensureSchema();
-    await allowPersonalBackups(pool);
   }
   return pool;
-}
-
-// What an administrator does to turn personal backups on (they are off by
-// default); a test that resets the policies calls it again. A key the test
-// set already keeps its value.
-async function allowPersonalBackups(executor: Pick<Pool, 'query'>) {
-  await executor.query(`INSERT IGNORE INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked)
-    VALUES ('installation', '', 'policy.backup.create', 'allowed', 0), ('installation', '', 'policy.backup.restore', 'allowed', 0)`);
 }
 
 interface ApiReply { status: number; body: Record<string, unknown> & { error?: string }; headers: import('node:http').IncomingHttpHeaders; bytes: Buffer }
@@ -103,5 +94,5 @@ async function startTestApi(t: TestContext) {
   return { origin, client };
 }
 
-export type TestDatabaseHelpers = { withTestDatabase: typeof withTestDatabase; startTestApi: typeof startTestApi; allowPersonalBackups: typeof allowPersonalBackups };
-module.exports = { withTestDatabase, startTestApi, allowPersonalBackups };
+export type TestDatabaseHelpers = { withTestDatabase: typeof withTestDatabase; startTestApi: typeof startTestApi };
+module.exports = { withTestDatabase, startTestApi };

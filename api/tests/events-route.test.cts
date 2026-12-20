@@ -9,10 +9,10 @@ const path = (require('node:path') as typeof import('node:path'));
 // session lookup and module settings replaced by synthetic data.
 async function eventsServer(t: import('node:test').TestContext, { sessions = new Map(), modules = () => ['mail'] }: FixtureValue = {}) {
   const names = ['../dist/src/request-handler', '../dist/src/auth', '../dist/src/routes', '../dist/src/routes/events',
-    '../dist/src/services/module-settings', '../dist/src/services/restore-locks', '../dist/src/services/server-events'].map(name => require.resolve(name));
+    '../dist/src/services/module-settings', '../dist/src/services/server-events'].map(name => require.resolve(name));
   const previous = names.map(name => require.cache[name]);
   const stub = (name: FixtureValue, exports: FixtureValue) => { require.cache[name] = { id: name, filename: name, loaded: true, exports } as NodeJS.Module; };
-  const [handlerPath, authPath, routesPath, eventsPath, modulesPath, locksPath, busPath] = names;
+  const [handlerPath, authPath, routesPath, eventsPath, modulesPath, busPath] = names;
   for (const name of [handlerPath, eventsPath, busPath]) delete require.cache[name];
   const tokenOf = (req: FixtureValue) => /(?:^|;\s*)token=([^;]+)/.exec(req.headers.cookie || '')?.[1] || null;
   stub(authPath, {
@@ -25,7 +25,6 @@ async function eventsServer(t: import('node:test').TestContext, { sessions = new
     getUserModules: async (userId: string) => ['mail', 'calendar'].map(id => ({ id, enabled: modules(userId).includes(id) })),
     isModuleEnabled: async (userId: string, id: FixtureValue) => modules(userId).includes(id),
   });
-  stub(locksPath, { getActiveRestoreSections: async () => new Set<FixtureValue>() });
   stub(routesPath, require(eventsPath) as typeof import('../src/routes/events'));
   const { handleRequest } = require(handlerPath) as typeof import('../src/request-handler');
   const events = require(busPath) as typeof import('../src/services/server-events');

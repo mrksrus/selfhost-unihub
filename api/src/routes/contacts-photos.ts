@@ -29,7 +29,7 @@ function failed(error: unknown, fallback: string) {
 const PHOTO_HEADERS = { 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff' };
 
 const readRoute = { auth: 'user' as const, module: 'contacts' };
-const writeRoute = { ...readRoute, restoreSection: 'contacts' };
+const writeRoute = { ...readRoute };
 
 export = defineRoutes({
   'GET /api/contacts/:id/photo': { ...readRoute, gates: 'background-sync', handler: async (req: Request, userId: string) => {

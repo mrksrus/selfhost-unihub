@@ -39,7 +39,7 @@ function withPassword(work: (req: RouteRequest, userId: string, body: unknown) =
 }
 
 const keyAnswer = (key: string): InstanceBackupKeyResponse => ({ key, key_fingerprint: keyFingerprint(Buffer.from(key, 'base64')) });
-const admin = { auth: 'admin', permission: 'server.settings', module: null, restoreSection: null } as const;
+const admin = { auth: 'admin', permission: 'server.settings', module: null } as const;
 
 export = defineRoutes({
   'GET /api/admin/instance-backup': { auth: 'admin', permission: 'server.settings', module: null, handler: async () => {
@@ -47,7 +47,7 @@ export = defineRoutes({
     return { ...status };
   } },
 
-  'POST /api/admin/instance-backup/run': { auth: 'admin', permission: 'server.settings', module: null, restoreSection: null, body: { limit: 1024 },
+  'POST /api/admin/instance-backup/run': { auth: 'admin', permission: 'server.settings', module: null, body: { limit: 1024 },
     handler: async (req: RouteRequest, userId: string) => {
       // The worker owner runs the backup; another process (a handover) does not start one.
       if (!isWorkerOwner()) return { error: 'The server is starting its background work; try again in a minute.', code: 'INSTANCE_BACKUP_NOT_READY', status: 503 };
@@ -62,7 +62,7 @@ export = defineRoutes({
       }
     } },
 
-  'PUT /api/admin/instance-backup/settings': { auth: 'admin', permission: 'server.settings', module: null, restoreSection: null, body: { limit: 2048 },
+  'PUT /api/admin/instance-backup/settings': { auth: 'admin', permission: 'server.settings', module: null, body: { limit: 2048 },
     handler: async (req: RouteRequest, userId: string, body: unknown, res: ServerResponse) => {
       const confirmed = await confirmPasswordHash(userId, (body as { current_password?: unknown } | null)?.current_password, res);
       if ('refused' in confirmed) return confirmed.refused;
@@ -70,7 +70,7 @@ export = defineRoutes({
         () => updateInstanceBackupSchedule(userId, body, { req })) };
     } },
 
-  'POST /api/admin/instance-backup/remove-legacy': { auth: 'admin', permission: 'server.settings', module: null, restoreSection: null, body: { limit: 1024 },
+  'POST /api/admin/instance-backup/remove-legacy': { auth: 'admin', permission: 'server.settings', module: null, body: { limit: 1024 },
     handler: async (req: RouteRequest, userId: string, body: unknown, res: ServerResponse) => {
       const confirmed = await confirmPasswordHash(userId, (body as { current_password?: unknown } | null)?.current_password, res);
       if ('refused' in confirmed) return confirmed.refused;

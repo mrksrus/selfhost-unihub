@@ -160,7 +160,7 @@ test('accepted changes nudge the durable scheduler as foreground work; the due s
       return [{ affectedRows: 1 }];
     } };
   setDb({ getConnection: async () => cx, execute: (async (sql: string) => {
-    if (sql.includes('FROM backup_restore_jobs') || sql.includes('FROM user_settings')) return [[]];
+    if (sql.includes('FROM user_settings')) return [[]];
     if (sql.includes('SELECT w.id,w.user_id,w.mail_account_id')) return [[
       { id: 'due-1', user_id: 'owner', mail_account_id: 'due-acct', state: 'retry_wait', action: 'read' },
       { id: 'due-2', user_id: 'owner', mail_account_id: 'due-acct', state: 'queued', action: 'star' }]];
@@ -237,7 +237,7 @@ test('lease lost after connect destroys transport before any provider operation'
     if (sql.includes('SELECT * FROM mail_accounts')) return [[{ id: 'lost-account', user_id: 'owner',
       sync_mode: 'sync', is_active: 1 }]];
     if (sql.includes('FROM mail_writebacks WHERE id=?')) return [[{ id: 'accepted-op' }]];
-    if (sql.includes('backup_restore_jobs') || sql.includes('user_settings')) return [[]];
+    if (sql.includes('user_settings')) return [[]];
     throw new Error(`Unexpected ${sql}`);
   }) } as FixtureValue);
   await mail.runMailOperationsNow('lost-account');
@@ -271,7 +271,7 @@ test('account stop aborts a running operation job and destroys its guarded socke
     if (sql.includes('SELECT * FROM mail_accounts')) return [[{ id: 'stop-account', user_id: 'owner', sync_mode: 'sync', is_active: 1 }]];
     if (sql.includes('SELECT user_id FROM mail_accounts')) return [[{ user_id: 'owner' }]];
     if (sql.includes('FROM mail_writebacks WHERE id=?')) return [[{ id: 'accepted-op' }]];
-    if (sql.includes('FROM backup_restore_jobs') || sql.includes('FROM user_settings')) return [[]];
+    if (sql.includes('FROM user_settings')) return [[]];
     remoteCommands++; assert.fail(`Unexpected provider/mutation SQL after stop: ${sql}`);
   }) } as FixtureValue);
   await mail.runMailOperationsNow('stop-account', { foregroundJobIds: ['stop-job'] });

@@ -393,12 +393,6 @@ test('the backfill threads older mail from the header part of its raw files, res
   // Mail restored from an older archive has no key again; while the mail
   // section is being restored the backfill leaves the user alone.
   await pool.execute('UPDATE emails SET in_reply_to = NULL, references_header = NULL, thread_key = NULL WHERE id = ?', [folded]);
-  const job = crypto.randomUUID();
-  await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, operation, requested_sections) VALUES (?, ?, 'running', 'restore', ?)", [job, owner, JSON.stringify(['mail'])]);
-  const waiting = await runMailThreadBackfill({}, { force: true });
-  assert.equal(waiting.skippedUsers, 1);
-  assert.equal((await keyOf(folded)).thread_key, null);
-  await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [job]);
   // A raw directory that is not there (an unmounted volume) is not taken for missing files.
   const ownDir = path.join(roots.raw, owner);
   await fs.rename(ownDir, `${ownDir}.away`);

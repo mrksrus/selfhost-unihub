@@ -2,7 +2,6 @@ import type { FixtureValue } from './helpers/test-types.cts';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
-const { allowPersonalBackups } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const http = require('node:http') as typeof import('node:http');
 const fs = require('node:fs/promises') as typeof import('node:fs/promises');
 const os = require('node:os') as typeof import('node:os');
@@ -21,10 +20,9 @@ const { createBackupRuntime } = require('./helpers/isolated-backup-runtime.cts')
 //   at once and is audited; the current device signs out with Sign out
 // - one push channel per device and transport
 // - lock reports, lock state and the device settings stay with the device
-// - last use, the clean-up of idle devices, user deletion, and a personal
-//   restore, which brings no device back
+// - last use, the clean-up of idle devices and user deletion
 // Most of the time goes to building the fresh schema (every upgrade step).
-test('devices: binding at sign-in, key adoption, owner-scoped list and removal, push channels, lock reports, clean-up and restore', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async () => {
+test('devices: binding at sign-in, key adoption, owner-scoped list and removal, push channels, lock reports and clean-up', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async () => {
   const mysql = require('mysql2/promise') as typeof import('mysql2/promise');
   assert.match(process.env.MYSQL_TEST_DATABASE as string, /_test$/);
   const pool = mysql.createPool({ host: process.env.MYSQL_TEST_HOST, port: Number(process.env.MYSQL_TEST_PORT || 3306), database: process.env.MYSQL_TEST_DATABASE,
@@ -36,7 +34,6 @@ test('devices: binding at sign-in, key adoption, owner-scoped list and removal, 
     const [tables] = await pool.query<RowDataPacket[]>('SHOW TABLES'); assert.equal(tables.length, 0, 'Use an empty disposable test database'); owned = true;
     runtime = createBackupRuntime(directory, 'devices-synthetic-key', pool);
     await runtime('services/database').ensureSchema();
-    await allowPersonalBackups(pool);
     const password = 'devices-fixture-password-2026';
     const passwordHash = await require('bcryptjs').hash(password, 10);
     const ids: Record<string, string> = {};
@@ -397,45 +394,6 @@ test('devices: binding at sign-in, key adoption, owner-scoped list and removal, 
     assert.equal(await devices.pruneIdleDevices(), 1);
     assert.deepEqual(await rows('SELECT id FROM devices ORDER BY id'), kept, 'only the idle device without a session went');
     assert.equal((await blairLaptop('GET', '/auth/me')).user.id, ids.blair, 'a signed-in device is never cleaned up');
-
-    // --- A personal restore brings no device back -----------------------------
-    const backupKept = await rows('SELECT id, user_id, key_hash FROM devices ORDER BY id');
-    const sessionsKept = await rows('SELECT id, device_id FROM sessions ORDER BY id');
-    const wait = async (route: string, ...statuses: string[]) => {
-      const deadline = Date.now() + 30000;
-      let last: FixtureValue = null;
-      while (Date.now() < deadline) {
-        const { job } = await laptop('GET', route);
-        assert.notEqual(job.status, 'failed', job.error);
-        if (statuses.includes(job.status)) return job;
-        last = job;
-        await new Promise(resolve => setTimeout(resolve, 25));
-      }
-      assert.fail(`${route} never reached ${statuses.join(' or ')}: ${JSON.stringify(last)}`);
-    };
-    // The backup is taken while a second device exists, which is then removed.
-    const tablet = client(agents.tablet);
-    await tablet.signIn('alex@example.test', { key: newKey(), kind: 'web' });
-    const tabletId = (await deviceOf(tablet)).id;
-    const created = await laptop('POST', '/backup/jobs', { sections: ['settings'], encrypt: true }, 202);
-    await wait(`/backup/jobs/${created.job.id}`, 'ready');
-    const { recovery_password } = await laptop('POST', `/backup/jobs/${created.job.id}/recovery-password/reveal`, {});
-    const archive = await laptop('GET', `/backup/jobs/${created.job.id}/download`);
-    assert.ok(Buffer.isBuffer(archive) && archive.length > 0);
-    await laptop('DELETE', `/devices/${tabletId}`);
-    const imported = await laptop('POST', '/backup/import?sections=settings&conflict_mode=replace', archive, 202);
-    // This installation's own backup may open without its recovery password.
-    if ((await wait(`/backup/restore-jobs/${imported.job.id}`, 'awaiting_password', 'validated')).status === 'awaiting_password') {
-      await laptop('POST', `/backup/restore-jobs/${imported.job.id}/unlock`, { password: recovery_password }, 202);
-      await wait(`/backup/restore-jobs/${imported.job.id}`, 'validated');
-    }
-    await laptop('POST', `/backup/restore-jobs/${imported.job.id}/start`, {}, 202);
-    await wait(`/backup/restore-jobs/${imported.job.id}`, 'completed');
-    assert.deepEqual(await rows('SELECT id, user_id, key_hash FROM devices ORDER BY id'), backupKept, 'the removed device stays removed and the others are untouched');
-    assert.deepEqual((await rows('SELECT id, device_id FROM sessions ORDER BY id')).filter(row => row.device_id !== tabletId), sessionsKept, 'no session comes back or moves');
-    assert.equal(await count('SELECT COUNT(*) AS n FROM devices WHERE id = ?', [tabletId]), 0);
-    assert.equal((await laptop('GET', '/settings/values/device')).settings.app_lock_relock_after.value, '300', 'the device\'s own settings are not part of a personal backup');
-    assert.equal((await tablet('GET', '/auth/me', undefined, 401)).error, 'Unauthorized');
 
     // --- Deleting a person removes their devices -----------------------------
     assert.ok(await count('SELECT COUNT(*) AS n FROM devices WHERE user_id = ?', [ids.dana]) > 0);

@@ -10,7 +10,6 @@ import { withTransaction } from './transactions';
 import { accessLevel, assertReach, grantsOn, setGrant, shareCounts } from './access';
 import { membershipOf } from './groups';
 import { isModuleEnabled } from './module-settings';
-import { lockedRestoreSections } from './restore-locks';
 import { recordAudit } from './audit';
 import { assertCaller } from './caller-proof';
 import { assertMayChangeAdmin } from './invites';
@@ -76,10 +75,6 @@ async function assertOfferer(cx: SqlExecutor, offererId: string, row: Row, to: s
   if (!await managerMay(cx, offererId, row, to)) throw forbidden('SHARE_OUT_OF_REACH', 'This calendar is not shared with a group of yours that the person is in.');
 }
 
-async function assertNoRestore(cx: SqlExecutor, person: string | null) {
-  if (person && (await lockedRestoreSections(person, cx)).has('calendar')) throw conflict('RESTORE_IN_PROGRESS', 'Restore in progress for calendar. Try again when it has finished.');
-}
-
 /**
  * Moves the calendar and every row that carries its owner to `to` (null:
  * the organisation), under the calendar's lock. The new owner's share goes,
@@ -87,7 +82,6 @@ async function assertNoRestore(cx: SqlExecutor, person: string | null) {
  * pending offer ends.
  */
 async function handOver(cx: SqlExecutor, row: Row, to: string | null, actorId: string, accountId: string | null) {
-  for (const person of [row.userId, to]) await assertNoRestore(cx, person);
   const [moving] = await cx.execute<RowDataPacket[]>('SELECT 1 FROM calendar_event_moves WHERE source_calendar_id = ? OR target_calendar_id = ? LIMIT 1', [row.id, row.id]);
   if (moving.length) throw movePending();
   const from = row.userId;
@@ -243,7 +237,6 @@ async function adminHandOver(adminId: string, calendarId: string, body: unknown,
     const row = await adminCalendar(cx, adminId, calendarId);
     if (to === 'bin') {
       if (!row.userId) throw invalid('A calendar no person owns is deleted with Delete.');
-      await assertNoRestore(cx, row.userId);
       return row;
     }
     if (target) await assertRecipient(cx, row, target);

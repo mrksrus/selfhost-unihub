@@ -12,7 +12,6 @@ import path from 'path';
 import { promisify } from 'util';
 import { db } from '../state';
 import { isModuleBackgroundEnabled } from './module-settings';
-import { isSectionRestoreActive } from './restore-locks';
 import { canRunModule } from './access-policy';
 import { toBooleanFlag, buildImapConnectionConfig } from './mail-host-policy';
 import { normalizeMailAccountId, isMailAccountSyncRunning } from './mail-durable-jobs';
@@ -306,9 +305,6 @@ async function processMailServerDeletionForAccountUnlocked(accountId: string, { 
     if (!account || account.sync_mode === 'sync') return { accountId: normalizedAccountId, skipped: true, reason: 'not_enabled_or_grace_pending' };
     if (!await isModuleBackgroundEnabled(account.user_id, 'mail')) {
       return { accountId: normalizedAccountId, skipped: true, reason: 'module_paused' };
-    }
-    if (await isSectionRestoreActive(account.user_id, 'mail')) {
-      return { accountId: normalizedAccountId, skipped: true, reason: 'mail_restore_running' };
     }
     if (await providerDeletionForbidden(account.user_id)) {
       return { accountId: normalizedAccountId, skipped: true, reason: 'policy_forbids' };

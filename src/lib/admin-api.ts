@@ -417,8 +417,9 @@ export async function applyRetentionNow(currentPassword: string) {
 import type {
   AdminAccountResponse, AdminBinEmptyRequest, AdminCalendarAccount, AdminCalendarAccountCreateRequest, AdminCalendarAccountUpdateRequest,
   AdminClearModule, AdminDeleteResponse, AdminMailAccount, AdminMailAccountCreateRequest, AdminMailAccountUpdateRequest,
-  AdminUserAccountsResponse, AdminUserBackupsResponse,
+  AdminUserAccountsResponse,
 } from '../../api/src/contracts/admin-accounts';
+import type { BackupJob } from '../../api/src/contracts/backup';
 import type { BinDeleteResponse, BinListResponse, BinModule } from '../../api/src/contracts/bin';
 import type { MailHostTrustResult } from '@/components/mail/mail-page-model';
 export type {
@@ -457,7 +458,7 @@ export async function fetchAdminUserAccounts(userId: string, signal?: AbortSigna
   return { user_id: userId, mail_accounts: answer?.mail_accounts ?? [], calendar_accounts: answer?.calendar_accounts ?? [], managed_books: answer?.managed_books ?? [], shared_calendars: answer?.shared_calendars ?? [] };
 }
 export async function fetchAdminUserBackups(userId: string, signal?: AbortSignal) {
-  return unwrap(await api.get<AdminUserBackupsResponse>(userPath(userId, '/backups'), { signal }))?.jobs ?? [];
+  return unwrap(await api.get<{ jobs: BackupJob[] }>(userPath(userId, '/backups'), { signal }))?.jobs ?? [];
 }
 export async function addAdminMailAccount(userId: string, account: Omit<AdminMailAccountCreateRequest, 'current_password'>, currentPassword: string) {
   return unwrapAccount(await api.post<AdminAccountResponse<AdminMailAccount>>(userPath(userId, '/mail-accounts'), withPassword(account, currentPassword)))?.account;

@@ -6,13 +6,13 @@ import { compileRouteMatcher } from './route-matcher';
 import { isPermission } from '../security/permissions';
 
 // A route is declared with its policy. request-handler.ts reads only the spec:
-// who may call it, which module and restore section gate it, how large and of
+// who may call it, which module gates it, how large and of
 // what kind its body may be, which CSRF rule applies and whether the handler
 // writes the response itself. A handler of a 'user' or 'admin' route receives
 // a signed-in user id; the boundary has already refused anyone else.
 type RouteMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 type RouteAuth = 'public' | 'user' | 'admin';
-type RouteBodyKind = 'json' | 'backup-upload' | 'upload' | 'none';
+type RouteBodyKind = 'json' | 'upload' | 'none';
 type RouteCsrf = 'token' | 'background-header' | 'none';
 type RouteResponseMode = 'json' | 'stream' | 'upgrade';
 type RouteGates = 'exempt' | 'background-sync';
@@ -47,11 +47,6 @@ type PolicyDeclaration = PolicyKey | { policy: PolicyKey; query: Readonly<Record
 interface RoutePolicy {
   // A module id gates the route behind that module's switch; null is a core route.
   module?: string | null;
-  // The recovery section whose running restore makes this route read-only;
-  // '*' refuses during any restore. Required on POST/PUT/DELETE outside
-  // /api/backup and /api/auth; an explicit null states that the route writes
-  // nothing a restore replaces.
-  restoreSection?: string | null;
   // kind 'upload' hands the handler an UploadBody instead of parsed JSON.
   body?: { limit?: number; kind?: RouteBodyKind };
   // 'token' is the cookie/header pair; 'background-header' additionally accepts
@@ -65,7 +60,7 @@ interface RoutePolicy {
   response?: RouteResponseMode;
   // F13, 'user' routes only: the policies of the data a mutating route
   // removes or resets (destructive), and those of the other actions a policy
-  // can forbid (requires: adding an account, creating or restoring a backup,
+  // can forbid (requires: adding an account, creating an export,
   // taking an offline copy). The route policy test
   // keeps every route that removes data either destructive or on its reasoned
   // list. An administrator's route acts through the admin path, which a
@@ -116,7 +111,7 @@ const MUTATING_METHODS = new Set<string>(['POST', 'PUT', 'DELETE']);
 // their validators accept; a route carrying more declares body.limit.
 const DEFAULT_BODY_LIMIT = 16384;
 const AUTH_VALUES = new Set<string>(['public', 'user', 'admin']);
-const BODY_KINDS = new Set<string>(['json', 'backup-upload', 'upload', 'none']);
+const BODY_KINDS = new Set<string>(['json', 'upload', 'none']);
 const CSRF_VALUES = new Set<string>(['token', 'background-header', 'none']);
 const RESPONSE_MODES = new Set<string>(['json', 'stream', 'upgrade']);
 const GATES_VALUES = new Set<string>(['exempt', 'background-sync']);
@@ -146,7 +141,6 @@ function defineRoutes<T extends RouteTable>(table: T): T {
     if (spec.auth === 'admin' && !isPermission(permission)) invalid(key, 'an admin route declares the permission it needs');
     if (spec.auth !== 'admin' && permission !== undefined) invalid(key, 'only an admin route declares a permission');
     if (spec.module !== undefined && spec.module !== null && typeof spec.module !== 'string') invalid(key, 'module must be an id or null');
-    if (spec.restoreSection !== undefined && spec.restoreSection !== null && typeof spec.restoreSection !== 'string') invalid(key, 'restoreSection must be a section, "*" or null');
     if (spec.body !== undefined) {
       if (spec.body.limit !== undefined && (!Number.isInteger(spec.body.limit) || spec.body.limit <= 0)) invalid(key, 'body.limit must be a positive integer');
       if (spec.body.kind !== undefined && !BODY_KINDS.has(spec.body.kind)) invalid(key, `unknown body kind ${String(spec.body.kind)}`);
@@ -198,34 +192,21 @@ function mergeRouteTables(...tables: RouteTable[]): RouteTable {
 interface RouteTableInvariants {
   // Ids whose /api/<id>/ prefix must declare that module.
   moduleIds: readonly string[];
-  // Recovery sections with tables; each must be written by at least one route,
-  // or a restore of it would lock nothing.
-  sections?: readonly string[];
-  // Keys under these prefixes may omit restoreSection: backup routes run the
-  // restore, auth routes sign in and out.
-  restoreExemptPrefixes?: readonly string[];
   // The policy keys that can refuse an action (the registry's); a route
   // declaring any other key is refused.
   policyKeys?: readonly string[];
 }
 
 // Whole-table rules, checked at startup and by the policy test: an admin route
-// declares auth 'admin', a module route declares its module, a mutating route
-// states its restore section, every section has a write route, every declared
+// declares auth 'admin', a module route declares its module, every declared
 // policy can refuse, and every key resolves through the matcher.
-function assertRouteTable(table: RouteTable, { moduleIds, sections = [], restoreExemptPrefixes = ['/api/backup/', '/api/auth/'], policyKeys }: RouteTableInvariants) {
+function assertRouteTable(table: RouteTable, { moduleIds, policyKeys }: RouteTableInvariants) {
   const match = compileRouteMatcher(Object.keys(table));
-  for (const section of sections) {
-    if (!Object.values(table).some(spec => spec.restoreSection === section)) throw new Error(`Invalid route table: no route writes section ${section}`);
-  }
   for (const [key, spec] of Object.entries(table)) {
     const { method, path } = splitRouteKey(key);
     if (path.startsWith('/api/admin/') && spec.auth !== 'admin') invalid(key, 'routes under /api/admin/ must declare auth "admin"');
     const moduleId = moduleIds.find(id => path === `/api/${id}` || path.startsWith(`/api/${id}/`));
     if (moduleId && spec.module !== moduleId) invalid(key, `routes under /api/${moduleId}/ must declare module "${moduleId}"`);
-    if (MUTATING_METHODS.has(method) && spec.restoreSection === undefined && !restoreExemptPrefixes.some(prefix => path.startsWith(prefix))) {
-      invalid(key, 'a mutating route must declare restoreSection (a section, "*" or null)');
-    }
     for (const module of spec.appLockModules ?? []) if (!moduleIds.includes(module)) invalid(key, `unknown module ${module} in appLockModules`);
     if (policyKeys) {
       for (const entry of [...spec.destructive ?? [], ...spec.requires ?? []]) {

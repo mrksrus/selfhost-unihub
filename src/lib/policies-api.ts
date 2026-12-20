@@ -13,7 +13,7 @@ export type { Allowance, EffectivePoliciesResponse, TwoFactorRequirement, Effect
 
 export const POLICY_KEYS = [
   'mail.mode.download', 'mail.mode.sync', 'mail.mode.new_accounts', 'mail.provider_delete',
-  'backup.download_mail', 'backup.create', 'backup.restore', 'backup.delete', 'backup.server_retention_days',
+  'data.export',
   'accounts.add', 'accounts.remove', 'accounts.reset', 'accounts.admin_manage',
   'account.delete', 'data.clear', 'bin.delete',
   'app_lock.required', 'app_lock.max_background', 'app_lock.screenshots',
@@ -23,17 +23,13 @@ export const POLICY_KEYS = [
   'notifications.detail', 'contacts.phone_sync', 'contacts.directory', 'offline.copies', 'logs.activity',
 ] as const satisfies readonly PolicyKey[];
 
-/** Every key's default (allowed, except personal backups), from the default. Shown until the server's answer arrives. */
+/** Every key's default, from the default. Shown until the server's answer arrives. */
 export const DEFAULT_POLICY_VALUES: PolicyValues = {
   'mail.mode.download': 'allowed',
   'mail.mode.sync': 'allowed',
   'mail.mode.new_accounts': 'user_choice',
   'mail.provider_delete': 'user_choice',
-  'backup.download_mail': 'user_choice',
-  'backup.create': 'forbidden',
-  'backup.restore': 'forbidden',
-  'backup.delete': 'allowed',
-  'backup.server_retention_days': null,
+  'data.export': 'allowed',
   'accounts.add': 'allowed',
   'accounts.remove': 'allowed',
   'accounts.reset': 'allowed',

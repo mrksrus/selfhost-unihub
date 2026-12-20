@@ -9,7 +9,6 @@ import { LATEST_MIGRATION_ID } from './database';
 import { ENCRYPTION_KEY } from '../config';
 import { fileRoots, spawnClient, INSTANCE_BACKUP_ROOTS } from './instance-backup';
 import { readInstanceBackupHeader, scanInstanceBackup, type FileSink } from './instance-backup-format';
-import { pauseMailRestore } from './backup-mail-engine';
 import { firstRunOpen, storeRestoredKeys } from './instance-backup-key';
 import { syncAccountSql } from './instance-backup-scope';
 import { ensureDefaultMailFoldersForUser } from './mail-folders';
@@ -195,12 +194,34 @@ async function dropTables(connection: Connection) {
   await connection.query('SET FOREIGN_KEY_CHECKS = 1');
 }
 
+// Every account of the person paused until it is reconnected, its engine
+// jobs paused and accepted provider operations taken off the queue as
+// needing attention: a restore can bring back local copies the server no
+// longer has, and Sync must not remove them before the person confirms the
+// account's policy again.
+async function pauseMailRestore(connection: Connection, userId: string) {
+  await connection.execute(`UPDATE mail_accounts SET is_active = FALSE, delete_emails_on_server = FALSE,
+    server_delete_enabled_at = NULL, server_delete_grace_until = NULL, sync_policy_confirmed_at = NULL WHERE user_id = ?`, [userId]);
+  await connection.execute(`UPDATE mail_engine_accounts SET generation = generation + 1,
+    paused_reason = 'Restore requires provider identity revalidation',
+    lease_owner = NULL, lease_until = NULL WHERE user_id = ?`, [userId]);
+  await connection.execute(`UPDATE mail_engine_jobs SET state = 'paused', cancellation_requested = TRUE,
+    lease_owner = NULL, lease_until = NULL, error = 'Restore requires provider identity revalidation'
+    WHERE user_id = ? AND state IN ('queued','running','error')`, [userId]);
+  await connection.execute(`UPDATE mail_writebacks SET state = 'needs_attention', status = 'conflict',
+    is_current = FALSE,
+    evidence_json = JSON_SET(COALESCE(evidence_json, JSON_OBJECT()), '$.restore_requires_revalidation', TRUE),
+    error = 'Restore paused this accepted operation; verify provider identity and outcome before retrying'
+    WHERE user_id = ? AND status <> 'done'
+      AND (state IS NULL OR state NOT IN ('cancelled','superseded','rejected'))`, [userId]);
+}
+
 async function clearInstallationState(connection: Connection, run: { id: string; fileName: string; size: number; sha256: string }) {
   // A backup of 0.28 (upgrade step 25) has no devices yet; the next start's
   // upgrade adds the table, empty.
   const [devicesTable] = await connection.query<RowDataPacket[]>("SHOW TABLES LIKE 'devices'");
   // A backup from before 0.30 (upgrade step 27) has neither table.
-  const [organisationTables] = await connection.query<RowDataPacket[]>("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('invites', 'login_attempts', 'sign_in_networks')");
+  const [organisationTables] = await connection.query<RowDataPacket[]>("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('invites', 'login_attempts', 'sign_in_networks', 'backup_restore_jobs')");
   const present = new Set(organisationTables.map(row => String(row.name)));
   const statements: [string, ExecuteValues[]][] = [
     ['DELETE FROM sessions', []],
@@ -224,10 +245,10 @@ async function clearInstallationState(connection: Connection, run: { id: string;
     ['DELETE FROM two_factor_challenges', []],
     ['UPDATE mail_engine_accounts SET lease_owner = NULL, lease_until = NULL', []],
     ['UPDATE mail_engine_jobs SET lease_owner = NULL, lease_until = NULL', []],
-    // Uploaded and staged restore archives are not in an instance backup.
-    [`UPDATE backup_restore_jobs SET status = 'failed', phase = 'failed', archive_path = NULL, completed_at = UTC_TIMESTAMP(),
+    // Uploaded and staged restore archives are not in an instance backup (one from before 0.42 has the table).
+    ...present.has('backup_restore_jobs') ? [[`UPDATE backup_restore_jobs SET status = 'failed', phase = 'failed', archive_path = NULL, completed_at = UTC_TIMESTAMP(),
       error = 'This restore was interrupted by a restore of the whole installation; its archive was not part of that backup.'
-      WHERE status NOT IN (${terminalRestoreStates.map(() => '?').join(', ')})`, terminalRestoreStates],
+      WHERE status NOT IN (${terminalRestoreStates.map(() => '?').join(', ')})`, terminalRestoreStates] as [string, ExecuteValues[]]] : [],
     // The run that wrote this backup was still running when its dump was
     // taken; it counts after every run the dump shows as succeeded.
     [`UPDATE instance_backups SET status = 'succeeded', file_name = ?, size_bytes = ?, sha256 = ?, finished_at = UTC_TIMESTAMP(),
@@ -252,7 +273,7 @@ async function clearInstallationState(connection: Connection, run: { id: string;
   try {
     for (const [sql, values] of statements) await connection.execute(sql, values);
     // The account restore's policy for accepted mail operations, for every
-    // person (backup-mail-engine.ts): accounts paused until reconnected, engine
+    // person (pauseMailRestore): accounts paused until reconnected, engine
     // jobs paused, accepted moves, flags and deletions taken off the queue as
     // needing attention, so only a read-only check of the provider follows.
     const [owners] = await connection.query<RowDataPacket[]>('SELECT DISTINCT user_id FROM mail_accounts');

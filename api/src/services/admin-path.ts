@@ -1,9 +1,8 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import type { AdminCalendarAccount, AdminMailAccount, AdminUserAccountsResponse } from '../contracts/admin-accounts';
 import { db } from '../state';
-import { badRequest, conflict, forbidden, notFound } from '../http/errors';
+import { badRequest, forbidden, notFound } from '../http/errors';
 import { isModuleEnabled } from './module-settings';
-import { isSectionRestoreActive } from './restore-locks';
 import { assertMayChangeAdmin } from './invites';
 import { managedBooksOf } from './address-books';
 import { sharedCalendarsOf } from './calendar-ownership';
@@ -37,14 +36,11 @@ async function assertPerson(userId: string) {
   if (!row) throw notFound('USER_NOT_FOUND', 'User not found');
 }
 
-/** The person exists, has the module on, and no restore of its section is running. */
-async function assertPersonModule(userId: string, module: string, section = module) {
+/** The person exists and has the module on. */
+async function assertPersonModule(userId: string, module: string) {
   await assertPerson(userId);
   if (!await isModuleEnabled(userId, module)) {
     throw forbidden('MODULE_DISABLED', 'This module is turned off for this person. They turn it on in their Settings.', { module });
-  }
-  if (await isSectionRestoreActive(userId, section)) {
-    throw conflict('RESTORE_IN_PROGRESS', `A restore of this person's ${section} is running. Try again when it has finished.`);
   }
 }
 

@@ -23,7 +23,8 @@ const AUDIT_ACTIONS = [
   'admin.policy_changed',
   'admin.mail_account_added', 'admin.mail_account_changed', 'admin.mail_account_removed', 'admin.mail_account_reset',
   'admin.calendar_account_added', 'admin.calendar_account_changed', 'admin.calendar_account_removed',
-  'admin.backup_deleted', 'admin.bin_emptied', 'admin.bin_item_deleted', 'admin.data_cleared',
+  // admin.backup_deleted: a personal backup, before 0.42; admin.export_deleted: an export.
+  'admin.backup_deleted', 'admin.export_deleted', 'admin.bin_emptied', 'admin.bin_item_deleted', 'admin.data_cleared',
   'mail.account_disconnected', 'mail.account_purged',
   // A person signed one of their devices out for good (F5).
   'device.removed',
@@ -48,6 +49,8 @@ const AUDIT_ACTIONS = [
   'chat.new_key', 'chat.key_upgraded',
   // Instance backups that hold chat history under the old encryption, removed by an administrator.
   'admin.instance_backup_legacy_removed',
+  // The personal backups of releases before 0.42 removed by an administrator, with the counts.
+  'admin.personal_backups_removed',
   // The generated backup key shown once or replaced, a backup downloaded, an installation restored (no actor of the old one).
   'admin.instance_backup_key_shown', 'admin.instance_backup_key_replaced', 'admin.instance_backup_downloaded', 'admin.instance_backup_restored',
   // S/MIME certificates and trusted issuers (routes/smime.ts): fingerprints, never a key, a password or a file.

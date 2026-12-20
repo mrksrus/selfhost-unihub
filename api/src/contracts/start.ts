@@ -31,7 +31,6 @@ export interface StartModule {
   enabled: boolean;
   background: boolean;
   backgroundSupported: boolean;
-  recoverySection: string | null;
   policy?: StartPolicyOff;
 }
 

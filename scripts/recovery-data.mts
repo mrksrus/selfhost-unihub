@@ -1,7 +1,6 @@
-// The synthetic source data of the recovery checks and how they read it back:
-// recovery-fresh-install.mts (a user backup moves to another installation)
-// and instance-backup-drill.mts (an instance backup restores the whole
-// installation). The source gets data in every recovery section, partly
+// The synthetic source data of the instance backup drill
+// (instance-backup-drill.mts: an instance backup restores the whole
+// installation) and how it reads it back. The source gets data in every recovery section, partly
 // through the API and partly on the server (api/tests/helpers/
 // fresh-install-seed.cts); publicView() is what its owner sees through the
 // API, inspect() what only the server sees (fresh-install-inspect.cts).

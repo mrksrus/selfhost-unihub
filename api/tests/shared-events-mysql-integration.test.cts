@@ -109,11 +109,6 @@ test('shared events: levels, contributors own their points, the guard inside the
 
   // ── The owner's calendar restore and an archived calendar stop every write, the owner's too ──
   await share(team.id, 'edit');
-  const restoreJob = crypto.randomUUID();
-  await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["calendar"]')`, [restoreJob, ids.member]);
-  assert.deepEqual(await refused(alex, 'PUT', ev(meeting.id), { title: 'During restore' }), [409, 'RESTORE_IN_PROGRESS']);
-  assert.deepEqual(await refused(alex, 'POST', ev(meeting.id, '/subtasks'), { title: 'During restore' }), [409, 'RESTORE_IN_PROGRESS']);
-  await pool.execute("UPDATE backup_restore_jobs SET status = 'completed' WHERE id = ?", [restoreJob]);
   await pool.execute('UPDATE calendar_calendars SET archived_at = UTC_TIMESTAMP() WHERE id = ?', [team.id]);
   for (const client of [alex, blair]) {
     assert.deepEqual(await refused(client, 'PUT', ev(meeting.id), { title: 'Archived' }), [403, 'CALENDAR_FORBIDDEN']);

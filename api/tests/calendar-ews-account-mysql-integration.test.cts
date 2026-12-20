@@ -159,10 +159,6 @@ test('Exchange calendars: the address checked first, the password\'s reach, coll
     await setUserModules(userId, { modules: { calendar: { enabled: false } } });
     assert.equal((await turnOn(fresh, { ews_url: ews.address }, 409)).code, 'CALENDAR_MODULE_DISABLED');
     await setUserModules(userId, { modules: { calendar: { enabled: true } } });
-    const restoreId = crypto.randomUUID();
-    await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '[\"calendar\"]')", [restoreId, userId]);
-    assert.equal((await turnOn(fresh, { ews_url: ews.address }, 409)).code, 'CALENDAR_RESTORING');
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
     assert.equal(ews.requests.length, 0);
 
     const setPolicies = (values: Record<string, unknown>) => call('PUT', '/api/admin/policies', { values, current_password: password }, 200, clients.admin);

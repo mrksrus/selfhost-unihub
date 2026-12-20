@@ -4,7 +4,6 @@ import type { RouteRequest } from './types';
 import type { UpgradeRequest } from './http/websocket';
 import type { RouteSpec, RouteTable, UploadBody } from './http/route';
 
-import { BACKUP_DISABLED_MESSAGE, DISABLED_BACKUP_ROUTES } from './services/backup-availability';
 import crypto from 'crypto';
 import fs from 'fs';
 import { ServerResponse } from 'node:http';
@@ -28,19 +27,16 @@ import { noteRequest, timeRequest } from './http/server-timing';
 import { compileRouteMatcher } from './http/route-matcher';
 import { DEFAULT_BODY_LIMIT, routePolicies } from './http/route';
 import { getUserModules, isModuleEnabled } from './services/module-settings';
-import { getActiveRestoreSections } from './services/restore-locks';
 import { assertAllowed, resolvePolicy, withRequestPolicies } from './services/settings';
 import { appLockRefusal, deviceFromUserAgent } from './services/devices';
 import { twoFactorRequirement } from './services/sign-in-policies';
 import { buildContentDisposition } from './http/content-disposition';
-import { BACKUP_IMPORTS_ROOT } from './services/export-jobs';
 import { restoreInProgress } from './services/instance-restore-here';
 
 // Every route is a spec (http/route.ts); the boundary reads policy from it and
 // nothing else. Bodies are untrusted at dispatch; each route keeps its validation.
 const routeTable = routes as RouteTable;
 
-const BACKUP_UPLOAD_ROOT = BACKUP_IMPORTS_ROOT;
 // Compiled once from the route table: every key with a :param segment becomes a
 // segment matcher, so adding a route needs no change here.
 const matchRoute = compileRouteMatcher(Object.keys(routeTable));
@@ -135,21 +131,6 @@ async function gateRefusal(spec: RouteSpec, req: RouteRequest, routeKey: string,
       if (!phoneSync.allowed) {
         return { status: 403, body: { error: phoneSync.reason, code: 'MODULE_DISABLED', module: 'contacts', details: { policy: 'contacts.phone_sync', reason: phoneSync.reason } } };
       }
-    }
-  }
-
-  // Reject before parsing or spooling a potentially huge backup upload.
-  if (DISABLED_BACKUP_ROUTES.has(routeKey)) return { status: 503, body: { error: BACKUP_DISABLED_MESSAGE, status: 503 } };
-
-  const section = spec.restoreSection;
-  if (userId && section) {
-    const activeSections = await getActiveRestoreSections(userId);
-    if ((section === '*' && activeSections.size > 0) || activeSections.has(section)) {
-      return { status: 409, body: {
-        error: `Restore in progress for ${section}. This section is temporarily read-only.`,
-        code: 'RESTORE_IN_PROGRESS',
-        status: 409,
-      } };
     }
   }
 
@@ -300,19 +281,9 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
       return;
     }
 
-    const contentType = String(req.headers['content-type'] || '').toLowerCase();
-    const expectsBackupUpload = spec.body?.kind === 'backup-upload'
-      && (
-        contentType.includes('application/zip')
-        || contentType.includes('application/octet-stream')
-        || contentType.includes('application/vnd.unihub.backup')
-      );
     let body: unknown;
     if (spec.body?.kind === 'none') {
       body = undefined;
-    } else if (expectsBackupUpload) {
-      temporaryUploadPath = path.join(BACKUP_UPLOAD_ROOT, `${crypto.randomUUID()}.zip`);
-      body = await parseRawBodyToFile(req, temporaryUploadPath, maxBodySize);
     } else if (spec.body?.kind === 'upload') {
       const root = uploadSpoolRoot();
       await sweepStaleSpoolOnce(root);

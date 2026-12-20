@@ -35,7 +35,7 @@ const SCHEMA_FILES = ["api/src/services/database.ts", "api/src/services/data-inv
 // Each fence with the files that own its tables. An instance restore clears
 // installation state of several owners.
 const FENCES = [
-  { fence: SETTINGS_FENCE, owners: ["api/src/services/settings.ts", "api/src/services/backup-catalog.ts", "api/src/services/backup-export.ts", "api/src/services/backup-import.ts"] },
+  { fence: SETTINGS_FENCE, owners: ["api/src/services/settings.ts", "api/src/services/personal-backups-migration.ts"] },
   { fence: DEVICES_FENCE, owners: ["api/src/services/devices.ts", "api/src/services/instance-restore.ts"] },
   // settings.ts reads memberships to resolve a person's group policies in one query; writes stay in groups.ts.
   { fence: GROUPS_FENCE, owners: ["api/src/services/groups.ts", "api/src/services/settings.ts"] },

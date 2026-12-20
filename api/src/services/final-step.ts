@@ -3,21 +3,18 @@ import type { SqlExecutor } from '../types';
 import type { EffectivePolicy, PolicyKey } from '../contracts/policies';
 import type { PolicyActor } from './settings';
 import { db } from '../state';
-import { ApiError, conflict, forbidden } from '../http/errors';
+import { ApiError, forbidden } from '../http/errors';
 import { lockedPolicies, policyForbids, POLICIES } from './settings';
 import { lockedUserModules } from './module-settings';
-import { lockedRestoreSections } from './restore-locks';
-import { sectionOf } from './access-policy';
 import { lockUnchanged } from './account-identity';
 import { assertCaller } from './caller-proof';
 import type { AccountSnapshot } from './account-identity';
 
 // The last check of every destructive step (F13): deleting for good,
-// clearing, removing or resetting an account, deleting a backup, erasing at
+// clearing, removing or resetting an account, erasing at
 // the provider. The request boundary and a service's early checks answer
 // fast, but they can be older than what holds when the step acts: an
-// administrator's save, a module switched off, a restore admitted while the
-// step waited. So the step asks again inside its final transaction, after
+// administrator's save or a module switched off while the step waited. So the step asks again inside its final transaction, after
 // its own row locks, on that transaction's connection, with locking reads
 // (current, whatever the transaction read before), and those locks are held
 // until it commits:
@@ -30,14 +27,12 @@ import type { AccountSnapshot } from './account-identity';
 //      accounts before calendar accounts, by id);
 //   2. the rules revision row, shared, then the person's group memberships
 //      and the policies of the installation and of those groups;
-//   3. the person's module switches row, shared;
-//   4. the person's restore jobs (every row and the gap for a new one), shared.
+//   3. the person's module switches row, shared.
 //
 // A change of rules (a policy save or a membership change, settings.ts
-// changeRules) locks the revision row first, a module switch its
-// settings row, and a restore's admission (create, start, retry, unlock;
-// backup-restore-jobs.ts) its own job row and the person's others; each
-// therefore commits before the step reads it or waits until the step ends.
+// changeRules) locks the revision row first and a module switch its
+// settings row; each therefore commits before the step reads it or waits
+// until the step ends.
 // docs/AUTH_ADMIN_SETTINGS.md describes the order once.
 
 interface FinalStep {
@@ -45,12 +40,10 @@ interface FinalStep {
   /** The route's policies of the action; an administrator's actor passes them (F13). */
   policies?: readonly PolicyKey[];
   actor?: PolicyActor;
-  /** Every module the step writes: its switch, and the restore section it belongs to. */
+  /** Every module the step writes: its switch. */
   modules?: readonly string[];
   /** A worker's step: the module's background switch counts as well. */
   background?: boolean;
-  /** Refused while any restore of the person runs (deleting the account). */
-  anyRestore?: boolean;
   /** Accounts the step chose before it waited, still as it saw them (account-identity.ts): locked shared, first, by id. */
   unchanged?: readonly AccountSnapshot[];
 }
@@ -62,10 +55,9 @@ interface FinalStepAnswer {
 
 const isPolicyKey = (key: string): key is PolicyKey => Object.prototype.hasOwnProperty.call(POLICIES, key);
 const moduleOff = (module: string) => forbidden('MODULE_DISABLED', 'This module is disabled. Enable it in Settings.', { module });
-const restoring = (module: string) => conflict('RESTORE_IN_PROGRESS', `Restore in progress for ${module}. This section is temporarily read-only.`);
 
-/** Throws POLICY_FORBIDS, MODULE_DISABLED or RESTORE_IN_PROGRESS when the step may not happen now. */
-async function assertFinalStep(connection: SqlExecutor, { userId, policies = [], actor = {}, modules = [], background = false, anyRestore = false, unchanged = [] }: FinalStep): Promise<FinalStepAnswer> {
+/** Throws POLICY_FORBIDS or MODULE_DISABLED when the step may not happen now. */
+async function assertFinalStep(connection: SqlExecutor, { userId, policies = [], actor = {}, modules = [], background = false, unchanged = [] }: FinalStep): Promise<FinalStepAnswer> {
   // The request's caller, as its route proved it, still signed in, active
   // and (where the route asked) an administrator with the password entered.
   await assertCaller(connection);
@@ -91,21 +83,16 @@ async function assertFinalStep(connection: SqlExecutor, { userId, policies = [],
       if (isPolicyKey(key) && !policy(key).allowed) throw forbidden('MODULE_DISABLED', policy(key).reason ?? 'Your administrator turned this module off.', { module: id, policy: key, reason: policy(key).reason });
     }
   }
-  if (modules.length || anyRestore) {
-    const sections = await lockedRestoreSections(userId, connection);
-    if (anyRestore && sections.size) throw conflict('RESTORE_IN_PROGRESS', 'Restore in progress. Try again when it has finished.');
-    for (const id of modules) if (sections.has(sectionOf(id))) throw restoring(id);
-  }
   return { policy };
 }
 
-const REFUSALS = new Set(['POLICY_FORBIDS', 'MODULE_DISABLED', 'RESTORE_IN_PROGRESS', 'ACCOUNT_CHANGED']);
+const REFUSALS = new Set(['POLICY_FORBIDS', 'MODULE_DISABLED', 'ACCOUNT_CHANGED']);
 const isRefusal = (error: unknown) => error instanceof ApiError && REFUSALS.has(error.code);
 
 /**
  * For a step that is a provider command, which never runs inside a
  * transaction that could be retried: the check on a connection of its own,
- * whose locks are held while `work` runs, so a save, a switch or a restore
+ * whose locks are held while `work` runs, so a save or a switch
  * admitted meanwhile waits until the provider answered and none starts the
  * step after them. `work` runs once and must not use the database. Throws
  * the refusal, or what `work` threw.

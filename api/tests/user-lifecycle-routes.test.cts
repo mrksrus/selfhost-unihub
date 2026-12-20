@@ -73,12 +73,12 @@ test('admin user deletion keeps its own checks and reports the service refusal',
   const [deleted, options] = lifecycle.calls[0] as FixtureValue;
   assert.deepEqual([deleted, options.actor, options.actorId], [user1, 'admin', admin1], 'the stored id, and the acting admin is recorded');
 
-  const { conflict } = require('../dist/src/http/errors') as typeof import('../src/http/errors');
-  const refused = lifecycleStub(conflict('RESTORE_IN_PROGRESS', 'Restore in progress.'));
+  const { badRequest } = require('../dist/src/http/errors') as typeof import('../src/http/errors');
+  const refused = lifecycleStub(badRequest('OWNER_PROTECTED', 'The owner stays.'));
   stubModules(t, { '../dist/src/services/user-lifecycle': refused }, ['../dist/src/routes/admin', '../dist/src/services/admin-path']);
   const reloaded = require('../dist/src/routes/admin') as RouteTable<typeof import('../src/routes/admin')>;
   const result = await reloaded['DELETE /api/admin/users/:id'].handler({ url: `/api/admin/users/${user1}`, headers: {}, params: { id: user1 } } as FixtureValue, admin1, confirmed, null as FixtureValue);
-  assert.deepEqual([result.status, result.code], [409, 'RESTORE_IN_PROGRESS']);
+  assert.deepEqual([result.status, result.code], [400, 'OWNER_PROTECTED']);
 
   const failed = lifecycleStub(new Error('ER_LOCK_WAIT_TIMEOUT: Lock wait timeout exceeded'));
   stubModules(t, { '../dist/src/services/user-lifecycle': failed }, ['../dist/src/routes/admin', '../dist/src/services/admin-path']);
@@ -117,10 +117,10 @@ test('self deletion asks for the password, calls the service as the owner and cl
   assert.equal(callerProof.currentCaller(), null, 'and only while it runs');
   assert.deepEqual(cleared, ['auth', 'csrf']);
 
-  const { conflict } = require('../dist/src/http/errors') as typeof import('../src/http/errors');
-  stubModules(t, { '../dist/src/services/user-lifecycle': lifecycleStub(conflict('RESTORE_IN_PROGRESS', 'Restore in progress.')) }, ['../dist/src/routes/settings']);
+  const { badRequest } = require('../dist/src/http/errors') as typeof import('../src/http/errors');
+  stubModules(t, { '../dist/src/services/user-lifecycle': lifecycleStub(badRequest('OWNER_PROTECTED', 'The owner stays.')) }, ['../dist/src/routes/settings']);
   const reloaded = require('../dist/src/routes/settings') as RouteTable<typeof import('../src/routes/settings')>;
   const refused = await reloaded['DELETE /api/settings/account'].handler(req, 'user-1', confirmed, {} as FixtureValue);
-  assert.deepEqual([refused.status, refused.code], [409, 'RESTORE_IN_PROGRESS']);
+  assert.deepEqual([refused.status, refused.code], [400, 'OWNER_PROTECTED']);
   assert.deepEqual(cleared, ['auth', 'csrf'], 'a refused deletion keeps the session');
 });

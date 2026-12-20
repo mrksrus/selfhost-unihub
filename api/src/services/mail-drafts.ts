@@ -173,7 +173,6 @@ async function trackDraftSend<T>(work: () => Promise<T>, draft?: { userId: strin
     if (key) { const left = (draftsSending.get(key) || 1) - 1; if (left) draftsSending.set(key, left); else draftsSending.delete(key); }
   }
 }
-const isAnyDraftSendRunning = () => draftSendsRunning > 0;
 const isDraftSendRunning = (userId: string, draftId: string) => draftsSending.has(draftKey(userId, draftId));
 
 /** Deletes one of the user's drafts by request: refused while it is being sent, in the same lock order as the sends. */
@@ -271,5 +270,5 @@ async function sendStoredDraft(userId: string, draftId: string, replyTo?: unknow
   };
 }
 
-export { saveDraftMutation, loadMailAccountForDraft, loadDraftEmail, deleteDraftWithFiles, deleteDraftUnlessSending, lockDraftForSend, sendStoredDraft, trackDraftSend, isAnyDraftSendRunning, isDraftSendRunning };
+export { saveDraftMutation, loadMailAccountForDraft, loadDraftEmail, deleteDraftWithFiles, deleteDraftUnlessSending, lockDraftForSend, sendStoredDraft, trackDraftSend, isDraftSendRunning };
 export type { DraftRow };

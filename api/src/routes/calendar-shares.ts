@@ -18,8 +18,8 @@ import {
 // no personal backup, so no route names a restore section.
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 
-const route = { auth: 'user' as const, module: 'calendar', restoreSection: null };
-const admin = { auth: 'admin' as const, permission: 'calendars.manage' as const, module: null, restoreSection: null };
+const route = { auth: 'user' as const, module: 'calendar' };
+const admin = { auth: 'admin' as const, permission: 'calendars.manage' as const, module: null };
 
 export = defineRoutes({
   'GET /api/calendar/calendars/:id/shares': { ...route, handler: async (req: Request, userId: string) => {

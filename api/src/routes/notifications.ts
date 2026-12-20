@@ -23,7 +23,7 @@ const route = (handler: NotificationHandler, policy: RoutePolicy = {}): UserRout
     }
   },
 });
-const write: RoutePolicy = { restoreSection: null };
+const write: RoutePolicy = {};
 export = defineRoutes({
   'GET /api/notifications/config': route(async () => ({ publicKey: (await notifications.getVapidKeys()).publicKey })),
   'GET /api/notifications/status': route((req, userId) => notifications.deviceStatus(userId, new URL(req.url!, 'http://localhost').searchParams.get('endpoint'))),

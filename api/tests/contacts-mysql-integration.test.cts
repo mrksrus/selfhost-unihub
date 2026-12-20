@@ -168,13 +168,6 @@ test('contacts API: vCard model, input contract, flat bodies refused, versions, 
   assert.equal((await call(owner, 'GET', '/api/contacts', undefined, 403)).code, 'MODULE_DISABLED');
   assert.equal((await call(owner, 'POST', '/api/contacts', { name: { given: 'Off' } }, 403)).code, 'MODULE_DISABLED');
   await call(owner, 'PUT', '/api/modules', { modules: { contacts: { enabled: true } } });
-  const restoreId = crypto.randomUUID();
-  await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '[\"contacts\"]')", [restoreId, users.owner]);
-  assert.equal((await call(owner, 'POST', '/api/contacts', { name: { given: 'Restoring' } }, 409)).code, 'RESTORE_IN_PROGRESS');
-  assert.equal((await call(owner, 'PUT', `/api/contacts/${ann.id}`, { name: { given: 'Restoring' }, version: 2 }, 409)).code, 'RESTORE_IN_PROGRESS');
-  assert.equal((await call(owner, 'DELETE', `/api/contacts/${ann.id}`, undefined, 409)).code, 'RESTORE_IN_PROGRESS');
-  assert.ok((await list(owner)).length > 0, 'reading stays possible');
-  await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
 
   // ── Merges of the last 30 days for the phone (include=merged) ──
   await pool.execute(`INSERT INTO contact_merges (id, user_id, survivor_id, merged_ids, survivor_before, survivor_version_after, created_at, purge_after, undone_at) VALUES

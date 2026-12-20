@@ -144,22 +144,6 @@ export = {
     }
   },
 
-  'POST /api/mail/accounts/:id/backup-export': async (req: Request, userId: string | null, body: Input) => {
-    if (!userId) return { error: 'Unauthorized', status: 401 };
-    try {
-      const id = accountRouteId(req);
-      const [[account]] = await db.execute<(RowDataPacket & AccountRow)[]>('SELECT id FROM mail_accounts WHERE id = ? AND user_id = ?', [id, userId]);
-      if (!account) return { error: 'Account not found', status: 404 };
-      const { startDataExportJob } = require('../services/export-jobs') as typeof import('../services/export-jobs');
-      // Always encrypted (0.28); an older client's encrypt: false is ignored.
-      const job = await startDataExportJob(userId, { sections: ['mail'], mailAccountId: id });
-      return { job, status: 202 };
-    } catch (error) {
-      if (!(error as ApiError).status) console.error('[ACCOUNT] Account backup export error:', error);
-      return routeError(error, 'Could not start the account backup');
-    }
-  },
-
   'GET /api/mail/accounts/:id/purge-preview': async (req: Request, userId: string | null) => {
     if (!userId) return { error: 'Unauthorized', status: 401 };
     const disconnecting = new URL(req.url, 'http://localhost').searchParams.get('disconnect') === 'true';

@@ -4,9 +4,6 @@ import type { RowDataPacket } from 'mysql2/promise';
 const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const crypto = require('node:crypto') as typeof import('node:crypto');
-const fs = require('node:fs') as typeof import('node:fs');
-const os = require('node:os') as typeof import('node:os');
-const path = require('node:path') as typeof import('node:path');
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
 
@@ -16,18 +13,14 @@ const { seedPeople } = require('./helpers/people.cts') as import('./helpers/peop
 // changed and a date deleted (both to the bin, back as single events), each
 // person's reminders per series and per date, Alex as editor, contributor,
 // reader and free/busy holder; a daily series extended once a day and
-// deleted and restored as a whole; a personal backup with the series
-// restored for another person, and its readable copy.
-test('repeating local events: dates in place, one or all, the bin, levels, reminders, extension and backup', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
+// deleted and restored as a whole.
+test('repeating local events: dates in place, one or all, the bin, levels, reminders and extension', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const pool = await withTestDatabase(t);
   const { ids, clients } = await seedPeople(t, pool);
   const { manager: alex, member: blair } = clients;
   type Client = typeof alex;
   const notifications = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
   const series = require('../dist/src/services/calendar-series') as typeof import('../src/services/calendar-series');
-  const backup = require('../dist/src/services/backup') as typeof import('../src/services/backup');
-  const { writeZip } = require('../dist/src/services/export-jobs') as typeof import('../src/services/export-jobs');
-  const { calendarEntries } = require('../dist/src/services/backup-readable') as typeof import('../src/services/backup-readable');
   const call = async (client: Client, method: string, url: string, body?: unknown, status = 200): Promise<FixtureValue> => {
     const reply = await client.request(method, url, body);
     assert.equal(reply.status, status, `${method} ${url}: ${JSON.stringify(reply.body).slice(0, 300)}`);
@@ -155,30 +148,6 @@ test('repeating local events: dates in place, one or all, the bin, levels, remin
   assert.deepEqual((await datesOf(seriesId)).map(date => date.id), [d1]);
   assert.match((await rows('SELECT ics FROM calendar_series WHERE id = ?', [seriesId]))[0].ics, /EXDATE;TZID=Europe\/Berlin:\d{8}T100000/);
 
-  // ── A personal backup carries the series; another person restores it with its rule and changed dates ──
-  const scratch = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'series-backup-'));
-  t.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
-  const zip = path.join(scratch, 'calendar.zip');
-  await writeZip(await backup.buildBackupArchiveEntriesForUser(ids.member, 'calendar', { workDirectory: scratch }), zip);
-  const parsed = await backup.backupFromZipFile(zip);
-  assert.equal(parsed.backup.version, 10);
-  const archived = parsed.backup.data.calendar_series as FixtureValue[];
-  assert.deepEqual(archived.map(row => row.id), [seriesId]);
-  const readable = calendarEntries(parsed.backup.data, 'Europe/Berlin').map(entry => entry.data.toString('utf8')).find(text => text.includes('X-WR-CALNAME:Team'))!;
-  assert.equal(readable.match(/^RRULE:/gm)?.length, 1, 'the readable copy holds the series once');
-  assert.equal(readable.match(/^SUMMARY:Team sync/gm)?.length, 2, 'the series and the restored single date, not a VEVENT per date');
-  const fresh = crypto.randomUUID();
-  await pool.execute('INSERT INTO users (id, email, password_hash, full_name) VALUES (?, ?, ?, ?)', [fresh, 'fresh-series@example.test', 'synthetic-hash', 'Fresh']);
-  const imported = await backup.importBackupForUser(fresh, parsed.backup, { mode: 'apply', conflict_mode: 'replace', fileSourcesByPath: parsed.fileSourcesByPath });
-  assert.equal(imported.valid, true, (imported as FixtureValue).errors?.join('\n'));
-  const [restoredSeries] = await rows('SELECT s.id, s.ics, s.calendar_id FROM calendar_series s JOIN calendar_calendars c ON c.id = s.calendar_id WHERE c.user_id = ?', [fresh]);
-  assert.notEqual(restoredSeries.id, seriesId);
-  assert.equal(restoredSeries.ics, archived[0].ics, 'the rule, its zone and its changed and removed dates');
-  assert.deepEqual((await rows('SELECT recurrence_id FROM calendar_events WHERE series_id = ?', [restoredSeries.id])).map(row => row.recurrence_id),
-    (await rows('SELECT recurrence_id FROM calendar_events WHERE series_id = ?', [seriesId])).map(row => row.recurrence_id));
-  assert.deepEqual((await rows('SELECT calendar_id FROM bin_items WHERE user_id = ?', [fresh])).map(row => row.calendar_id), [restoredSeries.calendar_id],
-    'the deleted date is in the restored calendar\'s bin');
-
   // The deleted date comes back as a single event with its point.
   await call(blair, 'POST', `/api/bin/${deleted.bin_item_ids[0]}/restore`, {});
   const single = (await call(blair, 'GET', ev(d2))).event;
@@ -204,22 +173,6 @@ test('repeating local events: dates in place, one or all, the bin, levels, remin
   assert.equal(await count(), full + 1);
   assert.equal((await call(blair, 'GET', ev(daily.id))).event.title, 'Kept as it is');
 
-  // ── Blair's own earlier backup restored with "replace" after the series moved a day: each date back on its key ──
-  const keysOf = async () => (await rows('SELECT id, recurrence_id FROM calendar_events WHERE series_id = ? ORDER BY id', [daily.series_key])).map(row => [row.id, row.recurrence_id]);
-  const backedUp = await keysOf();
-  const ownZip = path.join(scratch, 'own.zip');
-  await writeZip(await backup.buildBackupArchiveEntriesForUser(ids.member, 'calendar', { workDirectory: scratch }), ownZip);
-  const own = await backup.backupFromZipFile(ownZip);
-  await call(blair, 'PUT', ev(daily.id), { start_time: new Date(today.getTime() + 86400000).toISOString(), end_time: new Date(today.getTime() + 86400000 + 900000).toISOString(), scope: 'series' });
-  // A ticked date made since on a key the backup's date takes back: it goes to the bin.
-  const since = crypto.randomUUID();
-  await pool.execute("INSERT INTO calendar_events (id, user_id, calendar_id, title, start_time, end_time, todo_status, series_id, recurrence_id, uid) VALUES (?, ?, ?, 'Since', ?, ?, 'done', ?, ?, ?)",
-    [since, ids.member, team.id, '2000-01-01 06:30:00', '2000-01-01 07:00:00', daily.series_key, '20000101T063000Z', since]);
-  const replaced = await backup.importBackupForUser(ids.member, own.backup, { mode: 'apply', conflict_mode: 'replace', fileSourcesByPath: own.fileSourcesByPath });
-  assert.equal(replaced.valid, true, (replaced as FixtureValue).errors?.join('\n'));
-  assert.deepEqual(await keysOf(), backedUp);
-  assert.equal((await rows('SELECT id FROM bin_items WHERE item_id = ? AND user_id = ?', [since, ids.member])).length, 1);
-
   // ── Every date deleted: one bin item, restored as the series with its ids ──
   const before = (await rows('SELECT id, recurrence_id FROM calendar_events WHERE series_id = ? ORDER BY id', [daily.series_key])).map(row => [row.id, row.recurrence_id]);
   const whole = await call(blair, 'DELETE', `${ev(daily.id)}?scope=series`);
@@ -238,20 +191,6 @@ test('repeating local events: dates in place, one or all, the bin, levels, remin
   await call(blair, 'POST', `/api/bin/${calendarItem.id}/restore`, {});
   assert.deepEqual((await rows('SELECT id, recurrence_id FROM calendar_events WHERE series_id = ? ORDER BY id', [daily.series_key])).map(row => [row.id, row.recurrence_id]), before);
   assert.deepEqual((await datesOf(seriesId)).map(date => date.id), [d1]);
-
-  // ── "Keep existing" after dates left the rule, came back and were renamed: the dates there stay, none twice ──
-  const review = (await call(blair, 'POST', '/api/calendar/events', { title: 'Review', start_time: at(monday + 1, 8), end_time: at(monday + 1, 9), calendar_id: team.id,
-    repeat: { freq: 'DAILY', count: 4 }, time_zone: 'UTC' })).event;
-  const laterZip = path.join(scratch, 'later.zip');
-  await writeZip(await backup.buildBackupArchiveEntriesForUser(ids.member, 'calendar', { workDirectory: scratch }), laterZip);
-  const later = await backup.backupFromZipFile(laterZip);
-  await call(blair, 'PUT', ev(review.id), { repeat: { freq: 'DAILY', count: 2 } });
-  await call(blair, 'PUT', ev(review.id), { repeat: { freq: 'DAILY', count: 4 } });
-  await call(blair, 'PUT', ev(review.id), { title: 'Reviewed', scope: 'series' });
-  const reviewDates = (await datesOf(review.series_key)).map(date => [date.id, date.title]);
-  const kept = await backup.importBackupForUser(ids.member, later.backup, { mode: 'apply', conflict_mode: 'keep_existing', fileSourcesByPath: later.fileSourcesByPath });
-  assert.equal(kept.valid, true, (kept as FixtureValue).errors?.join('\n'));
-  assert.deepEqual((await datesOf(review.series_key)).map(date => [date.id, date.title]), reviewDates);
 
   // ── Saturdays moved to Sundays from a date after the clock change: the date before it keeps its id, tick and hour ──
   const weekend = (await call(blair, 'POST', '/api/calendar/events', { title: 'Weekend duty', start_time: at(change - 1, 8), end_time: at(change - 1, 9), calendar_id: team.id,
@@ -272,16 +211,4 @@ test('repeating local events: dates in place, one or all, the bin, levels, remin
   await call(blair, 'PUT', ev(standup.id), { repeat: null, calendar_id: other.id });
   const unrepeated = (await call(blair, 'GET', ev(standup.id))).event;
   assert.deepEqual([unrepeated.calendar_id, unrepeated.series_key, (await datesOf(standup.series_key)).length], [other.id, null, 0]);
-
-  // ── A single event made a series, then its backup restored with "replace": its date once, also after the daily extension ──
-  const once = (await call(blair, 'POST', '/api/calendar/events', { title: 'Once', start_time: at(monday + 3, 8), end_time: at(monday + 3, 9), calendar_id: team.id })).event;
-  const onceZip = path.join(scratch, 'once.zip');
-  await writeZip(await backup.buildBackupArchiveEntriesForUser(ids.member, 'calendar', { workDirectory: scratch }), onceZip);
-  const onceArchive = await backup.backupFromZipFile(onceZip);
-  await call(blair, 'PUT', ev(once.id), { repeat: { freq: 'DAILY', count: 3 }, time_zone: 'UTC' });
-  const restoredOnce = await backup.importBackupForUser(ids.member, onceArchive.backup, { mode: 'apply', conflict_mode: 'replace', fileSourcesByPath: onceArchive.fileSourcesByPath });
-  assert.equal(restoredOnce.valid, true, (restoredOnce as FixtureValue).errors?.join('\n'));
-  await pool.execute('UPDATE calendar_calendars SET remote_expanded_on = NULL WHERE id = ?', [team.id]);
-  await series.extendSeries();
-  assert.deepEqual((await listOf(blair)).filter(event => event.title === 'Once').map(event => event.start_time), [at(monday + 3, 8), at(monday + 4, 8), at(monday + 5, 8)]);
 });

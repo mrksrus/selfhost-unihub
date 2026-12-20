@@ -19,7 +19,7 @@ function failed(error: unknown, fallback: string) {
 }
 
 export = defineRoutes({
-  'PUT /api/mail/accounts/:id/signature': { auth: 'user', module: 'mail', restoreSection: 'mail',
+  'PUT /api/mail/accounts/:id/signature': { auth: 'user', module: 'mail', 
     body: { limit: SIGNATURE_HTML_LIMIT + SIGNATURE_TEXT_LIMIT + 1024 }, handler: async (req: Request, userId: string, body: unknown) => {
       try {
         return await saveSignature(userId, req.params.id, body) satisfies SignatureResponse;
@@ -31,44 +31,44 @@ export = defineRoutes({
       return { templates: await listTemplates(userId) } satisfies MailTemplatesResponse;
     } catch (error) { return failed(error, 'Failed to load templates'); }
   } },
-  'POST /api/mail/templates': { auth: 'user', module: 'mail', restoreSection: 'mail',
+  'POST /api/mail/templates': { auth: 'user', module: 'mail', 
     body: { limit: TEMPLATE_HTML_LIMIT + TEMPLATE_TEXT_LIMIT + 4096 }, handler: async (req: Request, userId: string, body: unknown) => {
       try {
         return { template: await createTemplate(userId, body) } satisfies MailTemplateResponse;
       } catch (error) { return failed(error, 'Failed to save the template'); }
     } },
-  'PUT /api/mail/templates/:id': { auth: 'user', module: 'mail', restoreSection: 'mail',
+  'PUT /api/mail/templates/:id': { auth: 'user', module: 'mail', 
     body: { limit: TEMPLATE_HTML_LIMIT + TEMPLATE_TEXT_LIMIT + 4096 }, handler: async (req: Request, userId: string, body: unknown) => {
       try {
         return { template: await updateTemplate(userId, req.params.id, body) } satisfies MailTemplateResponse;
       } catch (error) { return failed(error, 'Failed to save the template'); }
     } },
-  'DELETE /api/mail/templates/:id': { auth: 'user', module: 'mail', restoreSection: 'mail', handler: async (req: Request, userId: string) => {
+  'DELETE /api/mail/templates/:id': { auth: 'user', module: 'mail', handler: async (req: Request, userId: string) => {
     try {
       await deleteTemplate(userId, req.params.id);
       return { deleted: true };
     } catch (error) { return failed(error, 'Failed to delete the template'); }
   } },
 
-  'POST /api/mail/drafts/:id/schedule': { auth: 'user', module: 'mail', restoreSection: 'mail', body: { limit: 1024 },
+  'POST /api/mail/drafts/:id/schedule': { auth: 'user', module: 'mail', body: { limit: 1024 },
     handler: async (req: Request, userId: string, body: unknown) => {
       try {
         return { schedule: await scheduleDraft(userId, req.params.id, body) } satisfies ScheduleResponse;
       } catch (error) { return failed(error, 'Failed to schedule the message'); }
     } },
-  'DELETE /api/mail/drafts/:id/schedule': { auth: 'user', module: 'mail', restoreSection: 'mail', handler: async (req: Request, userId: string) => {
+  'DELETE /api/mail/drafts/:id/schedule': { auth: 'user', module: 'mail', handler: async (req: Request, userId: string) => {
     try {
       return await cancelSchedule(userId, req.params.id);
     } catch (error) { return failed(error, 'Failed to cancel the scheduled send'); }
   } },
 
-  'POST /api/mail/emails/:id/snooze': { auth: 'user', module: 'mail', restoreSection: 'mail', body: { limit: 1024 },
+  'POST /api/mail/emails/:id/snooze': { auth: 'user', module: 'mail', body: { limit: 1024 },
     handler: async (req: Request, userId: string, body: unknown) => {
       try {
         return await snoozeEmail(userId, req.params.id, body) satisfies SnoozeResponse;
       } catch (error) { return failed(error, 'Failed to snooze the message'); }
     } },
-  'DELETE /api/mail/emails/:id/snooze': { auth: 'user', module: 'mail', restoreSection: 'mail', handler: async (req: Request, userId: string) => {
+  'DELETE /api/mail/emails/:id/snooze': { auth: 'user', module: 'mail', handler: async (req: Request, userId: string) => {
     try {
       return await unsnoozeEmail(userId, req.params.id) satisfies SnoozeResponse;
     } catch (error) { return failed(error, 'Failed to bring the message back'); }

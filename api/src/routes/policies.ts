@@ -24,7 +24,7 @@ export = defineRoutes({
   } },
 
   // Installation data, outside any person's recovery sections.
-  'POST /api/policies/acknowledge': { auth: 'user', module: null, gates: 'exempt', restoreSection: null, body: { limit: 1024 }, handler: async (_req: RouteRequest, userId: string, body: unknown) => {
+  'POST /api/policies/acknowledge': { auth: 'user', module: null, gates: 'exempt', body: { limit: 1024 }, handler: async (_req: RouteRequest, userId: string, body: unknown) => {
     return { ...await acknowledgePolicies(userId, body) };
   } },
 
@@ -33,7 +33,7 @@ export = defineRoutes({
     return { ...policies };
   } },
 
-  'PUT /api/admin/policies': { auth: 'admin', permission: 'server.settings', module: null, restoreSection: null, body: { limit: 8192 },
+  'PUT /api/admin/policies': { auth: 'admin', permission: 'server.settings', module: null, body: { limit: 8192 },
     handler: async (req: RouteRequest, userId: string, body: unknown, res: ServerResponse) => {
       const confirmed = await confirmPasswordHash(userId, (body as { current_password?: unknown } | null)?.current_password, res);
       if ('refused' in confirmed) return confirmed.refused;
@@ -43,7 +43,7 @@ export = defineRoutes({
 
   // Before saving auth.two_factor = required for Everyone or a group: who it
   // covers without 2FA, and who of them is already in a grace. Reads only.
-  'POST /api/admin/policies/preview': { auth: 'admin', permission: 'server.settings', module: null, restoreSection: null, body: { limit: 1024 },
+  'POST /api/admin/policies/preview': { auth: 'admin', permission: 'server.settings', module: null, body: { limit: 1024 },
     handler: async (_req: RouteRequest, _userId: string, body: unknown) => {
       const groupId = (body as { group_id?: unknown } | null)?.group_id ?? null;
       if (groupId !== null && (typeof groupId !== 'string' || !await groupExists(groupId))) throw notFound('GROUP_NOT_FOUND', 'Group not found');
@@ -56,7 +56,7 @@ export = defineRoutes({
     return { ...policies };
   } },
 
-  'PUT /api/admin/groups/:id/policies': { auth: 'admin', permission: 'server.settings', module: null, restoreSection: null, body: { limit: 16384 },
+  'PUT /api/admin/groups/:id/policies': { auth: 'admin', permission: 'server.settings', module: null, body: { limit: 16384 },
     handler: async (req: GroupRequest, userId: string, body: unknown, res: ServerResponse) => {
       const confirmed = await confirmPasswordHash(userId, (body as { current_password?: unknown } | null)?.current_password, res);
       if ('refused' in confirmed) return confirmed.refused;

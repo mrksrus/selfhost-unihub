@@ -22,7 +22,7 @@ vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), 
 
 const VALUES: Record<string, unknown[]> = {
   'mail.mode.new_accounts': ['user_choice', 'download', 'download_delete', 'sync'], 'mail.provider_delete': ['user_choice', 'forbidden', 'required'],
-  'backup.download_mail': ['user_choice', 'always'], 'backup.server_retention_days': [null, 30, 90, 365], 'accounts.admin_manage': ['available'],
+  'accounts.admin_manage': ['available'],
   'app_lock.required': [[]], 'app_lock.max_background': ['none', '900', '300', '60', '0'],
 };
 const adminPolicies = (): AdminPoliciesResponse => ({
@@ -104,7 +104,7 @@ describe('Server settings → Policies', () => {
 
   it('stages changes and saves only the changed keys with the administrator\'s password', { timeout: 20_000 }, async () => {
     mountSignedIn(<AdminPolicies />, { user: ADMIN });
-    const create = await screen.findByRole('combobox', { name: 'Deleting backups' });
+    const create = await screen.findByRole('combobox', { name: 'Adding mail and calendar accounts' });
     expect(create).toHaveTextContent('Allowed (default)');
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).not.toBeInTheDocument();
     fireEvent.click(create);
@@ -121,7 +121,7 @@ describe('Server settings → Policies', () => {
     expect(api.put).not.toHaveBeenCalled();
     fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'admin-pw' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/policies', { values: { 'backup.delete': 'forbidden', 'mail.mode.sync': 'forbidden' }, current_password: 'admin-pw' }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/policies', { values: { 'accounts.add': 'forbidden', 'mail.mode.sync': 'forbidden' }, current_password: 'admin-pw' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Unsaved changes' })).not.toBeInTheDocument());
     expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Policies saved' }));
   });
@@ -132,7 +132,7 @@ describe('Server settings → Policies', () => {
     const retrySession = vi.fn(async () => {});
     mountSignedIn(<Routes><Route path="/settings/admin/policies" element={<AdminPolicies />} /><Route path="/settings" element={<p>Settings home</p>} /></Routes>,
       { user: ADMIN, path: '/settings/admin/policies', auth: { retrySession } });
-    const create = await screen.findByRole('combobox', { name: 'Deleting backups' });
+    const create = await screen.findByRole('combobox', { name: 'Adding mail and calendar accounts' });
     fireEvent.click(create);
     fireEvent.click(await screen.findByRole('option', { name: 'Not allowed' }));
     const bar = await screen.findByRole('region', { name: 'Unsaved changes' });
@@ -158,7 +158,7 @@ describe('Server settings → Policies', () => {
       });
     });
     mountSignedIn(<AdminPolicies />, { user: ADMIN, client });
-    fireEvent.click(await screen.findByRole('combobox', { name: 'Deleting backups' }));
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Adding mail and calendar accounts' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Not allowed' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes…' }));
     const dialog = await screen.findByRole('dialog');
@@ -218,8 +218,6 @@ describe('Server settings → Policies: the bin\'s minimum', () => {
     const minimum = await screen.findByRole('combobox', { name: 'Deleted items are kept at least' });
     expect(minimum).toBeDisabled();
     expect(screen.getByText(/This server does not offer a minimum yet/)).toBeInTheDocument();
-    // backup.server_retention_days reads as a minimum.
-    expect(screen.getByRole('combobox', { name: 'Keep users\' backups at least' })).toHaveTextContent('No minimum (default)');
   });
 });
 

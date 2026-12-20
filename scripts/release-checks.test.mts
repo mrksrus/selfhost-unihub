@@ -74,7 +74,6 @@ function collect(layout: Record<string, Record<string, unknown>>) {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 const complete = () => ({
-  'unihub-evidence-part-container-attempt1/recovery.json': { result: 'passed' },
   'unihub-evidence-part-container-attempt1/instance-drill.json': { result: 'passed' },
   ...Object.fromEntries([1, 2, 3, 4].map(k => [`unihub-evidence-part-android-server-${k}-attempt1/android-server/android-36-part${k}of4.json`, { passed: true }])),
   ...Object.fromEntries(['0.27.1', '0.27.0', '0.26.0'].map((from, index) => [`unihub-evidence-part-upgrade-${index + 1}-attempt1/upgrade/previous-${index + 1}.json`, { result: 'passed', from }])),
@@ -129,10 +128,6 @@ test('only the instance backup drill may run without the sandbox, and never in C
       return { status: result.status, output: result.stdout + result.stderr, left: fs.readdirSync(tmp) };
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   };
-  const gate = run('recovery-fresh-install.mts', flag);
-  assert.notEqual(gate.status, 0);
-  assert.match(gate.output, /does not apply/);
-  assert.deepEqual(gate.left, [], 'The user-restore gate made nothing');
   const drillInCi = run('instance-backup-drill.mts', { ...flag, CI: 'true' });
   assert.notEqual(drillInCi.status, 0);
   assert.match(drillInCi.output, /refused in CI/);

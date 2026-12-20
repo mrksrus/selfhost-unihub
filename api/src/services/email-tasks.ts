@@ -3,7 +3,6 @@ import type { SqlExecutor } from '../types';
 import { db } from '../state';
 import { isModuleEnabled } from './module-settings';
 import { appLockRefusal } from './devices';
-import { isSectionRestoreActive } from './restore-locks';
 
 /**
  * A task or event made from an email. The task keeps a snapshot of the email's
@@ -41,9 +40,6 @@ export const EMAIL_TASK_COUNT_SQL = `(SELECT COUNT(t.id) FROM calendar_events t 
 export async function sourceEmailLinkRefusal(userId: string, deviceId: string | null) {
   if (!await isModuleEnabled(userId, 'mail')) {
     return { error: 'Mail is turned off. Enable it in Settings to link an email.', code: 'MODULE_DISABLED', module: 'mail', status: 403 };
-  }
-  if (await isSectionRestoreActive(userId, 'mail')) {
-    return { error: 'Mail is being restored. Link the email when the restore finishes.', code: 'RESTORE_IN_PROGRESS', status: 409 };
   }
   const locked = await appLockRefusal(userId, deviceId, ['mail']);
   if (locked) {

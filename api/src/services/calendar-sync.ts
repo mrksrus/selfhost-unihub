@@ -895,10 +895,9 @@ async function syncCalendarObjects(ctx: Context, calendar: Calendar, listing: Ob
       if (move && await moves().commitMove(connection, move, { account: ctx.account, calendar, object, timeZone: ctx.timeZone })) return { object, created: [] };
       return { object, created: await applyObjectRows(connection, ctx, calendar, object, expanded) };
     });
-    // A lock lost before the commit (its session ended), or a calendar
-    // restore begun meanwhile, defers it as well.
+    // A lock lost before the commit (its session ended) defers it as well.
     const adopt = () => tryEventLock(adopting!.userId, adopting!.eventId, () => apply(adopting!.eventId))
-      .catch(error => { if (['CALENDAR_EVENT_CHANGED', 'RESTORE_IN_PROGRESS'].includes((error as ApiError)?.code as string)) return null; throw error; });
+      .catch(error => { if ((error as ApiError)?.code === 'CALENDAR_EVENT_CHANGED') return null; throw error; });
     const result = adopting ? (await adopt())?.value ?? DEFERRED : await apply(null);
     if (result === DEFERRED) {
       deferred += 1;
@@ -1189,8 +1188,8 @@ async function syncLocked(accountId: string, { userId, full, background = false 
     // a restore admitted after the check above refuses it, and the sync stops.
     try { login = await accountLogin(account, signal); } catch (error) {
       const code = (error as ApiError).code;
-      // Paused meanwhile (the account, Calendar, a restore): the sync stops and writes nothing.
-      if (code === 'RESTORE_IN_PROGRESS' || code === 'MODULE_DISABLED' || code === 'CALENDAR_SYNC_PAUSED') return { skipped: true, reason: 'paused' };
+      // Paused meanwhile (the account, Calendar): the sync stops and writes nothing.
+      if (code === 'MODULE_DISABLED' || code === 'CALENDAR_SYNC_PAUSED') return { skipped: true, reason: 'paused' };
       if (!code || !MISSING_LOGIN.has(code)) throw error;
       if (!await noteMissingLogin(account, (error as ApiError).message, { seen: account, signal })) return { skipped: true, reason: 'paused' };
       return { skipped: true, reason: MISSING_LOGIN.get(code) };

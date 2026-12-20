@@ -17,7 +17,7 @@ function store(t: import('node:test').TestContext, op: FixtureValue, { prior = [
   const clock = { now: 0 }, log: FixtureValue[] = [];
   const execute = async (sql: string, args: FixtureValue[] = []) => {
     log.push({ sql, args });
-    if (sql.includes('backup_restore_jobs') || sql.includes('user_settings')) return [[]];
+    if (sql.includes('user_settings')) return [[]];
     if (sql.includes("j.state='paused'")) return [[]];
     if (sql.includes('SELECT id,state FROM mail_writebacks WHERE user_id=')) return [prior];
     if (sql.includes('SELECT e.generation, a.is_active')) return [[{ generation: 1, is_active: 1, sync_mode: 'sync' }]];
@@ -146,7 +146,7 @@ test('retry/cancel flags match what the endpoints accept for every stuck state',
     t.mock.method(runtime, 'claimDueJob', async () => null);
     const execute = async (text: string, args: FixtureValue[] = []) => {
       sql.push({ text, args });
-      if (text.includes('backup_restore_jobs') || text.includes('user_settings')) return [[]];
+      if (text.includes('user_settings')) return [[]];
       if (text.includes('SELECT id,email_id,action')) return [[op]];
       if (text.includes('FROM mail_writebacks WHERE id')) return [[args[0] === 'op' && args[1] === 'owner' ? op : null].filter(Boolean)];
       if (text.includes('FROM emails')) return [[{ remote_folder: 'INBOX', remote_uid: 12, remote_uidvalidity: 9 }]];
@@ -197,7 +197,7 @@ function acceptStore(t: import('node:test').TestContext, op: FixtureValue, { acc
   const log: FixtureValue[] = [], syncs: FixtureValue[] = [];
   const execute = async (sql: string, args: FixtureValue[] = []) => {
     log.push({ sql, args });
-    if (sql.includes('backup_restore_jobs') || sql.includes('user_settings')) return [[]];
+    if (sql.includes('user_settings')) return [[]];
     if (sql.includes('SELECT id,email_id,action')) return [[op]];
     if (sql.startsWith('SELECT id,mail_account_id,action,dispatched,state FROM mail_writebacks'))
       return [[args[0] === op.id && args[1] === op.user_id ? op : null].filter(Boolean)];

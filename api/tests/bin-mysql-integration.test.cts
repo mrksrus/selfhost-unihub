@@ -480,10 +480,6 @@ test('the bin: deleting moves items there, restore brings them back, the purge k
     await call(alex, 'DELETE', `/api/recordings/${forGood.id}`);
     await call(alex, 'DELETE', `/api/recordings/${purged.id}`);
     await pool.execute('UPDATE bin_items SET purge_after = UTC_TIMESTAMP() - INTERVAL 1 MINUTE, deleted_at = UTC_TIMESTAMP() - INTERVAL 400 DAY WHERE user_id = ? AND item_id = ?', [users.alex, purged.id]);
-    const archive = path.join(backupsRoot, `${crypto.randomUUID()}.unihub-backup`);
-    fs.writeFileSync(archive, 'synthetic archive');
-    const jobId = crypto.randomUUID();
-    await pool.execute("INSERT INTO data_export_jobs (id, user_id, status, phase, progress, file_path) VALUES (?, ?, 'completed', 'completed', 100, ?)", [jobId, users.alex, archive]);
 
     // The copy runs: every removal waits, the rows change as they always do.
     const copied = fileRemovalGate.close();
@@ -492,18 +488,16 @@ test('the bin: deleting moves items there, restore brings them back, the purge k
       assert.deepEqual(await call(alex, 'DELETE', `/api/bin/${(await itemOf('For good')).id}`), { deleted: 1 });
       assert.equal((await purgeBin()).items, 1);
       assert.equal((await call(alex, 'POST', '/api/settings/clear-recordings')).deleted, 1);
-      assert.deepEqual(await call(alex, 'DELETE', `/api/backup/jobs/${jobId}`), { deleted: true });
       // Restored while its first name still waits for removal: the row names it again.
       await restore((await itemOf('Back again')).id);
       assert.equal(await count('SELECT COUNT(*) AS n FROM recordings WHERE user_id = ?', [users.alex]), 1);
-      assert.equal(await count('SELECT COUNT(*) AS n FROM data_export_jobs WHERE id = ?', [jobId]), 0);
-      for (const file of [back.file, back.binName, forGood.binName, purged.binName, cleared.file, archive]) assert.ok(fs.existsSync(file), `${file} waits for the copy`);
+      for (const file of [back.file, back.binName, forGood.binName, purged.binName, cleared.file]) assert.ok(fs.existsSync(file), `${file} waits for the copy`);
     } finally { await copied(); }
 
     // Copied: the queued removals ran, each checking again what names its file.
     assert.equal(fs.readFileSync(back.file, 'utf8'), 'Back again bytes', 'the restored recording keeps its file');
     assert.equal((await pool.query<RowDataPacket[]>('SELECT storage_path FROM recordings WHERE id = ?', [back.id]))[0][0].storage_path, back.file);
-    for (const file of [back.binName, forGood.binName, purged.binName, cleared.file, archive]) assert.ok(!fs.existsSync(file), `${file} is removed after the copy`);
+    for (const file of [back.binName, forGood.binName, purged.binName, cleared.file]) assert.ok(!fs.existsSync(file), `${file} is removed after the copy`);
     await pool.execute('DELETE FROM recordings WHERE id = ?', [back.id]);
     fs.rmSync(back.file, { force: true });
   });
@@ -639,7 +633,7 @@ test('the bin: deleting moves items there, restore brings them back, the purge k
     }
   });
 
-  await t.test('the purge: two people, the module switch, a restore lock, the retention as the policies resolve it', async () => {
+  await t.test('the purge: two people, the module switch, the retention as the policies resolve it', async () => {
     const later = new Date(Date.now() + 31 * 86400000);
     const mine = (await call(alex, 'POST', '/api/contacts', { name: { given: 'Hale' } })).contact;
     const theirs = (await call(blair, 'POST', '/api/contacts', { name: { given: 'Ivo' } })).contact;
@@ -647,17 +641,11 @@ test('the bin: deleting moves items there, restore brings them back, the purge k
     await call(alex, 'DELETE', `/api/contacts/${mine.id}`);
     await call(blair, 'DELETE', `/api/contacts/${theirs.id}`);
     assert.equal((await bin(blair))[0].purge_after, null, 'forever keeps it until restored or deleted');
-    // The module off, then a restore of the section: Alex's item waits.
+    // The module off: Alex's item waits.
     await call(alex, 'PUT', '/api/modules', { modules: { contacts: { enabled: false } } });
     assert.deepEqual(await purgeBin({ now: later }), { items: 0, merges: 0 });
     assert.equal((await call(alex, 'POST', '/api/bin/empty', { module: 'contacts' }, 403)).code, 'MODULE_DISABLED');
     await call(alex, 'PUT', '/api/modules', { modules: { contacts: { enabled: true } } });
-    const restoreId = crypto.randomUUID();
-    await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '[\"contacts\"]')", [restoreId, users.alex]);
-    assert.deepEqual(await purgeBin({ now: later }), { items: 0, merges: 0 });
-    const [waiting] = await bin(alex);
-    assert.equal((await call(alex, 'POST', '/api/bin/restore', { ids: [waiting.id] })).failed[0].code, 'RESTORE_IN_PROGRESS');
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
     // An administrator's locked retention holds it, though its time has come.
     await pool.execute("INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES ('installation', '', 'user.bin_retention', 'forever', 1)");
     assert.deepEqual(await purgeBin({ now: later }), { items: 0, merges: 0 }, 'the policy keeps it');
@@ -1209,30 +1197,27 @@ test('the bin: deleting moves items there, restore brings them back, the purge k
     assert.deepEqual((await rowsTitled('Paused restore')).map(row => row.calendar_id), [work]);
   });
 
-  for (const kind of ['module', 'restore'] as const) {
-    await t.test(`${kind === 'module' ? 'Calendar switched off' : 'a calendar restore begun'} while a restore waits for its login: the server is not asked, nothing is adopted`, async () => {
-      const title = `Gated ${kind}`;
+  {
+    await t.test(`Calendar switched off while a restore waits for its login: the server is not asked, nothing is adopted`, async () => {
+      const title = 'Gated module';
       const item = await pendingRestore(title, 'store-then-lose');
       await setReadOnly(work, true);
       const [held, go] = [gate(), gate()];
-      const lock = crypto.randomUUID();
       hooks.once({ match: /SELECT ca\.provider, ca\.provider_config, ca\.account_email/, after: async () => { held.open(); await within(go.reached, 10000); } });
       const looks = countLooks();
       try {
         const restoring = alex.request('POST', `/api/bin/${item.id}/restore`);
         assert.ok((await within(held.reached, 10000)).done, 'the restore looks up its login');
-        if (kind === 'module') await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: false } } });
-        else await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '[\"calendar\"]')", [lock, users.alex]);
+        await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: false } } });
         go.open();
         const reply = await restoring;
         assert.equal(looks.count, 0, 'no contact after the gate closed');
-        assert.equal(reply.body.code, kind === 'module' ? 'MODULE_DISABLED' : 'RESTORE_IN_PROGRESS');
+        assert.equal(reply.body.code, 'MODULE_DISABLED');
         assert.equal(await journalOf(item.id), 1, 'the outcome stays pinned');
         assert.equal((await rowsTitled(title)).length, 0, 'nothing written meanwhile');
       } finally {
         go.open(); hooks.clear(); looks.stop();
-        if (kind === 'module') await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: true } } });
-        else await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [lock]);
+        await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: true } } });
         await setReadOnly(work, false);
       }
       assert.equal((await restore(item.id)).restored[0].pending, undefined, 'the gate open again: its copy adopted');
@@ -1253,12 +1238,11 @@ test('the bin: deleting moves items there, restore brings them back, the purge k
     hooks.once({ match: /^UPDATE calendar_event_moves SET attempts = GREATEST/, params: (params: unknown[]) => params[1] === moveId, before: () => counting.open(), after: () => { counted = true; } });
     return { holder, counting, counted: () => counted };
   }
-  for (const kind of ['module', 'restore', 'paused'] as const) {
-    await t.test(`${{ module: 'Calendar switched off', restore: 'a calendar restore begun', paused: 'the account paused' }[kind]} while a restore's attempt waits to be counted: nothing is sent`, async () => {
+  for (const kind of ['module', 'paused'] as const) {
+    await t.test(`${{ module: 'Calendar switched off', paused: 'the account paused' }[kind]} while a restore's attempt waits to be counted: nothing is sent`, async () => {
       const title = `Counted ${kind}`;
       const item = await pendingRestore(title, 'lose');
       const { holder, counting, counted } = await holdJournal(item.id);
-      const lock = crypto.randomUUID();
       const from = server.remote.writes.length;
       const restoring = alex.request('POST', `/api/bin/${item.id}/restore`);
       try {
@@ -1266,21 +1250,19 @@ test('the bin: deleting moves items there, restore brings them back, the purge k
         await new Promise(resolve => setTimeout(resolve, 100));
         assert.equal(counted(), false, 'and waits for the journal row');
         if (kind === 'module') await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: false } } });
-        else if (kind === 'restore') await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '[\"calendar\"]')", [lock, users.alex]);
         else await call(alex, 'PUT', `/api/calendar/accounts/${accountId}`, { is_active: false });
         await holder.commit();
         const reply = await within(restoring, 15000);
         assert.ok(reply.done);
         assert.equal(putsSince(from), 0, 'no PUT after the gate closed');
         if (kind === 'paused') assert.equal(reply.value!.body.restored[0].pending, true);
-        else assert.equal(reply.value!.body.code, kind === 'module' ? 'MODULE_DISABLED' : 'RESTORE_IN_PROGRESS');
+        else assert.equal(reply.value!.body.code, 'MODULE_DISABLED');
         assert.equal(await journalOf(item.id), 1, 'the outcome stays pinned');
         assert.equal((await rowsTitled(title)).length, 0);
       } finally {
         await holder.rollback().catch(() => undefined); holder.release(); hooks.clear();
         await restoring.catch(() => undefined);
         if (kind === 'module') await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: true } } });
-        else if (kind === 'restore') await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [lock]);
         else await call(alex, 'PUT', `/api/calendar/accounts/${accountId}`, { is_active: true });
       }
       assert.equal((await restore(item.id)).restored[0].pending, undefined, 'the gate open again: created once');
@@ -1290,47 +1272,8 @@ test('the bin: deleting moves items there, restore brings them back, the purge k
     });
   }
 
-  for (const via of ['single', 'bulk'] as const) {
-    await t.test(`a calendar restore that ends a restore's journal while its attempt waits to be counted (${via}): nothing is sent, the item stays in the bin`, async () => {
-      const title = `Counted retired ${via}`;
-      const item = await pendingRestore(title, 'lose');
-      const [[{ id: moveId }]] = await pool.query<RowDataPacket[]>('SELECT id FROM calendar_event_moves WHERE bin_item_id = ?', [item.id]);
-      const [[{ external_id: collection }]] = await pool.query<RowDataPacket[]>('SELECT external_id FROM calendar_calendars WHERE id = ?', [work]);
-      // The restore's own steps (backup-import.ts): the person, the moves locked, the calendar pointed elsewhere, the moves it overtook ended.
-      const restoring = await pool.getConnection();
-      await restoring.beginTransaction();
-      await (require('../dist/src/services/bin') as typeof import('../src/services/bin')).lockBinOwner(restoring, users.alex);
-      const before = await calendarMove.lockMovesForRestore(restoring, users.alex);
-      const counting = gate();
-      hooks.once({ match: /^UPDATE calendar_event_moves SET attempts = GREATEST/, params: (params: unknown[]) => params[1] === moveId, before: () => counting.open() });
-      const from = server.remote.writes.length;
-      const retry = via === 'single' ? alex.request('POST', `/api/bin/${item.id}/restore`) : alex.request('POST', '/api/bin/restore', { ids: [item.id] });
-      try {
-        assert.ok((await within(counting.reached, 10000)).done, 'the attempt is being counted');
-        await restoring.execute('UPDATE calendar_calendars SET external_id = ? WHERE id = ?', [`${collection}elsewhere/`, work]);
-        assert.equal(await calendarMove.settleMovesForRestore(restoring, users.alex, { overwrittenEventIds: new Set(), before }), 1, 'the journal ends');
-        await restoring.commit();
-        const reply = await within(retry, 15000);
-        assert.ok(reply.done);
-        assert.equal(putsSince(from), 0, 'nothing sent for an ended journal');
-        // Said as what it is, a calendar restore, not as a server failure.
-        if (via === 'single') assert.deepEqual([reply.value!.status, reply.value!.body.code], [409, 'RESTORE_IN_PROGRESS']);
-        else assert.deepEqual([reply.value!.status, reply.value!.body.failed.map((entry: FixtureValue) => [entry.id, entry.code])], [200, [[item.id, 'RESTORE_IN_PROGRESS']]]);
-        assert.equal(await journalOf(item.id), 0);
-        assert.equal(await count('SELECT COUNT(*) AS n FROM bin_items WHERE id = ?', [item.id]), 1, 'still in the bin');
-      } finally {
-        await restoring.rollback().catch(() => undefined); restoring.release(); hooks.clear();
-        await retry.catch(() => undefined);
-        await pool.execute('UPDATE calendar_calendars SET external_id = ? WHERE id = ?', [collection, work]);
-      }
-      await sync();
-      assert.equal((await rowsTitled(title)).length, 0, 'no copy turned up');
-      assert.equal(server.copiesOf(title).length, 0);
-    });
-  }
-
-  for (const kind of ['module', 'restore', 'paused'] as const) {
-    await t.test(`${{ module: 'Calendar switched off', restore: 'a calendar restore begun', paused: 'the account paused' }[kind]} while a sync fetches a restore's stored copy: the sync does not adopt it, the item stays in the bin`, async () => {
+  for (const kind of ['module', 'paused'] as const) {
+    await t.test(`${{ module: 'Calendar switched off', paused: 'the account paused' }[kind]} while a sync fetches a restore's stored copy: the sync does not adopt it, the item stays in the bin`, async () => {
       const title = `Sync gated ${kind}`;
       const item = await pendingRestore(title, 'store-then-lose');
       const [fetched, go] = [gate(), gate()];
@@ -1340,12 +1283,10 @@ test('the bin: deleting moves items there, restore brings them back, the purge k
         if (objects.some((object: FixtureValue) => object.ics.includes(`SUMMARY:${title}\r\n`))) { fetched.open(); await within(go.reached, 10000); }
         return objects;
       };
-      const lock = crypto.randomUUID();
       const syncing = calendarSync.syncCalendarAccount(accountId, { userId: users.alex, full: true }).catch(() => undefined);
       try {
         assert.ok((await within(fetched.reached, 10000)).done, 'the sync has the copy');
         if (kind === 'module') await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: false } } });
-        else if (kind === 'restore') await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '[\"calendar\"]')", [lock, users.alex]);
         else await call(alex, 'PUT', `/api/calendar/accounts/${accountId}`, { is_active: false });
         go.open();
         assert.ok((await within(syncing, 15000)).done);
@@ -1356,7 +1297,6 @@ test('the bin: deleting moves items there, restore brings them back, the purge k
         go.open(); caldavService.fetchCalendarObjects = realFetch;
         await syncing;
         if (kind === 'module') await call(alex, 'PUT', '/api/modules', { modules: { calendar: { enabled: true } } });
-        else if (kind === 'restore') await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [lock]);
         else await call(alex, 'PUT', `/api/calendar/accounts/${accountId}`, { is_active: true });
       }
       await sync();

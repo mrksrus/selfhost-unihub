@@ -39,7 +39,7 @@ function bulkIds(ids: unknown): string[] | { error: string; status: number } {
 
 // Reads stay open while a restore runs (it writes in one transaction); writes are refused.
 const readRoute = { auth: 'user' as const, module: 'contacts' };
-const contactRoute = { ...readRoute, restoreSection: 'contacts' };
+const contactRoute = { ...readRoute };
 
 export = defineRoutes({
   'GET /api/contacts': { ...readRoute, gates: 'background-sync', handler: async (req: Request, userId: string) => {

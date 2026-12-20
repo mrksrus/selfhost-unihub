@@ -11,30 +11,29 @@ const net: typeof import('node:net') = require('node:net');
 // The 'upload' body kind through the real boundary on a real socket: the raw
 // body is spooled to a private file under the spool root, bounded by the
 // route's limit, handed to the handler and removed afterwards, whatever the
-// handler or the client does. Authentication, module and restore lookups are
+// handler or the client does. Authentication and module lookups are
 // stubbed; a refusal must come before any byte is spooled.
 
 const LIMIT = 64 * 1024;
 
-async function uploadServer(t: import('node:test').TestContext, { route, moduleEnabled = true, restoring = [] as string[] }: { route: (req: FixtureValue, userId: string, body: UploadBody) => Promise<FixtureValue>; moduleEnabled?: boolean; restoring?: string[] }) {
+async function uploadServer(t: import('node:test').TestContext, { route, moduleEnabled = true }: { route: (req: FixtureValue, userId: string, body: UploadBody) => Promise<FixtureValue>; moduleEnabled?: boolean }) {
   const spool = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'unihub-spool-'));
   const previousRoot = process.env.UPLOAD_SPOOL_ROOT;
   process.env.UPLOAD_SPOOL_ROOT = path.join(spool, 'root');
-  const paths = ['../dist/src/request-handler', '../dist/src/auth', '../dist/src/routes', '../dist/src/services/module-settings', '../dist/src/services/restore-locks', '../dist/src/services/devices', '../dist/src/services/sign-in-policies'].map(name => require.resolve(name));
+  const paths = ['../dist/src/request-handler', '../dist/src/auth', '../dist/src/routes', '../dist/src/services/module-settings', '../dist/src/services/devices', '../dist/src/services/sign-in-policies'].map(name => require.resolve(name));
   const previous = paths.map(name => require.cache[name]);
   const stub = (name: string, exports: FixtureValue) => { require.cache[name] = { id: name, filename: name, loaded: true, exports } as NodeJS.Module; };
   delete require.cache[paths[0]];
   stub(paths[1], { verifyToken: async () => 'u1', validateCsrfToken: () => true, refreshSessionCookies: () => {} });
   // Switched off by the person (no policy): the refusal reads no policy reason.
   stub(paths[3], { isModuleEnabled: async () => moduleEnabled, getUserModules: async () => [] });
-  stub(paths[4], { getActiveRestoreSections: async () => new Set(restoring) });
   // No app lock is required (app-lock-policy-mysql-integration walks the gate).
-  stub(paths[5], { ...require(paths[5]), appLockRefusal: async () => null });
+  stub(paths[4], { ...require(paths[4]), appLockRefusal: async () => null });
   // No 2FA is required (auth-policies-mysql-integration walks the gate).
-  stub(paths[6], { ...require(paths[6]), twoFactorRequirement: async () => ({ required: false, grace_ends_at: null, refused: null }) });
+  stub(paths[5], { ...require(paths[5]), twoFactorRequirement: async () => ({ required: false, grace_ends_at: null, refused: null }) });
   const { defineRoutes } = require('../dist/src/http/route') as typeof import('../src/http/route');
   stub(paths[2], defineRoutes({
-    'PUT /api/contacts/:id/photo': { auth: 'user', module: 'contacts', restoreSection: 'contacts', body: { kind: 'upload', limit: LIMIT }, handler: route as FixtureValue },
+    'PUT /api/contacts/:id/photo': { auth: 'user', module: 'contacts', body: { kind: 'upload', limit: LIMIT }, handler: route as FixtureValue },
   }));
   const { handleRequest } = require(paths[0]) as typeof import('../src/request-handler');
   const server = http.createServer((req, res) => { void handleRequest(req as FixtureValue, res); });
@@ -117,7 +116,7 @@ test('an empty upload never reaches the handler', async (t) => {
   await until(() => server.spoolFiles().length === 0, 'the spool file is removed after the response');
 });
 
-test('a disabled module or a running restore refuses the upload before anything is spooled', async (t) => {
+test('a disabled module refuses the upload before anything is spooled', async (t) => {
   let called = 0;
   const route = async () => { called++; return { ok: true }; };
   const disabled = await uploadServer(t, { route, moduleEnabled: false });
@@ -125,11 +124,6 @@ test('a disabled module or a running restore refuses the upload before anything 
   assert.equal(off.status, 403);
   assert.equal(off.json.code, 'MODULE_DISABLED');
   assert.equal(fs.existsSync(disabled.spoolRoot), false);
-  const restoring = await uploadServer(t, { route, restoring: ['contacts'] });
-  const locked = await restoring.send(Buffer.alloc(100, 1));
-  assert.equal(locked.status, 409);
-  assert.equal(locked.json.code, 'RESTORE_IN_PROGRESS');
-  assert.equal(fs.existsSync(restoring.spoolRoot), false);
   assert.equal(called, 0);
 });
 

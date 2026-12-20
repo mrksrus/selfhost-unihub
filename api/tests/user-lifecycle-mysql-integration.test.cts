@@ -149,16 +149,6 @@ test('deleting a user removes their rows and files under every root, nothing of 
         { current_password: 'synthetic-lifecycle-admin-password' } as FixtureValue, response() as FixtureValue);
 
     // A restore writing for A: the admin's request is refused and nothing of A changes.
-    const restore = crypto.randomUUID();
-    await connection.execute<ResultSetHeader>(`INSERT INTO backup_restore_jobs (id, user_id, status, operation, phase, requested_sections)
-      VALUES (?, ?, 'running', 'restore', 'running', '["mail"]')`, [restore, a.user]);
-    const refused = await adminDelete(admin, a.user);
-    assert.equal(refused.status, 409);
-    assert.equal(refused.code, 'RESTORE_IN_PROGRESS');
-    assert.deepEqual(await everythingOf(a), intact);
-
-
-    await connection.execute<ResultSetHeader>("UPDATE backup_restore_jobs SET status = 'completed' WHERE id = ?", [restore]);
     assert.deepEqual(await adminDelete(admin, a.user), { message: 'User deleted' });
     assert.deepEqual(await everythingOf(a), { user: false, rows: [0, 0, 0, 0, 0, 0, 0, 0], files: 0 });
     assert.deepEqual(await chatMessageRow(), [null, null, 'synthetic-ciphertext'], "A's message stays in B's conversation, with the sender empty");

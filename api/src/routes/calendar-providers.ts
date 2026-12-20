@@ -10,7 +10,7 @@ import { providerCalendars, switchProviderCalendar } from '../services/calendar-
 // body chooses it (routes-policy.test.cts).
 type Request = RouteRequest & { params: Record<string, string> };
 
-const route = { auth: 'user' as const, module: 'calendar', restoreSection: 'calendar' };
+const route = { auth: 'user' as const, module: 'calendar' };
 
 export = defineRoutes({
   'GET /api/calendar/accounts/:id/calendars': { ...route, handler: async (req: Request, userId: string) => {

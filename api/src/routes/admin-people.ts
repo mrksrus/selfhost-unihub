@@ -1,6 +1,7 @@
 import type { ServerResponse } from 'node:http';
 import type { RouteRequest, RouteResponse } from '../types';
-import type { AdminClearModule, AdminDeleteResponse, AdminUserBackupsResponse } from '../contracts/admin-accounts';
+import type { AdminClearModule, AdminDeleteResponse } from '../contracts/admin-accounts';
+import type { AdminExportsResponse } from '../contracts/export';
 import type { BinDeleteResponse, BinListResponse } from '../contracts/bin';
 import { defineRoutes } from '../http/route';
 import { clientError, notFound } from '../http/errors';
@@ -13,9 +14,8 @@ import { assertMayChangePerson, assertPerson, assertPersonModule, personAccounts
 import { createMailAccount, updateMailAccount } from '../services/mail-account-changes';
 import { disconnectAccount, disconnectAndPurgeAccount } from '../services/mail-account-lifecycle';
 import { createCalendarAccount, deleteCalendarAccount, updateCalendarAccount } from '../services/calendar-account-changes';
-import { deleteDataExportJob, listDataExportJobs } from '../services/export-jobs';
+import { deleteDataExportJob, exportsOf } from '../services/export-jobs';
 import { deleteBinItem, emptyBin, listBin } from '../services/bin';
-import { assertBackupDeletableNow } from '../services/backup-policy';
 import { clearModuleData, isClearTarget } from '../services/data-clear';
 
 // The administrator's path for one person (F13, accounts.admin_manage;
@@ -27,7 +27,7 @@ import { clearModuleData, isClearTarget } from '../services/data-clear';
 // person's module switch and restore lock). Reading needs users.read.
 // Every change has its entry before it answers: in the transaction of the
 // change where the service has one (calendar account removal, the bin, the
-// clears, mail account removal, a backup), else written first and settled
+// clears, mail account removal, an export), else written first and settled
 // after (audited).
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 type Body = Record<string, unknown> & { current_password?: unknown };
@@ -50,7 +50,7 @@ function read(handler: (req: Request, adminId: string) => Promise<RouteResponse>
 }
 
 function change(handler: Handler, limit = 4096) {
-  return { auth: 'admin' as const, permission: 'users.manage' as const, module: null, restoreSection: null, body: { limit },
+  return { auth: 'admin' as const, permission: 'users.manage' as const, module: null, body: { limit },
     handler: async (req: Request, adminId: string, body: Body, res: ServerResponse) => {
       try {
         const confirmed = await confirmPasswordHash(adminId, body?.current_password, res);
@@ -158,23 +158,20 @@ export = defineRoutes({
     return deleted(1, result);
   }),
 
-  'GET /api/admin/users/:id/backups': read(async req => {
+  // How many exports a person has and their sizes; never a password or a ticket.
+  'GET /api/admin/users/:id/exports': read(async req => {
     await assertPerson(req.params.id);
-    // The person's own GET /api/backup/jobs answer (export-jobs.ts serializeJob).
-    const jobs = await listDataExportJobs(req.params.id) as unknown as AdminUserBackupsResponse['jobs'];
-    return { jobs };
+    const response: AdminExportsResponse = { exports: await exportsOf(req.params.id) };
+    return { ...response };
   }),
 
-  // Also earlier than backup.server_retention_days would let the person.
-  'DELETE /api/admin/users/:id/backups/:jobId': change(async (req, adminId) => {
+  'DELETE /api/admin/users/:id/exports/:jobId': change(async (req, adminId) => {
     const userId = req.params.id, jobId = req.params.jobId;
     await assertPerson(userId);
-    const result = await deleteDataExportJob(userId, jobId, {
-      authorize: cx => assertBackupDeletableNow(cx, userId, jobId, { adminId }),
-      record: cx => recordAudit({ action: 'admin.backup_deleted', actorId: adminId, targetUserId: userId, req, details: { backup_job: jobId } }, cx),
-    }) as RouteResponse;
-    if (failed(result)) return result;
-    return deleted(1, result);
+    await deleteDataExportJob(userId, jobId, {
+      record: cx => recordAudit({ action: 'admin.export_deleted', actorId: adminId, targetUserId: userId, req, details: { export_job: jobId } }, cx),
+    });
+    return deleted(1);
   }),
 
   'GET /api/admin/users/:id/bin': read(async req => {

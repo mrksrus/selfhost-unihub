@@ -7,10 +7,10 @@ process.env.JWT_SECRET = 'request-csrf-test-only-secret';
 const jwt = require('jsonwebtoken');
 
 // The real request boundary, the real auth module and the real session routes:
-// only the user and session rows, the other routes and the module/restore gates
+// only the user and session rows, the other routes and the module gate
 // are synthetic.
 function harness(t: import('node:test').TestContext) {
-  const paths = ['../dist/src/request-handler', '../dist/src/routes', '../dist/src/services/module-settings', '../dist/src/services/restore-locks'].map(name => require.resolve(name));
+  const paths = ['../dist/src/request-handler', '../dist/src/routes', '../dist/src/services/module-settings'].map(name => require.resolve(name));
   const previous = paths.map(name => require.cache[name]);
   const { setDb } = require('../dist/src/state') as typeof import('../src/state');
   t.after(() => { setDb(null); paths.forEach((name, i) => { if (previous[i]) require.cache[name] = previous[i]; else delete require.cache[name]; }); });
@@ -25,7 +25,6 @@ function harness(t: import('node:test').TestContext) {
     'GET /api/auth/me': auth['GET /api/auth/me'], 'POST /api/auth/signin': auth['POST /api/auth/signin'], 'POST /api/auth/signout': auth['POST /api/auth/signout'],
   }));
   stub(paths[2], { isModuleEnabled: async () => true });
-  stub(paths[3], { getActiveRestoreSections: async () => new Set<FixtureValue>() });
   // The database holds token hashes (services/sessions.ts).
   const { sessionKey } = require('../dist/src/services/sessions') as typeof import('../src/services/sessions');
   const sessions = new Set([sessionKey(token)]);
