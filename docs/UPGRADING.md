@@ -16,6 +16,9 @@ What changed is in the [changelog](../CHANGELOG.md#0410) and
   server's lines name it so, in the text format and with
   `UNIHUB_LOG_FORMAT=json`. The `requestId` in a server error's answer and the
   `X-Request-Id` header stay.
+- **Android app.** No update needed. The app window is now 0.41.0 back to
+  0.40.30; the 0.40.29 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 
 ## 0.40.32 Download mode marked experimental
 

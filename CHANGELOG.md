@@ -8,11 +8,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## 0.41.0
 
-Draft, completed with the release.
-
 Security checks, Recent sign-ins, an optional Activity log and the server's
 log in Admin ([Security and logs](docs/SECURITY_AND_LOGS.md)). One database
-upgrade; personal backups stay at data schema 10.
+upgrade; personal backups stay at data schema 10. The Android apps need no
+update.
 
 ### Added
 
