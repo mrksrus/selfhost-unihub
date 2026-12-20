@@ -153,6 +153,9 @@ try {
   const file = String(run.file_name);
   assert.match(file, /^unihub-instance-.+\.uhib$/, `Backup file name: ${file}`);
   assert.equal(fingerprint, revealed.key_fingerprint, 'The backup is made with the revealed key');
+  // As the backup left it, before the download writes its security entry: the providers are down and nobody else signs in.
+  for (const person of people) assert.deepEqual(inspect(source, person.id, secrets).tables, person.server.tables, `${person.email}: the source did not change during the backup`);
+  const sourceState = state(source);
   await owner.send('POST', '/api/files/tickets', { kind: 'instance-backup', id: run.id }, { expected: 400 });
   const ticket = await owner.json<{ url: string; size: number }>('POST', `/api/admin/instance-backup/runs/${run.id}/download`, { current_password: admin.password });
   const bytes = await new Session(source.url).bytes(ticket.url);
@@ -167,9 +170,6 @@ try {
   }
   evidence.backup = { file, bytes: bytes.length, sha256: sha256(bytes), key_fingerprint: fingerprint, app_version: run.app_version, scope: 'default' };
   const keys = source.keys;
-  // Unchanged until the comparison: the providers are down and nobody else signs in.
-  for (const person of people) assert.deepEqual(inspect(source, person.id, secrets).tables, person.server.tables, `${person.email}: the source did not change during the backup`);
-  const sourceState = state(source);
   assert.ok(Date.now() < schedule.next.getTime() - 3600 * 1000, 'The snapshot is taken well before the next scheduled run');
   assert.equal(sourceState.users.length, 3);
   assert.ok(sourceState.resets.sessions > 0 && sourceState.resets.runnableWritebacks > 0 && sourceState.resets.invites > 0, `The source has sessions, setup links and provider work to reset: ${JSON.stringify(sourceState.resets)}`);
@@ -256,8 +256,8 @@ try {
   }
   await inApp.start();
   const inAppRestore = { ...inAppWindow, to: new Date() };
-  await new Session(inApp.url).send('POST', '/api/auth/signin', { email: restorer.email, password: restorer.password }, { expected: [400, 401] });
   const { targetState, sessions } = await compareRestored(inApp, inAppRestore);
+  await new Session(inApp.url).send('POST', '/api/auth/signin', { email: restorer.email, password: restorer.password }, { expected: [400, 401] });
   const user = sessions.get(admin.email)!;
   const after = await user.json<Row>('GET', '/api/admin/instance-backup');
   assert.deepEqual({ last_restore: { ok: (after.last_restore as Row | null)?.ok, file: (after.last_restore as Row | null)?.file }, key_fingerprint: after.key_fingerprint, key_source: after.key_source, first_run: after.first_run },
