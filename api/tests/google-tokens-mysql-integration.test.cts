@@ -177,9 +177,10 @@ test('a Google mailbox\'s token serves mail and calendar; "sign in again" only w
     const sent: { url: string; version: string | null; body: unknown }[] = [];
     // The test uses no CalDAV server. Do not start a network sync after the response.
     service.syncCalendarAccountInBackground = () => {};
+    let summary = 'Appointment';
     oauth.googleFetch = async (url: string, init: RequestInit) => {
       if (!url.startsWith('https://www.googleapis.com/calendar/v3/')) return originalFetch(url, init);
-      if (init.method === 'GET') return Response.json({ items: [{ id: 'guestcopy', iCalUID: 'meeting-one', etag: '"rest-version"',
+      if (init.method === 'GET') return Response.json({ items: [{ id: 'guestcopy', iCalUID: 'meeting-one', etag: '"rest-version"', summary,
         organizer: { email: 'host@example.test' }, attendees: [{ email: address, self: true, responseStatus: 'needsAction' }, { email: 'other@example.test' }],
         start: { dateTime: '2031-02-02T09:00:00Z' }, end: { dateTime: '2031-02-02T10:00:00Z' } }] });
       sent.push({ url, version: new Headers(init.headers).get('if-match'), body: JSON.parse(String(init.body)) });
@@ -188,8 +189,16 @@ test('a Google mailbox\'s token serves mail and calendar; "sign in again" only w
     try {
       const client = people.clients.member;
       const path = `/api/calendar/events/${event}/rsvp`;
+      // The organiser renamed the meeting without moving it: no reply on the old title.
+      summary = 'Appointment cancelled, see mail';
+      assert.equal((await client.request('PUT', path, { preview: true })).status, 409);
+      summary = 'Appointment';
       const preview = await client.request('PUT', path, { preview: true });
       assert.equal(preview.status, 200, JSON.stringify(preview.body));
+      summary = 'Appointment cancelled, see mail';
+      assert.equal((await client.request('PUT', path, { version: preview.body.version, response_status: 'accepted' })).status, 409);
+      assert.equal(sent.length, 0, 'no reply on details the person did not see');
+      summary = 'Appointment';
       assert.equal(preview.body.mailbox, address);
       assert.equal((await client.request('PUT', path, { version: 'caldav-version', response_status: 'accepted' })).status, 409);
       assert.equal((await client.request('PUT', path, { version: preview.body.version, response_status: 'accepted' })).status, 200);
