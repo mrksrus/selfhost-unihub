@@ -26,7 +26,9 @@ README.txt
   those.
 - **Contacts:** the person's own contacts as one vCard 4.0 file, with photos.
 - **Calendars:** each calendar the person owns as an iCalendar file: events
-  as VEVENT, with their repeats; ToDo-only items as VTODO with their status;
+  as VEVENT, with their repeats (a repeating event of a calendar synced from
+  a provider as the dates UniHub holds, each an event of its own); ToDo-only
+  items as VTODO with their status;
   checklist points as VTODO related to their task, with their status and due
   day.
 - **Recordings and music:** each stored file as it was uploaded or recorded.

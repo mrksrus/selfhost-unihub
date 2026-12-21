@@ -123,9 +123,11 @@ const TASK_STATUS: Readonly<Record<string, string>> = Object.freeze({ done: 'COM
  * per ToDo-only item (undated: UniHub stores placeholder times) and each
  * checklist point as a VTODO related to its parent. Times in UTC; all-day
  * events as dates in timeZone. A repeating event is written once, as its
- * series stores it.
+ * series stores it. A provider calendar's (`synced`) repeating event is
+ * stored as its dates, one row each with the series' UID: each is written
+ * as an event of its own, without the rule.
  */
-function calendarIcs(name: string, events: readonly Row[], subtasks: readonly Row[], timeZone: string, now = Date.now(), series: readonly Row[] = []) {
+function calendarIcs(name: string, events: readonly Row[], subtasks: readonly Row[], timeZone: string, now = Date.now(), series: readonly Row[] = [], synced = false) {
   const calendar = new ICAL.Component('vcalendar');
   calendar.addPropertyWithValue('version', '2.0');
   calendar.addPropertyWithValue('prodid', PRODID);
@@ -133,6 +135,8 @@ function calendarIcs(name: string, events: readonly Row[], subtasks: readonly Ro
   const byEvent = new Map<string, Row[]>();
   for (const subtask of subtasks) byEvent.set(String(subtask.event_id), [...(byEvent.get(String(subtask.event_id)) || []), subtask]);
   const written = new Set<string>();
+  const uids = new Map<string, number>();
+  for (const event of events) uids.set(String(event.uid || event.id), (uids.get(String(event.uid || event.id)) ?? 0) + 1);
   for (const row of series) {
     try {
       for (const vevent of new ICAL.Component(ICAL.parse(String(row.ics))).getAllSubcomponents('vevent')) calendar.addSubcomponent(vevent);
@@ -146,7 +150,8 @@ function calendarIcs(name: string, events: readonly Row[], subtasks: readonly Ro
     if (startMs === null) continue;
     const task = flag(event.is_todo_only);
     const item = new ICAL.Component(task ? 'vtodo' : 'vevent');
-    const uid = String(event.uid || event.id);
+    const own = String(event.uid || event.id);
+    const uid = synced && uids.get(own)! > 1 ? `${own}-${event.id}` : own;
     item.addPropertyWithValue('uid', uid);
     item.addPropertyWithValue('dtstamp', utcTime(now));
     addText(item, 'summary', event.title);
@@ -162,7 +167,7 @@ function calendarIcs(name: string, events: readonly Row[], subtasks: readonly Ro
       item.addPropertyWithValue('dtstart', utcTime(startMs));
       item.addPropertyWithValue('dtend', utcTime(Math.max(endMs ?? startMs, startMs)));
     }
-    if (typeof event.recurrence === 'string' && /^FREQ=[A-Z]+(;[A-Z]+=[A-Za-z0-9,:+-]+)*$/.test(event.recurrence)) {
+    if (!synced && typeof event.recurrence === 'string' && /^FREQ=[A-Z]+(;[A-Z]+=[A-Za-z0-9,:+-]+)*$/.test(event.recurrence)) {
       try { item.addPropertyWithValue('rrule', ICAL.Recur.fromString(event.recurrence)); } catch { /* not a rule iCalendar reads */ }
     }
     const state = typeof event.todo_status === 'string' ? event.todo_status : null;
@@ -315,11 +320,12 @@ async function* calendarEntries(userId: string, providerCopies: boolean, counts:
   const [[user]] = await db.execute<Row[]>('SELECT timezone FROM users WHERE id = ?', [userId]);
   const timeZone = resolveUserTimeZone(isValidTimeZone(user?.timezone) ? user.timezone : 'UTC');
   const [calendars] = await db.execute<Row[]>(
-    `SELECT c.id, c.name FROM calendar_calendars c LEFT JOIN calendar_accounts a ON a.id = c.account_id AND a.user_id = c.user_id
+    `SELECT c.id, c.name, a.provider FROM calendar_calendars c LEFT JOIN calendar_accounts a ON a.id = c.account_id AND a.user_id = c.user_id
      WHERE c.user_id = ? AND c.deleted_at IS NULL${providerCopies ? '' : " AND (a.id IS NULL OR a.provider = 'local')"}
      ORDER BY c.name, c.id`, [userId]);
   const root = tree.folder(null, 'Calendars');
-  const owned: { id: string | null; name: string }[] = [...calendars.map(row => ({ id: String(row.id), name: String(row.name || 'Calendar') })), { id: null, name: 'Calendar' }];
+  const owned: { id: string | null; name: string; synced?: boolean }[] = [
+    ...calendars.map(row => ({ id: String(row.id), name: String(row.name || 'Calendar'), synced: row.provider != null && row.provider !== 'local' })), { id: null, name: 'Calendar' }];
   for (const calendar of owned) {
     const [events] = await db.execute<Row[]>(
       `SELECT * FROM calendar_events WHERE user_id = ? AND ${calendar.id === null ? 'calendar_id IS NULL' : 'calendar_id = ?'}`,
@@ -335,7 +341,7 @@ async function* calendarEntries(userId: string, providerCopies: boolean, counts:
     const [series] = calendar.id === null ? [[] as Row[]] : await db.execute<Row[]>(
       'SELECT s.id, s.ics FROM calendar_series s JOIN calendar_calendars c ON c.id = s.calendar_id WHERE s.calendar_id = ? AND c.user_id = ?', [calendar.id, userId]);
     counts.calendars += 1;
-    yield { name: tree.file(root, portableName(calendar.name, { maxBytes: 100, fallback: 'Calendar' }), '.ics'), data: calendarIcs(calendar.name, events, subtasks, timeZone, Date.now(), series) };
+    yield { name: tree.file(root, portableName(calendar.name, { maxBytes: 100, fallback: 'Calendar' }), '.ics'), data: calendarIcs(calendar.name, events, subtasks, timeZone, Date.now(), series, calendar.synced) };
   }
 }
 

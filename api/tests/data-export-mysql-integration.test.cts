@@ -72,6 +72,12 @@ test('Export my data: own data only, provider copies when ticked, the policy, th
   for (const [calendar, owner, title] of [[own, ids.manager, 'Dentist'], [dav, ids.manager, 'Provider meeting'], [team, null, 'Group stand-up']]) {
     await pool.execute("INSERT INTO calendar_events (id, user_id, calendar_id, title, start_time, end_time) VALUES (UUID(), ?, ?, ?, '2026-03-05 09:00:00', '2026-03-05 10:00:00')", [owner, calendar, title]);
   }
+  // A weekly provider event as the sync stores it: a row per date with the series' UID and rule, the third date moved.
+  const weekly = ['2026-03-03 09:00:00', '2026-03-10 09:00:00', '2026-03-19 14:00:00', '2026-03-24 09:00:00'];
+  for (const start of weekly) {
+    await pool.execute(`INSERT INTO calendar_events (id, user_id, calendar_id, title, start_time, end_time, recurrence, uid)
+      VALUES (UUID(), ?, ?, 'Weekly sync', ?, ? + INTERVAL 1 HOUR, 'FREQ=WEEKLY', 'weekly-sync@example.test')`, [ids.manager, dav, start, start]);
+  }
   // A recording and its file.
   const recording = id();
   const audio = write(path.join(dirs.recordings, ids.manager, `${recording}.webm`), 'synthetic audio bytes');
@@ -133,7 +139,17 @@ test('Export my data: own data only, provider copies when ticked, the policy, th
   await finished(alex, second.id);
   const withCopies = opened(ids.manager, second.id, (await call(alex, 'POST', `/api/export/jobs/${second.id}/password`)).password);
   assert.ok([...withCopies.keys()].some(name => name.startsWith('Mail/synced@example.test/') && withCopies.get(name) === 'Subject: At the provider\r\n\r\nProvider bytes\r\n'));
-  assert.match([...withCopies].filter(([name]) => name.startsWith('Calendars/')).map(([, text]) => text).join('\n'), /SUMMARY:Provider meeting/);
+  const providerIcs = [...withCopies].filter(([name]) => name.startsWith('Calendars/')).map(([, text]) => text).join('\n');
+  assert.match(providerIcs, /SUMMARY:Provider meeting/);
+  // Each stored date of the weekly event once, as an event of its own: no UID twice, no rule to expand again.
+  const ICAL = require('ical.js') as typeof import('ical.js').default;
+  const vevents = [...withCopies].filter(([name]) => name.startsWith('Calendars/'))
+    .flatMap(([, text]) => new ICAL.Component(ICAL.parse(text)).getAllSubcomponents('vevent'));
+  const uids = vevents.map(event => String(event.getFirstPropertyValue('uid')));
+  assert.equal(new Set(uids).size, uids.length, uids.join('\n'));
+  const series = vevents.filter(event => event.getFirstPropertyValue('summary') === 'Weekly sync');
+  assert.deepEqual(series.map(event => String(event.getFirstPropertyValue('dtstart'))).sort(), weekly.map(start => `${start.replace(' ', 'T')}Z`));
+  assert.ok(series.every(event => !event.hasProperty('rrule') && !event.hasProperty('recurrence-id')));
   assert.doesNotMatch([...withCopies.values()].join('\n'), /Group stand-up/);
 
   // Another person's export is not there for anyone else.
