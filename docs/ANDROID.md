@@ -172,14 +172,16 @@ screenshot block stays on; handing a file to another app is the person's
 own act. An app before 0.34.0 saves chat files and shows them in the page's
 viewers only.
 
-Backups (Settings → Backup and restore, a mail account's backup) download the
-same way from 0.28.0: the page asks for a `backup-archive` ticket and passes
-its URL to the `download` message, and Android's download manager fetches it
-without the session cookie. Its first use opens a download grant: for an hour
-the same URL fetches this one archive again, with ranges, so the download
-manager can resume a large archive on a flaky network. The archive is
-encrypted and useless without its recovery password, which never travels with
-the link; ending the session ends the grant. The app update
+Exports (Settings → Export my data) and an administrator's backups (Admin ›
+Backups) download the same way: the page asks for an `export-archive` ticket
+(an app before 0.42 asks with the old name `backup-archive`, still accepted
+until the next release) or an `instance-backup` ticket and passes its URL to
+the `download` message, and Android's download manager fetches it without the
+session cookie. Its first use opens a download grant: for an hour the same URL
+fetches this one file again, with ranges, so the download manager can resume a
+large file on a flaky network. The file is encrypted and useless without its
+password or key, which never travels with the link; ending the session ends
+the grant. The app update
 (`/downloads/unihub.apk`) is public and needs no ticket.
 
 ### Keyboard

@@ -2,7 +2,7 @@
 
 Backups can now include any mix of sections, and a new **Account settings**
 backup sets up mail and calendar accounts again without importing their content.
-No database upgrade. See [Account Settings Backup](https://github.com/mrksrus/selfhost-unihub/blob/main/docs/BACKUP_RESTORE.md#account-settings-backup).
+No database upgrade. See [Account Settings Backup](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/BACKUP_RESTORE.md#account-settings-backup).
 
 ### Added
 

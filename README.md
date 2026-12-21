@@ -36,7 +36,7 @@ The product page is the best place to get a feel for the app. It may show an ear
 <a id="keep-your-data-recoverable"></a>
 
 > [!CAUTION]
-> **Backup, import and restore are ALPHA.** They need substantially more testing. Do not rely on UniHub's account or instance backups as your only copy. Keep independent, consistent backups of the database, uploads, deployment configuration and secrets. See [Backup and restore](docs/BACKUP_RESTORE.md) and [server recovery](docs/DATA_RECOVERY.md#instance-backup).
+> **Backup and restore are ALPHA.** They need substantially more testing. Do not rely on UniHub's backup as your only copy. Keep independent, consistent backups of the database, uploads, deployment configuration and secrets. See [Backups and data recovery](docs/DATA_RECOVERY.md).
 
 > [!WARNING]
 > **Download mode is experimental and may be removed in a future release.** It is not a backup or dependable export. Leave provider deletion off for mail you need to keep; deleting the provider copy can leave UniHub with the only copy. See [Download vs. Sync](docs/MAIL_MODES.md).

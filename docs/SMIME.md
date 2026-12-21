@@ -294,16 +294,11 @@ arrive with every image build.
 
 ## Backups
 
-- **A person's backup** (data schema 10) carries a message's three columns, so
-  a restored message keeps its badge and a restored draft its choice. It never
-  carries certificates or keys, nor the collected certificates: after a
-  restore on another server the .p12 files are installed again. A restored
-  mail account counts as not signed in until it next syncs. Decrypted mail is
-  restored readable and a locked message stays locked until a key opens it.
-  The raw message in the archive is the encrypted original: another mail
-  program needs the .p12 file to read it.
-- **The instance backup** holds everything, keys as ciphertext, and needs the
-  same `ENCRYPTION_KEY` to use them, as for every stored secret.
+- **The instance backup** holds everything, keys as ciphertext, with the
+  `ENCRYPTION_KEY` that opens them inside the backup.
+- **Export my data** writes each message as its stored original: an encrypted
+  message stays encrypted, and another mail program needs the .p12 file to
+  read it. It never holds certificates or keys.
 
 ## Routes
 
@@ -323,8 +318,7 @@ arrive with every image build.
 `GET /api/mail/accounts` carries `smime: { can_sign, can_encrypt, expires_at }`
 per account; the message answer carries `smime_signature`, `smime_encryption`,
 `smime_detail` and `smime_earlier_signed`; the list and the offline copy carry
-the columns too. A person cannot install or remove their own certificate while
-their mail is being restored.
+the columns too.
 
 | Code | Status | Meaning |
 | --- | --- | --- |

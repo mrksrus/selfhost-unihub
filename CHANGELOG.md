@@ -18,8 +18,8 @@ Draft; the release completes it.
   optional; the daily run stays off where an administrator switched it off.
   Backups stay off, and say why, when `/app/uploads` is not a mounted volume.
 - A backup leaves out the Sync-mode mail the providers still hold; it
-  downloads again after the accounts reconnect. Download-mode mail is always
-  in. "Include synced mail" puts it back in.
+  downloads again after the accounts reconnect. "Include synced mail" puts
+  that mail back in. Download-mode mail is always in.
 - A backup carries the server's `ENCRYPTION_KEY`, so the instance key alone
   restores stored passwords, sign-in keys and S/MIME keys on a new
   installation with keys of its own.
@@ -39,11 +39,10 @@ Draft; the release completes it.
 
 - "Export my data": a person's own mail (.eml), contacts (.vcf), calendars
   and tasks (.ics) and recordings in one password-protected ZIP that 7-Zip
-  and other archivers open. Mail and calendar entries a provider also holds
-  are left out unless chosen. The password shows once; the export is deleted
+  and other archivers open. Sync-mode mail and provider calendars are left
+  out unless chosen; Download-mode mail is always in. The password shows once; the export is deleted
   after 7 days or with "Delete now". A new rule, allowed by default, can
   forbid new exports for everyone or for a group.
-
 - A backup downloads from Admin › Backups after the administrator's password,
   recorded in the security log.
 - "Replace the key": a new key, shown once; older backups keep needing the old
@@ -2650,7 +2649,7 @@ back up first (see [Upgrading](docs/UPGRADING.md#0280-data-safety)).
   password (AES-256). Inside are your mail as `.eml` files by account and
   folder, contacts as a vCard file, local calendars and tasks as iCalendar
   files, and recordings as their original files, ready for programs such as
-  Thunderbird ([how to open one](docs/BACKUP_RESTORE.md#opening-a-backup-outside-unihub)).
+  Thunderbird ([how to open one](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/BACKUP_RESTORE.md#opening-a-backup-outside-unihub)).
   To restore into UniHub, upload the file unchanged; on another server it
   needs its recovery password. The backup of one mail account is the same
   kind of file. Backups made by 0.27 (`.unihub-backup`) still restore, as do
@@ -4436,7 +4435,7 @@ and [Offline](https://github.com/mrksrus/selfhost-unihub/blob/main/docs/OFFLINE.
 
 Backups can now include any mix of sections, and a new **Account settings**
 backup sets up mail and calendar accounts again without importing their content.
-No database upgrade. See [Account Settings Backup](https://github.com/mrksrus/selfhost-unihub/blob/main/docs/BACKUP_RESTORE.md#account-settings-backup).
+No database upgrade. See [Account Settings Backup](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/BACKUP_RESTORE.md#account-settings-backup).
 
 ### Added
 
@@ -5697,7 +5696,7 @@ unchanged. Folder behavior in the application is unchanged by this release.
 
 The tested older upgrade/export baseline is **0.9.23.0**, not every historical
 0.9.x release. An account restore merges one user's data; it is not a full server
-rollback. See [Upgrading](docs/UPGRADING.md) and [Backup and Restore](docs/BACKUP_RESTORE.md).
+rollback. See [Upgrading](docs/UPGRADING.md) and [Backup and Restore](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/BACKUP_RESTORE.md).
 
 A single uploaded archive remains limited to **3900 MiB** (about 3.81 GiB),
 including encryption overhead. ZIP64 and automatic section splitting are not
@@ -6061,6 +6060,6 @@ Important:
 
 ### Documentation
 
-See the [Backup and Restore Guide](docs/BACKUP_RESTORE.md) for backup contents,
+See the [Backup and Restore Guide](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/BACKUP_RESTORE.md) for backup contents,
 encryption details, recovery-password handling, restore merge rules, retention,
 API endpoints, and troubleshooting.

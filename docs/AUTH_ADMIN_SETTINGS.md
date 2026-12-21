@@ -133,7 +133,7 @@ addresses and ids are personal data. Taking an attempt is one atomic update,
 so parallel requests never get more than the budget, and the hourly cleanup
 deletes rows whose window has ended. When the database cannot answer, the
 request fails, as the sign-in would anyway. The rows belong to the
-installation: backups never carry them and an instance restore deletes them.
+installation: an instance restore deletes them.
 
 ### Trusted proxies
 
@@ -280,8 +280,8 @@ People** each of these actions asks for it, as do adding a person, a setup
 link, signing a person's devices out, handing on ownership, deleting a group
 and saving a group's rules. The same holds for every change on
 the [administrator's path for a person](#the-administrators-path-for-a-person),
-for saving the [policies](#data-safety-policies) and for the instance backup's
-schedule (`api/src/security/reauthentication.ts`).
+for saving the [policies](#data-safety-policies) and for every action on
+Admin › Backups but Back up now (`api/src/security/reauthentication.ts`).
 
 Deleting one's own account asks for one's own password the same way
 (`DELETE /api/settings/account` with `{ "current_password": "..." }`): `400
@@ -395,15 +395,20 @@ that follows any group or everyone, and manage a followed chat they are in
 | GET, POST, DELETE | `/api/admin/smime`, `/api/admin/smime/import`, `/api/admin/smime/certificates` | Server settings › S/MIME certificates: the installed certificates, the import of .p12 files by login and the confirmation of accounts that wait, removal in bulk; admin's password (`users.manage`; [S/MIME](SMIME.md#the-administrators-import)) |
 | PUT, POST, DELETE | `/api/admin/smime/mail-servers`, `/api/admin/smime/issuers[/:fingerprint]` | The organisation's mail servers and the trusted issuers; admin's password (`server.settings`) |
 | GET | `/api/admin/audit` | Security events, newest first; `?before=<cursor>` for the next page, `kind`, `user` and `source` filter ([Security and logs](SECURITY_AND_LOGS.md#routes), with the other routes of Admin › Security and Admin › Logs) |
-| GET | `/api/admin/instance-backup` | Instance backup: on or off (and what is missing), the read-only destination, the key's fingerprint, the schedule in force (`scheduled`: whether the daily run is on, `time_utc`, `keep`, `schedule_source`, `schedule_defaults`), next run, kept count and size, the latest runs and the restore command (`server.settings`) |
+| GET | `/api/admin/instance-backup` | Admin › Backups: on or off and why (`destination_problem`, `destination_warning`), the folder and where it comes from, the key's source and fingerprint and whether it was shown, `include_synced_mail`, the schedule in force (`scheduled`: whether the daily run is on, `time_utc`, `keep`, `schedule_source`, `schedule_defaults`), next run, kept count and size, the latest runs (each `downloadable` and `key_matches`), `first_run`, `last_restore` and the restore command (`server.settings`) |
 | POST | `/api/admin/instance-backup/run` | "Back up now": `202` with the started run; `409 INSTANCE_BACKUP_OFF` or `INSTANCE_BACKUP_RUNNING`, `503 INSTANCE_BACKUP_NOT_READY` while the process does not run the background work yet (`server.settings`) |
-| PUT | `/api/admin/instance-backup/settings` | The time of the daily run (`HH:MM`, UTC), how many backups are kept (1 to 1000) and optionally `scheduled` (`true` or `false`) to turn the daily run on or off, with the admin's password (`server.settings`) |
+| PUT | `/api/admin/instance-backup/settings` | The time of the daily run (`HH:MM`, UTC), how many backups are kept (1 to 1000), and optionally `scheduled` (`true` or `false`) to turn the daily run on or off and `include_synced_mail`, with the admin's password (`server.settings`) |
+| POST | `/api/admin/instance-backup/key/reveal`, `/key/replace` | The generated backup key, once, or a new one, shown once; admin's password; `409 INSTANCE_BACKUP_KEY_SHOWN` after the first reveal, `409 INSTANCE_BACKUP_KEY_ENVIRONMENT` for a key from the environment (`server.settings`) |
+| POST | `/api/admin/instance-backup/runs/:id/download` | A one-hour download ticket of the kind `instance-backup` for a kept backup, with the admin's password and a security log entry (`server.settings`) |
+| GET, POST | `/api/admin/instance-backup/restore` | While the first run is open, for the owner alone with no stored file: the backups in the folder and the restore's state; `{ file_name, key, password }` starts the restore ([Restore on a new installation](DATA_RECOVERY.md#restore-on-a-new-installation)) |
+| POST | `/api/admin/instance-backup/first-run/done`, `/restore/dismiss` | "Start with an empty installation"; dismiss the note of a failed restore (`server.settings`) |
+| GET, POST | `/api/admin/personal-backups`, `/api/admin/personal-backups/remove` | The files personal backups of releases before 0.42 left, and "Remove old personal backups" with the admin's password (`server.settings`; [Old personal backups](DATA_RECOVERY.md#old-personal-backups)) |
 | POST | `/api/admin/instance-backup/remove-legacy` | Removes the kept backups that hold chat history under the old encryption (or are from before 0.40.14), all but the newest succeeded one, with the admin's password (`server.settings`); `409 INSTANCE_BACKUP_NOTHING_TO_REMOVE` ([Data recovery](DATA_RECOVERY.md#chat-history-in-instance-backups-from-before-04014)) |
 | GET | `/api/admin/policies` | Everyone's policies (the installation): each with its value, source, default, values, what it means for existing data and the groups that set it, the bin's minimum and the rules revision (`server.settings`) |
 | PUT | `/api/admin/policies` | Save changed policies with the admin's password (`server.settings`) |
 | GET, PUT | `/api/admin/groups/:id/policies` | The same for one group: only values at least as strict as Everyone's, and `clear` to give a key back to Everyone (`server.settings`; `404 GROUP_NOT_FOUND`) |
 | POST | `/api/admin/policies/preview` | `{ "group_id" }` or none for Everyone: before requiring 2FA, how many people it covers have none and who of them is already in a grace; changes nothing (`server.settings`) |
-| GET | `/api/admin/users/:id/accounts`, `/backups`, `/bin` | A person's mail and calendar accounts (no credentials), the shared books they manage (`managed_books`) and their calendars shared with someone (`shared_calendars`: name, share and event counts), backups and bin (`users.read`) |
+| GET | `/api/admin/users/:id/accounts`, `/exports`, `/bin` | A person's mail and calendar accounts (no credentials), the shared books they manage (`managed_books`) and their calendars shared with someone (`shared_calendars`: name, share and event counts), exports (no password or download) and bin (`users.read`) |
 | GET, PUT | `/api/admin/users/:id/directory` | Read or correct the person's company directory entry (`users.manage`) |
 | GET | `/api/admin/address-books` | Every shared address book, deleted ones too, with its creator (`contacts.books.manage`) |
 | POST | `/api/admin/address-books/:id/restore` | Restore a deleted book with its contacts and shares (`contacts.books.manage`) |
@@ -416,13 +421,14 @@ that follows any group or everyone, and manage a followed chat they are in
 | POST | `/api/admin/chat/retention/apply-now` | The owner ends every chat's 24-hour wait, with the password (`server.settings`; anyone but the owner gets `403 OWNER_REQUIRED`) |
 | POST, PUT, DELETE | `/api/admin/users/:id/mail-accounts[/:accountId]` | Add, change, disconnect (`?purge=true`: and delete UniHub's copy of its mail) a person's mail account (`users.manage`) |
 | POST, PUT, DELETE | `/api/admin/users/:id/calendar-accounts[/:accountId]` | Add, change, remove a person's calendar account (`users.manage`) |
-| DELETE | `/api/admin/users/:id/backups/:jobId` | Delete a person's backup (`users.manage`) |
+| DELETE | `/api/admin/users/:id/exports/:jobId` | Delete a person's export (`users.manage`) |
 | POST, DELETE | `/api/admin/users/:id/bin/empty`, `/api/admin/users/:id/bin/:itemId` | Empty a person's bin (optionally one module) or delete one item for good (`users.manage`) |
 | POST | `/api/admin/users/:id/clear/:module` | Settings > Delete data for a person: `contacts`, `calendar`, `mail-accounts` or `recordings` (`users.manage`); their bin is not touched (`/bin/empty` is) |
 
-The instance backup's destination and key come only from the environment (or
-`*_FILE`). Its schedule is an installation setting the admin changes on the
-page; the daily run is off until the admin turns it on there. Until the admin sets a time and a count, `INSTANCE_BACKUP_TIME` and `INSTANCE_BACKUP_KEEP`, or daily
+The backup folder comes only from the environment, so an administrator
+cannot redirect backups. The schedule and "Include synced mail" are
+installation settings the admin changes on the page; the daily run is on
+unless an administrator switched it off. Until the admin sets a time and a count, `INSTANCE_BACKUP_TIME` and `INSTANCE_BACKUP_KEEP`, or daily
 03:30 UTC and 14 kept, apply. The schedule reads it every minute and a run
 reads the kept count when it succeeds, so a change needs no restart; a lower
 count removes the oldest backups at the next verified success, as the count
@@ -433,8 +439,12 @@ always does.
 `audit_log` (upgrade step 19) records sign-ins and failed sign-ins, password,
 2FA and recovery-code changes, signing out another device, account deletion,
 every admin action on a user or on sign-up, starting an instance backup
-(`admin.instance_backup_started`) and changing its schedule
-(`admin.instance_backup_settings_changed`), each changed policy
+(`admin.instance_backup_started`), changing its settings
+(`admin.instance_backup_settings_changed`), showing or replacing its key
+(`admin.instance_backup_key_shown`, `admin.instance_backup_key_replaced`;
+never the key), downloading one (`admin.instance_backup_downloaded`), a
+restore (`admin.instance_backup_restored`, in the restored installation),
+removing old personal backups (`admin.personal_backups_removed`), each changed policy
 (`admin.policy_changed` with the key and its old and new value) and the
 owner ending the wait of a shorter chat retention
 (`admin.chat_retention_applied`, with the number of chats), saving or
@@ -454,7 +464,7 @@ installed certificate and once with the counts of the outcomes,
 fingerprints, never a key, password or file), everything
 done on the administrator's path for a person (`admin.mail_account_added`,
 `_changed`, `_removed`, `_reset`; `admin.calendar_account_added`, `_changed`,
-`_removed`; `admin.backup_deleted`, `admin.bin_emptied`,
+`_removed`; `admin.export_deleted`, `admin.bin_emptied`,
 `admin.bin_item_deleted`, `admin.data_cleared`, with the person as the
 account concerned), people and groups (`admin.user_created`,
 `admin.setup_link_created`, `admin.setup_link_revoked`,
@@ -476,7 +486,7 @@ and calendar events removed, never a password, code, token or mail address. Entr
 got deleted stay, without its address. An entry written for a change that runs
 in a transaction commits or rolls back with it. An administrator's change for a
 person always has its entry: in the change's transaction where there is one
-(removing a calendar or mail account, deleting a backup, the bin, Delete
+(removing a calendar or mail account, deleting an export, the bin, Delete
 data), else written first with `outcome: "pending"` and then set to `done`,
 or to `unknown` with the `status` and `code` of an error answer (adding or
 changing an account). An entry that cannot be written stops the change; one
@@ -488,7 +498,7 @@ failed sign-ins for unknown addresses, wrong second-factor codes, spent
 budgets, refused requests and the security review: [Security and
 logs](SECURITY_AND_LOGS.md#the-security-log) holds that list, the checks
 that read it and how long addresses are kept. Entries older than 365 days
-are deleted by the hourly cleanup. Personal backups do not carry the log.
+are deleted by the hourly cleanup. An export never holds the log.
 Administrators read it in Admin › Security › Events.
 
 Safety checks:
@@ -515,12 +525,11 @@ Safety checks:
   signed out; their data, groups and manager roles stay, and activating them
   gives everything back
 - deleting a user removes their rows and their files (mail attachments, raw
-  mail, recordings, generated backup archives) through the same
-  `services/user-lifecycle.ts` as self-deletion; it is refused with
-  `409 RESTORE_IN_PROGRESS` while a restore runs for that user
+  mail, recordings, exports) through the same
+  `services/user-lifecycle.ts` as self-deletion
 
 The storage overview returns aggregate counts and byte totals for mail
-attachments, raw mail archives, recordings, generated backup archives and
+attachments, raw mail archives, recordings, exports and
 chat files. It also splits those byte totals per user account; chat files
 count toward the person who sent them, and those of deleted people are one
 "former colleagues" total on the Chat files row. It does not return message
@@ -566,11 +575,11 @@ so do the other administrators' rows.
 Admin is its own entry in the sidebar and one row on the phone's More page,
 with its pages in three groups, each for whoever has its permission: People
 (People, Groups, Policies), Shared (Shared books, Calendars) and Server
-(Server settings, Instance backup). Admin > People lists everyone with their
+(Server settings, Backups). Admin > People lists everyone with their
 role, status, groups, 2FA and last use, and filters by group. A person's page
 is in tabs, each an address (`?tab=`): Overview (small cards that lead to
 the other tabs, and the company directory entry), Sign-in and devices
-(profile, role and devices), Groups and rules, Accounts and data (their accounts, backups and bin, for whoever manages
+(profile, role and devices), Groups and rules, Accounts, exports and bin (their accounts, exports and bin, for whoever manages
 people) and "Deactivate or delete", with the
 [administrator's path](#the-administrators-path-for-a-person).
 
@@ -598,8 +607,7 @@ later; no change is forced. Adding a person works whatever the sign-up mode.
 - Until then the person has no password (`password_hash` is empty) and
   cannot sign in. Admin > People shows them as **Invited** while a link is
   live and **Not set up** without one.
-- Links belong to the installation: backups never carry them and an instance
-  restore deletes them, so a restore never brings back a way in; the
+- Links belong to the installation: an instance restore deletes them, so a restore never brings back a way in; the
   administrator makes a new link.
 - With server mail set up, "Also send the link by email" mails the link to
   the person's sign-in address, with an optional note; the link stays to
@@ -773,10 +781,10 @@ stricter. See [Data-safety policies](#data-safety-policies).
 | `week_start` | `monday`, `sunday`, `saturday` | `monday` | Calendar and ToDo |
 | `calendar_return`, `calendar_return_after` | what Calendar shows when it is opened again: `stay` (where it was), `period` (the current week or month), `today`; and the minutes it has to be out of sight first, `0` (every time) to `1440`. The place itself stays on the device ([Calendar](CALENDAR.md#what-calendar-opens-on)) | `today`, `15` | Calendar and ToDo |
 | `default_event_reminder` | minutes before a new event: `0`, `5`, `15`, `30`, `60`, `120`, `1440`, or `null` for none | `0` | Calendar and ToDo |
-| `default_task_list_id` | the id of one of the user's own UniHub lists (a local calendar) with ToDo on and not read-only; empty means UniHub's choice: the oldest such list (remapped on restore with the calendars) | empty | Calendar and ToDo |
-| `default_calendar_id` | the id of one of the user's calendars that can take new events: not read-only, not a subscription, its account's sync not paused; server calendars included; empty means UniHub's choice: the first such calendar in list order (remapped on restore with the calendars) | empty | Calendar and ToDo |
+| `default_task_list_id` | the id of one of the user's own UniHub lists (a local calendar) with ToDo on and not read-only; empty means UniHub's choice: the oldest such list | empty | Calendar and ToDo |
+| `default_calendar_id` | the id of one of the user's calendars that can take new events: not read-only, not a subscription, its account's sync not paused; server calendars included; empty means UniHub's choice: the first such calendar in list order | empty | Calendar and ToDo |
 | `reminder_notification_detail` | `full` (title and time), `none` (only "Event reminder"); may carry a floor | `full` | Notifications |
-| `default_mail_account_id` | the id of one of the user's active, connected mail accounts; empty means the first account (remapped on restore) | empty | Mail and rules |
+| `default_mail_account_id` | the id of one of the user's active, connected mail accounts; empty means the first account | empty | Mail and rules |
 | `compose_format` | `rich`, `plain` | `rich` | Mail and rules |
 | `compose_templates`, `compose_scheduled_send`, `compose_format_switch` | `true`, `false`: the optional compose features, whose button the composer shows only while on | `false` | Mail and rules |
 | `reading_format` | `theme` (the dark theme's reading view, the original in light), `simplified`, `original`, `auto` (decided from the message) | `theme` | Mail and rules |
@@ -800,9 +808,7 @@ read-only, paused) is kept but reads as UniHub's choice where it is used.
 can take (`write_block`, `takes_undated_tasks`), so no client repeats the
 fallback (`api/src/contracts/tasks.ts`). A reference names one person's
 record, so it cannot be an installation policy: such a policy row is ignored.
-A restore remaps each reference with the id map of its own section (mail
-accounts or calendars); one whose record is neither restored nor still the
-person's becomes empty.
+An instance restore keeps ids, so the references stay.
 
 ### Mail account scope
 
@@ -875,7 +881,7 @@ table (a lint fence keeps its SQL there).
 Removing a device needs no policy key: it deletes no data, only a sign-in.
 The security log records it as `device.removed`. A device without a session
 that was last used more than 30 days ago is removed by the hourly cleanup.
-Devices are never in a personal backup and an instance restore deletes them.
+An instance restore deletes devices.
 Settings → Security → Devices shows the list in place of the signed-in
 sessions; `GET /api/auth/sessions` stays for pages from before 0.29. A device
 that holds chat keys carries `chat: true` and the mark "Chat"; signing it out
@@ -916,10 +922,7 @@ that request reads them.
 | `mail.mode.download`, `mail.mode.sync` | `allowed`, `forbidden` | adding an account in that mode, switching one to it; existing accounts keep working |
 | `mail.mode.new_accounts` | `user_choice`, `download`, `download_delete`, `sync` | a new account in another mode: the dialog preselects and locks it, the server fills it in or refuses another |
 | `mail.provider_delete` | `user_choice`, `forbidden`, `required` | `forbidden`: turning deletion at the provider on, and the deletion worker queues and deletes nothing more for anyone; `required`: a new Download account deletes at the provider |
-| `backup.download_mail` | `user_choice`, `always` | leaving downloaded mail out of a backup |
-| `backup.create`, `backup.restore` | `forbidden`, `allowed` | creating and restoring one's backups: personal backups are experimental and off until an administrator allows them (an installation that existed before shows everyone the rules notice once); completed backups stay downloadable |
-| `backup.delete` | `allowed`, `forbidden` | deleting one's backups |
-| `backup.server_retention_days` | none, `30`, `90`, `365` | deleting a finished backup younger than that; nothing is deleted automatically |
+| `data.export` | `allowed`, `forbidden` | making a new export (Settings › Export my data); existing exports stay downloadable and deletable ([Export my data](DATA_EXPORT.md#rules-and-the-administrator)) |
 | `accounts.add`, `accounts.remove`, `accounts.reset` | `allowed`, `forbidden` | adding, removing mail and calendar accounts (also turning a linked calendar on or off), deleting UniHub's copy of an account's mail |
 | `account.delete` | `allowed`, `forbidden` | deleting one's own UniHub account |
 | `data.clear` | `allowed`, `forbidden`; also forbidden while `bin.delete` is | Settings > Delete data |
@@ -950,10 +953,7 @@ refuses before anything happens. A rule that depends on the body is checked
 by the service that takes it, with the same `403 POLICY_FORBIDS` and its
 reason: the mode and the provider-deletion switch of a new or changed mail
 account (`services/mail-account-mode.ts`), and turning a mail account's linked
-calendar on or off, which decides from a read that changes nothing. A backup
-younger than `backup.server_retention_days`, or one still being made, is
-refused with the date from which it can be deleted
-(`services/backup-policy.ts`); a failed or cancelled one can go at once.
+calendar on or off, which decides from a read that changes nothing.
 
 **A shorter chat retention on the Policies page.** `chat.retention_days` is
 the one rule whose purpose is to delete; [Chat](CHAT.md#retention) has the
@@ -973,13 +973,13 @@ the owner alone.
 
 **The final check.** The boundary's answer, and a service's early checks, can
 be older than what holds when the step acts: an administrator's save, a module
-switched off, a restore admitted while the step waited. So every destructive
+switched off while the step waited. So every destructive
 step asks once more in the transaction that deletes, after its own row locks
 and on that transaction's connection, with locking (current) reads held until
 it commits (`services/final-step.ts`): the policies of its route (an
-administrator's actor passes them), and the switch and restore lock of every
-module it writes. A refusal is the same `403 POLICY_FORBIDS`, `403
-MODULE_DISABLED` or `409 RESTORE_IN_PROGRESS` as at the boundary, and nothing
+administrator's actor passes them), and the switch of every module it
+writes. A refusal is the same `403 POLICY_FORBIDS` or `403
+MODULE_DISABLED` as at the boundary, and nothing
 is deleted. A provider command (erasing a message, deleting a folder at the
 provider, deleting one date of a repeating server event, which is gone for
 good and so needs `bin.delete`) runs on a connection of its own that holds
@@ -988,7 +988,7 @@ before the provider answered; the erase worker skips a refused message and
 stops. Linking a restored calendar to its mail account, which drops the
 calendar's own password, and connecting a calendar account, together with
 removing the one a new address replaces, each commit in one transaction
-after Calendar's switch and restore lock (and, for a mail account's
+after Calendar's switch (and, for a mail account's
 calendar, its policies) are asked again: a refusal changes neither account.
 A person's account management runs one change at a time
 (`services/person-lock.ts`, in process: one API process owns this work).
@@ -996,11 +996,10 @@ Adding, changing, disconnecting, purging or removing a mail or calendar
 account (an administrator's too), a mail account's calendar (connect,
 replace, off, resume), confirming a Sync account's policy, deleting a
 folder at the provider or one date of a repeating server event, clearing a
-module's data, deleting the person and admitting one of their restores each
+module's data and deleting the person each
 hold the person's lock from the first
 read that decides anything, through discovery and login tests, to the
-commit and the provider command it guards; a restore's admission holds it
-only for the admission. The sync takes it around its own account writes
+commit and the provider command it guards. The sync takes it around its own account writes
 (linking a restored calendar, dropping a link to deleted mail, noting a
 missing login) and reads the account again under it: an account paused
 meanwhile is not linked or unlinked, keeps its password, and its sync stops
@@ -1016,12 +1015,12 @@ a calendar account's work (its running sync) fold case, so a pause through
 another spelling still stops it. Two of a
 person's changes therefore never interleave: the later one starts from
 what the earlier one left. The final check still covers what others commit
-meanwhile: rules, module switches, restores.
+meanwhile: rules and module switches.
 
 Who asked is checked again there too (`services/caller-proof.ts`). Deleting
 one's own account, an administrator's change for a person
-(`/api/admin/users/:id/...` accounts, backups, bin, clears), saving the
-rules and saving the instance backup's schedule each carry what their route
+(`/api/admin/users/:id/...` accounts, exports, bin, clears), saving the
+rules and saving the instance backup's settings each carry what their route
 proved: the session, the administrator role where needed and the password
 entered again. The final check, and those two saves after their own row
 locks, read the person's row and session again with shared locks: a session
@@ -1077,8 +1076,8 @@ an account's mail work first (saving settings, disconnecting, purging,
 clearing mail, deleting the person) pauses it with a reason of its own for
 the change's whole life; refused, or failed before its commit (a lost
 connection included), it puts back exactly what it replaced, only while its
-own pause is still there, so a restore or module switch since keeps its
-pause, and the change's error (for example `409 RESTORE_IN_PROGRESS`) stays
+own pause is still there, so a module switch since keeps its
+pause, and the change's error stays
 the answer. What it puts back: the earlier pause (not a Mail switched-off
 one once Mail is on again), and the jobs it stopped as they were, each
 accepted provider change's job with its own foreground turn included (also
@@ -1091,10 +1090,9 @@ the account's generation on, so the stopped worker can dispatch nothing
 after it.
 A settings change that went through ends its own pause as after a
 reconnect.
-The bin's purge skips a module that is off or being restored. Emptying the bin is refused
+The bin's purge skips a module that is off. Emptying the bin is refused
 between batches with `403 POLICY_FORBIDS` and the number already deleted as
-`details.deleted`. A backup younger than its minimum is refused under the
-backup's row, its file goes after the commit.
+`details.deleted`.
 
 **Lock order.** Every destructive step, and everything that changes what it
 checks, takes its locks in this order:
@@ -1107,7 +1105,7 @@ checks, takes its locks in this order:
    lock waits for;
 1. the step's own rows (accounts carried as snapshots: mail accounts before
    calendar accounts, by id) where it locks them before it changes them (the
-   backup, the bin items, the accounts, their messages and linked
+   bin items, the accounts, their messages and linked
    calendars, the calendar accounts a connection takes over or replaces,
    the person's row), in the step's order; a bulk clear of contacts or
    calendars and the purge of merge records lock their rows with the
@@ -1117,32 +1115,12 @@ checks, takes its locks in this order:
    the installation's and the groups' policies and the memberships; an
    administrator's save and a membership change lock it first, exclusively;
 3. the person's module switches row (`user_settings` `module_preferences`),
-   shared; a switch writes it;
-4. the person's restore jobs, every row and the gap for a new one, shared.
+   shared; a switch writes it.
 
 A step or a save that waits longer than the database allows (MariaDB's lock
 wait timeout) is rolled back and answers `503 CHANGE_IN_PROGRESS`, "Another
 change is in progress. Try again in a moment."; nothing is retried for it,
 least of all a provider command, which is never sent before its check holds.
-
-Admitting a restore (an upload, creating one from a backup, unlocking,
-starting or retrying it) takes the person's lock first, for the admission
-only. Then it locks the backup's row when it is made from one (shared), then
-its own job row. Starting and unlocking then answer an upload past its
-seven-day deadline with `410` and the re-upload sentence, compared in
-statements that run after the job's row lock, so a wait for the lock cannot
-carry an earlier clock past it. Then an upload, creating one from a backup,
-starting and retrying ask `backup.restore` again under the rules lock (the
-final check, `403 POLICY_FORBIDS`; so an expired upload still says to upload
-it again), and the last three read the person's other jobs as current rows
-before the job moves. Unlocking an upload, which only sends it to
-validation, locks its job row. The restore itself asks `backup.restore`
-again before it starts and in its own transaction before it commits, so a
-queued restore a later rule forbids fails with the rule's reason and applies
-nothing.
-Deleting a backup takes the backup's row, then reads the restores made from it
-as current rows and answers `409` while one is in use. Each therefore either
-commits before the step reads it or waits until the step has committed.
 
 **The bin's minimum.** While `bin.delete` is forbidden, the bin keeps items at
 least as long as the administrator's minimum (`30`, `90` days or `forever`,
@@ -1212,8 +1190,8 @@ guides the person through the setup; their notifications carry no content
 until then, as on a device without a required app lock. Turning 2FA off is refused at once while
 the rule applies, grace or not. Before saving the rule the Policies page asks
 `POST /api/admin/policies/preview` how many people it covers have no 2FA and
-who of them is already in a grace, with its end. Backups of a person never
-carry the grace start; the instance backup keeps it with `users`.
+who of them is already in a grace, with its end. The instance backup keeps
+the grace start with `users`.
 
 **Shortest password** (`auth.password_min_length`): every password set from
 then on, by the person or an administrator, needs at least that many
@@ -1251,12 +1229,11 @@ concerned (routes in [Admin Endpoints](#admin-endpoints)). Each route calls the
 service of the person's own route with the person's id and the administrator
 as actor, so the person's policies do not stop it; the request boundary checks
 the administrator, so the service checks the person's module switch (`403
-MODULE_DISABLED`) and restore lock (`409 RESTORE_IN_PROGRESS`) before any
+MODULE_DISABLED`) before any
 change, and an id of anyone else's record is `404`. The administrator's
 password stands for the typed address a person enters to delete an account's
 mail. Deleting the mail is still refused while a provider change of the
-account has an unresolved outcome, and a backup can be deleted before its
-minimum age. Accounts are listed without credentials. Every change on this
+account has an unresolved outcome. Accounts are listed without credentials. Every change on this
 path to the owner or another administrator is the owner's alone (`403
 ADMINS_OWNER_ONLY`); the page greys those controls for other administrators.
 
@@ -1269,7 +1246,7 @@ These routes are for the current user and require CSRF:
 | DELETE | `/api/settings/account` | Delete current user and associated uploaded files; needs `{ "current_password": "..." }` (`account.delete`) |
 | POST | `/api/settings/clear-contacts` | Delete all contacts in the list; contacts in the bin stay until it is emptied (`data.clear`) |
 | POST | `/api/settings/clear-calendar` | Delete calendar/to-do data and recreate default local calendar; events and tasks in the bin stay until it is emptied (`data.clear`, `accounts.remove`) |
-| POST | `/api/settings/clear-mail-accounts` | Delete all mail accounts with their attachment files and stored raw messages (`data.clear`, `accounts.remove`, `accounts.reset`); `409 MAIL_OPERATIONS_UNRESOLVED` while a provider change has an unresolved outcome; with calendars connected from mail, also Calendar's module switch and restore lock |
+| POST | `/api/settings/clear-mail-accounts` | Delete all mail accounts with their attachment files and stored raw messages (`data.clear`, `accounts.remove`, `accounts.reset`); `409 MAIL_OPERATIONS_UNRESOLVED` while a provider change has an unresolved outcome; with calendars connected from mail, also Calendar's module switch |
 | POST | `/api/settings/clear-recordings` | Delete all recordings in the library and their files; recordings in the bin, and their files, stay until it is emptied (`data.clear`) |
 | GET | `/api/settings/mail-sender-candidates` | Suggest sender/domain rule candidates from local mail |
 
@@ -1279,46 +1256,24 @@ provider change has an unresolved outcome: it stops the accounts' work, then
 checks again under the locks of the accounts and their messages, so a change
 accepted meanwhile cannot slip past. It unlinks the calendars connected from
 the accounts, so while there are any it is also a change to Calendar: refused
-while Calendar is off (`403 MODULE_DISABLED`) or being restored (`409
-RESTORE_IN_PROGRESS`), before any work stops and again under the locks.
-Mail's own switch and restore lock are checked again under those locks too,
-so a Mail restore that starts while the work stops is not passed by.
+while Calendar is off (`403 MODULE_DISABLED`), before any work stops and
+again under the locks. Mail's own switch is checked again under those locks
+too.
 
 Account deletion (`services/user-lifecycle.ts`, shared with the admin route)
 stops the user's mail work, deletes the `users` row (every table cascades from
 it) and then removes the user's files under the configured roots: mail
-attachments, raw mail, recordings and generated backup archives, including the
+attachments, raw mail, recordings and exports, including the
 user's directory under each root. A file that cannot be removed is logged and
 stays visible as orphaned in the admin storage overview. The cookies are
 cleared after the user is deleted.
 
-During an active background restore, writes to affected sections return
-`409 Restore in progress`. Reads and unaffected sections remain available.
-Account deletion is blocked while any restore section is active, also when
-an administrator requests it (`409 RESTORE_IN_PROGRESS`).
+## Export my data in Settings
 
-## Backup and restore in Settings
-
-The Backup and restore section in Settings also exposes generated backup and durable restore jobs:
-
-- encrypted-by-default full and section backups
-- background progress with start/end times
-- cooperative Stop controls
-- direct restore from a retained generated backup
-- upload-once validation for `.zip` (encrypted since 0.28) and `.unihub-backup` (0.27)
-- recovery-password input for portable encrypted uploads
-- retry and deletion for retained restore jobs
-
-Backup and restore job ownership is scoped to the signed-in user. Generated
-archives remain until manually deleted. Uploaded archives expire after seven
-days and are deleted after a successful restore.
-
-Backup and restore loads its backup/restore view when first opened. Status polling
-runs only while that Settings tab is active and a job is queued, running,
-validating or cancelling. It stops for completed jobs and jobs waiting for a
-password or restore confirmation.
-
-See [Backup and Restore Guide](BACKUP_RESTORE.md).
+Settings › Export my data lists the person's exports and makes new ones; it
+polls only while that section is open and an export is being made. What an
+export holds, its password and its rule are in [Export my
+data](DATA_EXPORT.md).
 
 ## Global Search
 
@@ -1357,9 +1312,7 @@ Behavior:
   by the access service.
 - Account/user destructive actions also remove related files where the service
   owns those paths.
-- Recovery passwords and uploaded backups must be transferred over HTTPS.
-- `BACKUP_MASTER_KEY`, when configured, is separate from JWT signing and protects
-  server-side automatic backup unlocking.
+- Export passwords and the backup key must be transferred over HTTPS.
 
 ## Limitations
 

@@ -386,7 +386,7 @@ INBOX mail is imported within seconds instead of at the next 30-second tick.
 - **Eligible:** the account is active, connected and not paused for any reason
   (module, settings change, recovery), it has a mapped
   INBOX (after its first folder discovery), the user's Mail module and
-  background sync are on, no mail restore is running, and its mode is Sync or
+  background sync are on, and its mode is Sync or
   Download (both import new INBOX mail). A server that does not advertise IDLE
   is skipped (polling stays at 30 seconds) and asked again after 6 hours or a
   settings change.
@@ -406,7 +406,7 @@ INBOX mail is imported within seconds instead of at the next 30-second tick.
   that leaves older INBOX mail out, the count may not show it, and the
   throttled sweep catches it as before. Events are coalesced for 2
   seconds into one admission (`enqueueIdleRefresh` in `mail-sync-control.ts`),
-  which rechecks the account, pause, background setting and restore state,
+  which rechecks the account, pause and background setting,
   persists the jobs and nudges the scheduler. Fencing, leases and imports all
   stay in the durable jobs; the browser hears about the result through the
   usual `mail.job`/`mail.changed` events. Each new session also queues one
@@ -598,8 +598,7 @@ place by mail account id, so the list needs no second request; a folder nobody
 pins has `{}`. A deleted folder drops out of the list; a folder moved or renamed in
 UniHub keeps its pin; a folder another mail program renamed keeps it when
 discovery follows the rename (see below), otherwise it is a new folder and has
-no pin. A restore maps the references
-to the restored folders. Offline, saved settings are not part of the snapshot,
+no pin. An instance restore keeps the folders' ids, so the pins stay. Offline, saved settings are not part of the snapshot,
 so no folder shows as pinned. Saves go out one after the other; a refused
 one puts its account's pins back. All accounts shows each folder under its own
 account's pins: a pin another account has on it is kept, at its place, when
@@ -798,10 +797,9 @@ switched off meanwhile, is not sent and expires with the event.
 Existing installations receive `import_complete = FALSE` on older rows and no
 preexisting per-folder checkpoint. The first upgraded sync therefore scans and
 revalidates provider history once. This can take longer than an ordinary sync,
-but later passes use UID progress and skip complete messages. Newly inserted
-restored imports also default to incomplete and are eligible for repair without
-resetting an existing folder checkpoint. Replacing an existing row through
-restore retains that row's current import-complete flag.
+but later passes use UID progress and skip complete messages. A kept message
+of a Sync account whose original a restore did not find is marked incomplete
+and downloaded again.
 
 Fetching one UID at a time bounds simultaneous message memory use. A failed
 message does not discard successful imports. If a database connection fails while
@@ -900,7 +898,6 @@ conflict response.
 | PUT | `/api/mail/accounts/:id` | Update account settings and retest IMAP when needed; windows; a switch to Sync needs `confirm_address` |
 | GET | `/api/mail/accounts/:id/mode-impact` | Local removals a mode/window choice would cause (counts only) |
 | POST | `/api/mail/accounts/:id/confirm-sync-policy` | Confirm Sync removal for an existing Sync account |
-| POST | `/api/mail/accounts/:id/backup-export` | Start a mail backup job of this account only |
 | GET | `/api/mail/accounts/:id/purge-preview` | Counts and blocking reason for a purge; `?disconnect=true` previews disconnect and purge in one step |
 | DELETE | `/api/mail/accounts/:id` | Disconnect, or purge with `purge=true&confirm_purge=<account email address>`; add `disconnect=true` to disconnect and purge a connected account in one step |
 
@@ -971,8 +968,8 @@ drafts cannot be snoozed. Every 30 seconds the worker brings back the messages
 whose time has come (`services/mail-snooze.ts`), each in one transaction with
 its notification (kind `snooze`), so a crash neither loses nor repeats it. The
 notification follows the account's detail level but not its on/off switch or
-folder filter: the person asked for it. Users whose Mail is off, paused or
-being restored wait. Bringing a message back by hand sends no notification.
+folder filter: the person asked for it. Users whose Mail is off or paused
+wait. Bringing a message back by hand sends no notification.
 Backups carry the snooze state; a restored message whose time has passed
 comes back on the next worker pass.
 
@@ -1007,9 +1004,8 @@ status `sending`), replacing its schedule: while either kind of send runs, a
 new schedule, an edit, a delete and the scheduler leave the draft alone, so it
 cannot go out twice. A send by hand whose process stopped is never resumed by
 the worker; its receipt only decides whether the draft is marked sent, unknown
-or free again. Every writer locks the draft row first and then this row. A
-mail restore waits for running draft sends, and a draft the restore writes
-loses its schedule.
+or free again. Every writer locks the draft row first and then this row. An
+instance restore removes the schedules, so a restored draft is not scheduled.
 
 In the composer (with "Send later" switched on in Settings, Mail) Send is a
 split button whose arrow half offers in 1 hour, tomorrow morning (08:00 local),
@@ -1024,9 +1020,9 @@ person, also for an autosave (`src/hooks/use-mail-compose.ts`,
 `src/hooks/use-mail-schedule.tsx`).
 
 `failed` and `unknown` scheduled sends send a notification (kind
-`scheduled-send`) without message content. Schedules wait while the person's Mail is off, paused or
-being restored, or the person is deactivated. Schedules are installation-local
-work: a backup does not carry them and a restored draft is not scheduled.
+`scheduled-send`) without message content. Schedules wait while the person's Mail is off or paused,
+or the person is deactivated. A restored draft is not scheduled; a send that
+had started is `unknown` and never sent again.
 
 ### Conversations
 
@@ -1076,8 +1072,8 @@ Mail stored before 0.24 is threaded in the background by the worker owner
 header part of each message's raw file (at most 64 KiB, inside the owner's raw
 directory; both raw formats); a message without a raw file is keyed from what
 its row holds. The rows still without a key are the progress marker, so a
-restart resumes and nothing is done twice; mail restored from an older archive
-is picked up the same way. A user whose mail section is being restored, whose
+restart resumes and nothing is done twice; mail restored from an older backup
+is picked up the same way. A user whose
 Mail module is off, or whose raw directory is not reachable (an unmounted
 volume looks like missing files) waits.
 
@@ -1194,9 +1190,9 @@ Reading falls back to `ENCRYPTION_KEY_PREVIOUS` after a key change (see
 [Installation](INSTALLATION.md#changing-the-encryption-key)).
 
 The password is decrypted only when opening IMAP/SMTP connections or the
-CalDAV or Exchange (EWS) connections of the account's calendar, and when a
-backup is made, to put it into the backup's portable credentials, which the
-recovery password encrypts. A Microsoft 365 account keeps
+CalDAV or Exchange (EWS) connections of the account's calendar. The instance
+backup carries it as stored, encrypted, with `ENCRYPTION_KEY` inside the
+encrypted backup file. A Microsoft 365 account keeps
 its refresh token there instead and signs in to IMAP and SMTP with an access
 token; its calendar never sends that token to a CalDAV server
 ([Microsoft 365](MICROSOFT_365.md#what-is-stored)). A Google account does the
@@ -1205,27 +1201,15 @@ as a Gmail account with a password ([Google](GOOGLE.md#what-is-stored)).
 
 ## Backup and Restore
 
-Mail section backups include accounts, folders, sender rules, and the mail
-UniHub holds itself with its scores, attachment metadata/files, raw `.eml`
-archives and IMAP identity fields: Download-mode mail, and Sync-mode messages
-the provider no longer has
-([What is included](BACKUP_RESTORE.md#what-is-included)).
-
-Encrypted backups (the `.zip` of 0.28 on and the `.unihub-backup` of 0.27)
-carry account credentials in a portable credential bundle. On restore, the destination server encrypts them using its
-own `ENCRYPTION_KEY`. Legacy/plain ZIP credentials work only when the destination
-can decrypt the source ciphertext; otherwise newly restored accounts are
-inactive until credentials are entered again.
-
-Mail accounts match by email address first, then ID. Messages match by ID,
-Message-ID, or source folder/UID/UIDVALIDITY. Attachments and child rows are
-remapped when Keep both creates new message IDs.
-
-Server deletion is always restored safely disabled. `mail_server_messages` is
-not included. An active mail restore pauses new sync/deletion work and waits for
-already-running IMAP work to finish.
-
-See [Backup and Restore Guide](BACKUP_RESTORE.md).
+The instance backup holds all mail of Download accounts and of Sync accounts
+the mail the provider no longer holds (drafts, mail missing at the provider,
+unsettled changes); the Sync copies the provider holds are left out unless
+"Include synced mail" is on. After a restore every account is paused with
+deletion at the provider off, a Sync account's mailbox positions are reset,
+and once its owner reconnects it the engine reads every mailbox again: it
+links each kept message to the server's copy by its address, and downloads
+the rest ([Backups and data recovery](DATA_RECOVERY.md#after-an-instance-restore)).
+`mail_server_messages` still pending are dropped.
 
 ## Security Notes
 

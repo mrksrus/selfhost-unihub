@@ -146,7 +146,7 @@ the settings; the password reads again with the same `ENCRYPTION_KEY`, which
 an instance restore needs anyway, and otherwise the page says "Enter the
 password again". Reset links, like setup links, are never in a backup and
 an instance restore deletes them ([after an instance
-restore](DATA_RECOVERY.md#after-an-instance-restore)). Personal backups carry
+restore](DATA_RECOVERY.md#after-an-instance-restore)). An export carries
 nothing of server mail.
 
 ## Routes
