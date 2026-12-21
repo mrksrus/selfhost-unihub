@@ -122,7 +122,7 @@ export async function fetchMailModeImpact(accountId: string, params: { mode: 'do
 export async function confirmMailSyncPolicy(accountId: string, confirmAddress: string) {
   const response = await api.post<{ confirmed: boolean; queued: boolean }>(
     `/mail/accounts/${encodeURIComponent(accountId)}/confirm-sync-policy`, { confirm_address: confirmAddress.trim() });
-  // With the server's code: RESTORE_IN_PROGRESS, MODULE_DISABLED and ACCOUNT_CHANGED wrote nothing.
+  // With the server's code: MODULE_DISABLED and ACCOUNT_CHANGED wrote nothing.
   if (response.error) throw new ApiError(response);
   return response.data;
 }

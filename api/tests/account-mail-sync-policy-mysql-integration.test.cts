@@ -7,7 +7,6 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 // Named to sort before database-startup smoke, which leaves a populated schema.
 const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
-const { allowPersonalBackups } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const http = (require('node:http') as typeof import('node:http'));
 const fs = (require('node:fs/promises') as typeof import('node:fs/promises'));
 const os = (require('node:os') as typeof import('node:os'));
@@ -63,7 +62,6 @@ test('MySQL Sync policy: proven absence, Gmail merge, retention, confirmation ga
   process.env.BOOTSTRAP_ADMIN_EMAIL = 'sync-policy-bootstrap@example.test';
   process.env.BOOTSTRAP_ADMIN_PASSWORD = 'synthetic-sync-policy-bootstrap-password';
   await (require('../dist/src/services/database') as typeof import('../src/services/database')).ensureSchema();
-  await allowPersonalBackups(pool);
   const repo = require('../dist/src/services/mail-engine/repository') as typeof import('../src/services/mail-engine/repository');
   const transport = require('../dist/src/services/mail-engine/transport') as typeof import('../src/services/mail-engine/transport');
   const { scanMailboxSlice } = require('../dist/src/services/mail-engine/sync') as typeof import('../src/services/mail-engine/sync');
@@ -195,6 +193,21 @@ test('MySQL Sync policy: proven absence, Gmail merge, retention, confirmation ga
     assert.equal(await policy.pendingRemovals(await load(upgraded)), null);
     assert.equal((await prune(upgraded)).removed, 1);
     provider.delete('INBOX');
+  });
+
+  await t.test('After an instance restore without the provider\'s copies, reading the account again imports them once and keeps the restored items', async () => {
+    const account = await createAccount('restored');
+    for (const uid of [1, 2, 3]) deliver('Restored', uid, {});
+    await scan(account, 'Restored', 'recent');
+    const [copyA, copyB, kept] = await Promise.all([1, 2, 3].map(async uid => (await itemAt(account, 'Restored', uid)).email_id));
+    // What the restore leaves (services/instance-restore.ts): the provider's copies and their occurrences gone, the coverage reset; UniHub's own item stays.
+    await pool.execute<ResultSetHeader>('UPDATE emails SET is_draft = TRUE WHERE id = ?', [kept]);
+    await pool.execute<ResultSetHeader>('DELETE FROM emails WHERE id IN (?, ?)', [copyA, copyB]);
+    for (let pass = 0; pass < 2; pass++) await scan(account, 'Restored', 'recent', { fresh: pass === 0 });
+    assert.equal(await emailCount(account), 3, 'each message once');
+    assert.equal((await itemAt(account, 'Restored', 3)).email_id, kept, 'the restored item keeps its id');
+    assert.ok(![copyA, copyB].includes((await itemAt(account, 'Restored', 1)).email_id), 'the left-out copies come back as new items');
+    provider.delete('Restored');
   });
 
   await t.test('Gmail: one item per X-GM-MSGID; copies merged after confirmation; All Mail keeps archived mail', async () => {
@@ -678,12 +691,11 @@ test('MySQL Sync policy: proven absence, Gmail merge, retention, confirmation ga
     for (const name of ['INBOX', 'Trash']) provider.delete(name);
   });
 
-  await t.test('HTTP: account fields, mode impact, typed-address switch, confirmation and account backup', async () => {
+  await t.test('HTTP: account fields, mode impact, typed-address switch and confirmation', async () => {
     // Jobs queued by the engine subtests above belong to accounts without credentials.
     await pool.execute<ResultSetHeader>("UPDATE mail_engine_jobs SET state = 'cancelled', completed_at = UTC_TIMESTAMP() WHERE state = 'queued'");
     isolated = createBackupRuntime(directory, 'sync-policy-synthetic-key', pool);
     await isolated('services/database').ensureSchema();
-    await allowPersonalBackups(pool);
     const password = 'sync-policy-fixture-password-2026';
     const hash = await require('bcryptjs').hash(password, 10);
     const ownerId = uuid();
@@ -703,7 +715,7 @@ test('MySQL Sync policy: proven absence, Gmail merge, retention, confirmation ga
         VALUES (?,?,?,'h@example.test','[]','inbox'${extra ? ',TRUE' : ''})`, [id, ownerId, accountId]);
       return id;
     };
-    const switchingMail = [await mail(switching), await mail(switching)];
+    await mail(switching); await mail(switching);
     await mail(other);
     const missing = await mail(upgraded, 'missing');
 
@@ -769,26 +781,5 @@ test('MySQL Sync policy: proven absence, Gmail merge, retention, confirmation ga
     await waitFor(async () => !(await one('SELECT id FROM emails WHERE id = ?', [missing])), 'background prune job removes the confirmed account\'s missing mail');
     const confirmed = (await call('GET', `/mail/accounts/${upgraded}`)).account;
     assert.deepEqual([confirmed.sync_policy_confirmed, confirmed.sync_policy_pending_removals], [true, null]);
-
-    const started = await call('POST', `/mail/accounts/${switching}/backup-export`, { encrypt: false }, 202);
-    assert.equal(started.job.mail_account_id, switching);
-    assert.deepEqual(started.job.requested_sections, ['mail']);
-    await call('POST', `/mail/accounts/${uuid()}/backup-export`, {}, 404);
-    await waitFor(async () => {
-      const { job } = await call('GET', `/backup/jobs/${started.job.id}`);
-      assert.notEqual(job.status, 'failed', job.error);
-      return job.status === 'ready';
-    }, 'account backup ready');
-    // Encrypted although the client asked otherwise; readable with the revealed recovery password.
-    const { recovery_password: recoveryPassword } = await call('POST', `/backup/jobs/${started.job.id}/recovery-password/reveal`, {});
-    const sealed = path.join(directory, 'account-backup.zip'), opened = path.join(directory, 'account-backup-inner.zip');
-    await fs.writeFile(sealed, await call('GET', `/backup/jobs/${started.job.id}/download`, undefined, 200, true));
-    await isolated('services/backup-envelope').openBackupEnvelope(sealed, opened, recoveryPassword);
-    const entries = isolated('services/backup-zip-reader').readZipEntries(await fs.readFile(opened));
-    const backup = JSON.parse(entries.get('UniHub restore data/backup.json').toString('utf8'));
-    assert.deepEqual(backup.data.mail_accounts.map((account: FixtureValue) => account.id), [switching]);
-    assert.deepEqual(backup.data.emails.map((email: FixtureValue) => email.id).sort(), [...switchingMail].sort(), 'Only this account\'s mail');
-    assert.deepEqual(backup.data.mail_command_receipts, []);
-    assert.equal(backup.data.contacts, undefined, 'Mail section only');
   });
 });

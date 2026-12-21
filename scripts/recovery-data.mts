@@ -1,11 +1,11 @@
-// The synthetic source data of the recovery checks and how they read it back:
-// recovery-fresh-install.mts (a user backup moves to another installation)
-// and instance-backup-drill.mts (an instance backup restores the whole
-// installation). The source gets data in every recovery section, partly
+// The synthetic source data of the instance backup drill
+// (instance-backup-drill.mts: an instance backup restores the whole
+// installation) and how it reads it back. The source gets data in every recovery section, partly
 // through the API and partly on the server (api/tests/helpers/
 // fresh-install-seed.cts); publicView() is what its owner sees through the
 // API, inspect() what only the server sees (fresh-install-inspect.cts).
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,9 +18,30 @@ export const sha256 = (bytes: Uint8Array | string) => crypto.createHash('sha256'
 export const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 export type Row = Record<string, unknown>;
 
+/** The system's 7-Zip (UNIHUB_TEST_7Z, 7zz or 7z), which opens an export as a person would. */
+export function sevenZip() {
+  const found = [process.env.UNIHUB_TEST_7Z, '7zz', '7z'].filter((name): name is string => !!name).find(name => spawnSync(name, ['i'], { stdio: 'ignore' }).status === 0);
+  if (!found) throw new Error('7-Zip is needed (UNIHUB_TEST_7Z, 7zz or 7z on PATH)');
+  return found;
+}
+/** 7-Zip extracts `file` into `directory` with `password`; its exit status. */
+export const extract = (file: string, directory: string, password: string) =>
+  spawnSync(sevenZip(), ['x', '-y', `-p${password}`, `-o${directory}`, file], { stdio: ['ignore', 'pipe', 'pipe'], timeout: 300000 }).status;
+/** The regular files below a directory, relative, sorted. */
+export const filesIn = (directory: string) => (fs.readdirSync(directory, { recursive: true }) as string[])
+  .filter(name => fs.statSync(path.join(directory, name)).isFile()).sort();
+/** Opens a downloaded export (a README and the export, sealed with its password) into `directory`; the export's files. */
+export function openExport(file: string, password: string, directory: string) {
+  assert.equal(extract(file, `${directory}-envelope`, password), 0, `7-Zip opens ${path.basename(file)} with its password`);
+  assert.deepEqual(filesIn(`${directory}-envelope`), ['README.txt', 'unihub-export.zip'], 'The envelope holds a README and the export');
+  assert.equal(extract(path.join(`${directory}-envelope`, 'unihub-export.zip'), directory, ''), 0, '7-Zip opens the export inside');
+  return filesIn(directory);
+}
+
 /** Synthetic provider passwords; only the test providers accept them. */
 export function providerSecrets() {
-  return { mail: [`fresh-imap-${crypto.randomBytes(6).toString('hex')}`, `fresh-imap-${crypto.randomBytes(6).toString('hex')}`], calendar: `fresh-dav-${crypto.randomBytes(6).toString('hex')}` };
+  // One per seeded mail account (fresh-install-seed.cts): Download and delete, Sync, Download.
+  return { mail: Array.from({ length: 3 }, () => `fresh-imap-${crypto.randomBytes(6).toString('hex')}`), calendar: `fresh-dav-${crypto.randomBytes(6).toString('hex')}` };
 }
 export type Secrets = ReturnType<typeof providerSecrets>;
 /** The provider accounts the seed's mail and calendar accounts sign in to. */
@@ -30,7 +51,7 @@ export const providerAccounts = (secrets: Secrets) => ({
 });
 
 export interface Inspection {
-  tables: Record<string, number>; mirror: Record<string, number>; problems: string[]; files: { kind: string; sha256: string; size: number; uid: number; mirror: boolean }[]; leftovers: string[];
+  tables: Record<string, number>; mirror: Record<string, number>; leftOut: { id: string; account: string; message_id: string; folder: string }[]; problems: string[]; files: { kind: string; sha256: string; size: number; uid: number; mirror: boolean }[]; leftovers: string[];
   credentials: { mail: { email_address: string; ciphertext_sha256: string | null; matches: boolean; is_active: number; delete_emails_on_server: number; sync_mode: string }[]; calendar: { ciphertext_sha256: string | null; matches: boolean; is_active: number }[] };
   writebacks: { status: string; state: string | null; is_current: number; dispatched: number }[]; sessions: number; legacyScores: number; activeJobs: number; sourceEmailLinks: number; uploadsOwner: number;
 }

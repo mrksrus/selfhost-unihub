@@ -7,7 +7,6 @@ import crypto from 'node:crypto';
 import { db } from '../state';
 import { badRequest, conflict, forbidden, notFound, ApiError } from '../http/errors';
 import { withTransaction } from './transactions';
-import { getActiveRestoreSections, getActiveRestoreSectionsByUser } from './restore-locks';
 import { isModuleEnabled } from './module-settings';
 import { utcIso as iso, placeholders } from './sql';
 import { recordActivity } from './activity';
@@ -117,9 +116,6 @@ const KINDS: Readonly<Record<BinItemType, () => BinKind>> = {
 };
 // The item is live again under its own id (a backup restore brought it back): a restore would add a copy.
 const alreadyBack = () => conflict('BIN_ITEM_ALREADY_BACK', 'This item is already back, for example from a backup restore. Delete it from the bin if you no longer need this version.');
-const MODULE_OF: Readonly<Record<BinItemType, BinModule>> = { contact: 'contacts', event: 'calendar', task: 'calendar', calendar: 'calendar', recording: 'recordings' };
-// Module ids and recovery sections coincide (module-catalog.ts).
-const sectionOf = (module: BinModule) => module;
 
 function parsePayload<T>(row: Pick<BinRow, 'payload'>): T | null {
   try { return JSON.parse(String(row.payload)) as T; } catch { return null; }
@@ -236,14 +232,12 @@ async function putInBin(connection: SqlExecutor, owner: BinOwner, items: readonl
 // --- Gates ------------------------------------------------------------------
 
 const moduleOff = (module: BinModule) => forbidden('MODULE_DISABLED', 'This module is disabled. Enable it in Settings.', { module });
-const restoring = (module: BinModule) => conflict('RESTORE_IN_PROGRESS', `Restore in progress for ${module}. This section is temporarily read-only.`);
 
 /** Per module: why its items cannot be changed now, or nothing. */
 async function moduleGates(userId: string, executor: SqlExecutor = db) {
-  const sections = await getActiveRestoreSections(userId, executor);
   const gates = new Map<BinModule, ApiError | null>();
   for (const module of MODULES) {
-    gates.set(module, !await isModuleEnabled(userId, module, executor) ? moduleOff(module) : sections.has(sectionOf(module)) ? restoring(module) : null);
+    gates.set(module, !await isModuleEnabled(userId, module, executor) ? moduleOff(module) : null);
   }
   return gates;
 }
@@ -613,7 +607,6 @@ async function purgeBin({ now = new Date(), active = () => true }: PurgeOptions 
      UNION SELECT user_id FROM contact_merges WHERE purge_after <= ?`, [now, now]);
   const shared = await purgeBooks(now, active);
   if (!due.length) return { items: shared, merges: 0 };
-  const sections = await getActiveRestoreSectionsByUser(db);
   const { purgeMergeRecords, withPhotoLock } = require('./contact-merge') as typeof import('./contact-merge');
   let items = 0; let merges = 0;
   // The resolved retention holds the floor as the transaction's snapshot saw
@@ -622,7 +615,7 @@ async function purgeBin({ now = new Date(), active = () => true }: PurgeOptions 
   for (const { user_id: userId } of due) {
     if (!active()) break;
     for (const module of MODULES) {
-      if (sections.get(userId)?.has(sectionOf(module)) || !await isModuleEnabled(userId, module)) continue;
+      if (!await isModuleEnabled(userId, module)) continue;
       const work = async () => {
         if (module === 'contacts') {
           merges += await withTransaction(async cx => {
@@ -747,7 +740,7 @@ async function purgeMayGo(cx: SqlExecutor, userId: string, module: BinModule) {
     await assertFinalStep(cx, { userId, modules: [module] });
     return true;
   } catch (error) {
-    if (error instanceof ApiError && (error.code === 'MODULE_DISABLED' || error.code === 'RESTORE_IN_PROGRESS')) return false;
+    if (error instanceof ApiError && error.code === 'MODULE_DISABLED') return false;
     throw error;
   }
 }
@@ -796,111 +789,7 @@ function retentionDaysNow(retention: BinRetention, floor: number | null | 'never
   return floor === null ? days : Math.max(days, floor);
 }
 
-// --- For backup import (backup-import.ts, stream A) ---------------------------
-
-/** One bin row as an archive carries it. */
-interface ArchivedBinItem {
-  id?: unknown;
-  module?: unknown;
-  item_type?: unknown;
-  item_id?: unknown;
-  title?: unknown;
-  reason?: unknown;
-  group_id?: unknown;
-  payload?: unknown;
-  payload_version?: unknown;
-  file_refs?: unknown;
-  deleted_at?: unknown;
-  purge_after?: unknown;
-  calendar_id?: unknown;
-}
-interface RestoreArchivedBinOptions {
-  userId: string;
-  /** The recovery section being restored: only its module's items are taken. */
-  section: string;
-  items: readonly ArchivedBinItem[];
-  /** When the archive was made: an item keeps the time it had left then. */
-  exportedAt: Date;
-  /** Archive calendar id → restored calendar id, so an event goes back to its list (else the default list on restore). */
-  calendarIds?: ReadonlyMap<string, string>;
-  /** Archive bin item id → where the import staged its recording's file (inside the person's recordings bin folder). */
-  recordingFiles?: ReadonlyMap<string, string>;
-  /** Archive email id → restored email id, so a binned task keeps its source email. */
-  emailIds?: ReadonlyMap<string, string>;
-}
-
-/**
- * Writes the bin items of a restored archive into the person's bin, inside
- * the import's transaction. Ids and user ids in an archive are not trusted:
- * each item gets a new id and the person's own user id, and the kinds'
- * restores check every record they write again. A merged contact becomes an
- * ordinary deleted one (its merge record is not archived). An item the bin
- * already holds (the same item deleted at the same time) is not added twice,
- * so restoring an archive twice leaves one.
- */
-async function restoreBinItems(connection: SqlExecutor, options: RestoreArchivedBinOptions) {
-  const { userId, section, items, exportedAt } = options;
-  const skipped: { id: string; reason: string }[] = [];
-  const groups = new Map<string, string>();
-  let restored = 0;
-  for (const item of items) {
-    const sourceId = typeof item.id === 'string' ? item.id : '';
-    const skip = (reason: string) => skipped.push({ id: sourceId, reason });
-    const type = item.item_type as BinItemType;
-    if (!Object.prototype.hasOwnProperty.call(MODULE_OF, type) || item.module !== MODULE_OF[type] || sectionOf(MODULE_OF[type]) !== section) { skip('not an item of this section'); continue; }
-    if (Number(item.payload_version ?? PAYLOAD_VERSION) !== PAYLOAD_VERSION) { skip('unknown payload version'); continue; }
-    let payload: Record<string, unknown> | null = null;
-    try { payload = (typeof item.payload === 'string' ? JSON.parse(item.payload) : item.payload) as Record<string, unknown>; } catch { payload = null; }
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Object.keys(payload).length) { skip('no payload'); continue; }
-    const deletedAt = new Date(String(item.deleted_at ?? ''));
-    if (Number.isNaN(deletedAt.getTime()) || typeof item.item_id !== 'string' || !ID_PATTERN.test(item.item_id)) { skip('invalid item'); continue; }
-    if (type === 'recording') {
-      const file = options.recordingFiles?.get(sourceId);
-      if (!file) { skip('its recording file is not in the archive'); continue; }
-      payload = { ...payload, bin_path: file };
-    }
-    if (options.calendarIds) payload = remapCalendars(payload, options.calendarIds);
-    // An email restored under a new id is followed; another keeps its id (the restore of the item checks it is the person's).
-    if (options.emailIds) payload = remapEmails(payload, id => options.emailIds!.get(id));
-    const deletedSql = deletedAt.toISOString().slice(0, 19).replace('T', ' ');
-    const [present] = await connection.execute<RowDataPacket[]>('SELECT id FROM bin_items WHERE user_id = ? AND item_type = ? AND item_id = ? AND deleted_at = ? LIMIT 1',
-      [userId, type, item.item_id, deletedSql]);
-    if (present.length) { skip('already in the bin'); continue; }
-    const purge = item.purge_after ? new Date(String(item.purge_after)) : null;
-    const left = purge && !Number.isNaN(purge.getTime()) ? Math.max(0, purge.getTime() - exportedAt.getTime()) : null;
-    let groupId: string | null = null;
-    if (typeof item.group_id === 'string' && item.group_id) {
-      groupId = groups.get(item.group_id) ?? crypto.randomUUID();
-      groups.set(item.group_id, groupId);
-    }
-    const reason: BinReason = item.reason === 'calendar_deleted' ? 'calendar_deleted' : 'deleted';
-    // The calendar whose bin shows it too, as restored.
-    const calendarId = typeof item.calendar_id === 'string' ? options.calendarIds?.get(item.calendar_id) ?? null : null;
-    await connection.execute(`INSERT INTO bin_items (id, user_id, calendar_id, module, item_type, item_id, title, reason, group_id, payload, payload_version, file_refs, deleted_at, purge_after)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${left === null ? 'NULL' : 'UTC_TIMESTAMP() + INTERVAL ? SECOND'})`, [
-      crypto.randomUUID(), userId, calendarId, MODULE_OF[type], type, item.item_id, Array.from(String(item.title ?? '')).slice(0, TITLE_MAX).join(''), reason, groupId,
-      JSON.stringify(payload), PAYLOAD_VERSION, type === 'recording' ? JSON.stringify([payload.bin_path]) : jsonRefs(item.file_refs), deletedSql,
-      ...(left === null ? [] : [Math.ceil(left / 1000)]),
-    ]);
-    restored += 1;
-  }
-  return { restored, skipped };
-}
-
-function jsonRefs(value: unknown) {
-  const refs = parseRefs(value).filter(ref => /^[a-f0-9]{64}$/.test(ref));
-  return refs.length ? JSON.stringify(refs) : null;
-}
-
-// The calendar a binned event or a calendar's events point at, by the archive's ids.
-function remapCalendars(payload: Record<string, unknown>, ids: ReadonlyMap<string, string>) {
-  const mapped = { ...payload };
-  const event = mapped.event as Record<string, unknown> | undefined;
-  if (event && typeof event.calendar_id === 'string') mapped.event = { ...event, calendar_id: ids.get(event.calendar_id) ?? null };
-  const calendar = mapped.calendar as Record<string, unknown> | undefined;
-  if (calendar && typeof calendar.id === 'string' && mapped.provider === 'caldav') mapped.calendar = { ...calendar, id: ids.get(calendar.id) ?? null };
-  return mapped;
-}
+// --- Gmail merges -----------------------------------------------------------
 
 /**
  * The source emails a binned event or task names: its row's, and for a
@@ -951,19 +840,6 @@ async function redirectBinEmails(cx: SqlExecutor, userId: string, removed: reado
   return redirected;
 }
 
-/**
- * For backup export: the person's open bin items of a section, with what each
- * keeps on disk (a recording's file, a contact's photo hashes).
- */
-async function exportableBinItems(executor: SqlExecutor, userId: string, section: string) {
-  const modules = MODULES.filter(module => sectionOf(module) === section);
-  if (!modules.length) return [];
-  const [rows] = await executor.execute<BinRow[]>(
-    `SELECT id, user_id, module, item_type, item_id, title, reason, group_id, payload, payload_version, file_refs, deleted_at, purge_after, calendar_id
-     FROM bin_items WHERE user_id = ? AND restored_at IS NULL AND module IN (${placeholders(modules)}) ORDER BY deleted_at, id`, [userId, ...modules]);
-  return rows.map(row => ({ row, files: parseRefs(row.file_refs) }));
-}
-
 export {
   alreadyBack,
   listBin,
@@ -980,10 +856,8 @@ export {
   lockBinOwner,
   redirectBinEmails,
   retentionDays,
-  restoreBinItems,
-  exportableBinItems,
   parsePayload,
   parseRefs,
   MERGE_UNDO_DAYS,
 };
-export type { BinRow, BinDeleteActor, NewBinItem, BinKind, KindRestore, RestoreChoice, ArchivedBinItem, RestoreArchivedBinOptions };
+export type { BinRow, BinDeleteActor, NewBinItem, BinKind, KindRestore, RestoreChoice };

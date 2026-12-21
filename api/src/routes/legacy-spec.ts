@@ -1,7 +1,7 @@
 import type { ServerResponse } from 'node:http';
 import type { RouteRequest, RouteResponse } from '../types';
 import type { RoutePolicy, RouteSpec, RouteTable } from '../http/route';
-import { DEFAULT_BODY_LIMIT, MUTATING_METHODS, defineRoutes } from '../http/route';
+import { DEFAULT_BODY_LIMIT, defineRoutes } from '../http/route';
 import { getModuleForPath } from '../services/module-catalog';
 import { MAIL_COMPOSE_REQUEST_MAX_SIZE } from '../config';
 import { SERVER_DELETE_VALUES } from '../services/mail-folder-delete';
@@ -15,7 +15,7 @@ import { SERVER_DELETE_VALUES } from '../services/mail-folder-delete';
 type LegacyHandler = (...args: never[]) => unknown;
 type LegacyRouteTable = Record<string, LegacyHandler>;
 
-// None left since routes/backup.ts declares its own (0.28).
+// None left: every public route declares its own spec.
 const PUBLIC_ROUTE_KEYS: ReadonlySet<string> = new Set([]);
 
 // Request body limits in bytes for the routes that carry files, archives,
@@ -45,19 +45,6 @@ const BODY_LIMIT_BY_ROUTE: Readonly<Record<string, number>> = {
 };
 function bodyLimitFor(routeKey: string) {
   return BODY_LIMIT_BY_ROUTE[routeKey] ?? DEFAULT_BODY_LIMIT;
-}
-
-// Restore sections of the route files still on the derived policy, by path
-// prefix: a write under a module's prefix is read-only while that module's
-// section is being restored.
-const RESTORE_SECTION_BY_PATH_PREFIX: readonly [string, string][] = [
-  ['/api/calendar', 'calendar'],
-  ['/api/mail', 'mail'],
-  ['/api/recordings', 'recordings'],
-];
-function restoreSectionFor(method: string, pathname: string) {
-  if (!MUTATING_METHODS.has(method)) return undefined;
-  return RESTORE_SECTION_BY_PATH_PREFIX.find(([prefix]) => pathname === prefix || pathname.startsWith(prefix + '/'))?.[1] ?? null;
 }
 
 // Routes the service worker calls with X-Background-Sync: 1 instead of a CSRF
@@ -102,7 +89,6 @@ const APP_LOCK_MODULES_BY_ROUTE: Readonly<Record<string, readonly string[]>> = {
 // - Deleting messages in a Download account's Trash for good (permanent=true)
 //   removes UniHub's only copy here: bin.delete, like deleting from the bin.
 //   Without it the messages move to Trash and name none.
-// - One mail account's backup (routes/backup.ts declares the other backup routes).
 // The rules that depend on the body are checked in their services with the
 // same function and code: the mail mode and the provider-deletion switch of
 // a new or changed mail account (mail-account-mode.ts; the deletion worker
@@ -113,18 +99,14 @@ const POLICIES_BY_ROUTE: Readonly<Record<string, Pick<RoutePolicy, 'destructive'
   'DELETE /api/mail/accounts/:id': { destructive: ['accounts.remove', { policy: 'accounts.reset', query: { purge: 'true' } }] },
   'DELETE /api/mail/folders/:slug': { destructive: [{ policy: 'mail.provider_delete', query: { server: SERVER_DELETE_VALUES } }] },
   'POST /api/mail/emails/bulk-delete': { destructive: [{ policy: 'bin.delete', query: { permanent: 'true' } }] },
-  'POST /api/mail/accounts/:id/backup-export': { requires: ['backup.create'] },
   'POST /api/calendar/accounts': { requires: ['accounts.add'] },
   'DELETE /api/calendar/accounts/:id': { destructive: ['accounts.remove'] },
 };
 
 function legacyRouteSpec(key: string, handler: LegacyHandler): RouteSpec {
-  const space = key.indexOf(' ');
-  const method = key.slice(0, space);
-  const pathname = key.slice(space + 1);
+  const pathname = key.slice(key.indexOf(' ') + 1);
   const policy = {
     module: getModuleForPath(pathname),
-    restoreSection: restoreSectionFor(method, pathname),
     body: { limit: bodyLimitFor(key), kind: 'json' as const },
     ...(BACKGROUND_HEADER_CSRF_KEYS.has(key) ? { csrf: 'background-header' as const } : {}),
     ...(APP_LOCK_EXEMPT_KEYS.has(key) ? { gates: 'exempt' as const } : {}),
@@ -140,5 +122,5 @@ function legacyRoutes(table: LegacyRouteTable): RouteTable {
   return defineRoutes(Object.fromEntries(Object.entries(table).map(([key, handler]) => [key, legacyRouteSpec(key, handler)])));
 }
 
-export { legacyRoutes, legacyRouteSpec, PUBLIC_ROUTE_KEYS, BODY_LIMIT_BY_ROUTE, RESTORE_SECTION_BY_PATH_PREFIX, BACKGROUND_HEADER_CSRF_KEYS, APP_LOCK_EXEMPT_KEYS, APP_LOCK_MODULES_BY_ROUTE, POLICIES_BY_ROUTE, bodyLimitFor };
+export { legacyRoutes, legacyRouteSpec, PUBLIC_ROUTE_KEYS, BODY_LIMIT_BY_ROUTE, BACKGROUND_HEADER_CSRF_KEYS, APP_LOCK_EXEMPT_KEYS, APP_LOCK_MODULES_BY_ROUTE, POLICIES_BY_ROUTE, bodyLimitFor };
 export type { LegacyHandler, LegacyRouteTable };

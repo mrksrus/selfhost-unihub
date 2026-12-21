@@ -14,11 +14,11 @@ import { acceptOffer, adminHandOver, archiveCalendar, offerCalendar, withdrawOff
 // transaction, so no route names a section of the caller's.
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 
-const route = { auth: 'user' as const, module: 'calendar', restoreSection: null };
+const route = { auth: 'user' as const, module: 'calendar' };
 
 // The administrator's password, asked again as on the other admin paths; the change re-checks it in its transaction.
 const admin = (change: (req: Request, adminId: string, body: Record<string, unknown>) => Promise<Record<string, unknown>>) => ({
-  auth: 'admin' as const, permission: 'calendars.manage' as const, module: null, restoreSection: null, body: { limit: 4096 },
+  auth: 'admin' as const, permission: 'calendars.manage' as const, module: null, body: { limit: 4096 },
   handler: async (req: Request, adminId: string, body: Record<string, unknown> | null, res: ServerResponse) => {
     const confirmed = await confirmPasswordHash(adminId, body?.current_password, res);
     if ('refused' in confirmed) return confirmed.refused;

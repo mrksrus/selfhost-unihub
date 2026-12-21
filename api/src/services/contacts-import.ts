@@ -31,7 +31,6 @@ import { log } from '../log';
 import { ApiError, badRequest, notFound } from '../http/errors';
 import { withTransaction } from './transactions';
 import { isModuleEnabled } from './module-settings';
-import { getActiveRestoreSections, getActiveRestoreSectionsByUser } from './restore-locks';
 import {
   displayName, draftNameKey, insertContact, loadContacts, ownerOf, uidHash, KEPT_PROPERTIES_MAX, KEPT_PROPERTIES_MAX_BYTES,
 } from './contacts';
@@ -559,10 +558,9 @@ async function setFailed(userId: string, id: string, error: { code: string; mess
   });
 }
 
-/** Contacts module, restore lock and a book's access, before every chunk (a restore may start, or access end, mid-import). */
+/** Contacts module and a book's access, before every chunk (the module may go off, or access end, mid-import). */
 async function commitBlocked(userId: string, executor: SqlExecutor = db, bookId?: string) {
   if (!await isModuleEnabled(userId, 'contacts', executor)) return { code: 'MODULE_DISABLED', message: 'The Contacts module was turned off. Turn it on and import again to continue.' };
-  if ((await getActiveRestoreSections(userId, executor)).has('contacts')) return { code: 'RESTORE_IN_PROGRESS', message: 'A restore of contacts is running. Import again when it has finished.' };
   if (bookId && !await can(userId, { kind: 'address_book', id: bookId }, 'edit', executor)) return { code: 'BOOK_FORBIDDEN', message: 'You can no longer change this address book.' };
   return null;
 }
@@ -752,16 +750,14 @@ interface ImportSweepOptions {
  * Removes expired imports and their staged files, and staged files without a
  * row (a crash between writing the file and the row). An import still
  * committing is left a day past its expiry before it counts as abandoned.
- * People whose contacts are being restored, or whose Contacts module is off,
- * are left for a later sweep. For the worker owner's periodic sweep; staging
+ * People whose Contacts module is off are left for a later sweep. For the worker owner's periodic sweep; staging
  * also calls it.
  */
 async function sweepContactImports({ executor = db as SqlExecutor, orphanAgeMs = (EXPIRY_HOURS + 1) * 3600 * 1000,
   moduleEnabled = userId => isModuleEnabled(userId, 'contacts') }: ImportSweepOptions = {}) {
-  const restoring = await getActiveRestoreSectionsByUser(executor);
   const decided = new Map<string, boolean>();
   const skipped = async (userId: string) => {
-    if (!decided.has(userId)) decided.set(userId, !!restoring.get(userId)?.has('contacts') || !await moduleEnabled(userId).catch(() => false));
+    if (!decided.has(userId)) decided.set(userId, !await moduleEnabled(userId).catch(() => false));
     return decided.get(userId)!;
   };
   const [rows] = await executor.execute<(RowDataPacket & { id: string; user_id: string; file_path: string | null })[]>(

@@ -11,6 +11,7 @@ import { describeStartDevice } from '../services/devices';
 import { currentUser } from '../services/sign-in';
 import { startSecurity } from '../services/security-findings';
 import { activityOn } from '../services/activity';
+import { firstRunOpen } from '../services/instance-backup-key';
 
 // What a page needs before its first screen in one request (contracts/start.ts):
 // each part as its own route answers it, all for the session's person. Like
@@ -27,7 +28,8 @@ export = defineRoutes({
     // The browser's existing token, as GET /api/auth/me hands it: other open tabs hold it.
     const csrfToken = getCsrfCookie(req) || generateCsrfToken();
     setCsrfCookie(res, csrfToken);
+    const firstRun = user.role === 'owner' && await firstRunOpen();
     return { user, csrfToken, modules, pages, policies: { ...effective, two_factor }, settings, device, security,
-      view_key: viewKey(userId, device.device.id) } satisfies StartResponse;
+      view_key: viewKey(userId, device.device.id), ...firstRun ? { first_run: true as const } : {} } satisfies StartResponse;
   } },
 });

@@ -1,6 +1,6 @@
 # Install and configure UniHub
 
-**ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
+**ALPHA: backup and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
 [Back to the main page](../README.md) · [Existing installation? Read the upgrade guide](UPGRADING.md)
 
@@ -38,8 +38,19 @@ under the proxy host's Advanced tab; other proxies have similar settings:
     client_max_body_size 110m;
     proxy_request_buffering off;
 
-UniHub's own Nginx allows 110 MB on that path, 3.9 GB on a backup import
-and 40 MB elsewhere.
+UniHub's own Nginx allows 110 MB on that path and 40 MB elsewhere.
+
+Large downloads (a backup of several GB, an export) go through a ticket under
+`/api/files/tickets/`. The proxy must pass that path on unbuffered and keep
+the connection open while it streams, or a long download stops. In Nginx Proxy
+Manager, add this block in the same Advanced tab:
+
+    location ^~ /api/files/tickets/ {
+        include conf.d/include/proxy.conf;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+    }
 
 Production login cookies require HTTPS. Opening `http://NAS-IP:3000` may show the
 page but is not a supported normal login setup. Some browsers treat localhost
@@ -109,10 +120,9 @@ the runtime names shown below. Do not paste actual secrets into public issues.
 | `UNIHUB_BOOTSTRAP_ADMIN_EMAIL` | `BOOTSTRAP_ADMIN_EMAIL` | Yes in supplied Compose | The email address you will use as the first UniHub administrator login. You do not need to connect its mailbox to create the account. |
 | `UNIHUB_BOOTSTRAP_ADMIN_PASSWORD` | `BOOTSTRAP_ADMIN_PASSWORD` | Yes in supplied Compose | Your initial web-login password, at least 12 characters. Use a password manager. |
 | `UNIHUB_ENCRYPTION_KEY_PREVIOUS` | `ENCRYPTION_KEY_PREVIOUS` | Only after a key change | The encryption key before the last change; values stored with it stay readable. See [Changing the encryption key](#changing-the-encryption-key). |
-| `UNIHUB_BACKUP_MASTER_KEY` | `BACKUP_MASTER_KEY` | Optional | A separate persistent key for server-side backup unlocking. If blank, the app uses `ENCRYPTION_KEY`. At least 32 characters. Set it before first use if wanted, then preserve it. |
-| `UNIHUB_INSTANCE_BACKUP_DIR` | `INSTANCE_BACKUP_DIR` | Optional | Where the instance backup writes, inside the container, for example `/backup`; mount a disk or share of its own there (see [section 5](#5-keep-storage-and-startup-defaults)). Blank: no instance backup. |
-| `UNIHUB_INSTANCE_BACKUP_KEY` | `INSTANCE_BACKUP_KEY` | Optional | The instance backup's own key, at least 32 random bytes (`openssl rand -base64 48`), never one of the keys above. Blank: no instance backup. |
-| `UNIHUB_INSTANCE_BACKUP_TIME`, `UNIHUB_INSTANCE_BACKUP_KEEP` | `INSTANCE_BACKUP_TIME`, `INSTANCE_BACKUP_KEEP` | Optional | The daily time (`HH:MM`, UTC) and how many backups are kept, until an administrator sets them in Admin > Instance backup; blank keeps 03:30 and 14. The daily run itself is off until an administrator turns it on there. |
+| `UNIHUB_INSTANCE_BACKUP_DIR` | `INSTANCE_BACKUP_DIR` | Optional | Blank: backups go to `/app/uploads/instance-backups`. Set it to keep them on a disk or share of their own mounted inside the container, for example `/backup` (see [section 5](#5-keep-storage-and-startup-defaults)). |
+| `UNIHUB_INSTANCE_BACKUP_KEY` | `INSTANCE_BACKUP_KEY` | Optional | Blank: the server makes the backup key and Admin › Backups shows it once to save. Set it to use your own: at least 32 random bytes (`openssl rand -base64 48`), never one of the keys above. |
+| `UNIHUB_INSTANCE_BACKUP_TIME`, `UNIHUB_INSTANCE_BACKUP_KEEP` | `INSTANCE_BACKUP_TIME`, `INSTANCE_BACKUP_KEEP` | Optional | The daily time (`HH:MM`, UTC) and how many backups are kept, until an administrator sets them in Admin › Backups; blank keeps 03:30 and 14. |
 
 Generate each database password/key separately. This produces a single-line value
 without shell interpolation characters such as `$`:
@@ -130,7 +140,7 @@ using this simple format. `.env` is ignored by Git but still needs private stora
 **Secrets as files.** Every secret can be given as a file instead: the
 container variable with `_FILE` appended names the file, for example
 `JWT_SECRET_FILE=/run/secrets/unihub_jwt_secret`. This works for
-`JWT_SECRET`, `ENCRYPTION_KEY`, `ENCRYPTION_KEY_PREVIOUS`, `BACKUP_MASTER_KEY`,
+`JWT_SECRET`, `ENCRYPTION_KEY`, `ENCRYPTION_KEY_PREVIOUS`,
 `MYSQL_PASSWORD`, `DATABASE_URL`, `BOOTSTRAP_ADMIN_PASSWORD` and
 `INSTANCE_BACKUP_KEY`; MariaDB's image reads `MARIADB_PASSWORD_FILE` and
 `MARIADB_ROOT_PASSWORD_FILE` the same way. `docker-compose.yml` shows the
@@ -146,9 +156,9 @@ names the setting, never the value.
 The API also rejects empty/known placeholder JWT, encryption and database secrets,
 a `JWT_SECRET` shorter than 32 characters (after trimming), and an initial admin
 password shorter than 12 characters. A new installation also refuses an
-`ENCRYPTION_KEY` or a set `BACKUP_MASTER_KEY` shorter than 32 characters; an
-existing one starts with a warning, since changing such a key can make stored
-passwords or old backups unreadable. It does not measure secret randomness.
+`ENCRYPTION_KEY` shorter than 32 characters; an existing one starts with a
+warning, since changing the key needs the steps in [Changing the encryption
+key](#changing-the-encryption-key). It does not measure secret randomness.
 
 **First startup versus later restarts:** bootstrap credentials create the first
 admin during initial schema setup when the users table is empty. They do not reset
@@ -229,24 +239,28 @@ that authority added for the server
 | Container/mount | Contents | Must persist? |
 | --- | --- | --- |
 | MariaDB `/var/lib/mysql`, Compose volume `mariadb_data` | Users, mail metadata/bodies, contacts, events/tasks, settings and jobs | Yes |
-| UniHub `/app/uploads`, Compose volume `uploads_data` | Mail originals/attachments, recordings, generated backups and restore uploads | Yes |
-| UniHub instance backup destination, for example `/backup` (optional) | The encrypted instance backups | Yes, on other storage than the two above |
+| UniHub `/app/uploads`, Compose volume `uploads_data` | Mail originals/attachments, recordings, chat files, exports, the app log and the backups (`instance-backups/`) | Yes, a mounted volume: without one backups stay off |
+| An instance backup folder of its own, for example `/backup` (optional) | The encrypted backups instead of `instance-backups/` | Yes, on other storage than the two above |
 
 **What the installation itself must provide.** UniHub encrypts saved
 passwords and its backups, but the database and uploads volumes hold
 everything else in readable form. Encrypting those volumes (an encrypted
 disk, dataset or volume driver) is the installation's job; UniHub does not
-do it and cannot check it. Keep `ENCRYPTION_KEY`, `BACKUP_MASTER_KEY`,
-`JWT_SECRET` and the instance backup key in a password manager, apart from the
-server: no backup holds them, and a backup cannot be read or used without
-them.
+do it and cannot check it. Keep the backup key in a password manager, apart
+from the server: no backup can be read without it. Keep `ENCRYPTION_KEY` and
+`JWT_SECRET` there too; a backup carries `ENCRYPTION_KEY` inside, but the
+running installation needs both.
 
-**The instance backup** copies the database and every stored file, encrypted
-with its own key, to a destination you mount, daily and on "Back up now" in
-Admin > Instance backup. Give it a disk or share of its
-own that nothing else writes to, writable by uid 10001 (or your `user:`), and set
-`UNIHUB_INSTANCE_BACKUP_DIR` to where it is mounted in the container, together
-with `UNIHUB_INSTANCE_BACKUP_KEY` (or its file):
+**The backup** copies the database and the stored files, encrypted, every
+night to `/app/uploads/instance-backups` and on "Back up now" in Admin ›
+Backups. It is on without any setting once the first run is over; the page
+asks an administrator to save the key the server made. Mail a provider still
+holds for a Sync account is left out and downloads again after a restore.
+A backup on the uploads volume is lost with that volume: download one now and
+then from Admin › Backups, or snapshot the volume to other storage. To keep
+the backups on a disk or share of their own that nothing else writes to,
+writable by uid 10001 (or your `user:`), set `UNIHUB_INSTANCE_BACKUP_DIR` to
+where it is mounted in the container:
 
 ```yaml
     volumes:
@@ -258,9 +272,19 @@ with `UNIHUB_INSTANCE_BACKUP_KEY` (or its file):
 sudo install -d -o 10001 -g 10001 -m 700 /srv/backups/unihub
 ```
 
-Without both settings the instance backup is off, the admin page says so, and
-everything else works. How it runs and how to restore it:
-[Data recovery, Instance backup](DATA_RECOVERY.md#instance-backup).
+What a backup holds, the key, the schedule and the download:
+[Backups and data recovery](DATA_RECOVERY.md#instance-backup).
+
+**Restoring on a new installation.** Install UniHub as above, with new keys
+and empty volumes, and keep Compose's `restart: unless-stopped`: the restore
+ends the server process and the restart policy starts the restored
+installation. Copy the `.uhib` file into the new installation's backup
+folder (`instance-backups/` in the uploads volume, readable by uid 10001),
+sign in with the bootstrap administrator and choose **Restore from a backup**
+on the "Set up this installation" page, with the backup key. Without a restart
+policy the container stays stopped after the restore: start it again. The
+restore by command and what a restore resets:
+[Restore on a new installation](DATA_RECOVERY.md#restore-on-a-new-installation).
 
 The MariaDB settings (character set, memory and log sizes, connection limit) are
 command-line options of the `unihub-db` service in `docker-compose.yml`. There is
@@ -270,8 +294,8 @@ no separate configuration file to keep.
 API then runs as uid 10001, Nginx keeps a root master process, and the
 `cap_add` list is what that needs. To run everything as one unprivileged user
 instead, give the `unihub` service `user: "<uid>:<gid>"` and remove `cap_add`.
-The container then cannot change ownership itself: `/app/uploads`, an
-instance backup folder and secret files must already be usable by that user.
+The container then cannot change ownership itself: `/app/uploads`, a
+backup folder of its own and secret files must already be usable by that user.
 `UNIHUB_HTTP_PORT` sets the port Nginx listens on inside the container (80
 unless set). A user other than root is not allowed to open port 80
 everywhere, so set a port above 1023 together with `user:` and map the
@@ -324,8 +348,9 @@ signup. Then add mail accounts using their separate IMAP/SMTP credentials inside
 the app. Mail-provider credentials are not installation secrets.
 
 Choose Download or server-following Sync deliberately; read [mail modes](MAIL_MODES.md).
-Test a small backup/download and restore into a disposable account before relying
-on recovery. Set up a separate consistent backup of database, uploads and secrets.
+Save the backup key when Admin › Backups asks, and restore a backup on a
+spare installation before relying on it. Keep a separate consistent copy of
+database, uploads and secrets as well.
 Configure notifications and offline reading separately on each device. Push keys
 are generated by the app; you do not need to supply VAPID keys at installation.
 `VITE_API_URL` is a frontend build setting; changing it in `.env` does not rebuild
@@ -390,7 +415,7 @@ streams alone would allow 200).
 | Sign-in seems successful but session disappears | Use HTTPS with a trusted certificate; production cookies are secure. |
 | Private mail server is blocked | Check its intended DNS/IP, then configure a narrow `TRUSTED_MAIL_HOSTS` exception. |
 | Existing installation looks empty | Stop and inspect project name and volume mappings. Do not delete volumes or reinitialize data. |
-| Uploads fail | Check `/app/uploads` permissions/free space and outer proxy request limits. The outer proxy must allow the payload sizes/timeouts you intend to use, including backups. |
+| Uploads fail | Check `/app/uploads` permissions/free space and outer proxy request limits. The outer proxy must allow the payload sizes/timeouts you intend to use. |
 
 For ordinary configuration edits to an existing deployment, keep keys/data and use
 `docker compose up -d` to apply changed container settings. A plain container
@@ -403,15 +428,15 @@ Saved mail and calendar passwords, authenticator keys, subscription addresses
 and the push private key are encrypted with `ENCRYPTION_KEY`. To replace the key
 (for example after it was exposed):
 
-1. Make a backup and keep it with the current key.
-2. If `UNIHUB_BACKUP_MASTER_KEY` is blank, set it to the current
-   `UNIHUB_ENCRYPTION_KEY`; backup archives are sealed with that key and stay
-   unlockable only while it stays the same.
-3. Set `UNIHUB_ENCRYPTION_KEY_PREVIOUS` to the current key and
+1. Run "Back up now" in Admin › Backups.
+2. Set `UNIHUB_ENCRYPTION_KEY_PREVIOUS` to the current key and
    `UNIHUB_ENCRYPTION_KEY` to a new random value, then restart UniHub.
 
 Stored values are read with the new key and then with the previous one, so
 nothing has to be entered again; everything saved from then on uses the new
 key. Values are not rewritten in bulk yet: keep the previous key set as long as
 any value stored before the change remains.
+The backup key the server made, and the keys a restore brought, are sealed
+again with the new key at the start; backups keep their key. A backup made
+from then on carries both keys.
 

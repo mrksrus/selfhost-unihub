@@ -4,9 +4,9 @@ import { API_LISTEN_HOST, PORT, assertConfiguration } from './config';
 import { db } from './state';
 import { initDatabase } from './services/database';
 import { instanceBackupSetupErrors } from './services/instance-backup';
-import { suspendPendingBackupJobs, DISABLED_BACKUP_ROUTES } from './services/backup-availability';
+import { loadKeyRing } from './services/instance-backup-key';
+import { useBackgroundWorkStop } from './services/instance-restore-here';
 import { resumePendingDataExportJobs } from './services/export-jobs';
-import { resumePendingRestoreJobs } from './services/backup-restore-jobs';
 import { verifyDatabaseInventory } from './services/data-inventory';
 import { loadSecuritySettings } from './services/security-settings';
 import { loadLogSettings, pruneAppLogs } from './services/app-log';
@@ -46,6 +46,8 @@ async function start() {
   // destination inside the stored files). An unset backup is no refusal.
   assertConfiguration(instanceBackupSetupErrors());
   await initDatabase();
+  // The keys of the installation a restore came from, before anything decrypts.
+  await loadKeyRing();
   await verifyDatabaseInventory(db);
   // The trusted proxies an administrator saved, before the first request.
   await loadSecuritySettings();
@@ -55,16 +57,7 @@ async function start() {
   // The Web Push identity is generated once, at startup rather than on first delivery.
   await getVapidKeys();
   await prepareFolderReconciliation();
-  if (DISABLED_BACKUP_ROUTES.size) {
-    await suspendPendingBackupJobs(db);
-    log.info('BACKUP', 'Creation and restore suspended; existing archives retained');
-  } else {
-    await resumePendingDataExportJobs();
-    await resumePendingRestoreJobs();
-    log.info('BACKUP', 'Versioned backup and restore workers enabled');
-  }
-  // Previously retained restore uploads stay available until explicitly deleted.
-  // Re-enabling backup must not suddenly expire archives retained during suspension.
+  await resumePendingDataExportJobs();
 
   // Any other Upgrade (h2c through a proxy that passes the header) stays an ordinary request.
   const server = http.createServer({ shouldUpgradeCallback: req => String(req.headers.upgrade).toLowerCase() === 'websocket' }, (req, res) => {
@@ -84,6 +77,8 @@ async function start() {
   let work: BackgroundWorkHandle | null = null;
   let ownership: Awaited<ReturnType<typeof startWorkerOwnership>> | null = null;
   let stopping = false;
+  // The first run's restore stops the background work before it replaces the database.
+  useBackgroundWorkStop(() => { work?.stop(); });
   const serverClosed = new Promise(resolve => server.once('close', resolve));
   installShutdownHandler({ server, onShutdown: [() => { stopping = true; work?.stop(); }, closeAndroidStreams, callMedia.closeAll], drainMs: 8000,
     drain: () => drainProcess({ serverClosed, scheduler: durableScheduler, expireWorkerLeases,

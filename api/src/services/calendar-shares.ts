@@ -18,7 +18,6 @@ import { otherCalendarLayouts } from './devices';
 import { sourceEmailPresentSql } from './email-tasks';
 import { groupExists, groupMemberIds, groupNames, membershipOf } from './groups';
 import { log } from '../log';
-import { lockedRestoreSections } from './restore-locks';
 import { publishCalendarChanged } from './realtime';
 import { resolvePolicy } from './settings';
 
@@ -70,9 +69,6 @@ async function calendarWrite(cx: SqlExecutor, userId: string, calendarId: string
   await cx.execute('SELECT id FROM calendar_calendars WHERE id = ? LOCK IN SHARE MODE', [calendarId]);
   const level = await assertCalendar(userId, calendarId, permission, cx);
   const { userId: ownerId } = await calendarRow(calendarId, cx);
-  if (ownerId && ownerId !== userId && (await lockedRestoreSections(ownerId, cx)).has('calendar')) {
-    throw conflict('RESTORE_IN_PROGRESS', 'Restore in progress for calendar. This section is temporarily read-only.');
-  }
   return { level, ownerId };
 }
 

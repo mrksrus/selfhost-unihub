@@ -53,7 +53,6 @@ test('MySQL notification schema, atomic outbox, due reminders, stale cancellatio
   await connection.execute(`CREATE TEMPORARY TABLE org_group_members (group_id CHAR(36), user_id CHAR(36), PRIMARY KEY (group_id, user_id)) ${options}`);
   await connection.execute(`CREATE TEMPORARY TABLE recording_uploads (id CHAR(36) PRIMARY KEY, user_id CHAR(36), title VARCHAR(255), total_bytes BIGINT, bytes_received BIGINT DEFAULT 0,
     expires_at DATETIME, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ${options}`);
-  await connection.execute(`CREATE TEMPORARY TABLE backup_restore_jobs (id CHAR(36) PRIMARY KEY, user_id CHAR(36), requested_sections JSON, status VARCHAR(24)) ${options}`);
   const userId = crypto.randomUUID(); const sessionId = crypto.randomUUID();
   await connection.execute<ResultSetHeader>("INSERT INTO users (id, email, role) VALUES (?, 'admin@example.com', 'admin')", [userId]);
   const { sessionKey } = require('../dist/src/services/sessions') as typeof import('../src/services/sessions');
@@ -89,15 +88,6 @@ test('MySQL notification schema, atomic outbox, due reminders, stale cancellatio
   const eventId = crypto.randomUUID();
   const start = new Date(Date.now() - 5000);
   await connection.execute<ResultSetHeader>("INSERT INTO calendar_events (id, user_id, title, start_time, end_time, reminders) VALUES (?, ?, 'At start', ?, ?, '[0]')", [eventId, userId, start, new Date(start.getTime() + 3600000)]);
-  const restoreId = crypto.randomUUID();
-  await connection.execute<ResultSetHeader>("INSERT INTO backup_restore_jobs VALUES (?, ?, '[\"calendar\",\"mail\"]', 'running')", [restoreId, userId]);
-  await service.processNotificationJobs();
-  assert.equal(sent.length, 0, 'active mail/calendar restores defer deliveries');
-  const [[deferred]] = await connection.execute<RowDataPacket[]>('SELECT COUNT(*) AS total FROM notification_deliveries WHERE attempts = 0 AND status = ?', ['pending']);
-  assert.equal(deferred.total, 1, 'deferred mail stays pending without consuming an attempt');
-  const [[scan]] = await connection.execute<RowDataPacket[]>('SELECT last_reminder_scan_at FROM notification_config WHERE id = 1');
-  assert.equal(scan.last_reminder_scan_at, null, 'a restore cannot advance the reminder scan cursor');
-  await connection.execute<ResultSetHeader>('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
   await service.processNotificationJobs();
   // The outbox uses SQL UTC_TIMESTAMP(), whereas a worker tick captures its
   // cutoff before reconciling reminders. A second boundary-safe tick delivers
@@ -139,9 +129,8 @@ test('MySQL notification schema, atomic outbox, due reminders, stale cancellatio
   await connection.execute<ResultSetHeader>('DELETE FROM recording_uploads WHERE id = ?', [uploadId]);
   sent.length = 2;
 
-  // No warning while Recordings is switched off or being restored; one afterwards.
+  // No warning while Recordings is switched off.
   const quietId = crypto.randomUUID();
-  const quietWarnings = () => sent.filter(item => item.tag === `recording-upload:${quietId}`).length;
   await connection.execute<ResultSetHeader>("INSERT INTO recording_uploads VALUES (?, ?, 'Quiet take', 1000, 500, ?, UTC_TIMESTAMP() - INTERVAL 11 MINUTE)",
     [quietId, userId, new Date(Date.now() + 86400000)]);
   const { SETTING_KEY } = require('../dist/src/services/module-settings') as typeof import('../src/services/module-settings');
@@ -150,45 +139,7 @@ test('MySQL notification schema, atomic outbox, due reminders, stale cancellatio
   const [[offEvents]] = await connection.execute<RowDataPacket[]>("SELECT COUNT(*) AS total FROM notification_events WHERE source_id = ?", [quietId]);
   assert.equal(offEvents.total, 0, 'a disabled Recordings module queues no warning');
   await connection.execute<ResultSetHeader>('DELETE FROM user_settings WHERE user_id = ? AND setting_key = ?', [userId, SETTING_KEY]);
-  const recordingsRestore = crypto.randomUUID();
-  await connection.execute<ResultSetHeader>("INSERT INTO backup_restore_jobs VALUES (?, ?, '[\"recordings\"]', 'running')", [recordingsRestore, userId]);
-  await service.processNotificationJobs();
-  const [[restoreEvents]] = await connection.execute<RowDataPacket[]>("SELECT COUNT(*) AS total FROM notification_events WHERE source_id = ?", [quietId]);
-  assert.equal(restoreEvents.total, 0, 'a Recordings restore queues no warning');
-  // A warning queued before the restore started waits for it to end.
-  await service.enqueueEvent({ userId, dedupeKey: `recording-upload:${quietId}:500`, kind: 'recording', sourceId: quietId,
-    title: 'Recording not uploaded yet', url: '/recordings', data: { bytesReceived: 500, tag: `recording-upload:${quietId}` }, expiresAt: new Date(Date.now() + 3600000) }, executor as FixtureValue);
-  await service.processNotificationJobs();
-  assert.equal(quietWarnings(), 0, 'a Recordings restore defers delivery');
-  await connection.execute<ResultSetHeader>('DELETE FROM backup_restore_jobs WHERE id = ?', [recordingsRestore]);
-  await service.processNotificationJobs();
-  await service.processNotificationJobs();
-  assert.equal(quietWarnings(), 1, 'the queued warning is sent once after the restore');
   await connection.execute<ResultSetHeader>('DELETE FROM recording_uploads WHERE id = ?', [quietId]);
-
-  // A restore that starts while pushes go out holds back the rest of them.
-  const racing = [crypto.randomUUID(), crypto.randomUUID()];
-  const racingRestore = crypto.randomUUID();
-  for (const id of racing) {
-    await connection.execute<ResultSetHeader>("INSERT INTO recording_uploads VALUES (?, ?, 'Racing take', 1000, 200, ?, UTC_TIMESTAMP())", [id, userId, new Date(Date.now() + 86400000)]);
-    await service.enqueueEvent({ userId, dedupeKey: `recording-upload:${id}:200`, kind: 'recording', sourceId: id,
-      title: 'Recording not uploaded yet', url: '/recordings', data: { bytesReceived: 200, tag: `recording-upload:${id}` }, expiresAt: new Date(Date.now() + 3600000) }, executor as FixtureValue);
-  }
-  const racingWarnings = () => sent.filter(item => racing.some(id => item.tag === `recording-upload:${id}`)).length;
-  const plainSend = webPush.sendNotification;
-  webPush.sendNotification = async (subscriptionInfo: FixtureValue, payload: FixtureValue) => {
-    webPush.sendNotification = plainSend;
-    await connection.execute<ResultSetHeader>("INSERT INTO backup_restore_jobs VALUES (?, ?, '[\"recordings\"]', 'queued')", [racingRestore, userId]);
-    return plainSend(subscriptionInfo, payload);
-  };
-  await service.processNotificationJobs();
-  assert.equal(racingWarnings(), 1, 'the push after the restore started is held back');
-  const [[held]] = await connection.execute<RowDataPacket[]>("SELECT COUNT(*) AS total FROM notification_deliveries d JOIN notification_events e ON e.id = d.event_id WHERE e.source_id IN (?, ?) AND d.status = 'pending' AND d.attempts = 0", racing);
-  assert.equal(held.total, 1, 'the held push keeps its attempts');
-  await connection.execute<ResultSetHeader>('DELETE FROM backup_restore_jobs WHERE id = ?', [racingRestore]);
-  await service.processNotificationJobs();
-  assert.equal(racingWarnings(), 2);
-  await connection.execute<ResultSetHeader>('DELETE FROM recording_uploads WHERE id IN (?, ?)', racing);
 
   // Uploads that cannot get a new warning do not hold back newer ones.
   const otherUser = crypto.randomUUID();

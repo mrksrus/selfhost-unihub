@@ -7,12 +7,13 @@ import { db } from '../state';
 import { JWT_SECRET } from '../config';
 import { ApiError, badRequest, forbidden, notFound, unauthorized } from '../http/errors';
 import { attachmentFileForUser } from './mail-attachments';
-import { backupArchiveFile, markBackupDownloaded } from './export-jobs';
+import { exportArchiveFile, markExportDownloaded } from './export-jobs';
 import { isModuleEnabled } from './module-settings';
-import { getActiveRestoreSections } from './restore-locks';
 import { liveSessionId } from './sessions';
 import { appLockRefusal } from './devices';
 import { appLogFile, recordLogDownload } from './app-log';
+import { can } from '../security/permissions';
+import { backupFileForDownload } from './instance-backup';
 
 // Download tickets (F9). Whatever fetches a file outside the page (the Android
 // app's Open with, Save and Share, and its backup downloads) gets a ticket for
@@ -32,11 +33,11 @@ import { appLogFile, recordLogDownload } from './app-log';
 // new ticket to retry. The URL must be used within TICKET_TTL_SECONDS of being
 // issued, which only has to cover the hand-over from the page to the app.
 //
-// A backup archive is the exception. Archives are large and the Android
-// downloader resumes them with Range on a flaky network, so its first use
+// An export or a backup is the exception. They are large and the Android
+// downloader resumes them with Range on a flaky network, so the first use
 // opens a download grant instead: for GRANT_SECONDS the same URL fetches this
-// one archive again, with ranges. Every new archive is encrypted and useless
-// without its recovery password, which never travels with the ticket. The
+// one file again, with ranges. Each is encrypted and useless without its
+// password or key, which never travels with the ticket. The
 // session and user checks still apply to every request of the grant.
 //
 // The database keeps an HMAC of each token under a key derived from the
@@ -53,24 +54,33 @@ const RESOURCE_ID_PATTERN = /^[A-Za-z0-9-]{1,64}$/;
 
 interface TicketFile { path: string; size: number; filename: string; contentType: string }
 interface TicketKindPolicy {
-  // The module whose switch gates the file, and the recovery section whose
-  // running restore makes it unavailable; both are checked at issue and at
-  // use. Backups belong to no module and are what a restore reads.
+  // The module whose switch gates the file, checked at issue and at use.
+  // Exports and backups belong to no module.
   module: string | null;
-  restoreSection: string | null;
   /** The first use opens a download grant with ranges instead of using the ticket up. */
   grant: boolean;
-  /** The user's own file for this record, or null; it may refuse with an ApiError. */
-  file(userId: string, resourceId: string): Promise<TicketFile | null>;
+  /** The user's own file for this record, or null; it may refuse with an ApiError. `executor`: the caller's transaction. */
+  file(userId: string, resourceId: string, executor?: SqlExecutor): Promise<TicketFile | null>;
   /** Called when a request is answered with the file. */
   sent?(userId: string, resourceId: string): Promise<void>;
+  /** Issued only by its own route (after the password and a security entry), never by POST /api/files/tickets. */
+  ownRoute?: true;
 }
 
 const KINDS: Readonly<Record<FileTicketKind, TicketKindPolicy>> = Object.freeze({
-  'mail-attachment': { module: 'mail', restoreSection: 'mail', grant: false, file: (userId: string, id: string) => attachmentFileForUser(userId, id) },
-  'backup-archive': { module: null, restoreSection: null, grant: true, file: backupArchiveFile, sent: markBackupDownloaded },
+  'mail-attachment': { module: 'mail', grant: false, file: (userId: string, id: string) => attachmentFileForUser(userId, id) },
+  // One of the person's exports (export-jobs.ts); the id is the job's.
+  'export-archive': { module: null, grant: true, file: exportArchiveFile, sent: markExportDownloaded },
+  // Its name before 0.42, which an Android app from before the update still asks with.
+  'backup-archive': { module: null, grant: true, file: exportArchiveFile, sent: markExportDownloaded },
   // A day of the app log (app-log.ts), for administrators who read the security log; the id is the day.
-  'app-log': { module: null, restoreSection: null, grant: false, file: appLogFile, sent: recordLogDownload },
+  'app-log': { module: null, grant: false, file: appLogFile, sent: recordLogDownload },
+  // An instance backup file (instance-backup.ts), for a person who still holds server.settings; the id is the run's.
+  'instance-backup': { module: null, grant: true, ownRoute: true, file: async (userId: string, runId: string, executor: SqlExecutor = db) => {
+    const [[person]] = await executor.execute<RowDataPacket[]>('SELECT role FROM users WHERE id = ?', [userId]);
+    if (!person || !can(String(person.role), 'server.settings')) throw forbidden('FORBIDDEN', 'Forbidden');
+    return backupFileForDownload(runId, executor);
+  } },
 });
 
 let ticketKey: Buffer | null = null;
@@ -81,9 +91,9 @@ function tokenHash(token: string) {
 
 const gone = () => new ApiError(410, 'TICKET_INVALID', 'This download link has expired or was already used. Try again from UniHub.');
 
-function parseRequest(body: unknown): { kind: FileTicketKind; id: string } {
+function parseRequest(body: unknown, ownRoute: boolean): { kind: FileTicketKind; id: string } {
   const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
-  if (typeof input.kind !== 'string' || !Object.hasOwn(KINDS, input.kind)) throw badRequest('TICKET_KIND_INVALID', 'Unknown file kind');
+  if (typeof input.kind !== 'string' || !Object.hasOwn(KINDS, input.kind) || (KINDS[input.kind as FileTicketKind].ownRoute && !ownRoute)) throw badRequest('TICKET_KIND_INVALID', 'Unknown file kind');
   if (typeof input.id !== 'string' || !RESOURCE_ID_PATTERN.test(input.id)) throw badRequest('TICKET_ID_INVALID', 'Invalid file id');
   return { kind: input.kind as FileTicketKind, id: input.id };
 }
@@ -93,19 +103,16 @@ async function assertAvailable(userId: string, policy: TicketKindPolicy) {
   if (policy.module !== null && !await isModuleEnabled(userId, policy.module)) {
     throw forbidden('MODULE_DISABLED', 'This module is disabled. Enable it in Settings.', { module: policy.module });
   }
-  if (policy.restoreSection !== null && (await getActiveRestoreSections(userId)).has(policy.restoreSection)) {
-    throw new ApiError(409, 'RESTORE_IN_PROGRESS', `Restore in progress for ${policy.restoreSection}. This section is temporarily read-only.`);
-  }
 }
 
-/** Issues a ticket for one of the user's files, bound to the session that asks (its token). */
-async function createFileTicket(userId: string, sessionToken: string | null, body: unknown, executor: SqlExecutor = db): Promise<FileTicketResponse> {
-  const { kind, id } = parseRequest(body);
+/** Issues a ticket for one of the user's files, bound to the session that asks (its token). `ownRoute`: the kind's own route asks. */
+async function createFileTicket(userId: string, sessionToken: string | null, body: unknown, executor: SqlExecutor = db, { ownRoute = false } = {}): Promise<FileTicketResponse> {
+  const { kind, id } = parseRequest(body, ownRoute);
   const sessionId = await liveSessionId(userId, sessionToken, executor);
   if (!sessionId) throw unauthorized('SESSION_REQUIRED', 'Unauthorized');
   const policy = KINDS[kind];
   await assertAvailable(userId, policy);
-  const file = await policy.file(userId, id);
+  const file = await policy.file(userId, id, executor);
   if (!file) throw notFound('FILE_NOT_FOUND', 'File not found');
 
   // Expired tickets are only ever left behind by this route; tidy a batch each time.

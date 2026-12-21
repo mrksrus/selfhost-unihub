@@ -9,10 +9,8 @@
 //
 // Errors besides the person's own route's: 400 ADMIN_PASSWORD_REQUIRED, 403
 // ADMIN_PASSWORD_INCORRECT, 429 after too many wrong passwords, 404
-// USER_NOT_FOUND, 403 MODULE_DISABLED (the person's module is off), 409
-// RESTORE_IN_PROGRESS (a restore of the person's section runs). A change
+// USER_NOT_FOUND, 403 MODULE_DISABLED (the person's module is off). A change
 // answers the person's route's answer; the deleting routes add `deleted`.
-import type { BackupJob } from './backup';
 import type { BinModule } from './bin';
 import type { ManagedBook } from './address-books';
 import type { SharedCalendarRef } from './calendar-ownership';
@@ -120,15 +118,11 @@ export type AdminCalendarAccountUpdateRequest = AdminReauthentication & Partial<
  * (admin.mail_account_removed); with purge=true it is disconnected and that
  * copy deleted (admin.mail_account_reset), refused with 409 while a provider
  * change has an unresolved outcome. No typed address: the password stands
- * for it. DELETE .../backups/:jobId may delete a backup younger than
- * backup.server_retention_days.
+ * for it.
  */
 export type AdminDeleteRequest = AdminReauthentication;
 
 export interface AdminAccountResponse<T> { account: T }
-
-/** GET /api/admin/users/:id/backups */
-export interface AdminUserBackupsResponse { jobs: BackupJob[] }
 
 /**
  * GET /api/admin/users/:id/bin?module= answers the person's BinListResponse

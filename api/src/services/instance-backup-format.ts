@@ -18,6 +18,8 @@ import fs from 'node:fs';
 //   files/<root>/<path>     the stored files, with index/000001.ndjson ...
 //                           parts after them: one line per file with its
 //                           size and SHA-256
+//   keys.json               the server's ENCRYPTION_KEYs (since 0.42), never in
+//                           the manifest, which tools print
 //   manifest.json           versions, counts and the hashes of all the above
 // Decrypted with the restore command's verification, it is an ordinary tar.
 
@@ -32,6 +34,7 @@ const TAG_BYTES = 16;
 const BLOCK = 512;
 const MAX_NAME_BYTES = 4096;
 const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
+const MAX_KEYS_BYTES = 64 * 1024;
 const HKDF_INFO = 'unihub instance backup v1';
 
 interface InstanceBackupHeader {
@@ -57,7 +60,13 @@ interface InstanceBackupManifest {
   database: { name: string; parts: number; bytes: number; sha256: string; tables: Record<string, number> };
   files: { roots: string[]; count: number; bytes: number; changed: number; index_parts: number; index_sha256: string };
   left_out: string[];
+  /** Since 0.42: whether mail the provider holds is in (absent: a backup of everything). */
+  scope?: { synced_mail: boolean };
+  /** Since 0.42: the file carries keys.json. */
+  keys?: boolean;
 }
+
+interface InstanceBackupKeys { format: 'unihub-instance-backup-keys'; version: 1; encryption_keys: string[] }
 
 interface IndexLine { r: string; p: string; s: number; h: string; c?: 1 }
 
@@ -463,6 +472,7 @@ async function scanInstanceBackup(filePath: string, instanceKey: Buffer, roots: 
   let pending: { root: string; path: string; size: number; sha256: string }[] = [];
   const changed = new Set<string>();
   let manifest: InstanceBackupManifest | null = null;
+  let keys: InstanceBackupKeys | null = null;
   try {
     const endDatabase = async () => { if (stage === 'db') { stage = 'files'; await handlers.onDatabaseEnd?.(); } };
     for (let entry = await nextEntry(reader); entry; entry = await nextEntry(reader)) {
@@ -492,6 +502,15 @@ async function scanInstanceBackup(filePath: string, instanceKey: Buffer, roots: 
         }
         continue;
       }
+      if (entry.name === 'keys.json') {
+        if (keys || entry.size > MAX_KEYS_BYTES) throw new InstanceBackupFormatError('The backup keys are damaged.');
+        const chunks: Buffer[] = [];
+        await readBody(reader, entry.size, piece => { chunks.push(piece); }, handlers.signal);
+        keys = JSON.parse(Buffer.concat(chunks).toString('utf8')) as InstanceBackupKeys;
+        if (keys.format !== 'unihub-instance-backup-keys' || keys.version !== 1 || !Array.isArray(keys.encryption_keys)
+          || !keys.encryption_keys.every(key => typeof key === 'string' && key)) throw new InstanceBackupFormatError('The backup keys are damaged.');
+        continue;
+      }
       if (entry.name === 'manifest.json') {
         if (entry.size > MAX_MANIFEST_BYTES) throw new InstanceBackupFormatError('The backup manifest is damaged.');
         const chunks: Buffer[] = [];
@@ -517,12 +536,12 @@ async function scanInstanceBackup(filePath: string, instanceKey: Buffer, roots: 
     if (manifest.backup_id !== header.backup_id || manifest.app_version !== header.app_version || manifest.migration_id !== header.migration_id
       || db?.parts !== dbParts || db.bytes !== dbBytes || db.sha256 !== dbHash.digest('hex')
       || files?.count !== fileCount || files.bytes !== fileBytes || files.index_parts !== indexParts || files.index_sha256 !== indexHash.digest('hex')
-      || files.changed !== changed.size || pending.length) {
+      || files.changed !== changed.size || pending.length || !!manifest.keys !== !!keys) {
       throw new InstanceBackupFormatError('The backup does not match its manifest.');
     }
     if (!dbParts) throw new InstanceBackupFormatError('The backup holds no database.');
     pending = [];
-    return { header, manifest, changed, sha256: opened.state.sha256 };
+    return { header, manifest, keys: keys?.encryption_keys ?? null, changed, sha256: opened.state.sha256 };
   } catch (error) {
     await opened.close();
     if (error instanceof SyntaxError) throw new InstanceBackupFormatError('The backup index or manifest is damaged.');
@@ -541,4 +560,4 @@ export {
   readInstanceBackupHeader,
   scanInstanceBackup,
 };
-export type { InstanceBackupHeader, InstanceBackupManifest, IndexLine, FileSink };
+export type { InstanceBackupHeader, InstanceBackupManifest, InstanceBackupKeys, IndexLine, FileSink };

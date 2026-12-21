@@ -57,12 +57,12 @@ calls nor can be called.
 Contacts and recordings have no automatic provider worker to pause.
 Temporary-upload housekeeping continues to remove expired incomplete uploads.
 The contacts housekeeping (merged contacts past their 30-day undo, expired
-imports and unused photo files) waits while Contacts is off or a restore of
-contacts runs, and catches up when the module is on again.
+imports and unused photo files) waits while Contacts is off, and catches up when the module is on again.
 
-Core account settings and Backup and restore remain available. Full backups include
-all saved modules, including hidden or paused ones. Restoring settings also restores
-module and page choices and their order. Search, `/api/stats` counts and new offline snapshots
+Core account settings and Export my data remain available. The instance backup
+holds every module's data, including hidden or paused ones, and a restore
+brings back module and page choices and their order. An export offers only the
+modules the person has on. Search, `/api/stats` counts and new offline snapshots
 omit paused modules. Module controls are personal preferences, not a replacement
 for user ownership or access permissions.
 
@@ -121,15 +121,14 @@ Each route declares the module that gates it on its spec (`module` in
 and the destructive settings actions name theirs), and the boundary refuses a
 disabled module's routes before anything else. Workers ask
 `canRunModule(userId, moduleId, { background })` in `services/access-policy.ts`
-(module enabled, background allowed when unattended, no restore of its section)
+(module enabled, background allowed when unattended)
 or take the per-user map from `blockedBackgroundModulesByUser` when they scan
-every user in one pass; services that report the module and restore causes
-differently keep their own two checks. The boundary checks the caller's
-switch and restore lock, so a route acting on another person's data checks
+every user in one pass. The boundary checks the caller's
+switch, so a route acting on another person's data checks
 that person's in its service before any change: the administrator's path for a
 person (`services/admin-path.ts` for accounts, the bin's per-module gates,
 `services/data-clear.ts`) refuses with `403 MODULE_DISABLED` while the person's
-module is off and `409 RESTORE_IN_PROGRESS` while their section is restored
+module is off
 ([Auth and admin](AUTH_ADMIN_SETTINGS.md#the-administrators-path-for-a-person)).
 A module policy (0.30) is applied over the person's own choices, never
 written into them: `getUserModules` and `getUserPages` in
@@ -171,12 +170,12 @@ or a module's `visible`; the API still accepts both from older clients.
 Removed modules:
 
 - **Games** (removed in 0.12.0). The `tetris_scores` table stays in the database
-  but is no longer used, exported or restored.
+  but is no longer used or exported.
 - **Notes** (removed in 0.14.0). Migration 11 drops `notes`, `note_revisions`,
   `note_attachments` and `note_links`, deletes the files under the Notes upload
   folder and clears `notes` from saved module preferences and the start page.
 
 Saved preferences, saved orders and older backups may still name a removed module.
 It is ignored when read (`RETIRED_MODULE_IDS` in `module-catalog.ts`) and rejected
-in new updates. Older archives that contain removed data or request a removed
-section import everything else with a warning.
+in new updates. An instance backup from before a removal restores, and the
+removing upgrade step runs at the next start.

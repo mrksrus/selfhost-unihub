@@ -79,15 +79,6 @@ test('real MySQL: a task made from an email keeps the email, both sides show the
       const mailOff = await calendar['POST /api/calendar/events'](request('/api/calendar/events'), owner, { title: 'Mail is off', is_todo_only: true, source_email_id: email });
       assert.equal((mailOff as FixtureValue).status, 403);
       await setUserModules(owner, { modules: { mail: { enabled: true } } });
-      const restoreId = randomUUID();
-      await pool.execute<ResultSetHeader>("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restoreId, owner, JSON.stringify(['mail'])]);
-      try {
-        const restoring = await calendar['POST /api/calendar/events'](request('/api/calendar/events'), owner, { title: 'Mail is restoring', is_todo_only: true, source_email_id: email });
-        assert.equal((restoring as FixtureValue).status, 409);
-        const [task] = (await pool.query<RowDataPacket[]>('SELECT id FROM calendar_events WHERE user_id = ? AND source_email_id = ?', [owner, email]))[0];
-        const relink = await calendar['PUT /api/calendar/events/:id'](request(`/api/calendar/events/${task.id}`), owner, { source_email_id: email });
-        assert.equal((relink as FixtureValue).status, 409);
-      } finally { await pool.execute<ResultSetHeader>('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]); }
       assert.equal(await count(), before, 'a refused link creates no task');
     } finally {
       await setUserModules(owner, { modules: { mail: { enabled: true }, calendar: { enabled: true } } });

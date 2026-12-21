@@ -124,10 +124,6 @@ test('calendar ownership: offers, a manager\'s hand-over, the administrator\'s h
     'both keep their reminders');
   assert.deepEqual(await notices(ids.member), ['Calendar handed over: Team now belongs to Alex Manager']);
   assert.equal((await call(blair, 'PUT', ev(team.event), { title: 'Team meeting 2031' })).event.title, 'Team meeting 2031', 'Blair edits');
-  const backup = require('../dist/src/services/backup') as typeof import('../src/services/backup');
-  const exported = (await backup.buildBackupForUser(ids.manager, { sections: ['calendar'], includeFileData: false })).data as FixtureValue;
-  assert.ok(exported.calendar_calendars.some((found: FixtureValue) => found.id === team.id) && exported.calendar_events.some((found: FixtureValue) => found.id === team.event),
-    'Alex\'s personal backup holds the calendar');
 
   // ── Alex as manager of Support hands over at once only a calendar Support reads, never an administrator's ──
   const rota = await newCalendar(blair, blairAccount, 'Rota', [[support, 'read']]);

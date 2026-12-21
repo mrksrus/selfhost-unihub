@@ -345,4 +345,4 @@ if [[ "$variant_log" == *'Permission denied'* || "$variant_log" == *'[emerg]'* |
   exit 1
 fi
 stop_variant
-echo 'Container smoke passed: startup, non-root API and uploads handover, health, security headers, Android app download, authentication, isolation, malformed requests, audio, contact photo and encrypted backup round-trips, graceful stop, essential-service recovery, API-down answers, starts on another port and as another user, and nothing left of the relay for calls but its note.'
+echo 'Container smoke passed: startup, non-root API and uploads handover, health, security headers, Android app download, authentication, isolation, malformed requests, audio and contact photo round-trips, graceful stop, essential-service recovery, API-down answers, starts on another port and as another user, and nothing left of the relay for calls but its note.'

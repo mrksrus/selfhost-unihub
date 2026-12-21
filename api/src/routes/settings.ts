@@ -33,7 +33,7 @@ type Input = Record<string, unknown>;
 
 function clearRoute(target: ClearTarget, destructive: readonly PolicyKey[]) {
   return {
-    auth: 'user' as const, module: CLEAR_MODULES[target], restoreSection: CLEAR_MODULES[target], destructive,
+    auth: 'user' as const, module: CLEAR_MODULES[target], destructive,
     handler: async (_req: Request, userId: string) => {
       try {
         return await clearModuleData(userId, target);
@@ -47,7 +47,7 @@ function clearRoute(target: ClearTarget, destructive: readonly PolicyKey[]) {
 
 export = defineRoutes({
   // The settings registry (F1). Mail-account and calendar settings follow
-  // their module's switch and restore lock.
+  // their module's switch.
   'GET /api/settings/values': { auth: 'user', module: null, gates: 'exempt', handler: async (req: Request, userId: string) => {
     try {
       return { settings: await getSettings('user', userId) } satisfies UserSettingsResponse;
@@ -56,7 +56,7 @@ export = defineRoutes({
       return clientError(error, 'Failed to load settings');
     }
   } },
-  'PUT /api/settings/values': { auth: 'user', module: null, gates: 'exempt', restoreSection: 'settings', handler: async (req: Request, userId: string, body: Input) => {
+  'PUT /api/settings/values': { auth: 'user', module: null, gates: 'exempt', handler: async (req: Request, userId: string, body: Input) => {
     try {
       // A new bin retention applies to what is in the bin already (services/bin.ts).
       return { settings: await changeUserSettings(userId, body) } satisfies UserSettingsResponse;
@@ -73,7 +73,7 @@ export = defineRoutes({
       return clientError(error, 'Failed to load mail account settings');
     }
   } },
-  'PUT /api/settings/values/mail-accounts/:id': { auth: 'user', module: 'mail', restoreSection: 'mail', handler: async (req: Request, userId: string, body: Input) => {
+  'PUT /api/settings/values/mail-accounts/:id': { auth: 'user', module: 'mail', handler: async (req: Request, userId: string, body: Input) => {
     try {
       return { id: req.params.id, settings: await updateSettings('mail_account', userId, req.params.id, body) } satisfies ScopedSettingsResponse<MailAccountSettingValues>;
     } catch (error) {
@@ -89,7 +89,7 @@ export = defineRoutes({
       return clientError(error, 'Failed to load calendar settings');
     }
   } },
-  'PUT /api/settings/values/calendars/:id': { auth: 'user', module: 'calendar', restoreSection: 'calendar', handler: async (req: Request, userId: string, body: Input) => {
+  'PUT /api/settings/values/calendars/:id': { auth: 'user', module: 'calendar', handler: async (req: Request, userId: string, body: Input) => {
     try {
       return { id: req.params.id, settings: await updateSettings('calendar', userId, req.params.id, body) } satisfies ScopedSettingsResponse<CalendarSettingValues>;
     } catch (error) {
@@ -111,7 +111,7 @@ export = defineRoutes({
       return clientError(error, 'Failed to load the settings of this device');
     }
   } },
-  'PUT /api/settings/values/device': { auth: 'user', module: null, restoreSection: null, gates: 'exempt', handler: async (req: Request, userId: string, body: Input) => {
+  'PUT /api/settings/values/device': { auth: 'user', module: null, gates: 'exempt', handler: async (req: Request, userId: string, body: Input) => {
     try {
       const { deviceId } = await currentDevice(userId, getAuthTokenFromRequest(req));
       return { device_id: deviceId, settings: await updateSettings('device', userId, deviceId, body) } satisfies DeviceSettingsResponse;
@@ -131,7 +131,7 @@ export = defineRoutes({
     }
   } },
 
-  'PUT /api/settings/preferences': { auth: 'user', module: null, gates: 'exempt', restoreSection: 'settings', handler: async (req: Request, userId: string, body: Input) => {
+  'PUT /api/settings/preferences': { auth: 'user', module: null, gates: 'exempt', handler: async (req: Request, userId: string, body: Input) => {
     try {
       return await setUserPreferences(userId, body || {});
     } catch (error) {
@@ -142,7 +142,7 @@ export = defineRoutes({
 
   // Deleting one's own account asks for the password again: a stolen or
   // unattended session must not remove everything (security/reauthentication.ts).
-  'DELETE /api/settings/account': { auth: 'user', module: null, restoreSection: '*', destructive: ['account.delete'], body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+  'DELETE /api/settings/account': { auth: 'user', module: null, destructive: ['account.delete'], body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
     try {
       const confirmed = await confirmPasswordHash(userId, body?.current_password, res, OWN_CODES);
       if ('refused' in confirmed) return confirmed.refused;
@@ -159,7 +159,7 @@ export = defineRoutes({
     }
   } },
 
-  // Clearing a module's data follows that module's switch and its restore lock.
+  // Clearing a module's data follows that module's switch.
   // It deletes for good (data.clear, also forbidden while bin.delete is), and
   // clearing calendar or mail removes the module's accounts as well
   // (services/data-clear.ts, shared with the administrator's path).

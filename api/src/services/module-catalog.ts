@@ -1,15 +1,11 @@
 import { CHAT_MANIFEST } from '../modules/chat';
 
-// Built-in modules, then those with a manifest (modules/). Recovery
-// deliberately uses its own complete data catalog; a module without a
-// recovery section (Chat) is in no personal backup.
+// Built-in modules, then those with a manifest (modules/).
 const MODULE_CATALOG = Object.freeze([
-  ...[
-    { id: 'mail', label: 'Mail', backgroundSupported: true },
-    { id: 'calendar', label: 'Calendar and ToDo', backgroundSupported: true },
-    { id: 'contacts', label: 'Contacts', backgroundSupported: false },
-    { id: 'recordings', label: 'Recordings and Music', backgroundSupported: false },
-  ].map(module => ({ ...module, recoverySection: module.id as string | null })),
+  { id: 'mail', label: 'Mail', backgroundSupported: true },
+  { id: 'calendar', label: 'Calendar and ToDo', backgroundSupported: true },
+  { id: 'contacts', label: 'Contacts', backgroundSupported: false },
+  { id: 'recordings', label: 'Recordings and Music', backgroundSupported: false },
   CHAT_MANIFEST.module,
 ].map(module => Object.freeze({ ...module, visible: true, enabled: true, background: true })));
 

@@ -1,9 +1,9 @@
-import { Archive, ArchiveRestore, Bell, BookUser, CalendarDays, CloudOff, HardDriveDownload, LayoutGrid, ListFilter, Lock, Mail, MessageCircle, Palette, ScrollText, Server, Shield, ShieldAlert, ShieldCheck, Trash2, UserRound, Users, UsersRound } from 'lucide-react';
+import { ArchiveRestore, Bell, BookUser, CalendarDays, CloudOff, FileDown, HardDriveDownload, LayoutGrid, ListFilter, Lock, Mail, MessageCircle, Palette, ScrollText, Server, Shield, ShieldAlert, ShieldCheck, Trash2, UserRound, Users, UsersRound } from 'lucide-react';
 import { createContext } from 'react';
 import type { ModuleId } from '@/lib/modules';
 import type { Permission } from '@/lib/permissions';
 
-export type SettingsSectionId = 'account' | 'security' | 'notifications' | 'appearance' | 'app-lock' | 'offline' | 'pages' | 'mail' | 'mail-rules' | 'chat' | 'calendar' | 'backup' | 'bin' | 'delete';
+export type SettingsSectionId = 'account' | 'security' | 'notifications' | 'appearance' | 'app-lock' | 'offline' | 'pages' | 'mail' | 'mail-rules' | 'chat' | 'calendar' | 'export' | 'bin' | 'delete';
 
 export interface SettingsSection {
   id: SettingsSectionId; label: string; icon: typeof Bell; module?: ModuleId;
@@ -33,7 +33,7 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
     { id: 'calendar', label: 'Calendar and ToDo', icon: CalendarDays, module: 'calendar', words: 'week starts reminder tasks lists events default today opens come back' },
   ] },
   { label: 'Your data', sections: [
-    { id: 'backup', label: 'Backup and restore', icon: Archive, words: 'export import download archive' },
+    { id: 'export', label: 'Export my data', icon: FileDown, words: 'backup download archive takeout eml vcf ics' },
     { id: 'bin', label: 'Bin', icon: ArchiveRestore, words: 'deleted trash restore keep' },
     { id: 'delete', label: 'Delete data', icon: Trash2, words: 'remove erase clear' },
   ] },
@@ -55,7 +55,7 @@ export const ADMIN_GROUPS: { label: string; pages: AdminPage[] }[] = [
   ] },
   { label: 'Server', pages: [
     { id: 'admin-settings', label: 'Server settings', href: '/admin/settings', icon: Server, permission: 'server.settings' },
-    { id: 'admin-instance-backup', label: 'Instance backup', href: '/admin/instance-backup', icon: HardDriveDownload, permission: 'server.settings' },
+    { id: 'admin-backups', label: 'Backups', href: '/admin/backups', icon: HardDriveDownload, permission: 'server.settings' },
     { id: 'admin-security', label: 'Security', href: '/admin/security', icon: ShieldAlert, permission: 'audit.read' },
     { id: 'admin-logs', label: 'Logs', href: '/admin/logs', icon: ScrollText, permission: 'audit.read' },
   ] },
@@ -66,7 +66,7 @@ export const SERVER_PAGES = ADMIN_GROUPS.flatMap(group => group.pages);
 export const MY_GROUPS_PAGE = { id: 'groups', label: 'Your groups', href: '/groups', icon: UsersRound };
 
 // Addresses from before the sections were grouped: ?tab=, and "General", whose first row (the start page) now stands under Pages and modules.
-const FORMER: Record<string, SettingsSectionId> = { general: 'pages', modules: 'pages', data: 'backup', danger: 'delete' };
+const FORMER: Record<string, SettingsSectionId> = { general: 'pages', modules: 'pages', data: 'export', backup: 'export', danger: 'delete' };
 
 /** The section an address asks for; null when it names none, or one whose module is off. */
 export function settingsSectionFrom(params: URLSearchParams, available: (id: SettingsSectionId) => boolean): SettingsSectionId | null {

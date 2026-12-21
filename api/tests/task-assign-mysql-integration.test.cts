@@ -121,10 +121,6 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   await pool.execute('UPDATE calendar_calendars SET archived_at = UTC_TIMESTAMP() WHERE id = ?', [team.id]);
   assert.deepEqual(await codeOf(status(alex, task.id, 'done')), [403, 'CALENDAR_FORBIDDEN']);
   await pool.execute('UPDATE calendar_calendars SET archived_at = NULL WHERE id = ?', [team.id]);
-  const restore = crypto.randomUUID();
-  await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restore, ids.member, JSON.stringify(['calendar'])]);
-  assert.deepEqual(await codeOf(status(alex, task.id, 'done')), [409, 'RESTORE_IN_PROGRESS']);
-  await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restore]);
   assert.equal((await status(alex, task.id, 'done')).status, 200);
   await pass();
   assert.deepEqual(told('blair'), [['Task done', 'Alex Manager finished Order paper']], 'done by someone else tells who gave it');

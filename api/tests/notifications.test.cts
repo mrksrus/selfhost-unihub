@@ -124,7 +124,7 @@ test('delivery retry preserves pending state, and edited/deleted reminder is can
   const row = { event_id: 'n1', subscription_id: 's1', attempts: 0, user_id: 'u1', kind: 'reminder', source_id: 'e1', payload: { reminderMinutes: 0, dedupeKey: 'old-occurrence' }, expires_at: new Date(now.getTime() + 60000) };
   const connection = { async execute(sql: string, values: FixtureValue) {
     if (sql.includes('FROM notification_deliveries d')) return [[row]];
-    if (sql.startsWith('SELECT e.*') || sql.includes('FROM backup_restore_jobs')) return [[]];
+    if (sql.startsWith('SELECT e.*')) return [[]];
     const read = unlockedDevice(sql, values); if (read) return read;
     writes.push({ sql, values }); return [{}];
   } };
@@ -215,7 +215,7 @@ test('a device\'s own app lock hides nothing, a device without a record fails cl
     if (sql.includes('FROM notification_deliveries d')) return [rows];
     if (sql.includes('FROM devices d')) return [values.filter((id: string) => devices[id]).map((id: string) => ({ id, user_id: 'u1', kind: 'web', ...devices[id] }))];
     if (sql.includes('FROM recording_uploads')) return [[{ bytes_received: 10 }]];
-    if (sql.includes('FROM setting_policies') || sql.includes('FROM user_settings') || sql.includes('FROM backup_restore_jobs')) return [[]];
+    if (sql.includes('FROM setting_policies') || sql.includes('FROM user_settings')) return [[]];
     writes.push({ sql, values }); return [{}];
   } };
   const service: FixtureValue = loadService({}, {}, transports);
@@ -300,12 +300,8 @@ test('reminder scans preserve skipped changes through restore cancellation and r
   assert.equal(settings.scanned_revision, settings.reminder_revision);
 });
 
-test('restore sections retain todo aliases, merge active jobs, and scope notification query exclusions', async () => {
-  const { getActiveRestoreSectionsByUser } = require('../dist/src/services/restore-locks') as typeof import('../src/services/restore-locks');
-  const active = await getActiveRestoreSectionsByUser({ async execute() {
-    return [[{ user_id: 'u1', requested_sections: '["todo"]' }, { user_id: 'u1', requested_sections: '["mail"]' }, { user_id: 'u2', requested_sections: '["contacts"]' }]];
-  } } as FixtureValue);
-  assert.deepEqual([...active.get('u1')!].sort(), ['calendar', 'mail']);
+test('paused modules scope notification query exclusions to their person and kinds', async () => {
+  const active = new Map([['u1', new Set(['calendar', 'mail'])], ['u2', new Set(['contacts'])]]);
   const calls: FixtureValue[] = [];
   const connection = { async execute(sql: string, values: FixtureValue) { calls.push({ sql, values }); return [[]]; } };
   const service: FixtureValue = loadService({});
@@ -316,7 +312,7 @@ test('restore sections retain todo aliases, merge active jobs, and scope notific
   assert.equal(calls[0].values[1], 'u1');
   assert.equal(calls[1].sql.match(/NOT \(e.kind IN \((\?, )*\?\) AND e.user_id IN \(\?\)\)/g)?.length, 2);
   assert.deepEqual([...calls[1].values.slice(2)].sort(), ['calendar', 'calendar-change', 'calendar-ownership', 'mail', 'mail-sign-in', 'reminder', 'scheduled-send', 'snooze', 'task-assigned', 'todo', 'u1', 'u1'], 'mail and calendar kinds of u1 only');
-  assert.equal(calls[1].values.includes('u2'), false, 'a contact restore does not delay notifications');
+  assert.equal(calls[1].values.includes('u2'), false, 'Contacts paused does not delay notifications');
 });
 
 test('paused mail and calendar deliveries retain pending attempts and never call transport', async () => {

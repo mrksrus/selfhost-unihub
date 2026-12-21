@@ -8,7 +8,7 @@ export = defineRoutes({
   'GET /api/modules': { auth: 'user', module: null, gates: 'exempt', handler: async (_req: RouteRequest, userId: string) => {
     return { modules: await getOrderedUserModules(userId), pages: await getUserPages(userId) };
   } },
-  'PUT /api/modules': { auth: 'user', module: null, restoreSection: 'settings', handler: async (_req: RouteRequest, userId: string, body: unknown) => {
+  'PUT /api/modules': { auth: 'user', module: null, handler: async (_req: RouteRequest, userId: string, body: unknown) => {
     try {
       const previous = await getOrderedUserModules(userId);
       const modules = await setUserModules(userId, body);

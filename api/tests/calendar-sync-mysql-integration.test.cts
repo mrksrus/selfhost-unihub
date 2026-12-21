@@ -562,7 +562,7 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
       assert.deepEqual(await scheduled(), { skipped: true, reason: 'paused' });
     });
 
-    await t.test('turning a mail calendar off follows the Calendar module and restore gate', async () => {
+    await t.test('turning a mail calendar off follows the Calendar module', async () => {
       const userId = users.gate;
       const mailId = await insertMail(userId, 'gate@example.test');
       const accountId = await insertCalDav(userId, 'gate@example.test', { ...current, mailLinked: true }, mailId);
@@ -574,14 +574,6 @@ test('calendar sync keeps unreadable entries, refuses unlinked writes, honours t
       assert.equal(await count(), 1);
 
       await setUserModules(userId, { modules: { calendar: { enabled: true } } });
-      const restoreId = crypto.randomUUID();
-      await connection.execute<ResultSetHeader>(
-        "INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '[\"calendar\"]')",
-        [restoreId, userId]
-      );
-      await assert.rejects(calendarAccounts.setMailCalendar(userId, mailId, { enabled: false }), { code: 'CALENDAR_RESTORING' });
-      assert.equal(await count(), 1);
-      await connection.execute<ResultSetHeader>('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
 
       const off = await calendarAccounts.setMailCalendar(userId, mailId, { enabled: false });
       assert.equal(off.enabled, false);

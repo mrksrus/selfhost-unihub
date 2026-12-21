@@ -10,6 +10,7 @@ const fs = require('node:fs') as typeof import('node:fs');
 const os = require('node:os') as typeof import('node:os');
 const path = require('node:path') as typeof import('node:path');
 const { spawnSync } = require('node:child_process') as typeof import('node:child_process');
+const net = require('node:net') as typeof import('node:net');
 
 // The stored-file roots are read when the services load: point them at a
 // scratch tree first (made by the test, so a skipped run leaves nothing).
@@ -58,7 +59,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
   fs.mkdirSync(destination);
   const key = crypto.randomBytes(32);
   const keyFile = write(path.join(scratch, 'keys', 'instance.key'), `${key.toString('base64')}\n`);
-  const settings = { dir: destination, key, timeUtc: '03:30', keep: 2, missing: [] as ('destination' | 'key')[], errors: [] as string[] };
+  const settings = { dir: destination, dirSource: 'environment' as const, key, timeUtc: '03:30', keep: 2, errors: [] as string[] };
 
   // Three people: the admin, alex with data and files, blair.
   const password = 'synthetic-instance-backup-password';
@@ -93,6 +94,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
   const mailAccount = crypto.randomUUID(), movedEmail = crypto.randomUUID(), move = crypto.randomUUID();
   await pool.execute(`INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active, delete_emails_on_server, sync_policy_confirmed_at)
     VALUES (?, ?, 'alex@example.test', 'custom', 'download', TRUE, TRUE, UTC_TIMESTAMP())`, [mailAccount, users.alex]);
+  await (require('../dist/src/services/mail-folders') as typeof import('../src/services/mail-folders')).ensureDefaultMailFoldersForUser(users.alex, pool);
   await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, from_address, to_addresses, folder, remote_folder, remote_uid, remote_uidvalidity)
     VALUES (?, ?, ?, 'casey@example.test', '[]', 'inbox', 'INBOX', 7, 1)`, [movedEmail, users.alex, mailAccount]);
   await pool.execute(`INSERT INTO mail_writebacks (id, user_id, mail_account_id, email_id, action, target_value, base_value, target_folder, remote_folder,
@@ -137,7 +139,6 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     write(path.join(rootDirs['mail-raw'], users.alex, 'message-1.eml'), 'From: casey@example.test\r\nSubject: Synthetic\r\n\r\nHello\r\n'),
     write(path.join(rootDirs.attachments, users.alex, 'a'.repeat(150) + '-attachment.bin'), crypto.randomBytes(5000)),
     write(path.join(rootDirs['contact-photos'], users.alex, `${'c'.repeat(64)}.jpg`), crypto.randomBytes(2000)),
-    write(path.join(rootDirs.backups, users.alex, `${crypto.randomUUID()}.unihub-backup`), crypto.randomBytes(70_000)),
     // A chat file's ciphertext, under its conversation.
     write(path.join(rootDirs.chat, uuid(), uuid()), crypto.randomBytes(9000)),
     write(path.join(rootDirs['mail-raw'], users.blair, 'leaves-during-copy.eml'), 'Subject: Removed after the dump\r\n\r\n'),
@@ -145,6 +146,8 @@ test('the instance backup copies the installation, keeps only verified runs, ref
   const removedDuringCopy = included[included.length - 1];
   // Work in progress, by the names the app's writers give it.
   const leftOut = [
+    // Personal backup archives are not in an instance backup.
+    write(path.join(rootDirs.backups, users.alex, `${crypto.randomUUID()}.unihub-backup`), crypto.randomBytes(70_000)),
     write(path.join(rootDirs.backups, 'imports', users.alex, 'upload.bin'), 'staged upload'),
     write(path.join(rootDirs.backups, 'restores', users.alex, `${uuid()}.unihub-backup`), 'uploaded restore archive'),
     write(path.join(rootDirs.backups, 'restores', 'work', uuid(), 'manifest.json'), '{}'),
@@ -165,30 +168,59 @@ test('the instance backup copies the installation, keeps only verified runs, ref
   leftOut.push(linkedSecret);
   const hashes = new Map(included.map(file => [file, sha(file)]));
 
-  await t.test('admin-only routes, off without a configuration', async () => {
+  await t.test('admin-only routes; the default folder is made for the API user and refused off a mount, INSTANCE_BACKUP_DIR only warned', async () => {
     assert.equal((await alex.request('GET', '/api/admin/instance-backup')).status, 403);
     assert.equal((await alex.request('POST', '/api/admin/instance-backup/run', {})).status, 403);
     assert.equal((await api.client().request('GET', '/api/admin/instance-backup')).status, 401);
-    backup.useInstanceBackupConfig({ ...settings, dir: null, key: null, missing: ['destination', 'key'] });
-    const off = await admin.request('GET', '/api/admin/instance-backup');
-    assert.equal(off.status, 200);
-    assert.deepEqual([off.body.enabled, off.body.missing, off.body.destination, off.body.key_fingerprint], [false, ['destination', 'key'], null, null]);
-    const refused = await admin.request('POST', '/api/admin/instance-backup/run', {});
-    assert.deepEqual([refused.status, refused.body.code], [409, 'INSTANCE_BACKUP_OFF']);
-    backup.useInstanceBackupConfig({ ...settings, key: null, missing: ['key'] });
-    const keyless = await admin.request('GET', '/api/admin/instance-backup');
-    assert.deepEqual([keyless.body.enabled, keyless.body.missing, keyless.body.destination], [false, ['key'], destination]);
-    backup.useInstanceBackupConfig(settings);
+    // mountinfo as the kernel writes it: a container with /app/uploads mounted, and one without.
+    const line = (id: number, point: string) => `${id} 1 0:${id} / ${point.replace(/ /g, '\\040')} rw,relatime - ext4 /dev/sda${id} rw`;
+    const mounted = [line(20, '/'), line(21, uploads), line(22, '/proc')].join('\n');
+    assert.equal(backup.mountedAt(path.join(uploads, 'instance-backups'), mounted), uploads);
+    assert.equal(backup.mountedAt('/srv/a b', [line(20, '/'), line(23, '/srv/a b')].join('\n')), '/srv/a b', 'escaped names');
+    assert.equal(backup.mountedAt(path.join(uploads, 'instance-backups'), line(20, '/')), '/');
+
+    const folder = path.join(uploads, 'instance-backups');
+    const defaults = { ...settings, dir: folder, dirSource: 'default' as const };
+    backup.useInstanceBackupConfig(defaults);
+    try {
+      backup.useMountinfo(line(20, '/'));
+      await backup.recoverInterruptedInstanceBackups();
+      assert.equal(fs.statSync(folder).mode & 0o777, 0o700, 'the folder is the API user\'s alone');
+      const off = (await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue;
+      assert.deepEqual([off.enabled, off.destination, off.destination_source, off.destination_problem], [false, folder, 'default', 'not_mounted']);
+      const refused = await admin.request('POST', '/api/admin/instance-backup/run', {});
+      assert.deepEqual([refused.status, refused.body.code], [409, 'INSTANCE_BACKUP_OFF']);
+      assert.match(String(refused.body.error), /not a mounted volume/);
+      assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-15T12:00:00Z')), null, 'the schedule does not try');
+      backup.useMountinfo(mounted);
+      const on = (await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue;
+      assert.deepEqual([on.enabled, on.destination_problem, on.destination_warning], [true, null, null]);
+      // INSTANCE_BACKUP_DIR inside the container's own layer: a warning, and backups run.
+      backup.useInstanceBackupConfig(settings);
+      backup.useMountinfo(line(20, '/'));
+      const warned = (await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue;
+      assert.deepEqual([warned.enabled, warned.destination_problem, warned.destination_source], [true, null, 'environment']);
+      assert.match(String(warned.destination_warning), /lost when the container is recreated/);
+      // Only the default folder may be inside /app/uploads.
+      const { INSTANCE_BACKUP_DEFAULT_DIR } = require('../dist/src/config') as typeof import('../src/config');
+      assert.deepEqual(backup.instanceBackupSetupErrors({ ...defaults, dir: INSTANCE_BACKUP_DEFAULT_DIR }, {}), []);
+      assert.match(backup.instanceBackupSetupErrors({ ...settings, dir: '/app/uploads/elsewhere' }, {}).join('\n'), /INSTANCE_BACKUP_DIR must be its own volume/);
+      assert.match(backup.instanceBackupSetupErrors({ ...defaults, dir: path.join(rootDirs.attachments, 'instance-backups') }, {}).join('\n'), /A storage root/);
+    } finally {
+      backup.useMountinfo(undefined);
+      backup.useInstanceBackupConfig(settings);
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   await t.test('startup refuses a secret file among the stored files, also through a link or an aliased path', () => {
-    const inBackups = write(path.join(rootDirs.backups, users.alex, 'instance.key'), key.toString('base64'));
+    const inBackups = write(path.join(rootDirs.attachments, users.alex, 'instance.key'), key.toString('base64'));
     const viaLink = path.join(scratch, 'keys', 'alias.key');
     fs.symlinkSync(inBackups, viaLink);
     const aliasedUploads = path.join(scratch, 'uploads-alias');
     fs.symlinkSync(uploads, aliasedUploads);
     try {
-      for (const file of [inBackups, viaLink, path.join(aliasedUploads, 'backups', users.alex, 'instance.key')]) {
+      for (const file of [inBackups, viaLink, path.join(aliasedUploads, 'attachments', users.alex, 'instance.key')]) {
         assert.match(backup.instanceBackupSetupErrors(settings, { INSTANCE_BACKUP_KEY_FILE: file }).join('\n'), /INSTANCE_BACKUP_KEY_FILE .* is inside the stored files/, file);
       }
       assert.match(backup.instanceBackupSetupErrors(settings, { ENCRYPTION_KEY_FILE: inBackups }).join('\n'), /ENCRYPTION_KEY_FILE/);
@@ -215,6 +247,54 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.deepEqual([status.body.kept, status.body.last_success, (status.body.last_run as FixtureValue).status], [{ count: 0, bytes: 0, legacy: 0 }, null, 'failed']);
   });
 
+  await t.test('on the shared disk a first run keeps the installation\'s room: refused when the stored files do not fit, stopped when the disk fills meanwhile', async t2 => {
+    // A 10 GiB disk (1 GiB kept free), a small database and 64 MiB of stored files.
+    const folder = path.join(uploads, 'instance-backups');
+    fs.mkdirSync(folder, { mode: 0o700 });
+    const other = write(path.join(folder, 'notes.txt'), 'not the backup\'s');
+    const large = path.join(rootDirs.recordings, users.alex, 'long-recording.webm');
+    fs.writeFileSync(large, '');
+    fs.truncateSync(large, 64 * 1024 * 1024);
+    const reserve = 1024 ** 3, total = 10 * 1024 ** 3;
+    const [[database]] = await pool.query<RowDataPacket[]>('SELECT SUM(DATA_LENGTH + INDEX_LENGTH) AS bytes FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()');
+    // The folder's free space: `budget` less what the run has written there; the lowest a run left is noted.
+    let budget = 0, lowest = Infinity;
+    const written = () => fs.readdirSync(folder).filter(name => name !== 'notes.txt').reduce((sum, name) => sum + fs.statSync(path.join(folder, name)).size, 0);
+    const statfs = fs.promises.statfs;
+    t2.mock.method(fs.promises, 'statfs', async (dir: string, options?: { bigint?: false }) => {
+      const real = await statfs(dir, options);
+      if (dir !== folder) return real;
+      const free = budget - written();
+      lowest = Math.min(lowest, free);
+      return { ...real, bsize: 4096, blocks: total / 4096, bavail: Math.floor(free / 4096), bfree: Math.floor(free / 4096) };
+    });
+    const line = (id: number, point: string) => `${id} 1 0:${id} / ${point} rw,relatime - ext4 /dev/sda${id} rw`;
+    backup.useInstanceBackupConfig({ ...settings, dir: folder, dirSource: 'default' });
+    backup.useMountinfo([line(20, '/'), line(21, uploads)].join('\n'));
+    const leftAlone = () => assert.deepEqual([fs.readdirSync(folder), fs.readFileSync(other, 'utf8')], [['notes.txt'], 'not the backup\'s'], 'no partial, no archive, the rest untouched');
+    try {
+      // Room for the database, not for the stored files.
+      budget = reserve + 64 * 1024 * 1024 + Math.ceil(Number(database.bytes) * 1.1) + 16 * 1024 * 1024;
+      const refused = await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin });
+      assert.equal(refused!.status, 'failed');
+      assert.match(String(refused!.error), /Not enough free space in the backup folder: about \d+ MiB needed \(with room left for the installation\).*Nothing was written/);
+      leftAlone();
+      // Room enough at the start; after the dump something else fills the disk to 16 MiB above the reserve.
+      budget = total - reserve;
+      lowest = Infinity;
+      const stopped = await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin, hooks: { afterDump: async () => { budget = reserve + 16 * 1024 * 1024 + written(); } } });
+      assert.equal(stopped!.status, 'failed');
+      assert.match(String(stopped!.error), /stopped before using the room left for the installation/);
+      assert.ok(lowest >= reserve, `the run wrote into the reserve: ${lowest - reserve} bytes`);
+      leftAlone();
+    } finally {
+      backup.useMountinfo(undefined);
+      backup.useInstanceBackupConfig(settings);
+      fs.rmSync(folder, { recursive: true, force: true });
+      fs.rmSync(large, { force: true });
+    }
+  });
+
   let first: { file: string; manifest: import('../src/services/instance-backup-format').InstanceBackupManifest };
   await t.test('a run: dump and files, removals after the dump wait at the gate, verified before it counts', async () => {
     await new Promise(resolve => setTimeout(resolve, 1100));
@@ -237,6 +317,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.match(run!.file_name!, /^unihub-instance-\d{8}T\d{6}Z-/);
     assert.deepEqual(fs.readdirSync(destination), [run!.file_name]);
     const file = path.join(destination, run!.file_name!);
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     assert.equal(sha(file), run!.sha256);
     assert.equal(Number(run!.size_bytes), fs.statSync(file).size);
     assert.equal(run!.key_fingerprint, format.keyFingerprint(key));
@@ -334,7 +415,7 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.equal((await put({ time_utc: '11:00', keep: 0, current_password: password }, 400)).code, 'INSTANCE_BACKUP_KEEP_INVALID');
     assert.equal((await alex.request('PUT', '/api/admin/instance-backup/settings', { time_utc: '11:00', keep: 1, current_password: password })).status, 403);
     const unchanged = (await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue;
-    assert.deepEqual([unchanged.time_utc, unchanged.keep, unchanged.scheduled, unchanged.schedule_source, unchanged.schedule_defaults], ['03:30', 2, false, 'environment', { time_utc: '03:30', keep: 2 }]);
+    assert.deepEqual([unchanged.time_utc, unchanged.keep, unchanged.scheduled, unchanged.schedule_source, unchanged.schedule_defaults], ['03:30', 2, true, 'environment', { time_utc: '03:30', keep: 2 }]);
 
     // Days far from the real runs. At 02:00 on the 15th, the 03:30 run of the
     // day is not due yet, and the 14th had its scheduled run (failed).
@@ -343,13 +424,13 @@ test('the instance backup copies the installation, keeps only verified runs, ref
       VALUES (?, 'schedule', 'failed', '0.0.0', 0, ?, ?, 'synthetic')`, [id, started, started]);
     await seed(seeded[0], '2030-01-14 04:00:00');
     assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-15T02:00:00Z')), null);
-    const saved = await put({ time_utc: '01:00', keep: 1, current_password: password }, 200);
+    const saved = await put({ time_utc: '01:00', keep: 1, scheduled: false, current_password: password }, 200);
     assert.deepEqual([saved.time_utc, saved.keep, saved.scheduled, saved.schedule_source, saved.next_run_at], ['01:00', 1, false, 'admin', null]);
     const [[entry]] = await pool.query<RowDataPacket[]>("SELECT actor_id, details FROM audit_log WHERE action = 'admin.instance_backup_settings_changed'");
     assert.deepEqual([entry.actor_id, typeof entry.details === 'string' ? JSON.parse(entry.details) : entry.details],
-      [users.admin, { from_time_utc: '03:30', time_utc: '01:00', from_keep: 2, keep: 1, from_scheduled: false, scheduled: false }]);
-    // The daily run is off until an administrator turns it on, even with the destination and key set.
-    assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-15T02:00:00Z')), null, 'nothing runs by itself');
+      [users.admin, { from_time_utc: '03:30', time_utc: '01:00', from_keep: 2, keep: 1, from_scheduled: true, scheduled: false }]);
+    // The daily run is on unless an administrator switched it off.
+    assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-15T02:00:00Z')), null, 'switched off, nothing runs');
     assert.equal((await put({ time_utc: '01:00', keep: 1, scheduled: 'yes', current_password: password }, 400)).code, 'INSTANCE_BACKUP_SCHEDULED_INVALID');
     assert.equal((await put({ time_utc: '01:00', keep: 1, scheduled: true, current_password: password }, 200)).scheduled, true);
     // The same process, no new configuration: the 15th's 01:00 run is due now, and its success keeps one backup.
@@ -867,6 +948,79 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     }
   });
 
+  await t.test('the generated key: made once the first run is over, sealed, shown once with the password, replaced; an environment key wins', async () => {
+    const keys = require('../dist/src/services/instance-backup-key') as typeof import('../src/services/instance-backup-key');
+    const status = async () => (await admin.request('GET', '/api/admin/instance-backup')).body as FixtureValue;
+    backup.useInstanceBackupConfig({ ...settings, key: null });
+    try {
+      assert.deepEqual(await status().then(body => [body.enabled, body.key_source, body.key_fingerprint]), [false, null, null], 'no key before the start makes one');
+      await backup.recoverInterruptedInstanceBackups();
+      const made = await status();
+      assert.deepEqual([made.enabled, made.key_source, made.key_shown], [true, 'generated', false]);
+      const [[sealed]] = await pool.query<RowDataPacket[]>("SELECT setting_value FROM system_settings WHERE setting_key = 'instance_backup_key'");
+      await keys.ensureInstanceKey();
+      assert.equal((await status()).key_fingerprint, made.key_fingerprint, 'one key, also at the next start');
+
+      const reveal = (client: typeof admin, current_password: string) => client.request('POST', '/api/admin/instance-backup/key/reveal', { current_password });
+      assert.deepEqual(await reveal(admin, 'wrong-password').then(reply => [reply.status, reply.body.code]), [403, 'ADMIN_PASSWORD_INCORRECT']);
+      assert.equal((await reveal(alex, password)).status, 403);
+      const shown = await reveal(admin, password);
+      assert.equal(shown.status, 200, JSON.stringify(shown.body));
+      const text = String(shown.body.key);
+      assert.equal(format.keyFingerprint(Buffer.from(text, 'base64')), made.key_fingerprint);
+      assert.equal(String(sealed.setting_value).includes(text), false, 'stored sealed, never as text');
+      assert.deepEqual(await reveal(admin, password).then(reply => [reply.status, reply.body.code]), [409, 'INSTANCE_BACKUP_KEY_SHOWN'], 'shown once');
+      assert.equal((await status()).key_shown, true);
+
+      const withOld = (await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin }))!;
+      assert.equal(withOld.status, 'succeeded', String(withOld.error));
+      await format.scanInstanceBackup(path.join(destination, withOld.file_name!), Buffer.from(text, 'base64'), backup.INSTANCE_BACKUP_ROOTS);
+      const replaced = await admin.request('POST', '/api/admin/instance-backup/key/replace', { current_password: password });
+      assert.equal(replaced.status, 200, JSON.stringify(replaced.body));
+      assert.notEqual(replaced.body.key, text);
+      const after = await status();
+      assert.deepEqual([after.key_fingerprint, after.key_shown], [replaced.body.key_fingerprint, true]);
+      assert.equal(after.runs.find((run: FixtureValue) => run.id === withOld.id).key_matches, false, 'an older backup needs its old key');
+      const [audit] = await pool.query<RowDataPacket[]>("SELECT action, actor_id, details FROM audit_log WHERE action IN ('admin.instance_backup_key_shown', 'admin.instance_backup_key_replaced') ORDER BY action");
+      assert.deepEqual(audit.map(row => [row.action, row.actor_id]), [['admin.instance_backup_key_replaced', users.admin], ['admin.instance_backup_key_shown', users.admin]]);
+      assert.equal(JSON.stringify(audit).includes(text) || JSON.stringify(audit).includes(String(replaced.body.key)), false, 'no key in the security log');
+    } finally {
+      backup.useInstanceBackupConfig(settings);
+    }
+    // INSTANCE_BACKUP_KEY set: UniHub neither shows nor changes it.
+    const environment = await admin.request('POST', '/api/admin/instance-backup/key/reveal', { current_password: password });
+    assert.deepEqual([environment.status, environment.body.code], [409, 'INSTANCE_BACKUP_KEY_ENVIRONMENT']);
+    assert.deepEqual(await status().then(body => [body.key_source, body.key_shown, body.key_fingerprint]), ['environment', true, format.keyFingerprint(key)]);
+  });
+
+  await t.test('a backup downloads after the password through its own ticket, with ranges, for administrators only', async () => {
+    const run = (await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin }))!;
+    assert.equal(run.status, 'succeeded', String(run.error));
+    const file = path.join(destination, run.file_name!);
+    const download = (client: typeof admin, current_password: string, id = run.id) => client.request('POST', `/api/admin/instance-backup/runs/${id}/download`, { current_password });
+    assert.deepEqual(await download(admin, 'wrong-password').then(reply => [reply.status, reply.body.code]), [403, 'ADMIN_PASSWORD_INCORRECT']);
+    assert.equal((await download(alex, password)).status, 403);
+    assert.equal((await download(admin, password, crypto.randomUUID())).status, 404);
+    assert.deepEqual(await admin.request('POST', '/api/files/tickets', { kind: 'instance-backup', id: run.id }).then(reply => [reply.status, reply.body.code]), [400, 'TICKET_KIND_INVALID'],
+      'only its own route issues the kind');
+    const ticket = await download(admin, password);
+    assert.equal(ticket.status, 200, JSON.stringify(ticket.body));
+    assert.deepEqual([ticket.body.filename, ticket.body.size], [run.file_name, fs.statSync(file).size]);
+    const [[entry]] = await pool.query<RowDataPacket[]>("SELECT actor_id, details FROM audit_log WHERE action = 'admin.instance_backup_downloaded'");
+    assert.deepEqual([entry.actor_id, typeof entry.details === 'string' ? JSON.parse(entry.details) : entry.details], [users.admin, { run: run.id, file: run.file_name, bytes: fs.statSync(file).size }]);
+    const whole = await admin.request('GET', String(ticket.body.url));
+    assert.equal(whole.status, 200);
+    const part = await admin.request('GET', String(ticket.body.url), undefined, { range: 'bytes=0-15' });
+    assert.equal(part.status, 206, 'a dropped download resumes');
+    // An administrator who lost server.settings fetches nothing more with it.
+    await pool.execute("UPDATE users SET role = 'user' WHERE id = ?", [users.admin]);
+    try {
+      assert.equal((await admin.request('GET', String(ticket.body.url))).status, 403);
+    } finally {
+      await pool.execute("UPDATE users SET role = 'admin' WHERE id = ?", [users.admin]);
+    }
+  });
+
   await t.test('restore into an empty installation: refused while not empty, then the data, the files and no sessions', async () => {
     const database = getDatabaseConfig()!;
     await assert.rejects(restoreInstanceBackup({ file: first.file, key, database }), /is not empty/);
@@ -908,6 +1062,8 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     const retired: Record<string, number> = { sessions: 0, devices: 0, device_settings: 0, file_tickets: 0, two_factor_challenges: 0, calendar_event_moves: 0, invites: 0, login_attempts: 0, sign_in_networks: 0,
       // The week the new-device rule stays quiet.
       system_settings: first.manifest.database.tables.system_settings + 1,
+      // Export and personal backup jobs: their files are not in the backup. The restore is an entry of the security log.
+      data_export_jobs: 0, audit_log: first.manifest.database.tables.audit_log + 1,
       mail_scheduled_sends: first.manifest.database.tables.mail_scheduled_sends - 1, mail_server_messages: first.manifest.database.tables.mail_server_messages - 1 };
     for (const [table, count] of Object.entries(first.manifest.database.tables)) {
       const [[row]] = await pool.query<RowDataPacket[]>(`SELECT COUNT(*) AS count FROM ${pool.escapeId(table)}`);
@@ -925,8 +1081,8 @@ test('the instance backup copies the installation, keeps only verified runs, ref
 
     assert.match(lines.join('\n'), /Mail accounts are paused/);
     const [runs] = await pool.query<RowDataPacket[]>('SELECT status, file_name, completion_seq FROM instance_backups ORDER BY started_at');
-    assert.deepEqual(runs.map(run => run.status), ['failed', 'succeeded'], 'the run that wrote the backup shows as succeeded');
-    assert.deepEqual([runs[1].file_name, Number(runs[1].completion_seq)], ['first.uhib', 1], 'and counts after the runs before it');
+    assert.deepEqual(runs.map(run => run.status), ['failed', 'failed', 'failed', 'succeeded'], 'the run that wrote the backup shows as succeeded');
+    assert.deepEqual([runs[3].file_name, Number(runs[3].completion_seq)], ['first.uhib', 1], 'and counts after the runs before it');
 
     // The restored installation works: old sessions are gone, a sign-in works and alex's data is there.
     assert.equal((await alex.request('GET', '/api/contacts')).status, 401);
@@ -935,4 +1091,275 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.equal(contacts.status, 200);
     assert.match(JSON.stringify(contacts.body), /casey@example\.test/);
   });
+
+  await t.test('a backup made while data changes between its snapshots restores without the Sync mail the providers hold, under another ENCRYPTION_KEY, with its bin', async () => {
+    const { encrypt, deriveKey } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
+    const admin2 = await signIn('admin'), alex2 = await signIn('alex');
+    const id = () => crypto.randomUUID();
+    const q = async (sql: string, values: unknown[] = []) => (await pool.query<RowDataPacket[]>(sql, values))[0];
+    // Accounts: Sync; Download that keeps the provider's copies; Download that deletes them; one deleted while the backup runs.
+    const account = { sync: id(), keeps: id(), deletes: mailAccount, gone: id() };
+    for (const [key, mode, deletes] of [['sync', 'sync', false], ['keeps', 'download', false], ['gone', 'download', true]] as const) {
+      await pool.execute(`INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active, delete_emails_on_server, encrypted_password)
+        VALUES (?, ?, ?, 'custom', ?, TRUE, ?, ?)`, [account[key], users.alex, `${key}@example.test`, mode, deletes, encrypt('synthetic-mail-password')]);
+    }
+    // The restore above turned provider deletion off until the person confirms it again; confirmed.
+    await pool.execute('UPDATE mail_accounts SET encrypted_password = ?, delete_emails_on_server = TRUE WHERE id = ?', [encrypt('synthetic-mail-password'), account.deletes]);
+    const mailbox: Record<string, string> = {};
+    for (const key of ['sync', 'keeps', 'deletes'] as const) {
+      mailbox[key] = id();
+      await pool.execute("INSERT INTO mail_remote_mailboxes (id, user_id, mail_account_id, remote_name, uidvalidity, state) VALUES (?, ?, ?, 'INBOX', 1, 'active')", [mailbox[key], users.alex, account[key]]);
+      await pool.execute("INSERT INTO mail_engine_cursors (mailbox_id, stream, user_id, mail_account_id, uidvalidity, covered_through) VALUES (?, 'recent', ?, ?, 1, 99)", [mailbox[key], users.alex, account[key]]);
+    }
+    let uid = 100;
+    const message = async (key: keyof typeof account, fields: { draft?: boolean; missing?: boolean; present?: boolean; filed?: string; folder?: string; file?: boolean } = {}) => {
+      const email = id();
+      const raw = fields.file === false ? path.join(rootDirs['mail-raw'], users.alex, `${email}-absent.eml`) : write(path.join(rootDirs['mail-raw'], users.alex, `${email}.eml`), `Subject: ${email}\r\n\r\n`);
+      await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, from_address, to_addresses, folder, is_draft, remote_missing, filing_account_id, raw_storage_path, content_state, import_complete)
+        VALUES (?, ?, ?, 'casey@example.test', '[]', ?, ?, ?, ?, ?, 'complete', TRUE)`, [email, users.alex, account[key], fields.folder ?? 'inbox', !!fields.draft, !!fields.missing, fields.filed ?? null, raw]);
+      await pool.execute('INSERT INTO email_attachments (id, email_id, user_id, filename, storage_path) VALUES (?, ?, ?, ?, ?)',
+        [id(), email, users.alex, 'a.txt', write(path.join(rootDirs.attachments, users.alex, `${email}-a.txt`), email)]);
+      if (fields.present !== false && mailbox[key]) await pool.execute("INSERT INTO mail_remote_occurrences (id, user_id, mail_account_id, mailbox_id, uidvalidity, uid, email_id, presence) VALUES (?, ?, ?, ?, 1, ?, ?, 'present')",
+        [id(), users.alex, account[key], mailbox[key], uid++, email]);
+      return email;
+    };
+    const mail = {
+      syncCopy: await message('sync'), syncDraft: await message('sync', { draft: true }), syncMissing: await message('sync', { missing: true }),
+      syncUnsettled: await message('sync'), syncFiled: await message('sync', { filed: account.deletes }), syncNoFile: await message('sync', { draft: true, file: false }),
+      keepsCopy: await message('keeps'), keepsOnly: await message('keeps', { present: false }), deletesCopy: await message('deletes'),
+      inOldFolder: await message('deletes', { folder: 'oldbox' }), gone: await message('gone'),
+    };
+    await pool.execute("INSERT INTO mail_folders (id, user_id, mail_account_id, slug, display_name, is_system, position) VALUES (?, ?, ?, 'oldbox', 'Old box', FALSE, 500)", [id(), users.alex, account.deletes]);
+    await pool.execute(`INSERT INTO mail_writebacks (id, user_id, mail_account_id, email_id, action, target_value, base_value, target_folder, remote_folder,
+        remote_uid, remote_uidvalidity, status, state, is_current, available_at)
+      VALUES (?, ?, ?, ?, 'move', 'trash', 'inbox', 'trash', 'INBOX', 1, 1, 'pending', 'queued', TRUE, UTC_TIMESTAMP())`, [id(), users.alex, account.sync, mail.syncUnsettled]);
+    const providerCopies = [mail.syncCopy];
+    await pool.execute('UPDATE emails SET is_read = TRUE, is_starred = TRUE WHERE id = ?', [mail.keepsCopy]);
+    // A Download account whose provider keeps its copies comes back whole: its messages in their folders, read/star state, occurrences and coverage.
+    const downloadAccount = async () => [
+      await q('SELECT id, folder, is_read, is_starred FROM emails WHERE mail_account_id = ? ORDER BY id', [account.keeps]),
+      await q('SELECT email_id FROM mail_remote_occurrences WHERE mail_account_id = ? ORDER BY email_id', [account.keeps]),
+      await q('SELECT mailbox_id, covered_through FROM mail_engine_cursors WHERE mail_account_id = ?', [account.keeps]),
+    ];
+    // A task and a contact in the bin before the backup (#340), and a generated key sealed with this installation's key.
+    const task = await alex2.request('POST', '/api/calendar/events', { title: 'Synthetic binned task', is_todo_only: true });
+    assert.ok([200, 201].includes(task.status), JSON.stringify(task.body));
+    const taskId = String((task.body.event as FixtureValue).id);
+    assert.equal((await alex2.request('DELETE', `/api/calendar/events/${taskId}`)).status, 200);
+    const contactInGap = await alex2.request('POST', '/api/contacts', { name: { given: 'Dana' }, emails: ['dana@example.test'] });
+    const generatedKey = crypto.randomBytes(32).toString('base64');
+    await pool.execute("INSERT INTO system_settings (setting_key, setting_value) VALUES ('instance_backup_key', ?)", [encrypt(generatedKey)]);
+
+    // "Include synced mail" on: everything, one snapshot; saved with the password, in the security log.
+    const put = (include: boolean) => admin2.request('PUT', '/api/admin/instance-backup/settings', { time_utc: '03:30', keep: 14, include_synced_mail: include, current_password: password });
+    assert.equal((await put(true)).body.include_synced_mail, true);
+    const everything = (await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin }))!;
+    assert.equal(everything.status, 'succeeded', String(everything.error));
+    const whole = await format.scanInstanceBackup(path.join(destination, everything.file_name!), key, backup.INSTANCE_BACKUP_ROOTS);
+    assert.deepEqual([whole.manifest.scope, whole.manifest.database.tables.emails], [{ synced_mail: true }, Number((await q('SELECT COUNT(*) AS n FROM emails'))[0].n)]);
+    assert.equal((await put(false)).body.include_synced_mail, false);
+    const [switched] = await q("SELECT details FROM audit_log WHERE action = 'admin.instance_backup_settings_changed' ORDER BY created_at DESC LIMIT 1");
+    assert.equal((typeof switched.details === 'string' ? JSON.parse(switched.details) : switched.details).include_synced_mail, false);
+
+    // A draft with an attachment, saved again between the snapshots with another body and attachment.
+    const attachment = (name: string) => ({ filename: name, contentType: 'text/plain', dataBase64: Buffer.from(`${name} bytes`).toString('base64') });
+    const drafted = await alex2.request('POST', '/api/mail/drafts', { account_id: account.keeps, to: 'casey@example.test', subject: 'Synthetic draft',
+      body: 'First revision', isHtml: false, attachments: [attachment('first.txt')] });
+    assert.ok([200, 201].includes(drafted.status), JSON.stringify(drafted.body));
+    const draftId = String((drafted.body.draft as FixtureValue).id);
+
+    // The default backup, with changes in the gaps between its snapshots.
+    const keptDownload = await downloadAccount();
+    const late = id();
+    const run = (await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin, hooks: { betweenDumps: async index => {
+      if (index === 2) {
+        // After the messages and their attachments: the draft's new revision is not in the file, and a new message's folder recovery row has no message there.
+        const saved = await alex2.request('PUT', `/api/mail/drafts/${draftId}`, { body: 'Second revision', isHtml: false, existing_attachment_ids: [], attachments: [attachment('second.txt')] });
+        assert.equal(saved.status, 200, JSON.stringify(saved.body));
+        await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, from_address, to_addresses, folder) VALUES (?, ?, ?, 'casey@example.test', '[]', 'inbox')`, [late, users.alex, account.deletes]);
+        await pool.execute(`INSERT INTO mail_folder_recovery_items (email_id, user_id, source_account_id, original_folder, target_folder, action)
+          VALUES (?, ?, ?, 'inbox', 'trash', 'move')`, [late, users.alex, account.deletes]);
+      }
+      if (index !== 3) return;
+      // After the mail, before every other table.
+      await pool.execute("INSERT INTO mail_folders (id, user_id, mail_account_id, slug, display_name, is_system, position) VALUES (?, ?, ?, 'projects', 'Projects', FALSE, 510)", [id(), users.alex, account.keeps]);
+      await pool.execute("UPDATE emails SET folder = 'projects' WHERE id = ?", [mail.keepsOnly]);
+      await pool.execute("DELETE FROM mail_folders WHERE user_id = ? AND slug = 'oldbox'", [users.alex]);
+      await pool.execute('DELETE FROM mail_accounts WHERE id = ?', [account.gone]);
+      const fresh = id();
+      await pool.execute("INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active) VALUES (?, ?, 'fresh@example.test', 'custom', 'sync', TRUE)", [fresh, users.alex]);
+      await pool.execute("INSERT INTO emails (id, user_id, mail_account_id, from_address, to_addresses, folder) VALUES (?, ?, ?, 'casey@example.test', '[]', 'inbox')", [id(), users.alex, fresh]);
+      assert.equal((await alex2.request('DELETE', `/api/contacts/${(contactInGap.body.contact as FixtureValue).id}`)).status, 200);
+      const linked = await alex2.request('POST', '/api/calendar/events', { title: 'Synthetic task from mail', is_todo_only: true, source_email_id: mail.deletesCopy });
+      assert.ok([200, 201].includes(linked.status), JSON.stringify(linked.body));
+    } } }))!;
+    assert.equal(run.status, 'succeeded', String(run.error));
+    const file = path.join(destination, run.file_name!);
+    const copied: string[] = [];
+    const scanned = await format.scanInstanceBackup(file, key, backup.INSTANCE_BACKUP_ROOTS, { onFile: entry => { copied.push(path.join(uploads, entry.root, entry.path)); return null; } });
+    assert.deepEqual(scanned.manifest.scope, { synced_mail: false });
+    assert.ok(scanned.keys?.includes(process.env.ENCRYPTION_KEY!), 'the key travels inside the file');
+    assert.equal(JSON.stringify(scanned.manifest).includes(process.env.ENCRYPTION_KEY!), false, 'never in the manifest');
+    for (const email of providerCopies) assert.equal(copied.some(entry => entry.includes(email)), false, 'a provider copy\'s files stay out');
+    for (const email of [mail.keepsCopy, mail.keepsOnly, mail.syncDraft]) assert.ok(copied.some(entry => entry.includes(email)), `${email}: ${JSON.stringify(copied.filter(entry => entry.includes(users.alex)))}`);
+
+    // Into an empty installation, by the command, under another ENCRYPTION_KEY.
+    const cx = await pool.getConnection();
+    try {
+      await cx.query('SET FOREIGN_KEY_CHECKS = 0');
+      for (const row of (await cx.query<RowDataPacket[]>('SHOW TABLES'))[0]) await cx.query('DROP TABLE ??', [Object.values(row)[0]]);
+      await cx.query('SET FOREIGN_KEY_CHECKS = 1');
+    } finally { cx.release(); }
+    for (const root of Object.values(rootDirs)) fs.rmSync(root, { recursive: true, force: true });
+    const otherKey = `synthetic-other-encryption-key-${crypto.randomBytes(8).toString('hex')}`;
+    const restored = spawnSync(process.execPath, [path.join(__dirname, '../dist/src/instance-restore.js'), '--file', file, '--key-file', keyFile],
+      { env: { ...process.env, ENCRYPTION_KEY: otherKey, ENCRYPTION_KEY_PREVIOUS: '' }, encoding: 'utf8', timeout: 600000 });
+    assert.equal(restored.status, 0, `${restored.stdout}\n${restored.stderr}`);
+    assert.match(restored.stdout, /sealed with this one's/);
+    assert.doesNotMatch(restored.stdout, /Tasks made from a message/, 'the task\'s message is kept');
+
+    // No row breaks a foreign key.
+    const foreignKeys = await q(`SELECT k.TABLE_NAME AS child, k.COLUMN_NAME AS col, k.REFERENCED_TABLE_NAME AS parent, k.REFERENCED_COLUMN_NAME AS ref FROM information_schema.KEY_COLUMN_USAGE k
+      WHERE k.TABLE_SCHEMA = DATABASE() AND k.REFERENCED_TABLE_NAME IS NOT NULL`);
+    for (const fk of foreignKeys) {
+      const [orphans] = await q(`SELECT COUNT(*) AS n FROM ${pool.escapeId(fk.child)} c WHERE c.${pool.escapeId(fk.col)} IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM ${pool.escapeId(fk.parent)} p WHERE p.${pool.escapeId(fk.ref)} = c.${pool.escapeId(fk.col)})`);
+      assert.equal(Number(orphans.n), 0, `${fk.child}.${fk.col} -> ${fk.parent}`);
+    }
+    const present = new Set((await q('SELECT id FROM emails')).map(row => String(row.id)));
+    for (const email of providerCopies) assert.equal(present.has(email), false, 'provider copies are not restored');
+    for (const name of ['syncDraft', 'syncMissing', 'syncUnsettled', 'syncFiled', 'syncNoFile', 'keepsCopy', 'keepsOnly', 'deletesCopy', 'inOldFolder'] as const) {
+      assert.ok(present.has(mail[name]), `${name} is kept: ${restored.stdout}`);
+    }
+    assert.equal(present.has(mail.gone) || present.has(late), false, 'nothing of the deleted account, no message the file lacks');
+    // The draft as one save left it: body and attachment of the same revision, with its file.
+    const [draft] = await q('SELECT body_text FROM emails WHERE id = ?', [draftId]);
+    const draftAttachments = await q('SELECT filename, storage_path FROM email_attachments WHERE email_id = ?', [draftId]);
+    assert.deepEqual([draft?.body_text, draftAttachments.map(row => row.filename)], ['First revision', ['first.txt']]);
+    assert.equal(fs.readFileSync(String(draftAttachments[0].storage_path), 'utf8'), 'first.txt bytes');
+    assert.equal(Number((await q('SELECT COUNT(*) AS n FROM mail_accounts WHERE id = ?', [account.gone]))[0].n), 0);
+    assert.equal(Number((await q(`SELECT COUNT(*) AS n FROM emails e WHERE NOT EXISTS (SELECT 1 FROM mail_folders f WHERE f.user_id = e.user_id AND f.slug = e.folder)`))[0].n), 0, 'every kept message is in a listed folder');
+    // Coverage: the Sync account starts over; the Download accounts keep theirs.
+    assert.deepEqual((await q('SELECT mail_account_id FROM mail_engine_cursors')).map(row => String(row.mail_account_id)).sort(), [account.deletes, account.keeps].sort());
+    assert.deepEqual(await downloadAccount(), keptDownload, 'the Download account comes back whole');
+    const [noFile] = await q('SELECT content_state, import_complete FROM emails WHERE id = ?', [mail.syncNoFile]);
+    assert.deepEqual([noFile.content_state, Number(noFile.import_complete)], ['queued', 0], 'a kept message without its original is fetched again');
+    assert.ok(fs.existsSync(path.join(rootDirs['mail-raw'], users.alex, `${mail.syncDraft}.eml`)));
+    assert.equal(fs.existsSync(path.join(rootDirs['mail-raw'], users.alex, `${mail.syncCopy}.eml`)), false);
+    const [[restoredEntry]] = await pool.query<RowDataPacket[]>("SELECT actor_id, source FROM audit_log WHERE action = 'admin.instance_backup_restored'");
+    assert.deepEqual([restoredEntry.actor_id, restoredEntry.source], [null, 'job']);
+
+    // The keys: the old ENCRYPTION_KEY rides in the ring, sealed with the new one, and opens what it sealed.
+    const open = (secret: string, sealedText: string) => {
+      const [, iv, tag, data] = sealedText.split(':');
+      const decipher = crypto.createDecipheriv('aes-256-gcm', deriveKey(secret), Buffer.from(iv, 'hex'));
+      decipher.setAuthTag(Buffer.from(tag, 'hex'));
+      return decipher.update(data, 'hex', 'utf8') + decipher.final('utf8');
+    };
+    const [ring] = await q("SELECT setting_value FROM system_settings WHERE setting_key = 'restored_encryption_keys'");
+    const ringKeys = JSON.parse(open(otherKey, String(ring.setting_value))) as string[];
+    assert.deepEqual(ringKeys, [process.env.ENCRYPTION_KEY]);
+    const [stored] = await q('SELECT encrypted_password FROM mail_accounts WHERE id = ?', [account.deletes]);
+    assert.equal(open(ringKeys[0], String(stored.encrypted_password)), 'synthetic-mail-password');
+    const [instanceKeyRow] = await q("SELECT setting_value FROM system_settings WHERE setting_key = 'instance_backup_key'");
+    assert.equal(open(ringKeys[0], String(instanceKeyRow.setting_value)), generatedKey);
+
+    // #340: the task binned before the backup and the contact binned between its snapshots come back from the bin.
+    const alex3 = await signIn('alex');
+    const bin = await alex3.request('GET', '/api/bin');
+    assert.equal(bin.status, 200);
+    const items = (bin.body.items as FixtureValue[]);
+    for (const title of ['Synthetic binned task', 'Dana']) {
+      const item = items.find(entry => String(entry.title).includes(title));
+      assert.ok(item, `${title} is in the bin: ${JSON.stringify(items.map(entry => entry.title))}`);
+      const back = await alex3.request('POST', `/api/bin/${item.id}/restore`, {});
+      assert.equal(back.status, 200, JSON.stringify(back.body));
+    }
+    assert.match(JSON.stringify((await alex3.request('GET', '/api/contacts')).body), /dana@example\.test/);
+    assert.equal(Number((await q("SELECT COUNT(*) AS n FROM calendar_events WHERE title = 'Synthetic task from mail' AND source_email_id = ?", [mail.deletesCopy]))[0].n), 1);
+  });
+});
+
+test('the first run: its owner restores a backup from the folder in place of the new installation, only while alone and without stored files', {
+  skip: !process.env.MYSQL_TEST_HOST, timeout: 900000,
+}, async t => {
+  fs.mkdirSync(scratch, { recursive: true, mode: 0o700 });
+  t.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
+  const { captureLog } = require('../dist/src/log') as typeof import('../src/log');
+  t.after(captureLog(() => {}));
+  const pool = await withTestDatabase(t);
+  const api = await startTestApi(t);
+  const backup = require('../dist/src/services/instance-backup') as typeof import('../src/services/instance-backup');
+  const here = require('../dist/src/services/instance-restore-here') as typeof import('../src/services/instance-restore-here');
+  const { restoreInstanceBackup } = require('../dist/src/services/instance-restore') as typeof import('../src/services/instance-restore');
+  const { getDatabaseConfig } = require('../dist/src/services/database-config') as typeof import('../src/services/database-config');
+  const destination = path.join(scratch, 'first-run-destination');
+  fs.mkdirSync(destination, { recursive: true });
+  const key = crypto.randomBytes(32);
+  const settings = { dir: destination, dirSource: 'environment' as const, key, timeUtc: '03:30', keep: 14, errors: [] as string[] };
+  backup.useInstanceBackupConfig(settings);
+
+  // The installation a first start made: its bootstrap owner, alone.
+  const owner = api.client();
+  const password = process.env.BOOTSTRAP_ADMIN_PASSWORD!;
+  assert.equal((await owner.request('POST', '/api/auth/signin', { email: process.env.BOOTSTRAP_ADMIN_EMAIL, password })).status, 200);
+  assert.equal((await owner.request('GET', '/api/start')).body.first_run, true);
+  assert.equal(await backup.runDueInstanceBackup(new Date('2030-01-15T12:00:00Z')), null, 'no daily run during the first run');
+  const made = (await backup.runInstanceBackup({ trigger: 'manual', actorId: null }))!;
+  assert.equal(made.status, 'succeeded', String(made.error));
+  const status = await owner.request('GET', '/api/admin/instance-backup/restore');
+  assert.equal(status.status, 200, JSON.stringify(status.body));
+  assert.deepEqual((status.body.candidates as FixtureValue[]).map(entry => [entry.file_name, entry.restorable]), [[made.file_name, true]]);
+  const restore = (body: Record<string, unknown>) => owner.request('POST', '/api/admin/instance-backup/restore', { file_name: made.file_name, key: key.toString('base64'), current_password: password, ...body });
+  const code = (reply: { status: number; body: FixtureValue }) => [reply.status, reply.body.code];
+
+  assert.deepEqual(code(await restore({ current_password: 'wrong-password' })), [403, 'ADMIN_PASSWORD_INCORRECT']);
+  assert.deepEqual(code(await restore({ key: crypto.randomBytes(32).toString('base64') })), [400, 'INSTANCE_RESTORE_KEY_WRONG']);
+  assert.deepEqual(code(await restore({ file_name: '../../etc/passwd' })), [400, 'INSTANCE_RESTORE_FILE_INVALID']);
+  write(path.join(rootDirs.recordings, 'stray.webm'), 'a stored file');
+  assert.deepEqual(code(await restore({})), [409, 'FIRST_RUN_OVER'], 'a stored file ends the first run');
+  fs.rmSync(rootDirs.recordings, { recursive: true, force: true });
+
+  // A second person ends the first run: the owner is refused, another administrator never gets in.
+  const second = crypto.randomUUID();
+  const hash = await (require('bcryptjs') as typeof import('bcryptjs')).hash(password, 4);
+  await pool.execute("INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, 'second@example.test', ?, 'Second', 'admin')", [second, hash]);
+  const other = api.client();
+  assert.equal((await other.request('POST', '/api/auth/signin', { email: 'second@example.test', password })).status, 200);
+  assert.equal((await other.request('GET', '/api/admin/instance-backup/restore')).status, 403, 'only the owner');
+  assert.deepEqual(code(await restore({})), [409, 'FIRST_RUN_OVER']);
+  assert.equal((await owner.request('GET', '/api/start')).body.first_run, undefined);
+  // The restore itself checks again on its own connection before a table goes.
+  await assert.rejects(restoreInstanceBackup({ file: path.join(destination, made.file_name!), key, database: getDatabaseConfig()!, replaceFresh: true }), /no longer new/);
+  assert.equal(Number((await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM users'))[0][0].n), 2, 'nothing changed');
+  await pool.execute('DELETE FROM users WHERE id = ?', [second]);
+  await pool.execute("UPDATE system_settings SET setting_value = 'open' WHERE setting_key = 'first_run'");
+
+  // "Start with an empty installation": the first run ends and the generated key is made.
+  backup.useInstanceBackupConfig({ ...settings, key: null });
+  const empty = await owner.request('POST', '/api/admin/instance-backup/first-run/done', {});
+  assert.deepEqual([empty.status, empty.body.first_run, empty.body.key_source], [200, false, 'generated']);
+  backup.useInstanceBackupConfig(settings);
+  await pool.execute("UPDATE system_settings SET setting_value = 'open' WHERE setting_key = 'first_run'");
+
+  // Two requests at once: one restore. It checks the whole file, replaces the installation and ends the process.
+  let exited!: () => void;
+  const ended = new Promise<void>(resolve => { exited = resolve; });
+  here.afterRestore.exit = () => exited();
+  const both = await Promise.all([restore({}), restore({})]);
+  assert.deepEqual(both.map(reply => reply.status).sort(), [202, 409], JSON.stringify(both.map(reply => reply.body)));
+  await ended;
+  const outcome = JSON.parse(fs.readFileSync(path.join(destination, '.last-restore.json'), 'utf8'));
+  assert.deepEqual([outcome.ok, outcome.file, outcome.error], [true, made.file_name, null]);
+  assert.deepEqual(code(await owner.request('GET', '/api/start')), [503, 'RESTORE_IN_PROGRESS'], 'until the restart, only the health checks answer');
+  const upgrade = await new Promise<string>(resolve => {
+    const socket = net.connect(Number(new URL(api.origin).port), '127.0.0.1', () => socket.write(`GET /api/chat/calls/check HTTP/1.1\r\nhost: 127.0.0.1\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-key: ${crypto.randomBytes(16).toString('base64')}\r\nsec-websocket-version: 13\r\n\r\n`));
+    socket.once('data', data => { resolve(data.toString().split('\r\n')[0]); socket.destroy(); });
+    socket.on('error', error => resolve(String(error)));
+  });
+  assert.match(upgrade, / 503 /, 'a WebSocket too');
+  assert.equal((await owner.request('GET', '/health')).status, 200);
+  const [[firstRun]] = await pool.query<RowDataPacket[]>("SELECT setting_value FROM system_settings WHERE setting_key = 'first_run'");
+  assert.equal(firstRun.setting_value, 'done', 'the restored installation is past its first run');
+  assert.equal(Number((await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM instance_backups WHERE id = ? AND status = 'succeeded'", [made.id]))[0][0].n), 1);
 });

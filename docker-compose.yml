@@ -60,13 +60,14 @@ services:
       # The key before a change of ENCRYPTION_KEY (docs/INSTALLATION.md, Changing the encryption key)
       ENCRYPTION_KEY_PREVIOUS: ${UNIHUB_ENCRYPTION_KEY_PREVIOUS:-}
       BACKUP_MASTER_KEY: ${UNIHUB_BACKUP_MASTER_KEY:-}
-      # ── Instance backup: the whole installation, encrypted, to a mount ──
-      # Off (and the server runs normally) until both are set. The destination
-      # is its own volume or bind mount (see volumes below), never inside
-      # /app/uploads. The key is 32+ random bytes (openssl rand -base64 48),
-      # not one of the keys above; keep it in a password manager together with
-      # ENCRYPTION_KEY and BACKUP_MASTER_KEY, which the backup does not hold.
-      # docs/DATA_RECOVERY.md "Instance backup".
+      # ── Instance backup: the whole installation, encrypted, every night ──
+      # On by default: backups go to /app/uploads/instance-backups on the
+      # uploads volume, with a key UniHub makes and shows once in Admin ›
+      # Backups (keep it in a password manager). Both are optional: set
+      # INSTANCE_BACKUP_DIR to keep backups on a disk of their own (a volume or
+      # bind mount, see volumes below, never elsewhere in /app/uploads), and
+      # INSTANCE_BACKUP_KEY (32+ random bytes, openssl rand -base64 48, not one
+      # of the keys above) to use your own key. docs/DATA_RECOVERY.md "Instance backup".
       INSTANCE_BACKUP_DIR: ${UNIHUB_INSTANCE_BACKUP_DIR:-}
       INSTANCE_BACKUP_KEY: ${UNIHUB_INSTANCE_BACKUP_KEY:-}
       # Daily at this time (HH:MM, UTC) and how many backups are kept; blank
@@ -104,8 +105,8 @@ services:
       - unihub-network
     volumes:
       - uploads_data:/app/uploads
-      # The instance backup's destination, with INSTANCE_BACKUP_DIR=/backup:
-      # a disk or NAS share of its own, writable by uid 10001.
+      # Optional: the instance backups on a disk or NAS share of their own,
+      # with INSTANCE_BACKUP_DIR=/backup, writable by uid 10001.
       # - /srv/backups/unihub:/backup
     # ── Secrets as files (recommended) ──────────────────────────────
     # Every secret can come from a file: NAME_FILE instead of NAME (JWT_SECRET,

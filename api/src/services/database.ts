@@ -2,7 +2,7 @@ import mysql from 'mysql2/promise';
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 import { db, setDb, getDb } from '../state';
-import { JWT_SECRET, ENCRYPTION_KEY, BACKUP_MASTER_KEY_SET, BOOTSTRAP_ADMIN_EMAIL } from '../config';
+import { JWT_SECRET, ENCRYPTION_KEY, BOOTSTRAP_ADMIN_EMAIL } from '../config';
 import { safeJsonParse } from './calendar';
 import { getDatabaseConfig } from './database-config';
 import { supportedServer, unsupportedServerMessage } from './database-version';
@@ -25,6 +25,7 @@ import { addTeamTasks, verifyTeamTasks } from './team-tasks-migration';
 import { addSmime, verifySmime } from './smime-migration';
 import { addChatPostQuantum, verifyChatPostQuantum } from './chat-pq-migration';
 import { addSecurityLogs, verifySecurityLogs } from './security-logs-migration';
+import { removePersonalBackups, verifyPersonalBackupsRemoved } from './personal-backups-migration';
 import { log } from '../log';
 
 type FieldRow = RowDataPacket & { Field: string };
@@ -43,7 +44,7 @@ const isShortSecret = (value: unknown) => String(value || '').trim().length < MI
 
 /** The stored-data keys set shorter than the minimum: changing them can make stored passwords or old backups unreadable. */
 function shortDataKeys() {
-  return Object.entries({ ENCRYPTION_KEY, BACKUP_MASTER_KEY: BACKUP_MASTER_KEY_SET }).filter(([, value]) => value && isShortSecret(value)).map(([name]) => name);
+  return Object.entries({ ENCRYPTION_KEY }).filter(([, value]) => value && isShortSecret(value)).map(([name]) => name);
 }
 
 function quoteIdentifier(identifier: string) {
@@ -622,6 +623,17 @@ const MIGRATIONS: readonly Migration[] = [
       await verifySecurityLogs(connection);
     },
   },
+  {
+    // Personal backups out, "Export my data" in (personal-backups-migration.ts):
+    // the files the old jobs name are recorded, none is deleted.
+    id: 41,
+    name: 'personal-backups-removed',
+    up: removePersonalBackups,
+    verify: async (connection: PoolConnection) => {
+      await verifyDatabaseInventory(connection, { throughMigration: 41 });
+      await verifyPersonalBackupsRemoved(connection);
+    },
+  },
 ];
 const LATEST_MIGRATION_ID = MIGRATIONS[MIGRATIONS.length - 1].id;
 
@@ -641,7 +653,7 @@ async function ensureSchema() {
   // Read before the upgrade writes.
   const existing = await setUpBefore();
   await runMigrations(getDb()!, MIGRATIONS, BASELINE);
-  await (require('./settings') as typeof import('./settings')).announceChangedDefaults({ existing });
+  await (require('./instance-backup-key') as typeof import('./instance-backup-key')).recordFirstRun(!existing);
 }
 
 // CalDAV accounts of a mail account: linked; marked and not linked again yet

@@ -159,28 +159,29 @@ const BACKUP_UPLOAD_MAX_SIZE = 3900 * 1024 * 1024;
 const MAIL_COMPOSE_REQUEST_MAX_SIZE = 40 * 1024 * 1024;
 
 // ── Instance backup (D4, services/instance-backup.ts) ─────────────────
-// Configured only here, from the environment: a compromised admin session
-// cannot redirect backups or read the key. Without a destination and a key
-// the instance backup is off and the server runs normally; the server never
-// makes a key up.
+// Backups go to /app/uploads/instance-backups unless INSTANCE_BACKUP_DIR
+// names another folder. The key is INSTANCE_BACKUP_KEY (or its file) when
+// set; otherwise the server makes one and keeps it sealed in the database
+// (instance-backup-key.ts). An administrator cannot redirect backups.
 // The instance backup schedule: the daily run at 03:30 UTC, 14 kept. INSTANCE_BACKUP_TIME and _KEEP
 // replace these defaults; an administrator's values on the admin page
 // (instance-backup.ts scheduleSettings) replace both.
+const INSTANCE_BACKUP_DEFAULT_DIR = '/app/uploads/instance-backups';
 const INSTANCE_BACKUP_DEFAULT_TIME_UTC = '03:30';
 const INSTANCE_BACKUP_DEFAULT_KEEP = 14;
 const INSTANCE_BACKUP_MIN_KEY_BYTES = 32;
 const INSTANCE_BACKUP_MAX_KEEP = 1000;
 
 interface InstanceBackupConfig {
-  /** Absolute destination directory; null when INSTANCE_BACKUP_DIR is unset. */
-  dir: string | null;
-  /** The decoded key; null when neither INSTANCE_BACKUP_KEY nor its file is set. */
+  /** Absolute destination directory. */
+  dir: string;
+  /** 'default': the folder in /app/uploads; 'environment': INSTANCE_BACKUP_DIR. */
+  dirSource: 'default' | 'environment';
+  /** The key from INSTANCE_BACKUP_KEY or its file; null when neither is set (the generated key is used). */
   key: Buffer | null;
   /** "HH:MM", UTC. */
   timeUtc: string;
   keep: number;
-  /** What an enabled backup lacks. */
-  missing: ('destination' | 'key')[];
   /** Refused settings: startup stops on them. */
   errors: string[];
 }
@@ -219,7 +220,7 @@ function decodeKeyText(value: string): Buffer | null {
 function parseInstanceBackupConfig(env: NodeJS.ProcessEnv = process.env, others: Record<string, string | undefined> | null = null): InstanceBackupConfig {
   const errors: string[] = [];
   const dirText = (env.INSTANCE_BACKUP_DIR || '').trim();
-  let dir: string | null = null;
+  let dir = INSTANCE_BACKUP_DEFAULT_DIR;
   if (dirText) {
     if (!path.isAbsolute(dirText)) errors.push('INSTANCE_BACKUP_DIR must be an absolute path.');
     else dir = path.resolve(dirText);
@@ -254,10 +255,7 @@ function parseInstanceBackupConfig(env: NodeJS.ProcessEnv = process.env, others:
     errors.push(`INSTANCE_BACKUP_KEEP must be a whole number from 1 to ${INSTANCE_BACKUP_MAX_KEEP}.`);
     keep = INSTANCE_BACKUP_DEFAULT_KEEP;
   }
-  const missing: InstanceBackupConfig['missing'] = [];
-  if (!dirText) missing.push('destination');
-  if (!keyText) missing.push('key');
-  return { dir, key, timeUtc, keep, missing, errors };
+  return { dir, dirSource: dirText ? 'environment' : 'default', key, timeUtc, keep, errors };
 }
 
 const INSTANCE_BACKUP = parseInstanceBackupConfig();
@@ -288,6 +286,7 @@ export {
   COOKIE_SECURE,
   BACKUP_UPLOAD_MAX_SIZE,
   MAIL_COMPOSE_REQUEST_MAX_SIZE,
+  INSTANCE_BACKUP_DEFAULT_DIR,
   INSTANCE_BACKUP_DEFAULT_TIME_UTC,
   INSTANCE_BACKUP_DEFAULT_KEEP,
   INSTANCE_BACKUP_MAX_KEEP,

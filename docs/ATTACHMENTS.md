@@ -170,27 +170,15 @@ account deletion where applicable.
 
 ## Backup and Restore (ALPHA)
 
-**ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
+**ALPHA: backup and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
-Mail backups include, for each message the backup holds
-([What is included](BACKUP_RESTORE.md#what-is-included)):
-
-- each `email_attachments` metadata row
-- each attachment file
-- each raw `.eml` archive
-- SHA-256 metadata used during validation and copy
-
-Restore writes files into a job-specific directory below the appropriate user
-storage root, verifies checksums while copying, and stores the new path in the
-restored database row. Failed or cancelled restores remove files created by that
-job.
-
-A missing or unreadable attachment or raw archive fails the creation of a new
-backup. An archive of an earlier release that marks such a file as already
-missing restores with a warning. A file declared present in the backup but
-missing or checksum-invalid causes validation to fail.
-
-See [Backup and Restore Guide](BACKUP_RESTORE.md).
+The instance backup copies the attachment files and raw messages of every
+message it holds, with their rows; those of Sync-mode messages the provider
+still holds are left out unless "Include synced mail" is on, and download
+again after a restore ([What a backup holds](DATA_RECOVERY.md#what-a-backup-holds)).
+The index records each file's size and SHA-256, and a restore checks them.
+[Export my data](DATA_EXPORT.md) writes each message as its stored original
+`.eml`, which holds its attachments.
 
 ## Limitations
 

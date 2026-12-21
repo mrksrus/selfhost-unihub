@@ -12,8 +12,8 @@ const { withTestDatabase, startTestApi } = require('./helpers/test-database.cts'
 // stranger to both). Covers the policies page with its password, activity
 // log and notice revision; the rules people are told about and confirm; the
 // administrator's path for alex; the service checks that depend on a body;
-// the bin's minimum while deleting for good is forbidden (bin_retention, the bin's minimum); the
-// minimum age of a backup (backup.server_retention_days); and asking for the password again.
+// the bin's minimum while deleting for good is forbidden (bin_retention, the bin's minimum);
+// and asking for the password again.
 test('policies, notices and the administrator\'s path for a person, with an owner, a stranger and an administrator', {
   skip: !process.env.MYSQL_TEST_HOST, timeout: 300000,
 }, async t => {
@@ -22,7 +22,7 @@ test('policies, notices and the administrator\'s path for a person, with an owne
   const pool = await withTestDatabase(t);
   const api = await startTestApi(t);
   const { POLICIES } = require('../dist/src/services/settings') as typeof import('../src/services/settings');
-  const { BIN_MIN_RETENTION } = require('../dist/src/services/settings-registry') as typeof import('../src/services/settings-registry');
+  const { BIN_MIN_RETENTION, POLICY_EFFECTS } = require('../dist/src/services/settings-registry') as typeof import('../src/services/settings-registry');
 
   const password = 'synthetic-policies-password';
   const passwordHash = await (require('bcryptjs') as typeof import('bcryptjs')).hash(password, 4);
@@ -56,8 +56,8 @@ test('policies, notices and the administrator\'s path for a person, with an owne
     const fresh = await call(admin, 'GET', '/api/admin/policies');
     assert.equal(fresh.revision, 0);
     assert.deepEqual(Object.keys(fresh.policies).sort(), Object.keys(POLICIES).sort());
-    assert.deepEqual(fresh.policies['backup.server_retention_days'], { value: null, source: 'default', default: null, values: [null, 30, 90, 365],
-      effect: 'A backup younger than this cannot be deleted by its owner; nothing is deleted automatically.' });
+    assert.deepEqual(fresh.policies['chat.retention_days'], { value: null, source: 'default', default: null, values: [null, 30, 90, 180, 365],
+      effect: POLICY_EFFECTS['chat.retention_days'] });
     assert.deepEqual([fresh.bin_min_retention.value, fresh.bin_min_retention.applies, fresh.bin_min_retention.values], ['forever', false, ['30', '90', 'forever']]);
     assert.deepEqual((await call(alex, 'GET', '/api/policies/effective')).rules, []);
     assert.deepEqual(await call(api.client(), 'GET', '/api/auth/signup-mode'), { signup_mode: 'disabled', data_rules: [], rules_revision: 0, password_reset: false });
@@ -68,22 +68,22 @@ test('policies, notices and the administrator\'s path for a person, with an owne
     assert.equal((await call(admin, 'PUT', '/api/admin/policies', { values: { 'bin.delete': 'forbidden' }, current_password: 'wrong-password' }, 403)).code, 'ADMIN_PASSWORD_INCORRECT');
     assert.equal((await setPolicies({ 'bin.purge': 'forbidden' }, {}, 400)).code, 'POLICY_UNKNOWN');
     assert.equal((await setPolicies({ 'bin.delete': 'sometimes' }, {}, 400)).code, 'POLICY_INVALID');
-    assert.equal((await setPolicies({ 'backup.server_retention_days': 45 }, {}, 400)).code, 'POLICY_INVALID');
+    assert.equal((await setPolicies({ 'chat.retention_days': 45 }, {}, 400)).code, 'POLICY_INVALID');
     assert.equal((await setPolicies({ 'mail.mode.sync': 'forbidden', 'mail.mode.new_accounts': 'sync' }, {}, 400)).code, 'POLICY_CONFLICT');
     assert.equal((await setPolicies({ 'mail.provider_delete': 'forbidden', 'mail.mode.new_accounts': 'download_delete' }, {}, 400)).code, 'POLICY_CONFLICT');
     assert.equal((await setPolicies({ 'mail.mode.sync': 'forbidden', 'mail.mode.download': 'forbidden' }, {}, 400)).code, 'POLICY_CONFLICT');
-    assert.deepEqual([await count("SELECT COUNT(*) AS count FROM setting_policies WHERE setting_key NOT LIKE 'policy.backup.%'"), await count('SELECT COUNT(*) AS count FROM audit_log WHERE action = ?', ['admin.policy_changed'])], [0, 0]);
+    assert.deepEqual([await count('SELECT COUNT(*) AS count FROM setting_policies'), await count('SELECT COUNT(*) AS count FROM audit_log WHERE action = ?', ['admin.policy_changed'])], [0, 0]);
 
     // Changing a policy deletes nothing: every table but the policy, revision, notice, log and session ones stays as it was.
     const skipped = new Set(['setting_policies', 'system_settings', 'policy_notices', 'audit_log', 'sessions']);
     const tables = ((await pool.query<RowDataPacket[]>('SHOW TABLES'))[0]).map(row => String(Object.values(row)[0])).filter(name => !skipped.has(name));
     const checksums = async () => (await pool.query<RowDataPacket[]>(`CHECKSUM TABLE ${tables.map(name => pool.escapeId(name)).join(', ')}`))[0].map(row => `${row.Table}=${row.Checksum}`).join('\n');
     const before = await checksums();
-    const saved = await setPolicies({ 'bin.delete': 'forbidden', 'backup.server_retention_days': 30 });
+    const saved = await setPolicies({ 'bin.delete': 'forbidden', 'chat.retention_days': 30 });
     assert.equal(await checksums(), before);
     assert.deepEqual([saved.revision, saved.policies['bin.delete'].value, saved.policies['bin.delete'].source, saved.bin_min_retention.applies], [1, 'forbidden', 'policy', true]);
     assert.deepEqual((await audit('admin.policy_changed')).map(entry => [entry.actor, entry.details.key, entry.details.from, entry.details.to]).sort(),
-      [[users.admin, 'backup.server_retention_days', null, 30], [users.admin, 'bin.delete', 'allowed', 'forbidden']]);
+      [[users.admin, 'bin.delete', 'allowed', 'forbidden'], [users.admin, 'chat.retention_days', null, 30]]);
 
     // The same values again: nothing recorded, the revision stays.
     assert.equal((await setPolicies({ 'bin.delete': 'forbidden' })).revision, 1);
@@ -93,8 +93,8 @@ test('policies, notices and the administrator\'s path for a person, with an owne
     assert.deepEqual([minimum.revision, minimum.bin_min_retention.value], [2, '90']);
     assert.deepEqual((await audit('admin.policy_changed')).at(-1)!.details, { key: 'bin.min_retention', from: 'forever', to: '90' });
     // Back to the default removes the row; a value nobody sees (the minimum while deleting is allowed) moves no revision.
-    await setPolicies({ 'backup.server_retention_days': null });
-    assert.equal(await count("SELECT COUNT(*) AS count FROM setting_policies WHERE setting_key = 'policy.backup.server_retention_days'"), 0);
+    await setPolicies({ 'chat.retention_days': null });
+    assert.equal(await count("SELECT COUNT(*) AS count FROM setting_policies WHERE setting_key = 'policy.chat.retention_days'"), 0);
     await setPolicies({ 'bin.delete': 'allowed' });
     const quiet = await call(admin, 'GET', '/api/admin/policies');
     assert.equal((await setPolicies({}, { bin_min_retention: '30' })).revision, quiet.revision, 'the minimum alone shows nobody anything');
@@ -173,19 +173,6 @@ test('policies, notices and the administrator\'s path for a person, with an owne
     await setPolicies({ 'bin.delete': 'allowed', 'accounts.remove': 'allowed', 'account.delete': 'allowed' });
   });
 
-  await t.test('personal backups are off until an administrator turns them on, and that choice stays', async () => {
-    await pool.query("DELETE FROM setting_policies WHERE setting_key IN ('policy.backup.create', 'policy.backup.restore')");
-    const effective = await call(alex, 'GET', '/api/policies/effective');
-    assert.deepEqual(['backup.create', 'backup.restore'].map(key => [effective.policies[key].value, effective.policies[key].source, effective.policies[key].allowed]),
-      [['forbidden', 'default', false], ['forbidden', 'default', false]]);
-    assert.ok(effective.rules.includes(POLICIES['backup.create'].reasons.forbidden) && effective.rules.includes(POLICIES['backup.restore'].reasons.forbidden), 'and the rules say so');
-    forbids(await call(alex, 'POST', '/api/backup/jobs', {}, 403), 'backup.create');
-    forbids(await call(alex, 'POST', '/api/backup/import', {}, 403), 'backup.restore');
-    const allowed = await setPolicies({ 'backup.create': 'allowed', 'backup.restore': 'allowed' });
-    assert.deepEqual([allowed.policies['backup.create'].source, allowed.policies['backup.restore'].source], ['policy', 'policy'], 'stored, not a default');
-    assert.equal((await call(alex, 'GET', '/api/policies/effective')).policies['backup.create'].allowed, true);
-  });
-
   await t.test('deleting one\'s own account asks for the password', async () => {
     const dana = crypto.randomUUID();
     await pool.execute("INSERT INTO users (id, email, password_hash, full_name) VALUES (?, 'dana@example.test', ?, 'Dana')", [dana, passwordHash]);
@@ -260,9 +247,9 @@ test('policies, notices and the administrator\'s path for a person, with an owne
     await pool.execute('UPDATE mail_accounts SET delete_emails_on_server = FALSE, server_delete_enabled_at = NULL, server_delete_grace_until = NULL WHERE id = ?', [mail.blair]);
   });
 
-  await t.test('the administrator\'s path: a stranger is refused, the password is asked, the person\'s scope, switch and restore lock hold, and the log names both', async () => {
+  await t.test('the administrator\'s path: a stranger is refused, the password is asked, the person\'s scope and switch hold, and the log names both', async () => {
     // Everything alex may not do; none of it stops the administrator.
-    await setPolicies({ 'accounts.remove': 'forbidden', 'accounts.reset': 'forbidden', 'backup.delete': 'forbidden', 'bin.delete': 'forbidden' });
+    await setPolicies({ 'accounts.remove': 'forbidden', 'accounts.reset': 'forbidden', 'bin.delete': 'forbidden' });
     const accounts = await call(admin, 'GET', `/api/admin/users/${users.alex}/accounts`);
     assert.deepEqual(accounts.mail_accounts.map((row: FixtureValue) => [row.id, row.email_address, row.sync_mode]), [[mail.alex, 'alex@mail.example.test', 'download']]);
     assert.ok(!JSON.stringify(accounts).includes('password'), 'no credentials');
@@ -275,14 +262,10 @@ test('policies, notices and the administrator\'s path for a person, with an owne
     // blair's account under alex's path is not alex's.
     await call(admin, 'DELETE', `/api/admin/users/${users.alex}/mail-accounts/${mail.blair}`, { current_password: password }, 404);
     await call(admin, 'DELETE', `/api/admin/users/${crypto.randomUUID()}/mail-accounts/${mail.alex}`, { current_password: password }, 404);
-    // alex's own switch and restore lock, not the administrator's.
+    // alex's own switch, not the administrator's.
     await call(alex, 'PUT', '/api/modules', { modules: { mail: { enabled: false } } });
     assert.equal((await call(admin, 'DELETE', `/api/admin/users/${users.alex}/mail-accounts/${mail.alex}`, { current_password: password }, 403)).code, 'MODULE_DISABLED');
     await call(alex, 'PUT', '/api/modules', { modules: { mail: { enabled: true } } });
-    const restoreJob = crypto.randomUUID();
-    await pool.execute(`INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', '["mail"]')`, [restoreJob, users.alex]);
-    assert.equal((await call(admin, 'DELETE', `/api/admin/users/${users.alex}/mail-accounts/${mail.alex}`, { current_password: password }, 409)).code, 'RESTORE_IN_PROGRESS');
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreJob]);
     assert.equal(await count('SELECT COUNT(*) AS count FROM audit_log WHERE action LIKE ?', ['admin.mail_account_%']), 0, 'nothing refused was recorded');
 
     // alex is refused, the administrator disconnects; the purge waits for the unresolved change, then goes.
@@ -313,27 +296,6 @@ test('policies, notices and the administrator\'s path for a person, with an owne
     for (const action of ['admin.calendar_account_added', 'admin.calendar_account_changed', 'admin.calendar_account_removed']) {
       assert.deepEqual((await audit(action)).map(entry => [entry.actor, entry.target, entry.details.calendar_account]), [[users.admin, users.alex, calendarAccount]], action);
     }
-
-    // A backup alex may not delete; the administrator may, also before the minimum age.
-    await setPolicies({ 'backup.delete': 'allowed', 'backup.server_retention_days': 30 });
-    const [young, old] = [crypto.randomUUID(), crypto.randomUUID()];
-    await pool.execute(`INSERT INTO data_export_jobs (id, user_id, status, phase, progress, created_at, completed_at)
-      VALUES (?, ?, 'ready', 'complete', 100, UTC_TIMESTAMP() - INTERVAL 3 DAY, UTC_TIMESTAMP() - INTERVAL 3 DAY), (?, ?, 'ready', 'complete', 100, UTC_TIMESTAMP() - INTERVAL 40 DAY, UTC_TIMESTAMP() - INTERVAL 40 DAY)`,
-    [young, users.alex, old, users.alex]);
-    const refusedYoung = await call(alex, 'DELETE', `/api/backup/jobs/${young}`, {}, 403);
-    forbids(refusedYoung, 'backup.server_retention_days');
-    assert.match(refusedYoung.error, /at least 30 days\. This one can be deleted from \d{4}-\d{2}-\d{2}\./);
-    await call(alex, 'DELETE', `/api/backup/jobs/${old}`);
-    await call(blair, 'DELETE', `/api/backup/jobs/${young}`, {}, 404);
-    assert.deepEqual((await call(admin, 'GET', `/api/admin/users/${users.alex}/backups`)).jobs.map((job: FixtureValue) => job.id), [young]);
-    assert.equal((await call(admin, 'DELETE', `/api/admin/users/${users.alex}/backups/${young}`, { current_password: password })).deleted, 1);
-    assert.equal(await count('SELECT COUNT(*) AS count FROM data_export_jobs WHERE user_id = ?', [users.alex]), 0);
-    assert.deepEqual((await audit('admin.backup_deleted')).map(entry => [entry.target, entry.details.backup_job]), [[users.alex, young]]);
-    // backup.delete forbidden refuses every delete of the person's.
-    await pool.execute(`INSERT INTO data_export_jobs (id, user_id, status, phase, progress, created_at) VALUES (?, ?, 'ready', 'complete', 100, UTC_TIMESTAMP() - INTERVAL 400 DAY)`, [old, users.alex]);
-    await setPolicies({ 'backup.delete': 'forbidden' });
-    forbids(await call(alex, 'DELETE', `/api/backup/jobs/${old}`, {}, 403), 'backup.delete');
-    await setPolicies({ 'backup.delete': 'allowed', 'backup.server_retention_days': null });
 
     // The bin, while alex may not delete from it for good.
     const binned = [crypto.randomUUID(), crypto.randomUUID()];

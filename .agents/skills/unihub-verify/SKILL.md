@@ -17,9 +17,9 @@ Pick checks by what the change touches; run every row that applies.
 | Change touches | Run |
 | --- | --- |
 | Any API code | `npm --prefix api run build`, the focused `node --test api/tests/<file>.test.cts` |
-| SQL, migrations, stored data, backup/restore, data inventory | `scripts/local-db.sh test api/tests/<file>-mysql-integration.test.cts`, `npm --prefix api run test:recovery` against an empty `_test` database, then `node scripts/recovery-fresh-install.mts --local` |
-| A new recovery section, table or file kind | the above; extend `api/tests/helpers/fresh-install-seed.cts` and the comparison in `scripts/recovery-fresh-install.mts` (the check fails until you do) |
-| Database upgrade steps, stored formats, the instance backup | the above; `node scripts/instance-backup-drill.mts --local` (or `UNIHUB_LOCAL_WITHOUT_SANDBOX=1` without `bwrap`); CI's `upgrade` job (`scripts/upgrade-check.mts`, Docker) upgrades the three previous releases and imports their exports |
+| SQL, migrations, stored data, backup/restore, data inventory | `scripts/local-db.sh test api/tests/<file>-mysql-integration.test.cts`, `npm --prefix api run test:recovery` against an empty `_test` database |
+| A new table or file kind | the above; declare it in `data-inventory.ts`, and extend the instance backup drill's seed and comparison when it holds data a restore must bring back |
+| Database upgrade steps, stored formats, the instance backup, Export my data | the above; `node scripts/instance-backup-drill.mts --local` and `node scripts/export-check.mts --local` (or `UNIHUB_LOCAL_WITHOUT_SANDBOX=1` without `bwrap`; the export check needs 7-Zip); CI's `upgrade` job (`scripts/upgrade-check.mts`, Docker) upgrades the three previous releases with their data |
 | The release checks themselves (`scripts/*.mts`, `.github/workflows/`) | `npm run typecheck:scripts`, `node --test scripts/release-checks.test.mts`, `actionlint` when available; the checks themselves run in CI |
 | Auth, sessions, CSRF, request boundary | the auth/request/login-limit tests named in `docs/agents/verification.md`, and `node scripts/pwa-update-check.mts --local` (two tabs, one session) |
 | Service worker, `vite.config.ts` PWA settings, update notice, offline | `npm run build`, `node scripts/pwa-update-check.mts --local`, and with `--old <each earlier release in android/support-window.json> --new dist` |

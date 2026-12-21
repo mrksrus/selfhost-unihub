@@ -60,9 +60,9 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
   const shortJwt = startWith(process.env.BOOTSTRAP_ADMIN_EMAIL!, { JWT_SECRET: 'Acme-2026-not-placeholder' });
   assert.equal(shortJwt.status, 1, shortJwt.stderr);
   assert.match(shortJwt.stderr, /JWT_SECRET is shorter than 32 characters/);
-  const shortKeys = startWith(process.env.BOOTSTRAP_ADMIN_EMAIL!, { ENCRYPTION_KEY: 'Acme-2026-not-placeholder', BACKUP_MASTER_KEY: 'Acme-backup-2026' });
+  const shortKeys = startWith(process.env.BOOTSTRAP_ADMIN_EMAIL!, { ENCRYPTION_KEY: 'Acme-2026-not-placeholder' });
   assert.equal(shortKeys.status, 1, shortKeys.stderr);
-  assert.match(shortKeys.stderr, /ENCRYPTION_KEY and BACKUP_MASTER_KEY are shorter than 32 characters. Nothing was set up/);
+  assert.match(shortKeys.stderr, /ENCRYPTION_KEY is shorter than 32 characters. Nothing was set up/);
   assert.equal((await cleanupConnection.query<RowDataPacket[]>('SHOW TABLES'))[0].length, 0, 'A refused first start writes nothing');
   // A first setup that crashed after creating the tables, before recording its
   // history, is finished by the next start without duplicating anything.
@@ -80,18 +80,12 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
   const warned = startWith('admin', { ENCRYPTION_KEY: 'Acme-2026-not-placeholder' });
   assert.equal(warned.status, 0, warned.stderr);
   assert.match(warned.stderr, /ENCRYPTION_KEY is shorter than 32 characters and could be guessed/);
-  const longKeys = startWith('admin', { JWT_SECRET: 'x'.repeat(32), BACKUP_MASTER_KEY: 'y'.repeat(32) });
+  const longKeys = startWith('admin', { JWT_SECRET: 'x'.repeat(32) });
   assert.equal(longKeys.status, 0, longKeys.stderr);
   assert.doesNotMatch(longKeys.stderr, /shorter than/);
   const [settings] = await db.query<RowDataPacket[]>('SELECT setting_key, setting_value FROM system_settings ORDER BY setting_key');
-  assert.deepEqual(settings.map((row) => [row.setting_key, row.setting_value]), [['policy_defaults', 'personal-backups-off'], ['signup_mode', 'disabled'], ['signup_secure_default_applied', 'true']],
-    'a new installation starts with the current defaults and no rules notice');
-  // One from before personal backups were off by default shows everyone the rules notice, once.
-  await db.execute("DELETE FROM system_settings WHERE setting_key = 'policy_defaults'");
-  for (let start = 0; start < 2; start++) { await getDb()!.end(); await initDatabase(); }
-  const [[moved]] = await db.query<RowDataPacket[]>("SELECT setting_value FROM system_settings WHERE setting_key = 'policy_revision'");
-  assert.equal(moved?.setting_value, '1', 'the rules revision moved once');
-  await db.execute("DELETE FROM system_settings WHERE setting_key = 'policy_revision'");
+  assert.deepEqual(settings.map((row) => [row.setting_key, row.setting_value]), [['first_run', 'open'], ['signup_mode', 'disabled'], ['signup_secure_default_applied', 'true']],
+    'a new installation starts with the current defaults, its first run open and no rules notice');
   const [progress] = await db.query<RowDataPacket[]>('SELECT source_table, last_id, processed FROM mail_engine_migration_progress ORDER BY source_table');
   assert.deepEqual(progress.map((row) => [row.source_table, row.last_id, Number(row.processed)]), [['emails', '', 0], ['mail_writebacks', '', 0]]);
   let notifications = require('../dist/src/services/notifications') as typeof import('../src/services/notifications');
@@ -113,7 +107,7 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
     [18, 'session-token-hashes'],
     [19, 'audit-log'], [20, 'settings-and-mail-essentials'], [21, 'file-tickets'],
     [22, 'contacts-vcard-model'], [23, 'contacts-drop-legacy-columns'], [24, 'task-order-and-moves'], [25, 'backup-store-and-safety'],
-    [26, 'devices-and-app-lock'], [27, 'organisation'], [28, 'organisation-owner'], [29, 'shared-contacts'], [30, 'shared-calendars'], [31, 'chat'], [32, 'chat-groups'], [33, 'chat-device-approval'], [34, 'chat-calls'], [35, 'chat-call-members'], [36, 'team-tasks'], [37, 'smime'], [38, 'totp-last-step'], [39, 'chat-post-quantum'], [40, 'security-logs'],
+    [26, 'devices-and-app-lock'], [27, 'organisation'], [28, 'organisation-owner'], [29, 'shared-contacts'], [30, 'shared-calendars'], [31, 'chat'], [32, 'chat-groups'], [33, 'chat-device-approval'], [34, 'chat-calls'], [35, 'chat-call-members'], [36, 'team-tasks'], [37, 'smime'], [38, 'totp-last-step'], [39, 'chat-post-quantum'], [40, 'security-logs'], [41, 'personal-backups-removed'],
   ]);
   const [policyColumns] = await db.execute<RowDataPacket[]>(`SELECT COLUMN_NAME AS name, COLUMN_DEFAULT AS dflt, IS_NULLABLE AS nullable
     FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mail_accounts'
@@ -181,7 +175,7 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
   await getDb()!.end();
   await initDatabase();
   const [history] = await db.execute<RowDataPacket[]>('SELECT id FROM schema_migrations ORDER BY id');
-  assert.deepEqual(history.map((row) => row.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
+  assert.deepEqual(history.map((row) => row.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41]);
   // Both stay signed in; the table holds only hashes, and a hash is not hashed twice.
   assert.equal((await findSession(legacyToken))?.user_id, user.id);
   assert.equal((await findSession(hashedToken))?.user_id, user.id);
@@ -200,19 +194,4 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
   await getDb()!.end();
   await initDatabase();
 
-  await t.test('backup suspension releases stale restore locks without deleting archives', async () => {
-    const [[{ id: userId }]] = await db.execute<RowDataPacket[]>('SELECT id FROM users LIMIT 1');
-    const pendingId = crypto.randomUUID();
-    const readyId = crypto.randomUUID();
-    await db.execute<ResultSetHeader>(`INSERT INTO data_export_jobs (id, user_id, status, file_path) VALUES (?, ?, 'ready', '/retained/archive.zip')`, [readyId, userId]);
-    await db.execute<ResultSetHeader>(`INSERT INTO backup_restore_jobs (id, user_id, status, archive_path, requested_sections) VALUES (?, ?, 'running', '/retained/import.zip', '["mail"]')`, [pendingId, userId]);
-    const { suspendPendingBackupJobs } = require('../dist/src/services/backup-availability') as typeof import('../src/services/backup-availability');
-    await suspendPendingBackupJobs(db);
-    await suspendPendingBackupJobs(db);
-    const [[pending]] = await db.execute<RowDataPacket[]>('SELECT status, archive_path FROM backup_restore_jobs WHERE id = ?', [pendingId]);
-    assert.deepEqual(pending, { status: 'failed', archive_path: '/retained/import.zip' });
-    const [[ready]] = await db.execute<RowDataPacket[]>('SELECT status, file_path FROM data_export_jobs WHERE id = ?', [readyId]);
-    assert.deepEqual(ready, { status: 'ready', file_path: '/retained/archive.zip' });
-    assert.equal((await (require('../dist/src/services/restore-locks') as typeof import('../src/services/restore-locks')).getActiveRestoreSections(userId)).size, 0);
-  });
 });

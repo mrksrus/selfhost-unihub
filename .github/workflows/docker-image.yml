@@ -227,6 +227,12 @@ jobs:
           "$bin/mariadb-dump" --version
           echo "UNIHUB_MARIADB_BIN_DIR=$bin" >> "$GITHUB_ENV"
 
+      # A person opens an export with 7-Zip: the checks open it the same way.
+      - name: Provide 7-Zip
+        run: |
+          command -v 7z >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q 7zip; }
+          7z i >/dev/null && echo "7-Zip: $(command -v 7z)"
+
       - name: Run API tests
         run: npm --prefix api run test:ci
 
@@ -584,29 +590,32 @@ jobs:
           docker cp "$container:/usr/share/nginx/html/." dist/
           docker rm "$container" >/dev/null
 
-      - name: Test container startup, auth and recording round-trip
+      # A person opens an export with 7-Zip: the checks open it the same way.
+      - name: Provide 7-Zip
+        run: |
+          command -v 7z >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q 7zip; }
+          7z i >/dev/null && echo "7-Zip: $(command -v 7z)"
+
+      - name: Test container startup, auth, recording and export round-trips
         run: bash scripts/container-smoke.sh
 
-      # Two installations of the image with their own MariaDB, uploads and
-      # keys: a full backup of synthetic data in every section moves to the
-      # other after the first is deleted, without the provider data, survives
-      # a restart there, and its passwords sign in to the test providers, from
-      # which the Sync-mode mail and the CalDAV event come back
-      # (docs/RELEASE_CONTRACT.md).
-      - name: Restore a full backup into a fresh, independent installation
-        env:
-          UNIHUB_RECOVERY_EVIDENCE: release-evidence/recovery.json
-        run: |
-          mkdir -p release-evidence
-          node scripts/recovery-fresh-install.mts --image unihub:ci
-
-      # Back up now on an installation with the instance backup on (test key
-      # and destination), then the restore command in the image into an
-      # empty installation with the old keys.
-      - name: Restore an instance backup into an empty installation
+      # An installation with the default backup settings: Back up now, the
+      # download, then the in-app restore through the first run and the
+      # restore command, each into a new installation with keys of its own;
+      # the mail comes back from the providers.
+      - name: Restore an instance backup into new installations
         env:
           UNIHUB_INSTANCE_DRILL_EVIDENCE: release-evidence/instance-drill.json
-        run: node scripts/instance-backup-drill.mts --image unihub:ci
+        run: |
+          mkdir -p release-evidence
+          node scripts/instance-backup-drill.mts --image unihub:ci
+
+      # A person's export, made in the image and downloaded through nginx,
+      # opens in 7-Zip and holds their data.
+      - name: Export a person's data and open it
+        env:
+          UNIHUB_EXPORT_CHECK_EVIDENCE: release-evidence/export-check.json
+        run: node scripts/export-check.mts --image unihub:ci
 
       # The same on MariaDB 11.8, which installations from before 0.40.9 still
       # run: the image's own client tools dump and load an older server too.
@@ -1346,8 +1355,8 @@ jobs:
         run: tools/e2e/stack.sh down || true
 
   # Each of the three releases before this one upgrades to the image under
-  # test with its data, and its export imports into a fresh installation
-  # (scripts/upgrade-check.mts, docs/RELEASE_CONTRACT.md). The releases are
+  # test with its data and backups, and its instance backup restores into a
+  # fresh installation (scripts/upgrade-check.mts, docs/RELEASE_CONTRACT.md). The releases are
   # the newest published ones up to this version: release tags whose image is
   # in the registry. Each job pulls its release by version tag and the image
   # under test by digest, and runs both against MariaDB 13.1 containers (11.8 for the newest release) on
@@ -1402,6 +1411,12 @@ jobs:
         run: |
           if [ -n "$IMAGE" ]; then docker pull --quiet "$IMAGE" && docker tag "$IMAGE" unihub:ci
           else docker build --quiet --tag unihub:ci .; fi
+
+      # A person opens an export with 7-Zip: the checks open it the same way.
+      - name: Provide 7-Zip
+        run: |
+          command -v 7z >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q 7zip; }
+          7z i >/dev/null && echo "7-Zip: $(command -v 7z)"
 
       - name: Upgrade the previous release ${{ matrix.previous }} to this image
         env:

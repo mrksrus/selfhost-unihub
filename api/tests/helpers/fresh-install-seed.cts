@@ -1,5 +1,5 @@
 import type { ResultSetHeader } from 'mysql2/promise';
-// Piped into the source installation by scripts/recovery-fresh-install.mts and
+// Piped into the source installation by scripts/instance-backup-drill.mts and
 // run there as its API user, with its database, keys and /app/uploads. Adds the
 // synthetic data the public API cannot create without a live provider: synced
 // mail with stored files, provider credentials, folder history, a CalDAV
@@ -60,13 +60,14 @@ async function main() {
     // The Sync account's messages as its provider holds them.
     const providerMail: { user: string; mailbox: string; raw: string }[] = [];
     const syncMailboxes = new Map<string, string>();
+    // Account 0 downloads and deletes at the provider, 1 is in Sync mode, 2 downloads and leaves the provider its copies.
     for (const [index, password] of secrets.mail.entries()) {
-      const accountId = uuid(), address = `fresh-mail-${index}@example.test`;
+      const accountId = uuid(), address = `fresh-mail-${index}@example.test`, sync = index === 1;
       accounts.push(accountId);
       // The source mailbox is not reachable while the source runs: the peer starts only after it is gone.
       await insert('mail_accounts', { id: accountId, user_id: userId, email_address: address, display_name: `Fresh ${index}`, provider: 'custom', username: address,
         imap_host: peer.host, imap_port: peer.imapPort, smtp_host: peer.host, smtp_port: peer.imapPort, encrypted_password: encrypt(password),
-        is_active: 1, sync_mode: index ? 'sync' : 'download', sync_status: 'idle', delete_emails_on_server: index ? 0 : 1 });
+        is_active: 1, sync_mode: sync ? 'sync' : 'download', sync_status: 'idle', delete_emails_on_server: index === 0 ? 1 : 0 });
       await insert('mail_sender_rules', { id: uuid(), user_id: userId, mail_account_id: accountId, match_type: 'email', match_value: `sender-${index}@example.test`, target_folder: 'research' });
       for (const [copy, remote] of ['Research', 'Copies'].entries()) {
         const emailId = uuid(), attachmentId = uuid(), slug = copy ? 'copies' : 'research';
@@ -76,14 +77,14 @@ async function main() {
         const raw = Buffer.from(`From: Sender <sender-${index}@example.test>\r\nTo: ${address}\r\nMessage-ID: <fresh-${index}@example.test>\r\nSubject: Fresh mail ${index}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nGrüße from message ${index}, copy ${copy}.\r\n`);
         const attachment = Buffer.from([0, 255, 17, 128, index, copy, 10, 13, 0]);
         const rawPath = store('mail-raw', `${emailId}.eml`, raw);
-        if (index) providerMail.push({ user: address, mailbox: remote, raw: raw.toString('base64') });
+        if (sync) providerMail.push({ user: address, mailbox: remote, raw: raw.toString('base64') });
         await insert('emails', { id: emailId, user_id: userId, mail_account_id: accountId, message_id: `<fresh-${index}@example.test>`, subject: `Fresh mail ${index}`,
           from_address: `sender-${index}@example.test`, from_name: 'Sender', to_addresses: JSON.stringify([address]), body_text: `Body Grüße ${index}:${copy}`,
           body_html: `<p>Grüße ${index}:${copy}</p><img src="/api/mail/attachments/${attachmentId}">`, folder: slug, source_folder: remote,
           imap_uid: 22 + index + copy * 10, imap_uidvalidity: 123, remote_folder: copy && !index ? 'Moved/Current' : remote, remote_uid: 100 + index + copy,
           remote_uidvalidity: 456, remote_missing: index ? 0 : copy, raw_storage_path: rawPath, raw_sha256: sha256(raw), received_at: `2030-01-0${2 + index} 12:3${copy}:56`,
           is_starred: 1, has_attachments: 1, import_complete: 1 });
-        if (index) {
+        if (sync) {
           // The Sync account's message as the mail engine records it at the
           // provider: a live occurrence makes it the provider's copy (mirror).
           const mailboxId = syncMailboxes.get(remote) ?? uuid();
@@ -107,6 +108,12 @@ async function main() {
         await insert('mail_email_scores', { id: uuid(), user_id: userId, email_id: emailId, score_version: 'v1', total_score: 12.5, reasons: JSON.stringify(['synthetic reason']), metadata: JSON.stringify({ test: true }) });
       }
     }
+    // A draft of the Sync account that only UniHub holds.
+    const draftId = uuid(), draft = Buffer.from(`From: fresh-mail-1@example.test\r\nTo: friend@example.test\r\nMessage-ID: <fresh-draft@example.test>\r\nSubject: Fresh draft\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nUnsent Grüße.\r\n`);
+    emails.push(draftId);
+    await insert('emails', { id: draftId, user_id: userId, mail_account_id: accounts[1], message_id: '<fresh-draft@example.test>', subject: 'Fresh draft',
+      from_address: 'fresh-mail-1@example.test', to_addresses: JSON.stringify(['friend@example.test']), body_text: 'Unsent Grüße.', folder: 'drafts', is_draft: 1, is_read: 1,
+      raw_storage_path: store('mail-raw', `${draftId}.eml`, draft), raw_sha256: sha256(draft), received_at: '2030-01-05 09:00:00', import_complete: 1 });
     await db.execute('UPDATE mail_folders SET mail_account_id = ?, special_use = ? WHERE id = ?', [accounts[1], 'archive', folders.research]);
     await db.execute('UPDATE emails SET filing_account_id = ? WHERE id = ?', [accounts[1], emails[0]]);
     await db.execute('UPDATE emails SET is_legacy = TRUE WHERE id = ?', [emails[1]]);

@@ -102,8 +102,7 @@ export type BinRestoreFailureCode =
   | 'RECORDING_FILE_MISSING'
   | 'RECORDING_FOLDER_UNSAFE'
   | 'RECORDING_BUSY'
-  | 'MODULE_DISABLED'
-  | 'RESTORE_IN_PROGRESS';
+  | 'MODULE_DISABLED';
 
 export interface BinRestoreResponse {
   restored: BinRestored[];

@@ -21,15 +21,13 @@ function stored(rows: { key: string; value: string; locked?: boolean }[] = []) {
   return { executor, queries };
 }
 
-test('with no policy set, every key resolves to its default and allows its action, but personal backups', async () => {
+test('with no policy set, every key resolves to its default and allows its action', async () => {
   const { executor, queries } = stored();
-  const offByDefault = ['backup.create', 'backup.restore'];
   for (const key of keys) {
     const resolved = await resolvePolicy('user-a', key, executor);
-    const off = offByDefault.includes(key);
-    assert.deepEqual(resolved, { value: POLICIES[key].default, source: 'default', allowed: !off, reason: off ? POLICIES[key].reasons.forbidden : null }, key);
+    assert.deepEqual(resolved, { value: POLICIES[key].default, source: 'default', allowed: true, reason: null }, key);
   }
-  await assertAllowed('user-a', keys.filter(key => !offByDefault.includes(key)), {}, executor);
+  await assertAllowed('user-a', keys, {}, executor);
   assert.ok(queries.every(sql => /FROM setting_policies WHERE \(target_kind = 'installation' AND target_id = ''\)/.test(sql)), queries.join(' | '));
 });
 
@@ -63,7 +61,7 @@ test('an installation policy forbids its action for everyone, except an administ
   await assertAllowed('user-a', 'account.delete', { adminId: 'admin-1' }, executor);
   assert.equal(queries.length, before, 'the admin path reads no policy');
   // The other keys keep their defaults.
-  assert.equal((await resolvePolicy('user-a', 'backup.delete', executor)).allowed, true);
+  assert.equal((await resolvePolicy('user-a', 'data.export', executor)).allowed, true);
 });
 
 test('the boundary checks every declared key with one read and refuses with the first forbidden one', async () => {
@@ -84,17 +82,17 @@ test('deleting data is also refused while deleting from the bin for good is, wit
 
 test('a stored value the key cannot take and an unknown key read as no policy', async () => {
   const { executor } = stored([
-    { key: 'policy.backup.delete', value: 'maybe' }, { key: 'policy.backup.unknown', value: 'forbidden' },
-    { key: 'policy.backup.server_retention_days', value: '45' }, { key: 'policy.backup.restore', value: 'forbidden' },
+    { key: 'policy.data.export', value: 'maybe' }, { key: 'policy.backup.create', value: 'forbidden' },
+    { key: 'policy.chat.retention_days', value: '45' }, { key: 'policy.bin.delete', value: 'forbidden' },
   ]);
   const all = await resolvePolicies('user-a', executor);
-  assert.deepEqual(all['backup.delete'], { value: 'allowed', source: 'default', allowed: true, reason: null });
-  assert.deepEqual(all['backup.server_retention_days'], { value: null, source: 'default', allowed: true, reason: null });
-  assert.equal(all['backup.restore'].allowed, false);
+  assert.deepEqual(all['data.export'], { value: 'allowed', source: 'default', allowed: true, reason: null });
+  assert.deepEqual(all['chat.retention_days'], { value: null, source: 'default', allowed: true, reason: null });
+  assert.equal(all['bin.delete'].allowed, false);
   assert.deepEqual(Object.keys(all).sort(), [...keys].sort());
-  const retention = stored([{ key: 'policy.backup.server_retention_days', value: '90' }]);
-  assert.deepEqual(await resolvePolicy('user-a', 'backup.server_retention_days', retention.executor),
-    { value: 90, source: 'policy', allowed: true, reason: POLICIES['backup.server_retention_days'].reasons['90'] });
+  const retention = stored([{ key: 'policy.chat.retention_days', value: '90' }]);
+  assert.deepEqual(await resolvePolicy('user-a', 'chat.retention_days', retention.executor),
+    { value: 90, source: 'policy', allowed: true, reason: POLICIES['chat.retention_days'].reasons['90'] });
 });
 
 // The app lock's requirement (0.29) is a list whose strictness is
@@ -120,7 +118,7 @@ test('app lock: the requirement is the union of the levels, the whole app stands
 // Groups (0.30) are one more level after the installation's; the rules are
 // those of the policies on settings.
 test('levels: a locked value stands, an unlocked one is a floor along the key\'s order, and the strictest group wins', () => {
-  const backupDelete = POLICIES['backup.delete'];
+  const backupDelete = POLICIES['data.export'];
   const level = (value: string, locked = false) => [{ value, locked }];
   // Locked "allowed" for the installation: no group can forbid it.
   assert.deepEqual(resolvePolicyValue(backupDelete, [level('allowed', true), level('forbidden')]), { value: 'allowed', source: 'policy' });

@@ -1,883 +1,322 @@
+// The jobs of "Export my data" (data-export.ts): one at a time per
+// installation, queued, cancellable, resumed after a restart. A ready export
+// is <root>/<person>/<job>.zip (folders 0700, files 0600), outside every
+// backup root; its random password is kept sealed until the person asks for
+// it, once. The file and its row go 7 days after the export ended, or when
+// the person, an administrator or the person's deletion removes them.
 import type { ResultSetHeader, RowDataPacket, ExecuteValues } from 'mysql2/promise';
-import type { ApiError, SqlExecutor, StoredFlag } from '../types';
-import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
-import { BACKUP_UPLOAD_MAX_SIZE } from '../config';
+import type { SqlExecutor, StoredFlag } from '../types';
+import type { ExportJob, ExportJobStatus, ExportSection } from '../contracts/export';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { db } from '../state';
-import { buildBackupArchiveEntriesForUser, sha256File } from './backup';
-import {
-  generateRecoveryPassword,
-  wrapEnvelopePasswordForServer,
-  protectRecoveryPassword,
-} from './backup-container';
-import { envelopeDataKey, writeBackupEnvelope } from './backup-envelope';
-import { portableZipPath } from './backup-readable';
-import { ARCHIVE_LAYOUTS, ZIP_BACKUP_FORMAT_VERSION } from './backup-format';
-import { controlPool } from './side-pools';
-import { pruneArchiveKeyIfUnreferenced } from './backup-archive-keys';
-import { resolvePolicy } from './settings';
-import { conflict, notFound } from '../http/errors';
-import { fileRemovalGate } from './file-removal-gate';
+import { log } from '../log';
+import { encrypt, decrypt } from '../security/encryption';
+import { ApiError, conflict, notFound } from '../http/errors';
 import { withTransaction } from './transactions';
-import type { BackupContents } from '../contracts/backup';
+import { exportEntries, EXPORT_SECTIONS } from './data-export';
+import { writeEnvelope, writeZip } from './export-zip';
 
-type CheckCancelled = (() => Promise<unknown>) | null;
-interface ZipEntry {
-  name: string;
-  filePath?: string;
-  data?: Buffer | string;
-  modifiedAt?: Date;
-  cleanupAfterWrite?: boolean;
-  expectedSize?: number;
-  expectedSha256?: string;
-}
-interface PreparedEntry {
-  name: string;
-  filePath?: string;
-  data?: Buffer;
-  modifiedAt: Date;
-  size: number;
-  crc32: number;
-  sha256?: string;
-}
-// encrypt is no option any more (0.28): every new backup is encrypted, also
-// when an older client asks for one without.
-interface ExportOptions { sections?: unknown; scope?: unknown; includeDownloadMail?: boolean; mailAccountId?: string | null }
 interface ExportRow extends RowDataPacket {
   id: string;
   user_id: string;
-  scope: string;
-  status: string;
-  phase?: string;
-  progress?: number;
-  cancel_requested?: StoredFlag;
-  requested_sections?: unknown;
-  mail_account_id?: string | null;
-  file_path?: string | null;
-  file_size?: number | null;
-  file_sha256?: string | null;
-  content_type?: string | null;
-  encryption_enabled?: StoredFlag;
-  include_download_mail?: StoredFlag;
-  keep_until?: Date | string | null;
-  contents?: unknown;
-  backup_uuid?: string | null;
-  recovery_password_available?: StoredFlag;
-  recovery_password_revealed?: StoredFlag;
-  server_unlock_available?: StoredFlag;
-  error?: string | null;
+  status: ExportJobStatus;
+  phase: string;
+  progress: number;
+  cancel_requested: StoredFlag;
+  requested_sections: unknown;
+  provider_copies: StoredFlag;
+  file_path: string | null;
+  file_size: number | string | null;
+  password_ciphertext: string | null;
+  password_revealed_at: Date | string | null;
+  error: string | null;
   created_at: Date | string;
-  updated_at: Date | string;
-  started_at?: Date | string | null;
-  completed_at?: Date | string | null;
-  downloaded_at?: Date | string | null;
+  completed_at: Date | string | null;
+  downloaded_at: Date | string | null;
+  expires_at: Date | string | null;
 }
 
-const BACKUPS_ROOT = process.env.BACKUP_ARCHIVES_ROOT || '/app/uploads/backups';
-// Uploaded archives as they arrive, and those kept for a restore (backup-restore-jobs.ts), beside the per-person folders.
-const BACKUP_IMPORTS_ROOT = path.join(BACKUPS_ROOT, 'imports');
-const BACKUP_RESTORES_ROOT = path.join(BACKUPS_ROOT, 'restores');
-const activeExportJobs = new Set();
-const { SECTION_POLICIES, normalizeBackupRequest } = require('./backup-catalog') as typeof import('./backup-catalog');
-const EXPORT_SECTIONS = new Set(Object.keys(SECTION_POLICIES));
-const ZIP32_MAX_VALUE = 0xffffffff;
-const ZIP32_MAX_ENTRIES = 0xfffe;
-const ZIP32_MAX_FILENAME_BYTES = 0xffff;
-let exportWorkerRunning = false;
-let exportWorkerScheduled = false;
-let exportWorkerNeedsRun = false;
+const KEEP_DAYS = 7;
+const ACTIVE = ['queued', 'running', 'cancelling'];
+const exportsRoot = () => path.resolve(process.env.DATA_EXPORT_ROOT || '/app/uploads/exports');
+const README = `UniHub: Export my data
+======================
 
-class BackupJobCancelledError extends Error {
-  constructor() {
-    super('Backup cancelled');
-    this.name = 'BackupJobCancelledError';
-  }
+This file is a password-protected ZIP archive, encrypted with AES-256. Open
+it with the password UniHub showed you when the export was ready.
+
+1. Open this file with 7-Zip (Windows, Linux), Keka (macOS), Ark (KDE),
+   WinRAR, or on the command line with "7z x" followed by the file name.
+   The built-in ZIP support of Windows Explorer and the macOS Archive
+   Utility cannot open AES-encrypted ZIP files.
+2. Enter the password. Inside is unihub-export.zip, an ordinary ZIP
+   archive: open or extract it as usual. Its README.txt says what is in it.
+`;
+let workerRunning = false;
+let workerScheduled = false;
+let workerNeedsRun = false;
+
+class CancelledError extends Error {}
+
+const iso = (value: Date | string | null) => value instanceof Date ? value.toISOString() : value || null;
+const UTC_SQL = (date: Date) => date.toISOString().slice(0, 19).replace('T', ' ');
+
+function sectionsOf(value: unknown): ExportSection[] {
+  let parsed = Buffer.isBuffer(value) ? value.toString('utf8') : value;
+  if (typeof parsed === 'string') { try { parsed = JSON.parse(parsed); } catch { parsed = []; } }
+  return Array.isArray(parsed) ? EXPORT_SECTIONS.filter(section => parsed.includes(section)) : [];
 }
 
-const crcTable = (() => {
-  const table = new Uint32Array(256);
-  for (let i = 0; i < 256; i += 1) {
-    let c = i;
-    for (let k = 0; k < 8; k += 1) {
-      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    }
-    table[i] = c >>> 0;
-  }
-  return table;
-})();
-
-function crc32Buffer(buffer: Buffer, crc = 0 ^ -1) {
-  let next = crc;
-  for (let i = 0; i < buffer.length; i += 1) {
-    next = (next >>> 8) ^ crcTable[(next ^ buffer[i]) & 0xff];
-  }
-  return next;
-}
-
-async function inspectZipSource(filePath: string, checkCancelled: CheckCancelled = null) {
-  const stream = fs.createReadStream(filePath);
-  const hash = crypto.createHash('sha256');
-  let size = 0;
-  let crc = 0 ^ -1;
-  for await (const chunk of stream) {
-    if (checkCancelled) await checkCancelled();
-    size += chunk.length;
-    hash.update(chunk);
-    crc = crc32Buffer(chunk, crc);
-  }
-  return { crc32: (crc ^ -1) >>> 0, sha256: hash.digest('hex'), size };
-}
-
-function dosDateTime(date = new Date()) {
-  const year = Math.max(1980, date.getFullYear());
-  const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2);
-  const dosDate = ((year - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
-  return { dosTime, dosDate };
-}
-
-function bufferFromUInt32(value: number) {
-  const buffer = Buffer.alloc(4);
-  buffer.writeUInt32LE(value >>> 0, 0);
-  return buffer;
-}
-
-function getWritableStream(targetPath: string) {
-  const stream = fs.createWriteStream(targetPath, { flags: 'wx', mode: 0o600 });
-  let offset = 0;
-  let streamError: Error | undefined;
-  // The write callback rejects the operation; the event listener prevents a
-  // disk error from becoming an unhandled event that terminates the API.
-  stream.on('error', error => { streamError = error; });
-  return {
-    offset: () => offset,
-    write(buffer: Buffer) {
-      if (streamError) return Promise.reject(streamError);
-      offset += buffer.length;
-      return new Promise<void>((resolve, reject) => {
-        stream.write(buffer, error => (error ? reject(error) : resolve()));
-      });
-    },
-    async pipeFrom(entry: PreparedEntry & { filePath: string }, checkCancelled: CheckCancelled = null) {
-      const { filePath } = entry;
-      const readStream = fs.createReadStream(filePath);
-      const hash = crypto.createHash('sha256');
-      let size = 0;
-      for await (const chunk of readStream) {
-        if (checkCancelled) await checkCancelled();
-        if (streamError) throw streamError;
-        size += chunk.length;
-        if (size > entry.size) throw new Error(`Backup source changed while archiving: ${entry.name}. Please retry the backup.`);
-        hash.update(chunk);
-        offset += chunk.length;
-        await new Promise<void>((resolve, reject) => {
-          stream.write(chunk, error => (error ? reject(error) : resolve()));
-        });
-      }
-      if (size !== entry.size || hash.digest('hex') !== entry.sha256) {
-        throw new Error(`Backup source changed while archiving: ${entry.name}. Please retry the backup.`);
-      }
-    },
-    close() {
-      if (streamError) return Promise.reject(streamError);
-      return new Promise<void>((resolve, reject) => {
-        stream.end((error?: Error | null) => (error ? reject(error) : resolve()));
-      });
-    },
-  };
-}
-
-async function prepareZipEntry(entry: ZipEntry, checkCancelled: CheckCancelled = null): Promise<PreparedEntry> {
-  const name = portableZipPath(entry.name);
-  const filePath = entry.filePath ? path.resolve(entry.filePath!) : null;
-  if (filePath) {
-    const stat = await fs.promises.stat(filePath);
-    if (!stat.isFile()) throw new Error(`Backup source is not a regular file: ${name}`);
-    if (!Number.isSafeInteger(stat.size) || stat.size > ZIP32_MAX_VALUE) {
-      throw new Error(`Backup file ${name} exceeds the ZIP32 per-file size limit.`);
-    }
-    const integrity = await inspectZipSource(filePath, checkCancelled);
-    if (integrity.size !== stat.size
-        || (entry.expectedSize !== undefined && entry.expectedSize !== integrity.size)
-        || (entry.expectedSha256 !== undefined && entry.expectedSha256 !== integrity.sha256)) {
-      throw new Error(`Backup source changed after collection: ${name}. Please retry the backup.`);
-    }
-    return {
-      name,
-      filePath,
-      size: stat.size,
-      crc32: integrity.crc32,
-      sha256: integrity.sha256,
-      modifiedAt: stat.mtime,
-    };
-  }
-  const data = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(String(entry.data || ''), 'utf8');
-  if (data.length > ZIP32_MAX_VALUE) {
-    throw new Error(`Backup entry ${name} exceeds the ZIP32 per-file size limit.`);
-  }
-  return {
-    name,
-    data,
-    size: data.length,
-    crc32: (crc32Buffer(data) ^ -1) >>> 0,
-    modifiedAt: entry.modifiedAt || new Date(),
-  };
-}
-
-async function writeZip(entries: ZipEntry[], targetPath: string, {
-  checkCancelled = null,
-  onProgress = null,
-}: { checkCancelled?: CheckCancelled; onProgress?: ((phase: string, current: number, total: number) => Promise<unknown>) | null } = {}) {
-  if (entries.length > ZIP32_MAX_ENTRIES) {
-    throw new Error(`Backup contains ${entries.length} entries, exceeding the ZIP32 entry limit.`);
-  }
-  await fs.promises.mkdir(path.dirname(targetPath), { recursive: true });
-  const prepared = [];
-  for (let index = 0; index < entries.length; index += 1) {
-    if (checkCancelled) await checkCancelled();
-    const entry = entries[index];
-    prepared.push(await prepareZipEntry(entry, checkCancelled));
-    if (onProgress) await onProgress('prepare', index + 1, entries.length);
-  }
-  const writer = getWritableStream(targetPath);
-  const centralDirectory = [];
-  try {
-    for (let index = 0; index < prepared.length; index += 1) {
-      if (checkCancelled) await checkCancelled();
-      const entry = prepared[index];
-      const filename = Buffer.from(entry.name, 'utf8');
-      if (filename.length > ZIP32_MAX_FILENAME_BYTES) {
-        throw new Error(`Backup entry name ${entry.name} exceeds the ZIP32 filename limit.`);
-      }
-      const { dosTime, dosDate } = dosDateTime(entry.modifiedAt);
-      const localOffset = writer.offset();
-      if (localOffset > ZIP32_MAX_VALUE) {
-        throw new Error('Backup exceeds the ZIP32 archive offset limit.');
-      }
-      const local = Buffer.alloc(30);
-      local.writeUInt32LE(0x04034b50, 0);
-      local.writeUInt16LE(20, 4);
-      local.writeUInt16LE(0x0800, 6);
-      local.writeUInt16LE(0, 8);
-      local.writeUInt16LE(dosTime, 10);
-      local.writeUInt16LE(dosDate, 12);
-      local.writeUInt32LE(entry.crc32, 14);
-      local.writeUInt32LE(entry.size, 18);
-      local.writeUInt32LE(entry.size, 22);
-      local.writeUInt16LE(filename.length, 26);
-      local.writeUInt16LE(0, 28);
-      await writer.write(local);
-      await writer.write(filename);
-      if (entry.filePath) await writer.pipeFrom(entry as PreparedEntry & { filePath: string }, checkCancelled);
-      else await writer.write(entry.data!);
-      if (writer.offset() > ZIP32_MAX_VALUE) {
-        throw new Error('Backup exceeds the ZIP32 archive size limit.');
-      }
-      centralDirectory.push({ entry, filename, dosTime, dosDate, localOffset });
-      if (onProgress) await onProgress('write', index + 1, prepared.length);
-    }
-
-    const centralStart = writer.offset();
-    for (const item of centralDirectory) {
-      const central = Buffer.alloc(46);
-      central.writeUInt32LE(0x02014b50, 0);
-      central.writeUInt16LE(20, 4);
-      central.writeUInt16LE(20, 6);
-      central.writeUInt16LE(0x0800, 8);
-      central.writeUInt16LE(0, 10);
-      central.writeUInt16LE(item.dosTime, 12);
-      central.writeUInt16LE(item.dosDate, 14);
-      central.writeUInt32LE(item.entry.crc32, 16);
-      central.writeUInt32LE(item.entry.size, 20);
-      central.writeUInt32LE(item.entry.size, 24);
-      central.writeUInt16LE(item.filename.length, 28);
-      central.writeUInt16LE(0, 30);
-      central.writeUInt16LE(0, 32);
-      central.writeUInt16LE(0, 34);
-      central.writeUInt16LE(0, 36);
-      central.writeUInt32LE(0, 38);
-      central.writeUInt32LE(item.localOffset, 42);
-      await writer.write(central);
-      await writer.write(item.filename);
-    }
-    const centralSize = writer.offset() - centralStart;
-    if (
-      centralStart > ZIP32_MAX_VALUE
-      || centralSize > ZIP32_MAX_VALUE
-      || writer.offset() + 22 > ZIP32_MAX_VALUE
-    ) {
-      throw new Error('Backup exceeds the ZIP32 archive size or central-directory limit.');
-    }
-    const end = Buffer.alloc(22);
-    end.writeUInt32LE(0x06054b50, 0);
-    end.writeUInt16LE(0, 4);
-    end.writeUInt16LE(0, 6);
-    end.writeUInt16LE(centralDirectory.length, 8);
-    end.writeUInt16LE(centralDirectory.length, 10);
-    end.writeUInt32LE(centralSize, 12);
-    end.writeUInt32LE(centralStart, 16);
-    end.writeUInt16LE(0, 20);
-    await writer.write(end);
-    await writer.close();
-  } catch (error) {
-    await writer.close().catch(() => {});
-    await fs.promises.rm(targetPath, { force: true }).catch(() => {});
-    throw error;
-  }
-}
-
-// Stored as requested: complete sections plus "accounts" for account settings.
-const normalizeSections = (value: unknown) => normalizeBackupRequest(value).requested;
-
-function parseRequestedSections(value: unknown): string[] {
-  if (Array.isArray(value)) return normalizeSections(value);
-  if (Buffer.isBuffer(value)) return parseRequestedSections(value.toString('utf8'));
-  if (value === null || value === undefined || value === '') return normalizeSections('full');
-  if (typeof value !== 'string') return normalizeSections(value);
-
-  const trimmed = value.trim();
-  if (!trimmed) return normalizeSections('full');
-  try {
-    return normalizeSections(JSON.parse(trimmed));
-  } catch (_error) {
-    return normalizeSections(trimmed);
-  }
-}
-
-async function collectExportEntries(userId: string, sections: unknown, options: Parameters<typeof buildBackupArchiveEntriesForUser>[2] = {}) {
-  return buildBackupArchiveEntriesForUser(userId, sections, options);
-}
-
-// What a finished archive holds (schema 7 on); null before 0.28 or while it is made.
-function parseContents(value: unknown): BackupContents | null {
-  if (value == null) return null;
-  try {
-    const contents = (typeof value === 'string' ? JSON.parse(value) : value) as BackupContents;
-    return contents && Array.isArray(contents.included) && Array.isArray(contents.left_out) && Array.isArray(contents.notes) ? contents : null;
-  } catch { return null; }
-}
-
-function manifestContents(entries: readonly ZipEntry[]) {
-  const manifest = entries.find(entry => entry.name === ARCHIVE_LAYOUTS[ZIP_BACKUP_FORMAT_VERSION].manifest);
-  if (!manifest?.data) return null;
-  return parseContents((JSON.parse(String(manifest.data)) as { contents?: unknown }).contents);
-}
-
-function serializeJob(row: ExportRow) {
+function serializeJob(row: ExportRow): ExportJob {
   return {
     id: row.id,
-    user_id: row.user_id,
-    scope: row.scope,
     status: row.status,
     phase: row.phase || row.status,
     progress: Number(row.progress) || 0,
-    cancel_requested: Boolean(row.cancel_requested),
-    requested_sections: parseRequestedSections(row.requested_sections),
-    mail_account_id: row.mail_account_id || null,
-    file_size: row.file_size === null || row.file_size === undefined ? null : Number(row.file_size),
-    file_sha256: row.file_sha256 || null,
-    content_type: row.content_type || null,
-    encryption_enabled: Boolean(row.encryption_enabled),
-    backup_uuid: row.backup_uuid || null,
-    keep_until: row.keep_until instanceof Date ? row.keep_until.toISOString() : (row.keep_until || null),
-    contents: parseContents(row.contents),
-    recovery_password_available: Boolean(row.recovery_password_available),
-    recovery_password_revealed: Boolean(row.recovery_password_revealed),
-    server_unlock_available: Boolean(row.server_unlock_available),
+    sections: sectionsOf(row.requested_sections),
+    provider_copies: Boolean(Number(row.provider_copies)),
+    file_size: row.file_size === null ? null : Number(row.file_size),
+    password_available: row.status === 'ready' && !!row.password_ciphertext,
+    password_revealed: !!row.password_revealed_at,
     error: row.error || null,
-    created_at: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
-    updated_at: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,
-    started_at: row.started_at instanceof Date ? row.started_at.toISOString() : (row.started_at || null),
-    completed_at: row.completed_at instanceof Date ? row.completed_at.toISOString() : (row.completed_at || null),
-    downloaded_at: row.downloaded_at instanceof Date ? row.downloaded_at.toISOString() : (row.downloaded_at || null),
+    created_at: iso(row.created_at)!,
+    completed_at: iso(row.completed_at),
+    downloaded_at: iso(row.downloaded_at),
+    expires_at: iso(row.expires_at),
   };
 }
 
-// from: the statuses the row may have for the write to apply, read by the
-// statement itself; returns whether it applied. A status change goes only
-// from a status that leads to it, so failed and cancelled stay as they are.
-async function updateJob(jobId: string, fields: Record<string, ExecuteValues>, { from }: { from?: readonly string[] } = {}) {
+/** A job's files besides the export itself, by the names the runner gives them. */
+const workFiles = (row: Pick<ExportRow, 'id' | 'user_id'>) => ['.zip.partial', '.inner.partial', '.vcf.partial']
+  .map(ending => path.join(exportsRoot(), String(row.user_id), `${row.id}${ending}`));
+const finalFile = (row: Pick<ExportRow, 'id' | 'user_id'>) => path.join(exportsRoot(), String(row.user_id), `${row.id}.zip`);
+const removeFiles = (files: readonly string[]) => Promise.all(files.map(file => fs.promises.rm(file, { force: true }).catch(error =>
+  log.warn('EXPORT', 'An export file could not be removed', { file }, error))));
+
+// from: the statuses the row may have for the write to apply; whether it applied.
+async function updateJob(jobId: string, fields: Record<string, ExecuteValues>, from?: readonly string[]) {
   const keys = Object.keys(fields);
-  if (!keys.length) return false;
   const [result] = await db.execute<ResultSetHeader>(
     `UPDATE data_export_jobs SET ${keys.map(key => `${key} = ?`).join(', ')} WHERE id = ?${from ? ` AND status IN (${from.map(() => '?').join(', ')})` : ''}`,
-    [...keys.map(key => fields[key]), jobId, ...(from ?? [])]
-  );
+    [...keys.map(key => fields[key]), jobId, ...from ?? []]);
   return result.affectedRows > 0;
 }
 
-async function checkExportCancelled(jobId: string, executor: SqlExecutor = db) {
-  const [rows] = await executor.execute<ExportRow[]>(
-    'SELECT cancel_requested, status FROM data_export_jobs WHERE id = ? LIMIT 1',
-    [jobId]
-  );
-  if (!rows.length || rows[0].cancel_requested || rows[0].status === 'cancelling') {
-    throw new BackupJobCancelledError();
-  }
-}
-
-/**
- * Removes a job's archive once no ready job names it: after the rows are
- * committed, through the file removal gate, so an instance backup that is
- * copying files (and whose dump may name the archive) keeps it until its
- * copy ends; a removal queued for that time checks the rows again.
- */
-async function removeUnpublishedArchive(file: string) {
-  const remove = async () => {
-    const [named] = await db.execute<RowDataPacket[]>(
-      "SELECT id FROM data_export_jobs WHERE file_path = ? AND status = 'ready' LIMIT 1", [file]);
-    if (!named.length) await fs.promises.rm(file, { force: true });
+/** A cancellation check that reads the row at most once a second. */
+function cancelCheck(jobId: string) {
+  let next = 0;
+  return async () => {
+    if (Date.now() < next) return;
+    next = Date.now() + 1000;
+    const [[row]] = await db.execute<ExportRow[]>('SELECT status, cancel_requested FROM data_export_jobs WHERE id = ?', [jobId]);
+    if (!row || row.status !== 'running' || Number(row.cancel_requested)) throw new CancelledError();
   };
-  await fileRemovalGate.run(remove).catch(error => console.error('[BACKUP] Could not remove an unpublished archive:', error));
-}
-
-/**
- * Settles a job whose run failed or was cancelled, in one transaction on the
- * job's row. The locking read waits for a ready update still in flight (its
- * answer lost, its row lock held), so it sees that update once committed:
- * a ready row keeps its archive and key. Only a row still running is marked
- * failed or cancelled, and its key removed, in the same transaction. When
- * that cannot be settled now (the database is unreachable, the lock wait
- * ends), everything stays, the row too: the next start
- * (resumePendingDataExportJobs) queues the job again, and its run returns at
- * once if the row is ready or writes the archive afresh.
- */
-async function settleFailedJob(jobId: string, backupUuid: string | null, fields: Record<string, ExecuteValues>): Promise<'ready' | 'settled' | 'unknown'> {
-  try {
-    return await withTransaction(async connection => {
-      const [rows] = await connection.execute<ExportRow[]>('SELECT status FROM data_export_jobs WHERE id = ? FOR UPDATE', [jobId]);
-      if (rows[0]?.status === 'ready') return 'ready' as const;
-      if (rows.length) {
-        const keys = Object.keys(fields);
-        const [updated] = await connection.execute<ResultSetHeader>(
-          `UPDATE data_export_jobs SET ${keys.map(key => `${key} = ?`).join(', ')} WHERE id = ? AND status IN ('running', 'cancelling')`,
-          [...keys.map(key => fields[key]), jobId]);
-        // Another state than this run's (not ours to settle): nothing changes.
-        if (updated.affectedRows !== 1) return 'unknown' as const;
-      }
-      if (backupUuid) await connection.execute('DELETE FROM backup_archive_keys WHERE backup_uuid = ? AND export_job_id = ?', [backupUuid, jobId]);
-      return 'settled' as const;
-    });
-  } catch (error) {
-    console.error('[BACKUP] Could not record how an export job ended:', error);
-    return 'unknown';
-  }
 }
 
 async function runDataExportJob(jobId: string) {
-  if (activeExportJobs.has(jobId)) return;
-  activeExportJobs.add(jobId);
-  let entries: ZipEntry[] = [];
-  let temporaryZipPath = null;
-  let finalPath = null;
-  let backupUuid = null;
+  const [[job]] = await db.execute<ExportRow[]>('SELECT * FROM data_export_jobs WHERE id = ?', [jobId]);
+  if (!job || !await updateJob(jobId, { status: 'running', phase: 'collecting', progress: 5, error: null }, ['queued'])) return;
+  const dir = path.join(exportsRoot(), String(job.user_id));
+  const [envelopePartial, inner, scratch] = workFiles(job);
+  const final = finalFile(job);
+  const checkCancelled = cancelCheck(jobId);
   try {
-    const [rows] = await db.execute<ExportRow[]>('SELECT * FROM data_export_jobs WHERE id = ? LIMIT 1', [jobId]);
-    const job = rows[0];
-    if (!job || job.status === 'ready' || job.status === 'cancelled') return;
-    if (job.cancel_requested) throw new BackupJobCancelledError();
-    // Only a job still queued is taken: one cancelled since the read above stays so.
-    if (!await updateJob(jobId!, {
-      status: 'running',
-      phase: 'collecting',
-      progress: 5,
-      error: null,
-      started_at: job.started_at || new Date(),
-    }, { from: ['queued'] })) return;
-    const sections = parseRequestedSections(job.requested_sections);
-    // A job an older release queued without encryption is encrypted as well.
-    if (!job.encryption_enabled) await updateJob(jobId!, { encryption_enabled: 1 });
-    // The archive is an encrypted ZIP (backup-envelope.ts) that opens with
-    // the recovery password; the portable credentials inside are encrypted
-    // with a key derived from the same password and the backup's UUID.
-    backupUuid = crypto.randomUUID();
-    const recoveryPassword = generateRecoveryPassword();
-    const targetDir = path.join(BACKUPS_ROOT, String(job.user_id));
-    entries = await collectExportEntries(job.user_id, sections, {
-      mailAccountId: job.mail_account_id || null,
-      includeDownloadMail: job.include_download_mail === undefined ? true : Boolean(job.include_download_mail),
-      workDirectory: targetDir,
-      portableCredentialKey: envelopeDataKey(recoveryPassword, backupUuid),
-      backupUuid,
-      // Runs while the snapshot read holds its connection, on which it would
-      // not see a later cancellation: the control pool (side-pools.ts).
-      checkCancelled: () => checkExportCancelled(jobId, controlPool()),
+    await fs.promises.mkdir(dir, { recursive: true, mode: 0o700 });
+    for (const folder of [exportsRoot(), dir]) await fs.promises.chmod(folder, 0o700);
+    // Left by an earlier attempt of this job, which is not ready.
+    await removeFiles([envelopePartial, inner, scratch, final]);
+    await writeZip(exportEntries(job.user_id, sectionsOf(job.requested_sections), { providerCopies: Boolean(Number(job.provider_copies)), scratch }), inner, {
+      checkCancelled,
+      onEntry: count => count % 200 === 0 ? updateJob(jobId, { progress: Math.min(70, 5 + Math.floor(count / 200)) }, ['running']) : undefined,
     });
-    await checkExportCancelled(jobId);
-    await updateJob(jobId!, { phase: 'archiving', progress: 35 });
-    const contents = manifestContents(entries);
-    temporaryZipPath = path.join(targetDir, `${job.id}.zip.partial`);
-    finalPath = path.join(targetDir, `${job.id}.zip`);
-    // Left by an earlier attempt of this job, which is not ready (checked
-    // above): no committed row names either file, so no gate is needed.
-    await fs.promises.rm(temporaryZipPath, { force: true }).catch(() => {});
-    await fs.promises.rm(finalPath, { force: true }).catch(() => {});
-    await writeZip(entries, temporaryZipPath, {
-      checkCancelled: () => checkExportCancelled(jobId),
-      onProgress: async (phase, current, total) => {
-        const base = phase === 'prepare' ? 35 : 45;
-        const span = phase === 'prepare' ? 10 : 30;
-        await updateJob(jobId!, {
-          progress: Math.min(75, base + Math.round((current / Math.max(total, 1)) * span)),
-        });
-      },
-    });
-    await checkExportCancelled(jobId);
-    {
-      await updateJob(jobId!, { phase: 'encrypting', progress: 76 });
-      await writeBackupEnvelope(temporaryZipPath, finalPath, {
-        backupUuid,
-        password: recoveryPassword,
-        checkCancelled: () => checkExportCancelled(jobId),
-        onProgress: async (processed, total) => {
-          await updateJob(jobId!, {
-            progress: 76 + Math.round((processed / Math.max(total, 1)) * 19),
-          });
-        },
-      });
-      await fs.promises.rm(temporaryZipPath, { force: true });
-      temporaryZipPath = null;
-      await db.execute(
-        `INSERT INTO backup_archive_keys
-           (backup_uuid, user_id, export_job_id, server_wrapped_key, recovery_password_ciphertext)
-         VALUES (?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE
-           user_id = VALUES(user_id),
-           export_job_id = VALUES(export_job_id),
-           server_wrapped_key = VALUES(server_wrapped_key),
-           recovery_password_ciphertext = VALUES(recovery_password_ciphertext),
-           recovery_password_revealed_at = NULL,
-           expires_at = NULL`,
-        [
-          backupUuid,
-          job.user_id,
-          job.id,
-          wrapEnvelopePasswordForServer(recoveryPassword, backupUuid),
-          protectRecoveryPassword(recoveryPassword, backupUuid),
-        ]
-      );
-    }
-    const stat = await fs.promises.stat(finalPath);
-    if (stat.size > BACKUP_UPLOAD_MAX_SIZE) {
-      throw new Error('Backup exceeds the import upload limit. Export smaller sections so the downloaded archive can be restored.');
-    }
-    // Ready only while still running: a cancel asked meanwhile (cancelling)
-    // ends the job as cancelled, with its archive and key removed.
-    if (!await updateJob(jobId!, {
-      status: 'ready',
-      phase: 'ready',
-      progress: 100,
-      file_path: finalPath,
-      file_size: stat.size,
-      file_sha256: await sha256File(finalPath),
-      content_type: 'application/zip',
-      backup_uuid: backupUuid,
-      contents: contents ? JSON.stringify(contents) : null,
-      completed_at: new Date(),
-    }, { from: ['running'] })) throw new BackupJobCancelledError();
+    await updateJob(jobId, { phase: 'encrypting', progress: 70 }, ['running']);
+    const password = crypto.randomBytes(32).toString('base64url');
+    let shown = 70;
+    await writeEnvelope(inner, envelopePartial, { password, innerName: 'unihub-export.zip', readme: README, checkCancelled,
+      onProgress: (processed, total) => {
+        const progress = 70 + Math.floor((processed / Math.max(total, 1)) * 25);
+        if (progress === shown) return;
+        shown = progress;
+        return updateJob(jobId, { progress }, ['running']);
+      } });
+    await fs.promises.rename(envelopePartial, final);
+    const { size } = await fs.promises.stat(final);
+    const now = new Date();
+    // Ready only while still running: a cancel asked meanwhile ends it as cancelled.
+    if (!await updateJob(jobId, { status: 'ready', phase: 'ready', progress: 100, file_path: final, file_size: size, password_ciphertext: encrypt(password),
+      completed_at: UTC_SQL(now), expires_at: UTC_SQL(new Date(now.getTime() + KEEP_DAYS * 86400000)) }, ['running'])) throw new CancelledError();
   } catch (error) {
-    // A .partial file no row names and the instance backup leaves out.
-    if (temporaryZipPath) await fs.promises.rm(temporaryZipPath, { force: true }).catch(() => {});
-    const cancelled = error instanceof BackupJobCancelledError;
-    if (!cancelled) console.error('[BACKUP] Job failed:', error);
-    const outcome = await settleFailedJob(jobId, backupUuid, cancelled
-      ? { status: 'cancelled', phase: 'cancelled', progress: 100, error: null, completed_at: new Date() }
-      : { status: 'failed', phase: 'failed', progress: 100, error: (error as ApiError).message || 'Backup failed', completed_at: new Date() });
-    // Ready after all, or not settled: the archive and its key stay.
-    if (outcome !== 'settled') return;
-    // The rows first, then the archive.
-    if (finalPath) await removeUnpublishedArchive(finalPath);
+    const cancelled = error instanceof CancelledError;
+    if (!cancelled) log.error('EXPORT', 'An export failed', error, { job: jobId });
+    const ended = UTC_SQL(new Date());
+    // A failed or cancelled job goes with the ready ones' rule: 7 days later.
+    const settled = await updateJob(jobId, { status: cancelled ? 'cancelled' : 'failed', phase: cancelled ? 'cancelled' : 'failed', progress: 100,
+      error: cancelled ? null : 'The export could not be made. Try again; if it fails again, ask your administrator to look at the server log.',
+      completed_at: ended, expires_at: UTC_SQL(new Date(Date.now() + KEEP_DAYS * 86400000)) }, ['running', 'cancelling']).catch(() => false);
+    // Not settled (the database is unreachable): the next start queues it again.
+    await removeFiles(settled ? [envelopePartial, final] : [envelopePartial]);
   } finally {
-    await Promise.all(
-      entries
-        .filter(entry => entry.cleanupAfterWrite && entry.filePath)
-        .map(entry => fs.promises.rm(path.resolve(entry.filePath!), { force: true }).catch(() => {}))
-    );
-    activeExportJobs.delete(jobId);
+    await removeFiles([inner, scratch]);
   }
 }
 
-// mailAccountId limits a mail-only export to one owned account (the backup
-// offered before switching that account to Sync).
-async function startDataExportJob(userId: string, { sections, scope, includeDownloadMail = true, mailAccountId = null }: ExportOptions = {}) {
-  const normalizedSections = normalizeSections(sections || scope || 'full');
-  if (mailAccountId !== null) {
-    if (normalizedSections.length !== 1 || normalizedSections[0] !== 'mail') {
-      throw Object.assign(new Error('An account backup contains only mail.'), { status: 400, code: 'BACKUP_SECTION_UNSUPPORTED' });
-    }
-    const [owned] = await db.execute<ExportRow[]>('SELECT id FROM mail_accounts WHERE id = ? AND user_id = ? LIMIT 1', [mailAccountId, userId]);
-    if (!owned.length) throw Object.assign(new Error('Mail account not found'), { status: 404 });
-  }
-  const jobId = crypto.randomUUID();
-  // The server keeps the backup at least until this date when a policy says
-  // so (backup.server_retention_days); nothing removes it then. NULL:
-  // no minimum.
-  const retentionDays = (await resolvePolicy(userId, 'backup.server_retention_days')).value;
-  await db.execute(
-    `INSERT INTO data_export_jobs
-       (id, user_id, scope, status, phase, progress, requested_sections, encryption_enabled, include_download_mail, mail_account_id, keep_until)
-     VALUES (?, ?, ?, 'queued', 'queued', 0, ?, TRUE, ?, ?, ${retentionDays === null ? 'NULL' : 'UTC_TIMESTAMP() + INTERVAL ? DAY'})`,
-    [
-      jobId,
-      userId,
-      [...EXPORT_SECTIONS].every(section => normalizedSections.includes(section)) && mailAccountId === null ? 'full' : 'partial',
-      JSON.stringify(normalizedSections),
-      includeDownloadMail ? 1 : 0,
-      mailAccountId,
-      ...(retentionDays === null ? [] : [retentionDays]),
-    ]
-  );
-  scheduleDataExportWorker();
-  const [rows] = await db.execute<ExportRow[]>('SELECT * FROM data_export_jobs WHERE id = ? AND user_id = ? LIMIT 1', [jobId, userId]);
-  return serializeJob(rows[0]);
-}
-
-async function pumpDataExportJobs(runJob = runDataExportJob) {
-  if (exportWorkerRunning) {
-    exportWorkerNeedsRun = true;
-    return;
-  }
-  exportWorkerRunning = true;
+async function pumpDataExportJobs() {
+  if (workerRunning) { workerNeedsRun = true; return; }
+  workerRunning = true;
   try {
-    while (true) {
-      const [rows] = await db.execute<ExportRow[]>(
-        `SELECT id FROM data_export_jobs
-         WHERE status = 'queued'
-         ORDER BY created_at ASC
-         LIMIT 1`
-      );
+    for (;;) {
+      const [rows] = await db.execute<ExportRow[]>("SELECT id FROM data_export_jobs WHERE status = 'queued' ORDER BY created_at, id LIMIT 1");
       if (!rows.length) break;
-      await runJob(rows[0].id);
+      await runDataExportJob(rows[0].id);
     }
   } finally {
-    exportWorkerRunning = false;
-    if (exportWorkerNeedsRun) {
-      exportWorkerNeedsRun = false;
-      scheduleDataExportWorker();
-    }
+    workerRunning = false;
+    if (workerNeedsRun) { workerNeedsRun = false; scheduleDataExportWorker(); }
   }
 }
 
 function scheduleDataExportWorker() {
-  exportWorkerNeedsRun = true;
-  if (exportWorkerRunning || exportWorkerScheduled) return;
-  exportWorkerScheduled = true;
+  workerNeedsRun = true;
+  if (workerRunning || workerScheduled) return;
+  workerScheduled = true;
   setTimeout(() => {
-    exportWorkerScheduled = false;
-    exportWorkerNeedsRun = false;
-    pumpDataExportJobs().catch((error) => console.error('[BACKUP] Export worker crashed:', error));
+    workerScheduled = false;
+    workerNeedsRun = false;
+    pumpDataExportJobs().catch(error => log.error('EXPORT', 'The export worker stopped', error));
   }, 20);
 }
 
+/** At the worker owner's start: a job the last process was making is made again, one asked to stop ends. */
 async function resumePendingDataExportJobs({ schedule = true } = {}) {
-  const [pendingRows] = await db.execute<ExportRow[]>(
-    `SELECT COUNT(*) AS pending_jobs
-     FROM data_export_jobs
-     WHERE status IN ('queued', 'running', 'cancelling')`
-  );
-  await db.execute(
-    `DELETE archive_keys
-     FROM backup_archive_keys archive_keys
-     INNER JOIN data_export_jobs jobs ON jobs.id = archive_keys.export_job_id
-     WHERE jobs.status IN ('running', 'cancelling')`
-  );
-  await db.execute(
-    `UPDATE data_export_jobs
-     SET status = 'cancelled',
-         phase = 'cancelled',
-         progress = 100,
-         error = NULL,
-         completed_at = UTC_TIMESTAMP()
-     WHERE status IN ('queued', 'running', 'cancelling')
-       AND (cancel_requested = TRUE OR status = 'cancelling')`
-  );
-  await db.execute(
-    `UPDATE data_export_jobs
-     SET status = 'queued',
-         phase = 'queued',
-         progress = 0,
-         error = NULL,
-         cancel_requested = FALSE,
-         completed_at = NULL
-     WHERE status = 'running'`
-  );
+  await db.execute(`UPDATE data_export_jobs SET status = 'cancelled', phase = 'cancelled', progress = 100, error = NULL,
+    completed_at = UTC_TIMESTAMP(), expires_at = UTC_TIMESTAMP() + INTERVAL ${KEEP_DAYS} DAY
+    WHERE status IN ('queued', 'running', 'cancelling') AND (cancel_requested = TRUE OR status = 'cancelling')`);
+  await db.execute("UPDATE data_export_jobs SET status = 'queued', phase = 'queued', progress = 0, error = NULL WHERE status = 'running'");
   if (schedule) scheduleDataExportWorker();
-  return Number(pendingRows[0]?.pending_jobs) || 0;
+}
+
+async function startDataExportJob(userId: string, sections: readonly ExportSection[], providerCopies: boolean) {
+  const id = crypto.randomUUID();
+  // One export in progress per person: the insert happens only while none is.
+  const [inserted] = await db.execute<ResultSetHeader>(`INSERT INTO data_export_jobs (id, user_id, status, phase, progress, requested_sections, provider_copies)
+    SELECT ?, ?, 'queued', 'queued', 0, ?, ? FROM DUAL
+    WHERE NOT EXISTS (SELECT 1 FROM data_export_jobs WHERE user_id = ? AND status IN ('queued', 'running', 'cancelling'))`,
+  [id, userId, JSON.stringify(sections), providerCopies ? 1 : 0, userId]);
+  if (!inserted.affectedRows) throw conflict('EXPORT_IN_PROGRESS', 'An export is already being made. Wait for it to finish, or stop it, before starting another.');
+  scheduleDataExportWorker();
+  return serializeJob((await getDataExportJob(userId, id))!);
 }
 
 async function listDataExportJobs(userId: string) {
-  const [rows] = await db.execute<ExportRow[]>(
-    `SELECT jobs.*,
-            (archive_keys.recovery_password_ciphertext IS NOT NULL) AS recovery_password_available,
-            (archive_keys.recovery_password_revealed_at IS NOT NULL) AS recovery_password_revealed,
-            (archive_keys.server_wrapped_key IS NOT NULL) AS server_unlock_available
-     FROM data_export_jobs jobs
-     LEFT JOIN backup_archive_keys archive_keys ON archive_keys.export_job_id = jobs.id
-     WHERE jobs.user_id = ?
-     ORDER BY jobs.created_at DESC
-     LIMIT 25`,
-    [userId]
-  );
-  return (rows || []).map(serializeJob);
+  const [rows] = await db.execute<ExportRow[]>('SELECT * FROM data_export_jobs WHERE user_id = ? ORDER BY created_at DESC, id LIMIT 25', [userId]);
+  return rows.map(serializeJob);
 }
 
-async function getDataExportJob(userId: string, jobId: string | null) {
-  const [rows] = await db.execute<ExportRow[]>(
-    `SELECT jobs.*,
-            (archive_keys.recovery_password_ciphertext IS NOT NULL) AS recovery_password_available,
-            (archive_keys.recovery_password_revealed_at IS NOT NULL) AS recovery_password_revealed,
-            (archive_keys.server_wrapped_key IS NOT NULL) AS server_unlock_available
-     FROM data_export_jobs jobs
-     LEFT JOIN backup_archive_keys archive_keys ON archive_keys.export_job_id = jobs.id
-     WHERE jobs.id = ? AND jobs.user_id = ?
-     LIMIT 1`,
-    [jobId, userId]
-  );
-  return rows[0] || null;
+async function getDataExportJob(userId: string, jobId: string) {
+  const [[row]] = await db.execute<ExportRow[]>('SELECT * FROM data_export_jobs WHERE id = ? AND user_id = ?', [jobId, userId]);
+  return row || null;
 }
 
-function isBackupPathUnderRoot(filePath: string | null | undefined) {
-  const root = path.resolve(BACKUPS_ROOT);
-  const resolved = path.resolve(filePath || '');
-  return resolved === root || resolved.startsWith(`${root}${path.sep}`);
+const missing = () => notFound('EXPORT_NOT_FOUND', 'Export not found');
+
+/** The export's password, once: then it is gone from the server. */
+async function revealExportPassword(userId: string, jobId: string) {
+  return withTransaction(async connection => {
+    const [[row]] = await connection.execute<ExportRow[]>('SELECT status, password_ciphertext, password_revealed_at FROM data_export_jobs WHERE id = ? AND user_id = ? FOR UPDATE', [jobId, userId]);
+    if (!row) throw missing();
+    if (row.status !== 'ready') throw conflict('EXPORT_NOT_READY', 'The export is not ready');
+    if (!row.password_ciphertext) throw new ApiError(410, 'EXPORT_PASSWORD_SHOWN', 'The password was shown once and is not kept. Delete this export and make a new one.');
+    const password = decrypt(row.password_ciphertext);
+    if (password === null) throw new Error('The export password does not open with this installation\'s key');
+    await connection.execute('UPDATE data_export_jobs SET password_ciphertext = NULL, password_revealed_at = UTC_TIMESTAMP() WHERE id = ? AND user_id = ?', [jobId, userId]);
+    return password;
+  });
 }
 
 /**
- * The user's ready archive to send: the browser download and the
- * backup-archive ticket (file-tickets.ts) share these checks. An archive is
- * sent only after its recovery password was revealed, since without it the
- * file cannot be opened.
+ * The person's ready export to send (the export-archive ticket,
+ * file-tickets.ts): only once its password was shown, without which the file
+ * cannot be opened.
  */
-async function backupArchiveFile(userId: string, jobId: string) {
-  const job = await getDataExportJob(userId, jobId);
-  if (!job) throw notFound('BACKUP_NOT_FOUND', 'Backup job not found');
-  if (job.status !== 'ready' || !job.file_path) throw conflict('BACKUP_NOT_READY', 'Backup is not ready');
-  if (job.encryption_enabled) {
-    if (job.recovery_password_available) throw conflict('BACKUP_PASSWORD_UNSEEN', 'Reveal and save the recovery password before the first download');
-    if (!job.recovery_password_revealed) {
-      throw conflict('BACKUP_PASSWORD_MISSING', 'Recovery password metadata is missing. Create a new encrypted backup before downloading.');
-    }
-  }
-  if (!isBackupPathUnderRoot(job.file_path)) throw new Error('Backup path is outside the backup storage');
-  const filePath = path.resolve(job.file_path);
-  const stat = await fs.promises.stat(filePath);
-  // An encrypted ZIP since 0.28; the container of 0.27 keeps its extension.
-  const container = filePath.endsWith('.unihub-backup');
-  const extension = container ? 'unihub-backup' : 'zip';
-  return {
-    path: filePath,
-    size: stat.size,
-    contentType: job.content_type || (container ? 'application/vnd.unihub.backup' : 'application/zip'),
-    filename: `unihub-backup-${new Date().toISOString().slice(0, 10)}-${jobId}.${extension}`,
-  };
+async function exportArchiveFile(userId: string, jobId: string, executor: SqlExecutor = db) {
+  const [[job]] = await executor.execute<ExportRow[]>('SELECT * FROM data_export_jobs WHERE id = ? AND user_id = ?', [jobId, userId]);
+  if (!job) throw missing();
+  if (job.status !== 'ready' || !job.file_path) throw conflict('EXPORT_NOT_READY', 'The export is not ready');
+  if (!job.password_revealed_at) throw conflict('EXPORT_PASSWORD_UNSEEN', 'Show and save the password before the first download');
+  const file = finalFile(job);
+  if (path.resolve(job.file_path) !== file) throw missing();
+  const { size } = await fs.promises.stat(file).catch(() => { throw missing(); });
+  return { path: file, size, contentType: 'application/zip', filename: `unihub-export-${iso(job.completed_at)!.slice(0, 10)}.zip` };
 }
 
-async function markBackupDownloaded(userId: string, jobId: string) {
+async function markExportDownloaded(userId: string, jobId: string) {
   await db.execute('UPDATE data_export_jobs SET downloaded_at = UTC_TIMESTAMP() WHERE id = ? AND user_id = ?', [jobId, userId]);
 }
 
-interface DeleteJobOptions {
-  // Run in the deletion's transaction after the job's row is locked, on its
-  // connection: a refusal thrown here deletes nothing (backup-policy.ts, the
-  // person's minimum age), and an activity-log entry written here commits
-  // with the deletion (the administrator's path).
-  authorize?: (connection: SqlExecutor) => Promise<void>;
-  record?: (connection: SqlExecutor) => Promise<void>;
-}
-
-async function deleteDataExportJob(userId: string, jobId: string | null, { authorize, record }: DeleteJobOptions = {}) {
-  const active = (status: string) => ['queued', 'running', 'cancelling'].includes(status);
-  const job = await getDataExportJob(userId, jobId);
-  if (!job) return { error: 'Backup job not found', status: 404 };
-  if (active(job.status)) return { error: 'Stop the backup before deleting it', status: 409 };
-  // Under the job's row: the worker's writes to it wait, so what is checked
-  // is what is deleted.
-  type Outcome = { error: string; status: number } | { row: ExportRow };
-  const outcome = await withTransaction(async (connection): Promise<Outcome> => {
-    const [[row]] = await connection.execute<ExportRow[]>('SELECT status, file_path, backup_uuid FROM data_export_jobs WHERE id = ? AND user_id = ? FOR UPDATE', [jobId, userId]);
-    if (!row) return { error: 'Backup job not found', status: 404 };
-    if (authorize) await authorize(connection);
-    if (active(row.status)) return { error: 'Stop the backup before deleting it', status: 409 };
-    // A current read: a restore admitted from this backup locks its row
-    // first (backup-restore-jobs.ts), so it either committed and shows here
-    // or waits and then finds the backup gone.
-    const [activeRestore] = await connection.execute<ExportRow[]>(
-      `SELECT id FROM backup_restore_jobs
-       WHERE source_export_job_id = ? AND user_id = ?
-         AND status IN ('uploaded', 'validating', 'validated', 'queued', 'running', 'cancelling')
-       LOCK IN SHARE MODE`,
-      [jobId, userId]
-    );
-    if (activeRestore.length) return { error: 'This backup is currently used by a restore job', status: 409 };
-    await connection.execute(
-      `UPDATE backup_restore_jobs
-       SET source_export_job_id = NULL, archive_path = NULL
-       WHERE source_export_job_id = ? AND user_id = ?`,
-      [jobId, userId]
-    );
+/**
+ * Deletes one of the person's exports that is not being made: the row, in
+ * a transaction that `record` may write an audit entry in, then its files.
+ */
+async function deleteDataExportJob(userId: string, jobId: string, { record }: { record?: (connection: SqlExecutor) => Promise<void> } = {}) {
+  const row = await withTransaction(async connection => {
+    const [[found]] = await connection.execute<ExportRow[]>('SELECT id, user_id, status FROM data_export_jobs WHERE id = ? AND user_id = ? FOR UPDATE', [jobId, userId]);
+    if (!found) throw missing();
+    if (ACTIVE.includes(found.status)) throw conflict('EXPORT_RUNNING', 'Stop the export before deleting it');
     await connection.execute('DELETE FROM data_export_jobs WHERE id = ? AND user_id = ?', [jobId, userId]);
     if (record) await record(connection);
-    return { row };
+    return found;
   });
-  if (!('row' in outcome)) return outcome;
-  const { row } = outcome;
-  await pruneArchiveKeyIfUnreferenced(userId, row.backup_uuid);
-  // The row first, known committed; the file then, after an instance
-  // backup's copy when one runs (file-removal-gate.ts). Its name is the
-  // job's own, so nothing can name it again.
-  if (row.file_path && isBackupPathUnderRoot(row.file_path)) {
-    const file = path.resolve(row.file_path);
-    await fileRemovalGate.run(() => fs.promises.rm(file, { force: true }).catch(() => {}));
-  }
-  return { deleted: true };
+  await removeFiles([finalFile(row), ...workFiles(row)]);
 }
 
-async function cancelDataExportJob(userId: string, jobId: string | null) {
+async function cancelDataExportJob(userId: string, jobId: string) {
   const job = await getDataExportJob(userId, jobId);
-  if (!job) return { error: 'Backup job not found', status: 404 };
-  if (!['queued', 'running', 'cancelling'].includes(job.status)) {
-    return { error: 'Backup job is not running', status: 409 };
+  if (!job) throw missing();
+  const now = UTC_SQL(new Date());
+  const cancelled = await updateJob(jobId, { cancel_requested: 1, status: 'cancelled', phase: 'cancelled', progress: 100, completed_at: now,
+    expires_at: UTC_SQL(new Date(Date.now() + KEEP_DAYS * 86400000)) }, ['queued'])
+    || await updateJob(jobId, { cancel_requested: 1, status: 'cancelling', phase: 'cancelling' }, ['running', 'cancelling']);
+  if (!cancelled) throw conflict('EXPORT_NOT_RUNNING', 'The export is not being made');
+  return serializeJob((await getDataExportJob(userId, jobId))!);
+}
+
+/** Hourly (background-work.ts): exports whose time is up go, row first, then their files. */
+async function removeExpiredExports() {
+  const [rows] = await db.execute<ExportRow[]>(`SELECT id, user_id FROM data_export_jobs
+    WHERE expires_at <= UTC_TIMESTAMP() AND status NOT IN ('queued', 'running', 'cancelling')`);
+  for (const row of rows) {
+    const [deleted] = await db.execute<ResultSetHeader>(`DELETE FROM data_export_jobs WHERE id = ? AND expires_at <= UTC_TIMESTAMP()
+      AND status NOT IN ('queued', 'running', 'cancelling')`, [row.id]);
+    if (deleted.affectedRows) await removeFiles([finalFile(row), ...workFiles(row)]);
   }
-  // Each write applies only from the status its statement reads: a job the
-  // worker took meanwhile is asked to stop, one that ended stays as it is.
-  const cancelled = await updateJob(jobId!, {
-    cancel_requested: 1,
-    status: 'cancelled',
-    phase: 'cancelled',
-    progress: 100,
-    completed_at: new Date(),
-  }, { from: ['queued'] }) || await updateJob(jobId!, {
-    cancel_requested: 1,
-    status: 'cancelling',
-    phase: 'cancelling',
-  }, { from: ['running', 'cancelling'] });
-  if (!cancelled) return { error: 'Backup job is not running', status: 409 };
-  return { job: serializeJob((await getDataExportJob(userId, jobId))!) };
+  return rows.length;
+}
+
+/** For an administrator: what a person's exports are, never their password. */
+async function exportsOf(userId: string) {
+  const [rows] = await db.execute<ExportRow[]>('SELECT * FROM data_export_jobs WHERE user_id = ? ORDER BY created_at DESC, id', [userId]);
+  return rows.map(row => ({ id: row.id, status: row.status, file_size: row.file_size === null ? null : Number(row.file_size),
+    created_at: iso(row.created_at)!, completed_at: iso(row.completed_at), expires_at: iso(row.expires_at) }));
 }
 
 export {
-  BACKUPS_ROOT,
-  BACKUP_IMPORTS_ROOT,
-  BACKUP_RESTORES_ROOT,
-  EXPORT_SECTIONS,
-  normalizeSections,
-  parseRequestedSections,
-  crc32Buffer,
-  writeZip,
-  ZIP32_MAX_VALUE,
-  ZIP32_MAX_ENTRIES,
-  ZIP32_MAX_FILENAME_BYTES,
-  startDataExportJob,
+  KEEP_DAYS,
+  exportsRoot,
+  serializeJob,
   runDataExportJob,
   pumpDataExportJobs,
   scheduleDataExportWorker,
   resumePendingDataExportJobs,
+  startDataExportJob,
   listDataExportJobs,
   getDataExportJob,
+  revealExportPassword,
+  exportArchiveFile,
+  markExportDownloaded,
   deleteDataExportJob,
   cancelDataExportJob,
-  isBackupPathUnderRoot,
-  backupArchiveFile,
-  markBackupDownloaded,
-  serializeJob,
+  removeExpiredExports,
+  exportsOf,
 };

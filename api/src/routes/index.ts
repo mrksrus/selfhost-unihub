@@ -10,7 +10,7 @@ import contactsMergeRoutes = require('./contacts-merge');
 import addressBooksRoutes = require('./address-books');
 import directoryRoutes = require('./directory');
 import settingsRoutes = require('./settings');
-import backupRoutes = require('./backup');
+import exportRoutes = require('./export');
 import searchRoutes = require('./search');
 import recordingsRoutes = require('./recordings');
 import calendarRoutes = require('./calendar');
@@ -48,7 +48,6 @@ import logsRoutes = require('./logs');
 import { assertRouteTable, mergeRouteTables } from '../http/route';
 import { legacyRoutes } from './legacy-spec';
 import { MODULE_CATALOG } from '../services/module-catalog';
-import { SECTION_POLICIES } from '../services/backup-catalog';
 import { POLICIES } from '../services/settings';
 
 // The production route table: every key once, each with its spec. Files still
@@ -66,7 +65,7 @@ const routes = mergeRouteTables(
   addressBooksRoutes,
   directoryRoutes,
   settingsRoutes,
-  backupRoutes,
+  exportRoutes,
   searchRoutes,
   legacyRoutes(recordingsRoutes),
   legacyRoutes(calendarRoutes),
@@ -104,6 +103,6 @@ const routes = mergeRouteTables(
 );
 // A route declares only policy keys that can refuse an action.
 const refusablePolicies = Object.entries(POLICIES).filter(([, entry]) => entry.refuses.length).map(([key]) => key);
-assertRouteTable(routes, { moduleIds: MODULE_CATALOG.map(module => module.id), sections: Object.keys(SECTION_POLICIES), policyKeys: refusablePolicies });
+assertRouteTable(routes, { moduleIds: MODULE_CATALOG.map(module => module.id), policyKeys: refusablePolicies });
 
 export = routes;

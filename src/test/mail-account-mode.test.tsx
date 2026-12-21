@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MailAccountDialog } from '@/components/mail/MailAccountDialog';
 import { MailSyncControl, type SyncPanelFocus } from '@/components/mail/MailSyncControl';
@@ -52,7 +53,7 @@ function EditorHarness({ account }: { account?: MailAccount }) {
   </>;
 }
 const mountEditor = (account?: MailAccount) => {
-  render(<QueryClientProvider client={client}><EditorHarness account={account} /></QueryClientProvider>);
+  render(<MemoryRouter><QueryClientProvider client={client}><EditorHarness account={account} /></QueryClientProvider></MemoryRouter>);
   fireEvent.click(screen.getByRole('button', { name: account ? 'Edit account' : 'Add account' }));
   return screen.getByRole('dialog');
 };
@@ -101,7 +102,7 @@ describe('a rule set while the login was being tested (403 POLICY_FORBIDS)', () 
     });
     vi.mocked(api.post).mockResolvedValueOnce({ status: 403, error: FORCED, code: 'POLICY_FORBIDS', details: { policy: 'mail.mode.new_accounts', reason: FORCED } });
     const session = { user: { id: 'owner' }, isOffline: false } as unknown as AuthContextType;
-    render(<AuthContext.Provider value={session}><QueryClientProvider client={client}><EditorHarness /></QueryClientProvider></AuthContext.Provider>);
+    render(<AuthContext.Provider value={session}><MemoryRouter><QueryClientProvider client={client}><EditorHarness /></QueryClientProvider></MemoryRouter></AuthContext.Provider>);
     fireEvent.click(screen.getByRole('button', { name: 'Add account' }));
     const dialog = screen.getByRole('dialog');
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/policies/effective', expect.anything()));
@@ -179,21 +180,15 @@ describe('pre-save impact for an existing account', () => {
     expect(saveButton(dialog)).toBeEnabled();
   });
 
-  it('switches Download to Sync with counts, a backup first and the typed address', async () => {
-    vi.mocked(api.get).mockImplementation(async (endpoint: string) => endpoint.startsWith('/backup/jobs/')
-      ? { data: { job: { id: 'job-1', status: 'running', progress: 40, encryption_enabled: false } } }
-      : { data: impact({ local_only: 7, gmail_duplicates: 3, total_removals: 10 }) });
-    vi.mocked(api.post).mockResolvedValue({ data: { job: { id: 'job-1', status: 'queued', progress: 0, encryption_enabled: false } } });
+  it('switches Download to Sync with counts, an export first and the typed address', async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: impact({ local_only: 7, gmail_duplicates: 3, total_removals: 10 }) });
     const dialog = mountEditor(downloadAccount);
     fireEvent.click(within(dialog).getByRole('radio', { name: /Sync — works like a mail client/ }));
     expect(within(dialog).getByText(/Sync makes the server the source of truth/)).toBeInTheDocument();
     expect(await within(dialog).findByTestId('mail-mode-impact-total')).toHaveTextContent('10 emails will be removed from UniHub.');
     expect(impactCalls()).toEqual(['/mail/accounts/a2/mode-impact?mode=sync&sync_window_days=&trash_window_days=30']);
     expect(within(dialog).getByText('no longer on the server')).toBeInTheDocument();
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Download a backup first' }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/mail/accounts/a2/backup-export'));
-    expect(await within(dialog).findByText(/Preparing backup…/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Export my mail first' })).toHaveAttribute('href', '/settings?section=export');
 
     expect(saveButton(dialog)).toBeDisabled();
     fireEvent.change(within(dialog).getByLabelText(/to confirm/), { target: { value: 'archive@example.test' } });
@@ -201,22 +196,6 @@ describe('pre-save impact for an existing account', () => {
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/mail/accounts/a2', expect.objectContaining({
       sync_mode: 'sync', confirm_address: 'archive@example.test', sync_mode_confirmed: true, delete_emails_on_server: false,
     })));
-  });
-});
-
-describe('backups forbidden by the rules', () => {
-  it('offers no backup before switching Download to Sync', async () => {
-    const auth = { user: { id: 'owner' }, isOffline: false } as unknown as AuthContextType;
-    vi.mocked(api.get).mockImplementation(async (endpoint: string) => endpoint.startsWith('/policies')
-      ? policiesAnswer({ 'backup.create': { value: 'forbidden', reason: 'Your administrator has turned off backups.' } })
-      : { data: impact({ local_only: 2, total_removals: 2 }) });
-    render(<AuthContext.Provider value={auth}><QueryClientProvider client={client}><EditorHarness account={downloadAccount} /></QueryClientProvider></AuthContext.Provider>);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit account' }));
-    const dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('radio', { name: /Sync — works like a mail client/ }));
-    expect(await within(dialog).findByTestId('mail-mode-impact-total')).toHaveTextContent('2 emails will be removed from UniHub.');
-    await waitFor(() => expect(vi.mocked(api.get).mock.calls.some(([endpoint]) => endpoint.startsWith('/policies'))).toBe(true));
-    await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Download a backup first' })).not.toBeInTheDocument());
   });
 });
 
@@ -270,7 +249,7 @@ describe('sync policy upgrade gate', () => {
     </>;
   }
   const mountPanel = (accounts: MailAccount[]) =>
-    render(<QueryClientProvider client={client}><PanelHarness accounts={accounts} /></QueryClientProvider>);
+    render(<MemoryRouter><QueryClientProvider client={client}><PanelHarness accounts={accounts} /></QueryClientProvider></MemoryRouter>);
 
   it('appears for every unconfirmed Sync account (with or without removals), and confirm posts the typed address', async () => {
     vi.mocked(api.post).mockResolvedValue({ data: { confirmed: true, queued: true } });
@@ -282,7 +261,7 @@ describe('sync policy upgrade gate', () => {
     expect(notices).toHaveLength(2);
     expect(notices[0]).toHaveTextContent('Turn on mail-client behavior for old@example.test: 5 emails that are no longer on the server will be removed from UniHub.');
     expect(notices[1]).toHaveTextContent('Turn on mail-client behavior for empty@example.test: nothing is removed now');
-    expect(within(notices[0]).getByRole('button', { name: 'Back up first' })).toBeInTheDocument();
+    expect(within(notices[0]).getByRole('link', { name: 'Export first' })).toHaveAttribute('href', '/settings?section=export');
     await waitFor(() => expect(within(panel).getAllByText(/Turn on mail-client behavior for/)[0].closest('p')).toHaveFocus());
 
     fireEvent.click(within(notices[0]).getByRole('button', { name: 'Confirm…' }));
@@ -322,9 +301,6 @@ describe('sync policy upgrade gate', () => {
     expect(await within(confirmDialog).findByRole('alert')).toHaveTextContent('This account changed in the meantime. Try again.');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mail-accounts'] });
     expect(within(confirmDialog).getByLabelText(/to confirm/)).toHaveValue('old@example.test');
-    vi.mocked(api.post).mockResolvedValueOnce({ status: 409, error: 'A restore of Mail is running. Try again when it has finished.', code: 'RESTORE_IN_PROGRESS' });
-    fireEvent.click(within(confirmDialog).getByRole('button', { name: /Turn on and remove/ }));
-    await waitFor(() => expect(within(confirmDialog).getByRole('alert')).toHaveTextContent('A restore of Mail is running.'));
     expect(screen.getByRole('dialog', { name: 'Turn on mail-client behavior' })).toBeInTheDocument();
   });
 
@@ -345,10 +321,10 @@ describe('provider sync warnings', () => {
   const gmail: MailAccount = { ...syncAccount, provider: 'gmail', sync_warnings: ['gmail_all_mail_hidden', 'future_warning_code'] };
 
   it('explains a hidden Gmail All Mail in the sync panel row and the account settings, ignoring unknown codes', async () => {
-    render(<QueryClientProvider client={client}>
+    render(<MemoryRouter><QueryClientProvider client={client}>
       <MailSyncControl accounts={[gmail]} viewAccountIds={['a1']} jobs={[]} jobsError={false} operations={[]} operationsError={false}
         syncing={new Set()} cancelling={new Set()} onSync={vi.fn()} onCancel={vi.fn()} panel="default" onPanelChange={vi.fn()} touch={false} />
-    </QueryClientProvider>);
+    </QueryClientProvider></MemoryRouter>);
     const panel = await screen.findByRole('dialog');
     const rows = within(panel).getAllByText(/Gmail’s “All Mail” is hidden from IMAP/);
     expect(rows).toHaveLength(1);

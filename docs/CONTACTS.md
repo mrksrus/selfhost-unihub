@@ -58,8 +58,7 @@ never appear in them.
 
 ## API
 
-All routes need a signed-in session, are gated by the Contacts module and
-refuse writes (409) while a restore of contacts runs. State-changing requests
+All routes need a signed-in session and are gated by the Contacts module. State-changing requests
 need `X-CSRF-Token`. Another person's contact, photo, merge or import answers
 404.
 
@@ -174,9 +173,7 @@ made of them: a create or update without any of the contact fields, or with a
 flat field, is refused with `INVALID_CONTACT` and changes nothing.
 
 Each contact still keeps up to three places per kind (`legacy_slot`): a new
-email or number takes a free place when one of those apps could hold it. The
-restore of a backup older than format 5 writes its fixed 3+3 fields through
-them ([Backup format](BACKUP_FORMAT.md)).
+email or number takes a free place when one of those apps could hold it.
 
 ## Import
 
@@ -343,7 +340,7 @@ How long the bin keeps items is the person's `bin_retention` setting (7,
 30 or 90 days or forever; 30 by default). Deleting from the bin for good and
 emptying it are refused while the `bin.delete` policy forbids them. The
 hourly `bin.purge` deletes what is past its time, never while Contacts is
-off or being restored, and never what the retention in force then (an
+off, and never what the retention in force then (an
 administrator's minimum included) still keeps.
 
 ## Shared address books
@@ -434,7 +431,7 @@ by default, until someone restores or deletes them), as a personal bin keeps
 its person's minimum. The hourly purge deletes a book's items past
 that time, and a book deleted that long ago with its contacts, photos, bin
 and shares, book by book, reading the minimum again under the book's lock.
-It does not follow anyone's module switch or restore lock, since nobody
+It does not follow anyone's module switch, since nobody
 owns the book. The daily photo sweep removes the files under
 `books/<book id>/`.
 
@@ -499,8 +496,7 @@ Everyone) or made by them appear in:
 ### API
 
 All routes need a signed-in session and the Contacts module, except the
-administrator's and `/api/directory/me`. No personal restore touches a book,
-so no restore of contacts blocks them. Writes need `X-CSRF-Token`.
+administrator's and `/api/directory/me`. Writes need `X-CSRF-Token`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -531,19 +527,15 @@ columns) is read in the same model until it is refreshed.
 
 ## Backup and restore (ALPHA)
 
-**ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
+**ALPHA: backup and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
-Data schema 5 carries the contacts with their values, kept properties,
-photos (as archive files), UID aliases and "Not the same person" pairs;
-restore remaps the ids. A shared book's contacts, its bin and the company
-directory are organisation data: only the instance backup carries them
-([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
-Merges are not in a backup: a restore brings back
-contacts, not a 30-day undo. From data schema 7 the bin's contacts are
-archived with the contacts section (`restoreBinItems` in `services/bin.ts`);
-a merged-away contact comes back as an ordinary deleted one. A backup made by 0.26.0 cannot be
-read by an older UniHub; 0.26.0 reads the older archives. See
-[Backup format](BACKUP_FORMAT.md) and [Backup and restore](BACKUP_RESTORE.md).
+The instance backup carries every contact, personal and in shared books, with
+its values, kept properties, photos, UID aliases, "Not the same person"
+pairs, merges and bins, and the company directory; a restore keeps their ids,
+so a binned contact can be restored from the bin afterwards ([Backups and
+data recovery](DATA_RECOVERY.md)). [Export my data](DATA_EXPORT.md) writes a
+person's own contacts as one vCard 4.0 file with photos; a shared book's
+contacts are not in it.
 
 ## The page
 

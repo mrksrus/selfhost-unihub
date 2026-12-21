@@ -18,7 +18,7 @@ const { createBackupRuntime } = require('./helpers/isolated-backup-runtime.cts')
 //   locked areas and keeps the exempt routes; compliance is per device and
 //   never for an administrator's own device by role
 // - the Android app's own contacts sync and the recording uploads stay open,
-//   and a disabled module or a running restore answers as before
+//   and a disabled module answers as before
 // - no requirement, a maximum time in the background alone, or a screenshot
 //   rule refuses nothing
 test('app lock policy: the admin sets it, the gate refuses a device short of it on the locked areas only, per device', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async () => {
@@ -138,8 +138,8 @@ test('app lock policy: the admin sets it, the gate refuses a device short of it 
     await refused(laptop, 'GET', '/mail/accounts', mailOnly);
     await refused(laptop, 'POST', '/mail/accounts', mailOnly, { email: 'x@example.test' });
     await refused(laptop, 'GET', '/settings/values/mail-accounts', mailOnly);
-    for (const route of ['/bin', '/stats', '/search?q=Robin', '/offline/snapshot', '/backup/jobs']) await refused(laptop, 'GET', route, mailOnly);
-    await refused(laptop, 'POST', '/files/tickets', mailOnly, { kind: 'backup-archive', id: crypto.randomUUID() });
+    for (const route of ['/bin', '/stats', '/search?q=Robin', '/offline/snapshot', '/export/jobs']) await refused(laptop, 'GET', route, mailOnly);
+    await refused(laptop, 'POST', '/files/tickets', mailOnly, { kind: 'export-archive', id: crypto.randomUUID() });
     // A task made from an email, or linked to one, copies the email's header:
     // a Calendar route, but Mail's lock applies. A task without an email is Calendar's alone.
     await refused(laptop, 'POST', '/calendar/events', mailOnly, { title: 'Call Power Co', is_todo_only: true, source_email_id: email });
@@ -201,18 +201,12 @@ test('app lock policy: the admin sets it, the gate refuses a device short of it 
     await report(laptop, ['app'], '60');
     for (const route of ['/mail/accounts', '/contacts', '/bin']) await laptop('GET', route);
 
-    // --- A disabled module and a running restore answer as before ------------
+    // --- A disabled module answers as before ----------------------------------
     await laptop('PUT', '/modules', { modules: { contacts: { enabled: false } } });
     for (const headers of [{}, nativeHeaders]) {
       assert.equal((await phone('GET', '/contacts?limit=50', undefined, 403, headers)).code, 'MODULE_DISABLED', 'the old app\'s "Contacts gone" answer');
     }
     await laptop('PUT', '/modules', { modules: { contacts: { enabled: true } } });
-    const restoreId = crypto.randomUUID();
-    await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restoreId, ids.alex, JSON.stringify(['contacts'])]);
-    for (const headers of [{}, nativeHeaders]) {
-      assert.equal((await phone('POST', '/contacts', { name: { given: 'Kim' } }, 409, headers)).code, 'RESTORE_IN_PROGRESS');
-    }
-    await pool.execute('DELETE FROM backup_restore_jobs WHERE id = ?', [restoreId]);
 
     // --- A device short of the lock still signs a lost device out ------------
     const laptopId = (await laptop('GET', '/devices/current')).device.id;

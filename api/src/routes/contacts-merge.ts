@@ -14,7 +14,7 @@ import { autoMerge, listMerges, mergeContacts, undoMerge } from '../services/con
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 
 const readRoute = { auth: 'user' as const, module: 'contacts' };
-const contactRoute = { ...readRoute, restoreSection: 'contacts' };
+const contactRoute = { ...readRoute };
 const SMALL_BODY = 16 * 1024;
 // 500 group ids of 32 characters with JSON quoting.
 const AUTO_BODY = 64 * 1024;

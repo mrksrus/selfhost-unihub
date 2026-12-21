@@ -8,7 +8,7 @@ import { listBin, restoreFromBin, restoreBinItem, deleteBinItem, emptyBin } from
 // The bin (0.28, D13): listing, restoring, deleting for good and emptying.
 // One route serves every module's items, so the bin service checks each
 // item's module switch and the restore lock of its section; the routes are
-// core routes (module and restoreSection null). Deleting for good and
+// core routes (module null). Deleting for good and
 // emptying remove data for good: they name bin.delete (F13).
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 
@@ -18,7 +18,7 @@ function failed(error: unknown, fallback: string) {
   return answer;
 }
 
-const binRoute = { auth: 'user' as const, module: null, restoreSection: null };
+const binRoute = { auth: 'user' as const, module: null };
 
 export = defineRoutes({
   'GET /api/bin': { auth: 'user', module: null, handler: async (req: Request, userId: string) => {

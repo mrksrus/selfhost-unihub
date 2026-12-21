@@ -54,7 +54,7 @@ describe('the start answer', () => {
     return response;
   };
   const startOf = (id: string) => ({ user: { id, email: `${id}@example.com` }, csrfToken: `${id}-token`,
-    modules: [{ id: 'mail', label: 'Mail', visible: true, enabled: true, background: true, backgroundSupported: true, recoverySection: null }],
+    modules: [{ id: 'mail', label: 'Mail', visible: true, enabled: true, background: true, backgroundSupported: true }],
     pages: [{ id: 'mail', label: 'Mail', module: 'mail', visible: true }],
     policies: { policies: {}, rules: [], revision: 1, acknowledged_revision: 1, two_factor: null }, settings: {} }) as unknown as StartResponse;
   afterEach(() => { vi.unstubAllGlobals(); window.__unihubStart = undefined; });

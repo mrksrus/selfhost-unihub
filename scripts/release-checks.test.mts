@@ -74,13 +74,13 @@ function collect(layout: Record<string, Record<string, unknown>>) {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 const complete = () => ({
-  'unihub-evidence-part-container-attempt1/recovery.json': { result: 'passed' },
   'unihub-evidence-part-container-attempt1/instance-drill.json': { result: 'passed' },
+  'unihub-evidence-part-container-attempt1/export-check.json': { result: 'passed' },
   ...Object.fromEntries([1, 2, 3, 4].map(k => [`unihub-evidence-part-android-server-${k}-attempt1/android-server/android-36-part${k}of4.json`, { passed: true }])),
   ...Object.fromEntries(['0.27.1', '0.27.0', '0.26.0'].map((from, index) => [`unihub-evidence-part-upgrade-${index + 1}-attempt1/upgrade/previous-${index + 1}.json`, { result: 'passed', from }])),
 } as Record<string, Record<string, unknown>>);
 
-test('the release evidence is complete only with the drill and an upgrade from each of three releases', () => {
+test('the release evidence is complete only with the drill, the export check and an upgrade from each of three releases', () => {
   const ok = collect(complete());
   assert.equal(ok.status, 0, ok.output);
   assert.equal(ok.manifest.complete, true);
@@ -90,7 +90,10 @@ test('the release evidence is complete only with the drill and an upgrade from e
   delete withoutDrill['unihub-evidence-part-container-attempt1/instance-drill.json'];
   const noDrill = collect(withoutDrill);
   assert.equal(noDrill.status, 1);
-  assert.match(noDrill.manifest.parts.container.problem, /missing instance-drill\.json/);
+  assert.match(noDrill.manifest.parts.container.problem, /instance-drill\.json/);
+  const withoutExport = complete();
+  delete withoutExport['unihub-evidence-part-container-attempt1/export-check.json'];
+  assert.match(collect(withoutExport).manifest.parts.container.problem, /export-check\.json/);
 
   const failedUpgrade = complete();
   failedUpgrade['unihub-evidence-part-upgrade-2-attempt1/upgrade/previous-2.json'] = { result: 'failed', from: '0.27.0' };
@@ -109,7 +112,7 @@ test('the release evidence is complete only with the drill and an upgrade from e
   assert.match(missing.manifest.parts['upgrade-1'].problem, /missing: no upload/);
 });
 
-test('only the instance backup drill may run without the sandbox, and never in CI', () => {
+test('only the export check may run without the sandbox, and never in CI', () => {
   const mode = (bwrap: boolean, env: NodeJS.ProcessEnv, allowWithoutSandbox: boolean) => localSandboxMode({ bwrap, env, allowWithoutSandbox });
   const flag = { UNIHUB_LOCAL_WITHOUT_SANDBOX: '1' };
   assert.equal(mode(true, flag, false), 'sandbox');
@@ -129,14 +132,15 @@ test('only the instance backup drill may run without the sandbox, and never in C
       return { status: result.status, output: result.stdout + result.stderr, left: fs.readdirSync(tmp) };
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   };
-  const gate = run('recovery-fresh-install.mts', flag);
-  assert.notEqual(gate.status, 0);
-  assert.match(gate.output, /does not apply/);
-  assert.deepEqual(gate.left, [], 'The user-restore gate made nothing');
-  const drillInCi = run('instance-backup-drill.mts', { ...flag, CI: 'true' });
-  assert.notEqual(drillInCi.status, 0);
-  assert.match(drillInCi.output, /refused in CI/);
-  assert.deepEqual(drillInCi.left, [], 'The drill made nothing in CI');
+  const exportInCi = run('export-check.mts', { ...flag, CI: 'true' });
+  assert.notEqual(exportInCi.status, 0);
+  assert.match(exportInCi.output, /refused in CI/);
+  assert.deepEqual(exportInCi.left, [], 'The export check made nothing in CI');
+  // The drill's default backup folder is /app/uploads itself.
+  const drill = run('instance-backup-drill.mts', flag);
+  assert.notEqual(drill.status, 0);
+  assert.match(drill.output, /does not apply/);
+  assert.deepEqual(drill.left, [], 'The drill made nothing');
 });
 
 test('the upgrade check reads mail in full and fails closed when its contents are lost', async () => {

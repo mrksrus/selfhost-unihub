@@ -1,7 +1,6 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import { db } from '../state';
 import { withTransaction } from './transactions';
-import { isSectionRestoreActive } from './restore-locks';
 import { SETTLED } from './mail-engine/operation-states';
 import { deleteEmailRows, removeUnreferencedFiles } from './mail-sync-policy';
 import { publishMailChanged } from './realtime';
@@ -18,7 +17,6 @@ function fail(message: string, status = 409, code?: string) { return Object.assi
 async function deleteTrashForGood(userId: string, ids: unknown) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some(id => typeof id !== 'string')) throw fail('Select between 1 and 500 messages.', 400);
   const unique = [...new Set(ids as string[])].sort();
-  if (await isSectionRestoreActive(userId, 'mail')) throw fail('Mail restore in progress');
   const marks = unique.map(() => '?').join(',');
   const removed = await withTransaction(async cx => {
     const [emails] = await cx.execute<RowDataPacket[]>(`SELECT e.id, e.mail_account_id,

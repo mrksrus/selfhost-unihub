@@ -1,6 +1,6 @@
 # UniHub as a TrueNAS app
 
-**ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
+**ALPHA: backup and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
 [Installation guide](INSTALLATION.md) · [Main page](../README.md)
 
@@ -21,8 +21,9 @@ the page opened as `http://NAS-IP:port` loads but cannot keep you signed in.
 Put an HTTPS reverse proxy in front of the app's port (Nginx Proxy Manager,
 Caddy, Traefik, a tunnel) with a certificate your devices trust. A public
 domain or Internet access is not required; private DNS works. The proxy
-must let chat uploads of 101 MB through, and pass WebSockets for calls
-between networks ([what each proxy needs](UPGRADING.md#0351-calls-between-networks)). See
+must let chat uploads of 101 MB through, pass large downloads unbuffered,
+and pass WebSockets for calls between networks
+([what each proxy needs](UPGRADING.md#0351-calls-between-networks)). See
 [Prepare your server and browser address](INSTALLATION.md#1-prepare-your-server-and-browser-address).
 
 ## The form
@@ -36,7 +37,7 @@ between networks ([what each proxy needs](UPGRADING.md#0351-calls-between-networ
 | Origins | `ALLOWED_ORIGINS`: every address people open UniHub at, as in the browser (`https://hub.example.com`, with the port when it is not 443). Each must be HTTPS; the installation refuses any other address. While the port's bind mode is Publish, the app's Web UI button opens the first one. Signing in at Microsoft runs on one of them ([Microsoft 365 setup](MICROSOFT_365_SETUP.md)); signing in at Google needs one under a real domain name, not an IP address ([Google setup](GOOGLE_SETUP.md#before-you-start)). |
 | User ID, Group ID | The user everything in the UniHub container runs as and that owns the uploads. Changing it later does not change the owner of existing files. |
 | WebUI Port | `UNIHUB_HTTP_PORT` and the published port. It serves plain HTTP for your reverse proxy. |
-| Uploads Storage | `/app/uploads`: mail originals, attachments, recordings and account backups. |
+| Uploads Storage | `/app/uploads`: mail originals, attachments, recordings, chat files, exports, the app log and the nightly backups (`instance-backups/`). |
 | Database Storage | MariaDB's data. |
 
 Everything else goes into **Additional Environment Variables**, described in the
@@ -58,10 +59,12 @@ Everything else goes into **Additional Environment Variables**, described in the
   addresses. An Exchange server with a certificate from the organisation's
   own authority also needs `NODE_EXTRA_CA_CERTS` and an Additional Storage
   ([Exchange, for the UniHub administrator](EXCHANGE.md#for-the-unihub-administrator)).
-- `ENCRYPTION_KEY_PREVIOUS` and `BACKUP_MASTER_KEY`:
+- `ENCRYPTION_KEY_PREVIOUS`:
   [changing the encryption key](INSTALLATION.md#changing-the-encryption-key).
-- `INSTANCE_BACKUP_DIR` and `INSTANCE_BACKUP_KEY`, with an Additional Storage
-  mounted at that folder: the [instance backup](DATA_RECOVERY.md#instance-backup).
+- `INSTANCE_BACKUP_DIR`, with an Additional Storage mounted at that folder, to
+  keep the backups on a dataset of their own; `INSTANCE_BACKUP_KEY` to use
+  your own backup key. Both are optional:
+  [Backups](DATA_RECOVERY.md#instance-backup).
 
 Calls need no field or port: between networks their sound goes through
 UniHub's web connection, through the reverse proxy
@@ -69,9 +72,19 @@ UniHub's web connection, through the reverse proxy
 
 ## Keep your data recoverable
 
-Back up the two storage datasets together with the form's secrets; a snapshot
-of one without the other, or either without the encryption key, is not a
-usable backup. Take one before every app update: a database upgrade runs at
+UniHub backs itself up every night into Uploads Storage once its first run is
+over. Save the backup key when Admin › Backups asks for it, and download a
+backup now and then or replicate the dataset: a backup on the uploads dataset
+is lost with it. To restore on a new installation, copy the `.uhib` file into
+its `instance-backups/` folder (owned by the app's user), sign in as the
+initial administrator and choose **Restore from a backup**; the app's
+container stops when the restore is done and starts again as the restored
+installation (if the app shows Stopped, start it)
+([Restore on a new installation](DATA_RECOVERY.md#restore-on-a-new-installation)).
+
+Snapshots are a second copy: back up the two storage datasets together with
+the form's secrets; a snapshot of one without the other, or either without the
+encryption key, is not a usable backup. Take one before every app update: a database upgrade runs at
 the first start of a new version and cannot be undone by rolling the app back
 ([upgrade guide](UPGRADING.md)). The catalog also updates MariaDB, which
 cannot return to an older version either.

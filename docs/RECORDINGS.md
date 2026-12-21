@@ -247,8 +247,7 @@ Discard only for drafts and refused files.
    notification **Recording not uploaded yet** with the percentage reached.
    It uses the same notification tag as the device's notice, so the user sees
    one notice per recording, and it is dropped if the upload moved on. It is
-   not sent while Recordings is disabled, and waits while a restore of
-   recordings is running.
+   not sent while Recordings is disabled.
 
 The service worker sends `X-Background-Sync: 1` instead of the CSRF token,
 which it cannot read. The server accepts that header only for the upload start,
@@ -308,23 +307,11 @@ deleted when:
 
 ## Backup and Restore
 
-Recording backups include recording metadata, original stored files, tags,
-tag links, and the recordings still in the bin with their files (one whose file
-is missing is left out with a warning). Validation requires every declared recording file to exist and match
-its SHA-256 checksum.
-Restore additionally checks the audio signature before storing a canonical
-audio content type. Unsupported files reject the restore transaction.
-
-Restore matches recordings by their stable UID, then ID, then normalized
-title/date/size, then original filename and size when the restored file is
-available; the checksum only verifies the file.
-Tags match by normalized name, and links are remapped to the restored recording
-and tag IDs. Keep both creates a new recording ID while preserving its tags.
-
-Files are copied into a restore-job-specific directory and removed if the
-database transaction fails or the job is cancelled.
-
-See [Backup and Restore Guide](BACKUP_RESTORE.md).
+The instance backup carries the recordings with their files, tags, tag links
+and the recordings in the bin with their files; a restore keeps their ids
+([Backups and data recovery](DATA_RECOVERY.md)). [Export my
+data](DATA_EXPORT.md) writes each recording as its stored file, those of the
+category music under `Music/`.
 
 ## Security Notes
 

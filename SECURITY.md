@@ -30,7 +30,7 @@ broken), and this table says where it cannot.
 
 | What | How it is protected | Against a quantum computer |
 | --- | --- | --- |
-| Stored mail and calendar passwords, provider tokens, two-factor secrets, S/MIME keys, personal and instance backups, sign-in sessions | Symmetric: AES-256 and HMAC with the installation's keys. A personal backup is encrypted with a recovery password of its own, of which the server that made it keeps a copy under its keys. The server holds the keys, so this protects a stolen disk or backup, not against the server itself | Safe |
+| Stored mail and calendar passwords, provider tokens, two-factor secrets, S/MIME keys, instance backups, exports, sign-in sessions | Symmetric: AES-256 and HMAC with the installation's keys. An instance backup is encrypted with a backup key of its own, which the server keeps sealed with its own key when it made it; an export with a password the server forgets once it was shown. The server holds the keys, so this protects a stolen disk or backup, not against the server itself | Safe |
 | Chat messages, each person's chat history on the server, the approval of a new device, calls through UniHub | End-to-end between the devices. Hybrid: X-Wing (ML-KEM-768 together with X25519), then AES | Protected by two methods; breaking one is not enough |
 | The signatures on chat messages | ML-DSA-44 | Post-quantum, but not hybrid: the library has no suite with a hybrid signature. A break of ML-DSA would let one member of a chat write as another; it would not let anyone read |
 | Direct calls (device to device) | Every sound frame is encrypted by UniHub with hybrid-agreed keys, inside the browser's own call encryption (DTLS-SRTP) | UniHub's layer is protected by two methods. The outer layer is the browser's own: a page can neither tell nor set how it agrees its keys, so UniHub's encryption is inside it and does not rely on it |
@@ -89,4 +89,4 @@ Use the latest stable release and follow the [upgrade guide](docs/UPGRADING.md).
 
 UniHub stores sensitive mail and account data. Maintain recoverable backups of both the database and uploads, together with the keys needed to restore them. Offline reading stores a user-approved copy on that device; clearing the saved copy is available in Settings.
 
-Operational settings and current feature limits are documented in the [README](README.md), [authentication guide](docs/AUTH_ADMIN_SETTINGS.md), [PWA guide](docs/PWA.md), and [backup restore guide](docs/BACKUP_RESTORE.md).
+Operational settings and current feature limits are documented in the [README](README.md), [authentication guide](docs/AUTH_ADMIN_SETTINGS.md), [PWA guide](docs/PWA.md), and [backups guide](docs/DATA_RECOVERY.md).

@@ -7,7 +7,6 @@ import { db } from '../state';
 import { ApiError, badRequest, conflict, notFound } from '../http/errors';
 import { log } from '../log';
 import { blockedBackgroundModulesByUser, canRunModule } from './access-policy';
-import { isSectionRestoreActive } from './restore-locks';
 import { withTransaction } from './transactions';
 import { isDraftSendRunning, loadDraftEmail, lockDraftForSend, sendStoredDraft, trackDraftSend } from './mail-drafts';
 // Through the facade, as the draft routes did, so their tests can stub sending.
@@ -58,7 +57,6 @@ function parseSendAt(value: unknown, now = Date.now()) {
 }
 
 const inProgress = () => conflict('SCHEDULED_SEND_IN_PROGRESS', 'This message is being sent now.');
-const restoring = () => conflict('RESTORE_IN_PROGRESS', 'Restore in progress for mail. This section is temporarily read-only.');
 
 /** Schedules one of the user's drafts, or moves its time. A draft whose earlier send failed, is unknown or was by hand gets a new key. */
 async function scheduleDraft(userId: string, draftId: string, input: unknown): Promise<ScheduledSend> {
@@ -121,7 +119,6 @@ async function sendDraftNow(userId: string, draftId: string, clientKey: string |
   // Before this send registers itself, so an earlier one that stopped is not taken for it.
   await releaseStoppedSend(userId, draftId);
   return trackDraftSend(async () => {
-    if (await isSectionRestoreActive(userId, 'mail')) throw restoring();
     const reservationKey = clientKey ?? `send-now-${crypto.randomUUID()}`;
     const reserved = await withTransaction(async connection => {
       const locked = await lockDraftForSend(connection, userId, draftId);

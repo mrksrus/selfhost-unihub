@@ -4,7 +4,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const crypto = require('node:crypto') as typeof import('node:crypto');
-const { withTestDatabase, startTestApi, allowPersonalBackups } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
+const { withTestDatabase, startTestApi } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 
 // Data-safety policies (F13) at the request boundary, through the real
 // request handler and MariaDB. Every route that declares a policy is walked
@@ -48,11 +48,10 @@ test('a forbidding installation policy refuses every declared route before any s
 
   // Alex's records the walk aims at, so a handler that ran would change them.
   const contactId = (await call(alex, 'POST', '/api/contacts', { name: { given: 'Casey' }, emails: ['casey@example.test'] })).contact.id as string;
-  const ids = { contact: contactId, recording: crypto.randomUUID(), mail: crypto.randomUUID(), exportJob: crypto.randomUUID(), restoreJob: crypto.randomUUID() };
+  const ids = { contact: contactId, recording: crypto.randomUUID(), mail: crypto.randomUUID(), exportJob: crypto.randomUUID() };
   await pool.execute("INSERT INTO recordings (id, user_id, title, content_type, storage_path) VALUES (?, ?, 'Synthetic memo', 'audio/webm', 'synthetic/memo.webm')", [ids.recording, users.alex]);
   await pool.execute("INSERT INTO mail_accounts (id, user_id, email_address, provider) VALUES (?, ?, 'alex@example.test', 'custom')", [ids.mail, users.alex]);
   await pool.execute("INSERT INTO data_export_jobs (id, user_id) VALUES (?, ?)", [ids.exportJob, users.alex]);
-  await pool.execute("INSERT INTO backup_restore_jobs (id, user_id) VALUES (?, ?)", [ids.restoreJob, users.alex]);
   // A folder only UniHub has: deleting it with server=1 or true would go ahead
   // (nothing at the provider to refuse it), so a missed refusal changes a table.
   const folder = 'synthetic-projects';
@@ -60,9 +59,8 @@ test('a forbidding installation policy refuses every declared route before any s
   const idFor = (pattern: string) => pattern.startsWith('/api/contacts/') ? ids.contact
     : pattern.startsWith('/api/recordings/') ? ids.recording
       : pattern.startsWith('/api/mail/accounts/') ? ids.mail
-        : pattern.startsWith('/api/backup/jobs/') ? ids.exportJob
-          : pattern.startsWith('/api/backup/restore-jobs/') ? ids.restoreJob
-            : pattern.startsWith('/api/mail/folders/') ? folder : crypto.randomUUID();
+        : pattern.startsWith('/api/export/jobs/') ? ids.exportJob
+          : pattern.startsWith('/api/mail/folders/') ? folder : crypto.randomUUID();
 
   // Every table but the sessions, whose expiry slides with each request.
   const tables = ((await pool.query<RowDataPacket[]>('SHOW TABLES'))[0]).map(row => String(Object.values(row)[0])).filter(name => name !== 'sessions');
@@ -71,7 +69,6 @@ test('a forbidding installation policy refuses every declared route before any s
   const forbid = async (key: string, { value = 'forbidden', locked = false } = {}) => {
     await pool.execute('DELETE FROM setting_policies');
     await pool.execute("INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES ('installation', '', ?, ?, ?)", [`policy.${key}`, value, locked ? 1 : 0]);
-    await allowPersonalBackups(pool);
   };
 
   // Each route, each query variant that adds a policy (every accepted value
@@ -109,8 +106,8 @@ test('a forbidding installation policy refuses every declared route before any s
   const [[kept]] = await pool.query<RowDataPacket[]>(`SELECT
     (SELECT COUNT(*) FROM contacts WHERE id = ?) AS contacts, (SELECT COUNT(*) FROM recordings WHERE id = ?) AS recordings,
     (SELECT COUNT(*) FROM mail_accounts WHERE id = ?) AS mail, (SELECT COUNT(*) FROM data_export_jobs WHERE id = ?) AS exports,
-    (SELECT COUNT(*) FROM backup_restore_jobs WHERE id = ?) AS restores, (SELECT COUNT(*) FROM users WHERE id IN (?, ?, ?)) AS users`, [ids.contact, ids.recording, ids.mail, ids.exportJob, ids.restoreJob, users.alex, users.blair, users.admin]);
-  assert.deepEqual({ ...kept }, { contacts: 1, recordings: 1, mail: 1, exports: 1, restores: 1, users: 3 });
+    (SELECT COUNT(*) FROM users WHERE id IN (?, ?, ?)) AS users`, [ids.contact, ids.recording, ids.mail, ids.exportJob, users.alex, users.blair, users.admin]);
+  assert.deepEqual({ ...kept }, { contacts: 1, recordings: 1, mail: 1, exports: 1, users: 3 });
 
   // Forbidding deletion at the provider leaves a folder only UniHub has free
   // to go: its mail returns to Inbox and nothing is deleted anywhere.
@@ -132,7 +129,6 @@ test('a forbidding installation policy refuses every declared route before any s
   // Policies of settings are not read as data-safety policies.
   await pool.execute('DELETE FROM setting_policies');
   await pool.execute("INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked) VALUES ('installation', '', 'user.week_start', 'sunday', 1)");
-  await allowPersonalBackups(pool);
 
   // No data-safety policy: the routes behave as before, the owner scope included.
   // (Deleting a contact answers the same whether it was there; only the owner's goes.)
@@ -143,7 +139,7 @@ test('a forbidding installation policy refuses every declared route before any s
   await call(alex, 'DELETE', `/api/contacts/${again}`);
   assert.equal(await count('SELECT COUNT(*) AS count FROM contacts WHERE user_id = ?', users.alex), 0);
   await call(blair, 'DELETE', `/api/recordings/${ids.recording}`, undefined, 404);
-  await call(blair, 'DELETE', `/api/backup/jobs/${ids.exportJob}`, undefined, 404);
+  await call(blair, 'DELETE', `/api/export/jobs/${ids.exportJob}`, undefined, 404);
   assert.equal(await count('SELECT COUNT(*) AS count FROM recordings WHERE id = ?', ids.recording), 1);
   assert.equal(await count('SELECT COUNT(*) AS count FROM data_export_jobs WHERE id = ?', ids.exportJob), 1);
 });

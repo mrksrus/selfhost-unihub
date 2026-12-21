@@ -127,7 +127,7 @@ function appLockShortfall(applied: AppLockApplied | null, requirement: Pick<AppL
  * when the session's device falls short of it for a route of `modules`, or
  * null when the route may go on. A module's route is locked while one of its
  * modules or the whole app is required; a route of no module (search, the
- * offline copy, backups, the bin, the start page's counts, the admin pages)
+ * offline copy, exports, the bin, the start page's counts, the admin pages)
  * can show several modules' data, so it is locked while anything is. A
  * session without a device, or with one that is not the person's, reports
  * no lock. One policy read, and a device read only while something is required.

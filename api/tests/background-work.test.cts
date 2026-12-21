@@ -33,8 +33,7 @@ function deps(timers: ReturnType<typeof fakeTimers>) {
       runDueWritebacks: async () => {},
       pruneFinishedJobs: async () => ({ deleted: 0 }),
       cleanupExpiredRecordingUploads: async () => 0,
-      cleanupExpiredRestoreArchives: async () => { calls.push('restore uploads'); return 0; },
-      isSectionRestoreActive: async () => false,
+      removeExpiredExports: async () => { calls.push('expired exports'); return 0; },
       idleSupervisor: { start: () => { idle.started++; }, stop: () => { idle.stopped++; }, options: { maxSessions: 0 } },
       runCalendarSyncPass: async () => {},
       pruneAuditLog: async () => 0,
@@ -73,7 +72,7 @@ test('background work starts the twenty-one timers and stop clears every one of 
     [1000, 5000, 15000, 15000, 30000, 30000, 30000, 30000, 60000, 60000, 60000, 60000, 3600000, 3600000, 3600000, 3600000, 3600000, 3600000, 3600000, 3600000, 86400000]);
   // The hourly cleanup expires uploaded restore archives.
   await quietly(async () => { for (const { fn, ms } of timers.intervals.values()) if (ms === 3600000) fn(); await new Promise(resolve => setTimeout(resolve, 10)); });
-  assert.ok(calls.includes('restore uploads'));
+  assert.ok(calls.includes('expired exports'));
   assert.ok(calls.includes('erase addresses'));
   // Interrupted syncs are reset before their timers can pick accounts up,
   // and an instance backup the last process left running is recorded as failed.

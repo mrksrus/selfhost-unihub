@@ -50,8 +50,8 @@ export function ChatEncryptionCard() {
         description={<span className="block max-w-prose">A chat switches at its next message, once every device in it has opened UniHub since the update.{' '}
           {!end ? '' : open ? `Until ${day(end)} a chat with a device that has not keeps the old encryption for new messages; after that such a device is left out until it opens UniHub.`
             : `Since ${day(end)} nothing is sent under the old encryption: a device that has not opened UniHub since the update is left out until it does.`}</span>} />
-      <SettingsRow label="Backups from before" description="An instance backup made before a person finished still holds their earlier messages under the old encryption. Once everyone has finished, make a new backup and remove the old ones.">
-        <Button asChild variant="outline"><Link to="/admin/instance-backup">Instance backup</Link></Button>
+      <SettingsRow label="Backups from before" description="A backup made before a person finished still holds their earlier messages under the old encryption. Once everyone has finished, make a new backup and remove the old ones.">
+        <Button asChild variant="outline"><Link to="/admin/backups">Backups</Link></Button>
       </SettingsRow>
     </SettingsSection>
   );

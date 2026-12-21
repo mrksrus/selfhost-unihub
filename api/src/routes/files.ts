@@ -8,8 +8,8 @@ import { createFileTicket, redeemFileTicket } from '../services/file-tickets';
 
 // Download tickets (F9, services/file-tickets.ts). The page asks for a ticket
 // with its session; whatever fetches the file (the Android app) uses the URL
-// without one. The kind decides the module and restore section, so the
-// routes are core routes and the service checks both.
+// without one. The kind decides the module, so the
+// routes are core routes and the service checks it.
 type Request = RouteRequest & { params: Record<string, string> };
 
 function failed(error: unknown, fallback: string) {
@@ -19,7 +19,7 @@ function failed(error: unknown, fallback: string) {
 
 export = defineRoutes({
   // Writes only the ticket, which no restore carries.
-  'POST /api/files/tickets': { auth: 'user', module: null, restoreSection: null, body: { limit: 1024 },
+  'POST /api/files/tickets': { auth: 'user', module: null, body: { limit: 1024 },
     handler: async (req: Request, userId: string, body: unknown) => {
       try {
         const ticket: FileTicketResponse = await createFileTicket(userId, getAuthTokenFromRequest(req), body);

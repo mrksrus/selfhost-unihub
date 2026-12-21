@@ -13,7 +13,7 @@ import { assigneeCandidates, assignTask } from '../services/task-assign';
 // restored. Order and moves are owner-scoped: nothing here is shared.
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 
-const taskRoute = { auth: 'user' as const, module: 'calendar', restoreSection: 'calendar' };
+const taskRoute = { auth: 'user' as const, module: 'calendar' };
 const SMALL_BODY = 4 * 1024;
 
 function failed(error: unknown, fallback: string) {

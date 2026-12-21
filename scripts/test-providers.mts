@@ -1,5 +1,5 @@
 // Synthetic mail and calendar providers for the release checks
-// (recovery-fresh-install.mts, instance-backup-drill.mts, upgrade-check.mts):
+// (instance-backup-drill.mts, upgrade-check.mts):
 // GreenMail (IMAP, SMTP) and Radicale (CalDAV) on loopback ports of their own,
 // each behind a TLS proxy of this script on <host>:<port> with a certificate
 // for PEER_HOST from the test CA (fresh-installations.mts). Only the

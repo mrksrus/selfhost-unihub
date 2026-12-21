@@ -14,7 +14,6 @@ function settingsDb(prefs: FixtureValue) {
   return { execute: async (sql: string) => {
     if (sql.includes('SELECT user_id FROM mail_accounts')) return [[{ user_id: 'owner' }]];
     if (sql.includes('FROM user_settings')) return [[{ setting_value: JSON.stringify({ mail: prefs }) }]];
-    if (sql.includes('FROM backup_restore_jobs')) return [[]];
     assert.fail(`Unexpected SQL: ${sql}`);
   } };
 }
@@ -86,7 +85,6 @@ function operationJob(t: import('node:test').TestContext, accountId: string, { p
   setDb({ execute: (async (sql: string) => {
     if (sql.includes('SELECT * FROM mail_accounts')) return [[{ id: accountId, user_id: 'owner', sync_mode: 'sync', is_active: 1 }]];
     if (sql.includes('FROM user_settings')) return [[{ setting_value: JSON.stringify({ mail: prefs }) }]];
-    if (sql.includes('FROM backup_restore_jobs')) return [[]];
     if (sql.includes('FROM mail_writebacks WHERE id=?')) return [[{ id: 'accepted-op' }]];
     if (sql.includes('FROM mail_writebacks WHERE mail_account_id=?')) return [[]];
     assert.fail(`Unexpected SQL: ${sql}`);

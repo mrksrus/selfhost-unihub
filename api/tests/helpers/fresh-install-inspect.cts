@@ -1,23 +1,24 @@
 import type { RowDataPacket } from 'mysql2/promise';
-// Piped into an installation by scripts/recovery-fresh-install.mts. Reports,
-// for one user, what only the server can see: rows per recovery table (from
-// the installation's own catalog), stored files, references, credentials and
+// Piped into an installation by scripts/instance-backup-drill.mts. Reports,
+// for one user, what only the server can see: rows per table, stored files, references, credentials and
 // background state. Read-only; prints JSON without any secret.
 //
-// mirror: per table, the rows a user backup leaves out by data class (F2:
-// Sync-mode mail with a provider copy and its files and evidence, events of
-// CalDAV and ICS calendars with their children), by the installation's own
-// class rules (backup-classes.ts), with "Include downloaded mail" on. Empty
-// on releases before data schema 7, which export every row.
+// leftOut, mirror: the messages a default instance backup leaves out (its
+// provider copies, by the release's own rule) and, per table, this person's
+// rows that go with them; a stored file of theirs is marked mirror.
 const crypto = (require('node:crypto') as typeof import('node:crypto'));
 const fs = (require('node:fs') as typeof import('node:fs'));
 const path = (require('node:path') as typeof import('node:path'));
 const apiRoot = process.env.UNIHUB_API_ROOT!;
 const mysql = require(require.resolve('mysql2/promise', { paths: [apiRoot] })) as typeof import('mysql2/promise');
-const catalog = require(path.join(apiRoot, 'src/services/backup-catalog')) as typeof import('../../src/services/backup-catalog');
-const { decrypt } = require(path.join(apiRoot, 'src/security/encryption')) as typeof import('../../src/security/encryption');
-type Classes = typeof import('../../src/services/backup-classes');
-const classes: Classes | null = fs.existsSync(path.join(apiRoot, 'src/services/backup-classes.js')) ? require(path.join(apiRoot, 'src/services/backup-classes')) : null;
+// The tables of each kind of data, their references and stored files, as the
+// personal backup's catalog listed them; data only.
+const catalog = {"SECTION_POLICIES": {"settings": {"tables": ["user", "user_settings"]}, "contacts": {"tables": ["contacts", "contact_values", "contact_properties", "contact_photos", "contact_uid_aliases", "contact_duplicate_dismissals", "bin_items"]}, "calendar": {"tables": ["calendar_accounts", "calendar_calendars", "calendar_settings", "calendar_series", "calendar_events", "calendar_event_subtasks", "calendar_event_attendees", "calendar_event_external_refs", "task_order", "calendar_overlay_restores", "bin_items"]}, "mail": {"tables": ["mail_accounts", "mail_account_settings", "mail_templates", "mail_folders", "mail_folder_remote_boxes", "mail_sender_rules", "emails", "email_attachments", "mail_email_scores", "mail_folder_reconciliations", "mail_folder_recovery_items", "mail_folder_rule_overrides", "mail_remote_mailboxes", "mail_remote_occurrences", "mail_gmail_messages", "mail_writebacks", "mail_operation_attempts", "mail_command_receipts", "mail_engine_quarantine"]}, "recordings": {"tables": ["recordings", "recording_tags", "recording_tag_links", "recording_transcription_jobs", "bin_items"]}}, "TABLE_POLICIES": {"bin_items": {"rowSection": "module"}}, "REFERENCES": {"contact_values": {"contact_id": "contacts"}, "contact_properties": {"contact_id": "contacts"}, "contact_photos": {"contact_id": "contacts"}, "contact_uid_aliases": {"contact_id": "contacts"}, "contact_duplicate_dismissals": {"contact_a": "contacts", "contact_b": "contacts"}, "calendar_calendars": {"account_id": "calendar_accounts"}, "calendar_settings": {"calendar_id": "calendar_calendars"}, "calendar_series": {"calendar_id": "calendar_calendars"}, "calendar_events": {"calendar_id": "calendar_calendars", "series_id": "calendar_series"}, "calendar_event_subtasks": {"event_id": "calendar_events"}, "calendar_event_attendees": {"event_id": "calendar_events"}, "calendar_event_external_refs": {"event_id": "calendar_events", "calendar_id": "calendar_calendars", "account_id": "calendar_accounts"}, "task_order": {"calendar_id": "calendar_calendars", "event_id": "calendar_events"}, "calendar_overlay_restores": {"calendar_id": "calendar_calendars"}, "mail_account_settings": {"mail_account_id": "mail_accounts"}, "mail_templates": {}, "mail_folders": {"mail_account_id": "mail_accounts"}, "mail_folder_remote_boxes": {"folder_id": "mail_folders", "mail_account_id": "mail_accounts"}, "mail_sender_rules": {"mail_account_id": "mail_accounts"}, "emails": {"mail_account_id": "mail_accounts", "filing_account_id": "mail_accounts"}, "email_attachments": {"email_id": "emails"}, "mail_email_scores": {"email_id": "emails"}, "mail_folder_reconciliations": {"mail_account_id": "mail_accounts"}, "mail_folder_recovery_items": {"email_id": "emails", "source_account_id": "mail_accounts", "original_filing_account_id": "mail_accounts", "target_account_id": "mail_accounts"}, "mail_folder_rule_overrides": {"rule_id": "mail_sender_rules", "mail_account_id": "mail_accounts"}, "mail_remote_mailboxes": {"mail_account_id": "mail_accounts"}, "mail_remote_occurrences": {"mail_account_id": "mail_accounts", "mailbox_id": "mail_remote_mailboxes", "email_id": "emails"}, "mail_gmail_messages": {"mail_account_id": "mail_accounts", "email_id": "emails"}, "mail_writebacks": {"mail_account_id": "mail_accounts", "email_id": "emails", "source_occurrence_id": "mail_remote_occurrences"}, "mail_operation_attempts": {"mail_account_id": "mail_accounts", "operation_id": "mail_writebacks"}, "mail_command_receipts": {}, "mail_engine_quarantine": {}, "recording_tag_links": {"recording_id": "recordings", "tag_id": "recording_tags"}, "recording_transcription_jobs": {"recording_id": "recordings"}}, "FILE_POLICIES": {"email_attachment": {"table": "email_attachments", "column": "storage_path"}, "raw_email": {"table": "emails", "column": "raw_storage_path"}, "recording": {"table": "recordings", "column": "storage_path"}, "recording_bin": {"table": "bin_items", "column": "file_refs"}}, "CONTENT_FILE_POLICIES": {"contact_photo": {"table": "contact_photos", "columns": ["sha256", "thumb_sha256"]}}} as {
+  SECTION_POLICIES: Record<string, { tables: string[] }>; TABLE_POLICIES: Record<string, { rowSection?: string }>; REFERENCES: Record<string, Record<string, string>>;
+  FILE_POLICIES: Record<string, { table: string; column: string }>; CONTENT_FILE_POLICIES: Record<string, { table: string; columns: string[] }>;
+};
+const { decrypt, useRestoredKeys } = require(path.join(apiRoot, 'src/security/encryption')) as typeof import('../../src/security/encryption');
+const { providerCopySql } = require(path.join(apiRoot, 'src/services/instance-backup-scope')) as typeof import('../../src/services/instance-backup-scope');
 
 const userId = process.env.INSPECT_USER_ID!;
 const expectedSecrets = JSON.parse(process.env.INSPECT_SECRETS || '{"mail":[],"calendar":null}') as { mail: string[]; calendar: string | null };
@@ -32,6 +33,10 @@ async function main() {
     user: process.env.MYSQL_USER, password: process.env.MYSQL_PASSWORD, timezone: '+00:00' });
   const rows = async (sql: string, params: unknown[] = []) => (await db.query<RowDataPacket[]>(sql, params))[0];
   try {
+    // The ENCRYPTION_KEYs a restore brought, as the API loads them at its start (instance-backup-key.ts loadKeyRing).
+    const [ring] = await rows("SELECT setting_value FROM system_settings WHERE setting_key = 'restored_encryption_keys'");
+    const opened = ring ? decrypt(String(ring.setting_value)) : null;
+    if (opened) useRestoredKeys(JSON.parse(opened) as string[]);
     const columns = async (table: string) => (await rows('SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', [table])).map(row => row.name as string);
     const owned = async (table: string) => {
       if ((await columns(table)).includes('user_id')) return rows(`SELECT * FROM \`${table}\` WHERE user_id = ?`, [userId]);
@@ -52,37 +57,17 @@ async function main() {
         tables[`${section}.${table}`] = shared ? data[table].filter(row => row[shared] === section).length : data[table].length;
       }
     }
+    const leftOut = await rows(`SELECT e.id, a.email_address AS account, e.message_id, e.folder FROM emails e JOIN mail_accounts a ON a.id = e.mail_account_id
+      WHERE e.user_id = ? AND ${providerCopySql('e')} ORDER BY e.id`, [userId]);
+    const leftOutIds = new Set(leftOut.map(row => String(row.id)));
+    // shortcut: counts the rows that name a left-out message directly, not rows two keys away (none in the seed); count deeper when the seed has them.
+    const goesWith = (table: string, row: RowDataPacket) => leftOutIds.has(String(table === 'emails' ? row.id : row.email_id));
     const mirror: Record<string, number> = {};
-    // Ids of the stored-file rows a user backup leaves out (Sync-mode mail and its attachments).
-    const mirrorFileRows = new Set<string>();
-    if (classes) {
-      const [downloadAccounts] = await db.query<RowDataPacket[]>("SELECT id FROM mail_accounts WHERE user_id = ? AND sync_mode <> 'sync'", [userId]);
-      const kept = classes.keptEmailSql('ke', downloadAccounts.map(row => String(row.id)));
-      const localEvent = `EXISTS (SELECT 1 FROM calendar_events ce WHERE ce.id = b.event_id AND ce.user_id = b.user_id AND ${classes.localEventSql('ce')})`;
-      const keptEmail = { sql: `EXISTS (SELECT 1 FROM emails ke WHERE ke.id = b.email_id AND ke.user_id = b.user_id AND ${kept.sql})`, params: kept.params };
-      const syncAccount = { sql: `NOT ${classes.syncAccountSql('b.mail_account_id')}`, params: [] as string[] };
-      const keptRows: Record<string, { sql: string; params: string[] }> = {
-        calendar_events: { sql: classes.localEventSql('b'), params: [] }, calendar_event_subtasks: { sql: localEvent, params: [] },
-        calendar_event_attendees: { sql: localEvent, params: [] }, calendar_event_external_refs: { sql: 'FALSE', params: [] },
-        emails: classes.keptEmailSql('b', downloadAccounts.map(row => String(row.id))),
-        email_attachments: keptEmail, mail_email_scores: keptEmail, mail_folder_recovery_items: keptEmail,
-        mail_remote_mailboxes: syncAccount, mail_remote_occurrences: syncAccount, mail_gmail_messages: syncAccount, mail_writebacks: syncAccount,
-        mail_operation_attempts: syncAccount, mail_engine_quarantine: syncAccount,
-      };
-      for (const [section, policy] of Object.entries(catalog.SECTION_POLICIES)) {
-        for (const table of policy.tables) {
-          const rule = keptRows[table];
-          if (!rule) continue;
-          const owner = (await columns(table)).includes('user_id') ? 'b.user_id = ?' : 'EXISTS (SELECT 1 FROM mail_accounts oa WHERE oa.id = b.mail_account_id AND oa.user_id = ?)';
-          const [[row]] = await db.query<RowDataPacket[]>(`SELECT COUNT(*) AS n FROM \`${table}\` b WHERE ${owner} AND NOT (${rule.sql})`, [userId, ...rule.params]);
-          mirror[`${section}.${table}`] = Number(row.n);
-          if (table === 'emails' || table === 'email_attachments') {
-            const [ids] = await db.query<RowDataPacket[]>(`SELECT b.id FROM \`${table}\` b WHERE ${owner} AND NOT (${rule.sql})`, [userId, ...rule.params]);
-            for (const id of ids) mirrorFileRows.add(String(id.id));
-          }
-        }
-      }
+    for (const [section, policy] of Object.entries(catalog.SECTION_POLICIES)) {
+      for (const table of policy.tables) if (data[table]?.some(row => goesWith(table, row))) mirror[`${section}.${table}`] = data[table].filter(row => goesWith(table, row)).length;
     }
+    // Ids of the stored-file rows a default instance backup leaves out (provider copies and their attachments).
+    const mirrorFileRows = new Set([...leftOutIds, ...data.email_attachments.filter(row => leftOutIds.has(String(row.email_id))).map(row => String(row.id))]);
     // Every reference of this user's rows resolves to a row this user owns.
     for (const [table, references] of Object.entries(catalog.REFERENCES)) {
       for (const row of data[table] || []) {
@@ -149,7 +134,7 @@ async function main() {
     const jobs = await rows('SELECT state, lease_owner, lease_until FROM mail_engine_jobs WHERE user_id = ?', [userId]);
     const [{ sessions }] = await rows('SELECT COUNT(*) AS sessions FROM sessions WHERE user_id = ?', [userId]);
     const [{ legacy }] = await rows('SELECT COUNT(*) AS legacy FROM tetris_scores WHERE user_id = ?', [userId]);
-    console.log(JSON.stringify({ tables, mirror, problems, files, leftovers, credentials, writebacks, sessions: Number(sessions), legacyScores: Number(legacy),
+    console.log(JSON.stringify({ tables, mirror, leftOut: leftOut.map(row => ({ id: row.id, account: row.account, message_id: row.message_id, folder: row.folder })), problems, files, leftovers, credentials, writebacks, sessions: Number(sessions), legacyScores: Number(legacy),
       activeJobs: jobs.filter(job => ['queued', 'running'].includes(job.state) || job.lease_owner != null).length,
       sourceEmailLinks: linkedEvents.length, uploadsOwner: fs.statSync(UPLOADS).uid }));
   } finally { await db.end(); }

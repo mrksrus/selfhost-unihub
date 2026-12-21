@@ -51,11 +51,10 @@ server when the field is empty. These changes apply right away; saving the mail
 account does not change the calendar. A failed attempt keeps its error message
 below the section until the next attempt. Turning the calendar off removes the imported calendars,
 their events and their local ToDo state from UniHub. Nothing is changed on the
-server. The section and both requests need the Calendar module and are refused
-while a calendar restore runs.
+server. The section and both requests need the Calendar module.
 
-A calendar account belongs to a mail account through `mail_account_id`. Backups
-do not keep that link, so opening the settings links an unlinked calendar
+A calendar account belongs to a mail account through `mail_account_id`. A
+personal backup of a release before 0.42 did not keep that link, so opening the settings links an unlinked calendar
 account with the same address, but only one that belonged to a mail account:
 one marked `mailLinked` in its configuration, or a CalDAV account from 0.16 or
 earlier (those could only be created together with a mail account). A calendar
@@ -80,9 +79,9 @@ Disconnecting also stops any sync or event change of it that is running: reads
 are aborted, a change already sent to the server is completed and kept.
 Pausing the calendar yourself is separate and stays as you set it. Purging the
 mail account deletes the calendar with its calendars and events in the same
-transaction; it is refused while Calendar is turned off or being restored.
+transaction; it is refused while Calendar is turned off.
 
-A calendar restored from a backup carries the `mailLinked` mark but no link
+A calendar restored from a personal backup of a release before 0.42 carries the `mailLinked` mark but no link
 and no password. Opening the mail account's settings links it as described
 above; if it is used first (by its sync), it finds the mail account with its
 address itself. Without a mail account of that address it waits, listed as
@@ -285,7 +284,7 @@ the device:
 - Every change is also written to the device's settings on the server
   (`calendar_layout` of the [device scope](AUTH_ADMIN_SETTINGS.md#device-scope)),
   where it stays with the device's record: it goes when the device is removed
-  or cleaned up, and no personal backup holds it. A write that fails is made
+  or cleaned up, and an instance restore deletes it with the devices. A write that fails is made
   again with the next change or start. Writes go one after the other, so the
   last change is the one kept. The server keeps at most 64 strips of at most
   256 calendars each; a larger layout stays on the device, and Calendar says
@@ -407,8 +406,7 @@ with every error code, are in `api/src/contracts/calendar-series.ts`.
 - **Daily extension.** Once a day per calendar with series, from the
   calendar sync pass, the dates that came into the window are added; nothing
   is changed or removed, and a date that falls out of the window keeps its
-  row as history. A calendar whose owner's calendar restore runs waits; one
-  whose owner has Calendar off waits a day.
+  row as history. A calendar whose owner has Calendar off waits a day.
 - **Rules.** Daily; weekly on any weekdays; monthly on one day (months
   without that day are skipped, as RFC 5545 says) or on one ordinal weekday
   (first to fourth, or last); yearly. Interval 1 to 99; ending never, after 1
@@ -448,9 +446,9 @@ with every error code, are in `api/src/contracts/calendar-series.ts`.
   an API client before 0.32.0 stays a single event; that value was never
   expanded and still is not. The repeat mark and the "This event" or "All
   events" choice follow `series_id` for local events.
-- **Backups.** Personal backups carry series from data schema 8; the
-  readable `.ics` copy in the archive writes each series once, as it is
-  stored ([Backup and Restore](#backup-and-restore-alpha)).
+- **Backups.** The instance backup carries series as stored; [Export my
+  data](DATA_EXPORT.md) writes each series once in its `.ics`, as it is
+  stored.
 
 ## Shared, group and organisation calendars
 
@@ -522,8 +520,7 @@ removing one is open to anyone who manages. The owner holds no share
 Access is asked on every request, and every write asks it again inside its
 transaction after locking the calendar's row in share mode, so a share
 removed while a write waits refuses the write. A write to another person's
-calendar also waits for that person's calendar restore
-(`409 RESTORE_IN_PROGRESS`), as their own writes do. A calendar the person
+calendar is refused while that person has Calendar off, as their own writes are. A calendar the person
 cannot see answers `404 CALENDAR_NOT_FOUND`, one they see but may not change
 that way `403 CALENDAR_FORBIDDEN`. After a share, a group membership, a
 group calendar created, renamed, deleted or restored, a hand-over, an
@@ -585,7 +582,7 @@ the owner's own bin, under the owner's retention. Everyone who may edit the
 calendar lists it (`GET /api/bin?calendar=<id>`; `403` below edit), restores
 items into that calendar under the same checks as a write, deletes them for
 good and empties it (`POST /api/bin/empty` with `{ "calendar": "<id>" }`),
-each under their own Calendar switch, restore lock and `bin.delete` rule. A
+each under their own Calendar switch and `bin.delete` rule. A
 calendar nobody owns keeps its items as a book's bin does (above).
 
 A restored event comes back with its row, subtasks, attendees and the
@@ -654,8 +651,8 @@ no owner change.
   copy as their own, for a repeating event also for its later dates, and
   anyone's own reminders keep winning. A group
   calendar handed to a person or the organisation loses its group link; the
-  group's share stays. It is refused while either person's calendar restore
-  runs or a move of one of its events is pending.
+  group's share stays. It is refused while a move of one of its events is
+  pending.
 - **Told and recorded.** The kind `calendar-ownership` tells the recipient of
   an offer, the old owner after an accept or a hand-over at once ("<calendar>
   now belongs to <name>"), and the owner after an archive; never the person
@@ -712,9 +709,8 @@ in `api/src/contracts/tasks.ts`.
   synced from a calendar server a sync rewrites only the event's own fields,
   so the state stays until the provider deletes the event or it leaves the
   sync window, when the row goes with it. The copy UniHub keeps of its own
-  additions to such a task does not hold In progress, so there it is not in
-  a personal backup and not kept by the bin; after a restore or the bin it
-  reads To do.
+  additions to such a task does not hold In progress, so the bin does not
+  keep it; after the bin it reads To do.
 - **"Assigned to me" and the boards** are views of the list ToDo already
   loads; there is no read route of their own. "Assigned to me" lists the open
   tasks and subtasks given to the person in date order, without a hand
@@ -761,7 +757,7 @@ a subtask they added only as its assignee.
 
 **The assignee's write** is the one path below `edit`. Inside the write's
 transaction the calendar is locked and the level asked again at `read`, the
-owner's calendar restore and an archived calendar refuse it, and the locked
+an archived calendar refuses it, and the locked
 row's assignee must be the caller. The assignee sends only To do, In
 progress or Done for a task, a subtask's state, or `assignee_id: null` for
 the item; anything else answers `403 CALENDAR_FORBIDDEN`. The ToDo widget
@@ -815,7 +811,7 @@ own is left out of that write's change notice. It expires after 7 days.
 ### Routes and errors
 
 Both new routes use the task routes' spec (`routes/calendar-tasks.ts`: the
-Calendar module, the `calendar` restore section, a small body).
+Calendar module, a small body).
 
 | Method | Path | Does |
 | --- | --- | --- |
@@ -833,10 +829,9 @@ other event write: everyone who reaches the list refetches, so a board
 follows another person's move without a reload.
 
 **Elsewhere.** The offline copy carries the state, due days and assignees,
-read-only. A personal backup (data schema 9) carries a subtask's
-`in_progress` and `due_date`, never who an item is given to or by whom; the
-instance backup carries all of it ([Backup format](BACKUP_FORMAT.md)). The
-readable `.ics` copy writes `STATUS:IN-PROCESS` and a subtask's `DUE`.
+read-only. The instance backup carries all of it. [Export my
+data](DATA_EXPORT.md) writes `STATUS:IN-PROCESS` and a subtask's `DUE`, never
+who an item is given to or by whom.
 
 ## API Endpoints
 
@@ -876,9 +871,7 @@ The backend refuses to delete the last calendar in an account.
 
 ### Sharing, group and organisation calendars, owner
 
-These routes need the Calendar module, except the administrator's, and
-declare no restore section: a write to another person's calendar checks that
-person's restore lock itself.
+These routes need the Calendar module, except the administrator's.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -1089,8 +1082,8 @@ server (CalDAV, Google, Microsoft 365, Exchange, a subscription).
   its events back, without what was removed.
 - **Stored.** The calendars taken out are `provider_config.leftOut` of the
   account, by their identity at the server (the canonical address, or
-  Microsoft's or Exchange's id), never UniHub's row id. It is in the Calendar
-  section of a personal backup with the account. A copy of a calendar listed
+  Microsoft's or Exchange's id), never UniHub's row id. The instance backup
+  keeps it with the account. A copy of a calendar listed
   as out (none is left by the route) is neither synced nor removed.
 - **A new calendar.** `POST /api/calendar/calendars` with a server account
   creates it at the server, then reads the server's list, so it is in UniHub
@@ -1206,13 +1199,8 @@ are then rebuilt from the server's answer, so the server stays the authority.
   (`services/named-locks.ts`): `CALENDAR_EVENT_LOCKS` (10) for items and
   `CALENDAR_SYNC_LOCKS` (8) for account syncs, beside the main pool of 50; the
   comment there says how to size them. A request that waited checks the
-  Calendar module and a running restore again, and every server write and
-  local write of a change checks for a calendar restore begun since; a sync
-  leaves a copy it may not adopt yet for its next run. A restore that writes
-  over a task ends a move of it still creating its new copy; a move already
-  removing the old copy goes on. Separately, a restore that points a move's
-  calendar or its account elsewhere (another server, collection or login)
-  ends that move, whatever its state, without deleting anything
+  Calendar module again; a sync leaves a copy it may not adopt yet for its
+  next run. An instance restore ends every move without deleting anything
   (docs/DATA_RECOVERY.md). A lock whose database session ended (a
   killed or broken connection) is lost: every server write and the local
   write of the change holding it check it first, so that change writes
@@ -1301,36 +1289,19 @@ taken into a list keeps the server's.
 
 ## Backup and Restore (ALPHA)
 
-**ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
+**ALPHA: backup and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
-Calendar/ToDo backups include calendar accounts with their supported
-credentials, calendars, and the events and ToDos of local calendars with
-their subtasks and attendees. Of a synced calendar's items they keep only
-UniHub's own state (ToDo state, subtasks, replies) as overlays; the provider's
-events and their external references download again once the account is
-connected. From data schema 8 (0.32.0) they also carry UniHub
-series with their dates' keys; a restore maps series ids as it maps event
-ids. From data schema 9 (0.39.1) a subtask carries `in_progress` and
-`due_date`; who a task or subtask is given to is organisation data, like a
-share, and stays out of a personal backup. A person's calendar stays in their own backup, shared or not, but
-arrives unshared and not archived: shares, views, other people's reminders
-and offers stay with the installation. Group and organisation calendars, with
-everything in them, are only in the instance backup
-([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
+The instance backup holds every calendar, local and synced, with its events,
+tasks, series, subtasks, attendees, shares, views, reminders and UniHub's own
+state on synced items, and the calendar accounts with their stored
+credentials ([What a backup holds](DATA_RECOVERY.md#what-a-backup-holds)).
+A restore keeps every id. Calendar moves between calendars that were under
+way are ended without deleting anything at a server; a copy a move left
+shows with the next sync as an event of its own. Calendar accounts linked to
+a mail account wait until that account is reconnected.
 
-Same-name local calendars, including the default `Local` calendar, merge by
-default. Restore can instead create restored copies. Events and child rows are
-matched/remapped so subtasks, attendees, and external references continue to
-point to the correct restored event.
-
-Encrypted backups carry CalDAV passwords and stored access/refresh tokens in a
-portable protected credential bundle. The destination server re-encrypts them
-with its own `ENCRYPTION_KEY`.
-
-Calendar writes are temporarily read-only only while a restore containing the
-calendar section is queued/running.
-
-See [Backup and Restore Guide](BACKUP_RESTORE.md).
+[Export my data](DATA_EXPORT.md) writes each calendar the person owns as an
+`.ics` file; the entries of calendars synced from a provider only when chosen.
 
 ## Limitations
 

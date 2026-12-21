@@ -31,9 +31,8 @@ import { RetentionPending, RetentionWarning } from '@/components/organisation/Ch
 // several groups the strictest applies; the server resolves that, this page
 // only edits one scope at a time.
 //
-// Two rules read as minimums: how long people's backups are kept
-// (backup.server_retention_days) and, while deleting from the bin is
-// forbidden, how long the bin keeps items (bin_min_retention).
+// One rule reads as a minimum: while deleting from the bin is forbidden,
+// how long the bin keeps items (bin_min_retention).
 
 /** The bin's minimum is not a policy key: it travels as its own field and has this row key here. */
 const BIN_MINIMUM_KEY = 'bin.min_retention';
@@ -107,17 +106,7 @@ const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
       { key: 'mail.mode.new_accounts', label: 'New accounts use', description: 'Preselected and locked in the account dialog when set.' },
       { key: 'mail.mode.download', label: 'Download mode', description: 'UniHub keeps a copy and never changes the mail server.' },
       { key: 'mail.mode.sync', label: 'Sync mode', description: 'The mail server decides what people see.' },
-      { key: 'mail.provider_delete', label: 'Deleting downloaded mail at the provider', description: 'Backups then always include that account\'s mail.' },
-    ],
-  },
-  {
-    title: 'Backups',
-    rows: [
-      { key: 'backup.create', label: 'Creating backups', description: '' },
-      { key: 'backup.restore', label: 'Restoring backups', description: '' },
-      { key: 'backup.delete', label: 'Deleting backups', description: 'While people may not delete their backups, you can, under People.' },
-      { key: 'backup.server_retention_days', label: 'Keep users\' backups at least', description: 'Nobody deletes a backup younger than this (you excepted, under People), and nothing is deleted on its own afterwards.' },
-      { key: 'backup.download_mail', label: 'Downloaded mail in backups', description: 'The mail of Download-mode accounts.' },
+      { key: 'mail.provider_delete', label: 'Deleting downloaded mail at the provider', description: '' },
     ],
   },
   {
@@ -134,6 +123,7 @@ const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
     rows: [
       { key: 'bin.delete', label: 'Users may empty the bin or delete for good', description: 'While not allowed, people cannot delete anything from their bin, or from the Trash of a Download mail account, themselves. The automatic clean-up still runs: it keeps items at least the time below, or longer where a person keeps them longer.' },
       { key: BIN_MINIMUM_KEY, label: 'Deleted items are kept at least', description: 'Applies while the rule above is not allowed. People may keep items longer, never shorter. With Until restored, nothing in a bin is deleted on its own.' },
+      { key: 'data.export', label: 'Settings › Export my data', description: 'Creating an export of one\'s own data. Exports already made can still be downloaded and deleted.' },
       { key: 'data.clear', label: 'Settings › Delete data', description: 'Deleting every contact, event, mail account or recording at once. Never allowed while the bin rule forbids deleting.' },
     ],
   },
@@ -299,7 +289,7 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
   const binMinimum = query.data?.bin_min_retention;
   const policyOf = (key: RowKey): AdminPolicy | undefined => key === BIN_MINIMUM_KEY
     ? (binMinimum ? binMinimum as unknown as AdminPolicy : BIN_MINIMUM_FALLBACK)
-    : policies?.[key];
+    : policies?.[key as PolicyKey];
   const changed = Object.keys(draft) as RowKey[];
   const current = (key: RowKey): unknown => (key in draft ? draft[key] : policyOf(key)?.value);
   const retention = policyOf(RETENTION_KEY);
@@ -321,7 +311,7 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
       const keys = Object.keys(set) as RowKey[];
       const cleared = group ? keys.filter(key => sameValue(set[key], policyOf(key)?.default)) : [];
       const { [BIN_MINIMUM_KEY]: binValue, ...values } = Object.fromEntries(keys.filter(key => !cleared.includes(key)).map(key => [key, set[key]])) as Partial<Record<RowKey, unknown>>;
-      return saveAdminPolicies(values as Partial<PolicyValues>, password, binValue as BinMinimum | undefined, scope, cleared);
+      return saveAdminPolicies(values as Partial<PolicyValues>, password, binValue as BinMinimum | undefined, scope, cleared as PolicyKey[]);
     },
     onSuccess: (answer, { set, undo, shortens }) => {
       client.setQueryData(adminPoliciesQueryKeyFor(scope), answer);
@@ -368,7 +358,7 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
         {group
           ? <>Rules for the members of {groupName ?? 'this group'}, on top of the rules for everyone. A group can only make a rule stricter; for a person in several groups the strictest applies. {NEVER_DELETES}</>
           : <>Rules for everyone on this server. A rule greys out the control it concerns, with its reason, and the server refuses the action.
-            {' '}{NEVER_DELETES} Administrators can always manage a person's accounts, backups and bin for them under People.</>}
+            {' '}{NEVER_DELETES} Administrators can always manage a person's accounts, exports and bin for them under People.</>}
       </p>
       {GROUPS.map(section => (
         <SettingsSection key={section.title} title={section.title} description={section.description}>

@@ -28,7 +28,7 @@ type Evidence = { result?: string; passed?: boolean; from?: string } | undefined
 const SERVER_PARTS = 4, UPGRADE_PARTS = 3;
 const passedResult = (data: Evidence) => data?.result === 'passed';
 const expected: Record<string, { file: string; passed: (data: Evidence) => boolean }[]> = {
-  container: [{ file: 'recovery.json', passed: passedResult }, { file: 'instance-drill.json', passed: passedResult }],
+  container: [{ file: 'instance-drill.json', passed: passedResult }, { file: 'export-check.json', passed: passedResult }],
   ...Object.fromEntries(Array.from({ length: SERVER_PARTS }, (_, index) => [`android-server-${index + 1}`,
     [{ file: `android-server/android-36-part${index + 1}of${SERVER_PARTS}.json`, passed: (data: Evidence) => data?.passed === true }]])),
   ...Object.fromEntries(Array.from({ length: UPGRADE_PARTS }, (_, index) => [`upgrade-${index + 1}`,

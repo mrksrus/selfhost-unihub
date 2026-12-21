@@ -5,13 +5,13 @@ import { outsideCaller } from './caller-proof';
 // disconnecting or removing a mail or calendar account, a mail account's
 // calendar, confirming a Sync account's policy, deleting a folder or one date
 // of a repeating event at the provider, clearing a module's data, deleting
-// the person and admitting one of their restores each hold this lock from the
+// the person each hold this lock from the
 // first read that decides anything (discovery and login tests included) to
 // the commit and the provider command it guards; an administrator acting for
 // the person takes the person's lock. Two such changes of one person
 // therefore never interleave: the later one starts from what the earlier one
 // left. The final check (final-step.ts) still covers what others commit
-// meanwhile: rules, module switches, restores.
+// meanwhile: rules and module switches.
 //
 // One API process owns this work (AGENTS.md, docs/ARCHITECTURE.md), so the
 // lock is in process, like mail-account-lock.ts. The hold is bounded by the

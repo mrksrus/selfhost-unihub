@@ -11,7 +11,7 @@ type Request = RouteRequest & { url: string; params: Record<string, string> };
 const queryOf = (req: Request) => Object.fromEntries(new URL(req.url || '/', 'http://localhost').searchParams);
 
 export = defineRoutes({
-  'GET /api/admin/activity': { auth: 'admin', permission: 'audit.read', module: null, restoreSection: null, handler: async (req: Request) =>
+  'GET /api/admin/activity': { auth: 'admin', permission: 'audit.read', module: null, handler: async (req: Request) =>
     ({ ...await listAllActivity(queryOf(req)) } satisfies ActivityListResponse) },
 
   'GET /api/activity': { auth: 'user', module: null, handler: async (req: Request, userId: string) =>

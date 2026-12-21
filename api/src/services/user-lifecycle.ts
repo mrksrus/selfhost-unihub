@@ -4,10 +4,9 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { db } from '../state';
 import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { withTransaction } from './transactions';
-import { getActiveRestoreSections } from './restore-locks';
 import { attachmentsRoot, rawRoot, mailPathUnderRoot, ownedMailPath } from './mail-storage';
 import { RECORDINGS_ROOT, deleteRecordingFiles } from './recordings';
-import { BACKUPS_ROOT, isBackupPathUnderRoot } from './export-jobs';
+import { exportsRoot } from './export-jobs';
 import { photosRoot } from './contact-photos';
 import { realtime } from './realtime';
 import { fileRemovalGate } from './file-removal-gate';
@@ -81,10 +80,6 @@ async function deleteUser(userId: string, request: { actor: DeleteActor; actorId
 }
 
 async function deleteUserNow(userId: string, { actor, actorId = null, req = null }: { actor: DeleteActor; actorId?: string | null; req?: AuthRequest | null }): Promise<DeleteUserResult> {
-  if ((await getActiveRestoreSections(userId)).size > 0) {
-    throw conflict('RESTORE_IN_PROGRESS', 'Restore in progress. The account can be deleted when it has finished.');
-  }
-
   // Each with a pause of this change's own: refused, the mail work goes on
   // as before (mail-sync-control.ts stopOwnedMailAccountWork).
   const mail = require('./mail') as typeof import('./mail');
@@ -131,7 +126,7 @@ async function removeRows(userId: string, { actor, actorId, req }: { actor: Dele
     if (file) files.add(file);
   }
   for (const row of exports) {
-    if (row.file_path && isBackupPathUnderRoot(row.file_path)) files.add(path.resolve(row.file_path));
+    if (row.file_path && path.resolve(row.file_path).startsWith(`${exportsRoot()}${path.sep}`)) files.add(path.resolve(row.file_path));
   }
   const recordingPaths = recordings.map(row => row.storage_path).filter((value): value is string => Boolean(value));
 
@@ -145,7 +140,7 @@ async function removeRows(userId: string, { actor, actorId, req }: { actor: Dele
     if (!person) return false;
     await assertNotOwner(connection, userId, 'delete');
     if (actor === 'admin' && actorId) await assertMayChangeAdmin(connection, userId, actorId);
-    await assertFinalStep(connection, { userId, policies: actor === 'self' ? ['account.delete'] : [], anyRestore: true });
+    await assertFinalStep(connection, { userId, policies: actor === 'self' ? ['account.delete'] : [] });
     // Their grants go with them, and so do those on their calendars; the books they created stay, managed by administrators.
     const access = require('./access') as typeof import('./access');
     await access.removeGrantsOf(connection, { kind: 'user', id: userId });
@@ -180,7 +175,8 @@ async function removeUserFiles(userId: string, files: Set<string>, recordingPath
   // Each root keeps one directory per person (<root>/<userId>/...), so what no
   // row named any more (staged uploads, a file whose row was lost) goes with it.
   if (UUID.test(userId)) {
-    const roots = [attachmentsRoot(), rawRoot(), RECORDINGS_ROOT, path.join(RECORDINGS_ROOT, '.tmp'), BACKUPS_ROOT, photosRoot()];
+    // The personal backups of releases before 0.42 too (legacy-personal-backups.ts).
+    const roots = [attachmentsRoot(), rawRoot(), RECORDINGS_ROOT, path.join(RECORDINGS_ROOT, '.tmp'), exportsRoot(), process.env.BACKUP_ARCHIVES_ROOT || '/app/uploads/backups', photosRoot()];
     for (const directory of roots.map(root => path.join(root, userId))) {
       try {
         await fs.rm(directory, { recursive: true, force: true });

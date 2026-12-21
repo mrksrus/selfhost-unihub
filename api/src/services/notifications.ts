@@ -11,7 +11,6 @@ import { CHAT_MANIFEST } from '../modules/chat';
 import { appLockShortfall, currentDevice, deviceLockFor, ringsForCalls } from './devices';
 import { ApiError, badRequest } from '../http/errors';
 import { isModuleBackgroundEnabled } from './module-settings';
-import { getActiveRestoreSectionsByUser } from './restore-locks';
 import { blockedBackgroundModulesByUser } from './access-policy';
 import { appLockRequirementFor, defaultSettingValues, settingValues } from './settings';
 import { mailFolderRoles } from './mail-folders';
@@ -823,8 +822,7 @@ async function deliverBatch(connection: SqlExecutor, now: Date, rows: DueDeliver
       twoFactorRefused: !!(await twoFactorRequirement(row.user_id, null, new Date(), connection)).refused };
     const current = await currentPayload(row, queued, connection, device);
     // Recheck after source reads, before changing queued work or starting network IO.
-    // A restore may have started since the snapshot the rows were selected with.
-    if (moduleId && (!await isModuleBackgroundEnabled(row.user_id, moduleId, connection) || (await getActiveRestoreSectionsByUser(connection, row.user_id)).get(row.user_id)?.has(moduleId))) continue;
+    if (moduleId && !await isModuleBackgroundEnabled(row.user_id, moduleId, connection)) continue;
     if (!current) {
       await connection.execute("UPDATE notification_deliveries SET status = 'cancelled' WHERE event_id = ? AND subscription_id = ? AND status = 'pending'", [row.event_id, row.subscription_id]);
       continue;

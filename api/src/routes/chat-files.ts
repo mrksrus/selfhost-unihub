@@ -13,12 +13,11 @@ type Request = RouteRequest & { url: string; params: Record<string, string> };
 
 // Chat files (services/chat-attachments.ts), the administrator's retention
 // routes (services/chat-retention.ts) and the state of the switch to
-// post-quantum encryption (services/chat-devices.ts). Chat is in no personal backup, so no
-// restore section gates them. Ids are stored in lower case.
+// post-quantum encryption (services/chat-devices.ts). Ids are stored in lower case.
 const query = (req: Request) => new URL(req.url, 'http://localhost').searchParams;
 
 export = defineRoutes(joinedOnly({
-  'POST /api/chat/conversations/:id/attachments': { auth: 'user', module: 'chat', restoreSection: null, body: { kind: 'upload', limit: UPLOAD_LIMIT },
+  'POST /api/chat/conversations/:id/attachments': { auth: 'user', module: 'chat', body: { kind: 'upload', limit: UPLOAD_LIMIT },
     handler: async (req: Request, userId: string, body: unknown) => {
       return { attachment: await storeAttachment(userId, req.params.id.toLowerCase(), query(req).get('id'), body as UploadBody) } satisfies ChatAttachmentResponse;
     } },
@@ -31,7 +30,7 @@ export = defineRoutes(joinedOnly({
   'GET /api/admin/chat/encryption': { auth: 'admin', permission: 'server.settings', module: null, handler: async () => {
     return { ...await chatEncryption() } satisfies ChatEncryptionResponse;
   } },
-  'POST /api/admin/chat/retention/apply-now': { auth: 'admin', permission: 'server.settings', module: null, restoreSection: null, body: { limit: 1024 },
+  'POST /api/admin/chat/retention/apply-now': { auth: 'admin', permission: 'server.settings', module: null, body: { limit: 1024 },
     handler: async (req: Request, userId: string, body: unknown, res: ServerResponse) => {
       const refused = await confirmPassword(userId, (body as { current_password?: unknown } | null)?.current_password, res);
       if (refused) return refused;

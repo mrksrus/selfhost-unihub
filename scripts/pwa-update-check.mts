@@ -252,6 +252,9 @@ try {
     const a = await openTab(`${origin}/`);
     await evaluate(a, `fetch('/api/auth/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(${JSON.stringify(admin)}) }).then(response => response.status)`)
       .then(status => assert.equal(status, 200, 'sign-in'));
+    // The only person of a new installation is its owner on the first run: choose Start, as on the first-run page.
+    await evaluate(a, `fetch('/api/auth/me').then(response => response.json()).then(me => fetch('/api/admin/instance-backup/first-run/done', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken }, body: '{}' })).then(response => response.status)`)
+      .then(status => assert.equal(status, 200, 'start with an empty installation'));
     await evaluate(a, 'navigator.serviceWorker.ready.then(() => true)');
     await command('Page.navigate', { url: `${origin}/contacts` }, a);
     await waitFor(a, `navigator.serviceWorker.controller !== null && ${signedInUi}`, 'Tab A: the old service worker controls a signed-in page');

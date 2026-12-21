@@ -14,7 +14,6 @@ import { db } from '../state';
 import { conflict } from '../http/errors';
 import { encrypt, decrypt } from '../security/encryption';
 import { isModuleEnabled } from './module-settings';
-import { isSectionRestoreActive } from './restore-locks';
 import { publishCalendarChanged } from './realtime';
 import * as caldav from './caldav';
 import * as graph from './calendar-graph';
@@ -78,7 +77,6 @@ function fail(message: string, status = 400, code?: string) {
 
 async function assertCalendarAvailable(userId: string) {
   if (!await isModuleEnabled(userId, 'calendar')) throw fail('The Calendar module is turned off.', 409, 'CALENDAR_MODULE_DISABLED');
-  if (await isSectionRestoreActive(userId, 'calendar')) throw fail('A calendar restore is in progress.', 409, 'CALENDAR_RESTORING');
 }
 
 function cleanTimeZone(value: unknown) {

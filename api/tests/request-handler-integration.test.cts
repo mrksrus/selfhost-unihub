@@ -4,8 +4,8 @@ const assert: typeof import('node:assert/strict') = require('node:assert/strict'
 const { EventEmitter } = (require('node:events') as typeof import('node:events'));
 const { PassThrough } = (require('node:stream') as typeof import('node:stream'));
 
-function handlerHarness(t: import('node:test').TestContext, { userId = 'u1', route, moduleEnabled = true, restoring = [] }: FixtureValue = {}) {
-  const paths = ['../dist/src/request-handler', '../dist/src/auth', '../dist/src/routes', '../dist/src/services/module-settings', '../dist/src/services/restore-locks', '../dist/src/services/devices', '../dist/src/services/sign-in-policies'].map(name => require.resolve(name));
+function handlerHarness(t: import('node:test').TestContext, { userId = 'u1', route, moduleEnabled = true }: FixtureValue = {}) {
+  const paths = ['../dist/src/request-handler', '../dist/src/auth', '../dist/src/routes', '../dist/src/services/module-settings', '../dist/src/services/devices', '../dist/src/services/sign-in-policies'].map(name => require.resolve(name));
   const previous = paths.map(name => require.cache[name]);
   t.after(() => paths.forEach((name, i) => { if (previous[i]) require.cache[name] = previous[i]; else delete require.cache[name]; }));
   const stub = (name: FixtureValue, exports: FixtureValue) => { require.cache[name] = { id: name, filename: name, loaded: true, exports } as NodeJS.Module; };
@@ -13,11 +13,10 @@ function handlerHarness(t: import('node:test').TestContext, { userId = 'u1', rou
   stub(paths[1], { verifyToken: async () => userId, validateCsrfToken: () => true, refreshSessionCookies: () => {} });
   // Switched off by the person (no policy): the refusal reads no policy reason.
   stub(paths[3], { isModuleEnabled: async () => moduleEnabled, getUserModules: async () => [] });
-  stub(paths[4], { getActiveRestoreSections: async () => new Set<FixtureValue>(restoring) });
   // No app lock is required (app-lock-policy-mysql-integration walks the gate).
-  stub(paths[5], { ...require(paths[5]), appLockRefusal: async () => null });
+  stub(paths[4], { ...require(paths[4]), appLockRefusal: async () => null });
   // No 2FA is required (auth-policies-mysql-integration walks the gate).
-  stub(paths[6], { ...require(paths[6]), twoFactorRequirement: async () => ({ required: false, grace_ends_at: null, refused: null }) });
+  stub(paths[5], { ...require(paths[5]), twoFactorRequirement: async () => ({ required: false, grace_ends_at: null, refused: null }) });
   const { legacyTable } = require('./helpers/route-table.cts') as { legacyTable: (handlers: Record<string, FixtureValue>) => FixtureValue };
   const { mergeRouteTables } = require('../dist/src/http/route') as typeof import('../src/http/route');
   // Contacts declare their own specs (routes/contacts*.ts); the test's handler replaces theirs.
@@ -117,15 +116,6 @@ test('disabled module reads, attachments and writes are rejected before reaching
   assert.equal(calls, 0);
   assert.equal((await run('GET', '/api/modules')).status, 200);
   assert.equal(calls, 1);
-});
-
-test('writes during a restore of their section get a 409 that clients can tell from lasting conflicts', async (t) => {
-  let called = false;
-  const run = handlerHarness(t, { restoring: ['mail'], route: async () => { called = true; return { success: true }; } });
-  const result = await run('PUT', '/api/mail/emails/e1', '{}', { 'content-type': 'application/json' });
-  assert.equal(result.status, 409);
-  assert.equal(result.body.code, 'RESTORE_IN_PROGRESS');
-  assert.equal(called, false);
 });
 
 test('body limits come from the route table: the default applies to ordinary routes', async (t) => {

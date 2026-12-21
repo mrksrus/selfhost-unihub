@@ -85,10 +85,6 @@ test('S/MIME certificates: own install, the import by login, renewal, bulk remov
   const signing = await currentCertificate(ids.member, accounts.blair);
   assert.ok(new crypto.X509Certificate(signing!.certificate).checkPrivateKey(crypto.createPrivateKey(signing!.key)), 'the stored key signs for the account');
   assert.equal(await currentCertificate(ids.stranger, accounts.blair), null, 'only for its owner');
-  const restoreId = crypto.randomUUID();
-  await pool.execute("INSERT INTO backup_restore_jobs (id, user_id, status, requested_sections) VALUES (?, ?, 'running', ?)", [restoreId, ids.member, JSON.stringify(['mail'])]);
-  assert.equal((await own(blair, accounts.blair, { file_base64: file('blair@example.org'), password: 'secret' })).code, 'RESTORE_IN_PROGRESS');
-  await pool.execute("UPDATE backup_restore_jobs SET status = 'completed' WHERE id = ?", [restoreId]);
 
   // The administrator's import: every account whose login a file names.
   const importing = (client: typeof ada, files: unknown[], extra = {}) =>

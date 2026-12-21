@@ -43,7 +43,6 @@ const LIST_KEYS: Readonly<Record<string, ContactValueKind>> = {
 };
 const FULL_KEYS = new Set(['version', 'name', 'organization', 'birthday', 'anniversary', 'kept_properties', ...Object.keys(LIST_KEYS)]);
 const LEGACY_KEYS = new Set(['first_name', 'last_name', 'email', 'email2', 'email3', 'phone', 'phone2', 'phone3', 'company']);
-const LEGACY_SLOTS = { email: ['email', 'email2', 'email3'], phone: ['phone', 'phone2', 'phone3'] } as const;
 const TEXT_MAX = 255;
 const STREET_MAX = 1000;
 const CUSTOM_LABEL_MAX = 100;
@@ -295,12 +294,9 @@ function displayName(row: Pick<ContactRow, 'display_name' | 'first_name' | 'midd
 // What the 0.24.3 to 0.25.1 Android apps hold of a contact
 // (ContactCard.forServer): names cut to 100 UTF-16 units and company and job
 // title to 255, then trimmed; a phone number over 50 or an email over 255
-// units is dropped, and one value per app key is kept. Their next PUT sends
-// that back, so the bridge reads it as unchanged. Emails and phones they see
-// are the rows holding one of their three places (legacy_slot), and only a
-// value they can hold gets a place.
-const OLD_APP_NAME = 100;
-const OLD_APP_TEXT = 255;
+// units is dropped, and one value per app key is kept. Emails and phones they
+// see are the rows holding one of their three places (legacy_slot), and only
+// a value they can hold gets a place.
 const OLD_APP_VALUE: Readonly<Record<'email' | 'phone', number>> = { email: 255, phone: 50 };
 const LEGACY_SLOT_NUMBERS = [1, 2, 3] as const;
 type OldAppKind = 'email' | 'phone';
@@ -320,34 +316,11 @@ function kotlinTrim(value: string) {
   while (end > start && KOTLIN_WHITESPACE.test(value[end - 1])) end--;
   return value.slice(start, end);
 }
-function oldAppCut(value: string, max: number) {
-  const text = kotlinTrim(value);
-  if (text.length <= max) return text;
-  const end = /[\uD800-\uDBFF]/.test(text[max - 1]) ? max - 1 : max;
-  return kotlinTrim(text.slice(0, end));
-}
 function oldAppKey(kind: OldAppKind, value: string) {
   if (kind === 'email') return kotlinTrim(value).toLowerCase();
   let key = '';
   for (let index = 0; index < value.length; index++) if (value[index] === '+' || KOTLIN_DIGIT.test(value[index])) key += value[index];
   return key;
-}
-
-// A sent value equals the current one as an old app would send it back.
-function sameForOldApp(sent: string | null, current: string | null, max: number) {
-  return (sent || '') === (current || '') || (sent || '') === oldAppCut(current || '', max);
-}
-
-// What an old app sends back for a value it was shown: ServerContact.from()
-// trims it the Kotlin way, and the body parser trims it again. Sent and
-// stored values are compared in this form.
-const oldAppEcho = (value: string) => kotlinTrim(value).trim();
-const sameEcho = (stored: string, sent: string) => oldAppEcho(stored) === oldAppEcho(sent);
-// The same value for an old app: the same text, or the same app key
-// (ContactCard.phoneKey / emailKey), which it treats as one value.
-function sameForOldAppKey(kind: OldAppKind, stored: string, sent: string) {
-  const key = oldAppKey(kind, kotlinTrim(sent));
-  return !!key && oldAppKey(kind, kotlinTrim(stored)) === key;
 }
 
 // The app key of a value an old app holds as it is (forServer() measures the
@@ -356,25 +329,6 @@ function oldAppHoldable(kind: OldAppKind, value: string) {
   const text = kotlinTrim(value);
   const key = oldAppKey(kind, text);
   return text && key && text.length <= OLD_APP_VALUE[kind] ? key : null;
-}
-
-// The rows in an old app's three places of a kind, each at its place.
-function legacyPlaces(kind: OldAppKind, values: readonly ValueRow[]) {
-  const places: (ValueRow | undefined)[] = [undefined, undefined, undefined];
-  for (const value of values) if (value.kind === kind && value.legacy_slot) places[Number(value.legacy_slot) - 1] = value;
-  return places;
-}
-
-// The 3+3 projection: each place shows its row, so a gap stays a gap; a
-// contact known only by its display name shows it as the first name.
-function legacyProjection(row: ContactRow, values: readonly ValueRow[]): LegacyContactFields {
-  const [email, email2, email3] = legacyPlaces('email', values).map(value => value?.value ?? null);
-  const [phone, phone2, phone3] = legacyPlaces('phone', values).map(value => value?.value ?? null);
-  return {
-    first_name: row.first_name || (!row.last_name && row.display_name) || '',
-    last_name: row.last_name, company: row.company,
-    email, email2, email3, phone, phone2, phone3,
-  };
 }
 
 function presentContact(row: ContactRow, values: readonly ValueRow[], keptCount: number, photo: PhotoRow | undefined): ContactRecord {
@@ -400,7 +354,6 @@ function presentContact(row: ContactRow, values: readonly ValueRow[], keptCount:
     created_at: iso(row.created_at), updated_at: iso(row.updated_at),
   } as ContactRecord;
 }
-
 
 /** Whose contacts: a person's (their id) or a shared address book's. */
 type ContactOwner = string | { bookId: string };
@@ -660,129 +613,6 @@ async function replaceContact(cx: SqlExecutor, owner: ContactOwner, id: string, 
   }
 }
 
-type PlaceWrite = { slot: number; value: string };
-
-// One kind of a flat 3+3 body applied to the rows in the old apps' places
-// (P-21). A whole body names the kind's values: a stored value it sends back
-// as an old app shows it stays as it is; a value already stored outside the
-// places takes a place instead of being added twice (or, when the app could
-// not hold that row, is left where it is and added neither); a changed value takes
-// over the one row the body no longer names when that pairing is the only
-// one possible (keeping its label), and is otherwise added with no label in
-// a free place. A value with the app key of a stored one (the app's own
-// formatting, or a case variant of an email) counts as that value, whose
-// stored text stays; a placed row the body no longer names goes. A partial body
-// addresses places: an empty field clears that place and a value is set
-// there. Rows outside the places are only ever given a place, never changed
-// or removed. Either body sent again changes nothing more.
-function legacyPlan(kind: OldAppKind, rows: readonly ValueRow[], fields: LegacyFields, present: ReadonlySet<string>, whole: boolean) {
-  const places = legacyPlaces(kind, rows);
-  const loose = rows.filter(row => row.kind === kind && !row.legacy_slot).sort((a, b) => a.position - b.position);
-  const removed: ValueRow[] = []; const changed: [ValueRow, string][] = []; const added: PlaceWrite[] = []; const placedLoose: [ValueRow, number][] = [];
-  // A sent value UniHub already stores outside the places: the same text,
-  // else the same app key (the first such row by position when several
-  // share it). That row takes the place with its own text and label, but
-  // only when the app can hold it (oldAppHoldable) beside the keys it holds
-  // already; it would otherwise drop the row on its next write and that
-  // write would delete it. A match the app cannot hold answers 'kept': the
-  // value is stored, nothing is added and the place stays empty.
-  const keyOf = (row: ValueRow) => oldAppKey(kind, kotlinTrim(row.value));
-  const stored = (value: string, held: ReadonlySet<string>): ValueRow | 'kept' | undefined => {
-    const adoptable = (row: ValueRow) => { const key = oldAppHoldable(kind, row.value); return !!key && !held.has(key); };
-    let index = loose.findIndex(row => sameEcho(row.value, value) && adoptable(row));
-    if (index < 0) index = loose.findIndex(row => sameForOldAppKey(kind, row.value, value) && adoptable(row));
-    if (index >= 0) return loose.splice(index, 1)[0];
-    return loose.some(row => sameEcho(row.value, value) || sameForOldAppKey(kind, row.value, value)) ? 'kept' : undefined;
-  };
-  const sent = LEGACY_SLOTS[kind].map((field, index) => ({ slot: index + 1, field, value: fields[field] }));
-  if (!whole) {
-    for (const { slot, field, value } of sent) {
-      if (!present.has(field)) continue;
-      const row = places[slot - 1];
-      if (!value) { if (row) removed.push(row); continue; }
-      if (row && (sameEcho(row.value, value) || sameForOldAppKey(kind, row.value, value))) continue;
-      const held = new Set([...places.filter((other, index) => other && index !== slot - 1 && !removed.includes(other)).map(other => keyOf(other!)),
-        ...placedLoose.map(([other]) => keyOf(other))]);
-      const known = stored(value, held);
-      if (known === 'kept') { if (row) removed.push(row); continue; }
-      if (known) { if (row) removed.push(row); placedLoose.push([known, slot]); } else if (row) changed.push([row, value]); else added.push({ slot, value });
-    }
-    return { removed, changed, added, placedLoose };
-  }
-  const open = places.filter((row): row is ValueRow => !!row);
-  const take = (match: (row: ValueRow) => boolean) => { const index = open.findIndex(match); return index < 0 ? undefined : open.splice(index, 1)[0]; };
-  const unmatched = sent.flatMap(({ slot, value }): PlaceWrite[] => value ? [{ slot, value }] : [])
-    .filter(item => !(take(row => Number(row.legacy_slot) === item.slot && sameEcho(row.value, item.value)) || take(row => sameEcho(row.value, item.value))))
-    // A value the app sends in its own formatting (the same app key) leaves the stored text as it is.
-    .filter(item => !take(row => sameForOldAppKey(kind, row.value, item.value)));
-  const knownItems: [ValueRow, PlaceWrite][] = [];
-  const fresh = unmatched.filter(item => {
-    const held = new Set([...places.filter(row => row && !open.includes(row)).map(row => keyOf(row!)), ...knownItems.map(([row]) => keyOf(row))]);
-    const known = stored(item.value, held);
-    if (known && known !== 'kept') knownItems.push([known, item]);
-    return !known;
-  });
-  if (open.length === 1 && fresh.length === 1) changed.push([open.pop()!, fresh.pop()!.value]);
-  removed.push(...open);
-  const taken = new Set(places.filter(row => row && !removed.includes(row)).map(row => Number(row!.legacy_slot)));
-  const place = (preferred: number) => { const slot = taken.has(preferred) ? LEGACY_SLOT_NUMBERS.find(free => !taken.has(free))! : preferred; taken.add(slot); return slot; };
-  for (const [row, item] of knownItems) placedLoose.push([row, place(item.slot)]);
-  for (const item of fresh) added.push({ slot: place(item.slot), value: item.value });
-  return { removed, changed, added, placedLoose };
-}
-
-interface LegacyUpdate { whole: boolean; present: ReadonlySet<string>; favorite: boolean | null; expectedVersion: number | null }
-
-// A flat 3+3 body applied as a diff (P-21). A field the body does not carry
-// (in a body without first_name) stays; a value sent back as the app shows
-// it, or as an old app cuts it, leaves the stored value as it is; emails and
-// phones change only through the old apps' places (legacyPlan).
-async function applyLegacyUpdate(cx: SqlExecutor, owner: ContactOwner, id: string, fields: LegacyFields, { whole, present, favorite, expectedVersion }: LegacyUpdate) {
-  const [column, ownerId] = ownerOf(owner);
-  const row = await lockContact(cx, owner, id);
-  if (expectedVersion !== null && Number(row.version) !== expectedVersion) throw await versionConflict(cx, owner, id);
-  const [stored] = await cx.execute<ValueRow[]>(`SELECT ${VALUE_COLUMNS} FROM contact_values WHERE ${column} = ? AND contact_id = ? AND kind IN ('email', 'phone')
-    ORDER BY kind, position, id`, [ownerId, id]);
-  const projection = legacyProjection(row, stored);
-  const carries = (field: string) => whole || present.has(field);
-  const changed = (field: keyof LegacyFields, current: string | null, max: number) => carries(field) && !sameForOldApp(fields[field], current, max);
-  const renamed = changed('first_name', projection.first_name, OLD_APP_NAME) || changed('last_name', projection.last_name, OLD_APP_NAME);
-  const names = renamed ? {
-    first_name: changed('first_name', projection.first_name, OLD_APP_NAME) ? fields.first_name || '' : projection.first_name,
-    last_name: changed('last_name', projection.last_name, OLD_APP_NAME) ? fields.last_name : row.last_name,
-    display_name: null,
-  } : { first_name: row.first_name, last_name: row.last_name, display_name: row.display_name };
-  const company = changed('company', projection.company, OLD_APP_TEXT) ? fields.company : row.company;
-  const jobTitle = changed('job_title', row.job_title, OLD_APP_TEXT) ? fields.job_title : row.job_title;
-  const notes = carries('notes') ? fields.notes : row.notes;
-  const plans = (['email', 'phone'] as const).map(kind => ({ kind, ...legacyPlan(kind, stored, fields, present, whole) }));
-  const ofKind = (kind: OldAppKind) => stored.filter(value => value.kind === kind);
-  for (const { kind, removed, added } of plans) {
-    // An addition beside values the app cannot see may not pass the limit a
-    // full write and a restore hold to; nothing is dropped to make room.
-    if (ofKind(kind).length - removed.length + added.length > VALUES_PER_KIND) {
-      throw badRequest('TOO_MANY_VALUES', `This contact already has ${VALUES_PER_KIND} ${kind === 'email' ? 'email addresses' : 'phone numbers'}; remove one in UniHub before adding another`);
-    }
-  }
-  await cx.execute(`UPDATE contacts SET first_name = ?, last_name = ?, display_name = ?, company = ?, job_title = ?, notes = ?, is_favorite = ?, name_key = ?, version = version + 1
-    WHERE id = ? AND ${column} = ?`,
-  [names.first_name, names.last_name, names.display_name, company, jobTitle, notes, (favorite ?? !!row.is_favorite) ? 1 : 0,
-    draftNameKey({ ...names, middle_name: row.middle_name }), id, ownerId]);
-  const removed = plans.flatMap(plan => plan.removed.map(value => value.id));
-  if (removed.length) await cx.execute(`DELETE FROM contact_values WHERE ${column} = ? AND contact_id = ? AND id IN (${placeholders(removed)})`, [ownerId, id, ...removed]);
-  for (const { kind, changed: edits, placedLoose } of plans) {
-    for (const [value, text] of edits) {
-      await cx.execute(`UPDATE contact_values SET value = ?, value_key = ? WHERE id = ? AND ${column} = ? AND contact_id = ?`, [text, valueKey(kind, text), value.id, ownerId, id]);
-    }
-    for (const [value, slot] of placedLoose) await cx.execute(`UPDATE contact_values SET legacy_slot = ? WHERE id = ? AND ${column} = ? AND contact_id = ?`, [slot, value.id, ownerId, id]);
-  }
-  const rows = plans.flatMap(({ kind, added }) => {
-    const last = Math.max(-1, ...ofKind(kind).map(value => Number(value.position)));
-    return added.map(({ slot, value }, index) => [crypto.randomUUID(), id, ownerId, kind, last + 1 + index, '', value, valueKey(kind, value), slot]);
-  });
-  await insertRows(cx, `contact_values (id, contact_id, ${column}, kind, position, label, value, value_key, legacy_slot)`, rows);
-}
-
 // ── Route operations ───────────────────────────────────────────────────
 
 // The Activity entry of a person's or a book's contacts: ids only.
@@ -863,7 +693,6 @@ export {
   bulkUpdateContacts,
   insertContact,
   replaceContact,
-  applyLegacyUpdate,
   writeValues,
   writeKeptProperties,
   uidHash,

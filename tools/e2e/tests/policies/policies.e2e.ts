@@ -9,8 +9,7 @@ import { createProviderMailbox } from '../support/mail.ts';
 // their password, alex sees the greyed control with its reason and the
 // server refuses the action, blair cannot change rules, and the admin acts
 // for alex through Users with an activity-log entry. The 2026-11-07
-// decisions: the bin's minimum, backups kept a minimum age (backup.server_retention_days),
-// the notices of the rules and the password on self-deletion.
+// decisions: the bin's minimum, the notices of the rules and the password on self-deletion.
 
 // The handle fills the dialogs; API bodies made from Node need the value itself (synthetic).
 const password = credentials.user('admin').password;
@@ -118,34 +117,6 @@ test('[28-11] the admin\'s minimum greys alex\'s shorter retention choices with 
     expect(effective.rules.some((rule) => /at least 90 days/.test(rule)), 'the minimum is a rule people read').toBe(true);
   } finally {
     await setPolicy({ 'bin.delete': 'allowed' }, { binMinimum: 'forever' });
-  }
-});
-
-test('[28-11] a backup younger than the admin\'s minimum cannot be deleted by alex: Delete is greyed with the date, the server refuses', { session: 'alex', timeout: 300_000 }, async ({ app, screen, browser }) => {
-  await onlyOn(browser, 'desktop', 'phone');
-  interface Job { id: string; status: string; scope: string; requested_sections: string[] }
-  await app.open('/settings?section=backup');
-  const started = ok(await pageApi<{ job: Job }>(browser, 'POST', '/api/backup/jobs', { sections: ['contacts'] }), 'create').job;
-  await expect.poll(async () => ok(await pageApi<{ job: Job }>(browser, 'GET', `/api/backup/jobs/${started.id}`), 'read').job.status, { timeout: 180_000 }).toBe('ready');
-  await setPolicy({ 'backup.server_retention_days': 30 });
-  try {
-    await browser.reload();
-    await expect(screen.getByText(/keeps each backup at least 30 days/)).toBeVisible();
-    await screen.getByRole('button', 'More actions for Contacts backup').first().tap();
-    const remove = screen.getByRole('menuitem', /^Delete/);
-    await expect(remove).toHaveAttribute('aria-disabled', 'true');
-    await expect(remove).toContainText(/at least 30 days/);
-    await expect(remove).toContainText(/can be deleted from/);
-    await browser.keyboard.press('Escape');
-    const refused = await pageApi<{ code?: string }>(browser, 'DELETE', `/api/backup/jobs/${started.id}`);
-    expect(refused.status, 'the server keeps it').toBe(403);
-    expect(refused.data.code).toBe('POLICY_FORBIDS');
-    // The administrator's path can delete it earlier, with their password.
-    const admin = await signIn('admin');
-    const me = ok(await pageApi<{ user: { id: string } }>(browser, 'GET', '/api/auth/me'), 'me').user;
-    ok(await admin('DELETE', `/api/admin/users/${me.id}/backups/${started.id}`, { current_password: apiPassword }), 'admin deletes');
-  } finally {
-    await setPolicy({ 'backup.server_retention_days': null });
   }
 });
 

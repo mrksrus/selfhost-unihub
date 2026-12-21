@@ -3,7 +3,6 @@ import type { ApiError, SqlExecutor, StoredFlag } from '../types';
 import type { ProviderOperation } from '../types/mail-engine';
 import crypto from 'node:crypto';
 import { db } from '../state';
-import { isSectionRestoreActive } from './restore-locks';
 import { isModuleEnabled, isModuleBackgroundEnabled } from './module-settings';
 import { canRunModule } from './access-policy';
 import * as runtime from './mail-engine/runtime';
@@ -207,7 +206,6 @@ async function mutateMessages(userId: string, ids: string[], changes: Record<str
   ids = [...new Set(ids)].sort();
   const key = keyCheck(options?.idempotencyKey);
   const requestHash = canonicalRequest(ids, changes);
-  if (await isSectionRestoreActive(userId, 'mail')) throw fail('Mail restore in progress');
   if (!await isModuleEnabled(userId, 'mail')) throw fail('Mail module is disabled');
   let accounts = new Set<string>(), jobIds = new Map<string, string[]>(), replayed = false;
   const response = await repository.withTransaction(async cx => {
@@ -286,7 +284,6 @@ async function cancelWriteback(userId: string, id: string) {
 // terminal (superseded by the provider's state) so it no longer blocks purge or
 // a newer move. A manual sync then files the message wherever it really is.
 async function acceptServerState(userId: string, id: string) {
-  if (await isSectionRestoreActive(userId, 'mail')) throw fail('Mail restore in progress');
   const cx = await db.getConnection(); let op;
   try {
     await cx.beginTransaction();
@@ -385,7 +382,6 @@ async function runDueWritebacks() {
 async function retryWriteback(userId: string, id: string) {
   const [[op]] = await db.execute<OperationRow[]>('SELECT * FROM mail_writebacks WHERE id = ? AND user_id = ?', [id, userId]);
   if (!op) throw fail('Change not found', 404);
-  if (await isSectionRestoreActive(userId, 'mail')) throw fail('Mail restore in progress');
   if (op.action === 'move' && Number(op.dispatched)) {
     await db.execute(`UPDATE mail_writebacks SET state='reconciling',status='pending',available_at=UTC_TIMESTAMP()
       WHERE id=? AND user_id=? AND state IN (${sqlList(MOVE_RECHECK)})`, [id, userId]);

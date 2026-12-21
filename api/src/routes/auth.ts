@@ -597,7 +597,7 @@ export = defineRoutes({
     }
   } },
 
-  'PUT /api/auth/profile': { auth: 'user', module: null, gates: 'exempt', restoreSection: 'settings', handler: async (req: Request, userId: string, body: Input) => {
+  'PUT /api/auth/profile': { auth: 'user', module: null, gates: 'exempt', handler: async (req: Request, userId: string, body: Input) => {
 
     const { full_name, timezone } = body;
     if (full_name === undefined || full_name === null) {

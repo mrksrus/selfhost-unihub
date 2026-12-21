@@ -17,6 +17,8 @@ import { isOfflineMode } from '@/lib/offline';
 import { useAndroidAppUpdate } from '@/lib/install-prompt';
 import { downloadFromServer } from '@/lib/platform';
 import { useAfterStart } from '@/lib/start-phase';
+import { backupsOffReason, instanceBackupQueryOptions } from '@/lib/instance-backup-api';
+import { can } from '@/lib/permissions';
 import { plural } from '@/lib/utils';
 
 // Everything that waits for the user's decision, collected in one place (the
@@ -66,7 +68,25 @@ export function useAttentionItems(): AttentionItem[] {
   // Seeded by the start answer, so a start asks nothing; afterwards the same request refreshes it.
   const security = useQuery({ ...startSecurityQueryOptions, enabled: online, ...OBSERVE }).data;
 
+  // Whoever may change the server's settings looks after its backups.
+  const backups = useQuery({ ...instanceBackupQueryOptions, enabled: online && can(user, 'server.settings'), ...OBSERVE }).data;
+
   const items: AttentionItem[] = [];
+  if (backups?.key_source === 'generated' && !backups.key_shown) items.push({
+    id: 'backup-key',
+    title: 'Save the backup key',
+    detail: 'Without it no backup of this server can be restored, by anyone.',
+    href: '/admin/backups',
+    actionLabel: 'Open',
+  });
+  // Before the first run is over there is no key yet, and nothing to warn about.
+  if (backups && !backups.enabled && backups.key_source) items.push({
+    id: 'backups-off',
+    title: 'Backups are off',
+    detail: backupsOffReason(backups),
+    href: '/admin/backups',
+    actionLabel: 'Open',
+  });
   if (security?.findings) items.push({
     id: 'security-findings',
     title: `Security: ${plural(security.findings, 'item')} to review`,
