@@ -27,7 +27,7 @@ function proposal(value: unknown, answer: Answer) {
 
 interface GoogleEvent {
   id: string; etag: string; iCalUID: string; status: string; recurringEventId?: string; recurrence?: string[];
-  summary?: string; location?: string; description?: string;
+  summary?: string; location?: string;
   organizer?: { self?: boolean; email?: string }; start?: { dateTime?: string }; end?: { dateTime?: string };
   attendees?: { self?: boolean; email?: string; responseStatus?: string }[];
 }
@@ -80,9 +80,9 @@ export async function meetingReply(userId: string, event: CalendarEvent, input: 
       if (Date.parse(current.start.dateTime) !== parseDatetimeToMillis(event.start_time) ||
           Date.parse(current.end.dateTime) !== parseDatetimeToMillis(event.end_time) ||
           // The REST version is not the synced one: compare what the person sees, the way sync stores it.
+          // Not the description: Google adds Meet joining text to the CalDAV copy only.
           (current.summary?.trim().slice(0, 255) || 'Untitled event') !== event.title ||
-          (current.location?.trim().slice(0, 500) || null) !== (event.location || null) ||
-          (current.description?.trim() || null) !== (event.description || null)) throw changed();
+          (current.location?.trim().slice(0, 500) || null) !== (event.location || null)) throw changed();
       if (preview) return { mailbox, version: current.etag, canPropose: false, response: self.responseStatus };
       if (current.etag !== input.version) throw changed();
       await googleRequest(login, 'PATCH', `${root}/${enc(current.id)}`,
