@@ -245,6 +245,22 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   await call(alex, 'PUT', claim, { claim: true, assignee_id: ids.manager }, 409);
   assert.equal((await call(alex, 'GET', `/api/calendar/events/${card.id}`)).event.assignee.id, ids.member);
   await call(blair, 'PUT', claim, { assignee_id: null });
+  // An older app still sends attendees: a group's dates take none, single or repeating, and keep the ones stored before.
+  const legacyAttendee = (eventId: string) => pool.execute("INSERT INTO calendar_event_attendees (id, user_id, event_id, email, response_status) VALUES (UUID(), NULL, ?, 'legacy@example.test', 'accepted')", [eventId]);
+  const attendees = [{ email: 'guest@example.test', response_status: 'needsAction' }];
+  const attendance = async (calendarId: string) => (await pool.query<RowDataPacket[]>(`SELECT e.title, a.email FROM calendar_event_attendees a
+    JOIN calendar_events e ON e.id = a.event_id WHERE e.calendar_id = ? ORDER BY e.start_time`, [calendarId]))[0].map(row => [row.title, row.email]);
+  await legacyAttendee(supportEvent);
+  await call(alex, 'PUT', `/api/calendar/events/${supportEvent}`, { title: 'Rota', attendees });
+  assert.deepEqual(await attendance(support.id), [['Rota', 'legacy@example.test']]);
+  await call(alex, 'POST', '/api/calendar/events', { title: 'Handover', start_time: '2031-03-06T08:00:00Z', end_time: '2031-03-06T09:00:00Z', calendar_id: project.id, attendees });
+  const weekly = (await call(alex, 'POST', '/api/calendar/events', { title: 'Standup', start_time: '2031-03-07T08:00:00Z', end_time: '2031-03-07T08:15:00Z',
+    calendar_id: project.id, repeat: { freq: 'WEEKLY', count: 2 }, time_zone: 'UTC', attendees })).event;
+  assert.deepEqual(await attendance(project.id), []);
+  await legacyAttendee(weekly.id);
+  await call(alex, 'PUT', `/api/calendar/events/${weekly.id}`, { title: 'Standup', scope: 'series', attendees });
+  await call(alex, 'PUT', `/api/calendar/events/${weekly.id}`, { title: 'Standup moved', attendees });
+  assert.deepEqual(await attendance(project.id), [['Standup moved', 'legacy@example.test']]);
   await call(alex, 'DELETE', `/api/calendar/shared-calendars/${project.id}`);
   const rota = (await call(blair, 'GET', `/api/calendar/events/${supportEvent}`)).event;
   assert.deepEqual([rota.title, rota.subtasks.map((point: FixtureValue) => [point.title, point.created_by, point.created_by_name])], ['Rota', [['Cover Friday', ids.member, 'Blair Member']]]);
