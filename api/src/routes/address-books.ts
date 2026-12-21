@@ -21,8 +21,7 @@ import { IMPORT_LIMITS } from '../services/contacts-vcard-read';
 // Every route asks the access service (services/address-books.ts) before
 // anything happens and again inside the write's transaction. A book's
 // contacts are the contact store's with the book as owner, never reachable
-// through /api/contacts. All of it is the Contacts module's; no personal
-// restore touches a book, so no route names a restore section.
+// through /api/contacts. All of it is the Contacts module's.
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 
 const BULK_MAX_IDS = 5000;

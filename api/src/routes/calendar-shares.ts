@@ -14,8 +14,7 @@ import {
 // Shared, group and organisation calendars (F4): shares, a person's view,
 // and the calendars no person owns. Every route asks the access service
 // (services/calendar-shares.ts) before anything happens and again inside
-// the write's transaction. Grants, views and calendars no person owns are in
-// no personal backup, so no route names a restore section.
+// the write's transaction.
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 
 const route = { auth: 'user' as const, module: 'calendar' };
@@ -36,7 +35,7 @@ export = defineRoutes({
     return { view: await setCalendarView(userId, req.params.id, body) } satisfies CalendarViewResponse;
   } },
 
-  // What the person's other devices show in Calendar, for copying to this one. A device's settings are in no personal backup.
+  // What the person's other devices show in Calendar, for copying to this one.
   'GET /api/calendar/layouts': { ...route, handler: async (req: Request, userId: string) => {
     return { devices: await calendarLayouts(userId, getAuthTokenFromRequest(req)) } satisfies CalendarLayoutsResponse;
   } },

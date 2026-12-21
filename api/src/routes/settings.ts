@@ -47,7 +47,7 @@ function clearRoute(target: ClearTarget, destructive: readonly PolicyKey[]) {
 
 export = defineRoutes({
   // The settings registry (F1). Mail-account and calendar settings follow
-  // their module's switch and restore lock.
+  // their module's switch.
   'GET /api/settings/values': { auth: 'user', module: null, gates: 'exempt', handler: async (req: Request, userId: string) => {
     try {
       return { settings: await getSettings('user', userId) } satisfies UserSettingsResponse;
@@ -159,7 +159,7 @@ export = defineRoutes({
     }
   } },
 
-  // Clearing a module's data follows that module's switch and its restore lock.
+  // Clearing a module's data follows that module's switch.
   // It deletes for good (data.clear, also forbidden while bin.delete is), and
   // clearing calendar or mail removes the module's accounts as well
   // (services/data-clear.ts, shared with the administrator's path).

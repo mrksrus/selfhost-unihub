@@ -16,9 +16,8 @@ import {
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 
 // Conversations, groups, messages, marks and the personal archive
-// (services/chat.ts, contracts/chat.ts). Chat is in no personal backup, so no
-// restore section gates these routes; the module gate and the app lock area
-// are `chat`. Every conversation route answers 404 to anyone not in it.
+// (services/chat.ts, contracts/chat.ts). The module gate and the app lock
+// area are `chat`. Every conversation route answers 404 to anyone not in it.
 const query = (req: Request) => new URL(req.url, 'http://localhost').searchParams;
 const token = (req: Request) => getAuthTokenFromRequest(req);
 // Ids are stored in lower case.

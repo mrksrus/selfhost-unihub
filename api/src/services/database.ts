@@ -2,7 +2,7 @@ import mysql from 'mysql2/promise';
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 import { db, setDb, getDb } from '../state';
-import { JWT_SECRET, ENCRYPTION_KEY, BACKUP_MASTER_KEY_SET, BOOTSTRAP_ADMIN_EMAIL } from '../config';
+import { JWT_SECRET, ENCRYPTION_KEY, BOOTSTRAP_ADMIN_EMAIL } from '../config';
 import { safeJsonParse } from './calendar';
 import { getDatabaseConfig } from './database-config';
 import { supportedServer, unsupportedServerMessage } from './database-version';
@@ -44,7 +44,7 @@ const isShortSecret = (value: unknown) => String(value || '').trim().length < MI
 
 /** The stored-data keys set shorter than the minimum: changing them can make stored passwords or old backups unreadable. */
 function shortDataKeys() {
-  return Object.entries({ ENCRYPTION_KEY, BACKUP_MASTER_KEY: BACKUP_MASTER_KEY_SET }).filter(([, value]) => value && isShortSecret(value)).map(([name]) => name);
+  return Object.entries({ ENCRYPTION_KEY }).filter(([, value]) => value && isShortSecret(value)).map(([name]) => name);
 }
 
 function quoteIdentifier(identifier: string) {

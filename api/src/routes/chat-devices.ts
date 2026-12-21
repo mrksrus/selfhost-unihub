@@ -17,8 +17,7 @@ type Request = RouteRequest & { url: string; params: Record<string, string> };
 
 // The person's chat account, their chat devices and key packages, and the
 // devices of a conversation's people (services/chat-devices.ts, contracts/chat.ts).
-// Chat is in no personal backup, so no restore section gates these routes;
-// the module gate and the app lock area are `chat`. A device that has not
+// The module gate and the app lock area are `chat`. A device that has not
 // joined Chat is refused all but the routes it needs to join.
 const KEY_PACKAGES_BODY = { limit: 512 * 1024 };
 // An X-Wing history key with its backup, and on an upgrade the sealed old key and the proof.

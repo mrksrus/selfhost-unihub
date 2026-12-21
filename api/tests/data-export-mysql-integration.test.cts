@@ -173,6 +173,12 @@ test('Export my data: own data only, provider copies when ticked, the policy, th
   assert.equal(await count('SELECT COUNT(*) AS n FROM data_export_jobs WHERE id = ?', [third.id]), 0);
   assert.equal(fs.existsSync(path.join(dirs.exports, ids.manager, `${third.id}.zip`)), false);
 
+  // One export in progress per person.
+  const busy = id();
+  await pool.execute("INSERT INTO data_export_jobs (id, user_id, status, phase) VALUES (?, ?, 'running', 'collecting')", [busy, ids.member]);
+  assert.equal((await call(blair, 'POST', '/api/export/jobs', { sections: ['contacts'] }, 409)).code, 'EXPORT_IN_PROGRESS');
+  await pool.execute('DELETE FROM data_export_jobs WHERE id = ?', [busy]);
+
   // Deleting a person takes their exports with them.
   const blairs = (await call(blair, 'POST', '/api/export/jobs', { sections: ['contacts'] }, 202)).job;
   await finished(blair, blairs.id);

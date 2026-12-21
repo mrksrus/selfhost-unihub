@@ -16,15 +16,14 @@ import type { PolicyActor } from './settings';
 // Settings → Delete data: every item of one module, for good (no bin). The
 // person's own routes (POST /api/settings/clear-*) and the administrator's
 // path for them (POST /api/admin/users/:id/clear/:module) both come here.
-// The request boundary checks the caller's module switch, restore lock and
-// policies; for an administrator those are not the person's, so this checks
-// the person's switch and restore lock itself, and the policies (data.clear,
+// The request boundary checks the caller's module switch and policies; for
+// an administrator those are not the person's, so this checks the person's
+// switch itself, and the policies (data.clear,
 // and for calendar and mail the accounts it removes) for the person's own
 // requests: early, and again in the transaction that deletes (final-step.ts).
 // Clearing mail refuses, as purging one account does, while a provider
 // change has an unresolved outcome, and, while calendars are connected
-// from the mail accounts, as a change to Calendar: with Calendar off or being
-// restored.
+// from the mail accounts, as a change to Calendar: with Calendar off.
 
 type ClearTarget = AdminClearModule;
 interface ClearActor extends PolicyActor { req?: AuthRequest | null }
@@ -50,7 +49,7 @@ async function assertClearable(userId: string, target: ClearTarget, actor: Clear
 }
 
 // The final check, in the transaction that deletes: the target's policies,
-// and the switch and restore lock of every module it writes.
+// and the switch of every module it writes.
 const finalCheck = (cx: SqlExecutor, userId: string, target: ClearTarget, actor: ClearActor, modules: readonly string[] = [MODULE_OF[target]]) =>
   assertFinalStep(cx, { userId, policies: POLICIES_OF[target], actor, modules });
 
@@ -123,7 +122,7 @@ async function clearMailAccounts(userId: string, actor: ClearActor): Promise<Cle
     await cx.execute('SELECT COUNT(*) AS count FROM emails WHERE user_id = ? FOR UPDATE', [userId]);
     const [linked] = await cx.execute<Linked[]>(`SELECT id, provider, provider_config, mail_account_id FROM calendar_accounts
       WHERE user_id = ? AND mail_account_id IS NOT NULL FOR UPDATE`, [userId]);
-    // The policies, Mail's switch and restore lock, and Calendar's when
+    // The policies, Mail's switch, and Calendar's when
     // calendars are connected from mail, as they are now, after stopping
     // the work and the waits for these locks.
     await finalCheck(cx, userId, 'mail-accounts', actor, linked.length ? ['mail', 'calendar'] : ['mail']);

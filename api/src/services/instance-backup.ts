@@ -48,7 +48,7 @@ import {
 // A failed or interrupted run removes its partial file and is never counted.
 // In the file, never in its manifest: ENCRYPTION_KEY and the keys it
 // replaced (keys.json), so the instance key alone restores everything. Not in
-// it: JWT_SECRET, BACKUP_MASTER_KEY, the instance key, uploads in progress,
+// it: JWT_SECRET, the instance key, uploads in progress,
 // restore staging and spooled request bodies.
 
 const LOG = 'INSTANCE BACKUP';
@@ -62,7 +62,7 @@ const RUNS_SHOWN = 20;
 const STDERR_BYTES = 4096;
 const INDEX_FLUSH_BYTES = 1024 * 1024;
 const LEFT_OUT = [
-  'the keys: JWT_SECRET, BACKUP_MASTER_KEY and the instance backup key',
+  'the keys: JWT_SECRET and the instance backup key',
   'personal backup archives and exports, the app log files',
   'uploads in progress, restore staging, spooled request bodies and partial files',
 ];

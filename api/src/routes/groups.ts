@@ -15,7 +15,7 @@ import {
 // remove its members and rename it; its members read it. Who may do what is
 // the access service's answer (services/access.ts), asked in the service
 // before any change and again under the change's locks. Organisation data:
-// no restore section, no module.
+// no module.
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 
 // The change as the caller (caller-proof.ts): under its locks it asks again

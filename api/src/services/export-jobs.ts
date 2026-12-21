@@ -199,8 +199,12 @@ async function resumePendingDataExportJobs({ schedule = true } = {}) {
 
 async function startDataExportJob(userId: string, sections: readonly ExportSection[], providerCopies: boolean) {
   const id = crypto.randomUUID();
-  await db.execute(`INSERT INTO data_export_jobs (id, user_id, status, phase, progress, requested_sections, provider_copies)
-    VALUES (?, ?, 'queued', 'queued', 0, ?, ?)`, [id, userId, JSON.stringify(sections), providerCopies ? 1 : 0]);
+  // One export in progress per person: the insert happens only while none is.
+  const [inserted] = await db.execute<ResultSetHeader>(`INSERT INTO data_export_jobs (id, user_id, status, phase, progress, requested_sections, provider_copies)
+    SELECT ?, ?, 'queued', 'queued', 0, ?, ? FROM DUAL
+    WHERE NOT EXISTS (SELECT 1 FROM data_export_jobs WHERE user_id = ? AND status IN ('queued', 'running', 'cancelling'))`,
+  [id, userId, JSON.stringify(sections), providerCopies ? 1 : 0, userId]);
+  if (!inserted.affectedRows) throw conflict('EXPORT_IN_PROGRESS', 'An export is already being made. Wait for it to finish, or stop it, before starting another.');
   scheduleDataExportWorker();
   return serializeJob((await getDataExportJob(userId, id))!);
 }

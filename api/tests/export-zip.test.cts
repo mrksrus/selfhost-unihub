@@ -71,6 +71,8 @@ test('past a size, an offset or a count the archive switches to ZIP64 and still 
   assert.ok(inner.data.equals(bytes), 'the inner archive, unchanged');
   assert.throws(() => readZip(fs.readFileSync(sealed), 'not-the-password'), /wrong password/);
   const sevenZipFound = sevenZipBinary();
+  // CI installs 7-Zip, so a missing one there is a broken job, not a skip.
+  if (process.env.CI) assert.ok(sevenZipFound, '7-Zip (7zz or 7z) is not on PATH');
   if (sevenZipFound) {
     assert.equal(sevenZip(sevenZipFound, sealed, path.join(directory, 'opened'), 'synthetic-export-password'), 0);
     assert.ok(fs.readFileSync(path.join(directory, 'opened', 'unihub-export.zip')).equals(bytes));

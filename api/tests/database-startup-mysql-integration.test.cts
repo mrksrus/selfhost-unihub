@@ -60,9 +60,9 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
   const shortJwt = startWith(process.env.BOOTSTRAP_ADMIN_EMAIL!, { JWT_SECRET: 'Acme-2026-not-placeholder' });
   assert.equal(shortJwt.status, 1, shortJwt.stderr);
   assert.match(shortJwt.stderr, /JWT_SECRET is shorter than 32 characters/);
-  const shortKeys = startWith(process.env.BOOTSTRAP_ADMIN_EMAIL!, { ENCRYPTION_KEY: 'Acme-2026-not-placeholder', BACKUP_MASTER_KEY: 'Acme-backup-2026' });
+  const shortKeys = startWith(process.env.BOOTSTRAP_ADMIN_EMAIL!, { ENCRYPTION_KEY: 'Acme-2026-not-placeholder' });
   assert.equal(shortKeys.status, 1, shortKeys.stderr);
-  assert.match(shortKeys.stderr, /ENCRYPTION_KEY and BACKUP_MASTER_KEY are shorter than 32 characters. Nothing was set up/);
+  assert.match(shortKeys.stderr, /ENCRYPTION_KEY is shorter than 32 characters. Nothing was set up/);
   assert.equal((await cleanupConnection.query<RowDataPacket[]>('SHOW TABLES'))[0].length, 0, 'A refused first start writes nothing');
   // A first setup that crashed after creating the tables, before recording its
   // history, is finished by the next start without duplicating anything.
@@ -80,7 +80,7 @@ test('production schema startup is repeatable, preserves encrypted VAPID keys an
   const warned = startWith('admin', { ENCRYPTION_KEY: 'Acme-2026-not-placeholder' });
   assert.equal(warned.status, 0, warned.stderr);
   assert.match(warned.stderr, /ENCRYPTION_KEY is shorter than 32 characters and could be guessed/);
-  const longKeys = startWith('admin', { JWT_SECRET: 'x'.repeat(32), BACKUP_MASTER_KEY: 'y'.repeat(32) });
+  const longKeys = startWith('admin', { JWT_SECRET: 'x'.repeat(32) });
   assert.equal(longKeys.status, 0, longKeys.stderr);
   assert.doesNotMatch(longKeys.stderr, /shorter than/);
   const [settings] = await db.query<RowDataPacket[]>('SELECT setting_key, setting_value FROM system_settings ORDER BY setting_key');

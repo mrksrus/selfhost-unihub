@@ -18,8 +18,8 @@ empty storage), or with --verify-only checks it with the key and changes
 nothing. The key comes from --key-file, else INSTANCE_BACKUP_KEY_FILE or
 INSTANCE_BACKUP_KEY. Run it with the new installation's environment: a
 backup of 0.42 or later carries the old ENCRYPTION_KEY, which is kept sealed
-with the new one. An older backup needs the restored installation started
-with the old installation's ENCRYPTION_KEY and BACKUP_MASTER_KEY.`;
+with the new one. An older backup needs the old installation's ENCRYPTION_KEY,
+given to the new installation before the restore.`;
 
 function parseArgs(argv: readonly string[]) {
   const options: { file?: string; keyFile?: string; verifyOnly: boolean; help: boolean } = { verifyOnly: false, help: false };

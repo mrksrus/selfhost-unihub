@@ -7,8 +7,7 @@ const mysql = require('mysql2/promise') as typeof import('mysql2/promise');
 // The disposable MariaDB of the *-mysql-integration tests (scripts/local-db.sh
 // test, or CI). Refuses a database that is not named *_test or is not empty,
 // makes its pool the app's database, migrates it like a fresh install
-// (BOOTSTRAP_ADMIN_* create the first admin) where an administrator turned
-// personal backups on (they are off by default), and afterwards drops every
+// (BOOTSTRAP_ADMIN_* create the first admin), and afterwards drops every
 // table and puts the previous database back.
 async function withTestDatabase(t: TestContext, { migrate = true } = {}): Promise<Pool> {
   assert.match(process.env.MYSQL_TEST_DATABASE || '', /_test$/, 'Only an isolated disposable schema is allowed');

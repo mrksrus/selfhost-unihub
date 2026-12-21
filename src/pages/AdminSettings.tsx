@@ -218,7 +218,7 @@ const AdminSettings = () => {
         <SettingsBlock>
           <p className="flex gap-3 text-sm text-muted-foreground">
             <KeyRound aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>UniHub checks only that JWT_SECRET, ENCRYPTION_KEY and BACKUP_MASTER_KEY have at least 32 characters. Keep them long, random, unique and stored outside the app. Changing ENCRYPTION_KEY needs planning, because stored mail and calendar sign-ins depend on it.</span>
+            <span>UniHub checks only that JWT_SECRET and ENCRYPTION_KEY have at least 32 characters. Keep them long, random, unique and stored outside the app. Changing ENCRYPTION_KEY needs planning, because stored mail and calendar sign-ins depend on it.</span>
           </p>
         </SettingsBlock>
         {!!server?.shortKeys.length && <SettingsRow label={`${server.shortKeys.join(' and ')}: too short`}

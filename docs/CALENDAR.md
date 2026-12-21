@@ -811,7 +811,7 @@ own is left out of that write's change notice. It expires after 7 days.
 ### Routes and errors
 
 Both new routes use the task routes' spec (`routes/calendar-tasks.ts`: the
-Calendar module, the `calendar` restore section, a small body).
+Calendar module, a small body).
 
 | Method | Path | Does |
 | --- | --- | --- |

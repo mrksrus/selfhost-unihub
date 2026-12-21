@@ -14,8 +14,8 @@ import { answerCall, callAlive, currentCall, endCall, fetchSignals, mediaEnd, po
 
 type Request = UpgradeRequest & { url: string; params: Record<string, string> };
 
-// Voice calls (services/chat-calls.ts, contracts/chat.ts). Part of Chat: no
-// restore section, the module gate and the app lock area are `chat`, and a
+// Voice calls (services/chat-calls.ts, contracts/chat.ts). Part of Chat: the
+// module gate and the app lock area are `chat`, and a
 // device that has not joined Chat is refused every route.
 const token = (req: Request) => getAuthTokenFromRequest(req);
 const id = (req: Request) => req.params.id.toLowerCase();
