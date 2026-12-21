@@ -510,10 +510,13 @@ person's backup, Delete data, deletion and a hand-over correct.
 A person's level on a calendar is one of six; each includes the ones
 before. The access service (`services/access.ts`, kind `calendar`) answers it
 from the grants to the person, to their groups and to Everyone, at the most
-any of them gives. An explicit individual override (`only:` on a direct
-calendar grant) replaces inherited grants in either direction. Existing
-additive grants stay additive. Removing the override restores inherited
-access. Ownership, mandatory management and archive limits still apply.
+any of them gives. A grant made to one person (stored as `only:<level>`)
+replaces their groups' and Everyone's in either direction; removing it
+restores those. A person's grant made before 0.42.1 stays additive, also
+when its level is changed (as does the edit grant a hand-over leaves the
+previous owner), and the share dialog marks it. Ownership,
+mandatory management (owner, administrator, group manager) and archive
+limits still apply.
 
 | Level | Shown as | May |
 | --- | --- | --- |

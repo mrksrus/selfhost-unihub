@@ -114,7 +114,8 @@ export interface SubtaskAuthorFields {
 // --- Shares ---------------------------------------------------------------------
 
 export interface CalendarShare {
-  override?: boolean;
+  /** A person's grant stored before personal levels replaced group access (or kept by a hand-over): it adds to what their groups give. */
+  additive?: boolean;
   principal: Principal;
   /** The person's or group's name; "Everyone" for everyone. */
   name: string;
@@ -132,7 +133,7 @@ export interface CalendarSharesResponse { shares: CalendarShare[] }
  * the caller's reach; lowering or removing one is not. The owner holds no
  * share (SHARE_IS_OWNER). Answers the shares.
  */
-export interface SetCalendarShareRequest { override?: boolean; principal: Principal; permission: CalendarPermission | null }
+export interface SetCalendarShareRequest { principal: Principal; permission: CalendarPermission | null }
 
 /** GET /api/calendar/calendars/:id/share-candidates?q= (manage): within the caller's reach, at most 20 people and 20 groups. */
 export type CalendarShareCandidatesResponse = ShareCandidatesResponse;

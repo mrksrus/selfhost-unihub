@@ -24,7 +24,7 @@ export function CalendarShareDialog({ calendar, open, onClose }: { calendar: Pic
   const candidates = useCalendarShareCandidates(calendar.id, query, open);
   const mayRaise = useCalendarShareReach(calendar.id, shares.data ?? [], open);
   const change = useSessionMutation({
-    mutationFn: ({ principal, permission, override }: ShareChange<CalendarPermission>) => calendarSharesApi.setShare(calendar.id, { principal, permission, override }),
+    mutationFn: ({ principal, permission }: ShareChange<CalendarPermission>) => calendarSharesApi.setShare(calendar.id, { principal, permission }),
     onSuccess: (next, { name, permission }) => {
       client.setQueryData(calendarSharesQueryKeys.shares(calendar.id), next);
       toast({ title: permission ? `${name} ${LEVELS[permission].toLowerCase()}` : `No longer shared with ${name}`, description: calendar.name });
@@ -33,9 +33,9 @@ export function CalendarShareDialog({ calendar, open, onClose }: { calendar: Pic
   });
   return (
     <ShareDialog open={open} onClose={onClose} title={<>Share {calendar.name}</>} description="They find it in their Calendar panel and its tasks in ToDo. A change applies as soon as you make it."
-      noun="calendar" individualOverrides levels={LEVELS} levelClassName="w-44" shares={shares} query={query} onQuery={setQuery} candidates={candidates} mayRaise={mayRaise}
+      noun="calendar" levels={LEVELS} levelClassName="w-44" shares={shares} query={query} onQuery={setQuery} candidates={candidates} mayRaise={mayRaise}
       notes={[
-        'An individual override replaces group and Everyone access. Removing it can restore broader access. Group calendar managers keep management rights.',
+        'A person’s own level replaces what their groups and Everyone give them. Owners and managers keep their rights.',
         '“Sees busy times” shows only when something is on, as “Busy”. “Can add subtasks” reads everything, adds subtasks to events and tasks and changes only their own.',
         !can(user, 'calendars.manage') && (reach.value === 'organisation' && reach.reason ? reach.reason : 'You can share with the groups you are in and the people in them. An administrator can share with anyone.'),
       ]}

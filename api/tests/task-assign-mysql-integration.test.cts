@@ -158,7 +158,7 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   assert.deepEqual(await refused(blair, 'PUT', `/api/calendar/calendars/${team.id}/shares`, { principal: { kind: 'everyone' }, permission: 'read' }), [403, 'SHARE_OUT_OF_REACH']);
   const shared = (await shareFirst(blair, ids.stranger)).body.subtask;
   assert.deepEqual([shared.assignee, shared.assigned_by_name], [{ id: ids.stranger, name: 'Casey Stranger', sees: true }, 'Blair Member']);
-  assert.deepEqual((await rows("SELECT permission FROM grants WHERE resource_kind = 'calendar' AND resource_id = ? AND principal_id = ?", [team.id, ids.stranger])).map(row => row.permission), ['contribute']);
+  assert.deepEqual((await call(blair, 'GET', `/api/calendar/calendars/${team.id}/shares`)).shares.filter((item: FixtureValue) => item.principal.id === ids.stranger).map((item: FixtureValue) => item.permission), ['contribute']);
   await pass();
   assert.deepEqual(told('casey'), [['Task for you', 'Blair Member: Compare prices in Order paper']]);
 

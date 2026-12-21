@@ -181,7 +181,8 @@ async function hintCalendarReach(calendarId: string, extra: readonly string[] = 
 /** GET /api/calendar/calendars/:id/shares (manage). */
 async function calendarShares(userId: string, calendarId: string, executor: SqlExecutor = db): Promise<CalendarShare[]> {
   await assertShareable(userId, calendarId, executor);
-  return (await namedGrants(calendar(calendarId), executor)).map(share => ({ ...share, ...(share.permission.startsWith('only:') ? { override: true } : {}),
+  return (await namedGrants(calendar(calendarId), executor)).map(share => ({ ...share,
+    ...(share.principal.kind === 'user' && !share.permission.startsWith('only:') ? { additive: true } : {}),
     permission: share.permission.replace(/^only:/, '') as CalendarPermission }));
 }
 
@@ -199,13 +200,14 @@ function shareInput(input: unknown): { principal: Principal; permission: Calenda
 const reachesAnyone = async (userId: string, executor: SqlExecutor = db) => (await resolvePolicy(userId, 'calendar.reach', executor)).value === 'organisation';
 
 /** One share given, changed or removed, first in the caller's transaction; giving or raising one is checked against the caller's reach. */
-async function giveShare(cx: SqlExecutor, userId: string, calendarId: string, principal: Principal, permission: CalendarPermission | null, override?: boolean) {
+async function giveShare(cx: SqlExecutor, userId: string, calendarId: string, principal: Principal, permission: CalendarPermission | null) {
   await cx.execute('SELECT id FROM calendar_calendars WHERE id = ? FOR UPDATE', [calendarId]);
   const row = await assertShareable(userId, calendarId, cx);
   if (principal.kind === 'user' && principal.id === row.userId) throw badRequest('SHARE_IS_OWNER', 'The owner manages their calendar; that stays as it is.');
   const current = await lockGrant(cx, calendar(calendarId), principal);
   const previous = current?.replace(/^only:/, '') as CalendarPermission | undefined;
-  const personal = principal.kind === 'user' && (override ?? current?.startsWith('only:'));
+  // A new person grant replaces what their groups and Everyone give; one stored before that rule keeps adding to it.
+  const personal = principal.kind === 'user' && (!current || current.startsWith('only:'));
   const next = permission && personal ? `only:${permission}` : permission;
   const raised = permission !== null && (!previous || LEVELS.indexOf(permission) > LEVELS.indexOf(previous));
   if (raised) await assertReach(cx, userId, principal, 'calendars.manage', await reachesAnyone(userId, cx));
@@ -218,15 +220,11 @@ async function giveShare(cx: SqlExecutor, userId: string, calendarId: string, pr
 /** PUT /api/calendar/calendars/:id/shares (manage): gives, changes or removes one share. */
 async function setCalendarShare(userId: string, calendarId: string, input: unknown): Promise<CalendarShare[]> {
   const { principal, permission } = shareInput(input);
-  const override = (input as { override?: boolean }).override;
-  if (override !== undefined && (principal.kind !== 'user' || typeof override !== 'boolean')) {
-    throw badRequest('SHARE_INVALID', 'Only a person can have an individual override.');
-  }
   await assertShareable(userId, calendarId);
   const { peopleOf } = require('./address-books') as typeof import('./address-books');
   const before = await peopleReaching(calendarId);
   const shares = await withTransaction(async cx => {
-    await giveShare(cx, userId, calendarId, principal, permission, override);
+    await giveShare(cx, userId, calendarId, principal, permission);
     return calendarShares(userId, calendarId, cx);
   });
   await hintCalendarReach(calendarId, [...before, ...await peopleOf([principal]).catch(() => [])]);

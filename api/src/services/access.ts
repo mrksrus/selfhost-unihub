@@ -95,7 +95,7 @@ async function calendarLevel(userId: string, role: string, calendarId: string, e
   if (calendar.userId === null && calendar.groupId && await membershipOf(calendar.groupId, userId, executor) === 'manager') levels.push('manage');
   const mandatory = levels.length > 0;
   if (calendar.shareable) levels.push(...(await reachingGrants(userId, 'calendar', calendarId, executor)).map(([, permission]) => permission));
-  // Only an explicit individual exception replaces inherited grants. Mandatory managers keep their duties.
+  // A person's own grant (only:) replaces their groups' and Everyone's; owners and managers keep manage.
   const exception = levels.find(value => value.startsWith('only:'));
   const effective = exception && !mandatory ? [exception.slice(5)] : levels;
   const level = highest('calendar', effective.filter(value => ORDER.calendar.some(key => key === value)));
