@@ -146,7 +146,7 @@ its sessions and push channels and removes it; the security log records it.
 A device without a session that was last used more than 30 days ago is
 removed.
 
-Devices are installation state. They are not in personal backups, and an
+Devices are installation state: an
 instance restore deletes them together with the sessions. The upgrade to
 0.29.0 gives every existing session a device of its own, so nobody is signed
 out.

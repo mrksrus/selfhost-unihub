@@ -1,9 +1,74 @@
 # Upgrading UniHub
 
-**ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
+**ALPHA: backup and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
+
+## 0.42.0 Backups
+
+One database upgrade (step 41), run at start. What changed is in the
+[changelog](../CHANGELOG.md#0420); how backups work is in [Backups and data
+recovery](DATA_RECOVERY.md).
+
+- **Before you upgrade, download any personal backup you still want**
+  (Settings › Backup and restore in 0.41). 0.42 cannot restore a personal
+  backup, and no later release will. The upgrade deletes no file: the old
+  archives stay in `/app/uploads/backups` until an administrator chooses
+  Admin › Backups › **Remove old personal backups…**, which deletes the files
+  the old backups recorded and nothing else. 0.41 shows a personal backup's
+  recovery password only once, on its first Download, and the upgrade drops
+  the stored passwords: a file whose password was never shown and saved
+  cannot be opened afterwards, even when copied from that folder. One made by
+  0.28 or later whose password you saved opens in 7-Zip; its `Mail`,
+  `Contacts` and `Calendars` folders hold ordinary `.eml`, `.vcf` and `.ics`
+  files. The five backup rules (`backup.create`,
+  `backup.restore`, `backup.delete`, `backup.download_mail`,
+  `backup.server_retention_days`) are removed; if one was set, the rules
+  notice shows once.
+- **Backups switch on.** The daily backup is on unless the daily run was off
+  in 0.41's saved settings (saving Admin › Instance backup with the daily run
+  off kept it off). Unless a scheduled run already started since
+  the last daily time (03:30 UTC unless set), the first one starts about a
+  minute after the first start of 0.42, before anyone has saved the key.
+  Without `INSTANCE_BACKUP_DIR` it writes to `/app/uploads/instance-backups`
+  and keeps 14, so the uploads volume needs room for 14 backups beside the
+  data; a run that would leave less than 1 GiB free, or 5 % of the disk if
+  that is more, is refused and shown. Lower the number kept on Admin › Backups if needed. Backups stay off,
+  and the page says why, when `/app/uploads` is not a mounted volume.
+- **Save the backup key.** Without `INSTANCE_BACKUP_KEY` the server makes a
+  key at the first start of 0.42; Admin › Backups and the bell ask an
+  administrator to save it. An installation that set `INSTANCE_BACKUP_DIR` and
+  `INSTANCE_BACKUP_KEY` keeps its folder, its key and its backups.
+- **A backup no longer holds the Sync-mode mail the providers still hold.**
+  After a restore it downloads again from the providers. To keep it in
+  backups, switch on **Include synced mail** on Admin › Backups. Download-mode
+  mail is always in.
+- **Variables.** `BACKUP_MASTER_KEY` is no longer used: it sealed the
+  passwords of personal backups. Remove `UNIHUB_BACKUP_MASTER_KEY` from `.env`,
+  or the variable from the TrueNAS form, when convenient. `BACKUP_ARCHIVES_ROOT`,
+  if you set it, still names the folder of the old personal backups: keep it
+  until they are removed. `INSTANCE_BACKUP_DIR` and `INSTANCE_BACKUP_KEY` are
+  optional now.
+- **Large downloads through the reverse proxy.** Backups and exports download
+  through `/api/files/tickets/`; a proxy that buffers responses stops a
+  download of several GB. Nginx Proxy Manager needs the location in
+  [Installation](INSTALLATION.md#1-prepare-your-server-and-browser-address).
+- **Restoring.** A new installation's first administrator restores a backup
+  from its backup folder after signing in; the server then exits and the
+  container's restart policy starts it again (Compose's
+  `restart: unless-stopped`). The command in the image stays. A backup made by
+  0.28 to 0.41 needs the old installation's `ENCRYPTION_KEY`: give it to the new
+  installation **before** restoring, from the first-run page or by command.
+  Switched afterwards, backups stay off until **Replace the key…**. A backup
+  made by 0.42 carries that key itself.
+- **A new rule, `data.export`** ([Export my data](DATA_EXPORT.md)), is allowed
+  by default; set it on Admin › Policies to restrict exports.
+- **Clients of the API.** `/api/backup/*`, the mail account's backup export and
+  `/api/admin/users/:id/backups` are gone; an administrator lists and deletes
+  a person's exports under `/api/admin/users/:id/exports`. Download tickets of
+  the kind `backup-archive` are still accepted, for exports, until the next
+  release.
 
 ## 0.41.1 Documentation
 
@@ -491,7 +556,7 @@ back to 0.39.1 means restoring that backup: 0.39.1 does not know step 37 and
 refuses to start ("Database upgrade history is unknown or out of order").
 Personal backups move to **data schema 10**: 0.39.1 and older refuse a backup
 made by 0.39.2, which still reads every older one
-([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
+([Data recovery](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
 Nothing else is required: the image brings the `openssl` command S/MIME
 uses, S/MIME is experimental, and nothing signs until certificates are installed
 ([S/MIME](SMIME.md)). What changed is in the
@@ -512,7 +577,7 @@ changes no existing row; MariaDB copies those two tables once. Going back to
 to start ("Database upgrade history is unknown or out of order"). Personal
 backups move to **data schema 9**: 0.39.0 and older refuse a backup made by
 0.39.1, which still reads every older one
-([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
+([Data recovery](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
 What changed is in the [changelog](../CHANGELOG.md#0391).
 
 - **Android app.** No update needed. The app window is now 0.39.1 back to
@@ -679,7 +744,7 @@ minutes. Going back to 0.34.x means restoring that backup: 0.34.x does not
 know steps 33 and 34 and refuses to start ("Database upgrade history is
 unknown or out of order"). Personal backups stay **data schema 8** and
 still carry no chats; the instance backup carries calls as it carries
-chats ([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
+chats ([Data recovery](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
 
 - **A new device waits for Chat.** Devices that were in Chat before the
   upgrade stay in their chats. A phone or browser signed in afterwards gets
@@ -758,7 +823,7 @@ minutes. Going back to 0.32.x means restoring that backup: 0.32.x does not
 know step 31 and refuses to start ("Database upgrade history is unknown or
 out of order"). Personal backups stay **data schema 8** and carry no chats;
 the instance backup carries them as ciphertext
-([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
+([Data recovery](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
 
 - **Chat is on for everyone after the upgrade.** Everyone sees the Chat page,
   and anyone who has opened UniHub since the upgrade can be written to. To
@@ -820,7 +885,7 @@ order"). Personal backups are now **data schema 8**, which carries repeating
 events; 0.31.x and older refuse a backup made by 0.32.0, and 0.32.0 imports
 every older one. Shared, group and organisation calendars are in the
 instance backup only
-([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
+([Data recovery](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
 
 - **Nothing is shared after the upgrade.** Every calendar keeps its owner,
   there are no group or organisation calendars yet, and notifications of
@@ -859,7 +924,7 @@ Going back to 0.30.x means restoring that backup: 0.30.x does not know step
 29 and refuses to start ("Database upgrade history is unknown or out of
 order"). Personal backups stay data schema 7 and never hold shared books or
 the directory; the instance backup carries them
-([Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
+([Data recovery](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/DATA_RECOVERY.md#backup-versions-and-restore-behavior)).
 
 - **Everyone sees the company directory.** After the upgrade, everyone with
   Contacts on finds every active account's name and email under Contacts ›
@@ -1114,7 +1179,7 @@ another controller restarts unhealthy containers, suspend that for the
 upgrade, or give the container a start grace longer than the pass (30
 minutes for the benchmark's 13):** a stop during the pass rolls it back and
 the next start runs it again, so with each restart it never finishes. See
-[Data recovery](DATA_RECOVERY.md#backup-versions-and-restore-behavior) for the
+[Data recovery](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/DATA_RECOVERY.md#backup-versions-and-restore-behavior) for the
 details.
 
 Going back to 0.27.x means restoring that backup: 0.27.x does not know step
@@ -1668,7 +1733,7 @@ data is not touched: the check runs before any database change. Choose one:
    download a full account backup (Settings → Data Management) and keep its
    recovery password. Then set up 0.16.0 in a **new folder** following
    [Installation](INSTALLATION.md), sign in and restore each backup there (see
-   [Backup and restore](BACKUP_RESTORE.md)). Account backup and restore are
+   [Backup and restore](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/BACKUP_RESTORE.md)). Account backup and restore are
    **alpha**: check the restored data before you remove the old installation,
    and keep the old folder and volumes until then. Mail accounts can always be
    added again and download mail from the provider.
@@ -2141,9 +2206,9 @@ No importer can recover data that was omitted from the original archive.
 The added regression coverage includes frozen archives produced by the actual
 `v0.9.23.0` exporter and production MySQL export/restore jobs with every supported
 section. Check the CI result for the commit being installed; representative
-fixtures do not verify your own live backup. See [Backup and Restore](BACKUP_RESTORE.md)
+fixtures do not verify your own live backup. See [Backup and Restore](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/BACKUP_RESTORE.md)
 for safe testing, file limits and missing-file handling, and
-[Backup Format](BACKUP_FORMAT.md) for the version contract.
+[Backup Format](https://github.com/mrksrus/selfhost-unihub/blob/v0.41.1/docs/BACKUP_FORMAT.md) for the version contract.
 
 ## 0.10.4 account folders and backup suspension
 

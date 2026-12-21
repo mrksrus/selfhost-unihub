@@ -1,6 +1,6 @@
 # Download and Sync
 
-**ALPHA: account backup, import and restore are experimental. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets. An application backup is not your only copy of important mail.**
+**ALPHA: backup and restore are experimental. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets. An application backup is not your only copy of important mail.**
 
 Each mail account runs in one of two modes. They are deliberately different; choose per account in its settings. Upgrading keeps the selected mode.
 
@@ -17,7 +17,7 @@ Each mail account runs in one of two modes. They are deliberately different; cho
 
 ## Download
 
-**Experimental. Not a backup, and UniHub has no reliable export yet. Use it only for mail you can afford to lose. This mode may be removed in a future release.** The app says the same in the mode picker and where server deletion is switched on. Once the server's copies are deleted, UniHub's copy may be the only one, and backups and mail export are still experimental.
+**Experimental. Not a backup, and UniHub has no reliable export yet. Use it only for mail you can afford to lose. This mode may be removed in a future release.** The app says the same in the mode picker and where server deletion is switched on. Once the server's copies are deleted, UniHub's copy may be the only one; the instance backup keeps all Download-mode mail, but it is still experimental.
 
 Download imports mail and never writes to the server: filing and read/star changes stay local. A message takes read and star from the server once, when it is first imported; later changes on the server (by another mail client) do not reach UniHub's copy, so what you set in UniHub stays. Local copies are kept even after the server deletes them. In UniHub's Trash, *Delete for good* (asked first) deletes UniHub's copy and its stored files; the server's copy is never touched. It waits until UniHub has finished downloading that message's folder, and it is not offered while an administrator forbids deleting for good (the `bin.delete` policy, which the server enforces). Optional server deletion removes the server copy after a verified local archive exists. Download ignores retention windows.
 
@@ -48,10 +48,10 @@ If All Mail is hidden from IMAP (Gmail setting *Labels → All Mail → Show in 
 Removing local mail needs a per-account confirmation (`sync_policy_confirmed_at`):
 
 - **Accounts that were already in Sync mode before 0.13.0 are unconfirmed.** UniHub keeps importing, following flags and moves, merging nothing and removing nothing. Mail the server no longer has stays visible only in **All mail** until you confirm. The account shows how many local messages confirmation would remove; confirm with the account address (below). Then removal runs in the background.
-- **Switching Download → Sync** asks you to type the account's email address. Before saving, UniHub shows how many local messages would be removed: not on the server (known from earlier syncs, and messages UniHub itself deleted on the server), outside the chosen windows, redundant Gmail copies, and local copies of messages also downloaded from the server. Messages deleted on the server since the last sync are not known yet and are removed once Sync sees they are gone. You can first export a backup of this account's mail. The typed address confirms the policy for this account. From then on read and star follow the server, so a read or star you set only in UniHub while the account used Download is replaced by the server's at the next sync.
+- **Switching Download → Sync** asks you to type the account's email address. Before saving, UniHub shows how many local messages would be removed: not on the server (known from earlier syncs, and messages UniHub itself deleted on the server), outside the chosen windows, redundant Gmail copies, and local copies of messages also downloaded from the server. Messages deleted on the server since the last sync are not known yet and are removed once Sync sees they are gone. "Export my mail first" opens [Export my data](DATA_EXPORT.md), which writes your mail as `.eml` files. The typed address confirms the policy for this account. From then on read and star follow the server, so a read or star you set only in UniHub while the account used Download is replaced by the server's at the next sync.
 - **New accounts created in Sync mode** are confirmed at creation; they have no local-only mail.
 - **Switching Sync → Download** deletes nothing. UniHub stops sending changes to the server and drops the confirmation; a later switch back asks again. Changes not yet sent are applied to UniHub's copy; changes already sent stay under review until the account syncs again.
-- **A restore of mail** never brings back a confirmed policy, so restored local copies are not removed until you confirm again. An account added by restoring account settings only has no local mail yet and is confirmed like a new account ([Backup and restore](BACKUP_RESTORE.md#account-settings-backup)).
+- **A restore of the installation** never brings back a confirmed policy, so restored local copies are not removed until you confirm again ([After an instance restore](DATA_RECOVERY.md#after-an-instance-restore)).
 
 ### API
 
@@ -61,7 +61,6 @@ Removing local mail needs a per-account confirmation (`sync_policy_confirmed_at`
 | `PUT /api/mail/accounts/:id` | Accepts `sync_window_days` and `trash_window_days` (14, 30, 90, 180, 365, or empty/`null` for all) in either mode; a change to `sync` requires `confirm_address` equal to the account address (case-insensitive), otherwise `400 { error, requires_confirmation: true }` |
 | `GET /api/mail/accounts/:id/mode-impact?mode=sync\|download&sync_window_days=&trash_window_days=` | Counts only: `{ mode, local_only, outside_window, outside_trash_window, gmail_duplicates, total_removals, notes }`; an empty window means all mail, an absent one the stored value |
 | `POST /api/mail/accounts/:id/confirm-sync-policy` `{ confirm_address }` | Confirms an existing Sync account and queues the removal job: `{ confirmed: true, queued: true }` |
-| `POST /api/mail/accounts/:id/backup-export` | Starts an encrypted mail-only backup job of this account: `202 { job }` in the shape of `POST /api/backup/jobs`; poll and download it with the usual `/api/backup/jobs/:id` calls |
 
 `total_removals` adds the categories; a message that is both outside a window and a Gmail copy can be counted twice, so read it as an upper bound.
 
@@ -89,7 +88,7 @@ UIDVALIDITY changes invalidate old addresses; an old UID is never sufficient aut
 
 Switching modes stops workers, disables automatic deletion and records cancellation of outgoing work rather than deleting its journal. It cannot undo an already transmitted provider command. Account credentials/settings changes are validated before stopping the old workers. An account with imported provider identities cannot be redirected to another IMAP host, port, address or login; add a separate account instead.
 
-**Disconnect** stops work, removes stored account credentials and disables server deletion. It retains local messages, attachments and operation history. Reconnect requires credentials and successful provider authentication. A restore of mail pauses every mail account of the person, restored or not, without disconnecting it (shown as **Paused**; [Backup and restore](BACKUP_RESTORE.md#mail)). Saving its settings reconnects it: with a new password, or with the password the restore brought back, which is tested with the provider first. A linked calendar has no password of its own: it uses the mail login whenever it syncs, so it waits while the account is disconnected or paused and works again once it is reconnected. The account JSON reports `has_saved_password`; the password itself is never returned.
+**Disconnect** stops work, removes stored account credentials and disables server deletion. It retains local messages, attachments and operation history. Reconnect requires credentials and successful provider authentication. A restore of the installation pauses every mail account without disconnecting it (shown as **Paused**; [After an instance restore](DATA_RECOVERY.md#after-an-instance-restore)). Saving its settings reconnects it: with a new password, or with the password the restore brought back, which is tested with the provider first. A linked calendar has no password of its own: it uses the mail login whenever it syncs, so it waits while the account is disconnected or paused and works again once it is reconnected. The account JSON reports `has_saved_password`; the password itself is never returned.
 
 A Microsoft 365 account signs in with a token from its sign-in at Microsoft instead of a password, and its modes work as above. Its paused state is also how it waits for **Sign in again** when Microsoft ended the sign-in; only a new sign-in reconnects it, after a disconnect or a restore too, never saving its settings ([Microsoft 365](MICROSOFT_365.md#sign-in-again)). A Google account does the same with its sign-in at Google and otherwise behaves as a Gmail account with a password ([Google](GOOGLE.md#sign-in-again)).
 
@@ -101,9 +100,7 @@ Disabling the mail module stops its work. Disabling background activity pauses a
 
 ## Recovery and privacy
 
-Backup data schema 4 includes durable intentions, receipts, provider-attempt/mapping evidence and, since 0.13.0, the account windows and each occurrence's INTERNALDATE. Runtime leases and jobs are not portable execution authority. A restore of mail pauses all the person's accounts, turns server deletion off, resets the Sync confirmation, preserves existing intention history, and imports provider identities/attempts as quarantined evidence. Reconnecting and revalidating are required; restore never silently replays an archived command. See [backup compatibility](BACKUP_FORMAT.md) and [upgrading](UPGRADING.md).
-
-A per-account mail backup contains that account, its mail without the Sync-mode messages the provider still has (they download again, as in every personal backup; [Backup and restore](BACKUP_RESTORE.md#what-is-included)), their attachments, raw messages and engine evidence, plus the shared folders and global sender rules its mappings refer to. Messages filed in another account are restored under their own account.
+The instance backup holds all mail of Download and Download-and-delete accounts, and of Sync accounts all mail but the copies the provider still holds; "Include synced mail" adds those ([What a backup holds](DATA_RECOVERY.md#what-a-backup-holds)). After a restore every account is paused, deletion at the provider is off and the Sync confirmation is reset. Accepted provider operations are taken off the queue as needing attention, never replayed. A Download account comes back whole; a Sync account, once reconnected, reads its mailboxes again and downloads what the backup left out. Runtime leases and jobs are not portable execution authority.
 
 SMTP delivery and saving a Sent copy are distinct outcomes. A failed Sent copy after successful delivery must not cause automatic SMTP resending.
 

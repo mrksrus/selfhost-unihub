@@ -169,7 +169,7 @@ added or replaced from a text or CSV file or pasted text:
 Saving under an existing name replaces its ranges and mode. Lines that hold
 no address are listed by number afterwards. An address in both kinds counts
 as Flag. Labels are installation settings: the instance backup carries them,
-personal backups do not.
+an export does not.
 
 ## Trusted proxies
 
@@ -268,8 +268,8 @@ answer "why did my email move":
 **Files.** The server process writes every log line as one JSON object to
 `/app/uploads/logs/unihub-YYYY-MM-DD.log` (UTC day; `LOG_DIR` elsewhere),
 whatever `LOG_FORMAT` says for the console. Files older than 14 days are
-deleted. They are in the uploads volume but in no backup: neither the
-personal backups nor the instance backup copy them. A day past 50 MB keeps
+deleted. They are in the uploads volume but in no backup: the instance
+backup does not copy them. A day past 50 MB keeps
 only warnings and errors, up to 60 MB, and says so in one line. A file that
 cannot be written is switched off until the next start, with one line on the
 console; no request fails for it.
@@ -314,7 +314,7 @@ the path without its query string, and a file link's token as `-`.
 
 ## Backups and restores
 
-Personal backups never hold these records. The instance backup is a copy of
+An export never holds these records. The instance backup is a copy of
 the whole database and so holds the security log, the Activity log, the
 findings and the labels; the app log files stay out. An instance restore
 deletes the networks along with the devices, so every next sign-in is on a

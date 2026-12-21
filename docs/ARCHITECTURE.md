@@ -35,9 +35,9 @@ variable of the removed relay for calls only earns a note in the log
 ([Upgrading](UPGRADING.md#0360-group-calls)). The default 360-second health
 startup grace remains unchanged.
 
-Nginx uses long `/api/` proxy timeouts because mail sync and large backup uploads
-can take time. Backup validation and restore themselves run as durable
-background jobs and do not depend on the proxy connection after job creation.
+Nginx uses long `/api/` proxy timeouts because mail sync and large uploads
+can take time. Exports run as durable background jobs and do not depend on the
+proxy connection after they are started.
 
 Nginx sends the security headers from `docker/nginx/security-headers.conf`
 (`X-Frame-Options`, `X-Content-Type-Options: nosniff`, `X-XSS-Protection: 0`,
@@ -74,17 +74,17 @@ can ring and be heard.
 | --- | --- |
 | `api/server.ts` | Starts the API |
 | `api/src/service-supervisor.ts` | Supervises API/nginx and essential-service failure |
-| `api/src/app.ts` | Initializes DB, resumes backup workers, starts HTTP server and the background work |
+| `api/src/app.ts` | Initializes DB, loads the key ring, resumes exports, starts HTTP server and the background work |
 | `api/src/services/background-work.ts`, `timers.ts` | The periodic jobs of the API process behind one start/stop (see Scheduled Jobs) |
 | `api/src/services/realtime.ts` | Front for the live channels (browser event stream, Android notification stream); the mail, calendar and chat event producers and chat presence |
 | `api/src/modules/chat.ts`, `services/chat.ts`, `services/chat-devices.ts` | Chat's manifest; conversations, groups, messages, marks, the archive and presence; chat accounts, devices and key packages. The server handles ciphertext only ([Chat](CHAT.md)) |
-| `api/src/request-handler.ts` | CORS, auth, CSRF, module/restore gates, body parsing, route dispatch; every gate reads the matched route's spec |
+| `api/src/request-handler.ts` | CORS, the first run's restore (503), auth, CSRF, module gate, body parsing, route dispatch; every gate reads the matched route's spec |
 | `api/src/http/route.ts` | `RouteSpec`, `defineRoutes`, `mergeRouteTables` and the route-table invariants (see Request Handling) |
 | `api/src/routes/` | Route handlers grouped by feature; `routes/mail.ts` combines `mail-folders`, `mail-accounts`, `mail-drafts` (and send), `mail-messages`, `mail-operations` and `mail-sync`. Every mail route answers a caught error through `routeError` in `mail-route-helpers.ts`: a status-bearing error passes its message, anything else gets the route's fallback with 500. Account fields are parsed by `services/mail-account-input.ts` before anything is tested or stored |
-| `api/src/services/` | Database, mail, calendar, backup creation/encryption/restore workers, recordings, 2FA logic |
+| `api/src/services/` | Database, mail, calendar, the instance backup and its restore, exports, recordings, 2FA logic |
 | `api/src/routes/settings.ts`, `api/src/services/settings.ts`, `settings-registry.ts` | The settings registry (F1): every user, mail-account and calendar setting is one typed entry in `settings-registry.ts` (scope, value kind, default, privacy strictness); `settings.ts` resolves user → installation policy → default as `{ value, source, locked, floor }`, validates and stores them (`user_settings`, `mail_account_settings`, `calendar_settings`, `setting_policies`) and owns the sign-up mode. It also resolves the data-safety policies (F13, `policy.<key>` in `setting_policies`): `resolvePolicy`/`resolvePolicies` give `{ value, source, allowed, reason }`, and `assertAllowed` refuses with `POLICY_FORBIDS`; the request boundary calls it for the policies a route declares. Services and workers call it for the rules that depend on a request body or run in the background (a mail account's mode and provider deletion in `mail-account-mode.ts`, provider deletion in `mail-server-delete.ts`, provider writes under `final-step.ts`). A lint fence keeps the tables to this service. A setting that names another record is typed as a reference and remapped on restore. See [Auth](AUTH_ADMIN_SETTINGS.md) |
 | `api/src/services/mail.ts` | Facade re-exporting `mail-host-policy` (host checks, IMAP config), `mail-folders` (folders, sender rules), `mail-durable-jobs` (job executor, scheduler), `mail-sync-control` (sync admission, cancel/stop), `mail-server-delete` and `mail-send` |
-| `api/src/services/backup.ts` | Facade re-exporting `backup-common`, `backup-export`, `backup-validate`, `backup-restore-mapping`, `backup-zip-reader` and `backup-import` |
+| `api/src/services/instance-backup*.ts`, `instance-restore*.ts`; `data-export.ts`, `export-zip.ts`, `export-jobs.ts` | The instance backup, its key and scope, its restore by command and on the first run ([Backups and data recovery](DATA_RECOVERY.md)); Export my data ([Export my data](DATA_EXPORT.md)) |
 | `api/src/services/mail-attachments.ts` | Attachment validation, staging and inline references |
 | `api/src/services/mail-drafts.ts` | Atomic draft replacements, loading and sending a stored draft (shared by the send route and scheduled send) |
 | `api/src/services/mail-snooze.ts`, `mail-scheduled-send.ts`, `mail-signature.ts`, `mail-templates.ts` | The 0.24 mail essentials ([mail sync](MAIL_SYNC.md#snooze)) |
@@ -99,7 +99,7 @@ can ring and be heard.
 | `api/src/services/google-oauth.ts`; `routes/google.ts` | Google: the OAuth client, the sign-in (its public callback is `/api/oauth/google/*`) and the token, which goes only to Gmail's IMAP and SMTP and to Google's CalDAV (`https://apidata.googleusercontent.com`) ([Google](GOOGLE.md)) |
 | `api/src/services/server-mail.ts`, `password-reset.ts`; `routes/server-mail.ts`, `routes/password-reset.ts` | Server mail: the mail server UniHub itself sends from, every mail through one `deliver()`; mailed setup links and the password reset by mail, whose links share `invites` with setup links ([Server mail](SERVER_MAIL.md)) |
 | `api/src/services/notifications.ts`, `notification-transports.ts`, `android-push.ts` | Durable notification events, delivery state and reminder worker; delivery transports keyed by the subscription's transport (`webpush`, which owns the VAPID identity, and `android`, the app's own connection) |
-| `api/src/services/access-policy.ts` | `canRunModule` (module enabled, background allowed, no restore of its section) and the per-user blocked-module map used by workers |
+| `api/src/services/access-policy.ts` | `canRunModule` (module enabled, background allowed) and the per-user blocked-module map used by workers |
 | `api/src/services/module-lifecycle.ts` | `applyModuleChange`: what a saved module choice means for running work (the mail hook stops, cancels or resumes accounts and the IDLE session) and for open event streams |
 | `api/src/security/encryption.ts` | AES-256-GCM helpers |
 | `api/src/security/openssl.ts`; `services/smime-*.ts`, `routes/smime.ts` | S/MIME: the image's `openssl` command (keys only through a pipe, four calls at once), certificates and the administrator's import, trust, checking received signatures, signing sent mail ([S/MIME](SMIME.md)) |
@@ -160,7 +160,7 @@ grows past its ceiling.
 | `src/hooks/use-audio-capture.ts` | Microphone recording as WAV, written to the device while recording |
 | `src/lib/platform.ts` | Device boundary: saving files, downloads, clipboard and connectivity |
 | `src/lib/app-events.ts` | Typed in-app events between parts of the app that do not share React state |
-| `src/components/settings/BackupSettings.tsx` | Lazy backup and restore section and active-job polling |
+| `src/components/settings/ExportSettings.tsx`, `src/pages/AdminBackups.tsx`, `src/pages/FirstRun.tsx` | Export my data with active-job polling; Admin › Backups; the first-run page |
 | `src/lib/offline.ts` | Device snapshot storage, account/epoch isolation, and read-only response resolution |
 | `src/lib/start-phase.ts`, `src/lib/kept-view.ts` | The start: what waits until the open page has shown, and the last view kept on the device ([How a start runs](#how-a-start-runs)) |
 | `src/lib/pwa-update.ts`, `src/hooks/use-app-update.ts` | Service-worker activation with separate refresh consent for each tab; the waiting update is an attention item |
@@ -196,9 +196,9 @@ Routes load in separate chunks; the open page's chunk is asked for as soon as
 the main script runs ([How a start runs](#how-a-start-runs)). Account
 changes unmount the previous private query cache and cancel its requests before
 rendering the next account. Mail search is debounced, and a reader request that
-finishes after selection changes cannot replace the selected message. The backup
-and restore section polls only active backup/restore jobs while it is shown;
-terminal jobs and password-waiting jobs do not keep a polling loop running.
+finishes after selection changes cannot replace the selected message. Export my data
+polls only running exports while it is shown; finished exports do not keep a
+polling loop running.
 
 ## How a start runs
 
@@ -276,20 +276,18 @@ treatment.
 | --- | --- |
 | `auth` | `'public'`, `'user'` or `'admin'`. The handler of a `'user'` or `'admin'` route receives a signed-in user id; the boundary has already answered 401 (no session) or 403 (`'admin'` without the route's `permission`). |
 | `module` | A module id gates the route behind that module's switch (403 `MODULE_DISABLED`); `null` is a core route. Required under `/api/<module>/`; a route elsewhere that touches a module (`POST /api/settings/clear-mail-accounts`) declares it too. |
-| `restoreSection` | The recovery section whose running restore makes the route read-only (409 `RESTORE_IN_PROGRESS`); `'*'` refuses during any restore. Required on `POST`/`PUT`/`DELETE` outside `/api/backup/` and `/api/auth/`; an explicit `null` states that the route writes nothing a restore replaces. Every section with tables must have at least one write route. |
-| `body` | `limit` in bytes (default 16 KiB, `DEFAULT_BODY_LIMIT`) and `kind`: `'json'` (default), `'backup-upload'` (spooled to a file when the content type is an archive), `'upload'` (the raw body of any type, spooled to a private file under `UPLOAD_SPOOL_ROOT`, default `/app/uploads/spool`; the handler receives `{ path, size, contentType, mediaType }`, an empty body is refused with `UPLOAD_EMPTY`, and the file is removed when the handler returns, throws or the client disconnects) or `'none'` (not read). |
+| `body` | `limit` in bytes (default 16 KiB, `DEFAULT_BODY_LIMIT`) and `kind`: `'json'` (default), `'upload'` (the raw body of any type, spooled to a private file under `UPLOAD_SPOOL_ROOT`, default `/app/uploads/spool`; the handler receives `{ path, size, contentType, mediaType }`, an empty body is refused with `UPLOAD_EMPTY`, and the file is removed when the handler returns, throws or the client disconnects) or `'none'` (not read). |
 | `permission` | Required on an `'admin'` route, refused elsewhere: what the caller's role must grant (`security/permissions.ts`). Administration is checked per permission, never by role name; which role has which permission is in [Admin Endpoints](AUTH_ADMIN_SETTINGS.md#admin-endpoints). |
 | `csrf` | `'token'` (default: cookie/header pair), `'background-header'` (the service worker's `X-Background-Sync: 1` also passes) or `'none'` (public routes only; the list is under [CSRF protection](AUTH_ADMIN_SETTINGS.md#csrf-protection)). The bearer-without-cookie rule is global. |
 | `response` | `'json'` (default), `'stream'`: the handler writes and owns the response and returns nothing; a refusal before that is an ordinary JSON error. `GET /api/events` and `GET /api/notifications/android/stream`. Or `'upgrade'`, GET only: the only routes a WebSocket handshake reaches ([Call media sockets](#call-media-sockets)). |
-| `destructive` | F13: the data-safety policies (the `policy` entries of `settings-registry.ts`) of what the route removes or resets, each for every request or only when named query parameters have given values (`routePolicies()` resolves them for a request). Removing a mail account names `accounts.remove`, plus `accounts.reset` with `purge=true`; a calendar account `accounts.remove`; Settings → Delete data `data.clear` (clearing calendar or mail also `accounts.remove`, mail also `accounts.reset`); deleting one's own account `account.delete`; deleting backups `backup.delete`; deleting a mail folder at the provider as well (`server=1` or `true`, the values the route reads, from one constant) `mail.provider_delete`; deleting contacts, a contact's photo, events, tasks, a local calendar or a recording for good, and messages in a Download account's Trash (`permanent=true`), `bin.delete`. Only on `POST`/`PUT`/`DELETE` of `'user'` routes: an administrator acts on a person's data through the admin path, which a person's policy never stops. |
+| `destructive` | F13: the data-safety policies (the `policy` entries of `settings-registry.ts`) of what the route removes or resets, each for every request or only when named query parameters have given values (`routePolicies()` resolves them for a request). Removing a mail account names `accounts.remove`, plus `accounts.reset` with `purge=true`; a calendar account `accounts.remove`; Settings → Delete data `data.clear` (clearing calendar or mail also `accounts.remove`, mail also `accounts.reset`); deleting one's own account `account.delete`; deleting a mail folder at the provider as well (`server=1` or `true`, the values the route reads, from one constant) `mail.provider_delete`; deleting contacts, a contact's photo, events, tasks, a local calendar or a recording for good, and messages in a Download account's Trash (`permanent=true`), `bin.delete`. Only on `POST`/`PUT`/`DELETE` of `'user'` routes: an administrator acts on a person's data through the admin path, which a person's policy never stops. |
 | `gates` | The exemptions from the compliance gates, the app lock and required two-factor authentication. `'exempt'` keeps a signed-in route open to a device that falls short of the app lock the person's policies require and to a person whose two-factor grace has ended; `'background-sync'` does so only for requests with `X-Background-Sync: 1` (the Android app's contacts sync). Every other signed-in route is refused with 403 `APP_LOCK_REQUIRED` while the device is short (a module's route while its module or the whole app is required, a route of no module while anything is) and with 403 `TWO_FACTOR_REQUIRED` after the grace. The exempt routes are pinned with their reasons in `routes-policy.test.cts` ([App lock](APP_LOCK.md#required-by-the-administrator)). |
 | `appLockModules` | Further modules whose data the route shows or changes, locked like its own (`GET`/`PUT /api/mail/accounts/:id/calendar` count as Calendar). |
-| `requires` | F13: the policies of the other actions a policy can forbid, declared the same way: adding a mail or calendar account (`accounts.add`), creating a backup (`backup.create`), importing or restoring one (`backup.restore`). A rule that depends on the body (a mail mode, the provider-delete switch of a new or changed mail account, turning a linked calendar on or off) cannot be declared on the spec; its service checks it with the same function. |
+| `requires` | F13: the policies of the other actions a policy can forbid, declared the same way: adding a mail or calendar account (`accounts.add`), making an export (`data.export`), turning two-step sign-in off (`auth.two_factor`). A rule that depends on the body (a mail mode, the provider-delete switch of a new or changed mail account, turning a linked calendar on or off) cannot be declared on the spec; its service checks it with the same function. |
 
 `routes/index.ts` merges the files with `mergeRouteTables()` (a duplicate key
 throws) and runs `assertRouteTable()` at startup and in `routes-policy.test.cts`:
-every `/api/admin/` key is `'admin'`, every module key names its module, every
-mutating key states its restore section, every section has a write route, and
+every `/api/admin/` key is `'admin'`, every module key names its module,
 every declared policy can refuse an action, and every key resolves through the
 matcher. `routes-policy.test.cts` also walks the production table through the
 real boundary: 401 for every non-public route without a session, 403 for every
@@ -304,26 +302,26 @@ Route files not yet declared with specs (`calendar`, `recordings`, and the
 six mail files `routes/mail.ts` combines: `mail-folders`, `mail-accounts`,
 `mail-drafts`, `mail-messages`, `mail-operations`, `mail-sync`) export plain handlers that `routes/legacy-spec.ts`
 wraps with the derived policy (public keys, body limits, `getModuleForPath`,
-a restore-section prefix table, the background-header keys, and the
+the background-header keys, and the
 data-safety policies in `POLICIES_BY_ROUTE`). To add a route, declare it in its
-feature file with `defineRoutes()`; the invariants refuse a missing module,
-restore section or admin level at startup.
+feature file with `defineRoutes()`; the invariants refuse a missing module
+or admin level at startup.
 
 Every request passes through `handleRequest`, in this order:
 
 1. Resolve the method and path to a route key and `req.params` through the
    compiled route matcher.
 2. Apply CORS using `ALLOWED_ORIGINS`; if unset, only same-host origins are
-   accepted. Handle `OPTIONS` preflight, refuse a foreign origin (403), then
+   accepted. While the first run's restore replaces the database, every
+   request but `GET /health` and `GET /api/version` answers 503
+   `RESTORE_IN_PROGRESS`, WebSocket upgrades too. Handle `OPTIONS` preflight, refuse a foreign origin (403), then
    answer 404 when no route matched.
 3. Verify auth from the session cookie or bearer token; the accepted credential
    is recorded on the request. 401 unless the spec is `'public'`.
 4. Validate CSRF for authenticated state-changing requests according to
    `spec.csrf` (see [Auth](AUTH_ADMIN_SETTINGS.md#csrf-protection)).
 5. Refuse an `'admin'` route to a caller whose role lacks its `permission` (403).
-6. Module gate (`spec.module`, 403), then the backup kill switch
-   (`DISABLED_BACKUP_ROUTES`, 503), then the restore gate (`spec.restoreSection`,
-   409), then the data-safety policies the route declares (`destructive` and
+6. Module gate (`spec.module`, 403), then the data-safety policies the route declares (`destructive` and
    `requires`, resolved by `services/settings.ts`; 403 `POLICY_FORBIDS` with
    `details: { policy, reason }` and the plain reason as `error`), then the
    app lock gate (`spec.gates`, `spec.appLockModules`; 403
@@ -334,7 +332,7 @@ Every request passes through `handleRequest`, in this order:
    missing required second factor therefore answers before a body is
    looked at.
 7. Enforce `spec.body.limit` (413) and parse: chunked JSON with a UTF-8
-   decoder (malformed JSON is 400), a backup upload spooled to a file, or no
+   decoder (malformed JSON is 400), an upload spooled to a file, or no
    body for `kind: 'none'`.
 8. Dispatch to the handler.
 9. Serialize JSON, raw downloads, stream downloads, redirects or HTML; a
@@ -344,7 +342,7 @@ Every request passes through `handleRequest`, in this order:
    the offline snapshot uses it ([Offline reading](OFFLINE.md#save-this-device-for-offline-use)).
 
 JSON API responses use `Cache-Control: no-store`. Authenticated mail attachments,
-recordings and backup archives reuse the file-stream response contract, including
+recordings and download tickets reuse the file-stream response contract, including
 byte ranges. Client disconnects destroy the corresponding stream.
 Request URL parsing is inside the outer error boundary. Malformed Host headers
 or request targets return HTTP 400 without terminating the API.
@@ -386,7 +384,7 @@ person; console warnings and errors of older code are copied in as area
 `CONSOLE`. Writes are synchronous and a failing write turns the file off,
 never a request. `log.debug` writes only while Debug is on, until a time
 `app-log.ts` sets from the `logs` installation setting or `LOG_LEVEL=debug`
-at start. The files are kept 14 days, are outside every backup root, and are
+at start. The files are kept 14 days, are outside every file root a backup copies, and are
 read and filtered by `app-log.ts` for Admin › Logs ([Security and
 logs](SECURITY_AND_LOGS.md#the-app-log)).
 `api/src/http/server-timing.ts` adds `Server-Timing: db;dur=…, dbn;desc=…,
@@ -408,7 +406,7 @@ user and one session.
   two-factor change and deactivation end the user's streams on both channels.
   UniHub runs exactly one API process, so every event published by the mail
   workers reaches every stream. A second API replica would not share events (or the
-  existing in-process mail and backup locks); see Operational Notes.
+  existing in-process mail and backup coordination); see Operational Notes.
 - **Owner scoping.** Events are published for a user id taken from the row that
   changed (`mail_engine_jobs.user_id`, `mail_writebacks.user_id`) and are written
   only to that user's streams. Events of a disabled module are withheld per
@@ -539,7 +537,7 @@ runs the API without it.
 ### Download tickets
 
 Whatever fetches a file outside the page (the Android app's Open with, Save
-and Share, and Android's download manager for backup archives) gets a download
+and Share, and Android's download manager for exports and backups) gets a download
 ticket instead of the session cookie (F9;
 `api/src/services/file-tickets.ts`, contract `api/src/contracts/files.ts`).
 Chat files are the exception: the server has only their ciphertext, so the
@@ -550,28 +548,32 @@ Tickets work like this:
 
 - `POST /api/files/tickets` `{ kind, id }` (signed in, CSRF token) answers
   `{ url, expires_at, filename, content_type, size }`. The kind names its
-  module and recovery section (`mail-attachment`: Mail; `backup-archive`:
-  none); the module must be on, no restore of the section running and the
-  record the caller's own. At most 20 unused tickets per session.
+  module (`mail-attachment`: Mail; `export-archive`: none; `backup-archive`,
+  the old name of `export-archive`, is accepted until the next release); the
+  module must be on and the record the caller's own. At most 20 unused
+  tickets per session. The kind `instance-backup` is refused here: only
+  `POST /api/admin/instance-backup/runs/:id/download` issues it, after the
+  administrator's password and with a security log entry, and redeeming it
+  checks again that its holder may manage the server.
 - `GET /api/files/tickets/<token>` needs no cookie; its first use must come
   within 60 seconds of issue. Each request checks again that the session is live, the
-  user active, the module on, no restore running, the device of the session
+  user active, the module on, the device of the session
   not short of the app lock the person's policies require, and the file the
   user's, then streams it as `attachment` with `nosniff`, a sandbox CSP and
   `no-store`.
 - A `mail-attachment` ticket answers once: the row is deleted before the file
   is sent, so a second request, even during the first, gets 410, and no byte
   ranges are served (a resumed request would be a second use).
-- A `backup-archive` ticket's first use opens a download grant instead: for
-  an hour the same URL fetches that one archive again, with byte ranges, so
-  the download manager can resume it. The archive is useless without its
-  recovery password, which never travels with the URL.
+- An `export-archive` or `instance-backup` ticket's first use opens a
+  download grant instead: for an hour the same URL fetches that one file
+  again, with byte ranges, so the download manager can resume it. The file is
+  useless without its password or key, which never travels with the URL.
 - A ticket is bound to its user and the session that asked for it (foreign
   key with cascade): signing out or ending the session elsewhere removes its
   tickets and ends a grant.
 - The table keeps an HMAC-SHA-256 of each token under a key derived (HKDF)
-  from `JWT_SECRET`, never the token. It is installation data, never exported
-  or restored; expired rows are deleted when tickets are issued.
+  from `JWT_SECRET`, never the token. It is installation data, cleared by a
+  restore; expired rows are deleted when tickets are issued.
 
 ## Database Initialization
 
@@ -595,10 +597,14 @@ Startup behavior:
 3. Retry DB connection while MariaDB starts.
 3a. Refuse any server that is not MariaDB 10.11 or later (`database-version.ts`),
     before any schema change. UniHub 0.16.0 and later do not run on MySQL.
-3b. Refuse an `ENCRYPTION_KEY` or `BACKUP_MASTER_KEY` shorter than 32 characters
-    on a database no start has set up yet; on one set up before, log a warning
-    and show it in Server settings, because changing these keys can make
-    stored passwords or old backups unreadable.
+3b. Refuse an `ENCRYPTION_KEY` shorter than 32 characters on a database no
+    start has set up yet; on one set up before, log a warning and show it in
+    Server settings, because changing the key needs the steps in
+    [Installation](INSTALLATION.md#changing-the-encryption-key).
+3c. After the upgrades, load the key ring of an earlier restore before
+    anything decrypts ([After an instance
+    restore](DATA_RECOVERY.md#after-an-instance-restore)), and mark the first
+    run open on a database this start created.
 4. Apply missing ordered upgrades through `schema_migrations`, verifying each before recording completion.
    An empty database is first set up from the 0.16.0 baseline, which also
    creates the first admin from the bootstrap env vars and its default local
@@ -618,7 +624,7 @@ earlier releases created outside the upgrade history (at every start and
 after listen). No container configuration change is needed for these
 application migrations.
 
-A new database is created from the 0.16.0 baseline, which stands for upgrade steps 1 to 11. Later upgrades have ordered IDs and completion records; completed repairs do not repeat. Required migration errors stop startup. A declared field inventory is checked against the actual schema. See [Recovery contracts](DATA_RECOVERY.md).
+A new database is created from the 0.16.0 baseline, which stands for upgrade steps 1 to 11. Later upgrades have ordered IDs and completion records; completed repairs do not repeat. Required migration errors stop startup. A declared field inventory is checked against the actual schema. See [Backups and data recovery](DATA_RECOVERY.md).
 
 ## Persistent Storage
 
@@ -628,9 +634,10 @@ A new database is created from the 0.16.0 baseline, which stands for upgrade ste
 | `/app/uploads/attachments` | Email attachments |
 | `/app/uploads/mail-raw` | Raw imported email source |
 | `/app/uploads/recordings` | Recording audio files and upload temp files |
-| `/app/uploads/backups/<userId>` | Generated backups: encrypted `.zip` (0.28 on), `.unihub-backup` (0.27) or unencrypted `.zip` (before) |
-| `/app/uploads/backups/restores/<userId>` | Retained restore uploads |
-| `/app/uploads/backups/restores/work/<jobId>` | Temporary decrypted ZIP used by an active encrypted restore job |
+| `/app/uploads/exports/<userId>` | Ready exports, kept 7 days (`DATA_EXPORT_ROOT`) |
+| `/app/uploads/instance-backups` | The instance backups, unless `INSTANCE_BACKUP_DIR` names another folder; never copied into a backup |
+| `/app/uploads/logs` | The app log, a file a day |
+| `/app/uploads/backups` | Personal backups of releases before 0.42, until an administrator removes them |
 
 The Docker Compose file mounts `/app/uploads` as `uploads_data`. The two mail
 roots are defined once in `api/src/services/mail-storage.ts`, which also owns
@@ -659,8 +666,7 @@ never compete with it. The named-lock pool (18, `services/named-locks.ts`,
 see docs/CALENDAR.md) holds GET_LOCK sessions and refuses a lock when it is
 full. The control pool (4) serves the work that must reach the database
 while its own transaction holds rows that requests may be waiting for with
-every main connection: a restore's progress writes and cancellation checks,
-an export's cancellation checks during its snapshot read, the shared VAPID
+every main connection: the shared VAPID
 key read, and the worker owner's lock session. Its users run one at a time
 each per process, so four connections never make one of them wait. At
 shutdown the side pools end with the main pool, after the worker owner has
@@ -686,14 +692,14 @@ previous run is still going (`services/timers.ts`). These twenty-one run:
 | 1 minute | Calendar accounts whose `next_sync_at` is due |
 | 1 minute | Process eligible mail-server deletion queue rows |
 | 1 minute | Database pool counts, logged every 15 minutes and every minute while busy |
-| 1 minute | The instance backup when its daily time (set by the administrator, else `INSTANCE_BACKUP_TIME`, UTC) has passed without a scheduled run (`instance-backup.ts`); only while it is configured |
+| 1 minute | The instance backup when its daily time (set by the administrator, else `INSTANCE_BACKUP_TIME`, UTC) has passed without a scheduled run (`instance-backup.ts`); not while the daily run is off, the first run is open or backups are off |
 | 1 hour | Delete expired sessions, devices unused for 30 days that no session holds, removed chat devices no current group names, ended sign-in attempt budgets, audit entries older than a year and mail request receipts older than 30 days; check the Microsoft 365 secret's expiry |
 | 1 hour | Delete superseded finished mail engine jobs (also one minute after start; [Mail sync](MAIL_SYNC.md#one-job-runner)) |
 | 1 hour | Delete expired recording upload temp files |
 | 1 hour | Erase addresses and device details past the administrator's period, delete networks not seen for that long, findings older than a year, Activity entries past their period and app log files older than 14 days (`security-settings.ts`, `activity.ts`, `app-log.ts`) |
-| 1 hour | Delete uploaded restore archives seven days after their upload, except while a restore validates or runs from one (`backup-restore-jobs.ts`) |
-| 1 hour | Delete bin items past the person's retention (a merged contact waits at least its 30-day undo window, and nothing goes below the administrator's minimum) and merge records past that window (`bin.ts`); skips a module that is off or being restored |
-| 1 hour | Delete contact imports past their 24 hours and their staged files (`contacts-import.ts`); skips people with a running contacts restore or the Contacts module off |
+| 1 hour | Delete exports 7 days after they ended, with their files (`export-jobs.ts`) |
+| 1 hour | Delete bin items past the person's retention (a merged contact waits at least its 30-day undo window, and nothing goes below the administrator's minimum) and merge records past that window (`bin.ts`); skips a module that is off |
+| 1 hour | Delete contact imports past their 24 hours and their staged files (`contacts-import.ts`); skips people with the Contacts module off |
 | 1 hour | Chat retention and its 24-hour wait, Welcomes of groups replaced 30 days ago, chat uploads never sent and chats nobody is in (`chat-retention.ts`) |
 | 1 day | Delete contact photo files older than an hour that no contact, bin item or merge undo refers to (`contact-photos.ts`), also 10 minutes after a start; skips the same people |
 
@@ -705,18 +711,11 @@ It also starts the mail IDLE supervisor (`mail-idle.ts`) after the first mail
 pass; the supervisor runs its own 60-second eligibility pass that opens and
 closes one read-only INBOX IDLE session per eligible account.
 
-At startup:
-
-- queued/interrupted backup creation jobs are resumed
-- interrupted validation jobs return to validation
-- interrupted restore jobs return to the restore queue
-- incomplete job work directories are removed
-- completed uploaded restores finish archive/key cleanup if the process stopped
-  after the database commit
-
-Backup creation and restore processing are serialized by in-process workers.
-Restore status and options are durable in MariaDB, so browser closure and proxy
-timeouts do not terminate work.
+At startup an export the last process was making is queued again and one
+asked to stop ends; a backup run it left running is recorded as failed and its
+partial file removed. Exports and backup runs are each one at a time, run by
+the worker owner; their state is durable in MariaDB, so closing the browser or
+a proxy timeout does not end them.
 
 ## Mail Persistence
 
@@ -754,44 +753,22 @@ that page limit so users with more than 2,000 contacts receive their entire list
 
 ## Backup Architecture (ALPHA)
 
-**ALPHA: account backup, import and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
+**ALPHA: backup and restore are experimental. Do not rely on them as your only copy of important data. Keep an independent, consistent backup of the database, uploads, deployment configuration and secrets, especially before deleting mail from your email provider.**
 
-The canonical backup data remains an uncompressed, stored-entry ZIP built by
-`api/src/services/export-jobs.ts` from data assembled in
-`api/src/services/backup-export.ts` (through the `backup.ts` facade), with
-readable names for mail, recordings and the derived vCard and iCalendar
-copies (`backup-readable.ts`).
+The instance backup (`instance-backup.ts`) streams `mariadb-dump` and the
+stored files, encrypted with AES-256-GCM under the instance key
+(`instance-backup-format.ts`), into the backup folder; `keys.json` inside
+carries the server's `ENCRYPTION_KEY`. By default it leaves out the Sync-mode
+mail the providers hold (`instance-backup-scope.ts`). The generated key, the
+key ring of a restore and the first run live in `system_settings`
+(`instance-backup-key.ts`); runs are rows of `instance_backups`. A restore
+(`instance-restore.ts`) runs by command or from the first-run page
+(`instance-restore-here.ts`), into an empty installation only. The contract
+is [Backups and data recovery](DATA_RECOVERY.md).
 
-Since 0.28 that ZIP is wrapped in a standard AES-encrypted ZIP
-(`api/src/services/backup-envelope.ts`, WinZip AE-2 with node:crypto) that
-other programs open with the recovery password:
-
-- a plain `README.txt` and one encrypted entry, `unihub-backup.zip`
-- the recovery password wrapped with the server key in `backup_archive_keys`,
-  for automatic unlock on the source server
-- the portable mail/calendar credential bundle encrypted with a key derived
-  from the recovery password
-
-`api/src/services/backup-container.ts` still reads the `UNIHUBBK1` container
-of 0.27 (4 MiB AES-256-GCM chunks, a password- and server-wrapped data key).
-
-Durable state is split across:
-
-| Table | Purpose |
-| --- | --- |
-| `data_export_jobs` | Backup creation, progress, cancellation, archive metadata |
-| `backup_restore_jobs` | Upload, validation, restore, progress, options, results, retention |
-| `backup_archive_keys` | Server automatic-unlock key and temporary one-time password ciphertext |
-
-Restore writes files into job-specific directories and restores database rows
-inside one transaction. The job is marked completed in that same transaction.
-Cancellation before commit rolls back rows and removes files created by the job.
-
-An active restore makes only its selected sections read-only for that user.
-Mail restore additionally pauses new mail sync/server-deletion work and waits for
-already-running mail operations to finish.
-
-See [Backup and Restore Guide](BACKUP_RESTORE.md).
+Export my data (`data-export.ts`, `export-zip.ts`, `export-jobs.ts`,
+`data_export_jobs`) writes a person's own data as ordinary files into a
+password-protected ZIP; it is never read back ([Export my data](DATA_EXPORT.md)).
 
 ## Service Worker and PWA
 
@@ -868,8 +845,7 @@ Important boundaries in the current code:
 
 - every private feature row is owned by one user: it has a `user_id`, or every path to
   it goes through a parent row that has one (`mail_folder_remote_boxes`,
-  `mail_folder_rule_overrides`; `ownership: 'owned_parents'` in
-  `backup-catalog.ts`). Routes and services scope queries by the current user
+  `mail_folder_rule_overrides`). Routes and services scope queries by the current user
   on the row or on that parent
 - resources others can reach (groups, shared address books, calendars and
   their tasks, chat conversations) are decided by the access service
@@ -882,14 +858,14 @@ Important boundaries in the current code:
   unless administrator-allowlisted, and preserve TLS hostname verification
 - CalDAV credentials remain on the configured HTTPS origin through discovery
   and redirects
-- restore writes are owner-scoped, new IDs are generated and parent links checked
 - email HTML is rendered in a sandboxed iframe
 - file download/stream routes validate paths stay under expected upload roots
-- backup uploads are streamed to owner-only files instead of buffered in memory
-- encrypted backups authenticate the ciphertext of their one encrypted entry
-  (WinZip AE-2); the plain README and the ZIP comment are not authenticated
-- recovery passwords are never stored as plaintext and can be revealed only once
-- `JWT_SECRET` is not used for backup encryption
+- an export authenticates the ciphertext of its one encrypted entry (WinZip
+  AE-2); the plain README is not authenticated. Its password is kept sealed
+  and revealed only once
+- an instance backup authenticates every frame, its header and its end; its
+  key is never derived from another secret, and a generated key is shown once
+- `JWT_SECRET` is in no backup
 - chat messages, files, archive copies and key backups reach the
   server only as ciphertext; every conversation route asks the access service for the
   conversation and answers 404 to anyone not in it
@@ -914,17 +890,17 @@ Important boundaries in the current code:
   checks) and checks again before it starts, so the two never run background
   work at the same time; a fresh start, and an owner taking its lock back
   after a database restart, also begin after those 15 s. Durable mail jobs
-  are claimed only by the owner (`isWorkerOwner`). Backup jobs, rate limits and
+  are claimed only by the owner (`isWorkerOwner`). Exports, backup runs, rate limits and
   live events remain per process.
 - Mail and backup workers use in-process execution locks and are not designed
-  for multiple app containers. Backup/restore job state itself is durable.
+  for multiple app containers. Export and backup run state itself is durable.
 - Live status events (`/api/events`) use an in-process bus: one API process
   serves every stream. Behind several API processes, browsers would miss events
   and fall back to slow polling. A call's two media sockets must reach the
   same process too.
 - Use external backups for MariaDB and the uploads volume.
-- Download important application backups off-server. A generated backup retained
-  in the uploads volume is not protection against loss of that volume.
+- Download a backup off-server now and then. A backup kept in the uploads
+  volume is not protection against loss of that volume.
 - Place a TLS-terminating reverse proxy in front of the app for real use.
 
 ## Mail modes and display privacy
@@ -939,9 +915,9 @@ SQL `IN (...)` lists, the "due" predicate and the retry/cancel predicates are
 built from those arrays. This assumes the standard single
 API process; multiple API replicas require distributed worker coordination.
 
-Migration 3 and the recovery catalog declare mode/current-location fields. Restore
-resets operational progress, disables deletion and rejects conflicting mailbox
-identities. Offline snapshots include mode and the retained-copy marker, excluding
+Migration 3 and the data inventory declare mode/current-location fields. An
+instance restore pauses every mail account, disables deletion at the provider
+and makes Sync accounts read their mailboxes again. Offline snapshots include mode and the retained-copy marker, excluding
 provider UIDs and credentials. See [mail modes](MAIL_MODES.md).
 
 `email-privacy.ts` builds a display-only sanitized document from inert HTML.
@@ -957,11 +933,11 @@ intercepts image responses and uses no provider account.
 
 ## Built-in module boundaries
 
-`module-catalog.ts` lists built-in modules and their corresponding recovery sections.
+`module-catalog.ts` lists built-in modules and their pages.
 `module-settings.ts` owns per-user visibility/access/background preferences. The
 request handler checks module access before reading a body or serving an attachment;
 search, statistics, offline reads and provider workers apply their own relevant
-checks. Settings/auth/recovery remain core functions. This is an internal catalog,
+checks. Settings, sign-in and backups remain core functions. This is an internal catalog,
 not a dynamic plugin or microservice system.
 
 Each user's module order is a separate `module_order` setting. The API returns
