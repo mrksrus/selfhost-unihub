@@ -68,7 +68,7 @@ async function request<T>(login: GraphLogin, method: string, path: string, { bod
       // Sent or not, nobody knows: a create looks for its UID before it is tried again.
       throw Object.assign(new Error('Microsoft could not be reached.'), { lost: true });
     }
-    if ((response.status === 429 || response.status === 503) && attempt < RETRIES) {
+    if ((response.status === 429 || (response.status === 503 && (method !== 'POST' || !!(body as { transactionId?: string })?.transactionId))) && attempt < RETRIES) {
       const seconds = Math.min(60, Number(response.headers.get('retry-after')) || 2 ** attempt);
       await new Promise(resolve => setTimeout(resolve, seconds * 1000));
       continue;
@@ -76,7 +76,7 @@ async function request<T>(login: GraphLogin, method: string, path: string, { bod
     if (response.status === 404 && allow404) return null;
     if (response.status === 412) throw conflict();
     if (!response.ok) throw graphError(`Microsoft answered ${response.status}.`, response.status);
-    return response.status === 204 ? {} as T : await response.json() as T;
+    return response.status === 204 || response.status === 202 ? {} as T : await response.json() as T;
   }
 }
 
@@ -354,5 +354,5 @@ async function deleteEvent(login: GraphLogin, calendarId: string, object: { href
   return read;
 }
 
-export { OUTLOOK_COLORS, bearer, listCalendars, calendarGone, createCalendar, setCalendarColor, listEvents, fetchObject, fetchObjects, findByUid, eventIcs, graphFields, fieldsOfIcs, createEvent, updateEvent, deleteEvent };
+export { request as graphRequest, OUTLOOK_COLORS, bearer, listCalendars, calendarGone, createCalendar, setCalendarColor, listEvents, fetchObject, fetchObjects, findByUid, eventIcs, graphFields, fieldsOfIcs, createEvent, updateEvent, deleteEvent };
 export type { GraphLogin, GraphEvent };

@@ -2051,3 +2051,15 @@ date it was superseded and a pointer to the replacement.
 > Evidence: `android/app/src/main/java/io/github/mrksrus/unihub/ContactsSync.kt`,
 > `ContactsServices.kt`, `MainActivity.kt`, `android/scripts/contacts-test.sh`,
 > `docs/ANDROID.md` (Contacts on the phone), CHANGELOG 0.22.0.
+
+#### P-92 Calendar information, assignments and invitations are separate
+
+Group calendars announce dates without a type picker or attendance prompt.
+Give projects their own group task lists. A member can take a task or add
+a personal reminder without answering a meeting. Preserve older combined
+calendars. Allow personal grants to override inherited calendar visibility
+in either direction. Keep invitation replies with the originating account
+even when the default for new items changes. Show whose calendar will
+change and who will be notified before an external write. See
+[Calendar collaboration](docs/CALENDAR.md#calendar-collaboration) for
+the implemented subset.

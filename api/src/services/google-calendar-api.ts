@@ -15,14 +15,14 @@ function textOn(color: string) {
   return 0.299 * r + 0.587 * g + 0.114 * b < 140 ? '#ffffff' : '#000000';
 }
 
-async function call<T>(login: Login, method: string, path: string, body: unknown): Promise<T> {
+async function call<T>(login: Login, method: string, path: string, body?: unknown, etag?: string): Promise<T> {
   const url = `${google.ENDPOINTS.calendarApi}${path}`;
   if (!login.bearer || !google.atGoogleCalendarApi(url)) throw failure('This calendar does not use a Google sign-in.', 409, 'GOOGLE_CALENDAR_API_REFUSED');
   const token = await login.bearer();
   let response: Response;
   try {
     response = await google.googleFetch(url, { method, signal: login.signal, body: JSON.stringify(body),
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json' } });
+      headers: { ...(etag ? { 'if-match': etag } : {}), authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json' } });
   } catch {
     login.signal?.throwIfAborted();
     throw failure('Google could not be reached. Try again later.', 502, 'GOOGLE_UNREACHABLE');
@@ -31,6 +31,7 @@ async function call<T>(login: Login, method: string, path: string, body: unknown
   if (response.ok) return answer as T;
   // Only Google's reason is read; its message can name the project.
   const reasons = [...answer.error?.errors ?? [], ...answer.error?.details ?? []].map(item => item?.reason);
+  if (response.status === 412) throw failure('This meeting changed. Refresh it before replying.', 409, 'CALDAV_CONFLICT');
   if (response.status === 403 && reasons.some(reason => reason === 'accessNotConfigured' || reason === 'SERVICE_DISABLED')) throw failure(API_OFF, 403, 'GOOGLE_CALENDAR_API_OFF');
   if (response.status === 401) throw failure('Google refused the sign-in of this mailbox. Sign in with Google again.', 409, 'GOOGLE_SIGN_IN_REFUSED');
   if (response.status >= 500 || response.status === 429) throw failure('Google could not be reached. Try again later.', 502, 'GOOGLE_UNREACHABLE');
@@ -61,4 +62,4 @@ async function setCalendarColor(login: Login, calendarId: string, color: string)
   return /^#[0-9a-f]{6}$/i.test(answer.backgroundColor ?? '') ? answer.backgroundColor!.toLowerCase() : color;
 }
 
-export { calendarIdOf, createCalendar, setCalendarColor, API_OFF };
+export { call as googleRequest, calendarIdOf, createCalendar, setCalendarColor, API_OFF };

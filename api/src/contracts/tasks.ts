@@ -79,6 +79,7 @@ export interface CalendarSubtaskDto extends AssigneeFields {
  * that person).
  */
 export interface TaskAssignRequest {
+  claim?: boolean;
   assignee_id: string | null;
   share?: 'contribute';
 }

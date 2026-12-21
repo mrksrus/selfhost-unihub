@@ -3,9 +3,9 @@
 import type { CalendarCalendar } from '@/lib/calendar-api';
 import type { CalendarPermission } from '@/lib/calendar-shares-api';
 
-/** The five levels, lowest first, as the share dialog names them. */
+/** The levels, lowest first, as the share dialog names them. */
 export const LEVELS: Record<CalendarPermission, string> = {
-  freebusy: 'Sees busy times', read: 'Can read', contribute: 'Can add subtasks', edit: 'Can edit', manage: 'Can manage',
+  freebusy: 'Sees busy times', titles: 'Times and titles', read: 'Can read', contribute: 'Can add subtasks', edit: 'Can edit', manage: 'Can manage',
 };
 const ORDER = Object.keys(LEVELS) as CalendarPermission[];
 
@@ -30,6 +30,7 @@ export const atLeast = (calendar: Access | undefined, level: CalendarPermission)
 export function readOnlyReason(calendar: Access): string | null {
   if (calendar.archived) return 'This calendar is archived. Nobody can change it.';
   if (calendar.permission === 'freebusy') return `You only see when ${ownerName(calendar) ?? 'this calendar'} is busy.`;
+  if (calendar.permission === 'titles') return 'You can see times and titles only.';
   if (calendar.permission === 'read') return 'You can read this calendar, not change it.';
   if (calendar.permission === 'contribute') return 'You can add subtasks here and change your own. The rest is read-only.';
   return null;

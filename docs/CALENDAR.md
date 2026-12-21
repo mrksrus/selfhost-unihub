@@ -1,5 +1,41 @@
 # Calendar and ToDo Technical Documentation
 
+## Calendar collaboration
+
+The 0.42.1 draft separates three actions in the interface while retaining the
+existing event storage and older combined calendars.
+
+- **Publish a date.** A new group calendar starts with automatic ToDos off.
+  No event type, invitation or RSVP is required. Managers can enable change
+  notifications for current members when creating the calendar. Each member
+  can adjust their own setting. This initial value does not follow future
+  membership changes. Copying a date to a personal ToDo copies the title
+  into an independent undated task.
+- **Give out work.** Choose a group ToDo list at creation. A member with
+  read access can take an available task or hand their own back. The
+  server checks membership and the current assignee under the task lock.
+  A list reuses calendar storage and the task board. Hiding a page does
+  not itself finish tasks, remove assignments or reply to invitations.
+- **Invite people.** Create a single timed meeting on an eligible connected
+  Microsoft 365 calendar or primary Google calendar. Sending uses the
+  selected account, optionally requesting Teams or Meet. Check invitation
+  reads the current meeting from the provider. A matching invited mailbox
+  can accept, tentatively accept or decline. Microsoft can also receive a
+  proposed time with Maybe or Decline when the organiser allows it. Ordinary
+  edit and delete controls remain locked. Refresh after submission, including
+  before retrying an uncertain send. No automatic fallback to a local reply.
+  Recurring meetings and delegated responses remain with the provider.
+- **Share at the provider.** `POST /api/calendar/calendars/:id/provider-share`
+  requests a new individual grant on the connected mailbox's primary calendar.
+  Only use this to give access outside the UniHub permission system. Microsoft
+  limited read includes location. Change or revoke at the provider. Acceptance,
+  discovery and sync depend on the receiving account and organisation policy.
+- **Bring in dates.** `POST /api/calendar/import` creates a private calendar
+  for one ICS file (512 KiB, up to 100 individual events, no alarms or replies).
+  HTML discovery accepts one explicit calendar link for review before
+  connecting. A subscription stays read-only. Copying a date creates an
+  independent snapshot. Neither action sends a meeting response.
+
 ## Overview
 
 Calendar and ToDo share the `calendar_events` table. A dated event and a
@@ -19,7 +55,7 @@ Current capabilities:
 - per-calendar visibility, color, primary flag, and auto-ToDo settings
 - repeating events in UniHub's own calendars (0.32.0)
 - sharing UniHub's own calendars and task lists with people and groups at
-  five levels, group and organisation calendars, each shared calendar's own
+  six levels, group and organisation calendars, each shared calendar's own
   bin, a calendar's change of owner and its archive (0.32.0)
 
 ## Provider Model
@@ -471,14 +507,18 @@ person's backup, Delete data, deletion and a hand-over correct.
 
 ### Levels
 
-A person's level on a calendar is one of five; each includes the ones
+A person's level on a calendar is one of six; each includes the ones
 before. The access service (`services/access.ts`, kind `calendar`) answers it
 from the grants to the person, to their groups and to Everyone, at the most
-any of them gives.
+any of them gives. An explicit individual override (`only:` on a direct
+calendar grant) replaces inherited grants in either direction. Existing
+additive grants stay additive. Removing the override restores inherited
+access. Ownership, mandatory management and archive limits still apply.
 
 | Level | Shown as | May |
 | --- | --- | --- |
 | `freebusy` | Sees busy times | Start, end and all-day of each event as "Busy"; no tasks, no titles |
+| `titles` | Busy times and titles | As busy times, with the title. No notes, location, task details or undated tasks |
 | `read` | Can read | Everything; their own reminders and change notifications. A task or subtask given to them: its state (To do, In progress, Done) and handing it back |
 | `contribute` | Can add subtasks | Read, and add subtasks to events and tasks; the subtasks they added are theirs to change, tick and remove. Not: create, change the time, title or any other field, tick the item, touch another person's subtask, reorder, delete. Their own subtasks: also give them to someone and set their due day |
 | `edit` | Can edit | Create, change, tick and delete events and tasks (one date or all), every subtask, the calendar's bin; give tasks and subtasks to people |
@@ -898,7 +938,7 @@ These routes need the Calendar module, except the administrator's.
 | PUT | `/api/calendar/events/:id` | Update event fields and attendees; `scope` (`occurrence` or `series`) for recurring server events and UniHub series, `repeat` to add, change or (`null`) stop a UniHub series. Answers `{ event: null, replaced: true, scope: 'series' }` when a synced series' time change rebuilt the occurrences and the edited id is gone. `calendar_id: null` is refused (400) for an event linked to a server copy |
 | PUT | `/api/calendar/events/:id/todo-status` | Update `todo_status`, optionally moving time; below edit, the task's assignee ([Team tasks](#team-tasks-assigning-projects-and-boards)) |
 | PUT | `/api/calendar/events/:id/assignee` | Give, change or clear the task's assignee ([Team tasks](#team-tasks-assigning-projects-and-boards)) |
-| PUT | `/api/calendar/events/:id/rsvp` | Update RSVP state for an attendee |
+| PUT | `/api/calendar/events/:id/rsvp` | Check a connected invitation with `preview: true` or respond as the verified invited mailbox. An arbitrary attendee email is refused |
 | DELETE | `/api/calendar/events/:id` | Move the event or task to the bin (`bin_item_id` in the answer); a synced one is deleted at its server first. `?scope=occurrence\|series` for recurring server events and UniHub series |
 
 Event query parameters:
@@ -1223,7 +1263,7 @@ are then rebuilt from the server's answer, so the server stays the authority.
   written: edits, deletes, moves and restores answer `403
   CALENDAR_READ_ONLY` before anything is sent, for the whole series when one
   date has one ([Microsoft 365](MICROSOFT_365.md#meetings)).
-- **Not written.** Attendees and RSVP stay local. Standalone ToDos without a
+- **Not written.** Ordinary edits never send invitations or replies. Standalone ToDos without a
   date cannot be saved to a server calendar.
 
 Microsoft 365 calendars are written through Microsoft Graph by the same
@@ -1316,7 +1356,7 @@ a mail account wait until that account is reconnected.
   password at its Exchange address; one behind a sign-in page, multi-factor
   or a client certificate cannot be connected
   ([Exchange on-premises](EXCHANGE.md#signing-in)).
-- Attendees, invitations and RSVP state are not synced; no invite email is sent.
+- Only the explicit [provider actions](#calendar-collaboration) send invitations or responses. Local attendee metadata never sends mail.
 - Meetings (events with attendees) in synced calendars are shown and not
   changed; one meeting date makes its series read-only. Links in a read-only
   event's notes and place can be pressed.

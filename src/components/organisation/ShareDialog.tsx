@@ -18,7 +18,7 @@ import type { Principal } from '../../../api/src/contracts/organisation';
 const principalKey = (principal: Principal) => (principal.kind === 'everyone' ? 'everyone' : `${principal.kind}:${principal.id}`);
 
 interface Listing<T> { data: T | undefined; isLoading: boolean; isFetching: boolean; error: Error | null; refetch: () => unknown }
-export interface ShareChange<L extends string> { principal: Principal; permission: L | null; name: string }
+export interface ShareChange<L extends string> { override?: boolean; principal: Principal; permission: L | null; name: string }
 
 interface Props<L extends string> {
   open: boolean;
@@ -31,7 +31,7 @@ interface Props<L extends string> {
   levels: Record<L, string>;
   /** What a share at any other level reads as (the creator of a book). */
   fixed?: string;
-  shares: Listing<{ principal: Principal; name: string; email: string | null; permission: string }[]>;
+  shares: Listing<{ principal: Principal; name: string; email: string | null; permission: string; override?: boolean }[]>;
   /** The search the caller keeps, and the people and groups within reach that match it. */
   query: string;
   onQuery: (query: string) => void;
@@ -42,6 +42,7 @@ interface Props<L extends string> {
   notes?: (string | false)[];
   pending: boolean;
   onChange: (change: ShareChange<L>) => void;
+  individualOverrides?: boolean;
   levelClassName?: string;
   /** More about what is shared, under the people: the changes made in it. */
   children?: ReactNode;
@@ -56,7 +57,7 @@ function Who({ name, detail }: { name: string; detail?: string | null }) {
   );
 }
 
-export function ShareDialog<L extends string>({ open, onClose, title, description, noun, levels, fixed, shares, query, onQuery, candidates, mayRaise, notes = [], pending, onChange, levelClassName = 'w-28', children }: Props<L>) {
+export function ShareDialog<L extends string>({ open, onClose, title, description, noun, levels, fixed, shares, query, onQuery, candidates, mayRaise, notes = [], pending, onChange, individualOverrides, levelClassName = 'w-28', children }: Props<L>) {
   const order = Object.keys(levels) as L[];
   const first = order[0];
   const [level, setLevel] = useState<L>(first);
@@ -106,6 +107,13 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
                             <Button variant="outline" size="sm" disabled={pending} aria-label={`Stop sharing with ${share.name}`}
                               onClick={() => onChange({ principal: share.principal, permission: null, name: share.name })}>Remove</Button>
                           </span>
+                        )}
+                        {individualOverrides && share.principal.kind === 'user' && at !== -1 && (
+                          <label className="flex w-full items-center gap-2 text-sm">
+                            <input type="checkbox" checked={!!share.override} disabled={pending}
+                              onChange={event => onChange({ principal: share.principal, permission: share.permission as L, name: share.name, override: event.target.checked })} />
+                            Override group access for {share.name}
+                          </label>
                         )}
                       </li>
                     );

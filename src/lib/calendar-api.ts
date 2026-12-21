@@ -347,6 +347,32 @@ export const calendarApi = {
     return (response.data?.events || []).map(normalizeEvent);
   },
 
+  async discoverFeed(input: { html: string } | { url: string }) {
+    const response = await api.post<{ url: string }>('/calendar/discover-feed', input);
+    if (response.error || !response.data?.url) throw new Error(response.error || 'Could not find a calendar link.');
+    return response.data.url;
+  },
+
+  async importCalendar(ics: string, name: string) {
+    const response = await api.post<{ calendarId: string; count: number; name: string }>('/calendar/import', {
+      ics, name, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+    if (response.error || !response.data) throw new Error(response.error || 'Could not import the calendar.');
+    return response.data;
+  },
+
+  async shareAtProvider(id: string, mailbox: string, email: string, role: string) {
+    const response = await api.post<{ granted?: string }>(`/calendar/calendars/${id}/provider-share`, { mailbox, email, role });
+    if (response.error || !response.data?.granted) throw new Error(response.error || 'The permission could not be confirmed. Check it at the provider.');
+    return response.data.granted;
+  },
+
+  async inviteGuests(payload: NewCalendarEvent, invitation: { guests: string[]; conference: boolean; requestId: string; mailbox: string }) {
+    const response = await api.post<{ submitted: boolean; conferencePending: boolean }>('/calendar/events', { ...payload, invitation });
+    if (response.error || !response.data?.submitted) throw new Error(response.error || 'Meeting submission unconfirmed. Check the organizer calendar.');
+    return response.data;
+  },
+
   async createEvent(payload: NewCalendarEvent): Promise<CalendarEvent> {
     const response = await api.post<{ event: CalendarEvent }>('/calendar/events', payload);
     if (response.error) throw new Error(response.error);
@@ -523,12 +549,13 @@ export const calendarApi = {
     return response.data?.bin_item_ids ?? [];
   },
 
-  async updateRsvp(id: string, payload: { response_status: CalendarRsvpStatus; email?: string }): Promise<CalendarEvent> {
-    const response = await api.put<{ event: CalendarEvent }>(`/calendar/events/${id}/rsvp`, payload);
-    if (response.error) throw new Error(response.error);
-    const event = response.data?.event;
-    if (!event) throw new Error('Event response missing');
-    return normalizeEvent(event);
+  async meetingReply(id: string, payload: { preview: true } | {
+    version: string; response_status: Exclude<CalendarRsvpStatus, 'needsAction'>; proposed_time?: { start: string; end: string };
+  }) {
+    const response = await api.put<{ mailbox?: string; version?: string; response?: string; canPropose?: boolean; submitted?: boolean }>(
+      `/calendar/events/${id}/rsvp`, payload);
+    if (response.error || !response.data) throw new Error(response.error || 'Meeting response missing');
+    return response.data;
   },
 
   /**

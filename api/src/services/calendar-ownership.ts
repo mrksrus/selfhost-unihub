@@ -26,7 +26,7 @@ import { hintCalendarReach, peopleReaching, summary } from './calendar-shares';
 // write takes first (calendar-shares.ts calendarWrite).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LEVELS = ['freebusy', 'read', 'contribute', 'edit', 'manage'];
+const LEVELS = ['freebusy', 'titles', 'read', 'contribute', 'edit', 'manage'];
 const calendar = (id: string) => ({ kind: 'calendar' as const, id });
 const hidden = () => notFound('CALENDAR_NOT_FOUND', 'Calendar not found');
 const refused = (message = 'You cannot change this calendar.') => forbidden('CALENDAR_FORBIDDEN', message);

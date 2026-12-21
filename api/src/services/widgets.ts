@@ -49,7 +49,7 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
   const levels = await reachedCalendars(userId);
   const views = await viewsOfCalendars(userId, [...levels.keys()]);
   const reached = [...levels.keys()].filter(id => views.get(id)?.is_visible);
-  const tasksFrom = reached.filter(id => levels.get(id) !== 'freebusy');
+  const tasksFrom = reached.filter(id => levels.get(id) !== 'freebusy' && levels.get(id) !== 'titles');
   const inList = (ids: readonly string[]) => ids.length ? ` OR e.calendar_id IN (${ids.map(() => '?').join(', ')})` : '';
   const own = '(e.user_id = ? AND (c.is_visible = TRUE OR c.is_visible IS NULL))';
 
@@ -99,7 +99,7 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
       date_text: undated ? null : dateText(start, !!Number(row.all_day), zone, now),
       overdue,
       // The person a task is given to ticks it too, unless its calendar is archived.
-      can_tick: detail === 'full' && (level === 'edit' || level === 'manage' || (row.assignee_id === userId && !!level && level !== 'freebusy' && !row.archived_at)),
+      can_tick: detail === 'full' && (level === 'edit' || level === 'manage' || (row.assignee_id === userId && !!level && level !== 'freebusy' && level !== 'titles' && !row.archived_at)),
     };
     return [task];
   });

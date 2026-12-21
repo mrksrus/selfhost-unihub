@@ -398,6 +398,13 @@ function normalizeAttendeesPayload(attendees: unknown) {
 async function replaceEventAttendees(ownerId: string | null, eventId: string, attendees: unknown, connection: SqlExecutor = db) {
   const userId = ownerId;
   const normalized = normalizeAttendeesPayload(attendees);
+  // Older event forms send needsAction on every save. A list edit must not erase a stored response.
+  if (normalized.length) {
+    const [existing] = await connection.execute<RowDataPacket[]>(
+      'SELECT email, response_status FROM calendar_event_attendees WHERE user_id <=> ? AND event_id = ?', [userId, eventId]);
+    const answers = new Map(existing.map(row => [String(row.email).toLowerCase(), String(row.response_status)]));
+    for (const person of normalized) person.response_status = answers.get(person.email) ?? person.response_status;
+  }
   await connection.execute('DELETE FROM calendar_event_attendees WHERE user_id <=> ? AND event_id = ?', [userId, eventId]);
   for (const attendee of normalized) {
     await connection.execute(

@@ -2,6 +2,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 import type { AssigneeCandidatesResponse, TaskAssignee } from '../contracts/tasks';
 
+import { membershipOf } from './groups';
 import { db } from '../state';
 import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { log } from '../log';
@@ -133,7 +134,16 @@ async function assignTask(userId: string, eventId: string, body: Record<string, 
     const locked = editor ? await lockEventWrite(cx, userId, eventId, target.ownerId, 'edit', calendarId) : await lockAssigneeWrite(cx, userId, eventId, target.ownerId, calendarId);
     if (!locked) throw notFound('TASK_NOT_FOUND', 'Task not found');
     const row = locked.event as typeof locked.event & { assignee_id: string | null; assigned_by: string | null };
-    if (!editor && (assigneeId !== null || row.assignee_id !== userId)) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
+    if (body.claim === true) {
+      const groupId = calendarId && (await calendarRow(calendarId, cx)).groupId;
+      if (!groupId || share || assigneeId !== userId || !await membershipOf(groupId, userId, cx)) {
+        throw forbidden('CALENDAR_FORBIDDEN', 'Only group members can claim their own work.');
+      }
+      if (row.assignee_id === userId) return null;
+      if (row.assignee_id || row.todo_status === 'done' || row.todo_status === 'cancelled') {
+        throw conflict('TASK_UNAVAILABLE', 'This task has been taken or closed. Refresh the board.');
+      }
+    } else if (!editor && (assigneeId !== null || row.assignee_id !== userId)) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
     if (row.assignee_id === assigneeId) return null;
     if (assigneeId) {
       await assertTeamList(calendarId, cx);

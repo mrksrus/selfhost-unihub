@@ -31,7 +31,7 @@ import type { ShareCandidatesResponse } from './address-books';
  * default colour. The owner manages their calendar; deleting it and handing
  * it over are the owner's alone.
  */
-export type CalendarPermission = 'freebusy' | 'read' | 'contribute' | 'edit' | 'manage';
+export type CalendarPermission = 'freebusy' | 'titles' | 'read' | 'contribute' | 'edit' | 'manage';
 
 /** user: a person's; group: a group's (group_id); organisation: nobody's. */
 export type CalendarOwnerKind = 'user' | 'group' | 'organisation';
@@ -114,6 +114,7 @@ export interface SubtaskAuthorFields {
 // --- Shares ---------------------------------------------------------------------
 
 export interface CalendarShare {
+  override?: boolean;
   principal: Principal;
   /** The person's or group's name; "Everyone" for everyone. */
   name: string;
@@ -131,7 +132,7 @@ export interface CalendarSharesResponse { shares: CalendarShare[] }
  * the caller's reach; lowering or removing one is not. The owner holds no
  * share (SHARE_IS_OWNER). Answers the shares.
  */
-export interface SetCalendarShareRequest { principal: Principal; permission: CalendarPermission | null }
+export interface SetCalendarShareRequest { override?: boolean; principal: Principal; permission: CalendarPermission | null }
 
 /** GET /api/calendar/calendars/:id/share-candidates?q= (manage): within the caller's reach, at most 20 people and 20 groups. */
 export type CalendarShareCandidatesResponse = ShareCandidatesResponse;
@@ -164,7 +165,7 @@ export interface SharedCalendarSummary {
  * or a manager of that group), which starts with a contribute share to the
  * group.
  */
-export interface SharedCalendarInput { name: string; color?: string; group_id?: string | null }
+export interface SharedCalendarInput { name: string; color?: string; group_id?: string | null; group_tasks?: boolean; notify_members?: boolean }
 
 /** PUT /api/calendar/shared-calendars/:id (manage): the name and default colour of a UniHub calendar. */
 export interface SharedCalendarUpdate { name?: string; color?: string }

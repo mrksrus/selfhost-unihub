@@ -103,7 +103,7 @@ const TodoPage = () => {
   });
   const allCalendars = useQuery({ queryKey: calendarQueryKeys.calendars, queryFn: ({ signal }) => calendarApi.fetchCalendars(signal) }).data;
   // Lists others share are lists here too, with whose they are; one the person only sees busy times of holds no tasks.
-  const calendars = useMemo(() => (allCalendars ?? []).filter(calendar => calendar.permission !== 'freebusy'), [allCalendars]);
+  const calendars = useMemo(() => (allCalendars ?? []).filter(calendar => calendar.permission !== 'freebusy' && calendar.permission !== 'titles' && !(calendar.owner_kind === 'group' && !calendar.auto_todo_enabled)), [allCalendars]);
   // ToDo lists only the calendars shown in it; the new task's chooser still names the others with their reason.
   const shownLists = useMemo(() => calendars.filter(calendar => calendar.auto_todo_enabled), [calendars]);
   // The chosen list is in the address, so a board can be linked and Back leaves it; a list the person no longer has is no choice.

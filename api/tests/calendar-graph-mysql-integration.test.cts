@@ -48,7 +48,7 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
   const holiday = graph.event(work, base + day - 9 * 3600000, { subject: 'Holiday', isAllDay: true, end: graph.utc(base + 2 * day - 9 * 3600000) });
   const weekly = graph.event(work, base, { subject: 'Weekly' }, [base, base + 7 * day, base + 14 * day]);
   const review = graph.event(work, base + 3600000, { subject: 'Review', isOrganizer: false, body: { content: 'Agenda' },
-    attendees: [{ emailAddress: { address: 'sam@contoso.example.test' } }], organizer: { emailAddress: { address: 'sam@contoso.example.test' } },
+    allowNewTimeProposals: true, attendees: [{ emailAddress: { address } }], organizer: { emailAddress: { address: 'sam@contoso.example.test' } },
     onlineMeeting: { joinUrl: 'https://teams.example.test/join/1' } });
   const standup = graph.event(team, base + 2 * 3600000, { subject: 'Standup' });
 
@@ -100,6 +100,28 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     assert.equal((await rows(weekly.id)).length, 3);
   });
 
+  await t.test('the invited mailbox can suggest a different time without editing the meeting', async () => {
+    const [item] = await rows(review.id);
+    const path = `/api/calendar/events/${item.id}/rsvp`;
+    const before = writes().length;
+    const preview = await call('PUT', path, { preview: true });
+    assert.equal(preview.mailbox, address);
+    assert.equal(preview.canPropose, true);
+    const proposed_time = { start: new Date(base + day).toISOString(), end: new Date(base + day + 3600000).toISOString() };
+    const body = { response_status: 'tentative', version: preview.version, proposed_time };
+    await call('PUT', path, { ...body, email: 'other@example.test' }, 403);
+    await call('PUT', path, { ...body, version: 'old' }, 409);
+    await call('PUT', path, { ...body, response_status: 'accepted' }, 400);
+    assert.equal(writes().length, before);
+    assert.equal((await call('PUT', path, body)).submitted, true);
+    assert.equal(writes().length, before + 1);
+    assert.equal(writes().at(-1)?.path, `/v1.0/me/events/${review.id}/tentativelyAccept`);
+    assert.deepEqual(writes().at(-1)?.body, { sendResponse: true, proposedNewTime: {
+      start: { dateTime: proposed_time.start.slice(0, -1), timeZone: 'UTC' },
+      end: { dateTime: proposed_time.end.slice(0, -1), timeZone: 'UTC' },
+    } });
+  });
+
   await t.test('an event goes only on Microsoft\'s 404: not on a short listing, an error or an unreadable copy', async () => {
     graph.unlisted.add(planning.id);
     await sync();
@@ -125,7 +147,7 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     const calendarId = (await query('SELECT id FROM calendar_calendars WHERE external_id = ?', [work]))[0].id;
     const create = (title: string) => call('POST', '/api/calendar/events', { title, start_time: new Date(base + 30 * day).toISOString(), end_time: new Date(base + 30 * day + 3600000).toISOString(), calendar_id: calendarId });
     const created = (await create('Dentist')).event;
-    const [posted] = writes().filter(request => request.method === 'POST');
+    const [posted] = writes().filter(request => request.method === 'POST' && request.body?.transactionId);
     const uid = (posted.body!.singleValueExtendedProperties as FixtureValue)[0].value;
     assert.equal(posted.body!.subject, 'Dentist');
     assert.equal((await query('SELECT o.uid FROM calendar_remote_objects o JOIN calendar_event_external_refs r ON r.remote_object_id = o.id WHERE r.event_id = ?', [created.id]))[0].uid, uid);
@@ -184,7 +206,7 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     await call('POST', `/api/bin/${item}/restore`, {});
     const back = [...graph.calendars.get(work)!.events.values()].filter(event => event.singleValueExtendedProperties?.[0]?.value === row.uid);
     assert.equal(back.length, 1, 'created once again, under its UID');
-    const creates = writes().filter(request => request.method === 'POST' && (request.body!.singleValueExtendedProperties as FixtureValue)[0].value === row.uid);
+    const creates = writes().filter(request => request.method === 'POST' && request.body?.transactionId && (request.body.singleValueExtendedProperties as FixtureValue)[0].value === row.uid);
     assert.equal(new Set(creates.map(request => request.body!.transactionId)).size, 2, 'with a transactionId of its own, not the deleted first copy\'s');
     assert.equal((await rows(back[0].id))[0].title, 'Dentist (Outlook)');
 
@@ -217,6 +239,27 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     const again = [...graph.calendars.get(work)!.events.values()].filter(event => event.subject === 'Dentist (Outlook)');
     assert.equal(again.length, 1);
     assert.equal((await rows(again[0].id))[0].id, moving.id, 'the same row, linked to its new copy');
+  });
+
+  await t.test('a Teams meeting is sent once by the organizer calendar, never by a plain create', async () => {
+    const calendar_id = (await query('SELECT id FROM calendar_calendars WHERE external_id = ?', [work]))[0].id;
+    const invitation = { mailbox: address, guests: ['guest@example.test', 'Guest@example.test'], conference: true, requestId: crypto.randomUUID().replaceAll('-', '') };
+    const body = { title: 'Review with guest', calendar_id, start_time: new Date(base).toISOString(), end_time: new Date(base + 3600000).toISOString(), invitation };
+    const before = writes().length;
+    await call('POST', '/api/calendar/events', { ...body, invitation: { ...invitation, mailbox: 'other@example.test' } }, 400);
+    assert.equal(writes().length, before);
+    assert.equal((await call('POST', '/api/calendar/events', body)).submitted, true);
+    assert.equal(writes().length, before + 1);
+    const sent = writes().at(-1)?.body;
+    assert.equal(sent?.onlineMeetingProvider, 'teamsForBusiness');
+    const share = `/api/calendar/calendars/${calendar_id}/provider-share`;
+    const recipient = { mailbox: address, email: 'reader@example.test' };
+    await call('POST', share, { ...recipient, role: 'titles' }, 400);
+    await call('POST', share, { ...recipient, role: 'subjectAndLocation' });
+    assert.deepEqual(writes().at(-1)?.body, { emailAddress: { address: recipient.email }, role: 'limitedRead' });
+    assert.equal(sent?.transactionId, invitation.requestId);
+    assert.deepEqual(sent?.attendees, [{ emailAddress: { address: 'guest@example.test' }, type: 'required' }]);
+    await sync();
   });
 
   await t.test('a calendar created in Outlook; Outlook\'s nine colours both ways; a shared one\'s colour kept in UniHub', async () => {

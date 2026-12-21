@@ -113,7 +113,7 @@ export function CalendarPanel({ data, shownIds, onShow, layout, onStrips, onNewE
     return (
       <CalendarRow key={calendar.id} calendar={calendar} shown={shownIds.includes(calendar.id)} onShow={shown => onShow(calendar, shown)} onSettings={() => onCalendarSettings(calendar)}
         detail={[calendar.owner_kind === 'organisation' ? null : ownerName(calendar), offer].filter(Boolean).join(' · ')}
-        mark={calendar.archived ? 'Archived' : calendar.permission === 'freebusy' ? 'Busy only' : readOnly || calendar.permission === 'read' ? 'Read-only' : null} />
+        mark={calendar.archived ? 'Archived' : calendar.permission === 'freebusy' ? 'Busy only' : calendar.permission === 'titles' ? 'Times and titles' : readOnly || calendar.permission === 'read' ? 'Read-only' : null} />
     );
   };
 

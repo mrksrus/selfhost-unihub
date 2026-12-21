@@ -98,6 +98,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
   const given = !!me && task.assignee?.id === me;
   const mine = given && !list?.archived;
   const team = !!list?.takes_assignees;
+  const groupWork = team && list?.owner_kind === 'group' && !list.archived;
   const boards = !!onBoard && task.subtasks.length > 0;
   const teamReasonId = `task-${task.id}-team`;
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -165,7 +166,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
         {/* The copy shows the handle that holds the focus underneath it. */}
         {drag?.overlay && <DragHandle label="" tabIndex={-1} dragging className="ring-2 ring-ring" />}
         {task.assignee && <AssigneeMark person={task.assignee} onOpen={!done && list && edits ? setPicker : undefined} />}
-        {!done && (edits || mine || drag || (contributes && task.subtasks.length === 0) || boards) && (
+        {!done && (edits || mine || groupWork || drag || (contributes && task.subtasks.length === 0) || boards) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button ref={menuButton} variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`More actions for ${task.title}`}>
@@ -173,6 +174,10 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
+              {groupWork && me && !task.assignee && (
+                <DropdownMenuItem disabled={actions.assign.isPending} onClick={() => actions.assign.mutate({ id: task.id, person: { id: me, name: 'me' }, claim: true })}>Take task</DropdownMenuItem>
+              )}
+              {groupWork && mine && <DropdownMenuItem disabled={actions.assign.isPending} onClick={() => actions.assign.mutate({ id: task.id, person: null })}>Hand back task</DropdownMenuItem>}
               {edits && moving && <>
                 {/* The reason the greyed-out actions name, then the one the server takes meanwhile. */}
                 <DropdownMenuItem id={movingReasonId} disabled>{movingReason}</DropdownMenuItem>

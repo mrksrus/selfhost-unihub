@@ -147,8 +147,8 @@ export function useTaskActions() {
 
   /** Gives a task to a person or to nobody; with `share`, the list is shared with them first. */
   const assign = useSessionMutation({
-    mutationFn: ({ id, person, share }: { id: string; person: AssignTo; share?: boolean }) =>
-      calendarApi.assignTask(id, { assignee_id: person?.id ?? null, ...(share ? { share: 'contribute' as const } : {}) }),
+    mutationFn: ({ id, person, share, claim }: { id: string; person: AssignTo; share?: boolean; claim?: boolean }) =>
+      calendarApi.assignTask(id, { claim, assignee_id: person?.id ?? null, ...(share ? { share: 'contribute' as const } : {}) }),
     onMutate: ({ id, person }) => showTask(id, { assignee: shownAssignee(person) }),
     onSuccess: (event, { id, person, share }, { sequence }) => {
       if (isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, ASSIGN_FIELDS));

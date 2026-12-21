@@ -60,6 +60,7 @@ test('[32-01] blair shares a calendar with a group for editing; a share she can 
     await expect(dialog.getByRole('combobox', `What ${group.name} may do`)).toBeVisible();
     await alexLevel.tap();
     await expect(screen.getByRole('option', 'Sees busy times', { exact: true })).toBeVisible();
+    await expect(screen.getByRole('option', 'Times and titles', { exact: true })).toBeVisible();
     await expect(screen.getByRole('option', 'Can edit', { exact: true })).toHaveCount(0);
   } finally {
     await clean();

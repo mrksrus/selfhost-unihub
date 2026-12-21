@@ -130,6 +130,14 @@ function graphFake() {
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
     state.requests.push({ method, path: `${url.pathname}${url.search}`, body, ifMatch });
     if (!/^Bearer at-\d+$/.test(headers.get('authorization') || '')) return reply(401, {});
+    if (url.pathname === '/v1.0/me/calendar') {
+      const [primary] = calendars.values();
+      return reply(200, { id: primary.id, owner: primary.owner });
+    }
+    if (url.pathname === '/v1.0/me/calendar/calendarPermissions' && method === 'POST') return reply(201, body);
+    if (method === 'POST' && /^\/v1\.0\/me\/events\/[^/]+\/(accept|tentativelyAccept|decline)$/.test(url.pathname)) {
+      return new Response(null, { status: 202 });
+    }
     if (!url.pathname.startsWith('/v1.0/me/calendars')) return reply(404, {});
     const [calendarId, segment, eventId, sub] = url.pathname.slice('/v1.0/me/calendars'.length).split('/').filter(Boolean).map(decodeURIComponent);
     if (!calendarId && method === 'POST') {
@@ -145,7 +153,7 @@ function graphFake() {
       Object.assign(calendar, { color: body.color, hexColor: HEX[body.color] ?? '' });
       return reply(200, { id: calendar.id, color: calendar.color, hexColor: calendar.hexColor });
     }
-    if (!segment) return reply(200, { id: calendar.id });
+    if (!segment) return reply(200, { id: calendar.id, owner: calendar.owner, allowedOnlineMeetingProviders: ['teamsForBusiness'] });
     if (!eventId && method === 'POST') {
       if (!calendar.canEdit) return reply(403, {});
       let event = [...calendar.events.values()].find(item => item.transactionId === body.transactionId);

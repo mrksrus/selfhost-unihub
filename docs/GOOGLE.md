@@ -178,7 +178,8 @@ A colour changed at Google arrives with the next sync
 calendars skipped by their change tag, a write checked by its ETag, a
 repeating event kept with its rule. Google sends UniHub no change notices.
 
-**Meetings.** An event with attendees is a meeting, as in every CalDAV
+**Meetings.** [Sending and answering invitations](CALENDAR.md#calendar-collaboration)
+uses separate Google API actions. An event with attendees is a meeting, as in every CalDAV
 calendar: shown and not changed, with "Meetings are changed in Google
 Calendar." ([Calendar](CALENDAR.md#writeback)). Google places invitations
 in the invited person's calendar, so they show there too.
@@ -265,7 +266,7 @@ made-up Google of the e2e stack ([development](DEVELOPMENT.md),
   shared with.
 - Shared calendars without the tick at Google; change notices from Google
   (changes arrive with the next sync).
-- Attendees, invitations, accepting and declining.
+- General attendee editing, delegated replies and recurring meeting responses.
 - Signing in to UniHub itself with Google.
 - One OAuth client shipped with UniHub: each server creates its own.
 - An Exchange server an organisation runs itself: see

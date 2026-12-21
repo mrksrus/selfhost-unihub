@@ -257,7 +257,7 @@ async function place(userId: string, taskId: string, input: unknown): Promise<{ 
     await connection.execute('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
     // The person's own tasks and those of the lists others share with them (free/busy shows no tasks).
     const { reachedCalendars } = require('./calendar-shares') as typeof import('./calendar-shares');
-    const lists = [...await reachedCalendars(userId, connection)].filter(([, level]) => level !== 'freebusy').map(([id]) => id);
+    const lists = [...await reachedCalendars(userId, connection)].filter(([, level]) => level !== 'freebusy' && level !== 'titles').map(([id]) => id);
     const shared = lists.length ? ` OR e.calendar_id IN (${lists.map(() => '?').join(', ')})` : '';
     const [own] = await connection.execute<RowDataPacket[]>(`SELECT e.id FROM calendar_events e WHERE e.id = ? AND (e.user_id = ?${shared})`, [taskId, userId, ...lists]);
     if (!own.length) throw notFound('TASK_NOT_FOUND', 'Task not found');

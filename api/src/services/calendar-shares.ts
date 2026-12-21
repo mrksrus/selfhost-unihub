@@ -30,7 +30,7 @@ import { resolvePolicy } from './settings';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLOR = /^#[0-9a-f]{6}$/i;
-const LEVELS: readonly CalendarPermission[] = ['freebusy', 'read', 'contribute', 'edit', 'manage'];
+const LEVELS: readonly CalendarPermission[] = ['freebusy', 'titles', 'read', 'contribute', 'edit', 'manage'];
 
 const calendar = (id: string) => ({ kind: 'calendar' as const, id });
 const iso = (value: unknown) => value == null ? null : (value instanceof Date ? value : new Date(`${String(value).replace(' ', 'T')}Z`)).toISOString();
@@ -181,14 +181,15 @@ async function hintCalendarReach(calendarId: string, extra: readonly string[] = 
 /** GET /api/calendar/calendars/:id/shares (manage). */
 async function calendarShares(userId: string, calendarId: string, executor: SqlExecutor = db): Promise<CalendarShare[]> {
   await assertShareable(userId, calendarId, executor);
-  return (await namedGrants(calendar(calendarId), executor)).map(share => ({ ...share, permission: share.permission as CalendarPermission }));
+  return (await namedGrants(calendar(calendarId), executor)).map(share => ({ ...share, ...(share.permission.startsWith('only:') ? { override: true } : {}),
+    permission: share.permission.replace(/^only:/, '') as CalendarPermission }));
 }
 
 function shareInput(input: unknown): { principal: Principal; permission: CalendarPermission | null } {
   const body = (input && typeof input === 'object' ? input : {}) as { principal?: { kind?: unknown; id?: unknown }; permission?: unknown };
   const { kind, id } = body.principal && typeof body.principal === 'object' ? body.principal : { kind: undefined, id: undefined };
   const permission = body.permission === null ? null : LEVELS.includes(body.permission as CalendarPermission) ? body.permission as CalendarPermission : undefined;
-  if (permission === undefined) throw badRequest('SHARE_INVALID', 'A share is freebusy, read, contribute, edit, manage or null to remove it.');
+  if (permission === undefined) throw badRequest('SHARE_INVALID', 'A share is freebusy, titles, read, contribute, edit, manage or null to remove it.');
   if (kind === 'everyone') return { principal: { kind }, permission };
   if ((kind === 'user' || kind === 'group') && typeof id === 'string' && UUID.test(id)) return { principal: { kind, id: id.toLowerCase() }, permission };
   throw badRequest('SHARE_INVALID', 'Expected { principal: { kind: user | group | everyone, id }, permission }.');
@@ -198,27 +199,34 @@ function shareInput(input: unknown): { principal: Principal; permission: Calenda
 const reachesAnyone = async (userId: string, executor: SqlExecutor = db) => (await resolvePolicy(userId, 'calendar.reach', executor)).value === 'organisation';
 
 /** One share given, changed or removed, first in the caller's transaction; giving or raising one is checked against the caller's reach. */
-async function giveShare(cx: SqlExecutor, userId: string, calendarId: string, principal: Principal, permission: CalendarPermission | null) {
+async function giveShare(cx: SqlExecutor, userId: string, calendarId: string, principal: Principal, permission: CalendarPermission | null, override?: boolean) {
   await cx.execute('SELECT id FROM calendar_calendars WHERE id = ? FOR UPDATE', [calendarId]);
   const row = await assertShareable(userId, calendarId, cx);
   if (principal.kind === 'user' && principal.id === row.userId) throw badRequest('SHARE_IS_OWNER', 'The owner manages their calendar; that stays as it is.');
   const current = await lockGrant(cx, calendar(calendarId), principal);
-  const raised = permission !== null && (current === null || LEVELS.indexOf(permission) > LEVELS.indexOf(current as CalendarPermission));
+  const previous = current?.replace(/^only:/, '') as CalendarPermission | undefined;
+  const personal = principal.kind === 'user' && (override ?? current?.startsWith('only:'));
+  const next = permission && personal ? `only:${permission}` : permission;
+  const raised = permission !== null && (!previous || LEVELS.indexOf(permission) > LEVELS.indexOf(previous));
   if (raised) await assertReach(cx, userId, principal, 'calendars.manage', await reachesAnyone(userId, cx));
-  if (current !== permission) {
-    await setGrant(cx, calendar(calendarId), principal, permission, userId);
-    await recordShare(cx, calendar(calendarId), row.userId, principal, current, permission);
+  if (current !== next) {
+    await setGrant(cx, calendar(calendarId), principal, next, userId);
+    await recordShare(cx, calendar(calendarId), row.userId, principal, current, next);
   }
 }
 
 /** PUT /api/calendar/calendars/:id/shares (manage): gives, changes or removes one share. */
 async function setCalendarShare(userId: string, calendarId: string, input: unknown): Promise<CalendarShare[]> {
   const { principal, permission } = shareInput(input);
+  const override = (input as { override?: boolean }).override;
+  if (override !== undefined && (principal.kind !== 'user' || typeof override !== 'boolean')) {
+    throw badRequest('SHARE_INVALID', 'Only a person can have an individual override.');
+  }
   await assertShareable(userId, calendarId);
   const { peopleOf } = require('./address-books') as typeof import('./address-books');
   const before = await peopleReaching(calendarId);
   const shares = await withTransaction(async cx => {
-    await giveShare(cx, userId, calendarId, principal, permission);
+    await giveShare(cx, userId, calendarId, principal, permission, override);
     return calendarShares(userId, calendarId, cx);
   });
   await hintCalendarReach(calendarId, [...before, ...await peopleOf([principal]).catch(() => [])]);
@@ -353,16 +361,20 @@ async function calendarsWithAccess(userId: string, own: readonly RowDataPacket[]
 
 const BUSY_KEEP = new Set(['id', 'calendar_id', 'start_time', 'end_time', 'all_day', 'color']);
 /** What a free/busy holder sees of an event: its times as "Busy", every other field empty. */
-function busy<T extends object>(event: T): T {
+function busy<T extends object>(event: T, titles = false): T {
   return Object.fromEntries(Object.entries(event).map(([key, value]) => [key,
-    key === 'title' ? 'Busy' : BUSY_KEEP.has(key) ? value : Array.isArray(value) ? [] : typeof value === 'boolean' ? false : null])) as T;
+    key === 'title' ? (titles ? value : 'Busy') : BUSY_KEEP.has(key) ? value : Array.isArray(value) ? [] : typeof value === 'boolean' ? false : null])) as T;
 }
 
 /** Events of calendars others share with the person, at their level: free/busy ones redacted and without tasks that have no date. */
 async function presentReached(userId: string, rows: readonly CalendarEvent[], levels: ReadonlyMap<string, CalendarPermission>, executor: SqlExecutor = db) {
-  const shown = rows.filter(row => !(levels.get(String(row.calendar_id)) === 'freebusy' && row.is_todo_only));
+  const shown = rows.filter(row => !(!atLeast(levels.get(String(row.calendar_id)) ?? 'freebusy', 'read') && row.is_todo_only));
   // The email a task came from is its owner's alone.
-  return (await presentEvents(userId, shown, executor)).map(event => levels.get(String(event.calendar_id)) === 'freebusy' ? busy(event) : { ...event, source_email_id: null, source_email: null });
+  return (await presentEvents(userId, shown, executor)).map(event => {
+    const level = levels.get(String(event.calendar_id));
+    if (level === 'titles') return busy(event, true);
+    return level && atLeast(level, 'read') ? { ...event, source_email_id: null, source_email: null } : busy(event);
+  });
 }
 
 /** GET /api/calendar/events/:id of an event in a calendar another person or nobody owns; null when the person cannot read it. */
@@ -410,6 +422,13 @@ const summary = async (calendarId: string, executor: SqlExecutor = db) => (await
  */
 async function createSharedCalendar(userId: string, input: unknown): Promise<SharedCalendarSummary> {
   const { name, color, groupId } = calendarInput(input);
+  const { group_tasks: groupTasks, notify_members: notifyMembers } = input as { group_tasks?: unknown; notify_members?: unknown };
+  if (notifyMembers !== undefined && (typeof notifyMembers !== 'boolean' || !groupId)) {
+    throw badRequest('INVALID_INPUT', 'Choose a group to set member notifications.');
+  }
+  if (groupTasks !== undefined && (typeof groupTasks !== 'boolean' || !groupId)) {
+    throw badRequest('INVALID_INPUT', 'Choose a group to create a group task list.');
+  }
   const id = crypto.randomUUID();
   await withTransaction(async cx => {
     const [[caller]] = await cx.execute<RowDataPacket[]>('SELECT role FROM users WHERE id = ? AND is_active = TRUE', [userId]);
@@ -419,8 +438,15 @@ async function createSharedCalendar(userId: string, input: unknown): Promise<Sha
       throw forbidden('CALENDAR_FORBIDDEN', groupId ? "Only the group's managers and administrators create its calendars." : 'Only administrators create organisation calendars.');
     }
     await cx.execute(`INSERT INTO calendar_calendars (id, user_id, account_id, group_id, name, color, is_visible, auto_todo_enabled, read_only, is_primary)
-      VALUES (?, NULL, NULL, ?, ?, ?, TRUE, TRUE, FALSE, FALSE)`, [id, groupId, name!, color ?? '#2563eb']);
-    if (groupId) await setGrant(cx, calendar(id), { kind: 'group', id: groupId }, 'contribute', userId);
+      VALUES (?, NULL, NULL, ?, ?, ?, TRUE, ?, FALSE, FALSE)`, [id, groupId, name!, color ?? '#2563eb', !groupId || groupTasks === true]);
+    if (groupId) {
+      await setGrant(cx, calendar(id), { kind: 'group', id: groupId }, 'contribute', userId);
+      if (notifyMembers) {
+        const members = await groupMemberIds(groupId, cx);
+        if (members.length) await cx.query('INSERT INTO calendar_views (calendar_id, user_id, is_visible, notify_changes) VALUES ?',
+          [members.map(member => [id, member, true, true])]);
+      }
+    }
     await recordActivity({ module: 'calendar', action: 'created', itemType: 'calendar', ownerId: null, itemId: id, resource: calendar(id), details: { group: groupId } }, cx);
   });
   await hintCalendarReach(id);

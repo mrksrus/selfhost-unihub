@@ -6,6 +6,19 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.42.1 (unreleased)
+
+- Group calendars start without automatic ToDos or attendance prompts.
+  Managers can create a group task list separately. Members can take an
+  unassigned task or hand their own task back.
+- Share busy times with titles and optionally override inherited calendar
+  access for one person. Copy a group date to a personal task.
+- Send one-off invitations with optional Teams or Meet links, check and
+  reply to supported invitations and grant primary calendar access from
+  a connected Microsoft 365 or Google account. See the [limits](docs/CALENDAR.md#calendar-collaboration).
+- Import simple iCalendar files into their own calendars, find a subscription
+  link in HTML or copy a subscribed date to a personal calendar.
+
 ## 0.42.0
 
 The instance backup is on by default and is the one way back; personal

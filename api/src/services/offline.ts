@@ -86,9 +86,9 @@ async function offlineReached(connection: SqlExecutor, userId: string) {
   return {
     calendars: reached.map(({ row, access }) => ({ ...projectRows([serializeCalendarCalendar(row as unknown as CalendarCalendar)], SECTIONS.calendars)[0],
       is_visible: access.view.is_visible, color: access.view.color, account_provider: 'local', default_for_tasks: false, default_for_events: false,
-      write_block: atLeast(access.permission, 'edit') ? null : 'read_only', takes_undated_tasks: atLeast(access.permission, 'edit'),
-      takes_assignees: access.permission !== 'freebusy' && !!Number(row.auto_todo_enabled),
-      ...(access.permission === 'freebusy' ? { auto_todo_enabled: false } : {}), ...access })),
+      write_block: atLeast(access.permission, 'edit') ? null : 'read_only', takes_undated_tasks: atLeast(access.permission, 'edit') && (!row.group_id || !!Number(row.auto_todo_enabled)),
+      takes_assignees: atLeast(access.permission, 'read') && !!Number(row.auto_todo_enabled),
+      ...(access.permission === 'freebusy' || access.permission === 'titles' ? { auto_todo_enabled: false } : {}), ...access })),
     events: await presentReached(userId, rows as CalendarEvent[], levels, connection),
   };
 }
