@@ -18,8 +18,8 @@
 //     a photo, local tasks with done state and subtasks (one moved to another
 //     list, from 0.27.0), a recording, a Sync and a Download mail account and a
 //     CalDAV account at the test providers, and UniHub's state on the synced
-//     event. It makes a personal backup (its job row and file) and an
-//     instance backup, which is copied off.
+//     event. It makes a personal backup (its job row and file; before 0.42.0,
+//     which removed them) and an instance backup, which is copied off.
 //  2. The app stops; the database and the storage are copied with the
 //     database stopped (a snapshot, kept until the end for diagnosis).
 //  3. The candidate starts on the same database, storage, keys and settings:
@@ -232,7 +232,10 @@ try {
   // since 0.22.1): from 0.29 the session and its channel belong to a device.
   const channel = atLeast('0.22.1') ? await step('Register a push channel for the session', () => owner.json<{ device: string; endpoint: string }>('POST', '/api/notifications/android/devices',
     { keys: { p256dh: crypto.createECDH('prime256v1').generateKeys().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') } })) : null;
-  await step(`Make a personal backup with ${from}`, async () => {
+  // 0.42.0 removed personal backups: only an earlier release leaves one to keep.
+  const legacyBackup = !atLeast('0.42.0');
+  if (!legacyBackup) evidence.personal_backup_files = `skipped: ${from} has no personal backups (removed in 0.42.0)`;
+  if (legacyBackup) await step(`Make a personal backup with ${from}`, async () => {
     // From 0.30.3 personal backups are off until the administrator turns them on.
     if (atLeast('0.30.3')) await owner.json('PUT', '/api/admin/policies', { values: { 'backup.create': 'allowed' }, current_password: admin.password });
     const job = (await owner.json<{ job: Row }>('POST', '/api/backup/jobs', { sections: 'full', encrypt: true }, { expected: 202 })).job;
@@ -293,7 +296,7 @@ try {
     for (const title of ['After the upgrade', 'New task after the upgrade']) assert.ok(view.events.some(event => event.title === title), `${title} reads back`);
     assert.ok(view.contacts.some(contact => contact.family === 'After') && view.recordings.some(recording => recording.title === 'After the upgrade'));
   });
-  await step('The old personal backup is kept until the administrator removes it, and nothing else goes', async () => {
+  if (legacyBackup) await step('The old personal backup is kept until the administrator removes it, and nothing else goes', async () => {
     const storage = () => JSON.parse(installation.exec(STORAGE_SCRIPT)) as { files: string[]; recorded: string[] };
     const kept = storage();
     const recorded = kept.recorded.filter(file => kept.files.includes(file));
