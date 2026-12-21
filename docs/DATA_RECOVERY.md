@@ -180,8 +180,8 @@ the set time has passed without a scheduled run (a server that was down at
 that time catches up when it starts), and on Back up now. Each run is a row of
 `instance_backups`.
 
-1. It checks the folder and its free space: about 1.1 times the last backup
-   (or the database before the first) plus 64 MiB, and in the default folder
+1. It checks the folder and its free space: about 1.1 times the larger of the
+   last backup and the database, plus 64 MiB, and in the default folder
    also 1 GiB or 5 % of the disk, whichever is more, left free for the
    installation. A run that does not fit is refused before it writes anything
    and the page shows the numbers. It checks the secret files again.
@@ -321,9 +321,12 @@ a checkout, `node api/scripts/instance-restore.cts` runs the same code after
 the empty installation.
 
 **A backup from before 0.42** (0.28 to 0.41) has no keys inside and holds
-everything, synced mail included. It restores as before: start the restored
-installation with the old installation's `ENCRYPTION_KEY`, or its stored
-passwords, two-step sign-in and S/MIME keys cannot be read. The files of its
+everything, synced mail included. Give the new installation the old
+installation's `ENCRYPTION_KEY` **before** restoring it, from the first-run
+page or by command, or its stored passwords, two-step sign-in and S/MIME keys
+cannot be read. The first-run restore restarts the server with the key it
+has; a key switched afterwards cannot open the backup key made at that start,
+and backups stay off until **Replace the key…**. The files of its
 old personal backups are not written back.
 
 **The drill.** Restore a recent backup on a spare machine or a second Compose
@@ -512,11 +515,13 @@ Old personal backups shows them while any are left. **Remove old personal
 backups…** (password, security log `admin.personal_backups_removed` with the
 counts; `POST /api/admin/personal-backups/remove`) removes only those recorded
 files and the spooled uploads of the old import, inside
-`/app/uploads/backups`, never through a link, and empty folders without
+`/app/uploads/backups` (or `BACKUP_ARCHIVES_ROOT` when set), never through a link, and empty folders without
 removing anything else. It counts what it removed, what was already gone,
 what it left (not recognised, or a link) and what failed; a failed file stays
-recorded for another try. Nothing can restore these files into 0.42; one made
-by 0.28 or later opens in 7-Zip with its recovery password
+recorded for another try. Nothing can restore these files into 0.42. One made
+by 0.28 or later opens in 7-Zip with its recovery password, which 0.41 showed
+only once, on its first Download; step 41 dropped the stored passwords, so a
+file whose password was never shown cannot be opened
 ([Export my data](DATA_EXPORT.md#opening-an-export)).
 
 ## Focused verification
@@ -546,6 +551,9 @@ Use an empty disposable MariaDB database whose name ends in `_test`. Set
   fresh-install inventory and repeated startup.
 - `data-export-mysql-integration.test.cts`: what an export holds and who may
   make, read and delete it.
+- `personal-backups-migration-mysql-integration.test.cts`: upgrade step 41
+  keeps and records the old personal backup files, and the administrator's
+  clean-up removes only those.
 
 The release gate adds [the instance backup
 drill](RELEASE_CONTRACT.md#what-the-instance-backup-drill-proves) and [the

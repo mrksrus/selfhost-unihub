@@ -39,11 +39,10 @@ Draft; the release completes it.
 
 - "Export my data": a person's own mail (.eml), contacts (.vcf), calendars
   and tasks (.ics) and recordings in one password-protected ZIP that 7-Zip
-  and other archivers open. Mail and calendar entries a provider also holds
-  are left out unless chosen. The password shows once; the export is deleted
+  and other archivers open. Sync-mode mail and provider calendars are left
+  out unless chosen; Download-mode mail is always in. The password shows once; the export is deleted
   after 7 days or with "Delete now". A new rule, allowed by default, can
   forbid new exports for everyone or for a group.
-
 - A backup downloads from Admin › Backups after the administrator's password,
   recorded in the security log.
 - "Replace the key": a new key, shown once; older backups keep needing the old

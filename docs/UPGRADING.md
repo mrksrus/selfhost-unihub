@@ -16,15 +16,19 @@ recovery](DATA_RECOVERY.md).
   backup, and no later release will. The upgrade deletes no file: the old
   archives stay in `/app/uploads/backups` until an administrator chooses
   Admin › Backups › **Remove old personal backups…**, which deletes the files
-  the old backups recorded and nothing else. Copy any you want from there
-  before that. One made by 0.28 or later opens in 7-Zip with its recovery
-  password; its `Mail`, `Contacts` and `Calendars` folders hold ordinary
-  `.eml`, `.vcf` and `.ics` files. The five backup rules (`backup.create`,
+  the old backups recorded and nothing else. 0.41 shows a personal backup's
+  recovery password only once, on its first Download, and the upgrade drops
+  the stored passwords: a file whose password was never shown and saved
+  cannot be opened afterwards, even when copied from that folder. One made by
+  0.28 or later whose password you saved opens in 7-Zip; its `Mail`,
+  `Contacts` and `Calendars` folders hold ordinary `.eml`, `.vcf` and `.ics`
+  files. The five backup rules (`backup.create`,
   `backup.restore`, `backup.delete`, `backup.download_mail`,
   `backup.server_retention_days`) are removed; if one was set, the rules
   notice shows once.
-- **Backups switch on.** The daily backup is on unless an administrator had
-  switched the daily run off. Unless a scheduled run already started since
+- **Backups switch on.** The daily backup is on unless the daily run was off
+  in 0.41's saved settings (saving Admin › Instance backup with the daily run
+  off kept it off). Unless a scheduled run already started since
   the last daily time (03:30 UTC unless set), the first one starts about a
   minute after the first start of 0.42, before anyone has saved the key.
   Without `INSTANCE_BACKUP_DIR` it writes to `/app/uploads/instance-backups`
@@ -54,12 +58,12 @@ recovery](DATA_RECOVERY.md).
   from its backup folder after signing in; the server then exits and the
   container's restart policy starts it again (Compose's
   `restart: unless-stopped`). The command in the image stays. A backup made by
-  0.28 to 0.41 restores as before: start the restored installation with the old
-  `ENCRYPTION_KEY`. A backup made by 0.42 carries that key itself.
-- **Export my data** replaces Settings › Backup and restore: a person's own
-  mail, contacts, calendars and recordings as ordinary files, which cannot be
-  loaded back ([Export my data](DATA_EXPORT.md)). A new rule, `data.export`,
-  is allowed by default.
+  0.28 to 0.41 needs the old installation's `ENCRYPTION_KEY`: give it to the new
+  installation **before** restoring, from the first-run page or by command.
+  Switched afterwards, backups stay off until **Replace the key…**. A backup
+  made by 0.42 carries that key itself.
+- **A new rule, `data.export`** ([Export my data](DATA_EXPORT.md)), is allowed
+  by default; set it on Admin › Policies to restrict exports.
 - **Clients of the API.** `/api/backup/*`, the mail account's backup export and
   `/api/admin/users/:id/backups` are gone; an administrator lists and deletes
   a person's exports under `/api/admin/users/:id/exports`. Download tickets of
