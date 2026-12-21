@@ -85,25 +85,26 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   await outsiders();
   // A person's own new grant replaces their group's level, down or up; removing it gives the group's back.
   const personal = async (permission: string | null) => call(blair, 'PUT', `${cal}/shares`, { principal: user(ids.manager), permission });
-  await call(blair, 'PUT', `${cal}/shares`, { principal: group(groups.support), permission: 'read' });
-  for (const level of ['freebusy', 'titles']) {
+  await call(blair, 'PUT', `${cal}/shares`, { principal: group(groups.support), permission: 'edit' });
+  for (const level of ['freebusy', 'titles', 'read']) {
     await personal(level);
-    assert.equal((await listed(alex, team.id)).permission, level, `a personal ${level} lowers the group's read`);
+    assert.equal((await listed(alex, team.id)).permission, level, `a personal ${level} lowers the group's edit`);
     await personal(null);
-    assert.equal((await listed(alex, team.id)).permission, 'read', 'removing it restores the group level');
+    assert.equal((await listed(alex, team.id)).permission, 'edit', 'removing it restores the group level');
   }
   await call(blair, 'PUT', `${cal}/shares`, { principal: group(groups.support), permission: 'freebusy' });
   await personal('edit');
   assert.equal((await listed(alex, team.id)).permission, 'edit', 'a personal edit raises the group\'s free/busy');
   await personal(null);
   assert.equal((await listed(alex, team.id)).permission, 'freebusy');
-  // A person's grant stored before that rule keeps adding to the group's, also after its level is changed.
+  // A person's read stored before that rule (as an upgraded installation has it) keeps adding to the group's edit, also after its level is changed.
   await call(blair, 'PUT', `${cal}/shares`, { principal: group(groups.support), permission: 'edit' });
-  await pool.execute("INSERT INTO grants (id, resource_kind, resource_id, principal_kind, principal_id, permission) VALUES (UUID(), 'calendar', ?, 'user', ?, 'freebusy')", [team.id, ids.manager]);
+  await pool.execute("INSERT INTO grants (id, resource_kind, resource_id, principal_kind, principal_id, permission) VALUES (UUID(), 'calendar', ?, 'user', ?, 'read')", [team.id, ids.manager]);
   assert.equal((await listed(alex, team.id)).permission, 'edit');
   const edited = (await personal('titles')).shares.find((share: FixtureValue) => share.principal.id === ids.manager);
   assert.deepEqual([edited.permission, edited.additive, (await listed(alex, team.id)).permission], ['titles', true, 'edit'], 'a legacy grant stays additive');
   await personal(null);
+  assert.equal((await listed(alex, team.id)).permission, 'edit', 'removing it leaves the group\'s edit');
   await personal('titles');
   assert.equal((await listed(alex, team.id)).permission, 'titles');
   const limited = (await call(alex, 'GET', `/api/calendar/events/${meeting.id}`)).event;
