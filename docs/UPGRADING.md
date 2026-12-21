@@ -69,6 +69,9 @@ recovery](DATA_RECOVERY.md).
   a person's exports under `/api/admin/users/:id/exports`. Download tickets of
   the kind `backup-archive` are still accepted, for exports, until the next
   release.
+- **Android app.** No update needed. The app window is now 0.42.0 back to
+  0.40.32; the 0.40.31 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 
 ## 0.41.1 Documentation
 

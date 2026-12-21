@@ -8,7 +8,10 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 ## 0.42.0
 
-Draft; the release completes it.
+The instance backup is on by default and is the one way back; personal
+backups give way to Export my data ([Backups and data
+recovery](docs/DATA_RECOVERY.md)). One database upgrade. The Android apps need
+no update.
 
 ### Changed
 
@@ -41,7 +44,7 @@ Draft; the release completes it.
   and tasks (.ics) and recordings in one password-protected ZIP that 7-Zip
   and other archivers open. Sync-mode mail and provider calendars are left
   out unless chosen; Download-mode mail is always in. The password shows once; the export is deleted
-  after 7 days or with "Delete now". A new rule, allowed by default, can
+  after 7 days or with "Delete now". One export is made at a time per person. A new rule, allowed by default, can
   forbid new exports for everyone or for a group.
 - A backup downloads from Admin › Backups after the administrator's password,
   recorded in the security log.

@@ -222,6 +222,72 @@ window size; nothing folds away"), `src/components/todo/TaskRow.tsx`,
 `src/components/ui/chips.tsx`, `src/components/ui/row-actions.tsx`, CHANGELOG
 0.20.0 (collapsed panels removed).
 
+#### P-91 An upgrade never silently deletes people's files
+
+Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
+([Old personal backups](docs/DATA_RECOVERY.md#old-personal-backups)).
+
+Data a release no longer uses is removed by an explicit administrator action
+that names what it deletes, never by the upgrade itself. The old personal
+backup archives stay in the uploads volume until an administrator chooses
+"Remove old personal backups", which deletes only the files those backups
+recorded.
+
+#### P-90 No large upload through a proxy
+
+Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
+([Instance backup](docs/DATA_RECOVERY.md#instance-backup)).
+
+A restore reads a file that is already in the backup folder, from the first
+run's setup screen or the command in the image; nobody uploads a backup
+through the browser. A backup downloads as a stream, only for an
+administrator after re-entering their password, and each download is a
+security log entry.
+
+#### P-89 The instance key alone restores everything
+
+Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
+([The key](docs/DATA_RECOVERY.md#the-key)).
+
+`ENCRYPTION_KEY` and the key it replaced travel inside the encrypted backup,
+so a new installation with keys of its own restores stored passwords,
+sign-in keys and S/MIME keys with the instance backup key alone.
+`JWT_SECRET` is not in the backup.
+
+#### P-88 Backups live in the existing persistent storage
+
+Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
+([The folder](docs/DATA_RECOVERY.md#the-folder)).
+
+Backups go to a dedicated folder inside `/app/uploads`. UniHub never requires
+a new volume or mount for them and never writes a backup only to the
+container's own layer: when `/app/uploads` is not a mounted volume, backups
+stay off and say why. A separate `INSTANCE_BACKUP_DIR` stays optional.
+
+#### P-87 Export my data is one way
+
+Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
+([Export my data](docs/DATA_EXPORT.md)).
+
+Each person exports their own mail (.eml), contacts (vCard 4.0), calendars
+and tasks (iCalendar) and recordings and music as their files, in one
+AES-256 ZIP that 7-Zip and other archivers open with a password shown once.
+Nothing imports an export back into UniHub.
+
+#### P-86 One backup: the instance backup
+
+Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0
+([Instance backup](docs/DATA_RECOVERY.md#instance-backup)). Changes P-20 and
+P-35.
+
+The instance backup is the one backup, on by default. It holds the data only
+UniHub holds: people, groups, rules, settings, calendars and tasks, contacts,
+recordings, encrypted chats, all Download and Download-and-delete mail,
+provider calendar copies, the security log, its findings and the Activity
+log. Sync-mode mail the providers still hold is left out unless an
+administrator switches on "Include synced mail"; the app log files are never
+in it. Personal backups no longer exist.
+
 #### P-85 The app log stays out of backups
 
 Accepted 2026-12-06 (maintainer, for 0.41.0). Built in 0.41.0
@@ -674,21 +740,23 @@ Evidence: [Working and verification](docs/agents/verification.md) and [Code revi
 checks that exist today; [docs/UI_ACCEPTANCE.md](docs/UI_ACCEPTANCE.md) for the
 interface part.
 
-#### P-20 Every release proves a full backup into a fresh installation
+#### P-20 Every release restores an instance backup into a fresh installation
 
-Accepted. Local proof recorded below; image/CI evidence still required. Pinned 2026-10-16.
+Accepted. Pinned 2026-10-16; reworded 2026-12-20 (maintainer, for 0.42.0)
+after personal backups were removed ([P-86](#p-86-one-backup-the-instance-backup)).
 
-Before a release is published, a backup of every supported recoverable module
-taken from one installation must import into an empty, independent installation
-(separate database, storage root and keys) built from the candidate image, and
-the restored data must be usable after a restart. The exact procedure, evidence
-and failure rules are in [the release contract](docs/RELEASE_CONTRACT.md).
-The fresh-install gate has passed locally with synthetic data; built-image CI
-evidence is still required before a release. Existing recovery tests and the
-container smoke test remain required alongside it.
+Before a release is published, CI restores an instance backup at the default
+scope, taken from one installation with data in every section, into an
+empty, independent installation (separate database, storage and keys) built
+from the candidate image, and the restored data must be usable after a
+restart. In the same image, a person's Export my data must open outside
+UniHub and hold their data. The exact procedure, evidence and failure rules
+are in [the release contract](docs/RELEASE_CONTRACT.md). Existing recovery
+tests and the container smoke test remain required alongside it.
 
-Evidence: `docs/DATA_RECOVERY.md`, `docs/BACKUP_RESTORE.md`, `api/tests/`
-recovery integration tests, `scripts/container-smoke.sh`.
+Evidence: `docs/DATA_RECOVERY.md`, `docs/DATA_EXPORT.md`,
+`scripts/instance-backup-drill.mts`, `scripts/export-check.mts`,
+`scripts/container-smoke.sh`.
 
 #### P-21 Android shell and server stay compatible across a few releases
 
@@ -968,19 +1036,19 @@ release contract's database promise is the CI step `test:ci`.
 Evidence: `.github/workflows/docker-image.yml` (`api-tests` and `e2e` jobs),
 `docs/RELEASE_CONTRACT.md`, `.agents/skills/unihub-verify/SKILL.md`.
 
-#### P-35 Backups are always encrypted and still readable outside UniHub
+#### P-35 Backups are always encrypted; a person's data stays readable outside UniHub
 
-Accepted, 2026-11-07 (maintainer). Built in 0.28.0.
+Accepted, 2026-11-07 (maintainer). Built in 0.28.0. Changed 2026-12-20 by
+[P-86](#p-86-one-backup-the-instance-backup) and
+[P-87](#p-87-export-my-data-is-one-way) (maintainer, for 0.42.0).
 
-Nobody, administrators included, downloads an unencrypted backup. A backup
-must still belong to its owner outside UniHub: it opens with standard tools
-(7-Zip and the like) and its recovery password, and holds its contents in
-formats other apps read, so mail can go into Thunderbird, contacts and
-calendars into any app that reads vCard and iCalendar, recordings as their
-audio files. Old unencrypted `.zip` archives keep importing. When an
-administrator sets how long users' backups are kept, that is a minimum:
-nobody deletes one earlier (the administrator path with re-authentication
-excepted), and nothing is deleted automatically afterwards.
+Nobody, administrators included, downloads an unencrypted backup or export.
+A person's data must still belong to them outside UniHub: Export my data
+opens with standard tools (7-Zip and the like) and its password, and holds
+its contents in formats other apps read, so mail can go into Thunderbird,
+contacts and calendars into any app that reads vCard and iCalendar,
+recordings as their audio files. Old personal backup archives are no longer
+imported.
 
 #### P-36 Group rules only make things stricter
 
@@ -1837,6 +1905,26 @@ None open.
 
 When a decision above is replaced, move its old text here with its ID, the
 date it was superseded and a pointer to the replacement.
+
+- **P-20 as pinned 2026-10-16: a full personal backup into a fresh
+  installation.** Reworded 2026-12-20 when personal backups were removed
+  ([P-20](#p-20-every-release-restores-an-instance-backup-into-a-fresh-installation)).
+  The old text: "Before a release is published, a backup of every supported
+  recoverable module taken from one installation must import into an empty,
+  independent installation (separate database, storage root and keys) built
+  from the candidate image, and the restored data must be usable after a
+  restart." Its evidence named `docs/BACKUP_RESTORE.md`, since removed.
+
+- **P-35 as accepted 2026-11-07: personal backups readable outside UniHub.**
+  Changed 2026-12-20 by the removal of personal backups
+  ([P-35](#p-35-backups-are-always-encrypted-a-persons-data-stays-readable-outside-unihub),
+  [P-86](#p-86-one-backup-the-instance-backup)). The old sentences: "A backup
+  must still belong to its owner outside UniHub: it opens with standard tools
+  (7-Zip and the like) and its recovery password [...]. Old unencrypted
+  `.zip` archives keep importing. When an administrator sets how long users'
+  backups are kept, that is a minimum: nobody deletes one earlier (the
+  administrator path with re-authentication excepted), and nothing is deleted
+  automatically afterwards."
 
 - **P-70 as changed 2026-12-05: the lists under the open page.** Superseded
   2026-12-11 by the maintainer's choice that the pages never move
