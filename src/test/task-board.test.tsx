@@ -197,6 +197,29 @@ describe('the board', () => {
     expect(await cards('In progress')).toEqual([]);
   });
 
+  it('offers Start & assign only to a member of the list\'s group, and leaves a claim the server refuses in To do', async () => {
+    const groupList = (member: boolean, permission: string) => ({ ...list('team', 'Team'), user_id: null, owner_kind: 'group', group: { id: 'crew', name: 'Crew', member }, permission });
+    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/calendar/calendars'
+      ? { data: { calendars: [groupList(false, 'edit')] } } : { data: { events: tasks.slice(0, 2) } });
+    const first = mount(undefined, '/todo?view=board&list=team', 'ada');
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'More actions for Write copy' }), { button: 0, ctrlKey: false });
+    expect(within(await screen.findByRole('menu')).queryByRole('menuitem', { name: 'Start & assign' })).toBeNull();
+    first.unmount();
+
+    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/calendar/calendars'
+      ? { data: { calendars: [groupList(true, 'contribute')] } } : { data: { events: tasks.slice(0, 2) } });
+    const answer = deferred<{ error: string; code: string; status: number }>();
+    vi.mocked(api.put).mockReturnValueOnce(answer.promise as never);
+    mount(undefined, '/todo?view=board&list=team', 'ada');
+    await fromMenu('Write copy', 'Start & assign');
+    expect(api.put).toHaveBeenCalledWith('/calendar/events/Write copy/todo-status', expect.objectContaining({ todo_status: 'in_progress', claim: true }));
+    expect(await cards('To do')).toEqual(['Write copy', 'Order prints']);
+    await act(async () => { answer.resolve({ error: 'This task has been taken or closed. Refresh the board.', code: 'TASK_UNAVAILABLE', status: 409 }); });
+    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Taken in the meantime' })));
+    expect(await cards('To do')).toEqual(['Write copy', 'Order prints']);
+    expect(await cards('In progress')).toEqual([]);
+  });
+
   it('moves a subtask of a project only between columns for someone who cannot edit the list: the shared order is not theirs', async () => {
     const restore = measured();
     try {

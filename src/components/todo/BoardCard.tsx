@@ -50,7 +50,8 @@ export function BoardCard({ card, drag, timezone, refocus, open = false, showLis
   /** The board holds several lists: the card names its own. */
   showList?: boolean;
   refocus?: MutableRefObject<Refocus | null>;
-  onState: (state: TaskState) => void;
+  /** claim: Start & assign. */
+  onState: (state: TaskState, claim?: true) => void;
   onAssign: (person: AssignTo, share?: boolean) => void;
   /** Opens the task for editing; absent for a subtask and for someone who cannot edit. */
   onEdit?: () => void;
@@ -65,7 +66,7 @@ export function BoardCard({ card, drag, timezone, refocus, open = false, showLis
     const target = refocus?.current;
     if (target?.id === card.id && document.activeElement === document.body) (target.part === 'circle' ? circle : menuButton).current?.focus();
   }, [card.id, refocus]);
-  const moveBy = (part: Refocus['part'], next: TaskState) => { if (refocus) refocus.current = { id: card.id, part }; onState(next); };
+  const moveBy = (part: Refocus['part'], next: TaskState, claim?: true) => { if (refocus) refocus.current = { id: card.id, part }; onState(next, claim); };
   const { task, subtask, state, list } = card;
   const done = state === 'done';
   const due = subtask?.due_date ? dueDay(subtask.due_date, timezone) : null;
@@ -96,7 +97,7 @@ export function BoardCard({ card, drag, timezone, refocus, open = false, showLis
               {card.locked && <DropdownMenuItem id={reasonId} disabled className="max-w-64 whitespace-normal">{card.locked}</DropdownMenuItem>}
               {STATES.map(next => (
                 next === 'in_progress' && card.takes
-                  ? <DropdownMenuItem key={next} onClick={() => moveBy('menu', next)}>Start &amp; assign</DropdownMenuItem>
+                  ? <DropdownMenuItem key={next} onClick={() => moveBy('menu', next, true)}>Start &amp; assign</DropdownMenuItem>
                   : <DropdownMenuItem key={next} disabled={!!card.locked || next === state} aria-describedby={card.locked ? reasonId : undefined} onClick={() => moveBy('menu', next)}>Move to {STATE_LABELS[next]}</DropdownMenuItem>
               ))}
               {(card.mayAssign || unassignable) && <DropdownMenuSeparator />}

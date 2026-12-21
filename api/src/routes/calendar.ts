@@ -940,6 +940,8 @@ export = {
       }
 
       const { todo_status, start_time, end_time } = body;
+      const claim = (body as { claim?: unknown }).claim;
+      if (claim !== undefined && (claim !== true || todo_status !== 'in_progress')) return { error: "claim is true with todo_status 'in_progress' only", status: 400 };
       // Set when the time changes: what its writeback decision rests on.
       let timeDecidedFor: import('../services/calendar-move-state').WritebackIdentity | null = null;
       if (!['done', 'changed', 'time_moved', 'cancelled', 'in_progress', null].includes(todo_status!)) {
@@ -1025,9 +1027,9 @@ export = {
         const locked = editor ? await calendarShares.lockEventWrite(connection, userId, id, target.ownerId, 'edit', target.event.calendar_id ?? null)
           : await calendarShares.lockAssigneeWrite(connection, userId, id, target.ownerId, target.event.calendar_id ?? null);
         if (!locked) return { affectedRows: 0 } as ResultSetHeader;
-        // Starting a task of a group's list that nobody holds takes it, in this write.
-        const takes = todo_status === 'in_progress' && await taskAssign.takesOnStart(connection, userId, target.event.calendar_id ?? null, locked.event.assignee_id,
-          locked.event.todo_status === 'done' || locked.event.todo_status === 'cancelled', editor);
+        // Start & assign takes the task in this write, or refuses all of it.
+        const takes = claim === true && await taskAssign.takesOnStart(connection, userId, target.event.calendar_id ?? null, locked.event.assignee_id,
+          locked.event.todo_status === 'done' || locked.event.todo_status === 'cancelled');
         if (!editor && !takes && locked.event.assignee_id !== userId) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
         before = locked.event;
         if (takes) await connection.execute('UPDATE calendar_events SET assignee_id = ?, assigned_by = ? WHERE id = ? AND user_id <=> ?', [userId, userId, id, target.ownerId]);

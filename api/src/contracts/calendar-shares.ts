@@ -67,7 +67,8 @@ export interface CalendarAccessFields {
   owner_kind: CalendarOwnerKind;
   /** The owner of another person's calendar; null for the caller's own and for a calendar no person owns. */
   owner: PersonRef | null;
-  group: { id: string; name: string } | null;
+  /** member: the caller is in the group (who may Start & assign on its task list). */
+  group: { id: string; name: string; member?: boolean } | null;
   /** Archived by an administrator: read-only for everyone, the owner too. */
   archived: boolean;
   view: CalendarView;

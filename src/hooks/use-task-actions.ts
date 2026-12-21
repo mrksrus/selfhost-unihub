@@ -104,14 +104,17 @@ export function useTaskActions() {
   // One state change after the other: sent in parallel, a slower earlier click could arrive last and be kept.
   const setStatus = useSessionMutation({
     scope: { id: 'task-state' },
-    mutationFn: ({ id, todo_status, start_time, end_time }: { id: string; todo_status: CalendarEvent['todo_status']; start_time?: string; end_time?: string; undoing?: boolean }) =>
-      calendarApi.updateTodoStatus(id, { todo_status, start_time, end_time }),
-    // To do, In progress and Done show at once; a cancellation or a new time waits for the answer.
-    onMutate: ({ id, todo_status, start_time }): { sequence: number; before?: Partial<CalendarEvent>; earlier?: CalendarEvent } => ({ earlier: cachedTask(id), ...(start_time || (todo_status && todo_status !== 'done' && todo_status !== 'in_progress')
+    // claim: Start & assign, which the server takes whole or refuses (409 TASK_UNAVAILABLE) without a change.
+    mutationFn: ({ id, todo_status, start_time, end_time, claim }: { id: string; todo_status: CalendarEvent['todo_status']; start_time?: string; end_time?: string; undoing?: boolean; claim?: true }) =>
+      calendarApi.updateTodoStatus(id, { todo_status, start_time, end_time, claim }),
+    // To do, In progress and Done show at once; a cancellation, a new time or a claim waits for the answer.
+    onMutate: ({ id, todo_status, start_time, claim }): { sequence: number; before?: Partial<CalendarEvent>; earlier?: CalendarEvent } => ({ earlier: cachedTask(id), ...(start_time || claim || (todo_status && todo_status !== 'done' && todo_status !== 'in_progress')
       ? issueTask({ id }) : showTask(id, { todo_status, done_at: todo_status === 'done' ? new Date().toISOString() : null })) }),
-    onSuccess: (event, { id, todo_status, start_time, end_time, undoing }, { sequence, earlier }) => {
-      if (isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, [...STATUS_FIELDS, ...(start_time || end_time ? TIME_FIELDS : [])]));
+    onSuccess: (event, { id, todo_status, start_time, end_time, undoing, claim }, { sequence, earlier }) => {
+      if (isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, [...STATUS_FIELDS, ...(start_time || end_time ? TIME_FIELDS : []), ...(claim ? ASSIGN_FIELDS : [])]));
       refresh();
+      // Its Undo sets the state back only: the task stays the person's until they hand it back.
+      if (claim) { toast({ title: 'Started and given to you', ...undoNotice('Undo the start (it stays yours)', () => setStatus.mutate({ id, todo_status: null, undoing: true })) }); return; }
       // Undo sets the earlier state back, or for a new time writes the earlier day back.
       const title = undoing ? 'Undone' : todo_status === 'done' ? 'Task done' : todo_status === 'cancelled' ? 'Task cancelled' : start_time ? 'Task moved' : `Moved to ${STATE_LABELS[taskState({ todo_status })]}`;
       toast({ title, ...(undoing || !earlier ? {} : undoNotice(`Undo: ${title.toLowerCase()}`, () => start_time
@@ -264,10 +267,11 @@ export function useTaskActions() {
       failed('Could not update the subtask')(error);
     },
   });
-  /** `from`: the state a board card had, which its notice's Undo sets back. */
-  const setSubtaskState = (eventId: string, subtaskId: string, state: TaskState, from?: TaskState): void =>
-    updateSubtask.mutate({ eventId, subtaskId, update: { state }, shown: { state, is_done: state === 'done' } }, { onSuccess: () => {
-      if (from && from !== state) toast({ title: `Moved to ${STATE_LABELS[state]}`, ...undoNotice(`Undo: back to ${STATE_LABELS[from]}`, () => setSubtaskState(eventId, subtaskId, from)) });
+  /** `from`: the state a board card had, which its notice's Undo sets back. `claim`: Start & assign, shown once the server took it. */
+  const setSubtaskState = (eventId: string, subtaskId: string, state: TaskState, from?: TaskState, claim?: true): void =>
+    updateSubtask.mutate({ eventId, subtaskId, update: { state, claim }, shown: claim ? undefined : { state, is_done: state === 'done' } }, { onSuccess: () => {
+      if (claim) toast({ title: 'Started and given to you', ...undoNotice('Undo the start (it stays yours)', () => setSubtaskState(eventId, subtaskId, 'open')) });
+      else if (from && from !== state) toast({ title: `Moved to ${STATE_LABELS[state]}`, ...undoNotice(`Undo: back to ${STATE_LABELS[from]}`, () => setSubtaskState(eventId, subtaskId, from)) });
     } });
   const assignSubtask = (eventId: string, subtaskId: string, person: AssignTo, share?: boolean) =>
     updateSubtask.mutate({ eventId, subtaskId, update: { assignee_id: person?.id ?? null, ...(share ? { share: 'contribute' as const } : {}) }, shown: { assignee: shownAssignee(person) } },

@@ -100,9 +100,9 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
     return [column(NOBODY, 'Nobody'), ...[...people.values()].sort((a, b) => a.name.localeCompare(b.name)).map(person => column(person.id, person.name, person))];
   }, [cards, by, project, doneView]);
 
-  const setState = (card: Card, state: TaskState) => {
-    if (card.subtask) actions.setSubtaskState(card.task.id, card.subtask.id, state, card.state);
-    else actions.setStatus.mutate({ id: card.id, todo_status: statusFor(state) });
+  const setState = (card: Card, state: TaskState, claim?: true) => {
+    if (card.subtask) actions.setSubtaskState(card.task.id, card.subtask.id, state, card.state, claim);
+    else actions.setStatus.mutate({ id: card.id, todo_status: statusFor(state), claim });
   };
   const assign = (card: Card, person: AssignTo, share?: boolean) => {
     if (card.subtask) actions.assignSubtask(card.task.id, card.subtask.id, person, share);
@@ -141,7 +141,7 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
         canDrag={card => by === 'state' ? !card.locked : card.mayAssign}>
         {(card, drag) => (
           <BoardCard key={card.id} card={card} drag={drag} timezone={timezone} refocus={refocus} open={!card.subtask && card.id === openId} showList={showLists && !project}
-            onState={state => { setState(card, state); setSaid(`${card.title} moved to ${STATE_LABELS[state]}.`); }}
+            onState={(state, claim) => { setState(card, state, claim); if (!claim) setSaid(`${card.title} moved to ${STATE_LABELS[state]}.`); }}
             onAssign={(person, share) => assign(card, person, share)}
             onEdit={!card.subtask && card.edits ? () => onEdit(card.task) : undefined}
             onBoard={!card.subtask && card.task.subtasks.length > 0 ? () => onBoard(card.task) : undefined} />

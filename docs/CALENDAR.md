@@ -791,7 +791,7 @@ pages). At free/busy all of it is empty.
 | Set a task to To do, In progress or Done | `edit`, or being its assignee |
 | Set a subtask's state | `edit`, `contribute` and a subtask the person added, or being its assignee |
 | Start a subtask (set it In progress) | as for its state; the same write sets its task to In progress, whatever the caller may do to the task itself, unless the task is done or cancelled |
-| Start & assign: start an open task or subtask nobody holds on a group's list | being a member of the group, `read` or more; the same write makes the caller its assignee, its task's assignee unchanged. One someone else holds: `409 TASK_UNAVAILABLE` below `edit`; an editor's start leaves its assignee |
+| Start & assign (`claim: true` with In progress): start an open task or subtask nobody holds on a group's list | being a member of the group, `read` or more; the same write makes the caller its assignee, its task's assignee unchanged. Not a member, held by someone else or closed: `409 TASK_UNAVAILABLE` and nothing changes. A start without `claim` never changes an assignee; the list's `group.member` says whether to offer it |
 | Hand an item back (remove oneself) | being its assignee |
 | Be given an item | active, Calendar on, `read` or more on the list |
 | Share the list while giving an item | `manage`, and the person within the caller's [reach](#sharing) |

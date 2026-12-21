@@ -12,7 +12,7 @@ import { recordAuditAfter } from './audit';
 import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { can as roleCan } from '../security/permissions';
 import { withTransaction } from './transactions';
-import { accessLevel, assertCan, assertReach, grantsOn, lockGrant, namedGrants, reachCandidates, setGrant, shareCounts, visible } from './access';
+import { accessLevel, assertCan, assertReach, grantsOn, lockGrant, namedGrants, principalsOf, reachCandidates, setGrant, shareCounts, visible } from './access';
 import { meetingSql, presentEvents, seriesKeySql } from './calendar';
 import { otherCalendarLayouts } from './devices';
 import { sourceEmailPresentSql } from './email-tasks';
@@ -342,6 +342,7 @@ async function calendarsWithAccess(userId: string, own: readonly RowDataPacket[]
   const persons = await people(rows.flatMap(row => [row.user_id, row.offer_to, row.offer_by]), executor);
   const groups = await groupNames(rows.flatMap(row => row.group_id == null ? [] : [String(row.group_id)]), executor);
   const views = await viewsOf(userId, rows.map(row => ({ id: String(row.id), user_id: row.user_id ?? null, is_visible: row.is_visible, color: row.color })), executor);
+  const memberOf = new Set(groups.size ? (await principalsOf(userId, executor)).groups : []);
   return rows.map(row => {
     const mine = row.user_id === userId;
     const offer = row.offer_to != null && [row.user_id, row.offer_to, row.offer_by].includes(userId)
@@ -350,7 +351,7 @@ async function calendarsWithAccess(userId: string, own: readonly RowDataPacket[]
       permission: mine ? (row.archived_at ? 'read' : 'manage') : levels.get(String(row.id)) ?? 'freebusy',
       owner_kind: row.user_id != null ? 'user' : row.group_id != null ? 'group' : 'organisation',
       owner: mine || row.user_id == null ? null : persons.get(String(row.user_id)) ?? null,
-      group: row.group_id == null ? null : { id: String(row.group_id), name: groups.get(String(row.group_id)) ?? '' },
+      group: row.group_id == null ? null : { id: String(row.group_id), name: groups.get(String(row.group_id)) ?? '', member: memberOf.has(String(row.group_id)) },
       archived: row.archived_at != null, view: views.get(String(row.id))!, offer,
     };
     return { row, mine, access };

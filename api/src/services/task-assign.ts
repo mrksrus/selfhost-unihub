@@ -161,19 +161,16 @@ async function assignTask(userId: string, eventId: string, body: Record<string, 
 }
 
 /**
- * In a start's transaction, after the item's row is locked: whether the
- * caller takes the item as they start it. A member of the list's group takes
- * an open item of the group's task list that nobody holds. An item someone
- * else holds stays theirs: an editor still sets its state, anyone else is
- * refused as the claim is.
+ * A start sent with `claim: true` (Start & assign), in its transaction after
+ * the item's row is locked: a member of the list's group takes an open item
+ * of the group's task list that nobody else holds; anything else refuses the
+ * whole write. Answers whether the assignee changes.
  */
-async function takesOnStart(cx: SqlExecutor, userId: string, calendarId: string | null, holder: unknown, closed: boolean, editor: boolean) {
-  if (!calendarId || holder === userId) return false;
-  const { groupId } = await calendarRow(calendarId, cx);
-  if (!groupId || !await takesAssignees(calendarId, cx) || !await membershipOf(groupId, userId, cx)) return false;
-  if (!holder && !closed) return true;
-  if (editor) return false;
-  throw conflict('TASK_UNAVAILABLE', 'This task has been taken or closed. Refresh the board.');
+async function takesOnStart(cx: SqlExecutor, userId: string, calendarId: string | null, holder: unknown, closed: boolean) {
+  const groupId = calendarId && (await calendarRow(calendarId, cx)).groupId;
+  const member = !!groupId && await takesAssignees(calendarId, cx) && !!await membershipOf(groupId, userId, cx);
+  if (!member || closed || (holder && holder !== userId)) throw conflict('TASK_UNAVAILABLE', 'This task has been taken or closed. Refresh the board.');
+  return holder !== userId;
 }
 
 /** The team fields of a point write, checked; undefined where the body leaves a field out. */
@@ -183,7 +180,9 @@ function pointInput(body: Record<string, unknown>) {
   if (has('due_date') && body.due_date !== null && (typeof body.due_date !== 'string' || !DAY.test(body.due_date) || Number.isNaN(Date.parse(body.due_date)))) {
     throw badRequest('INVALID_INPUT', 'due_date is a day written YYYY-MM-DD, or null.');
   }
+  if (has('claim') && (body.claim !== true || body.state !== 'in_progress' || has('assignee_id'))) throw badRequest('INVALID_INPUT', "claim is true with state 'in_progress' only.");
   return {
+    claim: body.claim === true,
     assignee: has('assignee_id') ? assigneeInput(body) : undefined,
     due: has('due_date') ? body.due_date as string | null : undefined,
     // is_done alone keeps working for older pages: done, or not done without touching In progress.
@@ -200,8 +199,8 @@ type PointInput = ReturnType<typeof pointInput>;
  * (`point` carries its event_id and user_id). Answers who is to be told what.
  */
 async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string | null, point: Record<string, unknown>, input: PointInput, author: boolean) {
-  // Starting a point nobody holds takes it; its task stays unassigned.
-  const takes = input.state === 'in_progress' && !input.assignee && await takesOnStart(cx, userId, calendarId, point.assignee_id, !!Number(point.is_done), author);
+  // Start & assign takes the point; its task stays unassigned.
+  const takes = input.claim && await takesOnStart(cx, userId, calendarId, point.assignee_id, !!Number(point.is_done));
   const assignee = (point.assignee_id === userId || takes) && !author;
   if (!author && (!assignee || input.due !== undefined || (input.assignee && input.assignee.assigneeId !== null))) return null;
   const sets: string[] = [];

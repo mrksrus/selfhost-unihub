@@ -178,7 +178,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
               {groupWork && me && !task.assignee && (
                 <DropdownMenuItem disabled={actions.assign.isPending} onClick={() => actions.assign.mutate({ id: task.id, person: { id: me, name: 'me' }, claim: true })}>Take task</DropdownMenuItem>
               )}
-              {takes && <DropdownMenuItem disabled={actions.setStatus.isPending} onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: 'in_progress' })}>Start &amp; assign</DropdownMenuItem>}
+              {takes && <DropdownMenuItem disabled={actions.setStatus.isPending} onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: 'in_progress', claim: true })}>Start &amp; assign</DropdownMenuItem>}
               {groupWork && mine && <DropdownMenuItem disabled={actions.assign.isPending} onClick={() => actions.assign.mutate({ id: task.id, person: null })}>Hand back task</DropdownMenuItem>}
               {edits && moving && <>
                 {/* The reason the greyed-out actions name, then the one the server takes meanwhile. */}
@@ -363,7 +363,9 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
                   </DropdownMenuTrigger>
                 </PopoverAnchor>
                 <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
-                  {!subtask.is_done && <DropdownMenuItem onClick={() => actions.setSubtaskState(task.id, subtask.id, state === 'in_progress' ? 'open' : 'in_progress')}>{takes ? 'Start & assign' : state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>}
+                  {!subtask.is_done && (takes
+                    ? <DropdownMenuItem onClick={() => actions.setSubtaskState(task.id, subtask.id, 'in_progress', undefined, true)}>Start &amp; assign</DropdownMenuItem>
+                    : <DropdownMenuItem onClick={() => actions.setSubtaskState(task.id, subtask.id, state === 'in_progress' ? 'open' : 'in_progress')}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>)}
                   {list && !locked && <>
                     {!team && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
                     <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>
