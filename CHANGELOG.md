@@ -52,6 +52,11 @@ no update.
   one and are marked.
 - On a new installation its owner can restore a backup from the backup folder
   after signing in, instead of starting empty.
+- Reference pictures: sixteen new ones (Admin › Backups with and without the
+  key card, Settings › Export my data and the first-run page, Wide and Phone,
+  Dark and Light). The Policies pictures changed by the backup rules and the
+  export rule, every other picture that shows the Settings or Admin list by
+  the two renamed entries; the two Backup and restore pictures are gone.
 
 ## 0.41.1
 
