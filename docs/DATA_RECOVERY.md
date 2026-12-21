@@ -181,17 +181,22 @@ that time catches up when it starts), and on Back up now. Each run is a row of
 `instance_backups`.
 
 1. It checks the folder and its free space: about 1.1 times the larger of the
-   last backup and the database, plus 64 MiB, and in the default folder
-   also 1 GiB or 5 % of the disk, whichever is more, left free for the
-   installation. A run that does not fit is refused before it writes anything
-   and the page shows the numbers. It checks the secret files again.
+   last backup and the database with the stored files it copies, plus 64 MiB,
+   and in the default folder also 1 GiB or 5 % of the disk, whichever is
+   more, left free for the installation. A run that does not fit is refused
+   before it writes anything and the page shows the numbers. In the default
+   folder a run that would write into that room while it runs (the disk
+   filled meanwhile) stops, fails and removes its partial file. It checks the
+   secret files again.
 2. It closes the file removal gate (`file-removal-gate.ts`), then streams the
    database dump and then the stored files into
    `unihub-instance-<UTC time>-<version>-<run id>.uhib.partial`, encrypted as
    it is written. Nothing is staged in `/tmp` or elsewhere. With synced mail
    left out the dump is four `mariadb-dump --single-transaction` runs, each one
-   snapshot: the schema, the kept messages, their attachments and other rows,
-   then every other table. With synced mail in it is one.
+   snapshot: the schema, the kept messages with their attachments and scores
+   (one snapshot, so a draft's text and attachments are of the same save),
+   their folder recovery rows, then every other table. With synced mail in it
+   is one.
 3. It opens the gate again, writes `keys.json` and the manifest and seals the
    file.
 4. It reads the whole file back with the key and checks every hash, and

@@ -247,6 +247,54 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     assert.deepEqual([status.body.kept, status.body.last_success, (status.body.last_run as FixtureValue).status], [{ count: 0, bytes: 0, legacy: 0 }, null, 'failed']);
   });
 
+  await t.test('on the shared disk a first run keeps the installation\'s room: refused when the stored files do not fit, stopped when the disk fills meanwhile', async t2 => {
+    // A 10 GiB disk (1 GiB kept free), a small database and 64 MiB of stored files.
+    const folder = path.join(uploads, 'instance-backups');
+    fs.mkdirSync(folder, { mode: 0o700 });
+    const other = write(path.join(folder, 'notes.txt'), 'not the backup\'s');
+    const large = path.join(rootDirs.recordings, users.alex, 'long-recording.webm');
+    fs.writeFileSync(large, '');
+    fs.truncateSync(large, 64 * 1024 * 1024);
+    const reserve = 1024 ** 3, total = 10 * 1024 ** 3;
+    const [[database]] = await pool.query<RowDataPacket[]>('SELECT SUM(DATA_LENGTH + INDEX_LENGTH) AS bytes FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()');
+    // The folder's free space: `budget` less what the run has written there; the lowest a run left is noted.
+    let budget = 0, lowest = Infinity;
+    const written = () => fs.readdirSync(folder).filter(name => name !== 'notes.txt').reduce((sum, name) => sum + fs.statSync(path.join(folder, name)).size, 0);
+    const statfs = fs.promises.statfs;
+    t2.mock.method(fs.promises, 'statfs', async (dir: string, options?: { bigint?: false }) => {
+      const real = await statfs(dir, options);
+      if (dir !== folder) return real;
+      const free = budget - written();
+      lowest = Math.min(lowest, free);
+      return { ...real, bsize: 4096, blocks: total / 4096, bavail: Math.floor(free / 4096), bfree: Math.floor(free / 4096) };
+    });
+    const line = (id: number, point: string) => `${id} 1 0:${id} / ${point} rw,relatime - ext4 /dev/sda${id} rw`;
+    backup.useInstanceBackupConfig({ ...settings, dir: folder, dirSource: 'default' });
+    backup.useMountinfo([line(20, '/'), line(21, uploads)].join('\n'));
+    const leftAlone = () => assert.deepEqual([fs.readdirSync(folder), fs.readFileSync(other, 'utf8')], [['notes.txt'], 'not the backup\'s'], 'no partial, no archive, the rest untouched');
+    try {
+      // Room for the database, not for the stored files.
+      budget = reserve + 64 * 1024 * 1024 + Math.ceil(Number(database.bytes) * 1.1) + 16 * 1024 * 1024;
+      const refused = await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin });
+      assert.equal(refused!.status, 'failed');
+      assert.match(String(refused!.error), /Not enough free space in the backup folder: about \d+ MiB needed \(with room left for the installation\).*Nothing was written/);
+      leftAlone();
+      // Room enough at the start; after the dump something else fills the disk to 16 MiB above the reserve.
+      budget = total - reserve;
+      lowest = Infinity;
+      const stopped = await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin, hooks: { afterDump: async () => { budget = reserve + 16 * 1024 * 1024 + written(); } } });
+      assert.equal(stopped!.status, 'failed');
+      assert.match(String(stopped!.error), /stopped before using the room left for the installation/);
+      assert.ok(lowest >= reserve, `the run wrote into the reserve: ${lowest - reserve} bytes`);
+      leftAlone();
+    } finally {
+      backup.useMountinfo(undefined);
+      backup.useInstanceBackupConfig(settings);
+      fs.rmSync(folder, { recursive: true, force: true });
+      fs.rmSync(large, { force: true });
+    }
+  });
+
   let first: { file: string; manifest: import('../src/services/instance-backup-format').InstanceBackupManifest };
   await t.test('a run: dump and files, removals after the dump wait at the gate, verified before it counts', async () => {
     await new Promise(resolve => setTimeout(resolve, 1100));
@@ -1033,8 +1081,8 @@ test('the instance backup copies the installation, keeps only verified runs, ref
 
     assert.match(lines.join('\n'), /Mail accounts are paused/);
     const [runs] = await pool.query<RowDataPacket[]>('SELECT status, file_name, completion_seq FROM instance_backups ORDER BY started_at');
-    assert.deepEqual(runs.map(run => run.status), ['failed', 'succeeded'], 'the run that wrote the backup shows as succeeded');
-    assert.deepEqual([runs[1].file_name, Number(runs[1].completion_seq)], ['first.uhib', 1], 'and counts after the runs before it');
+    assert.deepEqual(runs.map(run => run.status), ['failed', 'failed', 'failed', 'succeeded'], 'the run that wrote the backup shows as succeeded');
+    assert.deepEqual([runs[3].file_name, Number(runs[3].completion_seq)], ['first.uhib', 1], 'and counts after the runs before it');
 
     // The restored installation works: old sessions are gone, a sign-in works and alex's data is there.
     assert.equal((await alex.request('GET', '/api/contacts')).status, 401);
@@ -1113,14 +1161,24 @@ test('the instance backup copies the installation, keeps only verified runs, ref
     const [switched] = await q("SELECT details FROM audit_log WHERE action = 'admin.instance_backup_settings_changed' ORDER BY created_at DESC LIMIT 1");
     assert.equal((typeof switched.details === 'string' ? JSON.parse(switched.details) : switched.details).include_synced_mail, false);
 
+    // A draft with an attachment, saved again between the snapshots with another body and attachment.
+    const attachment = (name: string) => ({ filename: name, contentType: 'text/plain', dataBase64: Buffer.from(`${name} bytes`).toString('base64') });
+    const drafted = await alex2.request('POST', '/api/mail/drafts', { account_id: account.keeps, to: 'casey@example.test', subject: 'Synthetic draft',
+      body: 'First revision', isHtml: false, attachments: [attachment('first.txt')] });
+    assert.ok([200, 201].includes(drafted.status), JSON.stringify(drafted.body));
+    const draftId = String((drafted.body.draft as FixtureValue).id);
+
     // The default backup, with changes in the gaps between its snapshots.
     const keptDownload = await downloadAccount();
     const late = id();
     const run = (await backup.runInstanceBackup({ trigger: 'manual', actorId: users.admin, hooks: { betweenDumps: async index => {
       if (index === 2) {
-        // After the messages, before their rows: a new message's attachment has no message in the file.
+        // After the messages and their attachments: the draft's new revision is not in the file, and a new message's folder recovery row has no message there.
+        const saved = await alex2.request('PUT', `/api/mail/drafts/${draftId}`, { body: 'Second revision', isHtml: false, existing_attachment_ids: [], attachments: [attachment('second.txt')] });
+        assert.equal(saved.status, 200, JSON.stringify(saved.body));
         await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, from_address, to_addresses, folder) VALUES (?, ?, ?, 'casey@example.test', '[]', 'inbox')`, [late, users.alex, account.deletes]);
-        await pool.execute("INSERT INTO email_attachments (id, email_id, user_id, filename) VALUES (?, ?, ?, 'late.txt')", [id(), late, users.alex]);
+        await pool.execute(`INSERT INTO mail_folder_recovery_items (email_id, user_id, source_account_id, original_folder, target_folder, action)
+          VALUES (?, ?, ?, 'inbox', 'trash', 'move')`, [late, users.alex, account.deletes]);
       }
       if (index !== 3) return;
       // After the mail, before every other table.
@@ -1174,6 +1232,11 @@ test('the instance backup copies the installation, keeps only verified runs, ref
       assert.ok(present.has(mail[name]), `${name} is kept: ${restored.stdout}`);
     }
     assert.equal(present.has(mail.gone) || present.has(late), false, 'nothing of the deleted account, no message the file lacks');
+    // The draft as one save left it: body and attachment of the same revision, with its file.
+    const [draft] = await q('SELECT body_text FROM emails WHERE id = ?', [draftId]);
+    const draftAttachments = await q('SELECT filename, storage_path FROM email_attachments WHERE email_id = ?', [draftId]);
+    assert.deepEqual([draft?.body_text, draftAttachments.map(row => row.filename)], ['First revision', ['first.txt']]);
+    assert.equal(fs.readFileSync(String(draftAttachments[0].storage_path), 'utf8'), 'first.txt bytes');
     assert.equal(Number((await q('SELECT COUNT(*) AS n FROM mail_accounts WHERE id = ?', [account.gone]))[0].n), 0);
     assert.equal(Number((await q(`SELECT COUNT(*) AS n FROM emails e WHERE NOT EXISTS (SELECT 1 FROM mail_folders f WHERE f.user_id = e.user_id AND f.slug = e.folder)`))[0].n), 0, 'every kept message is in a listed folder');
     // Coverage: the Sync account starts over; the Download accounts keep theirs.

@@ -37,6 +37,15 @@ function keptRowsWhere(table: typeof KEPT_MAIL_TABLES[number]) {
     ? `NOT ${providerCopySql('emails')}`
     : `email_id IN (SELECT kept.id FROM emails kept WHERE NOT ${providerCopySql('kept')})`;
 }
+/**
+ * keptRowsWhere for the messages, their attachments and their scores at once,
+ * by their own ids: mariadb-dump gives the tables of one run one --where, and
+ * one run is one snapshot, so a draft's body and attachments come from the
+ * same save. The ids are UUIDs: no row has the id of a row in another of them.
+ */
+const keptByIdWhere = `id NOT IN (SELECT pc.id FROM emails pc WHERE ${providerCopySql('pc')}
+  UNION ALL SELECT a.id FROM email_attachments a JOIN emails pc ON pc.id = a.email_id WHERE ${providerCopySql('pc')}
+  UNION ALL SELECT s.id FROM mail_email_scores s JOIN emails pc ON pc.id = s.email_id WHERE ${providerCopySql('pc')})`;
 
 /** The stored files (resolved paths) of one person's left-out messages in a mail root. */
 async function leftOutFiles(executor: SqlExecutor, userId: string, root: 'attachments' | 'mail-raw') {
@@ -47,4 +56,4 @@ async function leftOutFiles(executor: SqlExecutor, userId: string, root: 'attach
   return rows.map(row => path.resolve(String(row.file)));
 }
 
-export { KEPT_MAIL_TABLES, serverLinkedEmailSql, syncAccountSql, providerCopySql, keptRowsWhere, leftOutFiles };
+export { KEPT_MAIL_TABLES, serverLinkedEmailSql, syncAccountSql, providerCopySql, keptRowsWhere, keptByIdWhere, leftOutFiles };

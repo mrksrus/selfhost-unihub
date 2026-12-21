@@ -20,6 +20,8 @@ no update.
   an administrator. `INSTANCE_BACKUP_DIR` and `INSTANCE_BACKUP_KEY` stay
   optional; the daily run stays off where an administrator switched it off.
   Backups stay off, and say why, when `/app/uploads` is not a mounted volume.
+  A run there leaves 1 GiB or 5 % of the disk free, and stops rather than
+  use that room.
 - A backup leaves out the Sync-mode mail the providers still hold; it
   downloads again after the accounts reconnect. "Include synced mail" puts
   that mail back in. Download-mode mail is always in.

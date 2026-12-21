@@ -20,7 +20,7 @@ import { photosRoot } from './contact-photos';
 import { chatFilesRoot } from './chat-attachments';
 import { isWorkerOwner } from './worker-owner';
 import { ensureInstanceKey, firstRunOpen, instanceKey, keyShown, restoredKeys, useKeyConfig } from './instance-backup-key';
-import { KEPT_MAIL_TABLES, keptRowsWhere, leftOutFiles } from './instance-backup-scope';
+import { KEPT_MAIL_TABLES, keptByIdWhere, keptRowsWhere, leftOutFiles } from './instance-backup-scope';
 import {
   EncryptedWriter, TarWriter, InstanceBackupFormatError, INSTANCE_BACKUP_PART_BYTES, keyFingerprint, scanInstanceBackup,
   type IndexLine, type InstanceBackupManifest,
@@ -58,6 +58,7 @@ const PARTIAL = '.partial';
 const NAME_PATTERN = /^unihub-instance-\d{8}T\d{6}Z-[0-9A-Za-z.+-]{1,32}-[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.uhib$/;
 const MAX_RUN_MS = 12 * 60 * 60 * 1000;
 const MIN_FREE_BYTES = 64 * 1024 * 1024;
+const SPACE_CHECK_BYTES = 8 * 1024 * 1024;
 const RUNS_SHOWN = 20;
 const STDERR_BYTES = 4096;
 const INDEX_FLUSH_BYTES = 1024 * 1024;
@@ -434,13 +435,13 @@ async function execute(row: RunRow, settings: InstanceBackupConfig & { key: Buff
   log.info(LOG, 'Started', { run: row.id, trigger: row.trigger_kind });
   let published = false;
   try {
-    await checkDestination(settings);
+    const syncedMail = await includesSyncedMail();
+    const reserve = await checkDestination(settings, syncedMail, controller.signal);
     // The setup checks of the start, again: secret files can have moved since.
     const refused = instanceBackupSetupErrors(settings);
     if (refused.length) throw new InstanceBackupError(`The backup did not run: ${refused.join(' ')}`);
     const secrets = sampleSecretsAtStart();
-    const syncedMail = await includesSyncedMail();
-    const { bytes, sha256, manifest } = await writeBackup(partialPath, row, settings, controller.signal, hooks, syncedMail);
+    const { bytes, sha256, manifest } = await writeBackup(partialPath, row, { ...settings, reserve }, controller.signal, hooks, syncedMail);
     // Counted only once the whole file reads back with the key.
     const verified = await scanInstanceBackup(partialPath, settings.key, ROOT_NAMES, { signal: controller.signal });
     if (verified.sha256 !== sha256 || verified.header.backup_id !== row.id) throw new InstanceBackupError('The backup did not read back as written.');
@@ -510,18 +511,24 @@ async function publish(partialPath: string, finalPath: string, name: string) {
   }
 }
 
-async function checkDestination(settings: InstanceBackupConfig) {
+/** Refuses a run the backup folder has no room for; answers the space the run must leave free (writeBackup keeps to it). */
+async function checkDestination(settings: InstanceBackupConfig, syncedMail: boolean, signal: AbortSignal) {
   const { problem } = destinationState(settings);
   if (problem) throw new InstanceBackupError(PROBLEMS[problem]);
-  // A run needs about as much as the last one, or the database's size before the first.
+  // A run needs about as much as the last one, or the database and the stored files it copies, whichever is more.
   const [[last]] = await db.execute<RowDataPacket[]>("SELECT size_bytes FROM instance_backups WHERE status = 'succeeded' ORDER BY completion_seq DESC LIMIT 1");
   const [[size]] = await db.execute<RowDataPacket[]>('SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) AS bytes FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()');
+  let files = 0;
+  for await (const { root, relative } of storedFiles(syncedMail, signal)) {
+    files += (await fs.promises.lstat(path.join(root.dir, relative)).catch(() => null))?.size ?? 0;
+  }
   const space = await fs.promises.statfs(settings.dir);
   // In the default folder the backups share the disk with the installation's data: it keeps room to work.
   const reserve = settings.dirSource === 'default' ? Math.max(SHARED_DISK_RESERVE.bytes, Number(space.blocks) * Number(space.bsize) * SHARED_DISK_RESERVE.share) : 0;
-  const needed = Math.ceil(Math.max(Number(last?.size_bytes) || 0, Number(size?.bytes) || 0) * 1.1 + reserve) + MIN_FREE_BYTES;
+  const needed = Math.ceil(Math.max(Number(last?.size_bytes) || 0, (Number(size?.bytes) || 0) + files) * 1.1 + reserve) + MIN_FREE_BYTES;
   const free = Number(space.bavail) * Number(space.bsize);
   if (free < needed) throw new InstanceBackupError(`Not enough free space in the backup folder: about ${Math.ceil(needed / 1048576)} MiB needed${reserve ? ' (with room left for the installation)' : ''}, ${Math.floor(free / 1048576)} MiB free. Nothing was written.`);
+  return reserve;
 }
 
 async function syncDirectory(dir: string) {
@@ -612,7 +619,7 @@ async function tableCounts(syncedMail: boolean) {
   });
 }
 
-async function writeBackup(partialPath: string, row: RunRow, settings: { key: Buffer }, signal: AbortSignal, hooks: RunHooks, syncedMail: boolean) {
+async function writeBackup(partialPath: string, row: RunRow, settings: { key: Buffer; dir: string; reserve: number }, signal: AbortSignal, hooks: RunHooks, syncedMail: boolean) {
   const database = getDatabaseConfig();
   if (!database) throw new InstanceBackupError('The database configuration is missing.');
   const handle = await fs.promises.open(partialPath, 'wx', 0o600);
@@ -623,22 +630,33 @@ async function writeBackup(partialPath: string, row: RunRow, settings: { key: Bu
     const { writer, header } = await EncryptedWriter.create(handle, settings.key, {
       backup_id: row.id, created_at: createdAt, app_version: row.app_version, migration_id: Number(row.migration_id),
     });
-    const tar = new TarWriter(buffer => writer.write(buffer));
+    // With a reserve the disk is looked at again after at most SPACE_CHECK_BYTES written: the run stops before it writes into the reserve.
+    let room = 0;
+    const tar = new TarWriter(async buffer => {
+      if (settings.reserve && buffer.length > room) {
+        const space = await fs.promises.statfs(settings.dir);
+        const free = Number(space.bavail) * Number(space.bsize) - settings.reserve;
+        if (buffer.length > free) throw new InstanceBackupError('Not enough free space in the backup folder: the backup stopped before using the room left for the installation. Nothing was kept.');
+        room = Math.min(free, SPACE_CHECK_BYTES);
+      }
+      room -= buffer.length;
+      return writer.write(buffer);
+    });
 
     // 1. The dump, in parts the tar can size: one snapshot, or with mail left
-    //    out four runs appended in this order: the schema, the kept messages,
-    //    their rows, every other table's rows. The rows that mail hangs on
+    //    out four runs appended in this order: the schema, the kept messages
+    //    with their attachments and scores, their folder recovery rows, every
+    //    other table's rows. The rows that mail hangs on
     //    (people, accounts, folders) come from the latest snapshot, so mail of
     //    an account deleted meanwhile is a row without its parent, which the
     //    restore removes (instance-restore.ts repairScopedRestore).
     const tables = await tableCounts(syncedMail);
     const common = ['--single-transaction', '--hex-blob', '--default-character-set=utf8mb4'];
     const rows = [...common, '--no-create-info', '--skip-triggers'];
-    const [, ...children] = KEPT_MAIL_TABLES;
     const dumps = syncedMail ? [[...common, '--routines', '--triggers', database.database]] : [
       [...common, '--no-data', '--routines', '--triggers', database.database],
-      [...rows, `--where=${keptWhere('emails')}`, database.database, 'emails'],
-      [...rows, `--where=${keptWhere(children[0])}`, database.database, ...children],
+      [...rows, `--where=${keptByIdWhere.replace(/\s+/g, ' ')}`, database.database, 'emails', 'email_attachments', 'mail_email_scores'],
+      [...rows, `--where=${keptWhere('mail_folder_recovery_items')}`, database.database, 'mail_folder_recovery_items'],
       [...rows, ...KEPT_MAIL_TABLES.map(table => `--ignore-table=${database.database}.${table}`), database.database],
     ];
     const dbHash = crypto.createHash('sha256');
@@ -690,39 +708,29 @@ async function writeBackup(partialPath: string, row: RunRow, settings: { key: Bu
       index = []; indexBytes = 0;
     };
     const roots = fileRoots();
-    let secretsLeftOut = 0, mailFilesLeftOut = 0;
+    const skipped = { secrets: 0, mail: 0 };
     const secretNames = new Set<string>();
-    for (const root of roots) {
-      // The walk finishes one person's directory before the next: their left-out files are read once.
-      let person = null as { id: string; files: Set<string> } | null;
-      for await (const relative of walk(root.name, root.dir, signal)) {
-        if (DEPLOYMENT_FILE.test(path.basename(relative))) { secretsLeftOut++; continue; }
-        if (!syncedMail && (root.name === 'attachments' || root.name === 'mail-raw')) {
-          const id = relative.split('/')[0];
-          if (person?.id !== id) person = { id, files: new Set(await leftOutFiles(db, id, root.name)) };
-          if (person.files.has(path.join(root.dir, relative))) { mailFilesLeftOut++; continue; }
-        }
-        const copied = await copyFile(tar, root, relative, signal);
-        if (copied && 'secret' in copied) {
-          secretsLeftOut++;
-          for (const name of copied.secret) secretNames.add(name);
-          continue;
-        }
-        if (!copied) continue;
-        const line: IndexLine = { r: root.name, p: relative, s: copied.size, h: copied.sha256, ...(copied.changed ? { c: 1 as const } : {}) };
-        const text = `${JSON.stringify(line)}\n`;
-        index.push(text);
-        indexBytes += Buffer.byteLength(text);
-        fileCount++;
-        fileBytes += copied.size;
-        if (copied.changed) changed++;
-        if (indexBytes >= INDEX_FLUSH_BYTES) await flushIndex();
+    for await (const { root, relative } of storedFiles(syncedMail, signal, skipped)) {
+      const copied = await copyFile(tar, root, relative, signal);
+      if (copied && 'secret' in copied) {
+        skipped.secrets++;
+        for (const name of copied.secret) secretNames.add(name);
+        continue;
       }
+      if (!copied) continue;
+      const line: IndexLine = { r: root.name, p: relative, s: copied.size, h: copied.sha256, ...(copied.changed ? { c: 1 as const } : {}) };
+      const text = `${JSON.stringify(line)}\n`;
+      index.push(text);
+      indexBytes += Buffer.byteLength(text);
+      fileCount++;
+      fileBytes += copied.size;
+      if (copied.changed) changed++;
+      if (indexBytes >= INDEX_FLUSH_BYTES) await flushIndex();
     }
     await flushIndex();
     await reopen();
-    if (secretsLeftOut) log.warn(LOG, 'Left deployment secret files found among the stored files out of the backup', { run: row.id, files: secretsLeftOut, secrets: [...secretNames] });
-    if (mailFilesLeftOut) log.info(LOG, 'Left the files of mail the providers hold out', { run: row.id, files: mailFilesLeftOut });
+    if (skipped.secrets) log.warn(LOG, 'Left deployment secret files found among the stored files out of the backup', { run: row.id, files: skipped.secrets, secrets: [...secretNames] });
+    if (skipped.mail) log.info(LOG, 'Left the files of mail the providers hold out', { run: row.id, files: skipped.mail });
 
     // 3. The server's keys, so the instance key alone restores what they sealed.
     const keys = [...new Set([ENCRYPTION_KEY, ENCRYPTION_KEY_PREVIOUS, ...await restoredKeys()].filter((key): key is string => !!key))];
@@ -748,6 +756,23 @@ async function writeBackup(partialPath: string, row: RunRow, settings: { key: Bu
   } finally {
     await reopen();
     if (!closed) await handle.close().catch(() => {});
+  }
+}
+
+/** The stored files a run copies; deployment secret files and, without synced mail, the files of the mail left out are skipped and counted. */
+async function* storedFiles(syncedMail: boolean, signal: AbortSignal, skipped = { secrets: 0, mail: 0 }) {
+  for (const root of fileRoots()) {
+    // The walk finishes one person's directory before the next: their left-out files are read once.
+    let person = null as { id: string; files: Set<string> } | null;
+    for await (const relative of walk(root.name, root.dir, signal)) {
+      if (DEPLOYMENT_FILE.test(path.basename(relative))) { skipped.secrets++; continue; }
+      if (!syncedMail && (root.name === 'attachments' || root.name === 'mail-raw')) {
+        const id = relative.split('/')[0];
+        if (person?.id !== id) person = { id, files: new Set(await leftOutFiles(db, id, root.name)) };
+        if (person.files.has(path.join(root.dir, relative))) { skipped.mail++; continue; }
+      }
+      yield { root, relative };
+    }
   }
 }
 
