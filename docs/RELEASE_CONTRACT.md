@@ -109,9 +109,10 @@ published.
 | Frontend tests, lint and production build | Run frontend checks | `npm test -- --run && npm run lint && npm run build` |
 | The release checks' own logic (evidence, release window, provider log) | Test the release checks | `npm run typecheck:scripts && node --test scripts/release-checks.test.mts` |
 | Pinned interface reference pictures and browser behavior | Verify the pinned interface | `npm --prefix tools/ui-regression run verify` ([setup](UI_BASELINES.md#commands)) |
-| The image starts as in production, serves the app and the Android download, isolates users, and survives a stop and an API crash | `scripts/container-smoke.sh` | needs Docker and a disposable `_test` database |
-| An instance backup restores the whole installation into an empty one with the command in the image | `scripts/instance-backup-drill.mts --image unihub:ci` (`container`; again with `UNIHUB_DB_IMAGE=mariadb:11.8`, the image's client tools against an older server) | `npm --prefix api run build && node scripts/instance-backup-drill.mts --local` (without `bwrap`: `UNIHUB_LOCAL_WITHOUT_SANDBOX=1`) |
-| The three previous releases upgrade to this one with their data | `scripts/upgrade-check.mts --previous k` (`upgrade`, k = 1 to 3) | needs Docker: `node scripts/upgrade-check.mts --from <version> --image <image>` |
+| The image starts as in production, serves the app and the Android download, isolates users, makes and downloads an export through nginx, and survives a stop and an API crash | `scripts/container-smoke.sh` | needs Docker and a disposable `_test` database |
+| An instance backup at the default scope, with the key UniHub makes and the file downloaded as an administrator does, restores the whole installation into a new one with keys of its own, in the app through the first run and with the command in the image; the provider copies it leaves out come back from the providers. A backup made while data changes between its snapshots restores without a broken reference | `scripts/instance-backup-drill.mts --image unihub:ci` (`container`; again with `UNIHUB_DB_IMAGE=mariadb:11.8`, the image's client tools against an older server); the changing backup is `instance-backup-mysql-integration.test.cts` in `api-tests` | `npm --prefix api run build && node scripts/instance-backup-drill.mts --local` (needs `bwrap`); `scripts/local-db.sh test api/tests/instance-backup-mysql-integration.test.cts` |
+| A person's export opens outside UniHub and holds their data | `scripts/export-check.mts --image unihub:ci` (`container`) | `npm --prefix api run build && node scripts/export-check.mts --local` (without `bwrap`: `UNIHUB_LOCAL_WITHOUT_SANDBOX=1`; needs 7-Zip) |
+| The three previous releases upgrade to this one with their data, their old personal backups and their instance backups | `scripts/upgrade-check.mts --previous k` (`upgrade`, k = 1 to 3) | needs Docker: `node scripts/upgrade-check.mts --from <version> --image <image>` |
 | An open web app updates without losing work, and earlier releases in the support window update to this one | `scripts/pwa-update-check.mts` | `npm run build && node scripts/pwa-update-check.mts --local` |
 | The Android apps of the support window behave as recorded on Android 10, 16 and 17 (17 on a real phone while its emulator image is broken, see [Android compatibility](ANDROID_COMPATIBILITY.md)), and updating keeps the saved server | `scripts/android-support-window.mts`, then `android/scripts/window-test.sh` on each emulator | an emulator and `adb` ([Android compatibility](ANDROID_COMPATIBILITY.md)) |
 | The candidate app's contacts sync both ways with the server (added, edited, joined and deleted on either side, many deletions held for an answer), survive the update from the previous release's app, and follow a session end and a server change | `android/scripts/contacts-test.sh` on each emulator | an emulator and `adb` ([Android](ANDROID.md#contacts-on-the-phone)) |
@@ -155,16 +156,16 @@ installation its own `/app/uploads`. Without `bwrap`,
 `UNIHUB_LOCAL_WITHOUT_SANDBOX=1` points every storage root into the
 installation's own directory and resolves the providers' name in the API
 process only, where the sandbox gives each installation its own `/etc/hosts`.
-The API still names `/app/uploads` itself in two places: the instance
-backup's list of data folders, and the expiry of uploads that 0.28.0 kept in
-its fixed restore folder. Only the instance backup drill has been shown to
+The API still names `/app/uploads` itself: the instance backup's default
+folder and its list of data folders, and the expiry of uploads that 0.28.0
+kept in its fixed restore folder. Only the export check has been shown to
 hold up that way, so only it accepts the setting; the other checks, and
 every check when `CI` is set, refuse it. They create and delete their own
 databases and directories and never touch `unihub_dev` or a live server.
 
 ## The test providers
 
-The instance backup drill and the upgrade check reach mail and calendar providers that exist only for the
+The instance backup drill, the export check and the upgrade check reach mail and calendar providers that exist only for the
 check (`scripts/test-providers.mts`): GreenMail for IMAP and SMTP and Radicale
 for CalDAV, the providers of the [end-to-end suite](../tools/e2e/README.md),
 on loopback ports of their own. Each sits behind a proxy of the check with a
@@ -183,67 +184,128 @@ end-to-end stack does; CI installs them with
 
 `scripts/instance-backup-drill.mts` runs the instance backup the way an
 administrator does ([data recovery](DATA_RECOVERY.md#instance-backup)), with
-test values for the key and the destination (the schedule and the number
-kept do not matter to it).
+the settings a new installation starts with: the default folder
+`/app/uploads/instance-backups`, the key UniHub makes once the first run is
+over, and the default scope. The source has three people: the owner and a
+second person get the synthetic data of `scripts/recovery-data.mts`, each with
+a Download-and-delete, a Sync-mode and a Download-mode mail account whose mail
+has originals and files, a draft of the Sync account that only UniHub holds,
+and a CalDAV account; a second administrator, promoted by the owner, gets a
+contact. The installation gets a policy that is not the default
+(`data.export` forbidden, locked), which must apply to the second person, two
+earlier backup runs, mail upgrade progress other than a new database's (one
+value past 2^53), and the organisation's groups, shared books and calendars
+and chats of `api/tests/helpers/instance-drill-state.cts`. The test providers
+stay down, so nothing changes the data. The daily time of the backup is set
+half a day before the drill starts, and the drill waits until the schedule's
+catch-up run for that slot has succeeded: no scheduled run can then start
+before the backup.
 
-1. The source runs with the instance backup on (a destination volume of its
-   own and the key as a file). Three people get data: the owner and a second
-   person get the synthetic data of `scripts/recovery-data.mts`, each with mail
-   accounts whose mail has originals, and a second administrator, promoted by
-   the owner, gets a contact. The installation gets a policy that is not the
-   default (`data.export` forbidden, locked), which must apply to the
-   second person, two earlier backup runs, and mail upgrade progress other
-   than a new database's, one value past 2^53. The test providers stay
-   down, so nothing changes the data.
-   The daily time of the backup is set half a day before the drill starts,
-   and the drill waits until the schedule's catch-up run for that slot has
-   succeeded: no scheduled run can then start before the snapshot below.
-2. An administrator presses Back up now; the drill follows that run by its
-   id until it has succeeded and nothing else runs. The file must
-   hold no password or key in plain text. Every person's tables must be
-   unchanged by the run. It is copied off the destination, and the source,
-   its database and storage are deleted.
-3. A new installation with the source's `ENCRYPTION_KEY` and
-   `BACKUP_MASTER_KEY` and a JWT secret of its own is prepared without
-   starting the app. The restore command of the image
-   (`node /app/api/src/instance-restore.js`, run as `docker compose run`
-   would) must refuse a wrong key, pass `--verify-only`, restore, and refuse a
-   second restore into the now full installation.
-4. The app starts. What belongs to the whole installation must equal the
-   source (`api/tests/helpers/instance-drill-state.cts`). The people come back
-   with their roles, passwords and two-step sign-in. Every table the data
-   inventory of the release under test declares as owned by the installation
-   or an organisation is compared row by row, every column of every row
-   (`scripts/instance-drill-compare.mts`): the security log and the Activity
-   log, the findings and network labels, the installation settings and
-   policies, the push identity, the backup runs, the database
-   upgrade history and the mail upgrade progress. Nothing may be added, and
-   a newly declared table fails the drill until it gets a rule there. The
-   rules allow only what the restore is documented to change
+1. **Back up.** The status says backups are on in the default folder with
+   the generated key, the default scope and the daily run; the
+   administrator reveals the key (a second reveal is refused) and presses
+   Back up now. The drill follows that run by its id until it has succeeded
+   and nothing else runs, then downloads the file with the password through
+   its ticket (the generic ticket route refuses the kind), once whole and
+   once with a range. The file holds no password or key in plain text, the
+   revealed key included. Every person's tables are unchanged by the run.
+2. **The source goes**, with its database and storage.
+3. **In-app restore.** A new installation with an `ENCRYPTION_KEY` and JWT
+   secret of its own; the file is put into its backup folder. Its first
+   administrator sees the first run, the backup is offered, a wrong key is
+   refused, and the restore runs with the revealed key; the process ends and
+   the drill starts it again. The first administrator of the new
+   installation can no longer sign in.
+4. **Compare.** What belongs to the whole installation must equal the
+   source. The people come back with their roles, passwords and two-step
+   sign-in. Every table the data inventory of the release under test
+   declares as owned by the installation or an organisation is compared row
+   by row, every column of every row (`scripts/instance-drill-compare.mts`):
+   the security log and the Activity log, the findings and network labels,
+   the installation settings and policies, the push identity, the backup
+   runs, the database upgrade history, the mail upgrade progress, the
+   organisation, shared books and calendars, and chats. Nothing may be
+   added, and a newly declared table fails the drill until it gets a rule
+   there. The rules allow only what the restore is documented to change
    ([after an instance restore](DATA_RECOVERY.md#after-an-instance-restore)):
-   the run that wrote the backup is finished at a time within the restore
-   command's run, never left without one. The
-   push identity's reminder scan cursors may move, as on any running server.
-   Each mail account row must be the source's except for the pause listed
-   there: inactive, deletion at the provider off and its policy
-   confirmation cleared. The other changes listed there must leave nothing
-   after the restore: sessions, file tickets, sign-in challenges, worker
-   leases, runnable mail engine jobs, provider changes that could run,
-   pending calendar moves, scheduled sends and provider deletions.
-   For each person, every recovery table holds the source's rows under the same IDs,
-   every stored file has its bytes (owned by the API user in the image),
-   every original message has its exact bytes, the stored passwords are the
-   same ciphertexts and read with the old key, and no session of the old
-   installation is left. Each person signs in again and sees exactly what
-   they saw on the source; the policy still applies to the second person, and
-   the second administrator still reaches the instance backup settings.
-5. The providers come up and the owners turn their mail accounts back on;
-   each restored mail password signs in, and a calendar sync succeeds with the
-   restored calendar password.
+   the restore's own security entry, the first run over, the source's
+   `ENCRYPTION_KEY` kept as the restored key ring and the generated backup
+   key sealed again under the new key, and the run that wrote the backup
+   finished at a time within the restore; the push identity's reminder scan
+   cursors may move, as on any running server. Each mail account row must be
+   the source's except for the pause: inactive, deletion at the provider off
+   and its policy confirmation cleared. Nothing of the old installation's
+   running life is left: sessions, devices, file tickets, sign-in
+   challenges, worker leases, runnable mail engine jobs, provider changes
+   that could run, pending calendar moves, scheduled sends and provider
+   deletions. For each person, every recovery table holds the source's rows
+   under the same IDs, minus exactly the Sync account's provider copies the
+   scope leaves out (counted on the source with the release's own rule) and
+   the rows that go with them: the Sync draft and all Download mail come
+   back. No foreign-key orphan is left, every kept file has its bytes (owned
+   by the API user in the image) and the left-out files are not there,
+   every kept original message has its exact bytes, the stored passwords
+   are the same ciphertexts and read under the new key, and no session is
+   left. Each person signs in again and sees what they saw on the source but
+   the provider copies; the policy still applies to the second person, and
+   the second administrator still reaches the backup settings. The restored
+   installation reports the restore, keeps the source's key (same
+   fingerprint) and its first run is over.
+5. **Mail comes back.** The providers come up holding what the source's
+   providers held. The owner turns the mail accounts back on and confirms
+   the Sync account's policy; every restored mail password signs in, none is
+   wrong, and the provider's messages arrive once each with their exact
+   originals. No restored message changes and the draft is still one draft.
+   A calendar sync succeeds with the restored calendar password, and no
+   destructive IMAP command reaches the providers.
+6. **By command.** The same file into a second new installation with keys of
+   its own, prepared without starting the app: the restore command of the
+   image (`node /app/api/src/instance-restore.js --key-file`, run as `docker
+   compose run` would) must refuse a wrong key, pass `--verify-only`,
+   restore, and refuse a second restore into the now full installation. The
+   app starts and is compared as in step 4.
+7. **MariaDB 11.8.** CI runs the whole drill once more against MariaDB 11.8:
+   the image's client tools dump and load an older server.
+
+A restore of a backup made while data changes between its snapshots is
+proven in `api-tests` (`instance-backup-mysql-integration.test.cts`): no
+foreign-key violation, every kept message in a listed folder, nothing of a
+deleted account, provider copies absent, a binned contact restorable from the
+bin.
 
 With `UNIHUB_INSTANCE_DRILL_EVIDENCE=<file>` it writes the backup's name,
-size, hash and key fingerprint and what was restored; CI keeps it with the
-recovery evidence (`container` part).
+size, hash and key fingerprint and what was restored and left out; CI keeps
+it with the release evidence (`container` part).
+
+## What the export check proves
+
+`scripts/export-check.mts` makes "Export my data" in the image, downloaded
+through its nginx, as a person does. The person has the synthetic data of
+`scripts/recovery-data.mts` (Download-and-delete, Sync and Download mail with
+originals and files, a Sync draft, contacts with a photo, local and CalDAV
+calendars, recordings); a second person has data of their own with a marker
+in its names and contents.
+
+1. With the default settings: the ticket is refused until the password has
+   been shown; the password is shown once (410 after); the second person
+   gets 404 for the job, its password and its ticket; the ticket downloads
+   the archive whole and with a range, and the `backup-archive` ticket name
+   of earlier releases downloads the same file.
+2. The system's 7-Zip refuses another password and opens the archive with
+   its own, then the export inside. The `.eml` files are every message but
+   the Sync account's provider copies (counted on the server), every
+   Download message is there, the vCard file holds every contact, there is
+   one `.ics` per local calendar with entries, and every recording is there
+   as audio.
+3. Once more with provider copies: every message, the provider copies with
+   their exact originals, and the CalDAV calendar too.
+4. In both: no file name or content of the second person, and no stored
+   password, in the archive or any file inside.
+
+With `UNIHUB_EXPORT_CHECK_EVIDENCE=<file>` it writes the counts of both
+exports; CI keeps it with the release evidence (`container` part).
+`export-zip.test.cts` in `api-tests` opens a sealed archive with 7-Zip too,
+and reads back an entry past 4 GiB and one after it.
 
 ## What the upgrade check proves
 
@@ -257,7 +319,7 @@ release's image from the registry, the image under test by digest, MariaDB
 (SMTP on 465, where the API uses implicit TLS).
 
 1. The earlier release starts as in production with its own database, storage
-   and keys, and gets synthetic data through its own API: contacts with a
+   and keys (and from 0.28.0 the instance backup set up as step 5 says), and gets synthetic data through its own API: contacts with a
    photo, local tasks with done state and subtasks (from 0.27.0 one moved to
    another list), a local event, a recording, a Sync-mode and a
    Download-mode mail account that download their mail from the providers
@@ -278,6 +340,21 @@ release's image from the registry, the image under test by digest, MariaDB
    that keeps its subject but loses its contents fails. Writes work: a contact, an event, a task with a
    subtask, a recording, and a message sent through the Sync-mode account that
    arrives at the provider and in the Download-mode account.
+4. Before the upgrade the earlier release made a personal backup through its
+   own routes (the policy allowed). After it, the backup's file is still
+   there and recorded, the administrator's page counts it, and "Remove old
+   personal backups" with the administrator's password removes it and no
+   other file. An export completes, opens in 7-Zip with its password and
+   holds no stored password.
+5. From 0.28.0, the earlier release also ran with the instance backup set up
+   as before 0.42 (`INSTANCE_BACKUP_DIR` and a key file) and made a backup,
+   copied off before the upgrade. The upgraded installation is removed; a
+   new candidate installation with the earlier release's `ENCRYPTION_KEY`
+   (which a backup without keys needs) restores it in the app through its
+   first run. Everything the person saw reads as before the upgrade, and
+   reconnecting the mail accounts and syncing the calendar sign in with the
+   restored passwords. For an older release the evidence says the step was
+   skipped.
 
 With `--evidence <file>` it writes the release and its image digest, the image
 under test, the upgrade steps before and after and the last one the
@@ -416,7 +493,7 @@ These are not covered yet; do not report them as passing.
 - **Upgrades from further back.** The upgrade check starts from the three
   previous releases only; an installation more than three releases behind
   follows [the upgrade guide](UPGRADING.md) release by release.
-- **Providers.** The instance backup drill and the upgrade check use GreenMail and Radicale,
+- **Providers.** The instance backup drill, the export check and the upgrade check use GreenMail and Radicale,
   not real providers; Gmail labels, provider quotas and other providers'
   CalDAV dialects stay with [live mail testing](LIVE_MAIL_TESTING.md) and the
   maintainer's real accounts.

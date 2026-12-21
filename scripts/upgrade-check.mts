@@ -12,11 +12,14 @@
 // their SMTP (the API uses implicit TLS for SMTP only there).
 //
 //  1. The earlier release starts as in production with its own MariaDB,
-//     storage and keys, and gets synthetic data through its API: contacts with
+//     storage and keys, and the instance backup set up as releases before
+//     0.42 needed it (INSTANCE_BACKUP_DIR and a key file, from 0.28.0), and
+//     gets synthetic data through its API: contacts with
 //     a photo, local tasks with done state and subtasks (one moved to another
 //     list, from 0.27.0), a recording, a Sync and a Download mail account and a
 //     CalDAV account at the test providers, and UniHub's state on the synced
-//     event.
+//     event. It makes a personal backup (its job row and file) and an
+//     instance backup, which is copied off.
 //  2. The app stops; the database and the storage are copied with the
 //     database stopped (a snapshot, kept until the end for diagnosis).
 //  3. The candidate starts on the same database, storage, keys and settings:
@@ -26,6 +29,13 @@
 //     the same. Writes work: a contact, an event, a task with a subtask, a
 //     recording, and a message sent through the Sync account that arrives at
 //     the provider and in the Download account.
+//  4. The personal backup's file is still there and recorded; the
+//     administrator's "Remove old personal backups" removes it and no other
+//     file. An export completes, opens in 7-Zip and holds no stored password.
+//  5. The earlier release's instance backup restores into a new candidate
+//     installation (its ENCRYPTION_KEY, as a backup without keys needs)
+//     through the first run; everything reads as before, and the restored
+//     passwords sign in to the providers again.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -33,8 +43,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createPeerCertificates, PEER_HOST, repo, Session, startContainerInstallation, type Installation } from './fresh-installations.mts';
+import { backUpNow, restoreHere } from './instance-drill-schedule.mts';
 import { compareVersions, IMAGE_REPOSITORY, isPublished, previousReleases } from './published-image.mts';
-import { helper, png, sleep, uploadRecording, wav, type Row } from './recovery-data.mts';
+import { helper, openExport, png, sevenZip, sleep, uploadRecording, waitForJob, wav, type Row } from './recovery-data.mts';
 import { icsEvent, startProviders, type ProviderAccount, type Providers } from './test-providers.mts';
 import { assertSeededMail, coreView as readView, seedMessage, seededMailProblems, type RawEntry } from './upgrade-view.mts';
 
@@ -86,6 +97,20 @@ const imageId = (image: string) => spawnSync('docker', ['image', 'inspect', '--f
 const repoDigest = (image: string) => spawnSync('docker', ['image', 'inspect', '--format', '{{join .RepoDigests " "}}', image], { encoding: 'utf8' }).stdout.trim();
 
 const random = (prefix: string) => `${prefix}-${crypto.randomBytes(6).toString('hex')}`;
+// The instance backup's key as an administrator of a release before 0.42 made it: 48 random bytes.
+const instanceKey = crypto.randomBytes(48).toString('base64');
+const instanceKeyFile = path.join(work, 'instance.key');
+fs.writeFileSync(instanceKeyFile, `${instanceKey}\n`, { mode: 0o644 });
+// Every file of the installation's storage, and the old personal backup files it records (after the upgrade).
+const STORAGE_SCRIPT = `const fs = require('node:fs'), path = require('node:path');
+const mysql = require(require.resolve('mysql2/promise', { paths: [process.env.UNIHUB_API_ROOT] }));
+(async () => {
+  const files = fs.readdirSync('/app/uploads', { recursive: true }).map(name => path.join('/app/uploads', name)).filter(file => fs.lstatSync(file).isFile());
+  const db = await mysql.createConnection({ host: process.env.MYSQL_HOST, port: Number(process.env.MYSQL_PORT), database: process.env.MYSQL_DATABASE,
+    user: process.env.MYSQL_USER, password: process.env.MYSQL_PASSWORD });
+  try { const [rows] = await db.query('SELECT path FROM legacy_personal_backups'); console.log(JSON.stringify({ files, recorded: rows.map(row => row.path) })); }
+  finally { await db.end(); }
+})().catch(error => { console.error(error.stack || error.message); process.exit(1); });`;
 const mail = { sync: { user: 'upgrade-sync@example.test', password: random('imap') }, download: { user: 'upgrade-download@example.test', password: random('imap') } };
 const dav: ProviderAccount = { user: 'upgrade-dav', password: random('dav') };
 const SYNCED_CALENDAR = 'Team calendar';
@@ -130,6 +155,7 @@ let providers: Providers | null = null;
 let failed = true;
 try {
   assert.ok(imageId(candidateImage), `The candidate image ${candidateImage} is not available`);
+  sevenZip();
   await step(`Pull ${oldImage}`, async () => {
     const pulled = spawnSync('docker', ['pull', '--quiet', oldImage], { encoding: 'utf8', timeout: 600000 });
     if (pulled.status !== 0) throw new Error(`docker pull ${oldImage}: ${pulled.stderr}`);
@@ -152,7 +178,8 @@ try {
 
   // 1. The earlier release with data.
   const installation = await step(`Start ${from}`, async () => {
-    const started = await startContainerInstallation(oldImage, { name: `upgrade-${from}`, adminEmail: admin.email, adminPassword: admin.password, caFile: certificates.ca });
+    const started = await startContainerInstallation(oldImage, { name: `upgrade-${from}`, adminEmail: admin.email, adminPassword: admin.password, caFile: certificates.ca,
+      ...atLeast('0.28.0') ? { instanceBackupKeyFile: instanceKeyFile } : {} });
     installations.push(started);
     return started;
   });
@@ -205,6 +232,17 @@ try {
   // since 0.22.1): from 0.29 the session and its channel belong to a device.
   const channel = atLeast('0.22.1') ? await step('Register a push channel for the session', () => owner.json<{ device: string; endpoint: string }>('POST', '/api/notifications/android/devices',
     { keys: { p256dh: crypto.createECDH('prime256v1').generateKeys().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') } })) : null;
+  await step(`Make a personal backup with ${from}`, async () => {
+    // From 0.30.3 personal backups are off until the administrator turns them on.
+    if (atLeast('0.30.3')) await owner.json('PUT', '/api/admin/policies', { values: { 'backup.create': 'allowed' }, current_password: admin.password });
+    const job = (await owner.json<{ job: Row }>('POST', '/api/backup/jobs', { sections: 'full', encrypt: true }, { expected: 202 })).job;
+    await waitForJob(owner, `/api/backup/jobs/${job.id}`, 'ready');
+  });
+  const oldInstanceBackup = atLeast('0.28.0') ? await step(`Make an instance backup with ${from}`, async () => {
+    const { run } = await backUpNow(owner);
+    return installation.copyInstanceBackup(String(run.file_name), path.join(work, 'off-site'));
+  }) : null;
+  if (!oldInstanceBackup) evidence.instance_backup = `skipped: ${from} has no instance backup (0.28.0)`;
   const before = await coreView(owner, installation, admin.email);
   assertSeededMail(before.emails, allSeeds, from);
   const beforeSteps = JSON.parse(installation.exec(helper('upgrade-inspect.cts'))) as { latestApplied: number; latestKnown: number };
@@ -255,9 +293,77 @@ try {
     for (const title of ['After the upgrade', 'New task after the upgrade']) assert.ok(view.events.some(event => event.title === title), `${title} reads back`);
     assert.ok(view.contacts.some(contact => contact.family === 'After') && view.recordings.some(recording => recording.title === 'After the upgrade'));
   });
+  await step('The old personal backup is kept until the administrator removes it, and nothing else goes', async () => {
+    const storage = () => JSON.parse(installation.exec(STORAGE_SCRIPT)) as { files: string[]; recorded: string[] };
+    const kept = storage();
+    const recorded = kept.recorded.filter(file => kept.files.includes(file));
+    assert.ok(recorded.length > 0, `The upgrade kept the personal backup's file and recorded it: ${JSON.stringify(kept.recorded)}`);
+    const status = await owner.json<{ files: number }>('GET', '/api/admin/personal-backups');
+    assert.equal(status.files, kept.recorded.length, 'The administrator\'s page counts the recorded files');
+    const removed = await owner.json<{ removed: number; failed: number; refused: number }>('POST', '/api/admin/personal-backups/remove', { current_password: admin.password });
+    assert.deepEqual({ removed: removed.removed, failed: removed.failed, refused: removed.refused }, { removed: recorded.length, failed: 0, refused: 0 }, JSON.stringify(removed));
+    const after = storage();
+    assert.deepEqual(kept.files.filter(file => !after.files.includes(file)).sort(), [...recorded].sort(), 'Only the recorded files are gone');
+    assert.equal((await owner.json<{ files: number }>('GET', '/api/admin/personal-backups')).files, 0, 'Nothing is left to remove');
+    evidence.personal_backup_files = recorded.length;
+  });
+  await step('An export completes, opens and holds no stored password', async () => {
+    const { sections } = await owner.json<{ sections: { id: string }[] }>('GET', '/api/export');
+    const job = (await owner.json<{ job: Row }>('POST', '/api/export/jobs', { sections: sections.map(section => section.id) }, { expected: 202 })).job;
+    await waitForJob(owner, `/api/export/jobs/${job.id}`, 'ready');
+    const { password } = await owner.json<{ password: string }>('POST', `/api/export/jobs/${job.id}/password`);
+    const ticket = await owner.json<{ url: string }>('POST', '/api/files/tickets', { kind: 'export-archive', id: job.id });
+    const archive = path.join(work, 'export.zip'), opened = path.join(work, 'export');
+    fs.writeFileSync(archive, await new Session(installation.url).bytes(ticket.url));
+    const names = openExport(archive, password, opened);
+    assert.ok(names.some(name => name.endsWith('.eml')) && names.includes('Contacts/Contacts.vcf') && names.includes('README.txt'), `The export holds the person's data: ${JSON.stringify(names)}`);
+    for (const file of [archive, ...names.map(name => path.join(opened, name))]) {
+      const content = fs.readFileSync(file);
+      for (const secret of [mail.sync.password, mail.download.password, dav.password, admin.password]) assert.equal(content.includes(Buffer.from(secret)), false, `${file} holds no stored password`);
+    }
+    evidence.export = { files: names.length };
+  });
+  if (oldInstanceBackup) await step(`The ${from} instance backup restores into a new candidate installation through its first run`, async () => {
+    // Gone first, so every sign-in at the providers below is the restored installation's.
+    await installation.destroy();
+    installations.splice(installations.indexOf(installation), 1);
+    const restorer = { email: 'upgrade-restorer@example.test', password: random('restorer') };
+    // A backup without keys reads stored passwords only with the ENCRYPTION_KEY that sealed them.
+    const fresh = await startContainerInstallation(candidateImage, { name: `upgrade-restore-${from}`, adminEmail: restorer.email, adminPassword: restorer.password,
+      caFile: certificates.ca, keys: { ENCRYPTION_KEY: installation.keys.ENCRYPTION_KEY } });
+    installations.push(fresh);
+    fresh.placeInstanceBackup(oldInstanceBackup);
+    const first = new Session(fresh.url);
+    await first.signIn(restorer.email, restorer.password);
+    const file = path.basename(oldInstanceBackup);
+    const offered = await first.json<{ candidates: Row[] }>('GET', '/api/admin/instance-backup/restore');
+    assert.ok(offered.candidates.some(candidate => candidate.file_name === file && candidate.restorable === true), `The ${from} backup is offered: ${JSON.stringify(offered)}`);
+    await restoreHere(first, { file_name: file, key: instanceKey, current_password: restorer.password }, 202);
+    for (const deadline = Date.now() + 600000; !(await fresh.exited(2));) {
+      if (Date.now() > deadline) throw new Error('The in-app restore did not end within 10 minutes');
+      const response = await first.send('GET', '/api/admin/instance-backup/restore', undefined, { expected: [200, 503] }).catch(() => null);
+      const status = response?.status === 200 ? await response.json() as { state: string; error: string | null } : null;
+      if (status?.state === 'failed') throw new Error(`The in-app restore failed its check: ${status.error}`);
+    }
+    await fresh.start();
+    const restored = new Session(fresh.url);
+    await restored.signIn(admin.email, admin.password);
+    assert.deepEqual(await coreView(restored, fresh, admin.email), before, `Everything the person had on ${from} reads the same after the restore`);
+    // Paused by the restore: reconnecting signs in with the restored passwords.
+    const mark = peers.log.logins.length;
+    const accounts = (await restored.json<{ accounts: Row[] }>('GET', '/api/mail/accounts')).accounts;
+    for (const account of accounts) await restored.json('PUT', `/api/mail/accounts/${account.id}`, { is_active: true });
+    const loggedIn = () => new Set(peers.log.logins.slice(mark).filter(login => login.ok).map(login => login.user));
+    await until('Every restored mail password signs in', async () => [...loggedIn()].sort(), users => accounts.every(account => users.includes(String(account.email_address))), { seconds: 60 });
+    assert.equal(peers.log.logins.slice(mark).filter(login => !login.ok).length, 0, 'No wrong password was sent');
+    const calendarAccount = (await restored.json<{ accounts: Row[] }>('GET', '/api/calendar/accounts')).accounts.find(account => account.provider === 'caldav')!;
+    const calendarSync = await restored.json<{ result: Row }>('POST', `/api/calendar/accounts/${calendarAccount.id}/sync`, {});
+    assert.equal(calendarSync.result.ok, true, `The restored calendar account syncs: ${JSON.stringify(calendarSync.result)}`);
+    evidence.instance_backup = { file, restored: 'first run', logins: loggedIn().size };
+  });
   evidence.providers = { imapCommands: [...new Set(peers.log.commands)], logins: peers.log.logins.length, smtp: peers.log.smtp.connections, davRequests: peers.log.dav.length };
   failed = false;
-  console.log(`Upgrade check passed: ${from} upgraded to the candidate with its data.`);
+  console.log(`Upgrade check passed: ${from} upgraded to the candidate with its data and backups.`);
 } finally {
   if (failed && providers) console.error('Provider log:', JSON.stringify(providers.log, null, 1));
   await providers?.close().catch(error => console.error(error));

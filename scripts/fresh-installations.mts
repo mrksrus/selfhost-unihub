@@ -11,11 +11,11 @@
 //   with every storage root that can be configured in the installation's own
 //   directory, and resolves PEER_HOST to this machine in the API process only
 //   (the sandbox gives each its own /etc/hosts). The API still names
-//   /app/uploads itself (the instance backup's data folders, and the expiry
-//   of uploads 0.28.0 kept in its fixed restore folder), which would then be
-//   this machine's own: so only a check proven to hold up that way may run
-//   so (installationFactory's allowWithoutSandbox: instance-backup-drill.mts),
-//   and never in CI.
+//   /app/uploads itself (the instance backup's default folder and data
+//   folders, and the expiry of uploads 0.28.0 kept in its fixed restore
+//   folder), which would then be this machine's own: so only a check proven
+//   to hold up that way may run so (installationFactory's
+//   allowWithoutSandbox: export-check.mts), and never in CI.
 //
 // Neither kind ever touches a database, volume or directory it did not create.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -83,6 +83,10 @@ export interface Installation {
   snapshot(): Promise<{ volumes: string[]; bytes: number }>;
   /** Copies a file of the instance backup's destination into a directory of this machine; returns its path. */
   copyInstanceBackup(file: string, directory: string): string;
+  /** Puts a backup file of this machine into the default backup folder (/app/uploads/instance-backups), as the API user's. */
+  placeInstanceBackup(file: string): void;
+  /** Waits up to `seconds` for the app to stop on its own (the in-app restore ends the process); whether it has. */
+  exited(seconds: number): Promise<boolean>;
   /**
    * Runs the instance restore command (node /app/api/src/instance-restore.js)
    * against this installation's database and storage, with the app not
@@ -270,6 +274,17 @@ export async function startContainerInstallation(firstImage: string, options: In
           '--mount', `type=volume,source=${backups},target=${IN_CONTAINER.backup},readonly`, '--mount', `type=bind,source=${path.resolve(directory)},target=/out`] });
         return path.join(directory, file);
       },
+      placeInstanceBackup(file) {
+        const name = path.basename(file);
+        if (!/^[\w.-]+$/.test(name)) throw new Error(`Not a backup file name: ${name}`);
+        const dir = '/app/uploads/instance-backups';
+        helper(['-c', `mkdir -p ${dir} && cp /in/${name} ${dir}/${name} && chown 10001:10001 ${dir} ${dir}/${name} && chmod 0700 ${dir} && chmod 0600 ${dir}/${name}`], { user: '0', entrypoint: 'sh',
+          extra: ['--mount', `type=volume,source=${uploads},target=/app/uploads`, '--mount', `type=bind,source=${path.dirname(path.resolve(file))},target=/in,readonly`] });
+      },
+      async exited(seconds) {
+        for (const deadline = Date.now() + seconds * 1000; running(app); await sleep(500)) if (Date.now() > deadline) return false;
+        return true;
+      },
       instanceRestore({ file, keyFile, verifyOnly = false }) {
         if (running(app)) throw new Error(`${options.name}: stop the app before an instance restore`);
         // As an administrator runs it: docker compose run --rm --no-deps unihub node … (docs/DATA_RECOVERY.md).
@@ -385,6 +400,7 @@ const promised = dns.promises.lookup; dns.promises.lookup = async function (name
     const unsandboxed: Record<string, string> = sandbox ? {} : {
       UNIHUB_UPLOADS_ROOT: uploads, MAIL_ATTACHMENT_UPLOAD_ROOT: path.join(uploads, 'attachments'), MAIL_RAW_STORAGE_ROOT: path.join(uploads, 'mail-raw'),
       RECORDINGS_ROOT: path.join(uploads, 'recordings'), CONTACT_PHOTOS_ROOT: path.join(uploads, 'contact-photos'), BACKUP_ARCHIVES_ROOT: path.join(uploads, 'backups'),
+      DATA_EXPORT_ROOT: path.join(uploads, 'exports'),
       UPLOAD_SPOOL_ROOT: path.join(uploads, 'spool'), CONTACT_IMPORTS_ROOT: path.join(uploads, 'contacts', 'imports'), NODE_OPTIONS: `--require ${resolver}`,
     };
     const dbPassword = secret();
@@ -450,6 +466,17 @@ const promised = dns.promises.lookup; dns.promises.lookup = async function (name
         fs.copyFileSync(path.join(backups, file), path.join(directory, file));
         return path.join(directory, file);
       },
+      placeInstanceBackup(file) {
+        const dir = path.join(uploads, 'instance-backups'), target = path.join(dir, path.basename(file));
+        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+        fs.copyFileSync(file, target);
+        fs.chmodSync(target, 0o600);
+      },
+      async exited(seconds) {
+        const child = api as ChildProcess | null;
+        if (!child || child.exitCode !== null || child.signalCode) return true;
+        return Promise.race([new Promise<boolean>(resolve => child.once('exit', () => resolve(true))), sleep(seconds * 1000).then(() => false)]);
+      },
       instanceRestore({ file, keyFile, verifyOnly = false }) {
         if (api && api.exitCode === null && !api.signalCode) throw new Error(`${options.name}: stop the API before an instance restore`);
         const launch = node([path.join(repo, 'api/dist/src/instance-restore.js'), '--file', path.resolve(file), '--key-file', path.resolve(keyFile), ...(verifyOnly ? ['--verify-only'] : [])]);
@@ -501,8 +528,8 @@ const promised = dns.promises.lookup; dns.promises.lookup = async function (name
 
 /**
  * Chooses the kind from the command line: --image <image> or --local. Only a
- * check that never reaches the API's fixed /app/uploads paths (no user
- * backup import or restore) may pass allowWithoutSandbox.
+ * check that never reaches the API's fixed /app/uploads paths (no instance
+ * backup in its default folder) may pass allowWithoutSandbox.
  */
 export function installationFactory(argv = process.argv.slice(2), { allowWithoutSandbox = false } = {}) {
   const imageIndex = argv.indexOf('--image');

@@ -192,6 +192,25 @@ try {
     if(files.length<2)throw new Error('Expected isolated source and converted files');
     for(const file of files)if(!fs.realpathSync(path.join(dir,file)).startsWith(dir+path.sep))throw new Error('File escaped user storage');
     for(const file of files)if(fs.statSync(path.join(dir,file)).uid!==10001)throw new Error('Recording files must be written by the API user');`, { SMOKE_USER_ID: userId, SMOKE_RECORDING_ID: recordingId });
+  // "Export my data" through nginx: made, its password shown once, downloaded through its ticket (the full check: scripts/export-check.mts).
+  const sections = (await primary.request<{ sections: { id: string }[] }>('GET', '/api/export')).data.sections.map(section => section.id);
+  const exportId = (await primary.request<{ job: { id: string } }>('POST', '/api/export/jobs', { sections }, { expected: 202 })).data.job.id;
+  for (const deadline = Date.now() + 120000; ;) {
+    const { status, error } = (await primary.request<{ job: { status: string; error: string | null } }>('GET', `/api/export/jobs/${exportId}`)).data.job;
+    if (status === 'ready') break;
+    assert(!['failed', 'cancelled'].includes(status) && Date.now() < deadline, `Export ${status}: ${error}`);
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  await primary.request('POST', `/api/export/jobs/${exportId}/password`);
+  await primary.request('POST', `/api/export/jobs/${exportId}/password`, undefined, { expected: 410 });
+  const exportTicket = await primary.request<{ url: string; size: number }>('POST', '/api/files/tickets', { kind: 'export-archive', id: exportId });
+  const exported = await fetch(base + exportTicket.data.url, { signal: AbortSignal.timeout(30000) });
+  assert.equal(exported.status, 200);
+  const archive = Buffer.from(await exported.arrayBuffer());
+  assert.equal(archive.length, exportTicket.data.size);
+  assert(archive.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04])), 'The export is a ZIP archive');
+  await primary.request('DELETE', `/api/export/jobs/${exportId}`);
+
   await primary.request('DELETE', `/api/recordings/${recordingId}`);
   await primary.request('GET', `/api/recordings/${recordingId}/file`, undefined, { expected: 404 });
   dockerNode(`const fs=require('fs'),path=require('path');const dir=path.join('/app/uploads/recordings',process.env.SMOKE_USER_ID);

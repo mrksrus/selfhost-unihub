@@ -86,3 +86,20 @@ test('more entries than ZIP32 can count are all there', async t => {
   assert.equal(read.length, count);
   assert.deepEqual(read[count - 1], [`Contacts/${count - 1}.txt`, String(count - 1).length, sha(Buffer.from(String(count - 1)))]);
 });
+
+test('an entry past 4 GiB and the entry after it read back', async t => {
+  const directory = temporary(t);
+  const big = path.join(directory, 'sparse.bin');
+  const size = 4 * 1024 ** 3 + 4096;
+  // Sparse: no disk for the source, only for the archive.
+  fs.closeSync(fs.openSync(big, 'w'));
+  fs.truncateSync(big, size);
+  const out = path.join(directory, 'big.zip');
+  await writeZip([{ name: 'Recordings/big.bin', filePath: big }, { name: 'after.txt', data: 'after', modifiedAt: when }], out);
+  // zipfile checks every CRC without holding the 4 GiB entry in memory.
+  const script = `import sys, json, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+assert z.testzip() is None
+print(json.dumps([[i.filename, i.file_size] for i in z.infolist()] + [z.read('after.txt').decode()]))`;
+  assert.deepEqual(JSON.parse(childProcess.execFileSync('python3', ['-c', script, out]).toString()), [['Recordings/big.bin', size], ['after.txt', 5], 'after']);
+});
