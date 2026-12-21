@@ -197,7 +197,20 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   assert.equal(imported.count, 1);
   const copies = (await eventsOf(alex)).filter(item => item.calendar_id === imported.calendarId);
   assert.deepEqual(copies.map(item => [item.title, item.attendees]), [['Holiday', []]]);
-  await call(alex, 'POST', '/api/calendar/import', { ics: ics.replace('SUMMARY:', 'RRULE:FREQ=DAILY\r\nSUMMARY:') }, 400);
+  // A file from Outlook, Google or Apple carries its time zone, whose daylight-saving rules are RRULE lines.
+  const zoned = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTIMEZONE', 'TZID:Europe/Berlin',
+    'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+    'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
+    'END:VTIMEZONE', 'BEGIN:VEVENT', 'UID:zoned@example.test', 'SUMMARY:Standup',
+    'DTSTART;TZID=Europe/Berlin:20310710T100000', 'DTEND;TZID=Europe/Berlin:20310710T103000', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const zonedImport = await call(alex, 'POST', '/api/calendar/import', { ics: zoned, timeZone: 'UTC' });
+  assert.deepEqual((await eventsOf(alex)).filter(item => item.calendar_id === zonedImport.calendarId).map(item => [item.title, item.start_time, item.end_time]),
+    [['Standup', '2031-07-10T08:00:00.000Z', '2031-07-10T08:30:00.000Z']]);
+  for (const repeat of ['RRULE:FREQ=DAILY', 'RECURRENCE-ID;TZID=Europe/Berlin:20310710T100000']) {
+    for (const file of [ics, zoned]) {
+      assert.deepEqual(await refused(alex, 'POST', '/api/calendar/import', { ics: file.replace(/SUMMARY:/, `${repeat}\r\nSUMMARY:`) }), [400, 'CALENDAR_FILE_INVALID'], repeat);
+    }
+  }
   const html = '<link rel="alternate" type="text/calendar" href="webcal://calendar.example.test/team.ics">';
   assert.equal((await call(alex, 'POST', '/api/calendar/discover-feed', { html })).url, 'https://calendar.example.test/team.ics');
   await call(alex, 'POST', '/api/calendar/discover-feed', { html: '<a href="javascript:noop()">Calendar</a>' }, 400);

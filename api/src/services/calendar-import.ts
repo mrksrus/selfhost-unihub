@@ -11,7 +11,9 @@ export async function importCalendar(userId: string, input: { ics?: unknown; tim
   const invalid = () => badRequest('CALENDAR_FILE_INVALID', 'Choose an iCalendar file with up to 100 individual events. For repeating events use a subscription.');
   const raw = typeof input?.ics === 'string' ? input.ics.replace(/^\uFEFF/, '').replace(/\r?\n[ \t]/g, '') : null;
   if (typeof raw !== 'string' || Buffer.byteLength(raw) > 512 * 1024 || !/^BEGIN:VCALENDAR\s*$/im.test(raw) ||
-    (raw.match(/^BEGIN:VEVENT\s*$/gim)?.length ?? 0) > 100 || /^(RRULE|RDATE|RECURRENCE-ID|BEGIN:VTODO|METHOD:(?!PUBLISH\b|REQUEST\b))/im.test(raw)) throw invalid();
+    (raw.match(/^BEGIN:VEVENT\s*$/gim)?.length ?? 0) > 100 ||
+    // A time zone's daylight-saving rules are RRULE lines too; only an event's own rules make it repeat.
+    /^(RRULE|RDATE|RECURRENCE-ID|BEGIN:VTODO|METHOD:(?!PUBLISH\b|REQUEST\b))/im.test(raw.replace(/^BEGIN:VTIMEZONE\s*$[\s\S]*?^END:VTIMEZONE\s*$/gim, ''))) throw invalid();
   const zone = resolveUserTimeZone(input.timeZone);
   const parse = () => {
     const { name, objects } = splitIcsFeed(raw);
