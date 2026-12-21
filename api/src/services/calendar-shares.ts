@@ -213,7 +213,7 @@ async function giveShare(cx: SqlExecutor, userId: string, calendarId: string, pr
   if (raised) await assertReach(cx, userId, principal, 'calendars.manage', await reachesAnyone(userId, cx));
   if (current !== next) {
     await setGrant(cx, calendar(calendarId), principal, next, userId);
-    await recordShare(cx, calendar(calendarId), row.userId, principal, current, next);
+    await recordShare(cx, calendar(calendarId), row.userId, principal, previous ?? null, permission);
   }
 }
 
