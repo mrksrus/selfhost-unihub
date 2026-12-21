@@ -291,13 +291,9 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
         {editing && eventCalendar?.owner_kind === 'group' && editing.attendees.length > 0 && (
           <p className="break-words text-sm text-muted-foreground">Previously listed · No invitations sent. {editing.attendees.map(person => person.email).join(', ')}</p>
         )}
-        {editing && !busy && (eventCalendar?.owner_kind === 'group' || eventAccount?.provider === 'ics') && (
+        {editing && !busy && eventAccount?.provider === 'ics' && (
           <div className="flex flex-wrap gap-2">
-            {eventCalendar?.owner_kind === 'group' && <Button type="button" size="sm" variant="outline" disabled={personal || actions.create.isPending}
-              onClick={() => actions.create.mutate({ title: editing.title, is_todo_only: true }, { onSuccess: () => setPersonal(true) })}>
-              {personal ? 'Added to ToDo' : 'Copy title to my ToDo'}
-            </Button>}
-            {eventAccount?.provider === 'ics' && calendars.filter(cal => !isReached(cal) && !cal.read_only && !cal.archived && accountOf(cal.id)?.provider === 'local').slice(0, 1).map(cal => (
+            {calendars.filter(cal => !isReached(cal) && !cal.read_only && !cal.archived && accountOf(cal.id)?.provider === 'local').slice(0, 1).map(cal => (
               <Button key={cal.id} type="button" size="sm" variant="outline" disabled={personal || actions.create.isPending}
                 onClick={() => actions.create.mutate({ title: editing.title, start_time: editing.start_time, end_time: editing.end_time,
                   all_day: editing.all_day, calendar_id: cal.id, description: editing.description, location: editing.location }, { onSuccess: () => setPersonal(true) })}>

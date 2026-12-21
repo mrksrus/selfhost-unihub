@@ -9,11 +9,13 @@ existing event storage and older combined calendars.
   No event type, invitation or RSVP is required. Managers can enable change
   notifications for current members when creating the calendar. Each member
   can adjust their own setting. This initial value does not follow future
-  membership changes. Copying a date to a personal ToDo copies the title
-  into an independent undated task.
+  membership changes.
 - **Give out work.** Choose a group ToDo list at creation. A member with
-  read access can take an available task or hand their own back. The
-  server checks membership and the current assignee under the task lock.
+  read access can take an available task or hand their own back, and
+  Start & assign on a task or subtask nobody holds starts it and gives it
+  to them in one write (a subtask's task stays unassigned). The server
+  checks membership and the current assignee under the task lock; an item
+  someone else holds stays theirs.
   A list reuses calendar storage and the task board. Hiding a page does
   not itself finish tasks, remove assignments or reply to invitations.
 - **Invite people.** Create a single timed meeting on an eligible connected
@@ -789,6 +791,7 @@ pages). At free/busy all of it is empty.
 | Set a task to To do, In progress or Done | `edit`, or being its assignee |
 | Set a subtask's state | `edit`, `contribute` and a subtask the person added, or being its assignee |
 | Start a subtask (set it In progress) | as for its state; the same write sets its task to In progress, whatever the caller may do to the task itself, unless the task is done or cancelled |
+| Start & assign: start an open task or subtask nobody holds on a group's list | being a member of the group, `read` or more; the same write makes the caller its assignee, its task's assignee unchanged. One someone else holds: `409 TASK_UNAVAILABLE` below `edit`; an editor's start leaves its assignee |
 | Hand an item back (remove oneself) | being its assignee |
 | Be given an item | active, Calendar on, `read` or more on the list |
 | Share the list while giving an item | `manage`, and the person within the caller's [reach](#sharing) |

@@ -1025,8 +1025,12 @@ export = {
         const locked = editor ? await calendarShares.lockEventWrite(connection, userId, id, target.ownerId, 'edit', target.event.calendar_id ?? null)
           : await calendarShares.lockAssigneeWrite(connection, userId, id, target.ownerId, target.event.calendar_id ?? null);
         if (!locked) return { affectedRows: 0 } as ResultSetHeader;
-        if (!editor && locked.event.assignee_id !== userId) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
+        // Starting a task of a group's list that nobody holds takes it, in this write.
+        const takes = todo_status === 'in_progress' && await taskAssign.takesOnStart(connection, userId, target.event.calendar_id ?? null, locked.event.assignee_id,
+          locked.event.todo_status === 'done' || locked.event.todo_status === 'cancelled', editor);
+        if (!editor && !takes && locked.event.assignee_id !== userId) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
         before = locked.event;
+        if (takes) await connection.execute('UPDATE calendar_events SET assignee_id = ?, assigned_by = ? WHERE id = ? AND user_id <=> ?', [userId, userId, id, target.ownerId]);
         if (timeMoved) await fenceTaskLocks(connection);
         const [result] = await connection.execute<ResultSetHeader>(updateQuery, params);
         if (result.affectedRows && updates.includes('start_time = ?')) await calendarSeries.keepDateTimes(connection, id);

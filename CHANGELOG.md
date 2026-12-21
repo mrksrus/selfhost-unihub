@@ -10,11 +10,11 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 - Group calendars start without automatic ToDos or attendance prompts.
   Managers can create a group task list separately. Members can take an
-  unassigned task or hand their own task back.
+  unassigned task or hand their own task back; Start & assign on a task
+  or subtask nobody holds starts it and gives it to them.
 - Share busy times with titles. A level given to one person now replaces
   what their groups and Everyone give them; owners and managers keep
   their rights, and earlier personal grants keep adding to group access.
-  Copy a group date to a personal task.
 - Send one-off invitations with optional Teams or Meet links, check and
   reply to supported invitations and grant primary calendar access from
   a connected Microsoft 365 or Google account. See the [limits](docs/CALENDAR.md#calendar-collaboration).

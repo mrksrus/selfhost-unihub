@@ -160,6 +160,22 @@ async function assignTask(userId: string, eventId: string, body: Record<string, 
   return { event: await answer(userId, eventId) };
 }
 
+/**
+ * In a start's transaction, after the item's row is locked: whether the
+ * caller takes the item as they start it. A member of the list's group takes
+ * an open item of the group's task list that nobody holds. An item someone
+ * else holds stays theirs: an editor still sets its state, anyone else is
+ * refused as the claim is.
+ */
+async function takesOnStart(cx: SqlExecutor, userId: string, calendarId: string | null, holder: unknown, closed: boolean, editor: boolean) {
+  if (!calendarId || holder === userId) return false;
+  const { groupId } = await calendarRow(calendarId, cx);
+  if (!groupId || !await takesAssignees(calendarId, cx) || !await membershipOf(groupId, userId, cx)) return false;
+  if (!holder && !closed) return true;
+  if (editor) return false;
+  throw conflict('TASK_UNAVAILABLE', 'This task has been taken or closed. Refresh the board.');
+}
+
 /** The team fields of a point write, checked; undefined where the body leaves a field out. */
 function pointInput(body: Record<string, unknown>) {
   const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
@@ -184,7 +200,9 @@ type PointInput = ReturnType<typeof pointInput>;
  * (`point` carries its event_id and user_id). Answers who is to be told what.
  */
 async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string | null, point: Record<string, unknown>, input: PointInput, author: boolean) {
-  const assignee = point.assignee_id === userId && !author;
+  // Starting a point nobody holds takes it; its task stays unassigned.
+  const takes = input.state === 'in_progress' && !input.assignee && await takesOnStart(cx, userId, calendarId, point.assignee_id, !!Number(point.is_done), author);
+  const assignee = (point.assignee_id === userId || takes) && !author;
   if (!author && (!assignee || input.due !== undefined || (input.assignee && input.assignee.assigneeId !== null))) return null;
   const sets: string[] = [];
   const params: (string | number | null)[] = [];
@@ -202,6 +220,7 @@ async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string 
     if (input.state === 'done' && !Number(point.is_done)) notices.push(['done', point.assigned_by as string | null]);
   }
   if (input.due !== undefined) { sets.push('due_date = ?'); params.push(input.due); }
+  if (takes) { sets.push('assignee_id = ?', 'assigned_by = ?'); params.push(userId, userId); }
   const next = input.assignee?.assigneeId;
   if (input.assignee && next !== point.assignee_id) {
     if (next) await assertAssignable(cx, userId, calendarId!, next, input.assignee.share);
@@ -240,5 +259,5 @@ async function assigneeCandidates(userId: string, calendarId: string, query: str
   return { people };
 }
 
-export { takesAssignees, assertTeamList, seesList, attachAssignees, assignTask, pointInput, pointChanges, sharePointFirst, assigneeCandidates, tell, taskNotice };
+export { takesAssignees, assertTeamList, seesList, attachAssignees, assignTask, takesOnStart, pointInput, pointChanges, sharePointFirst, assigneeCandidates, tell, taskNotice };
 export type { Notice, PointInput };

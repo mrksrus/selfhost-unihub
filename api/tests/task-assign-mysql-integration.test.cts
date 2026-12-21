@@ -194,6 +194,35 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   assert.deepEqual({ ...(await rows('SELECT title, is_done, in_progress, assignee_id, DATE_FORMAT(due_date, "%Y-%m-%d") AS due FROM calendar_event_subtasks WHERE id = ?', [own.id]))[0] },
     { title: 'Ask the shop', is_done: 1, in_progress: 0, assignee_id: null, due: '2031-06-01' });
 
+  // ── Start & assign on Support's task list: Blair and Casey (members below edit) take what nobody holds by starting it ──
+  await pool.execute("INSERT INTO org_group_members (group_id, user_id, role, added_by) VALUES (?, ?, 'member', ?)", [groups.support, ids.stranger, ids.admin]);
+  const rota = (await call(alex, 'POST', '/api/calendar/shared-calendars', { name: 'Rota', group_id: groups.support, group_tasks: true })).calendar;
+  const card = async (title: string) => (await call(alex, 'POST', '/api/calendar/events', { title, is_todo_only: true, calendar_id: rota.id })).event;
+  const held = async (id: string) => ({ ...(await rows('SELECT todo_status, assignee_id, assigned_by FROM calendar_events WHERE id = ?', [id]))[0] });
+  const [mop, sweep, lock, stock] = [await card('Mop'), await card('Sweep'), await card('Lock up'), await card('Stock')];
+  assert.deepEqual(await codeOf(status(blair, mop.id, 'in_progress')), [200, null]);
+  assert.deepEqual(await held(mop.id), { todo_status: 'in_progress', assignee_id: ids.member, assigned_by: ids.member }, 'started and taken in one write');
+  const race = await Promise.all([status(blair, sweep.id, 'in_progress'), status(casey, sweep.id, 'in_progress')]);
+  assert.deepEqual(race.map(reply => [reply.status, reply.body.code ?? null]).sort(), [[200, null], [409, 'TASK_UNAVAILABLE']], 'one start wins');
+  const winner = race[0].status === 200 ? ids.member : ids.stranger;
+  assert.deepEqual(await held(sweep.id), { todo_status: 'in_progress', assignee_id: winner, assigned_by: winner });
+  await call(alex, 'PUT', `/api/calendar/events/${lock.id}/assignee`, { assignee_id: ids.member });
+  assert.deepEqual(await codeOf(status(casey, lock.id, 'in_progress')), [409, 'TASK_UNAVAILABLE'], 'someone else holds it');
+  assert.deepEqual(await codeOf(status(alex, lock.id, 'in_progress')), [200, null], 'an editor starts it');
+  assert.deepEqual(await held(lock.id), { todo_status: 'in_progress', assignee_id: ids.member, assigned_by: ids.manager }, 'still Blair\'s');
+  const shelf = (await call(alex, 'POST', `/api/calendar/events/${stock.id}/subtasks`, { title: 'Top shelf' })).subtask;
+  assert.deepEqual(await codeOf(point(blair, stock.id, shelf.id, { state: 'in_progress' })), [200, null]);
+  assert.deepEqual({ ...(await rows('SELECT in_progress, assignee_id FROM calendar_event_subtasks WHERE id = ?', [shelf.id]))[0] }, { in_progress: 1, assignee_id: ids.member });
+  assert.deepEqual(await held(stock.id), { todo_status: 'in_progress', assignee_id: null, assigned_by: null }, 'its task started, nobody\'s');
+  // Drew, out of Support, with a share: starts nothing he does not hold.
+  await call(admin, 'PUT', `/api/calendar/calendars/${rota.id}/shares`, { principal: { kind: 'user', id: ids.revoked }, permission: 'contribute' });
+  const late = await card('Late shift');
+  const corner = (await call(alex, 'POST', `/api/calendar/events/${late.id}/subtasks`, { title: 'Corner' })).subtask;
+  assert.deepEqual(await codeOf(status(drew, late.id, 'in_progress')), [403, 'CALENDAR_FORBIDDEN']);
+  assert.deepEqual(await codeOf(point(drew, late.id, corner.id, { state: 'in_progress' })), [403, 'CALENDAR_FORBIDDEN']);
+  assert.deepEqual([await held(late.id), (await read(alex, late.id)).subtasks[0].assignee], [{ todo_status: null, assignee_id: null, assigned_by: null }, null]);
+  await pool.execute('DELETE FROM org_group_members WHERE group_id = ? AND user_id = ?', [groups.support, ids.stranger]);
+
   // ── At the detail none no title; a notice to someone who lost access is not sent ──
   await call(alex, 'PUT', '/api/settings/values', { values: { reminder_notification_detail: 'none' } });
   await call(blair, 'PUT', `/api/calendar/events/${dated.id}/assignee`, { assignee_id: ids.manager });
@@ -225,6 +254,6 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   await call(admin, 'POST', `/api/admin/calendars/${team.id}/hand-over`, { current_password: password, to: 'organisation' });
   assert.deepEqual((await rows('SELECT assignee_id FROM calendar_events WHERE id IN (?, ?) ORDER BY title', [dated.id, task.id])).map(row => row.assignee_id), [ids.manager, ids.manager]);
   await pool.execute('DELETE FROM users WHERE id = ?', [ids.manager]);
-  assert.deepEqual((await rows('SELECT COUNT(*) AS n FROM calendar_events WHERE assignee_id IS NOT NULL OR assigned_by = ?', [ids.manager]))[0].n, 0);
+  assert.deepEqual((await rows('SELECT COUNT(*) AS n FROM calendar_events WHERE assignee_id = ? OR assigned_by = ?', [ids.manager, ids.manager]))[0].n, 0);
   assert.deepEqual((await read(blair, task.id)).assignee, null);
 });

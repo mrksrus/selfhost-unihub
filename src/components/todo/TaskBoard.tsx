@@ -4,7 +4,7 @@ import { ChevronLeft } from 'lucide-react';
 import { AuthContext } from '@/contexts/auth-context';
 import type { AssignTo, TaskActions } from '@/hooks/use-task-actions';
 import type { CalendarCalendar, CalendarEvent } from '@/lib/calendar-api';
-import { STATE_LABELS, statusFor, subtaskState, taskState, type TaskState } from '@/lib/tasks';
+import { STATE_LABELS, startTakes, statusFor, subtaskState, taskState, type TaskState } from '@/lib/tasks';
 import { readOnlyReason } from '@/components/calendar/calendar-access';
 import { ROW_LINK } from '@/components/admin/person-words';
 import { SortableBoard, type BoardColumn, type BoardMove } from '@/components/ui/sortable-board';
@@ -61,19 +61,19 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
 
   const cards = useMemo<Card[]>(() => {
     // `own`: a subtask the person added where they contribute.
-    const rights = (task: CalendarEvent, mine: boolean, own = false) => {
+    const rights = (task: CalendarEvent, mine: boolean, item: { assignee?: unknown }, state: TaskState, own = false) => {
       const list = listOf(task);
       const refusal = paused ?? (list ? readOnlyReason(list) : null);
       const edits = !refusal || (own && !paused);
-      return { list, edits, mayAssign: edits && !!list?.takes_assignees,
+      return { list, edits, mayAssign: edits && !!list?.takes_assignees, takes: !paused && startTakes(list, item, state, me),
         locked: paused ?? (list?.archived ? refusal : edits || mine ? null : refusal ?? 'Only the person this is given to moves it.') };
     };
     if (project) return project.subtasks.map(subtask => ({
       id: subtask.id, title: subtask.title, state: subtaskState(subtask), assignee: subtask.assignee ?? null, task: project, subtask,
-      ...rights(project, !!me && subtask.assignee?.id === me, listOf(project)?.permission === 'contribute' && subtask.created_by === me),
+      ...rights(project, !!me && subtask.assignee?.id === me, subtask, subtaskState(subtask), listOf(project)?.permission === 'contribute' && subtask.created_by === me),
     }));
     return tasks.filter(task => task.todo_status !== 'cancelled').map(task => ({
-      id: task.id, title: task.title, state: taskState(task), assignee: task.assignee ?? null, task, ...rights(task, !!me && task.assignee?.id === me),
+      id: task.id, title: task.title, state: taskState(task), assignee: task.assignee ?? null, task, ...rights(task, !!me && task.assignee?.id === me, task, taskState(task)),
     }));
   }, [tasks, project, listOf, me, paused]);
 

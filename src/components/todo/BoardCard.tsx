@@ -32,6 +32,8 @@ export interface Card {
   mayAssign: boolean;
   /** Why the person cannot move it between states; null when they can. */
   locked: string | null;
+  /** Starting it gives it to the person, also where it is locked otherwise. */
+  takes: boolean;
 }
 
 const STATES = Object.keys(STATE_LABELS) as TaskState[];
@@ -93,7 +95,9 @@ export function BoardCard({ card, drag, timezone, refocus, open = false, showLis
             <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
               {card.locked && <DropdownMenuItem id={reasonId} disabled className="max-w-64 whitespace-normal">{card.locked}</DropdownMenuItem>}
               {STATES.map(next => (
-                <DropdownMenuItem key={next} disabled={!!card.locked || next === state} aria-describedby={card.locked ? reasonId : undefined} onClick={() => moveBy('menu', next)}>Move to {STATE_LABELS[next]}</DropdownMenuItem>
+                next === 'in_progress' && card.takes
+                  ? <DropdownMenuItem key={next} onClick={() => moveBy('menu', next)}>Start &amp; assign</DropdownMenuItem>
+                  : <DropdownMenuItem key={next} disabled={!!card.locked || next === state} aria-describedby={card.locked ? reasonId : undefined} onClick={() => moveBy('menu', next)}>Move to {STATE_LABELS[next]}</DropdownMenuItem>
               ))}
               {(card.mayAssign || unassignable) && <DropdownMenuSeparator />}
               {unassignable && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
