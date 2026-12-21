@@ -351,7 +351,11 @@ try {
     await fresh.start();
     const restored = new Session(fresh.url);
     await restored.signIn(admin.email, admin.password);
-    assert.deepEqual(await coreView(restored, fresh, admin.email), before, `Everything the person had on ${from} reads the same after the restore`);
+    // From 0.42.0 a default instance backup leaves out the Sync account's provider copies (docs/DATA_RECOVERY.md); they come back below.
+    const syncSeeds = seeds.sync.map(entry => entry.seed);
+    const leftOut = (email: { account: unknown; message_id: unknown }) => atLeast('0.42.0') && syncSeeds.some(seed => seed.account === email.account && seed.messageId === email.message_id);
+    assert.deepEqual(await coreView(restored, fresh, admin.email), { ...before, emails: before.emails.filter(email => !leftOut(email)) },
+      `Everything the person had on ${from} reads the same after the restore`);
     // Paused by the restore: reconnecting signs in with the restored passwords.
     const mark = peers.log.logins.length;
     const accounts = (await restored.json<{ accounts: Row[] }>('GET', '/api/mail/accounts')).accounts;
@@ -359,6 +363,12 @@ try {
     const loggedIn = () => new Set(peers.log.logins.slice(mark).filter(login => login.ok).map(login => login.user));
     await until('Every restored mail password signs in', async () => [...loggedIn()].sort(), users => accounts.every(account => users.includes(String(account.email_address))), { seconds: 60 });
     assert.equal(peers.log.logins.slice(mark).filter(login => !login.ok).length, 0, 'No wrong password was sent');
+    if (atLeast('0.42.0')) {
+      const sync = accounts.find(account => account.email_address === mail.sync.user)!;
+      await restored.json('POST', `/api/mail/accounts/${sync.id}/confirm-sync-policy`, { confirm_address: mail.sync.user });
+      await until('The Sync account\'s provider copies come back once each in full', () => coreView(restored, fresh, admin.email),
+        view => seededMailProblems(view.emails, syncSeeds).length === 0, { seconds: 240, nudge: () => syncMail(restored, sync.id) });
+    }
     const calendarAccount = (await restored.json<{ accounts: Row[] }>('GET', '/api/calendar/accounts')).accounts.find(account => account.provider === 'caldav')!;
     const calendarSync = await restored.json<{ result: Row }>('POST', `/api/calendar/accounts/${calendarAccount.id}/sync`, {});
     assert.equal(calendarSync.result.ok, true, `The restored calendar account syncs: ${JSON.stringify(calendarSync.result)}`);
