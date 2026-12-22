@@ -15,6 +15,9 @@ One database upgrade (step 42), run at start. What changed is in the
   subtasks" to "Can edit", which also lets members change and delete its
   events. Where a group should keep "Can add subtasks", a manager lowers it
   again in the calendar's sharing.
+- **Android app.** No update needed. The app window is now 0.42.1 back to
+  0.41.0; the 0.40.32 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
 
 ## 0.42.0 Backups
 

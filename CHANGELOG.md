@@ -6,7 +6,11 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
-## 0.42.1 (unreleased)
+## 0.42.1
+
+Group calendars and group ToDo lists are separate, the ToDo board is
+redrawn, and connected Microsoft 365 and Google accounts send and answer
+meeting invitations. One database upgrade. The Android apps need no update.
 
 - Group calendars start without automatic ToDos or attendance prompts.
   Managers can create a group task list separately. Members can take an
