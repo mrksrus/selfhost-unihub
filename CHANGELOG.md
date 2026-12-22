@@ -21,13 +21,15 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   also change and delete its events.
 - The ToDo board has three views: By project (new, the default) shows every
   project with all its subtasks on one screen, By state and By person are
-  redrawn. Titles are edited in place, and "Open task" is in each item's
-  menu. In the assignee picker Me comes first and Nobody last.
+  redrawn. Titles are edited in place, and "Open task" in each item's menu
+  opens the task's window on every screen; the card beside the board is
+  gone, since the board itself now shows what it held. In the assignee
+  picker Me comes first and Nobody last.
   Reference pictures: `todo-board-wide-*`, `todo-board-phone-*`,
-  `todo-board-all-wide-*`, `todo-board-task-wide-*` and
-  `todo-assignee-picker-wide-*` are replaced; `todo-board-state-wide-*`,
-  `todo-board-state-phone-*`, `todo-board-person-wide-*` and
-  `todo-board-person-phone-*` are new.
+  `todo-board-all-wide-*` and `todo-assignee-picker-wide-*` are replaced;
+  `todo-board-state-wide-*`, `todo-board-state-phone-*`,
+  `todo-board-person-wide-*` and `todo-board-person-phone-*` are new;
+  `todo-board-task-wide-*` is removed.
 - Share busy times with titles. A level given to one person now replaces
   what their groups and Everyone give them; owners and managers keep
   their rights, and earlier personal grants keep adding to group access.

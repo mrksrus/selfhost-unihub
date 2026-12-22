@@ -34,5 +34,3 @@ export const assignItem = (actions: TaskActions, item: Item, person: AssignTo, s
   if (item.subtask) actions.assignSubtask(item.task.id, item.subtask.id, person, share, free);
   else actions.assign.mutate({ id: item.id, person, share, free });
 };
-/** The id of a line's menu button: what the menu opened gives the focus back to it. */
-export const menuButtonId = (id: string) => `line-menu-${id}`;

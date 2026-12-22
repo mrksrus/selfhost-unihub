@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -22,9 +22,7 @@ import { SectionCard } from '@/components/ui/section-card';
 import { MoveSheet } from '@/components/ui/move-sheet';
 import { AssignedToMe } from '@/components/todo/AssignedToMe';
 import { TaskBoard } from '@/components/todo/TaskBoard';
-import { TaskPanel } from '@/components/todo/TaskPanel';
 import { assignedTo, isPlanned, listRefusal, movingTo, onceInLater, orderTasks, taskSection, undatedRefusal, type TaskSection } from '@/lib/tasks';
-import { useSystemBack } from '@/hooks/use-system-back';
 import { EditTaskDialog, MoveListDialog, MoveTaskDialog, NewTaskDialog } from '@/components/todo/TaskDialogs';
 import { isReached, ownerName, sameOwner } from '@/components/calendar/calendar-access';
 
@@ -85,9 +83,6 @@ const TodoPage = () => {
   const phone = useMediaQuery(PHONE_QUERY);
   // The board's three views; By project is the one without a word in the address.
   const by = params.get('by') === 'state' ? 'state' : params.get('by') === 'person' ? 'person' : 'project';
-  // From 1280 px a board's task opens in a card beside it; below, in the dialog.
-  const besideBoard = !useMediaQuery('(max-width: 1279px)');
-  const [beside, setBeside] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   const [moving, setMoving] = useState<CalendarEvent | null>(null);
@@ -169,13 +164,6 @@ const TodoPage = () => {
   // A board shows the chosen list or all of them, or narrowed to one project: a task with subtasks.
   const project = view === 'board' ? listed.find(task => task.id === params.get('project')) : undefined;
   const boardTasks = useMemo(() => [...groups.open, ...groups.done], [groups]);
-  // A task that left the board (moved, binned, another list chosen) closes its card.
-  const besideTask = besideBoard && view === 'board' ? (project ? [project] : boardTasks).find(task => task.id === beside) : undefined;
-  useEffect(() => { if (beside && !besideTask) setBeside(null); }, [beside, besideTask]);
-  // The menu button that opened the task takes the focus back.
-  const besideOpener = useRef<string | null>(null);
-  const closeBeside = () => { setBeside(null); if (besideOpener.current) document.getElementById(besideOpener.current)?.focus(); };
-  useSystemBack(besideTask && closeBeside);
   const calendarColor = (task: CalendarEvent) => shownLists.length > 1 ? listOf(task)?.color : undefined;
   const openCount = (id: string) => listed.filter(task => active(task) && task.calendar_id === id).length;
   // Reordering needs a server to keep it: not offline, and not while the list is still loading.
@@ -324,15 +312,9 @@ const TodoPage = () => {
           : view === 'board' ? (
             params.get('project') && !project ? <EmptyState icon={Columns3} title="This project is not in your lists any more" action={<Button variant="outline" onClick={() => show({ project: null })}>Back to the board</Button>} />
               : (
-                <div className="flex items-start gap-4">
-                  <div className="min-w-0 flex-1">
-                    <TaskBoard tasks={boardTasks} project={project} listOf={listOf} showLists={!calendarId && shownLists.length > 1} by={by} actions={actions} timezone={timezone}
-                      paused={reorderable ? null : 'Moving needs a connection.'} beside={besideBoard} openId={besideTask?.id} onNew={() => setCreating(true)}
-                      onOpen={(task, opener) => { if (!besideBoard) setEditing(task); else { besideOpener.current = opener; setBeside(task.id); } }}
-                      listBoard={`/todo?view=board${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} doneView={`/todo?view=done${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} />
-                  </div>
-                  {besideTask && <TaskPanel key={besideTask.id} {...shared(besideTask)} onClose={closeBeside} />}
-                </div>
+                <TaskBoard tasks={boardTasks} project={project} listOf={listOf} showLists={!calendarId && shownLists.length > 1} by={by} actions={actions} timezone={timezone}
+                  paused={reorderable ? null : 'Moving needs a connection.'} onNew={() => setCreating(true)} onOpen={setEditing}
+                  listBoard={`/todo?view=board${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} doneView={`/todo?view=done${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} />
               )
           ) : view === 'assigned' ? <AssignedToMe sections={assigned} taskRow={task => <TaskRow key={task.id} {...shared(task)} />} listOf={listOf} actions={actions} timezone={timezone} />
           : total === 0 ? (

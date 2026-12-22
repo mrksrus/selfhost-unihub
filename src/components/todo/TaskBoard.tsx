@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/ui/page-states';
 import { SortableBoard, type BoardCardDrag, type BoardColumn, type BoardMove } from '@/components/ui/sortable-board';
 import { BoardCard, CardAction, CardHead, GAP, ListTag, MAX_CARD, MIN_CARD, OlderDone, Pack, PersonBadge, Pieces, Raised, StateHead, type Packed } from '@/components/todo/BoardCards';
 import { BoardLine } from '@/components/todo/BoardLine';
-import { assignItem, menuButtonId, startsOnly, type Item, type Refocus } from '@/components/todo/board-item';
+import { assignItem, startsOnly, type Item, type Refocus } from '@/components/todo/board-item';
 import { FreeItems } from '@/components/todo/FreeItems';
 import { AddSubtask } from '@/components/todo/TaskRow';
 
@@ -52,12 +52,8 @@ interface Props {
   timezone: string | null;
   /** Why nothing can be moved right now (offline); the board is read then. */
   paused?: string | null;
-  /** Opens a task; `opener` is the id of the menu button that takes the focus back. */
-  onOpen: (task: CalendarEvent, opener: string) => void;
-  /** An opened task stands beside the board, where someone who only reads it may see it; else it is the dialog of whoever edits. */
-  beside: boolean;
-  /** The task that is open beside the board; its line is ringed. */
-  openId?: string | null;
+  /** Opens a task in the dialog of whoever edits it. */
+  onOpen: (task: CalendarEvent) => void;
   onNew: () => void;
   /** Where a project's page goes back to, and where the Done view is. */
   listBoard: string;
@@ -74,7 +70,7 @@ interface Props {
  * Each item takes its rights and its picker from its own list; the server
  * decides who may do what.
  */
-export function TaskBoard({ tasks, project, listOf, showLists = false, by, actions, timezone, paused = null, onOpen, beside, openId = null, onNew, listBoard, doneView }: Props) {
+export function TaskBoard({ tasks, project, listOf, showLists = false, by, actions, timezone, paused = null, onOpen, onNew, listBoard, doneView }: Props) {
   const user = useContext(AuthContext)?.user;
   const me = user?.id;
   // A move from a line's menu or circle is told to a screen reader here; a drag announces itself.
@@ -175,15 +171,15 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
   const over = (group: ReactNode) => <div className="pointer-events-none absolute inset-0 flex">{group}</div>;
 
   const line = (item: Item, drag?: BoardCardDrag) => {
-    const opens = beside || !(paused ?? (item.list && readOnlyReason(item.list)));
+    const opens = !(paused ?? (item.list && readOnlyReason(item.list)));
     // A project's heading says when it is due before how far it is.
     const dated = !drag && !item.task.is_todo_only && item.state !== 'done';
     return (
-      <BoardLine key={item.id} item={item} drag={drag} heading={!drag} actions={actions} timezone={timezone} me={me} refocus={refocus} open={!item.subtask && item.id === openId}
+      <BoardLine key={item.id} item={item} drag={drag} heading={!drag} actions={actions} timezone={timezone} me={me} refocus={refocus}
         under={dated ? [<span key="when" className={isOverdue(item.task) ? 'text-warning' : undefined}>{isOverdue(item.task) && 'Overdue '}{taskWhen(item.task, timezone)}</span>, ...(under(item, true) ?? [])]
           : drag ? lines.get(item.id)?.under : under(item, true)}
         order={drag ? lines.get(item.id)?.order : undefined} onState={(state, part, keepFree) => setState(item, state, part, keepFree)}
-        onOpen={opens ? () => { refocus.current = { id: item.id, part: 'menu' }; onOpen(item.task, menuButtonId(item.id)); } : undefined} />
+        onOpen={opens ? () => { refocus.current = { id: item.id, part: 'menu' }; onOpen(item.task); } : undefined} />
     );
   };
 

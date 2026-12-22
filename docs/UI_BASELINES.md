@@ -62,7 +62,6 @@ three hundred and forty-six pictures in all, compared with zero tolerance:
 | `todo-board-all-wide-*` | Wide | ToDo, Board with "All lists" by project: the projects and single tasks of every list shown in ToDo on one board, each naming its list beside a dot in its colour, two of the single tasks from a calendar server's list (one in progress) without an assign icon. Since 0.40.17; by project since 0.42.1. |
 | `todo-assignee-picker-wide-*` | Wide | The board with "Assign…" chosen on a line and "ex" typed: Me, "Can see this list", "Cannot see this list yet" with "Share to assign", and Nobody last. Since 0.39.1; this order since 0.42.1. |
 | `todo-row-actions-wide-*` | Wide | ToDo, Open view, the mouse on the lease-renewal task: the pill of Do today, Move to another time and Assign… beside its handle. Since 0.40.3. |
-| `todo-board-task-wide-*` | Wide | The board of "Website launch" with "Prepare the launch checklist" opened from its menu in the card beside it, which holds the focus; its heading on the board is ringed, and the board keeps two columns. Since 0.40.3; the new board since 0.42.1. |
 | `shortcuts-wide-*` | Wide | ToDo, then "?": the list of keyboard shortcuts. Since 0.40.3. |
 | `settings-pages-wide-*` | Wide | Settings → Pages and modules: a handle and a menu per page row. Since 0.27.0. |
 | `settings-list-phone-*` | Phone | Settings on a phone: the search, the strip of what waits, and the entries in their four groups with their values. Since 0.40.0. |

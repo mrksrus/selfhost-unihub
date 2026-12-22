@@ -37,7 +37,7 @@
 // Signing and the composer's Security button (Wide) and the reader's badge
 // (Wide and Phone).
 // And ToDo in every other look and the folded sidebar (Wide).
-// And a task's row under the mouse, a task open beside its board and the
+// And a task's row under the mouse and the
 // list of keyboard shortcuts (Wide), and the "Move to" sheet, a task from
 // an email given to someone, a message swiped far enough to delete it and
 // Settings -> Mail at its Swipe section (Phone).
@@ -688,16 +688,6 @@ for (const theme of THEMES) {
         await page.getByText('Send the signed lease renewal back to the property office').hover();
         await expect(page.getByRole('button', { name: 'Do Send the signed lease renewal back to the property office today' })).toBeVisible();
         await expectBaseline(page, `todo-row-actions-wide-${theme}.png`, { hover: true });
-      });
-
-      test(`a task beside its board (wide, ${theme})`, async ({ page, open, settle }) => {
-        await teamTasks(page, { board: true });
-        await open('/todo?view=board&list=cal-launch');
-        await page.getByRole('button', { name: 'More actions for Prepare the launch checklist' }).click();
-        await page.getByRole('menuitem', { name: 'Open task' }).click();
-        await expect(page.getByRole('complementary', { name: 'Prepare the launch checklist' })).toBeFocused();
-        await settle();
-        await expectBaseline(page, `todo-board-task-wide-${theme}.png`);
       });
 
       test(`keyboard shortcuts (wide, ${theme})`, async ({ page, open }) => {

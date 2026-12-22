@@ -186,37 +186,6 @@ test('[39.1-05] on a group\'s task list a click on a free item\'s circle takes i
   }
 });
 
-// "Open task" in an item's menu: beside the board on a wide window, where each value saves at once, and in the dialog on a phone.
-test('an item\'s menu opens its task beside the board on a wide window and in the dialog on a phone', { session: 'alex', timeout: 240_000 }, async ({ app, screen, browser }) => {
-  const target = await onlyOn(browser, 'desktop', 'phone');
-  const alex: ApiCall = await signIn('alex');
-  await removeCalendars(alex);
-  try {
-    const list = await makeCalendar(alex, `e2e Beside ${runId()}`);
-    const task = await newTask(alex, list.id, `Banner ${runId()}`);
-    await app.open(`/todo?view=board&list=${list.id}&by=state`);
-    const menu = screen.getByRole('button', `More actions for ${task.title}`);
-    await menu.tap();
-    await screen.getByRole('menuitem', 'Open task', { exact: true }).tap();
-    if (target === 'phone') {
-      await expect(screen.getByRole('dialog', 'Edit task')).toBeVisible();
-      return;
-    }
-    const beside = screen.getByRole('complementary', task.title);
-    await expect(beside).toBeVisible();
-    await beside.getByRole('button', 'State: To do').tap();
-    await screen.getByRole('menuitem', 'Move to In progress', { exact: true }).tap();
-    await expect(line(screen, 'In progress', task.title)).toBeVisible();
-    await expect.poll(async () => (await taskOf(alex, task.id))?.todo_status, { timeout: 15_000 }).toBe('in_progress');
-    await expect(beside.getByRole('button', 'State: In progress')).toBeVisible();
-    await beside.getByRole('button', 'Close the task').tap();
-    await expect(beside).toBeHidden();
-    await expect(menu).toBeFocused();
-  } finally {
-    await removeCalendars(alex);
-  }
-});
-
 test('[39.1-04] on a phone a line is picked up after a hold, without a handle, and dropped on In progress', { session: 'alex', timeout: 240_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'phone', 'android-app');
   const alex: ApiCall = await signIn('alex');

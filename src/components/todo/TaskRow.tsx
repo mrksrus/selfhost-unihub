@@ -175,7 +175,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
-              {groupWork && me && !task.assignee && (
+              {groupWork && me && !task.assignee && !!list?.group?.member && (
                 <DropdownMenuItem disabled={actions.assign.isPending} onClick={() => actions.assign.mutate({ id: task.id, person: { id: me, name: 'me' }, claim: true })}>Take task</DropdownMenuItem>
               )}
               {groupWork && mine && <DropdownMenuItem disabled={actions.assign.isPending} onClick={() => actions.assign.mutate({ id: task.id, person: null })}>Hand back task</DropdownMenuItem>}

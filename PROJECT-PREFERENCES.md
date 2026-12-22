@@ -1719,8 +1719,8 @@ tasks" for the rest. By state: what is in progress and the newest done in the
 first column, what waits as project cards beside it. By person: "Free to
 take", then a card per person. An item is the same line in each: circle,
 title, who has it, menu. A click on a title edits it in place; "Open task" in
-the menu opens the task, beside the board from 1280 px and as the dialog
-below it. Cards are 312 to 376 px wide and a wider window adds columns;
+the menu opens the task's dialog on every width: the card beside the board
+is gone, since the board shows what it held (maintainer, 2026-12-22). Cards are 312 to 376 px wide and a wider window adds columns;
 neither the board nor the page scrolls sideways. Done never grows: three
 lines and a link.
 
@@ -1739,7 +1739,7 @@ is not an action, so a red list's red mark does not mean "delete"
 Evidence: `api/src/services/task-assign.ts`, `api/src/services/calendar-shares.ts`
 (`lockAssigneeWrite`), `src/components/todo/TaskBoard.tsx`,
 `src/components/todo/BoardLine.tsx`,
-`src/components/todo/AssigneePicker.tsx`, `src/components/todo/TaskPanel.tsx`; tests
+`src/components/todo/AssigneePicker.tsx`; tests
 `api/tests/task-assign-mysql-integration.test.cts`,
 `tools/e2e/tests/tasks/team-tasks.e2e.ts`, `tools/e2e/tests/tasks/todo.e2e.ts`
 (the three clicks); CHANGELOG 0.39.1, 0.40.17, 0.42.1.

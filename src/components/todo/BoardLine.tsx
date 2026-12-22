@@ -11,7 +11,7 @@ import type { BoardCardDrag } from '@/components/ui/sortable-board';
 import { DragHandle } from '@/components/ui/sortable-list';
 import { AssigneePicker } from '@/components/todo/AssigneePicker';
 import { AssigneeMark, StateCircle } from '@/components/todo/TaskMarks';
-import { assignItem, menuButtonId, startsOnly, type Item, type Refocus } from '@/components/todo/board-item';
+import { assignItem, startsOnly, type Item, type Refocus } from '@/components/todo/board-item';
 import { DueDayForm } from '@/components/todo/TaskRow';
 
 const STATES = Object.keys(STATE_LABELS) as TaskState[];
@@ -30,8 +30,6 @@ interface Props {
   heading?: boolean;
   /** Under the title: the project it belongs to, its list, a project's progress. */
   under?: ReactNode;
-  /** Its task is open beside the board. */
-  open?: boolean;
   refocus?: MutableRefObject<Refocus | null>;
   /** Its neighbours in a group that keeps an order: absent where there is none, a side undefined at that end. */
   order?: { up?: () => void; down?: () => void };
@@ -46,7 +44,7 @@ interface Props {
  * the dashed icon while nobody has it) open the picker, and the menu holds
  * every move for those who do not drag.
  */
-export function BoardLine({ item, actions, timezone, me, drag, heading = false, under, open = false, refocus, order, onState, onOpen }: Props) {
+export function BoardLine({ item, actions, timezone, me, drag, heading = false, under, refocus, order, onState, onOpen }: Props) {
   const menuButton = useRef<HTMLButtonElement>(null);
   const circle = useRef<HTMLButtonElement>(null);
   const titleButton = useRef<HTMLButtonElement>(null);
@@ -114,8 +112,7 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
     <Line ref={drag?.setNodeRef} style={drag?.style} {...(draft === null ? drag?.card : undefined)} onContextMenu={drag?.card.onTouchStart ? event => { if ((event.nativeEvent as PointerEvent).pointerType === 'touch') event.preventDefault(); } : undefined}
       className={cn('group/line relative flex min-h-[38px] items-center gap-1 rounded-xl px-1 touch:min-h-[46px] touch:px-0',
         !heading && !overlay && 'hover:bg-foreground/[0.06]', drag?.card.onMouseDown && draft === null && 'cursor-grab', drag?.card.onTouchStart && 'touch:select-none touch:[-webkit-touch-callout:none]',
-        drag?.dragging && 'outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:invisible', overlay && 'cursor-grabbing bg-popover shadow-lg ring-1 ring-accent',
-        open && !drag?.dragging && 'ring-2 ring-inset ring-accent')}>
+        drag?.dragging && 'outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:invisible', overlay && 'cursor-grabbing bg-popover shadow-lg ring-1 ring-accent')}>
       <span className={cn('flex h-8 w-[30px] shrink-0 items-center justify-center touch:h-[46px] touch:w-11 [&>button]:mt-0', heading && 'self-start')}>
         <StateCircle ref={circle} state={state} title={item.title} color={list?.color} reason={item.locked ?? undefined} hint={hint} onState={next => onState(next, 'circle')} />
       </span>
@@ -153,7 +150,7 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button ref={menuButton} id={overlay ? undefined : menuButtonId(item.id)} variant="ghost" size="icon-sm" className={cn('shrink-0 text-muted-foreground', heading ? 'self-start' : ON_LINE)} aria-label={`More actions for ${item.title}`}><MoreHorizontal aria-hidden="true" /></Button>
+          <Button ref={menuButton} variant="ghost" size="icon-sm" className={cn('shrink-0 text-muted-foreground', heading ? 'self-start' : ON_LINE)} aria-label={`More actions for ${item.title}`}><MoreHorizontal aria-hidden="true" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
           {onOpen && <>
