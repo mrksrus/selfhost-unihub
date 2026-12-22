@@ -417,7 +417,8 @@ const summary = async (calendarId: string, executor: SqlExecutor = db) => (await
 /**
  * POST /api/calendar/shared-calendars: an organisation calendar
  * (calendars.manage), or a group calendar (calendars.manage or a manager of
- * the group), which every member of the group reaches at contribute.
+ * the group), which every member of the group reaches at contribute; its
+ * task list (`group_tasks`) at edit.
  */
 async function createSharedCalendar(userId: string, input: unknown): Promise<SharedCalendarSummary> {
   const { name, color, groupId } = calendarInput(input);
@@ -439,7 +440,7 @@ async function createSharedCalendar(userId: string, input: unknown): Promise<Sha
     await cx.execute(`INSERT INTO calendar_calendars (id, user_id, account_id, group_id, name, color, is_visible, auto_todo_enabled, read_only, is_primary)
       VALUES (?, NULL, NULL, ?, ?, ?, TRUE, ?, FALSE, FALSE)`, [id, groupId, name!, color ?? '#2563eb', !groupId || groupTasks === true]);
     if (groupId) {
-      await setGrant(cx, calendar(id), { kind: 'group', id: groupId }, 'contribute', userId);
+      await setGrant(cx, calendar(id), { kind: 'group', id: groupId }, groupTasks === true ? 'edit' : 'contribute', userId);
       if (notifyMembers) {
         const members = await groupMemberIds(groupId, cx);
         if (members.length) await cx.query('INSERT INTO calendar_views (calendar_id, user_id, is_visible, notify_changes) VALUES ?',

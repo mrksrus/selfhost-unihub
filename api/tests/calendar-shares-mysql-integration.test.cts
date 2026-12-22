@@ -253,6 +253,7 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   await call(alex, 'PUT', `/api/calendar/events/${supportEvent}/rsvp`, { response_status: 'accepted' }, 404);
   const project = (await call(alex, 'POST', '/api/calendar/shared-calendars', { name: 'Rota tasks', group_id: groups.support, group_tasks: true, notify_members: true })).calendar;
   assert.equal((await listed(blair, project.id)).takes_assignees, true);
+  assert.equal((await listed(blair, project.id)).permission, 'edit', 'the whole group edits its ToDo list');
   assert.equal((await listed(blair, project.id)).view.notify_changes, true);
   await call(blair, 'PUT', `/api/calendar/calendars/${project.id}/view`, { notify_changes: false });
   assert.equal((await listed(blair, project.id)).view.notify_changes, false);
@@ -264,6 +265,9 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   await call(alex, 'PUT', claim, { claim: true, assignee_id: ids.manager }, 409);
   assert.equal((await call(alex, 'GET', `/api/calendar/events/${card.id}`)).event.assignee.id, ids.member);
   await call(blair, 'PUT', claim, { assignee_id: null });
+  // As an editor Blair gives a task to someone else and sets any state.
+  await call(blair, 'PUT', claim, { assignee_id: ids.manager });
+  await call(blair, 'PUT', `/api/calendar/events/${card.id}/todo-status`, { todo_status: 'cancelled' });
   // An older app still sends attendees: a group's dates take none, single or repeating, and keep the ones stored before.
   const legacyAttendee = (eventId: string) => pool.execute("INSERT INTO calendar_event_attendees (id, user_id, event_id, email, response_status) VALUES (UUID(), NULL, ?, 'legacy@example.test', 'accepted')", [eventId]);
   const attendees = [{ email: 'guest@example.test', response_status: 'needsAction' }];

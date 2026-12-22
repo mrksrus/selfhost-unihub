@@ -604,7 +604,8 @@ events.
   calendar for any group (Admin › Calendars); a group's manager makes one for
   their group (the group's page, Calendars). A group may have several. A
   group calendar starts with a `contribute` share to the group, so every
-  member sees it and adds subtasks; a manager raises or lowers that share and
+  member sees it and adds subtasks; a group ToDo list starts with `edit`, so
+  every member changes its tasks. A manager raises or lowers that share and
   shares further like anyone who manages. An organisation calendar starts
   unshared: it reaches people once an administrator shares it, for example
   with Everyone.

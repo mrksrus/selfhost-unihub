@@ -1267,7 +1267,9 @@ person's.
 
 Administrators create organisation calendars. An administrator or a group's
 manager creates a group calendar on request: every member sees it and
-contributes by default, the group's managers manage it; there is no approval
+contributes by default (a group ToDo list: every member edits it, and
+existing ones at the old default were raised once on upgrade; maintainer,
+2026-12-22, for 0.42.1), the group's managers manage it; there is no approval
 queue. Something deleted from a shared, group or organisation calendar goes
 to that calendar's own bin.
 

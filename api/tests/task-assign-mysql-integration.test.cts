@@ -197,6 +197,8 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   // ── Support's task list: a start sent as a claim takes what nobody holds, a move back sent as a release frees one's own, or nothing changes ──
   await pool.execute("INSERT INTO org_group_members (group_id, user_id, role, added_by) VALUES (?, ?, 'member', ?)", [groups.support, ids.stranger, ids.admin]);
   const rota = (await call(alex, 'POST', '/api/calendar/shared-calendars', { name: 'Rota', group_id: groups.support, group_tasks: true })).calendar;
+  // Alex lowers Support from edit to contribute: he edits as its manager, the other members do not.
+  await call(alex, 'PUT', `/api/calendar/calendars/${rota.id}/shares`, { principal: { kind: 'group', id: groups.support }, permission: 'contribute' });
   assert.deepEqual([(await call(blair, 'GET', '/api/calendar/calendars')).calendars.find((item: FixtureValue) => item.id === rota.id).group.member], [true]);
   const card = async (title: string) => (await call(alex, 'POST', '/api/calendar/events', { title, is_todo_only: true, calendar_id: rota.id })).event;
   const held = async (id: string) => ({ ...(await rows('SELECT todo_status, assignee_id, assigned_by FROM calendar_events WHERE id = ?', [id]))[0] });
