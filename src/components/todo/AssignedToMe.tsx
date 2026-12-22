@@ -25,7 +25,7 @@ function SubtaskItem({ task, subtask, list, actions, timezone }: Required<Assign
   const due = subtask.due_date ? dueDay(subtask.due_date, timezone) : null;
   return (
     <li className="grid grid-cols-[auto_1fr_auto] gap-x-3 px-3 py-3">
-      <StateCircle state={state} title={subtask.title} color={list?.color} onState={next => actions.setSubtaskState(task.id, subtask.id, next)} />
+      <StateCircle state={state} title={subtask.title} color={list?.color} onState={next => actions.moveItem({ task, subtask }, next, list)} />
       <div className="min-w-0">
         <p className="break-words font-medium">{subtask.title}</p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
@@ -41,7 +41,7 @@ function SubtaskItem({ task, subtask, list, actions, timezone }: Required<Assign
           <Button variant="ghost" size="icon-sm" className="-my-1 -mr-1 text-muted-foreground" aria-label={`More actions for ${subtask.title}`}><MoreHorizontal aria-hidden="true" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => actions.setSubtaskState(task.id, subtask.id, state === 'in_progress' ? 'open' : 'in_progress')}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => actions.moveItem({ task, subtask }, state === 'in_progress' ? 'open' : 'in_progress', list)}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </li>

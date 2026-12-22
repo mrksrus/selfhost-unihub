@@ -90,7 +90,7 @@ export interface CalendarSubtask extends Partial<SubtaskAuthorFields>, Partial<A
 }
 
 /** What a subtask write may carry: its title, place and tick, and in UniHub's own lists its state, due day and assignee. */
-export type SubtaskUpdate = Partial<Pick<CalendarSubtask, 'title' | 'is_done' | 'position' | 'state' | 'due_date'>> & Partial<Omit<TaskAssignRequest, 'claim'>> & { claim?: true };
+export type SubtaskUpdate = Partial<Pick<CalendarSubtask, 'title' | 'is_done' | 'position' | 'state' | 'due_date'>> & Partial<Omit<TaskAssignRequest, 'claim'>> & { claim?: true; release?: true };
 
 export interface CalendarAttendee {
   id?: string;
@@ -576,7 +576,7 @@ export const calendarApi = {
 
   async updateTodoStatus(
     id: string,
-    payload: { todo_status: TodoStatus; start_time?: string; end_time?: string; claim?: true }
+    payload: { todo_status: TodoStatus; start_time?: string; end_time?: string; claim?: true; release?: true }
   ): Promise<CalendarEvent> {
     const response = await api.put<{ event: CalendarEvent }>(`/calendar/events/${id}/todo-status`, payload);
     if (response.error) throw new CalendarRequestError(response, 'Could not update the task');

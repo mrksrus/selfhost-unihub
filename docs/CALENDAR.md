@@ -11,11 +11,12 @@ existing event storage and older combined calendars.
   can adjust their own setting. This initial value does not follow future
   membership changes.
 - **Give out work.** Choose a group ToDo list at creation. A member with
-  read access can take an available task or hand their own back, and
-  Start & assign on a task or subtask nobody holds starts it and gives it
-  to them in one write (a subtask's task stays unassigned). The server
-  checks membership and the current assignee under the task lock; an item
-  someone else holds stays theirs.
+  read access can take an available task or hand their own back. Starting
+  a task or subtask nobody holds gives it to them in one write (a
+  subtask's task stays unassigned), and moving their own item from In
+  progress back to To do frees it. The server checks membership and the
+  current assignee under the task lock; an item someone else holds stays
+  theirs.
   A list reuses calendar storage and the task board. Hiding a page does
   not itself finish tasks, remove assignments or reply to invitations.
 - **Invite people.** Create a single timed meeting on an eligible connected
@@ -791,7 +792,8 @@ pages). At free/busy all of it is empty.
 | Set a task to To do, In progress or Done | `edit`, or being its assignee |
 | Set a subtask's state | `edit`, `contribute` and a subtask the person added, or being its assignee |
 | Start a subtask (set it In progress) | as for its state; the same write sets its task to In progress, whatever the caller may do to the task itself, unless the task is done or cancelled |
-| Start & assign (`claim: true` with In progress): start an open task or subtask nobody holds on a group's list | being a member of the group, `read` or more; the same write makes the caller its assignee, its task's assignee unchanged. Not a member, held by someone else or closed: `409 TASK_UNAVAILABLE` and nothing changes. A start without `claim` never changes an assignee; the list's `group.member` says whether to offer it |
+| Take an item by starting it (`claim: true` with In progress): an open task or subtask nobody holds on a group's list | being a member of the group, `read` or more; the same write makes the caller its assignee, its task's assignee unchanged. Not a member, held by someone else or closed: `409 TASK_UNAVAILABLE` and nothing changes. The list's `group.member` says whether the page sends it |
+| Free an item by moving it back (`release: true` with To do: a task's `todo_status` null, a subtask's `state` `open`) | being its assignee: the same write clears the assignee and tells whoever gave it. Anyone else: the flag does nothing and the state follows the rows above. With another state, with `claim` or with `assignee_id`: `400`. A state write with neither flag never changes an assignee |
 | Hand an item back (remove oneself) | being its assignee |
 | Be given an item | active, Calendar on, `read` or more on the list |
 | Share the list while giving an item | `manage`, and the person within the caller's [reach](#sharing) |

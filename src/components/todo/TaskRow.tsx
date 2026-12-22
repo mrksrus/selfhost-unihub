@@ -1,7 +1,7 @@
 import { useContext, useRef, useState, type FormEvent } from 'react';
 import { CalendarClock, Loader2, MapPin, MoreHorizontal, Plus, Sun, UserPlus } from 'lucide-react';
 import { formatEventTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
-import { NEXT_STATE, TEAM_LISTS_ONLY, dueDay, isOverdue, progressOf, startTakes, statusFor, subtaskState, taskSection, taskState, taskWhen, undatedRefusal } from '@/lib/tasks';
+import { NEXT_STATE, TEAM_LISTS_ONLY, dueDay, isOverdue, progressOf, startTakes, subtaskState, taskSection, taskState, taskWhen, undatedRefusal } from '@/lib/tasks';
 import type { TaskActions } from '@/hooks/use-task-actions';
 import { useAfterMenu } from '@/hooks/use-after-menu';
 import { useSourceEmailUnlink } from '@/hooks/use-source-email-unlink';
@@ -127,8 +127,8 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
     // outlined row stays in the accessibility tree (opacity, not visibility), as its handle holds the keyboard's focus.
     <li id={drag?.overlay ? undefined : `task-${task.id}`} ref={drag?.setNodeRef} style={drag?.style}
       className={cn('group grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-row px-3 py-3', dragging && 'outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:opacity-0', drag?.overlay && draggingRowClass)}>
-      <StateCircle state={state} title={task.title} color={list?.color} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
-        onState={next => actions.setStatus.mutate({ id: task.id, todo_status: statusFor(next) })} />
+      <StateCircle state={state} title={task.title} color={list?.color} reason={edits || mine || takes ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
+        onState={next => actions.moveItem({ task }, next, list)} />
       <div className="min-w-0">
         <p className={cn('break-words font-medium', done && 'text-muted-foreground line-through')}>{task.title}</p>
         {/* A div: the progress bar is one, which a paragraph cannot hold. */}
@@ -178,7 +178,6 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
               {groupWork && me && !task.assignee && (
                 <DropdownMenuItem disabled={actions.assign.isPending} onClick={() => actions.assign.mutate({ id: task.id, person: { id: me, name: 'me' }, claim: true })}>Take task</DropdownMenuItem>
               )}
-              {takes && <DropdownMenuItem disabled={actions.setStatus.isPending} onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: 'in_progress', claim: true })}>Start &amp; assign</DropdownMenuItem>}
               {groupWork && mine && <DropdownMenuItem disabled={actions.assign.isPending} onClick={() => actions.assign.mutate({ id: task.id, person: null })}>Hand back task</DropdownMenuItem>}
               {edits && moving && <>
                 {/* The reason the greyed-out actions name, then the one the server takes meanwhile. */}
@@ -190,8 +189,8 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
               {(edits || contributes) && task.subtasks.length === 0 && <DropdownMenuItem onClick={() => setAddingSubtask(true)}>Add a subtask</DropdownMenuItem>}
               {(edits || mine) && <>
                 {(edits || (contributes && task.subtasks.length === 0)) && <DropdownMenuSeparator />}
-                {!takes && <DropdownMenuItem onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: state === 'in_progress' ? null : 'in_progress' })}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>}
-                <DropdownMenuItem onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: 'done' })}>Mark done</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => actions.moveItem({ task }, state === 'in_progress' ? 'open' : 'in_progress', list)}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => actions.moveItem({ task }, 'done', list)}>Mark done</DropdownMenuItem>
                 {/* What a list from a calendar server refuses stays in the menu, greyed, under the server's reason. */}
                 {list && edits && !team && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
                 {list && edits && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>}
@@ -326,9 +325,9 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
       className={cn('group/subtask flex min-h-8 items-center gap-2.5 touch:min-h-11', row.dragging && draggingRowClass)}>
       {!locked && canReorder && !compact && <DragHandle {...row.handle} label={`Reorder ${subtask.title}`} dragging={row.dragging} className={cn('mr-0.5 h-7 w-5 touch:mr-1', ON_ROW)} />}
       {/* The box carries the list's colour, as the task's mark does. */}
-      <Checkbox checked={state === 'done' ? true : state === 'in_progress' ? 'indeterminate' : false} disabled={locked && !mine} aria-label={subtask.title} style={markColors(list?.color)}
+      <Checkbox checked={state === 'done' ? true : state === 'in_progress' ? 'indeterminate' : false} disabled={locked && !mine && !takes} aria-label={subtask.title} style={markColors(list?.color)}
         className="data-[state=checked]:border-[color:var(--mark-ring,var(--mark))] data-[state=checked]:bg-[var(--mark)] data-[state=checked]:text-[color:var(--mark-on)] data-[state=indeterminate]:border-[color:var(--mark-ring,var(--mark))] data-[state=indeterminate]:text-[color:var(--mark)]"
-        onCheckedChange={() => actions.setSubtaskState(task.id, subtask.id, NEXT_STATE[state])} />
+        onCheckedChange={() => actions.moveItem({ task, subtask }, NEXT_STATE[state], list)} />
       {title !== null ? (
         <form className="flex flex-1 gap-2" onSubmit={event => {
           event.preventDefault();
@@ -363,9 +362,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
                   </DropdownMenuTrigger>
                 </PopoverAnchor>
                 <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
-                  {!subtask.is_done && (takes
-                    ? <DropdownMenuItem onClick={() => actions.setSubtaskState(task.id, subtask.id, 'in_progress', undefined, true)}>Start &amp; assign</DropdownMenuItem>
-                    : <DropdownMenuItem onClick={() => actions.setSubtaskState(task.id, subtask.id, state === 'in_progress' ? 'open' : 'in_progress')}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>)}
+                  {!subtask.is_done && <DropdownMenuItem onClick={() => actions.moveItem({ task, subtask }, state === 'in_progress' ? 'open' : 'in_progress', list)}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>}
                   {list && !locked && <>
                     {!team && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
                     <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>

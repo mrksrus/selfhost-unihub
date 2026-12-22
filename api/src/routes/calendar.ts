@@ -942,6 +942,8 @@ export = {
       const { todo_status, start_time, end_time } = body;
       const claim = (body as { claim?: unknown }).claim;
       if (claim !== undefined && (claim !== true || todo_status !== 'in_progress')) return { error: "claim is true with todo_status 'in_progress' only", status: 400 };
+      const release = (body as { release?: unknown }).release;
+      if (release !== undefined && (release !== true || todo_status !== null || has(body, 'assignee_id'))) return { error: 'release is true with todo_status null only', status: 400 };
       // Set when the time changes: what its writeback decision rests on.
       let timeDecidedFor: import('../services/calendar-move-state').WritebackIdentity | null = null;
       if (!['done', 'changed', 'time_moved', 'cancelled', 'in_progress', null].includes(todo_status!)) {
@@ -1023,16 +1025,18 @@ export = {
       if (timeDecidedFor) params.push(timeDecidedFor.calendarId, timeDecidedFor.objectId);
       // The calendar's guard first; a time move is fenced by the item's lock, which it holds (calendar-move-state.ts).
       let before: CalendarEvent | null = null;
+      let frees = false;
       const written = await withTransaction(async connection => {
         const locked = editor ? await calendarShares.lockEventWrite(connection, userId, id, target.ownerId, 'edit', target.event.calendar_id ?? null)
           : await calendarShares.lockAssigneeWrite(connection, userId, id, target.ownerId, target.event.calendar_id ?? null);
         if (!locked) return { affectedRows: 0 } as ResultSetHeader;
-        // Start & assign takes the task in this write, or refuses all of it.
+        // A claim takes the task in this write, or refuses all of it; a release frees it only from its holder.
         const takes = claim === true && await taskAssign.takesOnStart(connection, userId, target.event.calendar_id ?? null, locked.event.assignee_id,
           locked.event.todo_status === 'done' || locked.event.todo_status === 'cancelled');
         if (!editor && !takes && locked.event.assignee_id !== userId) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
         before = locked.event;
-        if (takes) await connection.execute('UPDATE calendar_events SET assignee_id = ?, assigned_by = ? WHERE id = ? AND user_id <=> ?', [userId, userId, id, target.ownerId]);
+        frees = release === true && locked.event.assignee_id === userId;
+        if (takes || frees) await connection.execute('UPDATE calendar_events SET assignee_id = ?, assigned_by = ? WHERE id = ? AND user_id <=> ?', [takes ? userId : null, takes ? userId : null, id, target.ownerId]);
         if (timeMoved) await fenceTaskLocks(connection);
         const [result] = await connection.execute<ResultSetHeader>(updateQuery, params);
         if (result.affectedRows && updates.includes('start_time = ?')) await calendarSeries.keepDateTimes(connection, id);
@@ -1046,8 +1050,10 @@ export = {
       if (written.affectedRows) {
         // Done by anyone but the person who gave the task tells them.
         const done = todo_status === 'done' && before!.todo_status !== 'done' ? (before!.assigned_by as string | null) ?? null : null;
-        await calendarShares.afterEventWrite(userId, target.event.calendar_id ?? null, { eventId: id, seriesKey: (target.event.series_id as string | null) ?? null, action: 'ticked', notified: done });
+        const handedBack = frees ? (before!.assigned_by as string | null) ?? null : null;
+        await calendarShares.afterEventWrite(userId, target.event.calendar_id ?? null, { eventId: id, seriesKey: (target.event.series_id as string | null) ?? null, action: 'ticked', notified: done ?? handedBack });
         await taskAssign.tell('done', done, userId, id);
+        await taskAssign.tell('handed_back', handedBack, userId, id);
       }
       return { event: await readEvent(userId, id) };
     } catch (error) {

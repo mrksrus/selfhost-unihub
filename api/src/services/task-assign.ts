@@ -161,7 +161,7 @@ async function assignTask(userId: string, eventId: string, body: Record<string, 
 }
 
 /**
- * A start sent with `claim: true` (Start & assign), in its transaction after
+ * A start sent with `claim: true` (a circle starting a free item), in its transaction after
  * the item's row is locked: a member of the list's group takes an open item
  * of the group's task list that nobody else holds; anything else refuses the
  * whole write. Answers whether the assignee changes.
@@ -181,8 +181,10 @@ function pointInput(body: Record<string, unknown>) {
     throw badRequest('INVALID_INPUT', 'due_date is a day written YYYY-MM-DD, or null.');
   }
   if (has('claim') && (body.claim !== true || body.state !== 'in_progress' || has('assignee_id'))) throw badRequest('INVALID_INPUT', "claim is true with state 'in_progress' only.");
+  if (has('release') && (body.release !== true || body.state !== 'open' || has('assignee_id'))) throw badRequest('INVALID_INPUT', "release is true with state 'open' only.");
   return {
     claim: body.claim === true,
+    release: body.release === true,
     assignee: has('assignee_id') ? assigneeInput(body) : undefined,
     due: has('due_date') ? body.due_date as string | null : undefined,
     // is_done alone keeps working for older pages: done, or not done without touching In progress.
@@ -199,8 +201,9 @@ type PointInput = ReturnType<typeof pointInput>;
  * (`point` carries its event_id and user_id). Answers who is to be told what.
  */
 async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string | null, point: Record<string, unknown>, input: PointInput, author: boolean) {
-  // Start & assign takes the point; its task stays unassigned.
+  // A claim takes the point (its task stays unassigned); a release frees it only from its holder.
   const takes = input.claim && await takesOnStart(cx, userId, calendarId, point.assignee_id, !!Number(point.is_done));
+  const frees = input.release && point.assignee_id === userId;
   const assignee = (point.assignee_id === userId || takes) && !author;
   if (!author && (!assignee || input.due !== undefined || (input.assignee && input.assignee.assigneeId !== null))) return null;
   const sets: string[] = [];
@@ -220,6 +223,7 @@ async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string 
   }
   if (input.due !== undefined) { sets.push('due_date = ?'); params.push(input.due); }
   if (takes) { sets.push('assignee_id = ?', 'assigned_by = ?'); params.push(userId, userId); }
+  if (frees) { sets.push('assignee_id = NULL', 'assigned_by = NULL'); notices.push(['handed_back', point.assigned_by as string | null]); }
   const next = input.assignee?.assigneeId;
   if (input.assignee && next !== point.assignee_id) {
     if (next) await assertAssignable(cx, userId, calendarId!, next, input.assignee.share);

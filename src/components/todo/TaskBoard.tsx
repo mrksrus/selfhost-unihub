@@ -4,7 +4,7 @@ import { ChevronLeft } from 'lucide-react';
 import { AuthContext } from '@/contexts/auth-context';
 import type { AssignTo, TaskActions } from '@/hooks/use-task-actions';
 import type { CalendarCalendar, CalendarEvent } from '@/lib/calendar-api';
-import { STATE_LABELS, startTakes, statusFor, subtaskState, taskState, type TaskState } from '@/lib/tasks';
+import { STATE_LABELS, startTakes, subtaskState, taskState, type TaskState } from '@/lib/tasks';
 import { readOnlyReason } from '@/components/calendar/calendar-access';
 import { ROW_LINK } from '@/components/admin/person-words';
 import { SortableBoard, type BoardColumn, type BoardMove } from '@/components/ui/sortable-board';
@@ -65,8 +65,9 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
       const list = listOf(task);
       const refusal = paused ?? (list ? readOnlyReason(list) : null);
       const edits = !refusal || (own && !paused);
-      return { list, edits, mayAssign: edits && !!list?.takes_assignees, takes: !paused && startTakes(list, item, state, me),
-        locked: paused ?? (list?.archived ? refusal : edits || mine ? null : refusal ?? 'Only the person this is given to moves it.') };
+      const takes = !paused && startTakes(list, item, state, me);
+      return { list, edits, mayAssign: edits && !!list?.takes_assignees, takes,
+        locked: paused ?? (list?.archived ? refusal : edits || mine || takes ? null : refusal ?? 'Only the person this is given to moves it.') };
     };
     if (project) return project.subtasks.map(subtask => ({
       id: subtask.id, title: subtask.title, state: subtaskState(subtask), assignee: subtask.assignee ?? null, task: project, subtask,
@@ -100,10 +101,7 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
     return [column(NOBODY, 'Nobody'), ...[...people.values()].sort((a, b) => a.name.localeCompare(b.name)).map(person => column(person.id, person.name, person))];
   }, [cards, by, project, doneView]);
 
-  const setState = (card: Card, state: TaskState, claim?: true) => {
-    if (card.subtask) actions.setSubtaskState(card.task.id, card.subtask.id, state, card.state, claim);
-    else actions.setStatus.mutate({ id: card.id, todo_status: statusFor(state), claim });
-  };
+  const setState = (card: Card, state: TaskState) => actions.moveItem(card, state, card.list);
   const assign = (card: Card, person: AssignTo, share?: boolean) => {
     if (card.subtask) actions.assignSubtask(card.task.id, card.subtask.id, person, share);
     else actions.assign.mutate({ id: card.id, person, share });
@@ -141,7 +139,7 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
         canDrag={card => by === 'state' ? !card.locked : card.mayAssign}>
         {(card, drag) => (
           <BoardCard key={card.id} card={card} drag={drag} timezone={timezone} refocus={refocus} open={!card.subtask && card.id === openId} showList={showLists && !project}
-            onState={(state, claim) => { setState(card, state, claim); if (!claim) setSaid(`${card.title} moved to ${STATE_LABELS[state]}.`); }}
+            onState={state => { setState(card, state); setSaid(`${card.title} moved to ${STATE_LABELS[state]}.`); }}
             onAssign={(person, share) => assign(card, person, share)}
             onEdit={!card.subtask && card.edits ? () => onEdit(card.task) : undefined}
             onBoard={!card.subtask && card.task.subtasks.length > 0 ? () => onBoard(card.task) : undefined} />

@@ -32,7 +32,7 @@ export interface Card {
   mayAssign: boolean;
   /** Why the person cannot move it between states; null when they can. */
   locked: string | null;
-  /** Starting it gives it to the person, also where it is locked otherwise. */
+  /** Starting it gives it to the person, who may then only start it. */
   takes: boolean;
 }
 
@@ -50,8 +50,7 @@ export function BoardCard({ card, drag, timezone, refocus, open = false, showLis
   /** The board holds several lists: the card names its own. */
   showList?: boolean;
   refocus?: MutableRefObject<Refocus | null>;
-  /** claim: Start & assign. */
-  onState: (state: TaskState, claim?: true) => void;
+  onState: (state: TaskState) => void;
   onAssign: (person: AssignTo, share?: boolean) => void;
   /** Opens the task for editing; absent for a subtask and for someone who cannot edit. */
   onEdit?: () => void;
@@ -66,7 +65,7 @@ export function BoardCard({ card, drag, timezone, refocus, open = false, showLis
     const target = refocus?.current;
     if (target?.id === card.id && document.activeElement === document.body) (target.part === 'circle' ? circle : menuButton).current?.focus();
   }, [card.id, refocus]);
-  const moveBy = (part: Refocus['part'], next: TaskState, claim?: true) => { if (refocus) refocus.current = { id: card.id, part }; onState(next, claim); };
+  const moveBy = (part: Refocus['part'], next: TaskState) => { if (refocus) refocus.current = { id: card.id, part }; onState(next); };
   const { task, subtask, state, list } = card;
   const done = state === 'done';
   const due = subtask?.due_date ? dueDay(subtask.due_date, timezone) : null;
@@ -96,9 +95,7 @@ export function BoardCard({ card, drag, timezone, refocus, open = false, showLis
             <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
               {card.locked && <DropdownMenuItem id={reasonId} disabled className="max-w-64 whitespace-normal">{card.locked}</DropdownMenuItem>}
               {STATES.map(next => (
-                next === 'in_progress' && card.takes
-                  ? <DropdownMenuItem key={next} onClick={() => moveBy('menu', next, true)}>Start &amp; assign</DropdownMenuItem>
-                  : <DropdownMenuItem key={next} disabled={!!card.locked || next === state} aria-describedby={card.locked ? reasonId : undefined} onClick={() => moveBy('menu', next)}>Move to {STATE_LABELS[next]}</DropdownMenuItem>
+                <DropdownMenuItem key={next} disabled={!!card.locked || next === state || (card.takes && !card.edits && next !== 'in_progress')} aria-describedby={card.locked ? reasonId : undefined} onClick={() => moveBy('menu', next)}>Move to {STATE_LABELS[next]}</DropdownMenuItem>
               ))}
               {(card.mayAssign || unassignable) && <DropdownMenuSeparator />}
               {unassignable && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}

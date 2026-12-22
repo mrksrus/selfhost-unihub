@@ -10,8 +10,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
 - Group calendars start without automatic ToDos or attendance prompts.
   Managers can create a group task list separately. Members can take an
-  unassigned task or hand their own task back; Start & assign on a task
-  or subtask nobody holds starts it and gives it to them.
+  unassigned task or hand their own task back; starting a task or
+  subtask nobody holds gives it to them, and moving it back to To do
+  frees it.
 - Share busy times with titles. A level given to one person now replaces
   what their groups and Everyone give them; owners and managers keep
   their rights, and earlier personal grants keep adding to group access.

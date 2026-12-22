@@ -5,7 +5,7 @@ import { useSourceEmailUnlink } from '@/hooks/use-source-email-unlink';
 import type { TaskActions } from '@/hooks/use-task-actions';
 import { formatEventTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import type { CalendarPermission } from '@/lib/calendar-shares-api';
-import { STATE_LABELS, statusFor, taskSection, taskState, taskWhen, undatedRefusal, type TaskState } from '@/lib/tasks';
+import { STATE_LABELS, startTakes, taskSection, taskState, taskWhen, undatedRefusal, type TaskState } from '@/lib/tasks';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AssigneePicker } from '@/components/todo/AssigneePicker';
@@ -82,8 +82,8 @@ export function TaskPanel({ task, actions, timezone, onEdit, onMove, onMoveList,
         </div>
       </div>
       <div className="flex gap-3">
-        <StateCircle state={state} title={task.title} color={list?.color} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
-          onState={next => actions.setStatus.mutate({ id: task.id, todo_status: statusFor(next) })} />
+        <StateCircle state={state} title={task.title} color={list?.color} reason={edits || mine || startTakes(list, task, state, me) ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
+          onState={next => actions.moveItem({ task }, next, list)} />
         <h2 className="min-w-0 break-words text-lg font-semibold leading-6">{task.title}</h2>
       </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 text-sm">
@@ -106,7 +106,7 @@ export function TaskPanel({ task, actions, timezone, onEdit, onMove, onMoveList,
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className={value} aria-label={`State: ${STATE_LABELS[state]}`}>{STATE_LABELS[state]}</Button></DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              {STATES.map(next => <DropdownMenuItem key={next} disabled={next === state} onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: statusFor(next) })}>Move to {STATE_LABELS[next]}</DropdownMenuItem>)}
+              {STATES.map(next => <DropdownMenuItem key={next} disabled={next === state} onClick={() => actions.moveItem({ task }, next, list)}>Move to {STATE_LABELS[next]}</DropdownMenuItem>)}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : fixed(STATE_LABELS[state]))}
