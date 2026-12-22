@@ -2,7 +2,7 @@ import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } fr
 import { Link } from 'react-router-dom';
 import { ChevronLeft, Columns3, Plus } from 'lucide-react';
 import { AuthContext } from '@/contexts/auth-context';
-import type { TaskActions } from '@/hooks/use-task-actions';
+import type { AssignTo, TaskActions } from '@/hooks/use-task-actions';
 import type { CalendarCalendar, CalendarEvent, TaskAssignee } from '@/lib/calendar-api';
 import { STATE_LABELS, isOverdue, startTakes, subtaskState, taskState, taskWhen, type TaskState } from '@/lib/tasks';
 import { readOnlyReason } from '@/components/calendar/calendar-access';
@@ -10,26 +10,28 @@ import { ROW_LINK } from '@/components/admin/person-words';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/page-states';
 import { SortableBoard, type BoardCardDrag, type BoardColumn, type BoardMove } from '@/components/ui/sortable-board';
-import { BoardCard, CardAction, CardHead, GAP, ListTag, MAX_CARD, MIN_CARD, OlderDone, Pack, Pieces, Raised, type Packed } from '@/components/todo/BoardCards';
+import { BoardCard, CardAction, CardHead, GAP, ListTag, MAX_CARD, MIN_CARD, OlderDone, Pack, PersonBadge, Pieces, Raised, StateHead, type Packed } from '@/components/todo/BoardCards';
 import { BoardLine } from '@/components/todo/BoardLine';
-import { menuButtonId, startsOnly, type Item, type Refocus } from '@/components/todo/board-item';
+import { assignItem, menuButtonId, startsOnly, type Item, type Refocus } from '@/components/todo/board-item';
+import { FreeItems } from '@/components/todo/FreeItems';
 import { AddSubtask } from '@/components/todo/TaskRow';
 
 /** Done never grows on the board: the newest few, then the link to the Done view. */
 const DONE_SHOWN = 3;
-const SINGLE = 'single';
+const SINGLE = 'single', STATE = 'state', FREE = 'free';
 const itemId = (item: Item) => item.id;
 const itemName = (item: Item) => item.title;
 const doneAt = (item: Item) => new Date(item.subtask ? item.subtask.updated_at : item.task.done_at ?? item.task.updated_at).getTime();
 const newestFirst = (a: Item, b: Item) => doneAt(b) - doneAt(a);
 const progressWords = (task: CalendarEvent) => `${task.subtasks.filter(subtask => subtask.is_done).length} of ${task.subtasks.length} done`;
-// A group of lines is "<where>|<state>": a project's or the single tasks'.
+// A group of lines is "<where>|<state>": a project's, the single tasks', a state's panel or a person's.
 const groupOf = (zone: string) => zone.slice(0, zone.lastIndexOf('|'));
 const stateOf = (zone: string) => zone.slice(zone.lastIndexOf('|') + 1) as TaskState;
 /** The card an item's own To do and In progress stand in. */
 const homeOf = (item: Item) => item.subtask || item.task.subtasks.length ? `p:${item.task.id}` : SINGLE;
 // An empty group still takes a drop where its frame gives it room; it shows nothing itself.
 const TARGET = <li aria-hidden="true" />;
+const nothing = (text: string) => <li className="px-2.5 py-2 text-sm text-muted-foreground">{text}</li>;
 
 /** A task with the lines of its subtasks; `adds`: the person may add a subtask to it. */
 interface Entry { head: Item; points: Item[]; adds: boolean }
@@ -45,7 +47,6 @@ interface Props {
   listOf: (task: CalendarEvent) => CalendarCalendar | undefined;
   /** The board holds several lists: each project and single task names its own. */
   showLists?: boolean;
-  /** The view; By state and By person are drawn by project for now. */
   by: 'project' | 'state' | 'person';
   actions: TaskActions;
   timezone: string | null;
@@ -64,21 +65,25 @@ interface Props {
 }
 
 /**
- * The tasks of one list or of all lists as cards: a card per task with
- * subtasks, holding them all, and "Single tasks" for the rest. A drop on
- * another state does what the circle does, a drop within a state changes
- * the order.
+ * The tasks of one list or of all lists as cards, in three views. By project:
+ * a card per task with subtasks, holding them all, and "Single tasks" for the
+ * rest. By state: what is in progress and the newest done in the first
+ * column, what waits as project cards beside it. By person: what nobody has,
+ * then a card per person. A drop on another state does what the circle does,
+ * a drop within a state changes the order, a drop on a person gives the item.
  * Each item takes its rights and its picker from its own list; the server
  * decides who may do what.
  */
-export function TaskBoard({ tasks, project, listOf, showLists = false, actions, timezone, paused = null, onOpen, beside, openId = null, onNew, listBoard, doneView }: Props) {
-  const me = useContext(AuthContext)?.user?.id;
+export function TaskBoard({ tasks, project, listOf, showLists = false, by, actions, timezone, paused = null, onOpen, beside, openId = null, onNew, listBoard, doneView }: Props) {
+  const user = useContext(AuthContext)?.user;
+  const me = user?.id;
   // A move from a line's menu or circle is told to a screen reader here; a drag announces itself.
   const [said, setSaid] = useState('');
   // The line a menu or its circle just moved: a new element in its new place, whose control takes the focus back.
   const refocus = useRef<Refocus | null>(null);
   // A line whose circle was clicked moves, so another can slide under the pointer: circles rest for half a second after such a click.
   const moved = useRef(0);
+  const [giving, setGiving] = useState<{ person: TaskAssignee; anchor: HTMLElement } | null>(null);
   const projectList = project && listOf(project);
 
   // As many cards beside each other as fit at 312 px, none wider than 376 px; one column takes the width it has.
@@ -146,6 +151,7 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, actions, 
   // The groups of lines the view holds, filled while its cards are put together, and what each line says under its title.
   const columns: BoardColumn<Item>[] = [];
   const lines = new Map<string, { under?: ReactNode; order?: { up?: () => void; down?: () => void } }>();
+  const holders = new Map<string, AssignTo>();
   const under = (item: Item, home: boolean) => {
     const parts = [
       // Outside its project's card an item names its project; a project standing as a line says how far it is.
@@ -180,12 +186,12 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, actions, 
   };
 
   const at = (items: readonly Item[], state: TaskState) => items.filter(item => item.state === state);
-  /** A project's card: its heading, its bar, then its subtasks. */
-  const projectCard = ({ head, points, adds }: Entry): Card => {
+  /** A project's card: its heading, its bar, then its subtasks. `waiting`: only what is to do (By state). */
+  const projectCard = ({ head, points, adds }: Entry, waiting = false): Card => {
     const group = `p:${head.id}`;
-    const now = at(points, 'in_progress'), todo = at(points, 'open');
-    const done = project ? at(points, 'done') : at(points, 'done').sort(newestFirst).slice(0, DONE_SHOWN);
-    const nowId = zone(group, 'in_progress', now, { ordered: head.edits });
+    const now = waiting ? [] : at(points, 'in_progress'), todo = at(points, 'open');
+    const done = waiting ? [] : project ? at(points, 'done') : at(points, 'done').sort(newestFirst).slice(0, DONE_SHOWN);
+    const nowId = waiting ? null : zone(group, 'in_progress', now, { ordered: head.edits });
     const todoId = zone(group, 'open', todo, { ordered: head.edits });
     const doneId = done.length ? zone(group, 'done', done) : null;
     return { key: head.id, weight: points.length + 3, draw: column => (
@@ -193,9 +199,9 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, actions, 
         <div className="relative">
           {line(head)}
           <div className="px-2 pb-2.5 pt-1.5"><Pieces task={head.task} color={head.list?.color} /></div>
-          {!now.length && over(column(nowId))}
+          {nowId && !now.length && over(column(nowId))}
         </div>
-        {now.length > 0 && <Raised>{column(nowId)}</Raised>}
+        {nowId && now.length > 0 && <Raised>{column(nowId)}</Raised>}
         <div className="px-1 touch:px-0">{todo.length > 0 && column(todoId)}{doneId && column(doneId)}</div>
         <div className="relative">
           {adds && <AddSubtask task={head.task} actions={actions} className="h-9 pl-[11px] touch:h-11" />}
@@ -205,18 +211,18 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, actions, 
     ) };
   };
   /** The tasks without subtasks in one card. */
-  const singleCard = (singles: readonly Item[]): Card | null => {
-    const now = at(singles, 'in_progress'), todo = at(singles, 'open');
+  const singleCard = (singles: readonly Item[], waiting = false): Card | null => {
+    const now = waiting ? [] : at(singles, 'in_progress'), todo = at(singles, 'open');
     if (!now.length && !todo.length) return null;
-    const nowId = zone(SINGLE, 'in_progress', now, { ordered: !paused });
+    const nowId = waiting ? null : zone(SINGLE, 'in_progress', now, { ordered: !paused });
     const todoId = zone(SINGLE, 'open', todo, { ordered: !paused });
     return { key: SINGLE, weight: now.length + todo.length + 2, draw: column => (
       <BoardCard label="Single tasks">
         <div className="relative">
-          <CardHead title="Single tasks" meta={`${now.length + todo.length} open${now.length ? `, ${now.length} in progress` : ''}`} />
-          {!now.length && over(column(nowId))}
+          <CardHead title="Single tasks" meta={waiting ? `${todo.length} to do` : `${now.length + todo.length} open${now.length ? `, ${now.length} in progress` : ''}`} />
+          {nowId && !now.length && over(column(nowId))}
         </div>
-        {now.length > 0 && <Raised>{column(nowId)}</Raised>}
+        {nowId && now.length > 0 && <Raised>{column(nowId)}</Raised>}
         <div className="px-1 touch:px-0">{todo.length > 0 && column(todoId)}</div>
         <div className="relative">
           <CardAction onClick={onNew}>Add a task</CardAction>
@@ -239,15 +245,77 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, actions, 
       : <EmptyState icon={Columns3} title="No open tasks" action={<Button variant="outline" onClick={onNew}><Plus aria-hidden="true" />New task</Button>} />;
   };
 
-  // By state and By person follow; until then every view is By project.
-  const draw = byProject();
+  const byState = (): Draw => {
+    const waits = (entry: Entry) => entry.points.some(point => point.state === 'open');
+    // A project with nothing left to do stands as a line of its own, so it can be finished.
+    const now = live.flatMap(entry => entry.points.length ? [...(entry.head.state === 'in_progress' && !waits(entry) ? [entry.head] : []), ...at(entry.points, 'in_progress')] : at([entry.head], 'in_progress'));
+    const allDone = [...projects.filter(entry => entry.head.state !== 'done').flatMap(entry => at(entry.points, 'done')), ...at(live.map(entry => entry.head), 'done'), ...doneTasks].sort(newestFirst);
+    const done = project ? allDone : allDone.slice(0, DONE_SHOWN);
+    const older = doneTasks.length - done.filter(item => !item.subtask).length;
+    const nowId = zone(STATE, 'in_progress', now, { home: false, empty: nothing('Nothing in progress') });
+    const doneId = zone(STATE, 'done', done, { home: false, empty: nothing('Nothing done yet') });
+    const cards = [...projects.filter(entry => entry.head.state !== 'done' && (waits(entry) || entry.head.state === 'open')).map(entry => projectCard(entry, true)), singleCard(singles, true)];
+    const waiting = projects.reduce((sum, entry) => sum + (entry.head.state === 'done' ? 0 : at(entry.points, 'open').length), 0) + at(singles, 'open').length;
+    return column => {
+      const running = <BoardCard label="In progress"><StateHead title="In progress" count={now.length} /><Raised>{column(nowId)}</Raised></BoardCard>;
+      const finished = <BoardCard label="Done"><StateHead title="Done" count={allDone.length} /><div className="px-1 touch:px-0">{column(doneId)}</div><OlderDone count={older} to={doneView} /></BoardCard>;
+      // Beside the panels its heading stands level with theirs, which have a card's edge above them.
+      const todo = (columnCount: number) => <section aria-label="To do" className={count === 1 ? 'min-w-0' : 'min-w-0 pt-2.5'}><StateHead title="To do" count={waiting} />{pack(cards, columnCount, column)}</section>;
+      // On a phone they follow each other: In progress, To do, Done.
+      return count === 1 ? <div className="grid max-w-[30rem]" style={{ gap: GAP }}>{running}{todo(1)}{finished}</div>
+        : <div className="flex items-start" style={{ gap: GAP }}><div className="grid shrink-0" style={{ gap: GAP, width: cardWidth }}>{running}{finished}</div>{todo(count - 1)}</div>;
+    };
+  };
+
+  const byPerson = (): Draw => {
+    // Subtasks, tasks without subtasks, and a project only when it is itself given to someone; done is left out.
+    const open = live.filter(entry => entry.head.state !== 'done').flatMap(entry => entry.points.length ? [...(entry.head.assignee ? [entry.head] : []), ...entry.points.filter(point => point.state !== 'done')] : [entry.head]);
+    const people = new Map(open.flatMap(item => item.assignee ? [[item.assignee.id, item.assignee] as const] : []));
+    const gives = open.some(item => item.mayAssign);
+    const self = user && (people.has(user.id) || gives) ? people.get(user.id) ?? { id: user.id, name: user.full_name || user.email, sees: true } : null;
+    const free = open.filter(item => !item.assignee);
+    const card = (person: TaskAssignee | null): Card => {
+      const group = person ? `person:${person.id}` : FREE, you = !!person && person.id === me;
+      const label = !person ? 'Free to take' : you ? 'You' : person.name;
+      const items = person ? open.filter(item => item.assignee?.id === person.id) : free;
+      const now = at(items, 'in_progress'), todo = at(items, 'open');
+      holders.set(group, person);
+      const nowId = now.length ? zone(group, 'in_progress', now, { label, home: false }) : null;
+      const todoId = zone(group, 'open', todo, { label, home: false });
+      const load = [now.length && `${now.length} in progress`, todo.length && `${todo.length} to do`].filter(Boolean).join(', ') || 'Nothing right now';
+      return { key: group, weight: items.length + 2, draw: column => (
+        <BoardCard label={label}>
+          <div className="relative">
+            <CardHead title={label} badge={<PersonBadge person={person ?? undefined} you={you} />} meta={person ? load : items.length ? `${items.length} ${items.length === 1 ? 'item' : 'items'} nobody has` : 'Nothing is free'} />
+            {!items.length && over(column(todoId))}
+          </div>
+          {nowId && <Raised>{column(nowId)}</Raised>}
+          <div className="px-1 touch:px-0">{items.length > 0 && column(todoId)}</div>
+          {person && gives && <CardAction onClick={anchor => setGiving({ person, anchor })}>{you ? 'Take a free item' : 'Give a free item'}</CardAction>}
+        </BoardCard>
+      ) };
+    };
+    const cards = [card(null), ...(self ? [card(self)] : []), ...[...people.values()].filter(person => person.id !== me).sort((a, b) => a.name.localeCompare(b.name)).map(card)];
+    return column => <>
+      {pack(cards, count, column)}
+      <FreeItems anchor={giving?.anchor ?? null} to={giving && giving.person.id === me ? null : giving?.person.name ?? null} items={free.filter(item => item.mayAssign)} onClose={() => setGiving(null)}
+        onGive={item => giving && assignItem(actions, item, giving.person)} />
+    </>;
+  };
+
+  const draw = by === 'person' ? byPerson() : by === 'state' ? byState() : byProject();
 
   const move = ({ item, to, index }: BoardMove<Item>) => {
-    if (stateOf(to) !== item.state) setState(item, stateOf(to));
+    if (by === 'person') {
+      // A drop on a person gives the item; it never changes its state.
+      const person = holders.get(groupOf(to)) ?? null;
+      if ((item.assignee?.id ?? null) !== (person?.id ?? null)) assignItem(actions, item, person);
+    } else if (stateOf(to) !== item.state) setState(item, stateOf(to));
     else if (index !== null) place(item, columns.find(column => column.id === to)?.items ?? [], index);
   };
-  // A line goes to another state of its own card, never to another project.
-  const canMoveTo = (item: Item, to: string) => !item.locked && !(startsOnly(item) && stateOf(to) !== 'in_progress') && groupOf(to) === homeOf(item);
+  // A line goes to another state of its own card or to a state's panel, never to another project.
+  const canMoveTo = (item: Item, to: string) => by === 'person' ? item.mayAssign
+    : !item.locked && !(startsOnly(item) && stateOf(to) !== 'in_progress') && (groupOf(to) === STATE || groupOf(to) === homeOf(item));
 
   return (
     <>
@@ -256,7 +324,7 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, actions, 
       {/* The lines of a group stand close, and the ring of a group under the pointer hugs them. */}
       <div ref={board} className="[&_ul]:!space-y-0 [&_ul]:!ring-offset-0">
         <SortableBoard columns={columns} getId={itemId} getName={itemName} onMove={move} canMoveTo={canMoveTo} holdCard
-          canDrag={item => !item.locked} layout={column => draw(column)}>
+          canDrag={item => by === 'person' ? item.mayAssign : !item.locked} layout={column => draw(column)}>
           {line}
         </SortableBoard>
       </div>
