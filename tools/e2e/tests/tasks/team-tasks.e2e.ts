@@ -135,6 +135,9 @@ test('[39.1-05] on a group\'s task list a click on a free item\'s circle takes i
     // Undo takes back both; so does "Move to To do" after a second start.
     await screen.getByRole('button', 'Undo', { exact: true }).tap();
     await expect.poll(() => held(posterId), { timeout: 15_000 }).toEqual(['open', null]);
+    // The board takes a second click on a circle for a double click for half a second.
+    const again = () => new Promise((resolve) => setTimeout(resolve, 600));
+    await again();
     await screen.getByRole('button', `Start ${poster}`).tap();
     await expect.poll(() => held(posterId), { timeout: 15_000 }).toEqual(['in_progress', alexId]);
     await screen.getByRole('button', `More actions for ${poster}`).tap();
@@ -143,6 +146,7 @@ test('[39.1-05] on a group\'s task list a click on a free item\'s circle takes i
     await expect(screen.getByRole('button', `Assign ${poster}`)).toBeVisible();
 
     // By state it stands in In progress under its project's name, and every move is in its menu.
+    await again();
     await screen.getByRole('button', `Start ${poster}`).tap();
     await expect.poll(() => held(posterId), { timeout: 15_000 }).toEqual(['in_progress', alexId]);
     await screen.getByRole('radio', 'By state', { exact: true }).tap();
