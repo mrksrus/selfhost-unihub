@@ -42,8 +42,7 @@ function deferred<T>() {
 }
 // By state has a region per state, which the checks of where a line stands read.
 const BY_STATE = '/todo?view=board&list=team&by=state';
-const mount = (scope = { ended: false }, path = BY_STATE, me?: string) => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+const mount = (scope = { ended: false }, path = BY_STATE, me?: string, client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) => {
   return render(
     <SessionScopeContext.Provider value={scope}>
       <AuthContext.Provider value={me ? { user: { id: me, email: `${me}@example.com`, full_name: 'Ada Example' } } as never : undefined}>
@@ -199,6 +198,31 @@ describe('the board', () => {
       await waitFor(() => expect(screen.getByText('Write copy moved to Ben Example.')).toBeInTheDocument());
       await waitFor(async () => expect(await cards('Ben Example')).toEqual(expect.arrayContaining([expect.stringContaining('Write copy')])));
       await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move Write copy' })));
+    } finally { restore(); }
+  });
+
+  it('gives nobody a free line that a refresh shows with someone else while it is held over a person', async () => {
+    const restore = measured();
+    try {
+      const ben = { id: 'ben', name: 'Ben Example', sees: true }, cara = { id: 'cara', name: 'Cara Example', sees: true };
+      let events = [task('Write copy'), task('Order prints', { assignee: ben }), task('Send invites', { assignee: cara })];
+      vi.mocked(api.get).mockImplementation(async (path: string) => path === '/calendar/calendars'
+        ? { data: { calendars: [list('team', 'Team')] } } : { data: { events } });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+      mount(undefined, '/todo?view=board&list=team&by=person', undefined, client);
+      const handle = await screen.findByRole('button', { name: 'Move Write copy' });
+      handle.focus();
+      await act(async () => { fireEvent.keyDown(handle, { code: 'Space', key: ' ' }); });
+      await waitFor(() => expect(screen.getByText('Picked up Write copy, position 1 of 1 in Free to take.')).toBeInTheDocument());
+      await act(async () => { fireEvent.keyDown(handle, { code: 'ArrowRight', key: 'ArrowRight' }); });
+      await waitFor(() => expect(screen.getByText('Write copy is over Ben Example.')).toBeInTheDocument());
+      // Cara takes it on her own device; this board learns it before the line is let go.
+      events = [task('Write copy', { assignee: cara }), events[1], events[2]];
+      await act(async () => { await client.invalidateQueries(); });
+      await waitFor(async () => expect(await cards('Cara Example')).toEqual(expect.arrayContaining([expect.stringContaining('Write copy')])));
+      await act(async () => { fireEvent.keyDown(screen.getByRole('button', { name: 'Move Write copy' }), { code: 'Space', key: ' ' }); });
+      await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Changed in the meantime' })));
+      expect(api.put).not.toHaveBeenCalled();
     } finally { restore(); }
   });
 

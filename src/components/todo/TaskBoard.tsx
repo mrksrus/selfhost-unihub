@@ -83,6 +83,8 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
   const refocus = useRef<Refocus | null>(null);
   // A line whose circle was clicked moves, so another can slide under the pointer: circles rest for half a second after such a click.
   const moved = useRef(0);
+  // The line being moved as it stood when it was picked up: a refresh may show it with someone else before it is let go.
+  const picked = useRef<Item | null>(null);
   const [giving, setGiving] = useState<{ person: TaskAssignee; anchor: HTMLElement } | null>(null);
   const projectList = project && listOf(project);
 
@@ -307,9 +309,11 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
 
   const move = ({ item, to, index }: BoardMove<Item>) => {
     if (by === 'person') {
-      // A drop on a person gives the item; it never changes its state. One picked up from "Free to take" goes only while it is still free.
-      const person = holders.get(groupOf(to)) ?? null;
-      if ((item.assignee?.id ?? null) !== (person?.id ?? null)) assignItem(actions, item, person, undefined, !item.assignee);
+      // A drop on a person gives the item; it never changes its state. One picked up from "Free to take" goes only while it is still free,
+      // and one that changed hands while it was held goes nowhere.
+      const person = holders.get(groupOf(to)) ?? null, was = picked.current?.id === item.id ? picked.current : item;
+      if ((was.assignee?.id ?? null) !== (item.assignee?.id ?? null)) actions.changed();
+      else if ((item.assignee?.id ?? null) !== (person?.id ?? null)) assignItem(actions, item, person, undefined, !was.assignee);
     } else if (stateOf(to) !== item.state) setState(item, stateOf(to));
     else if (index !== null) place(item, columns.find(column => column.id === to)?.items ?? [], index);
   };
@@ -323,7 +327,7 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
       <p role="status" className="sr-only">{said}</p>
       {/* The lines of a group stand close, and the ring of a group under the pointer hugs them. */}
       <div ref={board} className="[&_ul]:!space-y-0 [&_ul]:!ring-offset-0">
-        <SortableBoard columns={columns} getId={itemId} getName={itemName} onMove={move} canMoveTo={canMoveTo} holdCard
+        <SortableBoard columns={columns} getId={itemId} getName={itemName} onMove={move} onPick={item => { picked.current = item; }} canMoveTo={canMoveTo} holdCard
           canDrag={item => by === 'person' ? item.mayAssign : !item.locked} layout={column => draw(column)}>
           {line}
         </SortableBoard>

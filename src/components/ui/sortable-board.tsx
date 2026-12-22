@@ -61,6 +61,8 @@ interface Props<T> {
   /** False where the order within a column is not this person's to change: cards then move between columns only. */
   canSort?: boolean;
   onMove: (move: BoardMove<T>) => void;
+  /** A card was picked up, as it stood then: by the time it is let go the columns may show it changed. */
+  onPick?: (item: T) => void;
   /** Whether a card may go to another column; its own column always takes it. */
   canMoveTo?: (item: T, column: string) => boolean;
   /** A card let go over a DropTarget outside the columns. */
@@ -88,7 +90,7 @@ const keepPlaces = () => null;
 // A DropTarget's id and name; a card or column carries other data.
 const targetOf = (over: Over | null) => over?.data.current?.target ? over.data.current as { target: string; label: string } : undefined;
 
-export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = true, onMove, canMoveTo, onDrop, places = false, canDropOn, onDropOn, holdCard = false, rows = false, layout, children }: Props<T>) {
+export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = true, onMove, onPick, canMoveTo, onDrop, places = false, canDropOn, onDropOn, holdCard = false, rows = false, layout, children }: Props<T>) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
@@ -204,7 +206,7 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
 
   return (
     <DndContext sensors={sensors} collisionDetection={collisions} accessibility={{ announcements, screenReaderInstructions: INSTRUCTIONS }}
-      onDragStart={({ active }) => { dropped.current = null; setActive(itemOf(active.id) ?? null); }} onDragOver={event => { setOver(columnOf(event.over?.id)?.id ?? null); if (places) showLine(event); }}
+      onDragStart={({ active }) => { const item = itemOf(active.id) ?? null; dropped.current = null; setActive(item); if (item) onPick?.(item); }} onDragOver={event => { setOver(columnOf(event.over?.id)?.id ?? null); if (places) showLine(event); }}
       onDragMove={places ? showLine : undefined} onDragEnd={end} onDragCancel={() => { setActive(null); setOver(null); setLine(null); }}>
       {layout ? layout(column, active) : (
         // Side by side from 768 px, scrolling sideways inside the board when the columns do not fit; under each other on a phone.

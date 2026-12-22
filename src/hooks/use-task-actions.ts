@@ -66,6 +66,8 @@ export function useTaskActions() {
     if (refusal?.reload) refresh();
     toast(refusal ? { title: refusal.title, description: refusal.description } : { title, description: error.message, variant: 'destructive' });
   };
+  /** A drop whose item changed hands while it was held: nothing is sent, and the board is fetched again. */
+  const changed = () => { refresh(); toast({ title: 'Changed in the meantime', description: 'Who has this item changed while you were moving it. Nothing was changed.' }); };
   // A state or an assignee shows at once (a card lands where it was dropped);
   // a refusal puts back what was there, unless a newer write touched the task.
   const showTask = (id: string, shown: Partial<CalendarEvent>) => {
@@ -325,7 +327,7 @@ export function useTaskActions() {
     reorderSubtasks.mutate({ eventId: task.id, subtaskIds: ids });
   };
 
-  return { create, update, setStatus, setDate, doToday, noDate, assign, place, placeTask, moveTask, moveToList, cancelMove, addSubtask, updateSubtask, setSubtaskState, moveItem, assignSubtask, deleteSubtask, reorderSubtasks, moveSubtask };
+  return { create, update, setStatus, setDate, doToday, noDate, assign, place, placeTask, moveTask, moveToList, cancelMove, addSubtask, updateSubtask, setSubtaskState, moveItem, assignSubtask, deleteSubtask, reorderSubtasks, moveSubtask, changed };
 }
 
 export type TaskActions = ReturnType<typeof useTaskActions>;
