@@ -942,8 +942,8 @@ const given = (id: string | null, by: string | null = USER.id, sees = true) => {
   const person = PEOPLE.find(entry => entry.id === id);
   return { assignee: person ? { id: person.id, name: person.full_name ?? person.email, sees } : null, assigned_by_name: person ? PEOPLE.find(entry => entry.id === by)?.full_name ?? null : null };
 };
-const step = (id: string, title: string, state: 'open' | 'in_progress' | 'done', position: number, due_date: string | null, assignee: string | null, by: string = USER.id) =>
-  ({ ...subtask('team-checklist', id, title, state === 'done', position), state, due_date, created_by: USER.id, created_by_name: USER.full_name, ...given(assignee, by) });
+const step = (id: string, title: string, state: 'open' | 'in_progress' | 'done', position: number, due_date: string | null, assignee: string | null, by: string = USER.id, project = 'team-checklist') =>
+  ({ ...subtask(project, id, title, state === 'done', position), state, due_date, created_by: USER.id, created_by_name: USER.full_name, ...given(assignee, by) });
 const teamTask = <T extends object>(id: string, fields: T) => task(id, { calendar_id: 'cal-launch', color: '#a855f7', is_todo_only: true, ...given(null), ...fields });
 export const TEAM_CALENDARS = [
   ...CALENDARS,
@@ -974,6 +974,19 @@ export const ALL_LISTS_TASKS = [
   task('server-rota', { calendar_id: 'cal-team', color: '#f59e0b', title: 'Send the rota for July to the team', todo_status: 'in_progress', sort_rank: 6, start_time: at('06-17T09:00:00.000Z'), end_time: at('06-17T09:30:00.000Z') }),
   task('server-room', { calendar_id: 'cal-team', color: '#f59e0b', title: 'Book the meeting room for the review', sort_rank: 7, start_time: at('06-22T13:00:00.000Z'), end_time: at('06-22T14:00:00.000Z') }),
 ];
+// The board: "Website launch" is the task list of a group the synthetic person is in, so a free item shows the assign
+// icon and what is theirs says "You"; a second project stands beside the first.
+const asGroupList = <T extends { id: string }>(calendars: readonly T[]) => calendars.map(entry => entry.id === 'cal-launch'
+  ? { ...entry, user_id: null, permission: 'edit', owner_kind: 'group', group: { id: 'grp-support', name: 'Support', member: true } } : entry);
+const BOARD_PROJECT = teamTask('team-flyers', { title: 'Print the flyers', is_todo_only: false, all_day: true, start_time: at('06-22T00:00:00.000Z'), end_time: at('06-23T00:00:00.000Z'), sort_rank: 4.5, subtasks: [
+  step('flyer-1', 'Choose the paper', 'done', 0, null, 'user-blair', USER.id, 'team-flyers'),
+  step('flyer-2', 'Get the final artwork from the designer', 'open', 1, '2026-06-17', null, USER.id, 'team-flyers'),
+  step('flyer-3', 'Order 500 copies', 'open', 2, null, null, USER.id, 'team-flyers'),
+] });
+export const BOARD_CALENDARS = asGroupList(TEAM_CALENDARS);
+export const BOARD_TASKS = [...TEAM_TASKS, BOARD_PROJECT];
+export const BOARD_ALL_LISTS_CALENDARS = asGroupList(ALL_LISTS_CALENDARS);
+export const BOARD_ALL_LISTS_TASKS = [...ALL_LISTS_TASKS, BOARD_PROJECT];
 /** GET /calendar/calendars/:id/assignees: who sees the list, and with a search text the people in reach who do not yet. */
 const assignees = (url: URL) => {
   const needle = (url.searchParams.get('q') ?? '').toLowerCase();

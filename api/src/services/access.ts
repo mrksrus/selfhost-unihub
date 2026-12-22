@@ -35,7 +35,7 @@ type Resource<K extends AccessKind = AccessKind> = { kind: K; id: string };
 const ORDER: { readonly [K in AccessKind]: readonly AccessPermissions[K][] } = {
   group: ['read', 'manage'],
   address_book: ['read', 'edit', 'manage'],
-  calendar: ['freebusy', 'read', 'contribute', 'edit', 'manage'],
+  calendar: ['freebusy', 'titles', 'read', 'contribute', 'edit', 'manage'],
   conversation: ['member', 'manage'],
 };
 
@@ -93,9 +93,13 @@ async function calendarLevel(userId: string, role: string, calendarId: string, e
   if (calendar.userId === userId) levels.push('manage');
   if (calendar.userId === null && roleCan(role, 'calendars.manage')) levels.push('manage');
   if (calendar.userId === null && calendar.groupId && await membershipOf(calendar.groupId, userId, executor) === 'manager') levels.push('manage');
+  const mandatory = levels.length > 0;
   if (calendar.shareable) levels.push(...(await reachingGrants(userId, 'calendar', calendarId, executor)).map(([, permission]) => permission));
-  const level = highest('calendar', levels);
-  return calendar.archived && level && level !== 'freebusy' ? 'read' : level;
+  // A person's own grant (only:) replaces their groups' and Everyone's; owners and managers keep manage.
+  const exception = levels.find(value => value.startsWith('only:'));
+  const effective = exception && !mandatory ? [exception.slice(5)] : levels;
+  const level = highest('calendar', effective.filter(value => ORDER.calendar.some(key => key === value)));
+  return calendar.archived && level && level !== 'freebusy' && level !== 'titles' ? 'read' : level;
 }
 
 /** The most the person may do with the resource, or null when they cannot see it. */

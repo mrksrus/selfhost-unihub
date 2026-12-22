@@ -141,9 +141,8 @@ from Outlook's **Deleted items**, not from UniHub's bin.
 
 An event with attendees (in Microsoft also one the person was invited to) is
 a meeting. Microsoft, like a CalDAV server with scheduling, tells every
-attendee when a meeting is changed or deleted, and UniHub does not handle
-attendees yet. So meetings in synced calendars, Microsoft and CalDAV alike,
-are shown and not changed: editing, deleting, moving or restoring one is
+attendee when a meeting is changed or deleted, so [sending and answering invitations](CALENDAR.md#calendar-collaboration)
+uses separate actions. Existing meetings retain their ordinary safeguards: editing, deleting, moving or restoring one is
 refused before anything is sent (`403 CALENDAR_READ_ONLY`, "Meetings are
 changed in Outlook." or "… in your calendar app."). One meeting date makes
 its whole series read-only. A meeting's reminder cannot be changed either.
@@ -220,7 +219,7 @@ made-up Microsoft of the e2e stack ([development](DEVELOPMENT.md),
 - Microsoft To Do, and contacts.
 - Changing in UniHub who a calendar is shared with, at Microsoft; renaming or
   deleting calendars at Microsoft.
-- Attendees, invitations, accepting and declining.
+- General attendee editing, delegated replies and recurring meeting responses.
 - Signing in with a certificate instead of a client secret.
 
 ## Verification

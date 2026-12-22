@@ -2,6 +2,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 import type { SqlExecutor } from '../types';
 import type { AssigneeCandidatesResponse, TaskAssignee } from '../contracts/tasks';
 
+import { membershipOf } from './groups';
 import { db } from '../state';
 import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { log } from '../log';
@@ -85,7 +86,16 @@ function assigneeInput(body: Record<string, unknown>) {
   const id = body.assignee_id;
   if (id !== null && (typeof id !== 'string' || !UUID.test(id))) throw badRequest('INVALID_INPUT', 'assignee_id is a person\'s id or null.');
   if (body.share !== undefined && body.share !== 'contribute') throw badRequest('INVALID_INPUT', "share is 'contribute' or left out.");
-  return { assigneeId: id === null ? null : id.toLowerCase(), share: body.share === 'contribute' };
+  if (body.if_free !== undefined && (body.if_free !== true || id === null || body.claim !== undefined)) throw badRequest('INVALID_INPUT', 'if_free is true with a person to give the item to only.');
+  return { assigneeId: id === null ? null : id.toLowerCase(), share: body.share === 'contribute', ifFree: body.if_free === true };
+}
+
+/**
+ * A gift sent with `if_free: true` (a board's free item given or taken), in its transaction after the item's row is
+ * locked: it goes through only while nobody else holds the item and it is not closed; anything else refuses the whole write.
+ */
+function assertStillFree(holder: unknown, next: string | null, closed: boolean) {
+  if (holder ? holder !== next : closed) throw conflict('TASK_UNAVAILABLE', 'This task has been taken or closed. Refresh the board.');
 }
 
 /** After the change committed. Failures only lose the notice. */
@@ -122,7 +132,7 @@ const answer = async (userId: string, eventId: string) => withSeriesDetail(await
  * assignee (edit); its assignee may clear it below edit (hand it back).
  */
 async function assignTask(userId: string, eventId: string, body: Record<string, unknown>) {
-  const { assigneeId, share } = assigneeInput(body);
+  const { assigneeId, share, ifFree } = assigneeInput(body);
   const target = await eventTarget(userId, eventId);
   if (!target) throw notFound('TASK_NOT_FOUND', 'Task not found');
   const calendarId = target.event.calendar_id ?? null;
@@ -133,7 +143,17 @@ async function assignTask(userId: string, eventId: string, body: Record<string, 
     const locked = editor ? await lockEventWrite(cx, userId, eventId, target.ownerId, 'edit', calendarId) : await lockAssigneeWrite(cx, userId, eventId, target.ownerId, calendarId);
     if (!locked) throw notFound('TASK_NOT_FOUND', 'Task not found');
     const row = locked.event as typeof locked.event & { assignee_id: string | null; assigned_by: string | null };
-    if (!editor && (assigneeId !== null || row.assignee_id !== userId)) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
+    if (body.claim === true) {
+      const groupId = calendarId && (await calendarRow(calendarId, cx)).groupId;
+      if (!groupId || share || assigneeId !== userId || !await membershipOf(groupId, userId, cx)) {
+        throw forbidden('CALENDAR_FORBIDDEN', 'Only group members can claim their own work.');
+      }
+      if (row.assignee_id === userId) return null;
+      if (row.assignee_id || row.todo_status === 'done' || row.todo_status === 'cancelled') {
+        throw conflict('TASK_UNAVAILABLE', 'This task has been taken or closed. Refresh the board.');
+      }
+    } else if (!editor && (assigneeId !== null || row.assignee_id !== userId)) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
+    if (ifFree) assertStillFree(row.assignee_id, assigneeId, row.todo_status === 'done' || row.todo_status === 'cancelled');
     if (row.assignee_id === assigneeId) return null;
     if (assigneeId) {
       await assertTeamList(calendarId, cx);
@@ -150,6 +170,25 @@ async function assignTask(userId: string, eventId: string, body: Record<string, 
   return { event: await answer(userId, eventId) };
 }
 
+/**
+ * A start sent with `claim: true` (a circle starting a free item), in its transaction after
+ * the item's row is locked: a member of the list's group takes an open item
+ * of the group's task list that nobody else holds; anything else refuses the
+ * whole write. Answers whether the assignee changes.
+ */
+async function takesOnStart(cx: SqlExecutor, userId: string, calendarId: string | null, holder: unknown, closed: boolean) {
+  const groupId = calendarId && (await calendarRow(calendarId, cx)).groupId;
+  const member = !!groupId && await takesAssignees(calendarId, cx) && !!await membershipOf(groupId, userId, cx);
+  if (!member || closed || (holder && holder !== userId)) throw conflict('TASK_UNAVAILABLE', 'This task has been taken or closed. Refresh the board.');
+  return holder !== userId;
+}
+
+/** A release (moving an item back to To do) frees only the caller's own item in progress; anything else refuses the whole write. */
+function releases(userId: string, holder: unknown, inProgress: boolean) {
+  if (holder !== userId || !inProgress) throw conflict('TASK_UNAVAILABLE', 'This task has been taken or closed. Refresh the board.');
+  return true;
+}
+
 /** The team fields of a point write, checked; undefined where the body leaves a field out. */
 function pointInput(body: Record<string, unknown>) {
   const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
@@ -157,7 +196,12 @@ function pointInput(body: Record<string, unknown>) {
   if (has('due_date') && body.due_date !== null && (typeof body.due_date !== 'string' || !DAY.test(body.due_date) || Number.isNaN(Date.parse(body.due_date)))) {
     throw badRequest('INVALID_INPUT', 'due_date is a day written YYYY-MM-DD, or null.');
   }
+  if (has('claim') && (body.claim !== true || body.state !== 'in_progress' || has('assignee_id'))) throw badRequest('INVALID_INPUT', "claim is true with state 'in_progress' only.");
+  if (has('release') && (body.release !== true || body.state !== 'open' || has('assignee_id'))) throw badRequest('INVALID_INPUT', "release is true with state 'open' only.");
+  if (has('if_free') && !has('assignee_id')) throw badRequest('INVALID_INPUT', 'if_free is true with a person to give the item to only.');
   return {
+    claim: body.claim === true,
+    release: body.release === true,
     assignee: has('assignee_id') ? assigneeInput(body) : undefined,
     due: has('due_date') ? body.due_date as string | null : undefined,
     // is_done alone keeps working for older pages: done, or not done without touching In progress.
@@ -174,8 +218,12 @@ type PointInput = ReturnType<typeof pointInput>;
  * (`point` carries its event_id and user_id). Answers who is to be told what.
  */
 async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string | null, point: Record<string, unknown>, input: PointInput, author: boolean) {
-  const assignee = point.assignee_id === userId && !author;
+  // A claim takes the point (its task stays unassigned); a release frees the caller's own point in progress. Either refuses all of the write otherwise.
+  const takes = input.claim && await takesOnStart(cx, userId, calendarId, point.assignee_id, !!Number(point.is_done));
+  const frees = input.release && releases(userId, point.assignee_id, !!Number(point.in_progress));
+  const assignee = (point.assignee_id === userId || takes) && !author;
   if (!author && (!assignee || input.due !== undefined || (input.assignee && input.assignee.assigneeId !== null))) return null;
+  if (input.assignee?.ifFree) assertStillFree(point.assignee_id, input.assignee.assigneeId, !!Number(point.is_done));
   const sets: string[] = [];
   const params: (string | number | null)[] = [];
   const notices: [Notice, string | null][] = [];
@@ -192,6 +240,8 @@ async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string 
     if (input.state === 'done' && !Number(point.is_done)) notices.push(['done', point.assigned_by as string | null]);
   }
   if (input.due !== undefined) { sets.push('due_date = ?'); params.push(input.due); }
+  if (takes) { sets.push('assignee_id = ?', 'assigned_by = ?'); params.push(userId, userId); }
+  if (frees) { sets.push('assignee_id = NULL', 'assigned_by = NULL'); notices.push(['handed_back', point.assigned_by as string | null]); }
   const next = input.assignee?.assigneeId;
   if (input.assignee && next !== point.assignee_id) {
     if (next) await assertAssignable(cx, userId, calendarId!, next, input.assignee.share);
@@ -230,5 +280,5 @@ async function assigneeCandidates(userId: string, calendarId: string, query: str
   return { people };
 }
 
-export { takesAssignees, assertTeamList, seesList, attachAssignees, assignTask, pointInput, pointChanges, sharePointFirst, assigneeCandidates, tell, taskNotice };
+export { takesAssignees, assertTeamList, seesList, attachAssignees, assignTask, takesOnStart, releases, pointInput, pointChanges, sharePointFirst, assigneeCandidates, tell, taskNotice };
 export type { Notice, PointInput };

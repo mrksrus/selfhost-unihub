@@ -1,3 +1,4 @@
+import { MeetingReply } from './MeetingReply';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
@@ -94,6 +95,10 @@ function ReadText({ label, text }: { label: string; text: string }) {
 
 export function EventDialog({ target, onClose, calendars, accounts, actions, timezone, events }: Props) {
   const { toast } = useToast();
+  const [personal, setPersonal] = useState(false);
+  const [guests, setGuests] = useState('');
+  const [conference, setConference] = useState(false);
+  const [invitationId, setInvitationId] = useState('');
   const [form, setForm] = useState(emptyForm);
   const [formTarget, setFormTarget] = useState<EventDialogTarget>(null);
   const [pendingScope, setPendingScope] = useState<PendingScope | null>(null);
@@ -123,12 +128,16 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
   // subtasks, and everyone who reads the event keeps reminders of their own.
   const eventCalendar = editing?.calendar_id ? calendarById.get(editing.calendar_id) : undefined;
   const levelReason = eventCalendar ? readOnlyReason(eventCalendar) : null;
-  const busy = eventCalendar?.permission === 'freebusy';
+  const busy = eventCalendar?.permission === 'freebusy' || eventCalendar?.permission === 'titles';
   const reached = !!eventCalendar && isReached(eventCalendar);
   // A meeting is changed where its people are told of it; a Microsoft 365 or Exchange calendar keeps one reminder per event.
   const eventAccount = accountOf(editing?.calendar_id ?? form.calendar_id);
   const microsoft = eventAccount?.provider === 'graph' || eventAccount?.provider === 'ews';
   const meetingApp = microsoft ? 'Outlook' : eventAccount?.provider_config?.server?.source === 'google' ? 'Google Calendar' : 'your calendar app';
+  const mailbox = eventAccount?.account_email?.toLowerCase();
+  const organizer = !editing && mailbox && (eventAccount?.provider === 'graph' || eventAccount?.provider_config?.server?.source === 'google');
+  const recipients = [...new Set(guests.split(',').map(value => value.trim().toLowerCase()).filter(Boolean))];
+  const sending = !!organizer && recipients.length > 0;
   const maxReminders = accountOf(form.calendar_id)?.capabilities?.reminders === 1 ? 1 : 3;
   const readOnly = Boolean(editing && (isReadOnly(editing.calendar_id) || levelReason || editing.meeting));
   // An archived calendar of the person's own takes no reminders either: there they are the event's.
@@ -164,6 +173,10 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
   // an empty form first. Later calendar refreshes do not reset what was typed.
   if (target !== formTarget) {
     setFormTarget(target);
+    setPersonal(false);
+    setGuests('');
+    setConference(false);
+    setInvitationId(target?.kind === 'new' ? crypto.randomUUID().replace(/-/g, '') : '');
     // An event opened while its move waits for the calendar server shows that state, with the move's cancellation.
     setMovePending(target?.kind === 'edit' ? movingTo(target.event, calendars) : null);
     opening.current += 1;
@@ -193,8 +206,11 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     location: form.location || null,
     color: form.color,
     reminders: form.reminders.slice(0, maxReminders),
-    attendees: form.attendee_emails.split(',').map(email => email.trim().toLowerCase()).filter(Boolean)
-      .map(email => ({ email, response_status: 'needsAction' as const })) as CalendarEvent['attendees'],
+    ...(calendarById.get(form.calendar_id)?.owner_kind === 'group' ||
+      (editing && form.attendee_emails === editing.attendees.map(person => person.email).join(', ')) ? {} : {
+      attendees: form.attendee_emails.split(',').map(email => email.trim().toLowerCase()).filter(Boolean)
+        .map(email => editing?.attendees.find(person => person.email.toLowerCase() === email) ?? { email, response_status: 'needsAction' as const }) as CalendarEvent['attendees'],
+    }),
     // A rule goes with a new event, and with a change of every date (null ends the series); one date keeps the series' rule.
     ...(repeatable && (editing ? ruleChanged && scope !== 'occurrence' : form.repeat) ? { repeat: form.repeat } : {}),
   });
@@ -208,6 +224,8 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
           if (result.pending === 'creating') setMovePending(submitted.calendarName); else onClose();
         },
       });
+    } else if (sending && mailbox) {
+      actions.invite.mutate({ event: payload(), invitation: { mailbox, guests: recipients, requestId: invitationId, conference } }, { onSuccess: onClose });
     } else actions.create.mutate(payload(), { onSuccess: onClose });
   };
 
@@ -215,6 +233,8 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     event.preventDefault();
     // Below edit only the person's own reminders are sent.
     if (editing && ownReminders) { actions.update.mutate({ id: editing.id, event: { reminders: form.reminders } }, { onSuccess: onClose }); return; }
+    if (actions.invite?.isPending) return;
+    if (sending && form.all_day) { toast({ title: 'Choose a start and end time to send invitations', variant: 'destructive' }); return; }
     if (!form.title.trim()) { toast({ title: 'Add a title', variant: 'destructive' }); return; }
     if (!form.start_time || !form.end_time) { toast({ title: 'Choose a start and an end', variant: 'destructive' }); return; }
     if (!form.calendar_id) { toast({ title: 'Choose a calendar', variant: 'destructive' }); return; }
@@ -241,7 +261,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
     setPendingScope(null);
   };
 
-  const saving = actions.create.isPending || actions.update.isPending;
+  const saving = actions.invite?.isPending || actions.create.isPending || actions.update.isPending;
   const cancelMove = () => {
     if (!editing) return;
     const submitted = { id: editing.id, opening: opening.current };
@@ -258,18 +278,28 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
           {(readOnly || (editing && isRepeating(editing))) && (
             <DialogDescription>
               {editing && isRepeating(editing) && <Repeat className="mr-1.5 inline h-3.5 w-3.5 align-[-0.125em]" aria-hidden />}
-              {readOnly ? levelReason ?? (editing?.meeting ? `Meetings are changed in ${meetingApp}. UniHub shows them and tells nobody of a change.`
+              {readOnly ? levelReason ?? (editing?.meeting ? `Meetings are changed in ${meetingApp}. Use the original calendar for changes to the meeting details.`
                 : 'This calendar is read-only. Change the event where the calendar is published.')
                 : 'Repeating event. Saving asks whether to change only this event or the whole series.'}
             </DialogDescription>
           )}
         </DialogHeader>
-        {editing && editing.attendees.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-row bg-muted px-3 py-2 text-sm">
-            <span className="mr-auto text-muted-foreground">Your reply</span>
-            <Button size="sm" variant="outline" disabled={actions.rsvp.isPending} onClick={() => actions.rsvp.mutate({ id: editing.id, status: 'accepted' })}>Accept</Button>
-            <Button size="sm" variant="outline" disabled={actions.rsvp.isPending} onClick={() => actions.rsvp.mutate({ id: editing.id, status: 'tentative' })}>Maybe</Button>
-            <Button size="sm" variant="outline" disabled={actions.rsvp.isPending} onClick={() => actions.rsvp.mutate({ id: editing.id, status: 'declined' })}>Decline</Button>
+        {editing?.meeting && !editing.recurrence && !busy && !reached && !isReadOnly(editing.calendar_id) &&
+          (eventAccount?.provider === 'graph' || eventAccount?.provider_config?.server?.source === 'google') && (
+          <MeetingReply key={editing.id} id={editing.id} provider={meetingApp} timezone={timezone} />
+        )}
+        {editing && eventCalendar?.owner_kind === 'group' && editing.attendees.length > 0 && (
+          <p className="break-words text-sm text-muted-foreground">Previously listed · No invitations sent. {editing.attendees.map(person => person.email).join(', ')}</p>
+        )}
+        {editing && !busy && eventAccount?.provider === 'ics' && (
+          <div className="flex flex-wrap gap-2">
+            {calendars.filter(cal => !isReached(cal) && !cal.read_only && !cal.archived && accountOf(cal.id)?.provider === 'local').slice(0, 1).map(cal => (
+              <Button key={cal.id} type="button" size="sm" variant="outline" disabled={personal || actions.create.isPending}
+                onClick={() => actions.create.mutate({ title: editing.title, start_time: editing.start_time, end_time: editing.end_time,
+                  all_day: editing.all_day, calendar_id: cal.id, description: editing.description, location: editing.location }, { onSuccess: () => setPersonal(true) })}>
+                {personal ? 'Copied' : `Copy this date to ${cal.name}`}
+              </Button>
+            ))}
           </div>
         )}
         {editing?.source_email && unlinkedId !== editing.id && (
@@ -295,7 +325,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
         <div className="space-y-4">
           {shown && subtaskLevel === 'contribute' && <EventSubtasks event={shown} level={subtaskLevel} list={eventCalendar} timezone={timezone} />}
         <form id="event-form" onSubmit={submit} className="space-y-4">
-          <fieldset disabled={readOnly} className="min-w-0 space-y-4">
+          <fieldset disabled={readOnly || actions.invite?.isPending} className="min-w-0 space-y-4">
             <div className="space-y-2">
               <Label htmlFor="event-title">Title</Label>
               <Input id="event-title" autoFocus={!editing} value={form.title} onChange={event => setForm(prev => ({ ...prev, title: event.target.value }))} />
@@ -303,7 +333,12 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
             <div className="space-y-2">
               <Label htmlFor="event-calendar">Calendar</Label>
               <ListChooser id="event-calendar" calendars={options} value={form.calendar_id} placeholder="Choose a calendar"
-                onChange={value => setForm(prev => ({ ...prev, calendar_id: value }))} />
+                onChange={value => {
+                  setForm(prev => ({ ...prev, calendar_id: value }));
+                  setGuests('');
+                  setConference(false);
+                  setInvitationId(crypto.randomUUID().replace(/-/g, ''));
+                }} />
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
@@ -332,13 +367,23 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
               <Label htmlFor="event-description">Notes</Label>
               <Textarea id="event-description" rows={3} value={form.description} onChange={event => setForm(prev => ({ ...prev, description: event.target.value }))} />
             </div>)}
-            {/* Attendees are kept in UniHub only; they are not sent to calendar servers. */}
-            {!busy && !(levelReason && !form.attendee_emails) && !isRemoteCalendarAccount(accountOf(form.calendar_id)) && (
+            {organizer && <div className="space-y-2">
+              <Label htmlFor="meeting-guests">Invite guests with {meetingApp}</Label>
+              <Input id="meeting-guests" value={guests} placeholder="Email addresses, separated by commas" onChange={event => setGuests(event.target.value)} />
+              {sending && <>
+                <Label className="flex items-center justify-between gap-2">Add {microsoft ? 'Microsoft Teams' : 'Google Meet'}
+                  <Switch checked={conference} onCheckedChange={setConference} />
+                </Label>
+                <p className="break-words text-sm text-muted-foreground">Send from {mailbox} to {recipients.join(', ')}. Guests can see the meeting details and may see each other’s addresses.</p>
+              </>}
+            </div>}
+            {/* Local people lists do not send invitations. */}
+            {!busy && calendarById.get(form.calendar_id)?.owner_kind !== 'group' && !(levelReason && !form.attendee_emails) && !isRemoteCalendarAccount(accountOf(form.calendar_id)) && (
               <div className="space-y-2">
                 <Label htmlFor="event-attendees">Attendees</Label>
                 <Input id="event-attendees" placeholder="alice@example.com, bob@example.com" value={form.attendee_emails}
                   onChange={event => setForm(prev => ({ ...prev, attendee_emails: event.target.value }))} />
-                <p className="text-xs text-muted-foreground">Separate addresses with commas. Kept in UniHub; no invitation is sent.</p>
+                <p className="text-xs text-muted-foreground">These addresses stay in UniHub. No invitation is sent.</p>
               </div>
             )}
           </fieldset>
@@ -368,7 +413,7 @@ export function EventDialog({ target, onClose, calendars, accounts, actions, tim
             )}
             <Button type="button" variant="outline" onClick={onClose}>{readOnly ? 'Close' : 'Cancel'}</Button>
             {(!readOnly || ownReminders) && (
-              <Button type="submit" form="event-form" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}{ownReminders ? 'Save reminders' : editing ? 'Save' : 'Create'}</Button>
+              <Button type="submit" form="event-form" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}{ownReminders ? 'Save reminders' : editing ? 'Save' : sending ? `Send invitations (${recipients.length})` : 'Create'}</Button>
             )}
           </DialogFooter>
         </div>

@@ -5,6 +5,20 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.42.1 Calendar collaboration and the ToDo board
+
+One database upgrade (step 42), run at start. What changed is in the
+[changelog](../CHANGELOG.md#0421).
+
+- **Group calendars.** The upgrade raises the group's own share on every group
+  calendar with ToDos (all group calendars made before 0.42.1) from "Can add
+  subtasks" to "Can edit", which also lets members change and delete its
+  events. Where a group should keep "Can add subtasks", a manager lowers it
+  again in the calendar's sharing.
+- **Android app.** No update needed. The app window is now 0.42.1 back to
+  0.41.0; the 0.40.32 app leaves it. The minimum app stays 0.39.2
+  ([Android compatibility](ANDROID_COMPATIBILITY.md#current-window)).
+
 ## 0.42.0 Backups
 
 One database upgrade (step 41), run at start. What changed is in the

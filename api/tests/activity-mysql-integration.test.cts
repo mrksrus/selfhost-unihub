@@ -127,6 +127,10 @@ test('activity log and app log: recording, views, the switch and never content',
     assert.ok([403, 404].includes(reply.status), `${who}: ${reply.status}`);
   }
   assert.equal((await call(admin, 'GET', resource)).entries.length > 0, true);
+  // A person's own level reads as the level, not as the form it is stored in.
+  await call(admin, 'PUT', `/api/calendar/calendars/${calendarId}/shares`, { principal: { kind: 'user', id: ids.member }, permission: 'read' });
+  entry = await last();
+  assert.deepEqual([entry.action, entry.from_ref, entry.to_ref], ['shared', null, 'read']);
 
   // A move between calendars names them; the lists show their current names.
   const localAccount = (await call(blair, 'GET', '/api/calendar/calendars')).calendars[0].account_id;

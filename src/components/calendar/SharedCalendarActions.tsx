@@ -68,10 +68,14 @@ export function useSharedCalendarActions() {
   const client = useQueryClient();
   const { toast } = useToast();
   const [dialog, setDialog] = useState<Open | null>(null);
+  const [notifyMembers, setNotifyMembers] = useState(false);
+  const [tasks, setTasks] = useState(false);
   const [form, setForm] = useState({ name: '', color: '#3b82f6', groupId: '' });
   const [to, setTo] = useState('');
   const open = (next: Open) => {
     setForm(next.action === 'new' ? { name: '', color: '#3b82f6', groupId: next.groupId ?? '' } : { name: next.calendar.name, color: next.calendar.color, groupId: '' });
+    setTasks(false);
+    setNotifyMembers(false);
     setTo('');
     setDialog(next);
   };
@@ -83,9 +87,9 @@ export function useSharedCalendarActions() {
 
   const save = useSessionMutation({
     mutationFn: () => calendar ? calendarSharesApi.update(calendar.id, { name: form.name.trim(), color: form.color })
-      : calendarSharesApi.create({ name: form.name.trim(), color: form.color, group_id: form.groupId || null }),
+      : calendarSharesApi.create({ name: form.name.trim(), color: form.color, group_id: form.groupId || null, ...(form.groupId ? { group_tasks: tasks, notify_members: notifyMembers } : {}) }),
     onSuccess: saved => done(calendar ? `${saved.name} saved` : `${saved.name} created`,
-      calendar ? undefined : saved.group ? `Every member of ${saved.group.name} finds it in their Calendar panel.` : 'Share it with people or groups next.'),
+      calendar ? undefined : saved.group && tasks ? `Members of ${saved.group.name} can claim unassigned tasks in ToDo.` : saved.group ? `Every member of ${saved.group.name} finds it in their Calendar panel.` : 'Share it with people or groups next.'),
     onError: failed('Could not save the calendar'),
   });
   const remove = useSessionMutation({
@@ -132,7 +136,7 @@ export function useSharedCalendarActions() {
             <DialogTitle>{calendar ? `Name and color of ${calendar.name}` : 'New calendar'}</DialogTitle>
             <DialogDescription>
               {calendar ? 'For everyone who has this calendar. Each person can still pick a color of their own.'
-                : form.groupId ? 'A calendar of the group. Every member sees it and adds subtasks to its events; the group\'s managers manage it and can share it further.'
+                : form.groupId ? tasks ? 'Every member can edit this list in ToDo: add tasks, give them to each other and move them.' : 'Everyone in the group can see events. No replies or automatic tasks.'
                 : 'A calendar of the organisation. Nobody sees it until you share it with people or groups.'}
             </DialogDescription>
           </DialogHeader>
@@ -153,6 +157,22 @@ export function useSharedCalendarActions() {
                 </Select>
               </div>
             )}
+            {dialog?.action === 'new' && form.groupId && (
+              <div className="space-y-2">
+                <Label htmlFor="group-calendar-purpose">Create</Label>
+                <Select value={tasks ? 'tasks' : 'calendar'} onValueChange={value => setTasks(value === 'tasks')}>
+                  <SelectTrigger id="group-calendar-purpose"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="calendar">Group calendar</SelectItem>
+                    <SelectItem value="tasks">Group ToDo list</SelectItem>
+                  </SelectContent>
+                </Select>
+                <label className="flex items-start gap-2 text-sm">
+                  <input className="mt-1" type="checkbox" checked={notifyMembers} onChange={event => setNotifyMembers(event.target.checked)} />
+                  Start current members with change notifications on. Each person can change this in calendar settings.
+                </label>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="shared-calendar-color" className="font-normal">Color</Label>
               <input id="shared-calendar-color" type="color" className="h-8 w-14 cursor-pointer rounded-field bg-transparent touch:h-10" value={form.color}
@@ -160,7 +180,7 @@ export function useSharedCalendarActions() {
             </div>
             <DialogFooter className="gap-2 sm:gap-0">
               <Button type="button" variant="ghost" onClick={close} disabled={save.isPending}>Cancel</Button>
-              <Button type="submit" disabled={!form.name.trim() || save.isPending}>{save.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{calendar ? 'Save' : 'Create calendar'}</Button>
+              <Button type="submit" disabled={!form.name.trim() || save.isPending}>{save.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{calendar ? 'Save' : form.groupId && tasks ? 'Create list' : 'Create calendar'}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

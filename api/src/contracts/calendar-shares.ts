@@ -31,7 +31,7 @@ import type { ShareCandidatesResponse } from './address-books';
  * default colour. The owner manages their calendar; deleting it and handing
  * it over are the owner's alone.
  */
-export type CalendarPermission = 'freebusy' | 'read' | 'contribute' | 'edit' | 'manage';
+export type CalendarPermission = 'freebusy' | 'titles' | 'read' | 'contribute' | 'edit' | 'manage';
 
 /** user: a person's; group: a group's (group_id); organisation: nobody's. */
 export type CalendarOwnerKind = 'user' | 'group' | 'organisation';
@@ -67,7 +67,8 @@ export interface CalendarAccessFields {
   owner_kind: CalendarOwnerKind;
   /** The owner of another person's calendar; null for the caller's own and for a calendar no person owns. */
   owner: PersonRef | null;
-  group: { id: string; name: string } | null;
+  /** member: the caller is in the group (whose start of a free item on its task list takes it). */
+  group: { id: string; name: string; member?: boolean } | null;
   /** Archived by an administrator: read-only for everyone, the owner too. */
   archived: boolean;
   view: CalendarView;
@@ -114,6 +115,8 @@ export interface SubtaskAuthorFields {
 // --- Shares ---------------------------------------------------------------------
 
 export interface CalendarShare {
+  /** A person's grant stored before personal levels replaced group access (or kept by a hand-over): it adds to what their groups give. */
+  additive?: boolean;
   principal: Principal;
   /** The person's or group's name; "Everyone" for everyone. */
   name: string;
@@ -164,7 +167,7 @@ export interface SharedCalendarSummary {
  * or a manager of that group), which starts with a contribute share to the
  * group.
  */
-export interface SharedCalendarInput { name: string; color?: string; group_id?: string | null }
+export interface SharedCalendarInput { name: string; color?: string; group_id?: string | null; group_tasks?: boolean; notify_members?: boolean }
 
 /** PUT /api/calendar/shared-calendars/:id (manage): the name and default colour of a UniHub calendar. */
 export interface SharedCalendarUpdate { name?: string; color?: string }

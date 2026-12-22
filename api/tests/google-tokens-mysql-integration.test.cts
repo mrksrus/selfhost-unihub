@@ -154,4 +154,68 @@ test('a Google mailbox\'s token serves mail and calendar; "sign in again" only w
     const [[view]] = await pool.query<FixtureValue[]>('SELECT color FROM calendar_views WHERE calendar_id = ? AND color IS NOT NULL', [calendarMade.id]);
     assert.deepEqual([view?.color, google.calendars.get(id)!.backgroundColor], ['#0ea5e9', '#f97316'], 'kept as the person\'s own while the API is off');
   });
+
+  await t.test('Google replies update only the verified guest, with the current REST ETag', async () => {
+    google.calendarApiOff = false;
+    const address = 'invitee@example.test';
+    const account = await calendarOf(await mailbox(address));
+    const calendar = crypto.randomUUID(), event = crypto.randomUUID(), object = crypto.randomUUID();
+    await pool.execute(`INSERT INTO calendar_calendars (id, user_id, account_id, name, external_id, read_only)
+      VALUES (?, ?, ?, 'Primary', ?, FALSE)`, [calendar, userId, account.id, `/caldav/v2/${address}/events/`]);
+    await pool.execute(`INSERT INTO calendar_events (id, user_id, calendar_id, title, start_time, end_time)
+      VALUES (?, ?, ?, 'Appointment', '2031-02-02 09:00:00', '2031-02-02 10:00:00')`, [event, userId, calendar]);
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:meeting-one', 'DTSTART:20310202T090000Z',
+      'DTEND:20310202T100000Z', `ATTENDEE:mailto:${address}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    await pool.execute(`INSERT INTO calendar_remote_objects (id, user_id, account_id, calendar_id, href, href_hash, etag, uid, ics)
+      VALUES (?, ?, ?, ?, 'meeting.ics', SHA2('meeting.ics', 256), 'caldav-version', 'meeting-one', ?)`, [object, userId, account.id, calendar, ics]);
+    await pool.execute(`INSERT INTO calendar_event_external_refs
+      (id,user_id,event_id,calendar_id,account_id,provider,external_event_id,remote_object_id)
+      VALUES (UUID(), ?, ?, ?, ?, 'caldav', 'meeting-one', ?)`, [userId, event, calendar, account.id, object]);
+    const originalFetch = oauth.googleFetch;
+    const service = require('../dist/src/services/calendar-sync') as FixtureValue;
+    const background = service.syncCalendarAccountInBackground;
+    const sent: { url: string; version: string | null; body: unknown }[] = [];
+    // The test uses no CalDAV server. Do not start a network sync after the response.
+    service.syncCalendarAccountInBackground = () => {};
+    let summary = 'Appointment';
+    oauth.googleFetch = async (url: string, init: RequestInit) => {
+      if (!url.startsWith('https://www.googleapis.com/calendar/v3/')) return originalFetch(url, init);
+      if (init.method === 'GET') return Response.json({ items: [{ id: 'guestcopy', iCalUID: 'meeting-one', etag: '"rest-version"', summary,
+        organizer: { email: 'host@example.test' }, attendees: [{ email: address, self: true, responseStatus: 'needsAction' }, { email: 'other@example.test' }],
+        start: { dateTime: '2031-02-02T09:00:00Z' }, end: { dateTime: '2031-02-02T10:00:00Z' } }] });
+      sent.push({ url, version: new Headers(init.headers).get('if-match'), body: JSON.parse(String(init.body)) });
+      return Response.json({ id: 'meeting-one', role: 'reader' });
+    };
+    try {
+      const client = people.clients.member;
+      const path = `/api/calendar/events/${event}/rsvp`;
+      // The organiser renamed the meeting without moving it: no reply on the old title.
+      summary = 'Appointment cancelled, see mail';
+      assert.equal((await client.request('PUT', path, { preview: true })).status, 409);
+      summary = 'Appointment';
+      const preview = await client.request('PUT', path, { preview: true });
+      assert.equal(preview.status, 200, JSON.stringify(preview.body));
+      summary = 'Appointment cancelled, see mail';
+      assert.equal((await client.request('PUT', path, { version: preview.body.version, response_status: 'accepted' })).status, 409);
+      assert.equal(sent.length, 0, 'no reply on details the person did not see');
+      summary = 'Appointment';
+      assert.equal(preview.body.mailbox, address);
+      assert.equal((await client.request('PUT', path, { version: 'caldav-version', response_status: 'accepted' })).status, 409);
+      assert.equal((await client.request('PUT', path, { version: preview.body.version, response_status: 'accepted' })).status, 200);
+      assert.equal(sent.length, 1);
+      assert.deepEqual(sent[0], { url: 'https://www.googleapis.com/calendar/v3/calendars/invitee%40example.test/events/guestcopy',
+        version: '"rest-version"', body: { attendeesOmitted: true, attendees: [{ email: address, responseStatus: 'accepted' }] } });
+      const invite = { mailbox: address, guests: ['other@example.test'], requestId: crypto.randomUUID().replaceAll('-', ''), conference: true };
+      const created = await client.request('POST', '/api/calendar/events', { calendar_id: calendar, title: 'Review',
+        start_time: '2031-02-02T09:00:00Z', end_time: '2031-02-02T10:00:00Z', invitation: invite });
+      assert.equal(created.status, 200, JSON.stringify(created.body));
+      assert.match(sent[1].url, /sendUpdates=all/);
+      assert.equal((sent[1].body as FixtureValue).conferenceData.createRequest.conferenceSolutionKey.type, 'hangoutsMeet');
+      const share = `/api/calendar/calendars/${calendar}/provider-share`;
+      const recipient = { mailbox: address, email: 'reader@example.test' };
+      assert.equal((await client.request('POST', share, { ...recipient, role: 'subjectAndLocation' })).status, 400);
+      assert.equal((await client.request('POST', share, { ...recipient, role: 'read' })).status, 200);
+      assert.deepEqual(sent[2].body, { scope: { type: 'user', value: recipient.email }, role: 'reader' });
+    } finally { oauth.googleFetch = originalFetch; service.syncCalendarAccountInBackground = background; }
+  });
 });

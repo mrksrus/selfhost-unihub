@@ -397,7 +397,20 @@ function normalizeAttendeesPayload(attendees: unknown) {
 // ownerId: the user_id the event's rows carry (null in a calendar no person owns).
 async function replaceEventAttendees(ownerId: string | null, eventId: string, attendees: unknown, connection: SqlExecutor = db) {
   const userId = ownerId;
+  if (userId === null) {
+    // A group's calendar invites nobody: an older app's list adds nothing and leaves the stored one.
+    const [[group]] = await connection.execute<RowDataPacket[]>(
+      'SELECT c.group_id FROM calendar_events e JOIN calendar_calendars c ON c.id = e.calendar_id WHERE e.id = ?', [eventId]);
+    if (group?.group_id) return;
+  }
   const normalized = normalizeAttendeesPayload(attendees);
+  // Older event forms send needsAction on every save. A list edit must not erase a stored response.
+  if (normalized.length) {
+    const [existing] = await connection.execute<RowDataPacket[]>(
+      'SELECT email, response_status FROM calendar_event_attendees WHERE user_id <=> ? AND event_id = ?', [userId, eventId]);
+    const answers = new Map(existing.map(row => [String(row.email).toLowerCase(), String(row.response_status)]));
+    for (const person of normalized) person.response_status = answers.get(person.email) ?? person.response_status;
+  }
   await connection.execute('DELETE FROM calendar_event_attendees WHERE user_id <=> ? AND event_id = ?', [userId, eventId]);
   for (const attendee of normalized) {
     await connection.execute(

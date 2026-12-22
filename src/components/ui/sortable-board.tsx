@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type MutableRefObject, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type MutableRefObject, type ReactNode, type TouchEventHandler } from 'react';
 import {
   DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, pointerWithin, useDroppable, useSensor, useSensors,
   type Announcements, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type Over, type UniqueIdentifier,
@@ -11,7 +11,8 @@ import type { HandleProps } from '@/components/ui/sortable-list';
 
 // Columns of cards a person moves between and within. With a mouse the whole
 // card is picked up after 4 px; on a touch screen its ≡ handle after a 250 ms
-// hold (a swipe scrolls the page); with the keyboard, Space on the handle
+// hold, or the whole card where it shows no handle (a swipe scrolls the
+// page); with the keyboard, Space on the handle
 // picks it up, the arrow keys move it, Space drops it and Escape cancels.
 // The card under the pointer is a copy that keeps its content; its place
 // stays outlined, and the column under it takes the accent ring. A drop in
@@ -28,7 +29,7 @@ export interface BoardColumn<T> {
   footer?: ReactNode;
   /** Shown in place of the cards while the column is empty. */
   empty?: ReactNode;
-  /** With `places`: the column keeps an order of its own (by name, say), so a card only joins it and no line shows. */
+  /** The column keeps an order of its own (by name, say), so a card only joins it; with `places` no line shows. */
   unordered?: boolean;
 }
 
@@ -42,7 +43,7 @@ export interface BoardMove<T> { item: T; from: string; to: string; index: number
 export interface BoardCardDrag {
   setNodeRef?: (node: HTMLElement | null) => void;
   style?: CSSProperties;
-  card: { onMouseDown?: MouseEventHandler<HTMLElement> };
+  card: { onMouseDown?: MouseEventHandler<HTMLElement>; onTouchStart?: TouchEventHandler<HTMLElement> };
   handle: HandleProps | null;
   /** This is the card's outlined place while its copy is being moved. */
   dragging: boolean;
@@ -60,6 +61,8 @@ interface Props<T> {
   /** False where the order within a column is not this person's to change: cards then move between columns only. */
   canSort?: boolean;
   onMove: (move: BoardMove<T>) => void;
+  /** A card was picked up, as it stood then: by the time it is let go the columns may show it changed. */
+  onPick?: (item: T) => void;
   /** Whether a card may go to another column; its own column always takes it. */
   canMoveTo?: (item: T, column: string) => boolean;
   /** A card let go over a DropTarget outside the columns. */
@@ -72,6 +75,8 @@ interface Props<T> {
    */
   canDropOn?: (item: T, on: T, band: Band) => boolean;
   onDropOn?: (item: T, on: T, band: Band) => void;
+  /** On a touch screen a 250 ms hold grips the whole card, as the mouse does: for cards that show no handle there. */
+  holdCard?: boolean;
   /** Rows of a page rather than cards: the mouse grips the handle only, and a pointer let go outside every column and target changes nothing. */
   rows?: boolean;
   /** Lays the drag area out where it is wider than the columns (a page with its sidebar): `column(id)` draws one column's cards; `active` is the card being moved. */
@@ -85,7 +90,7 @@ const keepPlaces = () => null;
 // A DropTarget's id and name; a card or column carries other data.
 const targetOf = (over: Over | null) => over?.data.current?.target ? over.data.current as { target: string; label: string } : undefined;
 
-export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = true, onMove, canMoveTo, onDrop, places = false, canDropOn, onDropOn, rows = false, layout, children }: Props<T>) {
+export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = true, onMove, onPick, canMoveTo, onDrop, places = false, canDropOn, onDropOn, holdCard = false, rows = false, layout, children }: Props<T>) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
@@ -134,6 +139,9 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
     return to === from && index === was ? null : { id: String(over.id), band, on: null, index };
   }, [places, columnOf, itemOf, getId, canDropOn]);
 
+  // Outside `places` a column that keeps its own order takes no place within it.
+  const sortsIn = useCallback((column: BoardColumn<T>) => canSort && (places || !column.unordered), [canSort, places]);
+
   const announcements = useMemo<Announcements>(() => {
     const name = (id: UniqueIdentifier) => { const item = itemOf(id); return item ? getName(item) : 'Card'; };
     const place = (id: UniqueIdentifier, column: BoardColumn<T>) => `position ${column.items.findIndex(item => getId(item) === id) + 1} of ${column.items.length} in ${column.label}`;
@@ -145,7 +153,7 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
         if (on) return `${name(active.id)} is at ${getName(on)}.`;
         if (!to) return `${name(active.id)} is over no column.`;
         if (to !== from) return `${name(active.id)} is over ${to.label}.`;
-        return canSort && over && over.id !== active.id && !String(over.id).startsWith(COLUMN) ? `${name(active.id)} moved to ${place(over.id, to)}.` : undefined;
+        return sortsIn(to) && over && over.id !== active.id && !String(over.id).startsWith(COLUMN) ? `${name(active.id)} moved to ${place(over.id, to)}.` : undefined;
       },
       onDragEnd: ({ active, over }) => {
         const from = columnOf(active.id), to = columnOf(over?.id), target = targetOf(over), held = placeOf({ active, over });
@@ -153,11 +161,11 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
         if (held?.on) return `${name(active.id)} dropped ${held.band === 'onto' ? 'on' : 'beside'} ${getName(held.on)}.`;
         if (!to || !from) return `${name(active.id)} stays in ${from?.label}.`;
         if (to !== from) return `${name(active.id)} moved to ${to.label}.`;
-        return canSort && over && over.id !== active.id && !String(over.id).startsWith(COLUMN) ? `${name(active.id)} dropped at ${place(over.id, to)}.` : `${name(active.id)} stays in ${from.label}.`;
+        return sortsIn(to) && over && over.id !== active.id && !String(over.id).startsWith(COLUMN) ? `${name(active.id)} dropped at ${place(over.id, to)}.` : `${name(active.id)} stays in ${from.label}.`;
       },
       onDragCancel: ({ active }) => `Moving cancelled. ${name(active.id)} stays in ${columnOf(active.id)?.label}.`,
     };
-  }, [columnOf, itemOf, placeOf, getId, getName, canSort]);
+  }, [columnOf, itemOf, placeOf, getId, getName, sortsIn]);
 
   // Asked on every move and when another card comes under the pointer, which the board learns one step after the move that brought it there.
   const showLine = (event: Pick<DragMoveEvent, 'active' | 'over'>) => {
@@ -182,13 +190,13 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
     }
     if (to !== from) { onMove({ item, from: from.id, to: to.id, index: null }); return; }
     const index = to.items.findIndex(entry => getId(entry) === over.id);
-    if (canSort && index !== -1 && over.id !== active.id) onMove({ item, from: from.id, to: to.id, index });
+    if (sortsIn(to) && index !== -1 && over.id !== active.id) onMove({ item, from: from.id, to: to.id, index });
   };
 
   const cards = (column: BoardColumn<T>) => (
-    <Cards column={column} ids={column.items.map(getId)} over={over === column.id && (!places || (!!column.unordered && !line && !(active && column.items.includes(active))))} sorts={canSort && !places} tight={places}>
+    <Cards column={column} ids={column.items.map(getId)} over={over === column.id && (!places || (!!column.unordered && !line && !(active && column.items.includes(active))))} sorts={sortsIn(column) && !places} tight={places}>
       {column.items.map(item => (
-        <Card key={getId(item)} id={getId(item)} draggable={canDrag(item)} grip={rows ? 'handle' : 'card'} reducedMotion={reducedMotion} dropped={dropped}>
+        <Card key={getId(item)} id={getId(item)} draggable={canDrag(item)} grip={rows ? 'handle' : 'card'} hold={holdCard} reducedMotion={reducedMotion} dropped={dropped}>
           {drag => children(item, line?.id === getId(item) ? { ...drag, line: line.band } : drag)}
         </Card>
       ))}
@@ -198,7 +206,7 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
 
   return (
     <DndContext sensors={sensors} collisionDetection={collisions} accessibility={{ announcements, screenReaderInstructions: INSTRUCTIONS }}
-      onDragStart={({ active }) => { dropped.current = null; setActive(itemOf(active.id) ?? null); }} onDragOver={event => { setOver(columnOf(event.over?.id)?.id ?? null); if (places) showLine(event); }}
+      onDragStart={({ active }) => { const item = itemOf(active.id) ?? null; dropped.current = null; setActive(item); if (item) onPick?.(item); }} onDragOver={event => { setOver(columnOf(event.over?.id)?.id ?? null); if (places) showLine(event); }}
       onDragMove={places ? showLine : undefined} onDragEnd={end} onDragCancel={() => { setActive(null); setOver(null); setLine(null); }}>
       {layout ? layout(column, active) : (
         // Side by side from 768 px, scrolling sideways inside the board when the columns do not fit; under each other on a phone.
@@ -250,21 +258,21 @@ export function OuterDropTarget({ id, label, node }: { id: string; label: string
   return null;
 }
 
-function Card({ id, draggable, grip, reducedMotion, dropped, children }: { id: string; draggable: boolean; grip: 'card' | 'handle'; reducedMotion: boolean; dropped: MutableRefObject<UniqueIdentifier | null>; children: (drag: BoardCardDrag) => ReactNode }) {
+function Card({ id, draggable, grip, hold, reducedMotion, dropped, children }: { id: string; draggable: boolean; grip: 'card' | 'handle'; hold: boolean; reducedMotion: boolean; dropped: MutableRefObject<UniqueIdentifier | null>; children: (drag: BoardCardDrag) => ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: { draggable: !draggable } });
   const handle = useRef<HTMLElement | null>(null);
   // Kept until the next drag: a refused move draws the card anew in its old column, and its handle takes the focus again.
   useEffect(() => {
     if (dropped.current === id && document.activeElement === document.body) handle.current?.focus();
   }, [id, dropped]);
-  // The mouse grips the whole card (or only the handle, for rows); touch and the keyboard only the handle, which is a real button (dnd-kit's role goes).
+  // The mouse grips the whole card (or only the handle, for rows); touch and the keyboard only the handle, which is a real button (dnd-kit's role goes). With `hold` a touch grips the card too.
   const { onMouseDown, ...onHandle } = listeners ?? {};
   const { role: _role, ...handleAttributes } = attributes;
   void _role;
   return <>{children({
     setNodeRef, dragging: isDragging, overlay: false,
     style: { transform: CSS.Transform.toString(transform), transition: reducedMotion ? undefined : transition },
-    card: draggable && grip === 'card' ? { onMouseDown: onMouseDown as MouseEventHandler<HTMLElement> } : {},
+    card: draggable && grip === 'card' ? { onMouseDown: onMouseDown as MouseEventHandler<HTMLElement>, ...(hold ? { onTouchStart: onHandle.onTouchStart as TouchEventHandler<HTMLElement> } : {}) } : {},
     handle: draggable ? { ref: node => { handle.current = node; setActivatorNodeRef(node); }, ...handleAttributes, ...(grip === 'card' ? onHandle : listeners) } : null,
   })}</>;
 }

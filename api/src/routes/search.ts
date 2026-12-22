@@ -56,7 +56,7 @@ export = defineRoutes({
       );
 
       // The person's own events and those of calendars they read; free/busy ones are not searched.
-      const read = modules.get('calendar') ? [...await reachedCalendars(userId)].filter(([, level]) => level !== 'freebusy').map(([id]) => id) : [];
+      const read = modules.get('calendar') ? [...await reachedCalendars(userId)].filter(([, level]) => level !== 'freebusy' && level !== 'titles').map(([id]) => id) : [];
       const [events] = await queryModule('calendar',
         `SELECT id, title, description, start_time, is_todo_only, todo_status
          FROM calendar_events

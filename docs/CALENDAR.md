@@ -1,5 +1,44 @@
 # Calendar and ToDo Technical Documentation
 
+## Calendar collaboration
+
+The 0.42.1 draft separates three actions in the interface while retaining the
+existing event storage and older combined calendars.
+
+- **Publish a date.** A new group calendar starts with automatic ToDos off.
+  No event type, invitation or RSVP is required. Managers can enable change
+  notifications for current members when creating the calendar. Each member
+  can adjust their own setting. This initial value does not follow future
+  membership changes.
+- **Give out work.** Choose a group ToDo list at creation. A member with
+  read access can take an available task or hand their own back. Starting
+  a task or subtask nobody holds gives it to them in one write (a
+  subtask's task stays unassigned), and moving their own item from In
+  progress back to To do frees it. The server checks membership and the
+  current assignee under the task lock; an item someone else holds stays
+  theirs.
+  A list reuses calendar storage and the task board. Hiding a page does
+  not itself finish tasks, remove assignments or reply to invitations.
+- **Invite people.** Create a single timed meeting on an eligible connected
+  Microsoft 365 calendar or primary Google calendar. Sending uses the
+  selected account, optionally requesting Teams or Meet. Check invitation
+  reads the current meeting from the provider. A matching invited mailbox
+  can accept, tentatively accept or decline. Microsoft can also receive a
+  proposed time with Maybe or Decline when the organiser allows it. Ordinary
+  edit and delete controls remain locked. Refresh after submission, including
+  before retrying an uncertain send. No automatic fallback to a local reply.
+  Recurring meetings and delegated responses remain with the provider.
+- **Share at the provider.** `POST /api/calendar/calendars/:id/provider-share`
+  requests a new individual grant on the connected mailbox's primary calendar.
+  Only use this to give access outside the UniHub permission system. Microsoft
+  limited read includes location. Change or revoke at the provider. Acceptance,
+  discovery and sync depend on the receiving account and organisation policy.
+- **Bring in dates.** `POST /api/calendar/import` creates a private calendar
+  for one ICS file (512 KiB, up to 100 individual events, no alarms or replies).
+  HTML discovery accepts one explicit calendar link for review before
+  connecting. A subscription stays read-only. Copying a date creates an
+  independent snapshot. Neither action sends a meeting response.
+
 ## Overview
 
 Calendar and ToDo share the `calendar_events` table. A dated event and a
@@ -19,7 +58,7 @@ Current capabilities:
 - per-calendar visibility, color, primary flag, and auto-ToDo settings
 - repeating events in UniHub's own calendars (0.32.0)
 - sharing UniHub's own calendars and task lists with people and groups at
-  five levels, group and organisation calendars, each shared calendar's own
+  six levels, group and organisation calendars, each shared calendar's own
   bin, a calendar's change of owner and its archive (0.32.0)
 
 ## Provider Model
@@ -471,14 +510,21 @@ person's backup, Delete data, deletion and a hand-over correct.
 
 ### Levels
 
-A person's level on a calendar is one of five; each includes the ones
+A person's level on a calendar is one of six; each includes the ones
 before. The access service (`services/access.ts`, kind `calendar`) answers it
 from the grants to the person, to their groups and to Everyone, at the most
-any of them gives.
+any of them gives. A grant made to one person (stored as `only:<level>`)
+replaces their groups' and Everyone's in either direction; removing it
+restores those. A person's grant made before 0.42.1 stays additive, also
+when its level is changed (as does the edit grant a hand-over leaves the
+previous owner), and the share dialog marks it. Ownership,
+mandatory management (owner, administrator, group manager) and archive
+limits still apply.
 
 | Level | Shown as | May |
 | --- | --- | --- |
 | `freebusy` | Sees busy times | Start, end and all-day of each event as "Busy"; no tasks, no titles |
+| `titles` | Busy times and titles | As busy times, with the title. No notes, location, task details or undated tasks |
 | `read` | Can read | Everything; their own reminders and change notifications. A task or subtask given to them: its state (To do, In progress, Done) and handing it back |
 | `contribute` | Can add subtasks | Read, and add subtasks to events and tasks; the subtasks they added are theirs to change, tick and remove. Not: create, change the time, title or any other field, tick the item, touch another person's subtask, reorder, delete. Their own subtasks: also give them to someone and set their due day |
 | `edit` | Can edit | Create, change, tick and delete events and tasks (one date or all), every subtask, the calendar's bin; give tasks and subtasks to people |
@@ -558,7 +604,8 @@ events.
   calendar for any group (Admin › Calendars); a group's manager makes one for
   their group (the group's page, Calendars). A group may have several. A
   group calendar starts with a `contribute` share to the group, so every
-  member sees it and adds subtasks; a manager raises or lowers that share and
+  member sees it and adds subtasks; a group ToDo list starts with `edit`, so
+  every member changes its tasks. A manager raises or lowers that share and
   shares further like anyone who manages. An organisation calendar starts
   unshared: it reaches people once an administrator shares it, for example
   with Everyone.
@@ -702,8 +749,9 @@ in `api/src/contracts/tasks.ts`.
 - **Three clicks.** On the screens a click on a task's mark or a subtask's
   box takes it to the next state: to do, in progress, done, and a done one
   opens again. The subtask's box sends `state`, not `is_done`. "Mark done" in
-  a row's menu, "Move to Done" in a card's and a drag on the board finish in
-  one step. Who may click is who may set the state (below), on any list.
+  a row's menu, "Move to Done" in a board line's and a drag on the board
+  finish in one step. Who may click is who may set the state (below), on any
+  list.
 - **In progress is a note kept in UniHub**, not a record of time: nothing
   but the state is stored, and it is never sent to a provider. On a list
   synced from a calendar server a sync rewrites only the event's own fields,
@@ -714,17 +762,22 @@ in `api/src/contracts/tasks.ts`.
 - **"Assigned to me" and the boards** are views of the list ToDo already
   loads; there is no read route of their own. "Assigned to me" lists the open
   tasks and subtasks given to the person in date order, without a hand
-  order. A board shows the chosen list or every list shown in ToDo, lists
-  from a calendar server included, or one project's subtasks, by state (To
-  do, In progress, Done) or by person. Each card takes its rights and its
-  assignee picker from its own list and, where the board holds several
-  lists, names its list in its colour. By person the people of all lists are
-  merged; a card of a list that takes no assignees stands under "Nobody"
-  with "Assign…" greyed under the reason, and a drop on a person who does
-  not see the card's list is refused with the server's words. A drop in
-  another column changes only the state or the assignee; within a column it
-  changes the person's own hand order (a project's subtasks share theirs,
-  which only those who may edit the list change).
+  order. The Board shows the chosen list or every list shown in ToDo, lists
+  from a calendar server included, or one project, in three views
+  ([UI acceptance](UI_ACCEPTANCE.md) T-10 and T-11). By project, the
+  default, has a card per task with subtasks and "Single tasks" for the
+  rest. By state has what is in progress and the newest done in its first
+  column and what waits as project cards beside it. By person has "Free to
+  take" and a card per person who holds an open item. Each item takes its
+  rights and its assignee picker from its own list and, where the board
+  holds several lists, names its list in its colour; an item of a list that
+  takes no assignees stands under "Free to take" with "Assign…" greyed under
+  the reason, and giving an item to a person who does not see its list is
+  refused with the server's words. Every circle and state entry sends the
+  flags of the table below as the item's list and holder ask for. A drop on
+  another state or person changes only that; within a state it changes the
+  person's own hand order (a project's subtasks share theirs, which only
+  those who may edit the list change).
 - Calendar's event dialog offers no assignee for the event itself; its
   subtasks have the controls. The ToDo widget does not list subtasks given
   to the person.
@@ -746,6 +799,9 @@ pages). At free/busy all of it is empty.
 | Set a task to To do, In progress or Done | `edit`, or being its assignee |
 | Set a subtask's state | `edit`, `contribute` and a subtask the person added, or being its assignee |
 | Start a subtask (set it In progress) | as for its state; the same write sets its task to In progress, whatever the caller may do to the task itself, unless the task is done or cancelled |
+| Take an item by starting it (`claim: true` with In progress): an open task or subtask nobody holds on a group's list | being a member of the group, `read` or more; the same write makes the caller its assignee, its task's assignee unchanged. Not a member, held by someone else or closed: `409 TASK_UNAVAILABLE` and nothing changes. The list's `group.member` says whether the page sends it |
+| Free an item by moving it back (`release: true` with To do: a task's `todo_status` null, a subtask's `state` `open`) | being its assignee while it is In progress: the same write clears the assignee and tells whoever gave it. Someone else's item, or one not In progress (a stale board): `409 TASK_UNAVAILABLE` and nothing changes. With another state, with `claim` or with `assignee_id`: `400`. A state write with neither flag never changes an assignee |
+| Give a free item from the board (`if_free: true` with `assignee_id`: "Give a free item" and a drag out of Free in By person) | the right to assign it, as above; it goes through only while nobody holds the item and it is open. Held by someone else or closed (a stale board): `409 TASK_UNAVAILABLE` and nothing changes. With no person or with `claim`: `400`. Without the flag an assignment replaces the holder, as before |
 | Hand an item back (remove oneself) | being its assignee |
 | Be given an item | active, Calendar on, `read` or more on the list |
 | Share the list while giving an item | `manage`, and the person within the caller's [reach](#sharing) |
@@ -898,7 +954,7 @@ These routes need the Calendar module, except the administrator's.
 | PUT | `/api/calendar/events/:id` | Update event fields and attendees; `scope` (`occurrence` or `series`) for recurring server events and UniHub series, `repeat` to add, change or (`null`) stop a UniHub series. Answers `{ event: null, replaced: true, scope: 'series' }` when a synced series' time change rebuilt the occurrences and the edited id is gone. `calendar_id: null` is refused (400) for an event linked to a server copy |
 | PUT | `/api/calendar/events/:id/todo-status` | Update `todo_status`, optionally moving time; below edit, the task's assignee ([Team tasks](#team-tasks-assigning-projects-and-boards)) |
 | PUT | `/api/calendar/events/:id/assignee` | Give, change or clear the task's assignee ([Team tasks](#team-tasks-assigning-projects-and-boards)) |
-| PUT | `/api/calendar/events/:id/rsvp` | Update RSVP state for an attendee |
+| PUT | `/api/calendar/events/:id/rsvp` | Check a connected invitation with `preview: true` or respond as the verified invited mailbox. An arbitrary attendee email is refused |
 | DELETE | `/api/calendar/events/:id` | Move the event or task to the bin (`bin_item_id` in the answer); a synced one is deleted at its server first. `?scope=occurrence\|series` for recurring server events and UniHub series |
 
 Event query parameters:
@@ -1223,7 +1279,7 @@ are then rebuilt from the server's answer, so the server stays the authority.
   written: edits, deletes, moves and restores answer `403
   CALENDAR_READ_ONLY` before anything is sent, for the whole series when one
   date has one ([Microsoft 365](MICROSOFT_365.md#meetings)).
-- **Not written.** Attendees and RSVP stay local. Standalone ToDos without a
+- **Not written.** Ordinary edits never send invitations or replies. Standalone ToDos without a
   date cannot be saved to a server calendar.
 
 Microsoft 365 calendars are written through Microsoft Graph by the same
@@ -1316,7 +1372,7 @@ a mail account wait until that account is reconnected.
   password at its Exchange address; one behind a sign-in page, multi-factor
   or a client certificate cannot be connected
   ([Exchange on-premises](EXCHANGE.md#signing-in)).
-- Attendees, invitations and RSVP state are not synced; no invite email is sent.
+- Only the explicit [provider actions](#calendar-collaboration) send invitations or responses. Local attendee metadata never sends mail.
 - Meetings (events with attendees) in synced calendars are shown and not
   changed; one meeting date makes its series read-only. Links in a read-only
   event's notes and place can be pressed.

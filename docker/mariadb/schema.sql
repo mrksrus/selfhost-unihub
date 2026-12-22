@@ -3,7 +3,7 @@
 -- Schema changes are numbered migrations in api/src/services/database.ts; the app
 -- creates and upgrades its own schema on startup. This file is a reviewable
 -- reference, and a database test fails when it differs from a freshly migrated database.
--- Through migration 41.
+-- Through migration 42.
 
 CREATE TABLE `activity_log` (
   `id` char(36) NOT NULL DEFAULT uuid(),

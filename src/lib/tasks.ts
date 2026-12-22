@@ -56,6 +56,13 @@ export const taskState = (task: Pick<CalendarEvent, 'todo_status'>): TaskState =
 export const subtaskState = (subtask: Pick<CalendarSubtask, 'state' | 'is_done'>): TaskState => subtask.state ?? (subtask.is_done ? 'done' : 'open');
 /** What a click on the mark makes of a state: to do, in progress, done, and a done one opens again. */
 export const NEXT_STATE: Record<TaskState, TaskState> = { open: 'in_progress', in_progress: 'done', done: 'open' };
+const groupWork = (list: CalendarCalendar | undefined) => !!list?.group?.member && !!list.takes_assignees && !list.archived;
+/** Starting it gives it to the person: an open item nobody holds on the task list of a group the person is in. */
+export const startTakes = (list: CalendarCalendar | undefined, item: { assignee?: unknown }, state: TaskState, me: string | undefined) =>
+  !!me && !item.assignee && state === 'open' && groupWork(list);
+/** Moving it from In progress back to To do frees it: the person holds it on such a list. A done item opened again stays theirs. */
+export const backFrees = (list: CalendarCalendar | undefined, item: { assignee?: { id: string } | null }, from: TaskState, to: TaskState, me: string | undefined) =>
+  !!me && item.assignee?.id === me && from === 'in_progress' && to === 'open' && groupWork(list);
 /** The todo_status that puts a task into a state. */
 export const statusFor = (state: TaskState) => state === 'open' ? null : state;
 

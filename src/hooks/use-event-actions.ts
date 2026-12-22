@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import {
   calendarApi, invalidateCalendarQueries, writeRefusal,
-  type CalendarEvent, type CalendarRsvpStatus, type RecurrenceScope, type TaskMoveCancelled,
+  type CalendarEvent, type RecurrenceScope, type TaskMoveCancelled,
 } from '@/lib/calendar-api';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useBinActions } from '@/hooks/use-bin-actions';
@@ -26,6 +26,16 @@ export function useEventActions() {
     if (refusal?.reload) refresh();
     toast(refusal ? { title: refusal.title, description: refusal.description } : { title, description: error.message, variant: 'destructive' });
   };
+
+  const invite = useSessionMutation({
+    mutationFn: ({ event, invitation }: { event: EventInput; invitation: Parameters<typeof calendarApi.inviteGuests>[1] }) =>
+      calendarApi.inviteGuests(event, invitation),
+    onSuccess: result => {
+      refresh();
+      toast({ title: 'Meeting submitted', description: result.conferencePending ? 'Check the meeting for the conference link after sync.' : 'The meeting will appear after sync.' });
+    },
+    onError: failed('Check the organizer calendar before retrying'),
+  });
 
   const create = useMutation({
     mutationFn: (event: EventInput) => calendarApi.createEvent(event),
@@ -61,12 +71,6 @@ export function useEventActions() {
     onError: failed('Could not delete the event'),
   });
 
-  const rsvp = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: CalendarRsvpStatus }) => calendarApi.updateRsvp(id, { response_status: status }),
-    onSuccess: () => { refresh(); toast({ title: 'Reply saved' }); },
-    onError: failed('Could not save the reply'),
-  });
-
   // Cancels a move whose new copy is not confirmed yet (the event stays in
   // its calendar), in the same queue as the task writes it would race.
   const cancelMove = useSessionMutation({
@@ -80,7 +84,7 @@ export function useEventActions() {
     onError: failed('Could not cancel the move'),
   });
 
-  return { create, update, remove, rsvp, cancelMove };
+  return { create, invite, update, remove, cancelMove };
 }
 
 export type EventActions = ReturnType<typeof useEventActions>;

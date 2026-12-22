@@ -12,7 +12,7 @@ import { ShareDialog, type ShareChange } from '@/components/organisation/ShareDi
 import { ResourceActivity } from '@/components/security/ResourceActivity';
 import { LEVELS } from '@/components/calendar/calendar-access';
 
-/** Who a calendar is shared with, each at one of the five levels. A level above a share's own is offered only where the server will take it. */
+/** Who a calendar is shared with, each at one of the levels. A level above a share's own is offered only where the server will take it. */
 export function CalendarShareDialog({ calendar, open, onClose }: { calendar: Pick<CalendarCalendar, 'id' | 'name'>; open: boolean; onClose: () => void }) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -35,6 +35,7 @@ export function CalendarShareDialog({ calendar, open, onClose }: { calendar: Pic
     <ShareDialog open={open} onClose={onClose} title={<>Share {calendar.name}</>} description="They find it in their Calendar panel and its tasks in ToDo. A change applies as soon as you make it."
       noun="calendar" levels={LEVELS} levelClassName="w-44" shares={shares} query={query} onQuery={setQuery} candidates={candidates} mayRaise={mayRaise}
       notes={[
+        'A person’s own level replaces what their groups and Everyone give them. Owners and managers keep their rights.',
         '“Sees busy times” shows only when something is on, as “Busy”. “Can add subtasks” reads everything, adds subtasks to events and tasks and changes only their own.',
         !can(user, 'calendars.manage') && (reach.value === 'organisation' && reach.reason ? reach.reason : 'You can share with the groups you are in and the people in them. An administrator can share with anyone.'),
       ]}

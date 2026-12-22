@@ -4,6 +4,8 @@ import type {
   RestoreSharedCalendarResponse, SharedCalendarResponse,
 } from '../contracts/calendar-shares';
 import type { CalendarLayoutsResponse } from '../contracts/devices';
+import { importCalendar, discoverFeed } from '../services/calendar-import';
+import { shareAtProvider } from '../services/provider-share';
 import { getAuthTokenFromRequest } from '../auth';
 import { defineRoutes } from '../http/route';
 import {
@@ -21,6 +23,12 @@ const route = { auth: 'user' as const, module: 'calendar' };
 const admin = { auth: 'admin' as const, permission: 'calendars.manage' as const, module: null };
 
 export = defineRoutes({
+  'POST /api/calendar/discover-feed': { ...route, body: { limit: 1024 * 1024 }, handler: async (_req: Request, _userId: string, body: Record<string, unknown>) =>
+    discoverFeed(body) },
+  'POST /api/calendar/import': { ...route, body: { limit: 1024 * 1024 }, handler: async (_req: Request, userId: string, body: Record<string, unknown>) =>
+    importCalendar(userId, body) },
+  'POST /api/calendar/calendars/:id/provider-share': { ...route, body: { limit: 2048 }, handler: async (req: Request, userId: string, body: Record<string, unknown>) =>
+    shareAtProvider(userId, req.params.id, body) },
   'GET /api/calendar/calendars/:id/shares': { ...route, handler: async (req: Request, userId: string) => {
     return { shares: await calendarShares(userId, req.params.id) } satisfies CalendarSharesResponse;
   } },

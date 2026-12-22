@@ -6,6 +6,43 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.42.1
+
+Group calendars and group ToDo lists are separate, the ToDo board is
+redrawn, and connected Microsoft 365 and Google accounts send and answer
+meeting invitations. One database upgrade. The Android apps need no update.
+
+- Group calendars start without automatic ToDos or attendance prompts.
+  Managers can create a group task list separately. Members can take an
+  unassigned task or hand their own task back; starting a task or
+  subtask nobody holds gives it to them, and moving it back to To do
+  frees it.
+- The whole group edits a new group ToDo list. On upgrade, every existing
+  group ToDo list where the group has "Can add subtasks" gives the group
+  "Can edit"; any other level stays, and a manager can lower it again.
+  Group calendars from before 0.42.1 have ToDos on, so they count as
+  ToDo lists here. "Can edit" covers the whole calendar: members can then
+  also change and delete its events.
+- The ToDo board has three views: By project (new, the default) shows every
+  project with all its subtasks on one screen, By state and By person are
+  redrawn. Titles are edited in place, and "Open task" in each item's menu
+  opens the task's window on every screen; the card beside the board is
+  gone, since the board itself now shows what it held. In the assignee
+  picker Me comes first and Nobody last.
+  Reference pictures: `todo-board-wide-*`, `todo-board-phone-*`,
+  `todo-board-all-wide-*` and `todo-assignee-picker-wide-*` are replaced;
+  `todo-board-state-wide-*`, `todo-board-state-phone-*`,
+  `todo-board-person-wide-*` and `todo-board-person-phone-*` are new;
+  `todo-board-task-wide-*` is removed.
+- Share busy times with titles. A level given to one person now replaces
+  what their groups and Everyone give them; owners and managers keep
+  their rights, and earlier personal grants keep adding to group access.
+- Send one-off invitations with optional Teams or Meet links, check and
+  reply to supported invitations and grant primary calendar access from
+  a connected Microsoft 365 or Google account. See the [limits](docs/CALENDAR.md#calendar-collaboration).
+- Import simple iCalendar files into their own calendars, find a subscription
+  link in HTML or copy a subscribed date to a personal calendar.
+
 ## 0.42.0
 
 The instance backup is on by default and is the one way back; personal

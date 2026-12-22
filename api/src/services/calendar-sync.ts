@@ -1380,7 +1380,7 @@ async function loadEventLink(userId: string, eventId: string) {
   );
   if (!rows[0]) return null;
   const row = rows[0];
-  return { recurrenceId: row.recurrence_id || '', object: { id: row.object_id, href: row.href, etag: row.etag, ics: row.ics } };
+  return { calendarId: String(row.object_calendar_id), recurrenceId: row.recurrence_id || '', object: { id: row.object_id, href: row.href, etag: row.etag, ics: row.ics } };
 }
 
 // Whether the event is tied to a server copy, with or without the stored

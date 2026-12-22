@@ -207,12 +207,12 @@
       "bytes": 135409
     },
     "calendar-account-calendars-wide-dark.png": {
-      "sha256": "aacd474d92864d7fcb0833054abf63a4688a2ad7c2824955e8c65e168464c40a",
-      "bytes": 108641
+      "sha256": "68ad74e2a45b30e6cbe33a86eb6eeddbb9339aaedfcf5a51d438af2f838abe79",
+      "bytes": 111684
     },
     "calendar-account-calendars-wide-light.png": {
-      "sha256": "5ca98c344fc65ced3ddbc168528c6c5d9a1be59c4f1c956daf38c04847b4fc77",
-      "bytes": 111318
+      "sha256": "c229eb9444d08ebc0a90929c9998f82b1b163cfda0dbf18d4a4a1f681e3b0587",
+      "bytes": 114325
     },
     "calendar-colour-wide-dark.png": {
       "sha256": "7af1746bf1bf16f803971090ce9b86b15bc2bf1dad2469bc8f1ff00950b78584",
@@ -239,12 +239,12 @@
       "bytes": 111705
     },
     "calendar-share-wide-dark.png": {
-      "sha256": "243ace9d5102c3cf1ecd7682f507016adf057dd180311df2ccfe871d27740c2c",
-      "bytes": 134982
+      "sha256": "aedeeaf4b83f6a198100ea8b6c23925078f10934d041f0356ac6049023d3b98e",
+      "bytes": 142681
     },
     "calendar-share-wide-light.png": {
-      "sha256": "ad157fd270127e7830d4e91a0a92d2fa478b47ec0073d60b6ec66d4ef6ce9184",
-      "bytes": 136005
+      "sha256": "8e519877a191fe63961fe7374dc900e85017fd452905c6d3eb31369faf156a69",
+      "bytes": 143220
     },
     "calendar-shared-wide-dark.png": {
       "sha256": "95864a17e921730ac204bf4ee5979e686f412f94c0c580400fba04fd36f7d4a9",
@@ -1335,44 +1335,68 @@
       "bytes": 68593
     },
     "todo-assignee-picker-wide-dark.png": {
-      "sha256": "e5d97b39ba80c3cc96e89e903d32129b5be553d12f380c7f02be6cb37f477196",
-      "bytes": 123057
+      "sha256": "49e612a9f683b5cae9005596ef0f96ceca2df7a38e9c08eeb8b1992a1d249df1",
+      "bytes": 155980
     },
     "todo-assignee-picker-wide-light.png": {
-      "sha256": "4c744509a61a39660c6b8a7ca6a4e6d439de9960aa26afe2f3832a499d8aac31",
-      "bytes": 124389
+      "sha256": "77963336723101cee36e1b7bc2fe59f1103bfdc16d54eebf154cf5939fd31bdb",
+      "bytes": 157786
     },
     "todo-board-all-wide-dark.png": {
-      "sha256": "14525043675f3280515a71eedb90b9ac735b7b1c173e2dea8d45a9b0ebb7ec68",
-      "bytes": 158030
+      "sha256": "c9cd224869dae578d9376c3250474c24548d66b72266f2ae0a8616c79c087ab6",
+      "bytes": 181231
     },
     "todo-board-all-wide-light.png": {
-      "sha256": "85a327eae48a0c527d69cf63fb51b758c049e94758f42851bbb9c6d348ede33f",
-      "bytes": 158828
+      "sha256": "5eeb99c4eb1f0ea8da6967729c06999e6857251cf03ad3934b51ba175e10641c",
+      "bytes": 181754
+    },
+    "todo-board-person-phone-dark.png": {
+      "sha256": "5a7d76702dbf23d7f308d392c2e4f238f80df2da42a01e9a137417a7a175d1fa",
+      "bytes": 77660
+    },
+    "todo-board-person-phone-light.png": {
+      "sha256": "0507b18d931f81ef997e539b9258ef23d1f4391d81bdc58c88f6c5735800cead",
+      "bytes": 77568
+    },
+    "todo-board-person-wide-dark.png": {
+      "sha256": "667f68bb2ee3111fb7bbe7c7981bfb7331d65ce63f69b271ce4f73e6f1a54ca1",
+      "bytes": 161520
+    },
+    "todo-board-person-wide-light.png": {
+      "sha256": "b5b4259b0c5c98bed0234b19832fb2a40433773a4cdd06ae655ba34f910073e4",
+      "bytes": 162205
     },
     "todo-board-phone-dark.png": {
-      "sha256": "6ea8ece83d3fe051844750ef7c9c0e92dbd912d691c3c7b43ef8f33d1a50ebe0",
-      "bytes": 63566
+      "sha256": "8690c13611277fedd31731c74e30b04a390fd90a5d44d314786458b4fe144174",
+      "bytes": 75103
     },
     "todo-board-phone-light.png": {
-      "sha256": "d7538fef41fec9a5c3ecacd84d85c6bc1cdddc804e81c92b945dbcfc7cfc8317",
-      "bytes": 63728
+      "sha256": "7c23cf95f198f8fd1b0492baf9b7694fb330106d2ae55eeadfc8bfe94dbe0533",
+      "bytes": 74957
     },
-    "todo-board-task-wide-dark.png": {
-      "sha256": "418e31b21c24c7beaf05dda171bd7e657cd67db44d01b550d884bc66683237f9",
-      "bytes": 157142
+    "todo-board-state-phone-dark.png": {
+      "sha256": "e47702224bd860c082bf7b9bd4a56e7b0fb69c5744f10e5ba35bb078f6ed822d",
+      "bytes": 71263
     },
-    "todo-board-task-wide-light.png": {
-      "sha256": "58b409e15aca5ab4d5cc200b04fde224414143367378360eb678dbad63699b06",
-      "bytes": 157683
+    "todo-board-state-phone-light.png": {
+      "sha256": "a4d5523682c36c7d414db8d2d06427377ab67a056908a06f1b950bb2ba5a1786",
+      "bytes": 71323
+    },
+    "todo-board-state-wide-dark.png": {
+      "sha256": "2c320d3593de21c04f245762ca5f7fadec8c8baad6583610e754794784057b51",
+      "bytes": 153100
+    },
+    "todo-board-state-wide-light.png": {
+      "sha256": "80071b4c9137e1d58dbe701cb9550d18565bd481964d724425206754baef128d",
+      "bytes": 153673
     },
     "todo-board-wide-dark.png": {
-      "sha256": "9bcd570c81a6b70abd0fa07178187a28740b9bdd30b787bca6a6e57f00b475fd",
-      "bytes": 111514
+      "sha256": "25fd3921a8c5cf0b06b9b6df9973d37a6980fc5a66328c0a5b846563e48448b6",
+      "bytes": 144033
     },
     "todo-board-wide-light.png": {
-      "sha256": "ba269a263f1bfc11f2d760dcd03f580724e34fe31d07f9d33c3ec3c490f5b863",
-      "bytes": 112060
+      "sha256": "c7af47cf8c42bd83d8a45d3382390d5d0cf92a69e05c525b84f6d3a8cd9d4407",
+      "bytes": 145135
     },
     "todo-drag-phone-dark.png": {
       "sha256": "b29f35b83e319182616536380220bb43f2f0d0f98d123a914afecb588faadd10",
@@ -6223,6 +6247,68 @@
       "removed": [
         "settings-backup-wide-dark.png",
         "settings-backup-wide-light.png"
+      ]
+    },
+    {
+      "date": "2026-12-22T19:25:30.389Z",
+      "reason": "0.42.1 ToDo board redesign and calendar sharing: the maintainer approved the board, By state, By person, assignee picker and calendar pictures on 2026-12-22 and removed the card beside the board the same day",
+      "source": {
+        "commit": "67d7e7412684e7f47a97984c628002fdb2384431",
+        "branch": "HEAD",
+        "dirty": false,
+        "digest": "dc8771ad310ab6778c560543090ad6f4f45c161bdbd0c725d0fc3d534e22a44b"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [
+        "todo-board-person-phone-dark.png",
+        "todo-board-person-phone-light.png",
+        "todo-board-person-wide-dark.png",
+        "todo-board-person-wide-light.png",
+        "todo-board-state-phone-dark.png",
+        "todo-board-state-phone-light.png",
+        "todo-board-state-wide-dark.png",
+        "todo-board-state-wide-light.png"
+      ],
+      "changed": [
+        "calendar-account-calendars-wide-dark.png",
+        "calendar-account-calendars-wide-light.png",
+        "calendar-share-wide-dark.png",
+        "calendar-share-wide-light.png",
+        "todo-assignee-picker-wide-dark.png",
+        "todo-assignee-picker-wide-light.png",
+        "todo-board-all-wide-dark.png",
+        "todo-board-all-wide-light.png",
+        "todo-board-phone-dark.png",
+        "todo-board-phone-light.png",
+        "todo-board-wide-dark.png",
+        "todo-board-wide-light.png"
+      ],
+      "removed": [
+        "todo-board-task-wide-dark.png",
+        "todo-board-task-wide-light.png"
       ]
     }
   ]

@@ -31,13 +31,13 @@
 // dialog (Wide) and a mailbox that waits for its sign-in (Phone).
 // And the Google registration and "Sign in with Google" in the add dialog
 // (Wide) and a connected Google mailbox with its calendars (Phone).
-// And a list's board (Wide and Phone), "Assigned to me" (Phone) and the
-// assignee picker with its share offer (Wide).
+// And a list's board by project, by state and by person (Wide and Phone),
+// "Assigned to me" (Phone) and the assignee picker with its share offer (Wide).
 // And S/MIME: the administrator's page (Wide and Phone), Settings -> Mail ->
 // Signing and the composer's Security button (Wide) and the reader's badge
 // (Wide and Phone).
 // And ToDo in every other look and the folded sidebar (Wide).
-// And a task's row under the mouse, a task open beside its board and the
+// And a task's row under the mouse and the
 // list of keyboard shortcuts (Wide), and the "Move to" sheet, a task from
 // an email given to someone, a message swiped far enough to delete it and
 // Settings -> Mail at its Swipe section (Phone).
@@ -665,17 +665,21 @@ for (const theme of THEMES) {
         await expectBaseline(page, `new-task-wide-${theme}.png`);
       });
 
-      test(`board of a list (wide, ${theme})`, async ({ page, open }) => {
-        await teamTasks(page);
-        await open('/todo?view=board&list=cal-launch');
-        await expectBaseline(page, `todo-board-wide-${theme}.png`);
-      });
+      // The board of a group's task list by project, its default view; by state and by person follow.
+      for (const [name, by, file] of [['', '', 'todo-board'], [' by state', '&by=state', 'todo-board-state'], [' by person', '&by=person', 'todo-board-person']]) {
+        test(`board of a list${name} (wide, ${theme})`, async ({ page, open }) => {
+          await teamTasks(page, { board: true });
+          await open(`/todo?view=board&list=cal-launch${by}`);
+          await expect(page.getByText('Collect quotes from three print shops')).toBeVisible();
+          await expectBaseline(page, `${file}-wide-${theme}.png`);
+        });
+      }
 
-      // Every list shown in ToDo on one board, a calendar server's included: each card names its list, and a project's card its subtasks in progress.
+      // Every list shown in ToDo on one board, a calendar server's included: each project and single task names its list.
       test(`board of all lists (wide, ${theme})`, async ({ page, open }) => {
-        await teamTasks(page, { allLists: true });
+        await teamTasks(page, { allLists: true, board: true });
         await open('/todo?view=board');
-        await expect(page.getByRole('region', { name: 'In progress' }).getByText('Send the rota for July to the team')).toBeVisible();
+        await expect(page.getByText('Send the rota for July to the team')).toBeVisible();
         await expectBaseline(page, `todo-board-all-wide-${theme}.png`);
       });
 
@@ -686,15 +690,6 @@ for (const theme of THEMES) {
         await expectBaseline(page, `todo-row-actions-wide-${theme}.png`, { hover: true });
       });
 
-      test(`a task beside its board (wide, ${theme})`, async ({ page, open, settle }) => {
-        await teamTasks(page);
-        await open('/todo?view=board&list=cal-launch');
-        await page.getByRole('button', { name: 'Prepare the launch checklist', exact: true }).click();
-        await expect(page.getByRole('complementary', { name: 'Prepare the launch checklist' })).toBeFocused();
-        await settle();
-        await expectBaseline(page, `todo-board-task-wide-${theme}.png`);
-      });
-
       test(`keyboard shortcuts (wide, ${theme})`, async ({ page, open }) => {
         await open('/todo');
         await page.keyboard.press('?');
@@ -703,7 +698,7 @@ for (const theme of THEMES) {
       });
 
       test(`assignee picker with a share offer (wide, ${theme})`, async ({ page, open, settle }) => {
-        await teamTasks(page);
+        await teamTasks(page, { board: true });
         await open('/todo?view=board&list=cal-launch');
         await page.getByRole('button', { name: 'More actions for Collect quotes from three print shops' }).click();
         await page.getByRole('menuitem', { name: 'Assign…' }).click();
@@ -1225,11 +1220,14 @@ for (const theme of THEMES) {
         await expectBaseline(page, `calendar-updating-phone-${theme}.png`);
       });
 
-      test(`board of a list (phone, ${theme})`, async ({ page, open }) => {
-        await teamTasks(page);
-        await open('/todo?view=board&list=cal-launch');
-        await expectBaseline(page, `todo-board-phone-${theme}.png`);
-      });
+      for (const [name, by, file] of [['', '', 'todo-board'], [' by state', '&by=state', 'todo-board-state'], [' by person', '&by=person', 'todo-board-person']]) {
+        test(`board of a list${name} (phone, ${theme})`, async ({ page, open }) => {
+          await teamTasks(page, { board: true });
+          await open(`/todo?view=board&list=cal-launch${by}`);
+          await expect(page.getByText('Prepare the launch checklist').first()).toBeVisible();
+          await expectBaseline(page, `${file}-phone-${theme}.png`);
+        });
+      }
 
       test(`assigned to me (phone, ${theme})`, async ({ page, open }) => {
         await teamTasks(page);

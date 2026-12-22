@@ -634,6 +634,21 @@ const MIGRATIONS: readonly Migration[] = [
       await verifyPersonalBackupsRemoved(connection);
     },
   },
+  {
+    // The whole group edits its ToDo list (a group calendar with tasks on):
+    // the group's own share at contribute is raised to edit once. Any other
+    // level, other groups and people stay as they are.
+    id: 42,
+    name: 'group-task-lists-edit',
+    up: async (connection: PoolConnection) => {
+      await connection.execute(`UPDATE grants g JOIN calendar_calendars c ON c.id = g.resource_id SET g.permission = 'edit'
+        WHERE g.resource_kind = 'calendar' AND g.principal_kind = 'group' AND g.principal_id = c.group_id AND g.permission = 'contribute'
+          AND c.user_id IS NULL AND c.auto_todo_enabled = TRUE`);
+    },
+    verify: async (connection: PoolConnection) => {
+      await verifyDatabaseInventory(connection, { throughMigration: 42 });
+    },
+  },
 ];
 const LATEST_MIGRATION_ID = MIGRATIONS[MIGRATIONS.length - 1].id;
 

@@ -1,7 +1,7 @@
-import { useContext, useRef, useState, type FormEvent } from 'react';
+import { useContext, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { CalendarClock, Loader2, MapPin, MoreHorizontal, Plus, Sun, UserPlus } from 'lucide-react';
 import { formatEventTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
-import { NEXT_STATE, TEAM_LISTS_ONLY, dueDay, isOverdue, progressOf, statusFor, subtaskState, taskSection, taskState, taskWhen, undatedRefusal } from '@/lib/tasks';
+import { NEXT_STATE, TEAM_LISTS_ONLY, dueDay, isOverdue, progressOf, startTakes, subtaskState, taskSection, taskState, taskWhen, undatedRefusal } from '@/lib/tasks';
 import type { TaskActions } from '@/hooks/use-task-actions';
 import { useAfterMenu } from '@/hooks/use-after-menu';
 import { useSourceEmailUnlink } from '@/hooks/use-source-email-unlink';
@@ -98,6 +98,8 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
   const given = !!me && task.assignee?.id === me;
   const mine = given && !list?.archived;
   const team = !!list?.takes_assignees;
+  const groupWork = team && list?.owner_kind === 'group' && !list.archived;
+  const takes = startTakes(list, task, state, me);
   const boards = !!onBoard && task.subtasks.length > 0;
   const teamReasonId = `task-${task.id}-team`;
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -125,8 +127,8 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
     // outlined row stays in the accessibility tree (opacity, not visibility), as its handle holds the keyboard's focus.
     <li id={drag?.overlay ? undefined : `task-${task.id}`} ref={drag?.setNodeRef} style={drag?.style}
       className={cn('group grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-row px-3 py-3', dragging && 'outline-dashed outline-1 -outline-offset-1 outline-muted-foreground/60 [&>*]:opacity-0', drag?.overlay && draggingRowClass)}>
-      <StateCircle state={state} title={task.title} color={list?.color} reason={edits || mine ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
-        onState={next => actions.setStatus.mutate({ id: task.id, todo_status: statusFor(next) })} />
+      <StateCircle state={state} title={task.title} color={list?.color} reason={edits || mine || takes ? undefined : 'Only people who can edit this list, or the person a task is given to, tick it'}
+        onState={next => actions.moveItem({ task }, next, list)} />
       <div className="min-w-0">
         <p className={cn('break-words font-medium', done && 'text-muted-foreground line-through')}>{task.title}</p>
         {/* A div: the progress bar is one, which a paragraph cannot hold. */}
@@ -165,7 +167,7 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
         {/* The copy shows the handle that holds the focus underneath it. */}
         {drag?.overlay && <DragHandle label="" tabIndex={-1} dragging className="ring-2 ring-ring" />}
         {task.assignee && <AssigneeMark person={task.assignee} onOpen={!done && list && edits ? setPicker : undefined} />}
-        {!done && (edits || mine || drag || (contributes && task.subtasks.length === 0) || boards) && (
+        {!done && (edits || mine || groupWork || drag || (contributes && task.subtasks.length === 0) || boards) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button ref={menuButton} variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`More actions for ${task.title}`}>
@@ -173,6 +175,10 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
+              {groupWork && me && !task.assignee && !!list?.group?.member && (
+                <DropdownMenuItem disabled={actions.assign.isPending} onClick={() => actions.assign.mutate({ id: task.id, person: { id: me, name: 'me' }, claim: true })}>Take task</DropdownMenuItem>
+              )}
+              {groupWork && mine && <DropdownMenuItem disabled={actions.assign.isPending} onClick={() => actions.assign.mutate({ id: task.id, person: null })}>Hand back task</DropdownMenuItem>}
               {edits && moving && <>
                 {/* The reason the greyed-out actions name, then the one the server takes meanwhile. */}
                 <DropdownMenuItem id={movingReasonId} disabled>{movingReason}</DropdownMenuItem>
@@ -183,8 +189,8 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
               {(edits || contributes) && task.subtasks.length === 0 && <DropdownMenuItem onClick={() => setAddingSubtask(true)}>Add a subtask</DropdownMenuItem>}
               {(edits || mine) && <>
                 {(edits || (contributes && task.subtasks.length === 0)) && <DropdownMenuSeparator />}
-                <DropdownMenuItem onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: state === 'in_progress' ? null : 'in_progress' })}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => actions.setStatus.mutate({ id: task.id, todo_status: 'done' })}>Mark done</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => actions.moveItem({ task }, state === 'in_progress' ? 'open' : 'in_progress', list)}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => actions.moveItem({ task }, 'done', list)}>Mark done</DropdownMenuItem>
                 {/* What a list from a calendar server refuses stays in the menu, greyed, under the server's reason. */}
                 {list && edits && !team && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
                 {list && edits && <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>}
@@ -231,6 +237,27 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
 
 type Subtask = CalendarEvent['subtasks'][number];
 
+/** A subtask's due day as a small form by the menu button that opened it (`draft` null while closed); focus returns to that button. */
+export function DueDayForm({ id, anchor, draft, onDraft, onSave }: { id: string; anchor: RefObject<HTMLElement>; draft: string | null; onDraft: (day: string | null) => void; onSave: (day: string | null) => void }) {
+  return (
+    <Popover open={draft !== null} onOpenChange={open => { if (!open) onDraft(null); }} modal>
+      <PopoverAnchor virtualRef={anchor} />
+      <PopoverContent align="end" className="w-auto" onCloseAutoFocus={event => { event.preventDefault(); anchor.current?.focus(); }}>
+        <form className="space-y-3" onSubmit={event => { event.preventDefault(); onSave(draft || null); }}>
+          <div className="space-y-2">
+            <Label htmlFor={id}>Due date</Label>
+            <Input id={id} type="date" autoFocus value={draft ?? ''} onChange={event => onDraft(event.target.value)} />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => onSave(null)}>No date</Button>
+            <Button type="submit" size="sm">Save</Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // A subtask's handle and menu show with the mouse on its row or the keyboard's focus in it, always on touch screens; their places are kept, so nothing moves.
 const ON_ROW = 'opacity-0 transition-opacity group-hover/subtask:opacity-100 group-has-[:focus-visible]/subtask:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100';
 /** The width a handle takes before the tick box, for the line that has none. */
@@ -253,13 +280,6 @@ interface SubtasksProps {
  */
 export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOnly = false, list, timezone = null, compact = false }: SubtasksProps) {
   const me = useContext(AuthContext)?.user?.id;
-  const [draft, setDraft] = useState('');
-  const add = (event: FormEvent) => {
-    event.preventDefault();
-    const title = draft.trim();
-    if (!title) return;
-    actions.addSubtask.mutate({ eventId: task.id, title }, { onSuccess: () => setDraft('') });
-  };
   const subtaskId = (subtask: Subtask) => subtask.id;
   const subtaskName = (subtask: Subtask) => subtask.title;
   return (
@@ -275,15 +295,27 @@ export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOn
           )}
         </SortableList>
       )}
-      {!readOnly && (
-        <form onSubmit={add} className={cn('flex items-center gap-2.5', canReorder && !compact && HANDLE_PLACE)}>
-          <Plus aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <Input autoFocus={autoFocus} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Add a subtask" aria-label={`Add a subtask to ${task.title}`}
-            className="h-8 border-transparent bg-transparent px-2 shadow-none focus-visible:ring-offset-0" />
-          {draft.trim() && <Button type="submit" size="sm" disabled={actions.addSubtask.isPending}>Add</Button>}
-        </form>
-      )}
+      {!readOnly && <AddSubtask task={task} actions={actions} autoFocus={autoFocus} className={cn(canReorder && !compact && HANDLE_PLACE)} />}
     </div>
+  );
+}
+
+/** The line under a task's subtasks that adds the next one: typed, then Enter or Add. */
+export function AddSubtask({ task, actions, autoFocus = false, className }: { task: CalendarEvent; actions: TaskActions; autoFocus?: boolean; className?: string }) {
+  const [draft, setDraft] = useState('');
+  const add = (event: FormEvent) => {
+    event.preventDefault();
+    const title = draft.trim();
+    if (!title) return;
+    actions.addSubtask.mutate({ eventId: task.id, title }, { onSuccess: () => setDraft('') });
+  };
+  return (
+    <form onSubmit={add} className={cn('flex items-center gap-2.5', className)}>
+      <Plus aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <Input autoFocus={autoFocus} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Add a subtask" aria-label={`Add a subtask to ${task.title}`}
+        className="h-8 border-transparent bg-transparent px-2 shadow-none focus-visible:ring-offset-0" />
+      {draft.trim() && <Button type="submit" size="sm" disabled={actions.addSubtask.isPending}>Add</Button>}
+    </form>
   );
 }
 
@@ -305,6 +337,7 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
   const state = subtaskState(subtask);
   const mine = !!me && subtask.assignee?.id === me && task.todo_status !== 'done' && !list?.archived;
   const team = !!list?.takes_assignees;
+  const takes = task.todo_status !== 'done' && startTakes(list, subtask, state, me);
   const teamReasonId = `subtask-${subtask.id}-team`;
   const due = subtask.due_date ? dueDay(subtask.due_date, timezone) : null;
   const update = (change: Parameters<TaskActions['updateSubtask']['mutate']>[0]['update'], shown?: Partial<Subtask>) =>
@@ -318,9 +351,9 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
       className={cn('group/subtask flex min-h-8 items-center gap-2.5 touch:min-h-11', row.dragging && draggingRowClass)}>
       {!locked && canReorder && !compact && <DragHandle {...row.handle} label={`Reorder ${subtask.title}`} dragging={row.dragging} className={cn('mr-0.5 h-7 w-5 touch:mr-1', ON_ROW)} />}
       {/* The box carries the list's colour, as the task's mark does. */}
-      <Checkbox checked={state === 'done' ? true : state === 'in_progress' ? 'indeterminate' : false} disabled={locked && !mine} aria-label={subtask.title} style={markColors(list?.color)}
+      <Checkbox checked={state === 'done' ? true : state === 'in_progress' ? 'indeterminate' : false} disabled={locked && !mine && !takes} aria-label={subtask.title} style={markColors(list?.color)}
         className="data-[state=checked]:border-[color:var(--mark-ring,var(--mark))] data-[state=checked]:bg-[var(--mark)] data-[state=checked]:text-[color:var(--mark-on)] data-[state=indeterminate]:border-[color:var(--mark-ring,var(--mark))] data-[state=indeterminate]:text-[color:var(--mark)]"
-        onCheckedChange={() => actions.setSubtaskState(task.id, subtask.id, NEXT_STATE[state])} />
+        onCheckedChange={() => actions.moveItem({ task, subtask }, NEXT_STATE[state], list)} />
       {title !== null ? (
         <form className="flex flex-1 gap-2" onSubmit={event => {
           event.preventDefault();
@@ -344,18 +377,16 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
           {subtask.assignee ? <AssigneeMark person={subtask.assignee} onOpen={list && !locked ? setPicker : undefined} />
             : people && place}
           {/* The due day's small form stands by the menu that opened it. */}
-          {(!locked || (mine && !subtask.is_done)) ? (
-            <Popover open={dueDraft !== null} onOpenChange={open => { if (!open) setDueDraft(null); }} modal>
+          {(!locked || (mine && !subtask.is_done) || takes) ? (
+            <>
               <DropdownMenu>
-                <PopoverAnchor asChild>
-                  <DropdownMenuTrigger asChild>
-                    <Button ref={menuButton} type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground data-[state=open]:opacity-100', ON_ROW)} aria-label={`More actions for ${subtask.title}`}>
-                      <MoreHorizontal aria-hidden="true" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </PopoverAnchor>
+                <DropdownMenuTrigger asChild>
+                  <Button ref={menuButton} type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground data-[state=open]:opacity-100', ON_ROW)} aria-label={`More actions for ${subtask.title}`}>
+                    <MoreHorizontal aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
-                  {!subtask.is_done && <DropdownMenuItem onClick={() => actions.setSubtaskState(task.id, subtask.id, state === 'in_progress' ? 'open' : 'in_progress')}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>}
+                  {!subtask.is_done && <DropdownMenuItem onClick={() => actions.moveItem({ task, subtask }, state === 'in_progress' ? 'open' : 'in_progress', list)}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>}
                   {list && !locked && <>
                     {!team && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
                     <DropdownMenuItem disabled={!team} aria-describedby={team ? undefined : teamReasonId} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>
@@ -370,19 +401,8 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
                   </>}
                 </DropdownMenuContent>
               </DropdownMenu>
-              <PopoverContent align="end" className="w-auto" onCloseAutoFocus={event => { event.preventDefault(); menuButton.current?.focus(); }}>
-                <form className="space-y-3" onSubmit={event => { event.preventDefault(); saveDue(dueDraft || null); }}>
-                  <div className="space-y-2">
-                    <Label htmlFor={`subtask-${subtask.id}-due`}>Due date</Label>
-                    <Input id={`subtask-${subtask.id}-due`} type="date" autoFocus value={dueDraft ?? ''} onChange={event => setDueDraft(event.target.value)} />
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => saveDue(null)}>No date</Button>
-                    <Button type="submit" size="sm">Save</Button>
-                  </div>
-                </form>
-              </PopoverContent>
-            </Popover>
+              <DueDayForm id={`subtask-${subtask.id}-due`} anchor={menuButton} draft={dueDraft} onDraft={setDueDraft} onSave={saveDue} />
+            </>
           ) : ownOnly && people && place}
         </span>
         {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={subtask.assignee ?? null}

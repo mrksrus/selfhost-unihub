@@ -31,7 +31,7 @@ interface Props<L extends string> {
   levels: Record<L, string>;
   /** What a share at any other level reads as (the creator of a book). */
   fixed?: string;
-  shares: Listing<{ principal: Principal; name: string; email: string | null; permission: string }[]>;
+  shares: Listing<{ principal: Principal; name: string; email: string | null; permission: string; additive?: boolean }[]>;
   /** The search the caller keeps, and the people and groups within reach that match it. */
   query: string;
   onQuery: (query: string) => void;
@@ -107,6 +107,7 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
                               onClick={() => onChange({ principal: share.principal, permission: null, name: share.name })}>Remove</Button>
                           </span>
                         )}
+                        {share.additive && <span className="w-full text-xs text-muted-foreground">Adds to what their groups give</span>}
                       </li>
                     );
                   })}

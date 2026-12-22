@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertCircle, CalendarClock, CalendarDays, CheckCircle2, Columns3, Inbox, ListTodo, Plus, Sun, UserCheck, Users } from 'lucide-react';
+import { AlertCircle, CalendarClock, CalendarDays, CheckCircle2, Columns3, FolderKanban, Inbox, ListTodo, Plus, Sun, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useModules } from '@/hooks/use-modules';
 import { useTaskActions } from '@/hooks/use-task-actions';
@@ -22,9 +22,7 @@ import { SectionCard } from '@/components/ui/section-card';
 import { MoveSheet } from '@/components/ui/move-sheet';
 import { AssignedToMe } from '@/components/todo/AssignedToMe';
 import { TaskBoard } from '@/components/todo/TaskBoard';
-import { TaskPanel } from '@/components/todo/TaskPanel';
 import { assignedTo, isPlanned, listRefusal, movingTo, onceInLater, orderTasks, taskSection, undatedRefusal, type TaskSection } from '@/lib/tasks';
-import { useSystemBack } from '@/hooks/use-system-back';
 import { EditTaskDialog, MoveListDialog, MoveTaskDialog, NewTaskDialog } from '@/components/todo/TaskDialogs';
 import { isReached, ownerName, sameOwner } from '@/components/calendar/calendar-access';
 
@@ -83,10 +81,8 @@ const TodoPage = () => {
   const sidebar = useContext(SidebarContext);
   const listsInSidebar = !useMediaQuery(NARROW_QUERY) && !!sidebar && !sidebar.folded;
   const phone = useMediaQuery(PHONE_QUERY);
-  const byPerson = params.get('by') === 'person';
-  // From 1280 px a board's task opens in a card beside it; below, in the dialog.
-  const besideBoard = !useMediaQuery('(max-width: 1279px)');
-  const [beside, setBeside] = useState<string | null>(null);
+  // The board's three views; By project is the one without a word in the address.
+  const by = params.get('by') === 'state' ? 'state' : params.get('by') === 'person' ? 'person' : 'project';
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   const [moving, setMoving] = useState<CalendarEvent | null>(null);
@@ -103,7 +99,7 @@ const TodoPage = () => {
   });
   const allCalendars = useQuery({ queryKey: calendarQueryKeys.calendars, queryFn: ({ signal }) => calendarApi.fetchCalendars(signal) }).data;
   // Lists others share are lists here too, with whose they are; one the person only sees busy times of holds no tasks.
-  const calendars = useMemo(() => (allCalendars ?? []).filter(calendar => calendar.permission !== 'freebusy'), [allCalendars]);
+  const calendars = useMemo(() => (allCalendars ?? []).filter(calendar => calendar.permission !== 'freebusy' && calendar.permission !== 'titles' && !(calendar.owner_kind === 'group' && !calendar.auto_todo_enabled)), [allCalendars]);
   // ToDo lists only the calendars shown in it; the new task's chooser still names the others with their reason.
   const shownLists = useMemo(() => calendars.filter(calendar => calendar.auto_todo_enabled), [calendars]);
   // The chosen list is in the address, so a board can be linked and Back leaves it; a list the person no longer has is no choice.
@@ -165,14 +161,9 @@ const TodoPage = () => {
   const groups = useMemo(() => groupTasks(tasks, timezone), [tasks, timezone]);
   const assigned = useMemo(() => assignedTo(tasks, user?.id, timezone), [tasks, user?.id, timezone]);
   const assignedCount = Object.values(assigned).reduce((sum, items) => sum + items.length, 0);
-  // A board shows the chosen list or all of them, or one project: a task whose subtasks are the cards.
+  // A board shows the chosen list or all of them, or narrowed to one project: a task with subtasks.
   const project = view === 'board' ? listed.find(task => task.id === params.get('project')) : undefined;
   const boardTasks = useMemo(() => [...groups.open, ...groups.done], [groups]);
-  // A task that left the board (moved, binned, another list chosen) closes its card.
-  const besideTask = besideBoard && view === 'board' && !project ? boardTasks.find(task => task.id === beside) : undefined;
-  useEffect(() => { if (beside && !besideTask) setBeside(null); }, [beside, besideTask]);
-  const closeBeside = () => { setBeside(null); document.getElementById(`card-open-${beside}`)?.focus(); };
-  useSystemBack(besideTask && closeBeside);
   const calendarColor = (task: CalendarEvent) => shownLists.length > 1 ? listOf(task)?.color : undefined;
   const openCount = (id: string) => listed.filter(task => active(task) && task.calendar_id === id).length;
   // Reordering needs a server to keep it: not offline, and not while the list is still loading.
@@ -254,9 +245,10 @@ const TodoPage = () => {
         </ChipGroup>
       )}
       {view === 'board' && (
-        <ChipGroup label="Columns">
-          <Chip icon={Columns3} selected={!byPerson} onSelect={() => show({ by: null })}>By state</Chip>
-          <Chip icon={Users} selected={byPerson} onSelect={() => show({ by: 'person' })}>By person</Chip>
+        <ChipGroup label="Group by">
+          <Chip icon={FolderKanban} selected={by === 'project'} onSelect={() => show({ by: null })}>By project</Chip>
+          <Chip icon={Columns3} selected={by === 'state'} onSelect={() => show({ by: 'state' })}>By state</Chip>
+          <Chip icon={Users} selected={by === 'person'} onSelect={() => show({ by: 'person' })}>By person</Chip>
         </ChipGroup>
       )}
     </div>
@@ -320,14 +312,9 @@ const TodoPage = () => {
           : view === 'board' ? (
             params.get('project') && !project ? <EmptyState icon={Columns3} title="This project is not in your lists any more" action={<Button variant="outline" onClick={() => show({ project: null })}>Back to the board</Button>} />
               : (
-                <div className="flex items-start gap-4">
-                  <div className="min-w-0 flex-1">
-                    <TaskBoard tasks={boardTasks} project={project} listOf={listOf} showLists={!calendarId && shownLists.length > 1} by={byPerson ? 'person' : 'state'} actions={actions} timezone={timezone}
-                      paused={reorderable ? null : 'Moving cards needs a connection.'} onEdit={besideBoard ? task => setBeside(task.id) : setEditing} openId={besideTask?.id} onBoard={openBoard}
-                      listBoard={`/todo?view=board${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} doneView={`/todo?view=done${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} />
-                  </div>
-                  {besideTask && <TaskPanel key={besideTask.id} {...shared(besideTask)} onClose={closeBeside} />}
-                </div>
+                <TaskBoard tasks={boardTasks} project={project} listOf={listOf} showLists={!calendarId && shownLists.length > 1} by={by} actions={actions} timezone={timezone}
+                  paused={reorderable ? null : 'Moving needs a connection.'} onNew={() => setCreating(true)} onOpen={setEditing}
+                  listBoard={`/todo?view=board${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} doneView={`/todo?view=done${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} />
               )
           ) : view === 'assigned' ? <AssignedToMe sections={assigned} taskRow={task => <TaskRow key={task.id} {...shared(task)} />} listOf={listOf} actions={actions} timezone={timezone} />
           : total === 0 ? (

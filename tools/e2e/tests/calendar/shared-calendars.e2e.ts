@@ -43,7 +43,8 @@ test('[32-01] blair shares a calendar with a group for editing; a share she can 
     await dialog.getByRole('button', `Share with ${group.name}`).tap();
     await expect(dialog.getByRole('combobox', `What ${group.name} may do`)).toContainText('Can edit');
     const alex = await signIn('alex');
-    expect((await calendarsOf(alex)).find((entry) => entry.id === calendar.id)?.permission, 'alex may edit it through the group').toBe('edit');
+    // His own share, given before, replaces what the group gives him.
+    expect((await calendarsOf(alex)).find((entry) => entry.id === calendar.id)?.permission, 'alex keeps his own read').toBe('read');
 
     // Alex is in a group with blair, so she may raise his own share.
     const alexLevel = dialog.getByRole('combobox', `What ${people.alex.name} may do`);
@@ -60,6 +61,7 @@ test('[32-01] blair shares a calendar with a group for editing; a share she can 
     await expect(dialog.getByRole('combobox', `What ${group.name} may do`)).toBeVisible();
     await alexLevel.tap();
     await expect(screen.getByRole('option', 'Sees busy times', { exact: true })).toBeVisible();
+    await expect(screen.getByRole('option', 'Times and titles', { exact: true })).toBeVisible();
     await expect(screen.getByRole('option', 'Can edit', { exact: true })).toHaveCount(0);
   } finally {
     await clean();

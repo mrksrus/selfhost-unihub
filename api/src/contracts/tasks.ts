@@ -79,6 +79,9 @@ export interface CalendarSubtaskDto extends AssigneeFields {
  * that person).
  */
 export interface TaskAssignRequest {
+  claim?: boolean;
+  /** Give it only while nobody else holds it and it is not closed (a board's free item): else 409 TASK_UNAVAILABLE and nothing changes. */
+  if_free?: true;
   assignee_id: string | null;
   share?: 'contribute';
 }

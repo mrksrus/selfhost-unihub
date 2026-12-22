@@ -68,7 +68,8 @@ test('widgets: agenda and tasks of own, shared and group calendars at the person
   await call(blair, 'PUT', `/api/calendar/calendars/${privateCal.id}/shares`, { principal: { kind: 'user', id: ids.manager }, permission: 'freebusy' });
 
   // ── The Support group calendar: Alex manages, Blair contributes ──
-  const support = (await call(alex, 'POST', '/api/calendar/shared-calendars', { name: 'Support desk', color: '#0f766e', group_id: groups.support })).calendar;
+  const support = (await call(alex, 'POST', '/api/calendar/shared-calendars', { name: 'Support desk', color: '#0f766e', group_id: groups.support, group_tasks: true })).calendar;
+  await call(alex, 'PUT', `/api/calendar/calendars/${support.id}/shares`, { principal: { kind: 'group', id: groups.support }, permission: 'contribute' });
   const rota = crypto.randomUUID();
   await pool.execute('INSERT INTO calendar_events (id, user_id, calendar_id, title, start_time, end_time) VALUES (?, NULL, ?, \'Rota\', ?, ?)',
     [rota, support.id, day(4).slice(0, 19).replace('T', ' '), day(4, 10).slice(0, 19).replace('T', ' ')]);

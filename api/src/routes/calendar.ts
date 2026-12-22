@@ -1,7 +1,9 @@
+import { inviteGuests } from '../services/meeting-invitations';
+import { meetingReply } from '../services/meeting-replies';
 import type { ExecuteValues, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { recordActivity } from '../services/activity';
 import type { RouteRequest, ApiError, StoredFlag } from '../types';
-import type { CalendarAccount, CalendarCalendar, CalendarEvent, CalendarAttendee, CalendarSubtask } from '../types/calendar';
+import type { CalendarAccount, CalendarCalendar, CalendarEvent, CalendarSubtask } from '../types/calendar';
 import crypto from 'crypto';
 import { db } from '../state';
 import { clientError, conflict, forbidden, notFound } from '../http/errors';
@@ -76,8 +78,6 @@ const {
   getCalendarEventWithSubtasks,
   getCalendarSubtasksForEvents,
   getCalendarEventIdFromReq,
-  normalizeResponseStatus,
-  loadCalendarWithAccount,
   getCalendarSubtaskIdFromReq,
   serializeCalendarSubtask,
   MAIL_CONNECTED_SQL,
@@ -422,10 +422,10 @@ export = {
             default_for_tasks: false,
             default_for_events: false,
             write_block: writes ? null : 'read_only',
-            takes_undated_tasks: writes,
-            takes_assignees: access.permission !== 'freebusy' && !!Number(row.auto_todo_enabled),
+            takes_undated_tasks: writes && (!row.group_id || !!Number(row.auto_todo_enabled)),
+            takes_assignees: calendarShares.atLeast(access.permission, 'read') && !!Number(row.auto_todo_enabled),
             // Free/busy shows no tasks: not a list in ToDo.
-            ...(access.permission === 'freebusy' ? { auto_todo_enabled: false } : {}),
+            ...(access.permission === 'freebusy' || access.permission === 'titles' ? { auto_todo_enabled: false } : {}),
             ...access,
           };
         }
@@ -634,7 +634,7 @@ export = {
       const levels = await calendarShares.reachedCalendars(userId);
       const views = await calendarShares.viewsOfCalendars(userId, [...levels.keys()]);
       // ToDo shows no task of a free/busy calendar, dated or not.
-      const reached = [...levels.keys()].filter(id => (!visibleOnly || views.get(id)?.is_visible) && !(respectAutoTodo && levels.get(id) === 'freebusy'));
+      const reached = [...levels.keys()].filter(id => (!visibleOnly || views.get(id)?.is_visible) && !(respectAutoTodo && !calendarShares.atLeast(levels.get(id)!, 'read')));
       let query = `
         SELECT e.*, c.auto_todo_enabled, c.is_visible, ${sourceEmailPresentSql('e')} AS source_email_present, ${seriesKeySql('e')} AS series_key, ${meetingSql('e')} AS meeting
         FROM calendar_events e
@@ -680,6 +680,10 @@ export = {
 
   'POST /api/calendar/events': async (req: Request, userId: string | null, body: Input) => {
     if (!userId) return { error: 'Unauthorized', status: 401 };
+    if (body.invitation !== undefined) {
+      try { return await inviteGuests(userId, body); }
+      catch (error) { return clientError(error, 'Meeting submission unconfirmed. Check the organizer calendar before trying again.'); }
+    }
     if (!body.title?.trim()) return { error: 'Title is required', status: 400 };
 
     try {
@@ -733,6 +737,10 @@ export = {
           await connection.beginTransaction();
           // The calendar's guard first. The rows carry its owner's user_id; the event's reminders are the owner's, anyone else's their own.
           ownerId = (await calendarShares.calendarWrite(connection, userId, calendarId!, 'edit')).ownerId;
+          if (is_todo_only && !ownerId) {
+            const [[group]] = await connection.execute<RowDataPacket[]>('SELECT group_id, auto_todo_enabled FROM calendar_calendars WHERE id = ?', [calendarId]);
+            if (group?.group_id && !Number(group.auto_todo_enabled)) throw forbidden('CALENDAR_FORBIDDEN', 'Choose a group ToDo list for this task.');
+          }
           await fenceTaskLocks(connection);
           const own = ownerId === userId;
           // The email stays for the insert: a Gmail merge removing that copy
@@ -932,6 +940,10 @@ export = {
       }
 
       const { todo_status, start_time, end_time } = body;
+      const claim = (body as { claim?: unknown }).claim;
+      if (claim !== undefined && (claim !== true || todo_status !== 'in_progress')) return { error: "claim is true with todo_status 'in_progress' only", status: 400 };
+      const release = (body as { release?: unknown }).release;
+      if (release !== undefined && (release !== true || todo_status !== null || has(body, 'assignee_id'))) return { error: 'release is true with todo_status null only', status: 400 };
       // Set when the time changes: what its writeback decision rests on.
       let timeDecidedFor: import('../services/calendar-move-state').WritebackIdentity | null = null;
       if (!['done', 'changed', 'time_moved', 'cancelled', 'in_progress', null].includes(todo_status!)) {
@@ -1013,12 +1025,18 @@ export = {
       if (timeDecidedFor) params.push(timeDecidedFor.calendarId, timeDecidedFor.objectId);
       // The calendar's guard first; a time move is fenced by the item's lock, which it holds (calendar-move-state.ts).
       let before: CalendarEvent | null = null;
+      let frees = false;
       const written = await withTransaction(async connection => {
         const locked = editor ? await calendarShares.lockEventWrite(connection, userId, id, target.ownerId, 'edit', target.event.calendar_id ?? null)
           : await calendarShares.lockAssigneeWrite(connection, userId, id, target.ownerId, target.event.calendar_id ?? null);
         if (!locked) return { affectedRows: 0 } as ResultSetHeader;
-        if (!editor && locked.event.assignee_id !== userId) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
+        // A claim takes the task in this write, or refuses all of it; so does a release, which frees only the caller's own task in progress.
+        const takes = claim === true && await taskAssign.takesOnStart(connection, userId, target.event.calendar_id ?? null, locked.event.assignee_id,
+          locked.event.todo_status === 'done' || locked.event.todo_status === 'cancelled');
+        frees = release === true && taskAssign.releases(userId, locked.event.assignee_id, locked.event.todo_status === 'in_progress');
+        if (!editor && !takes && locked.event.assignee_id !== userId) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
         before = locked.event;
+        if (takes || frees) await connection.execute('UPDATE calendar_events SET assignee_id = ?, assigned_by = ? WHERE id = ? AND user_id <=> ?', [takes ? userId : null, takes ? userId : null, id, target.ownerId]);
         if (timeMoved) await fenceTaskLocks(connection);
         const [result] = await connection.execute<ResultSetHeader>(updateQuery, params);
         if (result.affectedRows && updates.includes('start_time = ?')) await calendarSeries.keepDateTimes(connection, id);
@@ -1032,8 +1050,10 @@ export = {
       if (written.affectedRows) {
         // Done by anyone but the person who gave the task tells them.
         const done = todo_status === 'done' && before!.todo_status !== 'done' ? (before!.assigned_by as string | null) ?? null : null;
-        await calendarShares.afterEventWrite(userId, target.event.calendar_id ?? null, { eventId: id, seriesKey: (target.event.series_id as string | null) ?? null, action: 'ticked', notified: done });
+        const handedBack = frees ? (before!.assigned_by as string | null) ?? null : null;
+        await calendarShares.afterEventWrite(userId, target.event.calendar_id ?? null, { eventId: id, seriesKey: (target.event.series_id as string | null) ?? null, action: 'ticked', notified: done ?? handedBack });
         await taskAssign.tell('done', done, userId, id);
+        await taskAssign.tell('handed_back', handedBack, userId, id);
       }
       return { event: await readEvent(userId, id) };
     } catch (error) {
@@ -1042,50 +1062,16 @@ export = {
     }
   }, body => body?.todo_status === 'time_moved' && !!(body.start_time || body.end_time)),
 
-  'PUT /api/calendar/events/:id/rsvp': async (req: Request, userId: string | null, body: Input) => {
+  'PUT /api/calendar/events/:id/rsvp': oneChangeAtATime('Check the original calendar before retrying this reply.', async (req, userId, body: Input) => {
     if (!userId) return { error: 'Unauthorized', status: 401 };
-    try {
-      const id = getCalendarEventIdFromReq(req)!;
-      if (!id) return { error: 'Invalid event id', status: 400 };
-      const responseStatus = normalizeResponseStatus(body?.response_status);
-      const attendeeEmail = body?.email ? String(body.email).trim().toLowerCase() : null;
-
-      const event = await getCalendarEventWithSubtasks(userId, id);
-      if (!event) return { error: 'Event not found', status: 404 };
-      // An archived calendar refuses it, the owner's too.
-      if (event.calendar_id) await calendarShares.assertCalendar(userId, event.calendar_id, 'edit');
-      const context = event.calendar_id ? await loadCalendarWithAccount(userId, event.calendar_id) : null;
-      const accountEmail = context?.account?.account_email?.toLowerCase() || null;
-      const effectiveEmail = attendeeEmail || accountEmail;
-      if (!effectiveEmail) {
-        return { error: 'No attendee email available for RSVP update', status: 400 };
-      }
-
-      const nextAttendees: Partial<CalendarAttendee>[] = [...(event.attendees || [])];
-      const existingIdx = nextAttendees.findIndex((attendee) => attendee.email === effectiveEmail);
-      if (existingIdx >= 0) {
-        nextAttendees[existingIdx] = {
-          ...nextAttendees[existingIdx],
-          response_status: responseStatus,
-        };
-      } else {
-        nextAttendees.push({
-          email: effectiveEmail,
-          display_name: null,
-          response_status: responseStatus,
-          optional_attendee: false,
-          is_organizer: false,
-          comment: null,
-        });
-      }
-      await replaceEventAttendees(userId, id, nextAttendees);
-      const updated = await getCalendarEventWithSubtasks(userId, id);
-      return { event: updated };
-    } catch (error) {
-      console.error('RSVP update error:', error);
-      return clientError(error, 'Failed to update RSVP');
-    }
-  },
+    const id = getCalendarEventIdFromReq(req);
+    if (!id) return { error: 'Invalid event id', status: 400 };
+    const event = await getCalendarEventWithSubtasks(userId, id);
+    if (!event) throw notFound('EVENT_NOT_FOUND', 'Event not found');
+    if (event.calendar_id) await calendarShares.assertCalendar(userId, event.calendar_id, 'edit');
+    await calendarMove.assertNotMoving(userId, id);
+    return meetingReply(userId, event, body);
+  }),
 
   'GET /api/calendar/events/:id/subtasks': async (req: Request, userId: string | null) => {
     if (!userId) return { error: 'Unauthorized', status: 401 };

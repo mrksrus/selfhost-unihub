@@ -1,3 +1,4 @@
+import { CalendarSource, ProviderShare } from './CalendarConnections';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Loader2, Monitor, RefreshCw } from 'lucide-react';
@@ -99,6 +100,8 @@ export function AddCalendarAccountDialog({ open, onOpenChange, data }: { open: b
             <Label htmlFor="calendar-account-name">Display name</Label>
             <Input id="calendar-account-name" value={form.display_name} onChange={event => setForm(prev => ({ ...prev, display_name: event.target.value }))} />
           </div>
+          {form.provider === 'ics' && <CalendarSource url={form.url} name={form.display_name}
+            onFeed={url => setForm(prev => ({ ...prev, url }))} onImported={() => onOpenChange(false)} />}
           {refusal && !pending && <p role="alert" className="text-sm text-destructive">{refusal}</p>}
           <DialogFooter className="gap-2 sm:gap-0">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
@@ -196,6 +199,7 @@ function AccountCalendars({ account }: { account: CalendarAccount }) {
     },
   });
 
+  const [search, setSearch] = useState('');
   const [form, setFormState] = useState({ name: '', color: '#3b82f6' });
   // One key per calendar asked for: another try after a lost answer makes no second one.
   const createKey = useRef<string | null>(null);
@@ -233,9 +237,10 @@ function AccountCalendars({ account }: { account: CalendarAccount }) {
       : !list.data ? <ErrorState title="Could not read the calendars" error={list.error} onRetry={() => { void list.refetch(); }} retrying={list.isFetching} />
       : <>
         <RefreshFailed query={list} what="the calendars" className="mb-0" />
+        {list.data.calendars.length > 1 && <Input type="search" aria-label="Find a calendar" placeholder="Find a calendar or owner" value={search} onChange={e => setSearch(e.target.value)} />}
         {list.data.calendars.length === 0 ? <p className="text-sm text-muted-foreground">No calendars at {place} yet.</p> : (
           <ul aria-label="Calendars" className="-mx-2">
-            {list.data.calendars.map(calendar => {
+            {list.data.calendars.filter(calendar => calendar.name.toLowerCase().includes(search.trim().toLowerCase())).map(calendar => {
               const busy = change.isPending && change.variables?.calendar.external_id === calendar.external_id;
               const detail = [calendar.read_only && 'Read-only',
                 !calendar.in_unihub ? `Not in UniHub. It stays at ${place}.` : !calendar.calendar_id && 'Appears with the next sync.'].filter(Boolean).join(' · ');
@@ -477,7 +482,7 @@ export function CalendarSettingsDialog({ calendar, onClose, data, strips, onPlac
               onCheckedChange={value => data.updateCalendar.mutate({ id: current.id, data: { auto_todo_enabled: value } })} />
           </div>}
           {/* Only UniHub's own calendars are shared here, so only they have other people's changes. */}
-          {!remote && current.view && current.permission !== 'freebusy' && <div className="flex items-center justify-between gap-4">
+          {!remote && current.view && current.permission !== 'freebusy' && current.permission !== 'titles' && <div className="flex items-center justify-between gap-4">
             <Label htmlFor="calendar-notify" className="font-normal">Notify me of others' changes</Label>
             <Switch id="calendar-notify" checked={current.view.notify_changes} disabled={setView.isPending}
               onCheckedChange={value => setView.mutate({ id: current.id, notify_changes: value })} />
@@ -487,6 +492,8 @@ export function CalendarSettingsDialog({ calendar, onClose, data, strips, onPlac
             {remote ? <span className="text-right text-muted-foreground">{account?.provider === 'ics' ? 'Read-only, from its address' : 'Shared at its provider'}</span>
               : <Button variant="outline" size="sm" onClick={() => setSharing(true)}>Share</Button>}
           </div>}
+          {account?.account_email && !current.read_only && (account.provider === 'graph' || account.provider_config?.server?.source === 'google') &&
+            <ProviderShare key={current.id} id={current.id} mailbox={account.account_email} microsoft={account.provider === 'graph'} />}
           {!remote && <CalendarOwnership calendar={current} />}
         </div>}
         <DialogFooter className="gap-2 sm:gap-0">

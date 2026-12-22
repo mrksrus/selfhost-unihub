@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
+import { MeetingReply } from '@/components/calendar/MeetingReply';
+import { ProviderShare } from '@/components/calendar/CalendarConnections';
 import { useCalendarAccounts } from '@/hooks/use-calendar-accounts';
 import { AccountCalendarsDialog, CalendarSettingsDialog } from '@/components/calendar/CalendarAccountDialogs';
 import type { CalendarAccount, CalendarCalendar } from '@/lib/calendar-api';
@@ -94,5 +96,66 @@ describe('the colour of a Microsoft 365 calendar', () => {
     expect(within(group).getByRole('radio', { checked: true })).toHaveAccessibleName('The colour Outlook shows now');
     fireEvent.click(within(group).getByRole('radio', { name: 'Light teal' }));
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/calendar/calendars/cal-team', { color: '#5ed3c4' }));
+  });
+});
+
+describe('provider calendar actions', () => {
+  const path = '/calendar/events/one/rsvp';
+  const review = { mailbox: 'guest@example.test', version: 'v1', response: 'needsAction' };
+
+  it('only offers a time proposal when the invited mailbox can make one', async () => {
+    mountSignedIn(<MeetingReply id="one" provider="Outlook" timezone="UTC" />);
+    vi.mocked(api.put).mockResolvedValueOnce({ data: { ...review, canPropose: true } })
+      .mockResolvedValueOnce({ data: { submitted: true } });
+    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Check invitation in Outlook' }));
+    expect(await screen.findByText(/Reply as guest@example.test/)).toBeInTheDocument();
+    expect(api.put).toHaveBeenCalledWith(path, { preview: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest another time' }));
+    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+    const propose = screen.getByRole('button', { name: 'Maybe and propose' });
+    expect(propose).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Proposed start (UTC)'), { target: { value: '2031-07-14T12:15' } });
+    fireEvent.change(screen.getByLabelText('Proposed end'), { target: { value: '2031-07-14T13:15' } });
+    fireEvent.click(propose);
+    expect(await screen.findByText(/Reply submitted to Outlook/)).toBeInTheDocument();
+    expect(api.put).toHaveBeenLastCalledWith(path, { response_status: 'tentative', version: 'v1',
+      proposed_time: { start: '2031-07-14T12:15:00.000Z', end: '2031-07-14T13:15:00.000Z' } });
+  });
+
+  it('requires a new review after a stale response and never offers a Google counterproposal', async () => {
+    mountSignedIn(<MeetingReply id="one" provider="Google Calendar" />);
+    vi.mocked(api.put).mockResolvedValueOnce({ data: review })
+      .mockResolvedValueOnce({ error: 'Meeting changed', status: 409 })
+      .mockResolvedValueOnce({ data: { ...review, version: 'v2' } })
+      .mockResolvedValueOnce({ data: { submitted: true } });
+    const check = () => fireEvent.click(screen.getByRole('button', { name: 'Check invitation in Google Calendar' }));
+    check();
+    const accept = await screen.findByRole('button', { name: 'Accept' });
+    expect(screen.queryByText('Suggest another time')).toBeNull();
+    fireEvent.click(accept);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Meeting changed');
+    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+    check();
+    fireEvent.click(await screen.findByRole('button', { name: 'Decline' }));
+    expect(await screen.findByText(/Reply submitted to Google Calendar/)).toBeInTheDocument();
+    expect(api.put).toHaveBeenLastCalledWith(path, { response_status: 'declined', version: 'v2' });
+  });
+
+  it('makes one explicit provider grant and never posts a native share', async () => {
+    mountSignedIn(<ProviderShare id="mine" mailbox="Owner@example.test" microsoft />);
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { granted: 'freeBusyRead' } });
+    fireEvent.click(screen.getByText('Share my primary calendar at Microsoft'));
+    const grant = screen.getByRole('button', { name: 'Grant access at Microsoft' });
+    expect(grant).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Recipient'), { target: { value: 'friend@example.test' } });
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.click(grant);
+    expect(await screen.findByRole('status')).toHaveTextContent('freeBusyRead');
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post).toHaveBeenCalledWith('/calendar/calendars/mine/provider-share', {
+      mailbox: 'owner@example.test', email: 'friend@example.test', role: 'freebusy',
+    });
+    expect(grant).toBeDisabled();
   });
 });

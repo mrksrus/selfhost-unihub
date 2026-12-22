@@ -7,14 +7,14 @@ import { ok, pageApi, signIn, type ApiCall } from '../support/api.ts';
 import { dbRead } from '../support/db.ts';
 import { centreOf, longPressDrag, mouseDrag, onlyOn } from '../support/ui.ts';
 import { createGroup, seededId, sweep } from '../organisation/organisation-helpers.ts';
-import { makeCalendar, removeCalendars, share } from '../calendar/shared-helpers.ts';
+import { makeCalendar, removeCalendars, removeSharedCalendars } from '../calendar/shared-helpers.ts';
 import { secondBrowser, shows } from '../chat/chat-helpers.ts';
 
 // Team tasks: a task or subtask is given to a colleague, who finds it under
 // "Assigned to me" and moves it between To do, In progress and Done; a board
-// shows one list or all of them by state or by person. Alex is in the test's browser, Blair in
-// a second one. Who may do what is proven against the database
-// (api/tests/task-assign-mysql-integration.test.cts).
+// shows one list or all of them by project, by state or by person. Alex is in
+// the test's browser, Blair in a second one. Who may do what is proven against
+// the database (api/tests/task-assign-mysql-integration.test.cts).
 
 interface Task { id: string; title: string; todo_status: string | null; assignee: { id: string } | null; subtasks: { id: string; title: string; state: string; assignee: { id: string } | null }[] }
 
@@ -23,8 +23,9 @@ const taskOf = async (api: ApiCall, id: string) => ok(await api<{ events: Task[]
 const newTask = async (api: ApiCall, calendarId: string, title: string) =>
   ok(await api<{ event: Task }>('POST', '/api/calendar/events', { calendar_id: calendarId, title, is_todo_only: true, reminders: null }), title).event;
 const blairsBrowser = () => secondBrowser({ email: people.blair.email } as Parameters<typeof secondBrowser>[0]);
-const card = (screen: Screen, column: string, title: string) => screen.getByRole('region', column).getByRole('listitem').filter({ hasText: title });
-const theirCard = (page: Page, column: string, title: string) => page.getByRole('region', { name: column, exact: true }).getByRole('listitem').filter({ hasText: title });
+/** An item's line in a card of the board: a project's, a state's or a person's. */
+const line = (screen: Screen, card: string, title: string) => screen.getByRole('region', card).getByRole('listitem').filter({ hasText: title });
+const theirLine = (page: Page, card: string, title: string) => page.getByRole('region', { name: card, exact: true }).getByRole('listitem').filter({ hasText: title });
 /** What the person was told about an item, newest first: the notices of the task-assigned kind ('assigned', 'done', 'handed_back'). */
 const notices = async (userId: string, eventId: string) =>
   (await dbRead<{ payload: unknown }>("SELECT payload FROM notification_events WHERE user_id = ? AND kind = 'task-assigned' AND source_id = ? ORDER BY created_at DESC", [userId, eventId]))
@@ -94,101 +95,109 @@ test('[39.1-02 39.1-03] a subtask is given to someone who cannot see the list ye
   }
 });
 
-test('[39.1-05] a card is dragged to In progress and moved to Done from its menu, a colleague\'s board follows, and a card dropped on a person is theirs', { session: 'alex', timeout: 360_000 }, async ({ app, screen, browser }) => {
+test('[39.1-05] on a group\'s task list a click on a free item\'s circle takes it and a move back frees it, a colleague\'s board follows, a title is renamed in place, and by person free items are given from a card and by a drop', { session: 'alex', timeout: 420_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop');
   const alex: ApiCall = await signIn('alex');
-  const blair: ApiCall = await signIn('blair');
-  const clean = async () => { await removeCalendars(alex); await sweep(); };
+  const admin: ApiCall = await signIn('admin');
+  const clean = async () => { await removeSharedCalendars(); await sweep(); };
   await clean();
   const other = await blairsBrowser();
   try {
     const run = runId();
     const alexId = await seededId('alex'), blairId = await seededId('blair');
-    await createGroup('Board', [alexId, blairId]);
-    const list = await makeCalendar(alex, `e2e Board ${run}`);
-    await share(alex, list.id, { kind: 'user', id: blairId }, 'read');
-    const moved = await newTask(alex, list.id, `Poster ${run}`);
-    const given = await newTask(alex, list.id, `Flyer ${run}`);
-    const theirs = await newTask(alex, list.id, `Banner ${run}`);
-    // Blair holds one card already, so the board by person has a column for her.
-    ok(await alex('PUT', `/api/calendar/events/${theirs.id}/assignee`, { assignee_id: blairId }), 'give Blair a task');
+    const group = await createGroup('Board', [alexId, blairId]);
+    // The group's task list: every member edits it, so each may assign.
+    const { calendar: list } = ok(await admin<{ calendar: { id: string } }>('POST', '/api/calendar/shared-calendars', { name: `e2e Board ${run}`, group_id: group.id, group_tasks: true }), 'the group\'s task list');
+    const project = await newTask(alex, list.id, `Launch ${run}`);
+    const point = async (title: string) => ok(await alex<{ subtask: { id: string } }>('POST', `/api/calendar/events/${project.id}/subtasks`, { title }), title).subtask.id;
+    const poster = `Poster ${run}`, flyer = `Flyer ${run}`, banner = `Banner ${run}`;
+    const posterId = await point(poster), flyerId = await point(flyer), bannerId = await point(banner);
+    const sticker = await newTask(alex, list.id, `Sticker ${run}`);
+    const leaflet = await newTask(alex, list.id, `Leaflet ${run}`);
+    // Blair holds one item already, so the board by person has a card for her.
+    ok(await alex('PUT', `/api/calendar/events/${project.id}/subtasks/${bannerId}`, { assignee_id: blairId }), 'give Blair a subtask');
+    const pointOf = async (id: string) => (await taskOf(alex, project.id))?.subtasks.find((entry) => entry.id === id);
+    const held = async (id: string) => { const found = await pointOf(id); return [found?.state, found?.assignee?.id ?? null]; };
 
     const page = other.page;
     await page.goto(`${stack.url}/todo?view=board&list=${list.id}`);
-    await shows(theirCard(page, 'To do', moved.title), 60_000);
+    await shows(theirLine(page, project.title, poster), 60_000);
+    // The board opens by project: the project is a card that holds its subtasks.
     await app.open(`/todo?view=board&list=${list.id}`);
-    await expect(card(screen, 'To do', moved.title)).toBeVisible();
+    await expect(line(screen, project.title, poster)).toBeVisible();
 
-    // With the mouse the whole card is the grip.
-    await mouseDrag(browser, await centreOf(card(screen, 'To do', moved.title)), await centreOf(screen.getByRole('region', 'In progress')));
-    await expect(card(screen, 'In progress', moved.title)).toBeVisible();
-    await expect(screen.getByRole('status').filter({ hasText: `${moved.title} moved to In progress.` })).toHaveCount(1);
-    await expect.poll(async () => (await taskOf(alex, moved.id))?.todo_status, { timeout: 15_000 }).toBe('in_progress');
-    await shows(theirCard(page, 'In progress', moved.title), 30_000);
+    // The click that starts a free item gives it to the person; Blair's board shows whose it is.
+    await screen.getByRole('button', `Start ${poster}`).tap();
+    await expect.poll(() => held(posterId), { timeout: 15_000 }).toEqual(['in_progress', alexId]);
+    await expect(line(screen, project.title, poster).getByRole('button', `Given to ${people.alex.name}`)).toContainText('You');
+    await shows(theirLine(page, project.title, poster).getByRole('button', { name: `Given to ${people.alex.name}`, exact: true }), 30_000);
 
-    // Every move is in the card's menu too.
-    await screen.getByRole('button', `More actions for ${moved.title}`).tap();
+    // Undo takes back both; so does "Move to To do" after a second start.
+    await screen.getByRole('button', 'Undo', { exact: true }).tap();
+    await expect.poll(() => held(posterId), { timeout: 15_000 }).toEqual(['open', null]);
+    // The board takes a second click on a circle for a double click for half a second.
+    const again = () => new Promise((resolve) => setTimeout(resolve, 600));
+    await again();
+    await screen.getByRole('button', `Start ${poster}`).tap();
+    await expect.poll(() => held(posterId), { timeout: 15_000 }).toEqual(['in_progress', alexId]);
+    await screen.getByRole('button', `More actions for ${poster}`).tap();
+    await screen.getByRole('menuitem', 'Move to To do', { exact: true }).tap();
+    await expect.poll(() => held(posterId), { timeout: 15_000 }).toEqual(['open', null]);
+    await expect(screen.getByRole('button', `Assign ${poster}`)).toBeVisible();
+
+    // By state it stands in In progress under its project's name, and every move is in its menu.
+    await again();
+    await screen.getByRole('button', `Start ${poster}`).tap();
+    await expect.poll(() => held(posterId), { timeout: 15_000 }).toEqual(['in_progress', alexId]);
+    await screen.getByRole('radio', 'By state', { exact: true }).tap();
+    await expect(line(screen, 'In progress', poster)).toContainText(project.title);
+    await screen.getByRole('button', `More actions for ${poster}`).tap();
     await screen.getByRole('menuitem', 'Move to Done', { exact: true }).tap();
-    await expect(card(screen, 'Done', moved.title)).toBeVisible();
-    await shows(theirCard(page, 'Done', moved.title), 30_000);
+    await expect(line(screen, 'Done', poster)).toBeVisible();
+    await expect.poll(() => held(posterId), { timeout: 15_000 }).toEqual(['done', alexId]);
 
-    // By person: a card dropped in a colleague's column is theirs.
-    await screen.getByRole('radio', 'By person', { exact: true }).tap();
-    await expect(card(screen, 'Nobody', given.title)).toBeVisible();
-    await mouseDrag(browser, await centreOf(card(screen, 'Nobody', given.title)), await centreOf(card(screen, people.blair.name, theirs.title)));
-    await expect(card(screen, people.blair.name, given.title)).toBeVisible();
-    await expect.poll(async () => (await taskOf(alex, given.id))?.assignee?.id, { timeout: 15_000 }).toBe(blairId);
+    // A click on a title edits it in place; the new title is the server's.
+    const renamed = `Flyer for the fair ${run}`;
+    await screen.getByRole('button', `Rename ${flyer}`).tap();
+    await screen.getByRole('textbox', `Title of ${flyer}`).fill(renamed);
+    await browser.keyboard.press('Enter');
+    await expect.poll(async () => (await pointOf(flyerId))?.title, { timeout: 15_000 }).toBe(renamed);
+    // Enter closes the field; it must not open again.
+    for (const title of [flyer, renamed]) await expect(screen.getByRole('textbox', `Title of ${title}`)).toHaveCount(0);
+    await app.open(`/todo?view=board&list=${list.id}&by=person`);
+    await expect(line(screen, 'Free to take', renamed)).toBeVisible();
 
-    // Blair, who only reads the list, sees it in her column.
-    await page.getByRole('radio', { name: 'By person', exact: true }).click();
-    await shows(theirCard(page, people.blair.name, given.title), 30_000);
+    // By person: "Give a free item" stays open, so the second item is one more click.
+    await screen.getByRole('region', people.blair.name).getByRole('button', 'Give a free item', { exact: true }).tap();
+    await screen.getByRole('option').filter({ hasText: renamed }).tap();
+    await screen.getByRole('option').filter({ hasText: sticker.title }).tap();
+    await expect.poll(async () => (await pointOf(flyerId))?.assignee?.id, { timeout: 15_000 }).toBe(blairId);
+    await expect.poll(async () => (await taskOf(alex, sticker.id))?.assignee?.id, { timeout: 15_000 }).toBe(blairId);
+    await browser.keyboard.press('Escape');
+    await expect(line(screen, people.blair.name, sticker.title)).toBeVisible();
+
+    // A line dropped on a person is theirs; its state stays.
+    await mouseDrag(browser, await centreOf(line(screen, 'Free to take', leaflet.title)), await centreOf(line(screen, people.blair.name, banner)));
+    await expect(line(screen, people.blair.name, leaflet.title)).toBeVisible();
+    await expect.poll(async () => { const task = await taskOf(alex, leaflet.id); return [task?.todo_status ?? null, task?.assignee?.id]; }, { timeout: 15_000 }).toEqual([null, blairId]);
   } finally {
     await other.browser.close();
     await clean();
   }
 });
 
-// A card's title opens its task: beside the board on a wide window, where each value saves at once, and in the dialog on a phone.
-test('a board card opens its task beside the board on a wide window and in the dialog on a phone', { session: 'alex', timeout: 240_000 }, async ({ app, screen, browser }) => {
-  const target = await onlyOn(browser, 'desktop', 'phone');
-  const alex: ApiCall = await signIn('alex');
-  await removeCalendars(alex);
-  try {
-    const list = await makeCalendar(alex, `e2e Beside ${runId()}`);
-    const task = await newTask(alex, list.id, `Banner ${runId()}`);
-    await app.open(`/todo?view=board&list=${list.id}`);
-    await card(screen, 'To do', task.title).getByRole('button', task.title, { exact: true }).tap();
-    if (target === 'phone') {
-      await expect(screen.getByRole('dialog', 'Edit task')).toBeVisible();
-      return;
-    }
-    const beside = screen.getByRole('complementary', task.title);
-    await expect(beside).toBeVisible();
-    await beside.getByRole('button', 'State: To do').tap();
-    await screen.getByRole('menuitem', 'Move to In progress', { exact: true }).tap();
-    await expect(card(screen, 'In progress', task.title)).toBeVisible();
-    await expect.poll(async () => (await taskOf(alex, task.id))?.todo_status, { timeout: 15_000 }).toBe('in_progress');
-    await expect(beside.getByRole('button', 'State: In progress')).toBeVisible();
-    await beside.getByRole('button', 'Close the task').tap();
-    await expect(beside).toBeHidden();
-    await expect(card(screen, 'In progress', task.title).getByRole('button', task.title, { exact: true })).toBeFocused();
-  } finally {
-    await removeCalendars(alex);
-  }
-});
-
-test('[39.1-04] on a phone a card is picked up by its handle after a hold and dropped in the next column', { session: 'alex', timeout: 240_000 }, async ({ app, screen, browser }) => {
+test('[39.1-04] on a phone a line is picked up after a hold, without a handle, and dropped on In progress', { session: 'alex', timeout: 240_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'phone', 'android-app');
   const alex: ApiCall = await signIn('alex');
   await removeCalendars(alex);
   try {
     const list = await makeCalendar(alex, `e2e Phone board ${runId()}`);
     const task = await newTask(alex, list.id, `Sticker ${runId()}`);
-    await app.open(`/todo?view=board&list=${list.id}`);
-    await expect(card(screen, 'To do', task.title)).toBeVisible();
-    // The columns stand under each other; the handle needs the hold, as in the list.
-    await longPressDrag(browser, await centreOf(screen.getByRole('button', `Move ${task.title}`)), await centreOf(screen.getByRole('region', 'In progress')));
-    await expect(card(screen, 'In progress', task.title)).toBeVisible();
+    await app.open(`/todo?view=board&list=${list.id}&by=state`);
+    await expect(line(screen, 'To do', task.title)).toBeVisible();
+    // The states stand under each other; the finger holds the line itself.
+    await longPressDrag(browser, await centreOf(line(screen, 'To do', task.title)), await centreOf(screen.getByRole('region', 'In progress')));
+    await expect(line(screen, 'In progress', task.title)).toBeVisible();
     await expect.poll(async () => (await taskOf(alex, task.id))?.todo_status, { timeout: 15_000 }).toBe('in_progress');
   } finally {
     await removeCalendars(alex);
@@ -196,7 +205,7 @@ test('[39.1-04] on a phone a card is picked up by its handle after a hold and dr
 });
 
 // One board for every list shown in ToDo: a task of a calendar server's list stands beside UniHub's own.
-test('the board of all lists holds a calendar server\'s task: its card names its list, a click on its mark starts it, and Assign is greyed with the reason', { session: 'admin', timeout: 300_000 }, async ({ app, screen, browser }) => {
+test('the board of all lists holds a calendar server\'s task: it names its list, a click on its mark starts it, and Assign is greyed with the reason', { session: 'admin', timeout: 300_000 }, async ({ app, screen, browser }) => {
   await onlyOn(browser, 'desktop');
   interface Calendar { id: string; name: string; account_provider: string; auto_todo_enabled: boolean; write_block: string | null }
   const run = runId();
@@ -216,23 +225,23 @@ test('the board of all lists holds a calendar server\'s task: its card names its
     const [own, theirs] = made;
     const ownList = calendars.find((entry) => entry.id === own.calendar_id)!;
 
-    await app.open('/todo?view=board');
-    await expect(card(screen, 'To do', own.title).getByText(ownList.name, { exact: true })).toBeVisible();
-    await expect(card(screen, 'To do', theirs.title).getByText(server!.name, { exact: true })).toBeVisible();
+    await app.open('/todo?view=board&by=state');
+    await expect(line(screen, 'To do', own.title).getByText(ownList.name, { exact: true })).toBeVisible();
+    await expect(line(screen, 'To do', theirs.title).getByText(server!.name, { exact: true })).toBeVisible();
 
     // In progress is a note kept in UniHub, for a calendar server's task too.
-    await card(screen, 'To do', theirs.title).getByRole('button', `Start ${theirs.title}`).tap();
-    await expect(card(screen, 'In progress', theirs.title)).toBeVisible();
+    await line(screen, 'To do', theirs.title).getByRole('button', `Start ${theirs.title}`).tap();
+    await expect(line(screen, 'In progress', theirs.title)).toBeVisible();
     await expect.poll(async () => (await taskOf((method, path, body) => pageApi(browser, method, path, body), theirs.id))?.todo_status, { timeout: 15_000 }).toBe('in_progress');
 
-    // It cannot be given away: the entry is greyed under the reason, and by person it stands under Nobody.
+    // It cannot be given away: the entry is greyed under the reason, and by person it stands with what nobody has.
     await screen.getByRole('button', `More actions for ${theirs.title}`).tap();
     await expect(screen.getByRole('menuitem', "Assignees and due dates are for UniHub's own task lists.")).toBeVisible();
     expect(await screen.getByRole('menuitem', 'Assign…', { exact: true }).getAttribute('aria-disabled')).toBe('true');
     await browser.keyboard.press('Escape');
     await screen.getByRole('radio', 'By person', { exact: true }).tap();
-    await expect(card(screen, 'Nobody', theirs.title)).toBeVisible();
-    await expect(card(screen, 'Nobody', own.title)).toBeVisible();
+    await expect(line(screen, 'Free to take', theirs.title)).toBeVisible();
+    await expect(line(screen, 'Free to take', own.title)).toBeVisible();
   } finally {
     for (const task of made) await pageApi(browser, 'DELETE', `/api/calendar/events/${task.id}`);
     await pageApi(browser, 'PUT', `/api/calendar/calendars/${server!.id}`, { auto_todo_enabled: wasTodo });

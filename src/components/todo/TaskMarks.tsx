@@ -20,14 +20,16 @@ export const StateCircle = forwardRef<HTMLButtonElement, {
   state: TaskState; title: string; disabled?: boolean;
   /** Why the person cannot tick it; the circle stays in view, greyed. */
   reason?: string;
+  /** What the click does beyond the state (it takes the item, or someone keeps it), as the tooltip. */
+  hint?: string;
   /** The colour of the task's list, as '#rrggbb'. */
   color?: string;
   /** Takes the state the click leads to. */
   onState: (next: TaskState) => void;
-}>(function StateCircle({ state, title, disabled = false, reason, color, onState }, ref) {
+}>(function StateCircle({ state, title, disabled = false, reason, hint, color, onState }, ref) {
   const done = state === 'done';
   return (
-    <button ref={ref} type="button" disabled={disabled || !!reason} title={reason} onClick={() => onState(NEXT_STATE[state])}
+    <button ref={ref} type="button" disabled={disabled || !!reason} title={reason ?? hint} onClick={() => onState(NEXT_STATE[state])}
       aria-label={done ? `Reopen ${title}` : state === 'in_progress' ? `Mark ${title} done` : `Start ${title}`}
       style={markColors(color)}
       className={cn('tap-area mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] touch:h-6 touch:w-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -43,12 +45,12 @@ export const StateCircle = forwardRef<HTMLButtonElement, {
 type Person = Pick<TaskAssignee, 'name'> & { sees?: boolean };
 const givenTo = (person: Person) => `Given to ${person.name}${person.sees === false ? ', who no longer sees this list' : ''}`;
 
-/** A person's initials in a 24 px circle, greyed once they no longer see the list. */
-export function Initials({ person, className }: { person: Person; className?: string }) {
+/** A person's initials in a 24 px circle, greyed once they no longer see the list. With `you` it says "You" on the accent: the board marks what is the person's own. */
+export function Initials({ person, you = false, className }: { person: Person; you?: boolean; className?: string }) {
   return (
     <Avatar className={cn('h-6 w-6', className)}>
-      <AvatarFallback className={cn('select-none text-[10px] font-medium', person.sees === false ? 'bg-transparent text-muted-foreground/60 ring-1 ring-inset ring-border' : 'bg-foreground/10 text-foreground')}>
-        {initialsOf(person.name)}
+      <AvatarFallback className={cn('select-none text-[10px] font-medium', you ? 'bg-accent font-semibold tracking-tight text-accent-foreground' : person.sees === false ? 'bg-transparent text-muted-foreground/60 ring-1 ring-inset ring-border' : 'bg-foreground/10 text-foreground')}>
+        {you ? 'You' : initialsOf(person.name)}
       </AvatarFallback>
     </Avatar>
   );
@@ -59,13 +61,13 @@ export function Initials({ person, className }: { person: Person; className?: st
  * opens the picker (for whoever may give it to someone); without,
  * it only says the name.
  */
-export function AssigneeMark({ person, onOpen }: { person: Person; onOpen?: (anchor: HTMLElement) => void }) {
+export function AssigneeMark({ person, you, onOpen }: { person: Person; you?: boolean; onOpen?: (anchor: HTMLElement) => void }) {
   const label = givenTo(person);
-  if (!onOpen) return <span role="img" aria-label={label} title={label} className="flex h-8 w-8 shrink-0 items-center justify-center touch:h-10 touch:w-10"><Initials person={person} /></span>;
+  if (!onOpen) return <span role="img" aria-label={label} title={label} className="flex h-8 w-8 shrink-0 items-center justify-center touch:h-10 touch:w-10"><Initials person={person} you={you} /></span>;
   return (
     <Button type="button" variant="ghost" size="icon-sm" className="shrink-0 rounded-full" aria-label={label} title={label}
       onClick={(event: MouseEvent<HTMLButtonElement>) => onOpen(event.currentTarget)}>
-      <Initials person={person} />
+      <Initials person={person} you={you} />
     </Button>
   );
 }

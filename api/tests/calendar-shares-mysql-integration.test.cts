@@ -48,6 +48,10 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   await call(blair, 'POST', `/api/calendar/events/${meeting.id}/subtasks`, { title: 'Bring numbers' });
   const task = (await call(blair, 'POST', '/api/calendar/events', { title: 'Order paper', is_todo_only: true, calendar_id: team.id })).event;
   assert.deepEqual([(await listed(blair, team.id)).permission, (await listed(blair, team.id)).owner_kind, (await listed(blair, team.id)).owner], ['manage', 'user', null]);
+  await pool.execute("UPDATE calendar_event_attendees SET response_status = 'accepted' WHERE event_id = ?", [meeting.id]);
+  const legacy = await call(blair, 'PUT', `/api/calendar/events/${meeting.id}`, { attendees: [{ email: 'guest@example.test', response_status: 'needsAction' }] });
+  assert.equal(legacy.event.attendees[0].response_status, 'accepted');
+  await call(blair, 'PUT', `/api/calendar/events/${meeting.id}/rsvp`, { response_status: 'declined', email: 'guest@example.test' }, 403);
   const ownRead = (await call(blair, 'GET', `/api/calendar/events/${meeting.id}`)).event;
   assert.deepEqual([ownRead.subtasks.map((point: FixtureValue) => [point.title, point.created_by]), ownRead.attendees.map((person: FixtureValue) => person.email), ownRead.series_key],
     [[['Bring numbers', ids.member]], ['guest@example.test'], null], 'the owner reads the event with its points and attendees');
@@ -79,6 +83,37 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
     }
   };
   await outsiders();
+  // A person's own new grant replaces their group's level, down or up; removing it gives the group's back.
+  const personal = async (permission: string | null) => call(blair, 'PUT', `${cal}/shares`, { principal: user(ids.manager), permission });
+  await call(blair, 'PUT', `${cal}/shares`, { principal: group(groups.support), permission: 'edit' });
+  for (const level of ['freebusy', 'titles', 'read']) {
+    await personal(level);
+    assert.equal((await listed(alex, team.id)).permission, level, `a personal ${level} lowers the group's edit`);
+    await personal(null);
+    assert.equal((await listed(alex, team.id)).permission, 'edit', 'removing it restores the group level');
+  }
+  await call(blair, 'PUT', `${cal}/shares`, { principal: group(groups.support), permission: 'freebusy' });
+  await personal('edit');
+  assert.equal((await listed(alex, team.id)).permission, 'edit', 'a personal edit raises the group\'s free/busy');
+  await personal(null);
+  assert.equal((await listed(alex, team.id)).permission, 'freebusy');
+  // A person's read stored before that rule (as an upgraded installation has it) keeps adding to the group's edit, also after its level is changed.
+  await call(blair, 'PUT', `${cal}/shares`, { principal: group(groups.support), permission: 'edit' });
+  await pool.execute("INSERT INTO grants (id, resource_kind, resource_id, principal_kind, principal_id, permission) VALUES (UUID(), 'calendar', ?, 'user', ?, 'read')", [team.id, ids.manager]);
+  assert.equal((await listed(alex, team.id)).permission, 'edit');
+  const edited = (await personal('titles')).shares.find((share: FixtureValue) => share.principal.id === ids.manager);
+  assert.deepEqual([edited.permission, edited.additive, (await listed(alex, team.id)).permission], ['titles', true, 'edit'], 'a legacy grant stays additive');
+  await personal(null);
+  assert.equal((await listed(alex, team.id)).permission, 'edit', 'removing it leaves the group\'s edit');
+  await personal('titles');
+  assert.equal((await listed(alex, team.id)).permission, 'titles');
+  const limited = (await call(alex, 'GET', `/api/calendar/events/${meeting.id}`)).event;
+  assert.deepEqual([limited.title, limited.description, limited.location, limited.attendees, limited.subtasks], ['Planning', null, null, [], []]);
+  await call(alex, 'GET', `/api/calendar/events/${task.id}`, undefined, 404);
+  await call(alex, 'PUT', `/api/calendar/events/${meeting.id}`, { title: 'Denied' }, 403);
+  await call(blair, 'PUT', `${cal}/shares`, { principal: user(ids.manager), permission: null });
+  assert.equal((await listed(alex, team.id)).permission, 'edit');
+  await call(blair, 'PUT', `${cal}/shares`, { principal: group(groups.support), permission: null });
   for (const level of ['freebusy', 'read', 'contribute', 'edit', 'manage'] as const) {
     await call(blair, 'PUT', `${cal}/shares`, { principal: user(ids.manager), permission: level });
     const entry = await listed(alex, team.id);
@@ -175,6 +210,30 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   assert.ok(!adminList.some(item => item.id === local.id), 'a calendar shared with nobody is not listed');
   for (const client of [alex, blair]) assert.equal((await client.request('GET', '/api/admin/calendars')).status, 403);
 
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:single@example.test', 'SUMMARY:Holiday',
+    'DTSTART;VALUE=DATE:20310305', 'DTEND;VALUE=DATE:20310306', 'ATTENDEE:mailto:alex@example.test', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const imported = await call(alex, 'POST', '/api/calendar/import', { ics, name: 'Holiday file', timeZone: 'UTC' });
+  assert.equal(imported.count, 1);
+  const copies = (await eventsOf(alex)).filter(item => item.calendar_id === imported.calendarId);
+  assert.deepEqual(copies.map(item => [item.title, item.attendees]), [['Holiday', []]]);
+  // A file from Outlook, Google or Apple carries its time zone, whose daylight-saving rules are RRULE lines.
+  const zoned = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTIMEZONE', 'TZID:Europe/Berlin',
+    'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+    'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
+    'END:VTIMEZONE', 'BEGIN:VEVENT', 'UID:zoned@example.test', 'SUMMARY:Standup',
+    'DTSTART;TZID=Europe/Berlin:20310710T100000', 'DTEND;TZID=Europe/Berlin:20310710T103000', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const zonedImport = await call(alex, 'POST', '/api/calendar/import', { ics: zoned, timeZone: 'UTC' });
+  assert.deepEqual((await eventsOf(alex)).filter(item => item.calendar_id === zonedImport.calendarId).map(item => [item.title, item.start_time, item.end_time]),
+    [['Standup', '2031-07-10T08:00:00.000Z', '2031-07-10T08:30:00.000Z']]);
+  for (const repeat of ['RRULE:FREQ=DAILY', 'RECURRENCE-ID;TZID=Europe/Berlin:20310710T100000']) {
+    for (const file of [ics, zoned]) {
+      assert.deepEqual(await refused(alex, 'POST', '/api/calendar/import', { ics: file.replace(/SUMMARY:/, `${repeat}\r\nSUMMARY:`) }), [400, 'CALENDAR_FILE_INVALID'], repeat);
+    }
+  }
+  const html = '<link rel="alternate" type="text/calendar" href="webcal://calendar.example.test/team.ics">';
+  assert.equal((await call(alex, 'POST', '/api/calendar/discover-feed', { html })).url, 'https://calendar.example.test/team.ics');
+  await call(alex, 'POST', '/api/calendar/discover-feed', { html: '<a href="javascript:noop()">Calendar</a>' }, 400);
+
   // ── (6) Group calendars: Alex creates Support's, members contribute, others see nothing ──
   assert.deepEqual(await refused(blair, 'POST', '/api/calendar/shared-calendars', { name: 'Support', group_id: groups.support }), [403, 'CALENDAR_FORBIDDEN']);
   assert.deepEqual(await refused(alex, 'POST', '/api/calendar/shared-calendars', { name: 'Finance', group_id: groups.finance }), [403, 'CALENDAR_FORBIDDEN']);
@@ -187,6 +246,45 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   const asBlair = await listed(blair, support.id);
   assert.deepEqual([asBlair.permission, asBlair.owner_kind, asBlair.group.name, asBlair.owner], ['contribute', 'group', 'Support', null]);
   assert.equal((await listed(alex, support.id)).permission, 'manage');
+  assert.equal(asBlair.auto_todo_enabled, false);
+  assert.equal((await listed(alex, support.id)).takes_undated_tasks, false);
+  const groupTask = { title: 'Cover Monday', is_todo_only: true, calendar_id: support.id };
+  await call(alex, 'POST', '/api/calendar/events', groupTask, 403);
+  await call(alex, 'PUT', `/api/calendar/events/${supportEvent}/rsvp`, { response_status: 'accepted' }, 404);
+  const project = (await call(alex, 'POST', '/api/calendar/shared-calendars', { name: 'Rota tasks', group_id: groups.support, group_tasks: true, notify_members: true })).calendar;
+  assert.equal((await listed(blair, project.id)).takes_assignees, true);
+  assert.equal((await listed(blair, project.id)).permission, 'edit', 'the whole group edits its ToDo list');
+  assert.equal((await listed(blair, project.id)).view.notify_changes, true);
+  await call(blair, 'PUT', `/api/calendar/calendars/${project.id}/view`, { notify_changes: false });
+  assert.equal((await listed(blair, project.id)).view.notify_changes, false);
+  assert.equal((await listed(alex, project.id)).view.notify_changes, true);
+  const card = (await call(alex, 'POST', '/api/calendar/events', { ...groupTask, calendar_id: project.id })).event;
+  const claim = `/api/calendar/events/${card.id}/assignee`;
+  await call(blair, 'PUT', claim, { claim: true, assignee_id: ids.manager }, 403);
+  await call(blair, 'PUT', claim, { claim: true, assignee_id: ids.member });
+  await call(alex, 'PUT', claim, { claim: true, assignee_id: ids.manager }, 409);
+  assert.equal((await call(alex, 'GET', `/api/calendar/events/${card.id}`)).event.assignee.id, ids.member);
+  await call(blair, 'PUT', claim, { assignee_id: null });
+  // As an editor Blair gives a task to someone else and sets any state.
+  await call(blair, 'PUT', claim, { assignee_id: ids.manager });
+  await call(blair, 'PUT', `/api/calendar/events/${card.id}/todo-status`, { todo_status: 'cancelled' });
+  // An older app still sends attendees: a group's dates take none, single or repeating, and keep the ones stored before.
+  const legacyAttendee = (eventId: string) => pool.execute("INSERT INTO calendar_event_attendees (id, user_id, event_id, email, response_status) VALUES (UUID(), NULL, ?, 'legacy@example.test', 'accepted')", [eventId]);
+  const attendees = [{ email: 'guest@example.test', response_status: 'needsAction' }];
+  const attendance = async (calendarId: string) => (await pool.query<RowDataPacket[]>(`SELECT e.title, a.email FROM calendar_event_attendees a
+    JOIN calendar_events e ON e.id = a.event_id WHERE e.calendar_id = ? ORDER BY e.start_time`, [calendarId]))[0].map(row => [row.title, row.email]);
+  await legacyAttendee(supportEvent);
+  await call(alex, 'PUT', `/api/calendar/events/${supportEvent}`, { title: 'Rota', attendees });
+  assert.deepEqual(await attendance(support.id), [['Rota', 'legacy@example.test']]);
+  await call(alex, 'POST', '/api/calendar/events', { title: 'Handover', start_time: '2031-03-06T08:00:00Z', end_time: '2031-03-06T09:00:00Z', calendar_id: project.id, attendees });
+  const weekly = (await call(alex, 'POST', '/api/calendar/events', { title: 'Standup', start_time: '2031-03-07T08:00:00Z', end_time: '2031-03-07T08:15:00Z',
+    calendar_id: project.id, repeat: { freq: 'WEEKLY', count: 2 }, time_zone: 'UTC', attendees })).event;
+  assert.deepEqual(await attendance(project.id), []);
+  await legacyAttendee(weekly.id);
+  await call(alex, 'PUT', `/api/calendar/events/${weekly.id}`, { title: 'Standup', scope: 'series', attendees });
+  await call(alex, 'PUT', `/api/calendar/events/${weekly.id}`, { title: 'Standup moved', attendees });
+  assert.deepEqual(await attendance(project.id), [['Standup moved', 'legacy@example.test']]);
+  await call(alex, 'DELETE', `/api/calendar/shared-calendars/${project.id}`);
   const rota = (await call(blair, 'GET', `/api/calendar/events/${supportEvent}`)).event;
   assert.deepEqual([rota.title, rota.subtasks.map((point: FixtureValue) => [point.title, point.created_by, point.created_by_name])], ['Rota', [['Cover Friday', ids.member, 'Blair Member']]]);
   // Casey joins Finance only: still nothing of Support's calendar; Drew neither.
@@ -211,6 +309,12 @@ test('shared calendars: levels, reach, free/busy, synced calendars, administrato
   await call(admin, 'PUT', `/api/calendar/calendars/${support.id}/shares`, { principal: user(ids.revoked), permission: 'read' });
   assert.deepEqual(await refused(alex, 'PUT', `/api/calendar/calendars/${support.id}/shares`, { principal: user(ids.revoked), permission: 'edit' }), [403, 'SHARE_OUT_OF_REACH']);
   await call(alex, 'PUT', `/api/calendar/calendars/${support.id}/shares`, { principal: user(ids.revoked), permission: 'freebusy' });
+  // A lower personal grant never takes manage from the group's manager or an administrator.
+  for (const [calendarId, person, client] of [[support.id, ids.manager, alex], [company.id, ids.admin, admin]] as const) {
+    await call(admin, 'PUT', `/api/calendar/calendars/${calendarId}/shares`, { principal: user(person), permission: 'freebusy' });
+    assert.equal((await listed(client, calendarId)).permission, 'manage');
+    await call(admin, 'PUT', `/api/calendar/calendars/${calendarId}/shares`, { principal: user(person), permission: null });
+  }
   assert.equal((await listed(drew, support.id)).permission, 'freebusy');
   assert.deepEqual((await eventsOf(drew)).filter(event => event.calendar_id === support.id).map(event => event.title), ['Busy']);
 
