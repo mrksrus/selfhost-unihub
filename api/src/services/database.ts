@@ -636,8 +636,8 @@ const MIGRATIONS: readonly Migration[] = [
   },
   {
     // The whole group edits its ToDo list (a group calendar with tasks on):
-    // the group's own share, still at the old default contribute, is raised
-    // once. Any other level, other groups and people stay as they are.
+    // the group's own share at contribute is raised to edit once. Any other
+    // level, other groups and people stay as they are.
     id: 42,
     name: 'group-task-lists-edit',
     up: async (connection: PoolConnection) => {

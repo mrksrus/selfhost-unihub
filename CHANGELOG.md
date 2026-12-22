@@ -13,9 +13,9 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   unassigned task or hand their own task back; starting a task or
   subtask nobody holds gives it to them, and moving it back to To do
   frees it.
-- The whole group edits a new group ToDo list. On upgrade, existing group
-  ToDo lists at the old default ("Can add subtasks") now let every member
-  edit; a level a manager chose stays, and managers can still lower it.
+- The whole group edits a new group ToDo list. On upgrade, every existing
+  group ToDo list where the group has "Can add subtasks" gives the group
+  "Can edit"; any other level stays, and a manager can lower it again.
   Group calendars from before 0.42.1 have ToDos on, so they count as
   ToDo lists here.
 - Share busy times with titles. A level given to one person now replaces

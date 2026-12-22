@@ -4,10 +4,10 @@ const assert: typeof import('node:assert/strict') = require('node:assert/strict'
 const crypto = require('node:crypto') as typeof import('node:crypto');
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 
-// Upgrade 42 on a 0.42.0 database: the group's own share on its ToDo list,
-// still at the old default contribute, becomes edit. A level its managers
-// chose, a group calendar without tasks, people, other groups and a group's
-// share on a person's list stay as they are.
+// Upgrade 42 on a 0.42.0 database: the group's own share on its ToDo list
+// at contribute becomes edit. Any other level, a group calendar without
+// tasks, people, other groups and a group's share on a person's list stay
+// as they are.
 test('upgrade 42 lets the whole group edit its ToDo list once, and changes nothing else', { skip: !process.env.MYSQL_TEST_HOST, timeout: 300000 }, async t => {
   const pool = await withTestDatabase(t, { migrate: false });
   const { runMigrations } = require('../dist/src/services/database-migrations') as typeof import('../src/services/database-migrations');

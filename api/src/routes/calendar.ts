@@ -1030,12 +1030,12 @@ export = {
         const locked = editor ? await calendarShares.lockEventWrite(connection, userId, id, target.ownerId, 'edit', target.event.calendar_id ?? null)
           : await calendarShares.lockAssigneeWrite(connection, userId, id, target.ownerId, target.event.calendar_id ?? null);
         if (!locked) return { affectedRows: 0 } as ResultSetHeader;
-        // A claim takes the task in this write, or refuses all of it; a release frees it only from its holder.
+        // A claim takes the task in this write, or refuses all of it; so does a release, which frees only the caller's own task in progress.
         const takes = claim === true && await taskAssign.takesOnStart(connection, userId, target.event.calendar_id ?? null, locked.event.assignee_id,
           locked.event.todo_status === 'done' || locked.event.todo_status === 'cancelled');
+        frees = release === true && taskAssign.releases(userId, locked.event.assignee_id, locked.event.todo_status === 'in_progress');
         if (!editor && !takes && locked.event.assignee_id !== userId) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
         before = locked.event;
-        frees = release === true && locked.event.assignee_id === userId;
         if (takes || frees) await connection.execute('UPDATE calendar_events SET assignee_id = ?, assigned_by = ? WHERE id = ? AND user_id <=> ?', [takes ? userId : null, takes ? userId : null, id, target.ownerId]);
         if (timeMoved) await fenceTaskLocks(connection);
         const [result] = await connection.execute<ResultSetHeader>(updateQuery, params);

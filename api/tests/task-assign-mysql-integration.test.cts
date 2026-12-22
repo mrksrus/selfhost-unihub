@@ -221,7 +221,7 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   assert.deepEqual({ ...(await rows('SELECT in_progress, assignee_id FROM calendar_event_subtasks WHERE id = ?', [shelf.id]))[0] }, { in_progress: 1, assignee_id: ids.member });
   assert.deepEqual(await held(stock.id), { todo_status: 'in_progress', assignee_id: null, assigned_by: null }, 'its task started, nobody\'s');
   const release = { release: true };
-  const pointHeld = async (id: string) => ({ ...(await rows('SELECT in_progress, assignee_id FROM calendar_event_subtasks WHERE id = ?', [id]))[0] });
+  const pointHeld = async (id: string) => ({ ...(await rows('SELECT is_done, in_progress, assignee_id FROM calendar_event_subtasks WHERE id = ?', [id]))[0] });
   for (const [body, what] of [[{ release: true }, 'without To do'], [{ todo_status: 'in_progress', release: true }, 'with another state'], [{ todo_status: 'in_progress', claim: true, release: true }, 'with a claim'],
     [{ todo_status: null, release: false }, 'not true'], [{ todo_status: null, release: true, assignee_id: ids.manager }, 'with an assignee']] as const) {
     assert.equal((await blair.request('PUT', `/api/calendar/events/${mop.id}/todo-status`, body)).status, 400, `a task's release ${what}`);
@@ -229,20 +229,22 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   for (const body of [{ release: true }, { state: 'in_progress', release: true }, { state: 'open', claim: true, release: true }, { state: 'open', release: true, assignee_id: null }]) {
     assert.deepEqual(await codeOf(point(blair, stock.id, shelf.id, body)), [400, 'INVALID_INPUT'], JSON.stringify(body));
   }
-  assert.deepEqual([await held(mop.id), await pointHeld(shelf.id)], [{ todo_status: 'in_progress', assignee_id: ids.member, assigned_by: ids.member }, { in_progress: 1, assignee_id: ids.member }], 'refused flags change nothing');
-  // Someone who neither edits nor holds it: refused. An editor's release on someone else's item moves it and leaves the person.
+  assert.deepEqual([await held(mop.id), await pointHeld(shelf.id)], [{ todo_status: 'in_progress', assignee_id: ids.member, assigned_by: ids.member }, { is_done: 0, in_progress: 1, assignee_id: ids.member }], 'refused flags change nothing');
+  // A release from a stale board changes nothing: the item is someone else's (a member's or an editor's view), or was finished meanwhile.
   const loser = winner === ids.member ? casey : blair;
-  assert.deepEqual(await codeOf(status(loser, sweep.id, null, release)), [403, 'CALENDAR_FORBIDDEN']);
-  assert.deepEqual(await codeOf(point(casey, stock.id, shelf.id, { state: 'open', release: true })), [403, 'CALENDAR_FORBIDDEN']);
-  assert.deepEqual(await held(sweep.id), { todo_status: 'in_progress', assignee_id: winner, assigned_by: winner });
-  assert.deepEqual(await codeOf(status(alex, sweep.id, null, release)), [200, null]);
-  assert.deepEqual(await held(sweep.id), { todo_status: null, assignee_id: winner, assigned_by: winner }, 'To do, still theirs');
-  assert.deepEqual(await codeOf(point(alex, stock.id, shelf.id, { state: 'open', release: true })), [200, null]);
-  assert.deepEqual(await pointHeld(shelf.id), { in_progress: 0, assignee_id: ids.member }, 'To do, still Blair\'s');
-  // The holder's move back frees the item in the same write; taking it again (the notice's Undo) works until someone else has it.
+  for (const client of [loser, alex]) assert.deepEqual(await codeOf(status(client, sweep.id, null, release)), [409, 'TASK_UNAVAILABLE']);
+  for (const client of [casey, alex]) assert.deepEqual(await codeOf(point(client, stock.id, shelf.id, { state: 'open', release: true })), [409, 'TASK_UNAVAILABLE']);
+  assert.deepEqual([await held(sweep.id), await pointHeld(shelf.id)], [{ todo_status: 'in_progress', assignee_id: winner, assigned_by: winner }, { is_done: 0, in_progress: 1, assignee_id: ids.member }]);
+  await status(blair, mop.id, 'done');
+  await point(blair, stock.id, shelf.id, { state: 'done' });
+  assert.deepEqual(await codeOf(status(blair, mop.id, null, release)), [409, 'TASK_UNAVAILABLE']);
+  assert.deepEqual(await codeOf(point(blair, stock.id, shelf.id, { state: 'open', release: true })), [409, 'TASK_UNAVAILABLE']);
+  assert.deepEqual([await held(mop.id), await pointHeld(shelf.id)], [{ todo_status: 'done', assignee_id: ids.member, assigned_by: ids.member }, { is_done: 1, in_progress: 0, assignee_id: ids.member }], 'done and hers');
+  await status(blair, mop.id, 'in_progress');
   await point(blair, stock.id, shelf.id, { state: 'in_progress' });
+  // The holder's move back frees the item in the same write; taking it again (the notice's Undo) works until someone else has it.
   assert.deepEqual(await codeOf(point(blair, stock.id, shelf.id, { state: 'open', release: true })), [200, null]);
-  assert.deepEqual(await pointHeld(shelf.id), { in_progress: 0, assignee_id: null }, 'a subtask freed');
+  assert.deepEqual(await pointHeld(shelf.id), { is_done: 0, in_progress: 0, assignee_id: null }, 'a subtask freed');
   assert.deepEqual(await codeOf(status(blair, mop.id, null, release)), [200, null]);
   assert.deepEqual(await held(mop.id), { todo_status: null, assignee_id: null, assigned_by: null }, 'a task freed');
   assert.deepEqual(await codeOf(status(blair, mop.id, 'in_progress', claim)), [200, null], 'Undo takes it back');

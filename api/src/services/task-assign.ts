@@ -173,6 +173,12 @@ async function takesOnStart(cx: SqlExecutor, userId: string, calendarId: string 
   return holder !== userId;
 }
 
+/** A release (moving an item back to To do) frees only the caller's own item in progress; anything else refuses the whole write. */
+function releases(userId: string, holder: unknown, inProgress: boolean) {
+  if (holder !== userId || !inProgress) throw conflict('TASK_UNAVAILABLE', 'This task has been taken or closed. Refresh the board.');
+  return true;
+}
+
 /** The team fields of a point write, checked; undefined where the body leaves a field out. */
 function pointInput(body: Record<string, unknown>) {
   const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
@@ -201,9 +207,9 @@ type PointInput = ReturnType<typeof pointInput>;
  * (`point` carries its event_id and user_id). Answers who is to be told what.
  */
 async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string | null, point: Record<string, unknown>, input: PointInput, author: boolean) {
-  // A claim takes the point (its task stays unassigned); a release frees it only from its holder.
+  // A claim takes the point (its task stays unassigned); a release frees the caller's own point in progress. Either refuses all of the write otherwise.
   const takes = input.claim && await takesOnStart(cx, userId, calendarId, point.assignee_id, !!Number(point.is_done));
-  const frees = input.release && point.assignee_id === userId;
+  const frees = input.release && releases(userId, point.assignee_id, !!Number(point.in_progress));
   const assignee = (point.assignee_id === userId || takes) && !author;
   if (!author && (!assignee || input.due !== undefined || (input.assignee && input.assignee.assigneeId !== null))) return null;
   const sets: string[] = [];
@@ -262,5 +268,5 @@ async function assigneeCandidates(userId: string, calendarId: string, query: str
   return { people };
 }
 
-export { takesAssignees, assertTeamList, seesList, attachAssignees, assignTask, takesOnStart, pointInput, pointChanges, sharePointFirst, assigneeCandidates, tell, taskNotice };
+export { takesAssignees, assertTeamList, seesList, attachAssignees, assignTask, takesOnStart, releases, pointInput, pointChanges, sharePointFirst, assigneeCandidates, tell, taskNotice };
 export type { Notice, PointInput };
