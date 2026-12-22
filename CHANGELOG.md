@@ -17,7 +17,8 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   group ToDo list where the group has "Can add subtasks" gives the group
   "Can edit"; any other level stays, and a manager can lower it again.
   Group calendars from before 0.42.1 have ToDos on, so they count as
-  ToDo lists here.
+  ToDo lists here. "Can edit" covers the whole calendar: members can then
+  also change and delete its events.
 - The ToDo board has three views: By project (new, the default) shows every
   project with all its subtasks on one screen, By state and By person are
   redrawn. Titles are edited in place, and "Open task" is in each item's

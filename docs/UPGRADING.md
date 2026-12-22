@@ -5,6 +5,17 @@
 For a new installation, use [Installation](INSTALLATION.md). This page includes
 version-specific upgrade guidance. Preserve existing data and keys when upgrading.
 
+## 0.42.1 Calendar collaboration and the ToDo board
+
+One database upgrade (step 42), run at start. What changed is in the
+[changelog](../CHANGELOG.md#0421).
+
+- **Group calendars.** The upgrade raises the group's own share on every group
+  calendar with ToDos (all group calendars made before 0.42.1) from "Can add
+  subtasks" to "Can edit", which also lets members change and delete its
+  events. Where a group should keep "Can add subtasks", a manager lowers it
+  again in the calendar's sharing.
+
 ## 0.42.0 Backups
 
 One database upgrade (step 41), run at start. What changed is in the
