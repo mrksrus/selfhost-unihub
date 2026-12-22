@@ -121,7 +121,7 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
         {draft !== null ? <>
           <Input autoFocus value={draft} aria-label={`Title of ${item.title}`} className={cn('-ml-1.5 h-8 w-[calc(100%+0.375rem)] rounded-lg bg-background px-1.5 focus-visible:ring-offset-0', heading && 'font-semibold md:text-base')}
             onChange={event => setDraft(event.target.value)} onFocus={event => event.currentTarget.select()} onBlur={() => finish(true, false)}
-            onKeyDown={event => { if (event.key === 'Enter') finish(true, true); else if (event.key === 'Escape') { event.stopPropagation(); finish(false, true); } }} />
+            onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); finish(true, true); } else if (event.key === 'Escape') { event.stopPropagation(); finish(false, true); } }} />
           <p className="mt-1 text-xs text-muted-foreground">Enter saves, Escape cancels</p>
         </> : <>
           {/* The due day follows the title on its line, or starts the next one under a title that fills it. */}
@@ -182,7 +182,7 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
           </>}
         </DropdownMenuContent>
       </DropdownMenu>
-      {list && !overlay && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={item.assignee} onChoose={(person, share) => assignItem(actions, item, person, share)} />}
+      {list && !overlay && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={item.assignee} onChoose={(person, share) => assignItem(actions, item, person, share, !item.assignee && person !== null)} />}
       {subtask && !overlay && <DueDayForm id={`line-${item.id}-due`} anchor={menuButton} draft={dueDraft} onDraft={setDueDraft} onSave={saveDue} />}
     </Line>
   );

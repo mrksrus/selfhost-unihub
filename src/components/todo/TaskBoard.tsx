@@ -183,7 +183,7 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
         under={dated ? [<span key="when" className={isOverdue(item.task) ? 'text-warning' : undefined}>{isOverdue(item.task) && 'Overdue '}{taskWhen(item.task, timezone)}</span>, ...(under(item, true) ?? [])]
           : drag ? lines.get(item.id)?.under : under(item, true)}
         order={drag ? lines.get(item.id)?.order : undefined} onState={(state, part, keepFree) => setState(item, state, part, keepFree)}
-        onOpen={opens ? () => onOpen(item.task, menuButtonId(item.id)) : undefined} />
+        onOpen={opens ? () => { refocus.current = { id: item.id, part: 'menu' }; onOpen(item.task, menuButtonId(item.id)); } : undefined} />
     );
   };
 

@@ -162,6 +162,8 @@ test('[39.1-05] on a group\'s task list a click on a free item\'s circle takes i
     await screen.getByRole('textbox', `Title of ${flyer}`).fill(renamed);
     await browser.keyboard.press('Enter');
     await expect.poll(async () => (await pointOf(flyerId))?.title, { timeout: 15_000 }).toBe(renamed);
+    // Enter closes the field; it must not open again.
+    for (const title of [flyer, renamed]) await expect(screen.getByRole('textbox', `Title of ${title}`)).toHaveCount(0);
     await app.open(`/todo?view=board&list=${list.id}&by=person`);
     await expect(line(screen, 'Free to take', renamed)).toBeVisible();
 
