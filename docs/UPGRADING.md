@@ -2215,7 +2215,7 @@ There is no automatic down-migration or verified image-only downgrade after
 the **matching pre-upgrade database, uploads and configuration**, then start the
 recorded old image. Do not point old and new apps at the same writable data.
 
-Version 0.10.1 also introduces the [licensing policy](../LICENSING.md): free
+Version 0.10.1 also introduces the [licensing policy](../licenses/LICENSING.md): free
 noncommercial use and separately agreed paid commercial use. Earlier releases
 retain the permissions supplied with them.
 
