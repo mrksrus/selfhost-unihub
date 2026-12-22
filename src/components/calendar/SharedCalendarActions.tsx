@@ -136,7 +136,7 @@ export function useSharedCalendarActions() {
             <DialogTitle>{calendar ? `Name and color of ${calendar.name}` : 'New calendar'}</DialogTitle>
             <DialogDescription>
               {calendar ? 'For everyone who has this calendar. Each person can still pick a color of their own.'
-                : form.groupId ? tasks ? 'Members can claim open tasks and track progress together in ToDo.' : 'Everyone in the group can see events. No replies or automatic tasks.'
+                : form.groupId ? tasks ? 'Every member can edit this list in ToDo: add tasks, give them to each other and move them.' : 'Everyone in the group can see events. No replies or automatic tasks.'
                 : 'A calendar of the organisation. Nobody sees it until you share it with people or groups.'}
             </DialogDescription>
           </DialogHeader>

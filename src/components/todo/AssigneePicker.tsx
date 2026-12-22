@@ -49,10 +49,7 @@ function People({ list, current, onChoose }: Choice) {
       <Command shouldFilter={false} label="Assigned to">
         <CommandInput value={text} onValueChange={setText} placeholder="Name or email" />
         <CommandList>
-          <CommandGroup>
-            <CommandItem value="nobody" onSelect={() => onChoose(null)} className="gap-2.5"><UserX aria-hidden="true" className="h-4 w-4" />Nobody{!current && <Check aria-label="Assigned" className="ml-auto h-4 w-4" />}</CommandItem>
-            {me && <CommandItem value="me" onSelect={() => onChoose({ id: me.id, name: me.full_name || me.email })} className="gap-2.5"><Initials person={{ name: me.full_name || me.email }} />Me{current?.id === me.id && <Check aria-label="Assigned" className="ml-auto h-4 w-4" />}</CommandItem>}
-          </CommandGroup>
+          {me && <CommandGroup><CommandItem value="me" onSelect={() => onChoose({ id: me.id, name: me.full_name || me.email })} className="gap-2.5"><Initials person={{ name: me.full_name || me.email }} />Me{current?.id === me.id && <Check aria-label="Assigned" className="ml-auto h-4 w-4" />}</CommandItem></CommandGroup>}
           {seeing.length > 0 && <CommandGroup heading="Can see this list">{seeing.map(person => row(person, person.email, () => onChoose({ id: person.id, name: nameOf(person) })))}</CommandGroup>}
           {others.length > 0 && (
             <CommandGroup heading="Cannot see this list yet">
@@ -60,6 +57,7 @@ function People({ list, current, onChoose }: Choice) {
                 : row(person, list.owner_kind === 'user' && list.owner ? `Ask ${nameOf(list.owner)} to share the list` : 'Ask a manager of the list to share it'))}
             </CommandGroup>
           )}
+          <CommandGroup><CommandItem value="nobody" onSelect={() => onChoose(null)} className="gap-2.5"><UserX aria-hidden="true" className="h-4 w-4" />Nobody{!current && <Check aria-label="Assigned" className="ml-auto h-4 w-4" />}</CommandItem></CommandGroup>
           {people.error ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{people.error.message}</p>
             : query && !people.isFetching && !found.length && <p className="px-4 py-3 text-sm text-muted-foreground">Nobody by that name within your reach.</p>}
         </CommandList>
@@ -81,9 +79,9 @@ function People({ list, current, onChoose }: Choice) {
 }
 
 /**
- * Who a task or subtask is given to: Nobody, Me, the people who see the list
- * and, while searching, people within reach who do not see it yet (the
- * server says whether the person may share it with them). A popover by the
+ * Who a task or subtask is given to: Me, the people who see the list, while
+ * searching people within reach who do not see it yet (the server says
+ * whether the person may share it with them), and Nobody last. A popover by the
  * control that opened it (`anchor`, null while closed) with a mouse, a bottom
  * sheet on a phone; focus returns to that control.
  */

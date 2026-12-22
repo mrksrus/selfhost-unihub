@@ -1,4 +1,4 @@
-import { useContext, useRef, useState, type FormEvent } from 'react';
+import { useContext, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { CalendarClock, Loader2, MapPin, MoreHorizontal, Plus, Sun, UserPlus } from 'lucide-react';
 import { formatEventTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import { NEXT_STATE, TEAM_LISTS_ONLY, dueDay, isOverdue, progressOf, startTakes, subtaskState, taskSection, taskState, taskWhen, undatedRefusal } from '@/lib/tasks';
@@ -237,6 +237,27 @@ export function TaskRow({ task, actions, timezone, onEdit, onMove, onMoveList, c
 
 type Subtask = CalendarEvent['subtasks'][number];
 
+/** A subtask's due day as a small form by the menu button that opened it (`draft` null while closed); focus returns to that button. */
+export function DueDayForm({ id, anchor, draft, onDraft, onSave }: { id: string; anchor: RefObject<HTMLElement>; draft: string | null; onDraft: (day: string | null) => void; onSave: (day: string | null) => void }) {
+  return (
+    <Popover open={draft !== null} onOpenChange={open => { if (!open) onDraft(null); }} modal>
+      <PopoverAnchor virtualRef={anchor} />
+      <PopoverContent align="end" className="w-auto" onCloseAutoFocus={event => { event.preventDefault(); anchor.current?.focus(); }}>
+        <form className="space-y-3" onSubmit={event => { event.preventDefault(); onSave(draft || null); }}>
+          <div className="space-y-2">
+            <Label htmlFor={id}>Due date</Label>
+            <Input id={id} type="date" autoFocus value={draft ?? ''} onChange={event => onDraft(event.target.value)} />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => onSave(null)}>No date</Button>
+            <Button type="submit" size="sm">Save</Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // A subtask's handle and menu show with the mouse on its row or the keyboard's focus in it, always on touch screens; their places are kept, so nothing moves.
 const ON_ROW = 'opacity-0 transition-opacity group-hover/subtask:opacity-100 group-has-[:focus-visible]/subtask:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100';
 /** The width a handle takes before the tick box, for the line that has none. */
@@ -259,13 +280,6 @@ interface SubtasksProps {
  */
 export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOnly = false, list, timezone = null, compact = false }: SubtasksProps) {
   const me = useContext(AuthContext)?.user?.id;
-  const [draft, setDraft] = useState('');
-  const add = (event: FormEvent) => {
-    event.preventDefault();
-    const title = draft.trim();
-    if (!title) return;
-    actions.addSubtask.mutate({ eventId: task.id, title }, { onSuccess: () => setDraft('') });
-  };
   const subtaskId = (subtask: Subtask) => subtask.id;
   const subtaskName = (subtask: Subtask) => subtask.title;
   return (
@@ -281,15 +295,27 @@ export function Subtasks({ task, actions, readOnly, canReorder, autoFocus, ownOn
           )}
         </SortableList>
       )}
-      {!readOnly && (
-        <form onSubmit={add} className={cn('flex items-center gap-2.5', canReorder && !compact && HANDLE_PLACE)}>
-          <Plus aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <Input autoFocus={autoFocus} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Add a subtask" aria-label={`Add a subtask to ${task.title}`}
-            className="h-8 border-transparent bg-transparent px-2 shadow-none focus-visible:ring-offset-0" />
-          {draft.trim() && <Button type="submit" size="sm" disabled={actions.addSubtask.isPending}>Add</Button>}
-        </form>
-      )}
+      {!readOnly && <AddSubtask task={task} actions={actions} autoFocus={autoFocus} className={cn(canReorder && !compact && HANDLE_PLACE)} />}
     </div>
+  );
+}
+
+/** The line under a task's subtasks that adds the next one: typed, then Enter or Add. */
+export function AddSubtask({ task, actions, autoFocus = false, className }: { task: CalendarEvent; actions: TaskActions; autoFocus?: boolean; className?: string }) {
+  const [draft, setDraft] = useState('');
+  const add = (event: FormEvent) => {
+    event.preventDefault();
+    const title = draft.trim();
+    if (!title) return;
+    actions.addSubtask.mutate({ eventId: task.id, title }, { onSuccess: () => setDraft('') });
+  };
+  return (
+    <form onSubmit={add} className={cn('flex items-center gap-2.5', className)}>
+      <Plus aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <Input autoFocus={autoFocus} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Add a subtask" aria-label={`Add a subtask to ${task.title}`}
+        className="h-8 border-transparent bg-transparent px-2 shadow-none focus-visible:ring-offset-0" />
+      {draft.trim() && <Button type="submit" size="sm" disabled={actions.addSubtask.isPending}>Add</Button>}
+    </form>
   );
 }
 
@@ -352,15 +378,13 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
             : people && place}
           {/* The due day's small form stands by the menu that opened it. */}
           {(!locked || (mine && !subtask.is_done) || takes) ? (
-            <Popover open={dueDraft !== null} onOpenChange={open => { if (!open) setDueDraft(null); }} modal>
+            <>
               <DropdownMenu>
-                <PopoverAnchor asChild>
-                  <DropdownMenuTrigger asChild>
-                    <Button ref={menuButton} type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground data-[state=open]:opacity-100', ON_ROW)} aria-label={`More actions for ${subtask.title}`}>
-                      <MoreHorizontal aria-hidden="true" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </PopoverAnchor>
+                <DropdownMenuTrigger asChild>
+                  <Button ref={menuButton} type="button" variant="ghost" size="icon-sm" className={cn('text-muted-foreground data-[state=open]:opacity-100', ON_ROW)} aria-label={`More actions for ${subtask.title}`}>
+                    <MoreHorizontal aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
                   {!subtask.is_done && <DropdownMenuItem onClick={() => actions.moveItem({ task, subtask }, state === 'in_progress' ? 'open' : 'in_progress', list)}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>}
                   {list && !locked && <>
@@ -377,19 +401,8 @@ function SubtaskRow({ task, subtask, row, index, actions, me, list, timezone, lo
                   </>}
                 </DropdownMenuContent>
               </DropdownMenu>
-              <PopoverContent align="end" className="w-auto" onCloseAutoFocus={event => { event.preventDefault(); menuButton.current?.focus(); }}>
-                <form className="space-y-3" onSubmit={event => { event.preventDefault(); saveDue(dueDraft || null); }}>
-                  <div className="space-y-2">
-                    <Label htmlFor={`subtask-${subtask.id}-due`}>Due date</Label>
-                    <Input id={`subtask-${subtask.id}-due`} type="date" autoFocus value={dueDraft ?? ''} onChange={event => setDueDraft(event.target.value)} />
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={() => saveDue(null)}>No date</Button>
-                    <Button type="submit" size="sm">Save</Button>
-                  </div>
-                </form>
-              </PopoverContent>
-            </Popover>
+              <DueDayForm id={`subtask-${subtask.id}-due`} anchor={menuButton} draft={dueDraft} onDraft={setDueDraft} onSave={saveDue} />
+            </>
           ) : ownOnly && people && place}
         </span>
         {list && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={subtask.assignee ?? null}

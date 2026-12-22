@@ -46,7 +46,7 @@ export function writeRefusal(error: unknown): WriteRefusal | null {
     case 'CALENDAR_READ_ONLY': return { title: 'Not changed here', description: error.message };
     case 'CALENDAR_SERIES_TIME': return { title: 'The time of all dates is changed in Outlook', description: 'UniHub can move one date of a repeating Microsoft 365 or Exchange event, not all of them. Nothing was changed.' };
     // Someone took the task or point first, or it closed: the board is fetched again.
-    case 'TASK_UNAVAILABLE': return { title: 'Taken in the meantime', description: error.message, reload: true };
+    case 'TASK_UNAVAILABLE': return { title: 'Changed in the meantime', description: error.message, reload: true };
     case 'ORDER_STALE': return { title: 'The list changed in the meantime', description: 'It has been reloaded. Try again.', reload: true };
     case WRITE_TIMEOUT: return { title: 'Could not confirm the change', description: 'The server has not answered. The list is being reloaded.', reload: true };
     default: return null;

@@ -1,8 +1,8 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertCircle, CalendarClock, CalendarDays, CheckCircle2, Columns3, Inbox, ListTodo, Plus, Sun, UserCheck, Users } from 'lucide-react';
+import { AlertCircle, CalendarClock, CalendarDays, CheckCircle2, Columns3, FolderKanban, Inbox, ListTodo, Plus, Sun, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useModules } from '@/hooks/use-modules';
 import { useTaskActions } from '@/hooks/use-task-actions';
@@ -83,7 +83,8 @@ const TodoPage = () => {
   const sidebar = useContext(SidebarContext);
   const listsInSidebar = !useMediaQuery(NARROW_QUERY) && !!sidebar && !sidebar.folded;
   const phone = useMediaQuery(PHONE_QUERY);
-  const byPerson = params.get('by') === 'person';
+  // The board's three views; By project is the one without a word in the address.
+  const by = params.get('by') === 'state' ? 'state' : params.get('by') === 'person' ? 'person' : 'project';
   // From 1280 px a board's task opens in a card beside it; below, in the dialog.
   const besideBoard = !useMediaQuery('(max-width: 1279px)');
   const [beside, setBeside] = useState<string | null>(null);
@@ -165,13 +166,15 @@ const TodoPage = () => {
   const groups = useMemo(() => groupTasks(tasks, timezone), [tasks, timezone]);
   const assigned = useMemo(() => assignedTo(tasks, user?.id, timezone), [tasks, user?.id, timezone]);
   const assignedCount = Object.values(assigned).reduce((sum, items) => sum + items.length, 0);
-  // A board shows the chosen list or all of them, or one project: a task whose subtasks are the cards.
+  // A board shows the chosen list or all of them, or narrowed to one project: a task with subtasks.
   const project = view === 'board' ? listed.find(task => task.id === params.get('project')) : undefined;
   const boardTasks = useMemo(() => [...groups.open, ...groups.done], [groups]);
   // A task that left the board (moved, binned, another list chosen) closes its card.
-  const besideTask = besideBoard && view === 'board' && !project ? boardTasks.find(task => task.id === beside) : undefined;
+  const besideTask = besideBoard && view === 'board' ? (project ? [project] : boardTasks).find(task => task.id === beside) : undefined;
   useEffect(() => { if (beside && !besideTask) setBeside(null); }, [beside, besideTask]);
-  const closeBeside = () => { setBeside(null); document.getElementById(`card-open-${beside}`)?.focus(); };
+  // The menu button that opened the task takes the focus back.
+  const besideOpener = useRef<string | null>(null);
+  const closeBeside = () => { setBeside(null); if (besideOpener.current) document.getElementById(besideOpener.current)?.focus(); };
   useSystemBack(besideTask && closeBeside);
   const calendarColor = (task: CalendarEvent) => shownLists.length > 1 ? listOf(task)?.color : undefined;
   const openCount = (id: string) => listed.filter(task => active(task) && task.calendar_id === id).length;
@@ -254,9 +257,10 @@ const TodoPage = () => {
         </ChipGroup>
       )}
       {view === 'board' && (
-        <ChipGroup label="Columns">
-          <Chip icon={Columns3} selected={!byPerson} onSelect={() => show({ by: null })}>By state</Chip>
-          <Chip icon={Users} selected={byPerson} onSelect={() => show({ by: 'person' })}>By person</Chip>
+        <ChipGroup label="Group by">
+          <Chip icon={FolderKanban} selected={by === 'project'} onSelect={() => show({ by: null })}>By project</Chip>
+          <Chip icon={Columns3} selected={by === 'state'} onSelect={() => show({ by: 'state' })}>By state</Chip>
+          <Chip icon={Users} selected={by === 'person'} onSelect={() => show({ by: 'person' })}>By person</Chip>
         </ChipGroup>
       )}
     </div>
@@ -322,8 +326,9 @@ const TodoPage = () => {
               : (
                 <div className="flex items-start gap-4">
                   <div className="min-w-0 flex-1">
-                    <TaskBoard tasks={boardTasks} project={project} listOf={listOf} showLists={!calendarId && shownLists.length > 1} by={byPerson ? 'person' : 'state'} actions={actions} timezone={timezone}
-                      paused={reorderable ? null : 'Moving cards needs a connection.'} onEdit={besideBoard ? task => setBeside(task.id) : setEditing} openId={besideTask?.id} onBoard={openBoard}
+                    <TaskBoard tasks={boardTasks} project={project} listOf={listOf} showLists={!calendarId && shownLists.length > 1} by={by} actions={actions} timezone={timezone}
+                      paused={reorderable ? null : 'Moving needs a connection.'} beside={besideBoard} openId={besideTask?.id} onNew={() => setCreating(true)}
+                      onOpen={(task, opener) => { if (!besideBoard) setEditing(task); else { besideOpener.current = opener; setBeside(task.id); } }}
                       listBoard={`/todo?view=board${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} doneView={`/todo?view=done${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} />
                   </div>
                   {besideTask && <TaskPanel key={besideTask.id} {...shared(besideTask)} onClose={closeBeside} />}
