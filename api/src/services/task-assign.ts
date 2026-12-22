@@ -86,7 +86,16 @@ function assigneeInput(body: Record<string, unknown>) {
   const id = body.assignee_id;
   if (id !== null && (typeof id !== 'string' || !UUID.test(id))) throw badRequest('INVALID_INPUT', 'assignee_id is a person\'s id or null.');
   if (body.share !== undefined && body.share !== 'contribute') throw badRequest('INVALID_INPUT', "share is 'contribute' or left out.");
-  return { assigneeId: id === null ? null : id.toLowerCase(), share: body.share === 'contribute' };
+  if (body.if_free !== undefined && (body.if_free !== true || id === null || body.claim !== undefined)) throw badRequest('INVALID_INPUT', 'if_free is true with a person to give the item to only.');
+  return { assigneeId: id === null ? null : id.toLowerCase(), share: body.share === 'contribute', ifFree: body.if_free === true };
+}
+
+/**
+ * A gift sent with `if_free: true` (a board's free item given or taken), in its transaction after the item's row is
+ * locked: it goes through only while nobody else holds the item and it is not closed; anything else refuses the whole write.
+ */
+function assertStillFree(holder: unknown, next: string | null, closed: boolean) {
+  if (holder ? holder !== next : closed) throw conflict('TASK_UNAVAILABLE', 'This task has been taken or closed. Refresh the board.');
 }
 
 /** After the change committed. Failures only lose the notice. */
@@ -123,7 +132,7 @@ const answer = async (userId: string, eventId: string) => withSeriesDetail(await
  * assignee (edit); its assignee may clear it below edit (hand it back).
  */
 async function assignTask(userId: string, eventId: string, body: Record<string, unknown>) {
-  const { assigneeId, share } = assigneeInput(body);
+  const { assigneeId, share, ifFree } = assigneeInput(body);
   const target = await eventTarget(userId, eventId);
   if (!target) throw notFound('TASK_NOT_FOUND', 'Task not found');
   const calendarId = target.event.calendar_id ?? null;
@@ -144,6 +153,7 @@ async function assignTask(userId: string, eventId: string, body: Record<string, 
         throw conflict('TASK_UNAVAILABLE', 'This task has been taken or closed. Refresh the board.');
       }
     } else if (!editor && (assigneeId !== null || row.assignee_id !== userId)) throw forbidden('CALENDAR_FORBIDDEN', 'You cannot change this calendar.');
+    if (ifFree) assertStillFree(row.assignee_id, assigneeId, row.todo_status === 'done' || row.todo_status === 'cancelled');
     if (row.assignee_id === assigneeId) return null;
     if (assigneeId) {
       await assertTeamList(calendarId, cx);
@@ -188,6 +198,7 @@ function pointInput(body: Record<string, unknown>) {
   }
   if (has('claim') && (body.claim !== true || body.state !== 'in_progress' || has('assignee_id'))) throw badRequest('INVALID_INPUT', "claim is true with state 'in_progress' only.");
   if (has('release') && (body.release !== true || body.state !== 'open' || has('assignee_id'))) throw badRequest('INVALID_INPUT', "release is true with state 'open' only.");
+  if (has('if_free') && !has('assignee_id')) throw badRequest('INVALID_INPUT', 'if_free is true with a person to give the item to only.');
   return {
     claim: body.claim === true,
     release: body.release === true,
@@ -212,6 +223,7 @@ async function pointChanges(cx: SqlExecutor, userId: string, calendarId: string 
   const frees = input.release && releases(userId, point.assignee_id, !!Number(point.in_progress));
   const assignee = (point.assignee_id === userId || takes) && !author;
   if (!author && (!assignee || input.due !== undefined || (input.assignee && input.assignee.assigneeId !== null))) return null;
+  if (input.assignee?.ifFree) assertStillFree(point.assignee_id, input.assignee.assigneeId, !!Number(point.is_done));
   const sets: string[] = [];
   const params: (string | number | null)[] = [];
   const notices: [Notice, string | null][] = [];

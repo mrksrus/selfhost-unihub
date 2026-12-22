@@ -153,10 +153,10 @@ export function useTaskActions() {
   const doToday = (task: CalendarEvent, timezone: string | null) => setDate.mutate({ id: task.id, title: task.title, date: todayFor(task, timezone) });
   const noDate = (task: CalendarEvent) => setDate.mutate({ id: task.id, title: task.title, date: { is_todo_only: true, reminders: null } });
 
-  /** Gives a task to a person or to nobody; with `share`, the list is shared with them first. */
+  /** Gives a task to a person or to nobody; with `share`, the list is shared with them first. `free`: it was shown as nobody's, and the server gives it only while it still is. */
   const assign = useSessionMutation({
-    mutationFn: ({ id, person, share, claim }: { id: string; person: AssignTo; share?: boolean; claim?: boolean }) =>
-      calendarApi.assignTask(id, { claim, assignee_id: person?.id ?? null, ...(share ? { share: 'contribute' as const } : {}) }),
+    mutationFn: ({ id, person, share, claim, free }: { id: string; person: AssignTo; share?: boolean; claim?: boolean; free?: boolean }) =>
+      calendarApi.assignTask(id, { claim, assignee_id: person?.id ?? null, ...(share ? { share: 'contribute' as const } : {}), ...(free && person ? { if_free: true as const } : {}) }),
     onMutate: ({ id, person }) => showTask(id, { assignee: shownAssignee(person) }),
     onSuccess: (event, { id, person, share }, { sequence }) => {
       if (isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, ASSIGN_FIELDS));
@@ -297,8 +297,9 @@ export function useTaskActions() {
     if (subtask) setSubtaskState(task.id, subtask.id, to, { from, claim, release });
     else setStatus.mutate({ id: task.id, todo_status: statusFor(to), claim, release });
   };
-  const assignSubtask = (eventId: string, subtaskId: string, person: AssignTo, share?: boolean) =>
-    updateSubtask.mutate({ eventId, subtaskId, update: { assignee_id: person?.id ?? null, ...(share ? { share: 'contribute' as const } : {}) }, shown: { assignee: shownAssignee(person) } },
+  /** `free`: as for a task (assign). */
+  const assignSubtask = (eventId: string, subtaskId: string, person: AssignTo, share?: boolean, free?: boolean) =>
+    updateSubtask.mutate({ eventId, subtaskId, update: { assignee_id: person?.id ?? null, ...(share ? { share: 'contribute' as const } : {}), ...(free && person ? { if_free: true as const } : {}) }, shown: { assignee: shownAssignee(person) } },
       { onSuccess: () => { if (share && person) toast({ title: `The list is now shared with ${person.name}` }); } });
 
   const deleteSubtask = useSessionMutation({

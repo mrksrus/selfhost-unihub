@@ -270,6 +270,33 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   assert.deepEqual([await held(late.id), (await read(alex, late.id)).subtasks[0].state], [{ todo_status: null, assignee_id: null, assigned_by: null }, 'open'], 'refused claims change nothing');
   assert.deepEqual(await codeOf(status(drew, late.id, 'in_progress')), [200, null]);
   assert.deepEqual(await held(late.id), { todo_status: 'in_progress', assignee_id: null, assigned_by: null }, 'a plain start assigns nobody');
+  // A free item given from the board (`if_free`) goes only while nobody else has it and it is not closed: of two gifts of the same item sent at once, one wins.
+  const gift = (assignee_id: string) => ({ assignee_id, if_free: true });
+  const outcome = (replies: Awaited<Reply>[]) => replies.map(reply => [reply.status, reply.body.code ?? null]).sort();
+  const crate = await card('Crate');
+  const lid = (await call(alex, 'POST', `/api/calendar/events/${crate.id}/subtasks`, { title: 'Lid' })).subtask;
+  const gifts = await Promise.all([assign(alex, crate.id, gift(ids.member)), assign(drew, crate.id, gift(ids.stranger))]);
+  assert.deepEqual(outcome(gifts), [[200, null], [409, 'TASK_UNAVAILABLE']], 'one gift of a task wins');
+  const [has, giver, other] = gifts[0].status === 200 ? [ids.member, ids.manager, ids.stranger] : [ids.stranger, ids.revoked, ids.member];
+  assert.deepEqual(await held(crate.id), { todo_status: null, assignee_id: has, assigned_by: giver }, 'the first gift stays');
+  const pointGifts = await Promise.all([point(alex, crate.id, lid.id, gift(ids.member)), point(drew, crate.id, lid.id, gift(ids.stranger))]);
+  assert.deepEqual(outcome(pointGifts), [[200, null], [409, 'TASK_UNAVAILABLE']], 'one gift of a subtask wins');
+  const [pointHas, pointOther] = pointGifts[0].status === 200 ? [ids.member, ids.stranger] : [ids.stranger, ids.member];
+  assert.equal((await pointHeld(lid.id)).assignee_id, pointHas, 'the first gift of the subtask stays');
+  // Sent again for the same person it changes nothing; for a closed item nobody has it is refused.
+  assert.deepEqual([await codeOf(assign(alex, crate.id, gift(has))), await codeOf(point(alex, crate.id, lid.id, gift(pointHas)))], [[200, null], [200, null]]);
+  const shut = await card('Shut');
+  await status(alex, shut.id, 'done');
+  await point(alex, late.id, corner.id, { state: 'done' });
+  assert.deepEqual([await codeOf(assign(alex, shut.id, gift(ids.member))), await codeOf(point(alex, late.id, corner.id, gift(ids.member)))], [[409, 'TASK_UNAVAILABLE'], [409, 'TASK_UNAVAILABLE']], 'closed');
+  assert.deepEqual([await held(shut.id), await pointHeld(corner.id)], [{ todo_status: 'done', assignee_id: null, assigned_by: null }, { is_done: 1, in_progress: 0, assignee_id: null }], 'refused gifts change nothing');
+  for (const body of [{ assignee_id: null, if_free: true }, { assignee_id: ids.member, if_free: false }, { assignee_id: ids.member, if_free: true, claim: true }]) {
+    assert.deepEqual(await codeOf(assign(alex, crate.id, body)), [400, 'INVALID_INPUT'], JSON.stringify(body));
+  }
+  assert.deepEqual(await codeOf(point(alex, crate.id, lid.id, { if_free: true })), [400, 'INVALID_INPUT']);
+  // Without the flag an editor gives an item someone holds to another person, as before.
+  assert.deepEqual([await codeOf(assign(alex, crate.id, { assignee_id: other })), await codeOf(point(alex, crate.id, lid.id, { assignee_id: pointOther }))], [[200, null], [200, null]]);
+  assert.deepEqual([await held(crate.id), (await pointHeld(lid.id)).assignee_id], [{ todo_status: null, assignee_id: other, assigned_by: ids.manager }, pointOther], 'a plain reassignment');
   await pool.execute('DELETE FROM org_group_members WHERE group_id = ? AND user_id = ?', [groups.support, ids.stranger]);
 
   // ── At the detail none no title; a notice to someone who lost access is not sent ──

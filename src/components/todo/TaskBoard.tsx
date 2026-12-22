@@ -299,7 +299,7 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
     return column => <>
       {pack(cards, count, column)}
       <FreeItems anchor={giving?.anchor ?? null} to={giving && giving.person.id === me ? null : giving?.person.name ?? null} items={free.filter(item => item.mayAssign)} onClose={() => setGiving(null)}
-        onGive={item => giving && assignItem(actions, item, giving.person)} />
+        onGive={item => giving && assignItem(actions, item, giving.person, undefined, true)} />
     </>;
   };
 
@@ -307,9 +307,9 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
 
   const move = ({ item, to, index }: BoardMove<Item>) => {
     if (by === 'person') {
-      // A drop on a person gives the item; it never changes its state.
+      // A drop on a person gives the item; it never changes its state. One picked up from "Free to take" goes only while it is still free.
       const person = holders.get(groupOf(to)) ?? null;
-      if ((item.assignee?.id ?? null) !== (person?.id ?? null)) assignItem(actions, item, person);
+      if ((item.assignee?.id ?? null) !== (person?.id ?? null)) assignItem(actions, item, person, undefined, !item.assignee);
     } else if (stateOf(to) !== item.state) setState(item, stateOf(to));
     else if (index !== null) place(item, columns.find(column => column.id === to)?.items ?? [], index);
   };

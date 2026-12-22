@@ -29,9 +29,10 @@ export interface Item {
 
 /** A free item of a group's list for a member who cannot edit it: the server takes only its start from them. */
 export const startsOnly = (item: Item) => item.takes && !item.edits;
-export const assignItem = (actions: TaskActions, item: Item, person: AssignTo, share?: boolean) => {
-  if (item.subtask) actions.assignSubtask(item.task.id, item.subtask.id, person, share);
-  else actions.assign.mutate({ id: item.id, person, share });
+/** `free`: the item is given from where the board shows what nobody has, so the server gives it only while nobody has it. */
+export const assignItem = (actions: TaskActions, item: Item, person: AssignTo, share?: boolean, free?: boolean) => {
+  if (item.subtask) actions.assignSubtask(item.task.id, item.subtask.id, person, share, free);
+  else actions.assign.mutate({ id: item.id, person, share, free });
 };
 /** The id of a line's menu button: what the menu opened gives the focus back to it. */
 export const menuButtonId = (id: string) => `line-menu-${id}`;
