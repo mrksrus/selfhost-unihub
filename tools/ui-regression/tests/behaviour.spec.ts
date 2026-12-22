@@ -377,11 +377,12 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
     });
   }
 
-  // Team tasks: the circle, the initials, the handle and the menu of a card and of a row, and the picker's sheet.
-  for (const [name, path] of [['a board', '/todo?view=board&list=cal-launch'], ['a project\'s board by person', '/todo?view=board&project=team-checklist&by=person'],
+  // Team tasks: the circle, the title, the initials or the assign icon and the menu of a board's line and of a row, and the picker's sheet.
+  for (const [name, path] of [['a board', '/todo?view=board&list=cal-launch'], ['a board by state', '/todo?view=board&list=cal-launch&by=state'], ['a board by person', '/todo?view=board&list=cal-launch&by=person'],
+    ['a project\'s board by person', '/todo?view=board&project=team-checklist&by=person'],
     ['Assigned to me', '/todo?view=assigned'], ['a list with tasks given to people', '/todo?list=cal-launch']] as const) {
     test(`ToDo, ${name}`, async ({ page, open }) => {
-      await teamTasks(page);
+      await teamTasks(page, { board: path.includes('view=board') });
       await open(path);
       expectOnlyKnown(await touchViolations(page), []);
     });
@@ -408,7 +409,7 @@ test.describe('P-11 touch targets are big enough and never overlap', () => {
   });
 
   test('ToDo, the assignee picker', async ({ page, open, settle }) => {
-    await teamTasks(page);
+    await teamTasks(page, { board: true });
     await open('/todo?view=board&list=cal-launch');
     await page.getByRole('button', { name: 'More actions for Collect quotes from three print shops' }).click();
     await page.getByRole('menuitem', { name: 'Assign…' }).click();

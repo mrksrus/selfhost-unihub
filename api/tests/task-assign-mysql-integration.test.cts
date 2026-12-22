@@ -222,7 +222,7 @@ test('team tasks: rights, reach, the assignee\'s write, later changes and notice
   assert.deepEqual(await held(stock.id), { todo_status: 'in_progress', assignee_id: null, assigned_by: null }, 'its task started, nobody\'s');
   const release = { release: true };
   const pointHeld = async (id: string) => ({ ...(await rows('SELECT is_done, in_progress, assignee_id FROM calendar_event_subtasks WHERE id = ?', [id]))[0] });
-  for (const [body, what] of [[{ release: true }, 'without To do'], [{ todo_status: 'in_progress', release: true }, 'with another state'], [{ todo_status: 'in_progress', claim: true, release: true }, 'with a claim'],
+  for (const [body, what] of [[{ todo_status: 'done', release: true }, 'with Done'], [{ todo_status: 'in_progress', release: true }, 'with another state'], [{ todo_status: 'in_progress', claim: true, release: true }, 'with a claim'],
     [{ todo_status: null, release: false }, 'not true'], [{ todo_status: null, release: true, assignee_id: ids.manager }, 'with an assignee']] as const) {
     assert.equal((await blair.request('PUT', `/api/calendar/events/${mop.id}/todo-status`, body)).status, 400, `a task's release ${what}`);
   }

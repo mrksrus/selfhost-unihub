@@ -4,7 +4,7 @@
 // reduced motion.
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 export type { Page };
-import { createApiRouter, EMAILS, FIXED_NOW, USER, MODULES_WITH_CHAT, ALL_LISTS_CALENDARS, ALL_LISTS_TASKS, OFFERED_CALENDARS, OUTLOOK_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, WEEK_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, MAIL_PINNED_FOLDERS, MAIL_SUBFOLDERS, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
+import { createApiRouter, EMAILS, FIXED_NOW, USER, MODULES_WITH_CHAT, ALL_LISTS_CALENDARS, ALL_LISTS_TASKS, BOARD_ALL_LISTS_CALENDARS, BOARD_ALL_LISTS_TASKS, BOARD_CALENDARS, BOARD_TASKS, OFFERED_CALENDARS, OUTLOOK_CALENDARS, SHARED_CALENDARS, SHARED_EVENTS, WEEK_EVENTS, TEAM_CALENDARS, TEAM_TASKS, MAIL_ACCOUNT_SETTINGS_WITH_SMIME, MAIL_ACCOUNTS_WITH_SMIME, MAIL_PINNED_FOLDERS, MAIL_SUBFOLDERS, SMIME_ACCOUNT_CERTIFICATES, SMIME_IMPORT, encryptedEmail, signedEmail, smimeRecipients, type ApiRouter } from './fixtures.ts';
 import { markBaselineUsed } from './used-baselines.mts';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -184,11 +184,13 @@ export async function mailConversations(page: Page) {
 }
 
 /** Answers the calendar list and the tasks with a list the synthetic person shares, whose tasks and subtasks are given to people (team tasks). */
-export async function teamTasks(page: Page, { allLists = false } = {}) {
+export async function teamTasks(page: Page, { allLists = false, board = false } = {}) {
   const answer = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-  // With `allLists` the calendar server's list shows in ToDo too and holds two tasks.
-  await page.route(url => url.pathname === '/api/calendar/calendars', route => route.fulfill(answer({ calendars: allLists ? ALL_LISTS_CALENDARS : TEAM_CALENDARS })));
-  await page.route(url => url.pathname === '/api/calendar/events', route => route.fulfill(answer({ events: allLists ? ALL_LISTS_TASKS : TEAM_TASKS })));
+  // With `allLists` the calendar server's list shows in ToDo too and holds two tasks; with `board` the list is a group's and holds a second project.
+  const calendars = board ? (allLists ? BOARD_ALL_LISTS_CALENDARS : BOARD_CALENDARS) : allLists ? ALL_LISTS_CALENDARS : TEAM_CALENDARS;
+  const events = board ? (allLists ? BOARD_ALL_LISTS_TASKS : BOARD_TASKS) : allLists ? ALL_LISTS_TASKS : TEAM_TASKS;
+  await page.route(url => url.pathname === '/api/calendar/calendars', route => route.fulfill(answer({ calendars })));
+  await page.route(url => url.pathname === '/api/calendar/events', route => route.fulfill(answer({ events })));
 }
 
 /**
