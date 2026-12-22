@@ -397,6 +397,23 @@ describe('the board', () => {
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/calendar/events/Order prints', { title: 'Order the prints' }));
   });
 
+  it('gives a line from a picker opened while it was free only while it is free, even after a refresh shows someone else', async () => {
+    const cara = { id: 'cara', name: 'Cara Example', sees: true };
+    let events = [task('Order prints')];
+    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/calendar/calendars' ? { data: { calendars: [list('team', 'Team')] } }
+      : path.includes('/assignees') ? { data: { people: [{ id: 'ben', full_name: 'Ben Example', email: 'ben@example.com', sees: true, offer: null }] } } : { data: { events } });
+    vi.mocked(api.put).mockResolvedValue({ data: {} });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    mount(undefined, BY_STATE, undefined, client);
+    await fromMenu('Order prints', 'Assign…');
+    await screen.findByPlaceholderText('Name or email');
+    // Cara takes it on her own device while the picker is open.
+    events = [task('Order prints', { assignee: cara })];
+    await act(async () => { await client.invalidateQueries(); });
+    fireEvent.click(await screen.findByText('Ben Example'));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ assignee_id: 'ben', if_free: true })));
+  });
+
   it('returns focus from the assignee picker to the control that opened it', async () => {
     mount();
     await fromMenu('Order prints', 'Assign…');

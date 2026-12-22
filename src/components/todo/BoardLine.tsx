@@ -52,6 +52,9 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
   const titleButton = useRef<HTMLButtonElement>(null);
   const menu = useAfterMenu();
   const [picker, setPicker] = useState<HTMLElement | null>(null);
+  // A picker opened on a free item gives it only while it is still free, even after a refresh shows someone else.
+  const freeAtOpen = useRef(false);
+  const openPicker = (anchor: HTMLElement | null) => { freeAtOpen.current = !item.assignee; setPicker(anchor); };
   const [dueDraft, setDueDraft] = useState<string | null>(null);
   // The title while it is a field, and what was typed until the server answers.
   const [draft, setDraft] = useState<string | null>(null);
@@ -141,9 +144,9 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
       {drag?.handle && <DragHandle {...drag.handle} label={`Move ${item.title}`}
         className="sr-only !h-px !w-px focus-visible:not-sr-only focus-visible:absolute focus-visible:right-9 focus-visible:z-10 focus-visible:!h-8 focus-visible:!w-8 focus-visible:bg-popover touch:focus-visible:right-11" />}
       <span className={cn('flex shrink-0 items-center', heading && 'self-start', done && 'opacity-60')}>
-        {item.assignee ? <AssigneeMark person={item.assignee} you={mine} onOpen={assigns ? setPicker : undefined} />
+        {item.assignee ? <AssigneeMark person={item.assignee} you={mine} onOpen={assigns ? openPicker : undefined} />
           : assigns ? (
-            <Button type="button" variant="ghost" size="icon-sm" className="rounded-full text-muted-foreground [&_svg]:size-3.5" aria-label={`Assign ${item.title}`} title="Assign…" onClick={event => setPicker(event.currentTarget)}>
+            <Button type="button" variant="ghost" size="icon-sm" className="rounded-full text-muted-foreground [&_svg]:size-3.5" aria-label={`Assign ${item.title}`} title="Assign…" onClick={event => openPicker(event.currentTarget)}>
               <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-muted-foreground/60"><UserPlus aria-hidden="true" /></span>
             </Button>
           ) : <span className="w-8 touch:w-10" />}
@@ -168,7 +171,7 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
           {(item.mayAssign || unassignable) && <>
             <DropdownMenuSeparator />
             {unassignable && <DropdownMenuItem id={teamReasonId} disabled className="max-w-64 whitespace-normal">{TEAM_LISTS_ONLY}</DropdownMenuItem>}
-            <DropdownMenuItem disabled={unassignable || done} aria-describedby={unassignable ? teamReasonId : undefined} onClick={menu.then(() => setPicker(menuButton.current))}>Assign…</DropdownMenuItem>
+            <DropdownMenuItem disabled={unassignable || done} aria-describedby={unassignable ? teamReasonId : undefined} onClick={menu.then(() => openPicker(menuButton.current))}>Assign…</DropdownMenuItem>
             {subtask && <DropdownMenuItem disabled={unassignable} aria-describedby={unassignable ? teamReasonId : undefined} onClick={menu.then(() => setDueDraft(subtask.due_date ?? ''))}>Due date…</DropdownMenuItem>}
           </>}
           {order && <>
@@ -182,7 +185,7 @@ export function BoardLine({ item, actions, timezone, me, drag, heading = false, 
           </>}
         </DropdownMenuContent>
       </DropdownMenu>
-      {list && !overlay && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={item.assignee} onChoose={(person, share) => assignItem(actions, item, person, share, !item.assignee && person !== null)} />}
+      {list && !overlay && <AssigneePicker anchor={picker} onClose={() => setPicker(null)} list={list} current={item.assignee} onChoose={(person, share) => assignItem(actions, item, person, share, freeAtOpen.current)} />}
       {subtask && !overlay && <DueDayForm id={`line-${item.id}-due`} anchor={menuButton} draft={dueDraft} onDraft={setDueDraft} onSave={saveDue} />}
     </Line>
   );
