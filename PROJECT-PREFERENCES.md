@@ -1687,10 +1687,9 @@ else. The screens no longer offer "Hand back" (maintainer, 2026-12-11, for
 0.40.16): whoever may assign picks "Nobody", anyone else asks; the server
 still lets an assignee clear their own assignment. They are told when it is given to them, and
 whoever gave it is told when someone else finishes it or it is handed back;
-nobody below "Can edit" takes an unassigned task (a contributor may give their own subtask to themselves). A project is simply a task
+nobody below "Can edit" takes an unassigned task, except a member on their group's task list (a contributor may give their own subtask to themselves). A project is simply a task
 with subtasks: its subtasks get an assignee, a state and a due day, and
-finishing them does not finish the task. "Assigned to me" and a board by
-state (To do, In progress, Done) or by person show them. Assignees and due
+finishing them does not finish the task. "Assigned to me" and the Board show them. Assignees and due
 days are for UniHub's own task lists; a list synced from a provider shows
 those controls greyed with the reason. Anyone who sees the list can be given a task; for someone who does
 not see it yet, sharing to assign follows whom the member may share with: the policy `calendar.reach` is one switch for both, their own
@@ -1704,26 +1703,32 @@ alone. On a task from a calendar server it is not in a personal backup and not
 kept by the bin. A subtask that starts starts its task, unless the task is
 done. No screen suggests that it records time or reaches a provider.
 
-The mark has three clicks (maintainer, 2026-12-11, for 0.40.17): to do, in
-progress, done, and a click on a done task opens it again; a subtask's box
-has the same three. "Mark done" in the menu and the board's drag keep one
-step to done, and every change of state keeps its notice with Undo. A task's
-card names its subtasks in progress, a subtask's line says so, and a click on
-"2 of 5 done" opens the project's board.
+The mark has three clicks: to do, in progress, done, and a click on a done
+item opens it again; a subtask's has the same three. On a group's task list
+the click that starts an item nobody holds gives it to the member who
+clicked, in the same save; an item someone holds stays theirs whoever moves
+it; moving one's own item from In progress back to To do makes it free again
+(maintainer, 2026-12-22, for 0.42.1). "Move to In progress, keep it free" is
+in the menu for whoever may edit. Starting a subtask starts its task and
+never assigns it. Every change of state keeps its notice, whose Undo takes
+back the state and the person together. No screen says "Start & assign".
+
+The Board has three views (maintainer, 2026-12-22, for 0.42.1). By project,
+the default: a card per task with subtasks, holding them all, and "Single
+tasks" for the rest. By state: what is in progress and the newest done in the
+first column, what waits as project cards beside it. By person: "Free to
+take", then a card per person. An item is the same line in each: circle,
+title, who has it, menu. A click on a title edits it in place; "Open task" in
+the menu opens the task, beside the board from 1280 px and as the dialog
+below it. Cards are 312 to 376 px wide and a wider window adds columns;
+neither the board nor the page scrolls sideways. Done never grows: three
+lines and a link.
 
 One board holds every list shown in ToDo, lists from a calendar server
-included (maintainer, 2026-12-11, for 0.40.17). Each card takes its rights and
-its picker from its own list and names its list in its colour. "By person"
-merges the people of all lists; a card of a list that takes no assignees
-stands under "Nobody" and cannot be given away: its "Assign…" is greyed with
-the reason.
-
-From 1280 px (maintainer, 2026-12-05; built in 0.40.3) a card's title or Edit
-in its menu opens the task in a card beside the board, which keeps the rest of
-the width. The card shows what the task's row shows and each of its controls
-saves at once; the title, notes, times and reminders stay in the dialog behind
-its Edit, so the card never holds unsaved input. Escape and Close return the
-focus to the card that opened it. Below 1280 px the dialog opens, as before.
+included. Each item takes its rights and its picker from its own list and
+names its list in its colour. By person merges the people of all lists; an
+item of a list that takes no assignees stands under "Free to take" and cannot
+be given away: its "Assign…" is greyed with the reason.
 
 A task's mark and its progress bar carry the list's colour, as the calendars'
 tick boxes do, with the tick in white or black, whichever stands out; a task
@@ -1733,10 +1738,11 @@ is not an action, so a red list's red mark does not mean "delete"
 
 Evidence: `api/src/services/task-assign.ts`, `api/src/services/calendar-shares.ts`
 (`lockAssigneeWrite`), `src/components/todo/TaskBoard.tsx`,
+`src/components/todo/BoardLine.tsx`,
 `src/components/todo/AssigneePicker.tsx`, `src/components/todo/TaskPanel.tsx`; tests
 `api/tests/task-assign-mysql-integration.test.cts`,
 `tools/e2e/tests/tasks/team-tasks.e2e.ts`, `tools/e2e/tests/tasks/todo.e2e.ts`
-(the three clicks); CHANGELOG 0.39.1, 0.40.17.
+(the three clicks); CHANGELOG 0.39.1, 0.40.17, 0.42.1.
 #### P-69 S/MIME
 
 Accepted, 2026-12-02 and 2026-12-03 (maintainer, for 0.39.2). Built in
@@ -1932,6 +1938,32 @@ date it was superseded and a pointer to the replacement.
   2026-12-11 by the maintainer's choice that the pages never move
   ([P-70](#p-70-one-sidebar-a-bottom-bar-on-phones)). The old sentence: "with
   the open page's lists or folders nested under it."
+
+- **P-68 as accepted 2026-12-11 and 2026-12-05: the board by state and by person only.**
+  Superseded 2026-12-22 by the maintainer's choice of the Board's three views
+  and of the click that takes a free item ([P-68](#p-68-team-tasks)), built in
+  0.42.1. The old paragraphs:
+
+  "The mark has three clicks (maintainer, 2026-12-11, for 0.40.17): to do, in
+  progress, done, and a click on a done task opens it again; a subtask's box
+  has the same three. "Mark done" in the menu and the board's drag keep one
+  step to done, and every change of state keeps its notice with Undo. A task's
+  card names its subtasks in progress, a subtask's line says so, and a click on
+  "2 of 5 done" opens the project's board."
+
+  "One board holds every list shown in ToDo, lists from a calendar server
+  included (maintainer, 2026-12-11, for 0.40.17). Each card takes its rights and
+  its picker from its own list and names its list in its colour. "By person"
+  merges the people of all lists; a card of a list that takes no assignees
+  stands under "Nobody" and cannot be given away: its "Assign…" is greyed with
+  the reason."
+
+  "From 1280 px (maintainer, 2026-12-05; built in 0.40.3) a card's title or Edit
+  in its menu opens the task in a card beside the board, which keeps the rest of
+  the width. The card shows what the task's row shows and each of its controls
+  saves at once; the title, notes, times and reminders stay in the dialog behind
+  its Edit, so the card never holds unsaved input. Escape and Close return the
+  focus to the card that opened it. Below 1280 px the dialog opens, as before."
 
 - **P-68 as accepted 2026-12-02: In progress only on UniHub's own lists.**
   Superseded 2026-12-11 by the maintainer's choice that In progress is a note

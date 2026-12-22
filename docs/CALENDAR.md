@@ -749,8 +749,9 @@ in `api/src/contracts/tasks.ts`.
 - **Three clicks.** On the screens a click on a task's mark or a subtask's
   box takes it to the next state: to do, in progress, done, and a done one
   opens again. The subtask's box sends `state`, not `is_done`. "Mark done" in
-  a row's menu, "Move to Done" in a card's and a drag on the board finish in
-  one step. Who may click is who may set the state (below), on any list.
+  a row's menu, "Move to Done" in a board line's and a drag on the board
+  finish in one step. Who may click is who may set the state (below), on any
+  list.
 - **In progress is a note kept in UniHub**, not a record of time: nothing
   but the state is stored, and it is never sent to a provider. On a list
   synced from a calendar server a sync rewrites only the event's own fields,
@@ -761,17 +762,22 @@ in `api/src/contracts/tasks.ts`.
 - **"Assigned to me" and the boards** are views of the list ToDo already
   loads; there is no read route of their own. "Assigned to me" lists the open
   tasks and subtasks given to the person in date order, without a hand
-  order. A board shows the chosen list or every list shown in ToDo, lists
-  from a calendar server included, or one project's subtasks, by state (To
-  do, In progress, Done) or by person. Each card takes its rights and its
-  assignee picker from its own list and, where the board holds several
-  lists, names its list in its colour. By person the people of all lists are
-  merged; a card of a list that takes no assignees stands under "Nobody"
-  with "Assign…" greyed under the reason, and a drop on a person who does
-  not see the card's list is refused with the server's words. A drop in
-  another column changes only the state or the assignee; within a column it
-  changes the person's own hand order (a project's subtasks share theirs,
-  which only those who may edit the list change).
+  order. The Board shows the chosen list or every list shown in ToDo, lists
+  from a calendar server included, or one project, in three views
+  ([UI acceptance](UI_ACCEPTANCE.md) T-10 and T-11). By project, the
+  default, has a card per task with subtasks and "Single tasks" for the
+  rest. By state has what is in progress and the newest done in its first
+  column and what waits as project cards beside it. By person has "Free to
+  take" and a card per person who holds an open item. Each item takes its
+  rights and its assignee picker from its own list and, where the board
+  holds several lists, names its list in its colour; an item of a list that
+  takes no assignees stands under "Free to take" with "Assign…" greyed under
+  the reason, and giving an item to a person who does not see its list is
+  refused with the server's words. Every circle and state entry sends the
+  flags of the table below as the item's list and holder ask for. A drop on
+  another state or person changes only that; within a state it changes the
+  person's own hand order (a project's subtasks share theirs, which only
+  those who may edit the list change).
 - Calendar's event dialog offers no assignee for the event itself; its
   subtasks have the controls. The ToDo widget does not list subtasks given
   to the person.

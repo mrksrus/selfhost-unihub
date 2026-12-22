@@ -18,6 +18,15 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   "Can edit"; any other level stays, and a manager can lower it again.
   Group calendars from before 0.42.1 have ToDos on, so they count as
   ToDo lists here.
+- The ToDo board has three views: By project (new, the default) shows every
+  project with all its subtasks on one screen, By state and By person are
+  redrawn. Titles are edited in place, and "Open task" is in each item's
+  menu. In the assignee picker Me comes first and Nobody last.
+  Reference pictures: `todo-board-wide-*`, `todo-board-phone-*`,
+  `todo-board-all-wide-*`, `todo-board-task-wide-*` and
+  `todo-assignee-picker-wide-*` are replaced; `todo-board-state-wide-*`,
+  `todo-board-state-phone-*`, `todo-board-person-wide-*` and
+  `todo-board-person-phone-*` are new.
 - Share busy times with titles. A level given to one person now replaces
   what their groups and Everyone give them; owners and managers keep
   their rights, and earlier personal grants keep adding to group access.
