@@ -823,8 +823,14 @@ function policiesIn<T extends Pick<EffectivePoliciesResponse, 'policies' | 'rule
 }
 
 /** The rules in force for the sign-up form (GET /api/auth/signup-mode), with their revision: a new person is in no group. */
-async function signupRules(): Promise<{ data_rules: string[]; rules_revision: number }> {
-  return inSnapshot(async cx => ({ data_rules: rulesOf(await loadPolicyLevels(cx)), rules_revision: await policyRevision(cx) }));
+async function signupRules(lang: Lang = 'en'): Promise<{ data_rules: string[]; rules_revision: number }> {
+  return inSnapshot(async cx => {
+    const levels = await loadPolicyLevels(cx);
+    // As policiesIn: the app-lock sentence lists modules, so it is built again in the language.
+    const appLock = effectivePolicy('app_lock.required', levels);
+    const data_rules = rulesOf(levels).map(rule => rule === appLock.reason ? appLockRequiredReason(appLock.value as string[], lang)! : trMaybe(lang, rule)!);
+    return { data_rules, rules_revision: await policyRevision(cx) };
+  });
 }
 
 /** POST /api/policies/acknowledge: the person confirmed the rules of `revision`. */
