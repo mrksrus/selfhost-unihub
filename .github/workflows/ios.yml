@@ -1,0 +1,137 @@
+name: iOS app
+
+# Only the iPhone app: this workflow never builds or publishes the server image.
+on:
+  push:
+    branches: [ "feat/0.44.0-ios", "ios/**" ]
+    tags: [ "ios-v*" ]
+  pull_request:
+    paths: [ "ios/**", "src/lib/platform.ts", ".github/workflows/ios.yml" ]
+
+# A newer push replaces the older run of the same branch or pull request; tags are never cancelled.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Tests on the newest iOS, then one unsigned device build becomes both .ipa files.
+  ios:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      SIMULATOR: iPhone 18 Pro
+      SIMULATOR_OS: "27.2"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Xcode, SDK and simulator
+        run: &runner-check |
+          xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version \
+            || { echo "::error::$DEVELOPER_DIR is missing on this runner image"; exit 1; }
+          runtime="com.apple.CoreSimulator.SimRuntime.iOS-${SIMULATOR_OS//./-}"
+          xcrun simctl list devices available -j | jq -e --arg r "$runtime" --arg n "$SIMULATOR" '.devices[$r] // [] | any(.name == $n)' >/dev/null \
+            || { echo "::error::No $SIMULATOR simulator with iOS $SIMULATOR_OS on this runner image"; exit 1; }
+          echo "Simulator: $SIMULATOR, iOS $SIMULATOR_OS"
+      - name: Build for testing
+        run: &build-for-testing |
+          xcodebuild build-for-testing -quiet -project ios/UniHub.xcodeproj -scheme UniHub \
+            -destination "platform=iOS Simulator,name=$SIMULATOR,OS=$SIMULATOR_OS" \
+            -derivedDataPath "$RUNNER_TEMP/tests" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+      - name: Unit and UI tests
+        run: &run-tests |
+          xcodebuild test-without-building -quiet -project ios/UniHub.xcodeproj -scheme UniHub \
+            -destination "platform=iOS Simulator,name=$SIMULATOR,OS=$SIMULATOR_OS" \
+            -derivedDataPath "$RUNNER_TEMP/tests" -resultBundlePath "$RUNNER_TEMP/tests.xcresult"
+      - name: Device build
+        run: |
+          xcodebuild build -quiet -project ios/UniHub.xcodeproj -scheme UniHub -configuration Release \
+            -destination generic/platform=iOS -derivedDataPath "$RUNNER_TEMP/device" \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+      - name: Make the .ipa files
+        run: ios/scripts/build-ipa.sh "$RUNNER_TEMP/device/Build/Products/Release-iphoneos/UniHub.app" dist
+      - name: Check the .ipa files
+        run: ios/scripts/check-ipa.sh dist
+      - name: Keep the .ipa files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ipa
+          path: dist/
+          if-no-files-found: error
+      - name: Keep the test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-test-results
+          path: ${{ runner.temp }}/tests.xcresult
+          if-no-files-found: ignore
+
+  # The oldest iOS the app supports that a runner has.
+  ios-26:
+    if: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/feat/0.44.0-ios' }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      SIMULATOR: iPhone 17 Pro
+      SIMULATOR_OS: "26.2"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Xcode, SDK and simulator
+        run: *runner-check
+      - name: Build for testing
+        run: *build-for-testing
+      - name: Unit and UI tests
+        run: *run-tests
+      - name: Keep the test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-26-test-results
+          path: ${{ runner.temp }}/tests.xcresult
+          if-no-files-found: ignore
+
+  # Publishes what a branch push already tested; builds nothing.
+  publish-ipa:
+    if: ${{ startsWith(github.ref, 'refs/tags/ios-v') }}
+    runs-on: macos-26
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Find the tested files of this commit or of one with the same tree
+        run: |
+          tree=$(git rev-parse "$GITHUB_SHA^{tree}")
+          while read -r id head; do
+            [[ "$head" == "$GITHUB_SHA" || "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)" == "$tree" ]] || continue
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[] | select(.name == "ipa" and (.expired | not)) | .id' | grep -q . || continue
+            echo "Tested in run $id (commit $head)"
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" --name ipa --dir dist
+            break
+          done < <(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?event=push&status=success&per_page=100" --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
+          [[ -f dist/SHA256SUMS ]] || { echo "::error::No green iOS run of this commit's tree has its .ipa files"; exit 1; }
+          (cd dist && shasum -a 256 -c SHA256SUMS)
+      - name: Check the files again
+        run: |
+          if [[ "$TAG" =~ ^ios-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then ios/scripts/check-ipa.sh dist --release; else ios/scripts/check-ipa.sh dist; fi
+      - name: Publish
+        run: |
+          files=(dist/UniHub.ipa dist/UniHub-full.ipa dist/SHA256SUMS)
+          if [[ "$TAG" =~ ^ios-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            gh release upload "v${BASH_REMATCH[1]}" "${files[@]}"
+          else
+            gh release create "$TAG" --verify-tag --prerelease --latest=false --title "UniHub for iPhone ${TAG#ios-v}" \
+              --notes "A test build of the UniHub iPhone app. Install UniHub.ipa with Sideloadly. UniHub-full.ipa adds the widget and is experimental: it may not install with a free Apple ID." \
+              "${files[@]}"
+          fi
