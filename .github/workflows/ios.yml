@@ -45,6 +45,9 @@ jobs:
           xcodebuild build-for-testing -quiet -project ios/UniHub.xcodeproj -scheme UniHub \
             -destination "id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/tests" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+      - name: Contacts access for the hosted tests
+        run: &grant-contacts |
+          xcrun simctl privacy "$SIMULATOR_ID" grant contacts io.github.mrksrus.unihub.sideload
       - name: Unit and UI tests
         run: &run-tests |
           xcodebuild test-without-building -quiet -project ios/UniHub.xcodeproj -scheme UniHub \
@@ -93,6 +96,8 @@ jobs:
         run: *runner-check
       - name: Build for testing
         run: *build-for-testing
+      - name: Contacts access for the hosted tests
+        run: *grant-contacts
       - name: Unit and UI tests
         run: *run-tests
       - name: Failed tests

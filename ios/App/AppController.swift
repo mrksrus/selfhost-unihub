@@ -10,12 +10,18 @@ final class AppController: UIViewController {
     private let scope = SessionScope()
     /// The native requests of later parts (contacts, widgets) go through it.
     private(set) var session: AppSession?
+    /// Contacts on this iPhone, in app mode only; synced when the app opens and when it is left.
+    private var contacts: ContactsSync?
+    // The first page after a start syncs them, once the page has its session.
+    private var contactsDue = false
+    private var leaving = UIBackgroundTaskIdentifier.invalid
 
     override var childForStatusBarStyle: UIViewController? { content }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        removeContactsWhenSessionEnds()
         if Storage.takeChangeServer(), let current = Storage.server {
             changeServer(from: current)
         } else if let saved = Storage.server {
@@ -28,7 +34,37 @@ final class AppController: UIViewController {
 
     /// "Change server at next start" may have been set in the iPhone's Settings meanwhile.
     func returnedToForeground() {
-        if Storage.takeChangeServer(), let current = Storage.server { changeServer(from: current) }
+        if Storage.takeChangeServer(), let current = Storage.server {
+            changeServer(from: current)
+        } else if let contacts {
+            Task { await contacts.sync() }
+        }
+    }
+
+    /// The app leaves the screen: one sync, given the few seconds iOS allows to finish it.
+    func left() {
+        guard let contacts, leaving == .invalid else { return }
+        leaving = UIApplication.shared.beginBackgroundTask(withName: "contacts") { [weak self] in
+            MainActor.assumeIsolated { self?.endLeaving() }
+        }
+        Task {
+            await contacts.sync()
+            endLeaving()
+        }
+    }
+
+    private func endLeaving() {
+        guard leaving != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(leaving)
+        leaving = .invalid
+    }
+
+    /// Every end of a session (sign-out, a 401, another server or person) takes UniHub's cards off the phone.
+    private func removeContactsWhenSessionEnds() {
+        scope.onEnd { [weak self] in
+            ContactsSync.sessionEnded()
+            self?.removeContactsWhenSessionEnds()
+        }
     }
 
     // MARK: Connect links
@@ -95,11 +131,20 @@ final class AppController: UIViewController {
         web.onChangeServer = { [weak self] in self?.changeServer(from: server) }
         web.onPageShown = { [weak self] url in
             session.pageShown(url)
+            guard let self else { return }
             // Signed out, here or elsewhere: what belonged to the session goes.
-            if ServerAddress.isSignInPage(url) { self?.scope.end() }
+            if ServerAddress.isSignInPage(url) {
+                self.scope.end()
+            } else if self.contactsDue, let contacts = self.contacts {
+                self.contactsDue = false
+                Task { await contacts.sync() }
+            }
         }
         show(web)
         self.session = session
+        contacts = appMode ? ContactsSync(origin: server, server: session, scope: scope) : nil
+        web.contacts = contacts
+        contactsDue = true
     }
 
     #if DEVICE_CHECK
@@ -139,6 +184,7 @@ final class AppController: UIViewController {
         if let presented = presentedViewController, presented !== linkQuestion { presented.dismiss(animated: false) }
         connectModel = nil
         session = nil
+        contacts = nil
         addChild(controller)
         controller.view.frame = view.bounds
         controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

@@ -37,7 +37,7 @@ final class AppSession {
         Task { await applyPending() }
     }
 
-    func request(_ method: String, _ path: String, json: Data? = nil) async throws -> Answer {
+    func request(_ method: String, _ path: String, body: Data? = nil, type: String = "application/json") async throws -> Answer {
         let token = scope.current
         guard let url = URL(string: server + path), let host = url.host else { throw URLError(.badURL) }
         let sent = SessionRenewal.values(await cookieStore.allCookies(), host: host, https: url.scheme == "https")
@@ -51,9 +51,9 @@ final class AppSession {
             request.setValue(sent.map { "\($0.key)=\($0.value)" }.joined(separator: "; "), forHTTPHeaderField: "Cookie")
         }
         if method != "GET", let csrf = sent[SessionRenewal.csrfCookie] { request.setValue(csrf, forHTTPHeaderField: "X-CSRF-Token") }
-        if let json {
-            request.httpBody = json
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let body {
+            request.httpBody = body
+            request.setValue(type, forHTTPHeaderField: "Content-Type")
         }
         let (data, response) = try await AppConnection.urlSession.data(for: request)
         guard scope.isCurrent(token), let http = response as? HTTPURLResponse else { throw Failure.stale }

@@ -8,6 +8,12 @@
       "id": "a1"
     },
     {
+      "name": "contacts asks with an id",
+      "raw": "{\"type\": \"contacts\", \"action\": \"status\", \"id\": \"c1\"}",
+      "type": "contacts",
+      "id": "c1"
+    },
+    {
       "name": "haptic needs no answer",
       "raw": "{\"type\": \"haptic\"}",
       "type": "haptic",
