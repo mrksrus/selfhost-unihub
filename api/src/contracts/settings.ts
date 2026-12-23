@@ -66,6 +66,8 @@ export interface UserSettingValues {
   compose_format_switch: boolean;
   compose_templates: boolean;
   compose_scheduled_send: boolean;
+  /** Seconds Send waits, so it can be undone: 0, 30, 60, 300 or 900. */
+  compose_send_delay: number;
   reading_format: ReadingFormat;
   mail_threaded_view: boolean;
   mail_preview_lines: number;

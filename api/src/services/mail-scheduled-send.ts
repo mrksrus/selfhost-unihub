@@ -30,7 +30,8 @@ import { currentLanguage } from '../i18n/language';
 //
 // status: scheduled -> sending -> (row removed with the sent draft) | sent
 //         (draft kept) | failed (refused before the message left) | unknown
-const MIN_LEAD_MS = 60 * 1000;
+// Short enough for the shortest send delay, half a minute.
+const MIN_LEAD_MS = 10 * 1000;
 const MAX_LEAD_MS = 366 * 24 * 60 * 60 * 1000;
 // A send claimed this long ago without an outcome belongs to a process that
 // stopped; its key decides what happened (sendOnce answers from the receipt).
@@ -53,7 +54,7 @@ const present = (row: ScheduleRow): ScheduledSend => ({
 function parseSendAt(value: unknown, now = Date.now()) {
   const sendAt = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) ? new Date(value) : null;
   if (!sendAt || Number.isNaN(sendAt.getTime())) throw badRequest('SCHEDULE_TIME_INVALID', 'Choose when the message should be sent');
-  if (sendAt.getTime() < now + MIN_LEAD_MS) throw badRequest('SCHEDULE_TIME_PAST', 'Choose a time at least a minute from now');
+  if (sendAt.getTime() < now + MIN_LEAD_MS) throw badRequest('SCHEDULE_TIME_PAST', 'Choose a time at least 10 seconds from now');
   if (sendAt.getTime() > now + MAX_LEAD_MS) throw badRequest('SCHEDULE_TIME_FAR', 'Choose a time within a year');
   return new Date(Math.floor(sendAt.getTime() / 1000) * 1000);
 }

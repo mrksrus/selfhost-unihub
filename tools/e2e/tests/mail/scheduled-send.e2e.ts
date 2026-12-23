@@ -6,7 +6,7 @@ import { deliveredWithSubject, receive, sendMail, waitForDelivery } from '../sup
 import { emailsWithSubject, ok, setSettings, signIn } from '../support/api.ts';
 import { composeDialog, localDateTime, minuteAfter, onlyOn, openCompose, openFolder, typeAtStart } from '../support/ui.ts';
 
-// These wait on the server's scheduled-send worker (every 15 s) and real minutes,
+// These wait on the server's scheduled-send worker (every 5 s) and real minutes,
 // so they are tagged slow and kept out of test:smoke.
 type App = { open: (path?: string) => Promise<unknown> };
 
@@ -117,4 +117,51 @@ test('[24-22] a refused scheduled send shows Not sent and can be rescheduled', {
   // Leave it unscheduled, so it does not fail again later.
   await row.getByRole('button', 'Cancel schedule').tap();
   await expect(row).not.toContainText('Scheduled for');
+});
+
+async function write(app: App, screen: Screen, subject: string) {
+  await app.open('/mail');
+  await openCompose(screen, people.admin.mailbox);
+  await screen.getByLabel('To').fill(outside.sam);
+  await screen.getByLabel('Subject').fill(subject);
+  await typeAtStart(screen, `Delayed message ${subject}.`);
+}
+
+// A send delay of 30 seconds: Send closes the composer with "Sending in 30 seconds";
+// Undo keeps the message as an unscheduled draft and opens it again; Send then sends
+// it once, after the delay and within a few seconds of it; Send now sends at once.
+test('a send delay can be undone, sends after its time, and Send now skips it', { session: 'admin', tags: ['slow'], timeout: 300_000 }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop', 'phone');
+  const id = runId();
+  const [delayed, direct] = [`Delayed ${id}`, `Sent now ${id}`];
+  await app.open('/mail');
+  await setSettings(browser, { compose_send_delay: 30, compose_scheduled_send: false, compose_format: 'rich' });
+  try {
+    await write(app, screen, delayed);
+    await screen.getByRole('button', 'Send', { exact: true, visible: true }).tap();
+    await expect(composeDialog(screen)).toBeHidden();
+    await expect(screen.getByText('Sending in 30 seconds').first()).toBeVisible();
+    await screen.getByRole('button', 'Undo', { exact: true }).tap();
+    await expect(screen.getByLabel('Subject')).toHaveValue(delayed);
+    const kept = await emailsWithSubject(browser, 'drafts', delayed);
+    expect(kept.map((draft) => draft.scheduled_send_status ?? null), 'Undo keeps an unscheduled draft').toEqual([null]);
+
+    const pressed = Date.now();
+    await screen.getByRole('button', 'Send', { exact: true, visible: true }).tap();
+    await expect(composeDialog(screen)).toBeHidden();
+    const message = await receive(outside.sam, delayed, 90_000);
+    expect(message.date!.getTime(), 'not before the delay').toBeGreaterThanOrEqual(pressed + 29_000);
+    expect(message.date!.getTime(), 'within seconds of the delay').toBeLessThan(pressed + 50_000);
+
+    await write(app, screen, direct);
+    const now = Date.now();
+    await screen.getByRole('button', 'More send options', { visible: true }).tap();
+    await screen.getByRole('menuitem', 'Send now').tap();
+    await expect(composeDialog(screen)).toBeHidden();
+    const sentNow = await receive(outside.sam, direct, 20_000);
+    expect(sentNow.date!.getTime(), 'Send now does not wait').toBeLessThan(now + 20_000);
+    for (const subject of [delayed, direct]) expect((await deliveredWithSubject(outside.sam, subject)).length, `${subject} once`).toBe(1);
+  } finally {
+    await setSettings(browser, { compose_send_delay: 0 });
+  }
 });

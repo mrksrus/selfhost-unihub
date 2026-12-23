@@ -474,30 +474,39 @@ function saveDraftNow(compose: MailCompose) {
   compose.saveCurrentDraft({ includeAttachments: true }).catch(() => {});
 }
 
-/** Send, and with Send later on (Settings, Mail) a split button whose arrow half offers the times. */
+/**
+ * Send, and with Send later or a send delay on (Settings, Mail) a split button
+ * whose arrow half offers Send now (with a delay) and the Send later times.
+ */
 function SendButton({ compose }: { compose: MailCompose }) {
   const busy = compose.isSending || compose.isDraftSaving;
   const [custom, setCustom] = useState(false);
+  const { scheduledSend, sendDelay } = compose.features;
   const main = (
-    <Button type="submit" disabled={busy} className={cn(compose.features.scheduledSend && 'rounded-r-none')}>
+    <Button type="submit" disabled={busy} className={cn((scheduledSend || sendDelay > 0) && 'rounded-r-none')}>
       {busy ? <><Loader2 aria-hidden="true" className="animate-spin" />{t('Sending...')}</> : <><Send aria-hidden="true" />{t('Send')}</>}
     </Button>
   );
-  if (!compose.features.scheduledSend) return main;
+  if (!scheduledSend && sendDelay === 0) return main;
+  const menuLabel = scheduledSend ? t('Send later') : t('More send options');
   return <>
     {/* No gap between the halves; the arrow half is a full touch target of its own. */}
     <div className="inline-flex">
       {main}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" disabled={busy} aria-label={t('Send later')} title={t('Send later')}
+          <Button type="button" disabled={busy} aria-label={menuLabel} title={menuLabel}
             className="min-w-11 rounded-l-none border-l border-primary-foreground/30 px-2">
             <ChevronDown aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-[14rem]">
-          <DropdownMenuLabel>{t('Send later')}</DropdownMenuLabel>
-          <WhenMenuItems choices={sendLaterChoices()} onPick={at => void compose.scheduleSend(at)} onPickCustom={() => setCustom(true)} />
+          {sendDelay > 0 && <DropdownMenuItem onSelect={() => void compose.sendNow()}>{t('Send now')}</DropdownMenuItem>}
+          {scheduledSend && <>
+            {sendDelay > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuLabel>{t('Send later')}</DropdownMenuLabel>
+            <WhenMenuItems choices={sendLaterChoices()} onPick={at => void compose.scheduleSend(at)} onPickCustom={() => setCustom(true)} />
+          </>}
           {compose.scheduledAt && <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => void compose.cancelScheduledSend()}>{t('Cancel scheduled send')}</DropdownMenuItem>
@@ -505,8 +514,8 @@ function SendButton({ compose }: { compose: MailCompose }) {
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
-    <WhenDialog open={custom} onOpenChange={setCustom} title={t('Send later')} description={t('The message is saved as a draft and sent at this time.')}
-      confirmLabel={t('Schedule')} onPick={at => void compose.scheduleSend(at)} />
+    {scheduledSend && <WhenDialog open={custom} onOpenChange={setCustom} title={t('Send later')} description={t('The message is saved as a draft and sent at this time.')}
+      confirmLabel={t('Schedule')} onPick={at => void compose.scheduleSend(at)} />}
   </>;
 }
 

@@ -73,6 +73,8 @@ export const SETTINGS = {
     compose_format_switch: { scope: 'user', kind: { type: 'boolean' }, default: false },
     compose_templates: { scope: 'user', kind: { type: 'boolean' }, default: false },
     compose_scheduled_send: { scope: 'user', kind: { type: 'boolean' }, default: false },
+    // Seconds Send waits as a scheduled draft, so it can be undone; 0 sends at once.
+    compose_send_delay: { scope: 'user', kind: { type: 'integer', min: 0, max: 900, values: [0, 30, 60, 300, 900] }, default: 0 },
     // 'theme' is the behaviour before 0.24: the reading view in the dark
     // theme, the original appearance in the light one (P-14).
     reading_format: { scope: 'user', kind: { type: 'enum', values: ['theme', 'simplified', 'original', 'auto'] }, default: 'theme' },

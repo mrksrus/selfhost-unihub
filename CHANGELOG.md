@@ -6,6 +6,17 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.47.0 (unreleased)
+
+- Send delay (undo send): Settings › Mail › Send delay holds every message
+  for 30 seconds, 1 minute, 5 minutes or 15 minutes before it goes out. Send
+  closes the composer with "Sending in …" and Undo, which keeps the message
+  as a draft and opens it again. The arrow beside Send then offers "Send
+  now". A message waiting this way is a scheduled draft in Drafts, so it
+  still goes out if the browser is closed. Off by default.
+- Send later offers "In 1 minute" and "In 15 minutes", and scheduled
+  messages go out within a few seconds of their time.
+
 ## 0.46.0 German
 
 UniHub in English and German: each person chooses, or follows their device,

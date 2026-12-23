@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { deleteDraft, saveDraft, sendDraft, sendMessage, type AttachmentPayload, type DraftInput, type OutgoingMessage, type ReplyThreading } from '@/lib/mail-compose-api';
-import { invalidateMailQueries, type Email, type EmailAttachment } from '@/lib/mail-api';
+import { fetchMailDetail, invalidateMailQueries, type Email, type EmailAttachment } from '@/lib/mail-api';
 import { ApiError } from '@/lib/api-error';
 import { cancelMailSchedule, createMailTemplate, mailTemplatesKey, scheduleMailDraft, type MailTemplate } from '@/lib/mail-essentials-api';
 import { contactsQueryOptions } from '@/lib/contacts-api';
@@ -16,7 +16,8 @@ import { smimeRecipientsQueryOptions } from '@/lib/smime-api';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useToast } from '@/hooks/use-toast';
 import { sendFailureToast } from '@/components/mail/send-failure-toast';
-import { scheduledSendToast } from '@/components/mail/scheduled-send-toast';
+import { scheduledSendToast, sendDelayToast } from '@/components/mail/scheduled-send-toast';
+import { useSessionScope } from '@/lib/session-scope';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
 import { mailAccountSettingsQueryOptions, selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import {
@@ -79,6 +80,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [isComposeOpen, setIsComposeOpen] = useState(false);
+  const openRef = useRef(false);
   // The account a message is sent from. It starts as the account in view; in a
   // combined view it is the one chosen in Settings, else the first connected
   // one. A reply always comes from the account that received the message.
@@ -95,13 +97,17 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     templates: useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('compose_templates') }).data ?? false,
     scheduledSend: useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('compose_scheduled_send') }).data ?? false,
     formatSwitch: useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('compose_format_switch') }).data ?? false,
+    // Seconds Send waits as a scheduled draft, so it can be undone; 0 sends at once.
+    sendDelay: useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('compose_send_delay') }).data ?? 0,
   };
+  const scope = useSessionScope();
   const [chosenAccountId, setChosenAccountId] = useState<string | null>(null);
   const connected = (id: string | null | undefined) => !!id && accounts.some(account => account.id === id && account.is_active && !account.disconnected_at);
   const fromAccountId = chosenAccountId ?? activeMailAccountId
     ?? (connected(preferredAccountId) ? preferredAccountId : accounts.find(account => account.is_active && !account.disconnected_at)?.id ?? null);
   const [composeMode, setComposeMode] = useState<ComposeMode>('new');
   const [isReplying, setIsReplying] = useState(false);
+  openRef.current = isComposeOpen || isReplying;
   const [composeForm, setComposeForm] = useState<ComposeForm>(EMPTY_COMPOSE_FORM);
   // Rich text or plain text: the account's default for each new message,
   // switched per message where the switch is on (Settings, Mail).
@@ -814,7 +820,15 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       });
   };
 
-  const submitCompose = async () => {
+  const submitCompose = async ({ now = false } = {}) => {
+    if (features.sendDelay > 0 && !now) {
+      // A second press while the first is saved would schedule a second draft.
+      if (submittingRef.current) return;
+      submittingRef.current = true;
+      setIsSubmitting(true);
+      try { await scheduleSend({ delaySeconds: features.sendDelay }); } finally { submittingRef.current = false; setIsSubmitting(false); }
+      return;
+    }
     if (!fromAccountId) {
       toast({ title: t('Please select an account'), variant: 'destructive' });
       return;
@@ -895,10 +909,13 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     }
   };
   /**
-   * Send later: the draft is saved first (the stored draft is what goes out),
-   * then scheduled; the composer closes with an Undo that cancels the schedule.
+   * Send later, and Send with a send delay: the draft is saved first (the
+   * stored draft is what goes out), then scheduled; the composer closes with an
+   * Undo that cancels the schedule. A failure never sends: the draft stays.
    */
-  const scheduleSend = async (sendAt: Date) => {
+  const scheduleSend = async (when: Date | { delaySeconds: number }) => {
+    const delay = when instanceof Date ? null : when.delaySeconds;
+    const notDone = delay === null ? t('Not scheduled') : t('Not sent');
     if (!fromAccountId) {
       toast({ title: t('Please select an account'), variant: 'destructive' });
       return;
@@ -929,17 +946,19 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     try {
       const saved = await saveCurrent();
       if ('closed' in saved) {
-        toast({ title: t('Not scheduled'), description: t('The message was closed before it was scheduled.') });
+        if (!scope.ended) toast({ title: notDone, description: delay === null ? t('The message was closed before it was scheduled.') : t('The message was closed before it was sent.') });
         return;
       }
       draftId = saved.id;
     } catch (error) {
-      toast({ title: t('Not scheduled'), description: error instanceof Error ? error.message : t('The draft could not be saved'), variant: 'destructive' });
+      if (!scope.ended) toast({ title: notDone, description: error instanceof Error ? error.message : t('The draft could not be saved'), variant: 'destructive' });
       return;
     }
     try {
       const revision = revisionRef.current;
-      const schedule = await scheduleMailDraft(draftId, sendAt);
+      // The delay counts from the saved draft, so the notice says how long is left.
+      const schedule = await scheduleMailDraft(draftId, delay === null ? when as Date : new Date(Date.now() + delay * 1000));
+      if (scope.ended) return;
       void invalidateMailQueries(queryClient);
       // Typed while the schedule was set: saved too (a scheduled draft can still
       // change) before the composer closes; if that fails, it stays open.
@@ -952,19 +971,28 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
           toast({ title: t('Scheduled, but your latest changes are not saved'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
         }
       }
+      if (scope.ended) return;
       if (current) closeComposeFlow({ force: true });
       const id = draftId;
-      toast(scheduledSendToast(schedule.send_at, async () => {
+      const undo = async () => {
         try {
           await cancelMailSchedule(id);
+          if (scope.ended) return;
           void invalidateMailQueries(queryClient);
-          toast({ title: t('Scheduled send cancelled'), description: t('The message stays in Drafts.') });
+          // Undo send opens the message again, unless another one is open by now.
+          if (delay !== null && !openRef.current) {
+            const draft = await fetchMailDetail(id).catch(() => null);
+            if (scope.ended) return;
+            if (draft && !openRef.current) { openDraftForCompose({ ...draft, scheduled_send_at: null, scheduled_send_status: null }); return; }
+          }
+          toast({ title: delay === null ? t('Scheduled send cancelled') : t('Not sent'), description: t('The message stays in Drafts.') });
         } catch (error) {
-          toast({ title: t('Could not cancel the scheduled send'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+          if (!scope.ended) toast({ title: t('Could not cancel the scheduled send'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
         }
-      }));
+      };
+      toast(delay === null ? scheduledSendToast(schedule.send_at, undo) : sendDelayToast(delay, undo));
     } catch (error) {
-      toast({ title: t('Not scheduled'), description: error instanceof Error ? error.message : t('Could not schedule the message'), variant: 'destructive' });
+      if (!scope.ended) toast({ title: notDone, description: error instanceof Error ? error.message : t('Could not schedule the message'), variant: 'destructive' });
     }
   };
 
@@ -996,7 +1024,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
       // "Send signed, not encrypted": the choice lands before the send reads it.
       if (signedOnly) flushSync(() => { setEncryptChoice(false); setSignChoice(true); markChanged(); });
       sendKeyRef.current = null;
-      void submitRef.current();
+      void submitRef.current({ now: true });
     };
   }
   const handleSendEmail = (e: FormEvent) => {
@@ -1018,7 +1046,7 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     },
     bodyFormat, switchBodyFormat, applyTemplate, saveAsTemplate, features,
     rememberRichSelection, rememberPlainSelection,
-    scheduledAt, scheduleSend, cancelScheduledSend,
+    scheduledAt, scheduleSend, cancelScheduledSend, sendNow: () => submitCompose({ now: true }),
     focusedRecipientInput, setFocusedRecipientInput, replaceActiveRecipient, contactEmailSuggestions,
     composeAttachments, existingDraftAttachments, attachmentUploads, isAttachmentDragOver, setIsAttachmentDragOver,
     addComposeFiles, removeComposeAttachment, removeExistingDraftAttachment, handleComposeAttachmentInput,
