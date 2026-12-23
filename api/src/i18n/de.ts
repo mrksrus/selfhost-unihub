@@ -887,7 +887,7 @@ export default {
   'The calendar has no saved password. Reconnect the account.': 'Für den Kalender ist kein Passwort gespeichert. Verbinde das Konto erneut.',
   'The calendar of this mail account changed meanwhile. Try again.': 'Der Kalender dieses E-Mail-Kontos hat sich inzwischen geändert. Versuche es erneut.',
   'The calendar server could not complete the request ({0}).': 'Der Kalenderserver konnte die Anfrage nicht abschließen ({0}).',
-  'The calendar server did not take the item back': 'Der Kalenderserver hat den Eintrag nicht zurückgenommen',
+  'The calendar server did not take the item back.': 'Der Kalenderserver hat den Eintrag nicht zurückgenommen.',
   'The calendar server does not let UniHub create a calendar.': 'Der Kalenderserver lässt UniHub keinen Kalender erstellen.',
   'The calendar server refused this change.': 'Der Kalenderserver hat diese Änderung abgelehnt.',
   'The calendar server rejected the login. Update the password of this account.': 'Der Kalenderserver hat die Anmeldung abgelehnt. Aktualisiere das Passwort dieses Kontos.',

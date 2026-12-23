@@ -43,9 +43,12 @@ const PATTERNS = [...DE.keys()].filter(key => /\{\d+\}/.test(key) && (fixed(key)
   return { key, order, pattern: new RegExp(`^${source}$`, 's') };
 });
 
-// A value that is itself a sentence (a Msg) is put into German too; a number grouped the English way (20,000) gets German points.
+// A value that is itself a sentence (a Msg, or a plain one of three words or more with German) is put into German too;
+// a number grouped the English way (20,000) gets German points. Shorter values (a folder or a name) stay as they came.
 const germanValue = (value: unknown): unknown => value instanceof Msg ? tr('de', value)
-  : typeof value === 'string' && /^\d{1,3}(,\d{3})+$/.test(value) ? value.replace(/,/g, '.') : value;
+  : typeof value !== 'string' ? value
+  : /^\d{1,3}(,\d{3})+$/.test(value) ? value.replace(/,/g, '.')
+  : value.split(' ').length >= 3 ? DE.get(value) ?? value : value;
 
 function tr(lang: Lang, text: string | Msg): string {
   if (text instanceof Msg) {
