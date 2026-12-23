@@ -109,7 +109,8 @@ jobs:
   # Publishes what a branch push already tested; builds nothing.
   publish-ipa:
     if: ${{ startsWith(github.ref, 'refs/tags/ios-v') }}
-    runs-on: macos-26
+    # The re-sign rehearsal in check-ipa.sh finds no imported identity on macos-26.
+    runs-on: xcode-27
     timeout-minutes: 15
     permissions:
       contents: write
