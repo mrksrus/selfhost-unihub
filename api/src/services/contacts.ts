@@ -653,7 +653,9 @@ async function updateContact(owner: ContactOwner, id: string, body: unknown, ifM
 }
 
 async function setFavorite(userId: string, id: string, favorite: boolean) {
-  await db.execute('UPDATE contacts SET is_favorite = ?, version = version + 1 WHERE id = ? AND user_id = ?', [favorite ? 1 : 0, id, userId]);
+  const [result] = await db.execute<ResultSetHeader>('UPDATE contacts SET is_favorite = ?, version = version + 1 WHERE id = ? AND user_id = ?', [favorite ? 1 : 0, id, userId]);
+  if (!result.affectedRows) throw notFound('CONTACT_NOT_FOUND', 'Contact not found');
+  await recordContact(db, 'changed', userId, [id], { fields: ['is_favorite'] });
 }
 
 const BULK_COLUMNS: Readonly<Record<string, { column: string; name: string }>> = {

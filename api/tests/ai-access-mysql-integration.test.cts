@@ -499,6 +499,21 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   await tool(mine, 'mail_move_to_trash', { ids: [blairMail] });
   assert.equal((await query('SELECT folder FROM emails WHERE id = ?', [blairMail]))[0].folder, 'trash', 'Trash again is no delete');
 
+  // A favourite, a calendar and a task list of the person's own: not at the read level, and never another person's.
+  assert.deepEqual(await tool(mine, 'contacts_set_favorite', { id: blairContact, favorite: true }), { id: blairContact, is_favorite: true });
+  assert.equal((await tool(reading, 'contacts_set_favorite', { id: blairContact, favorite: false })).refused, 'AI_CONNECTION_LIMIT');
+  assert.equal((await tool(mine, 'contacts_set_favorite', { id: caseyContact, favorite: true })).refused, 'CONTACT_NOT_FOUND');
+  assert.deepEqual((await query('SELECT id FROM contacts WHERE is_favorite = TRUE')).map(row => row.id), [blairContact]);
+  const list = (await tool(mine, 'calendar_create_calendar', { name: 'Errands', color: '#10b981' })).calendar;
+  assert.deepEqual([list.name, list.color, list.in_todo], ['Errands', '#10b981', true]);
+  assert.deepEqual((await tool(mine, 'calendar_update_calendar', { id: list.id, name: 'Chores', in_todo: false })).calendar, { id: list.id, name: 'Chores', color: '#10b981', in_todo: false });
+  assert.equal((await tool(reading, 'calendar_create_calendar', { name: 'Refused' })).refused, 'AI_CONNECTION_LIMIT');
+  assert.equal((await tool(reading, 'calendar_update_calendar', { id: list.id, name: 'Refused' })).refused, 'AI_CONNECTION_LIMIT');
+  assert.ok((await tool(mine, 'calendar_update_calendar', { id: caseyEvent.calendar_id, name: 'Taken', in_todo: false })).refused);
+  assert.equal((await query("SELECT COUNT(*) AS n FROM calendar_calendars WHERE name IN ('Refused', 'Taken')"))[0].n, 0);
+  const [changed] = await query("SELECT source, details FROM activity_log WHERE module = 'calendar' AND action = 'changed' AND item_id = ?", [list.id]);
+  assert.deepEqual([changed.source, (typeof changed.details === 'string' ? JSON.parse(changed.details) : changed.details).connection], ['ai', mine.id]);
+
   // What is sent: UniHub's notice heads both parts; a person sending the AI's draft adds none.
   const notice = 'An AI assistant sent this message on behalf of Blair Member.';
   const send = (args: Record<string, unknown> = {}) => tool(mine, 'mail_send', { account_id: account, to: 'friend@example.test', subject: 'Agenda', body: 'Hello there', body_html: '<p>Hello there</p>', ...args });
