@@ -106,14 +106,14 @@ export default function MailSettings() {
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection title={t('Optional compose features')} description={t('The composer shows a feature’s button only while it is switched on here.')}>
+      <SettingsSection title={t('Optional compose features')} description={t('Each one changes the composer only while it is switched on here.')}>
         {COMPOSE_FEATURES.map(feature => (
           <Fragment key={feature.key}>
             <SettingsRow label={feature.label} description={feature.description} htmlFor={feature.key} lock={lock(feature.key)}>
               <Switch id={feature.key} checked={values[feature.key]} disabled={disabled(feature.key)} onCheckedChange={checked => change({ [feature.key]: checked })} />
             </SettingsRow>
             {feature.key === 'compose_scheduled_send' && (
-              <SettingsRow label="Send delay" description="Send waits this long before the message goes out, so you can undo it. Until then it waits in Drafts." htmlFor="send-delay" lock={lock('compose_send_delay')}>
+              <SettingsRow label={t('Send delay')} description={t('Send waits this long before the message goes out, so you can undo it. Until then it waits in Drafts. While Mail’s background work is off, Send sends at once.')} htmlFor="send-delay" lock={lock('compose_send_delay')}>
                 <Select value={String(values.compose_send_delay)} disabled={disabled('compose_send_delay')} onValueChange={value => change({ compose_send_delay: Number(value) })}>
                   <SelectTrigger id="send-delay" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
                   <SelectContent>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { deleteDraft, saveDraft, sendDraft, sendMessage, type AttachmentPayload, type DraftInput, type OutgoingMessage, type ReplyThreading } from '@/lib/mail-compose-api';
 import { fetchMailDetail, invalidateMailQueries, type Email, type EmailAttachment } from '@/lib/mail-api';
@@ -20,6 +20,7 @@ import { scheduledSendToast, sendDelayToast } from '@/components/mail/scheduled-
 import { useSessionScope } from '@/lib/session-scope';
 import { useMailAccounts } from '@/hooks/use-mail-queries';
 import { mailAccountSettingsQueryOptions, selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
+import type { ModulePreference } from '@/lib/modules';
 import {
   formatRecipient, getContactDisplayName,
   type ComposeAttachment, type ComposeForm, type ComposeMode, type ContactEmailSuggestion,
@@ -100,6 +101,9 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
     // Seconds Send waits as a scheduled draft, so it can be undone; 0 sends at once.
     sendDelay: useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('compose_send_delay') }).data ?? 0,
   };
+  // The scheduled-send worker skips Mail with background work paused: such a delayed Send would never leave.
+  const modules = useQuery<ModulePreference[]>({ queryKey: ['modules'], queryFn: skipToken }).data;
+  if (!modules?.some(module => module.id === 'mail' && module.background)) features.sendDelay = 0;
   const scope = useSessionScope();
   const [chosenAccountId, setChosenAccountId] = useState<string | null>(null);
   const connected = (id: string | null | undefined) => !!id && accounts.some(account => account.id === id && account.is_active && !account.disconnected_at);

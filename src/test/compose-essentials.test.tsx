@@ -12,7 +12,7 @@ import { MailComposeDialog, MailComposeDialogs, MailInlineCompose } from '@/comp
 import { SessionScopeContext } from '@/lib/session-scope';
 import { userSettingsAnswer } from './settings-fixtures';
 
-const state = vi.hoisted(() => ({ toast: vi.fn(), settings: {} as Partial<UserSettingValues> }));
+const state = vi.hoisted(() => ({ toast: vi.fn(), settings: {} as Partial<UserSettingValues>, mailBackground: true }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: state.toast }) }));
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
@@ -47,6 +47,7 @@ function Host() {
 }
 function wrap(scope = { ended: false }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  client.setQueryData(['modules'], [{ id: 'mail', label: 'Mail', visible: true, enabled: true, background: state.mailBackground }]);
   return render(<SessionScopeContext.Provider value={scope}><QueryClientProvider client={client}><MemoryRouter><Host /></MemoryRouter></QueryClientProvider></SessionScopeContext.Provider>);
 }
 
@@ -54,6 +55,7 @@ beforeEach(() => {
   // Radix Select scrolls the chosen option into view; jsdom has no layout.
   Element.prototype.scrollIntoView ??= () => {};
   state.settings = {};
+  state.mailBackground = true;
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path.startsWith('/mail/accounts')) return { data: { accounts } };
     if (path === '/settings/values') return userSettingsAnswer(state.settings);
@@ -329,6 +331,19 @@ describe('optional compose features', () => {
     scope.ended = true;
     await act(async () => { answer(undefined); });
     expect(state.toast.mock.calls.some(([entry]) => /^Sending in/.test(entry.title))).toBe(false);
+  });
+
+  it('with a send delay but Mail background work paused, Send sends at once', async () => {
+    state.settings = { compose_send_delay: 30 };
+    state.mailBackground = false;
+    const posts: string[] = [];
+    vi.mocked(api.post).mockImplementation(async (path: string) => { posts.push(path); return { data: { message: 'sent' } }; });
+    await openNew();
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: 'sparks@example.test' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Minutes' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(posts.some(path => path.endsWith('/send') || path === '/mail/send')).toBe(true));
+    expect(posts.some(path => path.endsWith('/schedule')), 'not left for the paused worker').toBe(false);
   });
 
   it('Send later saves an edit typed while the draft was being saved before it schedules', async () => {
