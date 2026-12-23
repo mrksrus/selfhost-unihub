@@ -44,8 +44,8 @@ export function androidApp(userAgent = typeof navigator === 'undefined' ? '' : n
  * The messages the app's bridge understands (MainActivity.BRIDGE_LEVEL, sent
  * as "UniHubBridge/<level>" in the user agent): 1 for apps up to 0.24, which do
  * not say, 2 from 0.25 (file actions), then 3 (the app lock), 4 (Open with
- * and Share of a file the page made), 5 (calls) and 6 (group calls placed from
- * the app). 0 outside the app.
+ * and Share of a file the page made), 5 (calls), 6 (group calls placed from
+ * the app) and 7 (what other apps shared, `shared`). 0 outside the app.
  */
 export function appBridgeLevel(userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent) {
   if (!androidApp(userAgent)) return 0;
@@ -415,6 +415,91 @@ async function sendFileToApp(bridge: AndroidBridge, blob: Blob, filename: string
     bridge.postMessage(JSON.stringify({ type: 'saveFileAbort', id }));
     throw error;
   }
+}
+
+// ── Shared into UniHub from other apps ────────────────────────────
+// Android's share sheet hands the app text and files, which it keeps (as the
+// other app's content:// addresses) until the /share page has read them in
+// pieces (MainActivity). An installed web app gets them as a POST that the
+// service worker keeps briefly in Cache Storage (workers/sw-custom.ts).
+
+export const SHARE_BRIDGE_LEVEL = 7;
+/** Cache Storage of the service worker's share stash; the names are workers/sw-custom.ts's. */
+export const SHARE_CACHE = 'unihub-share';
+/** The most a share brings in: the largest import (contacts); each target then checks its own limit. */
+export const SHARE_MAX_BYTES = 64 * 1024 * 1024;
+const SHARE_KEPT_MS = 10 * 60_000;
+
+export interface SharedItems { title: string; text: string; files: File[]; refused: string[] }
+interface StashedShare { at?: unknown; owner?: unknown; title?: unknown; text?: unknown; url?: unknown; files?: unknown; refused?: unknown }
+
+const shareText = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '');
+const shareNames = (value: unknown) => (Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string').slice(0, 50) : []);
+
+/**
+ * What was shared to UniHub, once: the app's or the stash's items are gone
+ * after this. A stash made while another account was signed in, or older than
+ * ten minutes, is dropped. Null when nothing waits.
+ */
+export async function receiveShared(userId: string): Promise<SharedItems | null> {
+  const bridge = appBridgeLevel() >= SHARE_BRIDGE_LEVEL ? window.UniHubAndroid : undefined;
+  if (bridge) return receiveFromApp(bridge);
+  if (typeof caches === 'undefined' || !await caches.has(SHARE_CACHE)) return null;
+  try {
+    const cache = await caches.open(SHARE_CACHE);
+    const stash = await (await cache.match('/share/items'))?.json() as StashedShare | undefined;
+    if (!stash || typeof stash.at !== 'number' || Date.now() - stash.at > SHARE_KEPT_MS || (stash.owner !== null && stash.owner !== userId)) return null;
+    const listed = Array.isArray(stash.files) ? stash.files as { name?: unknown; type?: unknown }[] : [];
+    const files = await Promise.all(listed.map(async (file, index) => {
+      const blob = await (await cache.match(`/share/file/${index}`))?.blob();
+      return blob ? new File([blob], shareText(file.name, 255) || 'file', { type: shareText(file.type, 127) }) : null;
+    }));
+    const text = shareText(stash.text, 100_000);
+    const url = shareText(stash.url, 8_000);
+    return { title: shareText(stash.title, 1_000), text: url && !text.includes(url) ? [text, url].filter(Boolean).join('\n') : text,
+      files: files.filter((file): file is File => !!file), refused: shareNames(stash.refused) };
+  } finally {
+    await caches.delete(SHARE_CACHE);
+  }
+}
+
+/** Forgets a stash that waits: the session it was meant for ended. The app drops its own once the page leaves /share. */
+export async function discardShared() {
+  if (typeof caches !== 'undefined') await caches.delete(SHARE_CACHE).catch(() => false);
+}
+
+async function receiveFromApp(bridge: AndroidBridge): Promise<SharedItems | null> {
+  const failure = 'The app could not hand over what was shared. Share it again.';
+  const ask = (fields: Record<string, unknown>) => askApp(bridge, { type: 'shared', id: crypto.randomUUID(), ...fields }, { failure });
+  const list = await ask({ action: 'list' });
+  if (list.empty === true) return null;
+  const listed = Array.isArray(list.files) ? list.files as { name?: unknown; type?: unknown; size?: unknown }[] : [];
+  const refused = shareNames(list.refused);
+  const files: File[] = [];
+  let total = 0;
+  for (const [index, entry] of listed.entries()) {
+    const name = shareText(entry.name, 255) || 'file';
+    // A size the other app states is refused before reading; the app stops at the same bound.
+    if (typeof entry.size === 'number' && total + entry.size > SHARE_MAX_BYTES) { refused.push(name); continue; }
+    const parts: BlobPart[] = [];
+    let offset = 0;
+    try {
+      for (;;) {
+        const chunk = await ask({ action: 'read', index, offset });
+        const bytes = Uint8Array.from(atob(typeof chunk.data === 'string' ? chunk.data : ''), char => char.charCodeAt(0));
+        parts.push(bytes);
+        offset += bytes.length;
+        if (total + offset > SHARE_MAX_BYTES) throw new Error('too large');
+        if (chunk.done === true) break;
+      }
+    } catch {
+      refused.push(name);
+      continue;
+    }
+    total += offset;
+    files.push(new File(parts, name, { type: shareText(entry.type, 127) }));
+  }
+  return { title: shareText(list.title, 1_000), text: shareText(list.text, 100_000), files, refused };
 }
 
 // ── Notifications in the app ──────────────────────────────────────

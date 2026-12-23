@@ -2,6 +2,7 @@ package io.github.mrksrus.unihub
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -127,10 +128,10 @@ class FileActions(private val activity: Activity, private val origin: String) {
 
     /**
      * Hands a finished copy (newCopy) to Android's chooser: "open" or
-     * "share", read-only, for the app the person picks. UniHub declares no
-     * activity for files, so the chooser never lists UniHub itself. [lockedThen]:
-     * whether the app was locked when the file was asked for; a file that is
-     * ready after the app locked is deleted instead (AppLock.mayHandOver).
+     * "share", read-only, for the app the person picks. UniHub itself, a
+     * share target since it takes shares (Share), is left out of the chooser.
+     * [lockedThen]: whether the app was locked when the file was asked for; a
+     * file that is ready after the app locked is deleted instead (AppLock.mayHandOver).
      */
     fun offer(action: String, file: File, given: String, lockedThen: Boolean) {
         val type = if (action == "open") SharedFiles.openType(given) else given
@@ -158,7 +159,8 @@ class FileActions(private val activity: Activity, private val origin: String) {
             try {
                 // Android's sheet and the app chosen there are no time away (AppLock).
                 AppLock.handOff()
-                activity.startActivity(Intent.createChooser(target, title))
+                activity.startActivity(Intent.createChooser(target, title)
+                    .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(activity, MainActivity::class.java))))
             } catch (_: Exception) {
                 Toast.makeText(activity, R.string.files_no_app, Toast.LENGTH_SHORT).show()
             }
@@ -238,7 +240,7 @@ class FileActions(private val activity: Activity, private val origin: String) {
             if (copies.isNotEmpty()) copier.execute { copies.forEach { it.folder.deleteRecursively() } }
         }
 
-        private fun displayName(context: Context, source: Uri): String = try {
+        fun displayName(context: Context, source: Uri): String = try {
             context.contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
             }
@@ -246,7 +248,7 @@ class FileActions(private val activity: Activity, private val origin: String) {
             null
         } ?: source.lastPathSegment ?: "file"
 
-        private fun declaredSize(context: Context, source: Uri): Long? = try {
+        fun declaredSize(context: Context, source: Uri): Long? = try {
             context.contentResolver.query(source, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0).takeIf { it >= 0 } else null
             }

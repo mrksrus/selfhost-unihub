@@ -1,0 +1,94 @@
+// Sharing to UniHub from another app (Share.kt, MainActivity, src/pages/SharePage.tsx):
+// text and a link open a new email and send nothing; a calendar file shared
+// (SEND) and a contact file opened (VIEW) are offered to their imports, which
+// run only after the person chooses. The app reads the other app's content://
+// address with the permission the intent grants and hands it to the page in
+// pieces. The shell user stands in for the other app.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { PACKAGE, adb, openApp, pushToDownloads, sleep } from '../support/android.mjs';
+
+const run = Date.now().toString(36).slice(-5);
+const greenmail = `http://127.0.0.1:${8184 + Number(process.env.UNIHUB_E2E_INSTANCE ?? '1')}`;
+
+/** A synthetic file in the emulator's Downloads, as MediaStore's content:// address. */
+async function downloadsFile(name, body) {
+  const path = join(mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'share-')), name);
+  writeFileSync(path, body);
+  await pushToDownloads(path);
+  const row = adb('shell', 'content', 'query', '--uri', 'content://media/external/file', '--projection', '_id',
+    '--where', `_display_name=\\'${name}\\'`);
+  const id = /_id=(\d+)/.exec(row)?.[1];
+  assert.ok(id, `MediaStore lists ${name}`);
+  return `content://media/external/file/${id}`;
+}
+
+/** The current page of the app, once `check` passes on it; a new page load may replace the WebView's page target. */
+async function pageShows(device, what, check) {
+  let last;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    try {
+      const page = await (await device.webView({ pkg: PACKAGE }, { timeout: 60_000 })).page();
+      await check(page);
+      return page;
+    } catch (error) {
+      last = error;
+      await sleep(2000);
+    }
+  }
+  throw new Error(`${what}: ${last?.message}`);
+}
+
+test('shared text and a link open a new email with them and send nothing', { timeout: 600_000 }, async () => {
+  const { device } = await openApp();
+  try {
+    const subject = `Shared ${run}`;
+    const text = `Have a look ${run} https://example.org/${run}`;
+    adb('shell', `am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.SUBJECT '${subject}' --es android.intent.extra.TEXT '${text}' ${PACKAGE}`);
+    await pageShows(device, 'the composer did not show the shared text', async page => {
+      const dialog = page.getByRole('dialog').filter({ has: page.getByLabel('Subject') });
+      await dialog.waitFor({ timeout: 10_000 });
+      assert.equal(await dialog.locator('input').and(dialog.getByLabel('Subject')).first().inputValue(), subject);
+      assert.match(await dialog.innerText(), new RegExp(`Have a look ${run} https://example\\.org/${run}`));
+    });
+    await sleep(5000);
+    const response = await fetch(`${greenmail}/api/user/${encodeURIComponent('admin@mail.test')}/messages`);
+    const messages = response.ok ? await response.json() : [];
+    assert.equal(messages.filter(message => message.subject === subject).length, 0, 'nothing was sent');
+  } finally {
+    await device.close();
+  }
+});
+
+test('a shared calendar file and an opened contact file go to their imports once chosen', { timeout: 900_000 }, async () => {
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//UniHub e2e//EN', `X-WR-CALNAME:Phone ${run}`, 'BEGIN:VEVENT', `UID:phone-${run}@example.org`,
+    'DTSTAMP:20270110T090000Z', 'DTSTART:20270116T100000Z', 'DTEND:20270116T110000Z', `SUMMARY:Phone event ${run}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  const vcf = ['BEGIN:VCARD', 'VERSION:3.0', `N:Phone;Robin ${run};;;`, `FN:Robin ${run} Phone`, 'TEL:+1 202 555 0117', 'END:VCARD', ''].join('\r\n');
+  const calendar = await downloadsFile(`invite-${run}.ics`, ics);
+  const contact = await downloadsFile(`robin-${run}.vcf`, vcf);
+  const { device } = await openApp();
+  try {
+    // As a share sheet hands it over: the address with a read grant for UniHub.
+    adb('shell', `am start -a android.intent.action.SEND -t text/calendar -d ${calendar} --eu android.intent.extra.STREAM ${calendar} --grant-read-uri-permission ${PACKAGE}`);
+    let page = await pageShows(device, 'the calendar file was not offered', async current => {
+      await current.getByRole('button', { name: 'Add to Calendar' }).waitFor({ timeout: 10_000 });
+    });
+    await page.getByRole('button', { name: 'Add to Calendar' }).click();
+    await page.getByText(`Imported 1 into Phone ${run}`).waitFor({ timeout: 60_000 });
+
+    // As the Files app opens a contact file with UniHub.
+    adb('shell', `am start -a android.intent.action.VIEW -t text/x-vcard -d ${contact} --grant-read-uri-permission ${PACKAGE}`);
+    page = await pageShows(device, 'the contact file was not offered', async current => {
+      await current.getByRole('button', { name: 'Add to Contacts' }).waitFor({ timeout: 10_000 });
+    });
+    await page.getByRole('button', { name: 'Add to Contacts' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Import contacts' });
+    await dialog.getByRole('button', { name: 'Import 1 contact' }).click({ timeout: 60_000 });
+    await dialog.getByText('Added', { exact: true }).waitFor({ timeout: 120_000 });
+  } finally {
+    await device.close();
+  }
+});

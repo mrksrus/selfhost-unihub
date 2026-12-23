@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ServerEventsProvider } from '@/components/ServerEventsProvider';
 import { clearToasts } from '@/hooks/use-toast';
+import { endSharedSession } from '@/lib/share';
 import { SessionScopeContext, type SessionScope } from '@/lib/session-scope';
 import { OPEN_PHASE, StartPhaseContext, watchStart } from '@/lib/start-phase';
 import { seedModules } from '@/hooks/use-modules';
@@ -53,7 +54,11 @@ export function SessionQueryProvider({ children, liveUpdates = false, privateSes
     // Late answers of this session check the scope (src/lib/session-scope.ts).
     scope.ended = true;
     phase?.stop();
-    if (endsPrivate) clearToasts();
+    if (endsPrivate) {
+      clearToasts();
+      // What another app shared for this session never reaches the next one.
+      endSharedSession();
+    }
     // clear() destroys query observers and cancels pending query results, even for
     // older endpoints that do not consume an AbortSignal yet.
     client.clear();

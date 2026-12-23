@@ -6,6 +6,23 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.47.5 (unreleased)
+
+Share to UniHub from other apps, in the Android app and in the installed
+web app. The Android app needs this version for it.
+
+- Text, links and files shared to "UniHub" open a new email with the text
+  as its start, a shared subject as its subject and the files attached.
+  Nothing is sent by itself.
+- A calendar file goes to Add to Calendar and a contact file, such as one
+  Android's Contacts app shares, to Add to Contacts, which shows what the
+  file holds before anything is written; both can go into an email instead.
+- Android also opens calendar and contact files with UniHub from the Files
+  app or a download. The installed web app is a share target in Chromium on
+  Android and desktop; a share waits through signing in and is offered
+  once, for up to ten minutes there. See [Android](docs/ANDROID.md#sharing-to-unihub)
+  and [the web app](docs/PWA.md#sharing-to-the-installed-web-app).
+
 ## 0.47.4 Remote images
 
 Remote images in mail now load through UniHub, so senders never see your
