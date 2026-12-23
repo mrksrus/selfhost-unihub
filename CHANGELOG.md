@@ -17,6 +17,12 @@ Draft, not released.
   and UniHub's own mails follow each person's language.
 - Reference pictures: the four Admin › Server settings pictures show the new
   Language section.
+- Reference pictures: 13 screens in both themes (first run, setup link, reset
+  password, merge review, the ToDo board, the assignee picker, a failed ToDo
+  refresh, a shared book's share dialog, an offered calendar, an account's
+  calendars) changed by a few pixels. Their English sentences are one text now
+  where they were several pieces, which moves letters by a fraction of a pixel;
+  the words are the same.
 
 ## 0.42.1
 
