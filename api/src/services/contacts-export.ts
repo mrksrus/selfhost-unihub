@@ -17,6 +17,7 @@ import { contactPhotoFile } from './contact-photos';
 import { writeVCards } from './contacts-vcard-write';
 import { writeGoogleCsv, writeOutlookCsv } from './contacts-csv';
 import { placeholders } from './sql';
+import { msg } from '../i18n';
 
 const EXPORT_FORMATS: readonly ExportFormat[] = ['vcard4', 'vcard3', 'google-csv', 'outlook-csv'];
 const CHUNK = 1000;
@@ -26,7 +27,7 @@ const VCARD_SLICE = 200;
 function exportFormat(value: unknown): ExportFormat {
   if (value === undefined || value === null || value === '') return 'vcard4';
   if (typeof value !== 'string' || !EXPORT_FORMATS.includes(value as ExportFormat)) {
-    throw badRequest('INVALID_EXPORT_FORMAT', `format must be one of ${EXPORT_FORMATS.join(', ')}`);
+    throw badRequest('INVALID_EXPORT_FORMAT', msg`format must be one of ${EXPORT_FORMATS.join(', ')}`);
   }
   return value as ExportFormat;
 }

@@ -17,8 +17,31 @@ import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { RulesList } from '@/components/policies/PolicyNoticeDialog';
 import { MyGroups } from '@/components/organisation/MyGroups';
 import { DirectoryEntryForm } from '@/components/settings/DirectoryEntryForm';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useUserSettings } from '@/hooks/use-settings';
+import type { UserSettingValues } from '@/lib/settings-api';
+import { t } from '@/i18n';
 
 const DEVICE_TIME_ZONE = '';
+// Each language by its own name, never translated.
+const LANGUAGES: { value: UserSettingValues['language']; label: string }[] = [
+  { value: 'auto', label: t('Same as this device') }, { value: 'en', label: 'English' }, { value: 'de', label: 'Deutsch' },
+];
+
+/** Settings › Profile, "Language": saved at once; the page reloads in the new language once the server has it. */
+function LanguageRow() {
+  const { values, change, unavailable } = useUserSettings();
+  return (
+    <SettingsRow label={t('Language')} description={t('Pages, notifications and mails from UniHub.')} htmlFor="profile-language">
+      <Select value={values.language} disabled={unavailable} onValueChange={value => change({ language: value as UserSettingValues['language'] })}>
+        <SelectTrigger id="profile-language" className="w-full sm:w-64"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {LANGUAGES.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </SettingsRow>
+  );
+}
 const timeZones = (() => {
   try {
     const intl = Intl as typeof Intl & { supportedValuesOf?: (key: 'timeZone') => string[] };
@@ -119,6 +142,7 @@ export default function AccountSettings() {
             {(timezone && !timeZones.includes(timezone) ? [timezone, ...timeZones] : timeZones).map(zone => <option key={zone} value={zone}>{zone}</option>)}
           </select>
         </SettingsRow>
+        <LanguageRow />
         <SettingsBlock className="flex justify-end">
           <Button type="submit" disabled={!changed || save.isPending}>
             {save.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}Save profile

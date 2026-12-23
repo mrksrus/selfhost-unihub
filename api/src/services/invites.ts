@@ -11,10 +11,12 @@ import { can } from '../security/permissions';
 import { getAllowedOriginForRequest } from '../http/request';
 import { recordAudit, recordAuditAfter } from './audit';
 import { deliver, invitationMail } from './server-mail';
+import { requestLanguage, userLanguage } from '../i18n/language';
 import { assertCaller } from './caller-proof';
 import { acknowledgeAtSignup, getEffectivePolicies } from './settings';
 import { withTransaction } from './transactions';
 import { utcIso as iso } from './sql';
+import { msg, tr } from '../i18n';
 
 // Setup links (0.30, Add person): an administrator adds a person, who sets
 // their own password through a link. The link carries 32 random bytes in its
@@ -36,7 +38,7 @@ const resetInvalid = () => notFound('RESET_INVALID', 'This link is not valid any
 
 async function assertPasswordLength(userId: string, password: string, executor: SqlExecutor = db) {
   const minimum = await passwordMinimum(userId, executor);
-  if (password.length < minimum) throw badRequest('PASSWORD_TOO_SHORT', `Password must be at least ${minimum} characters`, { minimum });
+  if (password.length < minimum) throw badRequest('PASSWORD_TOO_SHORT', msg`Password must be at least ${minimum} characters`, { minimum });
 }
 
 // Shown once to copy. The page's own origin when the request came from it;
@@ -136,11 +138,13 @@ async function mailSetupLink(adminId: string, userId: string, link: SetupLink, n
   const [[row]] = await db.execute<RowDataPacket[]>(`SELECT u.email, u.full_name, a.full_name AS admin_name, a.email AS admin_email
     FROM users u JOIN users a ON a.id = ? WHERE u.id = ?`, [adminId, userId]);
   const token = link.url.slice(link.url.indexOf('#') + 1);
-  const result = await deliver(String(row.email), settings => invitationMail(settings,
+  // The invited person has not chosen a language: theirs is the installation's default.
+  const lang = await userLanguage(userId);
+  const result = await deliver(String(row.email), settings => invitationMail(settings, lang,
     { name: row.full_name ?? null, adminName: String(row.admin_name || row.admin_email), note, token, expiresAt: new Date(link.expires_at) }));
   if (!result.sent && result.kind === 'not_set_up') return null;
   await recordAuditAfter({ action: 'admin.invitation_mailed', actorId: adminId, targetUserId: userId, req, details: { sent: result.sent } });
-  return result.sent ? { sent: true } : { sent: false, kind: result.kind, message: result.message };
+  return result.sent ? { sent: true } : { sent: false, kind: result.kind, message: req ? tr(await requestLanguage(req), result.message) : result.message };
 }
 
 /** The people with a live link (for their status, "Invited"). */

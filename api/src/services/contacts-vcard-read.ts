@@ -12,6 +12,7 @@
 import { isUtf8 } from 'node:buffer';
 import type { ImportWarning } from '../contracts/contacts';
 import { badRequest } from '../http/errors';
+import { msg } from '../i18n';
 
 const IMPORT_LIMITS = {
   fileBytes: 64 * 1024 * 1024,
@@ -420,7 +421,7 @@ function readVCards(input: Buffer): VCardReadResult {
       }
       close(false);
       if (cards.length >= IMPORT_LIMITS.cards) {
-        throw badRequest('IMPORT_TOO_MANY_CARDS', `The file holds more than ${IMPORT_LIMITS.cards.toLocaleString('en')} contacts. Split it and import the parts.`);
+        throw badRequest('IMPORT_TOO_MANY_CARDS', msg`The file holds more than ${IMPORT_LIMITS.cards.toLocaleString('en')} contacts. Split it and import the parts.`);
       }
       card = { number: cards.length + 1, version: null, properties: [] };
       propertyLimitWarned = false;

@@ -32,6 +32,7 @@ import { SIGN_IN_PROVIDERS } from './oauth-providers';
 import * as calendarAccounts from './calendar-accounts';
 import { log } from '../log';
 import { recordSettingsChange } from './activity';
+import { msg } from '../i18n';
 
 // Adding and changing a mail account: POST and PUT /api/mail/accounts[/:id]
 // (routes/mail-accounts.ts) and the administrator's path for a person
@@ -163,7 +164,7 @@ async function loadAccountJson(userId: string, accountId: string) {
 interface ProviderSignIn { accessToken: string; provider: string }
 function signInOnly(provider: unknown) {
   const id = String(provider ?? '').trim().toLowerCase(), label = Object.hasOwn(SIGN_IN_PROVIDERS, id) ? SIGN_IN_PROVIDERS[id] : null;
-  return label && { error: `This mailbox signs in with ${label}. Use Sign in with ${label} instead.`, code: `${id.toUpperCase()}_SIGN_IN_REQUIRED`, status: 400 };
+  return label && { error: msg`This mailbox signs in with ${label}. Use Sign in with ${label} instead.`, code: `${id.toUpperCase()}_SIGN_IN_REQUIRED`, status: 400 };
 }
 
 async function createMailAccount(userId: string, input: Input, actor: PolicyActor = {}, signIn?: ProviderSignIn) {

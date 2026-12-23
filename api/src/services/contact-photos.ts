@@ -29,6 +29,7 @@ import { withTransaction } from './transactions';
 import { assertFinalStep } from './final-step';
 import { fileRemovalGate } from './file-removal-gate';
 import { ownerOf } from './contacts';
+import { msg } from '../i18n';
 
 const PHOTO_SIZE = 512;
 const THUMB_SIZE = 96;
@@ -257,7 +258,7 @@ async function encodeSquare(input: Buffer): Promise<ConvertedPhoto> {
   };
 }
 
-const tooManyPixels = () => badRequest('PHOTO_TOO_LARGE', `This picture is too large. Pictures of up to ${MAX_INPUT_PIXELS / 1_000_000} megapixels work.`);
+const tooManyPixels = () => badRequest('PHOTO_TOO_LARGE', msg`This picture is too large. Pictures of up to ${MAX_INPUT_PIXELS / 1_000_000} megapixels work.`);
 
 function classify(error: unknown) {
   if (error instanceof ApiError) return error;
@@ -293,7 +294,7 @@ async function convertContactPhoto(source: Buffer | { path: string }): Promise<C
   });
 }
 
-const tooLarge = () => new ApiError(413, 'PHOTO_TOO_LARGE', `This picture is larger than ${MAX_INPUT_BYTES / 1024 / 1024} MB.`);
+const tooLarge = () => new ApiError(413, 'PHOTO_TOO_LARGE', msg`This picture is larger than ${MAX_INPUT_BYTES / 1024 / 1024} MB.`);
 
 async function readUpload(filePath: string) {
   const stat = await fs.promises.stat(filePath);

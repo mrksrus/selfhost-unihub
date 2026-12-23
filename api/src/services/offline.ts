@@ -24,6 +24,8 @@ import { atLeast, calendarsWithAccess, presentReached, viewsOfCalendars } from '
 import { attachAssignees } from './task-assign';
 import { inCalendarColours, seriesKeySql } from './calendar';
 import { smimeDetail } from './smime-open';
+import { currentLanguage } from '../i18n/language';
+import type { Lang } from '../i18n';
 
 interface Section { columns: string; table: string; order: string; filter?: string; limit?: number }
 interface OfflineMail extends Record<string, unknown> {
@@ -112,7 +114,8 @@ function parseRecipients(value: unknown) {
   return Array.isArray(parsed) ? parsed : [];
 }
 
-async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
+// `lang`: the reader's, for the stored English sentences in the copy.
+async function collectOfflineSnapshot(connection: SqlExecutor, userId: string, lang: Lang = 'en') {
   if (!userId) throw Object.assign(new Error('Unauthorized'), { status: 401 });
   const moduleStates = await getOrderedUserModules(userId, connection);
   const modules = new Map(moduleStates.map(module => [module.id, module.enabled]));
@@ -178,7 +181,7 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
     books: shared.books, directory: shared.directory,
     calendars: [...projectRows(data.calendars.map(serializeCalendarCalendar), SECTIONS.calendars).map(row => ({ ...row,
       color: ownViews.get(String(row.id))?.color ?? row.color, takes_assignees: local.has(row.account_id) && !!row.auto_todo_enabled })), ...reached.calendars],
-    calendarAccounts: projectRows(data.calendarAccounts.map(serializeCalendarAccount), SECTIONS.calendarAccounts),
+    calendarAccounts: projectRows(data.calendarAccounts.map(row => serializeCalendarAccount(row, lang)), SECTIONS.calendarAccounts),
     mailAccounts: data.mailAccounts.map(row => ({ ...row, is_active: !!row.is_active })),
     // With each folder's place in the tree, and the levels that are no folder, as the folder list online has them.
     folders: [...data.folders.map(row => ({ ...row, is_system: !!row.is_system, connected_account_ids: links.get(row.slug) || [], ...tree?.places.get(String(row.id)) })),
@@ -192,11 +195,13 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
 
 async function createOfflineSnapshot(userId: string) {
   if (!userId) throw Object.assign(new Error('Unauthorized'), { status: 401 });
+  // Before the snapshot's connection: the language reads the person's settings from the pool.
+  const lang = await currentLanguage();
   const connection = await db.getConnection();
   try {
     await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
     await connection.beginTransaction();
-    const snapshot = await collectOfflineSnapshot(connection, userId);
+    const snapshot = await collectOfflineSnapshot(connection, userId, lang);
     await connection.commit();
     return snapshot;
   } catch (error) { await connection.rollback().catch(() => {}); throw error; }

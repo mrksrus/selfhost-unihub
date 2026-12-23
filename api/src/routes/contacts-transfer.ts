@@ -10,6 +10,7 @@ import { log } from '../log';
 import { stageImport, commitImport, importStatus } from '../services/contacts-import';
 import { buildExport, exportFormat } from '../services/contacts-export';
 import { IMPORT_LIMITS } from '../services/contacts-vcard-read';
+import { msg } from '../i18n';
 
 // Contact import and export (D6): vCard 4.0/3.0/2.1, Google and Outlook CSV.
 // Import is two steps: POST the raw file for a preview (nothing is written),
@@ -86,7 +87,7 @@ export = defineRoutes({
     handler: async (_req: Request, userId: string, body: unknown, res: ServerResponse) => {
     const { ids, format } = (body || {}) as { ids?: unknown; format?: unknown };
     if (!Array.isArray(ids) || !ids.length) return { error: 'ids array is required', status: 400 };
-    if (ids.length > EXPORT_MAX_IDS) return { error: `At most ${EXPORT_MAX_IDS} contacts at a time`, status: 400 };
+    if (ids.length > EXPORT_MAX_IDS) return { error: msg`At most ${EXPORT_MAX_IDS} contacts at a time`, status: 400 };
     if (!ids.every(id => typeof id === 'string' && id.length > 0 && id.length <= 64)) return { error: 'ids must be contact IDs', status: 400 };
     try {
       return await exportAnswer(userId, format, ids as string[], res);

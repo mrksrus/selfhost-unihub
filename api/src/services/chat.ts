@@ -22,6 +22,7 @@ import { publishChatChanged, publishChatPresence, realtime } from './realtime';
 import { enqueueFromSource, processNotificationJobs } from './notifications';
 import { deleteMessageFiles, tieAttachments } from './chat-attachments';
 import { placeholders } from './sql';
+import { msg } from '../i18n';
 
 // Conversations, groups, messages, marks, the personal archive and presence.
 // The server stores and hands out opaque bytes; what it decides is
@@ -91,11 +92,11 @@ const otherOf = (key: unknown, userId: string) => String(key ?? '').split(':').f
 const chatSettings = (userId: string, executor: SqlExecutor) => settingValues('user', userId, userId, executor);
 const notGroup = () => badRequest('CHAT_NOT_GROUP', 'Only a group chat has people to add, remove or leave.');
 const followsGroup = () => conflict('CHAT_FOLLOWS_GROUP', 'This chat follows a group: its people change with the group.');
-const tooMany = () => badRequest('CHAT_TOO_MANY_PEOPLE', `A chat can have at most ${MAX_PEOPLE} people.`,
+const tooMany = () => badRequest('CHAT_TOO_MANY_PEOPLE', msg`A chat can have at most ${MAX_PEOPLE} people.`,
   { limit: MAX_PEOPLE, reason: `A chat can have at most ${MAX_PEOPLE} people.` } satisfies ChatTooManyPeopleDetails);
 const chatName = (value: unknown) => {
   const name = typeof value === 'string' ? value.trim() : '';
-  if (!name || [...name].length > MAX_NAME) throw badRequest('CHAT_NAME_INVALID', `A chat's name has 1 to ${MAX_NAME} characters.`);
+  if (!name || [...name].length > MAX_NAME) throw badRequest('CHAT_NAME_INVALID', msg`A chat's name has 1 to ${MAX_NAME} characters.`);
   return name;
 };
 const userIds = (value: unknown) => {
@@ -555,7 +556,7 @@ function parseMessage(input: unknown) {
   if (!Number.isSafeInteger(body.format) || Number(body.format) < 1 || Number(body.format) > 65535) throw badRequest('CHAT_MESSAGE_INVALID', 'Invalid chat data');
   if (!Array.isArray(body.previews) || body.previews.length > MAX_DEVICES) throw badRequest('CHAT_MESSAGE_INVALID', 'Invalid chat data');
   const mentions = body.mentions ?? [];
-  if (!Array.isArray(mentions) || mentions.length > MAX_MENTIONS) throw badRequest('CHAT_MENTION_INVALID', `Mention at most ${MAX_MENTIONS} people of the chat.`);
+  if (!Array.isArray(mentions) || mentions.length > MAX_MENTIONS) throw badRequest('CHAT_MENTION_INVALID', msg`Mention at most ${MAX_MENTIONS} people of the chat.`);
   return {
     mentions: [...new Set(mentions.map(item => uuid(item, 'CHAT_MENTION_INVALID')))],
     id: uuid(body.id, 'CHAT_MESSAGE_INVALID'), groupId: uuid(body.group_id, 'CHAT_MESSAGE_INVALID'),
@@ -749,7 +750,7 @@ async function moveMarks(userId: string, conversationId: string, input: unknown)
 async function storeArchive(userId: string, input: unknown) {
   const { copies = [], unreadable = [] } = object(input);
   if (!Array.isArray(copies) || !Array.isArray(unreadable) || !(copies.length + unreadable.length) || copies.length > MAX_ARCHIVE_COPIES || unreadable.length > MAX_ARCHIVE_COPIES) {
-    throw badRequest('CHAT_ARCHIVE_INVALID', `Send 1 to ${MAX_ARCHIVE_COPIES} copies`);
+    throw badRequest('CHAT_ARCHIVE_INVALID', msg`Send 1 to ${MAX_ARCHIVE_COPIES} copies`);
   }
   const parsed = copies.map(item => [uuid(object(item).message_id, 'CHAT_ARCHIVE_INVALID'), bytes(object(item).sealed, 1, MAX_ARCHIVE, 'CHAT_ARCHIVE_INVALID')]);
   const unopened = unreadable.map(item => uuid(item, 'CHAT_ARCHIVE_INVALID'));

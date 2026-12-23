@@ -30,6 +30,8 @@ import { log } from '../log';
 import { SETTINGS, POLICIES, BIN_MIN_RETENTION, POLICY_EFFECTS } from './settings-registry';
 import { MODULE_CATALOG, PAGE_CATALOG } from './module-catalog';
 import type { Entry, Kind, PolicyEntry, Union, Value } from './settings-registry';
+import { isLang, tr, trMaybe, type Lang } from '../i18n';
+import { msg } from '../i18n';
 
 // The one owner of settings and policies (F1). Every option is one entry of
 // the registry (settings-registry.ts). Values are stored per scope:
@@ -255,18 +257,18 @@ async function updateSettings<S extends SettingScope>(scope: S, userId: string, 
   const updates: [string, string][] = [];
   for (const [key, raw] of Object.entries(values)) {
     const entry = entryOf(scope, key);
-    if (!entry) throw badRequest('SETTING_UNKNOWN', `Unknown setting ${key}`);
+    if (!entry) throw badRequest('SETTING_UNKNOWN', msg`Unknown setting ${key}`);
     const accepted = accept(entry.kind, raw);
-    if (accepted === undefined) throw badRequest('SETTING_INVALID', `Invalid value for ${key}`);
+    if (accepted === undefined) throw badRequest('SETTING_INVALID', msg`Invalid value for ${key}`);
     const value = canonical(entry, accepted);
     const policy = policies.get(policyKey(scope, key));
-    if (policy?.locked) throw forbidden('POLICY_LOCKED', `Your administrator has set ${key}`);
+    if (policy?.locked) throw forbidden('POLICY_LOCKED', msg`Your administrator has set ${key}`);
     if (policy && ordered(entry) && !sameValue(stricter(entry, value, policy.value), value)) throw forbidden('POLICY_FLOOR', policy.reason ?? `Your administrator does not allow less than ${String(policy.value)} for ${key}`);
     await checkReference(userId, entry.kind, value, executor);
     if (key === 'notify_folders' || key === 'pinned_folders') await checkFolders(userId, value as string[], executor);
     const text = encode(entry.kind, value);
     // setting_value is a TEXT column: a longer list would fail in the database.
-    if (text.length > 60_000) throw badRequest('SETTING_INVALID', `Invalid value for ${key}`);
+    if (text.length > 60_000) throw badRequest('SETTING_INVALID', msg`Invalid value for ${key}`);
     updates.push([key, text]);
   }
   const { table, idColumn } = STORAGE[scope];
@@ -804,6 +806,12 @@ async function getEffectivePolicies(userId: string): Promise<Omit<EffectivePolic
   });
 }
 
+/** The effective policies with their reasons and the rules in the reader's language (the rules revision compares the English). */
+function policiesIn<T extends Pick<EffectivePoliciesResponse, 'policies' | 'rules'>>(lang: Lang, effective: T): T {
+  const policies = Object.fromEntries(Object.entries(effective.policies).map(([key, policy]) => [key, { ...policy, reason: trMaybe(lang, policy.reason) }]));
+  return { ...effective, policies: policies as T['policies'], rules: effective.rules.map(rule => tr(lang, rule)) };
+}
+
 /** The rules in force for the sign-up form (GET /api/auth/signup-mode), with their revision: a new person is in no group. */
 async function signupRules(): Promise<{ data_rules: string[]; rules_revision: number }> {
   return inSnapshot(async cx => ({ data_rules: rulesOf(await loadPolicyLevels(cx)), rules_revision: await policyRevision(cx) }));
@@ -1060,10 +1068,10 @@ function parsePolicyUpdates(input: unknown, { group = false } = {}): { updates: 
   if (!values || typeof values !== 'object' || Array.isArray(values)) throw badRequest('POLICY_INVALID', 'Expected { values: { ... }, current_password }');
   const updates: PolicyUpdate[] = [];
   for (const [key, raw] of Object.entries(values)) {
-    if (!isPolicyKey(key)) throw badRequest('POLICY_UNKNOWN', `Unknown policy ${key}`);
-    if (group && INSTALLATION_ONLY.includes(key)) throw badRequest('POLICY_INVALID', `${key} applies to everyone and cannot be set for a group.`);
+    if (!isPolicyKey(key)) throw badRequest('POLICY_UNKNOWN', msg`Unknown policy ${key}`);
+    if (group && INSTALLATION_ONLY.includes(key)) throw badRequest('POLICY_INVALID', msg`${key} applies to everyone and cannot be set for a group.`);
     const value = accept(POLICIES[key].kind, raw);
-    if (value === undefined) throw badRequest('POLICY_INVALID', `Invalid value for ${key}`);
+    if (value === undefined) throw badRequest('POLICY_INVALID', msg`Invalid value for ${key}`);
     updates.push({ key, value });
   }
   if (body && Object.prototype.hasOwnProperty.call(body, 'bin_min_retention')) {
@@ -1111,7 +1119,7 @@ async function savePolicies(adminId: string, groupId: string | null, input: unkn
         continue;
       }
       const everyone = resolvePolicyValue(entry, [before.installation.get(key)]).value;
-      if (ordered(entry) && !sameValue(stricterPolicy(entry, to, everyone), to)) throw badRequest('POLICY_INVALID', `A group can only make ${key} stricter than it is for everyone.`);
+      if (ordered(entry) && !sameValue(stricterPolicy(entry, to, everyone), to)) throw badRequest('POLICY_INVALID', msg`A group can only make ${key} stricter than it is for everyone.`);
       if (stored === undefined || !sameValue(stored, to)) changes.push({ key, from: stored, to });
     }
     for (const key of clear) if (own.has(key)) changes.push({ key, from: own.get(key)![0].value, to: undefined });
@@ -1164,6 +1172,28 @@ async function setSignupMode(mode: SignupMode, executor: SqlExecutor = db) {
     ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, [mode]);
 }
 
+// The installation's default language: an unlocked installation row on
+// language_seen, which resolve() reads for everyone no device of theirs has
+// told yet. A default, not a rule: it is outside the rules and their revision.
+const LANGUAGE_KEY = policyKey('user', 'language_seen');
+async function getDefaultLanguage(executor: SqlExecutor = db): Promise<Lang> {
+  const [rows] = await executor.execute<RowDataPacket[]>("SELECT setting_value FROM setting_policies WHERE target_kind = 'installation' AND target_id = '' AND setting_key = ?", [LANGUAGE_KEY]);
+  return isLang(rows[0]?.setting_value) ? rows[0].setting_value : SETTINGS.user.language_seen.default;
+}
+async function setDefaultLanguage(language: Lang, adminId: string, executor: SqlExecutor = db) {
+  if (language === SETTINGS.user.language_seen.default) {
+    await executor.execute("DELETE FROM setting_policies WHERE target_kind = 'installation' AND target_id = '' AND setting_key = ?", [LANGUAGE_KEY]);
+    return;
+  }
+  await executor.execute(`INSERT INTO setting_policies (target_kind, target_id, setting_key, setting_value, locked, updated_by) VALUES ('installation', '', ?, ?, FALSE, ?)
+    ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), locked = FALSE, updated_by = VALUES(updated_by)`, [LANGUAGE_KEY, language, adminId]);
+}
+/** A device's language seen with 'auto' (i18n/language.ts): no Activity entry, it is no choice of the person. */
+async function noteLanguageSeen(userId: string, language: Lang, executor: SqlExecutor = db) {
+  await executor.execute(`INSERT INTO user_settings (user_id, setting_key, setting_value) VALUES (?, 'language_seen', ?)
+    ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, [userId, language]);
+}
+
 export {
   SETTINGS,
   moveCalendarSettings,
@@ -1171,6 +1201,7 @@ export {
   resolvePolicy,
   resolvePolicies,
   getEffectivePolicies,
+  policiesIn,
   binRetentionFloor,
   bookBinFloor,
   acknowledgePolicies,
@@ -1210,5 +1241,8 @@ export {
   isSignupMode,
   getSignupMode,
   setSignupMode,
+  getDefaultLanguage,
+  setDefaultLanguage,
+  noteLanguageSeen,
 };
 export type { SignupMode, PolicyActor, PolicyOff };

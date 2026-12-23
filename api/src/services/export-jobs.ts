@@ -17,6 +17,8 @@ import { ApiError, conflict, notFound } from '../http/errors';
 import { withTransaction } from './transactions';
 import { exportEntries, EXPORT_SECTIONS } from './data-export';
 import { writeEnvelope, writeZip } from './export-zip';
+import { currentLanguage } from '../i18n/language';
+import { trMaybe, type Lang } from '../i18n';
 
 interface ExportRow extends RowDataPacket {
   id: string;
@@ -69,7 +71,7 @@ function sectionsOf(value: unknown): ExportSection[] {
   return Array.isArray(parsed) ? EXPORT_SECTIONS.filter(section => parsed.includes(section)) : [];
 }
 
-function serializeJob(row: ExportRow): ExportJob {
+function serializeJob(row: ExportRow, lang: Lang = 'en'): ExportJob {
   return {
     id: row.id,
     status: row.status,
@@ -80,7 +82,7 @@ function serializeJob(row: ExportRow): ExportJob {
     file_size: row.file_size === null ? null : Number(row.file_size),
     password_available: row.status === 'ready' && !!row.password_ciphertext,
     password_revealed: !!row.password_revealed_at,
-    error: row.error || null,
+    error: trMaybe(lang, row.error || null),
     created_at: iso(row.created_at)!,
     completed_at: iso(row.completed_at),
     downloaded_at: iso(row.downloaded_at),
@@ -206,12 +208,13 @@ async function startDataExportJob(userId: string, sections: readonly ExportSecti
   [id, userId, JSON.stringify(sections), providerCopies ? 1 : 0, userId]);
   if (!inserted.affectedRows) throw conflict('EXPORT_IN_PROGRESS', 'An export is already being made. Wait for it to finish, or stop it, before starting another.');
   scheduleDataExportWorker();
-  return serializeJob((await getDataExportJob(userId, id))!);
+  return serializeJob((await getDataExportJob(userId, id))!, await currentLanguage());
 }
 
 async function listDataExportJobs(userId: string) {
   const [rows] = await db.execute<ExportRow[]>('SELECT * FROM data_export_jobs WHERE user_id = ? ORDER BY created_at DESC, id LIMIT 25', [userId]);
-  return rows.map(serializeJob);
+  const lang = await currentLanguage();
+  return rows.map(row => serializeJob(row, lang));
 }
 
 async function getDataExportJob(userId: string, jobId: string) {
@@ -279,7 +282,7 @@ async function cancelDataExportJob(userId: string, jobId: string) {
     expires_at: UTC_SQL(new Date(Date.now() + KEEP_DAYS * 86400000)) }, ['queued'])
     || await updateJob(jobId, { cancel_requested: 1, status: 'cancelling', phase: 'cancelling' }, ['running', 'cancelling']);
   if (!cancelled) throw conflict('EXPORT_NOT_RUNNING', 'The export is not being made');
-  return serializeJob((await getDataExportJob(userId, jobId))!);
+  return serializeJob((await getDataExportJob(userId, jobId))!, await currentLanguage());
 }
 
 /** Hourly (background-work.ts): exports whose time is up go, row first, then their files. */

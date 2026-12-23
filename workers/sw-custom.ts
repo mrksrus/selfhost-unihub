@@ -139,7 +139,9 @@ notificationScope.addEventListener('activate', event => {
 // for an account not signed in here) show a generic notice without content.
 async function deliverGenericNotification() {
   await notificationScope.registration.showNotification('UniHub', {
-    body: 'You have a new notification. Open UniHub to see it.',
+    // No person's setting applies here (no account on the device matched): the device's language decides.
+    body: globalThis.navigator?.language?.toLowerCase().startsWith('de') ? 'Du hast eine neue Benachrichtigung. Öffne UniHub, um sie zu sehen.'
+      : 'You have a new notification. Open UniHub to see it.',
     icon: '/icons/icon-192x192.png', badge: '/icons/icon-72x72.png',
     tag: 'unihub-generic', renotify: false, data: { url: '/', generic: true },
   });

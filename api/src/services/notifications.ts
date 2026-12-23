@@ -13,6 +13,8 @@ import { ApiError, badRequest } from '../http/errors';
 import { isModuleBackgroundEnabled } from './module-settings';
 import { blockedBackgroundModulesByUser } from './access-policy';
 import { appLockRequirementFor, defaultSettingValues, settingValues } from './settings';
+import { Msg, msg, tr, type Lang } from '../i18n';
+import { userLanguage } from '../i18n/language';
 import { mailFolderRoles } from './mail-folders';
 import { ROLE_PERMISSIONS } from '../security/permissions';
 import { twoFactorRequirement } from './sign-in-policies';
@@ -149,7 +151,7 @@ async function deviceStatus(userId: string, endpoint: unknown) {
 // private content (test, session, recording) keep their fixed text and only
 // say whether they still apply.
 interface Rendering { title: string; body: string }
-type Render<S> = (source: S, payload: NotificationPayload) => Rendering;
+type Render<S> = (source: S, payload: NotificationPayload, lang: Lang) => Rendering;
 interface SourceKind<S> {
   module: 'mail' | 'calendar' | 'chat';
   /** The source as it is now; null when it is gone or no longer news (read, a draft, done, hidden). */
@@ -234,8 +236,12 @@ async function loadCalendarEvent(userId: string, eventId: string, connection: Sq
   const event = await reachedCalendarEvent(userId, eventId, connection);
   return !event || event.is_visible === 0 || event.is_visible === false || ['done', 'cancelled'].includes(event.todo_status) ? null : event;
 }
-type ChangeSource = { title: string; calendar_id: string; actor: string; verb: string };
-const CHANGE_VERBS: Readonly<Record<string, string>> = { created: 'added', changed: 'changed', ticked: 'ticked', point: 'added a point to', deleted: 'deleted' };
+type ChangeSource = { title: string; calendar_id: string; actor: string; action: string };
+// One whole sentence per change, so another language can order its words.
+const CHANGE_SENTENCES: Readonly<Record<string, (actor: string, title: string) => Msg>> = {
+  created: (actor, title) => msg`${actor} added ${title}`, changed: (actor, title) => msg`${actor} changed ${title}`,
+  ticked: (actor, title) => msg`${actor} ticked ${title}`, point: (actor, title) => msg`${actor} added a point to ${title}`, deleted: (actor, title) => msg`${actor} deleted ${title}`,
+};
 /** Another person's change to an event of a calendar the person still reads and asked to hear about; a deleted one is read from the bin. */
 async function loadCalendarChange(userId: string, eventId: string, connection: SqlExecutor, payload: NotificationPayload): Promise<ChangeSource | null> {
   const [[row]] = await connection.execute<RowDataPacket[]>(payload.action === 'deleted'
@@ -248,7 +254,7 @@ async function loadCalendarChange(userId: string, eventId: string, connection: S
   const [[wants]] = await connection.execute<RowDataPacket[]>('SELECT 1 FROM calendar_views WHERE calendar_id = ? AND user_id = ? AND notify_changes = TRUE', [row.calendar_id, userId]);
   const [[actor]] = await connection.execute<RowDataPacket[]>('SELECT COALESCE(full_name, email) AS name FROM users WHERE id = ?', [String(payload.actorId ?? '')]);
   if (!wants || !actor) return null;
-  return { title: String(row.title || ''), calendar_id: String(row.calendar_id), actor: String(actor.name), verb: CHANGE_VERBS[String(payload.action)] ?? 'changed' };
+  return { title: String(row.title || ''), calendar_id: String(row.calendar_id), actor: String(actor.name), action: Object.hasOwn(CHANGE_SENTENCES, String(payload.action)) ? String(payload.action) : 'changed' };
 }
 type SnoozeSource = MailSource & { returned_at: string };
 // The message as it came back: still back (not snoozed again), and not a draft.
@@ -282,11 +288,11 @@ async function enqueueMailSignIn(userId: string, accountId: string, provider: st
   // At the account's lowest detail level no address, as its other mail notifications.
   const named = (await scopedValues('mail_account', userId, accountId, db)).notify_detail !== 'none';
   return inTransaction(db, connection => enqueueEvent({ userId, dedupeKey: `mail-sign-in:${accountId}:${Date.now()}`, kind: 'mail-sign-in', sourceId: accountId,
-    title: named ? `Sign in to ${account.email_address} again` : 'A mail account needs attention', body: `${provider} ended UniHub's access to this mailbox. Your mail is kept.`,
+    title: named ? msg`Sign in to ${account.email_address} again` : 'A mail account needs attention', body: msg`${provider} ended UniHub's access to this mailbox. Your mail is kept.`,
     url: `/mail?account=${encodeURIComponent(accountId)}`, expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
 }
 /** Tells everyone who manages the server's settings about a provider's registration; `key` makes it once. */
-async function enqueueRegistrationNotice(key: string, body: string, { title, url }: { title: string; url: string }) {
+async function enqueueRegistrationNotice(key: string, body: string | Msg, { title, url }: { title: string; url: string }) {
   const roles = Object.entries(ROLE_PERMISSIONS).filter(([, granted]) => granted.includes('server.settings')).map(([role]) => role);
   const [people] = await db.execute<RowDataPacket[]>(`SELECT id FROM users WHERE is_active = TRUE AND role IN (${roles.map(() => '?').join(', ')})`, roles);
   for (const { id } of people) {
@@ -304,7 +310,7 @@ async function enqueueSecurityFinding(findingId: string, { title, body }: Render
   }
 }
 /** "New sign-in to your account" for a sign-in on a new device; nobody can switch it off. */
-async function enqueueNewSignIn(userId: string, dedupeKey: string, body: string) {
+async function enqueueNewSignIn(userId: string, dedupeKey: string, body: string | Msg) {
   return inTransaction(db, connection => enqueueEvent({ userId, dedupeKey: `new-sign-in:${dedupeKey}`, kind: 'new-sign-in',
     title: 'New sign-in to your account', body, url: '/settings?section=security', expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
 }
@@ -319,28 +325,29 @@ async function calendarLevel(userId: string, event: Pick<CalendarSource, 'calend
   if (!(await scopedValues('calendar', userId, event.calendar_id, connection)).notify_enabled) return null;
   return (await settingValues('user', userId, userId, connection)).reminder_notification_detail;
 }
-const senderOf = (email: MailSource) => String(email.from_name || email.from_address || 'Unknown sender');
+const senderOf = (email: MailSource, lang: Lang) => String(email.from_name || email.from_address || tr(lang, 'Unknown sender'));
+const subjectOf = (email: MailSource, lang: Lang) => email.subject || tr(lang, '(No subject)');
 const newCalendarItem = (title: string) => defineSourceKind<CalendarSource>({
   module: 'calendar', load: loadCalendarEvent, level: calendarLevel,
-  render: { full: event => ({ title, body: String(event.title || '') }), none: () => ({ title, body: '' }) },
+  render: { full: (event, _payload, lang) => ({ title: tr(lang, title), body: String(event.title || '') }), none: (_event, _payload, lang) => ({ title: tr(lang, title), body: '' }) },
   expiresAt: (_event, _payload, now) => new Date(now + DAY_MS),
 });
 
 const chat = () => require('./chat') as typeof import('./chat');
 const calls = () => require('./chat-calls') as typeof import('./chat-calls');
 const callLevel = async (userId: string, _call: unknown, connection: SqlExecutor) => (await settingValues('user', userId, userId, connection)).chat_notification_detail;
-const callTitle = ({ caller, chat: name }: import('./chat-calls').CallNotice) => name === null ? caller : `${caller} in ${name}`;
+const callTitle = ({ caller, chat: name }: import('./chat-calls').CallNotice, lang: Lang) => name === null ? caller : tr(lang, msg`${caller} in ${name}`);
 // A group chat names itself; a direct one is its sender.
-const chatTitle = ({ sender, chat: name, mentioned }: import('./chat').ChatNotificationSource) =>
-  name === null ? sender : mentioned ? `${sender} mentioned you in ${name}` : `${sender} in ${name}`;
+const chatTitle = ({ sender, chat: name, mentioned }: import('./chat').ChatNotificationSource, lang: Lang) =>
+  name === null ? sender : tr(lang, mentioned ? msg`${sender} mentioned you in ${name}` : msg`${sender} in ${name}`);
 
 const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   mail: defineSourceKind<MailSource>({
     module: 'mail', load: loadMail, level: mailLevel,
     render: {
-      full: email => ({ title: 'New Email', body: `${senderOf(email)}: ${email.subject || '(No subject)'}` }),
-      sender: email => ({ title: 'New Email', body: senderOf(email) }),
-      none: () => ({ title: 'New Email', body: '' }),
+      full: (email, _payload, lang) => ({ title: tr(lang, 'New Email'), body: `${senderOf(email, lang)}: ${subjectOf(email, lang)}` }),
+      sender: (email, _payload, lang) => ({ title: tr(lang, 'New Email'), body: senderOf(email, lang) }),
+      none: (_email, _payload, lang) => ({ title: tr(lang, 'New Email'), body: '' }),
     },
     expiresAt: (_email, _payload, now) => new Date(now + DAY_MS),
   }),
@@ -350,9 +357,9 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     module: 'mail', load: loadReturnedSnooze, level: snoozeLevel,
     matches: (email, payload) => payload.returnedAt === email.returned_at,
     render: {
-      full: email => ({ title: 'Snoozed email is back', body: `${senderOf(email)}: ${email.subject || '(No subject)'}` }),
-      sender: email => ({ title: 'Snoozed email is back', body: senderOf(email) }),
-      none: () => ({ title: 'Snoozed email is back', body: '' }),
+      full: (email, _payload, lang) => ({ title: tr(lang, 'Snoozed email is back'), body: `${senderOf(email, lang)}: ${subjectOf(email, lang)}` }),
+      sender: (email, _payload, lang) => ({ title: tr(lang, 'Snoozed email is back'), body: senderOf(email, lang) }),
+      none: (_email, _payload, lang) => ({ title: tr(lang, 'Snoozed email is back'), body: '' }),
     },
     expiresAt: (_email, _payload, now) => new Date(now + DAY_MS),
   }),
@@ -362,9 +369,9 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     module: 'calendar', load: loadCalendarEvent, level: calendarLevel,
     matches: (event, payload, now) => reminderIsCurrent(event, payload, now),
     render: {
-      full: (event, payload) => ({ title: String(event.title || ''),
-        body: Number(payload.reminderMinutes) === 0 ? 'Event is starting now' : `Event starts in ${Number(payload.reminderMinutes)} minutes` }),
-      none: event => ({ title: event.is_todo_only ? 'ToDo reminder' : 'Event reminder', body: '' }),
+      full: (event, payload, lang) => ({ title: String(event.title || ''),
+        body: tr(lang, Number(payload.reminderMinutes) === 0 ? 'Event is starting now' : msg`Event starts in ${Number(payload.reminderMinutes)} minutes`) }),
+      none: (event, _payload, lang) => ({ title: tr(lang, event.is_todo_only ? 'ToDo reminder' : 'Event reminder'), body: '' }),
     },
     expiresAt: (event, payload) => new Date(asUtcDate(event.start_time).getTime() - Number(payload.reminderMinutes) * 60000 + REMINDER_GRACE_MS),
   }),
@@ -372,8 +379,8 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   'calendar-change': defineSourceKind<ChangeSource>({
     module: 'calendar', load: loadCalendarChange, level: calendarLevel,
     render: {
-      full: change => ({ title: 'Shared calendar', body: `${change.actor} ${change.verb} ${change.title}` }),
-      none: () => ({ title: 'A shared calendar changed', body: '' }),
+      full: (change, _payload, lang) => ({ title: tr(lang, 'Shared calendar'), body: tr(lang, CHANGE_SENTENCES[change.action](change.actor, change.title)) }),
+      none: (_change, _payload, lang) => ({ title: tr(lang, 'A shared calendar changed'), body: '' }),
     },
     expiresAt: (_change, _payload, now) => new Date(now + DAY_MS),
   }),
@@ -383,10 +390,10 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     // Not a calendar's events: its switch does not apply, the person's detail does.
     level: async (userId, _notice, connection) => (await settingValues('user', userId, userId, connection)).reminder_notification_detail,
     render: {
-      full: ({ notice, name, other }) => notice === 'offered' ? { title: 'Calendar offered to you', body: `${other} offers you ${name}` }
-        : notice === 'archived' ? { title: 'Calendar archived', body: `${name} is read-only now` }
-          : { title: 'Calendar handed over', body: `${name} now belongs to ${other}` },
-      none: () => ({ title: "A calendar's owner changed", body: '' }),
+      full: ({ notice, name, other }, _payload, lang) => notice === 'offered' ? { title: tr(lang, 'Calendar offered to you'), body: tr(lang, msg`${other} offers you ${name}`) }
+        : notice === 'archived' ? { title: tr(lang, 'Calendar archived'), body: tr(lang, msg`${name} is read-only now`) }
+          : { title: tr(lang, 'Calendar handed over'), body: tr(lang, msg`${name} now belongs to ${other}`) },
+      none: (_notice, _payload, lang) => ({ title: tr(lang, "A calendar's owner changed"), body: '' }),
     },
     expiresAt: (_notice, _payload, now) => new Date(now + 7 * DAY_MS),
   }),
@@ -396,9 +403,9 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     module: 'calendar', load: (userId, eventId, connection, payload) => (require('./task-assign') as typeof import('./task-assign')).taskNotice(userId, eventId, connection, payload),
     level: calendarLevel,
     render: {
-      full: ({ notice, actor, title }) => notice === 'assigned' ? { title: 'Task for you', body: `${actor}: ${title}` }
-        : notice === 'done' ? { title: 'Task done', body: `${actor} finished ${title}` } : { title: 'Task handed back', body: `${actor} handed back ${title}` },
-      none: ({ notice }) => ({ title: notice === 'assigned' ? 'A task was given to you' : notice === 'done' ? 'A task you gave someone is done' : 'A task you gave someone was handed back', body: '' }),
+      full: ({ notice, actor, title }, _payload, lang) => notice === 'assigned' ? { title: tr(lang, 'Task for you'), body: `${actor}: ${title}` }
+        : notice === 'done' ? { title: tr(lang, 'Task done'), body: tr(lang, msg`${actor} finished ${title}`) } : { title: tr(lang, 'Task handed back'), body: tr(lang, msg`${actor} handed back ${title}`) },
+      none: ({ notice }, _payload, lang) => ({ title: tr(lang, notice === 'assigned' ? 'A task was given to you' : notice === 'done' ? 'A task you gave someone is done' : 'A task you gave someone was handed back'), body: '' }),
     },
     expiresAt: (_notice, _payload, now) => new Date(now + 7 * DAY_MS),
   }),
@@ -408,9 +415,9 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     module: 'chat', load: (userId, messageId, connection, payload) => chat().notificationSource(userId, messageId, connection, payload),
     level: async (userId, _message, connection) => (await settingValues('user', userId, userId, connection)).chat_notification_detail,
     render: {
-      full: message => ({ title: chatTitle(message), body: 'New message' }),
-      sender: message => ({ title: chatTitle(message), body: 'New message' }),
-      none: () => ({ title: 'New message', body: '' }),
+      full: (message, _payload, lang) => ({ title: chatTitle(message, lang), body: tr(lang, 'New message') }),
+      sender: (message, _payload, lang) => ({ title: chatTitle(message, lang), body: tr(lang, 'New message') }),
+      none: (_message, _payload, lang) => ({ title: tr(lang, 'New message'), body: '' }),
     },
     expiresAt: (_message, _payload, now) => new Date(now + DAY_MS),
     joinedChatDevices: true,
@@ -419,7 +426,8 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   // The app hands it to Android's call handling, which shows the title as the caller.
   call: defineSourceKind<import('./chat-calls').CallNotice>({
     module: 'chat', load: (userId, callId, connection, payload) => calls().callNotice(userId, callId, connection, payload), level: callLevel,
-    render: { full: call => ({ title: callTitle(call), body: 'Incoming call' }), sender: call => ({ title: callTitle(call), body: 'Incoming call' }), none: () => ({ title: 'Incoming call', body: '' }) },
+    render: { full: (call, _payload, lang) => ({ title: callTitle(call, lang), body: tr(lang, 'Incoming call') }), sender: (call, _payload, lang) => ({ title: callTitle(call, lang), body: tr(lang, 'Incoming call') }),
+      none: (_call, _payload, lang) => ({ title: tr(lang, 'Incoming call'), body: '' }) },
     expiresAt: (call, payload, now) => new Date((payload.call as { event?: unknown } | undefined)?.event === 'ring' ? call.ringsUntil : now + 15000),
     joinedChatDevices: true,
     ringingDevices: true,
@@ -427,16 +435,16 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   // A call the person missed, until its entry in the chat is read.
   call_missed: defineSourceKind<import('./chat-calls').CallNotice>({
     module: 'chat', load: (userId, callId, connection, payload) => calls().callNotice(userId, callId, connection, payload, 'call_missed'), level: callLevel,
-    render: { full: call => ({ title: `Missed call from ${callTitle(call)}`, body: '' }), sender: call => ({ title: `Missed call from ${callTitle(call)}`, body: '' }),
-      none: () => ({ title: 'Missed call', body: '' }) },
+    render: { full: (call, _payload, lang) => ({ title: tr(lang, msg`Missed call from ${callTitle(call, lang)}`), body: '' }), sender: (call, _payload, lang) => ({ title: tr(lang, msg`Missed call from ${callTitle(call, lang)}`), body: '' }),
+      none: (_call, _payload, lang) => ({ title: tr(lang, 'Missed call'), body: '' }) },
     expiresAt: (_call, _payload, now) => new Date(now + DAY_MS),
     joinedChatDevices: true,
   }),
   // A group chat's call started that did not ring the person, while it goes on and they are not in it.
   call_started: defineSourceKind<import('./chat-calls').CallNotice>({
     module: 'chat', load: (userId, callId, connection, payload) => calls().callNotice(userId, callId, connection, payload, 'call_started'), level: callLevel,
-    render: { full: call => ({ title: `${call.caller} started a call in ${call.chat}`, body: '' }), sender: call => ({ title: `${call.caller} started a call in ${call.chat}`, body: '' }),
-      none: () => ({ title: 'Call started', body: '' }) },
+    render: { full: (call, _payload, lang) => ({ title: tr(lang, msg`${call.caller} started a call in ${call.chat}`), body: '' }), sender: (call, _payload, lang) => ({ title: tr(lang, msg`${call.caller} started a call in ${call.chat}`), body: '' }),
+      none: (_call, _payload, lang) => ({ title: tr(lang, 'Call started'), body: '' }) },
     expiresAt: (_call, _payload, now) => new Date(now + DAY_MS),
     joinedChatDevices: true,
   }),
@@ -514,6 +522,9 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
 for (const id of CHAT_MANIFEST.notificationKinds) if (KINDS[id]?.module !== CHAT_MANIFEST.module.id) throw new Error(`Notification kind ${id} is not registered`);
 const kindOf = (kind: string): KindSpec | null => Object.prototype.hasOwnProperty.call(KINDS, kind) ? KINDS[kind] : null;
 const clip = ({ title, body }: Rendering): Rendering => ({ title: String(title || 'UniHub').slice(0, 120), body: String(body || '').slice(0, 400) });
+// A fixed kind's text (a sentence or a Msg) in the recipient's language.
+const sentence = (text: unknown) => text instanceof Msg ? text : String(text || '');
+const textIn = (lang: Lang, { title, body }: { title?: unknown; body?: unknown }): Rendering => ({ title: tr(lang, sentence(title)), body: tr(lang, sentence(body)) });
 
 // The filter and rendering stages of a source kind: null when the source is
 // gone, no longer matches or is filtered out, else the text at its level.
@@ -523,8 +534,10 @@ async function prepare(kind: SourceKind<unknown>, userId: string, sourceId: stri
   if (!source || (kind.matches && !kind.matches(source, payload, now))) return null;
   const level = await kind.level(userId, source, connection);
   if (!level) return null;
+  // In the recipient's language; a notification already stored keeps its own.
+  const lang = await userLanguage(userId, connection);
   const render = Object.prototype.hasOwnProperty.call(kind.render, level) ? kind.render[level] : kind.render.none;
-  return { source, level, rendering: clip(render(source, payload)) };
+  return { source, level, lang, rendering: clip(render(source, payload, lang)) };
 }
 /** The device a delivery goes to, as the privacy stage reads it: its lock state (undefined without a record), what the person's policies require, and whether their 2FA grace has ended. */
 interface DeliveryDevice {
@@ -557,15 +570,16 @@ async function currentPayload(row: EventRow, payload: NotificationPayload, conne
   if (!isSourceKind(kind)) {
     const applies = kind.current ? await kind.current(row, payload, connection) : true;
     if (!applies) return null;
-    const stored = applies === 'none' ? { ...payload, ...kind.none } : payload;
-    return { stored, sent: hidden && kind.none ? { ...payload, ...kind.none } : stored };
+    const none = kind.none && (applies === 'none' || hidden) ? textIn(await userLanguage(row.user_id, connection), kind.none) : undefined;
+    const stored = applies === 'none' ? { ...payload, ...none } : payload;
+    return { stored, sent: hidden && none ? { ...payload, ...none } : stored };
   }
   const prepared = await prepare(kind, row.user_id, row.source_id, payload, connection);
   if (!prepared) return null;
   const stored = { ...payload, ...prepared.rendering };
   // Previews an earlier version stored with a chat message are never sent.
   const { previews: _sealed, ...shared }: NotificationPayload = stored;
-  if (hidden) return { stored, sent: { ...shared, ...clip(kind.render.none(prepared.source, payload)) } };
+  if (hidden) return { stored, sent: { ...shared, ...clip(kind.render.none(prepared.source, payload, prepared.lang)) } };
   return { stored, sent: shared };
 }
 // A subscription of a device that joined Chat, for the kinds sent only to those.
@@ -593,7 +607,7 @@ async function enqueueEvent({ userId, dedupeKey, kind, sourceId = null, title, b
   if (moduleId && !await isModuleBackgroundEnabled(userId, moduleId, connection)) return null;
   const devices = await subscribedDevices(userId, connection, endpointHash, kind);
   if (!devices.length) return null;
-  const text = render ? await render() : { ...clip({ title: String(title || ''), body: String(body || '') }), expiresAt };
+  const text = render ? await render() : { ...clip(textIn(await userLanguage(userId, connection), { title, body })), expiresAt };
   if (!text) return null;
   const eventId = crypto.randomUUID();
   const payload = { version: 1, userId, dedupeKey, kind, title: text.title, body: text.body, url, ...data, ...(held ? { held: true } : {}) };
@@ -868,7 +882,8 @@ async function enqueueSessionExpiryWarnings(connection: SqlExecutor) {
     const expiresAt = asUtcDate(row.expires_at);
     const hoursLeft = Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 3600000));
     const eventId = await enqueueEvent({ userId: row.user_id, dedupeKey: `session-expiry:${row.endpoint_hash}:${expiresAt.toISOString()}`, kind: 'session', sourceId: row.session_id,
-      title: 'Notifications will stop soon', body: `Open UniHub on this device within ${hoursLeft >= 36 ? `${Math.round(hoursLeft / 24)} days` : `${hoursLeft} hours`} to keep notifications on.`,
+      title: 'Notifications will stop soon', body: hoursLeft >= 36 ? msg`Open UniHub on this device within ${Math.round(hoursLeft / 24)} days to keep notifications on.`
+        : msg`Open UniHub on this device within ${hoursLeft} hours to keep notifications on.`,
       url: '/settings', expiresAt, endpointHash: row.endpoint_hash }, connection);
     if (eventId) queued++;
   }
@@ -896,7 +911,7 @@ async function enqueueStalledRecordingUploads(connection: SqlExecutor, blocked: 
     const bytesReceived = Number(row.bytes_received);
     const percent = Math.min(99, Math.floor((bytesReceived / Math.max(1, Number(row.total_bytes))) * 100));
     const eventId = await enqueueEvent({ userId: row.user_id, dedupeKey: `recording-upload:${row.id}:${bytesReceived}`, kind: 'recording', sourceId: row.id,
-      title: 'Recording not uploaded yet', body: `"${String(row.title || 'Recording').slice(0, 80)}" stopped at ${percent}%. It is saved on the device that recorded it. Open UniHub there to finish.`,
+      title: 'Recording not uploaded yet', body: msg`"${String(row.title || 'Recording').slice(0, 80)}" stopped at ${percent}%. It is saved on the device that recorded it. Open UniHub there to finish.`,
       url: '/recordings', expiresAt: asUtcDate(row.expires_at), data: { bytesReceived, tag: `recording-upload:${row.id}` } }, connection);
     if (eventId) queued++;
   }

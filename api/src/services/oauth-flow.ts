@@ -11,6 +11,7 @@ import { COOKIE_SECURE } from '../config';
 import { liveSessionId } from './sessions';
 import { assertAllowed } from './settings';
 import { log } from '../log';
+import { msg } from '../i18n';
 
 // A person's sign-in at a provider that connects a mailbox, or signs one in
 // again. Pending sign-ins live in memory for ten minutes (a restart means
@@ -65,7 +66,7 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
     const registration = await oauth.loadRegistration();
     if (!registration?.secret) {
-      return { error: `${label} sign-in is not set up on this server. Your administrator has to set up ${product} first.`, code: notSetUpCode, status: 409 };
+      return { error: msg`${label} sign-in is not set up on this server. Your administrator has to set up ${product} first.`, code: notSetUpCode, status: 409 };
     }
     live(() => false);
     if ([...pending.values()].filter(entry => entry.userId === userId && !entry.result).length >= 5) {

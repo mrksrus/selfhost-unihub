@@ -450,7 +450,7 @@ test('reconnect uses the saved password of an account a restore paused, never of
     { is_active: 0, disconnected_at: '2026-10-04 09:00:00', encrypted_password: 'encrypted:left-over' }]) {
     row = state;
     const refused = await put({ is_active: true });
-    assert.equal(refused.status, 400); assert.match(refused.error!, /credentials again/);
+    assert.equal(refused.status, 400); assert.match(String(refused.error), /credentials again/);
   }
   assert.equal(loginTests.length, 1); assert.equal(updates.length, 1);
 });

@@ -31,6 +31,7 @@ import { alreadyBack, putInBin, parsePayload, lockBinOwner } from './bin';
 import type { BinKind, BinRow } from './bin';
 import type { BinRestored } from '../contracts/bin';
 import { placeholders } from './sql';
+import { msg } from '../i18n';
 
 const UNDO_DAYS = 30;
 const MERGE_MAX = 50;
@@ -343,7 +344,7 @@ function checkMergeLimits(plan: MergePlan, survivor: ContactSnapshot) {
   const keptOver = kept.length > KEPT_PROPERTIES_MAX || kept.reduce((sum, property) => sum + Buffer.byteLength(property.value, 'utf8'), 0) > KEPT_PROPERTIES_MAX_BYTES;
   if (!kinds.length && !keptOver) return;
   const what = [...kinds.map(kind => `${VALUES_PER_KIND} ${KIND_PLURALS[kind]}`), ...(keptOver ? [`${KEPT_PROPERTIES_MAX} other details (256 KB)`] : [])];
-  throw badRequest('TOO_MANY_VALUES', `Together these contacts have more than ${what.join(' or ')}, more than one contact can hold. Remove some first, or keep them apart.`,
+  throw badRequest('TOO_MANY_VALUES', msg`Together these contacts have more than ${what.join(' or ')}, more than one contact can hold. Remove some first, or keep them apart.`,
     { kinds, kept_properties: keptOver });
 }
 
@@ -382,8 +383,8 @@ function parseMergeRequest(body: unknown): MergeInput {
     if (typeof input.choices !== 'object' || Array.isArray(input.choices)) throw badRequest('INVALID_MERGE', 'choices must map fields to contact IDs');
     for (const [field, id] of Object.entries(input.choices as Record<string, unknown>)) {
       if (id == null) continue;
-      if (!CHOICE_FIELDS.includes(field as ContactSingleField)) throw badRequest('INVALID_MERGE', `${field.slice(0, 32)} is not a field to choose`);
-      if (typeof id !== 'string' || !ids.includes(id)) throw badRequest('INVALID_MERGE', `The choice for ${field} must be one of contact_ids`);
+      if (!CHOICE_FIELDS.includes(field as ContactSingleField)) throw badRequest('INVALID_MERGE', msg`${field.slice(0, 32)} is not a field to choose`);
+      if (typeof id !== 'string' || !ids.includes(id)) throw badRequest('INVALID_MERGE', msg`The choice for ${field} must be one of contact_ids`);
       choices[field as ContactSingleField] = id;
     }
   }
@@ -422,7 +423,7 @@ async function mergeLocked(cx: SqlExecutor, userId: string, { ids, survivorId, c
   for (const field of conflicts) {
     const id = choices[field] ?? (field === 'name' ? choices.display_name : undefined);
     if (!id) continue;
-    if (singleFieldValue(asFieldSource(snapshots.get(id)!), field) === null) throw badRequest('INVALID_MERGE', `The contact chosen for ${field} has no value there`);
+    if (singleFieldValue(asFieldSource(snapshots.get(id)!), field) === null) throw badRequest('INVALID_MERGE', msg`The contact chosen for ${field} has no value there`);
     decided[field] = id;
   }
   const missing = conflicts.filter(field => !decided[field]);
@@ -533,7 +534,7 @@ async function autoMerge(userId: string, body: unknown): Promise<AutoMergeResult
   if (!Array.isArray(groupIds) || !groupIds.length || groupIds.some(id => typeof id !== 'string' || !id || id.length > 64)) {
     throw badRequest('INVALID_MERGE', 'group_ids must list duplicate groups');
   }
-  if (groupIds.length > AUTO_MERGE_MAX) throw badRequest('INVALID_MERGE', `At most ${AUTO_MERGE_MAX} groups at a time`);
+  if (groupIds.length > AUTO_MERGE_MAX) throw badRequest('INVALID_MERGE', msg`At most ${AUTO_MERGE_MAX} groups at a time`);
   // The groups as they are now: high-only groups first, then the wider ones
   // (a listed group the person saw at min=medium may be one of either).
   const high = new Map((await findDuplicates(userId, 'high')).map(group => [group.id, group]));

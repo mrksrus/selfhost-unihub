@@ -4,6 +4,7 @@ import type { PolicyActor } from './settings';
 import type { CalendarAccount } from '../types/calendar';
 import crypto from 'crypto';
 import { db } from '../state';
+import { currentLanguage } from '../i18n/language';
 import { CALENDAR_MULTI_ENABLED } from '../config';
 import { CALENDAR_PROVIDER_DEFAULT_CAPABILITIES, normalizeCalendarAccountProvider, serializeCalendarAccount } from './calendar';
 import * as calendarAccounts from './calendar-accounts';
@@ -127,7 +128,7 @@ async function createNow(userId: string, body: Input, actor: PolicyActor) {
 
   const [rows] = await db.execute<AccountRow[]>('SELECT * FROM calendar_accounts WHERE id = ? AND user_id = ? LIMIT 1', [accountId, userId]);
   const created = rows[0];
-  const account = serializeCalendarAccount(created);
+  const account = serializeCalendarAccount(created, await currentLanguage());
   return { account };
 }
 
@@ -208,7 +209,7 @@ async function updateNow(userId: string, id: string, body: Input, actor: PolicyA
   // Paused: a sync or change under way stops now and writes nothing more.
   if (body.is_active === false && remote) calendarSync.stopCalendarAccountWork(id, 'paused');
   const [rows] = await db.execute<AccountRow[]>('SELECT * FROM calendar_accounts WHERE id = ? AND user_id = ? LIMIT 1', [id, userId]);
-  return { account: serializeCalendarAccount(rows[0]) };
+  return { account: serializeCalendarAccount(rows[0], await currentLanguage()) };
 }
 
 // actor and record: an administrator's (routes/admin-people.ts), who passes

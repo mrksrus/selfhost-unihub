@@ -5,7 +5,8 @@ import { defineRoutes } from '../http/route';
 import { confirmPasswordHash } from '../security/reauthentication';
 import { getAuthTokenFromRequest } from '../auth';
 import { asCaller } from '../services/caller-proof';
-import { acknowledgePolicies, getAdminPolicies, getEffectivePolicies, getGroupPolicies, updateAdminPolicies, updateGroupPolicies } from '../services/settings';
+import { requestLanguage } from '../i18n/language';
+import { acknowledgePolicies, getAdminPolicies, getEffectivePolicies, policiesIn, getGroupPolicies, updateAdminPolicies, updateGroupPolicies } from '../services/settings';
 import { previewTwoFactor, twoFactorRequirement } from '../services/sign-in-policies';
 import { groupExists, groupMemberIds } from '../services/groups';
 import { notFound } from '../http/errors';
@@ -17,9 +18,9 @@ type GroupRequest = RouteRequest & { params: Record<string, string> };
 // administrator's pages for Everyone (the installation) and for each group. The services decide; these routes only carry it, and
 // a refusal they throw is answered by the request boundary.
 export = defineRoutes({
-  'GET /api/policies/effective': { auth: 'user', module: null, gates: 'exempt', handler: async (_req: RouteRequest, userId: string) => {
+  'GET /api/policies/effective': { auth: 'user', module: null, gates: 'exempt', handler: async (req: RouteRequest, userId: string) => {
     const { refused, ...two_factor } = await twoFactorRequirement(userId);
-    const effective: EffectivePoliciesResponse = { ...await getEffectivePolicies(userId), two_factor };
+    const effective: EffectivePoliciesResponse = { ...policiesIn(await requestLanguage(req), await getEffectivePolicies(userId)), two_factor };
     return { ...effective };
   } },
 

@@ -17,7 +17,7 @@ import {
   clearCsrfCookie,
   SESSION_DAYS,
 } from '../auth';
-import { acknowledgeAtSignup, getSignupMode, signupRules } from '../services/settings';
+import { acknowledgeAtSignup, getDefaultLanguage, getSignupMode, signupRules } from '../services/settings';
 import { passwordMinimum } from '../services/sign-in-policies';
 import { passwordResetOffered } from '../services/password-reset';
 import { endLiveLink } from '../services/invites';
@@ -49,6 +49,8 @@ import { defineRoutes } from '../http/route';
 import { currentUser, openSession, signInEntry } from '../services/sign-in';
 import { recordUnknownSignIn } from '../services/security-events';
 import { removeChatDeviceOfSession } from '../services/chat-devices';
+import { msg, tr } from '../i18n';
+import { requestLanguage } from '../i18n/language';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 interface Input {
@@ -113,7 +115,7 @@ async function checkLoginBudget(res: ServerResponse, scope: Parameters<typeof co
   const retryAfter = await consumeAuthAttempt(scope, identity);
   if (!retryAfter) return null;
   res?.setHeader('Retry-After', String(retryAfter));
-  return { error: `Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 };
+  return { error: msg`Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 };
 }
 
 const UNREADABLE_SECRET_MESSAGE = 'The authenticator key can no longer be read because the server encryption key changed. '
@@ -130,11 +132,15 @@ export = defineRoutes({
   // bodies allow a 1024-character passphrase.
   // With the data rules that would limit a new person (contracts/policies.ts
   // SignupDataRules), so the form can list them before anyone signs up.
-  'GET /api/auth/signup-mode': { auth: 'public', module: null, handler: async () => {
+  // `language`: the installation's default, for a device that never used UniHub.
+  'GET /api/auth/signup-mode': { auth: 'public', module: null, handler: async (req: Request) => {
     try {
-      return { signup_mode: await getSignupMode(), ...await signupRules(), password_reset: await passwordResetOffered() };
+      const { data_rules, rules_revision } = await signupRules();
+      const lang = await requestLanguage(req);
+      return { signup_mode: await getSignupMode(), data_rules: data_rules.map(rule => tr(lang, rule)), rules_revision,
+        password_reset: await passwordResetOffered(), language: await getDefaultLanguage() };
     } catch {
-      return { signup_mode: 'disabled', data_rules: [], password_reset: false };
+      return { signup_mode: 'disabled', data_rules: [], password_reset: false, language: 'en' };
     }
   } },
 
@@ -157,7 +163,7 @@ export = defineRoutes({
     }
     const minimum = await passwordMinimum(null);
     if (String(password).length < minimum) {
-      return { error: `Password must be at least ${minimum} characters`, status: 400 };
+      return { error: msg`Password must be at least ${minimum} characters`, status: 400 };
     }
     const device = deviceClaim(body?.device);
 
@@ -563,7 +569,7 @@ export = defineRoutes({
     }
     const minimum = await passwordMinimum(userId);
     if (typeof new_password !== 'string' || new_password.length < minimum) {
-      return { error: `New password must be at least ${minimum} characters`, status: 400 };
+      return { error: msg`New password must be at least ${minimum} characters`, status: 400 };
     }
 
     try {

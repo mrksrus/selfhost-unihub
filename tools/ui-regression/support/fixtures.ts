@@ -1160,6 +1160,7 @@ function defaultRoutes(emails: typeof EMAILS, admin = false): Route[] {
     ['GET', /^\/admin\/personal-backups$/, () => ok({ files: 0, left: null })],
     // Server settings, on an installation that still sets a variable of the removed relay. The calls' check: the harness passes no WebSocket, and the plain request gets UniHub's answer to that.
     ['GET', /^\/admin\/settings\/signup-mode$/, () => ok({ signup_mode: 'approval', calls_relay_leftover: true })],
+    ['GET', /^\/admin\/settings\/language$/, () => ok({ language: 'en' })],
     ['GET', /^\/chat\/calls\/check$/, () => ({ status: 426, body: { error: 'This address takes a WebSocket. The reverse proxy in front of UniHub may not pass WebSockets.', code: 'CHAT_CALL_MEDIA_UPGRADE' } })],
     ['GET', /^\/admin\/microsoft$/, () => ok(MICROSOFT_REGISTRATION)],
     ['GET', /^\/admin\/google$/, () => ok(GOOGLE_REGISTRATION)],

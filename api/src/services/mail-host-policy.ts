@@ -14,6 +14,7 @@ import {
   resolveNetworkHost,
   resolveMailConnectionTarget,
 } from '../security/outbound-network';
+import { msg } from '../i18n';
 
 interface MailHostSettings { imap_host?: unknown; imap_port?: unknown; smtp_host?: unknown; smtp_port?: unknown }
 interface TransportAccount extends MailAccountIdentity {
@@ -250,7 +251,7 @@ async function mailLogin(account: TransportAccount): Promise<{ password: string 
   }
   const { label, hosts } = oauth.engine.provider;
   if (!hosts?.imap.includes(normalizeNetworkHost(account.imap_host)) || !hosts.smtp.includes(normalizeNetworkHost(account.smtp_host))) {
-    throw badRequest('MAIL_SERVERS_NOT_PROVIDER', `This mailbox's servers are not ${label}'s. Remove it and add it again with Sign in with ${label}.`);
+    throw badRequest('MAIL_SERVERS_NOT_PROVIDER', msg`This mailbox's servers are not ${label}'s. Remove it and add it again with Sign in with ${label}.`);
   }
   return { accessToken: account.access_token ?? await oauth.accessToken(account as Parameters<typeof oauth.accessToken>[0], 'mail') };
 }

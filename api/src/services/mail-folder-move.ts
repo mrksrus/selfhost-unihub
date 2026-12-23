@@ -18,6 +18,7 @@ import { isVirtualMailFolderName, listAvailableImapFolders, loadMailFolderTree, 
 import { sameGeneration } from './mail-folder-delete';
 import { withPersonLock } from './person-lock';
 import { publishMailChanged } from './realtime';
+import { msg } from '../i18n';
 
 /**
  * Moving and renaming a mail folder: one IMAP RENAME of its path (the server
@@ -84,7 +85,7 @@ async function admit({ userId, folder, name, parentId }: MoveRequest) {
   const place = tree.places.get(folder.id)!;
   const own = name === undefined ? place.name : normalizeMailFolderDisplayName(name);
   if (!own) throw badRequest('INVALID_INPUT', 'Folder name is required');
-  if (delimiter && own.includes(delimiter)) throw badRequest('INVALID_INPUT', `A folder name cannot contain "${delimiter}" on this mail server.`);
+  if (delimiter && own.includes(delimiter)) throw badRequest('INVALID_INPUT', msg`A folder name cannot contain "${delimiter}" on this mail server.`);
   // The parent: a folder of the account on its server, a level above folders, or the top (null).
   const parent = parentId === undefined ? place.parent_id : parentId === null || parentId === '' ? null : String(parentId);
   let parentPath: string | undefined;

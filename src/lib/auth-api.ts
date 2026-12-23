@@ -1,5 +1,6 @@
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
+import { isLanguage, languageAnswered } from '@/i18n';
 import type { SignupMode } from '@/lib/admin-api';
 import type { InviteCheckRequest, InviteCheckResponse } from '../../api/src/contracts/organisation';
 import type { PasswordResetCheckResponse } from '../../api/src/contracts/server-mail';
@@ -17,8 +18,10 @@ export type { InviteCheckResponse } from '../../api/src/contracts/organisation';
  * only the rules it was shown. A newer revision opens the notice afterwards.
  */
 export async function fetchPublicSignupMode(): Promise<{ mode: SignupMode; dataRules: string[]; rulesRevision: number | null; passwordReset: boolean }> {
-  const response = await api.get<{ signup_mode?: SignupMode; data_rules?: string[]; rules_revision?: number; password_reset?: boolean }>('/auth/signup-mode');
+  const response = await api.get<{ signup_mode?: SignupMode; data_rules?: string[]; rules_revision?: number; password_reset?: boolean; language?: unknown }>('/auth/signup-mode');
   const revision = response.data?.rules_revision;
+  // For a device whose language is neither English nor German.
+  if (isLanguage(response.data?.language)) languageAnswered('signup-mode', { fallback: response.data.language });
   return {
     mode: response.data?.signup_mode || 'disabled',
     dataRules: Array.isArray(response.data?.data_rules) ? response.data.data_rules.filter(rule => typeof rule === 'string') : [],
