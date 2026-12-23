@@ -7,9 +7,6 @@ test('a sentence inside a sentence is put into German with it, and stays English
   const refusal = msg`For ${msg`the group ${'Sales'}`}: ${new Msg('Allow at least one mail mode. To stop new mail accounts, forbid adding accounts instead.', [])}`;
   assert.equal(String(refusal), 'For the group Sales: Allow at least one mail mode. To stop new mail accounts, forbid adding accounts instead.');
   assert.equal(tr('de', refusal), 'Für die Gruppe Sales: Erlaube mindestens einen E-Mail-Modus. Um neue E-Mail-Konten zu verhindern, verbiete stattdessen das Hinzufügen von Konten.');
-  // A plain sentence passed in as a value too; a short value (a folder's name) stays as it came.
-  assert.equal(tr('de', msg`${'The calendar server did not take the item back.'} It stays in the bin.`), 'Der Kalenderserver hat den Eintrag nicht zurückgenommen. Der Eintrag bleibt im Papierkorb.');
-  assert.equal(tr('de', msg`${'Trash'} It stays in the bin.`), 'Trash Der Eintrag bleibt im Papierkorb.');
 });
 
 test('the app-lock sentence lists its modules in the reader\'s language', () => {

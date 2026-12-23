@@ -493,7 +493,7 @@ async function restoredEventId(userId: string, calendarId: string, uid: string) 
 
 function serverRefusal(error: unknown): never {
   if (error instanceof ApiError && error.expose) throw error;
-  const answer = calendarSync.calendarErrorResponse(error, 'The calendar server did not take the item back.');
+  const answer = calendarSync.calendarErrorResponse(error, 'The calendar server did not take the item back');
   const status = answer.status ?? 409;
   throw new ApiError(status >= 500 ? 409 : status, answer.code || 'BIN_RESTORE_FAILED', msg`${answer.error} It stays in the bin.`);
 }
