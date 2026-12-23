@@ -210,6 +210,27 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   const caseyTokens = (await exchange(codeOf(await approve(casey, ids.stranger, verifier, { levels: { mail: 'read' } })))).body;
   assert.equal(refusalOf(await listCalendars(caseyTokens.access_token)), 'AI_CONNECTION_LIMIT');
 
+  // Changing a connection: more only with the password and a fresh code, never above the administrator's level; less at once.
+  // The token stays, and its next call follows.
+  const [[caseyConnection]] = await pool.query<RowDataPacket[]>('SELECT id FROM ai_connections WHERE user_id = ? AND revoked_at IS NULL', [ids.stranger]);
+  const change = (client: typeof blair, body: Record<string, unknown>) => client.request('PUT', `/api/ai/connections/${caseyConnection.id}`, body);
+  assert.equal((await change(blair, { levels: { mail: 'off' } })).status, 404, 'not another person\'s');
+  assert.equal((await change(casey, { levels: { calendar: 'read' } })).body.code, 'AI_CONFIRMATION_REQUIRED');
+  assert.equal((await change(casey, { levels: { calendar: 'read' }, current_password: 'not-the-password', code: otp() })).body.code, 'PASSWORD_INCORRECT');
+  assert.equal((await change(casey, { levels: { calendar: 'read' }, current_password: password, code: '000000' })).body.code, 'TWO_FACTOR_INCORRECT');
+  assert.equal(refusalOf(await listCalendars(caseyTokens.access_token)), 'AI_CONNECTION_LIMIT', 'refused: nothing changed');
+  assert.equal((await policies({ 'ai.contacts': 'read' })).status, 200);
+  await pool.execute('UPDATE users SET two_factor_last_step = NULL WHERE id = ?', [ids.stranger]);
+  const more = await change(casey, { levels: { calendar: 'read', contacts: 'read_write' }, current_password: password, code: otp() });
+  assert.deepEqual([more.status, more.body.levels], [200, { mail: 'read', contacts: 'read', calendar: 'read' }], 'the administrator allows Contacts to be read only');
+  assert.equal(refusalOf(await listCalendars(caseyTokens.access_token)), null, 'the same token, at its next call');
+  assert.equal((await policies({ 'ai.contacts': 'read_write' })).status, 200);
+  const less = await change(casey, { levels: { calendar: 'off', contacts: 'off' } });
+  assert.deepEqual([less.status, less.body.levels], [200, { mail: 'read' }], 'less needs no password');
+  assert.equal(refusalOf(await listCalendars(caseyTokens.access_token)), 'AI_CONNECTION_LIMIT');
+  assert.deepEqual((await audit('ai.connection_changed')).map(row => [row.actor_id, row.source, detailsOf(row).connection, detailsOf(row).to]),
+    [[ids.stranger, 'web', caseyConnection.id, 'mail:read,contacts:read,calendar:read'], [ids.stranger, 'web', caseyConnection.id, 'mail:read']]);
+
   // The connection limit, at the consent.
   assert.equal((await policies({ 'ai.connections_per_person': 1 })).status, 200);
   assert.equal((await read(blair, request(verifier))).body.code, 'AI_CONNECTION_LIMIT');
@@ -354,6 +375,29 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.equal((await admin.request('PUT', `/api/admin/users/${bootstrap.id}/role`, { role: 'user', current_password: password })).status, 200);
   assert.equal((await mcp(token, 'tools/list')).status, 401, 'the admin connection ends with the role');
   assert.equal((await mcp(personal, 'tools/list')).status, 200, 'a personal one stays');
+
+  // A stricter rule reaches the connections that exist: a shorter longest connection ends them earlier, counted from when they were made;
+  // fewer per person revoke the ones used least recently.
+  const [recent, early] = [await seeded(bootstrap.id), await seeded(bootstrap.id)];
+  const hash = (value: string) => crypto.createHash('sha256').update(value).digest('hex');
+  await pool.execute('UPDATE ai_connections SET created_at = UTC_TIMESTAMP() - INTERVAL 20 DAY, expires_at = UTC_TIMESTAMP() + INTERVAL 70 DAY WHERE access_hash = ?', [hash(recent)]);
+  await pool.execute('UPDATE ai_connections SET created_at = UTC_TIMESTAMP() - INTERVAL 40 DAY, expires_at = UTC_TIMESTAMP() + INTERVAL 50 DAY WHERE access_hash = ?', [hash(early)]);
+  assert.equal((await policies({ 'ai.connection_max_days': 30 })).status, 200);
+  const daysLeft = async (value: string) => Number((await pool.query<RowDataPacket[]>('SELECT TIMESTAMPDIFF(DAY, UTC_TIMESTAMP(), expires_at + INTERVAL 1 HOUR) AS days FROM ai_connections WHERE access_hash = ?', [hash(value)]))[0][0].days);
+  assert.deepEqual([await daysLeft(recent), await daysLeft(personal)], [10, 1], 'made 20 days ago: 10 days left; one that ends sooner keeps its day');
+  assert.deepEqual([(await mcp(recent, 'tools/list')).status, (await mcp(early, 'tools/list')).status], [200, 401], 'made 40 days ago: over');
+  assert.equal((await policies({ 'ai.connection_max_days': 90 })).status, 200);
+  assert.equal(await daysLeft(recent), 10, 'a longer time gives nothing back');
+  const another = await seeded(bootstrap.id);
+  for (const [value, hours] of [[personal, 3], [recent, 1], [another, 2]] as const) {
+    await pool.execute('UPDATE ai_connections SET last_used_at = UTC_TIMESTAMP() - INTERVAL ? HOUR WHERE access_hash = ?', [hours, hash(value)]);
+  }
+  const [[oldest]] = await pool.query<RowDataPacket[]>('SELECT id FROM ai_connections WHERE access_hash = ?', [hash(personal)]);
+  assert.equal((await policies({ 'ai.connections_per_person': 2 })).status, 200);
+  assert.deepEqual([(await mcp(personal, 'tools/list')).status, (await mcp(recent, 'tools/list')).status, (await mcp(another, 'tools/list')).status], [401, 200, 200], 'the one used longest ago');
+  const lowered = (await audit('ai.connection_revoked')).filter(row => detailsOf(row).reason === 'limit_lowered');
+  assert.deepEqual(lowered.map(row => [row.actor_id, row.target_user_id, detailsOf(row).connection]), [[ids.admin, bootstrap.id, oldest.id]]);
+
   const reasons = (await audit('ai.connection_revoked')).map(row => detailsOf(row).reason);
   for (const reason of ['refresh_reused', 'code_reused', 'person', 'administrator', 'two_factor_off', 'sessions_ended', 'role']) assert.ok(reasons.includes(reason), reason);
 });

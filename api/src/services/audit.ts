@@ -56,9 +56,9 @@ const AUDIT_ACTIONS = [
   // S/MIME certificates and trusted issuers (routes/smime.ts): fingerprints, never a key, a password or a file.
   'admin.smime_import', 'admin.smime_certificate_removed', 'admin.smime_issuer_added', 'admin.smime_issuer_removed', 'admin.smime_mail_servers_changed',
   'mail.smime_certificate_installed', 'mail.smime_certificate_removed',
-  // AI access (services/ai-access.ts): a connection made, revoked, or refused at
-  // its consent (no 2FA, off, the limit), and one use entry per connection and hour.
-  'ai.connection_made', 'ai.connection_revoked', 'ai.connection_refused', 'ai.token_used',
+  // AI access (services/ai-access.ts): a connection made, its levels changed, revoked, or
+  // refused at its consent (no 2FA, off, the limit), and one use entry per connection and hour.
+  'ai.connection_made', 'ai.connection_changed', 'ai.connection_revoked', 'ai.connection_refused', 'ai.token_used',
   // Security events: failed sign-ins (an unknown address only as a
   // keyed hash), spent budgets, refused requests, and the security review.
   'admin.address_book_restored', 'admin.calendar_restored',

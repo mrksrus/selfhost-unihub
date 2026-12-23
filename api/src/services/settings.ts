@@ -1134,7 +1134,12 @@ async function savePolicies(adminId: string, groupId: string | null, input: unkn
     // Sending without UniHub's notice can be legally required to carry one: the administrator confirms a justification.
     const unmarked = changes.some(change => change.key === 'ai.outgoing' && change.to === 'unmarked');
     if (unmarked && (input as { ai_unmarked_justified?: unknown } | null)?.ai_unmarked_justified !== true) {
-      throw badRequest('AI_UNMARKED_JUSTIFICATION_REQUIRED', 'A notice that an AI assistant sent a message may be required by law. Confirm that people send the messages themselves, that an equivalent notice is given, or that a documented exception applies, then save again.');
+      throw badRequest('AI_UNMARKED_JUSTIFICATION_REQUIRED', 'Confirm how recipients will know an AI is acting, or confirm that your organisation has documented why no notice is needed. Otherwise, keep UniHub\'s notice or choose drafts only.');
+    }
+    // A shorter longest connection and fewer per person reach the connections that exist, with this save.
+    for (const { key, to } of changes) {
+      if (key !== 'ai.connection_max_days' && key !== 'ai.connections_per_person') continue;
+      await (require('./ai-access') as typeof import('./ai-access')).applyConnectionRule(cx, key, Number(to ?? policyEntry(key).default), adminId);
     }
     for (const { key, from, to } of changes) {
       const shown = groupId ? to : to ?? policyEntry(key).default;

@@ -7,7 +7,7 @@ import { defineRoutes } from '../http/route';
 import { confirmPasswordHash, OWN_CODES } from '../security/reauthentication';
 import { confirmSecondFactor } from '../services/two-factor';
 import {
-  approveAuthorizeRequest, authorizationServerMetadata, exchangeToken, listConnections, protectedResourceMetadata,
+  approveAuthorizeRequest, authorizationServerMetadata, changeConnectionLevels, connectionCeilings, exchangeToken, listConnections, protectedResourceMetadata,
   readAuthorizeRequest, registerClient, revokeConnection, revokeToken,
 } from '../services/ai-access';
 import type { AuthorizeParams } from '../services/ai-access';
@@ -35,6 +35,17 @@ async function secondFactorRefusal(userId: string, code: unknown) {
   return result === 'wrong' ? { error: 'The authentication code is not right.', code: 'TWO_FACTOR_INCORRECT', status: 403 } : null;
 }
 
+// The person again, before a connection is made or given more: the password and a fresh second factor, within the budget of guesses.
+async function identityRefusal(userId: string, body: Form | null, res: ServerResponse) {
+  const retryAfter = await consumeAuthAttempt('secondFactor', userId);
+  if (retryAfter) {
+    res.setHeader('Retry-After', String(retryAfter));
+    return { error: `Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 };
+  }
+  const confirmed = await confirmPasswordHash(userId, body?.current_password, res, OWN_CODES);
+  return 'refused' in confirmed ? confirmed.refused : secondFactorRefusal(userId, body?.code);
+}
+
 export = defineRoutes({
   'GET /.well-known/oauth-protected-resource': { ...oauth, handler: resourceMetadata },
   'GET /.well-known/oauth-protected-resource/api/mcp': { ...oauth, handler: resourceMetadata },
@@ -59,19 +70,21 @@ export = defineRoutes({
   'POST /api/ai/authorize': { auth: 'user', module: null, body: { limit: 8192 }, handler: async (req: Request, userId: string, body: Form | null, res: ServerResponse) => {
     const params = (body?.request && typeof body.request === 'object' ? body.request : {}) as AuthorizeParams;
     await readAuthorizeRequest(userId, params);
-    const retryAfter = await consumeAuthAttempt('secondFactor', userId);
-    if (retryAfter) {
-      res.setHeader('Retry-After', String(retryAfter));
-      return { error: `Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 };
-    }
-    const confirmed = await confirmPasswordHash(userId, body?.current_password, res, OWN_CODES);
-    if ('refused' in confirmed) return confirmed.refused;
-    const refused = await secondFactorRefusal(userId, body?.code);
+    const refused = await identityRefusal(userId, body, res);
     if (refused) return refused;
     return approveAuthorizeRequest(userId, params, { kind: body?.kind, levels: body?.levels, days: body?.days });
   } },
 
-  'GET /api/ai/connections': { auth: 'user', module: null, handler: async (_req: Request, userId: string) => ({ connections: await listConnections(userId) }) },
+  'GET /api/ai/connections': { auth: 'user', module: null, handler: async (_req: Request, userId: string) => ({ connections: await listConnections(userId), ceilings: await connectionCeilings(userId) }) },
+  // Less is saved at once; more only with the password and a fresh code, as connecting asks.
+  'PUT /api/ai/connections/:id': { auth: 'user', module: null, body: { limit: 2048 }, handler: async (req: Request, userId: string, body: Form | null, res: ServerResponse) => {
+    const unconfirmed = await changeConnectionLevels(userId, req.params.id, body?.levels, false);
+    if (!('raises' in unconfirmed)) return unconfirmed;
+    if (!body?.current_password || !body.code) return { error: 'Giving a connection more access needs your password and an authentication code.', code: 'AI_CONFIRMATION_REQUIRED', status: 403 };
+    const refused = await identityRefusal(userId, body, res);
+    if (refused) return refused;
+    return changeConnectionLevels(userId, req.params.id, body.levels, true);
+  } },
   'DELETE /api/ai/connections/:id': { auth: 'user', module: null, handler: async (req: Request, userId: string) => revokeConnection(userId, req.params.id, userId) },
 
   // Plain JSON answers, one per request: the handler writes the SDK's answer itself.

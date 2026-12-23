@@ -544,6 +544,62 @@ async function listConnections(userId: string) {
     created_at: iso(row.created_at), expires_at: iso(row.expires_at), last_used_at: iso(row.last_used_at) }));
 }
 
+/** The most the person's connections may do now, for the choices of Settings › AI access. */
+const connectionCeilings = async (userId: string) => ceilings(userId, await resolvePolicies(userId));
+
+/**
+ * PUT /api/ai/connections/:id: other levels for the person's own live personal
+ * connection. Only the modules named change, each lowered to what the
+ * administrator allows now. More than the connection has is saved only once
+ * the route confirmed the password and the second factor; unconfirmed it
+ * answers `raises` and saves nothing. The tokens stay: each call reads the levels.
+ */
+async function changeConnectionLevels(userId: string, connectionId: string, input: unknown, confirmed: boolean) {
+  const asked = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  for (const [module, level] of Object.entries(asked)) {
+    if (!AI_MODULES.includes(module as AiModule) || !LEVELS.includes(level as AiLevel)) throw badRequest('AI_LEVEL_INVALID', 'The request names a module or a level UniHub does not know.');
+  }
+  const allowed = await connectionCeilings(userId);
+  return withTransaction(async cx => {
+    const [[row]] = await cx.execute<ConnectionRow[]>(`SELECT kind, levels FROM ai_connections
+      WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP() FOR UPDATE`, [connectionId, userId]);
+    if (!row) throw notFound('AI_CONNECTION_NOT_FOUND', 'No such AI connection.');
+    if (row.kind !== 'personal') throw badRequest('AI_WRONG_CONNECTION', 'An administration connection has no module levels to change.');
+    const next = parseLevels(row.levels);
+    let raises = false;
+    for (const module of AI_MODULES) {
+      if (!(module in asked)) continue;
+      const level = lower(asked[module] as AiLevel, allowed[module]);
+      raises ||= rank(level) > rank(next[module] ?? 'off');
+      if (level === 'off') delete next[module]; else next[module] = level;
+    }
+    if (raises && !confirmed) return { raises: true as const };
+    if (levelsText(next) !== row.levels) {
+      await cx.execute('UPDATE ai_connections SET levels = ? WHERE id = ?', [levelsText(next), connectionId]);
+      await recordAudit({ action: 'ai.connection_changed', actorId: userId, targetUserId: userId,
+        details: { connection: connectionId, from: row.levels || null, to: levelsText(next) || null } }, cx);
+    }
+    return { levels: next };
+  });
+}
+
+/**
+ * In the transaction that saves one of the installation's two connection
+ * rules: a shorter longest connection ends each live connection no later
+ * than that long after it was made, and fewer connections per person revoke
+ * each person's excess, the least recently used first.
+ */
+async function applyConnectionRule(cx: SqlExecutor, key: 'ai.connection_max_days' | 'ai.connections_per_person', value: number, actorId: string) {
+  if (key === 'ai.connection_max_days') {
+    await cx.execute('UPDATE ai_connections SET expires_at = created_at + INTERVAL ? DAY WHERE revoked_at IS NULL AND expires_at > created_at + INTERVAL ? DAY', [value, value]);
+    return;
+  }
+  const [excess] = await cx.execute<RowDataPacket[]>(`SELECT id, user_id FROM (
+      SELECT id, user_id, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY COALESCE(last_used_at, created_at) DESC, id) AS place
+      FROM ai_connections WHERE revoked_at IS NULL AND expires_at > UTC_TIMESTAMP()) ranked WHERE place > ?`, [value]);
+  for (const row of excess) await revokeConnections(cx, { userId: String(row.user_id), id: String(row.id) }, 'limit_lowered', actorId);
+}
+
 /** DELETE /api/ai/connections/:id (the person) and the administrator's: 404 when the person has no such live connection. */
 async function revokeConnection(userId: string, connectionId: string, actorId: string) {
   const revoked = await revokeConnections(db, { userId, id: connectionId }, actorId === userId ? 'person' : 'administrator', actorId);
@@ -552,7 +608,8 @@ async function revokeConnection(userId: string, connectionId: string, actorId: s
 }
 
 export {
-  AI_MODULES, aiCaller, aiInvitationPrefix, aiNotice, aiOrigin, aiOutgoing, draftsOnly, noteUse, approveAuthorizeRequest, authorizationServerMetadata, bearerChallenge, exchangeToken, listConnections,
+  AI_MODULES, aiCaller, aiInvitationPrefix, aiNotice, aiOrigin, aiOutgoing, applyConnectionRule, changeConnectionLevels, connectionCeilings, draftsOnly, noteUse, approveAuthorizeRequest,
+  authorizationServerMetadata, bearerChallenge, exchangeToken, listConnections,
   protectedResourceMetadata, readAuthorizeRequest, registerClient, revokeConnection, revokeConnections, revokeToken, toolRefusal,
 };
 export type { AiCaller, AiModule, AuthorizeParams, Refusal };
