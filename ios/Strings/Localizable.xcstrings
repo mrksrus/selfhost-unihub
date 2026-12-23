@@ -1,0 +1,46 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Shows that the UniHub widget is installed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows that the UniHub widget is installed."
+          }
+        }
+      }
+    },
+    "The UniHub widget is installed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The UniHub widget is installed."
+          }
+        }
+      }
+    },
+    "UniHub": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub"
+          }
+        }
+      }
+    },
+    "Version %@, build %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %1$@, build %2$@."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
