@@ -576,11 +576,11 @@ function calendarChoiceRefusal(target: 'task_list' | 'calendar', choice: Calenda
  * that no longer qualifies (deleted, read-only, paused) falls back the same
  * way; `stale` says so.
  */
-async function resolveCalendarDefaults(userId: string, executor: SqlExecutor = db) {
+async function resolveCalendarDefaults(userId: string, executor: SqlExecutor = db, { create = true } = {}) {
   const { settingValues } = require('./settings') as typeof import('./settings');
   const values = await settingValues('user', userId, userId, executor);
   let choices = await loadCalendarChoices(userId, executor);
-  if (!choices.some(takesUndatedTasks)) {
+  if (create && !choices.some(takesUndatedTasks)) {
     await ensureDefaultLocalCalendarForUser(userId, executor);
     choices = await loadCalendarChoices(userId, executor);
   }
@@ -588,7 +588,7 @@ async function resolveCalendarDefaults(userId: string, executor: SqlExecutor = d
   const storedList = byId.get(values.default_task_list_id);
   const storedCalendar = byId.get(values.default_calendar_id);
   const taskListId = storedList && qualifiesAsTaskList(storedList) ? storedList.id
-    : choices.find(qualifiesAsTaskList)?.id ?? (await ensureDefaultLocalCalendarForUser(userId, executor)).calendarId;
+    : choices.find(qualifiesAsTaskList)?.id ?? (create ? (await ensureDefaultLocalCalendarForUser(userId, executor)).calendarId : '');
   const calendarId = storedCalendar && !calendarWriteBlock(storedCalendar) ? storedCalendar.id
     : choices.find(choice => !calendarWriteBlock(choice))?.id ?? taskListId;
   return {
@@ -605,12 +605,12 @@ async function resolveCalendarDefaults(userId: string, executor: SqlExecutor = d
 /**
  * The person's calendars and the ones shared with them, at their level and in
  * their view, with what each can take (GET /api/calendar/calendars and the AI
- * tool calendar_list_calendars).
+ * tool calendar_list_calendars, which reads without `create`: the person's own UniHub calendar is made on their first use of the app).
  */
-async function listCalendars(userId: string) {
+async function listCalendars(userId: string, { create = true } = {}) {
   const shares = require('./calendar-shares') as typeof import('./calendar-shares');
   const providers = require('./calendar-providers') as typeof import('./calendar-providers');
-  await ensureDefaultLocalCalendarForUser(userId);
+  if (create) await ensureDefaultLocalCalendarForUser(userId);
   const [rows] = await db.execute<(RowDataPacket & CalendarCalendar)[]>(
     `SELECT c.*, a.provider, a.display_name AS account_display_name, a.account_email
      FROM calendar_calendars c
@@ -621,7 +621,7 @@ async function listCalendars(userId: string) {
   );
   // Where new items go and what each calendar can take, from the
   // server's rules (contracts/tasks.ts CalendarChoiceFields).
-  const defaults = await resolveCalendarDefaults(userId);
+  const defaults = await resolveCalendarDefaults(userId, db, { create });
   const choices = new Map(defaults.choices.map(choice => [choice.id, choice]));
   // Own calendars whose colour is the person's own (calendar-providers.ts).
   const [ownColors] = await db.execute<RowDataPacket[]>('SELECT calendar_id FROM calendar_views WHERE user_id = ? AND color IS NOT NULL', [userId]);

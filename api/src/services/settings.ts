@@ -1054,7 +1054,7 @@ async function deleteGroupPolicies(executor: SqlExecutor, groupId: string): Prom
 
 interface PolicyUpdate { key: StoredPolicyKey; value: Value }
 // Keys only Everyone's page sets.
-const INSTALLATION_ONLY: readonly PolicyKey[] = ['logs.activity', 'ai.access', 'ai.admin', 'ai.connection_max_days', 'ai.connections_per_person'];
+const INSTALLATION_ONLY: readonly PolicyKey[] = ['logs.activity', 'ai.access', 'ai.admin', 'ai.connection_max_days', 'ai.connections_per_person', 'ai.outgoing'];
 
 function parsePolicyUpdates(input: unknown, { group = false } = {}): { updates: PolicyUpdate[]; clear: StoredPolicyKey[] } {
   const body = input as { values?: unknown; bin_min_retention?: unknown; clear?: unknown } | null;
@@ -1131,11 +1131,17 @@ async function savePolicies(adminId: string, groupId: string | null, input: unkn
       if (!aiOrigin) throw badRequest('AI_ORIGIN_REQUIRED', 'Choose the address AI clients reach UniHub at.');
       await cx.execute("INSERT INTO system_settings (setting_key, setting_value) VALUES ('ai_access_origin', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)", [aiOrigin]);
     }
+    // Sending without UniHub's notice can be legally required to carry one: the administrator confirms a justification.
+    const unmarked = changes.some(change => change.key === 'ai.outgoing' && change.to === 'unmarked');
+    if (unmarked && (input as { ai_unmarked_justified?: unknown } | null)?.ai_unmarked_justified !== true) {
+      throw badRequest('AI_UNMARKED_JUSTIFICATION_REQUIRED', 'A notice that an AI assistant sent a message may be required by law. Confirm that people send the messages themselves, that an equivalent notice is given, or that a documented exception applies, then save again.');
+    }
     for (const { key, from, to } of changes) {
       const shown = groupId ? to : to ?? policyEntry(key).default;
       if (from !== undefined && shown !== undefined && sameValue(from, shown)) continue;
       // A group's change names the group; one without a target is Everyone's, as before 0.30.
-      await recordAudit({ action: 'admin.policy_changed', actorId: adminId, req, details: { key, from: plainValue(from), to: plainValue(shown), ...(groupId ? { target: groupId } : {}) } }, cx);
+      await recordAudit({ action: 'admin.policy_changed', actorId: adminId, req, details: { key, from: plainValue(from), to: plainValue(shown), ...(groupId ? { target: groupId } : {}),
+        ...(key === 'ai.outgoing' && unmarked ? { justified: true } : {}) } }, cx);
     }
   }, { actorId: adminId, actorSawRules: true });
   if (updates.some(update => update.key === 'logs.activity')) (require('./activity') as typeof import('./activity')).forgetActivitySwitch();

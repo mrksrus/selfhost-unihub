@@ -6,7 +6,7 @@ import type { DeviceLockState } from './devices';
 
 import crypto from 'crypto';
 import { db } from '../state';
-import { log } from '../log';
+import { log, requestOrigin } from '../log';
 import { CHAT_MANIFEST } from '../modules/chat';
 import { appLockShortfall, currentDevice, deviceLockFor, ringsForCalls } from './devices';
 import { ApiError, badRequest } from '../http/errors';
@@ -372,7 +372,7 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   'calendar-change': defineSourceKind<ChangeSource>({
     module: 'calendar', load: loadCalendarChange, level: calendarLevel,
     render: {
-      full: change => ({ title: 'Shared calendar', body: `${change.actor} ${change.verb} ${change.title}` }),
+      full: (change, payload) => ({ title: 'Shared calendar', body: payload.ai ? `${change.actor} ${change.verb} ${change.title} through an AI assistant` : `${change.actor} ${change.verb} ${change.title}` }),
       none: () => ({ title: 'A shared calendar changed', body: '' }),
     },
     expiresAt: (_change, _payload, now) => new Date(now + DAY_MS),
@@ -396,8 +396,11 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     module: 'calendar', load: (userId, eventId, connection, payload) => (require('./task-assign') as typeof import('./task-assign')).taskNotice(userId, eventId, connection, payload),
     level: calendarLevel,
     render: {
-      full: ({ notice, actor, title }) => notice === 'assigned' ? { title: 'Task for you', body: `${actor}: ${title}` }
-        : notice === 'done' ? { title: 'Task done', body: `${actor} finished ${title}` } : { title: 'Task handed back', body: `${actor} handed back ${title}` },
+      full: ({ notice, actor, title }, payload) => (payload.ai
+        ? notice === 'assigned' ? { title: 'Task for you', body: `${actor} gave you this task through an AI assistant: ${title}` }
+          : notice === 'done' ? { title: 'Task done', body: `${actor} finished ${title} through an AI assistant` } : { title: 'Task handed back', body: `${actor} handed back ${title} through an AI assistant` }
+        : notice === 'assigned' ? { title: 'Task for you', body: `${actor}: ${title}` }
+          : notice === 'done' ? { title: 'Task done', body: `${actor} finished ${title}` } : { title: 'Task handed back', body: `${actor} handed back ${title}` }),
       none: ({ notice }) => ({ title: notice === 'assigned' ? 'A task was given to you' : notice === 'done' ? 'A task you gave someone is done' : 'A task you gave someone was handed back', body: '' }),
     },
     expiresAt: (_notice, _payload, now) => new Date(now + 7 * DAY_MS),
@@ -671,7 +674,7 @@ async function enqueueCalendarChange({ actorId, calendarId, eventId, seriesKey =
   const bucket = Math.floor(Date.now() / 600000);
   for (const { user_id: userId } of people) {
     await inTransaction(db, cx => enqueueFromSource({ kind: 'calendar-change', userId: String(userId), sourceId: eventId, dedupeKey: `calendar-change:${seriesKey ?? eventId}:${bucket}`,
-      url: action === 'deleted' ? '/calendar' : `/calendar?event=${encodeURIComponent(eventId)}`, data: { eventId, actorId, action } }, cx));
+      url: action === 'deleted' ? '/calendar' : `/calendar?event=${encodeURIComponent(eventId)}`, data: { eventId, actorId, action, ...(requestOrigin()?.source === 'ai' ? { ai: true } : {}) } }, cx));
   }
 }
 async function enqueueTestNotification(userId: string, endpoint: unknown) {

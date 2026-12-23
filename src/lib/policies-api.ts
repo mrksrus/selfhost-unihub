@@ -21,7 +21,7 @@ export const POLICY_KEYS = [
   'modules.mail', 'modules.calendar', 'modules.contacts', 'modules.recordings', 'modules.chat', 'pages.music', 'chat.presence', 'chat.read_receipts',
   'chat.retention_days', 'chat.attachment_max_mb', 'chat.reach', 'chat.calls', 'calendar.reach',
   'notifications.detail', 'contacts.phone_sync', 'contacts.directory', 'offline.copies', 'logs.activity',
-  'ai.access', 'ai.level', 'ai.mail', 'ai.contacts', 'ai.calendar', 'ai.recordings', 'ai.admin', 'ai.connection_max_days', 'ai.connections_per_person',
+  'ai.access', 'ai.level', 'ai.mail', 'ai.contacts', 'ai.calendar', 'ai.recordings', 'ai.admin', 'ai.connection_max_days', 'ai.connections_per_person', 'ai.outgoing',
 ] as const satisfies readonly PolicyKey[];
 
 /** Every key's default, from the default. Shown until the server's answer arrives. */
@@ -72,6 +72,7 @@ export const DEFAULT_POLICY_VALUES: PolicyValues = {
   'ai.admin': 'off',
   'ai.connection_max_days': 90,
   'ai.connections_per_person': 3,
+  'ai.outgoing': 'notice',
 };
 
 export type EffectivePolicies = EffectivePoliciesResponse['policies'];

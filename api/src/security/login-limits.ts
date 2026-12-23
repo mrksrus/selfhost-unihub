@@ -52,8 +52,8 @@ function consumeAuthAttempt(scope: AuthAttemptScope, identity: unknown) {
     serverMail: [6, 3600000],
     // Security entries a public route or a refusal may write per address.
     record: [30, 900000],
-    // AI clients registering themselves (RFC 7591) per address.
-    aiRegister: [20, 3600000],
+    // AI clients registering themselves (RFC 7591) per address: a hosted assistant registers from a few shared addresses for every person who connects.
+    aiRegister: [200, 3600000],
   };
   const budget = budgets[scope];
   if (!budget) throw new Error('Unknown authentication rate limit');

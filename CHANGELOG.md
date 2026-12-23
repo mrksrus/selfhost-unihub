@@ -27,6 +27,26 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   administrator. Connections made, revoked and refused, and one use entry per
   connection and hour, are security events; an instance restore clears all
   connections.
+- AI tools for the person's own mail, contacts, Calendar and ToDo and
+  recordings: list, search and read (a message as text, a recording's audio
+  up to 8 MiB), and at read and write create, change, move, flag or set
+  state, move to the bin or Trash, share calendars and task lists, give
+  tasks to people, and change that module's own settings. Each tool takes
+  the same path as the app, so shared calendars and address books follow
+  their permissions. Deleting for good, emptying the bin, Delete data,
+  removing accounts and every security or sign-in setting have no tool.
+  Every change is in the Activity log with the source AI and its connection.
+- A new installation rule for messages an AI sends: drafts only (a person
+  sends them from UniHub), with UniHub's notice (the default: "An AI
+  assistant sent this message on behalf of …" at the top of the mail, and
+  "[AI assistant for …]" before the title of an outside invitation), or
+  without the notice, which an administrator can save only after confirming
+  a justification. A draft the person sends from UniHub carries no notice.
+  Tasks given and shared-calendar changes made through an AI say so in
+  their notification.
+- A person whose groups allow AI clients no module cannot make a
+  connection; registrations allow for hosted assistants that share an
+  address.
 - Administration tools for an AI client, when the administrator turns them
   on: an administrator's administration connection reads health, people and
   groups, devices, security events, the Activity log, the app log, security
