@@ -48,8 +48,8 @@ export function connectionFacts(connection: AiConnection) {
 
 /**
  * Settings › AI access: the AI apps the person let in, each with
- * Revoke, and the address to give an application. Shown only while the
- * administrator's rules let the person connect something.
+ * Revoke, and the address to give an application. Shown while the
+ * administrator's rules let the person connect something, or a connection is left to revoke.
  */
 export default function AiAccessSettings() {
   const { user } = useAuth();
