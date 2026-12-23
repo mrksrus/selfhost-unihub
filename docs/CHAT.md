@@ -529,7 +529,8 @@ starts one.
 ## Messages
 
 - **Text and files.** Text up to 8,000 characters, plain with line breaks;
-  web addresses show as links. A message can carry up to ten files (below),
+  web and email addresses show as links; an email address opens like any
+  [email link](PWA.md#email-links). A message can carry up to ten files (below),
   or be files alone. One 1:1 chat per pair of people: starting it again
   opens the same one. A 1:1 chat is started with **Message** on a
   colleague's entry in Contacts › Company, or on one of your contacts whose

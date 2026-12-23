@@ -6,6 +6,22 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.47.2 (unreleased)
+
+Email links open UniHub's composer. The Android apps need no update.
+
+- An email link now opens UniHub's composer by default, filled with the
+  link's addresses, subject and text; nothing is sent by itself. This holds
+  in Contacts, inside a message and in chat. To open email links in the
+  device's mail app instead, choose it in Settings › Mail › Email addresses.
+  Without Mail or a mail account they open there anyway.
+- In chat, email addresses and `mailto:` links in a message are links.
+- On a computer, UniHub can be the browser's email app, so email links on
+  other websites open its composer: the installed web app offers it in
+  Chromium-based browsers, and Settings › Mail › Email links on other
+  websites asks Firefox and other browsers that allow it. Safari does not.
+  Signed out, an email link opens the composer after signing in.
+
 ## 0.47.1 Event length
 
 Buttons for an event's length and a default length for new events. How it

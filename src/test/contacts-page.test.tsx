@@ -32,6 +32,8 @@ function mount(path = '/contacts', preferences: Partial<UserSettingValues> = { e
     if (url === '/contacts/merges') return { data: { merges: [] } };
     if (url.startsWith('/contacts')) return { data: { contacts, has_more: false } };
     if (url === '/settings/values') return userSettingsAnswer(preferences);
+    if (url === '/modules') return { data: { modules: [{ id: 'mail', enabled: true, visible: true }] } };
+    if (url === '/mail/accounts') return { data: { accounts: [{ id: 'acct-1' }] } };
     return { data: {} };
   });
   // Signed in, as the page always is: its shared books follow the session.
@@ -65,7 +67,7 @@ describe('Contacts', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Ada Example/ }));
     const detail = await screen.findByRole('article', { name: 'Ada Example' });
     fireEvent.click(within(detail).getByRole('link', { name: /ada@example.com/ }));
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/mail\?action=compose&to=ada%40example.com/));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(/^\/mail\?action=compose&returnTo=%2Fcontacts%3Fcontact%3Dada&to=ada%40example.com/));
   });
 
   it('selects contacts with their avatars and deletes them together after a confirmation', async () => {

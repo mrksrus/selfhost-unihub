@@ -1,6 +1,8 @@
 export interface EmailPrivacyOptions {
   allowRemoteImages: boolean;
   blockSuspectedTrackers: boolean;
+  /** UniHub's composer page for a `mailto:` link, or null to keep the link (useEmailLink). */
+  composeLink?: ((link: string) => string | null) | null;
 }
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
@@ -116,7 +118,9 @@ export function prepareEmailHtml(html: string, options: EmailPrivacyOptions) {
     if (style) element.setAttribute('style', style);
     if (element.localName === 'img' && sources.has(element)) element.setAttribute('src', sources.get(element)!);
     if (element.localName === 'a' && href && /^(?:https?:\/\/|mailto:|tel:)/i.test(href)) {
-      element.setAttribute('href', href);
+      // Only a mailto link becomes UniHub's own composer page; every other link stays as the sender wrote it.
+      const compose = /^mailto:/i.test(href) ? options.composeLink?.(href) : null;
+      element.setAttribute('href', compose ? new URL(compose, window.location.origin).href : href);
       element.setAttribute('target', '_blank');
       element.setAttribute('rel', 'noopener noreferrer');
     }

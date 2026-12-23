@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { AtSign, Bell, BellOff, MonitorSmartphone, ArrowLeft, Users } from 'lucide-react';
 import type { ChatConversationSummary, ChatEngine, ChatFileToSend, ChatNotify, ChatThreadFile, ChatThreadMessage } from '@/lib/chat/types';
 import { AuthContext } from '@/contexts/auth-context';
+import { useEmailLink } from '@/hooks/use-email-link';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { usePolicy } from '@/hooks/use-policies';
 import { useToast } from '@/hooks/use-toast';
@@ -57,6 +58,7 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
   // The session where one is mounted; a thread rendered on its own has none.
   const user = useContext(AuthContext)?.user;
   const deleteLock = usePolicy('bin.delete').lock;
+  const emailLink = useEmailLink();
   const scope = useSessionScope();
   const { toast } = useToast();
   const [mode, setMode] = useState<ComposerMode>(null);
@@ -225,7 +227,7 @@ export function ChatThread({ engine, conversation, draft, onDraft }: Props) {
                           mentions={item.mentions.length ? members?.filter(member => item.mentions.includes(member.user_id)).map(member => ({ name: member.name, me: member.user_id === user?.id })) : undefined}
                           showDelivery={marked.has(item.id)} canWrite={peer.can_write} deleteLock={deleteLock} quotedOwn={!!item.reply_to && own.has(item.reply_to.id)}
                           onReply={() => choose({ kind: 'reply', message: item })} onEdit={() => choose({ kind: 'edit', message: item })}
-                          onDelete={() => (item.seq === null ? void remove(item) : setDeleting(item))} onRetry={() => engine.retry(item.id)} onMenuCloseAutoFocus={focusAfterClose} />
+                          onDelete={() => (item.seq === null ? void remove(item) : setDeleting(item))} onRetry={() => engine.retry(item.id)} onMenuCloseAutoFocus={focusAfterClose} emailLink={emailLink} />
                       )}
                     </Fragment>
                   );

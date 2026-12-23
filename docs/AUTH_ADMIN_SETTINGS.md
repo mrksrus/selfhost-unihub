@@ -779,7 +779,7 @@ stricter. See [Data-safety policies](#data-safety-policies).
 | Key | Allowed values | Default | Settings page |
 | --- | --- | --- | --- |
 | `language` | `auto` (the device's language), `en`, `de`; the hidden `language_seen` keeps the language a device last used with `auto`, for pushes and mails ([Languages](LOCALISATION.md)) | `auto` | Profile |
-| `email_link_behavior` | `mailto`, `internal` | `mailto` | Mail and rules |
+| `email_link_behavior` | `internal` (UniHub's composer), `mailto` (the device's mail app), [Email links](PWA.md#email-links) | `internal` | Mail and rules |
 | `default_start_page` | `mail`, `calendar`, `todo`, `contacts`, `recordings`, `music`, `chat`, `dashboard` | `mail` | Pages and modules |
 | `accent_color` | `blue`, `indigo`, `violet`, `pink`, `teal`, `green` (src/lib/accent.ts) | `blue` | Appearance |
 | `week_start` | `monday`, `sunday`, `saturday` | `monday` | Calendar and ToDo |

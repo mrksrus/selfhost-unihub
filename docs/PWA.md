@@ -38,6 +38,30 @@ Recordings that are still uploading when UniHub is closed finish in the service 
 
 UniHub shows an **Install UniHub** card where there is something to install: the web app where the browser supports installing it, on Android phones the [Android app](ANDROID.md) the server carries, and on iPhones the [iPhone app](IOS.md) and the steps to add UniHub to the Home Screen. **Web app** (or **Install** when it is the only choice) opens the browser's install dialog. **Android app** shows the download and three short steps; **iPhone app** shows its steps, the install guide and **Open in app**, and **Home Screen** the steps for the browser's own menu. **Later** asks again after a day (also when the browser dialog is cancelled), and **No** stops asking in that browser. Downloading the Android app counts as installing. An unanswered card appears at most once a day. The choice is stored in the browser's local storage, so clearing site data resets it. Settings → Offline reading → Install offers both at any time, and the web app can still be installed from the browser menu.
 
+## Email links
+
+An email link (`mailto:`) opens UniHub's composer, filled with the link's
+to, cc, bcc, subject and body as plain text (`src/lib/mailto.ts`, the same
+rules as the Android app's `Mailto.kt`). Other headers are ignored, nothing
+is attached and nothing is sent by itself. This holds for an address in
+Contacts, a link inside a message and a `mailto:` link or a plain email
+address in a chat message. Settings › Mail › **Email addresses** (the user
+setting `email_link_behavior`, default `internal`) lets each person open them
+in the device's mail app instead; without the Mail module or a mail account
+they always open there. Inside a message the link becomes UniHub's own
+composer page in a new tab (in the Android app, in the app itself); the
+message's sandbox is unchanged and only `mailto:` links are rewritten.
+
+Email links on other websites and in other apps reach UniHub where the
+browser lets a website be its email app. The installed web app declares a
+`mailto` protocol handler in its manifest (Chromium-based browsers), and
+Settings › Mail › **Email links on other websites** asks the browser to make
+UniHub its email app where `navigator.registerProtocolHandler` exists
+(Firefox, a Chromium browser without installing). Safari offers neither, and
+the setting says so. The handler opens `/mail?action=compose&mailto=…`, the
+composer page the Android app opens; signed out, signing in comes first.
+The Android app is the phone's email app ([Email links](ANDROID.md#email-links)).
+
 ## Server configuration and persistence
 
 No new container, exposed port, volume, or required environment variable is needed. The API stores subscriptions, its outbox, and reminder schedules in the existing MariaDB database. It generates one VAPID key pair and stores the private key encrypted using the existing `ENCRYPTION_KEY` in a dedicated `notification_config` table. Container rebuilds and restarts retain the keys; do not rotate `ENCRYPTION_KEY` or delete the notification tables casually.

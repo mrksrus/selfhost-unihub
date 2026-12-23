@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Loader2, UserPlus } from 'lucide-react';
 import { bodyPending, type Email, type EmailAttachment } from '@/lib/mail-api';
 import { useContactActions } from '@/hooks/use-contact-actions';
+import { useEmailLink } from '@/hooks/use-email-link';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/ui/page-states';
 import { SafeEmailContent } from '@/components/mail/SafeEmailContent';
@@ -40,6 +41,7 @@ interface Props {
 export function MailMessageView({ email, loading = false, timezone, senderInContacts = true, onOpenAttachment, notice, compact = false, untitled = false }: Props) {
   const { create: createContact } = useContactActions();
   const readingFormat = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('reading_format') }).data;
+  const composeLink = useEmailLink();
   // Tied to the message, so another message never opens with this one's attachment.
   const [viewing, setViewing] = useState<{ emailId: string; attachmentId: string } | null>(null);
   const openId = viewing?.emailId === email.id ? viewing.attachmentId : null;
@@ -80,7 +82,7 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
 
       {!waiting && (
         <div className="pt-2">
-          <SafeEmailContent emailId={email.id} bodyHtml={email.body_html} bodyText={email.body_text} readingFormat={readingFormat}
+          <SafeEmailContent emailId={email.id} bodyHtml={email.body_html} bodyText={email.body_text} readingFormat={readingFormat} composeLink={composeLink}
             couldBeChanged={email.smime_detail?.integrity !== 'none' ? undefined : email.smime_signature ? 'unconfirmed' : 'unsigned'} />
         </div>
       )}

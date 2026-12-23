@@ -3,7 +3,7 @@ import type { CalendarSettingValues, DeviceSettingValues, MailAccountSettingValu
 // The registry's defaults (api/src/services/settings-registry.ts, kept equal
 // by settings-registry-parity.test.ts), shown until the account's settings load.
 export const DEFAULT_USER_SETTINGS: UserSettingValues = {
-  email_link_behavior: 'mailto',
+  email_link_behavior: 'internal',
   default_start_page: 'mail',
   default_mail_account_id: '',
   accent_color: 'blue',

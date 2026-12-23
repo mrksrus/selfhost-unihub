@@ -9,6 +9,7 @@ import { cancelMailSchedule, createMailTemplate, mailTemplatesKey, scheduleMailD
 import { contactsQueryOptions } from '@/lib/contacts-api';
 import { sharedContactsQueryOptions } from '@/lib/address-books-api';
 import { plainTextToHtml, sanitizeComposeHtml, sanitizeReturnTo, isComposeBodyEmpty, isComposeMeaningful, validateComposeAttachments } from '@/lib/mail-compose';
+import { composePath, parseMailto } from '@/lib/mailto';
 import { composeBody, convertBody, htmlToPlainText, quoteOf, responseRecipients, responseSubject, signatureFor, type BodyParts, type ComposeFormat, type ResponseMode } from '@/lib/compose-body';
 import { formatWhen } from '@/lib/mail-times';
 import { addressedRecipients, looksLikeAddress, recipientAddress } from '@/lib/recipient-chips';
@@ -225,8 +226,11 @@ export function useMailCompose({ activeMailAccountId, selectedAccount, isMobile 
   useEffect(() => {
     if (composeLinkHandled.current || !formatKnown) return;
     composeLinkHandled.current = true;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('action') !== 'compose') return;
+    const link = new URLSearchParams(window.location.search);
+    if (link.get('action') !== 'compose') return;
+    // The browser's email link (the web app as its mail handler) brings the whole link; it reads as the Android app's.
+    const mailto = parseMailto(link.get('mailto') || '');
+    const params = mailto ? new URLSearchParams(composePath(mailto).split('?')[1]) : link;
     // A message started while the settings loaded is kept; the link gives way.
     if (compositionRef.current !== 0) {
       window.history.replaceState({}, '', window.location.pathname);

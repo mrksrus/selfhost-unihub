@@ -13,6 +13,8 @@ interface SafeEmailContentProps {
   readingFormat?: ReadingFormat;
   /** Decrypted without a confirmed signature inside: changed content could carry addresses that leak the text, so remote images are never loaded. */
   couldBeChanged?: 'unsigned' | 'unconfirmed';
+  /** UniHub's composer page for an email link in the message (useEmailLink); without it the link opens the device's mail app. */
+  composeLink?: ((link: string) => string | null) | null;
 }
 
 // Designed mail (layout tables, backgrounds, several images) reads better in
@@ -41,7 +43,7 @@ export function SafeEmailContent(props: SafeEmailContentProps) {
   return <MessageContent key={props.emailId} {...props} />;
 }
 
-function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = 'theme', couldBeChanged }: SafeEmailContentProps) {
+function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = 'theme', couldBeChanged, composeLink }: SafeEmailContentProps) {
   const [allowRemoteContent, setAllowRemoteContent] = useState(false);
   const [blockSuspectedTrackers, setBlockSuspectedTrackers] = useState(true);
   // null follows the reading format until this message is switched by hand.
@@ -53,7 +55,8 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
   const prepared = useMemo(() => prepareEmailHtml(bodyHtml || '', {
     allowRemoteImages: allowRemoteContent,
     blockSuspectedTrackers,
-  }), [bodyHtml, allowRemoteContent, blockSuspectedTrackers]);
+    composeLink,
+  }), [bodyHtml, allowRemoteContent, blockSuspectedTrackers, composeLink]);
   const readableText = useMemo(() => {
     // Some senders put HTML into the text part, so the reading view reads the HTML part when there is one.
     if (!bodyHtml) return bodyText || t('(No content)');

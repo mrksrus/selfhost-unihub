@@ -25,9 +25,9 @@ test('preferences accept only offered values and the user\'s own mail accounts; 
   }
 
   assert.deepEqual(await settings.getUserPreferences(owner),
-    { email_link_behavior: 'mailto', default_start_page: 'mail', default_mail_account_id: '', accent_color: 'blue' });
+    { email_link_behavior: 'internal', default_start_page: 'mail', default_mail_account_id: '', accent_color: 'blue' });
   assert.deepEqual((await settings.setUserPreferences(owner, { accent_color: 'teal', default_mail_account_id: ownAccount, unknown_key: 'x' })).preferences,
-    { email_link_behavior: 'mailto', default_start_page: 'mail', default_mail_account_id: ownAccount, accent_color: 'teal' });
+    { email_link_behavior: 'internal', default_start_page: 'mail', default_mail_account_id: ownAccount, accent_color: 'teal' });
 
   // One refused value writes nothing of the request.
   assert.equal((await settings.setUserPreferences(owner, { accent_color: 'green', default_start_page: 'notes' })).status, 400);

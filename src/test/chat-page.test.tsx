@@ -634,14 +634,17 @@ describe('message text', () => {
   it('marks "@name" for the people a message mentions, the longest name first', () => {
     const [alex, alexander] = [{ name: 'Alex' }, { name: 'Alex Example' }];
     expect(textParts('@Alex Example and @Alex, not @Alexa or mail@Alex.example', [alex, alexander])).toEqual([
-      { text: '@Alex Example', mention: alexander }, { text: ' and ' }, { text: '@Alex', mention: alex }, { text: ', not @Alexa or mail' }, { text: '@Alex' }, { text: '.example' },
+      { text: '@Alex Example', mention: alexander }, { text: ' and ' }, { text: '@Alex', mention: alex }, { text: ', not @Alexa or ' }, { text: 'mail@Alex.example', href: 'mailto:mail@Alex.example' },
     ]);
   });
 
-  it('links web addresses only', () => {
+  it('links web and email addresses only', () => {
     expect(textParts('See https://intranet.example.com/rota/june. Not javascript:alert(1) or data:text/html,x')).toEqual([
       { text: 'See ' }, { text: 'https://intranet.example.com/rota/june', href: 'https://intranet.example.com/rota/june' }, { text: '. Not javascript:alert(1) or data:text/html,x' },
     ]);
     expect(textParts('https://example.com')).toEqual([{ text: 'https://example.com', href: 'https://example.com' }]);
+    expect(textParts('Ask ada@example.org, or mailto:ben@example.org?subject=Hi.')).toEqual([
+      { text: 'Ask ' }, { text: 'ada@example.org', href: 'mailto:ada@example.org' }, { text: ', or ' }, { text: 'mailto:ben@example.org?subject=Hi', href: 'mailto:ben@example.org?subject=Hi' }, { text: '.' },
+    ]);
   });
 });
