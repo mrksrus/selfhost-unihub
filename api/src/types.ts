@@ -65,6 +65,8 @@ export interface AuthRequest extends IncomingMessage {
   sessionDeviceId?: string | null;
   // The person's two-factor state from the session lookup, for the 2FA gate.
   twoFactor?: { enabled: boolean; requiredSince: Date | null };
+  // The AI connection of a request at /api/mcp (request-handler.ts admitAi).
+  aiCaller?: import('./services/ai-access').AiCaller;
 }
 export type AuthCredentialSource = 'cookie' | 'bearer';
 

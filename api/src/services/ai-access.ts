@@ -1,0 +1,471 @@
+import crypto from 'crypto';
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type { SqlExecutor } from '../types';
+import type { AiLevel, EffectivePolicy, PolicyKey } from '../contracts/policies';
+
+import { db } from '../state';
+import { badRequest, forbidden, notFound } from '../http/errors';
+import { can } from '../security/permissions';
+import { recordAudit } from './audit';
+import { recordBounded } from './security-events';
+import { policyForEveryone, resolvePolicies } from './settings';
+import { getUserModules } from './module-settings';
+import { withTransaction } from './transactions';
+
+// AI access over MCP: UniHub is its own OAuth 2.1 authorisation server for
+// the AI clients a person connects (/api/mcp is the protected resource).
+// Clients register themselves (RFC 7591, public clients only); the person
+// approves on the consent page with their password and second factor; the
+// code is exchanged with PKCE S256 for an opaque access token (1 hour) and a
+// rotating refresh token. Only hashes are stored. Every call checks again the
+// connection, the person, the installation's switch and the policies, so a
+// change applies at the next call. Chat is never reachable.
+
+type AiModule = 'mail' | 'contacts' | 'calendar' | 'recordings';
+type ConnectionKind = 'personal' | 'admin';
+type Levels = Partial<Record<AiModule, AiLevel>>;
+
+const AI_MODULES: readonly AiModule[] = ['mail', 'contacts', 'calendar', 'recordings'];
+const MODULE_NAMES: Record<AiModule, string> = { mail: 'Mail', contacts: 'Contacts', calendar: 'Calendar and ToDo', recordings: 'Recordings' };
+const LEVELS: readonly AiLevel[] = ['off', 'read', 'read_write'];
+const rank = (level: AiLevel) => LEVELS.indexOf(level);
+const lower = (a: AiLevel, b: AiLevel) => (rank(a) <= rank(b) ? a : b);
+const LIFETIMES = [7, 30, 90, 180] as const;
+
+const ACCESS_SECONDS = 3600;
+const CODE_MS = 60_000;
+// A refresh token stays good this long after it was rotated (a lost answer, two processes of one client); later it is a replay.
+const REFRESH_GRACE_SECONDS = 60;
+const ACCESS_PREFIX = 'uh_at_';
+const REFRESH_PREFIX = 'uh_rt_';
+
+const hashOf = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
+const newSecret = () => crypto.randomBytes(32).toString('base64url');
+const oauthError = (error: string, description: string, status = 400) => ({ error, error_description: description, status });
+
+// --- The installation's switch and its public address -------------------------------
+
+async function storedOrigin(executor: SqlExecutor = db): Promise<string | null> {
+  const [[row]] = await executor.execute<RowDataPacket[]>("SELECT setting_value FROM system_settings WHERE setting_key = 'ai_access_origin'");
+  return row ? String(row.setting_value) : null;
+}
+
+/** The address AI clients use while AI access is on; null while it is off. */
+async function aiOrigin(executor: SqlExecutor = db): Promise<string | null> {
+  if ((await policyForEveryone('ai.access', executor)).everyone.value !== 'on') return null;
+  return storedOrigin(executor);
+}
+
+/** The OAuth and metadata endpoints answer as if they did not exist while AI access is off. */
+async function requireOrigin(): Promise<string> {
+  const origin = await aiOrigin();
+  if (!origin) throw notFound('AI_ACCESS_OFF', 'AI access is not available on this server.');
+  return origin;
+}
+
+const resourceOf = (origin: string) => `${origin}/api/mcp`;
+const resourceMetadataUrl = (origin: string) => `${origin}/.well-known/oauth-protected-resource/api/mcp`;
+
+/** RFC 9728. */
+async function protectedResourceMetadata() {
+  const origin = await requireOrigin();
+  return { resource: resourceOf(origin), authorization_servers: [origin], bearer_methods_supported: ['header'], resource_name: 'UniHub' };
+}
+
+/** RFC 8414. The authorisation endpoint is the web app's consent page; no Client ID Metadata Documents. */
+async function authorizationServerMetadata() {
+  const origin = await requireOrigin();
+  return {
+    issuer: origin,
+    authorization_endpoint: `${origin}/ai/connect`,
+    token_endpoint: `${origin}/api/ai/oauth/token`,
+    registration_endpoint: `${origin}/api/ai/oauth/register`,
+    revocation_endpoint: `${origin}/api/ai/oauth/revoke`,
+    response_types_supported: ['code'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
+    code_challenge_methods_supported: ['S256'],
+    token_endpoint_auth_methods_supported: ['none'],
+    revocation_endpoint_auth_methods_supported: ['none'],
+    authorization_response_iss_parameter_supported: true,
+  };
+}
+
+/** The WWW-Authenticate header of a 401 at /api/mcp (MCP authorisation, RFC 9728 section 5.1). */
+async function bearerChallenge(tokenPresented: boolean) {
+  const origin = await aiOrigin().catch(() => null);
+  const parts = [origin ? `resource_metadata="${resourceMetadataUrl(origin)}"` : null, tokenPresented ? 'error="invalid_token"' : null].filter(Boolean);
+  return parts.length ? `Bearer ${parts.join(', ')}` : 'Bearer';
+}
+
+// --- Clients (RFC 7591) ---------------------------------------------------------------
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+function redirectAllowed(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 512) return false;
+  try {
+    const url = new URL(value);
+    return !url.hash && !url.username && !url.password
+      && (url.protocol === 'https:' || (url.protocol === 'http:' && LOOPBACK.has(url.hostname)));
+  } catch { return false; }
+}
+
+// Exact match, except the port of a loopback address (RFC 8252 section 7.3).
+function redirectMatches(registered: string, requested: string) {
+  if (registered === requested) return true;
+  try {
+    const [a, b] = [new URL(registered), new URL(requested)];
+    if (a.protocol !== 'http:' || !LOOPBACK.has(a.hostname) || a.hostname !== b.hostname) return false;
+    a.port = ''; b.port = '';
+    return a.href === b.href;
+  } catch { return false; }
+}
+
+/** POST /api/ai/oauth/register: a public client and its redirect addresses. */
+async function registerClient(input: unknown) {
+  await requireOrigin();
+  const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const uris = body.redirect_uris;
+  if (!Array.isArray(uris) || !uris.length || uris.length > 5 || !uris.every(redirectAllowed)) {
+    return oauthError('invalid_redirect_uri', 'Give one to five redirect_uris, each https or http on a loopback address, without a fragment.');
+  }
+  const grants = body.grant_types;
+  if (grants !== undefined && (!Array.isArray(grants) || !grants.includes('authorization_code') || grants.some(grant => grant !== 'authorization_code' && grant !== 'refresh_token'))) {
+    return oauthError('invalid_client_metadata', 'Only the authorization_code and refresh_token grants are offered.');
+  }
+  const responses = body.response_types;
+  if (responses !== undefined && (!Array.isArray(responses) || responses.some(type => type !== 'code'))) return oauthError('invalid_client_metadata', 'Only the code response type is offered.');
+  const name = typeof body.client_name === 'string' && body.client_name.trim() ? body.client_name.trim().slice(0, 100) : 'AI client';
+  const id = crypto.randomUUID();
+  // Old revoked or expired connections, then clients that never connected, go first.
+  await db.execute('DELETE FROM ai_connections WHERE revoked_at < UTC_TIMESTAMP() - INTERVAL 30 DAY OR expires_at < UTC_TIMESTAMP() - INTERVAL 30 DAY');
+  await db.execute(`DELETE FROM ai_clients WHERE created_at < UTC_TIMESTAMP() - INTERVAL 1 DAY
+    AND NOT EXISTS (SELECT 1 FROM ai_connections c WHERE c.client_id = ai_clients.id)`);
+  await db.execute('INSERT INTO ai_clients (id, name, redirect_uris) VALUES (?, ?, ?)', [id, name, JSON.stringify(uris)]);
+  // Registered as a public client whatever authentication method it asked for (RFC 7591 section 3.2.1).
+  return { status: 201, client_id: id, client_id_issued_at: Math.floor(Date.now() / 1000), client_name: name, redirect_uris: uris,
+    grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' };
+}
+
+// --- The consent page's request (the web app draws it) ---------------------------------
+
+interface AuthorizeParams { response_type?: unknown; client_id?: unknown; redirect_uri?: unknown; code_challenge?: unknown; code_challenge_method?: unknown; state?: unknown; resource?: unknown; scope?: unknown }
+interface ClientRow extends RowDataPacket { id: string; name: string; redirect_uris: string }
+interface PersonRow extends RowDataPacket { role: string; is_active: number; two_factor_enabled: number }
+
+const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
+async function liveCount(userId: string, executor: SqlExecutor) {
+  const [[row]] = await executor.execute<RowDataPacket[]>('SELECT COUNT(*) AS live FROM ai_connections WHERE user_id = ? AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP()', [userId]);
+  return Number(row.live);
+}
+
+type Policies = { [K in PolicyKey]: EffectivePolicy<K> };
+
+/** The most a connection may do in each module now: the administrator's levels, and off for a module the person cannot use. */
+async function ceilings(userId: string, policies: Policies): Promise<Record<AiModule, AiLevel>> {
+  const modules = await getUserModules(userId);
+  return Object.fromEntries(AI_MODULES.map(module => [module, modules.find(entry => entry.id === module)?.enabled
+    ? lower(policies['ai.level'].value, policies[`ai.${module}`].value) : 'off'])) as Record<AiModule, AiLevel>;
+}
+
+// Refused at the consent page, with a security entry (bounded per address: the page can be reloaded).
+async function refuseConsent(userId: string, code: string, message: string, reason: string) {
+  await recordBounded({ action: 'ai.connection_refused', actorId: userId, targetUserId: userId, details: { reason } });
+  return forbidden(code, message);
+}
+
+/**
+ * GET /api/ai/authorize (signed in): checks the client's request as the
+ * consent page received it and answers what the page shows and may offer.
+ * Nothing is stored; the page keeps the request in its address (also
+ * through a sign-in) and sends it back with the person's choices.
+ */
+async function readAuthorizeRequest(userId: string, params: AuthorizeParams) {
+  const origin = await aiOrigin();
+  if (!origin) throw await refuseConsent(userId, 'AI_ACCESS_OFF', 'Your administrator has not turned AI access on.', 'off');
+  const clientId = text(params.client_id);
+  const [[client]] = clientId ? await db.execute<ClientRow[]>('SELECT id, name, redirect_uris FROM ai_clients WHERE id = ?', [clientId]) : [[]];
+  if (!client) throw badRequest('AI_CLIENT_UNKNOWN', 'This AI client is not registered here. Start connecting again from the AI app.');
+  const registered = JSON.parse(client.redirect_uris) as string[];
+  const asked = text(params.redirect_uri);
+  const redirectUri = asked === undefined && registered.length === 1 ? registered[0] : asked;
+  if (!redirectUri || !registered.some(uri => redirectMatches(uri, redirectUri))) {
+    throw badRequest('AI_REDIRECT_MISMATCH', 'The AI app asked to return to an address it did not register. Start connecting again from the AI app.');
+  }
+  const challenge = text(params.code_challenge);
+  if (params.response_type !== 'code' || params.code_challenge_method !== 'S256' || !challenge || !/^[A-Za-z0-9._~-]{43,128}$/.test(challenge)) {
+    throw badRequest('AI_REQUEST_INVALID', 'The AI app sent an incomplete request (it needs the code flow with PKCE S256). Update the AI app or start again.');
+  }
+  const resource = text(params.resource);
+  if (resource !== undefined && resource !== resourceOf(origin)) throw badRequest('AI_RESOURCE_UNKNOWN', `The AI app asked for ${resource.slice(0, 200)}; this server's AI access is ${resourceOf(origin)}.`);
+  const state = text(params.state)?.slice(0, 1024);
+
+  const [[person]] = await db.execute<PersonRow[]>('SELECT role, is_active, two_factor_enabled FROM users WHERE id = ?', [userId]);
+  if (!Number(person?.two_factor_enabled)) throw await refuseConsent(userId, 'AI_TWO_FACTOR_REQUIRED', 'AI access needs two-factor authentication. Turn it on in Settings › Security, then connect again.', 'two_factor');
+  const policies = await resolvePolicies(userId);
+  const limit = policies['ai.connections_per_person'].value;
+  if (await liveCount(userId, db) >= limit) {
+    throw await refuseConsent(userId, 'AI_CONNECTION_LIMIT', `You have ${limit} AI connection${limit === 1 ? '' : 's'}, the most your administrator allows. Revoke one in Settings › AI access, then connect again.`, 'limit');
+  }
+  const maxDays = policies['ai.connection_max_days'].value;
+  const lifetimes = LIFETIMES.filter(days => days <= maxDays);
+  const back = (query: Record<string, string>) => {
+    const url = new URL(redirectUri);
+    for (const [key, value] of Object.entries({ ...query, ...(state !== undefined ? { state } : {}), iss: origin })) url.searchParams.set(key, value);
+    return url.href;
+  };
+  return {
+    client: { id: client.id, name: client.name, redirect_host: new URL(redirectUri).host },
+    ceilings: await ceilings(userId, policies),
+    lifetimes,
+    default_days: lifetimes.includes(90) ? 90 : maxDays,
+    admin_available: policies['ai.admin'].value === 'on' && can(person.role, 'server.settings'),
+    deny_url: back({ error: 'access_denied' }),
+    grant: { redirectUri, challenge, resource: resource ?? null, back },
+  };
+}
+
+// shortcut: pending codes live in this process for 60 s (one API process); a second API replica would need them in the database.
+interface PendingCode { userId: string; clientId: string; redirectUri: string; challenge: string; resource: string | null; kind: ConnectionKind; levels: Levels; days: number; until: number; connectionId?: string }
+const codes = new Map<string, PendingCode>();
+
+function sweepCodes(now = Date.now()) {
+  for (const [key, code] of codes) if (code.until <= now) codes.delete(key);
+}
+
+/**
+ * POST /api/ai/authorize, after the route checked the password and the
+ * second factor again: the person's choices within what readAuthorizeRequest
+ * offered, as a single-use code for the AI client.
+ */
+async function approveAuthorizeRequest(userId: string, params: AuthorizeParams, choice: { kind?: unknown; levels?: unknown; days?: unknown }) {
+  const request = await readAuthorizeRequest(userId, params);
+  const kind: ConnectionKind = choice.kind === 'admin' ? 'admin' : 'personal';
+  if (choice.kind !== undefined && choice.kind !== 'admin' && choice.kind !== 'personal') throw badRequest('AI_REQUEST_INVALID', 'kind is personal or admin.');
+  if (kind === 'admin' && !request.admin_available) throw forbidden('AI_ADMIN_UNAVAILABLE', 'Your administrator does not allow AI clients to use the administration tools, or you are not an administrator.');
+  const days = Number(choice.days);
+  if (!(request.lifetimes as readonly number[]).includes(days)) throw badRequest('AI_LIFETIME_INVALID', `Choose how long the connection lasts: ${request.lifetimes.join(', ')} days.`);
+  const asked = (choice.levels && typeof choice.levels === 'object' ? choice.levels : {}) as Record<string, unknown>;
+  const levels: Levels = {};
+  if (kind === 'personal') {
+    for (const [module, level] of Object.entries(asked)) {
+      if (!AI_MODULES.includes(module as AiModule) || !LEVELS.includes(level as AiLevel)) throw badRequest('AI_LEVEL_INVALID', `Unknown module or level: ${module.slice(0, 32)}.`);
+      if (rank(level as AiLevel) > rank(request.ceilings[module as AiModule])) {
+        throw forbidden('AI_LEVEL_ABOVE_LIMIT', `${MODULE_NAMES[module as AiModule]} allows at most ${request.ceilings[module as AiModule].replace('_', ' and ')} here.`);
+      }
+      if (level !== 'off') levels[module as AiModule] = level as AiLevel;
+    }
+  }
+  sweepCodes();
+  if (codes.size >= 1000) throw forbidden('AI_BUSY', 'Too many connections are being made right now. Try again in a minute.');
+  const code = newSecret();
+  codes.set(hashOf(code), { userId, clientId: request.client.id, redirectUri: request.grant.redirectUri, challenge: request.grant.challenge, resource: request.grant.resource,
+    kind, levels, days, until: Date.now() + CODE_MS });
+  return { redirect: request.grant.back({ code }) };
+}
+
+// --- The token endpoint ----------------------------------------------------------------
+
+interface ConnectionRow extends RowDataPacket {
+  id: string; user_id: string; client_id: string; kind: ConnectionKind; levels: string; expires_at: Date | string; revoked_at: Date | string | null;
+  refresh_hash: string | null; previous_refresh_hash: string | null; previous_refresh_until: Date | string | null; name?: string;
+}
+
+const levelsText = (levels: Levels) => AI_MODULES.filter(module => levels[module]).map(module => `${module}:${levels[module]}`).join(',');
+const parseLevels = (value: string): Levels => Object.fromEntries(value.split(',').filter(Boolean).map(pair => pair.split(':'))) as Levels;
+
+/** New tokens on the connection, the old access token ending at once. `previous`: the refresh token now replaced, good for the grace. */
+async function issueTokens(cx: SqlExecutor, connectionId: string, expiresAt: Date, previous: string | null) {
+  const access = ACCESS_PREFIX + newSecret();
+  const refresh = REFRESH_PREFIX + newSecret();
+  const accessUntil = new Date(Math.min(Date.now() + ACCESS_SECONDS * 1000, expiresAt.getTime()));
+  await cx.execute(`UPDATE ai_connections SET access_hash = ?, access_expires_at = ?, refresh_hash = ?, previous_refresh_hash = ?,
+    previous_refresh_until = IF(? IS NULL, NULL, UTC_TIMESTAMP() + INTERVAL ${REFRESH_GRACE_SECONDS} SECOND) WHERE id = ?`,
+  [hashOf(access), accessUntil, hashOf(refresh), previous, previous, connectionId]);
+  return { access_token: access, token_type: 'Bearer', expires_in: Math.max(1, Math.round((accessUntil.getTime() - Date.now()) / 1000)), refresh_token: refresh };
+}
+
+/** POST /api/ai/oauth/token (application/x-www-form-urlencoded): the code or a refresh token for tokens. */
+async function exchangeToken(input: Record<string, unknown>) {
+  const origin = await requireOrigin();
+  const resource = text(input.resource);
+  if (resource !== undefined && resource !== resourceOf(origin)) return oauthError('invalid_target', 'This server only issues tokens for its own AI access.');
+  if (input.grant_type === 'authorization_code') return exchangeCode(input);
+  if (input.grant_type === 'refresh_token') return refreshTokens(input);
+  return oauthError('unsupported_grant_type', 'Use authorization_code or refresh_token.');
+}
+
+async function exchangeCode(input: Record<string, unknown>) {
+  const code = text(input.code);
+  const key = code ? hashOf(code) : '';
+  const pending = codes.get(key);
+  if (!pending || pending.until <= Date.now()) return oauthError('invalid_grant', 'The code is unknown or has expired.');
+  // A code works once; used again, the connection it made is revoked (OAuth 2.1 section 4.1.3).
+  if (pending.connectionId) {
+    codes.delete(key);
+    await revokeConnections(db, { userId: pending.userId, id: pending.connectionId }, 'code_reused', null);
+    return oauthError('invalid_grant', 'The code was already used.');
+  }
+  const verifier = text(input.code_verifier) ?? '';
+  const redirect = text(input.redirect_uri);
+  if (text(input.client_id) !== pending.clientId || (redirect !== undefined && redirect !== pending.redirectUri)
+    || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || crypto.createHash('sha256').update(verifier).digest('base64url') !== pending.challenge) {
+    codes.delete(key);
+    return oauthError('invalid_grant', 'The code does not belong to this client, redirect address or code verifier.');
+  }
+  pending.connectionId = crypto.randomUUID();
+  const connectionId = pending.connectionId;
+  return withTransaction(async cx => {
+    // The person as now: still active, still with 2FA, still under the limit, AI access still on.
+    const [[person]] = await cx.execute<PersonRow[]>('SELECT role, is_active, two_factor_enabled FROM users WHERE id = ? FOR UPDATE', [pending.userId]);
+    const policies = await resolvePolicies(pending.userId, cx);
+    if (!person || !Number(person.is_active) || !Number(person.two_factor_enabled) || policies['ai.access'].value !== 'on'
+      || await liveCount(pending.userId, cx) >= policies['ai.connections_per_person'].value
+      || (pending.kind === 'admin' && (policies['ai.admin'].value !== 'on' || !can(person.role, 'server.settings')))) {
+      return oauthError('invalid_grant', 'The connection is no longer allowed; connect again.');
+    }
+    const expiresAt = new Date(Date.now() + Math.min(pending.days, policies['ai.connection_max_days'].value) * 86_400_000);
+    await cx.execute('INSERT INTO ai_connections (id, user_id, client_id, kind, levels, redirect_uri, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [connectionId, pending.userId, pending.clientId, pending.kind, levelsText(pending.levels), pending.redirectUri, expiresAt]);
+    const tokens = await issueTokens(cx, connectionId, expiresAt, null);
+    const [[client]] = await cx.execute<ClientRow[]>('SELECT name FROM ai_clients WHERE id = ?', [pending.clientId]);
+    await recordAudit({ action: 'ai.connection_made', actorId: pending.userId, targetUserId: pending.userId,
+      details: { connection: connectionId, client: client?.name ?? null, kind: pending.kind, levels: levelsText(pending.levels) || null, days: pending.days } }, cx);
+    return tokens;
+  });
+}
+
+async function refreshTokens(input: Record<string, unknown>) {
+  const token = text(input.refresh_token);
+  if (!token?.startsWith(REFRESH_PREFIX)) return oauthError('invalid_grant', 'The refresh token is unknown.');
+  const presented = hashOf(token);
+  return withTransaction(async cx => {
+    const [[row]] = await cx.execute<ConnectionRow[]>(`SELECT id, user_id, client_id, expires_at, revoked_at, refresh_hash, previous_refresh_hash,
+        previous_refresh_until > UTC_TIMESTAMP() AS in_grace FROM ai_connections WHERE refresh_hash = ? OR previous_refresh_hash = ? FOR UPDATE`, [presented, presented]);
+    if (!row || row.revoked_at || new Date(row.expires_at) <= new Date() || text(input.client_id) !== row.client_id) return oauthError('invalid_grant', 'The refresh token is unknown, revoked or expired.');
+    if (row.refresh_hash !== presented && !Number(row.in_grace)) {
+      // A rotated token used again: someone else may hold it. The connection ends.
+      await revokeConnections(cx, { userId: row.user_id, id: row.id }, 'refresh_reused', null);
+      return oauthError('invalid_grant', 'The refresh token was already used; the connection was revoked for safety. Connect again.');
+    }
+    return issueTokens(cx, row.id, new Date(row.expires_at), row.refresh_hash);
+  });
+}
+
+/** POST /api/ai/oauth/revoke (RFC 7009): either token ends its connection; unknown tokens answer the same. */
+async function revokeToken(input: Record<string, unknown>) {
+  await requireOrigin();
+  const token = text(input.token);
+  if (token) {
+    const [[row]] = await db.execute<ConnectionRow[]>('SELECT id, user_id FROM ai_connections WHERE access_hash = ? OR refresh_hash = ?', [hashOf(token), hashOf(token)]);
+    if (row) await revokeConnections(db, { userId: row.user_id, id: row.id }, 'client', null);
+  }
+  return {};
+}
+
+// --- Revocation -------------------------------------------------------------------------
+
+/**
+ * Ends the person's live connections (one, or one kind) with a security
+ * entry. Called by the person, an administrator, a revoked token, and
+ * wherever every session of the person ends (sessions.ts endUserSessions).
+ */
+async function revokeConnections(executor: SqlExecutor, { userId, id, kind }: { userId: string; id?: string; kind?: ConnectionKind }, reason: string, actorId: string | null) {
+  const [result] = await executor.execute<ResultSetHeader>(`UPDATE ai_connections SET revoked_at = UTC_TIMESTAMP(), access_hash = NULL, refresh_hash = NULL, previous_refresh_hash = NULL
+    WHERE user_id = ? AND revoked_at IS NULL${id ? ' AND id = ?' : ''}${kind ? ' AND kind = ?' : ''}`, [userId, ...(id ? [id] : []), ...(kind ? [kind] : [])]);
+  if (result.affectedRows) {
+    await recordAudit({ action: 'ai.connection_revoked', actorId, targetUserId: userId, details: { reason, count: result.affectedRows, ...(id ? { connection: id } : {}) } }, executor);
+  }
+  return result.affectedRows;
+}
+
+// --- The caller at /api/mcp ---------------------------------------------------------------
+
+interface AiCaller { userId: string; connectionId: string; kind: ConnectionKind; levels: Levels }
+
+/** The connection an access token at /api/mcp proves, or null (a 401). Session tokens and cookies never count here. */
+async function aiCaller(authorization: string | undefined): Promise<AiCaller | null> {
+  if (!authorization?.startsWith('Bearer ')) return null;
+  const token = authorization.slice(7).trim();
+  if (!token.startsWith(ACCESS_PREFIX)) return null;
+  const [[row]] = await db.execute<ConnectionRow[]>(`SELECT c.id, c.user_id, c.kind, c.levels FROM ai_connections c JOIN users u ON u.id = c.user_id
+    WHERE c.access_hash = ? AND c.revoked_at IS NULL AND c.expires_at > UTC_TIMESTAMP() AND c.access_expires_at > UTC_TIMESTAMP()
+      AND u.is_active = TRUE AND u.two_factor_enabled = TRUE`, [hashOf(token)]);
+  if (!row) return null;
+  return { userId: row.user_id, connectionId: row.id, kind: row.kind, levels: parseLevels(row.levels) };
+}
+
+/** After the boundary set the request's origin: the last use and address for the person's list, and one security entry per connection and hour (reads are not recorded). */
+async function noteUse({ connectionId, userId }: AiCaller, ip: string | null) {
+  await db.execute(`UPDATE ai_connections SET last_used_at = UTC_TIMESTAMP(), last_ip = ? WHERE id = ?
+    AND (last_used_at IS NULL OR last_used_at <= UTC_TIMESTAMP() - INTERVAL 1 MINUTE OR NOT (last_ip <=> ?))`, [ip?.slice(0, 45) ?? null, connectionId, ip?.slice(0, 45) ?? null]);
+  const [hour] = await db.execute<ResultSetHeader>(`UPDATE ai_connections SET use_recorded_at = UTC_TIMESTAMP() WHERE id = ?
+    AND (use_recorded_at IS NULL OR use_recorded_at <= UTC_TIMESTAMP() - INTERVAL 1 HOUR)`, [connectionId]);
+  if (hour.affectedRows) await recordAudit({ action: 'ai.token_used', actorId: userId, targetUserId: userId });
+}
+
+/** A tool's refusal: a stable code, the reason, where it is changed, and a sentence the agent can pass on. */
+interface Refusal { code: string; reason: string; where: string; tell_person: string }
+
+/**
+ * Whether the connection may do `need` in `module` now: AI access on, a
+ * personal connection, the module on for the person, and the lower of the
+ * administrator's levels and the connection's own. Read fresh at each call.
+ */
+async function toolRefusal(caller: AiCaller, module: AiModule, need: 'read' | 'read_write'): Promise<Refusal | null> {
+  const name = MODULE_NAMES[module];
+  const verb = need === 'read' ? 'read' : 'change';
+  const policies = await resolvePolicies(caller.userId);
+  if (policies['ai.access'].value !== 'on') {
+    return { code: 'AI_ACCESS_OFF', reason: 'AI access is turned off on this UniHub server.', where: 'your administrator',
+      tell_person: 'Your UniHub administrator has turned AI access off, so I cannot reach your UniHub data right now.' };
+  }
+  if (caller.kind !== 'personal') {
+    return { code: 'AI_WRONG_CONNECTION', reason: 'This is an administration connection; it reaches no personal data.', where: 'Settings › AI access',
+      tell_person: 'This connection is for administration only. Connect me again as a personal connection to reach your own data.' };
+  }
+  const entry = (await getUserModules(caller.userId)).find(item => item.id === module);
+  if (!entry?.enabled) {
+    const byPolicy = !!entry?.policy;
+    return { code: 'MODULE_OFF', reason: entry?.policy?.reason ?? `${name} is turned off for this person.`, where: byPolicy ? 'your administrator' : 'Settings › Modules',
+      tell_person: `${name} is turned off in your UniHub${byPolicy ? ' by your administrator' : ' (Settings › Modules)'}, so I cannot ${verb} it.` };
+  }
+  const allowed = lower(policies['ai.level'].value, policies[`ai.${module}`].value);
+  if (rank(allowed) < rank(need)) {
+    return { code: 'AI_POLICY_LIMIT', reason: `Your administrator allows AI clients ${allowed === 'off' ? 'no access to' : 'only to read'} ${name}.`, where: 'your administrator',
+      tell_person: `Your UniHub administrator does not allow me to ${verb} your ${name}.` };
+  }
+  if (rank(caller.levels[module] ?? 'off') < rank(need)) {
+    return { code: 'AI_CONNECTION_LIMIT', reason: `This connection was not allowed to ${verb} ${name} when it was made.`, where: 'Settings › AI access (connect again with that permission)',
+      tell_person: `When you connected me to UniHub you did not allow me to ${verb} your ${name}. You can connect me again and allow it.` };
+  }
+  return null;
+}
+
+// --- The person's connections, for Settings › AI access and the administrator ---------------
+
+interface ListedRow extends RowDataPacket { id: string; name: string; kind: ConnectionKind; levels: string; redirect_uri: string; created_at: Date | string; expires_at: Date | string; last_used_at: Date | string | null }
+const iso = (value: Date | string | null) => (value ? new Date(value).toISOString() : null);
+
+/** GET /api/ai/connections and the administrator's view of a person: the live connections, newest first. */
+async function listConnections(userId: string) {
+  const [rows] = await db.execute<ListedRow[]>(`SELECT c.id, k.name, c.kind, c.levels, c.redirect_uri, c.created_at, c.expires_at, c.last_used_at
+    FROM ai_connections c JOIN ai_clients k ON k.id = c.client_id WHERE c.user_id = ? AND c.revoked_at IS NULL AND c.expires_at > UTC_TIMESTAMP()
+    ORDER BY c.created_at DESC, c.id`, [userId]);
+  return rows.map(row => ({ id: row.id, client_name: row.name, redirect_host: new URL(row.redirect_uri).host, kind: row.kind, levels: parseLevels(row.levels),
+    created_at: iso(row.created_at), expires_at: iso(row.expires_at), last_used_at: iso(row.last_used_at) }));
+}
+
+/** DELETE /api/ai/connections/:id (the person) and the administrator's: 404 when the person has no such live connection. */
+async function revokeConnection(userId: string, connectionId: string, actorId: string) {
+  const revoked = await revokeConnections(db, { userId, id: connectionId }, actorId === userId ? 'person' : 'administrator', actorId);
+  if (!revoked) throw notFound('AI_CONNECTION_NOT_FOUND', 'No such AI connection.');
+  return { revoked: true };
+}
+
+export {
+  AI_MODULES, aiCaller, aiOrigin, noteUse, approveAuthorizeRequest, authorizationServerMetadata, bearerChallenge, exchangeToken, listConnections,
+  protectedResourceMetadata, readAuthorizeRequest, registerClient, revokeConnection, revokeConnections, revokeToken, toolRefusal,
+};
+export type { AiCaller, AiModule, AuthorizeParams, Refusal };

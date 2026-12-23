@@ -272,7 +272,29 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
     kind: { type: 'enum', values: ['off', 'on'] }, default: 'off', refuses: [],
     reasons: { on: 'Your administrator keeps a record of your actions.' },
   },
+  // AI access over MCP. None refuses a route: services/ai-access.ts reads
+  // them on every tool call, and a lower value applies at the next call.
+  'ai.access': { kind: { type: 'enum', values: ['off', 'on'] }, default: 'off', refuses: [],
+    reasons: { on: 'AI assistants can connect to your account if you allow them, within the limits your administrator set.' } },
+  'ai.level': { kind: { type: 'enum', values: ['read_write', 'read'] }, default: 'read', strictness: ['read_write', 'read'], refuses: [],
+    reasons: { read_write: 'AI assistants you connect can read and change your data, as far as your administrator allows.' } },
+  'ai.mail': aiModule('Mail'),
+  'ai.contacts': aiModule('Contacts'),
+  'ai.calendar': aiModule('Calendar and ToDo'),
+  'ai.recordings': aiModule('Recordings'),
+  'ai.admin': { kind: { type: 'enum', values: ['off', 'on'] }, default: 'off', refuses: [],
+    reasons: { on: 'Administrators can connect an AI assistant to the administration tools.' } },
+  'ai.connection_max_days': { kind: { type: 'integer', min: 7, max: 180, values: [7, 30, 90, 180] }, default: 90, strictness: ['180', '90', '30', '7'], refuses: [],
+    reasons: Object.fromEntries([7, 30, 180].map(days => [String(days), `An AI connection lasts at most ${days} days, as your administrator set.`])) },
+  'ai.connections_per_person': { kind: { type: 'integer', min: 1, max: 10, values: [1, 2, 3, 5, 10] }, default: 3, strictness: ['10', '5', '3', '2', '1'], refuses: [],
+    reasons: Object.fromEntries([1, 2, 5, 10].map(count => [String(count), `You can have at most ${count} AI connection${count === 1 ? '' : 's'}, as your administrator set.`])) },
 };
+
+// A module's AI ceiling: read_write leaves ai.level alone, read or off lowers it.
+function aiModule(name: string): PolicyEntry<'off' | 'read' | 'read_write'> {
+  return { kind: { type: 'enum', values: ['read_write', 'read', 'off'] }, default: 'read_write', strictness: ['read_write', 'read', 'off'], refuses: [],
+    reasons: { read: `AI assistants can only read your ${name}, as your administrator set.`, off: `AI assistants cannot use your ${name}, as your administrator set.` } };
+}
 
 const APP_LOCK_AREA_NAMES: Readonly<Record<Exclude<AppLockArea, 'app'>, string>> = {
   mail: 'Mail', contacts: 'Contacts', calendar: 'Calendar and ToDo', recordings: 'Recordings and Music', chat: 'Chat',
@@ -334,7 +356,12 @@ export const POLICY_EFFECTS: Readonly<Partial<Record<PolicyKey | 'bin.min_retent
   'contacts.phone_sync': 'Phones remove UniHub contacts at their next sync; they stay in UniHub. Changes made on a phone since its last sync are lost.',
   'contacts.directory': 'People see only those they share a group with; administrators see everyone. Phones drop the others at their next sync. Nothing is deleted.',
   'offline.copies': 'New offline copies are refused; each browser and app deletes its own copy the next time it is online.',
-  'logs.activity': 'Everyone is told at their next start. Switched off, nothing new is recorded; older entries stay until they age out.',
+  'logs.activity': 'Everyone is told at their next start. Switched off, nothing new is recorded; older entries stay until they age out. Cannot be switched off while AI access is on.',
+  'ai.access': 'Needs the Activity log on. Off, every AI connection is refused at its next call; connections stay and work again when it is on.',
+  'ai.level': 'Applies at each connection\'s next call; no connection is changed.',
+  'ai.admin': 'Off, admin connections are refused at their next call.',
+  'ai.connection_max_days': 'Applies to connections made from now on.',
+  'ai.connections_per_person': 'Applies to connections made from now on; nobody loses one.',
 };
 
 export { APP_LOCK_AREAS };

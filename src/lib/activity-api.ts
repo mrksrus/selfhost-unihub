@@ -39,7 +39,7 @@ export const ACTIVITY_MODULES: Record<ActivityModule, string> = {
   mail: 'Mail', calendar: 'Calendar and ToDo', contacts: 'Contacts', recordings: 'Recordings', chat: 'Chat', settings: 'Settings', data: 'Backups and data',
 };
 export const ACTIVITY_SOURCES: Record<ActivitySource, string> = {
-  web: 'Browser', android: 'Android app', rule: 'Mail rule', sync: 'Seen in sync', job: 'UniHub itself',
+  web: 'Browser', android: 'Android app', ai: 'AI assistant', rule: 'Mail rule', sync: 'Seen in sync', job: 'UniHub itself',
 };
 
 // The verb, and what follows the item: "Moved 3 emails to the bin".
