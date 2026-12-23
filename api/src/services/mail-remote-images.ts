@@ -136,7 +136,8 @@ function imageInfo(bytes: Buffer): { type: ImageType; width: number; height: num
     return null;
   }
   if (bytes.length >= 16 && ascii(4, 8) === 'ftyp') {
-    const box = Math.min(bytes.readUInt32BE(0), bytes.length);
+    // A crafted box length would otherwise list a brand for every 4 bytes of a 5 MB file; real ftyp boxes are tens of bytes.
+    const box = Math.min(bytes.readUInt32BE(0), bytes.length, 64);
     const brands = [ascii(8, 12), ...Array.from({ length: Math.max(0, (box - 16) / 4) }, (_, index) => ascii(16 + index * 4, 20 + index * 4))];
     if (!brands.includes('avif') && !brands.includes('avis')) return null;
     // shortcut: the first 'ispe' property is taken as the image's size, which is the primary item's in the files encoders write.

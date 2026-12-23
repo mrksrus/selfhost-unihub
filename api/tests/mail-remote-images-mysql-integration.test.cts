@@ -181,4 +181,9 @@ test('the image header parser reads the size of each raster format a reader show
   assert.deepEqual(imageInfo(avif), { type: 'avif', width: 9, height: 11 });
   assert.equal(imageInfo(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>')), null);
   assert.equal(imageInfo(Buffer.from('II*\0 a TIFF file', 'latin1')), null);
+  // A sender's file that claims a 4 GB ftyp box must not hold the server while its brands are listed.
+  const crafted = Buffer.alloc(5 * 1024 * 1024); crafted.writeUInt32BE(0xffffffff, 0); crafted.write('ftypmif1', 4, 'latin1');
+  const started = performance.now();
+  assert.equal(imageInfo(crafted), null);
+  assert.ok(performance.now() - started < 50, 'read in well under 50 ms');
 });
