@@ -63,6 +63,7 @@
 		0A1000000000000000000013 /* Widgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Widgets; sourceTree = "<group>"; };
 		0A1000000000000000000014 /* Unit */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Unit; sourceTree = "<group>"; };
 		0A1000000000000000000015 /* UI */ = {isa = PBXFileSystemSynchronizedRootGroup; path = UI; sourceTree = "<group>"; };
+		0A1000000000000000000016 /* Fixtures */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Fixtures; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -110,6 +111,7 @@
 			children = (
 				0A1000000000000000000014 /* Unit */,
 				0A1000000000000000000015 /* UI */,
+				0A1000000000000000000016 /* Fixtures */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -178,6 +180,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				0A1000000000000000000014 /* Unit */,
+				0A1000000000000000000016 /* Fixtures */,
 			);
 			name = UniHubTests;
 			productName = UniHubTests;

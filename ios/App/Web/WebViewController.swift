@@ -1,0 +1,249 @@
+import UIKit
+import WebKit
+
+/// The server's pages. Other sites open outside the app; the bridge exists only in app mode.
+final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+    let server: String
+    private let appMode: Bool
+    private let scope: SessionScope
+    var onChangeServer: () -> Void = {}
+    /// Every address the page shows, also those it reaches without loading (signing out, signing in).
+    var onPageShown: (URL?) -> Void = { _ in }
+    /// The origin of the page that committed last in the main frame.
+    private(set) var committedOrigin: String?
+    private var webView: WKWebView!
+    private var urlObservation: NSKeyValueObservation?
+    private var errorView: UIView?
+    private var statusBarStyle: UIStatusBarStyle = .default
+    // Each back swipe gets a number; the page's answer to an earlier one decides nothing.
+    private var backAsked = 0
+
+    private static let backScript = "(function(){var back=window.UniHubBack;return typeof back==='function'?back()===true:null})()"
+
+    init(server: String, appMode: Bool, scope: SessionScope) {
+        self.server = server
+        self.appMode = appMode
+        self.scope = scope
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle { statusBarStyle }
+
+    override func loadView() {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .default()
+        // Calls run in the page: inline video, and a ring that plays without a tap.
+        configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        // The default name keeps pages' mobile detection; never an Android token.
+        configuration.applicationNameForUserAgent = "Mobile/15E148 " + Bridge.userAgent
+        #if DEVICE_CHECK
+        if server == DeviceCheck.origin { configuration.setURLSchemeHandler(DeviceCheck.Pages(), forURLScheme: DeviceCheck.scheme) }
+        #endif
+        if appMode {
+            let handler = BridgeHandler(scope: scope)
+            handler.controller = self
+            configuration.userContentController.addScriptMessageHandler(handler, contentWorld: .page, name: Bridge.handlerName)
+            configuration.userContentController.addUserScript(WKUserScript(source: Bridge.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        let web = WKWebView(frame: .zero, configuration: configuration)
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        web.allowsLinkPreview = false
+        #if DEBUG
+        web.isInspectable = true
+        #endif
+        let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(edgeSwipe(_:)))
+        edge.edges = .left
+        web.addGestureRecognizer(edge)
+        urlObservation = web.observe(\.url, options: [.new]) { [weak self] web, _ in
+            MainActor.assumeIsolated { self?.onPageShown(web.url) }
+        }
+        webView = web
+        let container = UIView()
+        web.frame = container.bounds
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.addSubview(web)
+        view = container
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        load(nil)
+    }
+
+    private func load(_ url: URL?) {
+        guard let start = url ?? URL(string: server + "/") else { return }
+        webView.load(URLRequest(url: start))
+    }
+
+    /// The web view is going away: the page gets no more answers.
+    func close() {
+        urlObservation?.invalidate()
+        webView.stopLoading()
+        webView.configuration.userContentController.removeAllScriptMessageHandlers()
+    }
+
+    func applyTheme(dark: Bool, background: UIColor) {
+        webView.backgroundColor = background
+        webView.underPageBackgroundColor = background
+        statusBarStyle = dark ? .lightContent : .darkContent
+        setNeedsStatusBarAppearanceUpdate()
+    }
+
+    private func own(_ frame: WKFrameInfo) -> Bool {
+        let origin = frame.securityOrigin
+        return frame.isMainFrame && ServerAddress.origin(scheme: origin.protocol, host: origin.host, port: origin.port) == server
+    }
+
+    // MARK: Navigation
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let url = action.request.url else { return .cancel }
+        // Frames (a displayed email, an embedded map) stay; the main frame never leaves the server.
+        if action.targetFrame?.isMainFrame == false || ServerAddress.sameOrigin(server, url) { return .allow }
+        if url.scheme == "about" { return .allow }
+        External.open(url)
+        return .cancel
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        committedOrigin = ServerAddress.origin(of: webView.url)
+        hideError()
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        failed(error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        failed(error)
+    }
+
+    private func failed(_ error: Error) {
+        let error = error as NSError
+        // A cancelled load or one the app stopped itself (a link opened outside) is no failure.
+        if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled { return }
+        if error.domain == "WebKitErrorDomain" && error.code == 102 { return }
+        showError(retry: error.userInfo[NSURLErrorFailingURLErrorKey] as? URL)
+    }
+
+    // A page process the system ended would leave a white page.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webView.reload()
+    }
+
+    // MARK: Panels, new windows, permissions
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
+                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url {
+            if ServerAddress.sameOrigin(server, url) { webView.load(action.request) } else { External.open(url) }
+        }
+        return nil
+    }
+
+    // The server's own page only: microphone and camera for its calls and recordings.
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
+                 type: WKMediaCaptureType) async -> WKPermissionDecision {
+        own(frame) && ServerAddress.origin(scheme: origin.protocol, host: origin.host, port: origin.port) == server ? .grant : .deny
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
+        guard own(frame) else { return }
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default) { _ in done.resume() })
+            if !show(alert) { done.resume() }
+        }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
+        guard own(frame) else { return false }
+        return await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in
+            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in done.resume(returning: false) })
+            alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default) { _ in done.resume(returning: true) })
+            if !show(alert) { done.resume(returning: false) }
+        }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+                 initiatedByFrame frame: WKFrameInfo) async -> String? {
+        guard own(frame) else { return nil }
+        return await withCheckedContinuation { (done: CheckedContinuation<String?, Never>) in
+            let alert = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
+            alert.addTextField { $0.text = defaultText }
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in done.resume(returning: nil) })
+            alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default) { [weak alert] _ in
+                done.resume(returning: alert?.textFields?.first?.text ?? "")
+            })
+            if !show(alert) { done.resume(returning: nil) }
+        }
+    }
+
+    /// Shows a panel unless another is up; false when it was not shown.
+    private func show(_ alert: UIAlertController) -> Bool {
+        guard view.window != nil, presentedViewController == nil else { return false }
+        present(alert, animated: true)
+        return true
+    }
+
+    // MARK: Back
+
+    // A swipe from the left edge asks the page first (an open dialog closes), then goes back in
+    // the server's history, never to a sign-in page: what came before it was another session.
+    @objc private func edgeSwipe(_ gesture: UIScreenEdgePanGestureRecognizer) {
+        guard gesture.state == .ended, gesture.translation(in: view).x > 60, errorView == nil, ServerAddress.sameOrigin(server, webView.url) else { return }
+        backAsked += 1
+        let asked = backAsked
+        webView.evaluateJavaScript(Self.backScript) { [weak self] answer, _ in
+            guard let self, asked == self.backAsked else { return }
+            if (answer as? Bool) != true, let previous = self.webView.backForwardList.backItem?.url,
+               ServerAddress.sameOrigin(self.server, previous), !ServerAddress.isSignInPage(previous) {
+                self.webView.goBack()
+            }
+        }
+    }
+
+    // MARK: Error
+
+    private func showError(retry: URL?) {
+        guard errorView == nil else { return }
+        let title = UILabel()
+        title.text = String(localized: "UniHub cannot reach \(ServerAddress.host(server)).")
+        title.font = .preferredFont(forTextStyle: .headline)
+        title.numberOfLines = 0
+        title.textAlignment = .center
+        let again = UIButton(configuration: .filled(), primaryAction: UIAction(title: String(localized: "Try again")) { [weak self] _ in
+            self?.hideError()
+            self?.load(retry)
+        })
+        let change = UIButton(configuration: .plain(), primaryAction: UIAction(title: String(localized: "Change server")) { [weak self] _ in
+            self?.onChangeServer()
+        })
+        let stack = UIStackView(arrangedSubviews: [title, again, change])
+        stack.axis = .vertical
+        stack.spacing = 16
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let cover = UIView()
+        cover.backgroundColor = .systemBackground
+        cover.addSubview(stack)
+        cover.frame = view.bounds
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: cover.layoutMarginsGuide.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: cover.layoutMarginsGuide.trailingAnchor),
+            stack.centerYAnchor.constraint(equalTo: cover.centerYAnchor),
+        ])
+        view.addSubview(cover)
+        errorView = cover
+    }
+
+    private func hideError() {
+        errorView?.removeFromSuperview()
+        errorView = nil
+    }
+}

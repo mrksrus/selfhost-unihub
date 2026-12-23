@@ -1,12 +1,132 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "A link asks UniHub to open this server. Connect only if you trust it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A link asks UniHub to open this server. Connect only if you trust it."
+          }
+        }
+      }
+    },
+    "A link asks UniHub to switch from %@ to this server. Nothing changes until you connect.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A link asks UniHub to switch from %@ to this server. Nothing changes until you connect."
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Change server": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change server"
+          }
+        }
+      }
+    },
+    "Checking…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        }
+      }
+    },
+    "Connect": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect"
+          }
+        }
+      }
+    },
+    "Connect to %@?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to %@?"
+          }
+        }
+      }
+    },
+    "Connect to your UniHub server": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to your UniHub server"
+          }
+        }
+      }
+    },
+    "Device check": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device check"
+          }
+        }
+      }
+    },
+    "Enter your server's address, such as unihub.example.com. It must use HTTPS.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your server's address, such as unihub.example.com. It must use HTTPS."
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
     "Shows that the UniHub widget is installed.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Shows that the UniHub widget is installed."
+          }
+        }
+      }
+    },
+    "Stay with %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay with %@"
           }
         }
       }
@@ -21,6 +141,56 @@
         }
       }
     },
+    "This address is not a UniHub server.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This address is not a UniHub server."
+          }
+        }
+      }
+    },
+    "This server is older than 0.44": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server is older than 0.44"
+          }
+        }
+      }
+    },
+    "This server needs a newer UniHub app. Install the newest version, then connect again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server needs a newer UniHub app. Install the newest version, then connect again."
+          }
+        }
+      }
+    },
+    "This server needs another version of the UniHub app.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server needs another version of the UniHub app."
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
     "UniHub": {
       "localizations": {
         "en": {
@@ -31,12 +201,52 @@
         }
       }
     },
+    "UniHub cannot reach %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub cannot reach %@."
+          }
+        }
+      }
+    },
+    "UniHub could not reach this server. Check the address and the connection. For a server on your local network, allow UniHub under Settings, Privacy & Security, Local Network.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub could not reach this server. Check the address and the connection. For a server on your local network, allow UniHub under Settings, Privacy & Security, Local Network."
+          }
+        }
+      }
+    },
+    "UniHub works here as in a browser. Signing in, every page and calls in the page work. The app's own features, such as contacts on this iPhone and widgets, need UniHub 0.44 or later on the server. The iPhone's Settings show this again under Apps, UniHub.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UniHub works here as in a browser. Signing in, every page and calls in the page work. The app's own features, such as contacts on this iPhone and widgets, need UniHub 0.44 or later on the server. The iPhone's Settings show this again under Apps, UniHub."
+          }
+        }
+      }
+    },
     "Version %@, build %@.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Version %1$@, build %2$@."
+          }
+        }
+      }
+    },
+    "unihub.example.com": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unihub.example.com"
           }
         }
       }

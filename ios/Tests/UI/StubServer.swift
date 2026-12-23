@@ -1,0 +1,95 @@
+import Foundation
+import Network
+
+/// A small HTTP server on the simulator's loopback that stands in for a UniHub server: path → page.
+final class StubServer {
+    struct Page {
+        let type: String
+        let body: String
+    }
+
+    private let listener: NWListener
+    let port: UInt16
+
+    var origin: String { "http://localhost:\(port)" }
+
+    init(_ pages: [String: Page]) throws {
+        let queue = DispatchQueue(label: "stub-server")
+        let parameters = NWParameters.tcp
+        parameters.requiredInterfaceType = .loopback
+        let listener = try NWListener(using: parameters, on: .any)
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { state in
+            switch state {
+            case .ready, .failed, .cancelled: ready.signal()
+            default: break
+            }
+        }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: queue)
+            StubServer.answer(connection, pages: pages, received: Data())
+        }
+        listener.start(queue: queue)
+        _ = ready.wait(timeout: .now() + 10)
+        guard let port = listener.port?.rawValue, port != 0 else {
+            listener.cancel()
+            throw URLError(.cannotConnectToHost)
+        }
+        self.listener = listener
+        self.port = port
+    }
+
+    func stop() {
+        listener.cancel()
+    }
+
+    private static func answer(_ connection: NWConnection, pages: [String: Page], received: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
+            var request = received
+            if let data { request.append(data) }
+            guard let end = request.range(of: Data("\r\n\r\n".utf8)) else {
+                if isComplete || error != nil { connection.cancel() } else { StubServer.answer(connection, pages: pages, received: request) }
+                return
+            }
+            let head = String(decoding: request[request.startIndex..<end.lowerBound], as: UTF8.self)
+            let target = head.split(separator: " ").dropFirst().first.map(String.init) ?? "/"
+            let path = target.split(separator: "?").first.map(String.init) ?? target
+            let page = pages[path]
+            let body = Data((page?.body ?? "Not found").utf8)
+            let response = "HTTP/1.1 \(page == nil ? "404 Not Found" : "200 OK")\r\nContent-Type: \(page?.type ?? "text/plain")\r\n"
+                + "Content-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+            connection.send(content: Data(response.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
+        }
+    }
+}
+
+extension StubServer {
+    /// A UniHub server: before 0.44 (no `ios` in its version answer) or after.
+    static func uniHub(ios: Bool) throws -> StubServer {
+        let version = ios
+            ? #"{"app":"unihub","server":"0.44.0","protocol":1,"minApp":"0.39.2","features":[],"android":null,"ios":{"minApp":"0.44.0"}}"#
+            : #"{"app":"unihub","server":"0.42.1","protocol":1,"minApp":"0.39.2","features":[],"android":null}"#
+        return try StubServer([
+            "/api/version": Page(type: "application/json", body: version),
+            "/": Page(type: "text/html; charset=utf-8", body: page),
+        ])
+    }
+
+    // Says what the page sees: which bridge, which user agent, and the app's answer to `install`.
+    private static let page = """
+    <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stub</title></head>
+    <body><h1>UniHub stub page</h1><p id="bridge">bridge: checking</p><p id="install">install: none</p>
+    <script>
+      var ios = window.UniHubIOS, ua = navigator.userAgent;
+      document.getElementById('bridge').textContent = 'bridge: ' + (window.UniHubAndroid ? 'Android' : ios ? 'iOS' : 'none')
+        + (/UniHubAndroid/.test(ua) ? ', Android user agent' : '') + (/UniHubIOS\\//.test(ua) ? ', iOS user agent' : '');
+      if (ios) {
+        ios.addEventListener('message', function (event) {
+          var reply = JSON.parse(event.data);
+          if (reply.id === 'i1') document.getElementById('install').textContent = 'install: ' + reply.channel;
+        });
+        ios.postMessage(JSON.stringify({ type: 'install', action: 'info', id: 'i1' }));
+      }
+    </script></body></html>
+    """
+}
