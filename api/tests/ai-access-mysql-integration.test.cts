@@ -295,6 +295,7 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.equal(refusalOf(await tool('admin_set_person_active', { person_id: ids.revoked, active: false })), null);
   assert.equal(refusalOf(await tool('admin_set_person_active', { person_id: ids.revoked, active: true })), null);
   assert.equal(refusalOf(await tool('admin_add_group_members', { group_id: finance, person_ids: [ids.revoked] })), null);
+  assert.equal(refusalOf(await tool('admin_remove_group_member', { group_id: finance, person_id: bootstrap.id.toUpperCase() })), 'AI_SELF_UNREACHABLE', 'its own groups set its own AI limits');
   for (const action of ['admin.user_deactivated', 'admin.user_activated', 'group.member_added']) {
     const entry = (await audit(action)).find(row => row.source === 'ai')!;
     assert.deepEqual([entry.actor_id, entry.target_user_id, entry.source, detailsOf(entry).connection], [bootstrap.id, ids.revoked, 'ai', adminConnection.id], action);
