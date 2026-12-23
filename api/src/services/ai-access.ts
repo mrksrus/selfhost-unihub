@@ -5,6 +5,7 @@ import type { AiLevel, EffectivePolicy, PolicyKey } from '../contracts/policies'
 
 import { db } from '../state';
 import { badRequest, forbidden, notFound } from '../http/errors';
+import { requestOrigin } from '../log';
 import { can } from '../security/permissions';
 import { recordAudit } from './audit';
 import { recordBounded } from './security-events';
@@ -197,7 +198,7 @@ async function registerClient(input: unknown) {
   const id = crypto.randomUUID();
   // Old revoked or expired connections, then clients that never connected, go first.
   await db.execute('DELETE FROM ai_connections WHERE revoked_at < UTC_TIMESTAMP() - INTERVAL 30 DAY OR expires_at < UTC_TIMESTAMP() - INTERVAL 30 DAY');
-  await db.execute(`DELETE FROM ai_clients WHERE created_at < UTC_TIMESTAMP() - INTERVAL 1 DAY
+  await db.execute(`DELETE FROM ai_clients WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY
     AND NOT EXISTS (SELECT 1 FROM ai_connections c WHERE c.client_id = ai_clients.id)`);
   await db.execute('INSERT INTO ai_clients (id, name, redirect_uris) VALUES (?, ?, ?)', [id, name, JSON.stringify(uris)]);
   // Registered as a public client whatever authentication method it asked for (RFC 7591 section 3.2.1).
@@ -266,6 +267,12 @@ async function readAuthorizeRequest(userId: string, params: AuthorizeParams) {
   if (await liveCount(userId, db) >= limit) {
     throw await refuseConsent(userId, 'AI_CONNECTION_LIMIT', 'You have as many AI connections as your administrator allows. Revoke one in Settings › AI access, then connect again.', 'limit');
   }
+  const allowed = await ceilings(userId, policies);
+  const adminAvailable = policies['ai.admin'].value === 'on' && can(person.role, 'server.settings');
+  // A "No AI" group: nothing a connection could reach, so no connection.
+  if (!adminAvailable && AI_MODULES.every(module => allowed[module] === 'off')) {
+    throw await refuseConsent(userId, 'AI_ACCESS_OFF', 'Your administrator has not allowed AI access for you.', 'off');
+  }
   const maxDays = policies['ai.connection_max_days'].value;
   const lifetimes = LIFETIMES.filter(days => days <= maxDays);
   const back = (query: Record<string, string>) => {
@@ -275,10 +282,10 @@ async function readAuthorizeRequest(userId: string, params: AuthorizeParams) {
   };
   return {
     client: { id: client.id, name: client.name, redirect_host: new URL(redirectUri).host },
-    ceilings: await ceilings(userId, policies),
+    ceilings: allowed,
     lifetimes,
     default_days: lifetimes.includes(90) ? 90 : maxDays,
-    admin_available: policies['ai.admin'].value === 'on' && can(person.role, 'server.settings'),
+    admin_available: adminAvailable,
     deny_url: back({ error: 'access_denied' }),
     grant: { redirectUri, challenge, resource: resource ?? null, back },
   };
@@ -444,7 +451,8 @@ interface AiCaller { userId: string; connectionId: string; kind: ConnectionKind;
 
 /** The connection an access token at /api/mcp proves, or null (a 401). Session tokens and cookies never count here. */
 async function aiCaller(authorization: string | undefined): Promise<AiCaller | null> {
-  if (!authorization?.startsWith('Bearer ')) return null;
+  // The scheme is case-insensitive (RFC 7235 section 2.1).
+  if (!authorization || !/^bearer /i.test(authorization)) return null;
   const token = authorization.slice(7).trim();
   if (!token.startsWith(ACCESS_PREFIX)) return null;
   const [[row]] = await db.execute<ConnectionRow[]>(`SELECT c.id, c.user_id, c.kind, c.levels FROM ai_connections c JOIN users u ON u.id = c.user_id
@@ -500,6 +508,25 @@ async function toolRefusal(caller: AiCaller, module: AiModule, need: 'read' | 'r
   return null;
 }
 
+// --- What an AI connection sends -------------------------------------------------------------
+
+/**
+ * For a mail or an outside invitation sent in an AI connection's request
+ * (the request's origin, never the client's word): null for a person's own
+ * send, else the administrator's rule and the person's name for the notice.
+ * A person sending a draft the AI made sends it from UniHub, without it.
+ */
+async function aiOutgoing(userId: string): Promise<{ mode: 'drafts' | 'notice' | 'unmarked'; name: string } | null> {
+  if (requestOrigin()?.source !== 'ai') return null;
+  const mode = (await policyForEveryone('ai.outgoing')).everyone.value;
+  const [[person]] = await db.execute<RowDataPacket[]>('SELECT full_name, email FROM users WHERE id = ?', [userId]);
+  return { mode, name: String(person?.full_name || person?.email || 'a UniHub user') };
+}
+
+const aiNotice = (name: string) => `An AI assistant sent this message on behalf of ${name}.`;
+const aiInvitationPrefix = (name: string) => `[AI assistant for ${name}]`;
+const draftsOnly = () => forbidden('AI_DRAFTS_ONLY', 'Your administrator allows AI assistants only to prepare drafts. A person sends them from UniHub.');
+
 // --- The person's connections, for Settings › AI access and the administrator ---------------
 
 interface ListedRow extends RowDataPacket { id: string; name: string; kind: ConnectionKind; levels: string; redirect_uri: string; created_at: Date | string; expires_at: Date | string; last_used_at: Date | string | null }
@@ -522,7 +549,7 @@ async function revokeConnection(userId: string, connectionId: string, actorId: s
 }
 
 export {
-  AI_MODULES, aiCaller, aiOrigin, noteUse, approveAuthorizeRequest, authorizationServerMetadata, bearerChallenge, exchangeToken, listConnections,
+  AI_MODULES, aiCaller, aiInvitationPrefix, aiNotice, aiOrigin, aiOutgoing, draftsOnly, noteUse, approveAuthorizeRequest, authorizationServerMetadata, bearerChallenge, exchangeToken, listConnections,
   protectedResourceMetadata, readAuthorizeRequest, registerClient, revokeConnection, revokeConnections, revokeToken, toolRefusal,
 };
 export type { AiCaller, AiModule, AuthorizeParams, Refusal };

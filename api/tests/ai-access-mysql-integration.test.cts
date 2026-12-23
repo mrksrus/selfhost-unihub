@@ -4,8 +4,20 @@ import type { RowDataPacket } from 'mysql2/promise';
 const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const crypto = require('node:crypto') as typeof import('node:crypto');
+const fs = require('node:fs') as typeof import('node:fs');
+const os = require('node:os') as typeof import('node:os');
+const path = require('node:path') as typeof import('node:path');
+// Read when the API's modules load: the loopback SMTP peer, and files in a throwaway folder.
+const files = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'unihub-ai-tools-'));
+process.env.TRUSTED_MAIL_HOSTS = 'localhost';
+process.env.ENCRYPTION_KEY ||= 'synthetic-ai-access-test-key';
+process.env.RECORDINGS_ROOT = path.join(files, 'recordings');
+process.env.MAIL_RAW_STORAGE_ROOT = path.join(files, 'mail-raw');
+process.env.MAIL_ATTACHMENT_UPLOAD_ROOT = path.join(files, 'attachments');
+process.on('exit', () => fs.rmSync(files, { recursive: true, force: true }));
 const { withTestDatabase } = require('./helpers/test-database.cts') as import('./helpers/test-database.cts').TestDatabaseHelpers;
 const { seedPeople } = require('./helpers/people.cts') as import('./helpers/people.cts').PeopleHelpers;
+const { trySelfSigned, listen, smtpPeer } = require('./helpers/mail-peers.cts') as import('./helpers/mail-peers.cts').MailPeerHelpers;
 
 // AI access over MCP through the real request handler: UniHub as its own
 // OAuth server (registration, consent with password and second factor, PKCE,
@@ -79,6 +91,14 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.equal(registered.status, 201);
   assert.equal(registered.body.token_endpoint_auth_method, 'none');
   const clientId = registered.body.client_id as string;
+  // A client that never connected stays 30 days, like a connection.
+  const idle = (await register({ client_name: 'Idle Agent', redirect_uris: ['https://idle.example.test/cb'] })).body.client_id;
+  const kept = async (age: number) => {
+    await pool.execute('UPDATE ai_clients SET created_at = UTC_TIMESTAMP() - INTERVAL ? DAY WHERE id = ?', [age, idle]);
+    await register({ redirect_uris: ['https://agent.example.test/cb'] });
+    return (await pool.query<RowDataPacket[]>('SELECT id FROM ai_clients WHERE id = ?', [idle]))[0].length === 1;
+  };
+  assert.deepEqual([await kept(29), await kept(31)], [true, false]);
 
   // The consent page: what the client asks, checked; refusals with a reason.
   const request = (verifier: string, extra: Record<string, string> = {}) => ({ response_type: 'code', client_id: clientId, redirect_uri: 'http://127.0.0.1:53999/callback',
@@ -101,6 +121,10 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.equal((await groupPolicies(finance, { 'ai.calendar': 'off' })).status, 200);
   assert.equal(((await read(alex, request('v'.repeat(43)))).body.ceilings as FixtureValue).calendar, 'off', 'Alex is in both groups');
   assert.equal(((await read(blair, request('v'.repeat(43)))).body.ceilings as FixtureValue).calendar, 'read', 'Blair is in Support only');
+  // A "No AI" group: nothing a connection could reach, so no connection.
+  assert.equal((await groupPolicies(support, { 'ai.mail': 'off', 'ai.contacts': 'off', 'ai.calendar': 'off', 'ai.recordings': 'off' })).status, 200);
+  assert.equal((await read(blair, request('v'.repeat(43)))).body.code, 'AI_ACCESS_OFF');
+  assert.equal((await admin.request('PUT', `/api/admin/groups/${support}/policies`, { values: { 'ai.calendar': 'read' }, clear: ['ai.mail', 'ai.contacts', 'ai.recordings'], current_password: password })).status, 200);
 
   // Approving: the password and a fresh second factor; the levels within the ceilings.
   const approve = async (client: typeof blair, userId: string, verifier: string, choice: Record<string, unknown>, extra: Record<string, string> = {}) => {
@@ -155,10 +179,15 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.match(init.body.result.instructions, /Calendar and ToDo are one module/);
   assert.match(init.body.result.instructions, /chat/);
   assert.match(init.headers.get('content-type')!, /application\/json/);
-  const tools = (await mcp(access, 'tools/list')).body.result.tools as FixtureValue[];
-  assert.deepEqual(tools.map(tool => [tool.name, tool.annotations.readOnlyHint]), [['calendar_list_calendars', true]]);
+  // The scheme is case-insensitive.
+  const tools = (await mcp(null, 'tools/list', {}, { authorization: `bearer ${access}` })).body.result.tools as FixtureValue[];
+  assert.equal(tools.find(tool => tool.name === 'calendar_list_calendars')?.annotations.readOnlyHint, true);
   await casey.request('GET', '/api/calendar/calendars');
   const [[caseyCalendar]] = await pool.query<RowDataPacket[]>('SELECT id FROM calendar_calendars WHERE user_id = ?', [ids.stranger]);
+  // A read changes nothing: Blair's own UniHub calendar comes with her first use of the app.
+  assert.deepEqual(JSON.parse((await listCalendars(access)).body.result.content[0].text).calendars, []);
+  assert.equal((await pool.query<RowDataPacket[]>('SELECT id FROM calendar_calendars WHERE user_id = ?', [ids.member]))[0].length, 0);
+  await blair.request('GET', '/api/calendar/calendars');
   const listed = await listCalendars(access);
   const calendars = JSON.parse(listed.body.result.content[0].text).calendars as FixtureValue[];
   assert.ok(calendars.length >= 1 && calendars.every(calendar => calendar.permission === 'manage' && typeof calendar.in_todo === 'boolean'));
@@ -220,7 +249,7 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   await listCalendars(fresh);
   assert.equal((await used()).length, 2);
   assert.ok((await audit('ai.connection_made')).length >= 4);
-  assert.deepEqual([...new Set((await audit('ai.connection_refused')).map(row => detailsOf(row).reason))].sort(), ['limit', 'two_factor']);
+  assert.deepEqual([...new Set((await audit('ai.connection_refused')).map(row => detailsOf(row).reason))].sort(), ['limit', 'off', 'two_factor']);
 
   // The person's list and revoke; an administrator's; expiry.
   const mine = (await blair.request('GET', '/api/ai/connections')).body.connections as FixtureValue[];
@@ -266,4 +295,173 @@ test('AI access: OAuth with PKCE, the /api/mcp boundary, policies at each call, 
   assert.equal((await mcp(personal, 'tools/list')).status, 200, 'a personal one stays');
   const reasons = (await audit('ai.connection_revoked')).map(row => detailsOf(row).reason);
   for (const reason of ['refresh_reused', 'code_reused', 'person', 'administrator', 'two_factor_off', 'sessions_ended', 'role']) assert.ok(reasons.includes(reason), reason);
+});
+
+test('AI tools: the person\'s own data and what is shared with them, writes within the levels, the notice on what is sent, nothing of the never-list', { skip: !process.env.MYSQL_TEST_HOST, timeout: 600000 }, async t => {
+  const pool = await withTestDatabase(t);
+  const cert = trySelfSigned('localhost');
+  if (!cert) { t.skip('openssl unavailable'); return; }
+  const { captureLog } = require('../dist/src/log') as typeof import('../src/log');
+  t.after(captureLog(() => {}));
+  const { ids, clients, password, api, groups: { support } } = await seedPeople(t, pool);
+  const { admin, manager: alex, member: blair, stranger: casey } = clients;
+  const { encrypt } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
+  const { ALLOWED_ORIGINS } = require('../dist/src/config') as typeof import('../src/config');
+  const policies = (values: Record<string, unknown>, extra: Record<string, unknown> = {}) => admin.request('PUT', '/api/admin/policies', { values, current_password: password, ...extra });
+  assert.equal((await policies({ 'logs.activity': 'on', 'ai.access': 'on', 'ai.level': 'read_write' }, { ai_origin: ALLOWED_ORIGINS[0] ?? `https://${new URL(api.origin).host}` })).status, 200);
+  const query = async (sql: string, params: unknown[] = []) => (await pool.query<RowDataPacket[]>(sql, params))[0];
+
+  // Connections as the consent makes them (its flow is the test above).
+  await pool.execute('UPDATE users SET two_factor_enabled = TRUE WHERE id IN (?, ?)', [ids.member, ids.stranger]);
+  const clientId = crypto.randomUUID();
+  await pool.execute("INSERT INTO ai_clients (id, name, redirect_uris) VALUES (?, 'Synthetic Agent', '[\"https://agent.example.test/cb\"]')", [clientId]);
+  const connect = async (userId: string, levels: string) => {
+    const token = `uh_at_${crypto.randomBytes(32).toString('base64url')}`, id = crypto.randomUUID();
+    await pool.execute(`INSERT INTO ai_connections (id, user_id, client_id, kind, levels, redirect_uri, expires_at, access_hash, access_expires_at)
+      VALUES (?, ?, ?, 'personal', ?, 'https://agent.example.test/cb', UTC_TIMESTAMP() + INTERVAL 1 DAY, ?, UTC_TIMESTAMP() + INTERVAL 1 HOUR)`,
+    [id, userId, clientId, levels, crypto.createHash('sha256').update(token).digest('hex')]);
+    return { token, id };
+  };
+  const all = 'mail:read_write,contacts:read_write,calendar:read_write,recordings:read_write';
+  const mine = await connect(ids.member, all);
+  const reading = await connect(ids.member, 'mail:read,contacts:read,calendar:read,recordings:read');
+  let rpc = 0;
+  const post = async (token: string, body: unknown, headers: Record<string, string> = {}) => (await fetch(`${api.origin}/api/mcp`, { method: 'POST', body: JSON.stringify(body),
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${token}`, ...headers } })).json() as Promise<FixtureValue>;
+  const tool = async (who: { token: string }, name: string, args: Record<string, unknown> = {}): Promise<FixtureValue> => {
+    const reply = await post(who.token, { jsonrpc: '2.0', id: ++rpc, method: 'tools/call', params: { name, arguments: args } });
+    const content = reply.result?.content?.[0];
+    if (!reply.result) return { failed: reply.error };
+    if (reply.result.isError) return { refused: (() => { try { return JSON.parse(content.text).error.code; } catch { return content.text; } })() };
+    return content.type === 'text' ? JSON.parse(content.text) : content;
+  };
+
+  // Each person's data, made in the app.
+  const commands: string[] = [], messages: string[] = [];
+  const smtp = await listen(smtpPeer(cert, commands, { messages }));
+  t.after(smtp.close);
+  const account = crypto.randomUUID(), caseyAccount = crypto.randomUUID();
+  for (const [id, userId, address] of [[account, ids.member, 'blair@example.test'], [caseyAccount, ids.stranger, 'casey@example.test']]) {
+    await pool.execute(`INSERT INTO mail_accounts (id, user_id, email_address, provider, sync_mode, is_active, smtp_host, smtp_port, encrypted_password,
+      allow_self_signed, trusted_smtp_fingerprint256) VALUES (?, ?, ?, 'custom', 'download', TRUE, 'localhost', ?, ?, TRUE, ?)`, [id, userId, address, smtp.port, encrypt('synthetic-password'), cert.fingerprint256]);
+  }
+  const message = async (userId: string, accountId: string, subject: string) => {
+    const id = crypto.randomUUID();
+    await pool.execute(`INSERT INTO emails (id, user_id, mail_account_id, message_id, subject, from_address, to_addresses, folder, body_text, received_at)
+      VALUES (?, ?, ?, ?, ?, 'sender@example.test', '[]', 'inbox', 'Synthetic body text', UTC_TIMESTAMP())`, [id, userId, accountId, `<${id}@example.test>`, subject]);
+    return id;
+  };
+  const [blairMail, caseyMail] = [await message(ids.member, account, 'Plan for Blair'), await message(ids.stranger, caseyAccount, 'Plan for Casey')];
+  await blair.request('GET', '/api/mail/folders');
+  const contact = async (client: typeof blair, given: string) => ((await client.request('POST', '/api/contacts', { name: { given }, emails: [`${given.toLowerCase()}@example.test`] })).body as FixtureValue).contact.id as string;
+  const [blairContact, caseyContact] = [await contact(blair, 'Robin'), await contact(casey, 'Quinn')];
+  const event = async (client: typeof blair, title: string) => {
+    await client.request('GET', '/api/calendar/calendars');
+    const start = Date.now() + 86_400_000;
+    return (await client.request('POST', '/api/calendar/events', { title, start_time: new Date(start).toISOString(), end_time: new Date(start + 3_600_000).toISOString() })).body.event as FixtureValue;
+  };
+  const [blairEvent, caseyEvent, alexEvent] = [await event(blair, 'Blair review'), await event(casey, 'Casey review'), await event(alex, 'Support rota')];
+  const recording = async (userId: string, title: string, bytes: string) => {
+    const id = crypto.randomUUID(), file = path.join(process.env.RECORDINGS_ROOT!, userId, `${id}.webm`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, bytes);
+    await pool.execute('INSERT INTO recordings (id, user_id, title, content_type, size_bytes, storage_path) VALUES (?, ?, ?, \'audio/webm\', ?, ?)', [id, userId, title, bytes.length, file]);
+    return { id, file };
+  };
+  const [blairMemo, caseyMemo] = [await recording(ids.member, 'Blair memo', 'synthetic audio'), await recording(ids.stranger, 'Casey memo', 'other audio')];
+
+  // Never reachable: no tool deletes for good, empties the bin, reaches chat, accounts, security or sign-in.
+  const listed = (await post(mine.token, { jsonrpc: '2.0', id: ++rpc, method: 'tools/list' })).result.tools as FixtureValue[];
+  const names = listed.map(entry => entry.name as string);
+  assert.ok(names.length > 30);
+  for (const name of names) assert.doesNotMatch(name, /chat|delete|empty|purge|clear|password|two_factor|session|device|app_lock|connection|security|sign_in|^(?!mail_list_accounts$).*account/, name);
+  for (const entry of listed) assert.equal(entry.annotations.readOnlyHint, /_(list|search|get|read|candidates)(_|$)/.test(entry.name), entry.name);
+  const unknown = await tool(mine, 'bin_empty');
+  assert.ok(unknown.refused || unknown.failed, 'an unknown tool does nothing');
+  assert.equal((await tool(mine, 'settings_change', { module: 'mail', values: { bin_retention: '7' } })).refused, 'AI_SETTING_NOT_OFFERED');
+  assert.equal((await tool(mine, 'settings_change', { module: 'mail', values: { mail_preview_lines: 3 } })).settings.mail_preview_lines.value, 3);
+
+  // The person's own data; another person's is not found, read or written.
+  assert.equal((await tool(mine, 'mail_read_message', { id: blairMail })).text, 'Synthetic body text');
+  assert.deepEqual((await tool(mine, 'mail_search_messages', { folder: 'inbox' })).messages.map((row: FixtureValue) => row.id), [blairMail]);
+  assert.equal((await tool(mine, 'contacts_get', { id: blairContact })).contact.name.given, 'Robin');
+  assert.equal((await tool(mine, 'calendar_get_item', { id: blairEvent.id })).item.title, 'Blair review');
+  assert.equal((await tool(mine, 'recordings_get', { id: blairMemo.id })).recording.title, 'Blair memo');
+  const audio = await tool(mine, 'recordings_get_audio', { id: blairMemo.id });
+  assert.deepEqual([audio.type, audio.mimeType, Buffer.from(audio.data, 'base64').toString()], ['audio', 'audio/webm', 'synthetic audio']);
+  const big = await recording(ids.member, 'Long memo', 'x');
+  fs.truncateSync(big.file, 8 * 1024 * 1024 + 1);
+  assert.equal((await tool(mine, 'recordings_get_audio', { id: big.id })).refused, 'AI_AUDIO_TOO_LARGE');
+  for (const [name, args] of [['mail_read_message', { id: caseyMail }], ['contacts_get', { id: caseyContact }], ['calendar_get_item', { id: caseyEvent.id }],
+    ['recordings_get', { id: caseyMemo.id }], ['recordings_get_audio', { id: caseyMemo.id }], ['mail_set_flags', { id: caseyMail, starred: true }],
+    ['mail_move_to_trash', { ids: [caseyMail] }], ['contacts_move_to_bin', { id: caseyContact }], ['calendar_update_item', { id: caseyEvent.id, title: 'Taken' }],
+    ['calendar_move_to_bin', { id: caseyEvent.id }], ['recordings_update', { id: caseyMemo.id, title: 'Taken' }], ['recordings_move_to_bin', { id: caseyMemo.id }]] as const) {
+    const answer = await tool(mine, name, args);
+    // A bin answers an id it does not reach as the app does: nothing moved.
+    assert.ok(answer.refused || (Array.isArray(answer.bin_item_ids) && !answer.bin_item_ids.length), `${name}: ${JSON.stringify(answer).slice(0, 200)}`);
+  }
+  assert.deepEqual((await query('SELECT folder, is_starred FROM emails WHERE id = ?', [caseyMail]))[0], { folder: 'inbox', is_starred: 0 });
+  assert.equal((await query('SELECT title FROM calendar_events WHERE id = ?', [caseyEvent.id]))[0].title, 'Casey review');
+  assert.equal((await query('SELECT title FROM recordings WHERE id = ?', [caseyMemo.id]))[0].title, 'Casey memo');
+  assert.equal((await query('SELECT COUNT(*) AS n FROM contacts WHERE id = ?', [caseyContact]))[0].n, 1);
+
+  // A shared calendar follows its permission; a member who left loses it.
+  const share = (permission: string) => alex.request('PUT', `/api/calendar/calendars/${alexEvent.calendar_id}/shares`, { principal: { kind: 'group', id: support }, permission });
+  assert.equal((await share('read')).status, 200);
+  assert.equal((await tool(mine, 'calendar_get_item', { id: alexEvent.id })).item.title, 'Support rota');
+  assert.ok((await tool(mine, 'calendar_update_item', { id: alexEvent.id, title: 'Changed by AI' })).refused);
+  assert.equal((await share('edit')).status, 200);
+  assert.equal((await tool(mine, 'calendar_update_item', { id: alexEvent.id, title: 'Changed by AI' })).event.title, 'Changed by AI');
+
+  // Writes are refused at the read level, under a ceiling that is off, and with the module off.
+  assert.equal((await tool(reading, 'contacts_create', { contact: { name: { given: 'Sky' } } })).refused, 'AI_CONNECTION_LIMIT');
+  assert.equal((await admin.request('PUT', `/api/admin/groups/${support}/policies`, { values: { 'ai.contacts': 'off' }, current_password: password })).status, 200);
+  assert.equal((await tool(mine, 'contacts_create', { contact: { name: { given: 'Sky' } } })).refused, 'AI_POLICY_LIMIT');
+  assert.equal((await admin.request('PUT', `/api/admin/groups/${support}/policies`, { clear: ['ai.contacts'], current_password: password })).status, 200);
+  assert.equal((await blair.request('PUT', '/api/modules', { modules: { recordings: { enabled: false } } })).status, 200);
+  assert.equal((await tool(mine, 'recordings_update', { id: blairMemo.id, title: 'Renamed' })).refused, 'MODULE_OFF');
+  assert.equal((await blair.request('PUT', '/api/modules', { modules: { recordings: { enabled: true } } })).status, 200);
+  assert.equal((await query('SELECT COUNT(*) AS n FROM contacts WHERE user_id = ?', [ids.member]))[0].n, 1);
+  assert.equal((await alex.request('DELETE', `/api/groups/${support}/members/${ids.member}`)).status, 200);
+  assert.ok((await tool(mine, 'calendar_get_item', { id: alexEvent.id })).refused, 'Blair left Support');
+
+  // A write is in the Activity log as the AI's, with its connection; through the 2026-07-28 protocol too.
+  const modern = await post(mine.token, { jsonrpc: '2.0', id: ++rpc, method: 'tools/call', params: { name: 'contacts_create', arguments: { contact: { name: { given: 'Sky' } } },
+    _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': { name: 'synthetic-test-client', version: '1' }, 'io.modelcontextprotocol/clientCapabilities': {} } } },
+  { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/call', 'mcp-name': 'contacts_create' });
+  assert.equal(modern.result.isError, undefined, JSON.stringify(modern).slice(0, 300));
+  const sky = JSON.parse(modern.result.content[0].text).contact.id;
+  const [entry] = await query("SELECT actor_id, source, details FROM activity_log WHERE module = 'contacts' AND action = 'created' AND item_id = ?", [sky]);
+  assert.deepEqual([entry.actor_id, entry.source, (typeof entry.details === 'string' ? JSON.parse(entry.details) : entry.details).connection], [ids.member, 'ai', mine.id]);
+  assert.equal((await tool(mine, 'mail_move_to_trash', { ids: [blairMail] })).refused, undefined);
+  assert.equal((await query('SELECT folder FROM emails WHERE id = ?', [blairMail]))[0].folder, 'trash');
+  await tool(mine, 'mail_move_to_trash', { ids: [blairMail] });
+  assert.equal((await query('SELECT folder FROM emails WHERE id = ?', [blairMail]))[0].folder, 'trash', 'Trash again is no delete');
+
+  // What is sent: UniHub's notice heads both parts; a person sending the AI's draft adds none.
+  const notice = 'An AI assistant sent this message on behalf of Blair Member.';
+  const send = (args: Record<string, unknown> = {}) => tool(mine, 'mail_send', { account_id: account, to: 'friend@example.test', subject: 'Agenda', body: 'Hello there', body_html: '<p>Hello there</p>', ...args });
+  assert.equal((await send()).success, true);
+  const sent = messages.at(-1)!;
+  assert.ok(sent.includes(notice) && sent.includes(`<p>${notice}</p>`), sent.slice(0, 600));
+  assert.match((await query("SELECT body_text FROM emails WHERE user_id = ? AND folder = 'sent' ORDER BY received_at DESC LIMIT 1", [ids.member]))[0].body_text, /^An AI assistant sent this message/);
+  const draft = await tool(mine, 'mail_save_draft', { account_id: account, to: 'friend@example.test', subject: 'From the draft', body: 'Prepared text' });
+  assert.equal((await blair.request('POST', `/api/mail/drafts/${draft.draft.id}/send`, {})).status, 200);
+  assert.ok(messages.at(-1)!.includes('Prepared text') && !messages.at(-1)!.includes('An AI assistant'), 'the person sent it');
+
+  // Drafts only: nothing goes out.
+  assert.equal((await policies({ 'ai.outgoing': 'drafts' })).status, 200);
+  const before = messages.length;
+  assert.equal((await send()).refused, 'AI_DRAFTS_ONLY');
+  const second = await tool(mine, 'mail_save_draft', { account_id: account, to: 'friend@example.test', subject: 'Second', body: 'Kept as a draft' });
+  assert.equal((await tool(mine, 'mail_send_draft', { id: second.draft.id })).refused, 'AI_DRAFTS_ONLY');
+  assert.equal(messages.length, before);
+
+  // Without the notice: only with the justification, and the security log names who saved it.
+  assert.equal((await policies({ 'ai.outgoing': 'unmarked' })).body.code, 'AI_UNMARKED_JUSTIFICATION_REQUIRED');
+  assert.equal((await policies({ 'ai.outgoing': 'unmarked' }, { ai_unmarked_justified: true })).status, 200);
+  const [saved] = await query("SELECT actor_id, details FROM audit_log WHERE action = 'admin.policy_changed' AND JSON_VALUE(details, '$.key') = 'ai.outgoing' AND JSON_VALUE(details, '$.to') = 'unmarked'");
+  assert.deepEqual([saved.actor_id, (typeof saved.details === 'string' ? JSON.parse(saved.details) : saved.details).justified], [ids.admin, true]);
+  assert.equal((await send({ subject: 'Unmarked' })).success, true);
+  assert.ok(!messages.at(-1)!.includes('An AI assistant'));
 });

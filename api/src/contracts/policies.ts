@@ -116,6 +116,12 @@ export interface PolicyValues {
   'ai.connection_max_days': 7 | 30 | 90 | 180;
   /** How many live AI connections one person may have (installation only). */
   'ai.connections_per_person': 1 | 2 | 3 | 5 | 10;
+  /**
+   * Mail and outside invitations an AI connection sends (installation only):
+   * drafts only (a person sends them), with UniHub's notice (the default), or
+   * without it (saved only with an explicit justification).
+   */
+  'ai.outgoing': 'drafts' | 'notice' | 'unmarked';
 }
 
 /** What an AI connection may do in a module: nothing, read, or read and change. */

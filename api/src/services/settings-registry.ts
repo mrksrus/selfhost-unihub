@@ -297,6 +297,11 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
       5: 'You can have at most 5 AI connections, as your administrator set.',
       10: 'You can have at most 10 AI connections, as your administrator set.',
     } },
+  'ai.outgoing': { kind: { type: 'enum', values: ['notice', 'drafts', 'unmarked'] }, default: 'notice', refuses: [],
+    reasons: {
+      drafts: 'AI assistants can only prepare drafts; you send them from UniHub.',
+      unmarked: 'Mail and invitations an AI assistant sends for you carry no notice from UniHub.',
+    } },
 };
 
 // A module's AI ceiling: read_write leaves ai.level alone, read or off lowers it.
@@ -370,6 +375,7 @@ export const POLICY_EFFECTS: Readonly<Partial<Record<PolicyKey | 'bin.min_retent
   'ai.admin': 'Off, admin connections are refused at their next call.',
   'ai.connection_max_days': 'Applies to connections made from now on.',
   'ai.connections_per_person': 'Applies to connections made from now on; nobody loses one.',
+  'ai.outgoing': 'Applies to the next message an AI assistant sends. Without UniHub\'s notice it can be saved only with a confirmed justification, and the security log names who saved it.',
 };
 
 export { APP_LOCK_AREAS };

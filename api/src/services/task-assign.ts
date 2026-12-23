@@ -5,7 +5,7 @@ import type { AssigneeCandidatesResponse, TaskAssignee } from '../contracts/task
 import { membershipOf } from './groups';
 import { db } from '../state';
 import { badRequest, conflict, forbidden, notFound } from '../http/errors';
-import { log } from '../log';
+import { log, requestOrigin } from '../log';
 import { withTransaction } from './transactions';
 import { accessLevel, reachCandidates } from './access';
 import { isModuleEnabled } from './module-settings';
@@ -107,7 +107,7 @@ async function tell(notice: Notice, recipient: string | null, actorId: string, e
     const { enqueueFromSource } = require('./notifications') as typeof import('./notifications');
     await withTransaction(cx => enqueueFromSource({ kind: 'task-assigned', userId: recipient, sourceId: eventId,
       dedupeKey: notice === 'assigned' ? `task-assigned:${item}:${recipient}:${bucket}` : `task-${notice === 'done' ? 'done' : 'handed-back'}:${item}:${bucket}`,
-      url: `/todo?${notice === 'assigned' ? 'view=assigned&' : ''}task=${encodeURIComponent(eventId)}`, data: { notice, actorId, subtaskId } }, cx));
+      url: `/todo?${notice === 'assigned' ? 'view=assigned&' : ''}task=${encodeURIComponent(eventId)}`, data: { notice, actorId, subtaskId, ...(requestOrigin()?.source === 'ai' ? { ai: true } : {}) } }, cx));
   } catch (error) {
     log.error('calendar', 'Task notice failed', error);
   }

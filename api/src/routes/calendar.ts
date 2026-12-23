@@ -564,7 +564,8 @@ export = {
   'GET /api/calendar/events': async (req: Request, userId: string | null) => {
     if (!userId) return { error: 'Unauthorized', status: 401 };
     try {
-      await ensureDefaultLocalCalendarForUser(userId);
+      // An AI connection's read changes nothing (services/mcp-tools.ts).
+      if (!req.aiCaller) await ensureDefaultLocalCalendarForUser(userId);
       const url = new URL(req.url, `http://${req.headers.host}`);
       const includeTodos = url.searchParams.get('include_todos') === 'true';
       const includeDoneParam = url.searchParams.get('include_done');
