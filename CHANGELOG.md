@@ -27,6 +27,15 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   administrator. Connections made, revoked and refused, and one use entry per
   connection and hour, are security events; an instance restore clears all
   connections.
+- Administration tools for an AI client, when the administrator turns them
+  on: an administrator's administration connection reads health, people and
+  groups, devices, security events, the Activity log, the app log, security
+  findings and network labels, and can activate or deactivate a person, sign
+  out devices, change group members, acknowledge and review findings and
+  replace a network label, with the same checks as Admin and recorded as the
+  AI's. It never deletes, never changes roles, backups, policies, sign-in
+  methods or invites, and never reaches chat. Text from logs and people comes
+  back as data fields cut to length.
 
 ## 0.42.1
 

@@ -8,6 +8,7 @@ import { log } from '../log';
 import { asCaller } from './caller-proof';
 import { toolRefusal } from './ai-access';
 import { listCalendars } from './calendar';
+import { buildAdminServer } from './mcp-admin';
 
 // The MCP server at POST /api/mcp (the official SDK, stateless): one server
 // per request, built for the caller's connection, answering plain JSON. No
@@ -47,6 +48,7 @@ async function run(caller: AiCaller, module: AiModule, need: 'read' | 'read_writ
 }
 
 function buildServer(caller: AiCaller) {
+  if (caller.kind === 'admin') return buildAdminServer(caller);
   const server = new McpServer({ name: 'UniHub', version: packageJson.version }, { instructions: INSTRUCTIONS });
   server.registerTool('calendar_list_calendars', {
     title: 'List calendars',
