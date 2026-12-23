@@ -13,6 +13,7 @@ import { decodeXml, getFirstTag, getTagContent, openingTag, tagBlocks, tagPatter
 import * as graph from './calendar-graph';
 import { allDayRange, utcToZonedFields } from './calendar-ical';
 import { windowsZone } from './windows-zones';
+import { msg } from '../i18n';
 
 interface Login extends EwsLogin { ews?: string | null }
 /** A colleague's calendar the person added by address, and the folder id Exchange gave it. */
@@ -62,7 +63,7 @@ function refusal(code: string | null | undefined) {
     return ewsError('Your Exchange password has expired. Change it in Outlook on the web, then enter it in the mail account.', 401, 'EWS_PASSWORD_EXPIRED');
   }
   if (code === 'ErrorServerBusy') return ewsError('Exchange is busy. UniHub tries again later.', 503, 'EWS_BUSY');
-  return ewsError(`Exchange answered ${code && /^\w+$/.test(code) ? code : 'with an error'}.`, 502, 'EWS_ERROR');
+  return ewsError(code && /^\w+$/.test(code) ? msg`Exchange answered ${code}.` : 'Exchange answered with an error.', 502, 'EWS_ERROR');
 }
 
 function writeRefusal(code: string | null | undefined) {
@@ -146,11 +147,12 @@ async function findColleagueCalendar(login: Login, address: string): Promise<Col
     + `<t:EmailAddress>${xmlText(address)}</t:EmailAddress></t:Mailbox></t:DistinguishedFolderId></m:FolderIds></m:GetFolder>`);
   const [folder] = message?.ok ? folders(message.xml) : [];
   if (folder?.read) return { address, id: folder.id };
-  const reason = folder ? 'shares only free and busy times'
-    : message?.code === 'ErrorNonExistentMailbox' ? 'has no mailbox on this Exchange server'
-      : message?.code === 'ErrorAccessDenied' || message?.code === 'ErrorItemNotFound' || message?.code === 'ErrorFolderNotFound' ? 'has not shared a calendar with you' : null;
+  // One whole sentence per reason, so another language can order its words.
+  const reason = folder ? msg`${address} shares only free and busy times.`
+    : message?.code === 'ErrorNonExistentMailbox' ? msg`${address} has no mailbox on this Exchange server.`
+      : message?.code === 'ErrorAccessDenied' || message?.code === 'ErrorItemNotFound' || message?.code === 'ErrorFolderNotFound' ? msg`${address} has not shared a calendar with you.` : null;
   if (!reason) throw refusal(message?.code);
-  throw ewsError(`${address} ${reason}.`, 409, 'EWS_SHARED_REFUSED');
+  throw ewsError(reason, 409, 'EWS_SHARED_REFUSED');
 }
 
 /** A new calendar below the mailbox's Calendar folder; answers its id. */

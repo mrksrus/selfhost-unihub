@@ -14,11 +14,14 @@ import { fileRemovalGate } from './file-removal-gate';
 import { assertFinalStep } from './final-step';
 import { accountSnapshot, assertUnchanged, storedAccountId } from './account-identity';
 import { withPersonLock } from './person-lock';
+import { s, tr } from '../i18n';
+import { currentLanguage } from '../i18n/language';
+import { refusalError, type Message } from '../http/errors';
 
 type IdRow = RowDataPacket & { id: string };
 interface CalendarCounts { calendar_accounts: number | string; calendar_events: number | string }
 
-const fail = (message: string | null, status = 409) => Object.assign(new Error(message || ''), { status });
+const fail = (message: Message | null, status = 409) => refusalError(message || '', { status });
 const enabled = (value: unknown) => value === true || value === 1 || value === '1';
 // The request that asked, for the activity log's client address; adminId
 // when an administrator acts for the person (routes/admin-people.ts): the
@@ -56,10 +59,10 @@ async function purgePreview(userId: string, accountId: string, executor: SqlExec
   // Purging also removes the linked calendar: Calendar data changes only while
   // that module is on.
   const calendarOff = calendarAccounts > 0 && !await isModuleEnabled(userId, 'calendar', executor);
-  const reason = enabled(account.is_active) && !disconnecting ? 'Disconnect this account before permanently removing its retained mail.'
-    : calendarOff ? 'This account has a linked calendar and Calendar is turned off. Turn Calendar on to delete it with the account.'
-    : Number(counts.recovered_elsewhere) ? 'This account is the source of mail retained in another account.'
-      : Number(operations.unresolved_operations) ? 'Provider changes have an unresolved outcome. Reconnect and reconcile them before purging.' : null;
+  const reason = enabled(account.is_active) && !disconnecting ? s('Disconnect this account before permanently removing its retained mail.')
+    : calendarOff ? s('This account has a linked calendar and Calendar is turned off. Turn Calendar on to delete it with the account.')
+    : Number(counts.recovered_elsewhere) ? s('This account is the source of mail retained in another account.')
+      : Number(operations.unresolved_operations) ? s('Provider changes have an unresolved outcome. Reconnect and reconcile them before purging.') : null;
   return { account_id: accountId, email_count: Number(counts.email_count), raw_count: Number(counts.raw_count) || 0,
     attachment_count: Number(attachments.attachment_count), unresolved_operations: Number(operations.unresolved_operations),
     calendar_accounts: calendarAccounts, calendar_events: Number(calendar.calendar_events) || 0,
@@ -81,6 +84,8 @@ async function disconnectNow(userId: string, accountId: string, { req = null, ad
   if (!owned) throw fail('Account not found', 404);
   // The account as this change found it: its credential goes only if it is still the one seen (account-identity.ts).
   const seen = accountSnapshot('mail', owned as RowDataPacket & { id: string });
+  // Read before the change takes its connection.
+  const lang = await currentLanguage();
   return withOwnedStop(accountId, 'Account disconnected', committed => withMailAccountLock(accountId, async () => {
     const connection = await db.getConnection();
     try {
@@ -114,7 +119,7 @@ async function disconnectNow(userId: string, accountId: string, { req = null, ad
       // Read again: a restored calendar a sync linked after the read above is
       // stopped too (a sync linking it later reads the disconnected account).
       await stopLinkedCalendarWork(userId, accountId, connection).catch((error: Error) => console.error('[MAIL] Could not stop linked calendar work:', error.message));
-      return { message: 'Account disconnected. Retained mail and operation history are still available.', disconnected: true, retained_mail: true };
+      return { message: tr(lang, 'Account disconnected. Retained mail and operation history are still available.'), disconnected: true, retained_mail: true };
     } catch (error) { await connection.rollback().catch(() => undefined); throw error; }
     finally { connection.release(); }
   }));
@@ -226,7 +231,7 @@ async function purgeNow(userId: string, accountId: string, confirmation: unknown
     }));
     const { files, raw } = removal === 'deferred'
       ? { files: { deletedFiles: 0, failedFiles: 0 }, raw: { deletedFiles: 0, failedFiles: 0 } } : removal;
-    return { message: 'Disconnected account and its retained local mail and linked calendar permanently removed. Provider mail and events were not changed.', purged: true,
+    return { message: tr(await currentLanguage(), 'Disconnected account and its retained local mail and linked calendar permanently removed. Provider mail and events were not changed.'), purged: true,
       email_count: preview!.email_count, deletedAttachmentFiles: files.deletedFiles, failedAttachmentFiles: files.failedFiles,
       deletedRawFiles: raw.deletedFiles, failedRawFiles: raw.failedFiles };
   }));

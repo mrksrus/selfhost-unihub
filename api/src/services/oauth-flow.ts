@@ -11,7 +11,8 @@ import { COOKIE_SECURE } from '../config';
 import { liveSessionId } from './sessions';
 import { assertAllowed } from './settings';
 import { log } from '../log';
-import { msg } from '../i18n';
+import { Msg, msg, s, tr, trMaybe, type Lang } from '../i18n';
+import { requestLanguage } from '../i18n/language';
 
 // A person's sign-in at a provider that connects a mailbox, or signs one in
 // again. Pending sign-ins live in memory for ten minutes (a restart means
@@ -36,10 +37,10 @@ const same = (stored: string | null, given: string) => {
   return !!stored && a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 const escape = (text: string) => text.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
-function page(title: string, text: string, form = '', head = ''): RouteResponse {
-  return { __html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head}
+function page(lang: Lang, title: string | Msg, text: string | Msg, form = '', head = ''): RouteResponse {
+  return { __html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head}
 <title>UniHub</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.5">
-<h1 style="font-size:1.25rem">${escape(title)}</h1><p>${escape(text)}</p>${form}</body></html>` };
+<h1 style="font-size:1.25rem">${escape(tr(lang, title))}</h1><p>${escape(tr(lang, text))}</p>${form}</body></html>` };
 }
 
 const FAILURES: Partial<Record<OAuthFailure['kind'], SignInFailure>> = { consent: 'admin_consent_required', cancelled: 'cancelled' };
@@ -51,7 +52,7 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     : account.provider === id || host(account.imap_host) === mail.imapHost;
   // A password account at the provider's IMAP host with another SMTP host is told which address to correct first.
   const notProvided = (account: RowDataPacket) => account.provider !== id && hosts?.imap.includes(host(account.imap_host))
-    ? `Set this account's outgoing (SMTP) server to ${mail.smtpHost} first, then sign in with ${label}.` : `This account is not a ${label} mailbox.`;
+    ? msg`Set this account's outgoing (SMTP) server to ${mail.smtpHost} first, then sign in with ${label}.` : msg`This account is not a ${label} mailbox.`;
   const sameAddress = oauth.provider.sameAddress ?? ((stored: string, signedIn: string) => stored.toLowerCase() === signedIn.toLowerCase());
   const COOKIE_PATH = `/api/oauth/${id}`;
   const pending = new Map<string, Pending>();
@@ -66,7 +67,7 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
     const registration = await oauth.loadRegistration();
     if (!registration?.secret) {
-      return { error: msg`${label} sign-in is not set up on this server. Your administrator has to set up ${product} first.`, code: notSetUpCode, status: 409 };
+      return { error: msg`${label} sign-in is not set up on this server. Your administrator has to set up ${new Msg(product, [])} first.`, code: notSetUpCode, status: 409 };
     }
     live(() => false);
     if ([...pending.values()].filter(entry => entry.userId === userId && !entry.result).length >= 5) {
@@ -92,9 +93,11 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
   }
 
   /** GET /api/mail/oauth/<id>/:flow: the result for the page that started it. */
-  function signInStatus(userId: string, flow: string): SignInStatus {
+  function signInStatus(userId: string, flow: string, lang: Lang = 'en'): SignInStatus {
     const entry = live(candidate => candidate.flow === flow && candidate.userId === userId);
-    return entry ? entry.result ?? { state: 'waiting' } : { state: 'failed', code: 'expired', error: 'The sign-in expired. Start it again.' };
+    const status: SignInStatus = entry ? entry.result ?? { state: 'waiting' } : { state: 'failed', code: 'expired', error: s('The sign-in expired. Start it again.') };
+    // The result is kept in English; the page that asks reads it in its language.
+    return status.state === 'failed' && status.error ? { ...status, error: trMaybe(lang, status.error)! } : status;
   }
 
   /**
@@ -106,22 +109,23 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     const url = new URL(req.url || '/', 'http://unihub.invalid');
     const flow = url.searchParams.get('flow') || '', key = url.searchParams.get('key') || '';
     const entry = live(candidate => candidate.flow === flow && same(candidate.key, key));
-    if (!entry) return page('This link has expired', 'It was already used, or more than ten minutes have passed. Start again from UniHub.');
-    if (userId && userId !== entry.userId) return page('Another UniHub account is signed in here', 'This sign-in was started from a different UniHub account. Start it from your own account.');
+    const lang = await requestLanguage(req);
+    if (!entry) return page(lang, s('This link has expired'), s('It was already used, or more than ten minutes have passed. Start again from UniHub.'));
+    if (userId && userId !== entry.userId) return page(lang, s('Another UniHub account is signed in here'), s('This sign-in was started from a different UniHub account. Start it from your own account.'));
     if (!userId && !confirmed) {
       const [[person]] = await db.execute<RowDataPacket[]>('SELECT full_name, email FROM users WHERE id = ?', [entry.userId]);
-      return page(`Connect a ${label} mailbox`, `You are connecting a ${label} mailbox to the UniHub account ${person?.full_name || ''} (${person?.email || ''}) on this server. Continue only if you started this yourself.`,
-        `<form method="post" action="${COOKIE_PATH}/go?${escape(new URLSearchParams({ flow, key }).toString())}"><button type="submit">Continue to ${label}</button></form>`);
+      return page(lang, msg`Connect a ${label} mailbox`, msg`You are connecting a ${label} mailbox to the UniHub account ${person?.full_name || ''} (${person?.email || ''}) on this server. Continue only if you started this yourself.`,
+        `<form method="post" action="${COOKIE_PATH}/go?${escape(new URLSearchParams({ flow, key }).toString())}"><button type="submit">${escape(tr(lang, msg`Continue to ${label}`))}</button></form>`);
     }
     const registration = await oauth.loadRegistration();
-    if (!registration?.secret) return page(`${label} sign-in is not set up`, `Your administrator has to set up ${product} on this server first.`);
+    if (!registration?.secret) return page(lang, msg`${label} sign-in is not set up`, msg`Your administrator has to set up ${new Msg(product, [])} on this server first.`);
     const cookie = random();
     Object.assign(entry, { key: null, viaSession: !!userId, cookieHash: digest(cookie) });
     appendSetCookie(res, `${cookieName(entry.flow)}=${cookie}; HttpOnly; ${COOKIE_SECURE ? 'Secure; ' : ''}SameSite=Lax; Path=${COOKIE_PATH}; Max-Age=600`);
     const to = oauth.authorizeUrl(registration, entry.state!, entry.verifier, entry.hint);
     if (!confirmed) return { __redirect: to };
     // The page's form-action policy also holds the redirect after a form POST; a navigation from a page is not held.
-    return page(`Going on to ${label}`, `If ${label} does not open, use the link below.`, `<p><a href="${escape(to)}">Continue to ${label}</a></p>`,
+    return page(lang, msg`Going on to ${label}`, msg`If ${label} does not open, use the link below.`, `<p><a href="${escape(to)}">${escape(tr(lang, msg`Continue to ${label}`))}</a></p>`,
       `<meta http-equiv="refresh" content="0;url=${escape(to)}">`);
   }
 
@@ -129,14 +133,15 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
   async function finishSignIn(req: RouteRequest, res: ServerResponse): Promise<RouteResponse> {
     const url = new URL(req.url || '/', 'http://unihub.invalid');
     const entry = live(candidate => same(candidate.state, url.searchParams.get('state') || ''));
-    if (!entry) return page('This sign-in has expired', 'It was already finished, or more than ten minutes have passed. Start again from UniHub.');
+    const lang = await requestLanguage(req);
+    if (!entry) return page(lang, s('This sign-in has expired'), s('It was already finished, or more than ten minutes have passed. Start again from UniHub.'));
     entry.state = null;
     const cookie = parseCookies(req)[cookieName(entry.flow)] || '';
     appendSetCookie(res, `${cookieName(entry.flow)}=; HttpOnly; ${COOKIE_SECURE ? 'Secure; ' : ''}SameSite=Lax; Path=${COOKIE_PATH}; Max-Age=0`);
-    const fail = (code: SignInFailure, error: string) => {
-      entry.result = { state: 'failed', code, error };
+    const fail = (code: SignInFailure, error: string | Msg) => {
+      entry.result = { state: 'failed', code, error: String(error) };
       entry.expires = Date.now() + TEN_MINUTES;
-      return page(`${label} mailbox not connected`, `${error} Go back to UniHub.`);
+      return page(lang, msg`${label} mailbox not connected`, msg`${error instanceof Msg ? error : new Msg(error, [])} Go back to UniHub.`);
     };
     if (!entry.cookieHash || !same(entry.cookieHash, digest(cookie))) return fail('refused', 'The sign-in did not come back to the browser it was started in.');
     const [sessions] = await db.execute<RowDataPacket[]>(`SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id
@@ -146,7 +151,7 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
     let signedIn: Awaited<ReturnType<typeof oauth.redeemCode>>;
     try {
       const registration = await oauth.loadRegistration();
-      if (!registration) throw Object.assign(new Error(`${label} sign-in is not set up on this server.`), { kind: 'not_set_up' });
+      if (!registration) throw Object.assign(new Error(oauth.provider.messages.not_set_up), { kind: 'not_set_up' });
       if (url.searchParams.get('error')) throw oauth.provider.classify(400, { error: url.searchParams.get('error'), error_description: url.searchParams.get('error_description') });
       signedIn = await oauth.redeemCode(registration, url.searchParams.get('code') || '', entry.verifier);
     } catch (error) {
@@ -163,7 +168,7 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
         if (!account) return fail('refused', 'The mail account was removed in the meantime.');
         if (!provides(account)) return fail('refused', notProvided(account));
         if (![account.username, account.email_address].some(name => sameAddress(String(name || ''), signedIn.name))) {
-          return fail('wrong_account', `You signed in at ${label} as ${signedIn.name}, not as the owner of this mailbox.`);
+          return fail('wrong_account', msg`You signed in at ${label} as ${signedIn.name}, not as the owner of this mailbox.`);
         }
         result = await changes.updateMailAccount(entry.userId, entry.accountId, { is_active: true, encrypted_password: signedIn.refreshToken,
           ...(oauth.provider.signedInLogin ? { username: signedIn.name } : {}) }, {}, login);
@@ -173,13 +178,13 @@ function signInFlow<R extends BaseRegistration, S extends string>(oauth: Provide
           imap_host: mail.imapHost, imap_port: mail.imapPort, smtp_host: mail.smtpHost, smtp_port: mail.smtpPort }, {}, login);
       }
     } catch (error) {
-      result = { error: (error as ApiError).status && (error as ApiError).status! < 500 ? (error as Error).message : 'The mail account could not be saved.' };
+      result = { error: (error as ApiError).status && (error as ApiError).status! < 500 ? (error as ApiError & { msg?: Msg }).msg ?? (error as Error).message : s('The mail account could not be saved.') };
     }
     const account = result.account as { id?: string } | undefined;
-    if (result.error || !account?.id) return fail('refused', String(result.error || 'The mail account could not be saved.'));
+    if (result.error || !account?.id) return fail('refused', result.error instanceof Msg ? result.error : String(result.error || 'The mail account could not be saved.'));
     entry.result = { state: 'connected', account_id: account.id, ...(signedIn.calendar === undefined ? {} : { calendar: signedIn.calendar }) };
     entry.expires = Date.now() + TEN_MINUTES;
-    return entry.viaSession ? { __redirect: '/mail' } : page(`${label} mailbox connected`, 'Go back to UniHub.');
+    return entry.viaSession ? { __redirect: '/mail' } : page(lang, msg`${label} mailbox connected`, s('Go back to UniHub.'));
   }
 
   return { startSignIn, signInStatus, goToProvider, finishSignIn };

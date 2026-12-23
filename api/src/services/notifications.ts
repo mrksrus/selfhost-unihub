@@ -13,8 +13,8 @@ import { ApiError, badRequest } from '../http/errors';
 import { isModuleBackgroundEnabled } from './module-settings';
 import { blockedBackgroundModulesByUser } from './access-policy';
 import { appLockRequirementFor, defaultSettingValues, settingValues } from './settings';
-import { Msg, msg, tr, type Lang } from '../i18n';
-import { userLanguage } from '../i18n/language';
+import { Msg, msg, s, tr, trMaybe, type Lang } from '../i18n';
+import { currentLanguage, userLanguage } from '../i18n/language';
 import { mailFolderRoles } from './mail-folders';
 import { ROLE_PERMISSIONS } from '../security/permissions';
 import { twoFactorRequirement } from './sign-in-policies';
@@ -127,7 +127,7 @@ async function deviceStatus(userId: string, endpoint: unknown) {
     sessionExpiresAt: iso(devices[0].expires_at),
     lastSentAt,
     pending: Number(summary?.pending || 0),
-    lastError: failure ? { message: failure.last_error, at: iso(failure.created_at) } : null,
+    lastError: failure ? { message: trMaybe(await currentLanguage(), failure.last_error), at: iso(failure.created_at) } : null,
   };
 }
 
@@ -271,14 +271,14 @@ async function snoozeLevel(userId: string, email: SnoozeSource, connection: SqlE
 // One per schedule key and outcome: a rescheduled send has a new key.
 async function enqueueScheduledSendProblem({ userId, emailId, scheduleId, sendKey, status }: { userId: string; emailId: string; scheduleId: string; sendKey: string; status: 'failed' | 'unknown' }) {
   return inTransaction(db, connection => enqueueEvent({ userId, dedupeKey: `scheduled-send:${sendKey}:${status}`, kind: 'scheduled-send', sourceId: scheduleId,
-    title: status === 'failed' ? 'Scheduled email not sent' : 'Scheduled email may not have been sent',
-    body: status === 'failed' ? 'Open Drafts to see why and send it again.' : 'Check Sent before sending it again.',
+    title: status === 'failed' ? s('Scheduled email not sent') : s('Scheduled email may not have been sent'),
+    body: status === 'failed' ? s('Open Drafts to see why and send it again.') : s('Check Sent before sending it again.'),
     url: `/mail?folder=drafts&email=${encodeURIComponent(emailId)}`, expiresAt: new Date(Date.now() + DAY_MS) }, connection));
 }
 /** Asks the person's devices in Chat to approve a waiting one; at most one in ten minutes per device. */
 async function enqueueChatDeviceApproval(userId: string, chatDeviceId: string) {
   return inTransaction(db, connection => enqueueEvent({ userId, dedupeKey: `chat_device:${chatDeviceId}:${Math.floor(Date.now() / 600000)}`, kind: 'chat_device',
-    sourceId: chatDeviceId, title: 'Approve a new device?', body: 'A device signed in to your account asks to join your chats.',
+    sourceId: chatDeviceId, title: s('Approve a new device?'), body: s('A device signed in to your account asks to join your chats.'),
     url: `/chat?approve=${encodeURIComponent(chatDeviceId)}`, expiresAt: new Date(Date.now() + 600000) }, connection));
 }
 /** "Sign in again" for a mailbox that signs in at `provider`, once per failure; kept for seven days while it applies. */
@@ -288,7 +288,7 @@ async function enqueueMailSignIn(userId: string, accountId: string, provider: st
   // At the account's lowest detail level no address, as its other mail notifications.
   const named = (await scopedValues('mail_account', userId, accountId, db)).notify_detail !== 'none';
   return inTransaction(db, connection => enqueueEvent({ userId, dedupeKey: `mail-sign-in:${accountId}:${Date.now()}`, kind: 'mail-sign-in', sourceId: accountId,
-    title: named ? msg`Sign in to ${account.email_address} again` : 'A mail account needs attention', body: msg`${provider} ended UniHub's access to this mailbox. Your mail is kept.`,
+    title: named ? msg`Sign in to ${account.email_address} again` : s('A mail account needs attention'), body: msg`${provider} ended UniHub's access to this mailbox. Your mail is kept.`,
     url: `/mail?account=${encodeURIComponent(accountId)}`, expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
 }
 /** Tells everyone who manages the server's settings about a provider's registration; `key` makes it once. */
@@ -312,7 +312,7 @@ async function enqueueSecurityFinding(findingId: string, { title, body }: Render
 /** "New sign-in to your account" for a sign-in on a new device; nobody can switch it off. */
 async function enqueueNewSignIn(userId: string, dedupeKey: string, body: string | Msg) {
   return inTransaction(db, connection => enqueueEvent({ userId, dedupeKey: `new-sign-in:${dedupeKey}`, kind: 'new-sign-in',
-    title: 'New sign-in to your account', body, url: '/settings?section=security', expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
+    title: s('New sign-in to your account'), body, url: '/settings?section=security', expiresAt: new Date(Date.now() + 7 * DAY_MS) }, connection));
 }
 /** Announces a snoozed message that came back, in the transaction that returned it. */
 async function enqueueSnoozeReturn({ userId, emailId, returnedAt }: { userId: string; emailId: string; returnedAt: string }, connection: SqlExecutor) {
@@ -363,8 +363,8 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     },
     expiresAt: (_email, _payload, now) => new Date(now + DAY_MS),
   }),
-  calendar: newCalendarItem('New Calendar Event'),
-  todo: newCalendarItem('New ToDo'),
+  calendar: newCalendarItem(s('New Calendar Event')),
+  todo: newCalendarItem(s('New ToDo')),
   reminder: defineSourceKind<CalendarSource>({
     module: 'calendar', load: loadCalendarEvent, level: calendarLevel,
     matches: (event, payload, now) => reminderIsCurrent(event, payload, now),
@@ -466,7 +466,7 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
       const [uploads] = await connection.execute<RowDataPacket[]>('SELECT bytes_received FROM recording_uploads WHERE id = ? AND user_id = ?', [row.source_id, row.user_id]);
       return !!uploads[0] && Number(uploads[0].bytes_received) === Number(payload.bytesReceived);
     },
-    none: { title: 'Recording not uploaded yet', body: 'Open UniHub on the device that recorded it to finish.' },
+    none: { title: s('Recording not uploaded yet'), body: s('Open UniHub on the device that recorded it to finish.') },
   },
   // A scheduled send that did not go out (mail-scheduled-send.ts). No message
   // content: the person opens Drafts to see which one.
@@ -487,12 +487,12 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
       // The address was named at the level when queued; a stricter level chosen since hides it.
       return (await scopedValues('mail_account', row.user_id, row.source_id, connection)).notify_detail === 'none' ? 'none' : true;
     },
-    none: { title: 'A mail account needs attention', body: '' },
+    none: { title: s('A mail account needs attention'), body: '' },
   },
   // A provider's registration: its secret refused or (Microsoft's) about to expire. Administrators only.
   'provider-registration': {
     module: null,
-    none: { title: 'Server settings need attention', body: '' },
+    none: { title: s('Server settings need attention'), body: '' },
   },
   // A security finding, to administrators while it is open (security-rules.ts). Never an address.
   'security-finding': {
@@ -501,12 +501,12 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
       const [rows] = await connection.execute<RowDataPacket[]>("SELECT id FROM security_findings WHERE id = ? AND state = 'open'", [row.source_id]);
       return rows.length > 0;
     },
-    none: { title: 'Security: review a sign-in', body: '' },
+    none: { title: s('Security: review a sign-in'), body: '' },
   },
   // A sign-in to the person's account on a new device; the device in words only.
   'new-sign-in': {
     module: null,
-    none: { title: 'New sign-in to your account', body: '' },
+    none: { title: s('New sign-in to your account'), body: '' },
   },
   session: {
     module: null,
@@ -693,8 +693,8 @@ async function enqueueTestNotification(userId: string, endpoint: unknown) {
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
-    const eventId = await enqueueEvent({ userId, dedupeKey: `test:${hash(endpoint)}:${Math.floor(Date.now() / 30000)}`, kind: 'test', title: 'UniHub notifications are working',
-      body: 'This notification was sent through the server to this device.', url: '/settings', expiresAt: new Date(Date.now() + 3600000), endpointHash: hash(endpoint) }, connection);
+    const eventId = await enqueueEvent({ userId, dedupeKey: `test:${hash(endpoint)}:${Math.floor(Date.now() / 30000)}`, kind: 'test', title: s('UniHub notifications are working'),
+      body: s('This notification was sent through the server to this device.'), url: '/settings', expiresAt: new Date(Date.now() + 3600000), endpointHash: hash(endpoint) }, connection);
     await connection.commit();
     return { queued: !!eventId };
   } catch (error) { await connection.rollback(); throw error; }
@@ -882,7 +882,7 @@ async function enqueueSessionExpiryWarnings(connection: SqlExecutor) {
     const expiresAt = asUtcDate(row.expires_at);
     const hoursLeft = Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 3600000));
     const eventId = await enqueueEvent({ userId: row.user_id, dedupeKey: `session-expiry:${row.endpoint_hash}:${expiresAt.toISOString()}`, kind: 'session', sourceId: row.session_id,
-      title: 'Notifications will stop soon', body: hoursLeft >= 36 ? msg`Open UniHub on this device within ${Math.round(hoursLeft / 24)} days to keep notifications on.`
+      title: s('Notifications will stop soon'), body: hoursLeft >= 36 ? msg`Open UniHub on this device within ${Math.round(hoursLeft / 24)} days to keep notifications on.`
         : msg`Open UniHub on this device within ${hoursLeft} hours to keep notifications on.`,
       url: '/settings', expiresAt, endpointHash: row.endpoint_hash }, connection);
     if (eventId) queued++;
@@ -911,7 +911,7 @@ async function enqueueStalledRecordingUploads(connection: SqlExecutor, blocked: 
     const bytesReceived = Number(row.bytes_received);
     const percent = Math.min(99, Math.floor((bytesReceived / Math.max(1, Number(row.total_bytes))) * 100));
     const eventId = await enqueueEvent({ userId: row.user_id, dedupeKey: `recording-upload:${row.id}:${bytesReceived}`, kind: 'recording', sourceId: row.id,
-      title: 'Recording not uploaded yet', body: msg`"${String(row.title || 'Recording').slice(0, 80)}" stopped at ${percent}%. It is saved on the device that recorded it. Open UniHub there to finish.`,
+      title: s('Recording not uploaded yet'), body: msg`"${String(row.title || 'Recording').slice(0, 80)}" stopped at ${percent}%. It is saved on the device that recorded it. Open UniHub there to finish.`,
       url: '/recordings', expiresAt: asUtcDate(row.expires_at), data: { bytesReceived, tag: `recording-upload:${row.id}` } }, connection);
     if (eventId) queued++;
   }

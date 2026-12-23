@@ -5,6 +5,7 @@ import { encrypt, decrypt } from '../security/encryption';
 import { pushAgent } from './push-transport';
 import { asUtcDate, hash, retryDisposition } from './notification-rules';
 import { controlPool } from './side-pools';
+import { msg } from '../i18n';
 
 // Delivery transports, keyed by the kind of target a delivery row points at
 // (push_subscriptions.transport).
@@ -80,7 +81,7 @@ const webPushTransport: NotificationTransport<WebPushTarget> = {
     } catch (error) {
       const outcome = retryDisposition(error as PushError, attempts);
       return { sent: false, targetGone: !!outcome.expired, retry: !!outcome.retry, nextAttempt: outcome.nextAttempt || null,
-        error: `Push service ${Number((error as PushError).statusCode) || 'network error'}` };
+        error: String(msg`Push service ${Number((error as PushError).statusCode) || 'network error'}`) };
     }
   },
   async discardTarget(connection, target) {

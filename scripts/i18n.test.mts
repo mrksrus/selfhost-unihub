@@ -141,7 +141,7 @@ test('server sentences and Android strings need German once their area is open',
     'android/app/src/main/res/values/strings.xml': '<resources>\n  <string name="connect">Connect to %1$s</string>\n  <string name="app" translatable="false">UniHub</string>\n</resources>\n',
     'android/app/src/main/res/values-de/strings.xml': '<resources>\n  <string name="connect">Verbinden</string>\n</resources>\n',
   });
-  assert.deepEqual(check(root).problems, []);
+  assert.deepEqual(check(root, new Set(['server', 'android'])).problems, []);
   assert.deepEqual(check(root, new Set()).problems, [
     "api/src/routes/notes.ts:1: a refusal with values needs msg``: 'Too long by {n}'",
     "api/src/i18n/de.ts: no text uses 'Gone'",

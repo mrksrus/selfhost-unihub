@@ -14,7 +14,8 @@ import {
   resolveNetworkHost,
   resolveMailConnectionTarget,
 } from '../security/outbound-network';
-import { msg } from '../i18n';
+import { msg, s, tr } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 interface MailHostSettings { imap_host?: unknown; imap_port?: unknown; smtp_host?: unknown; smtp_port?: unknown }
 interface TransportAccount extends MailAccountIdentity {
@@ -157,15 +158,15 @@ async function buildMailHostTrustResult({ imap_host, imap_port, smtp_host, smtp_
   };
 
   const blocked = imapAssessment.blocked || smtpAssessment.blocked;
-  const warnings = [];
-  if (imapAssessment.unknownProvider) warnings.push(`IMAP host "${imapAssessment.host}" is not a known provider.`);
-  if (smtpAssessment.unknownProvider) warnings.push(`SMTP host "${smtpAssessment.host}" is not a known provider.`);
-  if (imapAssessment.blocked) warnings.push(`IMAP host "${imapAssessment.host}" could not be safely resolved to an allowed address.`);
-  if (smtpAssessment.blocked) warnings.push(`SMTP host "${smtpAssessment.host}" could not be safely resolved to an allowed address.`);
+  const warnings: string[] = [], lang = await currentLanguage();
+  if (imapAssessment.unknownProvider) warnings.push(tr(lang, msg`IMAP host "${imapAssessment.host}" is not a known provider.`));
+  if (smtpAssessment.unknownProvider) warnings.push(tr(lang, msg`SMTP host "${smtpAssessment.host}" is not a known provider.`));
+  if (imapAssessment.blocked) warnings.push(tr(lang, msg`IMAP host "${imapAssessment.host}" could not be safely resolved to an allowed address.`));
+  if (smtpAssessment.blocked) warnings.push(tr(lang, msg`SMTP host "${smtpAssessment.host}" could not be safely resolved to an allowed address.`));
   if (imapTlsError) {
-    warnings.push(`IMAP certificate for "${imapAssessment.host}" could not be verified by the mail login (${imapTlsError}).`);
+    warnings.push(tr(lang, msg`IMAP certificate for "${imapAssessment.host}" could not be verified by the mail login (${imapTlsError}).`));
   }
-  if (smtpTlsError) warnings.push(`SMTP certificate for "${smtpAssessment.host}" could not be verified (${smtpTlsError}).`);
+  if (smtpTlsError) warnings.push(tr(lang, msg`SMTP certificate for "${smtpAssessment.host}" could not be verified (${smtpTlsError}).`));
 
   if (blocked) {
     return {
@@ -175,8 +176,8 @@ async function buildMailHostTrustResult({ imap_host, imap_port, smtp_host, smtp_
       warnings,
       assessments,
       certificates: {
-        imap: { error: 'Blocked before certificate check because the host could not be safely resolved to an allowed address.' },
-        smtp: { error: 'Blocked before certificate check because the host could not be safely resolved to an allowed address.' },
+        imap: { error: tr(lang, 'Blocked before certificate check because the host could not be safely resolved to an allowed address.') },
+        smtp: { error: tr(lang, 'Blocked before certificate check because the host could not be safely resolved to an allowed address.') },
       },
     };
   }
@@ -258,8 +259,8 @@ async function mailLogin(account: TransportAccount): Promise<{ password: string 
 
 // The provider's token is its own: a refusal means the mail server is off for the mailbox.
 const IMAP_REFUSED: Record<string, string> = {
-  microsoft: 'Microsoft refused IMAP for this mailbox. IMAP has to be switched on for it at Microsoft (Microsoft 365 admin center, Mail, Manage email apps).',
-  google: 'Google refused IMAP for this mailbox. In an organisation, IMAP has to be allowed for it.',
+  microsoft: s('Microsoft refused IMAP for this mailbox. IMAP has to be switched on for it at Microsoft (Microsoft 365 admin center, Mail, Manage email apps).'),
+  google: s('Google refused IMAP for this mailbox. In an organisation, IMAP has to be allowed for it.'),
 };
 
 async function buildImapConnectionConfig(account: TransportAccount, { keepalive = true, record }: { keepalive?: boolean; record?: RecordFingerprint } = {}) {
@@ -321,17 +322,17 @@ async function testImapConnection(account: TransportAccount, { record }: { recor
     } else if (Object.hasOwn(IMAP_REFUSED, account.provider ?? '') && (error as MailConnectionError).authenticationFailed) {
       friendlyError = IMAP_REFUSED[account.provider!];
     } else if (tlsTrustError && !toBooleanFlag(account.allow_self_signed)) {
-      friendlyError = 'IMAP certificate could not be verified. Review and confirm mail server authenticity before continuing.';
+      friendlyError = s('IMAP certificate could not be verified. Review and confirm mail server authenticity before continuing.');
     } else if ((error as MailConnectionError).authenticationFailed || errorMsg.includes('AUTHENTICATIONFAILED') || errorMsg.includes('Invalid credentials')) {
-      friendlyError = 'Authentication failed. Check your username and password (use App Password for Gmail/Yahoo).';
+      friendlyError = s('Authentication failed. Check your username and password (use App Password for Gmail/Yahoo).');
     } else if (errorMsg.includes('ETIMEDOUT') || /timeout|timed out/i.test(errorMsg) || /TIMEOUT/.test(String((error as MailConnectionError).code || ''))) {
-      friendlyError = 'Connection timeout. Check server address and port.';
+      friendlyError = s('Connection timeout. Check server address and port.');
     } else if (errorMsg.includes('ENOTFOUND')) {
-      friendlyError = 'Server not found. Check the IMAP host address.';
+      friendlyError = s('Server not found. Check the IMAP host address.');
     } else if (errorMsg.includes('ECONNREFUSED')) {
-      friendlyError = 'Connection refused. Check the IMAP port and server settings.';
+      friendlyError = s('Connection refused. Check the IMAP port and server settings.');
     } else if (errorMsg.includes('Unexpected close') || errorMsg.includes('ECONNRESET') || ['NoConnection', 'EConnectionClosed'].includes((error as MailConnectionError).code || '')) {
-      friendlyError = 'Connection closed by server. Check your credentials and server settings.';
+      friendlyError = s('Connection closed by server. Check your credentials and server settings.');
     }
 
     return {

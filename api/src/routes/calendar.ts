@@ -14,6 +14,7 @@ import { sourceEmailPresentSql, snapshotSourceEmail, sourceEmailLinkRefusal } fr
 import {
   CALENDAR_MULTI_ENABLED,
 } from '../config';
+import { tr } from '../i18n';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
 interface Input extends Record<string, unknown> {
@@ -469,7 +470,7 @@ export = {
         try {
           const created = await calendarProviders.createProviderCalendarOnce(userId, account as unknown as Parameters<typeof calendarProviders.createProviderCalendar>[1], body, clientKey);
           const [rows] = created ? await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [created, userId]) : [[]];
-          return rows[0] ? { calendar: serializeCalendarCalendar(rows[0]) } : { calendar: null, message: 'Created at the server; it appears in UniHub with the next sync.' };
+          return rows[0] ? { calendar: serializeCalendarCalendar(rows[0]) } : { calendar: null, message: tr(await currentLanguage(), 'Created at the server; it appears in UniHub with the next sync.') };
         } catch (error) {
           return calendarSync.calendarErrorResponse(error, 'Could not create the calendar at its server');
         }

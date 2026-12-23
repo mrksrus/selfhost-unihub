@@ -4,6 +4,8 @@ import { promises as dns } from 'node:dns';
 import net from 'node:net';
 import { domainToASCII } from 'node:url';
 import { TRUSTED_MAIL_HOSTS } from '../config';
+import { refusalError, type Message } from '../http/errors';
+import { msg } from '../i18n';
 
 interface ResolveOptions {
   lookup?: (hostname: string, options: { all: true; verbatim: true }) => Promise<LookupAddress[]>;
@@ -54,8 +56,8 @@ function isTrustedMailHost(host: unknown, trustedHosts: readonly string[] = TRUS
   });
 }
 
-function networkPolicyError(message: string) {
-  return Object.assign(new Error(message), { code: 'OUTBOUND_HOST_BLOCKED', status: 400 });
+function networkPolicyError(message: Message) {
+  return refusalError(message, { code: 'OUTBOUND_HOST_BLOCKED', status: 400 });
 }
 
 async function resolveNetworkHost(host: unknown, { lookup = dns.lookup.bind(dns), timeoutMs = 10000 }: ResolveOptions = {}) {
@@ -76,7 +78,7 @@ async function resolveNetworkHost(host: unknown, { lookup = dns.lookup.bind(dns)
     return addresses.map(item => ({ address: item.address, family: net.isIP(item.address) }));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'OUTBOUND_HOST_BLOCKED') throw error;
-    throw networkPolicyError(`Mail/calendar hostname could not be resolved (${(error as NodeJS.ErrnoException).code || 'DNS error'}).`);
+    throw networkPolicyError(msg`Mail/calendar hostname could not be resolved (${(error as NodeJS.ErrnoException).code || 'DNS error'}).`);
   } finally {
     clearTimeout(timer);
   }

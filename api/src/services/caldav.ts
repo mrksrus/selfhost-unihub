@@ -7,6 +7,9 @@ import crypto from 'node:crypto';
 import { promises as dns } from 'node:dns';
 import { resolveMailConnectionTarget } from '../security/outbound-network';
 import { parseCalDavUrl, resolveCalDavUrl, credentialScopeAllows, davRequest } from '../security/caldav-transport';
+import { refusalError, type Message } from '../http/errors';
+import { Msg, msg, s, trMaybe } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 type CredentialScope = Parameters<typeof resolveCalDavUrl>[2];
 // `bearer`: an access token (a Google sign-in) in place of the password, read per request.
@@ -140,8 +143,8 @@ function canonicalHref(href: string, base?: string) {
   try { return decodeURIComponent(pathname); } catch { return pathname; }
 }
 
-function davError(message: string, { status = 400, code }: { status?: number; code?: string } = {}) {
-  return Object.assign(new Error(message), { status, ...(code ? { code } : {}) });
+function davError(message: Message, { status = 400, code }: { status?: number; code?: string } = {}) {
+  return refusalError(message, { status, ...(code ? { code } : {}) });
 }
 
 // Providers with a fixed CalDAV address. Google and Microsoft accept app
@@ -150,18 +153,18 @@ function davError(message: string, { status = 400, code }: { status?: number; co
 const CALENDAR_PROVIDERS: Provider[] = [
   { id: 'icloud', label: 'iCloud', domains: ['icloud.com', 'me.com', 'mac.com'], hosts: ['imap.mail.me.com'],
     url: 'https://caldav.icloud.com/', scope: { origin: 'https://caldav.icloud.com', hostSuffixes: ['.icloud.com'] },
-    hint: 'iCloud needs an app-specific password from appleid.apple.com.' },
+    hint: s('iCloud needs an app-specific password from appleid.apple.com.') },
   { id: 'fastmail', label: 'Fastmail', domains: ['fastmail.com', 'fastmail.fm'], hosts: ['imap.fastmail.com'],
-    url: 'https://caldav.fastmail.com/', hint: 'Fastmail needs an app password with CalDAV access.' },
+    url: 'https://caldav.fastmail.com/', hint: s('Fastmail needs an app password with CalDAV access.') },
   { id: 'yahoo', label: 'Yahoo', domains: ['yahoo.com', 'ymail.com', 'rocketmail.com'], hosts: ['imap.mail.yahoo.com'],
-    url: 'https://caldav.calendar.yahoo.com/', hint: 'Yahoo needs an app password.' },
+    url: 'https://caldav.calendar.yahoo.com/', hint: s('Yahoo needs an app password.') },
   { id: 'mailbox-org', label: 'mailbox.org', domains: ['mailbox.org'], hosts: ['imap.mailbox.org'], url: 'https://dav.mailbox.org/' },
   { id: 'posteo', label: 'Posteo', domains: ['posteo.de', 'posteo.net', 'posteo.org', 'posteo.eu'], hosts: ['posteo.de'], url: 'https://posteo.de:8443/' },
   { id: 'google', label: 'Google', unsupported: true, domains: ['gmail.com', 'googlemail.com'], hosts: ['imap.gmail.com'],
-    hint: 'Google Calendar does not accept passwords over CalDAV. Sign in with Google to sync it, or add it as a subscription: Google Calendar → Settings → your calendar → "Secret address in iCal format".' },
+    hint: s('Google Calendar does not accept passwords over CalDAV. Sign in with Google to sync it, or add it as a subscription: Google Calendar → Settings → your calendar → "Secret address in iCal format".') },
   { id: 'microsoft', label: 'Microsoft', unsupported: true, domains: ['outlook.com', 'hotmail.com', 'live.com', 'msn.com'],
     hosts: ['outlook.office365.com', 'imap-mail.outlook.com'],
-    hint: 'Outlook calendars do not support CalDAV. Add one as a subscription instead: Outlook → Settings → Calendar → Shared calendars → "Publish a calendar" and copy the ICS link.' },
+    hint: s('Outlook calendars do not support CalDAV. Add one as a subscription instead: Outlook → Settings → Calendar → Shared calendars → "Publish a calendar" and copy the ICS link.') },
 ];
 
 function hostOf(value: unknown) {
@@ -357,7 +360,7 @@ async function findCalDavServer({ emailAddress, imapHost, username, password, ex
   }
   if (provider) {
     const found = await attempt(provider.url!, 'provider', provider.label, provider.scope);
-    if (found) return { ...found, hint: provider.hint || null };
+    if (found) return { ...found, hint: trMaybe(await currentLanguage(), provider.hint) };
   }
 
   const srv = await lookupSrvCandidates(emailDomain(emailAddress), resolvers).catch(() => []);
@@ -378,7 +381,7 @@ async function findCalDavServer({ emailAddress, imapHost, username, password, ex
 
 function summarizeFailures(failures: Failure[], provider: Provider | null) {
   if (failures.some(item => item.error?.status === 401 || item.error?.status === 403)) {
-    return davError(`The calendar server was found but did not accept the login.${provider?.hint ? ` ${provider.hint}` : ''}`,
+    return davError(provider?.hint ? msg`The calendar server was found but did not accept the login. ${new Msg(provider.hint, [])}` : 'The calendar server was found but did not accept the login.',
       { status: 422, code: 'CALDAV_AUTH_FAILED' });
   }
   const noHome = failures.find(item => item.error?.code === 'CALDAV_NO_CALENDAR_HOME');

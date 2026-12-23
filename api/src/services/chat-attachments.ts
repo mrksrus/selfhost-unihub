@@ -51,8 +51,9 @@ async function storeAttachment(userId: string, conversationId: string, rawId: st
   await assertCan(userId, { kind: 'conversation', id: conversationId }, 'member');
   const limit = (await resolvePolicy(userId, 'chat.attachment_max_mb')).value;
   if (body.size > sealedSize(limit * MB)) {
-    const reason = `Files in a chat can be at most ${limit} MB.`;
-    throw new ApiError(413, 'CHAT_FILE_TOO_LARGE', reason, { limit_mb: limit, reason } satisfies ChatFileTooLargeDetails);
+    const reason = msg`Files in a chat can be at most ${limit} MB.`;
+    // The Msg leaves as text: the request boundary puts it into the reader's language.
+    throw new ApiError(413, 'CHAT_FILE_TOO_LARGE', reason, { limit_mb: limit, reason: reason as unknown as string } satisfies ChatFileTooLargeDetails);
   }
   const target = filePath(conversationId, id);
   const stored = async () => {

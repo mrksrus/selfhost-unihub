@@ -10,7 +10,8 @@ import { recordAuditAfter } from '../services/audit';
 import { connectedAccounts, loadRegistration, publicRegistration, redirectUri, saveRegistration, testRegistration, usableOrigin } from '../services/microsoft-oauth';
 import type { StoredRegistration } from '../services/microsoft-oauth';
 import { finishSignIn, goToMicrosoft, signInStatus, startSignIn } from '../services/microsoft-flow';
-import { msg } from '../i18n';
+import { msg, s, tr } from '../i18n';
+import { requestLanguage } from '../i18n/language';
 
 // Microsoft 365: the app registration on the Server page (server.settings),
 // and a person's sign-in that connects a mailbox (services/microsoft-flow.ts).
@@ -21,12 +22,12 @@ type Body = Record<string, unknown> | null;
 
 const AUDIENCES: readonly MicrosoftAudience[] = ['organisation', 'organisations', 'any'];
 const TEST_MESSAGES: Record<MicrosoftTestResult, string> = {
-  ok: 'Microsoft accepted the client ID, secret and tenant ID.',
-  wrong_secret: 'Microsoft refused the client secret. Copy its Value (not its ID) again.',
-  secret_expired: 'The client secret has expired. Create a new one at Microsoft and enter it here.',
-  unknown_application: 'Microsoft does not know this application in this directory. Check the client ID and tenant ID.',
-  unreachable: 'Microsoft could not be reached. Try again later.',
-  not_set_up: 'Save the registration first.',
+  ok: s('Microsoft accepted the client ID, secret and tenant ID.'),
+  wrong_secret: s('Microsoft refused the client secret. Copy its Value (not its ID) again.'),
+  secret_expired: s('The client secret has expired. Create a new one at Microsoft and enter it here.'),
+  unknown_application: s('Microsoft does not know this application in this directory. Check the client ID and tenant ID.'),
+  unreachable: s('Microsoft could not be reached. Try again later.'),
+  not_set_up: s('Save the registration first.'),
 };
 
 // The addresses Microsoft may send people back to: the server's allowed origins, or its own host when none are set.
@@ -88,9 +89,9 @@ export = defineRoutes({
     return { removed: true };
   } },
 
-  'POST /api/admin/microsoft/test': { ...admin, body: { kind: 'none' }, handler: async () => {
+  'POST /api/admin/microsoft/test': { ...admin, body: { kind: 'none' }, handler: async (req: Request) => {
     const result = await testRegistration();
-    return { result, message: TEST_MESSAGES[result] } satisfies MicrosoftTestResponse;
+    return { result, message: tr(await requestLanguage(req), TEST_MESSAGES[result]) } satisfies MicrosoftTestResponse;
   } },
 
   'GET /api/mail/oauth/microsoft': { auth: 'user', module: 'mail', handler: async () => {
@@ -100,7 +101,7 @@ export = defineRoutes({
     return startSignIn(req, userId, body);
   } },
   'GET /api/mail/oauth/microsoft/:flow': { auth: 'user', module: 'mail', handler: async (req: Request, userId: string) => {
-    return { ...signInStatus(userId, req.params.flow) };
+    return { ...signInStatus(userId, req.params.flow, await requestLanguage(req)) };
   } },
 
   // Navigations of the browser that signs in, the phone's browser too: no

@@ -25,7 +25,7 @@ import {
   EncryptedWriter, TarWriter, InstanceBackupFormatError, INSTANCE_BACKUP_PART_BYTES, keyFingerprint, scanInstanceBackup,
   type IndexLine, type InstanceBackupManifest,
 } from './instance-backup-format';
-import { msg } from '../i18n';
+import { msg, s } from '../i18n';
 import { currentLanguage } from '../i18n/language';
 import { trMaybe, type Lang } from '../i18n';
 
@@ -120,25 +120,25 @@ function destinationState(settings = config): { problem: DestinationProblem | nu
   if (!stat?.isDirectory()) return { problem: 'missing', warning: null };
   try { fs.accessSync(settings.dir, fs.constants.W_OK); } catch { return { problem: 'not_writable', warning: null }; }
   const mount = mountedAt(settings.dir, readMountinfo());
-  if (mount === null) return { problem: null, warning: 'UniHub cannot tell whether the backup folder is on a mounted volume; make sure it is not only inside the container.' };
+  if (mount === null) return { problem: null, warning: s('UniHub cannot tell whether the backup folder is on a mounted volume; make sure it is not only inside the container.') };
   if (mount !== '/') return { problem: null, warning: null };
   if (settings.dirSource === 'default') return { problem: 'not_mounted', warning: null };
-  return { problem: null, warning: 'INSTANCE_BACKUP_DIR is inside the container, not on a mounted volume: its backups are lost when the container is recreated.' };
+  return { problem: null, warning: s('INSTANCE_BACKUP_DIR is inside the container, not on a mounted volume: its backups are lost when the container is recreated.') };
 }
 
 const PROBLEMS: Record<DestinationProblem, string> = {
-  not_mounted: 'Backups are off: /app/uploads is not a mounted volume, so a backup would be lost with the container. Mount storage at /app/uploads (see Installation).',
-  not_writable: 'Backups are off: the API user cannot write the backup folder.',
-  missing: 'Backups are off: the backup folder does not exist; is its volume mounted?',
+  not_mounted: s('Backups are off: /app/uploads is not a mounted volume, so a backup would be lost with the container. Mount storage at /app/uploads (see Installation).'),
+  not_writable: s('Backups are off: the API user cannot write the backup folder.'),
+  missing: s('Backups are off: the backup folder does not exist; is its volume mounted?'),
 };
 
 /** The key and the folder a run writes with, or why it cannot run. */
 function runSettings(settings = config): { ok: true; settings: InstanceBackupConfig & { key: Buffer } } | { ok: false; reason: string } {
-  if (settings.errors.length) return { ok: false, reason: `The instance backup is off: ${settings.errors.join(' ')}` };
+  if (settings.errors.length) return { ok: false, reason: String(msg`The instance backup is off: ${settings.errors.join(' ')}`) };
   const { problem } = destinationState(settings);
   if (problem) return { ok: false, reason: PROBLEMS[problem] };
   const key = instanceKey();
-  if (!key) return { ok: false, reason: 'Backups are off until the first run is over: the key is made then.' };
+  if (!key) return { ok: false, reason: s('Backups are off until the first run is over: the key is made then.') };
   return { ok: true, settings: { ...settings, key: key.key } };
 }
 
@@ -228,12 +228,12 @@ function instanceBackupSetupErrors(settings = config, env: NodeJS.ProcessEnv = p
   const data = storedDataDirs(path.resolve(settings.dir) !== INSTANCE_BACKUP_DEFAULT_DIR);
   if (bothPaths(settings.dir).some(dir => data.some(root => inside(dir, root) || inside(root, dir)))) {
     errors.push(settings.dirSource === 'default'
-      ? `A storage root (one of the *_ROOT settings) contains ${settings.dir}, where backups go; move that root.`
-      : 'INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.');
+      ? String(msg`A storage root (one of the *_ROOT settings) contains ${settings.dir}, where backups go; move that root.`)
+      : s('INSTANCE_BACKUP_DIR must be its own volume or mount, outside /app/uploads and the stored files.'));
   }
   for (const secret of secretFiles(env)) {
     if (bothPaths(secret.path).some(file => data.some(root => inside(file, root)))) {
-      errors.push(`${secret.name} (${secret.path}) is inside the stored files, which backups copy; keep secret files outside /app/uploads.`);
+      errors.push(String(msg`${secret.name} (${secret.path}) is inside the stored files, which backups copy; keep secret files outside /app/uploads.`));
     }
   }
   return errors;
@@ -275,7 +275,7 @@ function sampleSecretFiles(env: NodeJS.ProcessEnv = process.env) {
 function sampleSecretsAtStart(env: NodeJS.ProcessEnv = process.env) {
   const { sampled, unreadable } = sampleSecretFiles(env);
   if (unreadable.length) {
-    throw new InstanceBackupError(`The backup did not run: ${unreadable.join(', ')} cannot be checked now, so it cannot make sure a key stays out. Put the file back or restart without it.`);
+    throw new InstanceBackupError(String(msg`The backup did not run: ${unreadable.join(', ')} cannot be checked now, so it cannot make sure a key stays out. Put the file back or restart without it.`));
   }
   return sampled;
 }
@@ -419,10 +419,10 @@ function stopInstanceBackup() {
 function shownError(error: unknown) {
   if (error instanceof InstanceBackupError || error instanceof InstanceBackupFormatError) return error.message;
   const code = (error as NodeJS.ErrnoException)?.code;
-  if (code === 'ENOSPC') return 'The destination ran out of space.';
-  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') return 'The destination cannot be written by the API user.';
-  if (code === 'ENOENT') return 'The destination disappeared during the backup.';
-  return 'The backup failed; the server log has the details.';
+  if (code === 'ENOSPC') return s('The destination ran out of space.');
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') return s('The destination cannot be written by the API user.');
+  if (code === 'ENOENT') return s('The destination disappeared during the backup.');
+  return s('The backup failed; the server log has the details.');
 }
 
 async function execute(row: RunRow, settings: InstanceBackupConfig & { key: Buffer }, signal: AbortSignal, hooks: RunHooks) {
@@ -442,7 +442,7 @@ async function execute(row: RunRow, settings: InstanceBackupConfig & { key: Buff
     const reserve = await checkDestination(settings, syncedMail, controller.signal);
     // The setup checks of the start, again: secret files can have moved since.
     const refused = instanceBackupSetupErrors(settings);
-    if (refused.length) throw new InstanceBackupError(`The backup did not run: ${refused.join(' ')}`);
+    if (refused.length) throw new InstanceBackupError(String(msg`The backup did not run: ${refused.join(' ')}`));
     const secrets = sampleSecretsAtStart();
     const { bytes, sha256, manifest } = await writeBackup(partialPath, row, { ...settings, reserve }, controller.signal, hooks, syncedMail);
     // Counted only once the whole file reads back with the key.
@@ -454,7 +454,7 @@ async function execute(row: RunRow, settings: InstanceBackupConfig & { key: Buff
     // and its end sample has taught the next run those bytes.
     const moved = secretsChangedSince(secrets);
     if (moved.length) {
-      throw new InstanceBackupError(`The backup did not count: ${moved.join(', ')} changed during the run, so the copy may hold the new key. The next run tries again.`);
+      throw new InstanceBackupError(String(msg`The backup did not count: ${moved.join(', ')} changed during the run, so the copy may hold the new key. The next run tries again.`));
     }
     await publish(partialPath, finalPath, name);
     published = true;
@@ -498,7 +498,7 @@ const NO_HARD_LINKS = new Set(['EOPNOTSUPP', 'EPERM', 'ENOSYS']);
  * destination is UniHub's alone (DATA_RECOVERY.md).
  */
 async function publish(partialPath: string, finalPath: string, name: string) {
-  const taken = () => new InstanceBackupError(`${name} already exists in the backup folder; the backup does not replace it.`);
+  const taken = () => new InstanceBackupError(String(msg`${name} already exists in the backup folder; the backup does not replace it.`));
   try {
     await fs.promises.link(partialPath, finalPath);
   } catch (error) {
@@ -530,7 +530,9 @@ async function checkDestination(settings: InstanceBackupConfig, syncedMail: bool
   const reserve = settings.dirSource === 'default' ? Math.max(SHARED_DISK_RESERVE.bytes, Number(space.blocks) * Number(space.bsize) * SHARED_DISK_RESERVE.share) : 0;
   const needed = Math.ceil(Math.max(Number(last?.size_bytes) || 0, (Number(size?.bytes) || 0) + files) * 1.1 + reserve) + MIN_FREE_BYTES;
   const free = Number(space.bavail) * Number(space.bsize);
-  if (free < needed) throw new InstanceBackupError(`Not enough free space in the backup folder: about ${Math.ceil(needed / 1048576)} MiB needed${reserve ? ' (with room left for the installation)' : ''}, ${Math.floor(free / 1048576)} MiB free. Nothing was written.`);
+  if (free < needed) throw new InstanceBackupError(String(reserve
+    ? msg`Not enough free space in the backup folder: about ${Math.ceil(needed / 1048576)} MiB needed (with room left for the installation), ${Math.floor(free / 1048576)} MiB free. Nothing was written.`
+    : msg`Not enough free space in the backup folder: about ${Math.ceil(needed / 1048576)} MiB needed, ${Math.floor(free / 1048576)} MiB free. Nothing was written.`));
   return reserve;
 }
 
@@ -565,11 +567,11 @@ function spawnClient(tool: 'mariadb-dump' | 'mariadb', args: string[], database:
   child.stderr!.on('data', (chunk: Buffer) => { if (stderr.length < STDERR_BYTES) stderr += chunk.toString('utf8').slice(0, STDERR_BYTES - stderr.length); });
   const exited = new Promise<void>((resolve, reject) => {
     child.once('error', error => reject((error as NodeJS.ErrnoException).code === 'ENOENT'
-      ? new InstanceBackupError(`${tool} was not found; the image includes it (UNIHUB_MARIADB_BIN_DIR names it elsewhere).`) : error));
+      ? new InstanceBackupError(String(msg`${tool} was not found; the image includes it (UNIHUB_MARIADB_BIN_DIR names it elsewhere).`)) : error));
     child.once('close', (code, signal) => {
       if (code === 0) return resolve();
       const detail = stderr.split('\n').map(line => line.trim()).filter(Boolean).pop()?.slice(0, 300);
-      reject(new InstanceBackupError(`${tool} failed (${signal || `exit ${code}`})${detail ? `: ${detail}` : ''}`));
+      reject(new InstanceBackupError(String(msg`${tool} failed (${signal || `exit ${code}`})${detail ? `: ${detail}` : ''}`)));
     });
   });
   exited.catch(() => {});
@@ -864,7 +866,7 @@ async function copyFile(tar: TarWriter, root: { name: string; dir: string }, rel
     const sha256 = hash.digest('hex');
     // Bytes that became a secret's while they were copied are in the file now: the run fails.
     const names = mayBeSecretGeneration(size) ? secretGenerationNames(size, sha256) : null;
-    if (names) throw new InstanceBackupError(`The backup did not count: a stored file became the content of ${names.join(', ')} while it was copied. The next run tries again.`);
+    if (names) throw new InstanceBackupError(String(msg`The backup did not count: a stored file became the content of ${names.join(', ')} while it was copied. The next run tries again.`));
     return { size, sha256, changed };
   } finally { await handle.close().catch(() => {}); }
 }
@@ -1100,7 +1102,7 @@ async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackup
     destination: config.dir,
     destination_source: config.dirSource,
     destination_problem: destinationNow.problem,
-    destination_warning: destinationNow.warning,
+    destination_warning: trMaybe(lang, destinationNow.warning),
     key_source: key?.source ?? null,
     key_shown: shown,
     key_fingerprint: key ? keyFingerprint(key.key) : null,

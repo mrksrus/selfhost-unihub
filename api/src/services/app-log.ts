@@ -11,6 +11,7 @@ import { log, setDebugUntil } from '../log';
 import { hasPermission } from '../auth';
 import { recordAudit } from './audit';
 import { withTransaction } from './transactions';
+import { msg, type Msg } from '../i18n';
 
 // Admin › Logs: the `logs` installation setting (how long Activity entries
 // are kept, the app log's level) and the app log's files a day (log.ts
@@ -130,13 +131,13 @@ interface AppLogQuery {
   user?: string | null; q?: string | null; before?: string | null;
 }
 
-const invalid = (message: string) => badRequest('LOG_FILTER_INVALID', message);
+const invalid = (message: string | Msg) => badRequest('LOG_FILTER_INVALID', message);
 
 /** A comma set of known values; `fallback` when not given. */
 function setOf(value: string | null | undefined, allowed: readonly string[], name: string, fallback: string[] | null = null) {
   if (!value) return fallback && new Set(fallback);
   const chosen = value.split(',');
-  if (!chosen.every(entry => allowed.includes(entry))) throw invalid(`${name} is a comma list of ${allowed.join(', ')}`);
+  if (!chosen.every(entry => allowed.includes(entry))) throw invalid(msg`${name} is a comma list of ${allowed.join(', ')}`);
   return new Set(chosen);
 }
 
@@ -150,7 +151,7 @@ async function readAppLog(query: AppLogQuery, now = new Date()): Promise<AppLogS
   const from = query.from || today, to = query.to || today;
   if (!DAY.test(from) || !DAY.test(to) || Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to))) throw invalid('from and to are days (YYYY-MM-DD)');
   if (to < from) throw invalid('to is before from');
-  if (Date.parse(to) - Date.parse(from) > RANGE_DAYS * 86400000) throw invalid(`from and to are at most ${RANGE_DAYS} days apart`);
+  if (Date.parse(to) - Date.parse(from) > RANGE_DAYS * 86400000) throw invalid(msg`from and to are at most ${RANGE_DAYS} days apart`);
   const levels = setOf(query.level, LEVELS, 'level', ['error', 'warn'])!;
   const sections = setOf(query.section, APP_LOG_SECTIONS, 'section');
   const providers = setOf(query.provider, APP_LOG_PROVIDERS, 'provider');

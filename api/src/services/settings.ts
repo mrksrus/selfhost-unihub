@@ -27,11 +27,11 @@ import crypto from 'node:crypto';
 import { db } from '../state';
 import { ApiError, badRequest, forbidden, notFound } from '../http/errors';
 import { log } from '../log';
-import { SETTINGS, POLICIES, BIN_MIN_RETENTION, POLICY_EFFECTS } from './settings-registry';
+import { SETTINGS, POLICIES, BIN_MIN_RETENTION, POLICY_EFFECTS, appLockRequiredReason } from './settings-registry';
 import { MODULE_CATALOG, PAGE_CATALOG } from './module-catalog';
 import type { Entry, Kind, PolicyEntry, Union, Value } from './settings-registry';
-import { isLang, tr, trMaybe, type Lang } from '../i18n';
-import { msg } from '../i18n';
+import { Msg, isLang, tr, trMaybe, type Lang } from '../i18n';
+import { msg, s } from '../i18n';
 
 // The one owner of settings and policies (F1). Every option is one entry of
 // the registry (settings-registry.ts). Values are stored per scope:
@@ -50,11 +50,11 @@ import { msg } from '../i18n';
 
 type Values<S extends SettingScope> = SettingValuesByScope[S];
 
-const STORAGE: Record<SettingScope, { table: string; idColumn: string; parent?: { table: string; label: string } }> = {
+const STORAGE: Record<SettingScope, { table: string; idColumn: string; parent?: { table: string; missing: string } }> = {
   user: { table: 'user_settings', idColumn: 'user_id' },
-  mail_account: { table: 'mail_account_settings', idColumn: 'mail_account_id', parent: { table: 'mail_accounts', label: 'Mail account' } },
-  calendar: { table: 'calendar_settings', idColumn: 'calendar_id', parent: { table: 'calendar_calendars', label: 'Calendar' } },
-  device: { table: 'device_settings', idColumn: 'device_id', parent: { table: 'devices', label: 'Device' } },
+  mail_account: { table: 'mail_account_settings', idColumn: 'mail_account_id', parent: { table: 'mail_accounts', missing: s('Mail account not found') } },
+  calendar: { table: 'calendar_settings', idColumn: 'calendar_id', parent: { table: 'calendar_calendars', missing: s('Calendar not found') } },
+  device: { table: 'device_settings', idColumn: 'device_id', parent: { table: 'devices', missing: s('Device not found') } },
 };
 
 const entriesOf = (scope: SettingScope) => SETTINGS[scope] as Readonly<Record<string, Entry>>;
@@ -192,7 +192,7 @@ async function getScopedSettings<S extends SettingScope>(scope: S, userId: strin
 
 /** The resolved settings of one owned record of a scope; 404 for anyone else's. */
 async function getSettings<S extends SettingScope>(scope: S, userId: string, id: string = userId, executor: SqlExecutor = db): Promise<ResolvedSettings<Values<S>>> {
-  if (!(await ownedTargets(scope, userId, executor, id)).length) throw notFound('SETTINGS_TARGET_NOT_FOUND', `${STORAGE[scope].parent?.label ?? 'Record'} not found`);
+  if (!(await ownedTargets(scope, userId, executor, id)).length) throw notFound('SETTINGS_TARGET_NOT_FOUND', STORAGE[scope].parent?.missing ?? 'Record not found');
   const { table, idColumn } = STORAGE[scope];
   const [rows] = await executor.execute<RowDataPacket[]>(`SELECT setting_key, setting_value FROM ${table} WHERE ${idColumn} = ? AND user_id = ?`, [id, userId]);
   return resolveAll(scope, new Map(rows.map(row => [String(row.setting_key), String(row.setting_value)])), await loadPolicies(executor, userId));
@@ -252,7 +252,7 @@ async function updateSettings<S extends SettingScope>(scope: S, userId: string, 
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw badRequest('SETTINGS_INVALID', 'Expected { values: { ... } }');
   const values = (input as { values?: unknown }).values;
   if (!values || typeof values !== 'object' || Array.isArray(values) || !Object.keys(values).length) throw badRequest('SETTINGS_INVALID', 'Expected { values: { ... } }');
-  if (!(await ownedTargets(scope, userId, executor, id)).length) throw notFound('SETTINGS_TARGET_NOT_FOUND', `${STORAGE[scope].parent?.label ?? 'Record'} not found`);
+  if (!(await ownedTargets(scope, userId, executor, id)).length) throw notFound('SETTINGS_TARGET_NOT_FOUND', STORAGE[scope].parent?.missing ?? 'Record not found');
   const policies = await loadPolicies(executor, userId);
   const updates: [string, string][] = [];
   for (const [key, raw] of Object.entries(values)) {
@@ -263,7 +263,7 @@ async function updateSettings<S extends SettingScope>(scope: S, userId: string, 
     const value = canonical(entry, accepted);
     const policy = policies.get(policyKey(scope, key));
     if (policy?.locked) throw forbidden('POLICY_LOCKED', msg`Your administrator has set ${key}`);
-    if (policy && ordered(entry) && !sameValue(stricter(entry, value, policy.value), value)) throw forbidden('POLICY_FLOOR', policy.reason ?? `Your administrator does not allow less than ${String(policy.value)} for ${key}`);
+    if (policy && ordered(entry) && !sameValue(stricter(entry, value, policy.value), value)) throw forbidden('POLICY_FLOOR', policy.reason ?? msg`Your administrator does not allow less than ${String(policy.value)} for ${key}`);
     await checkReference(userId, entry.kind, value, executor);
     if (key === 'notify_folders' || key === 'pinned_folders') await checkFolders(userId, value as string[], executor);
     const text = encode(entry.kind, value);
@@ -628,7 +628,7 @@ function policyOffOf(levels: readonly PolicyLevel[]): { modules: Map<string, Pol
     const key = `${prefix}.${id}`;
     if (!isPolicyKey(key)) return [];
     const policy = effectivePolicy(key, levels);
-    return policy.allowed ? [] : [[id, { key, reason: policy.reason ?? 'Your administrator turned this off.' }] as const];
+    return policy.allowed ? [] : [[id, { key, reason: policy.reason ?? s('Your administrator turned this off.') }] as const];
   }));
   return { modules: off('modules', MODULE_CATALOG.map(module => module.id)), pages: off('pages', PAGE_CATALOG.map(page => page.id)) };
 }
@@ -674,8 +674,9 @@ async function lockedPolicies(executor: SqlExecutor, userId: string): Promise<<K
 
 // The refusal of an action a policy forbids: 403 POLICY_FORBIDS with the key
 // and the plain reason the person sees.
-function policyForbids(policy: PolicyKey, reason: string) {
-  return forbidden('POLICY_FORBIDS', reason, { policy, reason } satisfies PolicyForbidsDetails);
+function policyForbids(policy: PolicyKey, reason: string | Msg) {
+  // A Msg leaves as text: the request boundary puts it into the reader's language.
+  return forbidden('POLICY_FORBIDS', reason, { policy, reason: reason as string } satisfies PolicyForbidsDetails);
 }
 
 interface PolicyRead {
@@ -795,6 +796,12 @@ async function inSnapshot<T>(read: (cx: SqlExecutor) => Promise<T>): Promise<T> 
   } finally { cx.release(); }
 }
 
+/** An administrator's policy page with each key's effect in the reader's language. */
+function effectsIn(lang: Lang, view: AdminPoliciesResponse): AdminPoliciesResponse {
+  const policies = Object.fromEntries(Object.entries(view.policies).map(([key, policy]) => [key, { ...policy, effect: trMaybe(lang, policy.effect) }]));
+  return { ...view, policies: policies as AdminPoliciesResponse['policies'], ...(view.bin_min_retention ? { bin_min_retention: { ...view.bin_min_retention, effect: tr(lang, view.bin_min_retention.effect) } } : {}) };
+}
+
 /** GET /api/policies/effective: every key for the person, their rules and where their notice stands; the route adds two_factor (sign-in-policies.ts). */
 async function getEffectivePolicies(userId: string): Promise<Omit<EffectivePoliciesResponse, 'two_factor'>> {
   return inSnapshot(async cx => {
@@ -808,8 +815,11 @@ async function getEffectivePolicies(userId: string): Promise<Omit<EffectivePolic
 
 /** The effective policies with their reasons and the rules in the reader's language (the rules revision compares the English). */
 function policiesIn<T extends Pick<EffectivePoliciesResponse, 'policies' | 'rules'>>(lang: Lang, effective: T): T {
-  const policies = Object.fromEntries(Object.entries(effective.policies).map(([key, policy]) => [key, { ...policy, reason: trMaybe(lang, policy.reason) }]));
-  return { ...effective, policies: policies as T['policies'], rules: effective.rules.map(rule => tr(lang, rule)) };
+  // The app-lock sentence lists modules: it is built again in the language, for its reason and where it stands among the rules.
+  const appLock = effective.policies['app_lock.required'];
+  const inLang = (text: string | null) => text !== null && text === appLock.reason ? appLockRequiredReason(appLock.value, lang) : trMaybe(lang, text);
+  const policies = Object.fromEntries(Object.entries(effective.policies).map(([key, policy]) => [key, { ...policy, reason: inLang(policy.reason) }]));
+  return { ...effective, policies: policies as T['policies'], rules: effective.rules.map(rule => inLang(rule)!) };
 }
 
 /** The rules in force for the sign-up form (GET /api/auth/signup-mode), with their revision: a new person is in no group. */
@@ -934,22 +944,22 @@ async function groupRules(groupId: string, executor: SqlExecutor = db): Promise<
   return rulesOf(levelsOfGroup(set, groupId)).filter(rule => !everyone.has(rule));
 }
 
-const policyConflict = (message: string) => badRequest('POLICY_CONFLICT', message);
+const policyConflict = (message: string | Msg) => badRequest('POLICY_CONFLICT', message);
 
 // Combinations that cannot hold: refused before anything is stored. `who`
 // names the group or the person whose combination it is.
-function checkPolicyCombination(levels: readonly PolicyLevel[], who?: string) {
-  const conflict = (message: string) => policyConflict(who ? `For ${who}: ${message}` : message);
+function checkPolicyCombination(levels: readonly PolicyLevel[], who?: Msg) {
+  const refuse = (message: string | Msg) => policyConflict(who ? msg`For ${who}: ${message instanceof Msg ? message : new Msg(message, [])}` : message);
   const value = <K extends PolicyKey>(key: K) => effectivePolicy(key, levels).value;
-  if (value('mail.mode.download') === 'forbidden' && value('mail.mode.sync') === 'forbidden') throw conflict('Allow at least one mail mode. To stop new mail accounts, forbid adding accounts instead.');
+  if (value('mail.mode.download') === 'forbidden' && value('mail.mode.sync') === 'forbidden') throw refuse('Allow at least one mail mode. To stop new mail accounts, forbid adding accounts instead.');
   const forced = value('mail.mode.new_accounts');
-  if ((forced === 'download' || forced === 'download_delete') && value('mail.mode.download') === 'forbidden') throw conflict('New accounts cannot use Download mode while Download mode is not allowed.');
-  if (forced === 'sync' && value('mail.mode.sync') === 'forbidden') throw conflict('New accounts cannot use Sync mode while Sync mode is not allowed.');
-  if (forced === 'download_delete' && value('mail.provider_delete') === 'forbidden') throw conflict('New accounts cannot delete at the provider while deleting there is not allowed.');
+  if ((forced === 'download' || forced === 'download_delete') && value('mail.mode.download') === 'forbidden') throw refuse('New accounts cannot use Download mode while Download mode is not allowed.');
+  if (forced === 'sync' && value('mail.mode.sync') === 'forbidden') throw refuse('New accounts cannot use Sync mode while Sync mode is not allowed.');
+  if (forced === 'download_delete' && value('mail.provider_delete') === 'forbidden') throw refuse('New accounts cannot delete at the provider while deleting there is not allowed.');
   // The app lock covers the whole app or modules of the catalog; the lock
   // gate refuses a module's routes by its id, so an area no module has would lock nothing.
   const unknown = value('app_lock.required').filter(area => area !== 'app' && !MODULE_CATALOG.some(module => module.id === area));
-  if (unknown.length) throw conflict(`The app lock cannot be required for ${unknown.join(', ')}: there is no such module.`);
+  if (unknown.length) throw refuse(msg`The app lock cannot be required for ${unknown.join(', ')}: there is no such module.`);
 }
 
 const sameLevels = (a: readonly PolicyLevel[], b: readonly PolicyLevel[]) => JSON.stringify(a.map(level => [...level])) === JSON.stringify(b.map(level => [...level]));
@@ -999,7 +1009,7 @@ async function checkPeoplePolicies(executor: SqlExecutor, _reached: readonly str
   const installationChanged = !sameLevels([before.installation], [after.installation]);
   if (installationChanged) checkPolicyCombination([after.installation]);
   for (const [id, group] of after.groups) {
-    if (installationChanged || !sameLevels([before.groups.get(id)?.level ?? new Map()], [group.level])) checkPolicyCombination(levelsOfGroup(after, id), `the group ${group.name}`);
+    if (installationChanged || !sameLevels([before.groups.get(id)?.level ?? new Map()], [group.level])) checkPolicyCombination(levelsOfGroup(after, id), msg`the group ${group.name}`);
   }
   let rulesMoved = !sameRules([before.installation], [after.installation]);
   const users: { userId: string; modulesOff: ReadonlyMap<string, PolicyOff> }[] = [];
@@ -1010,7 +1020,7 @@ async function checkPeoplePolicies(executor: SqlExecutor, _reached: readonly str
     try { checkPolicyCombination(now); } catch (error) {
       if (!(error instanceof ApiError) || error.code !== 'POLICY_CONFLICT') throw error;
       const [[person]] = await executor.execute<RowDataPacket[]>('SELECT full_name, email FROM users WHERE id = ?', [userId]);
-      throw policyConflict(`For ${String(person.full_name || person.email)}: ${error.message}`);
+      throw policyConflict(msg`For ${String(person.full_name || person.email)}: ${error.msg ?? new Msg(error.message, [])}`);
     }
     if (!sameRules(was, now)) rulesMoved = true;
     users.push({ userId, modulesOff: policyOffOf(was).modules });
@@ -1076,7 +1086,7 @@ function parsePolicyUpdates(input: unknown, { group = false } = {}): { updates: 
   }
   if (body && Object.prototype.hasOwnProperty.call(body, 'bin_min_retention')) {
     const value = accept(BIN_MIN_RETENTION.kind, body.bin_min_retention);
-    if (value === undefined) throw badRequest('POLICY_INVALID', 'Invalid value for bin_min_retention');
+    if (value === undefined) throw badRequest('POLICY_INVALID', msg`Invalid value for ${'bin_min_retention'}`);
     updates.push({ key: BIN_MIN_KEY, value });
   }
   // A group's policy is removed by name: Everyone's value then holds.
@@ -1214,6 +1224,7 @@ export {
   groupsWithPolicies,
   deleteGroupPolicies,
   getAdminPolicies,
+  effectsIn,
   updateAdminPolicies,
   getGroupPolicies,
   groupRules,
