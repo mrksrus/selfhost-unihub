@@ -13,6 +13,7 @@
     "test:ci": "npm run build && node scripts/test-recovery.cts --all"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "bcryptjs": "^3.0.3",
     "ical.js": "2.2.1",
     "imapflow": "2.12.2",

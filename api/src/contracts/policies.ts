@@ -101,7 +101,25 @@ export interface PolicyValues {
    * they age out.
    */
   'logs.activity': 'off' | 'on';
+  /** AI access over MCP (installation only): off, no AI client can connect and every connection is refused; on needs the Activity log on. */
+  'ai.access': 'off' | 'on';
+  /** The most an AI connection may do in any module; a group can only lower it. */
+  'ai.level': 'read_write' | 'read';
+  /** The most an AI connection may do in one module, below ai.level; Calendar and ToDo share one level. Chat is never reachable. */
+  'ai.mail': AiLevel;
+  'ai.contacts': AiLevel;
+  'ai.calendar': AiLevel;
+  'ai.recordings': AiLevel;
+  /** Whether administrators may connect an AI client to the admin tools (installation only). */
+  'ai.admin': 'off' | 'on';
+  /** The longest an AI connection may last, in days; people choose up to it (installation only). */
+  'ai.connection_max_days': 7 | 30 | 90 | 180;
+  /** How many live AI connections one person may have (installation only). */
+  'ai.connections_per_person': 1 | 2 | 3 | 5 | 10;
 }
+
+/** What an AI connection may do in a module: nothing, read, or read and change. */
+export type AiLevel = 'off' | 'read' | 'read_write';
 
 export type PolicyKey = keyof PolicyValues;
 

@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import { db } from '../state';
 import { JWT_SECRET } from '../config';
 
-type AuthAttemptScope = 'ip' | 'signup' | 'password' | 'secondFactor' | 'resetIp' | 'reset' | 'serverMail' | 'record';
+type AuthAttemptScope = 'ip' | 'signup' | 'password' | 'secondFactor' | 'resetIp' | 'reset' | 'serverMail' | 'record' | 'aiRegister';
 
 /** The keyed hash of an identity, as budgets and security entries store it. */
 const identityHash = (identity: string) => crypto.createHmac('sha256', JWT_SECRET || '').update(identity).digest('hex');
@@ -52,6 +52,8 @@ function consumeAuthAttempt(scope: AuthAttemptScope, identity: unknown) {
     serverMail: [6, 3600000],
     // Security entries a public route or a refusal may write per address.
     record: [30, 900000],
+    // AI clients registering themselves (RFC 7591) per address.
+    aiRegister: [20, 3600000],
   };
   const budget = budgets[scope];
   if (!budget) throw new Error('Unknown authentication rate limit');

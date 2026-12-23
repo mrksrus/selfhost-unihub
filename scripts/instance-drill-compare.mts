@@ -59,6 +59,8 @@ export const INSTALLATION_RULES: Readonly<Record<string, Rule>> = Object.freeze(
   // The organisation (0.30): groups and memberships come back with their ids.
   org_groups: { reason: 'The groups come back.' },
   org_group_members: { reason: 'Every membership comes back with its role.' },
+  // AI clients are credentials of the old installation: the restore deletes them, and the drill registers none.
+  ai_clients: { reason: 'The restore deletes the AI clients with their connections; the drill registers none.', empty: true },
   login_attempts: { reason: 'Sign-in attempt budgets expire; the restore deletes them and the restored installation counts afresh.', cleared: true },
   // Shared address books (0.31): the books, who may reach them, the company
   // directory, and a book's contacts, photos and bin come back with their ids.

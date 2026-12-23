@@ -602,6 +602,70 @@ async function resolveCalendarDefaults(userId: string, executor: SqlExecutor = d
   };
 }
 
+/**
+ * The person's calendars and the ones shared with them, at their level and in
+ * their view, with what each can take (GET /api/calendar/calendars and the AI
+ * tool calendar_list_calendars).
+ */
+async function listCalendars(userId: string) {
+  const shares = require('./calendar-shares') as typeof import('./calendar-shares');
+  const providers = require('./calendar-providers') as typeof import('./calendar-providers');
+  await ensureDefaultLocalCalendarForUser(userId);
+  const [rows] = await db.execute<(RowDataPacket & CalendarCalendar)[]>(
+    `SELECT c.*, a.provider, a.display_name AS account_display_name, a.account_email
+     FROM calendar_calendars c
+     INNER JOIN calendar_accounts a ON a.id = c.account_id
+     WHERE c.user_id = ? AND a.user_id = ?
+     ORDER BY a.created_at ASC, c.created_at ASC`,
+    [userId, userId]
+  );
+  // Where new items go and what each calendar can take, from the
+  // server's rules (contracts/tasks.ts CalendarChoiceFields).
+  const defaults = await resolveCalendarDefaults(userId);
+  const choices = new Map(defaults.choices.map(choice => [choice.id, choice]));
+  // Own calendars whose colour is the person's own (calendar-providers.ts).
+  const [ownColors] = await db.execute<RowDataPacket[]>('SELECT calendar_id FROM calendar_views WHERE user_id = ? AND color IS NOT NULL', [userId]);
+  const ownColor = new Set(ownColors.map(row => String(row.calendar_id)));
+  // Then the calendars others share with the person, at their level and in their view (contracts/calendar-shares.ts).
+  const calendars = (await shares.calendarsWithAccess(userId, rows, db, { offers: true })).map(({ row, mine, access }) => {
+    const writes = access.permission === 'edit' || access.permission === 'manage';
+    if (!mine) {
+      return {
+        ...serializeCalendarCalendar(row as CalendarCalendar),
+        is_visible: access.view.is_visible,
+        color: access.view.color,
+        account_provider: row.provider ?? 'local',
+        account_display_name: null,
+        account_email: null,
+        default_for_tasks: false,
+        default_for_events: false,
+        write_block: writes ? null : 'read_only',
+        takes_undated_tasks: writes && (!row.group_id || !!Number(row.auto_todo_enabled)),
+        takes_assignees: shares.atLeast(access.permission, 'read') && !!Number(row.auto_todo_enabled),
+        // Free/busy shows no tasks: not a list in ToDo.
+        ...(access.permission === 'freebusy' || access.permission === 'titles' ? { auto_todo_enabled: false } : {}),
+        ...access,
+      };
+    }
+    const choice = choices.get(row.id);
+    return {
+      ...serializeCalendarCalendar(row as CalendarCalendar),
+      color: access.view.color,
+      ...providers.colorFields(row.provider, ownColor.has(String(row.id))),
+      account_provider: row.provider,
+      account_display_name: row.account_display_name || null,
+      account_email: row.account_email || null,
+      default_for_tasks: row.id === defaults.taskListId,
+      default_for_events: row.id === defaults.calendarId,
+      write_block: !writes ? 'read_only' : choice ? calendarWriteBlock(choice) : 'read_only',
+      takes_undated_tasks: writes && choice ? takesUndatedTasks(choice) : false,
+      takes_assignees: row.provider === 'local' && !!Number(row.auto_todo_enabled),
+      ...access,
+    };
+  });
+  return calendars;
+}
+
 function formatProviderDateRange(value: unknown) {
   const parsed = parseDatetimeToMillis(value);
   if (parsed === null) return null;
@@ -609,6 +673,7 @@ function formatProviderDateRange(value: unknown) {
 }
 
 export {
+  listCalendars,
   CALENDAR_PROVIDER_DEFAULT_CAPABILITIES,
   MAIL_DISCONNECTED_MESSAGE,
   MAIL_CONNECTED_SQL,

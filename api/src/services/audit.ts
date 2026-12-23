@@ -56,6 +56,9 @@ const AUDIT_ACTIONS = [
   // S/MIME certificates and trusted issuers (routes/smime.ts): fingerprints, never a key, a password or a file.
   'admin.smime_import', 'admin.smime_certificate_removed', 'admin.smime_issuer_added', 'admin.smime_issuer_removed', 'admin.smime_mail_servers_changed',
   'mail.smime_certificate_installed', 'mail.smime_certificate_removed',
+  // AI access (services/ai-access.ts): a connection made, revoked, or refused at
+  // its consent (no 2FA, off, the limit), and one use entry per connection and hour.
+  'ai.connection_made', 'ai.connection_revoked', 'ai.connection_refused', 'ai.token_used',
   // Security events: failed sign-ins (an unknown address only as a
   // keyed hash), spent budgets, refused requests, and the security review.
   'admin.address_book_restored', 'admin.calendar_restored',
@@ -90,10 +93,17 @@ function originOf(req: AuthRequest | null | undefined, deviceId: string | null |
     typeof agent === 'string' ? agent.slice(0, 512) || null : null, origin?.source ?? null] as const;
 }
 
+// An AI client's request names its connection in every entry (log.ts RequestOrigin).
+function detailsOf(details: AuditDetails | null | undefined) {
+  const connection = requestOrigin()?.connectionId;
+  const merged = connection ? { ...details, connection } : details;
+  return merged ? JSON.stringify(merged) : null;
+}
+
 /** Writes an entry on `executor` (pass the transaction's connection). Throws on failure. */
 async function recordAudit({ action, actorId, targetUserId = null, req = null, details = null, deviceId }: AuditEntry, executor: SqlExecutor = db) {
   await executor.execute(`INSERT INTO audit_log (actor_id, action, target_user_id, ip_address, device_id, user_agent, source, request_id, details)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [actorId, action, targetUserId, ...originOf(req, deviceId), currentRequestId(), details ? JSON.stringify(details) : null]);
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [actorId, action, targetUserId, ...originOf(req, deviceId), currentRequestId(), detailsOf(details)]);
 }
 
 /** For a change that already committed: a lost entry is logged, never a failed request. */
@@ -114,9 +124,9 @@ type AuditOutcome = 'pending' | 'done' | 'unknown';
 /** Writes the entry before the change, with outcome 'pending'; throws on failure. Returns its id. */
 async function recordAuditIntent(entry: AuditEntry): Promise<string> {
   const id = crypto.randomUUID();
-  const details = { ...entry.details, outcome: 'pending' satisfies AuditOutcome };
+  const details = detailsOf({ ...entry.details, outcome: 'pending' satisfies AuditOutcome });
   await db.execute(`INSERT INTO audit_log (id, actor_id, action, target_user_id, ip_address, device_id, user_agent, source, request_id, details)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [id, entry.actorId, entry.action, entry.targetUserId ?? null, ...originOf(entry.req, entry.deviceId), currentRequestId(), JSON.stringify(details)]);
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [id, entry.actorId, entry.action, entry.targetUserId ?? null, ...originOf(entry.req, entry.deviceId), currentRequestId(), details]);
   return id;
 }
 

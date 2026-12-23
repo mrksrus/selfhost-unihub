@@ -11,6 +11,7 @@ import { chatFilesRoot } from '../services/chat-attachments';
 import { realtime } from '../services/realtime';
 import { hintEveryone } from '../services/address-books';
 import { endUserSessions, lockOwnSession } from '../services/sessions';
+import { listConnections, revokeConnection, revokeConnections } from '../services/ai-access';
 import { addPerson, assertCallerManagesAdmins, assertKeepsAnAdmin, assertNotOwner, deleteUser, listPeople, transferOwnership } from '../services/user-lifecycle';
 import { ADMIN_ACCOUNT, assertMayChangeAdmin, assertMayChangeSignIn, endLiveLink, invitationInput, mailSetupLink, renewSetupLink, revokeSetupLink } from '../services/invites';
 import { endPersonDevices, personDevices } from '../services/devices';
@@ -390,6 +391,19 @@ export = defineRoutes({
     return confirmedChange(req, userId, body, res, 'users.manage', async () => ({ ...await endPersonDevices(userId, target.id, null, req) } satisfies EndDevicesResponse));
   } },
 
+  // A person's AI connections (services/ai-access.ts); revoking one is an admin path that changes no data.
+  'GET /api/admin/users/:id/ai-connections': { auth: 'admin', permission: 'users.read', module: null, handler: async (req: Request) => {
+    const target = await storedPerson(req);
+    if ('refused' in target) return target.refused;
+    return { connections: await listConnections(target.id) };
+  } },
+
+  'DELETE /api/admin/users/:id/ai-connections/:connectionId': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
+    const target = await storedPerson(req);
+    if ('refused' in target) return target.refused;
+    return confirmedChange(req, userId, body, res, 'users.manage', async () => revokeConnection(target.id, req.params.connectionId, userId));
+  } },
+
   'PUT /api/admin/users/:id/password': { auth: 'admin', permission: 'users.manage', module: null, body: { limit: 4096 }, handler: async (req: Request, userId: string, body: Input, res: import('node:http').ServerResponse) => {
 
     const target = await storedPerson(req);
@@ -537,6 +551,8 @@ export = defineRoutes({
         await assertCaller(connection);
         await assertCallerManagesAdmins(connection, userId);
         await connection.execute('UPDATE users SET role = ? WHERE id = ?', [nextRole, id]);
+        // An AI connection to the administration tools ends with the role.
+        if (nextRole === 'user') await revokeConnections(connection, { userId: id, kind: 'admin' }, 'role', userId);
         return true;
       }));
       if (!found) return { error: 'User not found', status: 404 };

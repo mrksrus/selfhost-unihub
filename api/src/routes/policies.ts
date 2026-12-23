@@ -9,8 +9,15 @@ import { acknowledgePolicies, getAdminPolicies, getEffectivePolicies, getGroupPo
 import { previewTwoFactor, twoFactorRequirement } from '../services/sign-in-policies';
 import { groupExists, groupMemberIds } from '../services/groups';
 import { notFound } from '../http/errors';
+import { publicOrigins } from '../http/request';
 
 type GroupRequest = RouteRequest & { params: Record<string, string> };
+
+// Turning AI access on names the public address AI clients use: one of the server's own (as server mail's).
+function aiOriginOf(req: RouteRequest, body: unknown) {
+  const origin = (body as { ai_origin?: unknown } | null)?.ai_origin;
+  return typeof origin === 'string' && publicOrigins(req).includes(origin) ? origin : null;
+}
 
 // The data-safety policies (F13 on F1, contracts/policies.ts): what applies to
 // the signed-in person, their confirmation of the rules (the rules notice), and the
@@ -38,7 +45,7 @@ export = defineRoutes({
       const confirmed = await confirmPasswordHash(userId, (body as { current_password?: unknown } | null)?.current_password, res);
       if ('refused' in confirmed) return confirmed.refused;
       return { ...await asCaller({ userId, token: getAuthTokenFromRequest(req), permission: 'server.settings', passwordHash: confirmed.passwordHash },
-        () => updateAdminPolicies(userId, body, { req })) };
+        () => updateAdminPolicies(userId, body, { req, aiOrigin: aiOriginOf(req, body) })) };
     } },
 
   // Before saving auth.two_factor = required for Everyone or a group: who it

@@ -6,6 +6,28 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## Unreleased (0.43.0)
+
+### Added
+
+- AI access over MCP, off by default: an administrator can let people connect
+  an AI client (such as Claude) to their UniHub at `/api/mcp`. UniHub is its
+  own sign-in server for it (OAuth 2.1 with PKCE; the AI client registers
+  itself); a person approves a connection with their password and their
+  second factor and chooses, per module, off, read or read and write, within
+  the levels the administrator allows overall, per module and per group.
+  Chat is never reachable. Turning AI access on needs the Activity log on,
+  and the Activity log cannot be turned off while AI access is on. The
+  screens come in a later part of this release.
+- A connection ends when the person or an administrator revokes it, when it
+  expires (at most 90 days by default, set by the administrator), and
+  wherever the person's sessions end (a password change or reset, two-factor
+  authentication turned off or reset, deactivation, "end all devices"); an
+  administration connection also ends when its person stops being an
+  administrator. Connections made, revoked and refused, and one use entry per
+  connection and hour, are security events; an instance restore clears all
+  connections.
+
 ## 0.42.1
 
 Group calendars and group ToDo lists are separate, the ToDo board is
