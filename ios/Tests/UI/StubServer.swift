@@ -85,7 +85,7 @@ extension StubServer {
     <button id="lockon">lock on</button> <button id="chunks">file in pieces</button> <button id="ticket">file by ticket</button>
     <button id="notifyon">notifications on</button> <button id="notify">notify</button>
     <p id="state">state: asking</p><p id="lock">lock: off</p><p id="event">event: none</p><p id="file">file: none</p>
-    <p id="notifications">notifications: off</p><p id="opened">opened: no</p>
+    <p id="notifications">notifications: off</p><p id="opened">opened: no</p><p id="visible">visible: not yet</p>
     <script>
       var ios = window.UniHubIOS, next = 0, waiting = {};
       function show(line, text) { document.getElementById(line).textContent = line + ': ' + text; }
@@ -101,6 +101,14 @@ extension StubServer {
       });
       if (location.search.indexOf('opened=1') >= 0) show('opened', 'yes');
       ask({ type: 'appLock', action: 'state' }).then(function (reply) { show('state', 'due ' + reply.due); if (reply.due) release(); });
+      // As the real page: visible again, it asks whether the lock is due and, if not, says it is open.
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState !== 'visible') return;
+        ask({ type: 'appLock', action: 'state' }).then(function (reply) {
+          show('visible', 'due ' + reply.due);
+          if (reply.due) release(); else ask({ type: 'appLock', action: 'release', unlocked: true });
+        });
+      });
       document.getElementById('lockon').onclick = function () {
         ask({ type: 'appLock', action: 'configure', userId: 'u1', scope: ['app'], relockAfterMs: 0, onDeviceLock: false, blockScreenshots: false })
           .then(function (reply) { show('lock', reply.ok ? 'on' : 'refused'); });

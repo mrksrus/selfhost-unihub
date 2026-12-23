@@ -21,6 +21,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private let lock = AppLock.shared
     private let secureHost = SecureHost()
     private var cover: LockCover?
+    private var coverWindow: UIWindow?
     private var coverReasons: Set<CoverReason> = []
     private var inChat = false
 
@@ -306,11 +307,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             return lock.state(covered: cover != nil)
         case "release":
             // The page shows its lock screen, or what it unlocked (`unlocked`, also with its own PIN).
+            // The app switcher's cover stays until the app is active: the page hears it is visible before that.
             if message.fields["unlocked"] as? Bool == true { lock.unlocked() }
-            removeCover(.lock, .pause)
+            removeCover(.lock)
             return ["ok": true]
         case "lock":
             lock.lockNow()
+            if lock.clock.locked { files.closeSheet() }
             return ["ok": true]
         default:
             break
@@ -320,22 +323,30 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     /// Before the app switcher takes its picture, and while the Face ID sheet is up.
     func resignedActive() {
-        if appMode && lock.clock.config.on && !ServerAddress.isSignInPage(webView.url) { addCover(.pause) }
+        if appMode && (lock.clock.config.on || secureHost.secure) && !ServerAddress.isSignInPage(webView.url) { addCover(.pause) }
     }
 
     func enteredBackground() {
         if appMode { lock.left() }
     }
 
-    /// Back on screen: a return that was due locks, and the page hears it behind the cover.
+    /// Coming back, before the page hears it is visible: a return that was due locks, and the page hears it behind the cover.
+    func cameBack() {
+        guard appMode, lock.returned(), !ServerAddress.isSignInPage(webView.url) else { return }
+        addCover(.lock)
+        tellPage(["type": "appLock", "event": "locked"])
+    }
+
     func becameActive() {
         guard appMode else { return }
-        if lock.returned() && !ServerAddress.isSignInPage(webView.url) {
-            addCover(.lock)
-            tellPage(["type": "appLock", "event": "locked"])
-        }
+        cameBack()
         removeCover(.pause)
         applySecure()
+    }
+
+    /// A file may show: never while the cover hides the page or the whole app is locked.
+    var filesAllowed: Bool {
+        !appMode || !lock.clock.locked || !(coverReasons.contains(.lock) || lock.clock.config.scope == ["app"])
     }
 
     // When the policy forbids screenshots, and always in Chat: a screenshot shows a black page, a recording the cover.
@@ -345,14 +356,21 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if secureHost.secure && traitCollection.sceneCaptureState == .active { addCover(.capture) } else { removeCover(.capture) }
     }
 
+    // A window of its own above the app's: the file sheets are presented over this controller's view.
     private func addCover(_ reason: CoverReason) {
         coverReasons.insert(reason)
-        if cover == nil {
+        // An open file must not come back when the page lifts the cover.
+        if reason == .lock { files.closeSheet() }
+        if cover == nil, let scene = view.window?.windowScene ?? (UIApplication.shared.connectedScenes.first as? UIWindowScene) {
             let cover = LockCover(background: webView.underPageBackgroundColor) { [weak self] in self?.unlockFromCover() }
-            cover.frame = view.bounds
-            cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            view.addSubview(cover)
+            let holder = UIViewController()
+            holder.view = cover
+            let window = UIWindow(windowScene: scene)
+            window.windowLevel = .alert + 1
+            window.rootViewController = holder
+            window.isHidden = false
             self.cover = cover
+            coverWindow = window
         }
         updateCover()
     }
@@ -360,7 +378,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func removeCover(_ reasons: CoverReason...) {
         coverReasons.subtract(reasons)
         if coverReasons.isEmpty {
-            cover?.removeFromSuperview()
+            coverWindow?.isHidden = true
+            coverWindow = nil
             cover = nil
         }
         updateCover()
@@ -369,6 +388,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private func updateCover() {
         cover?.canUnlock = coverReasons.contains(.lock)
         cover?.capturing = coverReasons.contains(.capture)
+        // VoiceOver reads every window: the page under the cover stays silent.
+        view.accessibilityElementsHidden = cover != nil
     }
 
     private func unlockFromCover() {

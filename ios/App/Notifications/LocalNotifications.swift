@@ -34,7 +34,9 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
     func answer(_ action: String, server: String) async -> [String: Any] {
         switch action {
         case "enable":
-            if (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true { Self.enabledFor = server }
+            // A session that ended during iOS's question turns nothing on.
+            let mark = Self.mark
+            if (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true, mark == Self.mark { Self.enabledFor = server }
         case "disable":
             if Self.enabledFor == server { Self.enabledFor = nil }
             center.removeAllDeliveredNotifications()

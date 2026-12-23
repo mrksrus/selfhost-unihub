@@ -17,7 +17,8 @@ final class AppController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         // Copies of files and shown notifications belong to the session.
-        scope.onEveryEnd {
+        scope.onEveryEnd { [weak self] in
+            (self?.content as? WebViewController)?.files.closeSheet()
             FileCopies.removeAll()
             LocalNotifications.shared.sessionEnded()
         }
@@ -39,7 +40,7 @@ final class AppController: UIViewController {
     /// "Change server at next start" may have been set in the iPhone's Settings meanwhile.
     func returnedToForeground() {
         FileCopies.prune()
-        if Storage.takeChangeServer(), let current = Storage.server { changeServer(from: current) }
+        if Storage.takeChangeServer(), let current = Storage.server { changeServer(from: current) } else { (content as? WebViewController)?.cameBack() }
     }
 
     func resignedActive() { (content as? WebViewController)?.resignedActive() }

@@ -55,22 +55,28 @@ final class NativeTests: XCTestCase {
         XCTAssertTrue(line(app, "state: due false").exists)
         tap(app, "lock on")
         XCTAssertTrue(line(app, "lock: on").waitForExistence(timeout: 10))
+        tap(app, "file in pieces")
+        let sheet = app.descendants(matching: .any)["file-sheet"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10))
 
         XCUIDevice.shared.press(.home)
         app.activate()
         let cover = app.staticTexts["lock-cover"]
         XCTAssertTrue(cover.waitForExistence(timeout: 10))
-        XCTAssertTrue(line(app, "event: locked").waitForExistence(timeout: 10))
-        // Up until the page shows its lock screen and releases it.
+        // Up until the page shows its lock screen and releases it; the page is hidden from accessibility meanwhile.
         XCTAssertTrue(cover.waitForNonExistence(timeout: 15))
+        // The open file went with the lock, and the page, visible again, already heard that the lock was due.
+        XCTAssertFalse(sheet.exists)
+        XCTAssertTrue(line(app, "visible: due true").waitForExistence(timeout: 10))
+        XCTAssertTrue(line(app, "event: locked").exists)
 
         app.terminate()
         let again = XCUIApplication()
         again.launchArguments = []
         again.launch()
         XCTAssertTrue(again.staticTexts["lock-cover"].waitForExistence(timeout: 10))
-        XCTAssertTrue(line(again, "state: due true").waitForExistence(timeout: 30))
-        XCTAssertTrue(again.staticTexts["lock-cover"].waitForNonExistence(timeout: 15))
+        XCTAssertTrue(again.staticTexts["lock-cover"].waitForNonExistence(timeout: 30))
+        XCTAssertTrue(line(again, "state: due true").exists)
     }
 
     func testALocalNotificationIsShownAndTapped() throws {

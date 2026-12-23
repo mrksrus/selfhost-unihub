@@ -1,5 +1,5 @@
-import Foundation
 import LocalAuthentication
+import UIKit
 
 /// The app lock. The page decides what is locked and draws the lock screen (`appLock` messages, the shape of
 /// Android's); the app keeps time while the page cannot, covers the page and asks the phone (Face ID, then its
@@ -95,6 +95,10 @@ final class AppLock {
 
     /// ok, cancelled, lockout, unavailable, or pin when the phone has no passcode. A newer prompt cancels an older one.
     func authenticate(reason: String?) async -> String {
+        // The page's lock screen asks as soon as it is visible; iOS shows Face ID only to an active app.
+        if UIApplication.shared.applicationState != .active {
+            for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) { break }
+        }
         prompt?.invalidate()
         let context = LAContext()
         prompt = context

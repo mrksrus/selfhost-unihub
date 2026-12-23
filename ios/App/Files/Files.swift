@@ -10,10 +10,11 @@ final class Files: NSObject, WKDownloadDelegate {
     private let server: String
     private let scope: SessionScope
     private let assembly: FileAssembly
-    private weak var controller: UIViewController?
+    private weak var controller: WebViewController?
+    private weak var sheet: UIViewController?
     private var downloads: [ObjectIdentifier: (file: URL, token: SessionScope.Token)] = [:]
 
-    init(server: String, scope: SessionScope, controller: UIViewController) {
+    init(server: String, scope: SessionScope, controller: WebViewController) {
         self.server = server
         self.scope = scope
         self.controller = controller
@@ -58,6 +59,11 @@ final class Files: NSObject, WKDownloadDelegate {
         assembly.cancelAll()
     }
 
+    /// The lock fell due or the session ended: the open file goes, with anything it opened (its share sheet).
+    func closeSheet() {
+        sheet?.presentingViewController?.dismiss(animated: false)
+    }
+
     // MARK: Tickets
 
     private func fetch(_ action: String, _ address: String, name: String) async -> [String: Any] {
@@ -98,7 +104,8 @@ final class Files: NSObject, WKDownloadDelegate {
 
     /// Quick Look with Share and Save to Files; a type it cannot show goes straight to the share sheet.
     private func present(_ file: URL, as target: String) -> Bool {
-        guard var top = controller, top.view.window != nil else { return false }
+        guard let controller, controller.view.window != nil, controller.filesAllowed else { return false }
+        var top: UIViewController = controller
         while let presented = top.presentedViewController { top = presented }
         let sheet: UIViewController
         switch target {
@@ -111,11 +118,13 @@ final class Files: NSObject, WKDownloadDelegate {
         }
         sheet.view.accessibilityIdentifier = "file-sheet"
         top.present(sheet, animated: true)
+        self.sheet = sheet
         return true
     }
 
     private func tell(_ text: String) {
-        guard var top = controller, top.view.window != nil else { return }
+        guard let controller, controller.view.window != nil else { return }
+        var top: UIViewController = controller
         while let presented = top.presentedViewController { top = presented }
         let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
@@ -125,7 +134,11 @@ final class Files: NSObject, WKDownloadDelegate {
     // MARK: The page's own downloads (a link with `download`, an attachment the server sends)
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
-        guard let file = try? FileCopies.newCopy(suggestedFilename) else { return nil }
+        // An error page, such as an expired ticket's answer, is no file.
+        guard (response as? HTTPURLResponse).map({ $0.statusCode < 400 }) ?? true, let file = try? FileCopies.newCopy(suggestedFilename) else {
+            tell(Self.failed)
+            return nil
+        }
         downloads[ObjectIdentifier(download)] = (file, scope.current)
         return file
     }
@@ -136,9 +149,10 @@ final class Files: NSObject, WKDownloadDelegate {
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        guard let done = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
-        FileCopies.delete(done.file)
-        tell(Self.failed)
+        let done = downloads.removeValue(forKey: ObjectIdentifier(download))
+        if let done { FileCopies.delete(done.file) }
+        // A download refused before it had a destination was said then.
+        if done != nil || (error as NSError).code != NSURLErrorCancelled { tell(Self.failed) }
     }
 }
 

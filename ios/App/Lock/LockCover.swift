@@ -14,6 +14,7 @@ final class LockCover: UIView {
         button = UIButton(configuration: .filled(), primaryAction: UIAction(title: String(localized: "Unlock")) { _ in unlock() })
         super.init(frame: .zero)
         backgroundColor = background ?? .systemBackground
+        accessibilityViewIsModal = true
         label.accessibilityIdentifier = "lock-cover"
         label.font = .preferredFont(forTextStyle: .title2)
         label.textAlignment = .center
