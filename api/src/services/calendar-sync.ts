@@ -25,7 +25,7 @@ import { canRunModule } from './access-policy';
 import { assertFinalStep, underFinalStep, isRefusal } from './final-step';
 import { accountSnapshot, assertUnchanged, lockUnchanged } from './account-identity';
 import type { AccountSnapshot } from './account-identity';
-import { changeInProgress, conflict, forbidden, isLockWaitTimeout } from '../http/errors';
+import { changeInProgress, conflict, forbidden, isLockWaitTimeout, refusalError, type Message } from '../http/errors';
 import type { PolicyActor } from './settings';
 import { publishCalendarChanged } from './realtime';
 import { sweepRemoteRanks } from './task-order';
@@ -46,7 +46,7 @@ import {
   MAIL_CONNECTED_SQL,
   wasMailCalendar,
 } from './calendar';
-import { msg } from '../i18n';
+import { Msg, msg, s } from '../i18n';
 
 interface Account extends CalendarAccount {
   provider: string;
@@ -107,10 +107,10 @@ const inFlight = new Map<string, Promise<Awaited<ReturnType<typeof runAccountSyn
 const followUps = new Set<string>();
 let passRunning = false;
 
-const PAUSED_MESSAGE = 'Sync is paused for this calendar account, so changes cannot be saved to it.';
+const PAUSED_MESSAGE = s('Sync is paused for this calendar account, so changes cannot be saved to it.');
 
-function syncError(message: string, status = 400, code?: string) {
-  return Object.assign(new Error(message), { status, ...(code ? { code } : {}) });
+function syncError(message: Message, status = 400, code?: string) {
+  return refusalError(message, { status, ...(code ? { code } : {}) });
 }
 
 function jsonValue(value: unknown, fallback: unknown): unknown {
@@ -132,9 +132,9 @@ function hrefHash(href: unknown) {
   return crypto.createHash('sha256').update(String(href)).digest('hex');
 }
 
-const NO_PASSWORD_MESSAGE = 'No password is saved for this calendar account. Enter it again to resume sync.';
-const MAIL_CALENDAR_UNLINKED_MESSAGE = 'This calendar belongs to a mail account it is not linked to. Add that mail account in Mail to resume sync, or remove this calendar.';
-const MAIL_HAS_OTHER_CALENDAR_MESSAGE = 'The mail account with this address uses another calendar. Remove this calendar, or turn that mail account\'s calendar off to use this one.';
+const NO_PASSWORD_MESSAGE = s('No password is saved for this calendar account. Enter it again to resume sync.');
+const MAIL_CALENDAR_UNLINKED_MESSAGE = s('This calendar belongs to a mail account it is not linked to. Add that mail account in Mail to resume sync, or remove this calendar.');
+const MAIL_HAS_OTHER_CALENDAR_MESSAGE = s('The mail account with this address uses another calendar. Remove this calendar, or turn that mail account\'s calendar off to use this one.');
 
 // Unlinked because its mail account was deleted: it stays a mail calendar
 // (marked), keeps no password of its own (a copy a restore wrote over it
@@ -211,9 +211,9 @@ function loginName(link: { mail_account_id?: string | null; mail_id?: string | n
 
 // A Microsoft mail account stores its refresh token where others store a
 // password: only its Microsoft calendar uses it, and that calendar nothing else.
-const MICROSOFT_LOGIN_MESSAGE = 'This calendar cannot use the Microsoft sign-in of its mail account. Turn the mail account\'s calendar off and on again.';
+const MICROSOFT_LOGIN_MESSAGE = s('This calendar cannot use the Microsoft sign-in of its mail account. Turn the mail account\'s calendar off and on again.');
 // A Google mail account's token goes only to a CalDAV calendar at Google's own CalDAV.
-const GOOGLE_LOGIN_MESSAGE = 'This calendar cannot use the Google sign-in of its mail account. Turn the mail account\'s calendar off and on again.';
+const GOOGLE_LOGIN_MESSAGE = s('This calendar cannot use the Google sign-in of its mail account. Turn the mail account\'s calendar off and on again.');
 function mailLoginOf(link: Pick<LoginLink, 'mail_account_id' | 'mail_id' | 'mail_username' | 'mail_password' | 'mail_provider'>, { provider, base_url }: Pick<Account, 'provider' | 'base_url'>) {
   if ((link.mail_provider === 'microsoft') !== (provider === 'graph')) throw syncError(MICROSOFT_LOGIN_MESSAGE, 409, 'MAIL_CALENDAR_UNLINKED');
   const signedIn = link.mail_provider === 'google';
@@ -1077,14 +1077,14 @@ async function syncIcsAccount(ctx: Context, { full }: { full?: boolean }) {
 
 function unreadableMessage(count: number) {
   return count === 1
-    ? '1 calendar entry could not be read. Its last readable version is kept.'
-    : `${count} calendar entries could not be read. Their last readable versions are kept.`;
+    ? s('1 calendar entry could not be read. Its last readable version is kept.')
+    : String(msg`${count} calendar entries could not be read. Their last readable versions are kept.`);
 }
 
 // An Exchange calendar's messages name Exchange and the mail account already (ews-transport.ts).
 function userFacingError(error: ApiError, provider?: string) {
-  if (provider !== 'ews' && ((error as ApiError)?.status === 401 || (error as ApiError)?.status === 403)) return 'The calendar server rejected the login. Update the password of this account.';
-  const message = String((error as ApiError)?.message || 'Calendar sync failed').slice(0, 500);
+  if (provider !== 'ews' && ((error as ApiError)?.status === 401 || (error as ApiError)?.status === 403)) return s('The calendar server rejected the login. Update the password of this account.');
+  const message = String((error as ApiError)?.message || s('Calendar sync failed')).slice(0, 500);
   return message;
 }
 
@@ -1639,7 +1639,8 @@ function calendarErrorResponse(error: unknown, fallback: string) {
   if ((error as ApiError)?.status === 403) return { error: 'The calendar server refused this change.', status: 422, code: 'CALDAV_FORBIDDEN' };
   if ((error as ApiError)?.status) return { error: msg`The calendar server could not complete the request (${(error as ApiError).status}).`, status: 502, code: 'CALDAV_SERVER_ERROR' };
   console.error('[CALENDAR]', fallback, error);
-  return { error: (error as ApiError)?.message ? `${fallback}: ${(error as ApiError).message}` : fallback, status: 502, code: 'CALDAV_UNREACHABLE' };
+  // The fallback is a sentence of the catalogue; what follows it is the other server's own text.
+  return { error: (error as ApiError)?.message ? msg`${new Msg(fallback, [])}: ${(error as ApiError).message}` : fallback, status: 502, code: 'CALDAV_UNREACHABLE' };
 }
 
 export {

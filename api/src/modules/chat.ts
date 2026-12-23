@@ -1,4 +1,5 @@
 import type { DataClass } from './data-class';
+import { s } from '../i18n';
 
 // The manifest of the Chat module (F11): what the module catalog, the page
 // list, the data inventory and the notification kinds read about it. Data
@@ -22,8 +23,8 @@ interface ChatTable {
 }
 
 const CHAT_MANIFEST = Object.freeze({
-  module: Object.freeze({ id: 'chat', label: 'Chat', backgroundSupported: false }),
-  pages: Object.freeze([Object.freeze({ id: 'chat', label: 'Chat', module: 'chat' })]),
+  module: Object.freeze({ id: 'chat', label: s('Chat'), backgroundSupported: false }),
+  pages: Object.freeze([Object.freeze({ id: 'chat', label: s('Chat'), module: 'chat' })]),
   // Its notification kinds; services/notifications.ts renders them and refuses to start without each.
   notificationKinds: Object.freeze(['chat', 'chat_device', 'call', 'call_missed', 'call_started']),
   // Upgrade step 31 (chat-migration.ts).

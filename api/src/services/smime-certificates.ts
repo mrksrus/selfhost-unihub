@@ -10,6 +10,7 @@ import { recordAuditAfter } from './audit';
 import { assertMayChangePerson } from './admin-path';
 import { updateSettings } from './settings';
 import { fingerprintOf, issuerKnown, nameOf, pemBlocks, trustList } from './smime-trust';
+import { s } from '../i18n';
 
 // S/MIME certificates of a mail account, with their private keys stored only
 // as encrypt() output (like mail passwords). Every query carries the owner.
@@ -139,12 +140,12 @@ async function accountCertificates(userId: string, accountId: string) {
 }
 
 const READ_REFUSALS: Record<ReadFailure | 'expired' | 'address', string> = {
-  wrong_password: 'The password does not open this file.',
-  not_a_certificate_file: 'This is not a .p12 or .pfx file.',
-  no_key: 'The file holds no private key for its certificate.',
-  too_large: 'The file is larger than 64 kB.',
-  expired: 'This certificate has expired.',
-  address: 'The certificate does not name this account\'s address.',
+  wrong_password: s('The password does not open this file.'),
+  not_a_certificate_file: s('This is not a .p12 or .pfx file.'),
+  no_key: s('The file holds no private key for its certificate.'),
+  too_large: s('The file is larger than 64 kB.'),
+  expired: s('This certificate has expired.'),
+  address: s('The certificate does not name this account\'s address.'),
 };
 
 /** A person's own .p12 for their own account; it must name the account's address. */

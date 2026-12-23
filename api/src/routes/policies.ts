@@ -6,7 +6,7 @@ import { confirmPasswordHash } from '../security/reauthentication';
 import { getAuthTokenFromRequest } from '../auth';
 import { asCaller } from '../services/caller-proof';
 import { requestLanguage } from '../i18n/language';
-import { acknowledgePolicies, getAdminPolicies, getEffectivePolicies, policiesIn, getGroupPolicies, updateAdminPolicies, updateGroupPolicies } from '../services/settings';
+import { acknowledgePolicies, effectsIn, getAdminPolicies, getEffectivePolicies, policiesIn, getGroupPolicies, updateAdminPolicies, updateGroupPolicies } from '../services/settings';
 import { previewTwoFactor, twoFactorRequirement } from '../services/sign-in-policies';
 import { groupExists, groupMemberIds } from '../services/groups';
 import { notFound } from '../http/errors';
@@ -29,8 +29,8 @@ export = defineRoutes({
     return { ...await acknowledgePolicies(userId, body) };
   } },
 
-  'GET /api/admin/policies': { auth: 'admin', permission: 'server.settings', module: null, handler: async () => {
-    const policies: AdminPoliciesResponse = await getAdminPolicies();
+  'GET /api/admin/policies': { auth: 'admin', permission: 'server.settings', module: null, handler: async (req: RouteRequest) => {
+    const policies: AdminPoliciesResponse = effectsIn(await requestLanguage(req), await getAdminPolicies());
     return { ...policies };
   } },
 
@@ -38,8 +38,8 @@ export = defineRoutes({
     handler: async (req: RouteRequest, userId: string, body: unknown, res: ServerResponse) => {
       const confirmed = await confirmPasswordHash(userId, (body as { current_password?: unknown } | null)?.current_password, res);
       if ('refused' in confirmed) return confirmed.refused;
-      return { ...await asCaller({ userId, token: getAuthTokenFromRequest(req), permission: 'server.settings', passwordHash: confirmed.passwordHash },
-        () => updateAdminPolicies(userId, body, { req })) };
+      return { ...effectsIn(await requestLanguage(req), await asCaller({ userId, token: getAuthTokenFromRequest(req), permission: 'server.settings', passwordHash: confirmed.passwordHash },
+        () => updateAdminPolicies(userId, body, { req }))) };
     } },
 
   // Before saving auth.two_factor = required for Everyone or a group: who it
@@ -53,7 +53,7 @@ export = defineRoutes({
     } },
 
   'GET /api/admin/groups/:id/policies': { auth: 'admin', permission: 'server.settings', module: null, handler: async (req: GroupRequest) => {
-    const policies: AdminPoliciesResponse = await getGroupPolicies(req.params.id);
+    const policies: AdminPoliciesResponse = effectsIn(await requestLanguage(req), await getGroupPolicies(req.params.id));
     return { ...policies };
   } },
 
@@ -61,7 +61,7 @@ export = defineRoutes({
     handler: async (req: GroupRequest, userId: string, body: unknown, res: ServerResponse) => {
       const confirmed = await confirmPasswordHash(userId, (body as { current_password?: unknown } | null)?.current_password, res);
       if ('refused' in confirmed) return confirmed.refused;
-      return { ...await asCaller({ userId, token: getAuthTokenFromRequest(req), permission: 'server.settings', passwordHash: confirmed.passwordHash },
-        () => updateGroupPolicies(userId, req.params.id, body, { req })) };
+      return { ...effectsIn(await requestLanguage(req), await asCaller({ userId, token: getAuthTokenFromRequest(req), permission: 'server.settings', passwordHash: confirmed.passwordHash },
+        () => updateGroupPolicies(userId, req.params.id, body, { req }))) };
     } },
 });

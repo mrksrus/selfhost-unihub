@@ -19,13 +19,13 @@ import * as ews from './calendar-ews';
 import * as googleApi from './google-calendar-api';
 import * as google from './google-oauth';
 import { finishReceipt, recordReceipt } from './mail-engine/repository';
-import { msg } from '../i18n';
+import { msg, s } from '../i18n';
 
 type Account = sync.SyncAccount;
 type Login = Parameters<typeof sync.listRemoteCalendars>[1];
 
 const COLOR = /^#[0-9a-f]{6}$/i;
-const ONE_CALENDAR = 'A subscription is one calendar.';
+const ONE_CALENDAR = s('A subscription is one calendar.');
 const LEFT_OUT_MAX = 500;
 // How long a change waits for a sync of the account that is running.
 const SYNC_WAIT_SECONDS = 30;

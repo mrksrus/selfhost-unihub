@@ -9,6 +9,7 @@ import { db } from '../state';
 import { forbidden, notFound } from '../http/errors';
 import { can as roleCan } from '../security/permissions';
 import { allGroupIds, groupExists, groupMemberIds, groupNames, groupsOf, listGroups, membershipOf, membershipsByUser, peopleMatching, shareAGroup } from './groups';
+import { s } from '../i18n';
 
 // The access service (F4): the one place that decides who may read or
 // manage a resource beyond its owner. Routes and workers ask it before any
@@ -40,10 +41,10 @@ const ORDER: { readonly [K in AccessKind]: readonly AccessPermissions[K][] } = {
 };
 
 const REFUSALS: { readonly [K in AccessKind]: { notFound: { code: string; message: string }; forbidden: { code: string; message: string } } } = {
-  group: { notFound: { code: 'GROUP_NOT_FOUND', message: 'Group not found' }, forbidden: { code: 'GROUP_FORBIDDEN', message: 'You cannot manage this group.' } },
-  address_book: { notFound: { code: 'BOOK_NOT_FOUND', message: 'Address book not found' }, forbidden: { code: 'BOOK_FORBIDDEN', message: 'You cannot change this address book.' } },
-  calendar: { notFound: { code: 'CALENDAR_NOT_FOUND', message: 'Calendar not found' }, forbidden: { code: 'CALENDAR_FORBIDDEN', message: 'You cannot change this calendar.' } },
-  conversation: { notFound: { code: 'CONVERSATION_NOT_FOUND', message: 'Conversation not found' }, forbidden: { code: 'CHAT_FORBIDDEN', message: 'Only the chat\'s managers can do this.' } },
+  group: { notFound: { code: 'GROUP_NOT_FOUND', message: s('Group not found') }, forbidden: { code: 'GROUP_FORBIDDEN', message: s('You cannot manage this group.') } },
+  address_book: { notFound: { code: 'BOOK_NOT_FOUND', message: s('Address book not found') }, forbidden: { code: 'BOOK_FORBIDDEN', message: s('You cannot change this address book.') } },
+  calendar: { notFound: { code: 'CALENDAR_NOT_FOUND', message: s('Calendar not found') }, forbidden: { code: 'CALENDAR_FORBIDDEN', message: s('You cannot change this calendar.') } },
+  conversation: { notFound: { code: 'CONVERSATION_NOT_FOUND', message: s('Conversation not found') }, forbidden: { code: 'CHAT_FORBIDDEN', message: s('Only the chat\'s managers can do this.') } },
 };
 
 const highest = <K extends AccessKind>(kind: K, levels: readonly string[]): AccessPermissions[K] | null => {

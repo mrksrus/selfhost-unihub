@@ -3,7 +3,7 @@ import type { SecurityFindingRule } from '../contracts/security';
 
 import crypto from 'node:crypto';
 import { db } from '../state';
-import { msg } from '../i18n';
+import { msg, s } from '../i18n';
 import { networkOf } from '../security/client-ip';
 import { getSecuritySettings, quietUntil } from './security-settings';
 import { labelOf } from './network-labels';
@@ -27,16 +27,17 @@ const FAILURES = ['auth.signin_failed', 'auth.two_factor_failed', 'auth.limit_hi
 const ADMIN_CHANGES = ['auth.two_factor_disabled', 'admin.two_factor_reset', 'auth.recovery_codes_replaced', 'admin.role_changed', 'owner.transferred'];
 const ADMIN_ROLES = ['owner', 'admin'];
 
+// The notification's title, one whole sentence per rule.
 const TITLES: Record<SecurityFindingRule, string> = {
-  'attack.network': 'Many failed sign-ins from one network',
-  'attack.account': 'Many failed sign-ins on one account',
-  guessed: 'Sign-in right after failed attempts',
-  'new-device': 'Sign-in on a new device',
-  label: 'Sign-in from a flagged network',
-  'admin-change': 'Sensitive change on an administrator account',
-  mass: 'Many items changed at once',
-  'single-address': 'Every sign-in comes from one address',
-  reported: 'A sign-in was reported',
+  'attack.network': s('Security: many failed sign-ins from one network'),
+  'attack.account': s('Security: many failed sign-ins on one account'),
+  guessed: s('Security: sign-in right after failed attempts'),
+  'new-device': s('Security: sign-in on a new device'),
+  label: s('Security: sign-in from a flagged network'),
+  'admin-change': s('Security: sensitive change on an administrator account'),
+  mass: s('Security: many items changed at once'),
+  'single-address': s('Security: every sign-in comes from one address'),
+  reported: s('Security: a sign-in was reported'),
 };
 
 const BROWSERS: [RegExp, string][] = [[/UniHubAndroid\//, 'UniHub app'], [/Edg\//, 'Edge'], [/OPR\//, 'Opera'], [/Firefox\//, 'Firefox'], [/Chrome\//, 'Chrome'], [/Safari\//, 'Safari']];
@@ -45,7 +46,7 @@ const SYSTEMS: [RegExp, string][] = [[/UniHubAndroid\/|Android/, 'Android'], [/i
 function deviceInWords(agent: string | null) {
   const browser = agent ? BROWSERS.find(([pattern]) => pattern.test(agent))?.[1] : undefined;
   const system = agent ? SYSTEMS.find(([pattern]) => pattern.test(agent))?.[1] : undefined;
-  return browser && system ? `${browser} on ${system}` : browser || system || 'An unknown device';
+  return browser && system ? msg`${browser} on ${system}` : browser || system || msg`An unknown device`;
 }
 
 const hourOf = (time: Date) => Math.floor(time.getTime() / 3600000);
@@ -61,12 +62,12 @@ async function flag(finding: Finding, { quiet = false } = {}): Promise<string> {
     finding.details ? JSON.stringify(finding.details) : null]);
   const [[row]] = await db.execute<RowDataPacket[]>('SELECT id, state FROM security_findings WHERE dedupe_key = ?', [finding.key]);
   // Again each pass while it is open: a notice lost to a crash is sent then, and its key keeps it to one.
-  if (!quiet && row.state === 'open') await enqueueSecurityFinding(String(row.id), { title: `Security: ${TITLES[finding.rule].toLowerCase()}`, body: await whoOf(finding) });
+  if (!quiet && row.state === 'open') await enqueueSecurityFinding(String(row.id), { title: TITLES[finding.rule], body: await whoOf(finding) });
   return String(row.id);
 }
 
 async function whoOf(finding: Finding) {
-  if (!finding.userId) return finding.rule === 'attack.account' ? 'An address that has no account' : '';
+  if (!finding.userId) return finding.rule === 'attack.account' ? s('An address that has no account') : '';
   const [[person]] = await db.execute<RowDataPacket[]>('SELECT full_name, email FROM users WHERE id = ?', [finding.userId]);
   return person ? String(person.full_name || person.email) : '';
 }

@@ -16,7 +16,7 @@ import { assertCaller } from './caller-proof';
 import { acknowledgeAtSignup, getEffectivePolicies } from './settings';
 import { withTransaction } from './transactions';
 import { utcIso as iso } from './sql';
-import { msg, tr } from '../i18n';
+import { msg, s, trMaybe } from '../i18n';
 
 // Setup links (0.30, Add person): an administrator adds a person, who sets
 // their own password through a link. The link carries 32 random bytes in its
@@ -48,8 +48,8 @@ function linkFor(token: string, expiresAt: unknown, req: AuthRequest | null): Se
   return { url: `${origin}/invite#${token}`, expires_at: iso(expiresAt) };
 }
 
-const OWNER_SIGN_IN = 'Only the owner can change the owner\'s password, two-factor authentication or setup link.';
-const ADMIN_ACCOUNT = 'Only the owner can deactivate, activate or delete another administrator, or change their password, two-factor authentication, setup link or data.';
+const OWNER_SIGN_IN = s('Only the owner can change the owner\'s password, two-factor authentication or setup link.');
+const ADMIN_ACCOUNT = s('Only the owner can deactivate, activate or delete another administrator, or change their password, two-factor authentication, setup link or data.');
 
 /**
  * In the transaction of a change to another person's account (deactivating,
@@ -144,7 +144,7 @@ async function mailSetupLink(adminId: string, userId: string, link: SetupLink, n
     { name: row.full_name ?? null, adminName: String(row.admin_name || row.admin_email), note, token, expiresAt: new Date(link.expires_at) }));
   if (!result.sent && result.kind === 'not_set_up') return null;
   await recordAuditAfter({ action: 'admin.invitation_mailed', actorId: adminId, targetUserId: userId, req, details: { sent: result.sent } });
-  return result.sent ? { sent: true } : { sent: false, kind: result.kind, message: req ? tr(await requestLanguage(req), result.message) : result.message };
+  return result.sent ? { sent: true } : { sent: false, kind: result.kind, message: req ? trMaybe(await requestLanguage(req), result.message)! : result.message };
 }
 
 /** The people with a live link (for their status, "Invited"). */

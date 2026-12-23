@@ -11,6 +11,7 @@ import { connectedAccounts, engine, loadRegistration, publicRegistration, redire
 import type { StoredRegistration } from '../services/google-oauth';
 import { signInFlow } from '../services/oauth-flow';
 import { msg } from '../i18n';
+import { requestLanguage } from '../i18n/language';
 
 // Google: the OAuth client on the Server page (server.settings), and a
 // person's sign-in that connects a mailbox (services/oauth-flow.ts). The
@@ -83,7 +84,7 @@ export = defineRoutes({
     return startSignIn(req, userId, body);
   } },
   'GET /api/mail/oauth/google/:flow': { auth: 'user', module: 'mail', handler: async (req: Request, userId: string) => {
-    return { ...signInStatus(userId, req.params.flow) };
+    return { ...signInStatus(userId, req.params.flow, await requestLanguage(req)) };
   } },
 
   // Navigations of the browser that signs in, the phone's browser too: no

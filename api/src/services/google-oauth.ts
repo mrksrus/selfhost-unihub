@@ -3,6 +3,7 @@ import type { BaseRegistration, FailureKind, OAuthFailure } from './oauth-provid
 
 import net from 'node:net';
 import { providerEngine } from './oauth-providers';
+import { s } from '../i18n';
 
 // Google as the sign-in provider of Gmail and Google Workspace mailboxes
 // (oauth-providers.ts): its addresses, scopes, error reading and wording.
@@ -62,11 +63,11 @@ const engine = providerEngine<StoredRegistration, 'mail'>({
   codeParams: {},
   loginHint: true,
   signedInNames: claims => claims.email_verified === true || claims.email_verified === 'true' ? [claims.email] : [],
-  unnamed: 'Google has not verified this address yet. Verify it in your Google account, then sign in again.',
+  unnamed: s('Google has not verified this address yet. Verify it in your Google account, then sign in again.'),
   granted(scope) {
     const scopes = scope.split(/\s+/);
     if (!scopes.includes(MAIL_SCOPE)) {
-      throw Object.assign(new Error('Google did not give UniHub access to mail. Sign in again and leave the mail permission ticked.'), { kind: 'refused', code: 'mail_scope' });
+      throw Object.assign(new Error(s('Google did not give UniHub access to mail. Sign in again and leave the mail permission ticked.')), { kind: 'refused', code: 'mail_scope' });
     }
     return { calendar: scopes.includes(CALENDAR_SCOPE) };
   },
@@ -76,18 +77,18 @@ const engine = providerEngine<StoredRegistration, 'mail'>({
   refusalAtSignIn: true,
   classify,
   messages: {
-    grant: 'Google ended the sign-in of this mailbox. Sign in again.',
-    wrong_secret: 'Google refused the client ID or secret of the registration. An administrator has to enter them again in Server settings.',
-    secret_expired: 'Google refused the client secret of the registration.',
-    unknown_application: 'Google does not know this client ID.',
-    consent: "Your organisation's Google administrator has to allow UniHub first.",
-    cancelled: 'Sign-in was cancelled.',
-    unreachable: 'Google could not be reached. Try again later.',
-    not_set_up: 'Google sign-in is not set up on this server.',
-    refused: 'Google refused the sign-in.',
+    grant: s('Google ended the sign-in of this mailbox. Sign in again.'),
+    wrong_secret: s('Google refused the client ID or secret of the registration. An administrator has to enter them again in Server settings.'),
+    secret_expired: s('Google refused the client secret of the registration.'),
+    unknown_application: s('Google does not know this client ID.'),
+    consent: s("Your organisation's Google administrator has to allow UniHub first."),
+    cancelled: s('Sign-in was cancelled.'),
+    unreachable: s('Google could not be reached. Try again later.'),
+    not_set_up: s('Google sign-in is not set up on this server.'),
+    refused: s('Google refused the sign-in.'),
   },
-  refusedNotice: 'Google refused the client ID or secret. Mailboxes wait until they are entered again.',
-  notice: { title: 'Google sign-in', url: '/admin/google' },
+  refusedNotice: s('Google refused the client ID or secret. Mailboxes wait until they are entered again.'),
+  notice: { title: s('Google sign-in'), url: '/admin/google' },
   fetch: (url, init) => self().googleFetch(url, init),
 });
 const { loadRegistration, saveRegistration, connectedAccounts, redirectUri, accessToken } = engine;

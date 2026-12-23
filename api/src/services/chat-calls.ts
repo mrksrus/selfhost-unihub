@@ -194,7 +194,7 @@ async function callable(userId: string, peerId: string | null) {
   if (peer.reason) throw forbidden('CHAT_UNAVAILABLE', peer.reason);
   const mine = await resolvePolicy(userId, 'chat.calls');
   if (!mine.allowed) throw policyForbids('chat.calls', mine.reason ?? 'Your administrator turned calls off.');
-  if (!(await resolvePolicy(peer.user_id!, 'chat.calls')).allowed) throw policyForbids('chat.calls', `Calls are off for ${peer.name}.`);
+  if (!(await resolvePolicy(peer.user_id!, 'chat.calls')).allowed) throw policyForbids('chat.calls', msg`Calls are off for ${peer.name}.`);
   return peer;
 }
 

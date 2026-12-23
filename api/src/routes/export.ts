@@ -12,7 +12,7 @@ import { getUserModules } from '../services/module-settings';
 import { EXPORT_SECTIONS } from '../services/data-export';
 import { KEEP_DAYS, cancelDataExportJob, deleteDataExportJob, getDataExportJob, listDataExportJobs, revealExportPassword, serializeJob, startDataExportJob } from '../services/export-jobs';
 import { personalBackupsStatus, removeLegacyPersonalBackups } from '../services/legacy-personal-backups';
-import { msg } from '../i18n';
+import { msg, s, tr, trMaybe } from '../i18n';
 import { currentLanguage } from '../i18n/language';
 
 // "Export my data" (contracts/export.ts, services/export-jobs.ts): the
@@ -23,7 +23,7 @@ import { currentLanguage } from '../i18n/language';
 // (services/legacy-personal-backups.ts).
 type Request = RouteRequest & { params: Record<string, string> };
 
-const LABELS: Readonly<Record<ExportSection, string>> = { mail: 'Mail', contacts: 'Contacts', calendar: 'Calendar and ToDo', recordings: 'Recordings and Music' };
+const LABELS: Readonly<Record<ExportSection, string>> = { mail: s('Mail'), contacts: s('Contacts'), calendar: s('Calendar and ToDo'), recordings: s('Recordings and Music') };
 
 function failed(error: unknown, fallback: string): RouteResponse {
   if (!(error as { status?: number }).status) log.error('EXPORT', fallback, error);
@@ -43,9 +43,9 @@ const user = (handler: (req: Request, userId: string, body: unknown) => Promise<
 
 export = defineRoutes({
   'GET /api/export': user(async (_req, userId) => {
-    const policy = await resolvePolicy(userId, 'data.export');
-    const capabilities: ExportCapabilities = { allowed: policy.allowed, reason: policy.allowed ? null : policy.reason ?? null,
-      sections: (await availableSections(userId)).map(id => ({ id, label: LABELS[id] })), provider_copies_default: false, keep_days: KEEP_DAYS };
+    const policy = await resolvePolicy(userId, 'data.export'), lang = await currentLanguage();
+    const capabilities: ExportCapabilities = { allowed: policy.allowed, reason: policy.allowed ? null : trMaybe(lang, policy.reason ?? null),
+      sections: (await availableSections(userId)).map(id => ({ id, label: tr(lang, LABELS[id]) })), provider_copies_default: false, keep_days: KEEP_DAYS };
     return { ...capabilities };
   }),
 

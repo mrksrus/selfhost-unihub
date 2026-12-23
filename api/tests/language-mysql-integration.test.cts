@@ -35,14 +35,14 @@ test('the server answers, notifies and mails in each person\'s language', { skip
   const seen = async (userId: string) => (await pool.query<RowDataPacket[]>("SELECT setting_value FROM user_settings WHERE user_id = ? AND setting_key = 'language_seen'", [userId]))[0][0]?.setting_value ?? null;
   const GERMAN = 'Ungültiger Wert für week_start', ENGLISH = 'Invalid value for week_start';
 
-  await t.test('a refusal is in the person\'s own language, whatever the page sends; a sentence without German stays English', async () => {
+  await t.test('a refusal is in the person\'s own language, whatever the page sends', async () => {
     await choose(blair, 'de');
     await choose(alex, 'en');
     assert.equal(await refused(blair), GERMAN);
     assert.equal(await refused(blair, lang('en')), GERMAN, 'an own choice beats the page');
     assert.equal(await refused(alex, lang('de')), ENGLISH);
-    const untranslated = await blair.request('PUT', '/api/settings/values', {});
-    assert.deepEqual([untranslated.status, untranslated.body.error], [400, 'Expected { values: { ... } }']);
+    const shape = await blair.request('PUT', '/api/settings/values', {});
+    assert.deepEqual([shape.status, shape.body.error], [400, 'Erwartet { values: { ... } }']);
     assert.equal(await seen(ids.member), null, 'an own choice keeps no device language');
   });
 

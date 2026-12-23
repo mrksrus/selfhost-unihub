@@ -9,7 +9,7 @@ import type { Principal } from '../contracts/organisation';
 
 import crypto from 'node:crypto';
 import { db } from '../state';
-import { badRequest, conflict, forbidden, notFound } from '../http/errors';
+import { badRequest, conflict, forbidden, notFound, type Message } from '../http/errors';
 import { log } from '../log';
 import { withTransaction } from './transactions';
 import { assertCan, can, conversationFollows, conversationPeople, conversationsReach, grantedTo, setGrant, visible } from './access';
@@ -22,7 +22,8 @@ import { publishChatChanged, publishChatPresence, realtime } from './realtime';
 import { enqueueFromSource, processNotificationJobs } from './notifications';
 import { deleteMessageFiles, tieAttachments } from './chat-attachments';
 import { placeholders } from './sql';
-import { msg } from '../i18n';
+import { msg, s, tr, trMaybe } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 // Conversations, groups, messages, marks, the personal archive and presence.
 // The server stores and hands out opaque bytes; what it decides is
@@ -118,27 +119,29 @@ const JOINED = "IF(me.user_id IS NULL AND c.kind = 'group', c.last_seq, COALESCE
 
 // --- The other person -------------------------------------------------------------------
 
-interface PeerState { user_id: string | null; name: string; reason: string | null; ready: boolean; active: boolean }
+interface PeerState { user_id: string | null; name: string; reason: Message | null; ready: boolean; active: boolean }
 
 /** Whether a person can be written to: active, Chat on, and (for a message) a chat device. ready leaves out the device. */
 async function peerState(peerId: string | null, executor: SqlExecutor = db): Promise<PeerState> {
   const [[user]] = await executor.execute<RowDataPacket[]>("SELECT COALESCE(NULLIF(full_name, ''), email) AS name, is_active FROM users WHERE id = ?", [peerId]);
-  if (!peerId || !user) return { user_id: null, name: 'Deleted person', reason: 'This person was deleted.', ready: false, active: false };
+  if (!peerId || !user) return { user_id: null, name: s('Deleted person'), reason: s('This person was deleted.'), ready: false, active: false };
   const name = String(user.name);
-  const off = !user.is_active ? `${name} is deactivated.` : !await isModuleEnabled(peerId!, 'chat', executor) ? chatOff(name) : null;
+  const off = !user.is_active ? deactivated(name) : !await isModuleEnabled(peerId!, 'chat', executor) ? chatOff(name) : null;
   const reason = off ?? ((await validDevices([peerId!], executor)).length ? null : noDevice(name, (await setUp([peerId!], executor)).get(peerId!)));
   return { user_id: peerId, name, reason, ready: !off, active: !!user.is_active };
 }
-const chatOff = (name: string) => `Chat is off for ${name}.`;
+// Sentences with their values: a refusal is put into the reader's language at the request boundary, a list where it is built.
+const deactivated = (name: string) => msg`${name} is deactivated.`;
+const chatOff = (name: string) => msg`Chat is off for ${name}.`;
 // Without a valid chat device: never chose a chat passphrase, signed every device out of Chat, or has joined devices that are all left out (none opened UniHub since the change of suite, and its window is over).
-const noDevice = (name: string, joined: boolean | undefined) => joined ? `${name} has not opened UniHub since Chat's encryption was strengthened.`
-  : joined === false ? `${name} is not signed in to Chat on any device.` : `${name} has not set up Chat yet.`;
+const noDevice = (name: string, joined: boolean | undefined) => joined ? msg`${name} has not opened UniHub since Chat's encryption was strengthened.`
+  : joined === false ? msg`${name} is not signed in to Chat on any device.` : msg`${name} has not set up Chat yet.`;
 /** The people who set Chat up, each with whether a device of theirs has joined Chat. */
 const setUp = async (ids: readonly string[], executor: SqlExecutor) => new Map((await executor.execute<RowDataPacket[]>(
   `SELECT a.user_id, EXISTS (SELECT 1 FROM chat_devices cd WHERE cd.user_id = a.user_id AND cd.device_id IS NOT NULL AND cd.approved_at IS NOT NULL) AS joined
     FROM chat_accounts a WHERE a.user_id IN (${placeholders(ids)})`, [...ids]))[0].map(row => [String(row.user_id), !!Number(row.joined)] as const));
 
-interface PersonState { name: string; email: string; active: boolean; reason: string | null; presence: boolean; receipts: boolean }
+interface PersonState { name: string; email: string; active: boolean; reason: Message | null; presence: boolean; receipts: boolean }
 
 /** Several people as peerState sees them, with their presence and read-receipt choices, in a fixed number of reads; a deleted person is absent. */
 async function peopleStates(ids: readonly string[], executor: SqlExecutor = db): Promise<Map<string, PersonState>> {
@@ -151,7 +154,7 @@ async function peopleStates(ids: readonly string[], executor: SqlExecutor = db):
   return new Map(users.map(user => {
     const id = String(user.id);
     const name = String(user.name);
-    const reason = !user.is_active ? `${name} is deactivated.` : !chatOn.has(id) ? chatOff(name) : enrolled.has(id) ? null : noDevice(name, accounts.get(id));
+    const reason = !user.is_active ? deactivated(name) : !chatOn.has(id) ? chatOff(name) : enrolled.has(id) ? null : noDevice(name, accounts.get(id));
     const values = settings.get(id)!;
     return [id, { name, email: String(user.email), active: !!user.is_active, reason, presence: values.chat_presence, receipts: values.chat_read_receipts }];
   }));
@@ -184,7 +187,7 @@ async function describeConversations(userId: string, ids: readonly string[], exe
   const named = rows.map(row => row.kind === 'group' ? addedBy(String(row.id)) : otherOf(row.direct_key, userId)).filter((id): id is string => !!id);
   const followed = [...reach.values()].flatMap(({ follows }) => follows?.kind === 'group' ? [follows.id] : []);
   const [states, groupNamed] = await Promise.all([peopleStates([...new Set([userId, ...named])], executor), groupNames(followed, executor)]);
-  const mine = states.get(userId);
+  const mine = states.get(userId), lang = await currentLanguage();
   return rows.map((row): ChatConversation => {
     const id = String(row.id);
     const base = {
@@ -211,10 +214,10 @@ async function describeConversations(userId: string, ids: readonly string[], exe
     }
     const peerId = otherOf(row.direct_key, userId);
     const theirs = peerId ? states.get(peerId) : undefined;
-    const reason = theirs ? theirs.reason : 'This person was deleted.';
+    const reason = trMaybe(lang, theirs ? theirs.reason : 'This person was deleted.');
     return {
       ...base, kind: 'direct',
-      peer: { user_id: theirs ? peerId : null, name: theirs?.name ?? 'Deleted person', active: !!theirs?.active, can_write: !reason, reason,
+      peer: { user_id: theirs ? peerId : null, name: theirs?.name ?? tr(lang, 'Deleted person'), active: !!theirs?.active, can_write: !reason, reason,
         online: mine?.presence && theirs?.presence ? realtime.isPresent(peerId!) : null } satisfies ChatPeer,
       peer_read_seq: mine?.receipts && theirs?.receipts ? Number(row.peer_read_seq) : null,
       peer_delivered_seq: Number(row.peer_delivered_seq),
@@ -427,13 +430,13 @@ async function chatMembers(userId: string, conversationId: string): Promise<Chat
   const [marks] = await db.execute<RowDataPacket[]>('SELECT user_id, read_seq, delivered_seq, joined_seq FROM chat_members WHERE conversation_id = ?', [conversationId]);
   const marksOf = new Map(marks.map(row => [String(row.user_id), row]));
   const states = await peopleStates([...new Set([userId, ...people])]);
-  const mine = states.get(userId);
+  const mine = states.get(userId), lang = await currentLanguage();
   return people.flatMap((id): ChatMember[] => {
     const state = states.get(id);
     if (!state) return [];
     const row = marksOf.get(id);
     return [{
-      user_id: id, name: state.name, email: state.email, role: conversation.kind === 'group' && managers.has(id) ? 'manager' : 'member', active: state.active, reason: state.reason,
+      user_id: id, name: state.name, email: state.email, role: conversation.kind === 'group' && managers.has(id) ? 'manager' : 'member', active: state.active, reason: trMaybe(lang, state.reason),
       online: mine?.presence && state.presence ? realtime.isPresent(id) : null,
       read_seq: mine?.receipts && state.receipts ? Number(row?.read_seq ?? 0) : null,
       delivered_seq: Number(row?.delivered_seq ?? 0),

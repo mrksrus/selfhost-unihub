@@ -10,6 +10,7 @@ import https from 'node:https';
 import { parseCalDavUrl, requestOnce } from './caldav-transport';
 import { resolveMailConnectionTarget } from './outbound-network';
 import * as ntlm from './ntlm';
+import { refusalError, type Message } from '../http/errors';
 
 interface EwsLogin { username?: string | null; password?: string | null; signal?: AbortSignal }
 
@@ -17,7 +18,7 @@ const TIMEOUT_MS = 30000;
 const MAX_EWS_RESPONSE_BYTES = 16 * 1024 * 1024;
 const USER_AGENT = `UniHub/${(require('../../package.json') as { version: string }).version}`;
 
-const ewsError = (message: string, status: number, code: string) => Object.assign(new Error(message), { status, code });
+const ewsError = (message: Message, status: number, code: string) => refusalError(message, { status, code });
 const NOT_EXCHANGE = () => ewsError('This address did not answer as Exchange.', 502, 'EWS_NOT_EXCHANGE');
 
 // The schemes of a WWW-Authenticate header (Node joins repeated ones with commas).

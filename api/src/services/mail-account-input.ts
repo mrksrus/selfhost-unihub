@@ -3,6 +3,8 @@
 // connection test and the stored row use the same values, and a value the
 // database column would refuse is answered with a 400 instead of a driver error.
 import type { ApiError, MailAccountIdentity } from '../types';
+import { refusalError, type Message } from '../http/errors';
+import { msg } from '../i18n';
 
 interface ExistingMailAccount extends MailAccountIdentity {
   smtp_host?: string | null;
@@ -50,8 +52,8 @@ const DEFAULT_SMTP_PORT = 587;
 const TEXT_COLUMN = 255;
 const PROVIDER_COLUMN = 50;
 
-function fail(message: string): never {
-  throw Object.assign(new Error(message), { status: 400 }) as ApiError;
+function fail(message: Message): never {
+  throw refusalError(message, { status: 400 }) as ApiError;
 }
 // Absent, null and the empty string all mean "not provided" (the dialog sends
 // empty strings for untouched optional fields).
@@ -59,16 +61,16 @@ const provided = (value: unknown) => value !== undefined && value !== null && va
 
 function text(value: unknown, label: string, max = TEXT_COLUMN) {
   if (!provided(value)) return undefined;
-  if (typeof value !== 'string') fail(`${label} must be text.`);
+  if (typeof value !== 'string') fail(msg`${label} must be text.`);
   const trimmed = (value as string).trim();
   if (!trimmed) return undefined;
-  if (trimmed.length > max) fail(`${label} must be ${max} characters or fewer.`);
+  if (trimmed.length > max) fail(msg`${label} must be ${max} characters or fewer.`);
   return trimmed;
 }
 function port(value: unknown, label: string) {
   if (!provided(value)) return undefined;
   const number = typeof value === 'number' ? value : typeof value === 'string' && /^\s*\d{1,5}\s*$/.test(value) ? Number(value) : NaN;
-  if (!Number.isInteger(number) || number < 1 || number > 65535) fail(`${label} must be a number between 1 and 65535.`);
+  if (!Number.isInteger(number) || number < 1 || number > 65535) fail(msg`${label} must be a number between 1 and 65535.`);
   return number;
 }
 function address(value: unknown) {

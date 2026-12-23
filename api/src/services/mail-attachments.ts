@@ -4,11 +4,12 @@ import crypto from 'crypto';
 import { promises as fs } from 'node:fs';
 import path from 'path';
 import { db } from '../state';
-import { badRequest } from '../http/errors';
+import { badRequest, refusalError, type Message } from '../http/errors';
 import { attachmentsRoot, mailPathUnderRoot } from './mail-storage';
+import { msg } from '../i18n';
 
-function attachmentError(message: string) {
-  return Object.assign(new Error(message), { status: 400 });
+function attachmentError(message: Message) {
+  return refusalError(message, { status: 400 });
 }
 
 function validateAttachmentTotals(attachments: readonly { filename?: string; size_bytes?: number; content?: Buffer }[]) {
@@ -16,7 +17,7 @@ function validateAttachmentTotals(attachments: readonly { filename?: string; siz
   let total = 0;
   for (const attachment of attachments) {
     const size = Number(attachment.size_bytes ?? attachment.content?.length) || 0;
-    if (size > 15 * 1024 * 1024) throw attachmentError(`Attachment "${attachment.filename}" exceeds 15MB limit`);
+    if (size > 15 * 1024 * 1024) throw attachmentError(msg`Attachment "${attachment.filename}" exceeds 15MB limit`);
     total += size;
   }
   if (total > 25 * 1024 * 1024) throw attachmentError('Total attachment size exceeds 25MB limit');
@@ -26,11 +27,11 @@ function normalizeComposerAttachments(attachments: unknown = []) {
   if (!Array.isArray(attachments)) throw attachmentError('attachments must be an array');
   if (attachments.length > 20) throw attachmentError('Too many attachments (max 20)');
   const normalized = attachments.map((attachment, index) => {
-    if (!attachment || typeof attachment !== 'object') throw attachmentError(`Invalid attachment at index ${index}`);
+    if (!attachment || typeof attachment !== 'object') throw attachmentError(msg`Invalid attachment at index ${index}`);
     const filename = String(attachment.filename || `attachment-${index + 1}`);
     const encoded = String(attachment.dataBase64 || '');
     const content = Buffer.from(encoded, 'base64');
-    if (!encoded || !content.length) throw attachmentError(`Attachment "${filename}" is empty`);
+    if (!encoded || !content.length) throw attachmentError(msg`Attachment "${filename}" is empty`);
     return { filename, contentType: String(attachment.contentType || attachment.content_type || 'application/octet-stream'), content };
   });
   validateAttachmentTotals(normalized);

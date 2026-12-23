@@ -25,6 +25,8 @@ class ApiError extends Error {
 }
 
 type Message = string | Msg;
+/** A plain Error for a refusal helper of one file: as ApiError, a Msg stays beside its English `message` for the request boundary. */
+const refusalError = <F extends object>(message: Message, fields: F) => Object.assign(new Error(String(message)), fields, message instanceof Msg ? { msg: message } : {});
 const badRequest = (code: string, message: Message, details?: unknown) => new ApiError(400, code, message, details);
 const unauthorized = (code: string, message: Message, details?: unknown) => new ApiError(401, code, message, details);
 const forbidden = (code: string, message: Message, details?: unknown) => new ApiError(403, code, message, details);
@@ -63,5 +65,5 @@ function clientError(error: unknown, fallback: string): ClientErrorResponse {
   return { error: fallback, status: 500 };
 }
 
-export { ApiError, badRequest, unauthorized, forbidden, notFound, conflict, clientError, changeInProgress, isLockWaitTimeout };
-export type { ClientErrorResponse };
+export { ApiError, refusalError, badRequest, unauthorized, forbidden, notFound, conflict, clientError, changeInProgress, isLockWaitTimeout };
+export type { ClientErrorResponse, Message };
