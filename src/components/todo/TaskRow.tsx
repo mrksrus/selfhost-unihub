@@ -72,7 +72,7 @@ export function TaskProgress({ task, color, onBoard, linkClass }: { task: Calend
   const progress = progressOf(task);
   const words = progress && t('{done} of {total} done', { done: progress.done, total: progress.total });
   return progress && (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
       {onBoard ? <button type="button" title={t('Open as board')} onClick={onBoard} className={cn(ROW_LINK, linkClass)}>{words}</button> : words}
       <Progress aria-hidden="true" value={100 * progress.done / progress.total} color={color} className="h-1 w-24" />
     </span>

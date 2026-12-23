@@ -171,7 +171,7 @@ export default {
   'Event starts in {count} minute': ['Termin beginnt in {count} Minute', 'Termin beginnt in {count} Minuten'],
   'Event updated': 'Termin aktualisiert',
   'Events appear as the first sync finishes.': 'Termine erscheinen, sobald der erste Abgleich fertig ist.',
-  'Every [repeat]': 'Alle',
+  'Every [repeat]': 'Im Abstand von',
   'Every how many': 'Alle wie viele',
   'Every member can edit this list in ToDo: add tasks, give them to each other and move them.': 'Jedes Mitglied kann diese Liste in Aufgaben bearbeiten: Aufgaben hinzufügen, einander zuweisen und verschieben.',
   'Every member of {name} finds it in their Calendar panel.': 'Jedes Mitglied von {name} findet ihn in seiner Kalenderleiste.',

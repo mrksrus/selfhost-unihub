@@ -49,7 +49,7 @@ import { defineRoutes } from '../http/route';
 import { currentUser, openSession, signInEntry } from '../services/sign-in';
 import { recordUnknownSignIn } from '../services/security-events';
 import { removeChatDeviceOfSession } from '../services/chat-devices';
-import { msg, tr } from '../i18n';
+import { msg } from '../i18n';
 import { requestLanguage } from '../i18n/language';
 
 type Request = RouteRequest & { url: string; params: Record<string, string> };
@@ -135,9 +135,8 @@ export = defineRoutes({
   // `language`: the installation's default, for a device that never used UniHub.
   'GET /api/auth/signup-mode': { auth: 'public', module: null, handler: async (req: Request) => {
     try {
-      const { data_rules, rules_revision } = await signupRules();
-      const lang = await requestLanguage(req);
-      return { signup_mode: await getSignupMode(), data_rules: data_rules.map(rule => tr(lang, rule)), rules_revision,
+      const { data_rules, rules_revision } = await signupRules(await requestLanguage(req));
+      return { signup_mode: await getSignupMode(), data_rules, rules_revision,
         password_reset: await passwordResetOffered(), language: await getDefaultLanguage() };
     } catch {
       return { signup_mode: 'disabled', data_rules: [], password_reset: false, language: 'en' };
