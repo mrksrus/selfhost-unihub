@@ -273,7 +273,8 @@ export const SMIME_ACCOUNT_CERTIFICATES = { certificates: [
 const resolvedSetting = (value: unknown, source = 'default') => ({ value, source, locked: false });
 export const MAIL_ACCOUNT_SETTINGS_WITH_SMIME = { accounts: Object.fromEntries(MAIL_ACCOUNTS.map(account => [account.id, {
   notify_enabled: resolvedSetting(true), notify_folder_mode: resolvedSetting('except'), notify_folders: resolvedSetting(['role:junk', 'role:sent', 'role:drafts', 'role:trash', 'role:archive']),
-  notify_detail: resolvedSetting('full'), smime_sign: resolvedSetting(account.id === 'acct-work', 'user') }])) };
+  notify_detail: resolvedSetting('full'), smime_sign: resolvedSetting(account.id === 'acct-work', 'user'),
+  quiet_hours_enabled: resolvedSetting(false), quiet_hours_start: resolvedSetting(1320), quiet_hours_end: resolvedSetting(420) }])) };
 const SIGNER = { email: 'grace@example.com', name: 'Grace Hopper', issuer: 'Example Corp Issuing CA', fingerprint256: 'b'.repeat(64), not_after: '2027-09-30T00:00:00.000Z' };
 /** The long-subject message from Grace Hopper as a signed one: `valid`, or signed under an issuer the server does not know. */
 export const signedEmail = (state: 'valid' | 'unverified') => ({ ...EMAILS[0], smime_signature: state, smime_encryption: null, smime_earlier_signed: false,

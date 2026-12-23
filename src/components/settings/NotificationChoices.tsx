@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { ROW_LINK } from '@/components/admin/person-words';
+import { cn } from '@/lib/utils';
 import { useUserTimezone } from '@/contexts/useAuth';
 import { useModules } from '@/hooks/use-modules';
 import { useCalendarSettings, useMailAccountSettings, useUserSettings } from '@/hooks/use-settings';
@@ -134,7 +136,7 @@ function QuietHours({ id, values, disabled, change }: {
     <SettingsRow label="From and until" htmlFor={id('quiet_hours_start')}
       description={timezone
         ? `In your time zone, ${timezone}. An end before the start runs over midnight.`
-        : <>The server keeps your quiet hours in its own time zone until you choose yours under <Link className="underline" to={settingsHref('account')}>Account</Link>. An end before the start runs over midnight.</>}>
+        : <>The server keeps your quiet hours in its own time zone until you choose yours under <Link className={cn(ROW_LINK, 'underline')} to={settingsHref('account')}>Account</Link>. An end before the start runs over midnight.</>}>
       {field('quiet_hours_start', 'Quiet hours start')}
       <span className="text-sm text-muted-foreground">to</span>
       {field('quiet_hours_end', 'Quiet hours end')}
