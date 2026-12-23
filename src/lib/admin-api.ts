@@ -291,6 +291,7 @@ const ACTIONS: Record<string, string> = {
   'logs.downloaded': 'Downloaded a day of the app log',
   // AI access: the sentences with a reason or a name are in auditActionLabel.
   'ai.connection_made': 'Connected an AI app',
+  'ai.connection_changed': 'Changed what an AI connection may do',
   'ai.connection_revoked': 'Revoked an AI connection',
   'ai.connection_refused': 'An AI app was refused a connection',
   'ai.token_used': 'An AI connection was used',
@@ -303,6 +304,7 @@ const AI_ENDED: Record<string, string> = {
   code_reused: 'An AI connection ended: its sign-in code was used twice',
   refresh_reused: 'An AI connection ended: an old key of it was used again',
   client: 'An AI app ended its own connection',
+  limit_lowered: 'An AI connection ended: the administrator lowered the number of connections per person',
 };
 const AI_REFUSED: Record<string, string> = {
   off: 'An AI app was refused a connection: AI access is off for this person',
@@ -326,6 +328,7 @@ export function auditActionLabel(entry: Pick<AuditEntry, 'action' | 'details'>) 
     const client = String(entry.details.client);
     return entry.details.kind === 'admin' ? `Connected the AI app ${client} to the administration tools as connection ${connection}` : `Connected the AI app ${client} as connection ${connection}`;
   }
+  if (entry.action === 'ai.connection_changed' && connection) return `Changed what the AI connection ${connection} may do`;
   if (entry.action === 'ai.connection_revoked') return AI_ENDED[String(entry.details?.reason)] ?? (connection ? `Revoked the AI connection ${connection}` : label);
   if (entry.action === 'ai.connection_refused') return AI_REFUSED[String(entry.details?.reason)] ?? label;
   if (entry.action === 'admin.data_cleared' && entry.details?.module) return `${label}: ${entry.details.module}`;

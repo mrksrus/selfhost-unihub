@@ -1,7 +1,8 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionQueryProvider } from '@/components/SessionQueryProvider';
+import AiAccessSettings from '@/components/settings/AiAccessSettings';
 import { AuthContext, type AuthContextType, type User } from '@/contexts/auth-context';
 import { connectReturnPath, connectReturnState } from '@/lib/ai-access-api';
 import { api } from '@/lib/api';
@@ -11,8 +12,9 @@ import { policiesAnswer } from './helpers/data-safety';
 
 // /ai/connect (AI access over MCP): what only the page holds. Someone who
 // has to sign in first comes back to the same request, and an answer for
-// one account never shows to the next. The server's rules (limits, the
-// password, the second factor) are proven in its own database tests.
+// one account never shows to the next. Settings › AI access, Change: what is
+// sent when. The server's rules (limits, the password, the second factor)
+// are proven in its own database tests.
 
 vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
@@ -41,6 +43,7 @@ function App({ user }: { user: User | null }) {
           <Routes>
             <Route path="/auth" element={<Auth />} />
             <Route path="/ai/connect" element={<AiConnect />} />
+            <Route path="/settings" element={<AiAccessSettings />} />
             <Route path="*" element={<p>The start page</p>} />
           </Routes>
         </BrowserRouter>
@@ -99,5 +102,38 @@ describe('the Connect page of AI access', () => {
     expect(screen.queryByText(/Assistant asked as Ada/)).not.toBeInTheDocument();
     expect(screen.getByText('Blair Example (blair@example.com)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Connect' })).toBeDisabled();
+  });
+});
+
+describe('Settings › AI access, Change', () => {
+  it('sends less at once, and more only with the password and a code', { timeout: 20_000 }, async () => {
+    const connection = { id: '7c1d2e3f-0000-4000-8000-000000000002', client_name: 'Synthetic assistant', redirect_host: 'assistant.example', kind: 'personal',
+      levels: { mail: 'read_write', contacts: 'read' }, created_at: '2026-06-01T09:00:00.000Z', expires_at: '2026-08-30T09:00:00.000Z', last_used_at: null };
+    const path = `/ai/connections/${connection.id}`;
+    window.history.replaceState(null, '', '/settings');
+    vi.mocked(api.get).mockImplementation(async (asked: string) => (asked === '/policies/effective' ? policiesAnswer()
+      : { data: { connections: [connection], ceilings: { mail: 'read_write', contacts: 'read_write', calendar: 'read', recordings: 'off' } } }) as never);
+    vi.mocked(api.put).mockImplementation(async (_path: string, body: unknown) => ({ data: { levels: { ...connection.levels, ...(body as { levels: object }).levels } } }) as never);
+    render(<App user={ADA} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Change Synthetic assistant' }, { timeout: 10_000 }));
+    const dialog = screen.getByRole('dialog');
+    const level = (module: string, name: string) => within(within(dialog).getByRole('radiogroup', { name: module })).getByRole('radio', { name });
+    expect(level('Calendar and ToDo', 'Read and write')).toBeDisabled();
+
+    // More waits: nothing is sent, the password and a code are asked for.
+    fireEvent.click(level('Contacts', 'Read and write'));
+    expect(within(dialog).getByLabelText('Password')).toBeInTheDocument();
+    expect(api.put).not.toHaveBeenCalled();
+
+    // Less goes at once, that module alone; the waiting choice stays.
+    fireEvent.click(level('Mail', 'Read'));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith(path, { levels: { mail: 'read' }, current_password: undefined, code: undefined }));
+    await within(dialog).findByText(/^Saved\./);
+    expect(level('Contacts', 'Read and write')).toBeChecked();
+
+    fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'a-synthetic-password' } });
+    fireEvent.change(within(dialog).getByLabelText('Authentication code'), { target: { value: '123456' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith(path, { levels: { contacts: 'read_write' }, current_password: 'a-synthetic-password', code: '123456' }));
   });
 });
