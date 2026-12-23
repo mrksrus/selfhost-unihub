@@ -296,11 +296,11 @@ jobs:
           npm run lint
           npm run build
 
-      # The logic of the release checks below (evidence, release window, IMAP log), with fakes.
+      # The logic of the release checks below (evidence, release window, IMAP log) and of scripts/i18n.mts, with fakes.
       - name: Test the release checks
         run: |
           npm run typecheck:scripts
-          node --test scripts/release-checks.test.mts
+          node --test scripts/release-checks.test.mts scripts/i18n.test.mts
 
       - name: Verify the pinned interface
         run: |
