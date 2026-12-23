@@ -82,6 +82,8 @@ export const SETTINGS = {
     reading_format: { scope: 'user', kind: { type: 'enum', values: ['theme', 'simplified', 'original', 'auto'] }, default: 'theme' },
     mail_threaded_view: { scope: 'user', kind: { type: 'boolean' }, default: false },
     mail_preview_lines: { scope: 'user', kind: { type: 'integer', min: 0, max: 5 }, default: 1 },
+    // Opening a message; a reply is marked on the server when it is sent (mail-send.ts markAnsweredRead).
+    mail_mark_read: { scope: 'user', kind: { type: 'enum', values: ['open', 'reply', 'manual'] }, default: 'open' },
     snooze_choices: { scope: 'user', kind: { type: 'list', item: /^[a-z0-9_]{1,16}$/, maxItems: SNOOZE_CHOICES.length, unique: true, allowed: SNOOZE_CHOICES }, default: ['1h', '1d', '1w'] },
     // A view rule (mail-snooze.ts): which lists show a message while it is
     // snoozed. 'hide' is the behaviour before 0.25.
@@ -116,6 +118,10 @@ export const SETTINGS = {
     // By role, so the default covers each account's own Junk folder too.
     notify_folders: { scope: 'mail_account', kind: { type: 'list', item: FOLDER_REF, maxItems: 100, unique: true }, default: ['role:junk', 'role:sent', 'role:drafts', 'role:trash', 'role:archive'] },
     notify_detail: { scope: 'mail_account', kind: { type: 'enum', values: ['full', 'sender', 'none'] }, default: 'full', strictness: ['full', 'sender', 'none'] },
+    // Minutes after midnight in the person's time zone (services/notifications.ts mailLevel).
+    quiet_hours_enabled: { scope: 'mail_account', kind: { type: 'boolean' }, default: false },
+    quiet_hours_start: { scope: 'mail_account', kind: { type: 'integer', min: 0, max: 1439 }, default: 1320 },
+    quiet_hours_end: { scope: 'mail_account', kind: { type: 'integer', min: 0, max: 1439 }, default: 420 },
     // The folders the person keeps above "More folders" in Mail, in their order; the folder list answers each folder's place.
     pinned_folders: { scope: 'mail_account', kind: { type: 'list', item: /^folder:[0-9a-f-]{36}$/, maxItems: 100, unique: true }, default: [] },
     // New messages from this account start signed (S/MIME), once it has a certificate that signs.

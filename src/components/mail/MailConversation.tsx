@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Loader2, MessagesSquare } from 'lucide-react';
 import { fetchMailDetail, mailQueryKeys, type Email, type MailFlagKind, type MailListRow, type MailThreadResponse } from '@/lib/mail-api';
 import { cn } from '@/lib/utils';
+import { selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import { MailMessageView } from '@/components/mail/MailMessageView';
 import { Initials } from '@/components/todo/TaskMarks';
 import { formatListDate } from '@/components/mail/mail-page-model';
@@ -24,7 +25,7 @@ const senderOf = (message: Pick<MailListRow, 'from_name' | 'from_address'>) => m
  * The conversation around the open message (Settings, Mail: threaded view):
  * the subject as its title, then its other messages folded to a row each,
  * oldest first, with the open message where it sits; one unfolds in place
- * and is marked read then. Each body still renders through SafeEmailContent
+ * and is marked read then, as opening does. Each body still renders through SafeEmailContent
  * in MailMessageView.
  */
 export function MailConversation({ open, thread, children, timezone, requestFlag }: Props) {
@@ -75,9 +76,10 @@ function CollapsedMessage({ row, expanded, onToggle, openFolder, timezone, reque
     queryFn: ({ signal }) => fetchMailDetail(row.id, signal),
     enabled: expanded,
   });
+  const readOnOpen = (useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_mark_read') }).data ?? 'open') === 'open';
   // Unfolding reads the message, as opening one from the list does.
   useEffect(() => {
-    if (expanded && detail.data && !detail.data.is_read && !detail.data.read_sync_pending) requestFlag(detail.data, 'read', true);
+    if (readOnOpen && expanded && detail.data && !detail.data.is_read && !detail.data.read_sync_pending) requestFlag(detail.data, 'read', true);
     // Once per load; the flag request itself updates what the row shows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expanded, detail.data?.id]);

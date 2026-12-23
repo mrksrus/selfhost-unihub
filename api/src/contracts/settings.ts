@@ -73,6 +73,8 @@ export interface UserSettingValues {
   reading_format: ReadingFormat;
   mail_threaded_view: boolean;
   mail_preview_lines: number;
+  /** When an unread message becomes read: when it is opened, when a reply to it is sent, or only by the Read action. */
+  mail_mark_read: 'open' | 'reply' | 'manual';
   snooze_choices: SnoozeChoice[];
   snoozed_messages: SnoozedMessages;
   mail_swipe_left: MailSwipeAction;
@@ -102,6 +104,10 @@ export interface MailAccountSettingValues {
   notify_folders: NotificationFolderRef[];
   /** How much a new-mail notification shows. */
   notify_detail: 'full' | 'sender' | 'none';
+  /** No new-mail notification from the account between start and end, in minutes after midnight in the person's time zone; end before start runs over midnight. */
+  quiet_hours_enabled: boolean;
+  quiet_hours_start: number;
+  quiet_hours_end: number;
   /** The folders kept above "More folders" in Mail, in the person's order. */
   pinned_folders: `folder:${string}`[];
   /** New messages start signed with the account's S/MIME certificate. */

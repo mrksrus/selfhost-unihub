@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { useUserTimezone } from '@/contexts/useAuth';
 import { useModules } from '@/hooks/use-modules';
 import { useCalendarSettings, useMailAccountSettings, useUserSettings } from '@/hooks/use-settings';
 import { useMailAccountFolders, useMailAccounts } from '@/hooks/use-mail-queries';
@@ -7,6 +9,7 @@ import { folderRef, refersTo, toggleFolder } from '@/lib/notification-folders';
 import { calendarApi, calendarQueryKeys } from '@/lib/calendar-api';
 import { DEFAULT_CALENDAR_SETTINGS, DEFAULT_MAIL_ACCOUNT_SETTINGS, defaultsResolved, settingValues, type MailAccountSettings, type MailAccountSettingValues, type NotificationFolderRef, type UserSettingValues } from '@/lib/settings-api';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
@@ -14,6 +17,7 @@ import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settin
 import { ADMIN_REASON, allowedByFloor, policyReason } from '@/components/settings/setting-policy';
 import { folderName } from '@/components/mail/mail-page-model';
 import { t } from '@/i18n';
+import { settingsHref } from '@/components/settings/settings-sections';
 
 // What is announced, per mail account and per calendar (F6). The server
 // applies every choice here before a notification leaves it; the page only
@@ -30,6 +34,9 @@ const REMINDER_DETAIL: { value: UserSettingValues['reminder_notification_detail'
   { value: 'none', label: t('Nothing, just “Event reminder”') },
 ];
 const REMINDER_DETAIL_ORDER = REMINDER_DETAIL.map(option => option.value);
+// Quiet hours are stored as minutes after midnight; the field shows HH:MM.
+const clockTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+const minutesOf = (time: string) => /^\d{2}:\d{2}$/.test(time) ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : null;
 const SERVER_NOTE = t('The server applies these choices before a notification leaves it.');
 const ACCOUNT_NOTE = t('Saved with your account, so every device follows.');
 
@@ -104,9 +111,34 @@ function AccountNotifications({ account, settings, unavailable, change }: {
               </SelectContent>
             </Select>
           </SettingsRow>
+          <SettingsRow label="Quiet hours" description="No notifications from this account during these hours. The mail still arrives." htmlFor={id('quiet')} lock={lock('quiet_hours_enabled')}>
+            <Switch id={id('quiet')} checked={values.quiet_hours_enabled} disabled={disabled('quiet_hours_enabled')} onCheckedChange={checked => change({ quiet_hours_enabled: checked })} />
+          </SettingsRow>
+          {values.quiet_hours_enabled && <QuietHours id={id} values={values} disabled={disabled('quiet_hours_start') || disabled('quiet_hours_end')} change={change} />}
         </>
       )}
     </div>
+  );
+}
+
+/** The start and end of the quiet hours, in the time zone the server uses for the person. */
+function QuietHours({ id, values, disabled, change }: {
+  id: (key: string) => string; values: MailAccountSettingValues; disabled: boolean; change: (patch: Partial<MailAccountSettingValues>) => void;
+}) {
+  const timezone = useUserTimezone();
+  const field = (key: 'quiet_hours_start' | 'quiet_hours_end', label: string) => (
+    <Input id={id(key)} type="time" aria-label={label} className="w-32" value={clockTime(values[key])} disabled={disabled}
+      onChange={event => { const minutes = minutesOf(event.target.value); if (minutes !== null) change({ [key]: minutes }); }} />
+  );
+  return (
+    <SettingsRow label="From and until" htmlFor={id('quiet_hours_start')}
+      description={timezone
+        ? `In your time zone, ${timezone}. An end before the start runs over midnight.`
+        : <>The server keeps your quiet hours in its own time zone until you choose yours under <Link className="underline" to={settingsHref('account')}>Account</Link>. An end before the start runs over midnight.</>}>
+      {field('quiet_hours_start', 'Quiet hours start')}
+      <span className="text-sm text-muted-foreground">to</span>
+      {field('quiet_hours_end', 'Quiet hours end')}
+    </SettingsRow>
   );
 }
 

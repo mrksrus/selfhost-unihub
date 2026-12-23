@@ -796,6 +796,7 @@ stricter. See [Data-safety policies](#data-safety-policies).
 | `reading_format` | `theme` (the dark theme's reading view, the original in light), `simplified`, `original`, `auto` (decided from the message) | `theme` | Mail and rules |
 | `mail_threaded_view` | `true`, `false` | `false` | Mail and rules |
 | `mail_preview_lines` | `0` to `5` | `1` | Mail and rules |
+| `mail_mark_read` | when an unread message becomes read: `open` (when it is opened: the reader, the phone's reader, a notification's link, the keyboard through the list, a message unfolded in a conversation), `reply` (on the server, when a reply or reply to all to it is sent, scheduled sends and replies finished from Drafts included; a forward does not count), `manual` (only Read, bulk read and the read swipe, which work in every mode) | `open` | Mail and rules |
 | `snooze_choices` | a list from `1h`, `3h`, `tomorrow`, `1d`, `2d`, `next_week`, `1w`, `2w`, `1mo`, each at most once | `1h`, `1d`, `1w` | Mail and rules |
 | `snoozed_messages` | `hide` (out of the lists until due), `keep` (stays in its folder, marked); a view rule applied at once ([Snooze](MAIL_SYNC.md#snooze)) | `hide` | Mail and rules |
 | `mail_swipe_left`, `mail_swipe_right` | what a swipe on a message in the phone's list does: `read` (marks it read or unread), `delete` (to Trash, with Undo), `task` (opens Add task); no policy ([P-73](agents/PROJECT-PREFERENCES.md#p-73-undo-after-a-move-or-delete-swipe-on-a-phones-mail-row)) | `read`, `delete` | Mail and rules |
@@ -824,12 +825,13 @@ An instance restore keeps ids, so the references stay.
 | `notify_folder_mode` | `except` (all folders except the listed ones), `only` (only the listed ones) | `except` |
 | `notify_folders` | up to 100 folder references: `role:<inbox\|sent\|drafts\|junk\|trash\|archive>` for a system folder, so the choice covers the account's own folder of that role, or `folder:<id>` for another folder | `role:junk`, `role:sent`, `role:drafts`, `role:trash`, `role:archive` |
 | `notify_detail` | `full` (sender and subject), `sender`, `none` (only "New email"); may carry a floor | `full` |
+| `quiet_hours_enabled`, `quiet_hours_start`, `quiet_hours_end` | quiet hours: `true`, `false`; start and end in minutes after midnight, `0` to `1439`, in the person's time zone (`users.timezone`, Settings → Account; with "Use this device's time zone" the server's own zone, as calendar sync uses). An end before the start runs over midnight; equal times are no quiet hours. New mail of the account sends no notification then, and one queued before is dropped at delivery, not sent later; the mail itself and the unread count are not held back. A snoozed message coming back still notifies | `false`, `1320` (22:00), `420` (07:00) |
 | `pinned_folders` | up to 100 references `folder:<id>` to folders of one's own, in order: [Mail's pinned folders](MAIL_SYNC.md#pinned-folders) | none |
 | `smime_sign` | `true`, `false`: new messages from the account start signed ([S/MIME](SMIME.md#sending-signed-mail)); the administrator's import sets it unless its tick is off | `false` |
 
 Settings → Notifications shows these per mail account, with the account's
 folders as a picker (`GET /api/mail/folders?account_id=` lists each folder's
-roles). The server applies the switch, the folder filter and the detail level
+roles). The server applies the switch, the folder filter, the quiet hours and the detail level
 before a notification leaves it ([notifications](PWA.md)).
 
 ### Calendar scope

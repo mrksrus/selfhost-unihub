@@ -269,6 +269,7 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
       console.error('Sent message delivered but local Sent copy failed:', sentCopyError);
     }
 
+    if (inReplyTo) await markAnsweredRead(account.user_id, inReplyTo);
     // The Sent copy's id; a scheduled send runs in the worker, with no request, as a job.
     await recordActivity({ module: 'mail', action: 'sent', itemType: 'email', ownerId: account.user_id, itemId: sentCopyId, details: { account: accountId } });
     return { success: true, sent: true, messageId: signed?.messageId || info.messageId,
@@ -278,6 +279,20 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
   } catch (error) {
     log.warn('mail', 'A send failed', { account_id: accountId, provider: 'smtp', code: (error as NodeJS.ErrnoException)?.code || (error as Error)?.name || 'Error' });
     throw error;
+  }
+}
+
+// "Mark messages as read: On reply": the person's unread copies of the
+// message answered, through the same writeback as the Read action. The
+// message is already sent, so a failure here only leaves them unread.
+async function markAnsweredRead(userId: string, messageId: string) {
+  try {
+    const { settingValues } = require('./settings') as typeof import('./settings');
+    if ((await settingValues('user', userId, userId)).mail_mark_read !== 'reply') return;
+    const [rows] = await db.execute<RowDataPacket[]>('SELECT id FROM emails WHERE user_id = ? AND message_id = ? AND is_read = FALSE AND is_draft = FALSE LIMIT 500', [userId, messageId]);
+    if (rows.length) await (require('./mail-writebacks') as typeof import('./mail-writebacks')).mutateMessages(userId, rows.map(row => String(row.id)), { read: 1 });
+  } catch (error) {
+    log.warn('mail', 'a replied message could not be marked read', { user_id: userId, code: (error as NodeJS.ErrnoException)?.code || (error as Error)?.name || 'Error' });
   }
 }
 

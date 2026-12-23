@@ -1118,7 +1118,7 @@ of another account or folder never shows in the current view. Opening a row
 opens its latest message; the reader then loads the conversation
 (`GET /api/mail/emails/:id/thread`) and shows the open message in full with
 the other messages folded to one line each, oldest first; unfolding one loads
-and marks it read (`src/components/mail/MailConversation.tsx`).
+it and, while `mail_mark_read` is `open`, marks it read (`src/components/mail/MailConversation.tsx`).
 
 ## SMTP Sending
 

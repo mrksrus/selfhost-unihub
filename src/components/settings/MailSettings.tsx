@@ -158,6 +158,16 @@ export default function MailSettings() {
             </SelectContent>
           </Select>
         </SettingsRow>
+        <SettingsRow label={t('Mark messages as read')} description={t('When an unread message becomes read. Replying to all counts as a reply; forwarding does not.')} htmlFor="mail-mark-read" lock={lock('mail_mark_read')}>
+          <Select value={values.mail_mark_read} disabled={disabled('mail_mark_read')} onValueChange={value => change({ mail_mark_read: value as UserSettingValues['mail_mark_read'] })}>
+            <SelectTrigger id="mail-mark-read" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="open">{t('On open')}</SelectItem>
+              <SelectItem value="reply">{t('On reply')}</SelectItem>
+              <SelectItem value="manual">{t('Manual only')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingsRow>
         <SettingsRow label={t('Conversations')} description={t('Group a message with its replies in the list.')} htmlFor="mail-threaded-view" lock={lock('mail_threaded_view')}>
           <Switch id="mail-threaded-view" checked={values.mail_threaded_view} disabled={disabled('mail_threaded_view')} onCheckedChange={checked => change({ mail_threaded_view: checked })} />
         </SettingsRow>

@@ -6,6 +6,18 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.47.3 (unreleased)
+
+- Settings › Mail › Reading has "Mark messages as read": On open (as
+  before), On reply (when a reply or a reply to all is sent, also a
+  scheduled one; a forward does not count) or Manual only. Read and
+  Unread, bulk read and the read swipe work in every mode.
+- Each mail account can have quiet hours (Settings › Notifications, off by
+  default): from a start to an end time, over midnight too, in the time
+  zone of Settings › Profile. During them the account sends no new-mail
+  notifications to browsers or the Android app; the mail still arrives,
+  and a notification held back is not sent afterwards.
+
 ## 0.47.2 Email links
 
 Email links open UniHub's composer. No database upgrade. The Android and

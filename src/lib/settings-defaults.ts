@@ -23,6 +23,7 @@ export const DEFAULT_USER_SETTINGS: UserSettingValues = {
   reading_format: 'theme',
   mail_threaded_view: false,
   mail_preview_lines: 1,
+  mail_mark_read: 'open',
   snooze_choices: ['1h', '1d', '1w'],
   snoozed_messages: 'hide',
   mail_swipe_left: 'read',
@@ -40,6 +41,9 @@ export const DEFAULT_MAIL_ACCOUNT_SETTINGS: MailAccountSettingValues = {
   notify_folder_mode: 'except',
   notify_folders: ['role:junk', 'role:sent', 'role:drafts', 'role:trash', 'role:archive'],
   notify_detail: 'full',
+  quiet_hours_enabled: false,
+  quiet_hours_start: 1320,
+  quiet_hours_end: 420,
   pinned_folders: [],
   smime_sign: false,
 };

@@ -16,6 +16,7 @@ import { appLockRequirementFor, defaultSettingValues, settingValues } from './se
 import { Msg, msg, s, tr, trMaybe, type Lang } from '../i18n';
 import { currentLanguage, userLanguage } from '../i18n/language';
 import { mailFolderRoles } from './mail-folders';
+import { resolveUserTimeZone, utcToZonedFields } from './calendar-ical';
 import { ROLE_PERMISSIONS } from '../security/permissions';
 import { twoFactorRequirement } from './sign-in-policies';
 import { NOTIFICATION_TRANSPORTS, getVapidKeys } from './notification-transports';
@@ -214,7 +215,16 @@ async function mailLevel(userId: string, email: MailSource, connection: SqlExecu
   const roles = mailFolderRoles({ slug: email.folder, special_use: email.special_use });
   const selected = settings.notify_folders.some(ref => ref.startsWith('role:') ? roles.includes(ref.slice(5)) : !!email.folder_id && ref === `folder:${email.folder_id}`);
   if (settings.notify_folder_mode === 'only' ? !selected : selected) return null;
+  if (settings.quiet_hours_enabled && await inQuietHours(userId, settings.quiet_hours_start, settings.quiet_hours_end, connection)) return null;
   return settings.notify_detail;
+}
+// Minutes after midnight in the person's time zone; an end before the start
+// runs over midnight. Checked again at delivery, so a held one is dropped.
+async function inQuietHours(userId: string, start: number, end: number, connection: SqlExecutor) {
+  const [[user]] = await connection.execute<RowDataPacket[]>('SELECT timezone FROM users WHERE id = ?', [userId]);
+  const { hour, minute } = utcToZonedFields(Date.now(), resolveUserTimeZone(user?.timezone));
+  const now = hour * 60 + minute;
+  return start <= end ? now >= start && now < end : now >= start || now < end;
 }
 /**
  * An event as one person sees it now: their own, or one of a calendar they
