@@ -90,7 +90,8 @@ class AppLockClock(config: Config = Config.OFF) {
 
     /** The app opens one of its hand-off screens now. */
     fun handOff(now: Long) {
-        handOffAt = now
+        // A file finishing while the person is already away is no hand-off: it must not postpone the lock.
+        if (stoppedAt == null && screenOffAt == null) handOffAt = now
     }
 
     /** The hand-off screen answered (the unlock prompt's result) while the app may not have stopped at all. */

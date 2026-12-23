@@ -225,5 +225,11 @@ class AppLockClockTest {
         assertTrue(modules.mayHandOver(1_000, lockedThen = true))
         assertFalse(modules.mayHandOver(1_000, lockedThen = false))
         assertTrue(AppLockClock(AppLockClock.Config.OFF).mayHandOver(1_000, lockedThen = false))
+
+        // A file handed over after the person left does not postpone the lock.
+        val away = unlocked()
+        away.stopped(10_000, false)
+        away.handOff(40_000)
+        assertTrue(away.returned(80_000))
     }
 }
