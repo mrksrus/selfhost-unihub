@@ -459,7 +459,7 @@ export default {
   'Template format': 'Format der Vorlage',
   'Template saved': 'Vorlage gespeichert',
   'Text': 'Text',
-  'That device is signed out': 'Dieses Gerät ist abgemeldet',
+  'That device is signed out': 'Das Gerät ist abgemeldet',
   'That is not the PIN.': 'Das ist nicht die PIN.',
   'That is not your current PIN.': 'Das ist nicht deine aktuelle PIN.',
   'That is not your password': 'Das ist nicht dein Passwort',

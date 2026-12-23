@@ -19,9 +19,8 @@ export const newMailCommand = (method: MailCommand['method'], path: string, body
   ({ method, path, body, key: crypto.randomUUID() });
 
 function ambiguous(response: ApiResponse<unknown>) {
-  return response.status === 408 || response.status === 429 || response.status === 502 || response.status === 503 ||
-    response.status === 504 || (response.status !== undefined && response.status >= 500) ||
-    (response.status === undefined && /timed out|network|could not reach|failed to fetch|did not respond|invalid json|not with json|offline mode is read-only|no network connection/i.test(response.error || ''));
+  // No status: the request may have reached the server (a lost answer, an offline refusal). The error text is translated, so it is not read.
+  return response.status === undefined || response.status === 408 || response.status === 429 || response.status >= 500;
 }
 
 async function lookup(key: string): Promise<MailAcceptance | null> {
