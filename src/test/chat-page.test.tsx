@@ -647,4 +647,13 @@ describe('message text', () => {
       { text: 'Ask ' }, { text: 'ada@example.org', href: 'mailto:ada@example.org' }, { text: ', or ' }, { text: 'mailto:ben@example.org?subject=Hi', href: 'mailto:ben@example.org?subject=Hi' }, { text: '.' },
     ]);
   });
+
+  it('reads a crafted long message in linear time, so a chat partner cannot freeze the chat', () => {
+    // Every message is split on each render; a scan from every character of a long run took hundreds of milliseconds.
+    for (const text of ['a'.repeat(8000), '.'.repeat(8000), `a@${'a-'.repeat(3998)}`]) {
+      const started = performance.now();
+      expect(textParts(text)).toHaveLength(1);
+      expect(performance.now() - started).toBeLessThan(100);
+    }
+  });
 });

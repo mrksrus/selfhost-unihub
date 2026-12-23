@@ -90,7 +90,8 @@ export function deliveryLabel({ delivery, read_by: readBy }: ChatThreadMessage) 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 // Web addresses, mailto links and plain email addresses; a link does not end in the sentence's punctuation.
-const LINK = /(https?:\/\/[^\s<>"]+[^\s<>".,:;!?)\]}']|mailto:[^\s<>"]+[^\s<>".,:;!?)\]}']|[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)/gu;
+// An address starts only where a word starts, so a long run without "@" is scanned once, not from every character.
+const LINK = /(https?:\/\/[^\s<>"]+[^\s<>".,:;!?)\]}']|mailto:[^\s<>"]+[^\s<>".,:;!?)\]}']|(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)/gu;
 
 /**
  * A message's text in pieces: plain text, the web and email addresses in it

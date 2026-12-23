@@ -13,7 +13,8 @@ Email links open UniHub's composer. The Android apps need no update.
 - An email link now opens UniHub's composer by default, filled with the
   link's addresses, subject and text; nothing is sent by itself. This holds
   in Contacts, inside a message and in chat. To open email links in the
-  device's mail app instead, choose it in Settings › Mail › Email addresses.
+  device's mail app instead, choose it in Settings › Mail › Email addresses;
+  a choice saved there earlier is kept.
   Without Mail or a mail account they open there anyway.
 - In chat, email addresses and `mailto:` links in a message are links.
 - On a computer, UniHub can be the browser's email app, so email links on
