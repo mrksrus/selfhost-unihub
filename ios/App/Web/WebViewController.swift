@@ -103,7 +103,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
         // Frames (a displayed email, an embedded map) stay; the main frame never leaves the server.
-        if action.targetFrame?.isMainFrame == false || ServerAddress.sameOrigin(server, url) { return .allow }
+        if action.targetFrame?.isMainFrame == false { return .allow }
+        // A provider sign-in must start and end in one browser: its flow cookie is set on this first request.
+        if ServerAddress.sameOrigin(server, url) && ServerAddress.isProviderSignInStart(url) {
+            External.open(url)
+            return .cancel
+        }
+        if ServerAddress.sameOrigin(server, url) { return .allow }
         if url.scheme == "about" { return .allow }
         External.open(url)
         return .cancel

@@ -11,7 +11,8 @@ enum ServerAddress {
         guard !text.isEmpty, let components = URLComponents(string: text.contains("://") ? text : "https://" + text),
               components.user == nil, components.password == nil,
               let scheme = components.scheme?.lowercased(),
-              let host = components.host?.lowercased(), !host.isEmpty else { return nil }
+              // The encoded (xn--) form, as the web view reports page addresses.
+              let host = components.encodedHost?.lowercased(), !host.isEmpty else { return nil }
         guard scheme == "https" || (scheme == "http" && devHosts.contains(host)) else { return nil }
         return origin(scheme: scheme, host: host, port: components.port)
     }
@@ -36,6 +37,12 @@ enum ServerAddress {
 
     static func host(_ origin: String) -> String {
         URL(string: origin)?.host ?? origin
+    }
+
+    /// The server's start of a Microsoft or Google mailbox sign-in (`/api/oauth/<provider>/go`).
+    static func isProviderSignInStart(_ url: URL) -> Bool {
+        let parts = url.path.split(separator: "/")
+        return parts.count == 4 && parts[0] == "api" && parts[1] == "oauth" && parts[3] == "go"
     }
 
     /// UniHub's sign-in pages (sign-in, sign-up, two-factor codes): the only place a new session starts.

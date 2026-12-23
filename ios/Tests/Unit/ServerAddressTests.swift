@@ -9,6 +9,17 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(ServerAddress.parse("unihub.example.com:8443"), "https://unihub.example.com:8443")
         XCTAssertEqual(ServerAddress.parse("http://localhost:8080"), "http://localhost:8080")
         XCTAssertEqual(ServerAddress.parse("http://127.0.0.1"), "http://127.0.0.1")
+        // A non-ASCII domain is kept in the form the web view reports.
+        XCTAssertEqual(ServerAddress.parse("müller.example"), "https://xn--mller-kva.example")
+        XCTAssertEqual(ServerAddress.parse("https://xn--mller-kva.example"), "https://xn--mller-kva.example")
+        XCTAssertTrue(ServerAddress.sameOrigin(ServerAddress.parse("müller.example")!, URL(string: "https://xn--mller-kva.example/mail")))
+    }
+
+    func testProviderSignInStartOpensOutside() {
+        XCTAssertTrue(ServerAddress.isProviderSignInStart(URL(string: "https://unihub.example.com/api/oauth/microsoft/go?key=k")!))
+        XCTAssertTrue(ServerAddress.isProviderSignInStart(URL(string: "https://unihub.example.com/api/oauth/google/go")!))
+        XCTAssertFalse(ServerAddress.isProviderSignInStart(URL(string: "https://unihub.example.com/api/oauth/google/callback")!))
+        XCTAssertFalse(ServerAddress.isProviderSignInStart(URL(string: "https://unihub.example.com/mail")!))
     }
 
     func testUnusableAddressesAreRefused() {
