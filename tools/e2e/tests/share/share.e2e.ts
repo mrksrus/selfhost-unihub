@@ -12,9 +12,17 @@ interface Shared { title?: string; text?: string; url?: string; files: { name: s
  * then the /share page. The share sheet itself belongs to the system.
  */
 async function share(app: { open: (path?: string) => Promise<unknown> }, browser: unknown, shared: Shared) {
+  const page = browser as Page;
+  const controlled = () => page.evaluate(() => !!navigator.serviceWorker.controller, null);
+  // The worker the first visit installs controls the pages loaded after it activated.
   await app.open('/dashboard');
-  await expect.poll(() => (browser as Page).evaluate(() => !!navigator.serviceWorker.controller, null), { timeout: 60_000 }).toBe(true);
-  const status = await (browser as Page).evaluate(async (items: Shared) => {
+  await expect.poll(async () => {
+    if (await controlled()) return true;
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true), null);
+    await app.open('/dashboard');
+    return controlled();
+  }, { timeout: 90_000 }).toBe(true);
+  const status = await page.evaluate(async (items: Shared) => {
     const form = new FormData();
     for (const field of ['title', 'text', 'url'] as const) if (items[field]) form.set(field, items[field]!);
     for (const file of items.files) form.append('files', new File([file.body], file.name, { type: file.type }));
@@ -48,7 +56,7 @@ test('a calendar file and a contact file shared to the installed app go to their
   await share(app, browser, { files: [{ name: `invite-${run}.ics`, type: 'text/calendar', body: ics }] });
   await expect(screen.getByRole('button', 'Attach to a new email')).toBeVisible({ timeout: 30_000 });
   await screen.getByRole('button', 'Add to Calendar').tap();
-  await expect(screen.getByText(`Imported 1 into Shared ${run}`)).toBeVisible({ timeout: 30_000 });
+  await expect(screen.getByText(`Imported 1 into Shared ${run}`, { exact: true })).toBeVisible({ timeout: 30_000 });
 
   const vcf = ['BEGIN:VCARD', 'VERSION:3.0', `N:Shared;Sasha ${run};;;`, `FN:Sasha ${run} Shared`, `EMAIL:sasha.${run}@example.org`, 'END:VCARD', ''].join('\r\n');
   await share(app, browser, { files: [{ name: `sasha-${run}.vcf`, type: 'text/x-vcard', body: vcf }] });

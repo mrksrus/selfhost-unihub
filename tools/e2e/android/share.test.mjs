@@ -77,7 +77,7 @@ test('a shared calendar file and an opened contact file go to their imports once
       await current.getByRole('button', { name: 'Add to Calendar' }).waitFor({ timeout: 10_000 });
     });
     await page.getByRole('button', { name: 'Add to Calendar' }).click();
-    await page.getByText(`Imported 1 into Phone ${run}`).waitFor({ timeout: 60_000 });
+    await page.getByText(`Imported 1 into Phone ${run}`, { exact: true }).waitFor({ timeout: 60_000 });
 
     // As the Files app opens a contact file with UniHub.
     adb('shell', `am start -a android.intent.action.VIEW -t text/x-vcard -d ${contact} --grant-read-uri-permission ${PACKAGE}`);
