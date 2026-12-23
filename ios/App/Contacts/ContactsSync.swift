@@ -409,6 +409,7 @@ final class ContactsSync {
         for (key, cards) in phone.marked {
             // Two cards of one contact (written by two iPhones at once, say): one stays.
             for extra in cards.dropFirst() { try execute(pass) { $0.delete(extra.mutableCopy() as! CNMutableContact) } }
+            if cards.count > 1 { pass.person.links[key] = nil }
             guard let remote = pass.remote[key] else {
                 try execute(pass) { $0.delete(cards[0].mutableCopy() as! CNMutableContact) }
                 pass.person.links[key] = nil
@@ -434,13 +435,14 @@ final class ContactsSync {
             pass.person.pending[contact.identifier] = sent.identity()
             keep(pass)
             guard let created = try await save(sent, over: nil) else { continue }
-            pass.person.pending[contact.identifier] = nil
             pass.remote[created.key] = created
             // Read again: an edit made while UniHub answered stays, and goes up next time. Deleted meanwhile: it comes back below.
             guard let now = try current(contact.identifier) else { continue }
             let marked = now.mutableCopy() as! CNMutableContact
             ContactPhone.mark(marked, ContactPhone.marker(scope: pass.scope, key: created.key))
             try execute(pass) { $0.update(marked) }
+            // Cleared only once the marker is on the card, so a failed write is found again, not created twice.
+            pass.person.pending[contact.identifier] = nil
             pass.cards[created.key] = contact.identifier
             pass.person.links[created.key] = ContactLink(phone: ContactPhone.card(contact).forPhone(), server: created.card.withoutIds(), serverPhoto: created.photo)
             keep(pass)
@@ -486,6 +488,8 @@ final class ContactsSync {
         }
         var now = remote
         if writesServer {
+            // Cards already written stay known if the app ends during this request.
+            keep(pass)
             // Refused (changed in UniHub meanwhile, say): merged again next time.
             guard let written = try await save(merged.server, over: remote) else { return }
             now = written
