@@ -112,7 +112,7 @@ describe('mail actions look done at once while sync state stays visible', { time
     expect(client.getQueryData<MailListResponse>(inboxKey)?.pagination?.total).toBe(2);
     await waitFor(() => expect(api.post).toHaveBeenCalledExactlyOnceWith('/mail/emails/bulk-delete', { email_ids: ['a'] }, expect.objectContaining({ headers: { 'Idempotency-Key': expect.any(String) } })));
     failLists = true;
-    await act(async () => { trash.resolve({ error: 'Mail account is busy' }); });
+    await act(async () => { trash.resolve({ status: 409, error: 'Mail account is busy' }); });
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not move to Trash', description: 'Mail account is busy', variant: 'destructive' })));
     // Rolled back from the snapshot, not from a refetch (the list refresh fails here).
     expect(row('a')).toBeInTheDocument();
@@ -131,7 +131,7 @@ describe('mail actions look done at once while sync state stays visible', { time
     fireEvent.click(screen.getByRole('button', { name: 'Star Subject a' }));
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/mail/emails/a/star', { is_starred: true }, expect.any(Object)));
     failLists = true;
-    await act(async () => { trash.resolve({ error: 'Rejected' }); });
+    await act(async () => { trash.resolve({ status: 409, error: 'Rejected' }); });
     await waitFor(() => expect(row('b')).toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Unstar Subject a' })).toBeInTheDocument();
     expect(cached('a')?.is_starred).toBe(true);
@@ -219,7 +219,7 @@ describe('mail actions look done at once while sync state stays visible', { time
     expect(screen.getByRole('button', { name: 'Mark unread' })).toBeEnabled();
     expect(api.put).toHaveBeenCalledTimes(1);
     failLists = true;
-    await act(async () => { read.resolve({ error: 'Mail account is busy' }); });
+    await act(async () => { read.resolve({ status: 409, error: 'Mail account is busy' }); });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Mark read' })).toBeEnabled());
     expect(within(row('a')).getByText('Sender a')).toHaveClass('font-semibold');
     expect(inboxCount()).toBe('2');

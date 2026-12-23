@@ -47,4 +47,10 @@ describe('mail HTTP acceptance recovery (not provider confirmation)', () => {
     await expect(acceptMailCommand(command)).rejects.toThrow('Der Ordner existiert nicht mehr.');
     expect(api.get).toHaveBeenCalledTimes(1);
   });
+  it('takes an answer without data as a refusal, without a lookup or a repeat', async () => {
+    vi.mocked(api.put).mockResolvedValue({});
+    await expect(acceptMailCommand(newMailCommand('PUT', '/mail/emails/m1/read', { is_read: true }))).rejects.toThrow('Invalid mail acceptance response');
+    expect(api.put).toHaveBeenCalledTimes(1);
+    expect(api.get).not.toHaveBeenCalled();
+  });
 });

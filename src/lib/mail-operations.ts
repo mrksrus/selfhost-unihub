@@ -42,7 +42,7 @@ export async function acceptMailCommand(command: MailCommand): Promise<MailAccep
       result = { error: t('Network request did not respond.') };
     }
     if (!result.error && result.data) return result.data;
-    if (!result.error) result = { error: t('Invalid mail acceptance response') };
+    if (!result.error) throw new Error(t('Invalid mail acceptance response'));
     if (!ambiguous(result)) throw new Error(result.error);
     try {
       const accepted = await lookup(command.key);
