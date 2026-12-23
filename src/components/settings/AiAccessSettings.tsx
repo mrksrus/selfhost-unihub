@@ -4,11 +4,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Bot, Check, Copy, Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
-import { usePolicy } from '@/hooks/use-policies';
+import { usePolicies, usePolicy } from '@/hooks/use-policies';
 import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useToast } from '@/hooks/use-toast';
 import { lastActiveLabel } from '@/lib/account-api';
-import { aiConnectionsQueryKey, connectionRef, fetchAiConnections, fetchMcpAddress, levelLines, mcpAddressQueryKey, revokeAiConnection, type AiConnection } from '@/lib/ai-access-api';
+import { aiAccessOffered, aiConnectionsQueryKey, connectionRef, fetchAiConnections, fetchMcpAddress, levelLines, mcpAddressQueryKey, revokeAiConnection, type AiConnection } from '@/lib/ai-access-api';
 import { copyText } from '@/lib/platform';
 import { ROW_LINK } from '@/components/admin/person-words';
 import { Badge } from '@/components/ui/badge';
@@ -58,8 +58,10 @@ export default function AiAccessSettings() {
   const [revoking, setRevoking] = useState<AiConnection | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   const limit = usePolicy('ai.connections_per_person').value;
+  // With a connection left but nothing to connect any more, the page is only for revoking.
+  const offered = aiAccessOffered(usePolicies().policies, user);
   const query = useQuery({ queryKey: aiConnectionsQueryKey, queryFn: ({ signal }) => fetchAiConnections(signal) });
-  const address = useQuery({ queryKey: mcpAddressQueryKey, queryFn: ({ signal }) => fetchMcpAddress(signal), staleTime: 5 * 60 * 1000 });
+  const address = useQuery({ queryKey: mcpAddressQueryKey, queryFn: ({ signal }) => fetchMcpAddress(signal), staleTime: 5 * 60 * 1000, enabled: offered });
   const revoke = useSessionMutation({
     mutationFn: (id: string) => revokeAiConnection(id),
     onSuccess: () => { toast({ title: 'Connection revoked' }); setRevoking(null); },
@@ -89,7 +91,7 @@ export default function AiAccessSettings() {
         {query.data?.length === 0 && <SettingsBlock><p className="text-sm text-muted-foreground">Nothing is connected. To connect an AI app, give it the address below.</p></SettingsBlock>}
       </SettingsSection>
 
-      <SettingsSection title="Connect an AI app"
+      {offered && <SettingsSection title="Connect an AI app"
         description="Add UniHub in the AI app as a connector (an MCP server) with this address. The app opens UniHub's Connect page, where you choose what it may do and confirm with your password and an authentication code.">
         <SettingsBlock className="space-y-2">
           {address.data ? (
@@ -110,7 +112,7 @@ export default function AiAccessSettings() {
             </p>
           )}
         </SettingsBlock>
-      </SettingsSection>
+      </SettingsSection>}
 
       <AlertDialog open={revoking !== null} onOpenChange={open => { if (!open && !revoke.isPending) setRevoking(null); }}>
         <AlertDialogContent>
