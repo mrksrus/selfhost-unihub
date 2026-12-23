@@ -40,6 +40,8 @@ final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
             controller.onChangeServer()
         case "install" where message.string("action") == "info":
             return Install.info()
+        case "contacts":
+            return await controller.contacts?.answer(message.string("action"))
         default:
             break
         }
