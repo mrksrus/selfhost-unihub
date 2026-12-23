@@ -11,7 +11,6 @@ import { photosRoot } from './contact-photos';
 import { realtime } from './realtime';
 import { fileRemovalGate } from './file-removal-gate';
 import { log } from '../log';
-import { recordAudit } from './audit';
 import { assertFinalStep } from './final-step';
 import { withPersonLock } from './person-lock';
 import type { AuthRequest, SqlExecutor } from '../types';
@@ -24,6 +23,10 @@ import { joinGroups, membershipsByUser, underRulesLock } from './groups';
 import { assertMayChangeAdmin, assertPasswordLength, createSetupLink, peopleWithLiveLinks } from './invites';
 import { twoFactorRequirement } from './sign-in-policies';
 import { lastActiveByUser } from './devices';
+import { endUserSessions } from './sessions';
+import { hintEveryone } from './address-books';
+import { withdrawOffersOf } from './calendar-ownership';
+import { recordAudit, recordAuditAfter } from './audit';
 import { utcIso as iso } from './sql';
 
 type DeleteActor = 'self' | 'admin';
@@ -293,5 +296,31 @@ async function transferOwnership(ownerId: string, targetId: unknown, req: AuthRe
   });
 }
 
+/**
+ * PUT /api/admin/users/:id/activate and the admin AI tool, run as the
+ * confirmed caller (caller-proof.ts): the owner and the last administrator
+ * stay active, and only the owner changes an administrator. False when the person is gone.
+ */
+async function setPersonActive(adminId: string, id: string, active: boolean, req: AuthRequest | null = null): Promise<boolean> {
+  const found = await withTransaction(async connection => {
+    if (!active) await assertKeepsAnAdmin(connection, id, 'deactivate');
+    const [rows] = await connection.execute<RowDataPacket[]>('SELECT id FROM users WHERE id = ? FOR UPDATE', [id]);
+    if (!rows.length) return false;
+    if (!active) await assertNotOwner(connection, id, 'deactivate');
+    await assertMayChangeAdmin(connection, id, adminId);
+    await assertCaller(connection);
+    await connection.execute('UPDATE users SET is_active = ? WHERE id = ?', [active, id]);
+    if (!active) await endUserSessions(id, connection);
+    if (!active) await withdrawOffersOf(connection, id);
+    return true;
+  });
+  if (!found) return false;
+  if (!active) realtime.closeUser(id);
+  // The company directory gained or lost the person.
+  await hintEveryone().catch(() => undefined);
+  await recordAuditAfter({ action: active ? 'admin.user_activated' : 'admin.user_deactivated', actorId: adminId, targetUserId: id, req });
+  return true;
+}
+
 export type { DeleteActor, DeleteUserResult };
-export { assertKeepsAnAdmin, assertNotOwner, assertCallerManagesAdmins, deleteUser, listPeople, addPerson, transferOwnership };
+export { assertKeepsAnAdmin, assertNotOwner, assertCallerManagesAdmins, deleteUser, listPeople, addPerson, setPersonActive, transferOwnership };
