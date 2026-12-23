@@ -104,6 +104,30 @@ test('extract wraps texts, joins a sentence with its values, lists the rest, and
   assert.equal(fs.readFileSync(path.join(root, 'src/components/Notice.tsx'), 'utf8'), out);
 });
 
+test('extract puts the import right when a text comes before the last import, and a second run changes nothing', () => {
+  const source = "import { a } from './a';\nexport const label = 'Clear the module';\nimport { b } from './b';\nexport const both = [a, b];\n";
+  const root = tree({ 'src/lib/late-import.ts': source });
+  extract(root, ['src/lib/late-import.ts']);
+  const out = fs.readFileSync(path.join(root, 'src/lib/late-import.ts'), 'utf8');
+  assert.equal(out, "import { a } from './a';\nexport const label = t('Clear the module');\nimport { b } from './b';\nimport { t } from '@/i18n';\nexport const both = [a, b];\n");
+  extract(root, ['src/lib/late-import.ts']);
+  assert.equal(fs.readFileSync(path.join(root, 'src/lib/late-import.ts'), 'utf8'), out);
+});
+
+test('sync keeps both sides of a catalogue conflict and refuses what it cannot read', () => {
+  const conflict = "export default {\n<<<<<<< HEAD\n  'Apple': 'Apfel',\n=======\n  'Zebra': 'Zebra',\n>>>>>>> other\n};\n";
+  const root = tree({ 'src/pages/Dashboard.tsx': page("<p>{t('Apple')}{t('Zebra')}</p>"), 'src/i18n/de/shell.ts': conflict });
+  sync(root, OPEN);
+  assert.equal(fs.readFileSync(path.join(root, 'src/i18n/de/shell.ts'), 'utf8'), catalogue("  'Apple': 'Apfel',\n  'Zebra': 'Zebra',"));
+  const differ = "export default {\n<<<<<<< HEAD\n  'Apple': 'Apfel',\n=======\n  'Apple': 'Ein Apfel',\n>>>>>>> other\n};\n";
+  const unreadable = catalogue("  'Apple': 'Ein ' + 'Apfel',");
+  for (const text of [differ, unreadable]) {
+    const other = tree({ 'src/pages/Dashboard.tsx': page("<p>{t('Apple')}</p>"), 'src/i18n/de/shell.ts': text });
+    assert.throws(() => sync(other, OPEN), /sync wrote nothing/);
+    assert.equal(fs.readFileSync(path.join(other, 'src/i18n/de/shell.ts'), 'utf8'), text);
+  }
+});
+
 test('words, not classes, keys or technical strings', () => {
   for (const text of ['Cancel', 'Done.', 'joined the chat', 'Move to In progress']) assert.ok(readsAsWords(text), text);
   for (const text of ['flex items-center gap-2', 'data-[state=open]:opacity-100 [&_svg]:size-3.5', 'application/json', 'MailPage', 'en-GB', 'GET', '/api/mail', 'd MMM yyyy']) assert.ok(!readsAsWords(text), text);

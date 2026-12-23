@@ -268,7 +268,9 @@ export type Entry = string | [string, string];
 export interface Catalogue { file: string; area: string; entries: Map<string, Entry>; before: string; after: string; problems: string[] }
 
 export function readCatalogue(root: string, file: string, area: string): Catalogue {
-  const source = fs.existsSync(path.join(root, file)) ? fs.readFileSync(path.join(root, file), 'utf8') : '';
+  // Both sides of a merge conflict are read (the parser would skip one), so sync keeps every German entry.
+  const source = (fs.existsSync(path.join(root, file)) ? fs.readFileSync(path.join(root, file), 'utf8') : '')
+    .replace(/^\|{7}[^\n]*\n[\s\S]*?(?=^={7}$)/gm, '').replace(/^(<{7}|={7}|>{7})[^\n]*\n/gm, '');
   const catalogue: Catalogue = { file, area, entries: new Map(), before: '', after: '', problems: [] };
   if (!source) return catalogue;
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -284,7 +286,7 @@ export function readCatalogue(root: string, file: string, area: string): Catalog
     const key = property.name && propName(property.name);
     const line = lineOf(sf, property);
     if (!key || !value) catalogue.problems.push(`${file}:${line}: cannot read this entry`);
-    else if (catalogue.entries.has(key)) catalogue.problems.push(`${file}:${line}: ${quote(key)} is there twice`);
+    else if (catalogue.entries.has(key)) { if (!isLiteral(value) || catalogue.entries.get(key) !== value.text) catalogue.problems.push(`${file}:${line}: ${quote(key)} is there twice`); }
     else if (isLiteral(value)) catalogue.entries.set(key, value.text);
     else if (ts.isArrayLiteralExpression(value) && value.elements.length === 2 && value.elements.every(isLiteral)) catalogue.entries.set(key, value.elements.map(e => (e as ts.StringLiteral).text) as [string, string]);
     else catalogue.problems.push(`${file}:${line}: ${quote(key)} is neither a text nor [one, other]`);
@@ -405,6 +407,10 @@ function writeCatalogue(root: string, catalogue: Catalogue, entries: [string, En
 export function sync(root: string, pending: Set<string> = PENDING) {
   const tree = scanTree(root), written: string[] = [];
   const catalogues = clientCatalogues(root);
+  const server = readCatalogue(root, SERVER_CATALOGUE, 'server');
+  // Rewriting a catalogue it cannot fully read would drop German; the person settles it first.
+  const unreadable = [...catalogues, server].flatMap(c => c.problems);
+  if (unreadable.length) throw new Error(`sync wrote nothing:\n${unreadable.join('\n')}`);
   const german = new Map(catalogues.flatMap(c => [...c.entries]));
   const byArea = new Map<string, [string, Entry][]>();
   for (const [key, usage] of usages(tree.texts, pending)) {
@@ -418,7 +424,6 @@ export function sync(root: string, pending: Set<string> = PENDING) {
     writeCatalogue(root, existing ?? readCatalogue(root, file, area), byArea.get(area) ?? [], `// German of the ${area} area, keyed by the English text. \`node scripts/i18n.mts sync\` keeps it in order.`);
     written.push(file);
   }
-  const server = readCatalogue(root, SERVER_CATALOGUE, 'server');
   if (server.before || !pending.has('server')) {
     const entries = new Map<string, Entry>();
     for (const text of tree.serverTexts) { const entry = server.entries.get(text.key) ?? (pending.has('server') ? undefined : ''); if (entry !== undefined) entries.set(text.key, entry); }
@@ -511,20 +516,21 @@ export function extract(root: string, files: string[]) {
     visit(sf);
     for (const p of scan.compared) note(p.node, `compared, left as it is: ${quote(p.key)}`);
     if (!edits.length) continue;
-    let out = source;
-    for (const edit of edits.sort((a, b) => b.start - a.start)) out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
+    // The import is one more edit on the original positions, applied with the wraps.
     if (!wrappersOf(sf).has('t')) {
       const imports = sf.statements.filter(ts.isImportDeclaration);
       const existing = imports.find(i => ts.isStringLiteral(i.moduleSpecifier) && i.moduleSpecifier.text === '@/i18n' && i.importClause?.namedBindings && ts.isNamedImports(i.importClause.namedBindings));
       if (existing) {
         const named = existing.importClause!.namedBindings as ts.NamedImports;
         const at = named.elements.length ? named.elements[0].getStart(sf) : named.getStart(sf) + 1;
-        out = out.slice(0, at) + (named.elements.length ? 't, ' : ' t ') + out.slice(at);
+        edits.push({ start: at, end: at, text: named.elements.length ? 't, ' : ' t ' });
       } else {
         const at = imports.length ? imports[imports.length - 1].end : 0;
-        out = out.slice(0, at) + `${at ? '\n' : ''}import { t } from '@/i18n';${at ? '' : '\n'}` + out.slice(at);
+        edits.push({ start: at, end: at, text: `${at ? '\n' : ''}import { t } from '@/i18n';${at ? '' : '\n'}` });
       }
     }
+    let out = source;
+    for (const edit of edits.sort((a, b) => b.start - a.start)) out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
     fs.writeFileSync(path.join(root, file), out);
     changed.push(`${file}: ${edits.length} wrapped`);
   }
