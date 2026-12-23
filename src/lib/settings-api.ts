@@ -12,7 +12,7 @@ import type {
   UserSettingValues,
 } from '../../api/src/contracts/settings';
 
-export type { ReadingFormat, ResolvedSetting, ResolvedSettings, SnoozeChoice, StartPage, UserSettingValues, MailAccountSettingValues, CalendarSettingValues, NotificationFolderRef } from '../../api/src/contracts/settings';
+export type { MailRemoteImages, ReadingFormat, ResolvedSetting, ResolvedSettings, SnoozeChoice, StartPage, UserSettingValues, MailAccountSettingValues, CalendarSettingValues, NotificationFolderRef } from '../../api/src/contracts/settings';
 export { DEFAULT_USER_SETTINGS, DEFAULT_MAIL_ACCOUNT_SETTINGS, DEFAULT_CALENDAR_SETTINGS, defaultsResolved, settingValues } from '@/lib/settings-defaults';
 export type UserSettings = ResolvedSettings<UserSettingValues>;
 export type MailAccountSettings = ResolvedSettings<MailAccountSettingValues>;

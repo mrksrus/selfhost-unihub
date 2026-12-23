@@ -21,6 +21,7 @@ export const DEFAULT_USER_SETTINGS: UserSettingValues = {
   compose_scheduled_send: false,
   compose_send_delay: 0,
   reading_format: 'theme',
+  mail_remote_images: 'except_trackers',
   mail_threaded_view: false,
   mail_preview_lines: 1,
   mail_mark_read: 'open',

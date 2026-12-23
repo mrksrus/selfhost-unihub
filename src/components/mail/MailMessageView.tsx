@@ -42,6 +42,7 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
   const { create: createContact } = useContactActions();
   const readingFormat = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('reading_format') }).data;
   const composeLink = useEmailLink();
+  const remoteImages = useQuery({ ...userSettingsQueryOptions, select: selectUserSetting('mail_remote_images') }).data;
   // Tied to the message, so another message never opens with this one's attachment.
   const [viewing, setViewing] = useState<{ emailId: string; attachmentId: string } | null>(null);
   const openId = viewing?.emailId === email.id ? viewing.attachmentId : null;
@@ -82,7 +83,7 @@ export function MailMessageView({ email, loading = false, timezone, senderInCont
 
       {!waiting && (
         <div className="pt-2">
-          <SafeEmailContent emailId={email.id} bodyHtml={email.body_html} bodyText={email.body_text} readingFormat={readingFormat} composeLink={composeLink}
+          <SafeEmailContent emailId={email.id} bodyHtml={email.body_html} bodyText={email.body_text} readingFormat={readingFormat} composeLink={composeLink} remoteImages={remoteImages}
             couldBeChanged={email.smime_detail?.integrity !== 'none' ? undefined : email.smime_signature ? 'unconfirmed' : 'unsigned'} />
         </div>
       )}

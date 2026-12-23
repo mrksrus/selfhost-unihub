@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useTheme } from 'next-themes';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { emailSrcDoc, prepareEmailHtml } from '@/lib/email-privacy';
-import type { ReadingFormat } from '@/lib/settings-api';
+import { emailSrcDoc, prepareEmailHtml, remoteImageAddress } from '@/lib/email-privacy';
+import { fetchRemoteImageTicket, mailQueryKeys } from '@/lib/mail-api';
+import type { MailRemoteImages, ReadingFormat } from '@/lib/settings-api';
 import { t } from '@/i18n';
 
 interface SafeEmailContentProps {
@@ -11,6 +13,8 @@ interface SafeEmailContentProps {
   bodyText: string | null;
   /** The account's reading format; the behaviour before 0.24 when not given. */
   readingFormat?: ReadingFormat;
+  /** How remote images start (Settings, Mail); blocked while the setting is not known. */
+  remoteImages?: MailRemoteImages;
   /** Decrypted without a confirmed signature inside: changed content could carry addresses that leak the text, so remote images are never loaded. */
   couldBeChanged?: 'unsigned' | 'unconfirmed';
   /** UniHub's composer page for an email link in the message (useEmailLink); without it the link opens the device's mail app. */
@@ -43,20 +47,33 @@ export function SafeEmailContent(props: SafeEmailContentProps) {
   return <MessageContent key={props.emailId} {...props} />;
 }
 
-function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = 'theme', couldBeChanged, composeLink }: SafeEmailContentProps) {
-  const [allowRemoteContent, setAllowRemoteContent] = useState(false);
-  const [blockSuspectedTrackers, setBlockSuspectedTrackers] = useState(true);
-  // null follows the reading format until this message is switched by hand.
+function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = 'theme', remoteImages = 'blocked', couldBeChanged, composeLink }: SafeEmailContentProps) {
+  // null follows the setting (and the reading format) until this message is switched by hand.
+  const [allowChoice, setAllowChoice] = useState<boolean | null>(null);
+  const [trackersChoice, setTrackersChoice] = useState<boolean | null>(null);
   const [chosen, setOriginal] = useState<boolean | null>(null);
+  const allowRemoteContent = !couldBeChanged && (allowChoice ?? remoteImages !== 'blocked');
+  const blockSuspectedTrackers = trackersChoice ?? remoteImages !== 'allowed';
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme === 'dark';
   const original = useMemo(() => chosen ?? opensOriginal(format, dark, bodyHtml || ''), [chosen, format, dark, bodyHtml]);
   const readingLabel = dark ? t('Dark reading view') : t('Reading view');
+  // The images come through UniHub with a ticket for this message; the sender's servers are never asked by the browser.
+  const ticketQuery = useQuery({
+    queryKey: mailQueryKeys.remoteImages(emailId),
+    queryFn: ({ signal }) => fetchRemoteImageTicket(emailId, signal),
+    enabled: allowRemoteContent && original && /<img\b/i.test(bodyHtml || ''),
+    // The ticket lasts 30 minutes.
+    staleTime: 20 * 60_000,
+    retry: false,
+  });
+  const ticket = allowRemoteContent ? ticketQuery.data?.ticket : undefined;
   const prepared = useMemo(() => prepareEmailHtml(bodyHtml || '', {
-    allowRemoteImages: allowRemoteContent,
+    allowRemoteImages: !!ticket,
     blockSuspectedTrackers,
     composeLink,
-  }), [bodyHtml, allowRemoteContent, blockSuspectedTrackers, composeLink]);
+    remoteImageUrl: ticket ? href => remoteImageAddress(ticket, href) : undefined,
+  }), [bodyHtml, ticket, blockSuspectedTrackers, composeLink]);
   const readableText = useMemo(() => {
     // Some senders put HTML into the text part, so the reading view reads the HTML part when there is one.
     if (!bodyHtml) return bodyText || t('(No content)');
@@ -80,7 +97,7 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
     </div>;
   }
   if (bodyHtml) {
-    const srcDoc = emailSrcDoc(prepared.html, allowRemoteContent);
+    const srcDoc = emailSrcDoc(prepared.html, !!ticket);
 
     return (
       <div className="space-y-3">
@@ -94,15 +111,16 @@ function MessageContent({ emailId, bodyHtml, bodyText, readingFormat: format = '
         {prepared.remoteImages > 0 && !couldBeChanged && (
           <div className="space-y-3 rounded-row bg-muted p-3">
             <p className="text-sm text-muted-foreground">
-              {allowRemoteContent ? t('Remote images are allowed for this visit to this message.') : t('Remote images are blocked for this email.')}
-              {' '}{t('Loading images can reveal your IP address and open time to their servers. Re-blocking cannot undo requests already sent. These choices reset when you leave this message.')}
+              {!allowRemoteContent ? t('Remote images are blocked for this email.')
+                : ticketQuery.isError ? t('Remote images could not be loaded right now.') : t('Remote images are loaded through UniHub for this email.')}
+              {' '}{t('UniHub fetches them for you, so their servers never see your address or device, but they can tell that the message was opened. Blocking them again cannot undo a request already made. These choices reset when you leave this message.')}
             </p>
             <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" checked={blockSuspectedTrackers} onChange={event => setBlockSuspectedTrackers(event.target.checked)} className="mt-1" />
+              <input type="checkbox" checked={blockSuspectedTrackers} onChange={event => setTrackersChoice(event.target.checked)} className="mt-1" />
               <span>{prepared.suspectedTrackers > 0 ? t('Block suspected tracking images ({count} suspected).', { count: prepared.suspectedTrackers }) : t('Block suspected tracking images.')}
                 {' '}{t('Detection can miss trackers or block useful images. Clicked links may still track you.')}</span>
             </label>
-            <Button type="button" variant="secondary" size="sm" onClick={() => setAllowRemoteContent(allowed => !allowed)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setAllowChoice(!allowRemoteContent)}>
               {allowRemoteContent ? t('Block remote images again') : t('Load remote images')}
             </Button>
           </div>

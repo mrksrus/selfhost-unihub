@@ -17,6 +17,11 @@ describe('email display privacy', () => {
     expect(sources(prepareEmailHtml(input, blocked).html)).toEqual(['/api/mail/attachments/attachment-1', 'data:image/png;base64,AAAA']);
     expect(prepareEmailHtml(input, blocked).remoteImages).toBe(2);
     expect(sources(prepareEmailHtml(input, allowed).html)).toContain('https://images.example/photo2.jpg');
+    // The reader loads them through UniHub, never from the sender's server.
+    const proxied = sources(prepareEmailHtml(input, { ...allowed, remoteImageUrl: href => `/api/mail/remote-image?url=${encodeURIComponent(href)}` }).html);
+    expect(proxied.filter(source => source?.startsWith('/api/mail/remote-image'))).toEqual([
+      `/api/mail/remote-image?url=${encodeURIComponent('https://images.example/photo.jpg')}`, `/api/mail/remote-image?url=${encodeURIComponent('https://images.example/photo2.jpg')}`]);
+    expect(proxied.some(source => source?.includes('//images.example') && !source.startsWith('/api/'))).toBe(false);
   });
 
   it('keeps URL, tiny and ancestor-hidden trackers blocked after consent without changing the source', () => {

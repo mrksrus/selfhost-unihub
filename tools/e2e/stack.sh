@@ -171,6 +171,8 @@ app_env() {
   export TURN_URLS=turn:relay.example.test:3478
   # Test-only: Microsoft's addresses point at the made-up Microsoft.
   export UNIHUB_MICROSOFT_ENDPOINTS="{\"login\":\"https://$PROVIDER_HOST\",\"graph\":\"https://$PROVIDER_HOST\",\"imapHost\":\"$PROVIDER_HOST\",\"imapPort\":$MICROSOFT_IMAP_PORT,\"smtpHost\":\"$PROVIDER_HOST\",\"smtpPort\":$MICROSOFT_SMTP_PORT}"
+  # Test-only: a made-up sender's image server on the provider address (tests/mail/reading.e2e.ts).
+  export UNIHUB_TEST_REMOTE_IMAGE_HOSTS=$PROVIDER_HOST
   export UNIHUB_GOOGLE_ENDPOINTS="{\"authorize\":\"https://$PROVIDER_HOST/google/auth\",\"token\":\"https://$PROVIDER_HOST/google/token\",\"caldav\":\"https://$PROVIDER_HOST:$GOOGLE_CALDAV_PORT\",\"calendarApi\":\"https://$PROVIDER_HOST/google/calendar/v3\",\"imapHost\":\"$PROVIDER_HOST\",\"imapPort\":$GOOGLE_IMAP_PORT,\"smtpHost\":\"$PROVIDER_HOST\",\"smtpPort\":$GOOGLE_SMTP_PORT}"
 }
 
@@ -294,7 +296,7 @@ image_app() {
     --mount "type=bind,source=$CA_DIR/ca.pem,target=/etc/unihub-e2e-ca.pem,readonly" \
     -e NODE_ENV=production -e MYSQL_HOST -e MYSQL_PORT -e MYSQL_USER -e MYSQL_PASSWORD -e MYSQL_DATABASE \
     -e JWT_SECRET -e ENCRYPTION_KEY -e BACKUP_MASTER_KEY -e BOOTSTRAP_ADMIN_EMAIL -e BOOTSTRAP_ADMIN_PASSWORD \
-    -e ALLOWED_ORIGINS -e TRUST_PROXY_HEADERS -e TRUSTED_MAIL_HOSTS -e NODE_EXTRA_CA_CERTS=/etc/unihub-e2e-ca.pem -e TURN_URLS -e UNIHUB_MICROSOFT_ENDPOINTS -e UNIHUB_GOOGLE_ENDPOINTS \
+    -e ALLOWED_ORIGINS -e TRUST_PROXY_HEADERS -e TRUSTED_MAIL_HOSTS -e NODE_EXTRA_CA_CERTS=/etc/unihub-e2e-ca.pem -e TURN_URLS -e UNIHUB_MICROSOFT_ENDPOINTS -e UNIHUB_GOOGLE_ENDPOINTS -e UNIHUB_TEST_REMOTE_IMAGE_HOSTS \
     -e MYSQL_STARTUP_MAX_WAIT_SECONDS=60 -e MYSQL_STARTUP_CHECK_INTERVAL_SECONDS=2 "$IMAGE" >/dev/null
   wait_healthy
 }

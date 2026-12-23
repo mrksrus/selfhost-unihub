@@ -1,6 +1,8 @@
+import http from 'node:http';
+import zlib from 'node:zlib';
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
-import { outside, people, runId } from '../support/env.ts';
+import { outside, people, runId, stack } from '../support/env.ts';
 import { createProviderFolder, createProviderMailbox, deleteProviderFolder, deliveredWithSubject, moveProviderMessage, providerFlags, receive, sendMail, setProviderFlags, waitForDelivery, waitForProviderFlag } from '../support/mail.ts';
 import { addMailAccount, emailsWithSubject, ok, pageApi, setSettings } from '../support/api.ts';
 import { dbRead } from '../support/db.ts';
@@ -63,6 +65,86 @@ test('a message stays unread when opened and is read once replied to, as Mark me
     expect((await emailsWithSubject(browser, 'inbox', subject))[0]?.is_read, 'read after the reply').toBe(true);
   } finally {
     await setSettings(browser, { mail_mark_read: 'open' });
+  }
+});
+
+// A real picture the browser can draw: width x height grey pixels.
+function png(width: number, height: number) {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const frame = Buffer.alloc(8 + data.length + 4);
+    frame.writeUInt32BE(data.length, 0);
+    body.copy(frame, 4);
+    frame.writeUInt32BE(zlib.crc32(body), 8 + data.length);
+    return frame;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8; header[9] = 2;
+  const rows = Buffer.alloc((width * 3 + 1) * height, 0x80);
+  for (let y = 0; y < height; y++) rows[y * (width * 3 + 1)] = 0;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+// Remote images come through UniHub: the reader's browser asks only UniHub, the
+// sender's server hears only UniHub's server, a 1 x 1 pixel is not loaded, and
+// with Remote images set to Block nothing is asked for.
+test('remote images load through UniHub, a 1 x 1 pixel is not loaded, and Block loads none', { session: 'blair' }, async ({ app, screen, browser }) => {
+  await onlyOn(browser, 'desktop');
+  const requests: { path: string; agent: string | undefined; fetchMode: string | undefined }[] = [];
+  const pixel = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+  const server = http.createServer((req, res) => {
+    requests.push({ path: req.url!, agent: req.headers['user-agent'], fetchMode: req.headers['sec-fetch-mode'] as string | undefined });
+    if (req.url!.startsWith('/team.png')) { res.writeHead(200, { 'Content-Type': 'image/png' }); res.end(png(40, 30)); }
+    else if (req.url!.startsWith('/dot.gif')) { res.writeHead(200, { 'Content-Type': 'image/gif' }); res.end(pixel); }
+    else { res.writeHead(404); res.end(); }
+  });
+  // The made-up provider's address, which the stack lets UniHub fetch images from.
+  await new Promise<void>(resolve => server.listen(0, stack.providerHost, resolve));
+  const origin = `http://${stack.providerHost}:${(server.address() as import('node:net').AddressInfo).port}`;
+  const settings = (values: Record<string, string>) => pageApi(browser, 'PUT', '/api/settings/values', { values });
+  const frameSources = () => browser.evaluate(() => {
+    const doc = new DOMParser().parseFromString(document.querySelector('iframe[title^="email-"]')?.getAttribute('srcdoc') || '', 'text/html');
+    return Array.from(doc.querySelectorAll('img'), image => image.getAttribute('src') || '');
+  }) as Promise<string[]>;
+  try {
+    await app.open('/mail');
+    ok(await settings({ reading_format: 'original', mail_remote_images: 'except_trackers' }), 'open messages in their original appearance, images except trackers');
+    const subject = `Pictures ${runId()}`;
+    await sendMail({ from: `Sam Sender <${outside.sam}>`, to: [people.blair.mailbox], subject, text: `Pictures of ${subject}.`,
+      html: `<p>Pictures of ${subject}.</p><img src="${origin}/team.png?m=${subject.replace(/\s/g, '')}" alt="Team photo"><img src="${origin}/dot.gif" alt="">` });
+    await app.open('/mail');
+    await openMessage(screen, subject, people.blair.mailbox);
+    await expect(screen.getByText(/Remote images are loaded through UniHub for this email/)).toBeVisible();
+
+    // The frame names only UniHub's address; the sender's server is never in it.
+    await expect.poll(async () => (await frameSources()).length, { message: 'the frame has both images', timeout: 30_000 }).toBe(2);
+    const sources = await frameSources();
+    const unihub = await browser.evaluate(() => location.origin) as string;
+    for (const source of sources) expect(source.startsWith(`${unihub}/api/mail/remote-image?ticket=`), source).toBe(true);
+    // UniHub's server fetched both, the browser neither: no browser fetch headers, UniHub's own agent.
+    await expect.poll(() => requests.map(item => item.path.split('?')[0]).sort(), { message: 'UniHub fetched both images', timeout: 30_000 }).toEqual(['/dot.gif', '/team.png']);
+    expect(requests.every(item => item.agent === 'Mozilla/5.0' && item.fetchMode === undefined), JSON.stringify(requests)).toBe(true);
+    // The picture is served; the 1 x 1 pixel is refused once its size is known.
+    const answers = await browser.evaluate(async (urls: string[]) => Promise.all(urls.map(async url => {
+      const response = await fetch(url, { credentials: 'omit' });
+      return { status: response.status, type: response.headers.get('content-type') };
+    })), sources) as { status: number; type: string | null }[];
+    expect(answers).toEqual([{ status: 200, type: 'image/png' }, { status: 422, type: 'application/json' }]);
+
+    // Block: the message opens with its images blocked and nothing is fetched.
+    ok(await settings({ mail_remote_images: 'blocked' }), 'remote images blocked');
+    const before = requests.length;
+    await app.open('/mail');
+    await openMessage(screen, subject, people.blair.mailbox);
+    await expect(screen.getByText(/Remote images are blocked for this email/)).toBeVisible();
+    await expect(screen.getByRole('button', 'Load remote images')).toBeVisible();
+    expect((await frameSources()).filter(source => source.includes('remote-image') || source.includes(stack.providerHost))).toEqual([]);
+    expect(requests.length).toBe(before);
+  } finally {
+    ok(await settings({ reading_format: 'theme', mail_remote_images: 'except_trackers' }), 'settings back to their defaults');
+    await new Promise(resolve => server.close(resolve));
   }
 });
 

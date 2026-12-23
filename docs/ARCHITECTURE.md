@@ -105,7 +105,7 @@ can ring and be heard.
 | `api/src/security/openssl.ts`; `services/smime-*.ts`, `routes/smime.ts` | S/MIME: the image's `openssl` command (keys only through a pipe, four calls at once), certificates and the administrator's import, trust, checking received signatures, signing sent mail ([S/MIME](SMIME.md)) |
 | `api/src/security/client-ip.ts`, `login-limits.ts` | Explicit proxy trust and separate IP/account attempt budgets |
 | `api/src/services/audit.ts`, `security-events.ts`, `security-rules.ts`, `security-findings.ts`, `security-settings.ts`, `network-labels.ts`, `activity.ts`, `app-log.ts`; `routes/security.ts`, `routes/activity.ts`, `routes/logs.ts` | The security log and its checks, findings, labels and trusted proxies saved in Admin; the Activity log; the app log's settings and files ([Security and logs](SECURITY_AND_LOGS.md)) |
-| `api/src/security/outbound-network.ts`, `caldav-transport.ts` | Checked-address connections (mail, CalDAV, subscriptions and the Exchange server) and same-origin CalDAV credentials |
+| `api/src/security/outbound-network.ts`, `caldav-transport.ts` | Checked-address connections (mail, CalDAV, subscriptions and the Exchange server) and same-origin CalDAV credentials; `services/mail-remote-images.ts` fetches mail's remote images to public addresses only |
 | `api/tests/` | Backend `node:test` coverage |
 
 Authored API source compiles to `api/dist/` for local use. The Docker builder

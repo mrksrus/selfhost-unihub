@@ -3,6 +3,13 @@ export interface EmailPrivacyOptions {
   blockSuspectedTrackers: boolean;
   /** UniHub's composer page for a `mailto:` link, or null to keep the link (useEmailLink). */
   composeLink?: ((link: string) => string | null) | null;
+  /** The UniHub address that loads an allowed remote image in the reader; without it the source stays (the composer's own images). */
+  remoteImageUrl?: (href: string) => string;
+}
+
+/** The address of a message's remote image through UniHub's server (GET /api/mail/remote-image). */
+export function remoteImageAddress(ticket: string, href: string) {
+  return `${window.location.origin}/api/mail/remote-image?${new URLSearchParams({ ticket, url: href })}`;
 }
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
@@ -98,6 +105,8 @@ export function prepareEmailHtml(html: string, options: EmailPrivacyOptions) {
       const suspected = suspectedTracker(image, source.source, selectors);
       if (suspected) suspectedTrackers++;
       if (!options.allowRemoteImages || (options.blockSuspectedTrackers && suspected)) continue;
+      sources.set(image, options.remoteImageUrl?.(source.source) ?? source.source);
+      continue;
     }
     sources.set(image, source.source);
   }
@@ -129,11 +138,13 @@ export function prepareEmailHtml(html: string, options: EmailPrivacyOptions) {
 }
 
 export function emailSrcDoc(html: string, allowRemoteImages: boolean) {
-  // Explicitly allow only the attachment route, keeping the iframe sandbox's
-  // opaque origin and avoiding a blanket same-origin resource exception.
-  const attachmentSource = /^https?:\/\//.test(window.location.origin)
-    ? `${window.location.origin}/api/mail/attachments/ ` : '';
-  const csp = ["default-src 'none'", `img-src ${attachmentSource}data:${allowRemoteImages ? ' http: https:' : ''}`,
+  // Explicitly allow only the attachment route and, with permission, UniHub's
+  // remote image route, keeping the iframe sandbox's opaque origin and
+  // avoiding a blanket same-origin resource exception. No sender's server is
+  // ever allowed: remote images come through UniHub.
+  const origin = /^https?:\/\//.test(window.location.origin) ? window.location.origin : '';
+  const sources = origin ? `${origin}/api/mail/attachments/ ${allowRemoteImages ? `${origin}/api/mail/remote-image ` : ''}` : '';
+  const csp = ["default-src 'none'", `img-src ${sources}data:`,
     "style-src 'unsafe-inline'", "font-src 'none'", "media-src 'none'", "script-src 'none'",
     "connect-src 'none'", "object-src 'none'", "frame-src 'none'", "base-uri 'none'", "form-action 'none'"].join('; ');
   // i18n-skip: HTML and CSS names
