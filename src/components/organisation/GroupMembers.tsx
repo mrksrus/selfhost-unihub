@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { t, tn } from '@/i18n';
 
 // A group's members, for whoever may see them: an administrator, or the
 // group's manager, who adds and removes members and nothing more. Someone
@@ -27,7 +28,7 @@ import { Switch } from '@/components/ui/switch';
 // checks every change again (404 for a group out of sight, 403 for one the
 // person may not manage), so a manager demoted meanwhile is refused there.
 
-const MANAGER_REMOVAL_REASON = 'Only an administrator removes a manager.';
+const MANAGER_REMOVAL_REASON = t('Only an administrator removes a manager.');
 const name = (person: Pick<GroupMember, 'full_name' | 'email'>) => person.full_name || person.email;
 
 /** People to add: searched by name or address, ticked, and added together. */
@@ -41,9 +42,9 @@ function AddMembersDialog({ groupId, groupName, open, onClose }: { groupId: stri
   const candidates = useGroupCandidates(groupId, query, open);
   const add = useSessionMutation({
     mutationFn: (people: GroupCandidate[]) => addGroupMembers(groupId, people.map(person => person.id)),
-    onSuccess: (_answer, people) => { toast({ title: people.length === 1 ? `${name(people[0])} added to ${groupName}` : `${people.length} people added to ${groupName}` }); onClose(); },
+    onSuccess: (_answer, people) => { toast({ title: people.length === 1 ? t('{name} added to {groupName}', { name: name(people[0]), groupName }) : t('{count} people added to {groupName}', { count: people.length, groupName }) }); onClose(); },
     // A refusal is the server's: a combination of rules that cannot hold names the person.
-    onError: (error: Error) => toast({ title: 'Could not add them', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not add them'), description: error.message, variant: 'destructive' }),
     onSettled: () => invalidateOrganisation(client),
   });
   const found = candidates.data ?? [];
@@ -53,18 +54,18 @@ function AddMembersDialog({ groupId, groupName, open, onClose }: { groupId: stri
     <Dialog open={open} onOpenChange={next => { if (!next && !add.isPending) onClose(); }}>
       <DialogContent className="flex max-h-[calc(100dvh-1rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex-col">
         <DialogHeader className="shrink-0">
-          <DialogTitle>Add people to {groupName}</DialogTitle>
-          <DialogDescription>The group's rules apply to them as soon as they are added.</DialogDescription>
+          <DialogTitle>{t('Add people to {groupName}', { groupName })}</DialogTitle>
+          <DialogDescription>{t('The group\'s rules apply to them as soon as they are added.')}</DialogDescription>
         </DialogHeader>
         <div className="shrink-0 space-y-2">
-          <Label htmlFor="group-candidates-search">Name or email</Label>
+          <Label htmlFor="group-candidates-search">{t('Name or email')}</Label>
           <Input id="group-candidates-search" type="search" autoComplete="off" value={query} onChange={event => setQuery(event.target.value)} />
         </div>
         <div className="min-h-24 flex-1 overflow-y-auto overscroll-contain">
           {candidates.error ? <p role="alert" className="py-3 text-sm text-destructive">{candidates.error.message}</p>
-            : listed.length === 0 && !candidates.isLoading ? <p className="py-3 text-sm text-muted-foreground">{query.trim() ? 'Nobody active matches who is not in the group already.' : 'Everyone active is in this group already.'}</p>
+            : listed.length === 0 && !candidates.isLoading ? <p className="py-3 text-sm text-muted-foreground">{query.trim() ? t('Nobody active matches who is not in the group already.') : t('Everyone active is in this group already.')}</p>
             : (
-              <ul aria-label="People to add">
+              <ul aria-label={t('People to add')}>
                 {listed.map(person => (
                   <li key={person.id} className="flex items-center gap-3 py-2 touch:py-3">
                     <Checkbox id={`candidate-${person.id}`} checked={picked.some(entry => entry.id === person.id)} onCheckedChange={checked => toggle(person, checked === true)} />
@@ -77,13 +78,13 @@ function AddMembersDialog({ groupId, groupName, open, onClose }: { groupId: stri
               </ul>
             )}
           {/* The ticked people stay in the list while a new search runs. */}
-          {candidates.isLoading && <p role="status" className="py-3 text-sm text-muted-foreground">Searching…</p>}
+          {candidates.isLoading && <p role="status" className="py-3 text-sm text-muted-foreground">{t('Searching…')}</p>}
         </div>
         <DialogFooter className="shrink-0 gap-2 sm:gap-0">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={add.isPending}>Cancel</Button>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={add.isPending}>{t('Cancel')}</Button>
           <Button type="button" disabled={picked.length === 0 || add.isPending} onClick={() => add.mutate(picked)}>
             {add.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}
-            {picked.length > 1 ? `Add ${picked.length} people` : 'Add'}
+            {picked.length > 1 ? t('Add {count} people', { count: picked.length }) : t('Add')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -107,25 +108,25 @@ export function GroupMembers({ groupId, data, personHref }: {
     mutationFn: async ({ member, manager }: { member: GroupMember; manager?: boolean }) => { if (manager === undefined) await removeGroupMember(groupId, member.id); else await setGroupManager(groupId, member.id, manager); },
     onSuccess: (_answer, { member, manager }) => {
       setLeaving(null);
-      toast({ title: manager === undefined ? `${name(member)} removed from ${group.name}` : manager ? `${name(member)} manages ${group.name} now` : `${name(member)} no longer manages ${group.name}` });
+      toast({ title: manager === undefined ? t('{name} removed from {groupName}', { name: name(member), groupName: group.name }) : manager ? t('{name} manages {groupName} now', { name: name(member), groupName: group.name }) : t('{name} no longer manages {groupName}', { name: name(member), groupName: group.name }) });
     },
-    onError: (error: Error) => toast({ title: 'Could not change the group', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not change the group'), description: error.message, variant: 'destructive' }),
     onSettled: () => invalidateOrganisation(client),
   });
 
   if (!manage) {
     return (
-      <SettingsSection title="Managers" description="A manager adds and removes this group's members. Ask one of them, or an administrator.">
-        {members.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">This group has no manager. An administrator looks after it.</p></SettingsBlock>
+      <SettingsSection title={t('Managers')} description={t('A manager adds and removes this group\'s members. Ask one of them, or an administrator.')}>
+        {members.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('This group has no manager. An administrator looks after it.')}</p></SettingsBlock>
           : members.map(member => <SettingsRow key={member.id} label={name(member)} description={member.full_name ? member.email : undefined} />)}
       </SettingsSection>
     );
   }
 
   return (
-    <SettingsSection title="Members" description={`${members.length} ${members.length === 1 ? 'person' : 'people'}. A manager adds and removes members and renames the group.`}
-      action={<Button size="sm" variant="outline" onClick={() => setAdding(true)}><UserPlus aria-hidden="true" />Add people</Button>}>
-      {members.length === 0 && <SettingsBlock><p className="text-sm text-muted-foreground">Nobody is in this group yet. Its rules apply to nobody until you add people.</p></SettingsBlock>}
+    <SettingsSection title={t('Members')} description={tn('{count} person. A manager adds and removes members and renames the group.', '{count} people. A manager adds and removes members and renames the group.', members.length)}
+      action={<Button size="sm" variant="outline" onClick={() => setAdding(true)}><UserPlus aria-hidden="true" />{t('Add people')}</Button>}>
+      {members.length === 0 && <SettingsBlock><p className="text-sm text-muted-foreground">{t('Nobody is in this group yet. Its rules apply to nobody until you add people.')}</p></SettingsBlock>}
       {members.map(member => {
         const manager = member.role === 'manager';
         // A manager's membership ends only through an administrator.
@@ -133,14 +134,14 @@ export function GroupMembers({ groupId, data, personHref }: {
         return (
           <SettingsRow key={member.id} lock={lock}
             label={personHref ? <Link to={personHref(member.id)} className={ROW_LINK}>{name(member)}</Link> : name(member)}
-            description={[member.full_name ? member.email : null, manager && !setManagers ? 'Manager' : null, `added ${formatDay(member.added_at)}`].filter(Boolean).join(', ')}>
+            description={[member.full_name ? member.email : null, manager && !setManagers ? t('Manager') : null, t('added {day}', { day: formatDay(member.added_at) })].filter(Boolean).join(', ')}>
             {setManagers && (
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                Manager
-                <Switch aria-label={`${name(member)}: manager`} checked={manager} disabled={change.isPending} onCheckedChange={next => change.mutate({ member, manager: next })} />
+                {t('Manager')}
+                <Switch aria-label={t('{name}: manager', { name: name(member) })} checked={manager} disabled={change.isPending} onCheckedChange={next => change.mutate({ member, manager: next })} />
               </label>
             )}
-            <Button variant="outline" size="sm" disabled={!!lock || change.isPending} aria-label={`Remove ${name(member)}`} onClick={() => setLeaving(member)}>Remove</Button>
+            <Button variant="outline" size="sm" disabled={!!lock || change.isPending} aria-label={t('Remove {name}', { name: name(member) })} onClick={() => setLeaving(member)}>{t('Remove')}</Button>
           </SettingsRow>
         );
       })}
@@ -148,13 +149,13 @@ export function GroupMembers({ groupId, data, personHref }: {
       <AlertDialog open={leaving !== null} onOpenChange={open => { if (!open && !change.isPending) setLeaving(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove {leaving ? name(leaving) : 'this person'} from {group.name}?</AlertDialogTitle>
-            <AlertDialogDescription>The group's rules stop applying to them at once. Their account and data are not touched, and they can be added again.</AlertDialogDescription>
+            <AlertDialogTitle>{leaving ? t('Remove {name} from {groupName}?', { name: name(leaving), groupName: group.name }) : t('Remove this person from {groupName}?', { groupName: group.name })}</AlertDialogTitle>
+            <AlertDialogDescription>{t('The group\'s rules stop applying to them at once. Their account and data are not touched, and they can be added again.')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={change.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={change.isPending}>{t('Cancel')}</AlertDialogCancel>
             <AlertDialogAction disabled={change.isPending} onClick={event => { event.preventDefault(); if (leaving) change.mutate({ member: leaving }); }}>
-              {change.isPending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}Remove
+              {change.isPending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{t('Remove')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

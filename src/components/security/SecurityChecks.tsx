@@ -16,16 +16,18 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import { SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
+import { t, tc, tn } from '@/i18n';
+import { rich } from '@/i18n/rich';
 
 const RULES: [SecurityRuleSwitch, string, string][] = [
-  ['attacks', 'Failed sign-ins', '10 failures from one network in 15 minutes, 5 on one account from 3 or more networks in an hour, or a sign-in on a new device right after several failures.'],
-  ['new_device', 'New device', 'A sign-in from a browser or app never seen for that person. The person is told and can answer “That wasn\'t me”; for an administrator\'s account every administrator is told.'],
-  ['admin_changes', 'Changes on administrators\' accounts', 'Two-factor authentication turned off, new recovery codes, or someone made administrator.'],
-  ['mass_changes', 'Mass changes', 'One person binning, deleting or moving 500 or more items in 10 minutes.'],
+  ['attacks', t('Failed sign-ins'), t('10 failures from one network in 15 minutes, 5 on one account from 3 or more networks in an hour, or a sign-in on a new device right after several failures.')],
+  ['new_device', t('New device'), t('A sign-in from a browser or app never seen for that person. The person is told and can answer “That wasn\'t me”; for an administrator\'s account every administrator is told.')],
+  ['admin_changes', t('Changes on administrators\' accounts'), t('Two-factor authentication turned off, new recovery codes, or someone made administrator.')],
+  ['mass_changes', t('Mass changes'), t('One person binning, deleting or moving 500 or more items in 10 minutes.')],
 ];
 const RETENTIONS = [30, 90, 180, 365] as const;
-const NO_SETTINGS = 'Only an administrator who may change server settings changes this.';
-const CHECKS_OFF = 'Security checks are off.';
+const NO_SETTINGS = t('Only an administrator who may change server settings changes this.');
+const CHECKS_OFF = t('Security checks are off.');
 
 const ranges = (text: string) => text.split(/[\s,]+/).filter(Boolean);
 
@@ -58,46 +60,48 @@ function TrustedProxies({ view }: { view: TrustedProxiesView }) {
     onSuccess: proxies => {
       client.setQueryData<SecuritySummaryResponse>(securityQueryKeys.summary, current => current && { ...current, proxies });
       setProposal(null);
-      toast({ title: 'Trusted proxies saved', description: `UniHub sees you as ${proxies.resolved}.` });
+      toast({ title: t('Trusted proxies saved'), description: t('UniHub sees you as {resolved}.', { resolved: proxies.resolved }) });
     },
-    onError: (error: Error) => toast({ title: 'Could not save the trusted proxies', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not save the trusted proxies'), description: error.message, variant: 'destructive' }),
     onSettled: () => client.invalidateQueries({ queryKey: securityQueryKeys.summary }),
   });
   const inForce = view.saved ?? view.configured;
   const candidate = proxyCandidate(view);
 
   return (
-    <SettingsSection title="Trusted proxies" description="A reverse proxy in front of UniHub passes the visitor's address on. UniHub believes that only from the proxies trusted here; from anyone else it would let a visitor choose their own address.">
-      <SettingsRow label={`UniHub sees you as ${view.resolved}`} lock={edits ? undefined : NO_SETTINGS}
-        description={candidate ? `Requests reach UniHub from ${candidate.proxy}, which passed on ${candidate.passedOn} as the visitor. If ${candidate.proxy} is your reverse proxy, trust it.`
-          : view.hops.length ? `Passed on to UniHub: ${view.hops.map(hop => hop.trusted ? `${hop.address} (trusted)` : hop.address).join(', ')}.`
-          : `The connection came from ${view.socket ?? 'an unknown address'} and passed no other address on.`}>
-        {candidate && <Button variant="outline" disabled={!edits} onClick={() => setProposal({ text: [...inForce, candidate.proxy].join('\n') })}>Trust {candidate.proxy}</Button>}
+    <SettingsSection title={t('Trusted proxies')} description={t('A reverse proxy in front of UniHub passes the visitor\'s address on. UniHub believes that only from the proxies trusted here; from anyone else it would let a visitor choose their own address.')}>
+      <SettingsRow label={t('UniHub sees you as {resolved}', { resolved: view.resolved })} lock={edits ? undefined : NO_SETTINGS}
+        description={candidate ? t('Requests reach UniHub from {proxy}, which passed on {passedOn} as the visitor. If {proxy} is your reverse proxy, trust it.', { proxy: candidate.proxy, passedOn: candidate.passedOn })
+          : view.hops.length ? t('Passed on to UniHub: {addresses}.', { addresses: view.hops.map(hop => hop.trusted ? t('{address} (trusted)', { address: hop.address }) : hop.address).join(', ') })
+          : view.socket ? t('The connection came from {address} and passed no other address on.', { address: view.socket })
+          : t('The connection came from an unknown address and passed no other address on.')}>
+        {candidate && <Button variant="outline" disabled={!edits} onClick={() => setProposal({ text: [...inForce, candidate.proxy].join('\n') })}>{t('Trust {proxy}', { proxy: candidate.proxy })}</Button>}
       </SettingsRow>
-      <SettingsRow label="From the installation" description="TRUSTED_PROXY_CIDRS in Compose or the TrueNAS form. A value saved here takes its place.">
-        <span className="break-all font-mono text-xs text-muted-foreground">{view.configured.join(', ') || 'None'}</span>
+      <SettingsRow label={t('From the installation')} description={t('TRUSTED_PROXY_CIDRS in Compose or the TrueNAS form. A value saved here takes its place.')}>
+        <span className="break-all font-mono text-xs text-muted-foreground">{view.configured.join(', ') || tc('proxies', 'None')}</span>
       </SettingsRow>
-      <SettingsRow label="Saved here" description={view.saved ? <span className="break-all font-mono text-xs">{view.saved.join(', ')}</span> : 'Nothing: the installation\'s value applies.'}>
-        <Button variant="outline" disabled={!edits} onClick={() => setProposal({ text: inForce.join('\n') })}>Change…</Button>
-        {view.saved && <Button variant="outline" disabled={!edits} onClick={() => setProposal({ reset: true })}>Use the installation's value</Button>}
+      <SettingsRow label={t('Saved here')} description={view.saved ? <span className="break-all font-mono text-xs">{view.saved.join(', ')}</span> : t('Nothing: the installation\'s value applies.')}>
+        <Button variant="outline" disabled={!edits} onClick={() => setProposal({ text: inForce.join('\n') })}>{t('Change…')}</Button>
+        {view.saved && <Button variant="outline" disabled={!edits} onClick={() => setProposal({ reset: true })}>{t('Use the installation\'s value')}</Button>}
       </SettingsRow>
 
-      <PasswordConfirmDialog open={proposal !== null} onClose={() => setProposal(null)} pending={save.isPending} actionLabel={text === null ? 'Use the installation\'s value' : 'Save'}
-        title={text === null ? 'Use the installation\'s value?' : 'Trusted proxies'}
-        description={text === null ? `The value saved here is removed, and UniHub trusts ${view.configured.join(', ') || 'no proxy'} again. It takes effect at once.`
-          : 'Trust only your own reverse proxies. The change takes effect at once, without a restart, and nobody is locked out by it.'}
+      <PasswordConfirmDialog open={proposal !== null} onClose={() => setProposal(null)} pending={save.isPending} actionLabel={text === null ? t('Use the installation\'s value') : t('Save')}
+        title={text === null ? t('Use the installation\'s value?') : t('Trusted proxies')}
+        description={text !== null ? t('Trust only your own reverse proxies. The change takes effect at once, without a restart, and nobody is locked out by it.')
+          : view.configured.length ? t('The value saved here is removed, and UniHub trusts {proxies} again. It takes effect at once.', { proxies: view.configured.join(', ') })
+          : t('The value saved here is removed, and UniHub trusts no proxy again. It takes effect at once.')}
         confirmDisabled={text !== null && !wouldSee}
         onConfirm={password => save.mutate(password)}>
         {text !== null && (
           <div className="space-y-2">
-            <Label htmlFor={`${id}-ranges`}>Addresses and ranges</Label>
+            <Label htmlFor={`${id}-ranges`}>{t('Addresses and ranges')}</Label>
             <Textarea id={`${id}-ranges`} value={text} onChange={event => setProposal({ text: event.target.value })} rows={4} spellCheck={false} className="font-mono text-xs" aria-describedby={`${id}-preview`} />
             <p id={`${id}-preview`} role="status" className="text-sm text-muted-foreground">
-              {!proposed ? 'Enter at least one address or range, one per line.'
-                : preview.isFetching ? 'Asking UniHub what it would see…'
-                : preview.error ? `Could not ask UniHub: ${preview.error.message}`
-                : wouldSee ? <>UniHub would then see you as <span className="font-medium text-foreground">{wouldSee}</span>.</>
-                : 'UniHub cannot use these: each line is one address or range, at most /8 wide for IPv4 and /32 for IPv6.'}
+              {!proposed ? t('Enter at least one address or range, one per line.')
+                : preview.isFetching ? t('Asking UniHub what it would see…')
+                : preview.error ? t('Could not ask UniHub: {message}', { message: preview.error.message })
+                : wouldSee ? rich('UniHub would then see you as <b>{address}</b>.', { b: shown => <span className="font-medium text-foreground">{shown}</span> }, { address: wouldSee })
+                : t('UniHub cannot use these: each line is one address or range, at most /8 wide for IPv4 and /32 for IPv6.')}
             </p>
           </div>
         )}
@@ -119,38 +123,38 @@ export function SecurityChecks() {
   const save = useSessionMutation({
     mutationFn: saveSecuritySettings,
     onSuccess: settings => client.setQueryData<SecuritySummaryResponse>(securityQueryKeys.summary, current => current && { ...current, settings }),
-    onError: (error: Error) => toast({ title: 'Could not save', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not save'), description: error.message, variant: 'destructive' }),
   });
 
-  if (summary.isLoading) return <LoadingState label="Loading the checks…" />;
-  if (summary.error || !summary.data) return <ErrorState title="Could not load the checks" error={summary.error ?? 'The server did not answer.'} onRetry={() => void summary.refetch()} retrying={summary.isFetching} />;
+  if (summary.isLoading) return <LoadingState label={t('Loading the checks…')} />;
+  if (summary.error || !summary.data) return <ErrorState title={t('Could not load the checks')} error={summary.error ?? t('The server did not answer.')} onRetry={() => void summary.refetch()} retrying={summary.isFetching} />;
   const { settings, proxies } = summary.data;
   const fixed = !edits || save.isPending;
 
   return (
     <>
-      <SettingsSection title="What is flagged" description="What UniHub puts under Review and tells administrators about. Nothing is blocked. Sign-ins are recorded either way.">
-        <SettingsRow label="Security checks" htmlFor={`${id}-checks`} lock={edits ? undefined : NO_SETTINGS}
-          description={settings.checks ? 'On: the checks below flag what they find.' : 'Off: nothing is flagged and nobody is told of a new sign-in.'}>
+      <SettingsSection title={t('What is flagged')} description={t('What UniHub puts under Review and tells administrators about. Nothing is blocked. Sign-ins are recorded either way.')}>
+        <SettingsRow label={t('Security checks')} htmlFor={`${id}-checks`} lock={edits ? undefined : NO_SETTINGS}
+          description={settings.checks ? t('On: the checks below flag what they find.') : t('Off: nothing is flagged and nobody is told of a new sign-in.')}>
           <Switch id={`${id}-checks`} checked={settings.checks} disabled={fixed} onCheckedChange={checks => save.mutate({ checks })} />
         </SettingsRow>
         {RULES.map(([rule, label, description]) => {
           const needsActivity = rule === 'mass_changes' && activity === false;
           return (
             <SettingsRow key={rule} label={label} htmlFor={`${id}-${rule}`} description={description}
-              lock={!settings.checks ? CHECKS_OFF : needsActivity ? 'Needs the Activity log (Admin › Logs).' : undefined}>
+              lock={!settings.checks ? CHECKS_OFF : needsActivity ? t('Needs the Activity log (Admin › Logs).') : undefined}>
               <Switch id={`${id}-${rule}`} checked={settings.rules[rule]} disabled={fixed || !settings.checks || needsActivity} onCheckedChange={on => save.mutate({ rules: { [rule]: on } })} />
             </SettingsRow>
           );
         })}
       </SettingsSection>
 
-      <SettingsSection title="Addresses">
-        <SettingsRow label="Erase addresses and device details after" htmlFor={`${id}-retention`} lock={edits ? undefined : NO_SETTINGS}
-          description="The entries stay for their time; only the network address and the browser or app are removed from them.">
+      <SettingsSection title={t('Addresses')}>
+        <SettingsRow label={t('Erase addresses and device details after')} htmlFor={`${id}-retention`} lock={edits ? undefined : NO_SETTINGS}
+          description={t('The entries stay for their time; only the network address and the browser or app are removed from them.')}>
           <Select value={String(settings.ip_retention_days)} disabled={fixed} onValueChange={days => save.mutate({ ip_retention_days: Number(days) as typeof RETENTIONS[number] })}>
             <SelectTrigger id={`${id}-retention`} className="w-full sm:w-40"><SelectValue /></SelectTrigger>
-            <SelectContent>{RETENTIONS.map(days => <SelectItem key={days} value={String(days)}>{days} days</SelectItem>)}</SelectContent>
+            <SelectContent>{RETENTIONS.map(days => <SelectItem key={days} value={String(days)}>{tn('{count} day', '{count} days', days)}</SelectItem>)}</SelectContent>
           </Select>
         </SettingsRow>
       </SettingsSection>

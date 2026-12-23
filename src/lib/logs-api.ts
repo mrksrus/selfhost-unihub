@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import { createFileTicket } from '@/lib/file-tickets-api';
 import type { AppLogQuery, AppLogSearchResponse, LogsSummaryResponse, LogSettings, SaveLogSettingsRequest } from '../../api/src/contracts/logs';
+import { t } from '@/i18n';
 
 export { APP_LOG_PROVIDERS, APP_LOG_SECTIONS } from '../../api/src/contracts/logs';
 export type { ActivityRetentionDays, AppLogLevel, AppLogLine, AppLogSearchResponse, LogsSummaryResponse, LogSettings } from '../../api/src/contracts/logs';
@@ -18,13 +19,13 @@ export const logsQueryKeys = {
 
 export async function fetchLogsSummary(signal?: AbortSignal): Promise<LogsSummaryResponse> {
   const answer = unwrap(await api.get<LogsSummaryResponse>('/admin/logs', { signal }));
-  if (!answer?.settings) throw new Error('The server did not answer with the log settings.');
+  if (!answer?.settings) throw new Error(t('The server did not answer with the log settings.'));
   return answer;
 }
 
 export async function saveLogSettings(change: SaveLogSettingsRequest): Promise<LogSettings> {
   const answer = unwrap(await api.put<{ settings: LogSettings }>('/admin/logs/settings', change));
-  if (!answer?.settings) throw new Error('The server did not answer with the log settings.');
+  if (!answer?.settings) throw new Error(t('The server did not answer with the log settings.'));
   return answer.settings;
 }
 

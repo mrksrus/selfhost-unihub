@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PageBody } from '@/components/layout/PageShell';
 import { SettingsShell } from '@/components/settings/SettingsPanel';
+import { t } from '@/i18n';
 
 // Server › Policies: the rules of Everyone (the installation) or, chosen at
 // the top, of one group (0.30). The group's own page shows the same editor
@@ -26,18 +27,18 @@ const AdminPolicies = () => {
   const scope = requested && (group || groups.isLoading) ? { groupId: requested } : undefined;
 
   return (
-    <SettingsShell active="admin-policies" title={group ? `Policies · ${group.name}` : 'Policies'}>
+    <SettingsShell active="admin-policies" title={group ? t('Policies · {name}', { name: group.name }) : t('Policies')}>
       <PageBody width="reading">
-        {!can(user, 'server.settings') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p> : (
+        {!can(user, 'server.settings') ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p> : (
           <>
             {!!groups.data?.length && (
               <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-                <Label htmlFor="policy-scope" className="shrink-0">Rules for</Label>
+                <Label htmlFor="policy-scope" className="shrink-0">{t('Rules for')}</Label>
                 <Select value={scope?.groupId ?? EVERYONE} onValueChange={next => setParams(next === EVERYONE ? {} : { group: next }, { replace: true })}>
                   <SelectTrigger id="policy-scope" className="w-full sm:w-72"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={EVERYONE}>Everyone</SelectItem>
-                    {groups.data.map(entry => <SelectItem key={entry.id} value={entry.id}>{entry.name}{entry.has_policies ? '' : ' (no rules of its own)'}</SelectItem>)}
+                    <SelectItem value={EVERYONE}>{t('Everyone')}</SelectItem>
+                    {groups.data.map(entry => <SelectItem key={entry.id} value={entry.id}>{entry.has_policies ? entry.name : t('{name} (no rules of its own)', { name: entry.name })}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>

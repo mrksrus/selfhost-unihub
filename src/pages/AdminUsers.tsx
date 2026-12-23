@@ -18,6 +18,7 @@ import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { PolicyMenuItem } from '@/components/ui/policy-note';
 import { PageBody } from '@/components/layout/PageShell';
 import { SettingsShell } from '@/components/settings/SettingsPanel';
+import { t, tc, tn } from '@/i18n';
 
 // Server › People: everyone with an account on this server, one row each.
 // The row opens the person's page; its menu holds the quick account changes.
@@ -29,11 +30,12 @@ const NO_GROUP = 'none';
 /** The columns after the name: role, groups, sign-in, last active. */
 const COLUMNS = 'md:grid md:grid-cols-[minmax(0,2.2fr)_7rem_minmax(0,1.6fr)_minmax(0,1.3fr)_6.5rem_2.5rem] md:items-center md:gap-x-4';
 /** A cell is a column on wide windows and one part of the second line on a phone, the parts set apart by a dot. */
+// i18n-skip: classes
 const cell = 'max-md:inline max-md:after:text-muted-foreground max-md:after:content-["_·_"] max-md:last:after:content-none md:truncate md:first-letter:uppercase';
 
 function groupsText(person: Person) {
-  if (person.groups.length === 0) return 'No group';
-  return person.groups.map(group => (group.role === 'manager' ? `${group.name} (manager)` : group.name)).join(', ');
+  if (person.groups.length === 0) return t('No group');
+  return person.groups.map(group => (group.role === 'manager' ? t('{name} (manager)', { name: group.name }) : group.name)).join(', ');
 }
 
 const AdminUsers = () => {
@@ -52,21 +54,21 @@ const AdminUsers = () => {
   const active = filter === ALL || (filter === NO_GROUP ? count(NO_GROUP) > 0 : groups.some(([id]) => id === filter)) ? filter : ALL;
   const shown = people.filter(person => active === ALL || (active === NO_GROUP ? person.groups.length === 0 : person.groups.some(group => group.id === active)));
 
-  const list = isLoading ? <LoadingState label="Loading people…" />
-    : error ? <ErrorState title="Could not load people" error={error} onRetry={() => void refetch()} retrying={isFetching} />
+  const list = isLoading ? <LoadingState label={t('Loading people…')} />
+    : error ? <ErrorState title={t('Could not load people')} error={error} onRetry={() => void refetch()} retrying={isFetching} />
     : (
       <>
         {groups.length > 0 && (
-          <ChipGroup label="Group" className="mb-4">
-            <Chip selected={active === ALL} onSelect={() => setFilter(ALL)} count={people.length} countLabel="people">Everyone</Chip>
-            {groups.map(([id, name]) => <Chip key={id} selected={active === id} onSelect={() => setFilter(id)} count={count(id)} countLabel="people">{name}</Chip>)}
-            {count(NO_GROUP) > 0 && <Chip selected={active === NO_GROUP} onSelect={() => setFilter(NO_GROUP)} count={count(NO_GROUP)} countLabel="people">No group</Chip>}
+          <ChipGroup label={t('Group')} className="mb-4">
+            <Chip selected={active === ALL} onSelect={() => setFilter(ALL)} count={people.length} countLabel={tc('count', 'people')}>{t('Everyone')}</Chip>
+            {groups.map(([id, name]) => <Chip key={id} selected={active === id} onSelect={() => setFilter(id)} count={count(id)} countLabel={tc('count', 'people')}>{name}</Chip>)}
+            {count(NO_GROUP) > 0 && <Chip selected={active === NO_GROUP} onSelect={() => setFilter(NO_GROUP)} count={count(NO_GROUP)} countLabel={tc('count', 'people')}>{t('No group')}</Chip>}
           </ChipGroup>
         )}
         <div aria-hidden="true" className={cn('hidden px-5 pb-2 text-xs text-muted-foreground', COLUMNS)}>
-          <span>Name</span><span>Role</span><span>Groups</span><span>Sign-in</span><span>Last active</span><span />
+          <span>{t('Name')}</span><span>{t('Role')}</span><span>{t('Groups')}</span><span>{t('Sign-in')}</span><span>{t('Last active')}</span><span />
         </div>
-        <ul aria-label="People" className="rounded-card bg-card px-5 py-1.5">
+        <ul aria-label={t('People')} className="rounded-card bg-card px-5 py-1.5">
           {shown.map(person => {
             const able = actions.abilities(person);
             const state = signInState(person);
@@ -77,35 +79,35 @@ const AdminUsers = () => {
                     <p className="flex min-w-0 items-baseline gap-1 text-sm font-medium">
                       {/* The link itself is cut short, not its line: its box then ends where its text does. */}
                       <Link to={`/admin/users/${encodeURIComponent(person.id)}`} className={cn(ROW_LINK, 'truncate')}>{personName(person)}</Link>
-                      {able.self && <span className="shrink-0 font-normal text-muted-foreground">(you)</span>}
+                      {able.self && <span className="shrink-0 font-normal text-muted-foreground">{t('(you)')}</span>}
                     </p>
                     {person.full_name && <p className="truncate text-xs text-muted-foreground">{person.email}</p>}
                   </div>
                   <p className="text-xs text-muted-foreground max-md:mt-0.5 md:contents md:text-sm">
-                    <span className={cn(cell, person.role !== 'user' && 'md:text-foreground')}><span className="sr-only">Role: </span>{ROLE_LABELS[person.role]}</span>
-                    <span className={cell} title={groupsText(person)}><span className="sr-only">Groups: </span>{groupsText(person)}</span>
-                    <span className={cn(cell, state.attention && 'text-warning')}><span className="sr-only">Sign-in: </span>{state.text}</span>
-                    <span className={cell}><span className="sr-only">Last active: </span>{person.last_active_at ? lastActiveLabel(person.last_active_at) : 'never'}</span>
+                    <span className={cn(cell, person.role !== 'user' && 'md:text-foreground')}><span className="sr-only">{t('Role:')} </span>{ROLE_LABELS[person.role]}</span>
+                    <span className={cell} title={groupsText(person)}><span className="sr-only">{t('Groups:')} </span>{groupsText(person)}</span>
+                    <span className={cn(cell, state.attention && 'text-warning')}><span className="sr-only">{t('Sign-in:')} </span>{state.text}</span>
+                    <span className={cell}><span className="sr-only">{t('Last active:')} </span>{person.last_active_at ? lastActiveLabel(person.last_active_at) : t('never')}</span>
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2 md:justify-end">
                   {able.manage && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label={`Actions for ${person.email}`}><MoreHorizontal aria-hidden="true" /></Button>
+                        <Button variant="ghost" size="icon" aria-label={t('Actions for {email}', { email: person.email })}><MoreHorizontal aria-hidden="true" /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem asChild><Link to={`/admin/users/${encodeURIComponent(person.id)}`}>Groups, devices and data</Link></DropdownMenuItem>
-                        {able.activate && <PolicyMenuItem lock={able.activateLock} onClick={() => actions.activate(person)} disabled={actions.busy}>Activate</PolicyMenuItem>}
-                        {able.role && <PolicyMenuItem lock={able.roleLock} onClick={() => actions.open('role', person)}>{person.role === 'admin' ? 'Remove administrator rights' : 'Make administrator'}</PolicyMenuItem>}
-                        {able.setupLink && <PolicyMenuItem lock={able.signInLock} onClick={() => actions.open('setup-link', person)}>New setup link</PolicyMenuItem>}
-                        {able.revokeLink && <PolicyMenuItem lock={able.signInLock} onClick={() => actions.revokeLink(person)} disabled={actions.busy}>Revoke setup link</PolicyMenuItem>}
-                        {able.password && <PolicyMenuItem lock={able.signInLock} onClick={() => actions.open('password', person)}>{able.pending ? 'Set a password' : 'Set a new password'}</PolicyMenuItem>}
-                        {able.resetTwoFactor && <PolicyMenuItem lock={able.signInLock} onClick={() => actions.open('reset-2fa', person)}>Reset 2FA</PolicyMenuItem>}
-                        {able.deactivate && <PolicyMenuItem lock={able.protectedLock} onClick={() => actions.open('deactivate', person)}>Deactivate</PolicyMenuItem>}
+                        <DropdownMenuItem asChild><Link to={`/admin/users/${encodeURIComponent(person.id)}`}>{t('Groups, devices and data')}</Link></DropdownMenuItem>
+                        {able.activate && <PolicyMenuItem lock={able.activateLock} onClick={() => actions.activate(person)} disabled={actions.busy}>{t('Activate')}</PolicyMenuItem>}
+                        {able.role && <PolicyMenuItem lock={able.roleLock} onClick={() => actions.open('role', person)}>{person.role === 'admin' ? t('Remove administrator rights') : t('Make administrator')}</PolicyMenuItem>}
+                        {able.setupLink && <PolicyMenuItem lock={able.signInLock} onClick={() => actions.open('setup-link', person)}>{t('New setup link')}</PolicyMenuItem>}
+                        {able.revokeLink && <PolicyMenuItem lock={able.signInLock} onClick={() => actions.revokeLink(person)} disabled={actions.busy}>{t('Revoke setup link')}</PolicyMenuItem>}
+                        {able.password && <PolicyMenuItem lock={able.signInLock} onClick={() => actions.open('password', person)}>{able.pending ? t('Set a password') : t('Set a new password')}</PolicyMenuItem>}
+                        {able.resetTwoFactor && <PolicyMenuItem lock={able.signInLock} onClick={() => actions.open('reset-2fa', person)}>{t('Reset 2FA')}</PolicyMenuItem>}
+                        {able.deactivate && <PolicyMenuItem lock={able.protectedLock} onClick={() => actions.open('deactivate', person)}>{t('Deactivate')}</PolicyMenuItem>}
                         {able.remove && <>
                           <DropdownMenuSeparator />
-                          <PolicyMenuItem lock={able.protectedLock} className="text-destructive focus:text-destructive" onClick={() => actions.open('delete', person)}>Delete person</PolicyMenuItem>
+                          <PolicyMenuItem lock={able.protectedLock} className="text-destructive focus:text-destructive" onClick={() => actions.open('delete', person)}>{t('Delete person')}</PolicyMenuItem>
                         </>}
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -119,16 +121,16 @@ const AdminUsers = () => {
     );
 
   return (
-    <SettingsShell active="admin-users" title="People">
+    <SettingsShell active="admin-users" title={t('People')}>
       <PageBody width="wide">
-        {!can(user, 'users.read') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p> : (
+        {!can(user, 'users.read') ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p> : (
           <>
             <div className="mb-4 flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <h2 className="sr-only">People</h2>
-                <p className="text-sm text-muted-foreground">{data ? `${data.length} ${data.length === 1 ? 'person' : 'people'} on this server.` : 'Everyone with an account on this server.'}</p>
+                <h2 className="sr-only">{t('People')}</h2>
+                <p className="text-sm text-muted-foreground">{data ? tn('{count} person on this server.', '{count} people on this server.', data.length) : t('Everyone with an account on this server.')}</p>
               </div>
-              {can(user, 'users.manage') && <Button onClick={() => setAdding(true)}><UserPlus aria-hidden="true" />Add person</Button>}
+              {can(user, 'users.manage') && <Button onClick={() => setAdding(true)}><UserPlus aria-hidden="true" />{t('Add person')}</Button>}
             </div>
             {list}
           </>
@@ -137,7 +139,7 @@ const AdminUsers = () => {
       <AddPersonDialog open={adding} onClose={() => setAdding(false)} onAdded={answer => {
         setAdding(false);
         if (answer.setup_link) actions.showLink(answer.setup_link, personName(answer.user), answer.mail, answer.user.email);
-        else toast({ title: `${personName(answer.user)} added`, description: 'They can sign in with the password you set.' });
+        else toast({ title: t('{name} added', { name: personName(answer.user) }), description: t('They can sign in with the password you set.') });
       }} />
       {actions.dialogs}
     </SettingsShell>

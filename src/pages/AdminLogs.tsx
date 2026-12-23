@@ -5,8 +5,9 @@ import { PageTabs, useTab } from '@/components/settings/PageTabs';
 import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { LogsActivity } from '@/components/security/LogsActivity';
 import { LogsAppLog } from '@/components/security/LogsAppLog';
+import { t } from '@/i18n';
 
-const TABS = [['activity', 'Activity'], ['app', 'App log']] as const;
+const TABS = [['activity', t('Activity')], ['app', t('App log')]] as const;
 
 // Admin › Logs: what people changed (the Activity log, when it is on) and
 // what the server itself reports (the app log). Security events are on
@@ -15,11 +16,11 @@ const AdminLogs = () => {
   const { user } = useAuth();
   const tab = useTab(TABS);
   return (
-    <SettingsShell active="admin-logs" title="Logs">
+    <SettingsShell active="admin-logs" title={t('Logs')}>
       <PageBody width="wide">
-        {!can(user, 'audit.read') ? <p className="text-sm text-muted-foreground">Only administrators can see this page.</p> : (
+        {!can(user, 'audit.read') ? <p className="text-sm text-muted-foreground">{t('Only administrators can see this page.')}</p> : (
           <>
-            <PageTabs label="Logs" tabs={TABS} tab={tab} />
+            <PageTabs label={t('Logs')} tabs={TABS} tab={tab} />
             {tab === 'activity' ? <LogsActivity /> : <LogsAppLog />}
           </>
         )}

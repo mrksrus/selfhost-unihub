@@ -21,7 +21,7 @@ import ts from 'typescript';
 
 export const AREAS = ['shell', 'mail', 'calendar', 'todo', 'contacts', 'chat', 'recordings', 'settings', 'admin', 'security', 'organisation'];
 // Areas without German yet. It only shrinks; the release needs it empty.
-export const PENDING = new Set(['mail', 'chat', 'settings', 'admin', 'security', 'organisation']);
+export const PENDING = new Set(['mail', 'chat', 'settings']);
 
 const AREA_RULES: [string, RegExp][] = [
   ['security', /^src\/(components\/security\/|pages\/AdminSecurity|lib\/security-api)/],

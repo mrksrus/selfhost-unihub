@@ -20,6 +20,7 @@ import { personName, personTarget } from '@/components/admin/person-words';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { t, tn } from '@/i18n';
 
 // What an administrator does to a person's account, for the People list's
 // row menus and the person page alike: one implementation of each change and
@@ -33,12 +34,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 export type PersonAction = 'role' | 'password' | 'reset-2fa' | 'deactivate' | 'delete' | 'setup-link' | 'transfer';
 
-export const OWNER_ONLY_REASON = 'Only the owner makes or removes administrators.';
-export const OWNER_PROTECTED_REASON = 'The owner cannot be deactivated or deleted. They hand ownership to another administrator first.';
+export const OWNER_ONLY_REASON = t('Only the owner makes or removes administrators.');
+export const OWNER_PROTECTED_REASON = t('The owner cannot be deactivated or deleted. They hand ownership to another administrator first.');
 /** The server's words (OWNER_PROTECTED): an administrator who could change the owner's sign-in could sign in as the owner. */
-export const OWNER_SIGN_IN_REASON = 'Only the owner can change the owner\'s password, two-factor authentication or setup link.';
+export const OWNER_SIGN_IN_REASON = t('Only the owner can change the owner\'s password, two-factor authentication or setup link.');
 /** The server's words (ADMINS_OWNER_ONLY): another administrator's account is the owner's to change. */
-export const ADMIN_ACCOUNT_REASON = 'Only the owner can deactivate, activate or delete another administrator, or change their password, two-factor authentication, setup link or data.';
+export const ADMIN_ACCOUNT_REASON = t('Only the owner can deactivate, activate or delete another administrator, or change their password, two-factor authentication, setup link or data.');
 
 type Open = { action: PersonAction; person: Person; generation: number };
 
@@ -106,33 +107,33 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
       if (action === 'setup-link' && answer) { setLink({ link: answer.setup_link, name, mail: answer.mail, email: person.email }); return; }
       if (action === 'delete') onDeleted?.(person);
       toast({
-        role: { title: person.role === 'admin' ? `${name} is a member now` : `${name} is an administrator now` },
-        password: { title: `Password set for ${person.email}`, description: 'They were signed out everywhere.' },
-        'reset-2fa': { title: `Two-factor authentication reset for ${person.email}`, description: 'They were signed out and can sign in with their password.' },
-        deactivate: { title: `${name} deactivated`, description: 'Their devices were signed out. Their data and groups stay.' },
-        delete: { title: `${name} deleted` },
-        transfer: { title: 'Ownership handed over', description: 'You are an administrator now.' },
-        'setup-link': { title: 'Setup link created' },
+        role: { title: person.role === 'admin' ? t('{name} is a member now', { name }) : t('{name} is an administrator now', { name }) },
+        password: { title: t('Password set for {email}', { email: person.email }), description: t('They were signed out everywhere.') },
+        'reset-2fa': { title: t('Two-factor authentication reset for {email}', { email: person.email }), description: t('They were signed out and can sign in with their password.') },
+        deactivate: { title: t('{name} deactivated', { name }), description: t('Their devices were signed out. Their data and groups stay.') },
+        delete: { title: t('{name} deleted', { name }) },
+        transfer: { title: t('Ownership handed over'), description: t('You are an administrator now.') },
+        'setup-link': { title: t('Setup link created') },
       }[action]);
     },
     // A calendar handed over before the refusal stays handed over; the dialog lists what is left.
     onError: (error: Error, { action, person }) => { refresh(); toast({
       title: {
-        role: 'Could not change the role', password: 'Could not set the password', 'reset-2fa': `Could not reset two-factor authentication for ${person.email}`,
-        deactivate: 'Could not deactivate the account', delete: 'Could not delete the person', transfer: 'Could not hand over ownership', 'setup-link': 'Could not create a setup link',
+        role: t('Could not change the role'), password: t('Could not set the password'), 'reset-2fa': t('Could not reset two-factor authentication for {email}', { email: person.email }),
+        deactivate: t('Could not deactivate the account'), delete: t('Could not delete the person'), transfer: t('Could not hand over ownership'), 'setup-link': t('Could not create a setup link'),
       }[action], description: error.message, variant: 'destructive',
     }); },
   });
   // Activating and revoking a link need no password: neither opens anything that was closed for a reason of security.
   const activate = useSessionMutation({
     mutationFn: (person: Person) => setUserActive(person.id, true),
-    onSuccess: (_answer, person) => { refresh(); toast({ title: `${personName(person)} activated` }); },
-    onError: (error: Error) => toast({ title: 'Could not activate the account', description: error.message, variant: 'destructive' }),
+    onSuccess: (_answer, person) => { refresh(); toast({ title: t('{name} activated', { name: personName(person) }) }); },
+    onError: (error: Error) => toast({ title: t('Could not activate the account'), description: error.message, variant: 'destructive' }),
   });
   const revoke = useSessionMutation({
     mutationFn: (person: Person) => revokeSetupLink(person.id),
-    onSuccess: (_answer, person) => { refresh(); toast({ title: 'Setup link revoked', description: `${personName(person)} cannot set a password until you create a new link or set one.` }); },
-    onError: (error: Error) => toast({ title: 'Could not revoke the setup link', description: error.message, variant: 'destructive' }),
+    onSuccess: (_answer, person) => { refresh(); toast({ title: t('Setup link revoked'), description: t('{name} cannot set a password until you create a new link or set one.', { name: personName(person) }) }); },
+    onError: (error: Error) => toast({ title: t('Could not revoke the setup link'), description: error.message, variant: 'destructive' }),
   });
 
   const person = dialog?.person;
@@ -150,14 +151,14 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
   const admins = people.filter(entry => entry.role === 'admin' && entry.status === 'active');
   const copy: Record<PersonAction, { title: string; description: ReactNode; action: string; destructive?: boolean }> = {
     role: person?.role === 'admin'
-      ? { title: `Remove administrator rights from ${email}?`, description: 'They keep their account and data but can no longer manage people, groups or the server.', action: 'Remove administrator rights' }
-      : { title: `Make ${email} an administrator?`, description: 'Administrators manage every account on this server, its groups and its rules. Only you, the owner, can undo this.', action: 'Make administrator' },
-    password: { title: `New password for ${email}`, description: 'They are signed out everywhere and sign in with this password. At least 12 characters, more where a rule asks for it.', action: 'Set password' },
-    'reset-2fa': { title: `Reset 2FA for ${email}`, description: 'For a person who lost their authenticator and recovery codes. Two-factor authentication is turned off and they are signed out everywhere; they sign in with their password and can set it up again. Check that the request really comes from them first.', action: 'Reset 2FA', destructive: true },
-    deactivate: { title: `Deactivate ${email}?`, description: 'They are signed out on every device and cannot sign in until an administrator activates the account again. Their data, groups and manager roles stay.', action: 'Deactivate' },
-    delete: { title: `Delete ${email}?`, description: 'Their account and all of their data are deleted permanently. This cannot be undone. To keep the data, deactivate instead.', action: 'Delete person', destructive: true },
-    'setup-link': { title: `New setup link for ${email}?`, description: 'A link they open once to choose their password. An earlier link stops working.', action: 'Create link' },
-    transfer: { title: 'Hand over ownership?', description: 'The new owner alone makes and removes administrators. You stay an administrator and cannot take ownership back yourself.', action: 'Hand over ownership', destructive: true },
+      ? { title: t('Remove administrator rights from {email}?', { email }), description: t('They keep their account and data but can no longer manage people, groups or the server.'), action: t('Remove administrator rights') }
+      : { title: t('Make {email} an administrator?', { email }), description: t('Administrators manage every account on this server, its groups and its rules. Only you, the owner, can undo this.'), action: t('Make administrator') },
+    password: { title: t('New password for {email}', { email }), description: t('They are signed out everywhere and sign in with this password. At least 12 characters, more where a rule asks for it.'), action: t('Set password') },
+    'reset-2fa': { title: t('Reset 2FA for {email}', { email }), description: t('For a person who lost their authenticator and recovery codes. Two-factor authentication is turned off and they are signed out everywhere; they sign in with their password and can set it up again. Check that the request really comes from them first.'), action: t('Reset 2FA'), destructive: true },
+    deactivate: { title: t('Deactivate {email}?', { email }), description: t('They are signed out on every device and cannot sign in until an administrator activates the account again. Their data, groups and manager roles stay.'), action: t('Deactivate') },
+    delete: { title: t('Delete {email}?', { email }), description: t('Their account and all of their data are deleted permanently. This cannot be undone. To keep the data, deactivate instead.'), action: t('Delete person'), destructive: true },
+    'setup-link': { title: t('New setup link for {email}?', { email }), description: t('A link they open once to choose their password. An earlier link stops working.'), action: t('Create link') },
+    transfer: { title: t('Hand over ownership?'), description: t('The new owner alone makes and removes administrators. You stay an administrator and cannot take ownership back yourself.'), action: t('Hand over ownership'), destructive: true },
   };
   const shown = dialog ? copy[dialog.action] : null;
   // Deleting or deactivating waits for the person's books and calendars: without them no calendar would be handed over.
@@ -170,25 +171,25 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
         onConfirm={password => { if (dialog) run.mutate({ ...dialog, password, newPassword, heir, mail, handOvers: leaving ? handOvers : [] }); }}>
         {!!leaving && managedBooks.length > 0 && (
           <div className="text-sm" data-testid="managed-books">
-            <p className="font-medium">Shared address books they manage</p>
+            <p className="font-medium">{t('Shared address books they manage')}</p>
             <ul className="mt-1 list-disc pl-5 text-muted-foreground">{managedBooks.map(book => <li key={book.id} className="break-words">{book.name}</li>)}</ul>
-            <p className="mt-1 text-muted-foreground">They stay; administrators keep managing them.</p>
+            <p className="mt-1 text-muted-foreground">{t('They stay; administrators keep managing them.')}</p>
           </div>
         )}
         {!!leaving && sharedCalendars.length > 0 && (
           <fieldset className="space-y-3 text-sm" data-testid="shared-calendars">
-            <legend className="font-medium">Calendars they share</legend>
+            <legend className="font-medium">{t('Calendars they share')}</legend>
             <p className="text-muted-foreground">
-              {deleting ? 'Choose what happens to each. A calendar deleted with the person is gone for good, for everyone it is shared with.'
-                : 'Choose what happens to each. Left as it is, a calendar keeps working for everyone it is shared with while the person is away.'}
+              {deleting ? t('Choose what happens to each. A calendar deleted with the person is gone for good, for everyone it is shared with.')
+                : t('Choose what happens to each. Left as it is, a calendar keeps working for everyone it is shared with while the person is away.')}
             </p>
             {sharedCalendars.map(calendar => (
               <div key={calendar.id} className="space-y-1.5">
                 <Label htmlFor={`calendar-fate-${calendar.id}`} className="break-words">
-                  {calendar.name} <span className="font-normal text-muted-foreground">({calendar.share_count === 1 ? '1 share' : `${calendar.share_count} shares`}, {calendar.event_count === 1 ? '1 event' : `${calendar.event_count} events`})</span>
+                  {calendar.name} <span className="font-normal text-muted-foreground">({tn('{count} share', '{count} shares', calendar.share_count)}, {tn('{count} event', '{count} events', calendar.event_count)})</span>
                 </Label>
                 <NewOwnerSelect id={`calendar-fate-${calendar.id}`} value={fateOf(calendar.id)} onChange={to => setFates(prev => ({ ...prev, [calendar.id]: to }))} except={leaving}
-                  first={deleting ? [] : [['leave', 'Leave it as it is']]} last={[['bin', deleting ? 'Delete it with the person' : 'Delete it to their bin']]} />
+                  first={deleting ? [] : [['leave', t('Leave it as it is')]]} last={[['bin', deleting ? t('Delete it with the person') : t('Delete it to their bin')]]} />
               </div>
             ))}
           </fieldset>
@@ -196,18 +197,18 @@ export function usePersonActions({ people = [], onDeleted }: { people?: readonly
         {dialog?.action === 'setup-link' && <MailLinkFields id="setup-link-mail" value={mail} onChange={setMail} />}
         {dialog?.action === 'password' && (
           <div className="space-y-2">
-            <Label htmlFor="person-new-password">New password</Label>
+            <Label htmlFor="person-new-password">{t('New password')}</Label>
             <Input id="person-new-password" type="password" autoComplete="new-password" value={newPassword} onChange={event => setNewPassword(event.target.value)} />
           </div>
         )}
         {dialog?.action === 'transfer' && (
           <div className="space-y-2">
-            <Label htmlFor="person-heir">New owner</Label>
+            <Label htmlFor="person-heir">{t('New owner')}</Label>
             <Select value={heir} onValueChange={setHeir} disabled={admins.length === 0}>
-              <SelectTrigger id="person-heir"><SelectValue placeholder={admins.length ? 'Choose an administrator' : 'No other active administrator'} /></SelectTrigger>
+              <SelectTrigger id="person-heir"><SelectValue placeholder={admins.length ? t('Choose an administrator') : t('No other active administrator')} /></SelectTrigger>
               <SelectContent>{admins.map(admin => <SelectItem key={admin.id} value={admin.id}>{personTarget(admin)}</SelectItem>)}</SelectContent>
             </Select>
-            {admins.length === 0 && <p className="text-xs text-muted-foreground">Make someone an administrator first; ownership goes to an active administrator.</p>}
+            {admins.length === 0 && <p className="text-xs text-muted-foreground">{t('Make someone an administrator first; ownership goes to an active administrator.')}</p>}
           </div>
         )}
       </PasswordConfirmDialog>

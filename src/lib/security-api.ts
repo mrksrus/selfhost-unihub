@@ -4,13 +4,13 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import { describeUserAgent } from '@/lib/platform';
-import { plural } from '@/lib/utils';
 import type {
   AcknowledgeFindingsResponse, NetworkLabelMode, NetworkLabelsResponse, ReviewFindingRequest, ReviewFindingResponse, SaveNetworkLabelRequest, SaveNetworkLabelResponse,
   SaveTrustedProxiesRequest, SecurityFinding, SecurityFindingsResponse, SecuritySettingsValues, SecuritySummaryResponse, SignInNetworksResponse, SignInsResponse,
   StartSecurity, TrustedProxiesView,
 } from '../../api/src/contracts/security';
 import type { StartResponse } from '../../api/src/contracts/start';
+import { t, tn } from '@/i18n';
 
 export type {
   IpRetentionDays, NetworkLabel, NetworkLabelMode, NetworkLabelRef, SecurityFinding, SecurityFindingsResponse, SecurityRuleSwitch, SecuritySettingsValues,
@@ -18,7 +18,7 @@ export type {
 } from '../../api/src/contracts/security';
 
 function answered<T>(data: T | null | undefined): T {
-  if (!data) throw new Error('The server did not answer.');
+  if (!data) throw new Error(t('The server did not answer.'));
   return data;
 }
 
@@ -111,25 +111,25 @@ export function setFindingsCount(client: QueryClient, unacknowledged: number) {
 // ── Words ────────────────────────────────────────────────────────
 
 const ADMIN_CHANGES: Record<string, string> = {
-  'auth.two_factor_disabled': 'Two-factor authentication turned off on an administrator\'s account',
-  'admin.two_factor_reset': 'Two-factor authentication reset on an administrator\'s account',
-  'auth.recovery_codes_replaced': 'New recovery codes on an administrator\'s account',
-  'admin.role_changed': 'Someone was made administrator',
-  'owner.transferred': 'Ownership handed over',
+  'auth.two_factor_disabled': t('Two-factor authentication turned off on an administrator\'s account'),
+  'admin.two_factor_reset': t('Two-factor authentication reset on an administrator\'s account'),
+  'auth.recovery_codes_replaced': t('New recovery codes on an administrator\'s account'),
+  'admin.role_changed': t('Someone was made administrator'),
+  'owner.transferred': t('Ownership handed over'),
 };
 
 /** What a finding says, in plain words. */
 export function findingTitle(finding: Pick<SecurityFinding, 'rule' | 'details'>) {
   switch (finding.rule) {
-    case 'attack.network': return 'Many failed sign-ins from one network';
-    case 'attack.account': return 'Failed sign-ins on one account from several networks';
-    case 'guessed': return 'Sign-in on a new device right after failed attempts';
-    case 'new-device': return 'New device';
-    case 'label': return 'Sign-in from a flagged network';
-    case 'admin-change': return ADMIN_CHANGES[String(finding.details?.action)] ?? 'Sensitive change on an administrator\'s account';
-    case 'mass': return 'Many items changed in a short time';
-    case 'single-address': return 'Every sign-in comes from one address';
-    case 'reported': return 'Reported by the person: “That wasn\'t me”';
+    case 'attack.network': return t('Many failed sign-ins from one network');
+    case 'attack.account': return t('Failed sign-ins on one account from several networks');
+    case 'guessed': return t('Sign-in on a new device right after failed attempts');
+    case 'new-device': return t('New device');
+    case 'label': return t('Sign-in from a flagged network');
+    case 'admin-change': return ADMIN_CHANGES[String(finding.details?.action)] ?? t('Sensitive change on an administrator\'s account');
+    case 'mass': return t('Many items changed in a short time');
+    case 'single-address': return t('Every sign-in comes from one address');
+    case 'reported': return t('Reported by the person: “That wasn\'t me”');
   }
 }
 
@@ -140,13 +140,13 @@ export function findingFacts(finding: SecurityFinding): string[] {
   const details = finding.details ?? {};
   const failures = count(details.failures);
   return [
-    finding.user && (finding.user.full_name || finding.user.email || 'Deleted account'),
-    finding.device && (finding.device.user_agent ? describeUserAgent(finding.device.user_agent) : 'A device that is signed out now'),
+    finding.user && (finding.user.full_name || finding.user.email || t('Deleted account')),
+    finding.device && (finding.device.user_agent ? describeUserAgent(finding.device.user_agent) : t('A device that is signed out now')),
     finding.network && `${finding.network}${finding.label ? ` (${finding.label.name})` : ''}`,
-    failures && plural(failures, 'attempt'),
-    count(details.accounts) && plural(Number(details.accounts), 'account'),
-    count(details.networks) && plural(Number(details.networks), 'network'),
-    count(details.items) && plural(Number(details.items), 'item'),
-    finding.rule === 'guessed' ? finding.hits > 0 && `after ${plural(finding.hits, 'failed attempt')}` : !failures && finding.hits > 1 && finding.rule !== 'mass' && `seen ${finding.hits} times`,
+    failures && tn('{count} attempt', '{count} attempts', failures),
+    count(details.accounts) && tn('{count} account', '{count} accounts', Number(details.accounts)),
+    count(details.networks) && tn('{count} network', '{count} networks', Number(details.networks)),
+    count(details.items) && tn('{count} item', '{count} items', Number(details.items)),
+    finding.rule === 'guessed' ? finding.hits > 0 && tn('after {count} failed attempt', 'after {count} failed attempts', finding.hits) : !failures && finding.hits > 1 && finding.rule !== 'mass' && t('seen {hits} times', { hits: finding.hits }),
   ].filter((fact): fact is string => !!fact);
 }

@@ -8,12 +8,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils';
 import type { ShareCandidatesResponse } from '../../../api/src/contracts/address-books';
 import type { Principal } from '../../../api/src/contracts/organisation';
+import { t } from '@/i18n';
 
 // Who something is shared with (a shared address book, a calendar), for
 // whoever manages it: people, groups and (an administrator's) Everyone, each
 // at a level. A change is sent as it is made. The server decides the reach: a
 // member shares with their own groups and the people in them, and its refusal
 // is shown in its own words.
+
+// The sentences that name what is shared, whole per kind.
+const WORDS = {
+  book: { loadFailed: t('Could not load who has this book'), allHave: t('Everyone you can share with has this book already.') },
+  calendar: { loadFailed: t('Could not load who has this calendar'), allHave: t('Everyone you can share with has this calendar already.') },
+};
 
 const principalKey = (principal: Principal) => (principal.kind === 'everyone' ? 'everyone' : `${principal.kind}:${principal.id}`);
 
@@ -25,8 +32,8 @@ interface Props<L extends string> {
   onClose: () => void;
   title: ReactNode;
   description: string;
-  /** What is shared, for the messages: "book", "calendar". */
-  noun: string;
+  /** What is shared, for the messages. */
+  noun: keyof typeof WORDS;
   /** The levels a share can be given, lowest first, with their words. */
   levels: Record<L, string>;
   /** What a share at any other level reads as (the creator of a book). */
@@ -72,8 +79,8 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
   const shared = new Set((shares.data ?? []).map(share => principalKey(share.principal)));
   const needle = query.trim().toLowerCase();
   const found: { principal: Principal; name: string; detail: string | null }[] = candidates.data ? [
-    ...(candidates.data.everyone && 'everyone'.includes(needle) ? [{ principal: { kind: 'everyone' } as const, name: 'Everyone', detail: 'Every active person on this server' }] : []),
-    ...candidates.data.groups.map(group => ({ principal: { kind: 'group', id: group.id } as const, name: group.name, detail: 'Group' })),
+    ...(candidates.data.everyone && ['everyone', t('Everyone').toLowerCase()].some(word => word.includes(needle)) ? [{ principal: { kind: 'everyone' } as const, name: t('Everyone'), detail: t('Every active person on this server') }] : []),
+    ...candidates.data.groups.map(group => ({ principal: { kind: 'group', id: group.id } as const, name: group.name, detail: t('Group') })),
     ...candidates.data.people.map(person => ({ principal: { kind: 'user', id: person.id } as const, name: person.full_name || person.email, detail: person.full_name ? person.email : null })),
   ].filter(entry => !shared.has(principalKey(entry.principal))) : [];
 
@@ -85,11 +92,11 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain">
-          <section aria-label="Shared with">
-            <h3 className="text-sm font-medium">Shared with</h3>
-            {shares.isLoading ? <LoadingState compact label="Loading…" />
-              : shares.error ? <ErrorState title={`Could not load who has this ${noun}`} error={shares.error} onRetry={() => void shares.refetch()} retrying={shares.isFetching} />
-              : shares.data?.length === 0 ? <p className="py-2 text-sm text-muted-foreground">Nobody yet.</p>
+          <section aria-label={t('Shared with')}>
+            <h3 className="text-sm font-medium">{t('Shared with')}</h3>
+            {shares.isLoading ? <LoadingState compact label={t('Loading…')} />
+              : shares.error ? <ErrorState title={WORDS[noun].loadFailed} error={shares.error} onRetry={() => void shares.refetch()} retrying={shares.isFetching} />
+              : shares.data?.length === 0 ? <p className="py-2 text-sm text-muted-foreground">{t('Nobody yet.')}</p>
               : (
                 <ul className="mt-1">
                   {(shares.data ?? []).map(share => {
@@ -99,15 +106,15 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
                     return (
                       // On a narrow screen a wide level control moves under the name instead of squeezing it.
                       <li key={principalKey(share.principal)} className="flex flex-wrap items-center justify-end gap-2 py-2 touch:gap-3">
-                        <Who name={share.name} detail={share.email ?? (share.principal.kind === 'group' ? 'Group' : share.principal.kind === 'everyone' ? 'Every active person on this server' : null)} />
+                        <Who name={share.name} detail={share.email ?? (share.principal.kind === 'group' ? t('Group') : share.principal.kind === 'everyone' ? t('Every active person on this server') : null)} />
                         {at === -1 ? <span className="shrink-0 text-sm text-muted-foreground">{fixed}</span> : (
                           <span className="flex items-center gap-2 touch:gap-3">
-                            {levelSelect(share.permission as L, `What ${share.name} may do`, offered, permission => onChange({ principal: share.principal, permission, name: share.name }), pending)}
-                            <Button variant="outline" size="sm" disabled={pending} aria-label={`Stop sharing with ${share.name}`}
-                              onClick={() => onChange({ principal: share.principal, permission: null, name: share.name })}>Remove</Button>
+                            {levelSelect(share.permission as L, t('What {name} may do', { name: share.name }), offered, permission => onChange({ principal: share.principal, permission, name: share.name }), pending)}
+                            <Button variant="outline" size="sm" disabled={pending} aria-label={t('Stop sharing with {name}', { name: share.name })}
+                              onClick={() => onChange({ principal: share.principal, permission: null, name: share.name })}>{t('Remove')}</Button>
                           </span>
                         )}
-                        {share.additive && <span className="w-full text-xs text-muted-foreground">Adds to what their groups give</span>}
+                        {share.additive && <span className="w-full text-xs text-muted-foreground">{t('Adds to what their groups give')}</span>}
                       </li>
                     );
                   })}
@@ -115,22 +122,22 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
               )}
           </section>
           <section>
-            <Label htmlFor={`${noun}-share-search`}>Add people or groups</Label>
+            <Label htmlFor={`${noun}-share-search`}>{t('Add people or groups')}</Label>
             <div className="mt-2 flex items-center gap-2">
-              <Input id={`${noun}-share-search`} type="search" autoComplete="off" placeholder="Name, email or group" value={query} onChange={event => onQuery(event.target.value)} />
-              {levelSelect(level, 'What they may do', order, setLevel)}
+              <Input id={`${noun}-share-search`} type="search" autoComplete="off" placeholder={t('Name, email or group')} value={query} onChange={event => onQuery(event.target.value)} />
+              {levelSelect(level, t('What they may do'), order, setLevel)}
             </div>
             {notes.filter(Boolean).map(note => <p key={note as string} className="mt-2 text-xs text-muted-foreground">{note}</p>)}
             {candidates.error ? <p role="alert" className="py-3 text-sm text-destructive">{candidates.error.message}</p>
-              : candidates.isLoading ? <p role="status" className="py-3 text-sm text-muted-foreground">Searching…</p>
-              : found.length === 0 ? <p className="py-3 text-sm text-muted-foreground">{needle ? 'Nobody and no group you can share with matches.' : `Everyone you can share with has this ${noun} already.`}</p>
+              : candidates.isLoading ? <p role="status" className="py-3 text-sm text-muted-foreground">{t('Searching…')}</p>
+              : found.length === 0 ? <p className="py-3 text-sm text-muted-foreground">{needle ? t('Nobody and no group you can share with matches.') : WORDS[noun].allHave}</p>
               : (
-                <ul aria-label="People and groups to add" className="mt-1">
+                <ul aria-label={t('People and groups to add')} className="mt-1">
                   {found.map(entry => (
                     <li key={principalKey(entry.principal)} className="flex items-center gap-3 py-2">
                       <Who name={entry.name} detail={entry.detail} />
-                      <Button variant="outline" size="sm" disabled={pending} aria-label={`Share with ${entry.name}`}
-                        onClick={() => onChange({ principal: entry.principal, permission: level, name: entry.name })}>Add</Button>
+                      <Button variant="outline" size="sm" disabled={pending} aria-label={t('Share with {name}', { name: entry.name })}
+                        onClick={() => onChange({ principal: entry.principal, permission: level, name: entry.name })}>{t('Add')}</Button>
                     </li>
                   ))}
                 </ul>
@@ -139,7 +146,7 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
           {children}
         </div>
         <DialogFooter className="shrink-0">
-          <Button type="button" onClick={onClose}>Done</Button>
+          <Button type="button" onClick={onClose}>{t('Done')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
