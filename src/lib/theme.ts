@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 /**
  * Looks: alternative palettes for the dark and the light theme, chosen per
  * device. The colour channels live in src/index.css under
@@ -19,16 +20,16 @@ export interface Theme {
 export const DEFAULT_THEME = 'default';
 
 export const THEMES: readonly Theme[] = [
-  { id: 'default', label: 'Default', mode: 'dark', purpose: 'Black page, dark grey cards.' },
-  { id: 'oled', label: 'OLED black', mode: 'dark', purpose: 'Black page, the darkest cards; most pixels stay off.' },
-  { id: 'dim', label: 'Dim', mode: 'dark', purpose: 'Soft grey, no pure black or white, for dark rooms.' },
-  { id: 'contrast', label: 'High contrast', mode: 'dark', purpose: 'Strong borders, brighter colours, thick focus outline.', minContrast: 7 },
-  { id: 'colour-safe', label: 'Colour-safe', mode: 'dark', purpose: 'Warnings, errors and success tell apart with red-green colour blindness.' },
-  { id: 'neon', label: 'Neon', mode: 'dark', purpose: 'Deep violet with glowing edges. Just for fun.' },
-  { id: 'default', label: 'Default', mode: 'light', purpose: 'Light grey page, white surfaces.' },
-  { id: 'paper', label: 'Paper', mode: 'light', purpose: 'Warm off-white and ink for long reading.' },
-  { id: 'contrast', label: 'High contrast', mode: 'light', purpose: 'Black on white, strong borders, thick focus outline.', minContrast: 7 },
-  { id: 'colour-safe', label: 'Colour-safe', mode: 'light', purpose: 'Warnings, errors and success tell apart with red-green colour blindness.' },
+  { id: 'default', label: t('Default'), mode: 'dark', purpose: t('Black page, dark grey cards.') },
+  { id: 'oled', label: t('OLED black'), mode: 'dark', purpose: t('Black page, the darkest cards; most pixels stay off.') },
+  { id: 'dim', label: t('Dim'), mode: 'dark', purpose: t('Soft grey, no pure black or white, for dark rooms.') },
+  { id: 'contrast', label: t('High contrast'), mode: 'dark', purpose: t('Strong borders, brighter colours, thick focus outline.'), minContrast: 7 },
+  { id: 'colour-safe', label: t('Colour-safe'), mode: 'dark', purpose: t('Warnings, errors and success tell apart with red-green colour blindness.') },
+  { id: 'neon', label: t('Neon'), mode: 'dark', purpose: t('Deep violet with glowing edges. Just for fun.') },
+  { id: 'default', label: t('Default'), mode: 'light', purpose: t('Light grey page, white surfaces.') },
+  { id: 'paper', label: t('Paper'), mode: 'light', purpose: t('Warm off-white and ink for long reading.') },
+  { id: 'contrast', label: t('High contrast'), mode: 'light', purpose: t('Black on white, strong borders, thick focus outline.'), minContrast: 7 },
+  { id: 'colour-safe', label: t('Colour-safe'), mode: 'light', purpose: t('Warnings, errors and success tell apart with red-green colour blindness.') },
 ];
 
 export const themesFor = (mode: ThemeMode) => THEMES.filter(theme => theme.mode === mode);

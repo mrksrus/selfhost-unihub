@@ -1,6 +1,7 @@
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type { FileTicketRequest, FileTicketResponse } from '../../api/src/contracts/files';
+import { t } from '@/i18n';
 export type { FileTicketKind, FileTicketResponse } from '../../api/src/contracts/files';
 
 /**
@@ -10,6 +11,6 @@ export type { FileTicketKind, FileTicketResponse } from '../../api/src/contracts
  */
 export async function createFileTicket(request: FileTicketRequest): Promise<FileTicketResponse> {
   const ticket = unwrap(await api.post<FileTicketResponse>('/files/tickets', request));
-  if (!ticket) throw new Error('Could not prepare the download');
+  if (!ticket) throw new Error(t('Could not prepare the download'));
   return ticket;
 }

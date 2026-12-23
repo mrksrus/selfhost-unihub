@@ -8,6 +8,7 @@ import { CSS, isKeyboardEvent } from '@dnd-kit/utilities';
 import { useMediaQuery } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import type { HandleProps } from '@/components/ui/sortable-list';
+import { t } from '@/i18n';
 
 // Columns of cards a person moves between and within. With a mouse the whole
 // card is picked up after 4 px; on a touch screen its ≡ handle after a 250 ms
@@ -85,7 +86,7 @@ interface Props<T> {
 }
 
 const COLUMN = 'column:';
-const INSTRUCTIONS = { draggable: 'Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.' };
+const INSTRUCTIONS = { draggable: t('Press Space to pick up, the arrow keys to move, Space to drop, Escape to cancel.') };
 const keepPlaces = () => null;
 // A DropTarget's id and name; a card or column carries other data.
 const targetOf = (over: Over | null) => over?.data.current?.target ? over.data.current as { target: string; label: string } : undefined;
@@ -143,27 +144,27 @@ export function SortableBoard<T>({ columns, getId, getName, canDrag, canSort = t
   const sortsIn = useCallback((column: BoardColumn<T>) => canSort && (places || !column.unordered), [canSort, places]);
 
   const announcements = useMemo<Announcements>(() => {
-    const name = (id: UniqueIdentifier) => { const item = itemOf(id); return item ? getName(item) : 'Card'; };
-    const place = (id: UniqueIdentifier, column: BoardColumn<T>) => `position ${column.items.findIndex(item => getId(item) === id) + 1} of ${column.items.length} in ${column.label}`;
+    const name = (id: UniqueIdentifier) => { const item = itemOf(id); return item ? getName(item) : t('Card'); };
+    const place = (id: UniqueIdentifier, column: BoardColumn<T>) => t('position {position} of {count} in {label}', { position: column.items.findIndex(item => getId(item) === id) + 1, count: column.items.length, label: column.label });
     return {
-      onDragStart: ({ active }) => { const column = columnOf(active.id); return column ? `Picked up ${name(active.id)}, ${place(active.id, column)}.` : undefined; },
+      onDragStart: ({ active }) => { const column = columnOf(active.id); return column ? t('Picked up {name}, {place}.', { name: name(active.id), place: place(active.id, column) }) : undefined; },
       onDragOver: ({ active, over }) => {
         const from = columnOf(active.id), to = columnOf(over?.id), target = targetOf(over), on = placeOf({ active, over })?.on;
-        if (target) return `${name(active.id)} is over ${target.label}.`;
-        if (on) return `${name(active.id)} is at ${getName(on)}.`;
-        if (!to) return `${name(active.id)} is over no column.`;
-        if (to !== from) return `${name(active.id)} is over ${to.label}.`;
-        return sortsIn(to) && over && over.id !== active.id && !String(over.id).startsWith(COLUMN) ? `${name(active.id)} moved to ${place(over.id, to)}.` : undefined;
+        if (target) return t('{name} is over {label}.', { name: name(active.id), label: target.label });
+        if (on) return t('{name} is at {other}.', { name: name(active.id), other: getName(on) });
+        if (!to) return t('{name} is over no column.', { name: name(active.id) });
+        if (to !== from) return t('{name} is over {label}.', { name: name(active.id), label: to.label });
+        return sortsIn(to) && over && over.id !== active.id && !String(over.id).startsWith(COLUMN) ? t('{name} moved to {place}.', { name: name(active.id), place: place(over.id, to) }) : undefined;
       },
       onDragEnd: ({ active, over }) => {
         const from = columnOf(active.id), to = columnOf(over?.id), target = targetOf(over), held = placeOf({ active, over });
-        if (target) return `${name(active.id)} dropped on ${target.label}.`;
-        if (held?.on) return `${name(active.id)} dropped ${held.band === 'onto' ? 'on' : 'beside'} ${getName(held.on)}.`;
-        if (!to || !from) return `${name(active.id)} stays in ${from?.label}.`;
-        if (to !== from) return `${name(active.id)} moved to ${to.label}.`;
-        return sortsIn(to) && over && over.id !== active.id && !String(over.id).startsWith(COLUMN) ? `${name(active.id)} dropped at ${place(over.id, to)}.` : `${name(active.id)} stays in ${from.label}.`;
+        if (target) return t('{name} dropped on {label}.', { name: name(active.id), label: target.label });
+        if (held?.on) return held.band === 'onto' ? t('{name} dropped on {other}.', { name: name(active.id), other: getName(held.on) }) : t('{name} dropped beside {other}.', { name: name(active.id), other: getName(held.on) });
+        if (!to || !from) return t('{name} stays in {label}.', { name: name(active.id), label: from?.label ?? '' });
+        if (to !== from) return t('{name} moved to {label}.', { name: name(active.id), label: to.label });
+        return sortsIn(to) && over && over.id !== active.id && !String(over.id).startsWith(COLUMN) ? t('{name} dropped at {place}.', { name: name(active.id), place: place(over.id, to) }) : t('{name} stays in {label}.', { name: name(active.id), label: from.label });
       },
-      onDragCancel: ({ active }) => `Moving cancelled. ${name(active.id)} stays in ${columnOf(active.id)?.label}.`,
+      onDragCancel: ({ active }) => t('Moving cancelled. {name} stays in {label}.', { name: name(active.id), label: columnOf(active.id)?.label ?? '' }),
     };
   }, [columnOf, itemOf, placeOf, getId, getName, sortsIn]);
 
@@ -236,7 +237,7 @@ function Cards<T>({ column, ids, over, sorts, tight, children }: { column: Board
     <SortableContext items={ids} strategy={sorts ? verticalListSortingStrategy : keepPlaces}>
       <ul ref={setNodeRef} className={cn('flex-1 rounded-row', tight ? 'space-y-0.5' : 'space-y-2', over && (tight ? 'ring-2 ring-accent' : 'ring-2 ring-accent ring-offset-4 ring-offset-card'))}>
         {children}
-        {!column.items.length && (column.empty ?? <li className="px-2.5 py-2 text-sm text-muted-foreground">Nothing here</li>)}
+        {!column.items.length && (column.empty ?? <li className="px-2.5 py-2 text-sm text-muted-foreground">{t('Nothing here')}</li>)}
       </ul>
     </SortableContext>
   );

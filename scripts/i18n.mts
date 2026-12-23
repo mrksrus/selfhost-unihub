@@ -21,7 +21,7 @@ import ts from 'typescript';
 
 export const AREAS = ['shell', 'mail', 'calendar', 'todo', 'contacts', 'chat', 'recordings', 'settings', 'admin', 'security', 'organisation'];
 // Areas without German yet. It only shrinks; the release needs it empty.
-export const PENDING = new Set(AREAS);
+export const PENDING = new Set(['mail', 'chat', 'settings', 'admin', 'security', 'organisation']);
 
 const AREA_RULES: [string, RegExp][] = [
   ['security', /^src\/(components\/security\/|pages\/AdminSecurity|lib\/security-api)/],
@@ -161,7 +161,7 @@ export interface Scan { file: string; places: Place[]; texts: Text[]; problems: 
 function wrappersOf(sf: ts.SourceFile) {
   const local = new Map<string, string>();
   for (const statement of sf.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) || !/(^@\/i18n|\/i18n)(\/index(\.tsx?)?)?$/.test(statement.moduleSpecifier.text)) continue;
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) || !/(^@\/i18n|\/i18n)(\/(index|rich)(\.tsx?)?)?$/.test(statement.moduleSpecifier.text)) continue;
     const named = statement.importClause?.namedBindings;
     if (named && ts.isNamedImports(named)) for (const spec of named.elements) {
       const imported = (spec.propertyName ?? spec.name).text;

@@ -13,6 +13,7 @@ import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Initials } from '@/components/todo/TaskMarks';
+import { t } from '@/i18n';
 
 interface Choice {
   list: CalendarCalendar;
@@ -41,36 +42,36 @@ function People({ list, current, onChoose }: Choice) {
       <Initials person={{ name: nameOf(person) }} />
       <span className="min-w-0 flex-1 truncate">{nameOf(person)}</span>
       <span className="max-w-[45%] shrink-0 truncate text-xs opacity-70">{note}</span>
-      {current?.id === person.id && <Check aria-label="Assigned" className="h-4 w-4 shrink-0" />}
+      {current?.id === person.id && <Check aria-label={t('Assigned')} className="h-4 w-4 shrink-0" />}
     </CommandItem>
   );
   return (
     <>
-      <Command shouldFilter={false} label="Assigned to">
-        <CommandInput value={text} onValueChange={setText} placeholder="Name or email" />
+      <Command shouldFilter={false} label={t('Assigned to')}>
+        <CommandInput value={text} onValueChange={setText} placeholder={t('Name or email')} />
         <CommandList>
-          {me && <CommandGroup><CommandItem value="me" onSelect={() => onChoose({ id: me.id, name: me.full_name || me.email })} className="gap-2.5"><Initials person={{ name: me.full_name || me.email }} />Me{current?.id === me.id && <Check aria-label="Assigned" className="ml-auto h-4 w-4" />}</CommandItem></CommandGroup>}
-          {seeing.length > 0 && <CommandGroup heading="Can see this list">{seeing.map(person => row(person, person.email, () => onChoose({ id: person.id, name: nameOf(person) })))}</CommandGroup>}
+          {me && <CommandGroup><CommandItem value="me" onSelect={() => onChoose({ id: me.id, name: me.full_name || me.email })} className="gap-2.5"><Initials person={{ name: me.full_name || me.email }} />{t('Me')}{current?.id === me.id && <Check aria-label={t('Assigned')} className="ml-auto h-4 w-4" />}</CommandItem></CommandGroup>}
+          {seeing.length > 0 && <CommandGroup heading={t('Can see this list')}>{seeing.map(person => row(person, person.email, () => onChoose({ id: person.id, name: nameOf(person) })))}</CommandGroup>}
           {others.length > 0 && (
-            <CommandGroup heading="Cannot see this list yet">
-              {others.map(person => person.offer === 'share' ? row(person, 'Share to assign', () => setSharing(person))
-                : row(person, list.owner_kind === 'user' && list.owner ? `Ask ${nameOf(list.owner)} to share the list` : 'Ask a manager of the list to share it'))}
+            <CommandGroup heading={t('Cannot see this list yet')}>
+              {others.map(person => person.offer === 'share' ? row(person, t('Share to assign'), () => setSharing(person))
+                : row(person, list.owner_kind === 'user' && list.owner ? t('Ask {owner} to share the list', { owner: nameOf(list.owner) }) : t('Ask a manager of the list to share it')))}
             </CommandGroup>
           )}
-          <CommandGroup><CommandItem value="nobody" onSelect={() => onChoose(null)} className="gap-2.5"><UserX aria-hidden="true" className="h-4 w-4" />Nobody{!current && <Check aria-label="Assigned" className="ml-auto h-4 w-4" />}</CommandItem></CommandGroup>
+          <CommandGroup><CommandItem value="nobody" onSelect={() => onChoose(null)} className="gap-2.5"><UserX aria-hidden="true" className="h-4 w-4" />{t('Nobody')}{!current && <Check aria-label={t('Assigned')} className="ml-auto h-4 w-4" />}</CommandItem></CommandGroup>
           {people.error ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{people.error.message}</p>
-            : query && !people.isFetching && !found.length && <p className="px-4 py-3 text-sm text-muted-foreground">Nobody by that name within your reach.</p>}
+            : query && !people.isFetching && !found.length && <p className="px-4 py-3 text-sm text-muted-foreground">{t('Nobody by that name within your reach.')}</p>}
         </CommandList>
       </Command>
       <AlertDialog open={!!sharing} onOpenChange={open => { if (!open) setSharing(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Share {list.name} with {sharing && nameOf(sharing)}?</AlertDialogTitle>
-            <AlertDialogDescription>They can read the list, add subtasks and move what is given to them. You can change this under Share at any time.</AlertDialogDescription>
+            <AlertDialogTitle>{t('Share {name} with {person}?', { name: list.name, person: sharing ? nameOf(sharing) : '' })}</AlertDialogTitle>
+            <AlertDialogDescription>{t('They can read the list, add subtasks and move what is given to them. You can change this under Share at any time.')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => sharing && onChoose({ id: sharing.id, name: nameOf(sharing) }, true)}>Share and assign</AlertDialogAction>
+            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => sharing && onChoose({ id: sharing.id, name: nameOf(sharing) }, true)}>{t('Share and assign')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -97,8 +98,8 @@ export function AssigneePicker({ anchor, onClose, onChoose, ...choice }: Omit<Ch
       {/* Focus goes to the sheet, not its search field: on a phone the keyboard would cover the people. */}
       <SheetContent side="bottom" tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} onCloseAutoFocus={back} className="max-h-[80dvh] outline-none overflow-y-auto p-0 pb-[env(safe-area-inset-bottom)]">
         {/* The title keeps the search field clear of the sheet's Close button. */}
-        <SheetTitle className="px-4 pb-3 pt-4 text-base">Assigned to</SheetTitle>
-        <SheetDescription className="sr-only">Choose who {choice.list.name} gives this to.</SheetDescription>
+        <SheetTitle className="px-4 pb-3 pt-4 text-base">{t('Assigned to')}</SheetTitle>
+        <SheetDescription className="sr-only">{t('Choose who {name} gives this to.', { name: choice.list.name })}</SheetDescription>
         {people}
       </SheetContent>
     </Sheet>
@@ -106,7 +107,7 @@ export function AssigneePicker({ anchor, onClose, onChoose, ...choice }: Omit<Ch
   return (
     <Popover open={!!anchor} onOpenChange={open => { if (!open) onClose(); }} modal>
       <PopoverAnchor virtualRef={opener} />
-      <PopoverContent align="end" aria-label="Assigned to" onCloseAutoFocus={back} className="w-80 p-0">{people}</PopoverContent>
+      <PopoverContent align="end" aria-label={t('Assigned to')} onCloseAutoFocus={back} className="w-80 p-0">{people}</PopoverContent>
     </Popover>
   );
 }
@@ -121,7 +122,7 @@ export function AssigneeField({ id, list, value, onChange }: { id: string; list:
     <>
       <Button id={id} type="button" variant="outline" disabled={!list.takes_assignees} aria-describedby={list.takes_assignees ? undefined : `${id}-reason`}
         className="w-full justify-start gap-2.5 font-normal" onClick={event => setAnchor(event.currentTarget)}>
-        {value ? <><Initials person={value} className="h-5 w-5" /><span className="truncate">{value.name}</span></> : <span className="text-muted-foreground">Nobody</span>}
+        {value ? <><Initials person={value} className="h-5 w-5" /><span className="truncate">{value.name}</span></> : <span className="text-muted-foreground">{t('Nobody')}</span>}
       </Button>
       {!list.takes_assignees && <p id={`${id}-reason`} className="text-xs text-muted-foreground">{TEAM_LISTS_ONLY}</p>}
       <AssigneePicker anchor={anchor} onClose={() => setAnchor(null)} list={list} onChoose={onChange}

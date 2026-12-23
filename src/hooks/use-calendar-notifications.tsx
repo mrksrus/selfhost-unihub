@@ -8,6 +8,7 @@ import { calendarApi, calendarQueryKeys } from '@/lib/calendar-api';
 import { calendarSettingsQueryOptions, selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
 import { pushEnabledForUser, showNotification } from '@/utils/service-worker';
 import { useAfterStart } from '@/lib/start-phase';
+import { t, tn } from '@/i18n';
 
 export const useCalendarNotifications = () => {
   const { user } = useAuth();
@@ -55,8 +56,8 @@ export const useCalendarNotifications = () => {
           if (isOnline()
  || !pushEnabledForUser(user.id)) return;
           const { title, body } = detail === 'none'
-            ? { title: event.is_todo_only ? 'ToDo reminder' : 'Event reminder', body: '' }
-            : { title: event.title, body: minutes === 0 ? 'Event is starting now' : `Event starts in ${minutes} minutes` };
+            ? { title: event.is_todo_only ? t('ToDo reminder') : t('Event reminder'), body: '' }
+            : { title: event.title, body: minutes === 0 ? t('Event is starting now') : tn('Event starts in {count} minute', 'Event starts in {count} minutes', minutes) };
           void showNotification(title, { body, data: {
             userId: user.id, module: 'calendar', dedupeKey: `reminder:${event.id}:${new Date(start).toISOString()}:${minutes}`, eventId: event.id, url: event.is_todo_only ? '/todo' : '/calendar',
           } });

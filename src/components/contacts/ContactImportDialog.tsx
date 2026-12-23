@@ -10,28 +10,40 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { ErrorState } from '@/components/ui/page-states';
 import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { lower, t, tn } from '@/i18n';
+import { formatDate } from '@/i18n/format';
 
+// i18n-skip: format names
 const FORMAT_TEXT: Record<ImportSummary['format'], string> = { vcard4: 'vCard 4.0', vcard3: 'vCard 3.0', vcard21: 'vCard 2.1', 'google-csv': 'Google CSV', 'outlook-csv': 'Outlook CSV' };
-const DECISION_TEXT: Record<ImportDecisionKind, string> = { add: 'Add as new', merge: 'Merge into existing', skip: 'Skip' };
-const MATCH_TEXT: Record<ImportGroup['match'], string> = { new: 'New', uid: 'Same contact (identity)', identical: 'Already present', duplicate: 'Likely duplicate' };
+const DECISION_TEXT: Record<ImportDecisionKind, string> = { add: t('Add as new'), merge: t('Merge into existing'), skip: t('Skip') };
+const MATCH_TEXT: Record<ImportGroup['match'], string> = { new: t('New'), uid: t('Same contact (identity)'), identical: t('Already present'), duplicate: t('Likely duplicate') };
+// A group's line in the preview: "Contacts 3, 4: likely duplicate, high confidence".
+const WITH_CONFIDENCE: Record<string, (match: string) => string> = {
+  high: match => t('{match}, high confidence', { match }), medium: match => t('{match}, medium confidence', { match }), low: match => t('{match}, low confidence', { match }),
+};
+function matchLine(group: ImportGroup) {
+  const match = lower(MATCH_TEXT[group.match]);
+  return tn('Contact {cards}: {match}', 'Contacts {cards}: {match}', group.cards.length,
+    { cards: group.cards.join(', '), match: group.match === 'duplicate' && group.confidence ? WITH_CONFIDENCE[group.confidence]?.(match) ?? match : match });
+}
 const ACCEPT = '.vcf,.vcard,.csv,text/vcard,text/x-vcard,text/csv';
 const FINISHED: ImportStatus['state'][] = ['committed', 'failed', 'expired'];
 
 /** A warning names the card and the property or CSV column, never a value (the server words it). */
 const warningText = (warning: ImportWarning) => {
-  const where = [warning.card !== null ? `Contact ${warning.card}` : '', warning.property ? `(${warning.property})` : ''].filter(Boolean).join(' ');
+  const where = [warning.card !== null ? t('Contact {card}', { card: warning.card }) : '', warning.property ? `(${warning.property})` : ''].filter(Boolean).join(' ');
   return where ? `${where}: ${warning.message}` : warning.message;
 };
 
 // The preview is kept for 24 hours, so the day matters as much as the time.
 const timeOf = (iso: string) => {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  return Number.isNaN(date.getTime()) ? '' : formatDate(date, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 };
 
 /** What a card of the file holds, next to the field names that differ. */
 function cardText(card: ImportCardSummary) {
-  return [card.display_name || 'No name', card.organization.name, card.job_title, formatPartialDate(card.birthday), card.emails[0], card.phones[0]]
+  return [card.display_name || t('No name'), card.organization.name, card.job_title, formatPartialDate(card.birthday), card.emails[0], card.phones[0]]
     .filter(Boolean).join(' · ');
 }
 
@@ -102,15 +114,15 @@ export function ContactImportDialog({ open, onClose, onImported, book }: { open:
       return (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            A vCard file (4.0, 3.0 or 2.1) or a CSV export from Google Contacts or Outlook. Nothing is written before you confirm.
-            {book && ` The contacts are added to ${book.name}, for everyone who can see it.`}
+            {t('A vCard file (4.0, 3.0 or 2.1) or a CSV export from Google Contacts or Outlook. Nothing is written before you confirm.')}
+            {book && t(' The contacts are added to {name}, for everyone who can see it.', { name: book.name })}
           </p>
-          <input ref={input} type="file" accept={ACCEPT} className="hidden" aria-label="Choose a file" onChange={event => { pick(event.target.files?.[0]); event.target.value = ''; }} />
+          <input ref={input} type="file" accept={ACCEPT} className="hidden" aria-label={t('Choose a file')} onChange={event => { pick(event.target.files?.[0]); event.target.value = ''; }} />
           <Button type="button" variant="outline" onClick={() => input.current?.click()} disabled={step.kind === 'reading'}>
             {step.kind === 'reading' ? <Loader2 aria-hidden="true" className="motion-safe:animate-spin" /> : <FileUp aria-hidden="true" />}
-            {step.kind === 'reading' ? `Reading ${fileName}…` : 'Choose file'}
+            {step.kind === 'reading' ? t('Reading {fileName}…', { fileName }) : t('Choose file')}
           </Button>
-          {stage.error && <ErrorState title="The file could not be read" error={stage.error} />}
+          {stage.error && <ErrorState title={t('The file could not be read')} error={stage.error} />}
         </div>
       );
     }
@@ -121,50 +133,50 @@ export function ContactImportDialog({ open, onClose, onImported, book }: { open:
       return (
         <div className="space-y-5 text-sm">
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-            <dt className="text-muted-foreground">Format</dt><dd>{FORMAT_TEXT[summary.format] ?? summary.format}</dd>
-            <dt className="text-muted-foreground">Contacts in the file</dt><dd>{summary.counts.cards}</dd>
-            <dt className="text-muted-foreground">New</dt><dd>{summary.counts.new}</dd>
-            <dt className="text-muted-foreground">Already present</dt><dd>{summary.counts.present}</dd>
-            <dt className="text-muted-foreground">Likely duplicates</dt><dd>{summary.counts.duplicates}</dd>
+            <dt className="text-muted-foreground">{t('Format')}</dt><dd>{FORMAT_TEXT[summary.format] ?? summary.format}</dd>
+            <dt className="text-muted-foreground">{t('Contacts in the file')}</dt><dd>{summary.counts.cards}</dd>
+            <dt className="text-muted-foreground">{t('New')}</dt><dd>{summary.counts.new}</dd>
+            <dt className="text-muted-foreground">{t('Already present')}</dt><dd>{summary.counts.present}</dd>
+            <dt className="text-muted-foreground">{t('Likely duplicates')}</dt><dd>{summary.counts.duplicates}</dd>
           </dl>
           {summary.sample_names.length > 0 && (
-            <p><span className="text-muted-foreground">First names in the file: </span>{summary.sample_names.join(', ')}
-              <span className="block text-xs text-muted-foreground">If they look garbled, the file's character set was not recognised: export it again as UTF-8 before importing.</span></p>
+            <p><span className="text-muted-foreground">{t('First names in the file:')} </span>{summary.sample_names.join(', ')}
+              <span className="block text-xs text-muted-foreground">{t('If they look garbled, the file\'s character set was not recognised: export it again as UTF-8 before importing.')}</span></p>
           )}
           {summary.warnings.length > 0 && (
             <details className="text-xs">
-              <summary className="cursor-pointer text-warning">{summary.warnings.length} warning{summary.warnings.length === 1 ? '' : 's'}</summary>
+              <summary className="cursor-pointer text-warning">{tn('{count} warning', '{count} warnings', summary.warnings.length)}</summary>
               <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
                 {summary.warnings.slice(0, 50).map((warning, index) => <li key={index}>{warningText(warning)}</li>)}
-                {summary.warnings.length > 50 && <li>and {summary.warnings.length - 50} more</li>}
+                {summary.warnings.length > 50 && <li>{t('and {count} more', { count: summary.warnings.length - 50 })}</li>}
               </ul>
             </details>
           )}
           {decided.length > 0 && (
-            <section aria-label="Decisions" className="space-y-3">
-              <h3 className="font-medium">What to do with matches</h3>
+            <section aria-label={t('Decisions')} className="space-y-3">
+              <h3 className="font-medium">{t('What to do with matches')}</h3>
               <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
-                <span className="mr-1 text-xs text-muted-foreground">For all:</span>
+                <span className="mr-1 text-xs text-muted-foreground">{t('For all:')}</span>
                 {choices.map(decision => (
                   <Button key={decision} type="button" variant="ghost" size="sm" onClick={() => setAll(decision, decided)}>{DECISION_TEXT[decision].split(' ')[0]}</Button>
                 ))}
-                {conflicting.length > 0 && <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => setShowConflicts(value => !value)}>{showConflicts ? 'Hide conflicts' : `Review conflicts (${conflicting.length})`}</Button>}
+                {conflicting.length > 0 && <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => setShowConflicts(value => !value)}>{showConflicts ? t('Hide conflicts') : t('Review conflicts ({count})', { count: conflicting.length })}</Button>}
               </div>
               <ul>
                 {decided.map(group => (
                   <li key={group.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                     <span className="min-w-0 flex-1">
-                      <span className="block">Contact{group.cards.length > 1 ? 's' : ''} {group.cards.join(', ')}: {MATCH_TEXT[group.match].toLowerCase()}{group.match === 'duplicate' && group.confidence ? `, ${group.confidence} confidence` : ''}</span>
+                      <span className="block">{matchLine(group)}</span>
                       <span className="block text-xs text-muted-foreground">{[...new Set(group.reasons.map(reasonText))].join(' · ')}</span>
                       {showConflicts && group.conflicts.length > 0 && (
                         <span className="mt-1 block space-y-0.5 text-xs">
-                          <span className="block text-warning">Differs in {group.conflicts.map(field => SINGLE_FIELD_TEXT[field].toLowerCase()).join(', ')}{book ? '.' : ': UniHub\'s value is kept when merging.'}</span>
-                          {(group.summaries ?? []).map(card => <span key={card.card} className="block break-words text-muted-foreground">In the file: {cardText(card)}</span>)}
+                          <span className="block text-warning">{book ? t('Differs in {fields}.', { fields: group.conflicts.map(field => lower(SINGLE_FIELD_TEXT[field])).join(', ') }) : t('Differs in {fields}: UniHub\'s value is kept when merging.', { fields: group.conflicts.map(field => lower(SINGLE_FIELD_TEXT[field])).join(', ') })}</span>
+                          {(group.summaries ?? []).map(card => <span key={card.card} className="block break-words text-muted-foreground">{t('In the file: {card}', { card: cardText(card) })}</span>)}
                         </span>
                       )}
                     </span>
                     <Select value={decisions[group.id] ?? group.default_decision} onValueChange={value => setDecisions(prev => ({ ...prev, [group.id]: value as ImportDecisionKind }))}>
-                      <SelectTrigger aria-label={`Decision for contacts ${group.cards.join(', ')}`} className="h-9 w-44"><SelectValue /></SelectTrigger>
+                      <SelectTrigger aria-label={t('Decision for contacts {cards}', { cards: group.cards.join(', ') })} className="h-9 w-44"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {(['add', 'merge', 'skip'] as ImportDecisionKind[]).filter(decision => choices.includes(decision)).map(decision => <SelectItem key={decision} value={decision}>{DECISION_TEXT[decision]}</SelectItem>)}
                       </SelectContent>
@@ -174,8 +186,8 @@ export function ContactImportDialog({ open, onClose, onImported, book }: { open:
               </ul>
             </section>
           )}
-          <p className="text-xs text-muted-foreground">{timeOf(summary.expires_at) ? `The file is kept for this preview until ${timeOf(summary.expires_at)}.` : ''}</p>
-          {commit.error && <ErrorState title="The import could not start" error={commit.error} />}
+          <p className="text-xs text-muted-foreground">{timeOf(summary.expires_at) ? t('The file is kept for this preview until {when}.', { when: timeOf(summary.expires_at) }) : ''}</p>
+          {commit.error && <ErrorState title={t('The import could not start')} error={commit.error} />}
         </div>
       );
     }
@@ -183,9 +195,9 @@ export function ContactImportDialog({ open, onClose, onImported, book }: { open:
       const value = Math.round((progress.data?.progress ?? 0) * 100);
       return (
         <div className="space-y-3">
-          <p className="text-sm">Writing contacts… {value}%</p>
-          <Progress value={value} aria-label="Import progress" />
-          {progress.error && <ErrorState title="Lost track of the import" error={progress.error} onRetry={() => void progress.refetch()} />}
+          <p className="text-sm">{t('Writing contacts… {percent}%', { percent: value })}</p>
+          <Progress value={value} aria-label={t('Import progress')} />
+          {progress.error && <ErrorState title={t('Lost track of the import')} error={progress.error} onRetry={() => void progress.refetch()} />}
         </div>
       );
     }
@@ -195,23 +207,23 @@ export function ContactImportDialog({ open, onClose, onImported, book }: { open:
       <div className="space-y-3 text-sm">
         {status.state === 'committed' ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-            <dt className="text-muted-foreground">Added</dt><dd>{result?.added ?? 0}</dd>
-            {!book && <><dt className="text-muted-foreground">Merged</dt><dd>{result?.merged ?? 0}</dd></>}
-            <dt className="text-muted-foreground">Skipped</dt><dd>{result?.skipped ?? 0}</dd>
-            {result && result.kept_conflicts.length > 0 && <><dt className="text-muted-foreground">Kept UniHub's value</dt><dd>{result.kept_conflicts.length} field{result.kept_conflicts.length === 1 ? '' : 's'} that differed</dd></>}
+            <dt className="text-muted-foreground">{t('Added')}</dt><dd>{result?.added ?? 0}</dd>
+            {!book && <><dt className="text-muted-foreground">{t('Merged')}</dt><dd>{result?.merged ?? 0}</dd></>}
+            <dt className="text-muted-foreground">{t('Skipped')}</dt><dd>{result?.skipped ?? 0}</dd>
+            {result && result.kept_conflicts.length > 0 && <><dt className="text-muted-foreground">{t('Kept UniHub\'s value')}</dt><dd>{tn('{count} field that differed', '{count} fields that differed', result.kept_conflicts.length)}</dd></>}
           </dl>
-        ) : status.state === 'expired' ? <ErrorState title="The preview expired" error="Nothing was written. Choose the file again." />
+        ) : status.state === 'expired' ? <ErrorState title={t('The preview expired')} error={t('Nothing was written. Choose the file again.')} />
           : (
-            <ErrorState title="The import stopped" error={`${status.error?.message ?? 'The import stopped.'} Contacts already written stay; continuing does not add them twice.`}
+            <ErrorState title={t('The import stopped')} error={[status.error?.message ?? t('The import stopped.'), t('Contacts already written stay; continuing does not add them twice.')].join(' ')}
               onRetry={() => commit.mutate({ id: status.id, groups: step.summary.groups })} retrying={commit.isPending} />
           )}
-        {status.state === 'failed' && result && <p className="text-xs text-muted-foreground">So far: {result.added} added, {result.merged} merged, {result.skipped} skipped.</p>}
+        {status.state === 'failed' && result && <p className="text-xs text-muted-foreground">{t('So far: {added} added, {merged} merged, {skipped} skipped.', { added: result.added, merged: result.merged, skipped: result.skipped })}</p>}
         {result && result.warnings.length > 0 && (
           <details className="text-xs">
-            <summary className="cursor-pointer text-warning">{result.warnings.length} warning{result.warnings.length === 1 ? '' : 's'}</summary>
+            <summary className="cursor-pointer text-warning">{tn('{count} warning', '{count} warnings', result.warnings.length)}</summary>
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
               {result.warnings.slice(0, 50).map((warning, index) => <li key={index}>{warningText(warning)}</li>)}
-              {result.warnings.length > 50 && <li>and {result.warnings.length - 50} more</li>}
+              {result.warnings.length > 50 && <li>{t('and {count} more', { count: result.warnings.length - 50 })}</li>}
             </ul>
           </details>
         )}
@@ -223,21 +235,21 @@ export function ContactImportDialog({ open, onClose, onImported, book }: { open:
     <Dialog open={open} onOpenChange={next => { if (!next && !busy) onClose(); }}>
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-lg">
         <DialogHeader className="px-6 pb-3 pt-6">
-          <DialogTitle>{book ? `Import into ${book.name}` : 'Import contacts'}</DialogTitle>
-          <DialogDescription>{step.kind === 'summary' ? `What ${fileName} would change.` : step.kind === 'done' ? 'Finished.' : 'From a vCard or CSV file.'}</DialogDescription>
+          <DialogTitle>{book ? t('Import into {name}', { name: book.name }) : t('Import contacts')}</DialogTitle>
+          <DialogDescription>{step.kind === 'summary' ? t('What {fileName} would change.', { fileName }) : step.kind === 'done' ? t('Finished.') : t('From a vCard or CSV file.')}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-2">{body()}</div>
         <DialogFooter className="gap-2 px-6 py-4 sm:gap-0">
           {step.kind === 'summary' ? (
             <>
-              <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
+              <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>{t('Cancel')}</Button>
               <Button type="button" onClick={() => commit.mutate({ id: step.summary.id, groups: step.summary.groups })} disabled={busy || importing(step.summary.groups) === 0}>
                 {commit.isPending && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}
-                {importing(step.summary.groups) === 0 ? 'Nothing to import' : `Import ${importing(step.summary.groups)} contact${importing(step.summary.groups) === 1 ? '' : 's'}`}
+                {importing(step.summary.groups) === 0 ? t('Nothing to import') : tn('Import {count} contact', 'Import {count} contacts', importing(step.summary.groups))}
               </Button>
             </>
-          ) : step.kind === 'done' ? <Button type="button" onClick={onClose}>Done</Button>
-            : <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>}
+          ) : step.kind === 'done' ? <Button type="button" onClick={onClose}>{t('Done')}</Button>
+            : <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>{t('Cancel')}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

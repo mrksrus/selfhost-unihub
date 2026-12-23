@@ -19,7 +19,7 @@ import { downloadFromServer } from '@/lib/platform';
 import { useAfterStart } from '@/lib/start-phase';
 import { backupsOffReason, instanceBackupQueryOptions } from '@/lib/instance-backup-api';
 import { can } from '@/lib/permissions';
-import { plural } from '@/lib/utils';
+import { t, tn } from '@/i18n';
 
 // Everything that waits for the user's decision, collected in one place (the
 // bell on the rail, the dot on More on phones) instead of a banner per page.
@@ -74,69 +74,69 @@ export function useAttentionItems(): AttentionItem[] {
   const items: AttentionItem[] = [];
   if (backups?.key_source === 'generated' && !backups.key_shown) items.push({
     id: 'backup-key',
-    title: 'Save the backup key',
-    detail: 'Without it no backup of this server can be restored, by anyone.',
+    title: t('Save the backup key'),
+    detail: t('Without it no backup of this server can be restored, by anyone.'),
     href: '/admin/backups',
-    actionLabel: 'Open',
+    actionLabel: t('Open'),
   });
   // Before the first run is over there is no key yet, and nothing to warn about.
   if (backups && !backups.enabled && backups.key_source) items.push({
     id: 'backups-off',
-    title: 'Backups are off',
+    title: t('Backups are off'),
     detail: backupsOffReason(backups),
     href: '/admin/backups',
-    actionLabel: 'Open',
+    actionLabel: t('Open'),
   });
   if (security?.findings) items.push({
     id: 'security-findings',
-    title: `Security: ${plural(security.findings, 'item')} to review`,
-    detail: 'Sign-ins and changes that UniHub flagged.',
+    title: tn('Security: {count} item to review', 'Security: {count} items to review', security.findings),
+    detail: t('Sign-ins and changes that UniHub flagged.'),
     href: '/admin/security',
-    actionLabel: 'Review',
+    actionLabel: t('Review'),
   });
   // Until the person has opened Recent sign-ins since (lib/security-api.ts markSignInsSeen).
   if (user && security?.new_sign_ins.latest && security.new_sign_ins.latest !== signInsSeen(user.id)) items.push({
     id: 'new-sign-in',
-    title: 'New sign-in to your account',
-    detail: 'A device that had not signed in before. If it was not you, say so under Recent sign-ins.',
+    title: t('New sign-in to your account'),
+    detail: t('A device that had not signed in before. If it was not you, say so under Recent sign-ins.'),
     href: settingsHref('security'),
-    actionLabel: 'Look',
+    actionLabel: t('Look'),
   });
-  if (registration) items.push({ id: 'microsoft-registration', title: 'Microsoft 365 sign-in', detail: registration, href: '/admin/microsoft', actionLabel: 'Open' });
-  if (googleRegistration) items.push({ id: 'google-registration', title: 'Google sign-in', detail: googleRegistration, href: '/admin/google', actionLabel: 'Open' });
+  if (registration) items.push({ id: 'microsoft-registration', title: t('Microsoft 365 sign-in'), detail: registration, href: '/admin/microsoft', actionLabel: t('Open') });
+  if (googleRegistration) items.push({ id: 'google-registration', title: t('Google sign-in'), detail: googleRegistration, href: '/admin/google', actionLabel: t('Open') });
   if (mailOn) {
     for (const account of accounts.filter(needsSignIn)) items.push({
       id: `mail-sign-in:${account.id}`,
-      title: `Sign in to ${account.email_address} again`,
-      detail: `This ${SIGN_IN_PROVIDERS[signInProvider(account.provider)!].name} mailbox waits for you to sign in. Your mail is kept.`,
+      title: t('Sign in to {email_address} again', { email_address: account.email_address }),
+      detail: t('This {name} mailbox waits for you to sign in. Your mail is kept.', { name: SIGN_IN_PROVIDERS[signInProvider(account.provider)!].name }),
       href: `/mail?account=${encodeURIComponent(account.id)}`,
-      actionLabel: 'Sign in',
+      actionLabel: t('Sign in'),
     });
     const attention = groupWritebacks(writebacks).attention.length;
     if (attention) items.push({
       id: 'mail-changes',
-      title: `${plural(attention, 'mail change needs', 'mail changes need')} your attention`,
-      detail: 'Your mail provider did not confirm them. Retry, accept the server state or discard.',
+      title: tn('{count} mail change needs your attention', '{count} mail changes need your attention', attention),
+      detail: t('Your mail provider did not confirm them. Retry, accept the server state or discard.'),
       href: '/mail?review=attention',
-      actionLabel: 'Review',
+      actionLabel: t('Review'),
     });
     const decisions = accounts.filter(needsSyncPolicyDecision);
     if (decisions.length) items.push({
       id: 'mail-decisions',
-      title: `${plural(decisions.length, 'mail account needs', 'mail accounts need')} a decision`,
+      title: tn('{count} mail account needs a decision', '{count} mail accounts need a decision', decisions.length),
       detail: decisions.map(account => account.email_address).join(', '),
       href: '/mail?review=decision',
-      actionLabel: 'Decide',
+      actionLabel: t('Decide'),
     });
     for (const job of jobs) {
       const account = accounts.find(entry => entry.id === job.account_id);
       if (job.state !== 'error' || !account?.is_active) continue;
       items.push({
         id: `mail-sync:${account.id}`,
-        title: `Mail sync failed for ${account.email_address}`,
-        detail: job.error || 'Check the account settings and try again.',
+        title: t('Mail sync failed for {email_address}', { email_address: account.email_address }),
+        detail: job.error || t('Check the account settings and try again.'),
         href: '/mail?review=sync',
-        actionLabel: 'Open sync details',
+        actionLabel: t('Open sync details'),
       });
     }
   }
@@ -145,10 +145,10 @@ export function useAttentionItems(): AttentionItem[] {
       if (account.sync_status !== 'error' || !account.is_active) continue;
       items.push({
         id: `calendar-sync:${account.id}`,
-        title: `Calendar sync failed for ${account.display_name || account.account_email || 'a calendar account'}`,
-        detail: account.sync_error || 'Check the account and try again.',
+        title: t('Calendar sync failed for {name}', { name: account.display_name || account.account_email || t('a calendar account') }),
+        detail: account.sync_error || t('Check the account and try again.'),
         href: '/calendar',
-        actionLabel: 'Open calendar',
+        actionLabel: t('Open calendar'),
       });
     }
   }
@@ -157,10 +157,10 @@ export function useAttentionItems(): AttentionItem[] {
   // In the Android app: the server carries a newer app than the one installed.
   if (appUpdate) items.push({
     id: 'android-app-update',
-    title: 'Android app update',
-    detail: `Version ${appUpdate.versionName} is ready. Open the download to install it over this one.`,
+    title: t('Android app update'),
+    detail: t('Version {versionName} is ready. Open the download to install it over this one.', { versionName: appUpdate.versionName }),
     onAction: () => downloadFromServer(appUpdate.url, 'unihub.apk'),
-    actionLabel: 'Download',
+    actionLabel: t('Download'),
   });
   return items;
 }
@@ -170,12 +170,12 @@ export function appUpdateItem(update: ReturnType<typeof useAppUpdate>): Attentio
   if (!update.available) return null;
   return {
     id: 'app-update',
-    title: 'UniHub update ready',
-    detail: 'Save your edits and let uploads finish, then refresh this tab. Other open tabs keep working until you refresh them.',
+    title: t('UniHub update ready'),
+    detail: t('Save your edits and let uploads finish, then refresh this tab. Other open tabs keep working until you refresh them.'),
     onAction: update.apply,
-    actionLabel: update.updating ? 'Updating…' : 'Refresh now',
+    actionLabel: update.updating ? t('Updating…') : t('Refresh now'),
     busy: update.updating,
-    error: update.failed ? 'The update could not be applied yet: another UniHub tab, the Android app or a running request still uses the old version. Close them and try again.' : undefined,
+    error: update.failed ? t('The update could not be applied yet: another UniHub tab, the Android app or a running request still uses the old version. Close them and try again.') : undefined,
     onDismiss: update.dismiss,
   };
 }

@@ -5,6 +5,7 @@ import { useSessionScope } from '@/lib/session-scope';
 import { useToast } from '@/hooks/use-toast';
 import { AuthContext } from '@/contexts/auth-context';
 import { hasCode } from '@/lib/api-error';
+import { t } from '@/i18n';
 
 /**
  * useSessionMutation for a request whose variables carry a secret, such as
@@ -46,6 +47,7 @@ export function useSecretMutation<TData = unknown, TError = Error, TVariables = 
     ...options,
     gcTime: 0,
     mutationFn: (handle, context) => {
+      // i18n-skip: a programming error, never shown
       if (!mutationFn) throw new Error('useSecretMutation needs a mutationFn');
       return mutationFn(of(handle), context);
     },
@@ -58,14 +60,14 @@ export function useSecretMutation<TData = unknown, TError = Error, TVariables = 
     onError: (error, handle, onMutateResult, context) => {
       if (scope.ended) return;
       const variables = of(handle);
-      const outcome = partly?.(variables) ?? 'Nothing was changed.';
+      const outcome = partly?.(variables) ?? t('Nothing was changed.');
       if (hasCode(error, 'PASSWORD_CHANGED')) {
-        toast({ title: 'Your password was changed meanwhile. Sign in again.', description: outcome, variant: 'destructive' });
+        toast({ title: t('Your password was changed meanwhile. Sign in again.'), description: outcome, variant: 'destructive' });
         void auth?.signOut?.();
         return;
       }
       if (hasCode(error, 'ADMIN_REQUIRED')) {
-        toast({ title: "You're no longer an administrator.", description: outcome, variant: 'destructive' });
+        toast({ title: t('You\'re no longer an administrator.'), description: outcome, variant: 'destructive' });
         void auth?.retrySession?.();
         navigate('/settings', { replace: true });
         return;

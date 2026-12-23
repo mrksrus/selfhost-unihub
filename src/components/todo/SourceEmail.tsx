@@ -6,6 +6,7 @@ import { openMailPeek } from '@/lib/mail-peek';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
+import { t } from '@/i18n';
 
 /**
  * The email a task came from, kept with the task: subject, sender, date and
@@ -19,15 +20,15 @@ export function SourceEmailBlock({ source, timezone, className, onUnlink, unlink
 }) {
   const when = source.received_at ? formatEventTime(source.received_at, 'd MMM yyyy', timezone) : null;
   return (
-    <div className={cn('flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md bg-muted/50 px-3 py-2.5 text-sm', className)} aria-label="From email">
+    <div className={cn('flex flex-wrap items-start gap-x-3 gap-y-2 rounded-md bg-muted/50 px-3 py-2.5 text-sm', className)} aria-label={t('From email')}>
       <Mail aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1 basis-48">
-        <p className="truncate font-medium">{source.subject || '(No subject)'}</p>
+        <p className="truncate font-medium">{source.subject || t('(No subject)')}</p>
         <p className="truncate text-xs text-muted-foreground">
           {senderName(source)}{when && ` · ${when}`}
         </p>
         {source.attachments.length > 0 && (
-          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground" aria-label="Attachments">
+          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground" aria-label={t('Attachments')}>
             {source.attachments.map(name => (
               <li key={name} className="inline-flex min-w-0 max-w-full items-center gap-1">
                 <Paperclip aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="truncate">{name}</span>
@@ -38,13 +39,13 @@ export function SourceEmailBlock({ source, timezone, className, onUnlink, unlink
       </div>
       {/* On a narrow block the action wraps under the text, aligned with it. */}
       {!source.available
-        ? <span className="shrink-0 self-center text-xs text-muted-foreground">No longer in UniHub</span>
+        ? <span className="shrink-0 self-center text-xs text-muted-foreground">{t('No longer in UniHub')}</span>
         : source.draft
-          ? <Link to={emailPath(source)} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ml-7 shrink-0 sm:ml-0 sm:self-center')}>Open draft</Link>
-          : <Button type="button" variant="outline" size="sm" className="ml-7 shrink-0 sm:ml-0 sm:self-center" onClick={() => openMailPeek(source.email_id)}>Show email</Button>}
+          ? <Link to={emailPath(source)} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ml-7 shrink-0 sm:ml-0 sm:self-center')}>{t('Open draft')}</Link>
+          : <Button type="button" variant="outline" size="sm" className="ml-7 shrink-0 sm:ml-0 sm:self-center" onClick={() => openMailPeek(source.email_id)}>{t('Show email')}</Button>}
       {onUnlink && (
         <Button type="button" variant="ghost" size="icon-sm" className="-mr-1 shrink-0 text-muted-foreground sm:self-center" disabled={unlinking}
-          aria-label="Remove the link to the email" title="Remove the link to the email" onClick={onUnlink}>
+          aria-label={t('Remove the link to the email')} title={t('Remove the link to the email')} onClick={onUnlink}>
           <Unlink2 aria-hidden="true" className="h-4 w-4" />
         </Button>
       )}

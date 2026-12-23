@@ -1,16 +1,17 @@
 import { api } from '@/lib/api';
 import type { BinnedResponse } from '../../api/src/contracts/bin';
+import { t, tc } from '@/i18n';
 
 export const recordingCategories = ['none', 'music', 'journal', 'memory', 'reminder'] as const;
 
 export type RecordingCategory = typeof recordingCategories[number];
 
 export const recordingCategoryLabels: Record<RecordingCategory, string> = {
-  none: 'None',
-  music: 'Music',
-  journal: 'Journal',
-  memory: 'Memory',
-  reminder: 'Reminder',
+  none: tc('category', 'None'),
+  music: t('Music'),
+  journal: t('Journal'),
+  memory: t('Memory'),
+  reminder: t('Reminder'),
 };
 
 export interface RecordingMetadata {
@@ -105,25 +106,25 @@ export const recordingsApi = {
 
   async startUpload(payload: RecordingUploadStartPayload): Promise<RecordingUpload> {
     const response = await api.post<{ upload: RecordingUpload }>('/recordings/uploads/start', payload);
-    if (response.error || !response.data?.upload) throw new Error(response.error || 'Could not start upload');
+    if (response.error || !response.data?.upload) throw new Error(response.error || t('Could not start upload'));
     return response.data.upload;
   },
 
   async uploadChunk(uploadId: string, payload: { offset: number; data_base64: string; sha256?: string }): Promise<RecordingUpload> {
     const response = await api.post<{ upload: RecordingUpload }>(`/recordings/uploads/${uploadId}/chunk`, payload);
-    if (response.error || !response.data?.upload) throw new Error(response.error || 'Could not upload chunk');
+    if (response.error || !response.data?.upload) throw new Error(response.error || t('Could not upload chunk'));
     return response.data.upload;
   },
 
   async completeUpload(uploadId: string, payload: { sha256?: string } = {}): Promise<Recording> {
     const response = await api.post<{ recording: Recording }>(`/recordings/uploads/${uploadId}/complete`, payload);
-    if (response.error || !response.data?.recording) throw new Error(response.error || 'Could not complete upload');
+    if (response.error || !response.data?.recording) throw new Error(response.error || t('Could not complete upload'));
     return response.data.recording;
   },
 
   async update(id: string, payload: RecordingUpdatePayload): Promise<Recording> {
     const response = await api.put<{ recording: Recording }>(`/recordings/${id}`, payload);
-    if (response.error || !response.data?.recording) throw new Error(response.error || 'Could not update recording');
+    if (response.error || !response.data?.recording) throw new Error(response.error || t('Could not update recording'));
     return response.data.recording;
   },
 

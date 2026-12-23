@@ -191,12 +191,12 @@
       "bytes": 63820
     },
     "book-share-wide-dark.png": {
-      "sha256": "7412e83f3a8c119ddb0ea6d76df205681a5c0e060a4b2aa605521e3753479405",
-      "bytes": 136046
+      "sha256": "4ecf04c8d87a3bcba52d357da21f93036f72b3f1e93bb5eabd3312e4cee4c89f",
+      "bytes": 135807
     },
     "book-share-wide-light.png": {
-      "sha256": "fe19fc1b85dc43116d17616eaa6fe74f0d1817642a4920225ab75c78cf68a454",
-      "bytes": 137628
+      "sha256": "9af669f36a9a761c7fbdd584921601ddfcd79b87bf014bfab22c07484cba396d",
+      "bytes": 137391
     },
     "book-wide-dark.png": {
       "sha256": "06a1d1340edae623476e15c8c22af28b39505148e19aa59185ce6fa7cf1fbaaa",
@@ -207,11 +207,11 @@
       "bytes": 135409
     },
     "calendar-account-calendars-wide-dark.png": {
-      "sha256": "68ad74e2a45b30e6cbe33a86eb6eeddbb9339aaedfcf5a51d438af2f838abe79",
-      "bytes": 111684
+      "sha256": "b7b908204799598223612dbce60b6ae95291c1ae7e0a330f7f999602f972a399",
+      "bytes": 111687
     },
     "calendar-account-calendars-wide-light.png": {
-      "sha256": "c229eb9444d08ebc0a90929c9998f82b1b163cfda0dbf18d4a4a1f681e3b0587",
+      "sha256": "ff31787961d1ee41801181fa46fcc010241728baaa925656a88117afd6ff27af",
       "bytes": 114325
     },
     "calendar-colour-wide-dark.png": {
@@ -231,12 +231,12 @@
       "bytes": 96506
     },
     "calendar-offer-wide-dark.png": {
-      "sha256": "66da41babbe0e9840896cfc2703ec3fa4cf2f61985956058107b5046804c0aa0",
-      "bytes": 110688
+      "sha256": "f776215e4fa03acdf96dfabc1c502fe590e6a5851ce9f7b975063992ddbbd580",
+      "bytes": 110577
     },
     "calendar-offer-wide-light.png": {
-      "sha256": "7a72176b500edc03362e82c2fe13c083ba012738180c072695755955fd33d697",
-      "bytes": 111705
+      "sha256": "9cf53c5e40cc167fd50f066ac659593ff775f0bce169b58c94fbc4d8865aa3f3",
+      "bytes": 111606
     },
     "calendar-share-wide-dark.png": {
       "sha256": "aedeeaf4b83f6a198100ea8b6c23925078f10934d041f0356ac6049023d3b98e",
@@ -847,20 +847,20 @@
       "bytes": 45628
     },
     "first-run-phone-dark.png": {
-      "sha256": "265fb26e9b18abb07a384c780620679b1c40b6906930e403195dcf27109387d8",
-      "bytes": 57797
+      "sha256": "1f72f8fe226d101e12952e7b0524e644d017f714d24417fb99834368507edaea",
+      "bytes": 57676
     },
     "first-run-phone-light.png": {
-      "sha256": "0bf43879d72605843b02f1d992f2d8ee675b616efea0370adf1d064263fc34b1",
-      "bytes": 58738
+      "sha256": "a5b1bbf84b505a122fd45d71b64c451dc3dd718b28daa3d73c522b25f196b5fe",
+      "bytes": 58626
     },
     "first-run-wide-dark.png": {
-      "sha256": "bc4a84c3627d663ae38aeefe095f2f45f7cba7cf9bafea428df6f70f3d18b4a9",
-      "bytes": 65502
+      "sha256": "8022daabfd0121c2927ca0f88c10253cb990126273a64e2b2a43bfc66823ac51",
+      "bytes": 65374
     },
     "first-run-wide-light.png": {
-      "sha256": "d19b0230a2953d6b4cd0d25b39b9145891b2d40ba34e7fea7f14fbf977280330",
-      "bytes": 66533
+      "sha256": "66bed7a688d31e8e941374d11e4ae151f0aa40f70cf278395665ab5fa5811197",
+      "bytes": 66409
     },
     "group-policies-wide-dark.png": {
       "sha256": "400de9c11ab8016e0b709f45944c313a04e44f50287b257afb83e6b7b6d0f3b4",
@@ -879,12 +879,12 @@
       "bytes": 92699
     },
     "invite-phone-dark.png": {
-      "sha256": "ab7b21485ae665cff22340a75c36f75629de9f612b6295cd25a7421260583bb2",
-      "bytes": 52371
+      "sha256": "3ecb5fc7b8bc0d36c2f5c18c1a3c115d2ba699d906d8e5e6763a2efa4449f815",
+      "bytes": 52383
     },
     "invite-phone-light.png": {
-      "sha256": "c5b07c933ea4fb50423e6e9628a2b9b925c2d920be86c75b6a31e2fabe43e8bf",
-      "bytes": 53917
+      "sha256": "ddef6ed36861d7ac80f07fd834e54f9b9c8eb6910b624961c1eee25e7c51280a",
+      "bytes": 53929
     },
     "lock-app-phone-dark.png": {
       "sha256": "8e01d371597d8a9f0d5235ac31e3a34cc55fff785b67acd99c0ec0c75c01d1fa",
@@ -1095,20 +1095,20 @@
       "bytes": 42446
     },
     "merge-review-phone-dark.png": {
-      "sha256": "e9bb32d4199b8031c1224ca059ce939ce4830245df3da99063f37f13e03cddf0",
-      "bytes": 64340
+      "sha256": "e20ae03741d3064dbd2fc45c477d4ddc24fb23721224a866215fef2d359ee825",
+      "bytes": 64349
     },
     "merge-review-phone-light.png": {
-      "sha256": "67126383e6c29d02d89098701783742553869eded96f17e9ef2b22a9163c0269",
-      "bytes": 63885
+      "sha256": "7243edc47b6519168ff6fa423e06834731bddb77b7bfcc91039eaa5609ac0715",
+      "bytes": 63897
     },
     "merge-review-wide-dark.png": {
-      "sha256": "64e963376d3fb1e6564199f13887fff86993c102949acb305865843c2aa268f3",
-      "bytes": 99041
+      "sha256": "85a284fedfa54f7db292f30322c6068a7d42feb7934685de1c12df6fb9507828",
+      "bytes": 99048
     },
     "merge-review-wide-light.png": {
-      "sha256": "fc7c0a865f2ef88877acdff633cf3330fe81c47ce67f7f27a5a7b8c985064742",
-      "bytes": 99781
+      "sha256": "449cc48467c374ae9a9be4a84c1c550cb800ccb78fbc36d6d209da7db12ebae7",
+      "bytes": 99782
     },
     "new-task-phone-dark.png": {
       "sha256": "1f4508666c03c0b61ca71644561db7b5a3e15159e2448e1f26dc084d8fa1acf2",
@@ -1167,12 +1167,12 @@
       "bytes": 54197
     },
     "reset-password-phone-dark.png": {
-      "sha256": "a0557b12927c0703d19db0d52c3f4d3de7584ee08233b32f5d2d2c2ef5404d2d",
-      "bytes": 32290
+      "sha256": "815b6898d1074f3457c51572d92e5656697716dc08de9087eba6448a82af0176",
+      "bytes": 32297
     },
     "reset-password-phone-light.png": {
-      "sha256": "51e0101b8fb6240b88d897952207925d8b40422d6924bc851097f01819162ae3",
-      "bytes": 34180
+      "sha256": "57da28d0168970100c1df638b7d2806a8b55dbd7e849a756f9137fc6da47c398",
+      "bytes": 34196
     },
     "server-calendars-wide-dark.png": {
       "sha256": "c0c2c8eb588655090fa199c37a677a5e2155494adafd6b2a5698f9ceb35f25d2",
@@ -1335,20 +1335,20 @@
       "bytes": 68593
     },
     "todo-assignee-picker-wide-dark.png": {
-      "sha256": "49e612a9f683b5cae9005596ef0f96ceca2df7a38e9c08eeb8b1992a1d249df1",
-      "bytes": 155980
+      "sha256": "0ea9fb28480dda7eda1f95a1e08701b828cd301bef9b74794877b318dcd92c9f",
+      "bytes": 155847
     },
     "todo-assignee-picker-wide-light.png": {
-      "sha256": "77963336723101cee36e1b7bc2fe59f1103bfdc16d54eebf154cf5939fd31bdb",
-      "bytes": 157786
+      "sha256": "41fd642cfbdf74367aacd644b16a7425d5aa062c02b204d7b1271ff1364094c2",
+      "bytes": 157676
     },
     "todo-board-all-wide-dark.png": {
-      "sha256": "c9cd224869dae578d9376c3250474c24548d66b72266f2ae0a8616c79c087ab6",
-      "bytes": 181231
+      "sha256": "14daf2cfd374cc720e8b4c25846f16273c5e025dbc8bbf8e572e3cf46f4c9ec1",
+      "bytes": 181114
     },
     "todo-board-all-wide-light.png": {
-      "sha256": "5eeb99c4eb1f0ea8da6967729c06999e6857251cf03ad3934b51ba175e10641c",
-      "bytes": 181754
+      "sha256": "8406f696e606dba897289507fb1b799d4fe8f06593ffdcfcd91860abd24cedd6",
+      "bytes": 181632
     },
     "todo-board-person-phone-dark.png": {
       "sha256": "5a7d76702dbf23d7f308d392c2e4f238f80df2da42a01e9a137417a7a175d1fa",
@@ -1391,12 +1391,12 @@
       "bytes": 153673
     },
     "todo-board-wide-dark.png": {
-      "sha256": "25fd3921a8c5cf0b06b9b6df9973d37a6980fc5a66328c0a5b846563e48448b6",
-      "bytes": 144033
+      "sha256": "a5482b48304c93e0a1870a8c3aadfdb89b90f1eb4e5a1ca515cdbdf8f4a4ccfb",
+      "bytes": 143889
     },
     "todo-board-wide-light.png": {
-      "sha256": "c7af47cf8c42bd83d8a45d3382390d5d0cf92a69e05c525b84f6d3a8cd9d4407",
-      "bytes": 145135
+      "sha256": "a13efaede908a0be1077c5a08fc88885c1eed0b6512f91ee8808538509a492a1",
+      "bytes": 145016
     },
     "todo-drag-phone-dark.png": {
       "sha256": "b29f35b83e319182616536380220bb43f2f0d0f98d123a914afecb588faadd10",
@@ -1415,12 +1415,12 @@
       "bytes": 121022
     },
     "todo-not-updated-wide-dark.png": {
-      "sha256": "a621e21a973bcade30b20667cd9538fdc508a6e1340dc2344b66994bb7663e67",
-      "bytes": 124470
+      "sha256": "28c896d9bde1db48c49b63f6330caa05e15e9ee0ddfd2a3643aca805074c5b0c",
+      "bytes": 124299
     },
     "todo-not-updated-wide-light.png": {
-      "sha256": "f511ee9c51b32e10c69c2f17ef3d95fc8afc587677905d6438e6f138618e0b0c",
-      "bytes": 125246
+      "sha256": "2a9c7ff4914289fe8395ae1b0ad0b6cf9ddfd801a4285b30f74346e27c7ac04b",
+      "bytes": 125052
     },
     "todo-phone-dark.png": {
       "sha256": "f439bfe16608bb2b8d2ca3ad075fc4621998f5ec16fbbfd2a3ffa54feb02e4d4",
@@ -6350,6 +6350,70 @@
         "server-settings-phone-light.png",
         "server-settings-wide-dark.png",
         "server-settings-wide-light.png"
+      ],
+      "removed": []
+    },
+    {
+      "date": "2026-12-23T17:53:28.302Z",
+      "reason": "German for the shell and the daily apps: 13 screens in both themes differ by 2 to 56 pixels. A sentence that was put together from several text nodes is one text now, which moves letters at the joins by a fraction of a pixel; the English words are the same. Recorded by the building agent; the integrator decides.",
+      "source": {
+        "commit": "32e68da503e9f17951b9b28e97d828003616f5df",
+        "branch": "feat/0.46.0-a1-daily",
+        "dirty": false,
+        "digest": "97441eeefcddb666106c1bbb1cbc7c9a23f94e46cabd2bca6ce620ea6fe96875"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "book-share-wide-dark.png",
+        "book-share-wide-light.png",
+        "calendar-account-calendars-wide-dark.png",
+        "calendar-account-calendars-wide-light.png",
+        "calendar-offer-wide-dark.png",
+        "calendar-offer-wide-light.png",
+        "first-run-phone-dark.png",
+        "first-run-phone-light.png",
+        "first-run-wide-dark.png",
+        "first-run-wide-light.png",
+        "invite-phone-dark.png",
+        "invite-phone-light.png",
+        "merge-review-phone-dark.png",
+        "merge-review-phone-light.png",
+        "merge-review-wide-dark.png",
+        "merge-review-wide-light.png",
+        "reset-password-phone-dark.png",
+        "reset-password-phone-light.png",
+        "todo-assignee-picker-wide-dark.png",
+        "todo-assignee-picker-wide-light.png",
+        "todo-board-all-wide-dark.png",
+        "todo-board-all-wide-light.png",
+        "todo-board-wide-dark.png",
+        "todo-board-wide-light.png",
+        "todo-not-updated-wide-dark.png",
+        "todo-not-updated-wide-light.png"
       ],
       "removed": []
     }

@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { RadioRow } from '@/components/ui/radio';
+import { t } from '@/i18n';
 
 interface Props { open: boolean; onClose: () => void; state: CalendarLayoutState; calendars: readonly CalendarCalendar[] }
 
@@ -24,12 +25,12 @@ export function StripsDialog({ open, onClose, state, calendars }: Props) {
     <Dialog open={open && !copying} onOpenChange={next => { if (!next) onClose(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Strips on this device</DialogTitle>
-          <DialogDescription>Each strip shows the same week for its calendars. A calendar changes its strip in its own settings, under "Shown in".</DialogDescription>
+          <DialogTitle>{t('Strips on this device')}</DialogTitle>
+          <DialogDescription>{t('Each strip shows the same week for its calendars. A calendar changes its strip in its own settings, under "Shown in".')}</DialogDescription>
         </DialogHeader>
         <ol className="max-h-[50vh] space-y-2 overflow-y-auto">
           {strips.map((strip, index) => {
-            const name = `strip ${index + 1}, ${stripName(of(strip))}`;
+            const name = t('strip {value}, {stripName}', { value: index + 1, stripName: stripName(of(strip)) });
             return (
               <li key={strip[0]} className="flex items-center gap-1 rounded-row bg-muted/50 py-2 pl-3.5 pr-1.5">
                 <ul className="min-w-0 flex-1 space-y-0.5 text-sm">
@@ -37,29 +38,29 @@ export function StripsDialog({ open, onClose, state, calendars }: Props) {
                     <li key={calendar.id} className={cn('flex items-center gap-2', off.includes(calendar.id) && 'text-muted-foreground')}>
                       <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: calendar.color }} />
                       <span className="truncate">{calendar.name}</span>
-                      {off.includes(calendar.id) && <span className="shrink-0 text-xs">Not ticked</span>}
+                      {off.includes(calendar.id) && <span className="shrink-0 text-xs">{t('Not ticked')}</span>}
                     </li>
                   ))}
                 </ul>
-                <Button variant="ghost" size="icon-sm" aria-label={`Move ${name} up`} disabled={index === 0} onClick={() => state.update(layout => moveStrip(layout, index, -1))}><ArrowUp aria-hidden="true" /></Button>
-                <Button variant="ghost" size="icon-sm" aria-label={`Move ${name} down`} disabled={index === strips.length - 1} onClick={() => state.update(layout => moveStrip(layout, index, 1))}><ArrowDown aria-hidden="true" /></Button>
+                <Button variant="ghost" size="icon-sm" aria-label={t('Move {name} up', { name })} disabled={index === 0} onClick={() => state.update(layout => moveStrip(layout, index, -1))}><ArrowUp aria-hidden="true" /></Button>
+                <Button variant="ghost" size="icon-sm" aria-label={t('Move {name} down', { name })} disabled={index === strips.length - 1} onClick={() => state.update(layout => moveStrip(layout, index, 1))}><ArrowDown aria-hidden="true" /></Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon-sm" aria-label={`More for ${name}`} disabled={index === 0 && strip.length < 2}><MoreHorizontal aria-hidden="true" /></Button>
+                    <Button variant="ghost" size="icon-sm" aria-label={t('More for {name}', { name })} disabled={index === 0 && strip.length < 2}><MoreHorizontal aria-hidden="true" /></Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem disabled={index === 0} onClick={() => state.update(layout => joinAbove(layout, index))}>Join with the strip above</DropdownMenuItem>
-                    <DropdownMenuItem disabled={strip.length < 2} onClick={() => state.update(layout => splitStrip(layout, index))}>Give each calendar its own strip</DropdownMenuItem>
+                    <DropdownMenuItem disabled={index === 0} onClick={() => state.update(layout => joinAbove(layout, index))}>{t('Join with the strip above')}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={strip.length < 2} onClick={() => state.update(layout => splitStrip(layout, index))}>{t('Give each calendar its own strip')}</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </li>
             );
           })}
         </ol>
-        <Button variant="outline" className="justify-self-start" onClick={() => setCopying(true)}>Copy from another device…</Button>
+        <Button variant="outline" className="justify-self-start" onClick={() => setCopying(true)}>{t('Copy from another device…')}</Button>
         <DialogFooter className="gap-2 sm:gap-0">
-          <Button variant="ghost" className="sm:mr-auto" disabled={strips.length < 2} onClick={() => state.update(oneStrip)}>One strip for everything</Button>
-          <Button onClick={onClose}>Done</Button>
+          <Button variant="ghost" className="sm:mr-auto" disabled={strips.length < 2} onClick={() => state.update(oneStrip)}>{t('One strip for everything')}</Button>
+          <Button onClick={onClose}>{t('Done')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -78,14 +79,14 @@ function CopyLayoutDialog({ open, onClose, state }: Omit<Props, 'calendars'>) {
     <Dialog open={open} onOpenChange={next => { if (!next) onClose(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Copy the layout from another device</DialogTitle>
-          <DialogDescription>This device takes its strips and which calendars are ticked, as they are now. Your layout here is replaced; later changes there do not follow.</DialogDescription>
+          <DialogTitle>{t('Copy the layout from another device')}</DialogTitle>
+          <DialogDescription>{t('This device takes its strips and which calendars are ticked, as they are now. Your layout here is replaced; later changes there do not follow.')}</DialogDescription>
         </DialogHeader>
-        {query.isPending ? <LoadingState compact label="Loading your devices…" />
-          : query.error ? <ErrorState title="Could not load your devices" error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
-          : devices.length === 0 ? <p className="text-sm text-muted-foreground">No other device has a layout yet.</p>
+        {query.isPending ? <LoadingState compact label={t('Loading your devices…')} />
+          : query.error ? <ErrorState title={t('Could not load your devices')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />
+          : devices.length === 0 ? <p className="text-sm text-muted-foreground">{t('No other device has a layout yet.')}</p>
           : (
-            <div role="radiogroup" aria-label="Devices" className="max-h-[50vh] space-y-1 overflow-y-auto">
+            <div role="radiogroup" aria-label={t('Devices')} className="max-h-[50vh] space-y-1 overflow-y-auto">
               {devices.map(one => {
                 const Icon = one.kind === 'android' ? Smartphone : Monitor;
                 const holds = layoutSummary(one);
@@ -98,8 +99,8 @@ function CopyLayoutDialog({ open, onClose, state }: Omit<Props, 'calendars'>) {
             </div>
           )}
         <DialogFooter className="gap-2 sm:gap-0">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button disabled={!device} onClick={() => { if (device) state.copy(device); onClose(); }}>Copy to this device</Button>
+          <Button variant="ghost" onClick={onClose}>{t('Cancel')}</Button>
+          <Button disabled={!device} onClick={() => { if (device) state.copy(device); onClose(); }}>{t('Copy to this device')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

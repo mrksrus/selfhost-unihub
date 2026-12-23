@@ -7,6 +7,7 @@ import {
   useAndroidDownload, useWebInstallAvailable, write,
 } from '@/lib/install-prompt';
 import { androidApp } from '@/lib/platform';
+import { t } from '@/i18n';
 
 /**
  * Offers to install UniHub: the web app where the browser supports it, and on
@@ -54,8 +55,8 @@ const InstallPrompt = () => {
           {view === 'android' && android ? (
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
-                <p className="text-sm font-medium text-card-foreground">Android app</p>
-                <Button size="icon-xs" variant="ghost" className="-mr-1 -mt-1" onClick={close} aria-label="Close">
+                <p className="text-sm font-medium text-card-foreground">{t('Android app')}</p>
+                <Button size="icon-xs" variant="ghost" className="-mr-1 -mt-1" onClick={close} aria-label={t('Close')}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
@@ -65,28 +66,28 @@ const InstallPrompt = () => {
             </div>
           ) : (
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-card-foreground">Install UniHub</p>
+              <p className="text-sm font-medium text-card-foreground">{t('Install UniHub')}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {android ? 'Use it like an app on this phone.' : 'Add it to this device for quicker access.'}
+                {android ? t('Use it like an app on this phone.') : t('Add it to this device for quicker access.')}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {android && (
                   <Button size="sm" onClick={() => setView('android')}>
                     <Smartphone className="h-4 w-4" />
-                    Android app
+                    {t('Android app')}
                   </Button>
                 )}
                 {webAvailable && (
                   <Button size="sm" variant={android ? 'outline' : 'default'} onClick={handleWeb}>
                     <Download className="h-4 w-4" />
-                    {android ? 'Web app' : 'Install'}
+                    {android ? t('Web app') : t('Install')}
                   </Button>
                 )}
                 <Button size="sm" variant={android && webAvailable ? 'ghost' : 'outline'} onClick={handleLater}>
-                  Later
+                  {t('Later')}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={handleNo}>
-                  No
+                  {t('No')}
                 </Button>
               </div>
             </div>

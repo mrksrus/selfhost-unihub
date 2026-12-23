@@ -1,3 +1,4 @@
+import { tn } from '@/i18n';
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Plus, UserPlus } from 'lucide-react';
@@ -111,7 +112,7 @@ export function OlderDone({ count, to }: { count: number; to: string }) {
   return count > 0 && (
     <p className="flex min-h-11 items-center gap-2.5 px-2.5 touch:px-3">
       <CheckCircle2 aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
-      <Link to={to} className={cn(ROW_LINK, 'text-[13px] text-accent')}>{count} older done {count === 1 ? 'task' : 'tasks'}</Link>
+      <Link to={to} className={cn(ROW_LINK, 'text-[13px] text-accent')}>{tn('{count} older done task', '{count} older done tasks', count)}</Link>
     </p>
   );
 }

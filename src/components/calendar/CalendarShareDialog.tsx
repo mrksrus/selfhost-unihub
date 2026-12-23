@@ -10,7 +10,8 @@ import { calendarSharesApi, calendarSharesQueryKeys, type CalendarPermission } f
 import { can } from '@/lib/permissions';
 import { ShareDialog, type ShareChange } from '@/components/organisation/ShareDialog';
 import { ResourceActivity } from '@/components/security/ResourceActivity';
-import { LEVELS } from '@/components/calendar/calendar-access';
+import { LEVELS, SHARED_AS } from '@/components/calendar/calendar-access';
+import { t } from '@/i18n';
 
 /** Who a calendar is shared with, each at one of the levels. A level above a share's own is offered only where the server will take it. */
 export function CalendarShareDialog({ calendar, open, onClose }: { calendar: Pick<CalendarCalendar, 'id' | 'name'>; open: boolean; onClose: () => void }) {
@@ -27,17 +28,17 @@ export function CalendarShareDialog({ calendar, open, onClose }: { calendar: Pic
     mutationFn: ({ principal, permission }: ShareChange<CalendarPermission>) => calendarSharesApi.setShare(calendar.id, { principal, permission }),
     onSuccess: (next, { name, permission }) => {
       client.setQueryData(calendarSharesQueryKeys.shares(calendar.id), next);
-      toast({ title: permission ? `${name} ${LEVELS[permission].toLowerCase()}` : `No longer shared with ${name}`, description: calendar.name });
+      toast({ title: permission ? SHARED_AS[permission](name) : t('No longer shared with {name}', { name }), description: calendar.name });
     },
-    onError: (error: Error) => toast({ title: 'Could not change the share', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not change the share'), description: error.message, variant: 'destructive' }),
   });
   return (
-    <ShareDialog open={open} onClose={onClose} title={<>Share {calendar.name}</>} description="They find it in their Calendar panel and its tasks in ToDo. A change applies as soon as you make it."
+    <ShareDialog open={open} onClose={onClose} title={<>{t('Share {name}', { name: calendar.name })}</>} description={t('They find it in their Calendar panel and its tasks in ToDo. A change applies as soon as you make it.')}
       noun="calendar" levels={LEVELS} levelClassName="w-44" shares={shares} query={query} onQuery={setQuery} candidates={candidates} mayRaise={mayRaise}
       notes={[
-        'A person’s own level replaces what their groups and Everyone give them. Owners and managers keep their rights.',
-        '“Sees busy times” shows only when something is on, as “Busy”. “Can add subtasks” reads everything, adds subtasks to events and tasks and changes only their own.',
-        !can(user, 'calendars.manage') && (reach.value === 'organisation' && reach.reason ? reach.reason : 'You can share with the groups you are in and the people in them. An administrator can share with anyone.'),
+        t('A person’s own level replaces what their groups and Everyone give them. Owners and managers keep their rights.'),
+        t('“Sees busy times” shows only when something is on, as “Busy”. “Can add subtasks” reads everything, adds subtasks to events and tasks and changes only their own.'),
+        !can(user, 'calendars.manage') && (reach.value === 'organisation' && reach.reason ? reach.reason : t('You can share with the groups you are in and the people in them. An administrator can share with anyone.')),
       ]}
       pending={change.isPending} onChange={change.mutate}>
       <ResourceActivity kind="calendar" id={calendar.id} open={open} />

@@ -9,7 +9,7 @@ import { invalidateCalendarQueries } from '@/lib/calendar-api';
 import { invalidateContactQueries } from '@/lib/contacts-api';
 import { invalidateBookQueries } from '@/lib/address-books-api';
 import { recordingsQueryKeys } from '@/lib/recordings-api';
-import { plural } from '@/lib/utils';
+import { t, tn } from '@/i18n';
 
 
 /** The lists a restored item returns to. */
@@ -25,10 +25,10 @@ export function refreshAfterRestore(client: QueryClient, modules: Iterable<BinMo
 function restoredNotice(result: BinRestoreResponse) {
   const notes = result.restored.map(entry => entry.note).filter((note): note is string => !!note);
   const pending = result.restored.filter(entry => entry.pending).length;
-  if (pending) notes.push(`${plural(pending, 'item')} ${pending === 1 ? 'is' : 'are'} being created on the calendar server again.`);
-  const failed = result.failed.length ? `${plural(result.failed.length, 'item')} could not be restored: ${[...new Set(result.failed.map(entry => restoreRefusal(entry.code, entry.error)))].join(' ')}` : '';
+  if (pending) notes.push(tn('{count} item is being created on the calendar server again.', '{count} items are being created on the calendar server again.', pending));
+  const failed = result.failed.length ? tn('{count} item could not be restored: {reasons}', '{count} items could not be restored: {reasons}', result.failed.length, { reasons: [...new Set(result.failed.map(entry => restoreRefusal(entry.code, entry.error)))].join(' ') }) : '';
   return {
-    title: result.restored.length === 0 ? 'Nothing restored' : result.restored.length === 1 ? 'Restored' : `${plural(result.restored.length, 'item')} restored`,
+    title: result.restored.length === 0 ? t('Nothing restored') : result.restored.length === 1 ? t('Restored') : t('{count} items restored', { count: result.restored.length }),
     description: [...notes, failed].filter(Boolean).join(' ') || undefined,
     variant: result.restored.length === 0 && result.failed.length ? 'destructive' as const : undefined,
   };
@@ -61,28 +61,28 @@ export function useBinActions(module?: BinModule, { onDestinationAsked, book, ca
       const rest = { ...result, failed: result.failed.filter(entry => !destinationAsked(entry.code)) };
       if (rest.restored.length || rest.failed.length) toast(restoredNotice(rest));
       if (asked.length && onDestinationAsked) onDestinationAsked({ ids: asked.map(entry => entry.id), kind: destinationAsked(asked[0].code)!, modules });
-      else if (asked.length) toast({ title: 'Nothing restored', description: restoreRefusal(asked[0].code, asked[0].error), variant: 'destructive' });
+      else if (asked.length) toast({ title: t('Nothing restored'), description: restoreRefusal(asked[0].code, asked[0].error), variant: 'destructive' });
     },
-    onError: failed('Could not restore'),
+    onError: failed(t('Could not restore')),
   });
 
   const remove = useSessionMutation({
     mutationFn: (id: string) => binApi.delete(id),
-    onSuccess: () => { void invalidateBinQueries(client); toast({ title: 'Deleted for good' }); },
+    onSuccess: () => { void invalidateBinQueries(client); toast({ title: t('Deleted for good') }); },
     // The list is read again after a refusal too: it may still show an item the server has removed meanwhile.
-    onError: error => { void invalidateBinQueries(client); failed('Could not delete')(error); },
+    onError: error => { void invalidateBinQueries(client); failed(t('Could not delete'))(error); },
   });
 
   const empty = useSessionMutation({
     mutationFn: (target: BinModule | undefined) => binApi.empty(target, book, calendar),
-    onSuccess: deleted => { void invalidateBinQueries(client); toast({ title: deleted === 0 ? 'The bin was already empty' : `${plural(deleted, 'item')} deleted for good` }); },
+    onSuccess: deleted => { void invalidateBinQueries(client); toast({ title: deleted === 0 ? t('The bin was already empty') : tn('{count} item deleted for good', '{count} items deleted for good', deleted) }); },
     onError: error => {
       // Emptying runs in batches. A rule set meanwhile stops it between two: the server says how many
       // items the earlier batches deleted (details.deleted); those stay deleted, the list is read again.
       void invalidateBinQueries(client);
       const deleted = error instanceof ApiError && error.code === 'POLICY_FORBIDS' ? Number((error.details as { deleted?: unknown } | undefined)?.deleted) : 0;
-      if (deleted > 0) toast({ title: 'Emptying stopped', description: `${plural(deleted, 'item')} ${deleted === 1 ? 'was' : 'were'} deleted before your administrator stopped deleting from the bin. The rest stays in the bin.`, variant: 'destructive' });
-      else failed('Could not empty the bin')(error);
+      if (deleted > 0) toast({ title: t('Emptying stopped'), description: tn('{count} item was deleted before your administrator stopped deleting from the bin. The rest stays in the bin.', '{count} items were deleted before your administrator stopped deleting from the bin. The rest stays in the bin.', deleted), variant: 'destructive' });
+      else failed(t('Could not empty the bin'))(error);
     },
   });
 
@@ -99,9 +99,9 @@ export function useBinActions(module?: BinModule, { onDestinationAsked, book, ca
     if (scope.ended) return;
     void invalidateBinQueries(client);
     toast({
-      title: 'Moved to the bin',
+      title: t('Moved to the bin'),
       description: what,
-      action: binItemIds.length ? <ToastAction altText={`Undo: bring ${what} back`} onClick={() => restore.mutate({ ids: binItemIds.slice(0, 1), modules: target ? [target] : undefined })}>Undo</ToastAction> : undefined,
+      action: binItemIds.length ? <ToastAction altText={t('Undo: bring {what} back', { what })} onClick={() => restore.mutate({ ids: binItemIds.slice(0, 1), modules: target ? [target] : undefined })}>{t('Undo')}</ToastAction> : undefined,
     });
   };
 

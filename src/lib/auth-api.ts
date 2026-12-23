@@ -1,6 +1,6 @@
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
-import { isLanguage, languageAnswered } from '@/i18n';
+import { t, isLanguage, languageAnswered } from '@/i18n';
 import type { SignupMode } from '@/lib/admin-api';
 import type { InviteCheckRequest, InviteCheckResponse } from '../../api/src/contracts/organisation';
 import type { PasswordResetCheckResponse } from '../../api/src/contracts/server-mail';
@@ -88,7 +88,7 @@ export function takeInviteToken(): string | null {
 /** Who the link is for and the rules that will apply to them, before a password is chosen. */
 export async function checkInvite(token: string): Promise<InviteCheckResponse> {
   const answer = unwrap(await api.post<InviteCheckResponse>('/auth/invite/check', { token } satisfies InviteCheckRequest));
-  if (!answer?.email) throw new Error('The server did not answer with the setup link.');
+  if (!answer?.email) throw new Error(t('The server did not answer with the setup link.'));
   const revision = answer.rules_revision;
   return {
     ...answer,
@@ -111,7 +111,7 @@ export async function requestPasswordReset(email: string) {
 /** Whose password the link sets, and the shortest one they may choose. */
 export async function checkPasswordReset(token: string): Promise<PasswordResetCheckResponse> {
   const answer = unwrap(await api.post<PasswordResetCheckResponse>('/auth/password-reset/check', { token }));
-  if (!answer?.email) throw new Error('The server did not answer with the reset link.');
+  if (!answer?.email) throw new Error(t('The server did not answer with the reset link.'));
   return answer;
 }
 export async function completePasswordReset(token: string, password: string) {

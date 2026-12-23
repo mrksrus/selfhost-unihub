@@ -14,6 +14,7 @@ import type {
   BookContactsResponse, BookShare, BookSharesResponse, CopyToBookResponse, RestoreAddressBookResponse, SetShareRequest, ShareCandidatesResponse,
 } from '../../api/src/contracts/address-books';
 import type { BinnedResponse } from '../../api/src/contracts/bin';
+import { t } from '@/i18n';
 
 export type {
   AddressBook, AdminAddressBook, AlsoIn, BookPermission, BookShare, ManagedBook, SetShareRequest, ShareCandidatesResponse, SharePermission,
@@ -34,7 +35,7 @@ export const addressBooksQueryKeys = {
 };
 
 const required = <T,>(value: T | undefined, what: string): T => {
-  if (value === undefined) throw new Error(`The server sent no ${what}.`);
+  if (value === undefined) throw new Error(t('The server sent no {what}.', { what }));
   return value;
 };
 const bookPath = (id: string, rest = '') => `/address-books/${encodeURIComponent(id)}${rest}`;
@@ -46,7 +47,7 @@ export async function fetchBookContacts(id: string, signal?: AbortSignal): Promi
     const page = required(unwrap(await api.get<BookContactsResponse>(bookPath(id, `/contacts?limit=2000&offset=${offset}`), { signal })), 'contacts');
     contacts.push(...page.contacts);
     if (!page.has_more) return contacts;
-    if (!page.contacts.length) throw new Error('The book\'s contacts did not advance. Please refresh.');
+    if (!page.contacts.length) throw new Error(t('The book\'s contacts did not advance. Please refresh.'));
     offset += page.contacts.length;
   }
 }
@@ -96,9 +97,9 @@ export const addressBooksApi = {
   removePhoto: async (id: string, contactId: string) => required(unwrap(await api.delete<BookContactResponse>(bookPath(id, `/contacts/${encodeURIComponent(contactId)}/photo`)))?.contact, 'contact'),
 
   /** Copies of the person's own contacts in the book (new ids and UIDs); the originals stay. */
-  copy: async (id: string, ids: string[]) => required(unwrap(await api.post<CopyToBookResponse>(bookPath(id, '/copy'), { ids })), 'copy result'),
+  copy: async (id: string, ids: string[]) => required(unwrap(await api.post<CopyToBookResponse>(bookPath(id, '/copy'), { ids })), t('copy result')),
   /** Staged for review; commit with contactsApi.commitImport (no merge decisions in a book). */
-  stageImport: async (id: string, file: File) => required(unwrap(await api.uploadBlob<ImportSummary>(bookPath(id, '/imports'), file, file.type || 'application/octet-stream')), 'import summary'),
+  stageImport: async (id: string, file: File) => required(unwrap(await api.uploadBlob<ImportSummary>(bookPath(id, '/imports'), file, file.type || 'application/octet-stream')), t('import summary')),
 
   /** The person's choice of books for their phones: the ids (and `company`) that stay off. */
   setPhoneBooksOff: async (ids: string[]) => { unwrap(await api.put('/settings/values', { values: { contacts_phone_books_off: ids } })); },

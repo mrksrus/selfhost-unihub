@@ -113,7 +113,7 @@ export function SwipeRow({ left, right, disabled = false, onArmed, children }: {
   const action = view.side === 'left' ? left : right;
   return <>{children({
     row, moving,
-    style: moving ? { transform: `translateX(${view.dx}px)`, transition: view.ms ? `transform ${view.ms}ms ease-out` : 'none' } : undefined,
+    style: moving ? { transform: `translateX(${view.dx}px)`, transition: view.ms ? `transform ${view.ms}ms ease-out` : 'none' /* i18n-skip: CSS */ } : undefined,
     band: moving && action && (
       // Nothing to tap and nothing a screen reader needs: the row keeps its own controls.
       <span aria-hidden="true" className={cn('absolute inset-0 flex items-center rounded-row', view.side === 'left' ? 'justify-end' : 'justify-start', view.armed ? TONES[action.tone] : 'bg-muted text-muted-foreground')}>

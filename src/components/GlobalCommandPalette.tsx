@@ -21,6 +21,7 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command';
+import { t } from '@/i18n';
 
 type SearchResult = {
   id: string;
@@ -32,10 +33,10 @@ type SearchResult = {
 
 // Things to start from anywhere. Each link opens its page with the new item's form.
 const createActions = [
-  { id: 'compose', label: 'New email', href: '/mail?action=compose', icon: Mail },
-  { id: 'new-event', label: 'New event', href: '/calendar?action=new', icon: Calendar },
-  { id: 'new-task', label: 'New task', href: '/todo?action=new', icon: CheckSquare },
-  { id: 'new-contact', label: 'New contact', href: '/contacts?action=new', icon: Users },
+  { id: 'compose', label: t('New email'), href: '/mail?action=compose', icon: Mail },
+  { id: 'new-event', label: t('New event'), href: '/calendar?action=new', icon: Calendar },
+  { id: 'new-task', label: t('New task'), href: '/todo?action=new', icon: CheckSquare },
+  { id: 'new-contact', label: t('New contact'), href: '/contacts?action=new', icon: Users },
 ];
 
 function getResultIcon(type: SearchResult['type']) {
@@ -95,8 +96,8 @@ const GlobalCommandPalette = () => {
       create: createActions.filter(action => openHere(action.href) && matches(action.label)),
       pages: [
         ...navigationPages(pages, canNavigate).map(page => ({ id: page.id, label: page.name, href: page.href, icon: page.icon })),
-        ...(canNavigate('/todo') ? [{ id: 'assigned', label: 'Assigned to me', href: '/todo?view=assigned', icon: UserCheck }] : []),
-        { id: 'settings', label: 'Settings', href: '/settings', icon: Settings },
+        ...(canNavigate('/todo') ? [{ id: 'assigned', label: t('Assigned to me'), href: '/todo?view=assigned', icon: UserCheck }] : []),
+        { id: 'settings', label: t('Settings'), href: '/settings', icon: Settings },
       ].filter(page => matches(page.label)),
       shortcuts: matches('Keyboard shortcuts'),
     };
@@ -113,14 +114,14 @@ const GlobalCommandPalette = () => {
     <>
     <CommandDialog open={open} onOpenChange={setOpen}>
       <CommandInput
-        placeholder="Search or go to…"
+        placeholder={t('Search or go to…')}
         value={query}
         onValueChange={setQuery}
       />
       <CommandList>
-        <CommandEmpty>{isFetching ? 'Searching…' : 'Nothing found.'}</CommandEmpty>
+        <CommandEmpty>{isFetching ? t('Searching…') : t('Nothing found.')}</CommandEmpty>
         {commands.create.length > 0 && (
-          <CommandGroup heading="Create">
+          <CommandGroup heading={t('Create')}>
             {commands.create.map(action => (
               <CommandItem key={action.id} value={action.label} onSelect={() => runCommand(action.href)}>
                 <Plus className="mr-2 h-4 w-4" />
@@ -130,7 +131,7 @@ const GlobalCommandPalette = () => {
           </CommandGroup>
         )}
         {(commands.pages.length > 0 || commands.shortcuts) && (
-          <CommandGroup heading="Go to">
+          <CommandGroup heading={t('Go to')}>
             {commands.pages.map(page => (
               <CommandItem key={page.id} value={`Go to ${page.label}`} onSelect={() => runCommand(page.href)}>
                 <page.icon className="mr-2 h-4 w-4" />
@@ -140,18 +141,18 @@ const GlobalCommandPalette = () => {
             {commands.shortcuts && (
               <CommandItem value="Keyboard shortcuts" onSelect={() => { setOpen(false); setQuery(''); setShortcuts(true); }}>
                 <Keyboard className="mr-2 h-4 w-4" />
-                <span>Keyboard shortcuts</span>
+                <span>{t('Keyboard shortcuts')}</span>
               </CommandItem>
             )}
           </CommandGroup>
         )}
         {lockedModules.length > 0 && debouncedQuery.trim().length >= 2 && (
-          <CommandGroup heading="Locked" forceMount>
+          <CommandGroup heading={t('Locked')} forceMount>
             {/* forceMount (group and row): the row stays whatever is typed; the search filter must not hide the way to unlock. */}
             {lockedModules.map(id => (
               <CommandItem key={`locked-${id}`} forceMount value={`${areaLabel(id, modules)} is locked: unlock to search it`} onSelect={() => { setOpen(false); setUnlocking(true); }}>
                 <Lock className="mr-2 h-4 w-4" />
-                <span>{areaLabel(id, modules)} is locked: unlock to search it</span>
+                <span>{t('{name} is locked: unlock to search it', { name: areaLabel(id, modules) })}</span>
               </CommandItem>
             ))}
           </CommandGroup>
@@ -159,7 +160,7 @@ const GlobalCommandPalette = () => {
         {searchResults.some(result => openHere(result.href)) && (
           <>
             <CommandSeparator />
-            <CommandGroup heading="Results">
+            <CommandGroup heading={t('Results')}>
               {searchResults.filter(result => openHere(result.href)).map((result) => {
                 const Icon = getResultIcon(result.type);
                 return (

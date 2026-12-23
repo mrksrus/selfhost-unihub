@@ -1,16 +1,17 @@
 import { Copy, History, Star, Trash2, UserRound, UserX, Users } from 'lucide-react';
 import { contactEmails, contactName, contactPhones, type Contact } from '@/lib/contacts-api';
+import { t } from '@/i18n';
 
 export type ContactView = 'all' | 'favorites' | 'missing_name' | 'missing_details' | 'duplicates' | 'merged' | 'bin';
 
 export const CONTACT_VIEWS: Record<ContactView, { label: string; icon: typeof Users; hint?: string }> = {
-  all: { label: 'All contacts', icon: Users },
-  favorites: { label: 'Favorites', icon: Star },
-  missing_name: { label: 'Missing a name', icon: UserRound, hint: 'These have an email or phone number but no name.' },
-  missing_details: { label: 'Name only', icon: UserX, hint: 'These have a name but no email or phone number.' },
-  duplicates: { label: 'Possible duplicates', icon: Copy },
-  merged: { label: 'Recently merged', icon: History },
-  bin: { label: 'Bin', icon: Trash2 },
+  all: { label: t('All contacts'), icon: Users },
+  favorites: { label: t('Favorites'), icon: Star },
+  missing_name: { label: t('Missing a name'), icon: UserRound, hint: t('These have an email or phone number but no name.') },
+  missing_details: { label: t('Name only'), icon: UserX, hint: t('These have a name but no email or phone number.') },
+  duplicates: { label: t('Possible duplicates'), icon: Copy },
+  merged: { label: t('Recently merged'), icon: History },
+  bin: { label: t('Bin'), icon: Trash2 },
 };
 
 /** Views that list contacts from the page's own list; the other three read their own routes. */

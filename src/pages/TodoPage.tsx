@@ -25,16 +25,17 @@ import { TaskBoard } from '@/components/todo/TaskBoard';
 import { assignedTo, isPlanned, listRefusal, movingTo, onceInLater, orderTasks, taskSection, undatedRefusal, type TaskSection } from '@/lib/tasks';
 import { EditTaskDialog, MoveListDialog, MoveTaskDialog, NewTaskDialog } from '@/components/todo/TaskDialogs';
 import { isReached, ownerName, sameOwner } from '@/components/calendar/calendar-access';
+import { t, tc } from '@/i18n';
 
 const VIEWS = {
-  open: { label: 'Open', icon: ListTodo },
-  assigned: { label: 'Assigned to me', icon: UserCheck },
-  today: { label: 'Today', icon: Sun },
-  overdue: { label: 'Overdue', icon: AlertCircle },
-  later: { label: 'Later', icon: CalendarClock },
-  undated: { label: 'No date', icon: Inbox },
-  done: { label: 'Done', icon: CheckCircle2 },
-  board: { label: 'Board', icon: Columns3 },
+  open: { label: tc('state', 'Open'), icon: ListTodo },
+  assigned: { label: t('Assigned to me'), icon: UserCheck },
+  today: { label: t('Today'), icon: Sun },
+  overdue: { label: t('Overdue'), icon: AlertCircle },
+  later: { label: t('Later'), icon: CalendarClock },
+  undated: { label: t('No date'), icon: Inbox },
+  done: { label: tc('state', 'Done'), icon: CheckCircle2 },
+  board: { label: t('Board'), icon: Columns3 },
 } as const;
 type View = keyof typeof VIEWS;
 const isView = (value: string | null): value is View => !!value && value in VIEWS;
@@ -62,7 +63,7 @@ const taskName = (task: CalendarEvent) => task.title;
 const always = () => true;
 // An empty section a task can be dropped on stays drawn in the Open view, as a low card saying what a drop there does:
 // one that appeared only once a drag began would push the rows down under the pointer, onto itself.
-const DROP_HERE: Record<string, string> = { today: 'Drop here to do it today', later: 'Drop here to choose a time', undated: 'Drop here to take the date away' };
+const DROP_HERE: Record<string, string> = { today: t('Drop here to do it today'), later: t('Drop here to choose a time'), undated: t('Drop here to take the date away') };
 const due = (section: { id: string }) => section.id === 'overdue' || section.id === 'today';
 // Rows drawn in the first frame of a visit; the rest follow right after it, so a long list does not hold up its top.
 const FIRST_ROWS = 40;
@@ -74,7 +75,7 @@ const TodoPage = () => {
   const { user } = useAuth();
   const timezone = user?.timezone ?? null;
   const { pages } = useModules();
-  const title = pages.find(page => page.id === 'todo')?.label ?? 'ToDo';
+  const title = pages.find(page => page.id === 'todo')?.label ?? t('ToDo');
   const [params, setParams] = useSearchParams();
   const view: View = isView(params.get('view')) ? params.get('view') as View : 'open';
   // Where the sidebar shows a page's lists, ToDo's stand there; elsewhere they are chips in the header.
@@ -184,10 +185,10 @@ const TodoPage = () => {
 
   const sections: { id: string; label?: string; tone?: 'warning'; tasks: CalendarEvent[] }[] = listView === 'open'
     ? [
-      { id: 'overdue', label: 'Overdue', tone: 'warning' as const, tasks: groups.overdue },
-      { id: 'today', label: 'Today', tasks: groups.today },
-      { id: 'later', label: 'Later', tasks: groups.later },
-      { id: 'undated', label: 'No date', tasks: groups.undated },
+      { id: 'overdue', label: t('Overdue'), tone: 'warning' as const, tasks: groups.overdue },
+      { id: 'today', label: t('Today'), tasks: groups.today },
+      { id: 'later', label: t('Later'), tasks: groups.later },
+      { id: 'undated', label: t('No date'), tasks: groups.undated },
     ]
     : [{ id: listView, tasks: groups[listView] }];
   const filled = sections.filter(section => section.tasks.length);
@@ -224,31 +225,31 @@ const TodoPage = () => {
   // Views and lists stay in sight on every window size; nothing folds away.
   const filters = (
     <div className="space-y-2 px-4 pb-3 md:px-6">
-      <ChipGroup label="View">
+      <ChipGroup label={t('View')}>
         {(Object.keys(VIEWS) as View[]).filter(id => id !== 'assigned' || !listsInSidebar).map(id => (
           <Chip key={id} icon={VIEWS[id].icon} selected={view === id} onSelect={() => selectView(id)}
             count={id === 'done' || id === 'board' ? null : id === 'assigned' ? assignedCount : groups[id].length}
-            countTone={id === 'overdue' ? 'warning' : 'default'} countLabel={id === 'assigned' ? 'given to you' : 'tasks'}>
+            countTone={id === 'overdue' ? 'warning' : 'default'} countLabel={id === 'assigned' ? t('given to you') : tc('count', 'tasks')}>
             {VIEWS[id].label}
           </Chip>
         ))}
       </ChipGroup>
       {shownLists.length > 1 && !listsInSidebar && (
-        <ChipGroup label="List">
-          <Chip icon={CalendarDays} selected={!calendarId} onSelect={() => selectList(null)}>All lists</Chip>
+        <ChipGroup label={t('List')}>
+          <Chip icon={CalendarDays} selected={!calendarId} onSelect={() => selectList(null)}>{t('All lists')}</Chip>
           {shownLists.map(calendar => (
             <Chip key={calendar.id} color={calendar.color} selected={calendarId === calendar.id} onSelect={() => selectList(calendar.id)}
-              count={openCount(calendar.id)} countLabel="open tasks">
+              count={openCount(calendar.id)} countLabel={t('open tasks')}>
               {listName(calendar)}
             </Chip>
           ))}
         </ChipGroup>
       )}
       {view === 'board' && (
-        <ChipGroup label="Group by">
-          <Chip icon={FolderKanban} selected={by === 'project'} onSelect={() => show({ by: null })}>By project</Chip>
-          <Chip icon={Columns3} selected={by === 'state'} onSelect={() => show({ by: 'state' })}>By state</Chip>
-          <Chip icon={Users} selected={by === 'person'} onSelect={() => show({ by: 'person' })}>By person</Chip>
+        <ChipGroup label={t('Group by')}>
+          <Chip icon={FolderKanban} selected={by === 'project'} onSelect={() => show({ by: null })}>{t('By project')}</Chip>
+          <Chip icon={Columns3} selected={by === 'state'} onSelect={() => show({ by: 'state' })}>{t('By state')}</Chip>
+          <Chip icon={Users} selected={by === 'person'} onSelect={() => show({ by: 'person' })}>{t('By person')}</Chip>
         </ChipGroup>
       )}
     </div>
@@ -276,16 +277,16 @@ const TodoPage = () => {
   const lists = (moved: CalendarEvent | null) => listsInSidebar && (
     <PanelGroup>
       {shownLists.length > 1 && <>
-        <PanelItem icon={CalendarDays} active={!calendarId} onSelect={() => selectList(null)}>All lists</PanelItem>
+        <PanelItem icon={CalendarDays} active={!calendarId} onSelect={() => selectList(null)}>{t('All lists')}</PanelItem>
         {shownLists.map(calendar => (
           <DropTarget key={calendar.id} id={calendar.id} label={calendar.name} disabled={!moved || !takes(calendar, moved)}>
             <PanelItem color={calendar.color} active={calendarId === calendar.id} onSelect={() => selectList(calendar.id)}
-              count={openCount(calendar.id)} countLabel="open tasks">{listName(calendar)}</PanelItem>
+              count={openCount(calendar.id)} countLabel={t('open tasks')}>{listName(calendar)}</PanelItem>
           </DropTarget>
         ))}
       </>}
       <PanelItem icon={VIEWS.assigned.icon} active={view === 'assigned'} onSelect={() => selectView(view === 'assigned' ? 'open' : 'assigned')}
-        count={assignedCount} countLabel="given to you">{VIEWS.assigned.label}</PanelItem>
+        count={assignedCount} countLabel={t('given to you')}>{VIEWS.assigned.label}</PanelItem>
     </PanelGroup>
   );
 
@@ -294,34 +295,34 @@ const TodoPage = () => {
       empty: <li className="px-3 py-2 text-sm text-muted-foreground">{DROP_HERE[section.id]}</li> }))}
       getId={taskId} getName={taskName} canDrag={always} rows onMove={dropTask} canMoveTo={canMoveTo} onDrop={dropOnList}
       layout={(column, moved) => (
-    <PageShell panel={lists(moved) || undefined} panelLabel="Task lists">
+    <PageShell panel={lists(moved) || undefined} panelLabel={t('Task lists')}>
       {/* On a phone the rows' handle and menu stand where a floating action would: New task stays in the top bar there. */}
-      <PageHeader title={title} actions={phone && <Button size="icon" onClick={() => setCreating(true)} aria-label="New task"><Plus aria-hidden="true" /></Button>}>{filters}</PageHeader>
-      {!phone && <FloatingAction><Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />New task</Button></FloatingAction>}
+      <PageHeader title={title} actions={phone && <Button size="icon" onClick={() => setCreating(true)} aria-label={t('New task')}><Plus aria-hidden="true" /></Button>}>{filters}</PageHeader>
+      {!phone && <FloatingAction><Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t('New task')}</Button></FloatingAction>}
 
       <PageBody width={view === 'board' ? 'full' : columns.length > 1 ? 'wide' : 'reading'}>
         {hiddenTask && (
           <p className="mb-4 text-sm text-muted-foreground">
-            This task is in a list hidden from ToDo.{' '}
-            <Link to={`/calendar?event=${encodeURIComponent(hiddenTask)}`} className="rounded-sm font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Open in Calendar</Link>
+            {t('This task is in a list hidden from ToDo.')}{' '}
+            <Link to={`/calendar?event=${encodeURIComponent(hiddenTask)}`} className="rounded-sm font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t('Open in Calendar')}</Link>
           </p>
         )}
         <RefreshFailed query={tasksQuery} />
-        {tasksQuery.isLoading ? <LoadingState label="Loading tasks…" />
-          : tasksQuery.error && !taskList ? <ErrorState title="Could not load tasks" error={tasksQuery.error} onRetry={() => void tasksQuery.refetch()} retrying={tasksQuery.isFetching} />
+        {tasksQuery.isLoading ? <LoadingState label={t('Loading tasks…')} />
+          : tasksQuery.error && !taskList ? <ErrorState title={t('Could not load tasks')} error={tasksQuery.error} onRetry={() => void tasksQuery.refetch()} retrying={tasksQuery.isFetching} />
           : view === 'board' ? (
-            params.get('project') && !project ? <EmptyState icon={Columns3} title="This project is not in your lists any more" action={<Button variant="outline" onClick={() => show({ project: null })}>Back to the board</Button>} />
+            params.get('project') && !project ? <EmptyState icon={Columns3} title={t('This project is not in your lists any more')} action={<Button variant="outline" onClick={() => show({ project: null })}>{t('Back to the board')}</Button>} />
               : (
                 <TaskBoard tasks={boardTasks} project={project} listOf={listOf} showLists={!calendarId && shownLists.length > 1} by={by} actions={actions} timezone={timezone}
-                  paused={reorderable ? null : 'Moving needs a connection.'} onNew={() => setCreating(true)} onOpen={setEditing}
+                  paused={reorderable ? null : t('Moving needs a connection.')} onNew={() => setCreating(true)} onOpen={setEditing}
                   listBoard={`/todo?view=board${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} doneView={`/todo?view=done${calendarId ? `&list=${encodeURIComponent(calendarId)}` : ''}`} />
               )
           ) : view === 'assigned' ? <AssignedToMe sections={assigned} taskRow={task => <TaskRow key={task.id} {...shared(task)} />} listOf={listOf} actions={actions} timezone={timezone} />
           : total === 0 ? (
             <EmptyState icon={CheckCircle2}
-              title={view === 'done' ? 'Nothing done yet' : view === 'open' ? 'No open tasks' : `Nothing in ${VIEWS[view].label}`}
-              description={view === 'open' ? 'Create a task here, or turn on tasks for a calendar in Calendar.' : undefined}
-              action={view === 'done' ? undefined : <Button variant="outline" onClick={() => setCreating(true)}><Plus aria-hidden="true" />New task</Button>} />
+              title={view === 'done' ? t('Nothing done yet') : view === 'open' ? t('No open tasks') : t('Nothing in {label}', { label: VIEWS[view].label })}
+              description={view === 'open' ? t('Create a task here, or turn on tasks for a calendar in Calendar.') : undefined}
+              action={view === 'done' ? undefined : <Button variant="outline" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t('New task')}</Button>} />
           ) : (
             <div className={cn('space-y-4', columns.length > 1 && 'xl:grid xl:grid-cols-2 xl:items-start xl:gap-4 xl:space-y-0')}>
               {columns.map((group, index) => (
@@ -341,7 +342,7 @@ const TodoPage = () => {
       <MoveTaskDialog task={moving} onClose={() => setMoving(null)} actions={actions} timezone={timezone} />
       {/* On a phone a tap on a list moves the task at once; a move the calendar server has not confirmed shows on its row. */}
       {phone ? (
-        <MoveSheet open={!!movingList} onClose={() => setMovingList(null)} moving={movingList?.title ?? ''} find="Find a list" onPick={id => movingList && dropOnList(movingList, id)}
+        <MoveSheet open={!!movingList} onClose={() => setMovingList(null)} moving={movingList?.title ?? ''} find={t('Find a list')} onPick={id => movingList && dropOnList(movingList, id)}
           targets={moveLists.map(list => ({ id: list.id, label: list.name, color: list.color, here: list.id === movingList?.calendar_id,
             reason: movingList && listRefusal(list, { undated: movingList.is_todo_only, planned: isPlanned(movingList) }) }))} />
       ) : <MoveListDialog task={movingList} onClose={() => setMovingList(null)} actions={actions} calendars={moveLists} />}

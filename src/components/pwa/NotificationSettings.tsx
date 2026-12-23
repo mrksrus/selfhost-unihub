@@ -8,6 +8,8 @@ import { settingsHref } from '@/components/settings/settings-sections';
 import { api } from '@/lib/api';
 import { appNeedsUpdateForNotifications, appNotifications, appWithoutBridge, type AppNotifications, type AppNotificationState } from '@/lib/platform';
 import { enablePushSubscription, initServiceWorker, notificationSupport, pushEnabledForUser, requestNotificationPermission, revokeDevicePushSubscription, sendTestPush, setPushEnabledForUser } from '@/utils/service-worker';
+import { t } from '@/i18n';
+import { formatDate } from '@/i18n/format';
 
 export interface DeviceNotificationStatus {
   subscribed: boolean;
@@ -16,22 +18,22 @@ export interface DeviceNotificationStatus {
   pending?: number;
   lastError?: { message: string; at: string | null } | null;
 }
-const when = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const when = (value: string) => formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' });
 
 /** What the server knows about this device. The session line is for browsers; the app's connection keeps its session in use. */
 export function DeviceStatus({ status, session = true }: { status: DeviceNotificationStatus; session?: boolean }) {
   if (!status.subscribed) return null;
   return <ul className="text-sm text-muted-foreground space-y-1">
-    <li>{status.lastSentAt ? `Last delivered: ${when(status.lastSentAt)}` : 'Nothing delivered yet.'}{status.pending ? ` ${status.pending} waiting.` : ''}</li>
-    {status.lastError && <li className="text-destructive">Last problem: {status.lastError.message}{status.lastError.at ? ` (${when(status.lastError.at)})` : ''}</li>}
-    {session && status.sessionExpiresAt && <li>Signed in here until {when(status.sessionExpiresAt)}. Opening UniHub extends this.</li>}
+    <li>{status.lastSentAt ? t('Last delivered: {when}', { when: when(status.lastSentAt) }) : t('Nothing delivered yet.')}{status.pending ? t(' {pending} waiting.', { pending: status.pending }) : ''}</li>
+    {status.lastError && <li className="text-destructive">{status.lastError.at ? t('Last problem: {message} ({when})', { message: status.lastError.message, when: when(status.lastError.at) }) : t('Last problem: {message}', { message: status.lastError.message })}</li>}
+    {session && status.sessionExpiresAt && <li>{t('Signed in here until {when}. Opening UniHub extends this.', { when: when(status.sessionExpiresAt) })}</li>}
   </ul>;
 }
 
-const SECTION_TITLE = 'Notifications';
-const SECTION_DESCRIPTION = 'New mail and reminders, also while UniHub is closed.';
-const TEST_QUEUED = 'Test sent to the delivery queue. It should arrive shortly, even with the app minimized.';
-const TEST_RECENT = 'A test was recently queued. Please wait a moment.';
+const SECTION_TITLE = t('Notifications');
+const SECTION_DESCRIPTION = t('New mail and reminders, also while UniHub is closed.');
+const TEST_QUEUED = t('Test sent to the delivery queue. It should arrive shortly, even with the app minimized.');
+const TEST_RECENT = t('A test was recently queued. Please wait a moment.');
 
 export default function NotificationSettings() {
   // The app object is one per mount; the bridge itself does not change while the page is open.
@@ -45,8 +47,8 @@ export default function NotificationSettings() {
 /** Inside an Android app from before 0.22.1, which cannot show notifications; the update is on the Offline reading page. */
 function AppUpdateNeeded() {
   return <SettingsSection title={SECTION_TITLE} description={SECTION_DESCRIPTION}>
-    <SettingsRow label="This device" description="Notifications need a newer app. The update is under Settings → Offline reading → App.">
-      <Button variant="outline" asChild><Link to={settingsHref('offline')}>Open Offline reading</Link></Button>
+    <SettingsRow label={t('This device')} description={t('Notifications need a newer app. The update is under Settings → Offline reading → App.')}>
+      <Button variant="outline" asChild><Link to={settingsHref('offline')}>{t('Open Offline reading')}</Link></Button>
     </SettingsRow>
   </SettingsSection>;
 }
@@ -54,7 +56,7 @@ function AppUpdateNeeded() {
 /** The app cannot be reached from this page (an old WebView); it asks about notifications itself after sign-in. */
 function AppWithoutBridge() {
   return <SettingsSection title={SECTION_TITLE} description={SECTION_DESCRIPTION}>
-    <SettingsRow label="This device" description="This page cannot reach the app: update Android System WebView from the Play Store. Until then, the app asks about notifications once after sign-in, and its ongoing “Connected” notification has Turn off." />
+    <SettingsRow label={t('This device')} description={t('This page cannot reach the app: update Android System WebView from the Play Store. Until then, the app asks about notifications once after sign-in, and its ongoing “Connected” notification has Turn off.')} />
   </SettingsSection>;
 }
 
@@ -98,7 +100,7 @@ function AppNotificationSettings({ app }: { app: AppNotifications }) {
     const { epoch } = tickets.current;
     const ticket = ++tickets.current.sent;
     app.status().then(next => { applyReply(epoch, ticket, next); })
-      .catch(error => { if (epoch === tickets.current.epoch) setMessage(error instanceof Error ? error.message : 'Could not read the app’s notification state.'); });
+      .catch(error => { if (epoch === tickets.current.epoch) setMessage(error instanceof Error ? error.message : t('Could not read the app’s notification state.')); });
   }, [app, applyReply, user?.id, refresh]);
 
   // Android's dialogs (permission, background) cover the page; its state is read again when the page is back.
@@ -131,13 +133,13 @@ function AppNotificationSettings({ app }: { app: AppNotifications }) {
       const next = await action();
       if (applyReply(epoch, ticket, next)) setMessage(done(next));
     } catch (error) {
-      if (epoch === tickets.current.epoch) setMessage(error instanceof Error ? error.message : 'Could not change notifications.');
+      if (epoch === tickets.current.epoch) setMessage(error instanceof Error ? error.message : t('Could not change notifications.'));
     } finally {
       busyRef.current = false; setBusy(false);
     }
   };
-  const enable = () => run(() => app.enable(), next => next.enabled ? 'Notifications enabled on this device.' : '');
-  const disable = () => run(() => app.disable(), () => 'Notifications disabled on this device.');
+  const enable = () => run(() => app.enable(), next => next.enabled ? t('Notifications enabled on this device.') : '');
+  const disable = () => run(() => app.disable(), () => t('Notifications disabled on this device.'));
   const background = () => run(() => app.background(), () => '');
   const test = async () => {
     if (!endpoint) return;
@@ -148,36 +150,36 @@ function AppNotificationSettings({ app }: { app: AppNotifications }) {
       window.setTimeout(() => setRefresh(value => value + 1), 5000);
       setMessage(result.data?.queued ? TEST_QUEUED : TEST_RECENT);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not send test notification.');
+      setMessage(error instanceof Error ? error.message : t('Could not send test notification.'));
     } finally {
       busyRef.current = false; setBusy(false);
     }
   };
 
   const enabled = state?.enabled === true;
-  const description = !state ? (message ? 'Not available right now.' : 'Checking…')
+  const description = !state ? (message ? t('Not available right now.') : t('Checking…'))
     : state.permission === 'denied' ? (enabled
-      ? 'On, but blocked by Android. Allow notifications for UniHub in Android’s settings.'
-      : 'Blocked by Android. Allow notifications for UniHub in Android’s settings, then turn them on here.')
-    : enabled ? (state.connected ? 'On for this device, connected.' : 'On for this device, not connected yet.')
-    : 'Off for this device.';
+      ? t('On, but blocked by Android. Allow notifications for UniHub in Android’s settings.')
+      : t('Blocked by Android. Allow notifications for UniHub in Android’s settings, then turn them on here.'))
+    : enabled ? (state.connected ? t('On for this device, connected.') : t('On for this device, not connected yet.'))
+    : t('Off for this device.');
   const unregistered = enabled && status !== null && !status.subscribed;
   return <SettingsSection title={SECTION_TITLE} description={SECTION_DESCRIPTION}>
-    <SettingsRow label="This device" description={description}>
-      {enabled && <Button variant="outline" disabled={busy || !endpoint} onClick={test}>Send a test</Button>}
+    <SettingsRow label={t('This device')} description={description}>
+      {enabled && <Button variant="outline" disabled={busy || !endpoint} onClick={test}>{t('Send a test')}</Button>}
       <Button onClick={enabled ? disable : enable} disabled={busy || !state} variant={enabled ? 'outline' : 'default'}>
-        {busy && <Loader2 aria-hidden="true" className="animate-spin" />}{enabled ? 'Turn off' : 'Turn on'}
+        {busy && <Loader2 aria-hidden="true" className="animate-spin" />}{enabled ? t('Turn off') : t('Turn on')}
       </Button>
     </SettingsRow>
-    {enabled && state.background === 'restricted' && <SettingsRow label="In the background" description="Android may pause the connection while the app is not open, so notifications can arrive late or not at all.">
-      <Button variant="outline" disabled={busy} onClick={background}>Allow in background</Button>
+    {enabled && state.background === 'restricted' && <SettingsRow label={t('In the background')} description={t('Android may pause the connection while the app is not open, so notifications can arrive late or not at all.')}>
+      <Button variant="outline" disabled={busy} onClick={background}>{t('Allow in background')}</Button>
     </SettingsRow>}
     {(enabled || message) && <SettingsBlock className="space-y-2">
       {enabled && status && <DeviceStatus status={status} session={false} />}
-      {unregistered && <p className="text-sm text-destructive">The server has no registration for this phone. Turn notifications off and on again.</p>}
+      {unregistered && <p className="text-sm text-destructive">{t('The server has no registration for this phone. Turn notifications off and on again.')}</p>}
       {message && <p role="status" className="text-sm">{message}</p>}
     </SettingsBlock>}
-    <SettingsBlock><p className="text-xs text-muted-foreground">While notifications are on, the app stays connected to this server and keeps you signed in here. Android shows a quiet ongoing notification for the connection; it can be hidden in Android’s notification settings.</p></SettingsBlock>
+    <SettingsBlock><p className="text-xs text-muted-foreground">{t('While notifications are on, the app stays connected to this server and keeps you signed in here. Android shows a quiet ongoing notification for the connection; it can be hidden in Android’s notification settings.')}</p></SettingsBlock>
   </SettingsSection>;
 }
 
@@ -209,37 +211,37 @@ function BrowserNotificationSettings() {
     // Keep permission request in the button's user activation, before any network/SW await.
     const permissionRequest = requestNotificationPermission();
     setBusy(true); setMessage('');
-    try { await enablePushSubscription(user.id, await permissionRequest); setEnabled(true); setRefresh(value => value + 1); setMessage('Notifications enabled on this device.'); }
-    catch (error) { setMessage(error instanceof Error ? error.message : 'Could not enable notifications.'); }
+    try { await enablePushSubscription(user.id, await permissionRequest); setEnabled(true); setRefresh(value => value + 1); setMessage(t('Notifications enabled on this device.')); }
+    catch (error) { setMessage(error instanceof Error ? error.message : t('Could not enable notifications.')); }
     finally { setBusy(false); }
   };
   const disable = async () => {
     if (!user?.id) return;
     setBusy(true); setMessage('');
-    try { await revokeDevicePushSubscription(); setMessage('Notifications disabled on this device.'); }
-    catch { setMessage('Disabled locally. The server will remove the expired subscription.'); }
+    try { await revokeDevicePushSubscription(); setMessage(t('Notifications disabled on this device.')); }
+    catch { setMessage(t('Disabled locally. The server will remove the expired subscription.')); }
     finally { setPushEnabledForUser(user.id, false); setEnabled(false); setStatus({ subscribed: false }); setBusy(false); }
   };
   const test = async () => {
     setBusy(true); setMessage('');
     try { const queued = await sendTestPush(); window.setTimeout(() => setRefresh(value => value + 1), 5000); setMessage(queued ? TEST_QUEUED : TEST_RECENT); }
-    catch (error) { setMessage(error instanceof Error ? error.message : 'Could not send test notification.'); }
+    catch (error) { setMessage(error instanceof Error ? error.message : t('Could not send test notification.')); }
     finally { setBusy(false); }
   };
-  const state = !supported ? 'Use HTTPS and a browser that supports notifications. On iPhone or iPad, add UniHub to the Home Screen and open it there.'
-    : permission === 'denied' ? 'Notifications are blocked. Allow them in your browser or device settings, then turn them on here.'
-    : enabled ? 'On for this device.' : 'Off for this device.';
+  const state = !supported ? t('Use HTTPS and a browser that supports notifications. On iPhone or iPad, add UniHub to the Home Screen and open it there.')
+    : permission === 'denied' ? t('Notifications are blocked. Allow them in your browser or device settings, then turn them on here.')
+    : enabled ? t('On for this device.') : t('Off for this device.');
   return <SettingsSection title={SECTION_TITLE} description={SECTION_DESCRIPTION}>
-    <SettingsRow label="This device" description={state}>
-      {enabled && <Button variant="outline" disabled={busy} onClick={test}>Send a test</Button>}
+    <SettingsRow label={t('This device')} description={state}>
+      {enabled && <Button variant="outline" disabled={busy} onClick={test}>{t('Send a test')}</Button>}
       <Button onClick={enabled ? disable : enable} disabled={busy || !supported || (!enabled && permission === 'denied')} variant={enabled ? 'outline' : 'default'}>
-        {busy && <Loader2 aria-hidden="true" className="animate-spin" />}{enabled ? 'Turn off' : 'Turn on'}
+        {busy && <Loader2 aria-hidden="true" className="animate-spin" />}{enabled ? t('Turn off') : t('Turn on')}
       </Button>
     </SettingsRow>
     {(enabled || message) && <SettingsBlock className="space-y-2">
       {enabled && <DeviceStatus status={status} />}
       {message && <p role="status" className="text-sm">{message}</p>}
     </SettingsBlock>}
-    <SettingsBlock><p className="text-xs text-muted-foreground">If UniHub is not opened here for 3 weeks, this device is signed out and notifications stop. You are warned 2 days before.</p></SettingsBlock>
+    <SettingsBlock><p className="text-xs text-muted-foreground">{t('If UniHub is not opened here for 3 weeks, this device is signed out and notifications stop. You are warned 2 days before.')}</p></SettingsBlock>
   </SettingsSection>;
 }

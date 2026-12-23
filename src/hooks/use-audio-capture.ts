@@ -2,15 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { createPcm16WavBlob } from '@/lib/wav';
 import { appendCaptureBatch, createCapture, deleteCapture, finishCapture, listCaptures, recoverCapture } from '@/lib/recording-queue';
 import { useToast } from '@/hooks/use-toast';
+import { t } from '@/i18n';
+import { formatDateTime } from '@/i18n/format';
 
 // Audio of a running recording is written to the device this often, so a
 // crash or a closed app loses at most this much.
 const CAPTURE_FLUSH_MS = 2000;
 const VOICE_PROCESSING = ['autoGainControl', 'noiseSuppression', 'echoCancellation'] as const;
 const VOICE_PROCESSING_LABELS: Record<typeof VOICE_PROCESSING[number], string> = {
-  autoGainControl: 'automatic volume',
-  noiseSuppression: 'noise suppression',
-  echoCancellation: 'echo cancellation',
+  autoGainControl: t('automatic volume'),
+  noiseSuppression: t('noise suppression'),
+  echoCancellation: t('echo cancellation'),
 };
 
 export type CaptureState = 'idle' | 'recording' | 'paused';
@@ -134,7 +136,7 @@ export function useAudioCapture({ userId, draftTitle, onStart, onCaptured }: Opt
     const recover = async (capture: Awaited<ReturnType<typeof listCaptures>>[number]) => {
       const startedAt = new Date(capture.startedAt);
       const job = await recoverCapture(capture, {
-        title: `Recovered recording ${startedAt.toLocaleString()}`,
+        title: t('Recovered recording {when}', { when: formatDateTime(startedAt) }),
         original_filename: `recording-${startedAt.toISOString().replace(/[:.]/g, '-')}.wav`,
         content_type: 'audio/wav',
         duration_seconds: null,
@@ -145,7 +147,7 @@ export function useAudioCapture({ userId, draftTitle, onStart, onCaptured }: Opt
         tags: [],
       });
       if (job && !cancelled) {
-        toast({ title: 'Interrupted recording recovered', description: 'It is listed under "On this device". Check it and save it.' });
+        toast({ title: t('Interrupted recording recovered'), description: t('It is listed under "On this device". Check it and save it.') });
       }
     };
     void (async () => {
@@ -207,7 +209,7 @@ export function useAudioCapture({ userId, draftTitle, onStart, onCaptured }: Opt
       return { id: captureId, release: lock.release };
     } catch {
       lock.release?.();
-      toast({ title: 'Recording is kept in memory only', description: 'This browser does not allow storing it on the device. Keep the app open until you save it.' });
+      toast({ title: t('Recording is kept in memory only'), description: t('This browser does not allow storing it on the device. Keep the app open until you save it.') });
       return null;
     }
   };
@@ -260,7 +262,7 @@ export function useAudioCapture({ userId, draftTitle, onStart, onCaptured }: Opt
       webkitAudioContext?: typeof AudioContext;
     }).webkitAudioContext;
     if (!navigator.mediaDevices?.getUserMedia || !AudioContextClass || typeof AudioWorkletNode === 'undefined') {
-      toast({ title: 'Recording is not available in this browser', variant: 'destructive' });
+      toast({ title: t('Recording is not available in this browser'), variant: 'destructive' });
       return Promise.resolve();
     }
 
@@ -303,8 +305,8 @@ export function useAudioCapture({ userId, draftTitle, onStart, onCaptured }: Opt
         if (cancelled()) return;
         if (processing.length) {
           toast({
-            title: 'The browser keeps audio processing on',
-            description: `It did not allow turning off ${processing.map(key => VOICE_PROCESSING_LABELS[key]).join(', ')}. The volume may change on its own during the recording.`,
+            title: t('The browser keeps audio processing on'),
+            description: t('It did not allow turning off {join}. The volume may change on its own during the recording.', { join: processing.map(key => VOICE_PROCESSING_LABELS[key]).join(', ') }),
           });
         }
         // Keep the microphone's rate where available so capture does not need an
@@ -367,7 +369,7 @@ export function useAudioCapture({ userId, draftTitle, onStart, onCaptured }: Opt
         // A phone call or another app can take the microphone or suspend audio.
         // Keep what was recorded and tell the user.
         if (track) track.onended = () => {
-          toast({ title: 'The microphone was turned off', description: 'The recording was stopped. What was recorded so far is kept.', variant: 'destructive' });
+          toast({ title: t('The microphone was turned off'), description: t('The recording was stopped. What was recorded so far is kept.'), variant: 'destructive' });
           void stop();
         };
         context.onstatechange = () => {
@@ -375,7 +377,7 @@ export function useAudioCapture({ userId, draftTitle, onStart, onCaptured }: Opt
           void context.resume().catch(() => {});
           if (!interruptionShownRef.current) {
             interruptionShownRef.current = true;
-            toast({ title: 'Recording was interrupted', description: 'The system paused audio. The recording may have a gap.', variant: 'destructive' });
+            toast({ title: t('Recording was interrupted'), description: t('The system paused audio. The recording may have a gap.'), variant: 'destructive' });
           }
         };
 
@@ -407,8 +409,8 @@ export function useAudioCapture({ userId, draftTitle, onStart, onCaptured }: Opt
           dispose();
         }
         if (stale()) return;
-        const message = error instanceof Error ? error.message : 'Microphone access failed';
-        toast({ title: 'Could not start recording', description: message, variant: 'destructive' });
+        const message = error instanceof Error ? error.message : t('Microphone access failed');
+        toast({ title: t('Could not start recording'), description: message, variant: 'destructive' });
       } finally {
         if (!stale()) {
           startInFlightRef.current = null;
@@ -466,7 +468,7 @@ export function useAudioCapture({ userId, draftTitle, onStart, onCaptured }: Opt
       // preview that has already been finalized. Keep captured audio on timeout.
       worklet.port.onmessage = null;
       if (!stopConfirmed) {
-        toast({ title: 'Please check the recording preview', description: 'The recorder took too long to stop. The final moment of audio may be missing.', variant: 'destructive' });
+        toast({ title: t('Please check the recording preview'), description: t('The recorder took too long to stop. The final moment of audio may be missing.'), variant: 'destructive' });
       }
 
       const sampleCount = pcmSampleCountRef.current;
@@ -476,7 +478,7 @@ export function useAudioCapture({ userId, draftTitle, onStart, onCaptured }: Opt
       pcmSampleCountRef.current = 0;
       const stoppedAt = new Date();
       const filename = `recording-${stoppedAt.toISOString().replace(/[:.]/g, '-')}.wav`;
-      const recordingTitle = latest.current.draftTitle || `Recording ${stoppedAt.toLocaleString()}`;
+      const recordingTitle = latest.current.draftTitle || t('Recording {when}', { when: formatDateTime(stoppedAt) });
       const durationSeconds = sampleCount / sampleRate;
 
       // The finished file replaces the capture on the device as a draft, so
@@ -522,8 +524,8 @@ export function useAudioCapture({ userId, draftTitle, onStart, onCaptured }: Opt
       latest.current.onCaptured({ blob, filename, title: recordingTitle, durationSeconds, stoppedAt, jobId });
       setState('idle');
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Could not finish WAV recording';
-      toast({ title: 'Recording failed', description: message, variant: 'destructive' });
+      const message = error instanceof Error ? error.message : t('Could not finish WAV recording');
+      toast({ title: t('Recording failed'), description: message, variant: 'destructive' });
     } finally {
       workletStoppedResolveRef.current = null;
       setState('idle');

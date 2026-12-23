@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 export type ModuleId = 'mail' | 'calendar' | 'contacts' | 'recordings' | 'chat';
 export type ModulePreference = { id: ModuleId; label: string; visible: boolean; enabled: boolean; background: boolean; backgroundSupported?: boolean };
 // Pages are shown, hidden and ordered one by one. Enabling stays per module, so
@@ -10,16 +11,23 @@ const routePages: Record<string, PageId> = { mail: 'mail', calendar: 'calendar',
 const moduleIds = new Set<string>(Object.values(routeModules));
 // Same as PAGE_CATALOG in api/src/services/module-catalog.ts (checked by src/test/module-catalog-parity.test.ts).
 export const PAGE_CATALOG: Omit<PagePreference, 'visible'>[] = [
-  { id: 'mail', label: 'Mail', module: 'mail' },
-  { id: 'calendar', label: 'Calendar', module: 'calendar' },
-  { id: 'todo', label: 'ToDo', module: 'calendar' },
-  { id: 'contacts', label: 'Contacts', module: 'contacts' },
-  { id: 'recordings', label: 'Recordings', module: 'recordings' },
-  { id: 'music', label: 'Music', module: 'recordings' },
-  { id: 'chat', label: 'Chat', module: 'chat' },
-  { id: 'today', label: 'Today', module: null },
+  { id: 'mail', label: t('Mail'), module: 'mail' },
+  { id: 'calendar', label: t('Calendar'), module: 'calendar' },
+  { id: 'todo', label: t('ToDo'), module: 'calendar' },
+  { id: 'contacts', label: t('Contacts'), module: 'contacts' },
+  { id: 'recordings', label: t('Recordings'), module: 'recordings' },
+  { id: 'music', label: t('Music'), module: 'recordings' },
+  { id: 'chat', label: t('Chat'), module: 'chat' },
+  { id: 'today', label: t('Today'), module: null },
 ];
 const pageIds = new Set<string>(PAGE_CATALOG.map(page => page.id));
+const MODULE_LABELS: Record<ModuleId, string> = { mail: t('Mail'), calendar: t('Calendar and ToDo'), contacts: t('Contacts'), recordings: t('Recordings and Music'), chat: t('Chat') };
+/** The server names modules and pages in English: the page shows its own words for the ones it knows. */
+export const ownLabels = <T extends { modules: ModulePreference[]; pages?: PagePreference[] }>(data: T): T => ({
+  ...data,
+  modules: data.modules.map(module => ({ ...module, label: MODULE_LABELS[module.id] ?? module.label })),
+  pages: data.pages?.map(page => ({ ...page, label: PAGE_CATALOG.find(entry => entry.id === page.id)?.label ?? page.label })),
+});
 // Snapshots saved before a module was removed (Games in 0.12.0, Notes in 0.14.0) may still list it.
 export const knownModules = (modules: ModulePreference[]) => modules.filter(module => moduleIds.has(module.id));
 export const moduleForPath = (path: string) => routeModules[path.split('?')[0].split('/')[1]];
@@ -35,4 +43,4 @@ export function defaultPages(modules: ModulePreference[]): PagePreference[] {
 }
 export const knownPages = (pages: PagePreference[]) => pages.filter(page => pageIds.has(page.id));
 // Old device snapshots predate module settings; preserve their existing read-only behavior.
-export const legacyOfflineModules: ModulePreference[] = Object.entries({ mail: 'Mail', calendar: 'Calendar and ToDo', contacts: 'Contacts', recordings: 'Recordings and Music', chat: 'Chat' }).map(([id, label]) => ({ id: id as ModuleId, label, visible: true, enabled: true, background: true, backgroundSupported: id === 'mail' || id === 'calendar' }));
+export const legacyOfflineModules: ModulePreference[] = Object.entries(MODULE_LABELS).map(([id, label]) => ({ id: id as ModuleId, label, visible: true, enabled: true, background: true, backgroundSupported: id === 'mail' || id === 'calendar' }));

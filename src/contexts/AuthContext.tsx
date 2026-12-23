@@ -11,7 +11,7 @@ import { deviceLock } from '@/lib/platform';
 import { ApiError } from '@/lib/api-error';
 import type { InviteAcceptRequest } from '../../api/src/contracts/organisation';
 import type { StartResponse } from '../../api/src/contracts/start';
-import { languageAnswered, setLanguage } from '@/i18n';
+import { t, languageAnswered, setLanguage } from '@/i18n';
 
 const AUTH_CHANGE_KEY = 'unihub:auth-change';
 // A busy server (a saturated database) can take far longer than this; the
@@ -205,9 +205,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...(rulesRevision !== null ? { rules_revision: rulesRevision } : {}),
     });
 
-    if (version !== authVersion.current) return { error: new Error('The session changed. Please sign in again.') };
+    if (version !== authVersion.current) return { error: new Error(t('The session changed. Please sign in again.')) };
     if (response.error) {
-      return { error: new Error(response.error) };
+      return { error: new ApiError(response) };
     }
 
     // If approval is required, account created but not active
@@ -220,7 +220,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { error: null };
     }
 
-    return { error: new Error('Failed to sign up') };
+    return { error: new Error(t('Failed to sign up')) };
   };
 
   const acceptInvite = async (token: string, password: string, fullName: string | null = null, rulesRevision: number | null = null) => {
@@ -233,14 +233,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...(rulesRevision ? { rules_revision: rulesRevision } : {}),
     };
     const response = await api.post<{ csrfToken?: string; user?: User }>('/auth/invite/accept', body);
-    if (version !== authVersion.current) return { error: new Error('The session changed. Please sign in again.') };
+    if (version !== authVersion.current) return { error: new Error(t('The session changed. Please sign in again.')) };
     // ApiError keeps the code, so the page can tell an expired link (INVITE_INVALID) from a weak password.
     if (response.error) return { error: new ApiError(response) };
     if (response.data?.user) {
       await acceptSession(response.data.user, response.data.csrfToken, version);
       return { error: null };
     }
-    return { error: new Error('Failed to set up the account') };
+    return { error: new Error(t('Failed to set up the account')) };
   };
 
   const signIn = async (email: string, password: string) => {
@@ -252,9 +252,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       device: deviceBinding(),
     });
 
-    if (version !== authVersion.current) return { error: new Error('The session changed. Please sign in again.') };
+    if (version !== authVersion.current) return { error: new Error(t('The session changed. Please sign in again.')) };
     if (response.error) {
-      return { error: new Error(response.error) };
+      return { error: new ApiError(response) };
     }
 
     if (response.data?.requires2fa && response.data.challengeToken) {
@@ -266,7 +266,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { error: null };
     }
 
-    return { error: new Error('Failed to sign in') };
+    return { error: new Error(t('Failed to sign in')) };
   };
 
   const verifyTwoFactorLogin = async (challengeToken: string, code: string) => {
@@ -282,7 +282,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       device: deviceBinding(),
     });
 
-    if (version !== authVersion.current) return { error: new Error('The session changed. Please sign in again.') };
+    if (version !== authVersion.current) return { error: new Error(t('The session changed. Please sign in again.')) };
     if (response.error) {
       return { error: new Error(response.error) };
     }
@@ -296,7 +296,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
-    return { error: new Error('Failed to verify authentication code') };
+    return { error: new Error(t('Failed to verify authentication code')) };
   };
 
   const signOut = async () => {

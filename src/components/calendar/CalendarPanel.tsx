@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { formatDistanceToNowStrict } from 'date-fns';
 import { MoreHorizontal, Plus, Rows3, Settings2, Trash2 } from 'lucide-react';
 import { calendarServerLabel, isRemoteCalendarAccount, type CalendarAccount, type CalendarCalendar } from '@/lib/calendar-api';
 import type { CalendarAccounts } from '@/hooks/use-calendar-accounts';
@@ -22,20 +21,23 @@ import { buttonVariants } from '@/components/ui/button-variants';
 import { PanelGroup, PanelHeader, PanelItem } from '@/components/layout/PageShell';
 import { usePolicy } from '@/hooks/use-policies';
 import { PolicyMenuItem, PolicyNote } from '@/components/ui/policy-note';
+import { t } from '@/i18n';
+import { formatAgo } from '@/i18n/format';
+import { rich } from '@/i18n/rich';
 
 function accountSyncText(account: CalendarAccount) {
   const last = account.last_synced_at ? new Date(account.last_synced_at) : null;
-  const ago = last && !Number.isNaN(last.getTime()) ? formatDistanceToNowStrict(last, { addSuffix: true }) : null;
-  if (!account.is_active || account.sync_status === 'paused') return { text: account.sync_error || 'Sync paused', error: false };
-  if (account.sync_status === 'syncing') return { text: 'Syncing…', error: false };
-  if (account.sync_status === 'error') return { text: account.sync_error || 'Sync failed', error: true };
-  return { text: ago ? `Synced ${ago}` : 'Waiting for the first sync', error: false };
+  const ago = last && !Number.isNaN(last.getTime()) ? formatAgo(last) : null;
+  if (!account.is_active || account.sync_status === 'paused') return { text: account.sync_error || t('Sync paused'), error: false };
+  if (account.sync_status === 'syncing') return { text: t('Syncing…'), error: false };
+  if (account.sync_status === 'error') return { text: account.sync_error || t('Sync failed'), error: true };
+  return { text: ago ? t('Synced {ago}', { ago }) : t('Waiting for the first sync'), error: false };
 }
 
 type Confirm = { title: string; description: string; action: string; run: () => void };
 
 // Calendars of other people, of groups and of the organisation, under the person's own.
-const REACHED = [['user', 'Shared with me'], ['group', 'Groups'], ['organisation', 'Organisation']] as const;
+const REACHED = [['user', t('Shared with me')], ['group', t('Groups')], ['organisation', t('Organisation')]] as const;
 
 /** One calendar: shown or not, its name, whose it is and what stands out about it, and its settings. */
 function CalendarRow({ calendar, shown, detail, mark, onShow, onSettings }: {
@@ -56,7 +58,7 @@ function CalendarRow({ calendar, shown, detail, mark, onShow, onSettings }: {
         {mark && <span className="shrink-0 text-xs text-muted-foreground">{mark}</span>}
       </label>
       <Button variant="ghost" size="icon-xs" className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
-        aria-label={`Settings for ${calendar.name}`} onClick={onSettings}>
+        aria-label={t('Settings for {name}', { name: calendar.name })} onClick={onSettings}>
         <Settings2 aria-hidden="true" />
       </Button>
     </li>
@@ -109,32 +111,32 @@ export function CalendarPanel({ data, shownIds, onShow, layout, onStrips, onNewE
   }, [accounts, calendars]);
 
   const row = (calendar: CalendarCalendar, readOnly: boolean) => {
-    const offer = calendar.offer && (calendar.offer.to.id === user?.id ? 'Offered to you' : `Offered to ${calendar.offer.to.full_name || calendar.offer.to.email}`);
+    const offer = calendar.offer && (calendar.offer.to.id === user?.id ? t('Offered to you') : t('Offered to {value}', { value: calendar.offer.to.full_name || calendar.offer.to.email }));
     return (
       <CalendarRow key={calendar.id} calendar={calendar} shown={shownIds.includes(calendar.id)} onShow={shown => onShow(calendar, shown)} onSettings={() => onCalendarSettings(calendar)}
         detail={[calendar.owner_kind === 'organisation' ? null : ownerName(calendar), offer].filter(Boolean).join(' · ')}
-        mark={calendar.archived ? 'Archived' : calendar.permission === 'freebusy' ? 'Busy only' : calendar.permission === 'titles' ? 'Times and titles' : readOnly || calendar.permission === 'read' ? 'Read-only' : null} />
+        mark={calendar.archived ? t('Archived') : calendar.permission === 'freebusy' ? t('Busy only') : calendar.permission === 'titles' ? t('Times and titles') : readOnly || calendar.permission === 'read' ? t('Read-only') : null} />
     );
   };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PanelHeader title="Calendar" action={!(nested && newInHeader) && <Button size="sm" onClick={onNewEvent}><Plus aria-hidden="true" />New event</Button>} />
+      <PanelHeader title={t('Calendar')} action={!(nested && newInHeader) && <Button size="sm" onClick={onNewEvent}><Plus aria-hidden="true" />{t('New event')}</Button>} />
       <div className="min-h-0 flex-1 overflow-y-auto pb-3">
         {accountsQuery.error || calendarsQuery.error ? (
-          <div className="px-3"><ErrorState title="Could not load calendars" error={calendarsQuery.error ?? accountsQuery.error}
+          <div className="px-3"><ErrorState title={t('Could not load calendars')} error={calendarsQuery.error ?? accountsQuery.error}
             onRetry={() => { void accountsQuery.refetch(); void calendarsQuery.refetch(); }}
             retrying={accountsQuery.isFetching || calendarsQuery.isFetching} /></div>
         ) : accountsQuery.isLoading || calendarsQuery.isLoading ? (
-          <LoadingState compact label="Loading calendars…" />
+          <LoadingState compact label={t('Loading calendars…')} />
         ) : <>
           {layout.offered && (
-            <section aria-label="Strips from another device" className="mx-3 mb-2 rounded-row bg-muted p-3 text-sm">
-              <p className="font-medium">Use your strips from another device?</p>
-              <p className="mt-1 text-xs text-muted-foreground">{deviceLabel(layout.offered)} has {layoutSummary(layout.offered).strips}. {usedAgo(layout.offered)}.</p>
+            <section aria-label={t('Strips from another device')} className="mx-3 mb-2 rounded-row bg-muted p-3 text-sm">
+              <p className="font-medium">{t('Use your strips from another device?')}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t('{device} has {strips}. {used}.', { device: deviceLabel(layout.offered), strips: layoutSummary(layout.offered).strips, used: usedAgo(layout.offered) })}</p>
               <div className="mt-2.5 flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => layout.copy(layout.offered!)}>Use them here</Button>
-                <Button size="sm" variant="outline" onClick={layout.dismissOffer}>Not now</Button>
+                <Button size="sm" onClick={() => layout.copy(layout.offered!)}>{t('Use them here')}</Button>
+                <Button size="sm" variant="outline" onClick={layout.dismissOffer}>{t('Not now')}</Button>
               </div>
             </section>
           )}
@@ -142,22 +144,22 @@ export function CalendarPanel({ data, shownIds, onShow, layout, onStrips, onNewE
           {calendars.filter(calendar => calendar.offer?.to.id === user?.id).map(calendar => {
             const from = calendar.offer!.by ?? calendar.owner;
             return (
-              <section key={calendar.id} aria-label={`Offer of ${calendar.name}`} className="mx-3 mb-2 rounded-row bg-muted p-3 text-sm">
-                <p><span className="font-medium">{from?.full_name || from?.email || 'Someone'}</span> offers you the calendar <span className="font-medium">{calendar.name}</span>.</p>
-                <p className="mt-1 text-xs text-muted-foreground">If you accept, it is yours with all its events. {ownerName(calendar) ?? 'Its owner'} can still edit it.</p>
+              <section key={calendar.id} aria-label={t('Offer of {name}', { name: calendar.name })} className="mx-3 mb-2 rounded-row bg-muted p-3 text-sm">
+                <p>{rich('<b>{from}</b> offers you the calendar <b>{name}</b>.', { b: text => <span className="font-medium">{text}</span> }, { from: from?.full_name || from?.email || t('Someone'), name: calendar.name })}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{ownerName(calendar) ? t('If you accept, it is yours with all its events. {owner} can still edit it.', { owner: ownerName(calendar) ?? '' }) : t('If you accept, it is yours with all its events. Its owner can still edit it.')}</p>
                 <div className="mt-2.5 flex gap-2">
-                  <Button size="sm" disabled={offers.accept.isPending || offers.end.isPending} onClick={() => offers.accept.mutate({ id: calendar.id, name: calendar.name })}>Accept</Button>
-                  <Button size="sm" variant="outline" disabled={offers.accept.isPending || offers.end.isPending} onClick={() => offers.end.mutate({ id: calendar.id })}>Decline</Button>
+                  <Button size="sm" disabled={offers.accept.isPending || offers.end.isPending} onClick={() => offers.accept.mutate({ id: calendar.id, name: calendar.name })}>{t('Accept')}</Button>
+                  <Button size="sm" variant="outline" disabled={offers.accept.isPending || offers.end.isPending} onClick={() => offers.end.mutate({ id: calendar.id })}>{t('Decline')}</Button>
                 </div>
               </section>
             );
           })}
         {groups.length === 0 && reached.length === 0 ? (
-          <p className="px-4 py-2 text-sm text-muted-foreground">No calendars yet. Add an account to start.</p>
+          <p className="px-4 py-2 text-sm text-muted-foreground">{t('No calendars yet. Add an account to start.')}</p>
         ) : groups.map(({ account, calendars: accountCalendars }) => {
           const remote = isRemoteCalendarAccount(account);
           const status = account && remote ? accountSyncText(account) : null;
-          const name = account?.display_name || account?.account_email || 'Calendars';
+          const name = account?.display_name || account?.account_email || t('Calendars');
           return (
             <section key={account?.id ?? accountCalendars[0]?.account_id} aria-label={name} className="px-2 py-2">
               <div className="flex items-start gap-1 px-2 pb-1 touch:pb-2.5">
@@ -165,36 +167,36 @@ export function CalendarPanel({ data, shownIds, onShow, layout, onStrips, onNewE
                   <h2 className="truncate text-xs font-medium text-muted-foreground" title={name}>{name}</h2>
                   <p className={cn('truncate text-xs', status?.error ? 'text-destructive' : 'text-muted-foreground/80')}>
                     {status ? status.text : calendarServerLabel(account)}
-                    {account?.mail_account_id ? ' · from a mail account' : ''}
+                    {account?.mail_account_id ? t(' · from a mail account') : ''}
                   </p>
                 </div>
                 {account && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-xs" className="shrink-0" aria-label={`Actions for ${name}`}><MoreHorizontal aria-hidden="true" /></Button>
+                      <Button variant="ghost" size="icon-xs" className="shrink-0" aria-label={t('Actions for {name}', { name })}><MoreHorizontal aria-hidden="true" /></Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       {remote && account.is_active && (
-                        <DropdownMenuItem disabled={data.syncAccount.isPending} onClick={() => data.syncAccount.mutate(account.id)}>Sync now</DropdownMenuItem>
+                        <DropdownMenuItem disabled={data.syncAccount.isPending} onClick={() => data.syncAccount.mutate(account.id)}>{t('Sync now')}</DropdownMenuItem>
                       )}
                       {remote && (
                         <DropdownMenuItem onClick={() => data.setAccountActive.mutate({ id: account.id, active: !account.is_active })}>
-                          {account.is_active ? 'Pause sync' : 'Resume sync'}
+                          {account.is_active ? t('Pause sync') : t('Resume sync')}
                         </DropdownMenuItem>
                       )}
-                      {remote && <DropdownMenuItem onClick={() => onAccountCalendars(account.id)}>Calendars of this account…</DropdownMenuItem>}
-                      {!remote && <DropdownMenuItem onClick={() => onAddCalendar(account.id)}>Add a calendar</DropdownMenuItem>}
+                      {remote && <DropdownMenuItem onClick={() => onAccountCalendars(account.id)}>{t('Calendars of this account…')}</DropdownMenuItem>}
+                      {!remote && <DropdownMenuItem onClick={() => onAddCalendar(account.id)}>{t('Add a calendar')}</DropdownMenuItem>}
                       <DropdownMenuSeparator />
                       <PolicyMenuItem lock={remote ? removePolicy.lock : undefined} className="text-destructive focus:text-destructive" onClick={() => setConfirm(remote ? {
-                        title: `Remove ${name}?`,
-                        description: 'Its calendars and events are removed from UniHub. Nothing is deleted on the calendar server.',
-                        action: 'Remove account', run: () => data.deleteAccount.mutate(account.id),
+                        title: t('Remove {name}?', { name }),
+                        description: t('Its calendars and events are removed from UniHub. Nothing is deleted on the calendar server.'),
+                        action: t('Remove account'), run: () => data.deleteAccount.mutate(account.id),
                       } : {
-                        title: `Delete ${name}?`,
-                        description: 'All its calendars and their events are deleted. This cannot be undone.',
-                        action: 'Delete account', run: () => data.deleteAccount.mutate(account.id),
+                        title: t('Delete {name}?', { name }),
+                        description: t('All its calendars and their events are deleted. This cannot be undone.'),
+                        action: t('Delete account'), run: () => data.deleteAccount.mutate(account.id),
                       })}>
-                        {remote ? 'Remove account' : 'Delete account'}
+                        {remote ? t('Remove account') : t('Delete account')}
                       </PolicyMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -218,12 +220,12 @@ export function CalendarPanel({ data, shownIds, onShow, layout, onStrips, onNewE
         })}
         {/* In the sidebar its plus stands under the tick boxes. */}
         <div className={cn('pt-2', nested ? 'px-2' : 'px-4')}>
-          <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={onAddAccount} disabled={!!addPolicy.lock}><Plus aria-hidden="true" />Add calendar account</Button>
+          <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={onAddAccount} disabled={!!addPolicy.lock}><Plus aria-hidden="true" />{t('Add calendar account')}</Button>
           {addPolicy.lock && <PolicyNote reason={addPolicy.lock} />}
         </div>
         <PanelGroup className="mt-2">
-          <PanelItem icon={Rows3} onSelect={onStrips}>Strips…</PanelItem>
-          <PanelItem icon={Trash2} active={binOpen} onSelect={onOpenBin}>Bin</PanelItem>
+          <PanelItem icon={Rows3} onSelect={onStrips}>{t('Strips…')}</PanelItem>
+          <PanelItem icon={Trash2} active={binOpen} onSelect={onOpenBin}>{t('Bin')}</PanelItem>
         </PanelGroup>
       </div>
 
@@ -234,7 +236,7 @@ export function CalendarPanel({ data, shownIds, onShow, layout, onStrips, onNewE
             <AlertDialogDescription>{confirm?.description}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
             <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => confirm?.run()}>{confirm?.action}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

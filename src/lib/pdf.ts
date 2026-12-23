@@ -1,4 +1,5 @@
 import type * as PdfJsModule from 'pdfjs-dist';
+import { t } from '@/i18n';
 
 export type PdfJs = typeof PdfJsModule;
 
@@ -35,7 +36,7 @@ export function pdfDocumentOptions(data: Uint8Array) {
 
 /** The reason pdf.js gave, as one line under "Could not show this PDF". */
 export function pdfFailureDetail(error: unknown) {
-  if (error && typeof error === 'object' && 'name' in error && error.name === 'PasswordException') return 'The PDF is protected with a password.';
+  if (error && typeof error === 'object' && 'name' in error && error.name === 'PasswordException') return t('The PDF is protected with a password.');
   const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   return text.length > 200 ? `${text.slice(0, 199)}…` : text;
 }

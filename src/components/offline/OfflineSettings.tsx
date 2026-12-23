@@ -7,6 +7,8 @@ import { captureOfflineSave, clearOfflineData, getOfflineSnapshotInfo, saveOffli
 import { Button } from '@/components/ui/button';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { usePolicy } from '@/hooks/use-policies';
+import { t } from '@/i18n';
+import { formatDateTime, formatNumber } from '@/i18n/format';
 
 type Info = Awaited<ReturnType<typeof getOfflineSnapshotInfo>>;
 
@@ -38,11 +40,11 @@ export default function OfflineSettings() {
     try {
       const token = captureOfflineSave(user.id);
       const response = await api.get<{ snapshot: OfflineSnapshot }>('/offline/snapshot', { signal: controller.signal });
-      if (response.error || !response.data?.snapshot) throw new Error(response.error || 'Offline data was incomplete.');
+      if (response.error || !response.data?.snapshot) throw new Error(response.error || t('Offline data was incomplete.'));
       if (controller.signal.aborted) return;
       await saveOfflineSnapshot(response.data.snapshot, user, controller.signal, token);
     } catch (error) {
-      if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Offline sync failed.');
+      if (!controller.signal.aborted) setError(error instanceof Error ? error.message : t('Offline sync failed.'));
     } finally {
       if (request.current === controller) { request.current = null; setBusy(null); }
     }
@@ -54,21 +56,21 @@ export default function OfflineSettings() {
     setBusy('clearing');
     setError('');
     try { await clearOfflineData(); setInfo(null); }
-    catch (error) { setError(error instanceof Error ? error.message : 'Could not clear offline data.'); }
+    catch (error) { setError(error instanceof Error ? error.message : t('Could not clear offline data.')); }
     finally { setBusy(null); }
   };
 
-  const description = loadingInfo ? 'Checking saved data…'
-    : info ? <>{info.emails} emails, {info.contacts} contacts and {info.events} events, {(info.bytes / 1024 / 1024).toFixed(1)} MiB. Saved {new Date(info.savedAt).toLocaleString()}.</>
-    : lock ? 'Not available on this server.'
-    : 'Off for this device.';
+  const description = loadingInfo ? t('Checking saved data…')
+    : info ? <>{t('{emails} emails, {contacts} contacts and {events} events, {size} MiB. Saved {when}.', { emails: info.emails, contacts: info.contacts, events: info.events, size: formatNumber(info.bytes / 1024 / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), when: formatDateTime(new Date(info.savedAt)) })}</>
+    : lock ? t('Not available on this server.')
+    : t('Off for this device.');
 
   return (
-    <SettingsSection title="Offline reading" description="The latest 100 emails, your contacts and events (up to 32 MiB), readable without a connection. Cleared when you sign out.">
-      <SettingsRow label="This device" description={description} lock={lock}>
-        {info && <Button type="button" variant="outline" disabled={!!busy} onClick={() => void clear()}>{busy === 'clearing' ? 'Clearing…' : 'Clear'}</Button>}
+    <SettingsSection title={t('Offline reading')} description={t('The latest 100 emails, your contacts and events (up to 32 MiB), readable without a connection. Cleared when you sign out.')}>
+      <SettingsRow label={t('This device')} description={description} lock={lock}>
+        {info && <Button type="button" variant="outline" disabled={!!busy} onClick={() => void clear()}>{busy === 'clearing' ? t('Clearing…') : t('Clear')}</Button>}
         <Button type="button" variant={info ? 'outline' : 'default'} onClick={() => void sync()} disabled={!!busy || loadingInfo || isOffline || !isOnline() || !!lock}>
-          {busy === 'saving' ? 'Saving…' : info ? 'Refresh now' : 'Turn on'}
+          {busy === 'saving' ? t('Saving…') : info ? t('Refresh now') : t('Turn on')}
         </Button>
       </SettingsRow>
       {error && <SettingsBlock><p role="alert" className="text-sm text-destructive">{error}</p></SettingsBlock>}

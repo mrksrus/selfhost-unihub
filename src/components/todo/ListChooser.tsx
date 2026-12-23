@@ -3,6 +3,7 @@ import type { CalendarCalendar } from '@/lib/calendar-api';
 import { groupByAccount, listRefusal } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { t } from '@/i18n';
 
 interface Props {
   id: string;
@@ -32,7 +33,7 @@ interface Props {
  * the chooser only shows them. The chosen entry shows its colour and name;
  * with more than one account, its account too.
  */
-export function ListChooser({ id, calendars, value, onChange, undated = false, planned = false, unavailable = {}, forTask = false, disabled, extra, placeholder = 'Choose a list', className, 'aria-label': ariaLabel }: Props) {
+export function ListChooser({ id, calendars, value, onChange, undated = false, planned = false, unavailable = {}, forTask = false, disabled, extra, placeholder = t('Choose a list'), className, 'aria-label': ariaLabel }: Props) {
   const groups = useMemo(() => groupByAccount(calendars), [calendars]);
   const chosen = calendars.find(calendar => calendar.id === value);
   const severalAccounts = groups.length > 1;
@@ -64,7 +65,7 @@ export function ListChooser({ id, calendars, value, onChange, undated = false, p
             <SelectLabel className="text-xs font-normal text-muted-foreground">{group.label}</SelectLabel>
             {group.calendars.map(calendar => {
               const reason = reasonFor(calendar);
-              const note = reason ?? (forTask && !calendar.auto_todo_enabled ? 'Not shown in ToDo' : null);
+              const note = reason ?? (forTask && !calendar.auto_todo_enabled ? t('Not shown in ToDo') : null);
               return (
                 <SelectItem key={calendar.id} value={calendar.id} disabled={!!reason} textValue={calendar.name}>
                   {/* The dot stays beside the first line; a long name wraps within the popup, and the note follows it. */}

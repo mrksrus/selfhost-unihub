@@ -11,6 +11,7 @@ import type {
   ContactSingleField, ContactValueKind, DismissDuplicatesRequest, DuplicateConfidence, DuplicatesResponse, ExportFormat, ImportCommitRequest, ImportStatus,
   ImportSummary, MergeRecord, MergeRequest, MergeResult, UndoMergeResult,
 } from '../../api/src/contracts/contacts';
+import { t } from '@/i18n';
 
 export type {
   Address, AddressInput, AutoMergeResult, ContactDetail, ImportCardSummary, ContactInput, ContactName, ContactPhoto, ContactRecord, ContactSingleField,
@@ -28,13 +29,13 @@ export async function fetchAllContacts(signal?: AbortSignal): Promise<Contact[]>
   while (true) {
     const response = await api.get<ContactListResponse>(`/contacts?limit=2000&offset=${offset}`, { signal });
     if (response.error) throw new ApiError(response);
-    if (!Array.isArray(response.data?.contacts)) throw new Error('Invalid contacts response');
+    if (!Array.isArray(response.data?.contacts)) throw new Error(t('Invalid contacts response'));
     const page = response.data.contacts;
     for (const contact of page) {
       if (!seen.has(contact.id)) { seen.add(contact.id); contacts.push(contact); }
     }
     if (!response.data.has_more) return contacts;
-    if (!page.length) throw new Error('Contacts pagination did not advance. Please refresh.');
+    if (!page.length) throw new Error(t('Contacts pagination did not advance. Please refresh.'));
     offset += page.length;
   }
 }
@@ -91,15 +92,15 @@ const MERGE_REFUSALS = new Set(['VERSION_CONFLICT', 'CHOICE_REQUIRED', 'TOO_MANY
 export const CONTACT_PHOTO_MAX_BYTES = 20 * 1024 * 1024;
 
 const required = <T,>(value: T | undefined, what: string): T => {
-  if (value === undefined) throw new Error(`The server sent no ${what}.`);
+  if (value === undefined) throw new Error(t('The server sent no {what}.', { what }));
   return value;
 };
 
 async function setPhoto(id: string, file: Blob) {
-  if (file.size > CONTACT_PHOTO_MAX_BYTES) throw new ApiError({ error: `This picture is larger than ${CONTACT_PHOTO_MAX_BYTES / 1024 / 1024} MB.`, status: 413, code: 'PHOTO_TOO_LARGE' });
+  if (file.size > CONTACT_PHOTO_MAX_BYTES) throw new ApiError({ error: t('This picture is larger than {value} MB.', { value: CONTACT_PHOTO_MAX_BYTES / 1024 / 1024 }), status: 413, code: 'PHOTO_TOO_LARGE' });
   const response = await api.uploadBlob<ContactResponse>(`/contacts/${encodeURIComponent(id)}/photo`, file, file.type || 'application/octet-stream', 'PUT');
   // The request boundary's own size refusal carries no code.
-  if (response.error && response.status === 413 && !response.code) throw new ApiError({ ...response, error: `This picture is larger than ${CONTACT_PHOTO_MAX_BYTES / 1024 / 1024} MB.`, code: 'PHOTO_TOO_LARGE' });
+  if (response.error && response.status === 413 && !response.code) throw new ApiError({ ...response, error: t('This picture is larger than {value} MB.', { value: CONTACT_PHOTO_MAX_BYTES / 1024 / 1024 }), code: 'PHOTO_TOO_LARGE' });
   return required(unwrap(response)?.contact, 'contact');
 }
 
@@ -135,21 +136,21 @@ export const contactsApi = {
   removePhoto: async (id: string) => required(unwrap(await api.delete<ContactResponse>(`/contacts/${encodeURIComponent(id)}/photo`))?.contact, 'contact'),
 
   // Duplicates and merges (slices 5 and 6).
-  duplicates: async (min: DuplicateConfidence, signal?: AbortSignal) => required(unwrap(await api.get<DuplicatesResponse>(`/contacts/duplicates?min=${min}`, { signal })), 'duplicate groups'),
+  duplicates: async (min: DuplicateConfidence, signal?: AbortSignal) => required(unwrap(await api.get<DuplicatesResponse>(`/contacts/duplicates?min=${min}`, { signal })), t('duplicate groups')),
   dismissDuplicates: async (contactIds: string[]) => { unwrap(await api.post('/contacts/duplicates/dismiss', { contact_ids: contactIds } satisfies DismissDuplicatesRequest)); },
   merge: async (request: MergeRequest) => {
     const response = await api.post<MergeResult>('/contacts/merges', request);
     if (response.error && typeof response.code === 'string' && MERGE_REFUSALS.has(response.code)) throw new MergeRefused(response);
-    return required(unwrap(response), 'merge result');
+    return required(unwrap(response), t('merge result'));
   },
-  mergeAll: async (groupIds: string[]) => required(unwrap(await api.post<AutoMergeResult>('/contacts/merges/auto', { group_ids: groupIds, min: 'high' } satisfies AutoMergeRequest)), 'merge results'),
+  mergeAll: async (groupIds: string[]) => required(unwrap(await api.post<AutoMergeResult>('/contacts/merges/auto', { group_ids: groupIds, min: 'high' } satisfies AutoMergeRequest)), t('merge results')),
   merges: async (signal?: AbortSignal) => required(unwrap(await api.get<{ merges: MergeRecord[] }>('/contacts/merges', { signal })), 'merges').merges ?? [],
-  undoMerge: async (mergeId: string) => required(unwrap(await api.post<UndoMergeResult>(`/contacts/merges/${encodeURIComponent(mergeId)}/undo`, {})), 'undo result'),
+  undoMerge: async (mergeId: string) => required(unwrap(await api.post<UndoMergeResult>(`/contacts/merges/${encodeURIComponent(mergeId)}/undo`, {})), t('undo result')),
 
   // Import with preview (slice 3): the file is staged, nothing is written before the commit.
-  stageImport: async (file: File) => required(unwrap(await api.uploadBlob<ImportSummary>('/contacts/imports', file, file.type || 'application/octet-stream')), 'import summary'),
-  commitImport: async (id: string, decisions: ImportCommitRequest['decisions']) => required(unwrap(await api.post<ImportStatus>(`/contacts/imports/${encodeURIComponent(id)}/commit`, { decisions } satisfies ImportCommitRequest)), 'import status'),
-  importStatus: async (id: string, signal?: AbortSignal) => required(unwrap(await api.get<ImportStatus>(`/contacts/imports/${encodeURIComponent(id)}`, { signal })), 'import status'),
+  stageImport: async (file: File) => required(unwrap(await api.uploadBlob<ImportSummary>('/contacts/imports', file, file.type || 'application/octet-stream')), t('import summary')),
+  commitImport: async (id: string, decisions: ImportCommitRequest['decisions']) => required(unwrap(await api.post<ImportStatus>(`/contacts/imports/${encodeURIComponent(id)}/commit`, { decisions } satisfies ImportCommitRequest)), t('import status')),
+  importStatus: async (id: string, signal?: AbortSignal) => required(unwrap(await api.get<ImportStatus>(`/contacts/imports/${encodeURIComponent(id)}`, { signal })), t('import status')),
 
   // Export: every contact, or the selection.
   exportAll: (format: ExportFormat) => api.getBlob(`/contacts/export?format=${format}`),

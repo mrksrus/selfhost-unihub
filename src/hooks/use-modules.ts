@@ -5,7 +5,8 @@ import { api } from '@/lib/api';
 import { usePolicies } from '@/hooks/use-policies';
 import { pageLock } from '@/lib/policies-api';
 
-import { defaultPages, knownPages, moduleForPath, pageForPath, type ModuleId, type ModulePreference, type PageId, type PagePreference } from '@/lib/modules';
+import { defaultPages, knownPages, moduleForPath, ownLabels, pageForPath, type ModuleId, type ModulePreference, type PageId, type PagePreference } from '@/lib/modules';
+import { t } from '@/i18n';
 export type { ModuleId, ModulePreference, PageId, PagePreference } from '@/lib/modules';
 export { moduleForPath } from '@/lib/modules';
 // Filled together with ['modules'] from the same answer.
@@ -15,7 +16,8 @@ function storePages(client: QueryClient, data: ModulesResponse) {
   client.setQueryData(PAGES_QUERY_KEY, data.pages ? knownPages(data.pages) : defaultPages(data.modules));
 }
 /** Both module queries from an answer that carries them (the start answer). */
-export function seedModules(client: QueryClient, data: ModulesResponse) {
+export function seedModules(client: QueryClient, answer: ModulesResponse) {
+  const data = ownLabels(answer);
   client.setQueryData(['modules'], data.modules);
   storePages(client, data);
 }
@@ -30,9 +32,10 @@ export function useModules() {
   const query = useQuery({ queryKey: ['modules'], enabled: !!user, retry: false, networkMode: 'always', staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const response = await api.get<ModulesResponse>('/modules', { signal });
-      if (response.error || !response.data?.modules) throw new Error(response.error || 'Module preferences unavailable.');
-      storePages(client, response.data);
-      return response.data.modules;
+      if (response.error || !response.data?.modules) throw new Error(response.error || t('Module preferences unavailable.'));
+      const data = ownLabels(response.data);
+      storePages(client, data);
+      return data.modules;
     },
   });
   const modules = query.data || [];
@@ -55,23 +58,23 @@ export function useModules() {
 async function saveModules(body: Record<string, unknown>, failure: string) {
   const response = await api.put<ModulesResponse>('/modules', body);
   if (response.error || !response.data?.modules) throw new Error(response.error || failure);
-  return response.data;
+  return ownLabels(response.data);
 }
 export function useUpdateModule() {
   const client = useQueryClient();
   return useMutation({ mutationFn: ({ id, patch }: { id: ModuleId; patch: Partial<Pick<ModulePreference, 'visible' | 'enabled' | 'background'>> }) =>
-    saveModules({ modules: { [id]: patch } }, 'Module preferences were not saved.'),
+    saveModules({ modules: { [id]: patch } }, t('Module preferences were not saved.')),
   onSuccess: async (data, variables) => { client.setQueryData(['modules'], data.modules); storePages(client, data); await client.invalidateQueries(); if (variables.patch.enabled === false) await clearOfflineData(); } });
 }
 export function useUpdatePage() {
   const client = useQueryClient();
   return useMutation({ mutationFn: ({ id, visible }: { id: PageId; visible: boolean }) =>
-    saveModules({ pages: { [id]: { visible } } }, 'Page was not saved.'),
+    saveModules({ pages: { [id]: { visible } } }, t('Page was not saved.')),
   onSuccess: data => { client.setQueryData(['modules'], data.modules); storePages(client, data); } });
 }
 export function useReorderPages() {
   const client = useQueryClient();
-  return useMutation({ mutationFn: (order: PageId[]) => saveModules({ page_order: order }, 'Page order was not saved.'),
+  return useMutation({ mutationFn: (order: PageId[]) => saveModules({ page_order: order }, t('Page order was not saved.')),
     onMutate: order => {
       // Move rows at once; the server's answer replaces this.
       const previous = client.getQueryData<PagePreference[]>(PAGES_QUERY_KEY);
