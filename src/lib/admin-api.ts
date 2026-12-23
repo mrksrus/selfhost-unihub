@@ -1,3 +1,4 @@
+import { connectionRef } from '@/lib/ai-access-api';
 import { api } from '@/lib/api';
 import { ApiError, unwrap } from '@/lib/api-error';
 import type {
@@ -288,6 +289,25 @@ const ACTIONS: Record<string, string> = {
   'logs.level_changed': 'Changed the app log level',
   'logs.settings_changed': 'Changed the log settings',
   'logs.downloaded': 'Downloaded a day of the app log',
+  // AI access: the sentences with a reason or a name are in auditActionLabel.
+  'ai.connection_made': 'Connected an AI app',
+  'ai.connection_revoked': 'Revoked an AI connection',
+  'ai.connection_refused': 'An AI app was refused a connection',
+  'ai.token_used': 'An AI connection was used',
+};
+// Why AI connections ended without anyone revoking them, and why one was refused at the Connect page.
+const AI_ENDED: Record<string, string> = {
+  role: 'AI administration connections ended: no longer an administrator',
+  two_factor_off: 'AI connections ended: two-factor authentication was turned off',
+  sessions_ended: 'AI connections ended with every sign-in',
+  code_reused: 'An AI connection ended: its sign-in code was used twice',
+  refresh_reused: 'An AI connection ended: an old key of it was used again',
+  client: 'An AI app ended its own connection',
+};
+const AI_REFUSED: Record<string, string> = {
+  off: 'An AI app was refused a connection: AI access is off for this person',
+  two_factor: 'An AI app was refused a connection: no two-factor authentication',
+  limit: 'An AI app was refused a connection: no connection is free',
 };
 const ROLE_NAMES: Record<string, string> = { owner: 'owner', admin: 'admin', user: 'member' };
 
@@ -300,6 +320,14 @@ export function auditActionLabel(entry: Pick<AuditEntry, 'action' | 'details'>) 
     const group = entry.details.target && entry.details.target !== 'installation' ? ' for a group' : '';
     return `${label}${group}: ${entry.details.key} to ${entry.details.to ?? '?'}`;
   }
+  // A connection is named as the connection lists and the logs' origin name it.
+  const connection = typeof entry.details?.connection === 'string' ? connectionRef(entry.details.connection) : null;
+  if (entry.action === 'ai.connection_made' && entry.details?.client && connection) {
+    const client = String(entry.details.client);
+    return entry.details.kind === 'admin' ? `Connected the AI app ${client} to the administration tools as connection ${connection}` : `Connected the AI app ${client} as connection ${connection}`;
+  }
+  if (entry.action === 'ai.connection_revoked') return AI_ENDED[String(entry.details?.reason)] ?? (connection ? `Revoked the AI connection ${connection}` : label);
+  if (entry.action === 'ai.connection_refused') return AI_REFUSED[String(entry.details?.reason)] ?? label;
   if (entry.action === 'admin.data_cleared' && entry.details?.module) return `${label}: ${entry.details.module}`;
   if (entry.action === 'admin.invitation_mailed' && entry.details?.sent === false) return 'Could not mail a setup link';
   return label;
@@ -363,10 +391,11 @@ export async function fetchAdminPolicies(signal?: AbortSignal, scope?: PolicySco
  * answer is every policy of that scope as now set. `binMinimum` travels as
  * its own field (AdminPoliciesUpdateRequest.bin_min_retention) when it changed.
  */
-export async function saveAdminPolicies(values: Partial<PolicyValues>, currentPassword: string, binMinimum?: BinMinimum, scope?: PolicyScope, clear: PolicyClear = []): Promise<AdminPoliciesAnswer> {
+export async function saveAdminPolicies(values: Partial<PolicyValues>, currentPassword: string, binMinimum?: BinMinimum, scope?: PolicyScope, clear: PolicyClear = [],
+  ai: Pick<AdminPoliciesUpdateRequest, 'ai_origin' | 'ai_unmarked_justified'> = {}): Promise<AdminPoliciesAnswer> {
   // `clear` (a group's page only): the keys whose own rule the group gives up, so Everyone's value holds again.
   const body: AdminPoliciesUpdateRequest | AdminGroupPoliciesUpdateRequest = {
-    values, current_password: currentPassword, ...(binMinimum ? { bin_min_retention: binMinimum } : {}), ...(scope && clear.length ? { clear } : {}),
+    values, current_password: currentPassword, ...(binMinimum ? { bin_min_retention: binMinimum } : {}), ...(scope && clear.length ? { clear } : {}), ...ai,
   };
   const answer = unwrap(await api.put<AdminPoliciesAnswer>(policiesPath(scope), body));
   if (!answer?.policies) throw new Error('The server did not answer with its policies.');

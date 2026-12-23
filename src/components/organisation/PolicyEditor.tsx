@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSecretMutation } from '@/hooks/use-secret-mutation';
@@ -6,6 +6,8 @@ import { useAdminPolicies, useRetentionPreview, useTwoFactorPreview } from '@/ho
 import { useToast } from '@/hooks/use-toast';
 import { adminGroupsQueryKey, adminPoliciesQueryKey, adminPoliciesQueryKeyFor, adminUsersQueryKey, retentionWordTyped, saveAdminPolicies, shorterRetention, type AdminPolicy, type BinMinimum, type PolicyPreviewPerson, type PolicyScope } from '@/lib/admin-api';
 import { acknowledgePolicies, policiesQueryKey, type PolicyKey, type PolicyValues } from '@/lib/policies-api';
+import { fetchMcpAddress, mcpAddressQueryKey } from '@/lib/ai-access-api';
+import { fetchLogsSummary, logsQueryKeys, saveLogSettings, type ActivityRetentionDays } from '@/lib/logs-api';
 import type { AppLockArea } from '@/lib/devices-api';
 import { serverMailQueryOptions } from '@/lib/server-mail-api';
 import { Button } from '@/components/ui/button';
@@ -18,6 +20,7 @@ import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog'
 import { ROW_LINK, formatDay, formatDayTime, personName } from '@/components/admin/person-words';
 import { cn } from '@/lib/utils';
 import { RetentionPending, RetentionWarning } from '@/components/organisation/ChatRetention';
+import { AiTurnOn, EuRecommended, UnmarkedJustification, type EuSet } from '@/components/organisation/AiAccessPolicies';
 
 // The rules of one scope (F13 on F1): Everyone, which is the installation,
 // or one group (0.30). Each key is one row; the values come from the server,
@@ -37,8 +40,10 @@ import { RetentionPending, RetentionWarning } from '@/components/organisation/Ch
 /** The bin's minimum is not a policy key: it travels as its own field and has this row key here. */
 const BIN_MINIMUM_KEY = 'bin.min_retention';
 const RETENTION_KEY = 'chat.retention_days';
+const AI_GROUP = 'AI access';
 type RowKey = PolicyKey | typeof BIN_MINIMUM_KEY;
-type Row = { key: RowKey; label: string; description: string };
+/** `everyoneOnly`: a rule of the installation, which a group's page does not list. */
+type Row = { key: RowKey; label: string; description: string; everyoneOnly?: true };
 
 const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
   {
@@ -136,14 +141,33 @@ const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
       { key: 'app_lock.screenshots', label: 'Screenshots in the Android app', description: 'Also screen recording and the picture in the recent apps.' },
     ],
   },
+  {
+    title: AI_GROUP,
+    description: 'Whether people may connect AI apps to their UniHub (over MCP), and the most such a connection may do. A person chooses less for a connection, never more. Chat is never reachable. AI access needs the Activity log on.',
+    rows: [
+      { key: 'ai.access', label: 'AI access', description: 'On, people connect an AI app with their password and two-factor authentication.', everyoneOnly: true },
+      { key: 'ai.level', label: 'Most a connection may do', description: 'In every module; the four rows below can lower it for one module, never raise it. Read and write also lets a connection create, change, move and bin items, share calendars and task lists and give tasks to people.' },
+      { key: 'ai.mail', label: 'Mail for AI', description: '' },
+      { key: 'ai.contacts', label: 'Contacts for AI', description: '' },
+      { key: 'ai.calendar', label: 'Calendar and ToDo for AI', description: '' },
+      { key: 'ai.recordings', label: 'Recordings for AI', description: 'With their audio. Recordings can hold special-category data.' },
+      { key: 'ai.outgoing', label: 'Messages the AI sends', description: 'Mail and invitations to people outside UniHub. UniHub\'s notice is the first line: "An AI assistant sent this message on behalf of" and the person\'s name.', everyoneOnly: true },
+      { key: 'ai.admin', label: 'Administrator AI access', description: 'Lets administrators connect an AI app to the administration tools: people, groups, devices, security events and logs. Such a connection reaches nobody\'s mail, contacts, calendars or recordings.', everyoneOnly: true },
+      { key: 'ai.connection_max_days', label: 'Longest connection', description: 'People choose up to this when they connect; then the connection ends by itself.', everyoneOnly: true },
+      { key: 'ai.connections_per_person', label: 'Connections per person', description: '', everyoneOnly: true },
+    ],
+  },
 ];
-const labelOf = (key: RowKey) => GROUPS.flatMap(group => group.rows).find(row => row.key === key)?.label ?? key;
+// The Activity log's switch is on Admin › Logs; here it is named only in what the EU recommended settings change.
+const labelOf = (key: RowKey) => GROUPS.flatMap(group => group.rows).find(row => row.key === key)?.label ?? (key === 'logs.activity' ? 'Activity log' : key);
 
 const VALUE_LABELS: Record<string, string> = {
   allowed: 'Allowed', forbidden: 'Not allowed', user_choice: 'Their choice', download: 'Download', download_delete: 'Download and delete at the provider',
   sync: 'Sync', required: 'Required for new accounts', always: 'Always', available: 'Available',
   '30': '30 days', '90': '90 days', forever: 'Until restored',
 };
+const ON_OFF = { on: 'On', off: 'Off' };
+const AI_LEVEL_LABELS = { read_write: 'Read and write', read: 'Read', off: 'Off' };
 /** Labels a value has only under one key. */
 const VALUE_LABELS_BY_KEY: Partial<Record<RowKey, Record<string, string>>> = {
   'app_lock.max_background': { none: 'No limit', '900': '15 minutes', '300': '5 minutes', '60': '1 minute', '0': 'Every time it opens' },
@@ -159,6 +183,16 @@ const VALUE_LABELS_BY_KEY: Partial<Record<RowKey, Record<string, string>>> = {
   'chat.reach': { own_groups: 'People in their own groups', organisation: 'Anyone in the organisation' },
   'calendar.reach': { own_groups: 'People in their own groups', organisation: 'Anyone in the organisation' },
   'contacts.directory': { own_groups: 'Own groups', organisation: 'Whole organisation' },
+  'logs.activity': ON_OFF,
+  'ai.access': ON_OFF,
+  'ai.admin': ON_OFF,
+  'ai.level': AI_LEVEL_LABELS,
+  'ai.mail': AI_LEVEL_LABELS,
+  'ai.contacts': AI_LEVEL_LABELS,
+  'ai.calendar': AI_LEVEL_LABELS,
+  'ai.recordings': AI_LEVEL_LABELS,
+  'ai.outgoing': { drafts: 'Drafts only', notice: 'Send with UniHub\'s notice', unmarked: 'No additional UniHub notice' },
+  'ai.connections_per_person': { '1': '1', '2': '2', '3': '3', '5': '5', '10': '10' },
 };
 const NEVER_DELETES = 'Changing a rule never deletes data, except a shorter time under "Delete chat messages after", which says what it deletes before you save.';
 const NONE = 'none';
@@ -276,6 +310,9 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
   const [shortened, setShortened] = useState<{ earlier: unknown; days: number; at: number } | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [typed, setTyped] = useState('');
+  // Asked for with the save that turns AI access on, and with the one that takes UniHub's notice off AI's messages.
+  const [aiOrigin, setAiOrigin] = useState<string | null>(null);
+  const [justified, setJustified] = useState(false);
   const query = useAdminPolicies(scope);
   // The reset row says so while UniHub has no mail server to send the links from.
   const serverMail = useQuery(serverMailQueryOptions).data;
@@ -297,7 +334,15 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
   const shorter = shorterRetention(draft[RETENTION_KEY], retention?.value) ? draft[RETENTION_KEY] : undefined;
   const deletes = useRetentionPreview(scope, shorter, confirming && shorter !== undefined);
   const waits = useRetentionPreview(undefined, undefined, !!retention);
-  const closeSave = () => { setConfirming(false); setTyped(''); };
+  const closeSave = () => { setConfirming(false); setTyped(''); setJustified(false); };
+  const ai = !!policies?.['ai.access'];
+  // The addresses to choose from are the server's own, the ones server mail's links are chosen from.
+  const origins = serverMail?.origins ?? [];
+  const turnsAiOn = draft['ai.access'] === 'on';
+  const chosenOrigin = aiOrigin ?? (origins.length === 1 ? origins[0] : null);
+  const unmarks = draft['ai.outgoing'] === 'unmarked';
+  const mcpAddress = useQuery({ queryKey: mcpAddressQueryKey, queryFn: ({ signal }) => fetchMcpAddress(signal), enabled: !group && policies?.['ai.access']?.value === 'on' }).data;
+  const logs = useQuery({ queryKey: logsQueryKeys.summary, queryFn: ({ signal }) => fetchLogsSummary(signal), enabled: !group && ai }).data;
   const change = (key: RowKey, value: unknown) => setDraft(previous => {
     const next = { ...previous };
     if (sameValue(value, policyOf(key)?.value)) delete next[key]; else next[key] = value;
@@ -306,15 +351,19 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
 
   // The password is a variable of the request: useSecretMutation drops it as soon as the server answers.
   const save = useSecretMutation({
-    mutationFn: ({ password, set }: { password: string; set: Partial<Record<RowKey, unknown>>; undo?: boolean; shortens?: typeof shortened }) => {
+    mutationFn: ({ password, set }: { password: string; set: Partial<Record<RowKey, unknown>>; undo?: boolean; shortens?: typeof shortened; applied?: { keepDays?: number; done: () => void } }) => {
       // For a group, a row set back to Everyone's value gives the group's own rule up (`clear`); the rest are its values.
       const keys = Object.keys(set) as RowKey[];
       const cleared = group ? keys.filter(key => sameValue(set[key], policyOf(key)?.default)) : [];
       const { [BIN_MINIMUM_KEY]: binValue, ...values } = Object.fromEntries(keys.filter(key => !cleared.includes(key)).map(key => [key, set[key]])) as Partial<Record<RowKey, unknown>>;
-      return saveAdminPolicies(values as Partial<PolicyValues>, password, binValue as BinMinimum | undefined, scope, cleared as PolicyKey[]);
+      return saveAdminPolicies(values as Partial<PolicyValues>, password, binValue as BinMinimum | undefined, scope, cleared as PolicyKey[], {
+        ...(set['ai.access'] === 'on' && chosenOrigin ? { ai_origin: chosenOrigin } : {}), ...(set['ai.outgoing'] === 'unmarked' && justified ? { ai_unmarked_justified: true as const } : {}),
+      });
     },
-    onSuccess: (answer, { set, undo, shortens }) => {
+    onSuccess: (answer, { set, undo, shortens, applied }) => {
       client.setQueryData(adminPoliciesQueryKeyFor(scope), answer);
+      if ('ai.access' in set) void client.invalidateQueries({ queryKey: mcpAddressQueryKey });
+      if ('logs.activity' in set) void client.invalidateQueries({ queryKey: logsQueryKeys.summary, exact: true });
       // The administrator set these rules and has seen them: no notice for them. Then what shows them follows: their own
       // greyed controls, people and groups, and the other scopes' pages (this scope's answer is already in place).
       const own = JSON.stringify(adminPoliciesQueryKeyFor(scope));
@@ -328,6 +377,17 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
         setUndoing(false);
         setShortened(null);
         return toast({ title: 'Undone', description: 'Nothing was deleted.' });
+      }
+      if (applied) {
+        // The rows it set are as recommended now; other unsaved changes stay.
+        setDraft(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => !(key in set))));
+        applied.done();
+        const said = () => toast({ title: 'EU recommended settings applied', description: 'Every value can still be changed here.' });
+        if (!applied.keepDays) return said();
+        // How long Activity entries are kept is a log setting of its own.
+        return void saveLogSettings({ activity_retention_days: applied.keepDays as ActivityRetentionDays })
+          .then(said, (error: Error) => toast({ title: 'Applied, except how long Activity entries are kept', description: error.message, variant: 'destructive' }))
+          .finally(() => client.invalidateQueries({ queryKey: logsQueryKeys.summary, exact: true }));
       }
       setDraft({});
       closeSave();
@@ -360,8 +420,9 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
           : <>Rules for everyone on this server. A rule greys out the control it concerns, with its reason, and the server refuses the action.
             {' '}{NEVER_DELETES} Administrators can always manage a person's accounts, exports and bin for them under People.</>}
       </p>
-      {GROUPS.map(section => (
-        <SettingsSection key={section.title} title={section.title} description={section.description}>
+      {GROUPS.map(section => ({ ...section, rows: section.rows.filter(row => policyOf(row.key) && !(group && row.everyoneOnly)) })).filter(section => section.rows.length > 0).map(section => (
+        <Fragment key={section.title}>
+        <SettingsSection title={section.title} description={section.description}>
           {section.rows.map(row => {
             const policy = policyOf(row.key);
             if (!policy) return null;
@@ -377,7 +438,8 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
               stricter.length ? `Stricter in ${stricter.map(entry => `${entry.name} (${valueLabel(entry.value, row.key)})`).join(', ')}.` : '',
             ].filter(Boolean);
             return (
-              <SettingsRow key={row.key} label={<>{row.label}{pending && <span className="font-normal text-accent"> · changed</span>}</>} htmlFor={id} lock={lock}
+              <Fragment key={row.key}>
+              <SettingsRow label={<>{row.label}{pending && <span className="font-normal text-accent"> · changed</span>}</>} htmlFor={id} lock={lock}
                 stack={row.key === 'app_lock.required'}
                 description={lines.length || policy.conflict ? <>
                   {lines.map(line => <span key={line} className="block">{line}</span>)}
@@ -386,14 +448,26 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
                     <span className="block text-warning">Needs server mail: <Link to="/admin/server-mail" className={cn(ROW_LINK, 'underline underline-offset-2')}>Server settings › Server mail</Link>.</span>
                   )}
                   {row.key === RETENTION_KEY && <RetentionPending pending={waits.data} saved={shortened} onUndo={() => setUndoing(true)} onApplied={() => setShortened(null)} />}
+                  {row.key === 'ai.access' && value === 'on' && policies['logs.activity']?.value === 'off' && (
+                    <span className="block text-warning">The Activity log is off: <Link to="/admin/logs" className={cn(ROW_LINK, 'underline underline-offset-2')}>Admin › Logs</Link>.</span>
+                  )}
+                  {row.key === 'ai.access' && !pending && mcpAddress && <span className="block [overflow-wrap:anywhere]">AI apps reach UniHub at <span className="font-mono text-xs">{mcpAddress}</span>.</span>}
+                  {row.key === 'ai.outgoing' && value === 'unmarked' && <span className="block text-warning">AI disclosure may be legally required. Enable only if human sending, equivalent disclosure or a documented exception is assured.</span>}
                 </> : undefined}>
                 {row.key === 'app_lock.required'
                   ? <AppLockRequiredControl id={id} value={Array.isArray(value) ? value as AppLockArea[] : []} floor={group && Array.isArray(policy.default) ? policy.default as AppLockArea[] : []} onChange={next => change(row.key, next)} disabled={!!lock} />
                   : <PolicySelect id={id} rowKey={row.key} policy={policy} value={value} onChange={next => change(row.key, next)} disabled={!!lock} group={group} />}
               </SettingsRow>
+              {row.key === 'ai.access' && turnsAiOn && <AiTurnOn origins={origins} origin={chosenOrigin} onOrigin={setAiOrigin} />}
+              </Fragment>
             );
           })}
         </SettingsSection>
+        {section.title === AI_GROUP && !group && (
+          <EuRecommended policies={policies} retention={logs?.settings.activity_retention_days} label={labelOf} value={valueLabel} pending={save.isPending}
+            onApply={(password, set: EuSet, keepDays, done) => save.mutate({ password, set, applied: { keepDays, done } })} />
+        )}
+        </Fragment>
       ))}
       {changed.length > 0 && (
         // The page already ends above the phone's bottom bar, 4 px short of it: the strip covers that gap as well.
@@ -412,9 +486,12 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
       </SettingsBlock>
       <PasswordConfirmDialog open={confirming} onClose={closeSave} title={group ? `Save the changed rules of ${groupName ?? 'this group'}?` : 'Save the changed rules?'}
         description={`${changed.map(labelOf).join(', ')}. ${shorter === undefined ? 'Nothing is deleted; the' : 'The'} rules apply from now on, and the people they change for are told at their next start.`}
-        className="max-h-[90dvh] overflow-y-auto" actionLabel="Save changes" destructive={shorter !== undefined} confirmDisabled={shorter !== undefined && (!deletes.isSuccess || !retentionWordTyped(typed))} pending={save.isPending}
+        className="max-h-[90dvh] overflow-y-auto" actionLabel="Save changes" destructive={shorter !== undefined} pending={save.isPending}
+        confirmDisabled={(shorter !== undefined && (!deletes.isSuccess || !retentionWordTyped(typed))) || (turnsAiOn && !chosenOrigin) || (unmarks && !justified)}
         onConfirm={password => save.mutate({ password, set: draft, shortens: shorter === undefined ? null : { earlier: retention?.value, days: shorter, at: Date.now() } })}>
         {shorter !== undefined && <RetentionWarning days={shorter} preview={deletes} typed={typed} onTyped={setTyped} />}
+        {turnsAiOn && <p className="rounded-field bg-muted px-3 py-2 text-sm [overflow-wrap:anywhere]">{chosenOrigin ? `AI apps will reach UniHub at ${chosenOrigin}/api/mcp.` : 'Choose the address AI apps reach UniHub at, under AI access, before you save.'}</p>}
+        {unmarks && <UnmarkedJustification checked={justified} onChange={setJustified} />}
         {requiresTwoFactor && preview.data && <TwoFactorPreview without={preview.data.without} inGrace={preview.data.in_grace} />}
       </PasswordConfirmDialog>
       <PasswordConfirmDialog open={undoing} onClose={() => setUndoing(false)} title="Undo the shorter time?"

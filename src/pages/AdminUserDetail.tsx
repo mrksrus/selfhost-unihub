@@ -26,7 +26,7 @@ import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settin
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import { personAbilities, usePersonActions } from '@/components/admin/PersonActions';
 import { PolicyNote } from '@/components/ui/policy-note';
-import { PersonAccount, PersonDevices, PersonDirectory, PersonGroups, PersonOverview, PersonProfile } from '@/components/admin/PersonOrganisation';
+import { PersonAccount, PersonAiConnections, PersonDevices, PersonDirectory, PersonGroups, PersonOverview, PersonProfile } from '@/components/admin/PersonOrganisation';
 import { cn, plural } from '@/lib/utils';
 import { usePeople } from '@/hooks/use-organisation';
 import { can } from '@/lib/permissions';
@@ -261,6 +261,7 @@ const AdminUserDetail = () => {
         {tab === 'sign-in' && <>
           <PersonProfile person={person} actions={actions} />
           <PersonDevices person={person} />
+          <PersonAiConnections person={person} />
         </>}
         {tab === 'groups' && <PersonGroups person={person} />}
         {tab === 'account' && <PersonAccount person={person} actions={actions} />}

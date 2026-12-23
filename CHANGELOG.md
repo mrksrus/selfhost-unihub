@@ -17,8 +17,21 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   second factor and chooses, per module, off, read or read and write, within
   the levels the administrator allows overall, per module and per group.
   Chat is never reachable. Turning AI access on needs the Activity log on,
-  and the Activity log cannot be turned off while AI access is on. The
-  screens come in a later part of this release.
+  and the Activity log cannot be turned off while AI access is on.
+- The screens of AI access. The AI client opens UniHub's Connect page: who
+  asks, each module at off, read or read and write within the
+  administrator's limits, how long the connection lasts, then the password
+  and an authentication code; someone not signed in signs in first and comes
+  back to the request. Settings › AI access (shown while AI access is open to
+  the person) lists the connections with Revoke and gives the address to
+  enter in an AI client. Admin › Policies has an "AI access" group: turning
+  it on shows what the organisation answers for and asks for the address AI
+  clients reach UniHub at; "EU recommended settings" lists UniHub's suggested
+  starting values and applies them with the administrator's password after
+  showing what changes. A person's page under Admin › People lists their AI
+  connections with Revoke. Security events can be filtered by "AI assistant"
+  and name connections made, revoked, refused and used; an entry made
+  through an AI names its connection, in the Activity log too.
 - A connection ends when the person or an administrator revokes it, when it
   expires (at most 90 days by default, set by the administrator), and
   wherever the person's sessions end (a password change or reset, two-factor

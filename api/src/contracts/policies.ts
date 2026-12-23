@@ -259,6 +259,10 @@ export interface AdminPoliciesUpdateRequest {
   values: Partial<PolicyValues>;
   bin_min_retention?: BinMinimumRetention;
   current_password: string;
+  /** With ai.access turned on: the address AI clients reach UniHub at, one of the server's own (else 400 AI_ORIGIN_REQUIRED). */
+  ai_origin?: string;
+  /** With ai.outgoing set to unmarked: the administrator's confirmed justification (else 400 AI_UNMARKED_JUSTIFICATION_REQUIRED). */
+  ai_unmarked_justified?: true;
 }
 
 /**
