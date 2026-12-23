@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { bodyPending, captureMailFlagReconciler, fetchMailDetail, mailQueryKeys, type Email } from '@/lib/mail-api';
+import { t } from '@/i18n';
 
 interface ReaderActions {
   onDraft: (draft: Email) => void;
@@ -79,7 +80,7 @@ export function useMailReader(scope: string | null = null) {
       if (current !== generation.current || controller.signal.aborted) return;
       if (response.error) throw new Error(response.error);
       let email = response.data?.email;
-      if (!email || email.id !== id) throw new Error('The server did not return the selected email.');
+      if (!email || email.id !== id) throw new Error(t('The server did not return the selected email.'));
       email = actions.reconcileEmail?.(email) ?? email;
       if (email.is_draft || email.folder === 'drafts') {
         setSelectedEmail(null);
@@ -92,7 +93,7 @@ export function useMailReader(scope: string | null = null) {
       if (current !== generation.current || controller.signal.aborted) return;
       setSelectedEmail(null);
       if (marked && known) actions.onUndoMarkRead?.(known);
-      actions.onError(error instanceof Error ? error.message : 'Could not load email');
+      actions.onError(error instanceof Error ? error.message : t('Could not load email'));
     } finally {
       if (current === generation.current) {
         pending.current = null;

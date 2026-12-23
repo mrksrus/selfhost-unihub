@@ -15,6 +15,7 @@ import { PinDialog } from '@/components/app-lock/PinDialog';
 import { UnlockDialog } from '@/components/app-lock/UnlockDialog';
 import { useTurnOnAppLock } from '@/components/app-lock/use-turn-on-app-lock';
 import { areaLabel, LOCKABLE_MODULES, RELOCK_LABELS, RELOCK_ORDER, relockAllowed, UPDATE_APP_TO_LOCK_CHAT } from '@/components/app-lock/area-names';
+import { t } from '@/i18n';
 
 // Settings → App lock (0.29, F5/F8). Everything here applies to this device:
 // the server keeps the choice with the device record so it can enforce the
@@ -61,7 +62,7 @@ export default function AppLockSettings() {
   const native = lock.method.method !== 'pin';
   const lockable = LOCKABLE_MODULES.filter(moduleId => isEnabled(moduleId));
 
-  const fail = (message: string | null) => { if (message) toast({ title: 'The app lock was not changed', description: message, variant: 'destructive' }); };
+  const fail = (message: string | null) => { if (message) toast({ title: t('The app lock was not changed'), description: message, variant: 'destructive' }); };
 
   /** Saves a change that does not weaken the lock; turning it on sets the method up first. */
   const save = async (patch: Partial<DeviceSettingValues>) => {
@@ -76,7 +77,7 @@ export default function AppLockSettings() {
     try {
       await lock.saveSettings(patch);
     } catch (error) {
-      fail(error instanceof Error ? error.message : 'The settings were not saved.');
+      fail(error instanceof Error ? error.message : t('The settings were not saved.'));
     } finally {
       setSaving(false);
       setChoice(null);
@@ -105,23 +106,23 @@ export default function AppLockSettings() {
   };
 
   const methodDescription = native
-    ? lock.method.biometric === 'not_enrolled' ? 'No fingerprint or face is set up on this phone: its PIN is used.'
-      : lock.method.biometric === 'available' ? 'Set up on this phone.' : 'The phone\'s screen lock is used.'
+    ? lock.method.biometric === 'not_enrolled' ? t('No fingerprint or face is set up on this phone: its PIN is used.')
+      : lock.method.biometric === 'available' ? t('Set up on this phone.') : t('The phone\'s screen lock is used.')
     : lock.method.pinUnavailable ?? (lock.method.appUpdateForBiometrics
-      ? `Update the UniHub app to unlock with your fingerprint. Until then, use a UniHub PIN${lock.method.pinSet ? ', set for this device' : ''}.`
-      : lock.method.pinSet ? 'Set for this browser.' : 'Not set yet. The PIN stays in this browser.');
+      ? (lock.method.pinSet ? t('Update the UniHub app to unlock with your fingerprint. Until then, use a UniHub PIN, set for this device.') : t('Update the UniHub app to unlock with your fingerprint. Until then, use a UniHub PIN.'))
+      : lock.method.pinSet ? t('Set for this browser.') : t('Not set yet. The PIN stays in this browser.'));
   const needsScreenLock = !native && lock.capabilities.secureWindow && !lock.method.deviceSecure;
 
   return (
     <>
-      <SettingsSection title="App lock" description="Applies to this device. UniHub asks for the lock before it shows what is locked; the choice is kept with this device on the server, which enforces what your administrator requires.">
-        <SettingsRow label="Lock" stack lock={requiredReason}>
-          <div role="radiogroup" aria-label="Lock" className="w-full">
-            <RadioRow id={`${id}-off`} name={`${id}-lock`} label="Off" checked={shownChoice === 'off'} disabled={busy || requiredScope.length > 0} onChange={() => chooseLock('off')} />
-            <RadioRow id={`${id}-app`} name={`${id}-lock`} label="Whole app" description="Everything, the dashboard and settings included." checked={shownChoice === 'app'} disabled={busy} onChange={() => chooseLock('app')} />
-            <RadioRow id={`${id}-modules`} name={`${id}-lock`} label="Chosen modules" checked={shownChoice === 'modules'} disabled={busy || requiredScope.includes('app')} onChange={() => chooseLock('modules')} />
+      <SettingsSection title={t('App lock')} description={t('Applies to this device. UniHub asks for the lock before it shows what is locked; the choice is kept with this device on the server, which enforces what your administrator requires.')}>
+        <SettingsRow label={t('Lock')} stack lock={requiredReason}>
+          <div role="radiogroup" aria-label={t('Lock')} className="w-full">
+            <RadioRow id={`${id}-off`} name={`${id}-lock`} label={t('Off')} checked={shownChoice === 'off'} disabled={busy || requiredScope.length > 0} onChange={() => chooseLock('off')} />
+            <RadioRow id={`${id}-app`} name={`${id}-lock`} label={t('Whole app')} description={t('Everything, the dashboard and settings included.')} checked={shownChoice === 'app'} disabled={busy} onChange={() => chooseLock('app')} />
+            <RadioRow id={`${id}-modules`} name={`${id}-lock`} label={t('Chosen modules')} checked={shownChoice === 'modules'} disabled={busy || requiredScope.includes('app')} onChange={() => chooseLock('modules')} />
             {shownChoice === 'modules' && (
-              <ul aria-label="Locked modules" className="mb-1 ml-9 space-y-1">
+              <ul aria-label={t('Locked modules')} className="mb-1 ml-9 space-y-1">
                 {lockable.map(moduleId => {
                   const required = requiredScope.includes(moduleId);
                   return (
@@ -130,9 +131,9 @@ export default function AppLockSettings() {
                         onCheckedChange={checked => toggleModule(moduleId, checked === true)} />
                       <label htmlFor={`${id}-${moduleId}`} className="min-w-0 text-sm">
                         {areaLabel(moduleId, modules)}
-                        {moduleId === 'contacts' && <span className="block text-xs text-muted-foreground">Contacts synced to the phone stay in its Contacts app.</span>}
+                        {moduleId === 'contacts' && <span className="block text-xs text-muted-foreground">{t('Contacts synced to the phone stay in its Contacts app.')}</span>}
                         {moduleId === 'chat' && lock.method.appUpdateForChat && <span className="block text-xs text-muted-foreground">{UPDATE_APP_TO_LOCK_CHAT}</span>}
-                        {required && <span className="block text-xs text-muted-foreground">Required</span>}
+                        {required && <span className="block text-xs text-muted-foreground">{t('Required')}</span>}
                       </label>
                     </li>
                   );
@@ -142,19 +143,19 @@ export default function AppLockSettings() {
           </div>
         </SettingsRow>
 
-        <SettingsRow label="Unlock with" description={<>
-          <span className="block">{native ? 'Fingerprint, face or the phone\'s PIN' : 'UniHub PIN'}</span>
+        <SettingsRow label={t('Unlock with')} description={<>
+          <span className="block">{native ? t('Fingerprint, face or the phone\'s PIN') : t('UniHub PIN')}</span>
           <span className="block">{methodDescription}</span>
-          {needsScreenLock && <span className="block">Set a screen lock in Android settings, or use a UniHub PIN instead.</span>}
+          {needsScreenLock && <span className="block">{t('Set a screen lock in Android settings, or use a UniHub PIN instead.')}</span>}
         </>}>
           {!native && (
             <Button variant="outline" disabled={busy || !!lock.method.pinUnavailable} onClick={() => setPinDialog(lock.method.pinSet ? 'change' : 'set')}>
-              {lock.method.pinSet ? 'Change PIN' : 'Set PIN'}
+              {lock.method.pinSet ? t('Change PIN') : t('Set PIN')}
             </Button>
           )}
         </SettingsRow>
 
-        <SettingsRow label="Ask again" htmlFor={`${id}-relock`} lock={maxReason}>
+        <SettingsRow label={t('Ask again')} htmlFor={`${id}-relock`} lock={maxReason}>
           <Select value={relockSetting.value} disabled={busy || relockSetting.locked} onValueChange={value => change({ app_lock_relock_after: value as RelockAfter })}>
             <SelectTrigger id={`${id}-relock`} className="w-full sm:w-72"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -165,20 +166,20 @@ export default function AppLockSettings() {
           </Select>
         </SettingsRow>
 
-        <SettingsRow label="Also when the phone is locked" htmlFor={`${id}-device-lock`} lock={lock.capabilities.deviceLockReason ?? undefined}
-          description="Lock as soon as the phone's screen locks, whatever the time above.">
+        <SettingsRow label={t('Also when the phone is locked')} htmlFor={`${id}-device-lock`} lock={lock.capabilities.deviceLockReason ?? undefined}
+          description={t('Lock as soon as the phone\'s screen locks, whatever the time above.')}>
           <Switch id={`${id}-device-lock`} checked={deviceLockSetting.value} disabled={busy || !lock.capabilities.deviceLockSignal || deviceLockSetting.locked}
             onCheckedChange={checked => change({ app_lock_on_device_lock: checked })} />
         </SettingsRow>
 
         {lock.screenshotsForbidden && (
-          <SettingsRow label="Screenshots" description="Blocked in the UniHub app." lock={screenshotsReason} />
+          <SettingsRow label={t('Screenshots')} description={t('Blocked in the UniHub app.')} lock={screenshotsReason} />
         )}
 
         <SettingsBlock>
           <p className="max-w-prose text-xs text-muted-foreground">
-            What the app lock protects: it stops someone holding this unlocked device from opening UniHub. It does not protect the server, the data on its way, or this device's storage against someone who can copy it. A browser keeps the PIN itself and cannot block screenshots.{' '}
-            <a href={APP_LOCK_DOCS_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">Read more</a>
+            {t('What the app lock protects: it stops someone holding this unlocked device from opening UniHub. It does not protect the server, the data on its way, or this device\'s storage against someone who can copy it. A browser keeps the PIN itself and cannot block screenshots.')}{' '}
+            <a href={APP_LOCK_DOCS_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">{t('Read more')}</a>
           </p>
         </SettingsBlock>
       </SettingsSection>
@@ -186,7 +187,7 @@ export default function AppLockSettings() {
       {setupDialog}
       <PinDialog open={pinDialog !== null} mode={pinDialog ?? 'set'} onOpenChange={open => { if (!open) setPinDialog(null); }}
         onDone={() => toast({ title: pinDialog === 'change' ? 'PIN changed' : 'PIN set' })} />
-      <UnlockDialog open={confirming !== null} action="confirm" title="Confirm it is you" description="Weakening the app lock asks for the unlock first."
+      <UnlockDialog open={confirming !== null} action="confirm" title={t('Confirm it is you')} description={t('Weakening the app lock asks for the unlock first.')}
         onOpenChange={open => { if (!open) { setConfirming(null); setChoice(null); } }}
         onSuccess={() => { if (confirming) void save(confirming); setConfirming(null); }} />
     </>

@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { PageHeader } from '@/components/layout/PageShell';
 import { cn } from '@/lib/utils';
 import { folderMenu, type MailFolderItem } from '@/components/mail/mail-page-model';
+import { t } from '@/i18n';
 
 /** Legacy view: recover checked messages into a receiving account and folder. */
 export function MailLegacyRecovery({ accounts, folders, selectedIds, onRecover }: {
@@ -21,18 +22,18 @@ export function MailLegacyRecovery({ accounts, folders, selectedIds, onRecover }
   const [recoveryFolder, setRecoveryFolder] = useState('inbox');
   return (
     <div className="mx-4 mb-2 space-y-2 rounded-row bg-card p-3.5 text-sm md:mx-6">
-      <p>These messages retain their original folders. Some need a receiving account; others await a successful server check. Select messages to recover them. Their original mail source is preserved.</p>
+      <p>{t('These messages retain their original folders. Some need a receiving account; others await a successful server check. Select messages to recover them. Their original mail source is preserved.')}</p>
       {selectedIds.length > 0 && <div className="flex flex-wrap gap-2">
         <Select value={recoveryAccount} onValueChange={value => { setRecoveryAccount(value); setRecoveryFolder('inbox'); }}>
-          <SelectTrigger className="w-56"><SelectValue placeholder="Receiving account" /></SelectTrigger>
+          <SelectTrigger className="w-56"><SelectValue placeholder={t('Receiving account')} /></SelectTrigger>
           <SelectContent>{accounts.map(account => <SelectItem key={account.id} value={account.id}>{account.email_address}</SelectItem>)}</SelectContent>
         </Select>
         <Select value={recoveryFolder} onValueChange={setRecoveryFolder}>
-          <SelectTrigger className="w-48"><SelectValue placeholder="Destination folder" /></SelectTrigger>
+          <SelectTrigger className="w-48"><SelectValue placeholder={t('Destination folder')} /></SelectTrigger>
           <SelectContent>{folders.filter(folder => folder.selectable !== false && (folder.is_system || folder.mail_account_id === recoveryAccount || folder.connected_account_ids?.includes(recoveryAccount))).map(folder =>
             <SelectItem key={folder.slug} value={folder.slug}>{folder.display_name}</SelectItem>)}</SelectContent>
         </Select>
-        <Button disabled={!recoveryAccount} onClick={() => onRecover(recoveryAccount, recoveryFolder)}>Recover selected mail</Button>
+        <Button disabled={!recoveryAccount} onClick={() => onRecover(recoveryAccount, recoveryFolder)}>{t('Recover selected mail')}</Button>
       </div>}
     </div>
   );
@@ -46,7 +47,7 @@ export function MailMoveMenu({ targets, onMove, align = 'start', children }: { t
       <DropdownMenuContent align={align} className="max-h-[60vh] overflow-y-auto">
         {folderMenu(targets).map(({ folder, depth, text }) => (
           <DropdownMenuItem key={folder.id} disabled={folder.container} onClick={() => onMove(folder)} style={depth ? { paddingLeft: `${0.5 + depth * 1.25}rem` } : undefined}>
-            <folder.icon className="mr-2 h-4 w-4" />{folder.container ? text : `Move to ${text}`}
+            <folder.icon className="mr-2 h-4 w-4" />{folder.container ? text : t('Move to {text}', { text })}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -90,61 +91,61 @@ export function MailListToolbar({ emailCount, selection, folderLabel, accountLab
       {(account || emailCount > 0) && <div className="flex min-h-12 flex-wrap items-center gap-2 px-4 pb-2 touch:gap-1.5 md:px-6">
         {emailCount > 0 && (
           <Button variant="ghost" size="icon-sm" className="shrink-0" onClick={selection.toggleAll}
-            aria-label={allSelected ? 'Deselect all' : 'Select all'} title={allSelected ? 'Deselect all' : 'Select all'}>
+            aria-label={allSelected ? t('Deselect all') : t('Select all')} title={allSelected ? t('Deselect all') : t('Select all')}>
             {allSelected ? <CheckSquare aria-hidden="true" className="text-accent" /> : <Square aria-hidden="true" />}
           </Button>
         )}
         {selecting ? <>
-          <span className="mr-1 text-sm font-medium">{selectedEmails.size} selected</span>
+          <span className="mr-1 text-sm font-medium">{t('{size} selected', { size: selectedEmails.size })}</span>
           <div className="flex items-center gap-2 touch:gap-1.5">
-            <Button variant="outline" size="sm" aria-label="Mark selected as read" onClick={() => bulk.setRead(selectedIds, true)} disabled={bulk.readPending(selectedIds, true)}>
-              <CheckCircle2 aria-hidden="true" /><span className="hidden sm:inline">Read</span>
+            <Button variant="outline" size="sm" aria-label={t('Mark selected as read')} onClick={() => bulk.setRead(selectedIds, true)} disabled={bulk.readPending(selectedIds, true)}>
+              <CheckCircle2 aria-hidden="true" /><span className="hidden sm:inline">{t('Read')}</span>
             </Button>
-            <Button variant="outline" size="sm" aria-label="Mark selected as unread" onClick={() => bulk.setRead(selectedIds, false)} disabled={bulk.readPending(selectedIds, false)}>
-              <Mail aria-hidden="true" /><span className="hidden sm:inline">Unread</span>
+            <Button variant="outline" size="sm" aria-label={t('Mark selected as unread')} onClick={() => bulk.setRead(selectedIds, false)} disabled={bulk.readPending(selectedIds, false)}>
+              <Mail aria-hidden="true" /><span className="hidden sm:inline">{t('Unread')}</span>
             </Button>
-            <Button variant="outline" size="sm" aria-label="Star selected" onClick={() => bulk.star(selectedIds)} disabled={bulk.starPending(selectedIds)}>
-              <Star aria-hidden="true" /><span className="hidden sm:inline">Star</span>
+            <Button variant="outline" size="sm" aria-label={t('Star selected')} onClick={() => bulk.star(selectedIds)} disabled={bulk.starPending(selectedIds)}>
+              <Star aria-hidden="true" /><span className="hidden sm:inline">{t('Star')}</span>
             </Button>
-            {onMoveSheet ? <Button variant="outline" size="sm" aria-label="Move selected" onClick={onMoveSheet}><FolderOpen aria-hidden="true" /></Button> : (
+            {onMoveSheet ? <Button variant="outline" size="sm" aria-label={t('Move selected')} onClick={onMoveSheet}><FolderOpen aria-hidden="true" /></Button> : (
               <MailMoveMenu targets={moveTargets} onMove={folder => bulk.move(selectedIds, folder.id, undefined, folder.label)}>
-                <Button variant="outline" size="sm" aria-label="Move selected"><FolderOpen aria-hidden="true" /><span className="hidden sm:inline">Move</span></Button>
+                <Button variant="outline" size="sm" aria-label={t('Move selected')}><FolderOpen aria-hidden="true" /><span className="hidden sm:inline">{t('Move')}</span></Button>
               </MailMoveMenu>
             )}
-            <Button variant="outline" size="sm" aria-label="Delete selected" onClick={() => bulk.trash(selectedIds)} disabled={bulk.trashPending(selectedIds)}
+            <Button variant="outline" size="sm" aria-label={t('Delete selected')} onClick={() => bulk.trash(selectedIds)} disabled={bulk.trashPending(selectedIds)}
               className="text-destructive hover:text-destructive">
-              <Trash2 aria-hidden="true" /><span className="hidden sm:inline">Delete</span>
+              <Trash2 aria-hidden="true" /><span className="hidden sm:inline">{t('Delete')}</span>
             </Button>
             {canDeleteForGood && (
-              <Button variant="outline" size="sm" aria-label="Delete selected for good" onClick={() => setConfirmForGood(true)} disabled={bulk.deleteForGoodPending(selectedIds)}
+              <Button variant="outline" size="sm" aria-label={t('Delete selected for good')} onClick={() => setConfirmForGood(true)} disabled={bulk.deleteForGoodPending(selectedIds)}
                 className="text-destructive hover:text-destructive">
-                <XCircle aria-hidden="true" /><span className="hidden sm:inline">Delete for good</span>
+                <XCircle aria-hidden="true" /><span className="hidden sm:inline">{t('Delete for good')}</span>
               </Button>
             )}
           </div>
           <AlertDialog open={confirmForGood && canDeleteForGood} onOpenChange={setConfirmForGood}>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>{bulk.expand(selectedIds).length === 1 ? 'Delete this message for good?' : `Delete ${bulk.expand(selectedIds).length} messages for good?`}</AlertDialogTitle>
-                <AlertDialogDescription>UniHub's copy is deleted and cannot be restored. The copy on the mail server is not changed.</AlertDialogDescription>
+                <AlertDialogTitle>{bulk.expand(selectedIds).length === 1 ? t('Delete this message for good?') : t('Delete {count} messages for good?', { count: bulk.expand(selectedIds).length })}</AlertDialogTitle>
+                <AlertDialogDescription>{t('UniHub\'s copy is deleted and cannot be restored. The copy on the mail server is not changed.')}</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => bulk.deleteForGood(selectedIds)}>Delete for good</AlertDialogAction>
+                <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
+                <AlertDialogAction onClick={() => bulk.deleteForGood(selectedIds)}>{t('Delete for good')}</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
         </> : account && <>
           <button type="button" className={chip(list.showUnreadOnly)} aria-pressed={list.showUnreadOnly}
             onClick={() => list.setShowUnreadOnly(!list.showUnreadOnly)}>
-            Unread only
+            {t('Unread only')}
           </button>
           <div className="relative min-w-[160px] flex-1 md:max-w-md">
             <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input type="search" placeholder="Search mail" aria-label="Search mail" value={list.searchQuery}
+            <Input type="search" placeholder={t('Search mail')} aria-label={t('Search mail')} value={list.searchQuery}
               onChange={(e) => list.setSearchQuery(e.target.value)} className="h-9 pl-9 pr-9 touch:h-10" />
             {list.searchQuery && (
-              <Button variant="ghost" size="icon-xs" className="absolute right-1 top-1/2 -translate-y-1/2" aria-label="Clear search"
+              <Button variant="ghost" size="icon-xs" className="absolute right-1 top-1/2 -translate-y-1/2" aria-label={t('Clear search')}
                 onClick={() => list.setSearchQuery('')}><X aria-hidden="true" /></Button>
             )}
           </div>

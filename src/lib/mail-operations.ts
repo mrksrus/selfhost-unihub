@@ -1,4 +1,5 @@
 import { api, type ApiResponse } from '@/lib/api';
+import { t } from '@/i18n';
 
 export interface MailAcceptance {
   sync_pending?: boolean;
@@ -9,7 +10,7 @@ export interface MailAcceptance {
 
 export class UnknownMailAcceptance extends Error {
   constructor(readonly key: string) {
-    super('UniHub keeps checking whether it arrived. No need to do it again.');
+    super(t('UniHub keeps checking whether it arrived. No need to do it again.'));
   }
 }
 
@@ -39,10 +40,10 @@ export async function acceptMailCommand(command: MailCommand): Promise<MailAccep
         ? await api.put<MailAcceptance>(command.path, command.body, { headers: { 'Idempotency-Key': command.key } })
         : await api.post<MailAcceptance>(command.path, command.body, { headers: { 'Idempotency-Key': command.key } });
     } catch {
-      result = { error: 'Network request did not respond.' };
+      result = { error: t('Network request did not respond.') };
     }
     if (!result.error && result.data) return result.data;
-    if (!result.error) result = { error: 'Invalid mail acceptance response' };
+    if (!result.error) result = { error: t('Invalid mail acceptance response') };
     if (!ambiguous(result)) throw new Error(result.error);
     try {
       const accepted = await lookup(command.key);

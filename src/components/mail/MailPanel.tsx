@@ -7,12 +7,13 @@ import { usePolicy } from '@/hooks/use-policies';
 import { signInProvider } from '@/lib/sign-in-api';
 
 import { ALL_ACCOUNTS, LEGACY_ACCOUNT, getServerDeleteStatus } from '@/components/mail/mail-page-model';
+import { t } from '@/i18n';
 
 /** Mail's context panel: accounts, then folders. */
 export function MailPanel({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PanelHeader title="Mail" />
+      <PanelHeader title={t('Mail')} />
       {children}
     </div>
   );
@@ -36,8 +37,8 @@ function AccountState({ account }: { account: MailAccount }) {
   const serverDelete = getServerDeleteStatus(account);
   return <>
     <span className="block truncate">{account.email_address}</span>
-    {account.disconnected_at ? <span className="block text-warning">Disconnected · local mail retained</span>
-      : !account.is_active && <span className="block text-warning">{signInProvider(account.provider) ? 'Sign in again · edit the account' : 'Paused · edit the account to reconnect'}</span>}
+    {account.disconnected_at ? <span className="block text-warning">{t('Disconnected · local mail retained')}</span>
+      : !account.is_active && <span className="block text-warning">{signInProvider(account.provider) ? t('Sign in again · edit the account') : t('Paused · edit the account to reconnect')}</span>}
     {serverDelete && <span className="block truncate text-destructive">{serverDelete}</span>}
   </>;
 }
@@ -47,33 +48,33 @@ export function MailAccountList({ accounts, loading, selectedAccount, legacyCoun
   const removePolicy = usePolicy('accounts.remove');
   const resetPolicy = usePolicy('accounts.reset');
   return (
-    <div role="region" aria-label="Mail accounts" className="shrink-0 max-h-[40%] overflow-y-auto">
-      <PanelGroup label="Accounts" action={addAccount}>
+    <div role="region" aria-label={t('Mail accounts')} className="shrink-0 max-h-[40%] overflow-y-auto">
+      <PanelGroup label={t('Accounts')} action={addAccount}>
         {loading ? (
           <div className="flex justify-center py-3"><Loader2 aria-hidden="true" className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : accounts.length === 0 ? (
-          <p className="px-2 py-2 text-sm text-muted-foreground">No accounts yet. Add one to start.</p>
+          <p className="px-2 py-2 text-sm text-muted-foreground">{t('No accounts yet. Add one to start.')}</p>
         ) : <>
-          <PanelItem icon={Users} active={selectedAccount === ALL_ACCOUNTS} onSelect={() => onSelect(ALL_ACCOUNTS)} description="Combined view">
-            All accounts
+          <PanelItem icon={Users} active={selectedAccount === ALL_ACCOUNTS} onSelect={() => onSelect(ALL_ACCOUNTS)} description={t('Combined view')}>
+            {t('All accounts')}
           </PanelItem>
           {/* Mail the old shared-folder migration could not file. Shown unless it is known to be empty. */}
           {legacyCount !== 0 && (
             <PanelItem icon={FolderOpen} active={selectedAccount === LEGACY_ACCOUNT} onSelect={() => onSelect(LEGACY_ACCOUNT)}
-              title="Legacy: unresolved mail and mail awaiting a successful server folder check">
-              {legacyCount === null ? 'Legacy' : `Legacy (${legacyCount})`}
+              title={t('Legacy: unresolved mail and mail awaiting a successful server folder check')}>
+              {legacyCount === null ? t('Legacy') : t('Legacy ({legacyCount})', { legacyCount })}
             </PanelItem>
           )}
           {accounts.map(account => (
             <PanelItem key={account.id} icon={Inbox} active={selectedAccount === account.id} onSelect={() => onSelect(account.id)}
               description={<AccountState account={account} />}
               trailing={<span className="flex gap-0.5 touch:gap-4">
-                <Button variant="ghost" size="icon-xs" className="bg-muted" aria-label={`Edit ${account.email_address}`}
+                <Button variant="ghost" size="icon-xs" className="bg-muted" aria-label={t('Edit {email_address}', { email_address: account.email_address })}
                   onClick={() => onEdit(account)}><Pencil aria-hidden="true" /></Button>
                 <Button variant="ghost" size="icon-xs" className="bg-muted text-destructive hover:text-destructive"
                   disabled={!!(account.disconnected_at ? resetPolicy.lock : removePolicy.lock)}
-                  title={(account.disconnected_at ? resetPolicy.lock : removePolicy.lock) ?? (account.disconnected_at ? 'Delete local data' : 'Disconnect account')}
-                  aria-label={account.disconnected_at ? `Delete local data of ${account.email_address}` : `Disconnect ${account.email_address}`}
+                  title={(account.disconnected_at ? resetPolicy.lock : removePolicy.lock) ?? (account.disconnected_at ? t('Delete local data') : t('Disconnect account'))}
+                  aria-label={account.disconnected_at ? t('Delete local data of {email_address}', { email_address: account.email_address }) : t('Disconnect {email_address}', { email_address: account.email_address })}
                   onClick={() => onRemove(account)}>
                   {account.disconnected_at ? <Trash2 aria-hidden="true" /> : <X aria-hidden="true" />}
                 </Button>

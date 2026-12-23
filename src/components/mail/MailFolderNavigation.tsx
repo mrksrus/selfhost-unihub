@@ -12,6 +12,7 @@ import { mailQueryKeys, type MailFolder } from '@/lib/mail-api';
 import { cn } from '@/lib/utils';
 import { folderDestinations, folderMenu, type MailFolderItem } from '@/components/mail/mail-page-model';
 import { PendingDot } from '@/components/mail/MailPendingMark';
+import { t } from '@/i18n';
 
 type Folder = Pick<MailFolderItem, 'id' | 'label' | 'icon' | 'pin' | 'name' | 'parent' | 'container' | 'site' | 'moving'>;
 type Props = {
@@ -113,7 +114,7 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
   const item = (folder: Folder, control?: JSX.Element, text = folder.label, indent?: string) => (
     <PanelItem key={folder.id} icon={folder.moving ? PendingDot : folder.icon} active={selectedFolder === folder.id} onSelect={() => onSelect(folder.id)} tall control={control} title={control && folder.label}
       count={folder.id !== 'all' ? unreadByFolder[folder.id] || 0 : 0} countLabel="unread" indent={indent}>
-      {text}{folder.moving && <span className="sr-only">, waiting for the mail server</span>}
+      {text}{folder.moving && <span className="sr-only">{t(', waiting for the mail server')}</span>}
     </PanelItem>
   );
   const ownRow = (folder: Folder, drag: BoardCardDrag) => {
@@ -140,7 +141,7 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
       </li>
     );
     return (
-      <li key={folder.id} ref={drag.setNodeRef} style={style} data-folder={drag.overlay ? undefined : folder.id} title={folder.moving ? 'Waiting for the mail server' : undefined} {...{ onMouseDown, onTouchStart } as HTMLAttributes<HTMLElement>}
+      <li key={folder.id} ref={drag.setNodeRef} style={style} data-folder={drag.overlay ? undefined : folder.id} title={folder.moving ? t('Waiting for the mail server') : undefined} {...{ onMouseDown, onTouchStart } as HTMLAttributes<HTMLElement>}
         // A long press is the grip of a finger, not a menu.
         onContextMenu={drag.handle ? event => { if ((event.nativeEvent as PointerEvent).pointerType === 'touch') event.preventDefault(); } : undefined}
         className={cn('relative rounded-[17px] [--twist:0rem] touch:[--twist:1.75rem] data-[over]:ring-2 data-[over]:ring-accent', drag.handle && 'touch-manipulation touch:select-none touch:[-webkit-touch-callout:none]',
@@ -148,29 +149,29 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
           drag.overlay && 'mx-5 cursor-grabbing bg-muted shadow-lg ring-1 ring-accent', mark)}>
         {item(folder, folder.pin && canPin ? (
           // A folder that has no handle keeps the focus on its pin once the keyboard has moved it under "More folders".
-          <Button ref={on ? undefined : ref} variant="ghost" size="icon-xs" aria-pressed={on} aria-label={`${on ? 'Unpin' : 'Pin'} ${folder.label}`} title={on ? 'Unpin' : 'Pin'}
+          <Button ref={on ? undefined : ref} variant="ghost" size="icon-xs" aria-pressed={on} aria-label={on ? t('Unpin {label}', { label: folder.label }) : t('Pin {label}', { label: folder.label })} title={on ? t('Unpin') : t('Pin')}
             onClick={() => on ? unpin(folder) : pinAt(folder, null)}
             className={on ? 'text-accent hover:text-accent' : 'text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100'}>
             <Pin aria-hidden="true" className={cn(on && 'fill-current')} />
           </Button>
         ) : undefined, row?.text, indent)}
-        {twist && !drag.overlay && <button type="button" aria-expanded={isOpen} aria-label={`Subfolders of ${folder.label}`} onClick={() => fold(folder.id)}
+        {twist && !drag.overlay && <button type="button" aria-expanded={isOpen} aria-label={t('Subfolders of {label}', { label: folder.label })} onClick={() => fold(folder.id)}
           className="absolute inset-y-0 left-0 rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" style={{ width: `calc(${edge} + var(--twist) + ${row!.depth}rem)` }}>{twist}</button>}
         {/* The mouse and a finger grip the whole row, so the handle shows only under the keyboard's focus and takes no taps. */}
-        {on && drag.handle && <DragHandle ref={ref} {...keys} label={`Move ${folder.label}`}
+        {on && drag.handle && <DragHandle ref={ref} {...keys} label={t('Move {label}', { label: folder.label })}
           className="pointer-events-none absolute left-2.5 top-1/2 h-7 w-7 -translate-y-1/2 bg-muted opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100" />}
       </li>
     );
   };
-  return <section className="flex min-h-0 flex-1 flex-col" aria-label="Mailbox folders">
+  return <section className="flex min-h-0 flex-1 flex-col" aria-label={t('Mailbox folders')}>
     <div className={cn('flex items-center justify-between gap-2 pb-1 pr-3.5 pt-2', nested ? 'pl-4' : 'pl-5')}>
-      <div className="min-w-0"><h2 className="text-xs font-medium text-muted-foreground">Folders</h2>
+      <div className="min-w-0"><h2 className="text-xs font-medium text-muted-foreground">{t('Folders')}</h2>
         <p className="truncate text-xs text-muted-foreground/80" title={accountLabel}>{accountLabel}</p></div>
-      <Button variant="ghost" size="icon-xs" className="shrink-0" onClick={onManage} aria-label="Manage folders"><FolderCog aria-hidden="true" /></Button>
+      <Button variant="ghost" size="icon-xs" className="shrink-0" onClick={onManage} aria-label={t('Manage folders')}><FolderCog aria-hidden="true" /></Button>
     </div>
     {folders.length >= FILTER_FROM && <div className="relative mx-3 mb-1 mt-1"><Search aria-hidden="true" className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-      <Input className="h-9 pl-8 touch:h-10" aria-label="Find a folder" placeholder="Find a folder" value={search} onChange={event => setSearch(event.target.value)} /></div>}
-    <nav ref={list} aria-label="Mail folders" className="min-h-0 flex-1 overflow-y-auto pb-3">
+      <Input className="h-9 pl-8 touch:h-10" aria-label={t('Find a folder')} placeholder={t('Find a folder')} value={search} onChange={event => setSearch(event.target.value)} /></div>}
+    <nav ref={list} aria-label={t('Mail folders')} className="min-h-0 flex-1 overflow-y-auto pb-3">
       <PanelGroup className="py-1">{builtins.map(folder => dropTargets.includes(folder.id)
         ? <DropTarget key={folder.id} id={folder.id} label={folder.label} disabled={false}>{item(folder)}</DropTarget> : item(folder))}</PanelGroup>
       {own.some(matches) && <PanelGroup className="py-1">
@@ -179,14 +180,14 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
         <SortableBoard rows places getId={folderId} getName={folderName} canDrag={folder => canPin && !query && !!folder.pin && !folder.moving} onMove={move}
           canDropOn={(folder, at, band) => placeAt(folder, at, band) !== undefined} onDropOn={moveTo}
           onDrop={folder => isPinned(folder) ? unpin(folder) : pinAt(folder, null)}
-          columns={[{ id: PINNED, label: 'Pinned folders', items: pinned.filter(matches), empty: NOTHING }, { id: MORE, label: 'More folders', items: open ? more : [], empty: NOTHING, unordered: true }]}
+          columns={[{ id: PINNED, label: t('Pinned folders'), items: pinned.filter(matches), empty: NOTHING }, { id: MORE, label: t('More folders'), items: open ? more : [], empty: NOTHING, unordered: true }]}
           layout={(column, moved) => <>
             {column(PINNED)}
             {/* The fold is the line between the two: a folder let go on it crosses it. */}
-            <DropTarget id={MORE} label="More folders" disabled={!moved}>
+            <DropTarget id={MORE} label={t('More folders')} disabled={!moved}>
               <button type="button" className="flex w-full items-center gap-2 rounded-full px-3.5 py-1.5 text-xs text-muted-foreground touch:min-h-11 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-expanded={open} onClick={() => onMoreOpen(!moreOpen)}>
-                {open ? <ChevronDown aria-hidden="true" className="h-3 w-3" /> : <ChevronRight aria-hidden="true" className="h-3 w-3" />} More folders ({moreCount})
+                {open ? <ChevronDown aria-hidden="true" className="h-3 w-3" /> : <ChevronRight aria-hidden="true" className="h-3 w-3" />} {t('More folders ({moreCount})', { moreCount })}
               </button>
             </DropTarget>
             {column(MORE)}
@@ -194,7 +195,7 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
           {ownRow}
         </SortableBoard>
       </PanelGroup>}
-      {!folders.some(matches) && <p className="px-4 py-2 text-sm text-muted-foreground">No matching folders.</p>}
+      {!folders.some(matches) && <p className="px-4 py-2 text-sm text-muted-foreground">{t('No matching folders.')}</p>}
     </nav>
   </section>;
 }

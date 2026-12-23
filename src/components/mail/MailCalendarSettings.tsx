@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDistanceToNowStrict } from 'date-fns';
+
 import { CalendarDays, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,44 +22,50 @@ import { calendarSubscriptionHints, EXCHANGE_CALENDAR_HINT, EXCHANGE_EXPERIMENTA
 import { signInProvider } from '@/lib/sign-in-api';
 import { GOOGLE_SYNC_SELECT_URL } from '@/lib/google-api';
 import { ROW_LINK } from '@/components/admin/person-words';
+import { t, tn } from '@/i18n';
+import { formatAgo } from '@/i18n/format';
+import { rich } from '@/i18n/rich';
 
 const mailCalendarQueryKey = (mailAccountId: string) => ['mail-calendar', mailAccountId] as const;
 
 const sourceLabels: Record<string, string> = {
-  manual: 'entered address',
-  provider: 'known provider',
-  dns: 'found through DNS',
-  'well-known': 'found automatically',
+  manual: t('entered address'),
+  provider: t('known provider'),
+  dns: t('found through DNS'),
+  'well-known': t('found automatically'),
   subscription: 'subscription, read-only',
-  microsoft: 'with the mailbox\'s sign-in',
-  google: 'with the mailbox\'s sign-in',
+  microsoft: t('with the mailbox\'s sign-in'),
+  google: t('with the mailbox\'s sign-in'),
 };
 
 // The calendars a mailbox's own provider holds: whose they are, and where a meeting is changed.
 const SIGNED_IN = {
+  // i18n-skip: product names
   microsoft: { at: 'Microsoft', calendars: 'Microsoft 365', app: 'Outlook' },
+  // i18n-skip: product names
   google: { at: 'Google', calendars: 'Google', app: 'Google Calendar' },
+  // i18n-skip: product names
   exchange: { at: 'Exchange', calendars: 'Exchange', app: 'Outlook' },
 } as const;
 /** Where a person ticks the calendars others share with them at Google; without the tick they do not reach UniHub. */
 const GoogleSharedNote = () => (
-  <>Calendars others share with you appear once you tick them at{' '}
-    <a href={GOOGLE_SYNC_SELECT_URL} target="_blank" rel="noopener noreferrer" className={`${ROW_LINK} text-accent underline underline-offset-2`}>calendar.google.com/calendar/syncselect</a>.</>
+  <>{rich('Calendars others share with you appear once you tick them at <a>calendar.google.com/calendar/syncselect</a>.',
+    { a: text => <a href={GOOGLE_SYNC_SELECT_URL} target="_blank" rel="noopener noreferrer" className={`${ROW_LINK} text-accent underline underline-offset-2`}>{text}</a> })}</>
 );
 
 const ago = (value?: string | null) => {
   const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime()) ? formatDistanceToNowStrict(date, { addSuffix: true }) : null;
+  return date && !Number.isNaN(date.getTime()) ? formatAgo(date) : null;
 };
 
 function syncStatusText(account: CalendarAccount) {
   const last = ago(account.last_synced_at);
   switch (account.sync_status) {
-    case 'syncing': return { text: 'Syncing…', error: false };
-    case 'error': return { text: account.sync_error || 'Sync failed', error: true };
-    case 'paused': return { text: account.sync_error || 'Paused', error: false };
-    case 'ok': return { text: last ? `Synced ${last}` : 'Synced', error: false };
-    default: return { text: last ? `Last sync ${last}` : 'Waiting for the first sync', error: false };
+    case 'syncing': return { text: t('Syncing…'), error: false };
+    case 'error': return { text: account.sync_error || t('Sync failed'), error: true };
+    case 'paused': return { text: account.sync_error || t('Paused'), error: false };
+    case 'ok': return { text: last ? t('Synced {last}', { last }) : t('Synced'), error: false };
+    default: return { text: last ? t('Last sync {last}', { last }) : t('Waiting for the first sync'), error: false };
   }
 }
 
@@ -123,24 +129,24 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
     ),
     onSuccess: (next, payload) => {
       refreshCalendar(next);
-      if (!payload.enabled) toast({ title: 'Calendar turned off', description: 'Its events were removed from UniHub. Nothing was deleted on the server.' });
-      else if (next.account && (!payload.shared || payload.ews_url)) toast({ title: 'Calendar connected', description: `${next.account.provider_config?.server?.label || 'Server'} · ${next.calendars.length} calendar${next.calendars.length === 1 ? '' : 's'}. Events appear as the first sync finishes.` });
+      if (!payload.enabled) toast({ title: t('Calendar turned off'), description: t('Its events were removed from UniHub. Nothing was deleted on the server.') });
+      else if (next.account && (!payload.shared || payload.ews_url)) toast({ title: t('Calendar connected'), description: tn('{server} · {count} calendar. Events appear as the first sync finishes.', '{server} · {count} calendars. Events appear as the first sync finishes.', next.calendars.length, { server: next.account.provider_config?.server?.label || t('Server') }) });
     },
     onError: (error: Error) => {
       // The link changed under the request (409): nothing was written; the current state is read again.
       if (hasCode(error, 'MAIL_CALENDAR_CHANGED') || hasCode(error, ACCOUNT_CHANGED)) {
         void linkQuery.refetch();
-        toast({ title: 'Calendar not changed', description: error.code === ACCOUNT_CHANGED ? error.message : 'This changed in the meantime. Try again.', variant: 'destructive' });
+        toast({ title: t('Calendar not changed'), description: error.code === ACCOUNT_CHANGED ? error.message : t('This changed in the meantime. Try again.'), variant: 'destructive' });
         return;
       }
-      toast({ title: 'Calendar not changed', description: error.message, variant: 'destructive', duration: 10000 });
+      toast({ title: t('Calendar not changed'), description: error.message, variant: 'destructive', duration: 10000 });
     },
   });
 
   const syncNow = useMutation({
     mutationFn: (id: string) => calendarApi.syncAccount(id),
     onSuccess: () => { refreshCalendar(); void linkQuery.refetch(); },
-    onError: (error: Error) => { void linkQuery.refetch(); toast({ title: 'Calendar sync failed', description: error.message, variant: 'destructive' }); },
+    onError: (error: Error) => { void linkQuery.refetch(); toast({ title: t('Calendar sync failed'), description: error.message, variant: 'destructive' }); },
   });
 
   if (!calendarModule) return null;
@@ -174,20 +180,20 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
         <div className="flex items-start gap-2 min-w-0">
           <CalendarDays className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" aria-hidden />
           <div className="min-w-0">
-            <p id={`mail-calendar-${account.id}`} className="text-sm font-medium text-foreground">Calendar</p>
+            <p id={`mail-calendar-${account.id}`} className="text-sm font-medium text-foreground">{t('Calendar')}</p>
             <p className="text-xs text-muted-foreground">
-              {replaces ? `This calendar is from before the mailbox signed in at ${words!.at}. Its ${words!.calendars} calendars are not synced yet.`
-                : link?.enabled ? 'Synced with this account. Changes are applied right away.'
-                : exchange ? 'Sync the Exchange calendars of this mailbox.'
-                : provider === 'microsoft' ? 'Sync the Microsoft 365 calendars of this mailbox, shared ones too.' : provider ? 'Sync the Google calendars of this mailbox.' : 'Sync the calendar of this mail account.'}
+              {replaces ? t('This calendar is from before the mailbox signed in at {at}. Its {calendars} calendars are not synced yet.', { at: words!.at, calendars: words!.calendars })
+                : link?.enabled ? t('Synced with this account. Changes are applied right away.')
+                : exchange ? t('Sync the Exchange calendars of this mailbox.')
+                : provider === 'microsoft' ? t('Sync the Microsoft 365 calendars of this mailbox, shared ones too.') : provider ? t('Sync the Google calendars of this mailbox.') : t('Sync the calendar of this mail account.')}
             </p>
             {provider === 'google' && !replaces && <p className="text-xs text-muted-foreground"><GoogleSharedNote /></p>}
             {link?.enabled && link.link_pending && (
-              <p className="text-xs text-muted-foreground">Restored from a backup; it links to this mail account on the next change or sync.</p>
+              <p className="text-xs text-muted-foreground">{t('Restored from a backup; it links to this mail account on the next change or sync.')}</p>
             )}
           </div>
         </div>
-        {linkQuery.isLoading ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Loading calendar settings" /> : (
+        {linkQuery.isLoading ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label={t('Loading calendar settings')} /> : (
           <Switch
             checked={link?.enabled === true}
             disabled={busy || !link || (!link.enabled && needsAddress) || !!lock}
@@ -202,7 +208,7 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
       {link && lock && <PolicyNote reason={lock} className="mt-0" />}
 
       {linkQuery.error && (
-        <p className="text-xs text-destructive">Could not load the calendar settings: {(linkQuery.error as Error).message}</p>
+        <p className="text-xs text-destructive">{t('Could not load the calendar settings: {message}', { message: (linkQuery.error as Error).message })}</p>
       )}
 
       {link && calendarAccount && status && (
@@ -210,12 +216,12 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
           <p className={status.error ? 'text-destructive' : 'text-muted-foreground'} role={status.error ? 'alert' : undefined}>{status.text}</p>
           {server && (
             <p className="text-muted-foreground break-all">
-              Server: {server.label}{sourceLabels[server.source] ? ` (${sourceLabels[server.source]})` : ''}
+              {sourceLabels[server.source] ? t('Server: {label} ({source})', { label: server.label, source: sourceLabels[server.source] }) : t('Server: {label}', { label: server.label })}
             </p>
           )}
           <p className="text-muted-foreground">
-            {link.calendars.length === 0 ? 'No calendars yet' : link.calendars.map(calendar => calendar.name).join(', ')}
-            {` · ${link.event_count} event${link.event_count === 1 ? '' : 's'}`}
+            {link.calendars.length === 0 ? t('No calendars yet') : link.calendars.map(calendar => calendar.name).join(', ')}
+            {tn(' · {count} event', ' · {count} events', link.event_count)}
           </p>
         </div>
       )}
@@ -223,15 +229,15 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
       {link && !provider && (
         <div className="space-y-2">
           <Label htmlFor={`mail-calendar-url-${account.id}`} className="text-xs">
-            {exchange ? 'Exchange address' : subscriptionHint ? 'Calendar subscription address' : 'Calendar server address (optional)'}
+            {exchange ? t('Exchange address') : subscriptionHint ? t('Calendar subscription address') : t('Calendar server address (optional)')}
           </Label>
           <Input
             id={`mail-calendar-url-${account.id}`}
             value={address}
             onChange={(event) => setAddress(event.target.value)}
             placeholder={exchange ? exchangeAddressExample(account.imap_host) : calendarAccount?.provider === 'ics'
-              ? 'Hidden. Paste a new address to replace it'
-              : subscriptionHint ? 'https://… .ics' : 'Found automatically. Enter an address to override'}
+              ? t('Hidden. Paste a new address to replace it')
+              : subscriptionHint ? 'https://… .ics' : t('Found automatically. Enter an address to override')}
             onKeyDown={(event) => {
               // The section sits inside the mail account form; Enter connects or applies the address instead of saving the account.
               if (event.key !== 'Enter') return;
@@ -255,14 +261,14 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
         <div className="space-y-2">
           <Button type="button" size="sm" disabled={busy || needsAddress || !!addPolicy.lock} onClick={connect}>
             {change.isPending && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
-            Connect calendar
+            {t('Connect calendar')}
           </Button>
           <p className="text-xs text-muted-foreground">
             {exchange ? `${EXCHANGE_CALENDAR_HINT} ${EXCHANGE_SUBSCRIPTION_HINT}`
-              : words ? `Connects right away with the mailbox's sign-in at ${words.at}. An event with other people is shown, and changed in ${words.app}.`
+              : words ? t('Connects right away with the mailbox\'s sign-in at {at}. An event with other people is shown, and changed in {app}.', { at: words.at, app: words.app })
               : subscriptionHint
-              ? 'Connects right away. Saving the mail account does not turn the calendar on.'
-              : 'Connects right away with the mail login, using the address above or finding the server automatically. Saving the mail account does not turn the calendar on.'}
+              ? t('Connects right away. Saving the mail account does not turn the calendar on.')
+              : t('Connects right away with the mail login, using the address above or finding the server automatically. Saving the mail account does not turn the calendar on.')}
           </p>
         </div>
       )}
@@ -273,20 +279,20 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
           <Button type="button" size="sm" variant="outline" disabled={busy || (calendarAccount.provider !== 'ics' && !account.is_active)}
             onClick={() => (calendarAccount.is_active ? syncNow.mutate(calendarAccount.id) : change.mutate({ enabled: true }))}>
             {syncNow.isPending ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
-            {calendarAccount.is_active ? 'Sync now' : 'Resume sync'}
+            {calendarAccount.is_active ? t('Sync now') : t('Resume sync')}
           </Button>
           {replaces ? <Button type="button" size="sm" disabled={busy || !account.is_active || !!addPolicy.lock || !!removePolicy.lock} onClick={() => setConfirmReplace(true)}>
             {change.isPending && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
-            Use the {words!.calendars} calendar
+            {t('Use the {calendars} calendar', { calendars: words!.calendars })}
           </Button> : !provider && <Button type="button" size="sm" variant="outline" disabled={busy || !addressChanged || (exchange && !typed)} onClick={applyAddress}>
             {change.isPending && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
-            {typed || exchange ? 'Use this address' : 'Find automatically'}
+            {typed || exchange ? t('Use this address') : t('Find automatically')}
           </Button>}
         </div>
       )}
       {link?.enabled && calendarAccount?.provider === 'ews' && (
         <div className="space-y-2">
-          <Label htmlFor={`mail-calendar-colleague-${account.id}`} className="text-xs">Calendars of colleagues</Label>
+          <Label htmlFor={`mail-calendar-colleague-${account.id}`} className="text-xs">{t('Calendars of colleagues')}</Label>
           {shared.length > 0 && <ul className="space-y-1">
             {shared.map(person => {
               // The server names a colleague's calendar "<its name> (<their address>)"; it arrives with the sync after it was added.
@@ -295,9 +301,9 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
                 <li key={person} className="flex items-center justify-between gap-2 text-xs">
                   <span className="min-w-0 break-words text-muted-foreground">
                     <span className="text-foreground">{person}</span>
-                    {found ? ` · ${found.name.slice(0, -person.length - 3)}${found.read_only ? ' · read-only' : ''}` : ' · appears with the next sync'}
+                    {found ? ` · ${found.name.slice(0, -person.length - 3)}${found.read_only ? t(' · read-only') : ''}` : t(' · appears with the next sync')}
                   </span>
-                  <Button type="button" size="sm" variant="ghost" className="shrink-0" disabled={busy} aria-label={`Remove ${person}`} onClick={() => { setRemoving(person); setConfirmOff(true); }}>Remove</Button>
+                  <Button type="button" size="sm" variant="ghost" className="shrink-0" disabled={busy} aria-label={t('Remove {person}', { person })} onClick={() => { setRemoving(person); setConfirmOff(true); }}>{t('Remove')}</Button>
                 </li>
               );
             })}
@@ -314,47 +320,49 @@ function CalendarSection({ account, signInAgain }: { account: MailAccount; signI
               autoComplete="off"
               spellCheck={false}
             />
-            <Button type="button" variant="outline" className="shrink-0" disabled={busy || !colleague.trim()} onClick={addColleague}>Add</Button>
+            <Button type="button" variant="outline" className="shrink-0" disabled={busy || !colleague.trim()} onClick={addColleague}>{t('Add')}</Button>
           </div>
-          <p className="text-xs text-muted-foreground">The main calendar of a colleague who shared it with this mailbox in Outlook. Type their address.</p>
+          <p className="text-xs text-muted-foreground">{t('The main calendar of a colleague who shared it with this mailbox in Outlook. Type their address.')}</p>
         </div>
       )}
-      {change.isPending && <p className="text-xs text-muted-foreground" aria-live="polite">{words ? `Asking ${words.at} for the calendars…` : 'Looking for the calendar server…'}</p>}
+      {change.isPending && <p className="text-xs text-muted-foreground" aria-live="polite">{words ? t('Asking {at} for the calendars…', { at: words.at }) : t('Looking for the calendar server…')}</p>}
       {/* Kept until the next attempt: the toast disappears before a long server error can be read. */}
       {change.error && !change.isPending && (
-        <p className="text-xs text-destructive break-words" role="alert">Calendar not changed: {change.error.message}</p>
+        <p className="text-xs text-destructive break-words" role="alert">{t('Calendar not changed: {message}', { message: change.error.message })}</p>
       )}
       {permission && !change.isPending && signInAgain && (
-        <Button type="button" size="sm" variant="outline" onClick={signInAgain}>Sign in with Google again</Button>
+        <Button type="button" size="sm" variant="outline" onClick={signInAgain}>{t('Sign in with Google again')}</Button>
       )}
 
       <AlertDialog open={confirmOff} onOpenChange={setConfirmOff}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{removing ? `Remove the calendar of ${removing}?` : 'Turn off this calendar?'}</AlertDialogTitle>
+            <AlertDialogTitle>{removing ? t('Remove the calendar of {removing}?', { removing }) : t('Turn off this calendar?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {removing ? 'Its events are removed from UniHub, with their ToDo states and subtasks. Nothing is changed at Exchange, and you can add it again later.'
-                : `${link?.event_count === 1 ? 'The synced event and its ToDo state are' : `The ${link?.event_count ?? 0} synced events and their ToDo states are`} removed from UniHub. The calendar on the server is not changed, and you can turn it on again later.`}
+              {removing ? t('Its events are removed from UniHub, with their ToDo states and subtasks. Nothing is changed at Exchange, and you can add it again later.')
+                : link?.event_count === 1 ? t('The synced event and its ToDo state are removed from UniHub. The calendar on the server is not changed, and you can turn it on again later.')
+                : t('The {count} synced events and their ToDo states are removed from UniHub. The calendar on the server is not changed, and you can turn it on again later.', { count: link?.event_count ?? 0 })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep</AlertDialogCancel>
-            {removing ? <AlertDialogAction onClick={() => change.mutate({ enabled: true, shared: shared.filter(person => person !== removing) })}>Remove</AlertDialogAction>
-              : <AlertDialogAction disabled={!!removePolicy.lock} onClick={() => { if (!removePolicy.lock) change.mutate({ enabled: false }); }}>Turn off</AlertDialogAction>}
+            <AlertDialogCancel>{t('Keep')}</AlertDialogCancel>
+            {removing ? <AlertDialogAction onClick={() => change.mutate({ enabled: true, shared: shared.filter(person => person !== removing) })}>{t('Remove')}</AlertDialogAction>
+              : <AlertDialogAction disabled={!!removePolicy.lock} onClick={() => { if (!removePolicy.lock) change.mutate({ enabled: false }); }}>{t('Turn off')}</AlertDialogAction>}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
       <AlertDialog open={confirmReplace} onOpenChange={setConfirmReplace}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Replace this calendar with the {words?.calendars} calendar?</AlertDialogTitle>
+            <AlertDialogTitle>{t('Replace this calendar with the {calendars} calendar?', { calendars: words?.calendars ?? '' })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {`The calendar this mailbox had before is removed from UniHub with its ${link?.event_count === 1 ? 'event' : `${link?.event_count ?? 0} events`}. What only UniHub holds on them goes too: ToDo states, subtasks and their order. The events themselves come back from ${words?.at}; nothing is deleted there.`}
+              {link?.event_count === 1 ? t('The calendar this mailbox had before is removed from UniHub with its event. What only UniHub holds on them goes too: ToDo states, subtasks and their order. The events themselves come back from {at}; nothing is deleted there.', { at: words?.at ?? '' })
+                : t('The calendar this mailbox had before is removed from UniHub with its {count} events. What only UniHub holds on them goes too: ToDo states, subtasks and their order. The events themselves come back from {at}; nothing is deleted there.', { count: link?.event_count ?? 0, at: words?.at ?? '' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep</AlertDialogCancel>
-            <AlertDialogAction onClick={() => change.mutate({ enabled: true, ...(exchange ? addressFields : {}) })}>Replace</AlertDialogAction>
+            <AlertDialogCancel>{t('Keep')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => change.mutate({ enabled: true, ...(exchange ? addressFields : {}) })}>{t('Replace')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -377,20 +385,20 @@ export function MailCalendarAddOption({ form, onChange }: { form: AccountFormSta
           onCheckedChange={(checked) => onChange({ ...form, try_calendar_sync: checked === true })}
         />
         <span>
-          <span className="font-medium text-foreground">Sync the calendar too</span>
+          <span className="font-medium text-foreground">{t('Sync the calendar too')}</span>
           <span className="block text-muted-foreground">
-            {provider === 'microsoft' ? 'Your Microsoft 365 calendars, shared ones too, with the same sign-in. Mail is set up either way.'
-              : provider ? <>Your Google calendars, with the same sign-in. <GoogleSharedNote /> Mail is set up either way.</>
-              : exchange ? 'Your Exchange calendars, with the mailbox\'s name and password. Mail is set up either way.'
+            {provider === 'microsoft' ? t('Your Microsoft 365 calendars, shared ones too, with the same sign-in. Mail is set up either way.')
+              : provider ? <>{t('Your Google calendars, with the same sign-in.')} <GoogleSharedNote /> {t('Mail is set up either way.')}</>
+              : exchange ? t('Your Exchange calendars, with the mailbox\'s name and password. Mail is set up either way.')
               : subscriptionHint
-              ? 'Optional. Mail is set up either way.'
-              : 'Finds the calendar server from your address and uses the same login. Mail is set up even if no calendar is found.'}
+              ? t('Optional. Mail is set up either way.')
+              : t('Finds the calendar server from your address and uses the same login. Mail is set up even if no calendar is found.')}
           </span>
         </span>
       </label>
       {form.try_calendar_sync && !provider && (
         <div className="space-y-2">
-          <Label htmlFor="caldav_url">{exchange ? 'Exchange address' : subscriptionHint ? 'Calendar subscription address' : 'Calendar server address (optional)'}</Label>
+          <Label htmlFor="caldav_url">{exchange ? t('Exchange address') : subscriptionHint ? t('Calendar subscription address') : t('Calendar server address (optional)')}</Label>
           <Input
             id="caldav_url"
             value={form.caldav_url}

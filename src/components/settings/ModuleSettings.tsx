@@ -15,16 +15,17 @@ import { usePolicies } from '@/hooks/use-policies';
 import { useUserSettings } from '@/hooks/use-settings';
 import type { UserSettingValues } from '@/lib/settings-api';
 import { moduleLock, pageLock, policyLock } from '@/lib/policies-api';
+import { t, tc } from '@/i18n';
 
 const START_PAGES: { value: UserSettingValues['default_start_page']; label: string; path: string }[] = [
-  { value: 'mail', label: 'Mail', path: '/mail' },
-  { value: 'calendar', label: 'Calendar', path: '/calendar' },
+  { value: 'mail', label: t('Mail'), path: '/mail' },
+  { value: 'calendar', label: t('Calendar'), path: '/calendar' },
   { value: 'todo', label: 'ToDo', path: '/todo' },
-  { value: 'contacts', label: 'Contacts', path: '/contacts' },
-  { value: 'recordings', label: 'Recordings', path: '/recordings' },
-  { value: 'music', label: 'Music', path: '/music' },
-  { value: 'chat', label: 'Chat', path: '/chat' },
-  { value: 'dashboard', label: 'Today', path: '/dashboard' },
+  { value: 'contacts', label: t('Contacts'), path: '/contacts' },
+  { value: 'recordings', label: t('Recordings'), path: '/recordings' },
+  { value: 'music', label: t('Music'), path: '/music' },
+  { value: 'chat', label: t('Chat'), path: '/chat' },
+  { value: 'dashboard', label: t('Today'), path: '/dashboard' },
 ];
 const pageId = (page: PagePreference) => page.id;
 const pageName = (page: PagePreference) => page.label;
@@ -46,14 +47,14 @@ export default function ModuleSettings() {
   };
   const failure = update.error || updatePage.error || reorder.error;
 
-  if (isPending) return <LoadingState compact label="Loading modules…" />;
-  if (error) return <ErrorState title="Could not load modules" error={error} onRetry={() => void refetch()} retrying={isFetching} />;
+  if (isPending) return <LoadingState compact label={t('Loading modules…')} />;
+  if (error) return <ErrorState title={t('Could not load modules')} error={error} onRetry={() => void refetch()} retrying={isFetching} />;
 
   return (
     <>
       {failure && <p role="alert" className="mb-4 text-sm text-destructive">{failure.message}</p>}
-      <SettingsSection title="Start">
-        <SettingsRow label="Start page" description="The page UniHub opens on. Saved with your account, so every device follows." htmlFor="start-page" lock={start.settings.default_start_page.locked ? ADMIN_REASON : undefined}>
+      <SettingsSection title={tc('settings', 'Start')}>
+        <SettingsRow label={t('Start page')} description={t('The page UniHub opens on. Saved with your account, so every device follows.')} htmlFor="start-page" lock={start.settings.default_start_page.locked ? ADMIN_REASON : undefined}>
           <Select value={start.values.default_start_page} disabled={start.unavailable || start.settings.default_start_page.locked}
             onValueChange={value => start.change({ default_start_page: value as UserSettingValues['default_start_page'] })}>
             <SelectTrigger id="start-page" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
@@ -66,8 +67,8 @@ export default function ModuleSettings() {
           </Select>
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection title="Pages" description="Drag a page by its handle, or use its menu. On phones, the first four are in the bottom bar and the rest under More.">
-        <SortableList items={pages} getId={pageId} getName={pageName} label="Pages" disabled={reorder.isPending} aria-label="Pages" className="px-3.5"
+      <SettingsSection title={t('Pages')} description={t('Drag a page by its handle, or use its menu. On phones, the first four are in the bottom bar and the rest under More.')}>
+        <SortableList items={pages} getId={pageId} getName={pageName} label={t('Pages')} disabled={reorder.isPending} aria-label={t('Pages')} className="px-3.5"
           onReorder={({ order }) => reorder.mutate(order.map(page => page.id))}>
           {(page, row, index) => {
             const Icon = pageLink(page.id).icon;
@@ -76,28 +77,28 @@ export default function ModuleSettings() {
             return (
               <li key={page.id} ref={row.setNodeRef} style={row.style} className={cn('flex items-center justify-between gap-3 py-2', row.dragging && draggingRowClass)}>
                 <div className="flex min-w-0 items-center gap-2">
-                  <DragHandle {...row.handle} label={`Reorder ${page.label}`} dragging={row.dragging} className="sm:-ml-2" />
+                  <DragHandle {...row.handle} label={t('Reorder {label}', { label: page.label })} dragging={row.dragging} className="sm:-ml-2" />
                   <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <div className="min-w-0">
                     <h3 className="text-sm font-medium">{page.label}</h3>
                     {lock ? <PolicyNote reason={lock} className="mt-0" />
-                      : module && !module.enabled && <p className="text-xs text-muted-foreground">Off while {module.label} is turned off</p>}
+                      : module && !module.enabled && <p className="text-xs text-muted-foreground">{t('Off while {label} is turned off', { label: module.label })}</p>}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2 touch:gap-3">
                   <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <span className="hidden sm:inline">Show in navigation</span>
-                    <Switch aria-label={`${page.label}: show in navigation`} checked={page.visible && !lock} disabled={updatePage.isPending || !!lock} onCheckedChange={visible => updatePage.mutate({ id: page.id, visible })} />
+                    <span className="hidden sm:inline">{t('Show in navigation')}</span>
+                    <Switch aria-label={t('{label}: show in navigation', { label: page.label })} checked={page.visible && !lock} disabled={updatePage.isPending || !!lock} onCheckedChange={visible => updatePage.mutate({ id: page.id, visible })} />
                   </label>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button type="button" variant="ghost" size="icon-sm" className="-mr-2 text-muted-foreground" aria-label={`More actions for ${page.label}`}>
+                      <Button type="button" variant="ghost" size="icon-sm" className="-mr-2 text-muted-foreground" aria-label={t('More actions for {label}', { label: page.label })}>
                         <MoreHorizontal aria-hidden="true" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem disabled={index === 0 || reorder.isPending} onClick={() => move(index, -1)}>Move up</DropdownMenuItem>
-                      <DropdownMenuItem disabled={index === pages.length - 1 || reorder.isPending} onClick={() => move(index, 1)}>Move down</DropdownMenuItem>
+                      <DropdownMenuItem disabled={index === 0 || reorder.isPending} onClick={() => move(index, -1)}>{t('Move up')}</DropdownMenuItem>
+                      <DropdownMenuItem disabled={index === pages.length - 1 || reorder.isPending} onClick={() => move(index, 1)}>{t('Move down')}</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
@@ -106,7 +107,7 @@ export default function ModuleSettings() {
           }}
         </SortableList>
       </SettingsSection>
-      <SettingsSection title="Modules" description="A module that is off keeps its data, and backups include it.">
+      <SettingsSection title={t('Modules')} description={t('A module that is off keeps its data, and backups include it.')}>
         {modules.map(module => {
           const lock = moduleLock(policies, module.id);
           return (
@@ -123,7 +124,7 @@ export default function ModuleSettings() {
             <div className="flex flex-wrap gap-5">
               {(['enabled', 'background'] as const).filter(key => key !== 'background' || module.backgroundSupported).map(key => (
                 <label key={key} className="flex items-center gap-2 text-sm text-muted-foreground">
-                  {key === 'enabled' ? 'On' : 'Background work'}
+                  {key === 'enabled' ? t('On') : t('Background work')}
                   <Switch aria-label={`${module.label}: ${key}`} checked={module[key] && !lock} disabled={update.isPending || !!lock} onCheckedChange={value => update.mutate({ id: module.id, patch: { [key]: value } })} />
                 </label>
               ))}

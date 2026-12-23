@@ -38,6 +38,7 @@ export async function hkdf(salt: Uint8Array<ArrayBuffer>, secret: BufferSource, 
 }
 
 async function contentKey(shared: Uint8Array<ArrayBuffer>, purpose: Purpose) {
+  // i18n-skip: key labels and format errors, never shown
   const bits = await hkdf(new Uint8Array(0), shared, text(`unihub chat seal v2 ${purpose}`), 44);
   return { key: await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']), iv: bits.slice(32) };
 }
@@ -75,6 +76,7 @@ export async function openAll(kem: Kem, key: XWingKey, purpose: Purpose, sealed:
 /** One format 2 value; throws when the key does not open it. */
 export async function openOne(kem: Kem, key: XWingKey, purpose: Purpose, sealed: Uint8Array) {
   const [plain] = await openAll(kem, key, purpose, [sealed]);
+  // i18n-skip: key labels and format errors, never shown
   if (!plain) throw new Error('This was not sealed to this key.');
   return plain;
 }
@@ -95,19 +97,25 @@ async function refused(decrypting: Promise<ArrayBuffer>) {
  * that shape.
  */
 export async function openP256(key: SealKey, sealed: Uint8Array): Promise<Uint8Array<ArrayBuffer> | null> {
+  // i18n-skip: key labels and format errors, never shown
   if (sealed.length < 21 + 65 + 17 || !isFormat1(sealed)) throw new Error('Not a sealed message.');
   const salt = sealed.slice(0, 16);
   const senderPublic = sealed.slice(21, 86);
   const record = sealed.slice(86);
+  // i18n-skip: key labels and format errors, never shown
   if (record.length > new DataView(sealed.buffer, sealed.byteOffset).getUint32(16)) throw new Error('A sealed message has one record.');
   const sender = await crypto.subtle.importKey('raw', senderPublic, P256, false, []);
   const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: sender }, key.privateKey, 256);
+  // i18n-skip: key labels and format errors, never shown
   const ikm = await hkdf(key.auth, shared, concat(text('WebPush: info\0'), key.publicKey, senderPublic), 32);
+  // i18n-skip: key labels and format errors, never shown
   const aes = await crypto.subtle.importKey('raw', await hkdf(salt, ikm, text('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['decrypt']);
+  // i18n-skip: key labels and format errors, never shown
   const padded = await refused(crypto.subtle.decrypt({ name: 'AES-GCM', iv: await hkdf(salt, ikm, text('Content-Encoding: nonce\0'), 12) }, aes, record));
   if (!padded) return null;
   let end = padded.length - 1;
   while (end >= 0 && padded[end] === 0) end--;
+  // i18n-skip: key labels and format errors, never shown
   if (padded[end] !== 2) throw new Error('A sealed message ends with its delimiter.');
   return padded.slice(0, end);
 }

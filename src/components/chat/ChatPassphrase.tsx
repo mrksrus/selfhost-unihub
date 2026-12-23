@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import { WrongPassphraseError } from '@/lib/chat/key-backup';
 import { passphraseStrength } from '@/components/chat/chat-state';
+import { t } from '@/i18n';
 
 const STRENGTH_TONE = ['', 'bg-destructive', 'bg-warning', 'bg-success'] as const;
 // A password manager must not file the passphrase as the sign-in password.
@@ -35,8 +36,8 @@ export function PassphraseFields({ onChange, disabled, autoFocus }: { onChange: 
     <div className="space-y-4">
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <Label htmlFor={`${id}-new`}>Chat passphrase</Label>
-          <Button type="button" variant="ghost" size="sm" className="-my-2" aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</Button>
+          <Label htmlFor={`${id}-new`}>{t('Chat passphrase')}</Label>
+          <Button type="button" variant="ghost" size="sm" className="-my-2" aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? t('Hide') : t('Show')}</Button>
         </div>
         <Input id={`${id}-new`} type={shown ? 'text' : 'password'} {...FIELD} autoFocus={autoFocus} disabled={disabled} value={first}
           aria-describedby={`${id}-hint`} onChange={event => change(event.target.value, again)} />
@@ -49,10 +50,10 @@ export function PassphraseFields({ onChange, disabled, autoFocus }: { onChange: 
         </p>
       </div>
       <div className="space-y-2">
-        <Label htmlFor={`${id}-again`}>Repeat the passphrase</Label>
+        <Label htmlFor={`${id}-again`}>{t('Repeat the passphrase')}</Label>
         <Input id={`${id}-again`} type={shown ? 'text' : 'password'} {...FIELD} disabled={disabled} value={again} aria-invalid={differ}
           aria-describedby={differ ? `${id}-differ` : undefined} onChange={event => change(first, event.target.value)} />
-        {differ && <p id={`${id}-differ`} className="text-xs text-destructive">The two do not match.</p>}
+        {differ && <p id={`${id}-differ`} className="text-xs text-destructive">{t('The two do not match.')}</p>}
       </div>
     </div>
   );
@@ -60,24 +61,24 @@ export function PassphraseFields({ onChange, disabled, autoFocus }: { onChange: 
 
 const DIALOGS = {
   change: {
-    title: 'Set a new chat passphrase',
-    description: 'It replaces the passphrase on all your devices. This device holds your chat history, so your account password is enough: the old passphrase is not needed.',
-    action: 'Set new passphrase',
-    done: 'The chat passphrase was changed',
+    title: t('Set a new chat passphrase'),
+    description: t('It replaces the passphrase on all your devices. This device holds your chat history, so your account password is enough: the old passphrase is not needed.'),
+    action: t('Set new passphrase'),
+    done: t('The chat passphrase was changed'),
   },
   'new-key': {
-    title: 'Start a new key?',
-    description: 'For when the passphrase is forgotten and none of your devices shows your chats any more.',
-    action: 'Start a new key',
-    done: 'A new key was started',
+    title: t('Start a new key?'),
+    description: t('For when the passphrase is forgotten and none of your devices shows your chats any more.'),
+    action: t('Start a new key'),
+    done: t('A new key was started'),
   },
 } as const;
 
 /** What starting a new key costs, said before it starts. */
 const NEW_KEY_LOSES = [
-  'Earlier messages that none of your signed-in devices still holds cannot be read again, by you or by anyone else.',
-  'Messages still on one of your devices stay there and are saved under the new key.',
-  'The people you chat with keep their messages.',
+  t('Earlier messages that none of your signed-in devices still holds cannot be read again, by you or by anyone else.'),
+  t('Messages still on one of your devices stay there and are saved under the new key.'),
+  t('The people you chat with keep their messages.'),
 ];
 
 /**
@@ -110,8 +111,8 @@ export function ChatPassphraseDialog({ engine, mode, onClose }: { engine: ChatEn
     } catch (failure) {
       if (scope.ended) return;
       // Only one case tries the new passphrase on a key backup: another device changed the key meanwhile, with the earlier passphrase.
-      setError(failure instanceof WrongPassphraseError ? 'Another of your devices finished strengthening Chat\'s encryption just now, with the passphrase you had before, so nothing was changed here. Enter that passphrase in Chat on this device, or set a new one on the other device under Settings › Chat.'
-        : failure instanceof Error && failure.message ? failure.message : 'The passphrase was not changed.');
+      setError(failure instanceof WrongPassphraseError ? t('Another of your devices finished strengthening Chat\'s encryption just now, with the passphrase you had before, so nothing was changed here. Enter that passphrase in Chat on this device, or set a new one on the other device under Settings › Chat.')
+        : failure instanceof Error && failure.message ? failure.message : t('The passphrase was not changed.'));
     } finally {
       setPending(false);
     }

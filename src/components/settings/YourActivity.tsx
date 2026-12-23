@@ -8,6 +8,7 @@ import { ErrorState } from '@/components/ui/page-states';
 import { ActivityNotice } from '@/components/settings/ActivityNotice';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { logTime } from '@/components/security/LogTable';
+import { t } from '@/i18n';
 
 /**
  * Settings › Security › Your activity: what the Activity log holds about the
@@ -28,15 +29,15 @@ export function YourActivity() {
   if (!on && !entries.length) return null;
 
   return (
-    <SettingsSection title="Your activity"
-      description={on ? <ActivityNotice notice={first?.notice} /> : 'The Activity log is off now. These earlier entries stay until they reach their age.'}>
-      {query.isLoading && <SettingsBlock><p className="text-sm text-muted-foreground">Loading your activity…</p></SettingsBlock>}
-      {query.error && <SettingsBlock><ErrorState title="Could not load your activity" error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>}
-      {query.isSuccess && !entries.length && <SettingsBlock><p className="text-sm text-muted-foreground">Nothing is noted yet.</p></SettingsBlock>}
+    <SettingsSection title={t('Your activity')}
+      description={on ? <ActivityNotice notice={first?.notice} /> : t('The Activity log is off now. These earlier entries stay until they reach their age.')}>
+      {query.isLoading && <SettingsBlock><p className="text-sm text-muted-foreground">{t('Loading your activity…')}</p></SettingsBlock>}
+      {query.error && <SettingsBlock><ErrorState title={t('Could not load your activity')} error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} /></SettingsBlock>}
+      {query.isSuccess && !entries.length && <SettingsBlock><p className="text-sm text-muted-foreground">{t('Nothing is noted yet.')}</p></SettingsBlock>}
       {entries.map(entry => (
         <SettingsRow key={entry.id} label={activityWords(entry)}
           description={[
-            entry.actor && entry.actor.id !== user?.id && `by ${activityActor(entry)}`,
+            entry.actor && entry.actor.id !== user?.id && t('by {name}', { name: activityActor(entry) ?? '' }),
             ACTIVITY_SOURCES[entry.source] ?? entry.source,
             entry.ip_address,
             logTime(entry.created_at),
@@ -45,7 +46,7 @@ export function YourActivity() {
       {query.hasNextPage && (
         <SettingsBlock>
           <Button variant="outline" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
-            {query.isFetchingNextPage && <Loader2 aria-hidden="true" className="animate-spin" />}Show older
+            {query.isFetchingNextPage && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Show older')}
           </Button>
         </SettingsBlock>
       )}

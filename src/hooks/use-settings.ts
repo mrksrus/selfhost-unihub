@@ -22,7 +22,7 @@ import {
 } from '@/lib/settings-api';
 import { useToast } from '@/hooks/use-toast';
 import { invalidateMailQueries } from '@/lib/mail-api';
-import { setLanguage } from '@/i18n';
+import { t, setLanguage } from '@/i18n';
 
 // Saves run one after another (the mutation scope), so the server stores the
 // choices in the order they were made. Only the latest save of a setting may
@@ -101,7 +101,7 @@ function useSettingsMutation<T extends object>(save: (id: string, patch: Partial
           .map(([key, scopedKey]) => [key, state.confirmed.get(scopedKey)]);
         return target.write(data, { ...current, ...Object.fromEntries(restored) });
       });
-      toast({ title: 'Could not save the setting', description: error.message, variant: 'destructive' });
+      toast({ title: t('Could not save the setting'), description: error.message, variant: 'destructive' });
     },
     onSuccess: (saved, { target, patch }, context) => {
       const state = stateOf(client);

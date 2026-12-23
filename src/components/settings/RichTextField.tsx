@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { sanitizeComposeHtml } from '@/lib/mail-compose';
 import { cn } from '@/lib/utils';
+import { t } from '@/i18n';
 
 /**
  * A short piece of formatted text in Settings (a signature, a template):
@@ -23,11 +24,11 @@ export function RichTextField({ id, value, onChange, format, placeholder, classN
 }
 
 const COMMANDS: { command: string; title: string; icon: typeof Bold }[] = [
-  { command: 'bold', title: 'Bold', icon: Bold },
-  { command: 'italic', title: 'Italic', icon: Italic },
-  { command: 'underline', title: 'Underline', icon: Underline },
-  { command: 'insertUnorderedList', title: 'Bullet list', icon: List },
-  { command: 'insertOrderedList', title: 'Numbered list', icon: ListOrdered },
+  { command: 'bold', title: t('Bold'), icon: Bold },
+  { command: 'italic', title: t('Italic'), icon: Italic },
+  { command: 'underline', title: t('Underline'), icon: Underline },
+  { command: 'insertUnorderedList', title: t('Bullet list'), icon: List },
+  { command: 'insertOrderedList', title: t('Numbered list'), icon: ListOrdered },
 ];
 
 function RichEditor({ id, value, onChange, placeholder, className, editorRef, ariaLabel }: {
@@ -46,14 +47,14 @@ function RichEditor({ id, value, onChange, placeholder, className, editorRef, ar
   };
   return (
     <div className={cn('overflow-hidden rounded-field bg-muted focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background', className)}>
-      <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1 bg-foreground/5 px-2 py-1">
+      <div role="toolbar" aria-label={t('Formatting')} className="flex flex-wrap items-center gap-1 bg-foreground/5 px-2 py-1">
         {COMMANDS.map(({ command, title, icon: Icon }) => (
           <Button key={command} type="button" variant="ghost" size="icon-sm" title={title} aria-label={title} onMouseDown={event => event.preventDefault()} onClick={() => apply(command)}>
             <Icon className="h-4 w-4" />
           </Button>
         ))}
-        <Button type="button" variant="ghost" size="icon-sm" title="Insert link" aria-label="Insert link" onMouseDown={event => event.preventDefault()}
-          onClick={() => { const url = window.prompt('Link URL'); if (url?.trim()) apply('createLink', url.trim()); }}>
+        <Button type="button" variant="ghost" size="icon-sm" title={t('Insert link')} aria-label={t('Insert link')} onMouseDown={event => event.preventDefault()}
+          onClick={() => { const url = window.prompt(t('Link URL')); if (url?.trim()) apply('createLink', url.trim()); }}>
           <LinkIcon className="h-4 w-4" />
         </Button>
       </div>

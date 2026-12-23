@@ -4,6 +4,8 @@ import { api } from '@/lib/api';
 import { signInProvider } from '@/lib/sign-in-api';
 import type { MailListRow, MailThreadListResponse, MailThreadResponse, MailThreadSummary } from '../../api/src/contracts/mail-threads';
 import type { FolderServerCopy } from '../../api/src/contracts/mail';
+import { t, tc, tn } from '@/i18n';
+import { formatNumber } from '@/i18n/format';
 export type { FolderCopyOutcome, FolderDeleteRequest, FolderMoveRequest, FolderPartlyDeletedDetails, FolderServerCopy } from '../../api/src/contracts/mail';
 export type { MailListRow, MailThreadListResponse, MailThreadParticipant, MailThreadResponse, MailThreadSummary } from '../../api/src/contracts/mail-threads';
 
@@ -61,7 +63,7 @@ export interface MailAccount {
 }
 
 const SYNC_WARNING_TEXT: Record<string, string> = {
-  gmail_all_mail_hidden: 'Gmail’s “All Mail” is hidden from IMAP, so UniHub can’t tell archived mail from deleted mail and keeps it. In Gmail: Settings → Labels → All Mail → Show in IMAP.',
+  gmail_all_mail_hidden: t('Gmail’s “All Mail” is hidden from IMAP, so UniHub can’t tell archived mail from deleted mail and keeps it. In Gmail: Settings → Labels → All Mail → Show in IMAP.'),
 };
 /** Readable text for the account's known sync warnings. */
 export const mailSyncWarnings = (account: MailAccount) => (Array.isArray(account.sync_warnings) ? account.sync_warnings : [])
@@ -75,7 +77,7 @@ export const MAIL_WINDOW_CHOICES: { value: MailWindowDays; label: string }[] = [
   { value: 90, label: '3 months' },
   { value: 180, label: '6 months' },
   { value: 365, label: '1 year' },
-  { value: null, label: 'All' },
+  { value: null, label: tc('mail', 'All') },
 ];
 export const DEFAULT_SYNC_WINDOW_DAYS: MailWindowDays = null;
 export const DEFAULT_TRASH_WINDOW_DAYS: MailWindowDays = 30;
@@ -97,7 +99,7 @@ export interface MailModeImpact {
   notes: string[];
 }
 
-export const emailCount = (count: number) => `${count.toLocaleString()} ${count === 1 ? 'email' : 'emails'}`;
+export const emailCount = (count: number) => tn('{n} email', '{n} emails', count, { n: formatNumber(count) });
 const sameAddress = (left: string, right: string) => left.trim().toLowerCase() === right.trim().toLowerCase();
 export const addressMatches = (typed: string, account: Pick<MailAccount, 'email_address'>) =>
   typed.trim() !== '' && sameAddress(typed, account.email_address);
@@ -115,7 +117,7 @@ export async function fetchMailModeImpact(accountId: string, params: { mode: 'do
   const response = await api.get<MailModeImpact>(`/mail/accounts/${encodeURIComponent(accountId)}/mode-impact?${search}`, { signal });
   if (response.error) throw new Error(response.error);
   const data = response.data;
-  if (!data || typeof data.total_removals !== 'number') throw new Error('Invalid mode impact response');
+  if (!data || typeof data.total_removals !== 'number') throw new Error(t('Invalid mode impact response'));
   return { ...data, notes: Array.isArray(data.notes) ? data.notes : [] };
 }
 
@@ -566,7 +568,7 @@ export async function fetchMailList(filters: MailListFilters, signal?: AbortSign
   const params = mailListParams(filters);
   const response = await api.get<MailListResponse>(`/mail/emails?${params}`, { signal });
   if (response.error) throw new Error(response.error);
-  if (!Array.isArray(response.data?.emails)) throw new Error('Invalid mail list response');
+  if (!Array.isArray(response.data?.emails)) throw new Error(t('Invalid mail list response'));
   return response.data;
 }
 
@@ -581,7 +583,7 @@ export async function fetchMailThreads(filters: MailListFilters, signal?: AbortS
   if (cursor) { params.set('cursor', cursor); params.delete('offset'); }
   const response = await api.get<MailThreadListResponse>(`/mail/threads?${params}`, { signal });
   if (response.error) throw new Error(response.error);
-  if (!Array.isArray(response.data?.threads)) throw new Error('Invalid conversation list response');
+  if (!Array.isArray(response.data?.threads)) throw new Error(t('Invalid conversation list response'));
   return response.data;
 }
 
@@ -591,7 +593,7 @@ export const bodyPending = (email: Email) => !email.import_complete && email.con
 /** One message in full (body, attachments, tasks), as the reader and the peek show it. */
 export async function fetchMailDetail(emailId: string, signal?: AbortSignal): Promise<Email> {
   const response = await api.get<{ email: Email }>(`/mail/emails/${encodeURIComponent(emailId)}`, { signal });
-  if (response.error || !response.data?.email) throw new Error(response.error || 'Could not load the message');
+  if (response.error || !response.data?.email) throw new Error(response.error || t('Could not load the message'));
   return response.data.email;
 }
 
@@ -599,6 +601,6 @@ export async function fetchMailDetail(emailId: string, signal?: AbortSignal): Pr
 export async function fetchMailThread(emailId: string, signal?: AbortSignal): Promise<MailThreadResponse> {
   const response = await api.get<MailThreadResponse>(`/mail/emails/${encodeURIComponent(emailId)}/thread`, { signal });
   if (response.error) throw new Error(response.error);
-  if (!Array.isArray(response.data?.messages)) throw new Error('Invalid conversation response');
+  if (!Array.isArray(response.data?.messages)) throw new Error(t('Invalid conversation response'));
   return response.data;
 }

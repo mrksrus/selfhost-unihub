@@ -6,6 +6,7 @@
 // next try wait longer (30 s, 60 s, 2 min, 4 min); the tenth signs out.
 import type { AppLockPinState } from '@/hooks/use-app-lock';
 import { readRecord, updateRecord } from '@/lib/app-lock/db';
+import { t } from '@/i18n';
 
 export const PIN_PATTERN = /^\d{6,12}$/;
 /** OWASP 2023 for PBKDF2-SHA-256. Each record keeps its own count, so a later version can raise it. */
@@ -42,8 +43,8 @@ export function setPinIterationsForTests(iterations: number) { newPinIterations 
 
 /** Whether this browser can keep a PIN, and why not. */
 export function pinSupport(): { available: boolean; reason: string | null } {
-  if (typeof crypto === 'undefined' || !crypto.subtle) return { available: false, reason: 'This browser cannot keep a UniHub PIN here. Open UniHub over HTTPS.' };
-  if (typeof indexedDB === 'undefined') return { available: false, reason: 'This browser cannot keep a UniHub PIN: its site storage is off.' };
+  if (typeof crypto === 'undefined' || !crypto.subtle) return { available: false, reason: t('This browser cannot keep a UniHub PIN here. Open UniHub over HTTPS.') };
+  if (typeof indexedDB === 'undefined') return { available: false, reason: t('This browser cannot keep a UniHub PIN: its site storage is off.') };
   return { available: true, reason: null };
 }
 

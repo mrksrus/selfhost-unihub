@@ -6,6 +6,7 @@ import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { deleteMailForGood, invalidateMailMoveViews, mailQueryKeys, showRequestedMoveInMailCaches, type Email, type MailFlagKind, type MailThreadSummary, type MovedEmail } from '@/lib/mail-api';
 import { acceptMailCommand, newMailCommand, UnknownMailAcceptance } from '@/lib/mail-operations';
 import { ALL_MAIL, bulkKey } from '@/components/mail/mail-page-model';
+import { t, tn } from '@/i18n';
 
 interface BulkOptions {
   /** Messages of the current list, used to find flags and source folders. */
@@ -20,7 +21,7 @@ interface BulkOptions {
   onMovedAway?: (emailIds: string[]) => void;
 }
 
-const messages = (count: number) => count === 1 ? '' : `${count} messages `;
+
 
 /**
  * Read/star/move/trash for one or more messages. A move or trash shows at
@@ -74,7 +75,7 @@ export function useMailBulkActions({ emails, threads, selectedEmail, selectedFol
       runBulk('move', { emailIds, folder, undoing: true }, bulkMove.mutateAsync);
     });
   };
-  const undoMove = (restoreFolders: Record<string, string>, what: string) => undoNotice(`Undo: move ${what} back`, () => moveBack(restoreFolders));
+  const undoMove = (restoreFolders: Record<string, string>, label: string) => undoNotice(label, () => moveBack(restoreFolders));
 
   // Session mutations: an answer after an account switch shows no notice, so its Undo can never run in the next session.
   const bulkMove = useSessionMutation({
@@ -84,14 +85,14 @@ export function useMailBulkActions({ emails, threads, selectedEmail, selectedFol
     },
     onMutate: ({ emailIds, folder }) => showMove(emailIds, folder),
     onSuccess: (data, variables) => {
-      const description = data?.sync_pending !== false ? 'Waiting for the server' : undefined;
-      if (variables.undoing) { toast({ title: description ? 'Moving back' : 'Moved back', description }); return; }
-      toast({ title: `Moved ${messages(variables.emailIds.length)}to ${variables.folderLabel ?? variables.folder}`, description,
-        ...(Object.keys(variables.restoreFolders ?? {}).length ? undoMove(variables.restoreFolders!, variables.emailIds.length === 1 ? 'the message' : 'the messages') : {}) });
+      const description = data?.sync_pending !== false ? t('Waiting for the server') : undefined;
+      if (variables.undoing) { toast({ title: description ? t('Moving back') : t('Moved back'), description }); return; }
+      toast({ title: variables.emailIds.length === 1 ? t('Moved to {folder}', { folder: variables.folderLabel ?? variables.folder }) : t('Moved {count} messages to {folder}', { count: variables.emailIds.length, folder: variables.folderLabel ?? variables.folder }), description,
+        ...(Object.keys(variables.restoreFolders ?? {}).length ? undoMove(variables.restoreFolders!, tn('Undo: move the message back', 'Undo: move the messages back', variables.emailIds.length)) : {}) });
     },
     onError: (error: Error, _variables, undo) => {
       undo?.();
-      toast({ title: error instanceof UnknownMailAcceptance ? 'No answer from UniHub yet' : 'Could not move', description: error.message, variant: 'destructive' });
+      toast({ title: error instanceof UnknownMailAcceptance ? t('No answer from UniHub yet') : t('Could not move'), description: error.message, variant: 'destructive' });
     },
     onSettled: () => { void invalidateMailMoveViews(queryClient); },
   });
@@ -103,11 +104,11 @@ export function useMailBulkActions({ emails, threads, selectedEmail, selectedFol
     },
     onMutate: ({ emailIds }) => showMove(emailIds, 'trash'),
     onSuccess: ({ count, pending }, variables) => {
-      toast({ title: `Moved ${messages(count)}to Trash`, description: pending ? 'Waiting for the server' : undefined, ...undoMove(variables.restoreFolders, 'out of Trash') });
+      toast({ title: count === 1 ? t('Moved to Trash') : t('Moved {count} messages to Trash', { count }), description: pending ? t('Waiting for the server') : undefined, ...undoMove(variables.restoreFolders, t('Undo: move out of Trash back')) });
     },
     onError: (error: Error, _variables, undo) => {
       undo?.();
-      toast({ title: error instanceof UnknownMailAcceptance ? 'No answer from UniHub yet' : 'Could not move to Trash', description: error.message, variant: 'destructive' });
+      toast({ title: error instanceof UnknownMailAcceptance ? t('No answer from UniHub yet') : t('Could not move to Trash'), description: error.message, variant: 'destructive' });
     },
     onSettled: () => { void invalidateMailMoveViews(queryClient); },
   });
@@ -117,9 +118,9 @@ export function useMailBulkActions({ emails, threads, selectedEmail, selectedFol
     onSuccess: (_data, { emailIds }) => {
       clearSelection();
       onMovedAway?.(emailIds);
-      toast({ title: `Deleted ${messages(emailIds.length)}for good` });
+      toast({ title: emailIds.length === 1 ? t('Deleted for good') : t('Deleted {count} messages for good', { count: emailIds.length }) });
     },
-    onError: (error: Error) => toast({ title: 'Could not delete for good', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not delete for good'), description: error.message, variant: 'destructive' }),
     onSettled: () => { void invalidateMailMoveViews(queryClient); },
   });
 

@@ -27,6 +27,7 @@ import { ADMIN_REASON } from '@/components/settings/setting-policy';
 import { FROM_ABOVE, settingsHref } from '@/components/settings/settings-sections';
 import { RichTextField } from '@/components/settings/RichTextField';
 import { SigningSection } from '@/components/settings/MailSmimeSettings';
+import { t, tc, tn } from '@/i18n';
 
 type ComposeFormat = UserSettingValues['compose_format'];
 
@@ -34,18 +35,18 @@ type ComposeFormat = UserSettingValues['compose_format'];
 // (mail-times.ts) labels them, so Settings offers what the menu will say.
 const SNOOZE_CHOICES: SnoozeChoice[] = ['1h', '3h', 'tomorrow', '1d', '2d', 'next_week', '1w', '2w', '1mo'];
 const SNOOZE_OPTIONS = SNOOZE_CHOICES.map(value => ({ value, label: snoozeChoiceLabel(value) }));
-const ACCOUNT_NOTE = 'Saved with your account, so every device follows.';
+const ACCOUNT_NOTE = t('Saved with your account, so every device follows.');
 const READING_FORMATS: { value: UserSettingValues['reading_format']; label: string }[] = [
-  { value: 'theme', label: 'Match the app’s theme' },
-  { value: 'simplified', label: 'Simplified' },
-  { value: 'original', label: 'Original appearance' },
-  { value: 'auto', label: 'Decide per message' },
+  { value: 'theme', label: t('Match the app’s theme') },
+  { value: 'simplified', label: t('Simplified') },
+  { value: 'original', label: t('Original appearance') },
+  { value: 'auto', label: t('Decide per message') },
 ];
 const PREVIEW_LINES = [0, 1, 2, 3, 4, 5];
 const COMPOSE_FEATURES: { key: 'compose_templates' | 'compose_scheduled_send' | 'compose_format_switch'; label: string; description: string }[] = [
-  { key: 'compose_templates', label: 'Templates', description: 'Start a message or reply from a saved template.' },
-  { key: 'compose_scheduled_send', label: 'Send later', description: 'Send a message at a chosen time.' },
-  { key: 'compose_format_switch', label: 'Format switch', description: 'Change a message between formatted and plain text while writing.' },
+  { key: 'compose_templates', label: t('Templates'), description: t('Start a message or reply from a saved template.') },
+  { key: 'compose_scheduled_send', label: t('Send later'), description: t('Send a message at a chosen time.') },
+  { key: 'compose_format_switch', label: t('Format switch'), description: t('Change a message between formatted and plain text while writing.') },
 ];
 
 const activeSenders = (accounts: MailAccount[] | undefined) => (accounts ?? []).filter(account => account.is_active && !account.disconnected_at);
@@ -66,46 +67,46 @@ export default function MailSettings() {
 
   return (
     <>
-      <SettingsSection title="Writing" description={ACCOUNT_NOTE}>
+      <SettingsSection title={t('Writing')} description={ACCOUNT_NOTE}>
         {error && (
           <div className="py-4">
-            <ErrorState title="Could not load your mail settings" error={error} onRetry={refetch} retrying={refetching} />
+            <ErrorState title={t('Could not load your mail settings')} error={error} onRetry={refetch} retrying={refetching} />
           </div>
         )}
         {senders.length > 0 && (
-          <SettingsRow label="Send from" description="For new messages written from All accounts. A reply comes from the account that received the message." htmlFor="send-from" lock={lock('default_mail_account_id')}>
+          <SettingsRow label={t('Send from')} description={t('For new messages written from All accounts. A reply comes from the account that received the message.')} htmlFor="send-from" lock={lock('default_mail_account_id')}>
             <Select value={senders.some(account => account.id === values.default_mail_account_id) ? values.default_mail_account_id : 'first'} disabled={disabled('default_mail_account_id')}
               onValueChange={value => change({ default_mail_account_id: value === 'first' ? '' : value })}>
               <SelectTrigger id="send-from" className="w-full sm:w-80"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="first">First account ({senders[0].email_address})</SelectItem>
+                <SelectItem value="first">{t('First account ({email_address})', { email_address: senders[0].email_address })}</SelectItem>
                 {senders.map(account => <SelectItem key={account.id} value={account.id}>{account.email_address}</SelectItem>)}
               </SelectContent>
             </Select>
           </SettingsRow>
         )}
-        <SettingsRow label="Format" description="How new messages are written." htmlFor="compose-format" lock={lock('compose_format')}>
+        <SettingsRow label={t('Format')} description={t('How new messages are written.')} htmlFor="compose-format" lock={lock('compose_format')}>
           <Select value={values.compose_format} disabled={disabled('compose_format')} onValueChange={value => change({ compose_format: value as ComposeFormat })}>
             <SelectTrigger id="compose-format" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="rich">Formatted</SelectItem>
-              <SelectItem value="plain">Plain text</SelectItem>
+              <SelectItem value="rich">{t('Formatted')}</SelectItem>
+              <SelectItem value="plain">{t('Plain text')}</SelectItem>
             </SelectContent>
           </Select>
         </SettingsRow>
-        <SettingsRow label="Email addresses" description="When you click an email address." htmlFor="email-links" lock={lock('email_link_behavior')}>
+        <SettingsRow label={t('Email addresses')} description={t('When you click an email address.')} htmlFor="email-links" lock={lock('email_link_behavior')}>
           <Select value={values.email_link_behavior} disabled={disabled('email_link_behavior')}
             onValueChange={value => change({ email_link_behavior: value as UserSettingValues['email_link_behavior'] })}>
             <SelectTrigger id="email-links" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="internal">Write in UniHub</SelectItem>
-              <SelectItem value="mailto">Open the device mail app</SelectItem>
+              <SelectItem value="internal">{t('Write in UniHub')}</SelectItem>
+              <SelectItem value="mailto">{t('Open the device mail app')}</SelectItem>
             </SelectContent>
           </Select>
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection title="Optional compose features" description="The composer shows a feature’s button only while it is switched on here.">
+      <SettingsSection title={t('Optional compose features')} description={t('The composer shows a feature’s button only while it is switched on here.')}>
         {COMPOSE_FEATURES.map(feature => (
           <SettingsRow key={feature.key} label={feature.label} description={feature.description} htmlFor={feature.key} lock={lock(feature.key)}>
             <Switch id={feature.key} checked={values[feature.key]} disabled={disabled(feature.key)} onCheckedChange={checked => change({ [feature.key]: checked })} />
@@ -113,8 +114,8 @@ export default function MailSettings() {
         ))}
       </SettingsSection>
 
-      <SettingsSection title="Reading">
-        <SettingsRow label="Message appearance" description="Match the app’s theme shows the reading view in dark and the original in light. A switch while reading stays for that message." htmlFor="reading-format" lock={lock('reading_format')}>
+      <SettingsSection title={t('Reading')}>
+        <SettingsRow label={t('Message appearance')} description={t('Match the app’s theme shows the reading view in dark and the original in light. A switch while reading stays for that message.')} htmlFor="reading-format" lock={lock('reading_format')}>
           <Select value={values.reading_format} disabled={disabled('reading_format')} onValueChange={value => change({ reading_format: value as UserSettingValues['reading_format'] })}>
             <SelectTrigger id="reading-format" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -122,47 +123,47 @@ export default function MailSettings() {
             </SelectContent>
           </Select>
         </SettingsRow>
-        <SettingsRow label="Conversations" description="Group a message with its replies in the list." htmlFor="mail-threaded-view" lock={lock('mail_threaded_view')}>
+        <SettingsRow label={t('Conversations')} description={t('Group a message with its replies in the list.')} htmlFor="mail-threaded-view" lock={lock('mail_threaded_view')}>
           <Switch id="mail-threaded-view" checked={values.mail_threaded_view} disabled={disabled('mail_threaded_view')} onCheckedChange={checked => change({ mail_threaded_view: checked })} />
         </SettingsRow>
-        <SettingsRow label="Preview lines" description="Lines of the message shown under its subject in the list." htmlFor="preview-lines" lock={lock('mail_preview_lines')}>
+        <SettingsRow label={t('Preview lines')} description={t('Lines of the message shown under its subject in the list.')} htmlFor="preview-lines" lock={lock('mail_preview_lines')}>
           <Select value={String(values.mail_preview_lines)} disabled={disabled('mail_preview_lines')} onValueChange={value => change({ mail_preview_lines: Number(value) })}>
             <SelectTrigger id="preview-lines" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {PREVIEW_LINES.map(lines => <SelectItem key={lines} value={String(lines)}>{lines === 0 ? 'None' : lines === 1 ? '1 line' : `${lines} lines`}</SelectItem>)}
+              {PREVIEW_LINES.map(lines => <SelectItem key={lines} value={String(lines)}>{lines === 0 ? tc('preview lines', 'None') : tn('{count} line', '{count} lines', lines)}</SelectItem>)}
             </SelectContent>
           </Select>
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection title="Swipe" description={`Swipe a message in the list on a phone. ${ACCOUNT_NOTE}`}>
-        {([['mail_swipe_left', 'Swipe left'], ['mail_swipe_right', 'Swipe right']] as const).map(([key, label]) => (
+      <SettingsSection title={t('Swipe')} description={t('Swipe a message in the list on a phone. {accountNote}', { accountNote: ACCOUNT_NOTE })}>
+        {([['mail_swipe_left', t('Swipe left')], ['mail_swipe_right', t('Swipe right')]] as const).map(([key, label]) => (
           <SettingsRow key={key} label={label} htmlFor={key} lock={lock(key)}>
             <Select value={values[key]} disabled={disabled(key)} onValueChange={value => change({ [key]: value as UserSettingValues['mail_swipe_left'] })}>
               <SelectTrigger id={key} className="w-full sm:w-56"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="read">Read or unread</SelectItem>
-                <SelectItem value="delete">Delete</SelectItem>
+                <SelectItem value="read">{t('Read or unread')}</SelectItem>
+                <SelectItem value="delete">{t('Delete')}</SelectItem>
                 {/* A stored Add task stays shown, as doing nothing, while Calendar and ToDo are off. */}
-                {(tasksOn || values[key] === 'task') && <SelectItem value="task" disabled={!tasksOn}>{tasksOn ? 'Add task' : 'Nothing while Calendar and ToDo are off'}</SelectItem>}
+                {(tasksOn || values[key] === 'task') && <SelectItem value="task" disabled={!tasksOn}>{tasksOn ? t('Add task') : t('Nothing while Calendar and ToDo are off')}</SelectItem>}
               </SelectContent>
             </Select>
           </SettingsRow>
         ))}
       </SettingsSection>
 
-      <SettingsSection title="Snooze">
-        <SettingsRow label="Snoozed messages" description="Either way the message comes back with a notification at its time." htmlFor="snoozed-messages" lock={lock('snoozed_messages')}>
+      <SettingsSection title={t('Snooze')}>
+        <SettingsRow label={t('Snoozed messages')} description={t('Either way the message comes back with a notification at its time.')} htmlFor="snoozed-messages" lock={lock('snoozed_messages')}>
           <Select value={values.snoozed_messages} disabled={disabled('snoozed_messages')} onValueChange={value => change({ snoozed_messages: value as UserSettingValues['snoozed_messages'] })}>
             <SelectTrigger id="snoozed-messages" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="hide">Hide until due</SelectItem>
-              <SelectItem value="keep">Keep in the folder</SelectItem>
+              <SelectItem value="hide">{t('Hide until due')}</SelectItem>
+              <SelectItem value="keep">{t('Keep in the folder')}</SelectItem>
             </SelectContent>
           </Select>
         </SettingsRow>
-        <SettingsRow label="Choices" description={chosen.size === 0 ? 'Nothing is offered until a time is chosen.' : 'The times offered when you snooze a message.'} lock={lock('snooze_choices')} stack>
-          <div role="group" aria-label="Snooze choices" className="grid w-full grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 touch:gap-y-4">
+        <SettingsRow label={t('Choices')} description={chosen.size === 0 ? t('Nothing is offered until a time is chosen.') : t('The times offered when you snooze a message.')} lock={lock('snooze_choices')} stack>
+          <div role="group" aria-label={t('Snooze choices')} className="grid w-full grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 touch:gap-y-4">
             {SNOOZE_OPTIONS.map(option => (
               <label key={option.value} className="flex min-h-6 cursor-pointer items-center gap-2 text-sm touch:min-h-11">
                 <Checkbox checked={chosen.has(option.value)} disabled={disabled('snooze_choices')} onCheckedChange={checked => toggleSnooze(option.value, checked === true)} />
@@ -177,9 +178,9 @@ export default function MailSettings() {
       <SignaturesSection senders={senders} loading={accountsQuery.isLoading} />
       <SigningSection senders={senders} loading={accountsQuery.isLoading} />
 
-      <SettingsSection title="Rules">
-        <SettingsRow label="Sender rules" description="Move mail from a domain or sender into a folder as it arrives.">
-          <Button variant="outline" asChild><Link to={settingsHref('mail-rules')} state={FROM_ABOVE}>Open rules</Link></Button>
+      <SettingsSection title={t('Rules')}>
+        <SettingsRow label={t('Sender rules')} description={t('Move mail from a domain or sender into a folder as it arrives.')}>
+          <Button variant="outline" asChild><Link to={settingsHref('mail-rules')} state={FROM_ABOVE}>{t('Open rules')}</Link></Button>
         </SettingsRow>
       </SettingsSection>
     </>
@@ -224,47 +225,47 @@ function TemplatesSection({ defaultFormat }: { defaultFormat: ComposeFormat }) {
   const save = useMutation({
     mutationFn: ({ id, draft }: { id?: string; draft: TemplateDraft; editor: number }) => id ? updateMailTemplate(id, templateRequest(draft)) : createMailTemplate(templateRequest(draft)),
     onMutate: () => setNameTaken(false),
-    onSuccess: (_template, { id, editor }) => { void refresh(); if (editor === opened.current) close(); toast({ title: id ? 'Template saved' : 'Template added' }); },
+    onSuccess: (_template, { id, editor }) => { void refresh(); if (editor === opened.current) close(); toast({ title: id ? t('Template saved') : t('Template added') }); },
     onError: (error, { editor }) => {
-      if (error instanceof ApiError && error.code === 'TEMPLATE_NAME_TAKEN') { if (editor === opened.current) setNameTaken(true); else failed('Could not save the template')(error); }
-      else failed('Could not save the template')(error);
+      if (error instanceof ApiError && error.code === 'TEMPLATE_NAME_TAKEN') { if (editor === opened.current) setNameTaken(true); else failed(t('Could not save the template'))(error); }
+      else failed(t('Could not save the template'))(error);
     },
   });
   const remove = useMutation({
     mutationFn: (id: string) => deleteMailTemplate(id),
-    onSuccess: (_result, id) => { void refresh(); setDeleting(null); setEditing(current => current?.id === id ? null : current); toast({ title: 'Template deleted' }); },
-    onError: failed('Could not delete the template'),
+    onSuccess: (_result, id) => { void refresh(); setDeleting(null); setEditing(current => current?.id === id ? null : current); toast({ title: t('Template deleted') }); },
+    onError: failed(t('Could not delete the template')),
   });
 
   const list = () => {
-    if (templates.isLoading) return <SettingsBlock><LoadingState compact label="Loading templates…" /></SettingsBlock>;
-    if (templates.error) return <SettingsBlock><ErrorState title="Could not load templates" error={templates.error} onRetry={() => void templates.refetch()} retrying={templates.isFetching} /></SettingsBlock>;
+    if (templates.isLoading) return <SettingsBlock><LoadingState compact label={t('Loading templates…')} /></SettingsBlock>;
+    if (templates.error) return <SettingsBlock><ErrorState title={t('Could not load templates')} error={templates.error} onRetry={() => void templates.refetch()} retrying={templates.isFetching} /></SettingsBlock>;
     const rows = templates.data ?? [];
-    if (rows.length === 0) return <SettingsBlock><p className="text-sm text-muted-foreground">No templates yet. Add one to start messages from it.</p></SettingsBlock>;
+    if (rows.length === 0) return <SettingsBlock><p className="text-sm text-muted-foreground">{t('No templates yet. Add one to start messages from it.')}</p></SettingsBlock>;
     return rows.map(template => (
-      <SettingsRow key={template.id} label={template.name} description={template.subject || firstLine(template.body_text) || 'Empty'}>
-        <Button variant="ghost" size="sm" className="tap-area text-accent hover:text-accent" onClick={() => open({ id: template.id, draft: templateDraft(template, defaultFormat) })}>Edit</Button>
+      <SettingsRow key={template.id} label={template.name} description={template.subject || firstLine(template.body_text) || t('Empty')}>
+        <Button variant="ghost" size="sm" className="tap-area text-accent hover:text-accent" onClick={() => open({ id: template.id, draft: templateDraft(template, defaultFormat) })}>{t('Edit')}</Button>
       </SettingsRow>
     ));
   };
 
   return (
-    <SettingsSection title="Templates" description="Saved starts for new messages and replies."
-      action={<Button variant="outline" onClick={() => open({ draft: templateDraft(null, defaultFormat) })}>New template</Button>}>
+    <SettingsSection title={t('Templates')} description={t('Saved starts for new messages and replies.')}
+      action={<Button variant="outline" onClick={() => open({ draft: templateDraft(null, defaultFormat) })}>{t('New template')}</Button>}>
       {list()}
       <TemplateDialog editing={editing} saving={save.isPending} nameTaken={nameTaken} onClose={close}
         onSave={(id, draft) => save.mutate({ id, draft, editor: opened.current })} onDelete={() => { const current = (templates.data ?? []).find(template => template.id === editing?.id); if (current) setDeleting(current); }} />
       <AlertDialog open={!!deleting} onOpenChange={open => { if (!open) setDeleting(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this template?</AlertDialogTitle>
-            <AlertDialogDescription>“{deleting?.name}” is removed. Messages already written from it are not changed.</AlertDialogDescription>
+            <AlertDialogTitle>{t('Delete this template?')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('“{name}” is removed. Messages already written from it are not changed.', { name: deleting?.name ?? '' })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={remove.isPending}>{t('Cancel')}</AlertDialogCancel>
             <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={remove.isPending}
               onClick={event => { event.preventDefault(); if (deleting) remove.mutate(deleting.id); }}>
-              {remove.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}Delete
+              {remove.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -287,38 +288,38 @@ function TemplateDialog({ editing, saving, nameTaken, onClose, onSave, onDelete 
     <Dialog open={!!editing} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{editing?.id ? 'Edit template' : 'New template'}</DialogTitle>
-          <DialogDescription>The composer inserts the subject and text when the template is chosen.</DialogDescription>
+          <DialogTitle>{editing?.id ? t('Edit template') : t('New template')}</DialogTitle>
+          <DialogDescription>{t('The composer inserts the subject and text when the template is chosen.')}</DialogDescription>
         </DialogHeader>
         {draft && (
           <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (draft.name.trim()) onSave(editing?.id, draft); }}>
             <div className="space-y-2">
-              <Label htmlFor="template-name">Name</Label>
+              <Label htmlFor="template-name">{t('Name')}</Label>
               <Input id="template-name" value={draft.name} required maxLength={100} aria-invalid={nameTaken || undefined} aria-describedby={nameTaken ? 'template-name-taken' : undefined}
                 onChange={event => set('name', event.target.value)} />
-              {nameTaken && <p id="template-name-taken" role="alert" className="text-sm text-destructive">You already have a template with this name. Choose another.</p>}
+              {nameTaken && <p id="template-name-taken" role="alert" className="text-sm text-destructive">{t('You already have a template with this name. Choose another.')}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="template-subject">Subject</Label>
-              <Input id="template-subject" value={draft.subject} maxLength={500} placeholder="Keep the message’s subject" onChange={event => set('subject', event.target.value)} />
+              <Label htmlFor="template-subject">{t('Subject')}</Label>
+              <Input id="template-subject" value={draft.subject} maxLength={500} placeholder={t('Keep the message’s subject')} onChange={event => set('subject', event.target.value)} />
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-4">
-                <Label htmlFor="template-body">Text</Label>
+                <Label htmlFor="template-body">{t('Text')}</Label>
                 <Select value={draft.format} onValueChange={value => switchFormat(value as ComposeFormat)}>
-                  <SelectTrigger aria-label="Template format" className="h-8 w-36 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label={t('Template format')} className="h-8 w-36 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="rich">Formatted</SelectItem>
-                    <SelectItem value="plain">Plain text</SelectItem>
+                    <SelectItem value="rich">{t('Formatted')}</SelectItem>
+                    <SelectItem value="plain">{t('Plain text')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              <RichTextField id="template-body" aria-label="Text" format={draft.format} value={draft.body} onChange={value => set('body', value)} placeholder="Write the template…" />
+              <RichTextField id="template-body" aria-label={t('Text')} format={draft.format} value={draft.body} onChange={value => set('body', value)} placeholder={t('Write the template…')} />
             </div>
             <DialogFooter className="gap-2 sm:gap-0">
-              {editing?.id && <Button type="button" variant="ghost" className="mr-auto text-destructive hover:text-destructive" disabled={saving} onClick={onDelete}>Delete template</Button>}
-              <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button>
-              <Button type="submit" disabled={saving || !draft.name.trim()}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}Save</Button>
+              {editing?.id && <Button type="button" variant="ghost" className="mr-auto text-destructive hover:text-destructive" disabled={saving} onClick={onDelete}>{t('Delete template')}</Button>}
+              <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>{t('Cancel')}</Button>
+              <Button type="submit" disabled={saving || !draft.name.trim()}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Save')}</Button>
             </DialogFooter>
           </form>
         )}
@@ -344,18 +345,18 @@ function SignaturesSection({ senders, loading }: { senders: MailAccount[]; loadi
       client.setQueryData<MailAccount[]>(mailQueryKeys.accounts, accounts => accounts?.map(account => account.id === saved.id
         ? { ...account, signature_html: saved.signature_html, signature_text: saved.signature_text } : account));
       if (editor === opened.current) edit(null);
-      toast({ title: saved.signature_text ? 'Signature saved' : 'Signature removed' });
+      toast({ title: saved.signature_text ? t('Signature saved') : t('Signature removed') });
     },
-    onError: (error: Error) => toast({ title: 'Could not save the signature', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not save the signature'), description: error.message, variant: 'destructive' }),
   });
   return (
-    <SettingsSection title="Signatures" description="Added under new messages, replies and forwards from the account.">
-      {loading && <SettingsBlock><LoadingState compact label="Loading accounts…" /></SettingsBlock>}
-      {!loading && senders.length === 0 && <SettingsBlock><p className="text-sm text-muted-foreground">Add a mail account to write a signature for it.</p></SettingsBlock>}
+    <SettingsSection title={t('Signatures')} description={t('Added under new messages, replies and forwards from the account.')}>
+      {loading && <SettingsBlock><LoadingState compact label={t('Loading accounts…')} /></SettingsBlock>}
+      {!loading && senders.length === 0 && <SettingsBlock><p className="text-sm text-muted-foreground">{t('Add a mail account to write a signature for it.')}</p></SettingsBlock>}
       {senders.map(account => (
         <SettingsRow key={account.id} label={account.email_address}
-          description={account.signature_text ? <span className="block truncate">{firstLine(account.signature_text)}</span> : 'No signature'}>
-          <Button variant="ghost" size="sm" className="tap-area text-accent hover:text-accent" onClick={() => edit(account)}>{account.signature_text ? 'Edit' : 'Add signature'}</Button>
+          description={account.signature_text ? <span className="block truncate">{firstLine(account.signature_text)}</span> : t('No signature')}>
+          <Button variant="ghost" size="sm" className="tap-area text-accent hover:text-accent" onClick={() => edit(account)}>{account.signature_text ? t('Edit') : t('Add signature')}</Button>
         </SettingsRow>
       ))}
       <SignatureDialog account={editing} saving={save.isPending} onClose={() => edit(null)} onSave={(account, html) => save.mutate({ account, html, editor: opened.current })} />
@@ -376,16 +377,16 @@ function SignatureDialog({ account, saving, onClose, onSave }: {
     <Dialog open={!!account} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Signature</DialogTitle>
-          <DialogDescription>For {account?.email_address}. Plain-text messages carry it without formatting.</DialogDescription>
+          <DialogTitle>{t('Signature')}</DialogTitle>
+          <DialogDescription>{t('For {address}. Plain-text messages carry it without formatting.', { address: account?.email_address ?? '' })}</DialogDescription>
         </DialogHeader>
         {account && (
           <form className="space-y-4" onSubmit={event => { event.preventDefault(); onSave(account, empty ? '' : html); }}>
-            <RichTextField id="signature-body" aria-label="Signature" format="rich" value={html} onChange={setHtml} placeholder="Your name, role, company…" />
+            <RichTextField id="signature-body" aria-label={t('Signature')} format="rich" value={html} onChange={setHtml} placeholder={t('Your name, role, company…')} />
             <DialogFooter className="gap-2 sm:gap-0">
-              {account.signature_text && <Button type="button" variant="ghost" className="mr-auto text-destructive hover:text-destructive" disabled={saving} onClick={() => onSave(account, '')}>Remove</Button>}
-              <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button>
-              <Button type="submit" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}Save</Button>
+              {account.signature_text && <Button type="button" variant="ghost" className="mr-auto text-destructive hover:text-destructive" disabled={saving} onClick={() => onSave(account, '')}>{t('Remove')}</Button>}
+              <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>{t('Cancel')}</Button>
+              <Button type="submit" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Save')}</Button>
             </DialogFooter>
           </form>
         )}

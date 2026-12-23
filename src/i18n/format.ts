@@ -17,8 +17,8 @@ export const formatNumber = (value: number, options?: Intl.NumberFormatOptions) 
 export const formatDateTime = (date: Date | number) => formatDate(date, { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
 
 // A date-fns pattern is written the English way ('EEEE d MMMM'); German puts
-// a comma after the weekday and a dot after the day ('EEEE, d. MMMM').
-const germanPattern = (pattern: string) => pattern === 'd' ? pattern : pattern.replace(/EEEE (?=d)/, 'EEEE, ').replace(/\bd\b/, 'd.');
+// a comma after the weekday, the day before the month and a dot after it ('EEEE, d. MMMM').
+const germanPattern = (pattern: string) => pattern === 'd' ? pattern : pattern.replace(/EEEE (?=d)/, 'EEEE, ').replace(/\b(MMMM?) d\b/, 'd $1').replace(/\bd\b/, 'd.');
 /** date-fns' format in the page's language, in a time zone when one is given. */
 export function formatPattern(date: Date | number, pattern: string, timeZone?: string | null) {
   const shown = language === 'de' ? germanPattern(pattern) : pattern;

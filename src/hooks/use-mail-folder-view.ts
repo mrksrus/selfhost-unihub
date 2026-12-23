@@ -3,6 +3,7 @@ import { AlarmClock, FolderOpen, Mail, ShieldAlert } from 'lucide-react';
 import type { MailAccount } from '@/lib/mail-api';
 import { useFoldersBeingMoved, useMailFolders, useMailUnreadCounts } from '@/hooks/use-mail-queries';
 import { ALL_ACCOUNTS, ALL_MAIL, LEGACY_ACCOUNT, SNOOZED, folderSite, orderMailFolders, systemFolders, type FolderMode, type MailFolderItem } from '@/components/mail/mail-page-model';
+import { t } from '@/i18n';
 
 /**
  * The selected folder and the folders shown for the selected account view
@@ -60,7 +61,7 @@ export function useMailFolderView(selectedAccount: string | null, accounts: Mail
     // Starred is a virtual IMAP flag view, not a physical mailbox row; Snoozed
     // lists the messages waiting to come back (they keep their folders).
     const starred = { ...systemFolders.find(folder => folder.id === 'starred')!, legacy: false, accountId: null };
-    const snoozed: MailFolderItem = { id: SNOOZED, label: 'Snoozed', icon: AlarmClock, legacy: false, accountId: null };
+    const snoozed: MailFolderItem = { id: SNOOZED, label: t('Snoozed'), icon: AlarmClock, legacy: false, accountId: null };
     const listedFolders = folders.filter(folder => folder.id !== 'starred');
     const insertAfter = listedFolders.findIndex(folder => folder.id === 'drafts') + 1;
     const orderedFolders = selectedAccount === LEGACY_ACCOUNT ? listedFolders : [
@@ -69,7 +70,7 @@ export function useMailFolderView(selectedAccount: string | null, accounts: Mail
       snoozed,
       ...listedFolders.slice(Math.max(insertAfter, 0)),
     ];
-    return [{ id: ALL_MAIL, label: 'All mail', icon: Mail, legacy: false, accountId: null }, ...orderedFolders];
+    return [{ id: ALL_MAIL, label: t('All mail'), icon: Mail, legacy: false, accountId: null }, ...orderedFolders];
   }, [folders, selectedAccount]);
 
   const movableFolderIds = useMemo(

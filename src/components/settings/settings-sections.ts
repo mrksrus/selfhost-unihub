@@ -2,6 +2,7 @@ import { ArchiveRestore, Bell, BookUser, CalendarDays, CloudOff, FileDown, HardD
 import { createContext } from 'react';
 import type { ModuleId } from '@/lib/modules';
 import type { Permission } from '@/lib/permissions';
+import { t } from '@/i18n';
 
 export type SettingsSectionId = 'account' | 'security' | 'notifications' | 'appearance' | 'app-lock' | 'offline' | 'pages' | 'mail' | 'mail-rules' | 'chat' | 'calendar' | 'export' | 'bin' | 'delete';
 
@@ -15,27 +16,27 @@ export interface SettingsSection {
 
 /** The settings list as it is shown: the entries by what they are about. */
 export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] = [
-  { label: 'You', sections: [
-    { id: 'account', label: 'Profile', icon: UserRound, words: 'name email time zone phone job title department directory rules' },
-    { id: 'security', label: 'Security and devices', icon: Shield, words: 'password two-factor 2fa authenticator recovery codes sign out sessions sign-ins activity log record' },
-    { id: 'notifications', label: 'Notifications', icon: Bell, words: 'push reminders alerts sound calls ring' },
+  { label: t('You'), sections: [
+    { id: 'account', label: t('Profile'), icon: UserRound, words: t('name email time zone phone job title department directory rules') },
+    { id: 'security', label: t('Security and devices'), icon: Shield, words: t('password two-factor 2fa authenticator recovery codes sign out sessions sign-ins activity log record') },
+    { id: 'notifications', label: t('Notifications'), icon: Bell, words: t('push reminders alerts sound calls ring') },
   ] },
-  { label: 'This device', sections: [
-    { id: 'appearance', label: 'Appearance', icon: Palette, words: 'theme dark light look accent colour color oled contrast' },
-    { id: 'app-lock', label: 'App lock', icon: Lock, words: 'pin fingerprint face biometric screenshots' },
-    { id: 'offline', label: 'Offline reading', icon: CloudOff, words: 'install android app web app version update server' },
+  { label: t('This device'), sections: [
+    { id: 'appearance', label: t('Appearance'), icon: Palette, words: t('theme dark light look accent colour color oled contrast') },
+    { id: 'app-lock', label: t('App lock'), icon: Lock, words: t('pin fingerprint face biometric screenshots') },
+    { id: 'offline', label: t('Offline reading'), icon: CloudOff, words: t('install android app web app version update server') },
   ] },
-  { label: 'Apps', sections: [
-    { id: 'pages', label: 'Pages and modules', icon: LayoutGrid, words: 'start page navigation order hide background music today' },
-    { id: 'mail', label: 'Mail and rules', icon: Mail, module: 'mail', words: 'signature template snooze reading format sender email addresses s/mime signing encryption certificate' },
-    { id: 'mail-rules', label: 'Mail rules', icon: ListFilter, module: 'mail', within: 'mail' },
-    { id: 'chat', label: 'Chat', icon: MessageCircle, module: 'chat', words: 'messages devices keys calls' },
-    { id: 'calendar', label: 'Calendar and ToDo', icon: CalendarDays, module: 'calendar', words: 'week starts reminder tasks lists events default today opens come back' },
+  { label: t('Apps'), sections: [
+    { id: 'pages', label: t('Pages and modules'), icon: LayoutGrid, words: t('start page navigation order hide background music today') },
+    { id: 'mail', label: t('Mail and rules'), icon: Mail, module: 'mail', words: t('signature template snooze reading format sender email addresses s/mime signing encryption certificate') },
+    { id: 'mail-rules', label: t('Mail rules'), icon: ListFilter, module: 'mail', within: 'mail' },
+    { id: 'chat', label: t('Chat'), icon: MessageCircle, module: 'chat', words: t('messages devices keys calls') },
+    { id: 'calendar', label: t('Calendar and ToDo'), icon: CalendarDays, module: 'calendar', words: t('week starts reminder tasks lists events default today opens come back') },
   ] },
-  { label: 'Your data', sections: [
-    { id: 'export', label: 'Export my data', icon: FileDown, words: 'backup download archive takeout eml vcf ics' },
-    { id: 'bin', label: 'Bin', icon: ArchiveRestore, words: 'deleted trash restore keep' },
-    { id: 'delete', label: 'Delete data', icon: Trash2, words: 'remove erase clear' },
+  { label: t('Your data'), sections: [
+    { id: 'export', label: t('Export my data'), icon: FileDown, words: t('backup download archive takeout eml vcf ics') },
+    { id: 'bin', label: t('Bin'), icon: ArchiveRestore, words: t('deleted trash restore keep') },
+    { id: 'delete', label: t('Delete data'), icon: Trash2, words: t('remove erase clear') },
   ] },
 ];
 export const SETTINGS_SECTIONS = SETTINGS_GROUPS.flatMap(group => group.sections);
@@ -44,26 +45,26 @@ interface AdminPage { id: string; label: string; href: string; icon: typeof Bell
 
 /** The Admin pages by what they manage, each open to whoever the server gave its permission (lib/permissions.ts can()). */
 export const ADMIN_GROUPS: { label: string; pages: AdminPage[] }[] = [
-  { label: 'People', pages: [
-    { id: 'admin-users', label: 'People', href: '/admin/users', icon: Users, permission: 'users.read' },
-    { id: 'admin-groups', label: 'Groups', href: '/admin/groups', icon: UsersRound, permission: 'users.read' },
-    { id: 'admin-policies', label: 'Policies', href: '/admin/policies', icon: ShieldCheck, permission: 'server.settings' },
+  { label: t('People'), pages: [
+    { id: 'admin-users', label: t('People'), href: '/admin/users', icon: Users, permission: 'users.read' },
+    { id: 'admin-groups', label: t('Groups'), href: '/admin/groups', icon: UsersRound, permission: 'users.read' },
+    { id: 'admin-policies', label: t('Policies'), href: '/admin/policies', icon: ShieldCheck, permission: 'server.settings' },
   ] },
-  { label: 'Shared', pages: [
-    { id: 'admin-address-books', label: 'Shared books', href: '/admin/address-books', icon: BookUser, permission: 'contacts.books.manage' },
-    { id: 'admin-calendars', label: 'Calendars', href: '/admin/calendars', icon: CalendarDays, permission: 'calendars.manage' },
+  { label: t('Shared'), pages: [
+    { id: 'admin-address-books', label: t('Shared books'), href: '/admin/address-books', icon: BookUser, permission: 'contacts.books.manage' },
+    { id: 'admin-calendars', label: t('Calendars'), href: '/admin/calendars', icon: CalendarDays, permission: 'calendars.manage' },
   ] },
-  { label: 'Server', pages: [
-    { id: 'admin-settings', label: 'Server settings', href: '/admin/settings', icon: Server, permission: 'server.settings' },
-    { id: 'admin-backups', label: 'Backups', href: '/admin/backups', icon: HardDriveDownload, permission: 'server.settings' },
-    { id: 'admin-security', label: 'Security', href: '/admin/security', icon: ShieldAlert, permission: 'audit.read' },
-    { id: 'admin-logs', label: 'Logs', href: '/admin/logs', icon: ScrollText, permission: 'audit.read' },
+  { label: t('Server'), pages: [
+    { id: 'admin-settings', label: t('Server settings'), href: '/admin/settings', icon: Server, permission: 'server.settings' },
+    { id: 'admin-backups', label: t('Backups'), href: '/admin/backups', icon: HardDriveDownload, permission: 'server.settings' },
+    { id: 'admin-security', label: t('Security'), href: '/admin/security', icon: ShieldAlert, permission: 'audit.read' },
+    { id: 'admin-logs', label: t('Logs'), href: '/admin/logs', icon: ScrollText, permission: 'audit.read' },
   ] },
 ];
 /** Every Admin page in the list's order; the first one a person may open is where "Admin" leads. */
 export const SERVER_PAGES = ADMIN_GROUPS.flatMap(group => group.pages);
 /** "Your groups", for a person who manages one. */
-export const MY_GROUPS_PAGE = { id: 'groups', label: 'Your groups', href: '/groups', icon: UsersRound };
+export const MY_GROUPS_PAGE = { id: 'groups', label: t('Your groups'), href: '/groups', icon: UsersRound };
 
 // Addresses from before the sections were grouped: ?tab=, and "General", whose first row (the start page) now stands under Pages and modules.
 const FORMER: Record<string, SettingsSectionId> = { general: 'pages', modules: 'pages', data: 'export', backup: 'export', danger: 'delete' };

@@ -4,6 +4,7 @@ import type { ChatEngine } from '@/lib/chat/types';
 import { handOverFile, saveFile, type AppHandOver } from '@/lib/platform';
 import { useSessionScope } from '@/lib/session-scope';
 import { useToast } from '@/hooks/use-toast';
+import { t } from '@/i18n';
 
 // A file's name and type are its sender's choice. A file is therefore only
 // ever drawn by <img> (these four types), by the PDF reader's canvas or
@@ -50,7 +51,7 @@ export function useChatFile(engine: ChatEngine, messageId: string, fileId: strin
       if (keep) setBlob(got);
       return got;
     } catch (error) {
-      if (!controller.signal.aborted) setFailed(error instanceof Error && error.message ? error.message : 'The file could not be fetched.');
+      if (!controller.signal.aborted) setFailed(error instanceof Error && error.message ? error.message : t('The file could not be fetched.'));
       return null;
     } finally {
       if (fetching.current === controller) { fetching.current = null; setProgress(null); }
@@ -69,7 +70,7 @@ export function useSaveFile() {
   const scope = useSessionScope();
   return useCallback((blob: Blob, name: string, target?: AppHandOver) => {
     (target ? handOverFile(blob, name, target) : saveFile(blob, name)).catch((error: unknown) => {
-      if (!scope.ended) toast({ title: target ? 'Could not hand over the file' : 'Could not save the file', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      if (!scope.ended) toast({ title: target ? t('Could not hand over the file') : t('Could not save the file'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
     });
   }, [toast, scope]);
 }

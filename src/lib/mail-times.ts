@@ -1,5 +1,7 @@
-import { addDays, addHours, addMonths, addWeeks, format, isSameDay, isSameYear, isThisYear, set } from 'date-fns';
+import { addDays, addHours, addMonths, addWeeks, isSameDay, isSameYear, isThisYear, set } from 'date-fns';
 import type { SnoozeChoice } from '@/lib/settings-api';
+import { t } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
 
 // The times Snooze and Send later offer (0.24). "Morning" is 08:00 in the
 // browser's local time; "tomorrow" and "next week" land on that hour so a
@@ -32,15 +34,15 @@ export function snoozeChoiceTime(choice: SnoozeChoice, now: Date): Date {
 }
 
 const SNOOZE_LABELS: Record<SnoozeChoice, string> = {
-  '1h': 'In 1 hour', '3h': 'In 3 hours', tomorrow: 'Tomorrow morning', '1d': 'In 1 day', '2d': 'In 2 days',
-  next_week: 'Next week', '1w': 'In 1 week', '2w': 'In 2 weeks', '1mo': 'In 1 month',
+  '1h': t('In 1 hour'), '3h': t('In 3 hours'), tomorrow: t('Tomorrow morning'), '1d': t('In 1 day'), '2d': t('In 2 days'),
+  next_week: t('Next week'), '1w': t('In 1 week'), '2w': t('In 2 weeks'), '1mo': t('In 1 month'),
 };
 export const snoozeChoiceLabel = (choice: SnoozeChoice) => SNOOZE_LABELS[choice];
 
 /** What happens to a snoozed message (Settings > Mail: Snoozed messages), for the snooze time pickers. */
 export const snoozeDescription = (keep: boolean) => keep
-  ? 'The message stays in its folder. At this time you get a notification.'
-  : 'The message leaves its list and comes back at this time, with a notification.';
+  ? t('The message stays in its folder. At this time you get a notification.')
+  : t('The message leaves its list and comes back at this time, with a notification.');
 
 /** The person's snooze choices (Settings, Mail) as menu entries; unknown tokens are left out. */
 export function snoozeChoices(choices: readonly string[], now = new Date()): WhenChoice[] {
@@ -51,12 +53,12 @@ export function snoozeChoices(choices: readonly string[], now = new Date()): Whe
 /** Send later: in an hour, tomorrow morning, and Monday morning before a weekend. */
 export function sendLaterChoices(now = new Date()): WhenChoice[] {
   const choices: WhenChoice[] = [
-    { id: '1h', label: 'In 1 hour', at: addHours(now, 1) },
-    { id: 'tomorrow', label: 'Tomorrow morning', at: tomorrowMorning(now) },
+    { id: '1h', label: t('In 1 hour'), at: addHours(now, 1) },
+    { id: 'tomorrow', label: t('Tomorrow morning'), at: tomorrowMorning(now) },
   ];
   // On a Friday or Saturday the next working morning is Monday's; on a Sunday
   // "tomorrow morning" already is.
-  if (now.getDay() === 5 || now.getDay() === 6) choices.push({ id: 'monday', label: 'Monday morning', at: nextMondayMorning(now) });
+  if (now.getDay() === 5 || now.getDay() === 6) choices.push({ id: 'monday', label: t('Monday morning'), at: nextMondayMorning(now) });
   return choices;
 }
 
@@ -64,13 +66,13 @@ export function sendLaterChoices(now = new Date()): WhenChoice[] {
 export function formatWhen(value: Date | string, now = new Date()) {
   const date = typeof value === 'string' ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return '';
-  if (isSameDay(date, now)) return format(date, 'HH:mm');
-  if (date.getTime() - now.getTime() < 6 * 24 * 60 * 60 * 1000 && date > now) return format(date, 'EEE HH:mm');
-  return format(date, isThisYear(date) && isSameYear(date, now) ? 'd MMM HH:mm' : 'd MMM yyyy HH:mm');
+  if (isSameDay(date, now)) return formatPattern(date, 'HH:mm');
+  if (date.getTime() - now.getTime() < 6 * 24 * 60 * 60 * 1000 && date > now) return formatPattern(date, 'EEE HH:mm');
+  return formatPattern(date, isThisYear(date) && isSameYear(date, now) ? 'd MMM HH:mm' : 'd MMM yyyy HH:mm');
 }
 
 /** The value of a datetime-local input for a date, in local time. */
-export const toDateTimeLocal = (date: Date) => format(date, "yyyy-MM-dd'T'HH:mm");
+export const toDateTimeLocal = (date: Date) => formatPattern(date, "yyyy-MM-dd'T'HH:mm");
 /** The date a datetime-local input holds; null while it holds none. */
 export function fromDateTimeLocal(value: string) {
   if (!value) return null;

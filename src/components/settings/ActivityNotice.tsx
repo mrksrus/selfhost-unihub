@@ -2,8 +2,10 @@ import { useRef, useState } from 'react';
 import { Info } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { ActivityNotice as NoticeFacts } from '../../../api/src/contracts/activity';
+import { t } from '@/i18n';
+import { formatDate } from '@/i18n/format';
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (iso: string) => formatDate(new Date(iso), { day: 'numeric', month: 'long', year: 'numeric' });
 
 /**
  * What everyone is told while the Activity log is on, with the details behind
@@ -27,10 +29,10 @@ export function ActivityNotice({ notice }: { notice?: NoticeFacts }) {
   };
   return (
     <span className="inline-flex items-center gap-1 align-middle">
-      Your administrator keeps a record of your actions.
+      {t('Your administrator keeps a record of your actions.')}
       <Popover open={open} onOpenChange={next => { if (next) setOpen(true); else close(); }}>
         <PopoverTrigger asChild>
-          <button type="button" aria-label="What is recorded"
+          <button type="button" aria-label={t('What is recorded')}
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:h-10 touch:w-10"
             onPointerEnter={hover(true)} onPointerLeave={hover(false)}
             onPointerDown={() => { pressing.current = true; }}
@@ -49,26 +51,26 @@ export function ActivityNotice({ notice }: { notice?: NoticeFacts }) {
           // Only a popover that took the focus hands it back; one that closes as the mouse leaves moves no focus.
           onCloseAutoFocus={event => { if (!returning.current) event.preventDefault(); }}>
           <div>
-            <p className="font-medium">What is noted</p>
-            <p className="text-muted-foreground">Each change you make: what kind (created, changed, moved, binned, deleted, restored, sent, wrote in a chat, started a call, sharing, a setting), the item's internal number, the time, and the device and network address (IP) it came from. Changes your mail server or UniHub itself made to your data are noted too. Example:</p>
-            <p className="mt-1 break-words font-mono text-xs">6 Dec 2026 14:02 · moved 1 email · from Inbox to Archive · browser · 203.0.113.7</p>
+            <p className="font-medium">{t('What is noted')}</p>
+            <p className="text-muted-foreground">{t('Each change you make: what kind (created, changed, moved, binned, deleted, restored, sent, wrote in a chat, started a call, sharing, a setting), the item\'s internal number, the time, and the device and network address (IP) it came from. Changes your mail server or UniHub itself made to your data are noted too. Example:')}</p>
+            <p className="mt-1 break-words font-mono text-xs">{t('6 Dec 2026 14:02 · moved 1 email · from Inbox to Archive · browser · 203.0.113.7')}</p>
           </div>
           <div>
-            <p className="font-medium">What is never noted</p>
-            <p className="text-muted-foreground">Subjects, text, email addresses, attachments, chat messages, file contents, and anything you only read.</p>
+            <p className="font-medium">{t('What is never noted')}</p>
+            <p className="text-muted-foreground">{t('Subjects, text, email addresses, attachments, chat messages, file contents, and anything you only read.')}</p>
           </div>
           {notice && (
             <div>
-              <p className="font-medium">Who and how long</p>
+              <p className="font-medium">{t('Who and how long')}</p>
               <p className="text-muted-foreground">
-                {notice.turned_on_by && notice.turned_on_at ? `Turned on by ${notice.turned_on_by} on ${day(notice.turned_on_at)}. ` : ''}
-                Entries are deleted after {notice.retention_days} days, addresses and device details after {notice.ip_retention_days} days.
+                {notice.turned_on_by && notice.turned_on_at ? <>{t('Turned on by {name} on {day}.', { name: notice.turned_on_by, day: day(notice.turned_on_at) })} </> : ''}
+                {t('Entries are deleted after {days} days, addresses and device details after {addressDays} days.', { days: notice.retention_days, addressDays: notice.ip_retention_days })}
               </p>
             </div>
           )}
           <div>
-            <p className="font-medium">See your own</p>
-            <p className="text-muted-foreground">Settings › Security and devices › Your activity.</p>
+            <p className="font-medium">{t('See your own')}</p>
+            <p className="text-muted-foreground">{t('Settings › Security and devices › Your activity.')}</p>
           </div>
         </PopoverContent>
       </Popover>

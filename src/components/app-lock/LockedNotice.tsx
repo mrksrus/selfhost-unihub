@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { UnlockDialog } from '@/components/app-lock/UnlockDialog';
 import { areaLabel } from '@/components/app-lock/area-names';
 import { cn } from '@/lib/utils';
+import { t } from '@/i18n';
 
 const MODULE_PATHS: Partial<Record<AppLockArea, string>> = { mail: '/mail', contacts: '/contacts', calendar: '/calendar', recordings: '/recordings' };
 
@@ -35,12 +36,12 @@ export function LockedNotice({ area, description, centered = false, className }:
     <div className={cn('flex items-center gap-3 py-2.5', centered && 'flex-col justify-center py-10 text-center', className)}>
       <Lock aria-hidden="true" className={cn('shrink-0 text-muted-foreground', centered ? 'h-8 w-8 opacity-60' : 'h-4 w-4')} />
       <div className={cn('min-w-0', !centered && 'flex-1')}>
-        <p className="text-sm font-medium">{label} is locked</p>
-        <p className="text-sm text-muted-foreground">{description ?? `Unlock to see ${label} here.`}</p>
+        <p className="text-sm font-medium">{t('{label} is locked', { label })}</p>
+        <p className="text-sm text-muted-foreground">{description ?? t('Unlock to see {label} here.', { label })}</p>
       </div>
       {setup && MODULE_PATHS[area]
-        ? <Button asChild size="sm" variant="outline"><Link to={MODULE_PATHS[area]!}>Set up the app lock</Link></Button>
-        : <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Unlock</Button>}
+        ? <Button asChild size="sm" variant="outline"><Link to={MODULE_PATHS[area]!}>{t('Set up the app lock')}</Link></Button>
+        : <Button size="sm" variant="outline" onClick={() => setOpen(true)}>{t('Unlock')}</Button>}
       <UnlockDialog open={open} onOpenChange={setOpen} onSuccess={() => undefined} />
     </div>
   );

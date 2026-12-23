@@ -4,11 +4,16 @@ export interface EmailPrivacyOptions {
 }
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+// i18n-skip: HTML and CSS names
 const allowedTags = new Set('a abbr b bdi bdo blockquote br caption center code col colgroup dd del div dl dt em font h1 h2 h3 h4 h5 h6 hr i img ins li ol p pre s small span strike strong sub sup table tbody td th thead tfoot tr u ul wbr'.split(' '));
+// i18n-skip: HTML and CSS names
 const discardedTags = new Set('script style noscript template iframe frame frameset object embed applet svg math video audio source track link meta base form input button select textarea title head'.split(' '));
+// i18n-skip: HTML and CSS names
 const safeAttributes = new Set('alt title lang dir width height align valign border cellpadding cellspacing colspan rowspan start type face color size'.split(' '));
 // Formatting only. No CSS resource-bearing properties, custom properties or animations.
+// i18n-skip: HTML and CSS names
 const safeStyles = new Set(('color background-color font font-family font-size font-style font-weight font-variant line-height letter-spacing word-spacing text-align text-decoration text-indent text-transform white-space overflow-wrap word-break vertical-align ' +
+  // i18n-skip: HTML and CSS names
   'border border-top border-right border-bottom border-left border-color border-style border-width border-collapse border-spacing border-radius margin margin-top margin-right margin-bottom margin-left padding padding-top padding-right padding-bottom padding-left width height min-width max-width min-height max-height display visibility opacity list-style-type table-layout').split(' '));
 
 function safeInlineStyle(element: HTMLElement) {
@@ -127,5 +132,6 @@ export function emailSrcDoc(html: string, allowRemoteImages: boolean) {
   const csp = ["default-src 'none'", `img-src ${attachmentSource}data:${allowRemoteImages ? ' http: https:' : ''}`,
     "style-src 'unsafe-inline'", "font-src 'none'", "media-src 'none'", "script-src 'none'",
     "connect-src 'none'", "object-src 'none'", "frame-src 'none'", "base-uri 'none'", "form-action 'none'"].join('; ');
+  // i18n-skip: HTML and CSS names
   return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><style>body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; color: #111827; background: #fff; overflow-wrap: anywhere; } img { max-width: 100%; height: auto; } table { max-width: 100%; } a { color: #2563eb; }</style></head><body>${html}</body></html>`;
 }

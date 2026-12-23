@@ -6,6 +6,7 @@ import { invalidateMailMoveViews, mailQueryKeys, markRequestedSnoozeInMailCaches
 import { snoozeMail, unsnoozeMail } from '@/lib/mail-essentials-api';
 import { formatWhen } from '@/lib/mail-times';
 import { selectUserSetting, userSettingsQueryOptions } from '@/lib/settings-api';
+import { t } from '@/i18n';
 
 interface SnoozeOptions {
   /** A message that just left the current list (the reader closes if it shows it). */
@@ -44,11 +45,11 @@ export function useMailSnooze({ onSnoozedAway, onSnoozeChanged }: SnoozeOptions 
       return () => { undoMark(); undoLeave(); onSnoozeChanged?.(email.id, email.snoozed_until ?? null); };
     },
     onSuccess: (_result, { email, quiet }) => {
-      if (!quiet) toast({ title: 'Brought back', description: `The message is back in ${email.folder === 'inbox' ? 'your inbox' : 'its folder'}.` });
+      if (!quiet) toast({ title: t('Brought back'), description: email.folder === 'inbox' ? t('The message is back in your inbox.') : t('The message is back in its folder.') });
     },
     onError: (error: Error, _variables, undo) => {
       undo?.();
-      toast({ title: 'Could not bring the message back', description: error.message, variant: 'destructive' });
+      toast({ title: t('Could not bring the message back'), description: error.message, variant: 'destructive' });
     },
     onSettled: (_result, _error, { email }) => { track(email.id, false); void invalidateMailMoveViews(queryClient); },
   });
@@ -68,14 +69,14 @@ export function useMailSnooze({ onSnoozedAway, onSnoozeChanged }: SnoozeOptions 
     },
     onSuccess: (result, { email, keep: staying }) => {
       toast({
-        title: `Snoozed until ${formatWhen(result.snoozed_until ?? '')}`,
-        description: staying ? 'It stays in its folder. You get a notification then.' : 'It comes back to its folder then, with a notification.',
-        action: <ToastAction altText="Undo the snooze" onClick={() => unsnooze.mutate({ email, quiet: true })}>Undo</ToastAction>,
+        title: t('Snoozed until {when}', { when: formatWhen(result.snoozed_until ?? '') }),
+        description: staying ? t('It stays in its folder. You get a notification then.') : t('It comes back to its folder then, with a notification.'),
+        action: <ToastAction altText={t('Undo the snooze')} onClick={() => unsnooze.mutate({ email, quiet: true })}>{t('Undo')}</ToastAction>,
       });
     },
     onError: (error: Error, _variables, undo) => {
       undo?.();
-      toast({ title: 'Could not snooze', description: error.message, variant: 'destructive' });
+      toast({ title: t('Could not snooze'), description: error.message, variant: 'destructive' });
     },
     onSettled: (_result, _error, { email }) => { track(email.id, false); void invalidateMailMoveViews(queryClient); },
   });

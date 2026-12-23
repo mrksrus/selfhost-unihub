@@ -12,6 +12,7 @@ import type {
   CalendarLayoutsResponse, CurrentDeviceResponse, DeviceBinding, DeviceCalendarLayout, DeviceKind, DeviceKeyRequest, DeviceLockReport, DeviceLockStateRequest, DeviceSummary, DevicesResponse,
 } from '../../api/src/contracts/devices';
 import type { DeviceSettingsResponse, DeviceSettingValues, ResolvedSettings } from '../../api/src/contracts/settings';
+import { t } from '@/i18n';
 
 export type {
   AppLockApplied, AppLockArea, AppLockCompliance, AppLockRequiredDetails, CurrentDeviceResponse, DeviceCalendarLayout, DeviceCapabilities, DeviceKind, DeviceSummary, LockMethod, RelockAfter,
@@ -80,7 +81,7 @@ export async function removeDevice(id: string) {
 
 export async function fetchCurrentDevice(signal?: AbortSignal): Promise<CurrentDeviceResponse> {
   const answer = unwrap(await api.get<CurrentDeviceResponse>('/devices/current', { signal }));
-  if (!answer?.device || !answer.compliance) throw new Error('The server did not describe this device.');
+  if (!answer?.device || !answer.compliance) throw new Error(t('The server did not describe this device.'));
   return { ...answer, settings: { ...defaultsResolved(DEFAULT_DEVICE_SETTINGS), ...answer.settings } };
 }
 

@@ -25,6 +25,7 @@ import { t } from '@/i18n';
 const DEVICE_TIME_ZONE = '';
 // Each language by its own name, never translated.
 const LANGUAGES: { value: UserSettingValues['language']; label: string }[] = [
+  // i18n-skip: each language by its own name
   { value: 'auto', label: t('Same as this device') }, { value: 'en', label: 'English' }, { value: 'de', label: 'Deutsch' },
 ];
 
@@ -59,12 +60,12 @@ export function RulesOnThisServer() {
   const { user, isOffline } = useAuth();
   const { rules, loaded } = usePolicies();
   return (
-    <SettingsSection title="Rules on this server" description="Your administrator can set rules for everyone on this server and stricter ones for a group. These apply to you; you are told when you join and whenever one of them changes.">
+    <SettingsSection title={t('Rules on this server')} description={t('Your administrator can set rules for everyone on this server and stricter ones for a group. These apply to you; you are told when you join and whenever one of them changes.')}>
       <SettingsBlock>
-        {isOffline ? <p className="text-sm text-muted-foreground">The rules need a connection.</p>
-          : !loaded ? <p role="status" className="text-sm text-muted-foreground">Loading the rules…</p>
+        {isOffline ? <p className="text-sm text-muted-foreground">{t('The rules need a connection.')}</p>
+          : !loaded ? <p role="status" className="text-sm text-muted-foreground">{t('Loading the rules…')}</p>
           : <RulesList rules={rules} className="text-sm" />}
-        {can(user, 'server.settings') && loaded && <p className="mt-3 text-xs text-muted-foreground">You set these under Admin › Policies; they apply to you too.</p>}
+        {can(user, 'server.settings') && loaded && <p className="mt-3 text-xs text-muted-foreground">{t('You set these under Admin › Policies; they apply to you too.')}</p>}
       </SettingsBlock>
     </SettingsSection>
   );
@@ -87,16 +88,16 @@ function DirectorySettings() {
       client.setQueryData(queryKey, answer);
       // Company shows the entry too.
       void invalidateBookQueries(client);
-      toast({ title: 'Directory entry saved' });
+      toast({ title: t('Directory entry saved') });
     },
-    onError: (error: Error) => toast({ title: 'Could not save the directory entry', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not save the directory entry'), description: error.message, variant: 'destructive' }),
   });
   return (
-    <SettingsSection className="mt-10" title="Company directory" description="What colleagues see about you in the Company address book, beside your name and email. Everyone with an account on this server can read it.">
-      {isOffline ? <SettingsBlock><p className="text-sm text-muted-foreground">The directory entry needs a connection.</p></SettingsBlock>
-        : mine.data ? <DirectoryEntryForm id="directory" entry={mine.data} pending={save.isPending} saveLabel="Save directory entry" onSave={input => save.mutate(input)} />
-        : mine.error ? <SettingsBlock><ErrorState title="Could not load your directory entry" error={mine.error} onRetry={() => void mine.refetch()} retrying={mine.isFetching} /></SettingsBlock>
-        : <SettingsBlock><LoadingState compact label="Loading your directory entry…" /></SettingsBlock>}
+    <SettingsSection className="mt-10" title={t('Company directory')} description={t('What colleagues see about you in the Company address book, beside your name and email. Everyone with an account on this server can read it.')}>
+      {isOffline ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('The directory entry needs a connection.')}</p></SettingsBlock>
+        : mine.data ? <DirectoryEntryForm id="directory" entry={mine.data} pending={save.isPending} saveLabel={t('Save directory entry')} onSave={input => save.mutate(input)} />
+        : mine.error ? <SettingsBlock><ErrorState title={t('Could not load your directory entry')} error={mine.error} onRetry={() => void mine.refetch()} retrying={mine.isFetching} /></SettingsBlock>
+        : <SettingsBlock><LoadingState compact label={t('Loading your directory entry…')} /></SettingsBlock>}
     </SettingsSection>
   );
 }
@@ -118,8 +119,8 @@ export default function AccountSettings() {
       if (response.error) throw new Error(response.error);
       return response.data?.user;
     },
-    onSuccess: updated => { if (updated) setUser(updated); toast({ title: 'Profile saved' }); },
-    onError: (error: Error) => toast({ title: 'Could not save the profile', description: error.message, variant: 'destructive' }),
+    onSuccess: updated => { if (updated) setUser(updated); toast({ title: t('Profile saved') }); },
+    onError: (error: Error) => toast({ title: t('Could not save the profile'), description: error.message, variant: 'destructive' }),
   });
 
   const changed = fullName.trim() !== (user?.full_name || '') || timezone !== (user?.timezone ?? DEVICE_TIME_ZONE);
@@ -127,17 +128,17 @@ export default function AccountSettings() {
 
   return (<>
     <form onSubmit={submit}>
-      <SettingsSection title="Profile">
-        <SettingsRow label="Email">
+      <SettingsSection title={t('Profile')}>
+        <SettingsRow label={t('Email')}>
           <span className="text-sm">{user?.email}</span>
         </SettingsRow>
-        <SettingsRow label="Name" htmlFor="profile-name">
+        <SettingsRow label={t('Name')} htmlFor="profile-name">
           <Input id="profile-name" className="w-full sm:w-64" value={fullName} onChange={event => setFullName(event.target.value)} autoComplete="name" />
         </SettingsRow>
-        <SettingsRow label="Time zone" description="Used for calendar and task dates and times." htmlFor="profile-timezone">
+        <SettingsRow label={t('Time zone')} description={t('Used for calendar and task dates and times.')} htmlFor="profile-timezone">
           <select id="profile-timezone" value={timezone} onChange={event => setTimezone(event.target.value)}
             className="h-10 w-full rounded-field bg-muted px-3 sm:w-64 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-            <option value={DEVICE_TIME_ZONE}>Use this device's time zone</option>
+            <option value={DEVICE_TIME_ZONE}>{t('Use this device\'s time zone')}</option>
             {/* A saved zone this browser does not list (such as UTC) still shows as chosen. */}
             {(timezone && !timeZones.includes(timezone) ? [timezone, ...timeZones] : timeZones).map(zone => <option key={zone} value={zone}>{zone}</option>)}
           </select>
@@ -145,7 +146,7 @@ export default function AccountSettings() {
         <LanguageRow />
         <SettingsBlock className="flex justify-end">
           <Button type="submit" disabled={!changed || save.isPending}>
-            {save.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}Save profile
+            {save.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Save profile')}
           </Button>
         </SettingsBlock>
       </SettingsSection>

@@ -5,6 +5,7 @@ import { ACCOUNT_CHANGED, ApiError, hasCode } from '@/lib/api-error';
 import { invalidateMailQueries, mailQueryKeys } from '@/lib/mail-api';
 import { useToast } from '@/hooks/use-toast';
 import type { MailPurgePreview } from '@/components/mail/mail-page-model';
+import { t } from '@/i18n';
 
 /**
  * Disconnect (keeps local mail) and the guarded purge of the account's local
@@ -33,12 +34,12 @@ export function useMailAccountRemoval(onPurged: () => void) {
       void queryClient.invalidateQueries({ queryKey: ['mail-accounts'] });
       void queryClient.invalidateQueries({ queryKey: mailQueryKeys.syncJobs });
       setAccountToDelete(null);
-      toast({ title: 'Mail account disconnected', description: 'Your local mail is retained. Reconnect in account settings with credentials.' });
+      toast({ title: t('Mail account disconnected'), description: t('Your local mail is retained. Reconnect in account settings with credentials.') });
     },
     onError: (error: Error) => {
       // Changed meanwhile (409): nothing was written; the list is read again.
       if (hasCode(error, ACCOUNT_CHANGED)) void queryClient.invalidateQueries({ queryKey: ['mail-accounts'] });
-      toast({ title: 'Failed to disconnect account', description: error.message, variant: 'destructive' });
+      toast({ title: t('Failed to disconnect account'), description: error.message, variant: 'destructive' });
     },
   });
 
@@ -53,7 +54,7 @@ export function useMailAccountRemoval(onPurged: () => void) {
     const response = await api.get<MailPurgePreview>(`/mail/accounts/${encodeURIComponent(id)}/purge-preview${disconnect ? '?disconnect=true' : ''}`);
     if (request !== previewRequest.current) return;
     if (response.error || !response.data || response.data.account_id !== id) {
-      setPurgePreviewError(response.error || 'Could not verify the purge preview.');
+      setPurgePreviewError(response.error || t('Could not verify the purge preview.'));
       return;
     }
     setPurgePreview(response.data);
@@ -76,13 +77,13 @@ export function useMailAccountRemoval(onPurged: () => void) {
       setAccountToPurge(null);
       setPurgePreview(null);
       onPurged();
-      toast({ title: disconnect ? 'Account removed with its mail' : 'Local mail account data deleted',
-        description: disconnect ? 'UniHub\'s copy is gone. Your mail stays at the provider.' : undefined });
+      toast({ title: disconnect ? t('Account removed with its mail') : t('Local mail account data deleted'),
+        description: disconnect ? t('UniHub\'s copy is gone. Your mail stays at the provider.') : undefined });
     },
     onError: (error: Error) => {
       // A refused one-step delete may already have disconnected the account.
       void queryClient.invalidateQueries({ queryKey: ['mail-accounts'] });
-      toast({ title: 'Not removed', description: error.message, variant: 'destructive' });
+      toast({ title: t('Not removed'), description: error.message, variant: 'destructive' });
     },
   });
 

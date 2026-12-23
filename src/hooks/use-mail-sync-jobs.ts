@@ -6,6 +6,7 @@ import { isOfflineMode } from '@/lib/offline';
 import { useToast } from '@/hooks/use-toast';
 import { useServerEventsConnected } from '@/hooks/use-server-events';
 import { LIVE_POLL_MS } from '@/lib/server-events';
+import { t } from '@/i18n';
 
 export interface MailSyncJob {
   account_id: string;
@@ -37,7 +38,7 @@ const key = MAIL_SYNC_JOBS_KEY;
 export async function fetchMailSyncStatus({ signal }: { signal?: AbortSignal } = {}) {
   const response = await api.get<{ accounts: MailSyncJob[] }>('/mail/sync/status', { signal });
   if (response.error) throw new Error(response.error);
-  if (!Array.isArray(response.data?.accounts)) throw new Error('Invalid mail sync status response');
+  if (!Array.isArray(response.data?.accounts)) throw new Error(t('Invalid mail sync status response'));
   return response.data.accounts;
 }
 const active = (job: MailSyncJob) => job.state === 'queued' || job.state === 'running';
@@ -81,11 +82,11 @@ export function useMailSyncJobs(accounts: MailAccount[]) {
         if (userRequested && (job.state === 'error' || job.state === 'cancelled' || (job.state === 'idle' && job.coverage?.history?.complete === true && job.coverage?.recent?.current === true))) requested.current.delete(job.account_id);
         const cancelledByUser = cancellationRequested.current.delete(job.account_id);
         if (job.state === 'cancelled' && (userRequested || cancelledByUser)) {
-          toast({ title: 'Mail sync cancelled', description: accounts.find(a => a.id === job.account_id)?.email_address });
+          toast({ title: t('Mail sync cancelled'), description: accounts.find(a => a.id === job.account_id)?.email_address });
         } else if (userRequested && job.state === 'idle' && job.coverage?.history?.complete === true && job.coverage?.recent?.current === true) {
-          toast({ title: 'Mail sync coverage current', description: accounts.find(a => a.id === job.account_id)?.email_address });
+          toast({ title: t('Mail sync coverage current'), description: accounts.find(a => a.id === job.account_id)?.email_address });
         } else if (userRequested && job.state === 'error') {
-          toast({ title: 'Mail sync failed', description: job.error || 'Check the account and try again.', variant: 'destructive' });
+          toast({ title: t('Mail sync failed'), description: job.error || t('Check the account and try again.'), variant: 'destructive' });
         }
         // A stopped job may have committed new mail, but does not imply all
         // streams or all historical messages were covered. While connected, the
@@ -110,7 +111,7 @@ export function useMailSyncJobs(accounts: MailAccount[]) {
       if (response.error) throw new Error(response.error);
       const data = response.data;
       if (!data?.success || data.account_id !== account_id || (data.started !== true && data.alreadyRunning !== true)) {
-        throw new Error('The server did not confirm that this account was queued for sync.');
+        throw new Error(t('The server did not confirm that this account was queued for sync.'));
       }
       return data;
     },
@@ -129,10 +130,10 @@ export function useMailSyncJobs(accounts: MailAccount[]) {
         }
       }
       requested.current.add(data.account_id);
-      toast({ title: data.started ? 'Mail sync queued' : 'Mail sync already in progress', description: data.message });
+      toast({ title: data.started ? t('Mail sync queued') : t('Mail sync already in progress'), description: data.message });
       void client.invalidateQueries({ queryKey: key });
     },
-    onError: (error: Error) => toast({ title: 'Could not request mail sync', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not request mail sync'), description: error.message, variant: 'destructive' }),
   });
 
   const cancel = useMutation({
@@ -148,7 +149,7 @@ export function useMailSyncJobs(accounts: MailAccount[]) {
       // status before telling the user the job actually stopped.
       void client.invalidateQueries({ queryKey: key });
     },
-    onError: (error: Error) => toast({ title: 'Could not cancel mail sync', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not cancel mail sync'), description: error.message, variant: 'destructive' }),
   });
 
   const requestSync = useCallback((accountId: string) => {

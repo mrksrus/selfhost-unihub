@@ -7,6 +7,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { CallBody } from '@/components/chat/CallScreen';
 import { callTime, callWords, isGroupCall, useCallScreen, waitsForOthers } from '@/components/chat/call-state';
 import { chatHref } from '@/components/chat/chat-state';
+import { t } from '@/i18n';
 
 // Bottom centre, clear of the page headers and above the bottom bar and a chat's field.
 const BAR = 'fixed bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] left-1/2 z-[60] flex h-10 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium tabular-nums text-accent-foreground shadow-md touch:h-11';
@@ -31,7 +32,7 @@ export function ChatCallLayer() {
   if (!held || !call) return null;
   const { calls } = held;
 
-  if (call.ended === 'other-tab') return <p role="status" className={BAR}><Phone aria-hidden="true" className="h-4 w-4 shrink-0" />On a call in another tab</p>;
+  if (call.ended === 'other-tab') return <p role="status" className={BAR}><Phone aria-hidden="true" className="h-4 w-4 shrink-0" />{t('On a call in another tab')}</p>;
   if (call.state === 'ringing') {
     return (
       <AlertDialog open>
@@ -47,7 +48,7 @@ export function ChatCallLayer() {
   if (live && aside === key) {
     return (
       <button type="button" className={`${BAR} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background`}
-        aria-label={`Back to the call${name ? ` ${isGroupCall(call) ? 'in' : 'with'} ${name}` : ''}`} onClick={() => setAside(null)}>
+        aria-label={!name ? t('Back to the call') : isGroupCall(call) ? t('Back to the call in {name}', { name }) : t('Back to the call with {name}', { name })} onClick={() => setAside(null)}>
         <Phone aria-hidden="true" className="h-4 w-4 shrink-0" />{call.state === 'active' && !waitsForOthers(call) ? callTime(call) : callWords(call, name, connected)}
       </button>
     );
