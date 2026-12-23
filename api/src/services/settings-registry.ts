@@ -278,22 +278,30 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
     reasons: { on: 'AI assistants can connect to your account if you allow them, within the limits your administrator set.' } },
   'ai.level': { kind: { type: 'enum', values: ['read_write', 'read'] }, default: 'read', strictness: ['read_write', 'read'], refuses: [],
     reasons: { read_write: 'AI assistants you connect can read and change your data, as far as your administrator allows.' } },
-  'ai.mail': aiModule('Mail'),
-  'ai.contacts': aiModule('Contacts'),
-  'ai.calendar': aiModule('Calendar and ToDo'),
-  'ai.recordings': aiModule('Recordings'),
+  'ai.mail': aiModule({ read: 'AI assistants can only read your mail, as your administrator set.', off: 'AI assistants cannot use your mail, as your administrator set.' }),
+  'ai.contacts': aiModule({ read: 'AI assistants can only read your contacts, as your administrator set.', off: 'AI assistants cannot use your contacts, as your administrator set.' }),
+  'ai.calendar': aiModule({ read: 'AI assistants can only read your Calendar and ToDo, as your administrator set.', off: 'AI assistants cannot use your Calendar and ToDo, as your administrator set.' }),
+  'ai.recordings': aiModule({ read: 'AI assistants can only read your recordings, as your administrator set.', off: 'AI assistants cannot use your recordings, as your administrator set.' }),
   'ai.admin': { kind: { type: 'enum', values: ['off', 'on'] }, default: 'off', refuses: [],
     reasons: { on: 'Administrators can connect an AI assistant to the administration tools.' } },
   'ai.connection_max_days': { kind: { type: 'integer', min: 7, max: 180, values: [7, 30, 90, 180] }, default: 90, strictness: ['180', '90', '30', '7'], refuses: [],
-    reasons: Object.fromEntries([7, 30, 180].map(days => [String(days), `An AI connection lasts at most ${days} days, as your administrator set.`])) },
+    reasons: {
+      7: 'An AI connection lasts at most 7 days, as your administrator set.',
+      30: 'An AI connection lasts at most 30 days, as your administrator set.',
+      180: 'An AI connection lasts at most 180 days, as your administrator set.',
+    } },
   'ai.connections_per_person': { kind: { type: 'integer', min: 1, max: 10, values: [1, 2, 3, 5, 10] }, default: 3, strictness: ['10', '5', '3', '2', '1'], refuses: [],
-    reasons: Object.fromEntries([1, 2, 5, 10].map(count => [String(count), `You can have at most ${count} AI connection${count === 1 ? '' : 's'}, as your administrator set.`])) },
+    reasons: {
+      1: 'You can have one AI connection at a time, as your administrator set.',
+      2: 'You can have at most 2 AI connections, as your administrator set.',
+      5: 'You can have at most 5 AI connections, as your administrator set.',
+      10: 'You can have at most 10 AI connections, as your administrator set.',
+    } },
 };
 
 // A module's AI ceiling: read_write leaves ai.level alone, read or off lowers it.
-function aiModule(name: string): PolicyEntry<'off' | 'read' | 'read_write'> {
-  return { kind: { type: 'enum', values: ['read_write', 'read', 'off'] }, default: 'read_write', strictness: ['read_write', 'read', 'off'], refuses: [],
-    reasons: { read: `AI assistants can only read your ${name}, as your administrator set.`, off: `AI assistants cannot use your ${name}, as your administrator set.` } };
+function aiModule(reasons: { read: string; off: string }): PolicyEntry<'off' | 'read' | 'read_write'> {
+  return { kind: { type: 'enum', values: ['read_write', 'read', 'off'] }, default: 'read_write', strictness: ['read_write', 'read', 'off'], refuses: [], reasons };
 }
 
 const APP_LOCK_AREA_NAMES: Readonly<Record<Exclude<AppLockArea, 'app'>, string>> = {

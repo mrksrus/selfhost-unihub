@@ -26,7 +26,65 @@ type ConnectionKind = 'personal' | 'admin';
 type Levels = Partial<Record<AiModule, AiLevel>>;
 
 const AI_MODULES: readonly AiModule[] = ['mail', 'contacts', 'calendar', 'recordings'];
-const MODULE_NAMES: Record<AiModule, string> = { mail: 'Mail', contacts: 'Contacts', calendar: 'Calendar and ToDo', recordings: 'Recordings' };
+// Every sentence a person or an agent sees, whole (no sentence is put together from parts).
+const SENTENCES: Record<AiModule, Record<'off' | 'offByAdmin' | 'offInSettings' | 'adminNone' | 'adminNoneTell' | 'adminRead' | 'adminReadTell' | 'noRead' | 'noReadTell' | 'noChange' | 'noChangeTell' | 'aboveLimit', string>> = {
+  mail: {
+    off: 'Mail is turned off for this person.',
+    offByAdmin: 'Your administrator turned Mail off in your UniHub, so I cannot use it.',
+    offInSettings: 'Mail is turned off in your UniHub (Settings › Modules), so I cannot use it.',
+    adminNone: 'Your administrator allows AI clients no access to Mail.',
+    adminNoneTell: 'Your UniHub administrator does not allow me to use your mail.',
+    adminRead: 'Your administrator allows AI clients only to read Mail.',
+    adminReadTell: 'Your UniHub administrator allows me only to read your mail, not to change anything there.',
+    noRead: 'This connection was not allowed to read Mail when it was made.',
+    noReadTell: 'When you connected me to UniHub you did not allow me to read your mail. You can connect me again and allow it.',
+    noChange: 'This connection was not allowed to change Mail when it was made.',
+    noChangeTell: 'When you connected me to UniHub you did not allow me to change your mail. You can connect me again and allow it.',
+    aboveLimit: 'You chose more for Mail than your administrator allows. Choose a level the page offers.',
+  },
+  contacts: {
+    off: 'Contacts is turned off for this person.',
+    offByAdmin: 'Your administrator turned Contacts off in your UniHub, so I cannot use it.',
+    offInSettings: 'Contacts is turned off in your UniHub (Settings › Modules), so I cannot use it.',
+    adminNone: 'Your administrator allows AI clients no access to Contacts.',
+    adminNoneTell: 'Your UniHub administrator does not allow me to use your contacts.',
+    adminRead: 'Your administrator allows AI clients only to read Contacts.',
+    adminReadTell: 'Your UniHub administrator allows me only to read your contacts, not to change anything there.',
+    noRead: 'This connection was not allowed to read Contacts when it was made.',
+    noReadTell: 'When you connected me to UniHub you did not allow me to read your contacts. You can connect me again and allow it.',
+    noChange: 'This connection was not allowed to change Contacts when it was made.',
+    noChangeTell: 'When you connected me to UniHub you did not allow me to change your contacts. You can connect me again and allow it.',
+    aboveLimit: 'You chose more for Contacts than your administrator allows. Choose a level the page offers.',
+  },
+  calendar: {
+    off: 'Calendar and ToDo is turned off for this person.',
+    offByAdmin: 'Your administrator turned Calendar and ToDo off in your UniHub, so I cannot use it.',
+    offInSettings: 'Calendar and ToDo is turned off in your UniHub (Settings › Modules), so I cannot use it.',
+    adminNone: 'Your administrator allows AI clients no access to Calendar and ToDo.',
+    adminNoneTell: 'Your UniHub administrator does not allow me to use your Calendar and ToDo.',
+    adminRead: 'Your administrator allows AI clients only to read Calendar and ToDo.',
+    adminReadTell: 'Your UniHub administrator allows me only to read your Calendar and ToDo, not to change anything there.',
+    noRead: 'This connection was not allowed to read Calendar and ToDo when it was made.',
+    noReadTell: 'When you connected me to UniHub you did not allow me to read your Calendar and ToDo. You can connect me again and allow it.',
+    noChange: 'This connection was not allowed to change Calendar and ToDo when it was made.',
+    noChangeTell: 'When you connected me to UniHub you did not allow me to change your Calendar and ToDo. You can connect me again and allow it.',
+    aboveLimit: 'You chose more for Calendar and ToDo than your administrator allows. Choose a level the page offers.',
+  },
+  recordings: {
+    off: 'Recordings is turned off for this person.',
+    offByAdmin: 'Your administrator turned Recordings off in your UniHub, so I cannot use it.',
+    offInSettings: 'Recordings is turned off in your UniHub (Settings › Modules), so I cannot use it.',
+    adminNone: 'Your administrator allows AI clients no access to Recordings.',
+    adminNoneTell: 'Your UniHub administrator does not allow me to use your recordings.',
+    adminRead: 'Your administrator allows AI clients only to read Recordings.',
+    adminReadTell: 'Your UniHub administrator allows me only to read your recordings, not to change anything there.',
+    noRead: 'This connection was not allowed to read Recordings when it was made.',
+    noReadTell: 'When you connected me to UniHub you did not allow me to read your recordings. You can connect me again and allow it.',
+    noChange: 'This connection was not allowed to change Recordings when it was made.',
+    noChangeTell: 'When you connected me to UniHub you did not allow me to change your recordings. You can connect me again and allow it.',
+    aboveLimit: 'You chose more for Recordings than your administrator allows. Choose a level the page offers.',
+  },
+};
 const LEVELS: readonly AiLevel[] = ['off', 'read', 'read_write'];
 const rank = (level: AiLevel) => LEVELS.indexOf(level);
 const lower = (a: AiLevel, b: AiLevel) => (rank(a) <= rank(b) ? a : b);
@@ -198,7 +256,7 @@ async function readAuthorizeRequest(userId: string, params: AuthorizeParams) {
     throw badRequest('AI_REQUEST_INVALID', 'The AI app sent an incomplete request (it needs the code flow with PKCE S256). Update the AI app or start again.');
   }
   const resource = text(params.resource);
-  if (resource !== undefined && resource !== resourceOf(origin)) throw badRequest('AI_RESOURCE_UNKNOWN', `The AI app asked for ${resource.slice(0, 200)}; this server's AI access is ${resourceOf(origin)}.`);
+  if (resource !== undefined && resource !== resourceOf(origin)) throw badRequest('AI_RESOURCE_UNKNOWN', 'The AI app asked for access to another server. Start connecting again from the AI app.');
   const state = text(params.state)?.slice(0, 1024);
 
   const [[person]] = await db.execute<PersonRow[]>('SELECT role, is_active, two_factor_enabled FROM users WHERE id = ?', [userId]);
@@ -206,7 +264,7 @@ async function readAuthorizeRequest(userId: string, params: AuthorizeParams) {
   const policies = await resolvePolicies(userId);
   const limit = policies['ai.connections_per_person'].value;
   if (await liveCount(userId, db) >= limit) {
-    throw await refuseConsent(userId, 'AI_CONNECTION_LIMIT', `You have ${limit} AI connection${limit === 1 ? '' : 's'}, the most your administrator allows. Revoke one in Settings › AI access, then connect again.`, 'limit');
+    throw await refuseConsent(userId, 'AI_CONNECTION_LIMIT', 'You have as many AI connections as your administrator allows. Revoke one in Settings › AI access, then connect again.', 'limit');
   }
   const maxDays = policies['ai.connection_max_days'].value;
   const lifetimes = LIFETIMES.filter(days => days <= maxDays);
@@ -245,14 +303,14 @@ async function approveAuthorizeRequest(userId: string, params: AuthorizeParams, 
   if (choice.kind !== undefined && choice.kind !== 'admin' && choice.kind !== 'personal') throw badRequest('AI_REQUEST_INVALID', 'kind is personal or admin.');
   if (kind === 'admin' && !request.admin_available) throw forbidden('AI_ADMIN_UNAVAILABLE', 'Your administrator does not allow AI clients to use the administration tools, or you are not an administrator.');
   const days = Number(choice.days);
-  if (!(request.lifetimes as readonly number[]).includes(days)) throw badRequest('AI_LIFETIME_INVALID', `Choose how long the connection lasts: ${request.lifetimes.join(', ')} days.`);
+  if (!(request.lifetimes as readonly number[]).includes(days)) throw badRequest('AI_LIFETIME_INVALID', 'Choose one of the connection lifetimes the page offers.');
   const asked = (choice.levels && typeof choice.levels === 'object' ? choice.levels : {}) as Record<string, unknown>;
   const levels: Levels = {};
   if (kind === 'personal') {
     for (const [module, level] of Object.entries(asked)) {
-      if (!AI_MODULES.includes(module as AiModule) || !LEVELS.includes(level as AiLevel)) throw badRequest('AI_LEVEL_INVALID', `Unknown module or level: ${module.slice(0, 32)}.`);
+      if (!AI_MODULES.includes(module as AiModule) || !LEVELS.includes(level as AiLevel)) throw badRequest('AI_LEVEL_INVALID', 'The request names a module or a level UniHub does not know.');
       if (rank(level as AiLevel) > rank(request.ceilings[module as AiModule])) {
-        throw forbidden('AI_LEVEL_ABOVE_LIMIT', `${MODULE_NAMES[module as AiModule]} allows at most ${request.ceilings[module as AiModule].replace('_', ' and ')} here.`);
+        throw forbidden('AI_LEVEL_ABOVE_LIMIT', SENTENCES[module as AiModule].aboveLimit);
       }
       if (level !== 'off') levels[module as AiModule] = level as AiLevel;
     }
@@ -414,8 +472,7 @@ interface Refusal { code: string; reason: string; where: string; tell_person: st
  * administrator's levels and the connection's own. Read fresh at each call.
  */
 async function toolRefusal(caller: AiCaller, module: AiModule, need: 'read' | 'read_write'): Promise<Refusal | null> {
-  const name = MODULE_NAMES[module];
-  const verb = need === 'read' ? 'read' : 'change';
+  const text = SENTENCES[module];
   const policies = await resolvePolicies(caller.userId);
   if (policies['ai.access'].value !== 'on') {
     return { code: 'AI_ACCESS_OFF', reason: 'AI access is turned off on this UniHub server.', where: 'your administrator',
@@ -428,17 +485,17 @@ async function toolRefusal(caller: AiCaller, module: AiModule, need: 'read' | 'r
   const entry = (await getUserModules(caller.userId)).find(item => item.id === module);
   if (!entry?.enabled) {
     const byPolicy = !!entry?.policy;
-    return { code: 'MODULE_OFF', reason: entry?.policy?.reason ?? `${name} is turned off for this person.`, where: byPolicy ? 'your administrator' : 'Settings › Modules',
-      tell_person: `${name} is turned off in your UniHub${byPolicy ? ' by your administrator' : ' (Settings › Modules)'}, so I cannot ${verb} it.` };
+    return { code: 'MODULE_OFF', reason: entry?.policy?.reason ?? text.off, where: byPolicy ? 'your administrator' : 'Settings › Modules',
+      tell_person: byPolicy ? text.offByAdmin : text.offInSettings };
   }
   const allowed = lower(policies['ai.level'].value, policies[`ai.${module}`].value);
   if (rank(allowed) < rank(need)) {
-    return { code: 'AI_POLICY_LIMIT', reason: `Your administrator allows AI clients ${allowed === 'off' ? 'no access to' : 'only to read'} ${name}.`, where: 'your administrator',
-      tell_person: `Your UniHub administrator does not allow me to ${verb} your ${name}.` };
+    return { code: 'AI_POLICY_LIMIT', reason: allowed === 'off' ? text.adminNone : text.adminRead, where: 'your administrator',
+      tell_person: allowed === 'off' ? text.adminNoneTell : text.adminReadTell };
   }
   if (rank(caller.levels[module] ?? 'off') < rank(need)) {
-    return { code: 'AI_CONNECTION_LIMIT', reason: `This connection was not allowed to ${verb} ${name} when it was made.`, where: 'Settings › AI access (connect again with that permission)',
-      tell_person: `When you connected me to UniHub you did not allow me to ${verb} your ${name}. You can connect me again and allow it.` };
+    return { code: 'AI_CONNECTION_LIMIT', reason: need === 'read' ? text.noRead : text.noChange, where: 'Settings › AI access (connect again with that permission)',
+      tell_person: need === 'read' ? text.noReadTell : text.noChangeTell };
   }
   return null;
 }
