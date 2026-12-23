@@ -200,6 +200,9 @@ async function registerClient(input: unknown) {
   await db.execute('DELETE FROM ai_connections WHERE revoked_at < UTC_TIMESTAMP() - INTERVAL 30 DAY OR expires_at < UTC_TIMESTAMP() - INTERVAL 30 DAY');
   await db.execute(`DELETE FROM ai_clients WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY
     AND NOT EXISTS (SELECT 1 FROM ai_connections c WHERE c.client_id = ai_clients.id)`);
+  const [[unused]] = await db.execute<RowDataPacket[]>('SELECT COUNT(*) AS n FROM ai_clients WHERE NOT EXISTS (SELECT 1 FROM ai_connections c WHERE c.client_id = ai_clients.id)');
+  // Bounds the table when many addresses register and never connect.
+  if (Number(unused.n) >= 10000) return oauthError('temporarily_unavailable', 'Too many AI clients are registered and unused; try again later.', 429);
   await db.execute('INSERT INTO ai_clients (id, name, redirect_uris) VALUES (?, ?, ?)', [id, name, JSON.stringify(uris)]);
   // Registered as a public client whatever authentication method it asked for (RFC 7591 section 3.2.1).
   return { status: 201, client_id: id, client_id_issued_at: Math.floor(Date.now() / 1000), client_name: name, redirect_uris: uris,

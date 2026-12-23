@@ -456,6 +456,10 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   const second = await tool(mine, 'mail_save_draft', { account_id: account, to: 'friend@example.test', subject: 'Second', body: 'Kept as a draft' });
   assert.equal((await tool(mine, 'mail_send_draft', { id: second.draft.id })).refused, 'AI_DRAFTS_ONLY');
   assert.equal(messages.length, before);
+  // A draft the person scheduled goes out later without the AI's origin, so the AI cannot change it.
+  const scheduled = await blair.request('POST', `/api/mail/drafts/${second.draft.id}/schedule`, { send_at: new Date(Date.now() + 3600_000).toISOString() });
+  assert.equal(scheduled.status, 200, JSON.stringify(scheduled.body));
+  assert.equal((await tool(mine, 'mail_save_draft', { id: second.draft.id, account_id: account, to: 'other@example.test', subject: 'Second', body: 'Changed' })).refused, 'AI_DRAFT_SCHEDULED');
 
   // Without the notice: only with the justification, and the security log names who saved it.
   assert.equal((await policies({ 'ai.outgoing': 'unmarked' })).body.code, 'AI_UNMARKED_JUSTIFICATION_REQUIRED');

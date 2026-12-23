@@ -5,7 +5,7 @@ import type { ScheduledSend } from '../contracts/mail';
 import crypto from 'crypto';
 import { db } from '../state';
 import { ApiError, badRequest, conflict, notFound } from '../http/errors';
-import { log } from '../log';
+import { log, requestOrigin } from '../log';
 import { blockedBackgroundModulesByUser, canRunModule } from './access-policy';
 import { withTransaction } from './transactions';
 import { isDraftSendRunning, loadDraftEmail, lockDraftForSend, sendStoredDraft, trackDraftSend } from './mail-drafts';
@@ -105,7 +105,12 @@ async function cancelSchedule(userId: string, draftId: string) {
 /** A draft can be edited or deleted unless it is being sent. The save itself checks again under the lock. */
 async function assertDraftEditable(userId: string, draftId: string) {
   await releaseStoppedSend(userId, draftId);
-  if ((await scheduleOf(userId, draftId))?.status === 'sending') throw inProgress();
+  const schedule = await scheduleOf(userId, draftId);
+  if (schedule?.status === 'sending') throw inProgress();
+  // The scheduled send runs without the AI's origin, so it would go out without the outgoing-message rule.
+  if (schedule && requestOrigin()?.source === 'ai') {
+    throw conflict('AI_DRAFT_SCHEDULED', 'This message is scheduled to be sent. The person cancels the schedule in UniHub before an AI assistant can change it.');
+  }
 }
 
 /**
