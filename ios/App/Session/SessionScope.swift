@@ -11,6 +11,7 @@ final class SessionScope {
 
     private var generation = 0
     private var cleanups: [() -> Void] = []
+    private var everyEnd: [() -> Void] = []
 
     var current: Token { Token(generation: generation) }
 
@@ -18,13 +19,16 @@ final class SessionScope {
 
     func end() {
         generation += 1
-        let work = cleanups
+        let work = cleanups + everyEnd
         cleanups = []
         work.forEach { $0() }
     }
 
     /// Runs once when the current generation ends.
     func onEnd(_ cleanup: @escaping () -> Void) { cleanups.append(cleanup) }
+
+    /// Runs whenever a generation ends.
+    func onEveryEnd(_ cleanup: @escaping () -> Void) { everyEnd.append(cleanup) }
 }
 
 /// When a session cookie the server renewed in an answer to a native request may reach the web view.

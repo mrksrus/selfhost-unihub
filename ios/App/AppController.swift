@@ -16,6 +16,16 @@ final class AppController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        // Copies of files and shown notifications belong to the session.
+        scope.onEveryEnd {
+            FileCopies.removeAll()
+            LocalNotifications.shared.sessionEnded()
+        }
+        LocalNotifications.shared.onTap = { [weak self] server, url in
+            guard let web = self?.content as? WebViewController, web.server == server else { return false }
+            web.open(url)
+            return true
+        }
         if Storage.takeChangeServer(), let current = Storage.server {
             changeServer(from: current)
         } else if let saved = Storage.server {
@@ -28,8 +38,13 @@ final class AppController: UIViewController {
 
     /// "Change server at next start" may have been set in the iPhone's Settings meanwhile.
     func returnedToForeground() {
+        FileCopies.prune()
         if Storage.takeChangeServer(), let current = Storage.server { changeServer(from: current) }
     }
+
+    func resignedActive() { (content as? WebViewController)?.resignedActive() }
+    func enteredBackground() { (content as? WebViewController)?.enteredBackground() }
+    func becameActive() { (content as? WebViewController)?.becameActive() }
 
     // MARK: Connect links
 

@@ -6,6 +6,8 @@ final class StubServer {
     struct Page {
         let type: String
         let body: String
+        /// Answered "Not found" when the request carries a cookie: a download ticket is fetched without one.
+        var refusesCookies = false
     }
 
     private let listener: NWListener
@@ -54,7 +56,8 @@ final class StubServer {
             let head = String(decoding: request[request.startIndex..<end.lowerBound], as: UTF8.self)
             let target = head.split(separator: " ").dropFirst().first.map(String.init) ?? "/"
             let path = target.split(separator: "?").first.map(String.init) ?? target
-            let page = pages[path]
+            let cookie = head.lowercased().contains("\r\ncookie:")
+            let page = pages[path].flatMap { $0.refusesCookies && cookie ? nil : $0 }
             let body = Data((page?.body ?? "Not found").utf8)
             let response = "HTTP/1.1 \(page == nil ? "404 Not Found" : "200 OK")\r\nContent-Type: \(page?.type ?? "text/plain")\r\n"
                 + "Content-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
@@ -64,6 +67,68 @@ final class StubServer {
 }
 
 extension StubServer {
+    static let ticket = "/api/files/tickets/" + String(repeating: "t", count: 43)
+
+    /// A 0.44 server whose page drives the native parts: lock, files, notifications.
+    static func native() throws -> StubServer {
+        try StubServer([
+            "/api/version": Page(type: "application/json", body: #"{"app":"unihub","server":"0.44.0","protocol":1,"features":[],"android":null,"ios":{"minApp":"0.44.0"}}"#),
+            "/": Page(type: "text/html; charset=utf-8", body: nativePage),
+            ticket: Page(type: "text/plain", body: "A made-up file behind a ticket.", refusesCookies: true),
+        ])
+    }
+
+    // Each button asks the app and writes its answer into a line the test reads.
+    private static let nativePage = """
+    <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stub</title></head>
+    <body><h1>Native parts</h1>
+    <button id="lockon">lock on</button> <button id="chunks">file in pieces</button> <button id="ticket">file by ticket</button>
+    <button id="notifyon">notifications on</button> <button id="notify">notify</button>
+    <p id="state">state: asking</p><p id="lock">lock: off</p><p id="event">event: none</p><p id="file">file: none</p>
+    <p id="notifications">notifications: off</p><p id="opened">opened: no</p>
+    <script>
+      var ios = window.UniHubIOS, next = 0, waiting = {};
+      function show(line, text) { document.getElementById(line).textContent = line + ': ' + text; }
+      function ask(message, id) {
+        return new Promise(function (done) { message.id = id || 'q' + (++next); waiting[message.id] = done; ios.postMessage(JSON.stringify(message)); });
+      }
+      // The page's lock screen would show now; it releases the cover after a moment the test can see.
+      function release() { setTimeout(function () { ask({ type: 'appLock', action: 'release', unlocked: false }); }, 4000); }
+      ios.addEventListener('message', function (event) {
+        var reply = JSON.parse(event.data), done = waiting[reply.id];
+        if (done) { delete waiting[reply.id]; done(reply); }
+        else if (reply.type === 'appLock') { show('event', reply.event); release(); }
+      });
+      if (location.search.indexOf('opened=1') >= 0) show('opened', 'yes');
+      ask({ type: 'appLock', action: 'state' }).then(function (reply) { show('state', 'due ' + reply.due); if (reply.due) release(); });
+      document.getElementById('lockon').onclick = function () {
+        ask({ type: 'appLock', action: 'configure', userId: 'u1', scope: ['app'], relockAfterMs: 0, onDeviceLock: false, blockScreenshots: false })
+          .then(function (reply) { show('lock', reply.ok ? 'on' : 'refused'); });
+      };
+      document.getElementById('chunks').onclick = function () {
+        var id = 'f' + (++next);
+        ask({ type: 'saveFileStart', name: 'pieces.txt', mime: 'text/plain', target: 'open' }, id)
+          .then(function () { return ask({ type: 'saveFileChunk', data: btoa('A made-up file ') }, id); })
+          .then(function () { return ask({ type: 'saveFileChunk', data: btoa('in two pieces.') }, id); })
+          .then(function () { return ask({ type: 'saveFileEnd' }, id); })
+          .then(function (reply) { show('file', reply.ok ? 'shown' : 'failed'); });
+      };
+      document.getElementById('ticket').onclick = function () {
+        // The page's own cookie must not travel with the ticket.
+        document.cookie = 'auth-token=synthetic; path=/';
+        ask({ type: 'fileAction', action: 'open', url: location.origin + '\(ticket)', name: 'ticket.txt', mime: 'text/plain' })
+          .then(function (reply) { show('file', reply.ok ? 'shown' : 'failed ' + reply.error); });
+      };
+      document.getElementById('notifyon').onclick = function () {
+        ask({ type: 'notifications', action: 'enable' }).then(function (reply) { show('notifications', reply.state.enabled ? 'on' : 'off'); });
+      };
+      document.getElementById('notify').onclick = function () {
+        ask({ type: 'notify', title: 'Synthetic title', body: 'A made-up message.', url: location.origin + '/?opened=1', thread: 't1' })
+          .then(function (reply) { show('notifications', reply.ok ? 'sent' : 'refused'); });
+      };
+    </script></body></html>
+    """
+
     /// A UniHub server: before 0.44 (no `ios` in its version answer) or after.
     static func uniHub(ios: Bool) throws -> StubServer {
         let version = ios

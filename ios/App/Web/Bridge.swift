@@ -46,8 +46,12 @@ enum Bridge {
         return (Double((rgb >> 16) & 0xFF) / 255, Double((rgb >> 8) & 0xFF) / 255, Double(rgb & 0xFF) / 255)
     }
 
+    /// What the app calls in the page to tell it news no question asked for.
+    static let eventFunction = "__uniHubIOSEvent"
+
     /// `window.UniHubIOS` in the main frame, the shape of Android's `UniHubAndroid`: postMessage(string), and
-    /// replies as "message" events whose data is the reply's JSON string.
+    /// replies as "message" events whose data is the reply's JSON string. The app's own news (an `appLock` event)
+    /// comes the same way through `eventFunction`.
     static let script = """
     (function () {
       if (window.UniHubIOS || !window.webkit || !window.webkit.messageHandlers.\(handlerName)) return;
@@ -55,6 +59,7 @@ enum Bridge {
       function deliver(data) {
         listeners.slice().forEach(function (listener) { try { listener({ data: data }); } catch (e) {} });
       }
+      Object.defineProperty(window, '\(eventFunction)', { value: function (data) { if (typeof data === 'string') deliver(data); } });
       Object.defineProperty(window, 'UniHubIOS', { value: Object.freeze({
         postMessage: function (message) {
           handler.postMessage(String(message)).then(function (reply) { if (typeof reply === 'string') deliver(reply); }, function () {});
