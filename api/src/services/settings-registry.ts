@@ -291,8 +291,7 @@ function appLockRequiredReason(value: readonly string[], lang: Lang = 'en'): str
   if (value.includes('app')) return tr(lang, 'Your administrator requires the app lock for the whole app.');
   const names = APP_LOCK_AREAS.filter(area => area !== 'app' && value.includes(area)).map(area => tr(lang, APP_LOCK_AREA_NAMES[area as Exclude<AppLockArea, 'app'>]));
   // "Mail and Contacts"; with more, commas and a last "and" keep "Calendar and ToDo" one name.
-  const list = lang === 'en' ? names.length > 2 ? `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}` : names.join(' and ')
-    : new Intl.ListFormat(lang, { type: 'conjunction' }).format(names);
+  const list = names.length > 2 ? msg`${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}` : names.length === 2 ? msg`${names[0]} and ${names[1]}` : names[0];
   return tr(lang, msg`Your administrator requires the app lock for ${list}.`);
 }
 

@@ -1340,6 +1340,7 @@ export default {
   '{0} added a point to {1}': '{0} hat {1} einen Punkt hinzugefügt',
   '{0} added {1}': '{0} hat {1} hinzugefügt',
   '{0} already exists in the backup folder; the backup does not replace it.': '{0} gibt es im Backup-Ordner bereits; das Backup ersetzt die Datei nicht.',
+  '{0} and {1}': '{0} und {1}',
   '{0} applies to everyone and cannot be set for a group.': '{0} gilt für alle und kann nicht für eine Gruppe festgelegt werden.',
   '{0} calendar entries could not be read. Their last readable versions are kept.': '{0} Kalendereinträge konnten nicht gelesen werden. Ihre letzten lesbaren Versionen bleiben erhalten.',
   '{0} cannot be changed for many contacts at once': '{0} kann nicht für viele Kontakte auf einmal geändert werden',
@@ -1397,5 +1398,6 @@ export default {
   '{0} values must be a list': 'Die Werte von {0} müssen eine Liste sein',
   '{0} was not found; the image includes it (UNIHUB_MARIADB_BIN_DIR names it elsewhere).': '{0} wurde nicht gefunden; das Image enthält es (UNIHUB_MARIADB_BIN_DIR nennt einen anderen Ort).',
   '{0}, and a UniHub list cannot hold this repeating event as it was ({1}). It stays in the bin: choose another calendar on a server to restore it to.': '{0}, und eine UniHub-Liste kann diesen Serientermin nicht so aufnehmen, wie er war ({1}). Er bleibt im Papierkorb: Wähle einen anderen Kalender auf einem Server, in dem er wiederhergestellt wird.',
+  '{0}, and {1}': '{0} sowie {1}',
   '{0}: {1}': '{0}: {1}',
 };

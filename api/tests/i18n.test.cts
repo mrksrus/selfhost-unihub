@@ -9,6 +9,12 @@ test('a sentence inside a sentence is put into German with it, and stays English
   assert.equal(tr('de', refusal), 'Für die Gruppe Sales: Erlaube mindestens einen E-Mail-Modus. Um neue E-Mail-Konten zu verhindern, verbiete stattdessen das Hinzufügen von Konten.');
 });
 
+test('the app-lock sentence lists its modules in the reader\'s language', () => {
+  const { appLockRequiredReason } = require('../dist/src/services/settings-registry') as typeof import('../src/services/settings-registry');
+  assert.equal(appLockRequiredReason(['recordings', 'calendar', 'mail'], 'de'), 'Deine Administration verlangt die App-Sperre für E-Mail, Kalender und Aufgaben sowie Aufnahmen und Musik.');
+  assert.equal(appLockRequiredReason(['contacts', 'mail'], 'de'), 'Deine Administration verlangt die App-Sperre für E-Mail und Kontakte.');
+});
+
 test('a stored sentence finds its most specific German; a short pattern never rewrites a provider\'s text', () => {
   assert.equal(trMaybe('de', 'The backup did not run: backup.key cannot be checked now, so it cannot make sure a key stays out. Put the file back or restart without it.'),
     'Das Backup ist nicht gelaufen: backup.key lässt sich gerade nicht prüfen, daher ist nicht sichergestellt, dass kein Schlüssel hineingerät. Lege die Datei zurück oder starte ohne sie neu.');
