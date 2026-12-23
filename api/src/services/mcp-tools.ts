@@ -8,7 +8,7 @@ import type { AiCaller, AiModule } from './ai-access';
 import { DEFAULT_BODY_LIMIT, routePolicies } from '../http/route';
 import { badRequest, forbidden } from '../http/errors';
 import { assertAllowed, policyForEveryone } from './settings';
-import { listCalendars } from './calendar';
+import { ensureDefaultLocalCalendarForUser, listCalendars } from './calendar';
 import { getRecordingForUser, serializeRecording } from './recordings';
 
 // The personal tools of /api/mcp (services/mcp.ts registers them). Each tool
@@ -70,6 +70,7 @@ const capped = (text: string) => (text.length > MAX_TEXT ? { text: text.slice(0,
 const LISTED_MAIL = ['id', 'mail_account_id', 'folder', 'subject', 'from_name', 'from_address', 'to_addresses', 'received_at', 'is_read', 'is_starred', 'is_draft', 'has_attachments'];
 const ITEM = ['id', 'calendar_id', 'title', 'description', 'location', 'start_time', 'end_time', 'all_day', 'is_todo_only', 'todo_status', 'assignee_id', 'series_id', 'recurrence', 'reminders', 'source_email_id'];
 const item = (row: unknown) => ({ ...pick(row, ITEM), is_task: !!(row as Json)?.is_todo_only || (row as Json)?.todo_status != null });
+const calendarShown = (row: unknown) => ({ ...pick(row, ['id', 'name', 'color']), in_todo: !!(row as Json)?.auto_todo_enabled });
 const CONTACT = ['id', 'version', 'display_name', 'name', 'organization', 'job_title', 'emails', 'phones', 'addresses', 'urls', 'birthday', 'notes', 'is_favorite', 'categories'];
 
 // The settings of each module a connection may read and, at read and write, change (never security, sign-in, the bin or a device).
@@ -187,6 +188,13 @@ const TOOLS: Tool[] = [
       return book ? route('PUT /api/address-books/:id/contacts/:contactId', { params: { id: book, contactId: String(args.id) }, body: args.contact })
         : route('PUT /api/contacts/:id', { params: { id: String(args.id) }, body: args.contact });
     } },
+  { name: 'contacts_set_favorite', title: 'Mark a contact as a favourite', module: 'contacts', need: 'read_write', destructive: true,
+    input: object({ id: id('contact'), favorite: bool('True marks it as a favourite, false unmarks it.') }, ['id', 'favorite']),
+    description: 'Marks one of the person\'s own contacts as a favourite, or unmarks it. Contacts in shared address books have no favourites.',
+    run: async (args, { route }) => {
+      await route('PUT /api/contacts/:id/favorite', { params: { id: String(args.id) }, body: { is_favorite: args.favorite === true } });
+      return { id: args.id, is_favorite: args.favorite === true };
+    } },
   { name: 'contacts_move_to_bin', title: 'Move a contact to the bin', module: 'contacts', need: 'read_write', destructive: true,
     input: object({ id: id('contact'), book_id: id('shared address book it is in') }, ['id']),
     description: 'Moves a contact to the bin, where the person can restore it. Nothing is deleted for good.',
@@ -207,6 +215,20 @@ const TOOLS: Tool[] = [
           account_email: entry.account_email ?? null };
       }),
     }) },
+  { name: 'calendar_create_calendar', title: 'Create a calendar or task list', module: 'calendar', need: 'read_write',
+    input: object({ name: str('The name.', { minLength: 1, maxLength: 255 }), color: str('A colour as #rrggbb.', { pattern: '^#[0-9a-fA-F]{6}$' }),
+      in_todo: bool('Whether its tasks show in ToDo, which makes it a task list (true when left out).') }, ['name']),
+    description: 'Creates a calendar or task list of the person\'s own in UniHub. A task list is a calendar whose tasks show in ToDo (in_todo).',
+    run: async (args, { caller, route }) => {
+      const { accountId } = await ensureDefaultLocalCalendarForUser(caller.userId);
+      return { calendar: calendarShown((await route('POST /api/calendar/calendars', { body: { account_id: accountId, name: args.name, color: args.color, auto_todo_enabled: args.in_todo !== false } })).calendar) };
+    } },
+  { name: 'calendar_update_calendar', title: 'Change a calendar or task list', module: 'calendar', need: 'read_write', destructive: true,
+    input: object({ id: id('calendar or task list'), name: str('A new name.', { minLength: 1, maxLength: 255 }), color: str('A colour as #rrggbb.', { pattern: '^#[0-9a-fA-F]{6}$' }),
+      in_todo: bool('Whether its tasks show in ToDo.') }, ['id']),
+    description: 'Changes the name, colour or in_todo of a calendar or task list of the person\'s own. An account calendar is renamed at its server, not here; its colour is saved at its server.',
+    run: async (args, { route }) => ({ calendar: calendarShown((await route('PUT /api/calendar/calendars/:id', { params: { id: String(args.id) },
+      body: { ...pick(args, ['name', 'color']), ...(typeof args.in_todo === 'boolean' ? { auto_todo_enabled: args.in_todo } : {}) } })).calendar) }) },
   { name: 'calendar_list_events', title: 'List events', module: 'calendar', need: 'read',
     input: object({ start: str('From this time (ISO 8601).'), end: str('Until this time (ISO 8601).'), calendar_ids: { type: 'array', items: id('calendar'), maxItems: 100, description: 'Only these calendars.' },
       include_tasks: bool('Dated tasks too.') }, ['start', 'end']),

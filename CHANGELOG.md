@@ -30,12 +30,16 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 - AI tools for the person's own mail, contacts, Calendar and ToDo and
   recordings: list, search and read (a message as text, a recording's audio
   up to 8 MiB), and at read and write create, change, move, flag or set
-  state, move to the bin or Trash, share calendars and task lists, give
-  tasks to people, and change that module's own settings. Each tool takes
+  state, move to the bin or Trash, mark contacts as favourites, create
+  calendars and task lists and change their name, colour and whether they
+  show in ToDo, share calendars and task lists, give tasks to people, and
+  change that module's own settings. Each tool takes
   the same path as the app, so shared calendars and address books follow
   their permissions. Deleting for good, emptying the bin, Delete data,
   removing accounts and every security or sign-in setting have no tool.
   Every change is in the Activity log with the source AI and its connection.
+  The Activity log now also records a contact marked or unmarked as a
+  favourite, and a calendar created or changed, from the app as well.
 - A new installation rule for messages an AI sends: drafts only (a person
   sends them from UniHub), with UniHub's notice (the default: "An AI
   assistant sent this message on behalf of …" at the top of the mail, and

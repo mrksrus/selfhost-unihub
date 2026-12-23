@@ -415,6 +415,7 @@ export = {
         const clientKey = idempotencyKey(req);
         try {
           const created = await calendarProviders.createProviderCalendarOnce(userId, account as unknown as Parameters<typeof calendarProviders.createProviderCalendar>[1], body, clientKey);
+          if (created) await recordActivity({ module: 'calendar', action: 'created', itemType: 'calendar', ownerId: userId, itemId: created, resource: { kind: 'calendar', id: created } });
           const [rows] = created ? await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [created, userId]) : [[]];
           return rows[0] ? { calendar: serializeCalendarCalendar(rows[0]) } : { calendar: null, message: 'Created at the server; it appears in UniHub with the next sync.' };
         } catch (error) {
@@ -440,6 +441,7 @@ export = {
           !!body.is_primary,
         ]
       );
+      await recordActivity({ module: 'calendar', action: 'created', itemType: 'calendar', ownerId: userId, itemId: calendarId, resource: { kind: 'calendar', id: calendarId } });
       const [rows] = await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [calendarId, userId]);
       return { calendar: serializeCalendarCalendar(rows[0]) };
     } catch (error) {
@@ -510,6 +512,7 @@ export = {
       if (Object.prototype.hasOwnProperty.call(body, 'is_visible')) {
         await db.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
       }
+      await recordActivity({ module: 'calendar', action: 'changed', itemType: 'calendar', ownerId: userId, itemId: id, resource: { kind: 'calendar', id }, details: { fields: Object.keys(body) } });
       const [rows] = await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [id, userId]);
       if (!remote) return { calendar: serializeCalendarCalendar(rows[0]) };
       const [[view]] = await db.execute<RowDataPacket[]>('SELECT color FROM calendar_views WHERE calendar_id = ? AND user_id = ? AND color IS NOT NULL', [id, userId]);
