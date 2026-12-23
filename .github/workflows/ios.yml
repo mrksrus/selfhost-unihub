@@ -34,18 +34,21 @@ jobs:
           xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version \
             || { echo "::error::$DEVELOPER_DIR is missing on this runner image"; exit 1; }
           runtime="com.apple.CoreSimulator.SimRuntime.iOS-${SIMULATOR_OS//./-}"
-          xcrun simctl list devices available -j | jq -e --arg r "$runtime" --arg n "$SIMULATOR" '.devices[$r] // [] | any(.name == $n)' >/dev/null \
-            || { echo "::error::No $SIMULATOR simulator with iOS $SIMULATOR_OS on this runner image"; exit 1; }
-          echo "Simulator: $SIMULATOR, iOS $SIMULATOR_OS"
+          id=$(xcrun simctl list devices available -j | jq -r --arg r "$runtime" --arg n "$SIMULATOR" 'first(.devices[$r] // [] | .[] | select(.name == $n) | .udid) // empty')
+          [[ -n "$id" ]] || { echo "::error::No $SIMULATOR simulator with iOS $SIMULATOR_OS on this runner image"; exit 1; }
+          echo "Simulator: $SIMULATOR, iOS $SIMULATOR_OS ($id)"
+          echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
+          # Booted before the tests: a cold boot during the UI test outlasts its launch timeout.
+          xcrun simctl bootstatus "$id" -b
       - name: Build for testing
         run: &build-for-testing |
           xcodebuild build-for-testing -quiet -project ios/UniHub.xcodeproj -scheme UniHub \
-            -destination "platform=iOS Simulator,name=$SIMULATOR,OS=$SIMULATOR_OS" \
+            -destination "id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/tests" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
       - name: Unit and UI tests
         run: &run-tests |
           xcodebuild test-without-building -quiet -project ios/UniHub.xcodeproj -scheme UniHub \
-            -destination "platform=iOS Simulator,name=$SIMULATOR,OS=$SIMULATOR_OS" \
+            -destination "id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/tests" -resultBundlePath "$RUNNER_TEMP/tests.xcresult"
       - name: Failed tests
         if: failure()
