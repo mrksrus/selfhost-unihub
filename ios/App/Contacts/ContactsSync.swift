@@ -188,7 +188,7 @@ final class ContactsSync {
             // Another person's cards leave the phone before this one's come.
             if let other = saved.onPhone, other != me { try removeFromPhone(other) }
             guard try !store.containers(matching: CNContainer.predicateForContainers(withIdentifiers: [mine.container])).isEmpty else { return .accountGone }
-            guard try store.groups(matching: CNGroup.predicateForGroupsWithIdentifiers([mine.group])).contains(where: { $0.identifier == mine.group }) else { return .groupGone }
+            guard try store.groups(matching: CNGroup.predicateForGroups(withIdentifiers: [mine.group])).contains(where: { $0.identifier == mine.group }) else { return .groupGone }
             guard let remote = try await listing() else {
                 guard scope.isCurrent(token) else { return nil }
                 try removeFromPhone(me)
@@ -565,7 +565,7 @@ final class ContactsSync {
     }
 
     private func group(_ id: String) throws -> CNGroup {
-        guard let group = try store.groups(matching: CNGroup.predicateForGroupsWithIdentifiers([id])).first else { throw Unexpected() }
+        guard let group = try store.groups(matching: CNGroup.predicateForGroups(withIdentifiers: [id])).first else { throw Unexpected() }
         return group
     }
 
