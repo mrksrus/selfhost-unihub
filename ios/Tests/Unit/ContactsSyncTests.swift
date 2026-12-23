@@ -96,6 +96,74 @@ final class ContactsSyncTests: XCTestCase {
         XCTAssertEqual(server.contacts.count, 1)
     }
 
+    func testAClearedCardSendsNothingAndComesBack() async throws {
+        server.add("c-1", given: "Ada", family: "Example", phone: "+15550100")
+        _ = await sync.answer("enable")
+        let cleared = try XCTUnwrap(try mine().first).mutableCopy() as! CNMutableContact
+        (cleared.givenName, cleared.familyName, cleared.phoneNumbers) = ("", "", [])
+        try save { $0.update(cleared) }
+        server.log.removeAll()
+        await sync.sync()
+        XCTAssertTrue(server.log.allSatisfy { $0.hasPrefix("GET ") }, "\(server.log)")
+        XCTAssertEqual((server.contacts["c-1"]?["name"] as? [String: Any])?["given"] as? String, "Ada")
+        let ada = try XCTUnwrap(try mine().first)
+        XCTAssertEqual(ada.givenName, "Ada")
+        XCTAssertEqual(ada.phoneNumbers.map(\.value.stringValue), ["+15550100"])
+    }
+
+    func testASyncStoppedAtAPictureKeepsWhatItDid() async throws {
+        let both: [[String: Any]] = [phone("+15550100"), phone("+15550111", "work")]
+        server.add("c-1", given: "Ada", family: "Example", phone: "+15550100")
+        server.change("c-1") { $0["phones"] = both; $0["job_title"] = "Engineer" }
+        server.add("c-2", given: "Ben", family: "Example", phone: "+15550101")
+        _ = await sync.answer("enable")
+
+        // UniHub drops a number and the title; the sync that brings it stops at another contact's picture.
+        server.change("c-1") { $0["phones"] = [self.phone("+15550100")]; $0["job_title"] = NSNull() }
+        server.change("c-2") { $0["photo"] = ["etag": "e9", "width": 8, "height": 8] as [String: Any] }
+        server.photos["c-2"] = picture(.systemTeal)
+        server.fail = { $0.contains("/photo") }
+        await sync.sync()
+        server.fail = nil
+        XCTAssertEqual((await sync.answer("status")["state"] as? [String: Any])?["problem"] as? String, "failed")
+        XCTAssertEqual(try mine().first { $0.givenName == "Ada" }?.jobTitle, "")
+
+        // UniHub puts both back and the phone is edited elsewhere: the earlier change is no deletion on the phone.
+        server.change("c-1") { $0["phones"] = both; $0["job_title"] = "Engineer" }
+        let ben = try XCTUnwrap(try mine().first { $0.givenName == "Ben" }).mutableCopy() as! CNMutableContact
+        ben.jobTitle = "Pilot"
+        try save { $0.update(ben) }
+        server.log.removeAll()
+        await sync.sync()
+        XCTAssertFalse(server.log.contains { $0.hasPrefix("PUT /api/contacts/c-1") }, "\(server.log)")
+        XCTAssertEqual(server.contacts["c-1"]?["job_title"] as? String, "Engineer")
+        XCTAssertEqual((server.contacts["c-1"]?["phones"] as? [Any])?.count, 2)
+        XCTAssertEqual(server.contacts["c-2"]?["job_title"] as? String, "Pilot")
+        let ada = try XCTUnwrap(try mine().first { $0.givenName == "Ada" })
+        XCTAssertEqual(ada.jobTitle, "Engineer")
+        XCTAssertEqual(ada.phoneNumbers.count, 2)
+    }
+
+    func testALostCreationIsNotJoinedToAnotherContactOnASharedNumber() async throws {
+        _ = await sync.answer("enable")
+        server.add("c-1", given: "Ada", family: "Example", phone: "+15550100")
+        let bob = CNMutableContact()
+        bob.givenName = "Bob"
+        bob.phoneNumbers = [CNLabeledValue(label: CNLabelHome, value: CNPhoneNumber(stringValue: "+15550100"))]
+        bob.emailAddresses = [CNLabeledValue(label: CNLabelWork, value: "bob@example.com" as NSString)]
+        let group = try XCTUnwrap(try store.groups(matching: nil).first { $0.name == ContactsSync.groupName })
+        try save {
+            $0.add(bob, toContainerWithIdentifier: nil)
+            $0.addMember(bob, to: group)
+        }
+        server.fail = { $0.hasPrefix("POST") }
+        await sync.sync()
+        server.fail = nil
+        await sync.sync()
+        XCTAssertEqual(Set(try mine().map(\.givenName)), ["Ada", "Bob"])
+        XCTAssertEqual(Set(server.contacts.values.compactMap { ($0["name"] as? [String: Any])?["given"] as? String }), ["Ada", "Bob"])
+    }
+
     // MARK: Stops that change nothing
 
     func testLimitedAccessChangesNothing() async throws {
@@ -175,6 +243,24 @@ final class ContactsSyncTests: XCTestCase {
         XCTAssertEqual(try mine().count, 0, "Off stays off")
     }
 
+    func testRemoveAndSignOutFindTheCardsAfterAReinstall() async throws {
+        server.add("c-1", given: "Ada", family: "Example", phone: "+15550100")
+        _ = await sync.answer("enable")
+        try FileManager.default.removeItem(at: file)
+        let answer = await sync.answer("remove")
+        XCTAssertEqual(answer["ok"] as? Bool, true)
+        XCTAssertEqual(try mine().count, 0)
+
+        _ = await sync.answer("enable")
+        XCTAssertEqual(try mine().count, 1)
+        try FileManager.default.removeItem(at: file)
+        await sync.sync()
+        scope.end()
+        ContactsSync.sessionEnded(store: store, file: file, access: .authorized)
+        XCTAssertEqual(try mine().count, 0)
+        XCTAssertEqual(server.contacts.count, 1)
+    }
+
     func testSignOutAndAPolicyTakeTheCardsOffThePhoneOnly() async throws {
         server.add("c-1", given: "Ada", family: "Example", phone: "+15550100")
         _ = await sync.answer("enable")
@@ -238,6 +324,10 @@ final class ContactsSyncTests: XCTestCase {
         try save { request in doomed.forEach { request.delete($0.mutableCopy() as! CNMutableContact) } }
     }
 
+    private func phone(_ value: String, _ label: String = "mobile") -> [String: Any] {
+        ["id": "v-" + value, "value": value, "label": label, "preferred": false]
+    }
+
     private func picture(_ color: UIColor) -> Data {
         UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).pngData { context in
             color.setFill()
@@ -263,6 +353,8 @@ final class FakeUniHub: ContactsServer {
     var refuseContacts = false
     var failListing = false
     var partialListing = false
+    /// Requests ("PUT /api/…") lost on the network.
+    var fail: ((String) -> Bool)?
     var log: [String] = []
     private var next = 100
 
@@ -286,6 +378,7 @@ final class FakeUniHub: ContactsServer {
 
     func request(_ method: String, _ path: String, body: Data?, type: String) async throws -> AppSession.Answer {
         log.append("\(method) \(path)")
+        if let fail, fail("\(method) \(path)") { throw URLError(.networkConnectionLost) }
         let parts = path.split(separator: "?")[0].split(separator: "/").map(String.init)
         let sent = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         // Ids become placeholders: "api/contacts/:id/photo", "api/address-books/:book/contacts/:id".

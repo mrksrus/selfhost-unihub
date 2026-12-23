@@ -183,6 +183,8 @@ final class ContactsSync {
         if let refused = accessProblem() { return refused }
         do {
             guard let me = try await who() else { return .signedOut }
+            // After a reinstall nothing says whose cards are on the phone: a sign-out must still find them.
+            if saved.onPhone == nil, try !markedCards(scope: me, container: nil).isEmpty { saved.onPhone = me; write() }
             guard let mine = saved.people[me], mine.on else { return nil }
             guard try await supported() else { return .unsupported }
             // Another person's cards leave the phone before this one's come.
@@ -196,13 +198,12 @@ final class ContactsSync {
             }
             guard scope.isCurrent(token) else { return nil }
             var pass = Pass(scope: me, person: mine, remote: remote, token: token)
+            // What is done stays done when the sync stops midway: an unsaved card would read as a deletion next time.
+            defer { keep(pass) }
             try await reconcile(&pass)
+            keep(pass)
             try await photos(&pass)
-            // Ended meanwhile: the removal at its end owns the saved state now.
-            guard scope.isCurrent(token) else { return nil }
             pass.person.lastSync = Date()
-            saved.people[me] = pass.person
-            write()
             return nil
         } catch AppSession.Failure.stale {
             return nil
@@ -382,14 +383,14 @@ final class ContactsSync {
         return cards
     }
 
-    private func markedCards(scope: String, container: String) throws -> [CNContact] {
+    private func markedCards(scope: String, container: String?) throws -> [CNContact] {
         try Self.markedCards(scope: scope, container: container, store: store)
     }
 
-    /// The cards of one scope in a container, raw (a card the phone links to another one is still its own).
-    private static func markedCards(scope: String, container: String, store: CNContactStore) throws -> [CNContact] {
+    /// The cards of one scope in a container, or in every account (nil), raw (a card the phone links to another one is still its own).
+    private static func markedCards(scope: String, container: String?, store: CNContactStore) throws -> [CNContact] {
         let request = CNContactFetchRequest(keysToFetch: [CNContactIdentifierKey, CNContactUrlAddressesKey] as [CNKeyDescriptor])
-        request.predicate = CNContact.predicateForContactsInContainer(withIdentifier: container)
+        request.predicate = container.map { CNContact.predicateForContactsInContainer(withIdentifier: $0) }
         request.unifyResults = false
         var found: [CNContact] = []
         try store.enumerateContacts(with: request) { contact, _ in
@@ -400,7 +401,6 @@ final class ContactsSync {
 
     private func reconcile(_ pass: inout Pass) async throws {
         let phone = try readPhone(pass)
-        var links = pass.person.links
         // Recorded before the first write: a sign-out must find every card this sync makes.
         saved.onPhone = pass.scope
         write()
@@ -411,38 +411,39 @@ final class ContactsSync {
             for extra in cards.dropFirst() { try execute(pass) { $0.delete(extra.mutableCopy() as! CNMutableContact) } }
             guard let remote = pass.remote[key] else {
                 try execute(pass) { $0.delete(cards[0].mutableCopy() as! CNMutableContact) }
-                links[key] = nil
+                pass.person.links[key] = nil
                 continue
             }
-            links[key] = try await merge(cards[0], remote, base: links[key], pass: &pass) ?? links[key]
+            // The kept one may be the older card: its missing values are no deletions.
+            try await merge(cards[0], remote, base: cards.count > 1 ? nil : pass.person.links[key], pass: &pass)
         }
 
         // New cards in the group go to the person's own contacts. One whose creation was answered by nothing is found
-        // again among the contacts no card stands for, by what it was sent with.
-        var unclaimed: [String: String] = [:]
-        for remote in pass.remote.values where !remote.key.contains("/") && pass.cards[remote.key] == nil {
-            for key in remote.card.identity() where unclaimed[key] == nil { unclaimed[key] = remote.key }
-        }
+        // again among the contacts no card stands for, by what it was sent with and its name (a shared number is not enough).
         var pending: [String: [String]] = [:]
         for contact in phone.new {
             let sent = ContactPhone.card(contact).forServer()
             guard sent.hasIdentity else { continue }
-            if let match = pass.person.pending[contact.identifier]?.lazy.compactMap({ unclaimed[$0] }).first,
-               pass.cards[match] == nil, let remote = pass.remote[match] {
-                links[match] = try await merge(contact, remote, base: nil, pass: &pass, mark: true)
+            if let keys = pass.person.pending[contact.identifier], let remote = pass.remote.values.first(where: { remote in
+                !remote.key.contains("/") && pass.cards[remote.key] == nil && remote.card.name.forPhone() == sent.name.forPhone()
+                    && remote.card.organization == sent.organization && !Set(remote.card.identity()).isDisjoint(with: keys)
+            }) {
+                try await merge(contact, remote, base: nil, pass: &pass, mark: true)
                 continue
             }
             pass.person.pending[contact.identifier] = sent.identity()
-            saved.people[pass.scope] = pass.person
-            write()
+            keep(pass)
             guard let created = try await save(sent, over: nil) else { continue }
             pass.person.pending[contact.identifier] = nil
             pass.remote[created.key] = created
-            let marked = contact.mutableCopy() as! CNMutableContact
+            // Read again: an edit made while UniHub answered stays, and goes up next time. Deleted meanwhile: it comes back below.
+            guard let now = try current(contact.identifier) else { continue }
+            let marked = now.mutableCopy() as! CNMutableContact
             ContactPhone.mark(marked, ContactPhone.marker(scope: pass.scope, key: created.key))
             try execute(pass) { $0.update(marked) }
             pass.cards[created.key] = contact.identifier
-            links[created.key] = ContactLink(phone: ContactPhone.card(contact).forPhone(), server: created.card.withoutIds(), serverPhoto: created.photo)
+            pass.person.links[created.key] = ContactLink(phone: ContactPhone.card(contact).forPhone(), server: created.card.withoutIds(), serverPhoto: created.photo)
+            keep(pass)
         }
         for (id, keys) in pass.person.pending where phone.new.contains(where: { $0.identifier == id }) { pending[id] = keys }
         pass.person.pending = pending
@@ -459,31 +460,56 @@ final class ContactsSync {
                 $0.addMember(contact, to: unihubGroup)
             }
             pass.cards[remote.key] = contact.identifier
-            links[remote.key] = ContactLink(phone: card, server: remote.card.withoutIds())
+            pass.person.links[remote.key] = ContactLink(phone: card, server: remote.card.withoutIds())
         }
-        pass.person.links = links.filter { pass.cards[$0.key] != nil }
+        pass.person.links = pass.person.links.filter { pass.cards[$0.key] != nil }
     }
 
     /// One card with its contact: merged both ways when the person may edit it, else put back as UniHub has it.
-    private func merge(_ contact: CNContact, _ remote: Remote, base: ContactLink?, pass: inout Pass, mark: Bool = false) async throws -> ContactLink? {
+    /// Its link is updated once both sides hold the result; a refusal or an edit meanwhile leaves it for next time.
+    private func merge(_ contact: CNContact, _ remote: Remote, base: ContactLink?, pass: inout Pass, mark: Bool = false) async throws {
         pass.cards[remote.key] = contact.identifier
         let phone = ContactPhone.card(contact)
-        let merged = remote.editable
+        var merged = remote.editable
             ? ContactMerge.merge(phone: phone, phoneBase: base?.phone ?? ContactCard(), server: remote.card, serverBase: base?.server ?? ContactCard())
             : MergedContact(phone: remote.card.forPhone(), server: remote.card)
-        if mark || !ContactCard.same(merged.phone, phone) {
+        // A card cleared on the phone never empties the contact in UniHub: UniHub's copy goes back instead.
+        if !merged.server.forServer().hasIdentity && remote.card.hasIdentity { merged = MergedContact(phone: remote.card.forPhone(), server: remote.card) }
+        let writesPhone = mark || !ContactCard.same(merged.phone, phone)
+        let writesServer = remote.editable && !ContactCard.same(merged.server, remote.card)
+        // Edited on the phone since it was read: not overwritten, merged next time.
+        if writesPhone || writesServer, try current(contact.identifier).map({ ContactCard.same(ContactPhone.card($0), phone) }) != true { return }
+        if writesPhone {
             let changed = contact.mutableCopy() as! CNMutableContact
             ContactPhone.write(merged.phone, marker: ContactPhone.marker(scope: pass.scope, key: remote.key), to: changed)
             try execute(pass) { $0.update(changed) }
         }
         var now = remote
-        if remote.editable && !ContactCard.same(merged.server, remote.card) {
+        if writesServer {
             // Refused (changed in UniHub meanwhile, say): merged again next time.
-            guard let written = try await save(merged.server, over: remote) else { return nil }
+            guard let written = try await save(merged.server, over: remote) else { return }
             now = written
             pass.remote[remote.key] = written
         }
-        return ContactLink(phone: merged.phone, server: now.card.withoutIds(), phonePhoto: base?.phonePhoto ?? "", serverPhoto: base?.serverPhoto ?? "")
+        pass.person.links[remote.key] = ContactLink(phone: merged.phone, server: now.card.withoutIds(), phonePhoto: base?.phonePhoto ?? "", serverPhoto: base?.serverPhoto ?? "")
+        if writesServer { keep(pass) }
+    }
+
+    /// The card as the phone holds it now; nil once deleted.
+    private func current(_ id: String) throws -> CNContact? {
+        let request = CNContactFetchRequest(keysToFetch: ContactPhone.fetchKeys)
+        request.predicate = CNContact.predicateForContacts(withIdentifiers: [id])
+        request.unifyResults = false
+        var found: CNContact?
+        try store.enumerateContacts(with: request) { contact, _ in found = contact }
+        return found
+    }
+
+    /// Saves what this sync has done so far, unless its session ended: the removal at that end owns the saved state.
+    private func keep(_ pass: Pass) {
+        guard scope.isCurrent(pass.token) else { return }
+        saved.people[pass.scope] = pass.person
+        write()
     }
 
     // MARK: Photos
@@ -540,6 +566,8 @@ final class ContactsSync {
                 }
             }
             pass.person.links[key] = link
+            // A picture sent is kept at once; one fetched and lost is only fetched again.
+            if step == .upload { keep(pass) }
         }
     }
 
@@ -575,14 +603,15 @@ final class ContactsSync {
         write()
     }
 
-    /// Deletes one person's UniHub cards from the phone, never anything in UniHub.
+    /// Deletes one person's UniHub cards from the phone, in every account (a former default's too, and after a
+    /// reinstall), never anything in UniHub. Throws while any is left.
     private static func remove(_ who: String, from saved: inout Saved, store: CNContactStore) throws {
-        guard let mine = saved.people[who] else { return }
-        let cards = try markedCards(scope: who, container: mine.container, store: store)
+        let cards = try markedCards(scope: who, container: nil, store: store)
         if !cards.isEmpty {
             let request = CNSaveRequest()
             cards.forEach { request.delete($0.mutableCopy() as! CNMutableContact) }
             try store.execute(request)
+            guard try markedCards(scope: who, container: nil, store: store).isEmpty else { throw Unexpected() }
         }
         saved.people[who]?.links = [:]
         saved.people[who]?.pending = [:]
