@@ -80,7 +80,7 @@ export default function SharePage() {
   };
 
   // Text and other files go straight to the composer once the modules and mail accounts are known.
-  const ready = received !== 'reading' && !!received && !modulesPending && !accounts.isPending;
+  const ready = received !== 'reading' && !!received && !modulesPending && !(isEnabled('mail') && accounts.isPending);
   const straightToEmail = ready && received.kind === 'mail' && (received.items.files.length > 0 || !!received.items.text.trim() || !!received.items.title.trim());
   const sentOn = useRef(false);
   useEffect(() => {
@@ -102,7 +102,7 @@ export default function SharePage() {
     if (error) return <ErrorState title="What was shared could not be read" error={error} />;
     if (received === 'reading' || (received && !ready) || straightToEmail) return <LoadingState label="Reading what was shared…" />;
     if (!received) return <EmptyState icon={Share2} title="Nothing was shared"
-      description="What another app shares to UniHub is offered here once, for up to ten minutes. Share it again from that app." />;
+      description="What another app shares to UniHub is offered here once. Share it again from that app." />;
     if (received.kind === 'mail') return <div className="space-y-4">{refusedNote}</div>;
     const [file] = received.items.files;
     const calendar = received.kind === 'calendar';

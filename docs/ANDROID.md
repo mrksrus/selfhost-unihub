@@ -147,8 +147,8 @@ read. The page offers:
 - **Text, links and files: a new email.** The text is the start of the
   message, a shared subject its subject, and the files are attached. Nothing
   is sent by itself. The composer's limits apply (20 files, 15 MB each,
-  25 MB together); files over them are not attached, and the composer
-  says why.
+  25 MB together); when one file is over them, none are attached and the
+  composer says why.
 - **One calendar file: Add to Calendar** (the default) **or Attach to a new
   email.** The import is the same as Calendar's: a new calendar of its own,
   at most 100 events and 512 KiB, no replies, reminders or updates.
@@ -165,7 +165,8 @@ limit again as it does for a picked file.
 The share waits while the app connects to its server and while the person
 signs in, as an email link does, and opens behind the app lock until it is
 unlocked. It is offered once: when the page leaves `/share`, the app forgets
-it. With Mail, Contacts or Calendar and ToDo turned off, or without a mail
+it. A calendar or contact file left on its choice when the person signs out
+is offered to whoever signs in next on that phone. With Mail, Contacts or Calendar and ToDo turned off, or without a mail
 account for an email, the page says so and nothing is imported or written.
 A server before 0.47.5 shows its "This page does not exist" page instead.
 
