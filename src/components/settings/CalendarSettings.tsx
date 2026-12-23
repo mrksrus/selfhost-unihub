@@ -122,7 +122,7 @@ export default function CalendarSettings() {
           </SelectContent>
         </Select>
       </SettingsRow>
-      <SettingsRow label={t('Default length for new events')} description={t('How long a new event lasts at first. Each event can still be changed.')} htmlFor="default-event-length" lock={lock('default_event_length')}>
+      <SettingsRow stack label={t('Default length for new events')} description={t('How long a new event lasts at first. Each event can still be changed.')} htmlFor="default-event-length" lock={lock('default_event_length')}>
         <div role="radiogroup" aria-label={t('Common lengths')} className="flex flex-wrap gap-2">
           {EVENT_LENGTHS.map(choice => (
             <Chip key={choice.minutes} selected={length === choice.minutes} disabled={disabled('default_event_length')}
