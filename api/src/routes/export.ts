@@ -12,6 +12,8 @@ import { getUserModules } from '../services/module-settings';
 import { EXPORT_SECTIONS } from '../services/data-export';
 import { KEEP_DAYS, cancelDataExportJob, deleteDataExportJob, getDataExportJob, listDataExportJobs, revealExportPassword, serializeJob, startDataExportJob } from '../services/export-jobs';
 import { personalBackupsStatus, removeLegacyPersonalBackups } from '../services/legacy-personal-backups';
+import { msg } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 // "Export my data" (contracts/export.ts, services/export-jobs.ts): the
 // person's own exports. Creating one is refused by a data.export policy;
@@ -55,7 +57,7 @@ export = defineRoutes({
   'GET /api/export/jobs/:id': user(async (req, userId) => {
     const job = await getDataExportJob(userId, req.params.id);
     if (!job) throw notFound('EXPORT_NOT_FOUND', 'Export not found');
-    const response: ExportJobResponse = { job: serializeJob(job) };
+    const response: ExportJobResponse = { job: serializeJob(job, await currentLanguage()) };
     return { ...response };
   }),
 
@@ -63,7 +65,7 @@ export = defineRoutes({
     const input = (body ?? {}) as { sections?: unknown; provider_copies?: unknown };
     const available = await availableSections(userId);
     if (!Array.isArray(input.sections) || !input.sections.length || !input.sections.every(section => available.includes(section))) {
-      throw badRequest('EXPORT_SECTIONS_INVALID', `sections lists one or more of ${available.join(', ') || 'no section: every module is off'}`);
+      throw badRequest('EXPORT_SECTIONS_INVALID', msg`sections lists one or more of ${available.join(', ') || 'no section: every module is off'}`);
     }
     if (input.provider_copies !== undefined && typeof input.provider_copies !== 'boolean') throw badRequest('EXPORT_PROVIDER_COPIES_INVALID', 'provider_copies is true or false');
     const response: ExportJobResponse = { job: await startDataExportJob(userId, EXPORT_SECTIONS.filter(section => (input.sections as unknown[]).includes(section)), input.provider_copies === true) };

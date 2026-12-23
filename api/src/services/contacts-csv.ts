@@ -42,6 +42,7 @@ import {
   boundValues, draftIsEmpty, emptyDraft, fitNotes, fitText, formatAddress, labelFromApple, storedDate, unescapeText, ADDRESS_PARTS,
 } from './contacts-vcard-map';
 import { escapeText, partialDateText } from './contacts-vcard-write';
+import { msg } from '../i18n';
 
 const CSV_SOURCE = 'csv';
 const MAX_COLUMNS = 1000;
@@ -74,16 +75,16 @@ function parseCsv(text: string, delimiter: string): string[][] {
   let quoted = false;
   let fieldStart = true;
   const endField = () => {
-    if (field.length > IMPORT_LIMITS.lineBytes) throw badRequest('IMPORT_FIELD_TOO_LONG', `Row ${rows.length + 1} has a field longer than 1 MB.`);
+    if (field.length > IMPORT_LIMITS.lineBytes) throw badRequest('IMPORT_FIELD_TOO_LONG', msg`Row ${rows.length + 1} has a field longer than 1 MB.`);
     row.push(field); field = ''; fieldStart = true;
-    if (row.length > MAX_COLUMNS) throw badRequest('IMPORT_TOO_MANY_COLUMNS', `The file has more than ${MAX_COLUMNS} columns.`);
+    if (row.length > MAX_COLUMNS) throw badRequest('IMPORT_TOO_MANY_COLUMNS', msg`The file has more than ${MAX_COLUMNS} columns.`);
   };
   const endRow = () => {
     endField();
     if (row.length > 1 || row[0] !== '') rows.push(row);
     row = [];
     if (rows.length > IMPORT_LIMITS.cards + 1) {
-      throw badRequest('IMPORT_TOO_MANY_CARDS', `The file holds more than ${IMPORT_LIMITS.cards.toLocaleString('en')} contacts. Split it and import the parts.`);
+      throw badRequest('IMPORT_TOO_MANY_CARDS', msg`The file holds more than ${IMPORT_LIMITS.cards.toLocaleString('en')} contacts. Split it and import the parts.`);
     }
   };
   for (let index = 0; index < text.length; index++) {

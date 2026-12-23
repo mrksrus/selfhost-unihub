@@ -12,6 +12,8 @@ import { toBooleanFlag } from './mail-host-policy';
 import { durableScheduler, dropEndedForegroundJobs, foregroundJobs, foregroundJobsOf, giveForegroundTurns, normalizeMailAccountId } from './mail-durable-jobs';
 import { mailDeleteStopRequests } from './mail-server-delete';
 import { publishMailJob } from './realtime';
+import { currentLanguage } from '../i18n/language';
+import { trMaybe } from '../i18n';
 
 // The pauses a person's own choice (Mail off, background off) sets and lifts.
 const USER_PAUSES = ['Mail module disabled', 'Mail background paused'];
@@ -219,7 +221,7 @@ async function getMailSyncState(accountId: unknown) {
     processed: Number(job.processed || 0), total: job.total == null ? null : Number(job.total),
     coverage: typeof job.coverage_json === 'string' ? JSON.parse(job.coverage_json) : job.coverage_json,
     started_at: job.started_at, updated_at: job.updated_at, completed_at: job.completed_at,
-    cancellation_requested: toBooleanFlag(job.cancellation_requested), error: job.error };
+    cancellation_requested: toBooleanFlag(job.cancellation_requested), error: trMaybe(await currentLanguage(), job.error) };
 }
 async function syncMailAccount(accountId: unknown, options: SyncOptions = {}) {
   const id = normalizeMailAccountId(accountId);

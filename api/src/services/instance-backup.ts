@@ -25,6 +25,9 @@ import {
   EncryptedWriter, TarWriter, InstanceBackupFormatError, INSTANCE_BACKUP_PART_BYTES, keyFingerprint, scanInstanceBackup,
   type IndexLine, type InstanceBackupManifest,
 } from './instance-backup-format';
+import { msg } from '../i18n';
+import { currentLanguage } from '../i18n/language';
+import { trMaybe, type Lang } from '../i18n';
 
 // The instance backup (D4, F10): a daily, encrypted copy of the installation,
 // the database and the stored files, written by the worker owner to
@@ -308,13 +311,13 @@ interface RunRow extends RowDataPacket {
 
 const iso = (value: Date | string | null) => value === null ? null : new Date(value instanceof Date ? value : `${String(value).replace(' ', 'T')}Z`).toISOString();
 
-function serializeRun(row: RunRow): InstanceBackupRun {
+function serializeRun(row: RunRow, lang: Lang = 'en'): InstanceBackupRun {
   const key = instanceKey();
   return {
     key_matches: !!key && row.key_fingerprint === keyFingerprint(key.key),
     downloadable: row.status === 'succeeded' && row.removed_at === null && !!row.file_name,
     id: row.id, trigger: row.trigger_kind, actor_email: row.actor_email ?? null, status: row.status, file_name: row.file_name,
-    size_bytes: row.size_bytes === null ? null : Number(row.size_bytes), app_version: row.app_version, error: row.error,
+    size_bytes: row.size_bytes === null ? null : Number(row.size_bytes), app_version: row.app_version, error: trMaybe(lang, row.error),
     started_at: iso(row.started_at)!, finished_at: iso(row.finished_at), legacy_chat_copies: row.legacy_chat_copies == null ? null : Number(row.legacy_chat_copies),
     removed: row.removed_at !== null,
   };
@@ -1025,7 +1028,7 @@ async function updateInstanceBackupSchedule(adminId: string, input: unknown, { r
   const body = (input ?? {}) as { time_utc?: unknown; keep?: unknown; scheduled?: unknown; include_synced_mail?: unknown };
   if (typeof body.time_utc !== 'string' || !TIME_PATTERN.test(body.time_utc)) throw badRequest('INSTANCE_BACKUP_TIME_INVALID', 'The time must be HH:MM, 24-hour, in UTC.');
   if (!Number.isSafeInteger(body.keep) || (body.keep as number) < 1 || (body.keep as number) > INSTANCE_BACKUP_MAX_KEEP) {
-    throw badRequest('INSTANCE_BACKUP_KEEP_INVALID', `Keep a whole number of backups from 1 to ${INSTANCE_BACKUP_MAX_KEEP}.`);
+    throw badRequest('INSTANCE_BACKUP_KEEP_INVALID', msg`Keep a whole number of backups from 1 to ${INSTANCE_BACKUP_MAX_KEEP}.`);
   }
   if (body.scheduled !== undefined && typeof body.scheduled !== 'boolean') throw badRequest('INSTANCE_BACKUP_SCHEDULED_INVALID', 'Turn the daily backup on or off with true or false.');
   if (body.include_synced_mail !== undefined && typeof body.include_synced_mail !== 'boolean') throw badRequest('INSTANCE_BACKUP_SYNCED_MAIL_INVALID', 'Include synced mail with true or false.');
@@ -1072,6 +1075,7 @@ async function runDueInstanceBackup(now = new Date()) {
  * retention has removed the old files) or the database shows one.
  */
 async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackupStatus> {
+  const lang = await currentLanguage();
   const on = runSettings().ok;
   const destinationNow = destinationState();
   const key = instanceKey();
@@ -1109,11 +1113,11 @@ async function getInstanceBackupStatus(now = new Date()): Promise<InstanceBackup
     schedule_source: schedule.source,
     schedule_defaults: { time_utc: config.timeUtc, keep: config.keep },
     next_run_at: on && schedule.scheduled && !firstRun ? nextRun(now, schedule.timeUtc, lastScheduled).toISOString() : null,
-    last_run: rows[0] ? serializeRun(rows[0]) : null,
-    last_success: success ? serializeRun(success) : null,
+    last_run: rows[0] ? serializeRun(rows[0], lang) : null,
+    last_success: success ? serializeRun(success, lang) : null,
     kept: { count: Number(kept.count), bytes: Number(kept.bytes), legacy: Number(kept.legacy) },
     running: active || current !== null || Number(runningRows.count) > 0,
-    runs: rows.map(serializeRun),
+    runs: rows.map(row => serializeRun(row, lang)),
     restore_command: RESTORE_COMMAND,
   };
 }

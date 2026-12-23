@@ -21,6 +21,7 @@ import { recordAudit } from './audit';
 import { publishChatDevice } from './realtime';
 import { utcIso } from './sql';
 import { isXWingKey, seal, XWING_PUBLIC } from './chat-seal';
+import { msg } from '../i18n';
 
 // Chat accounts, chat devices and key packages (F5, F14). A chat device is
 // one F5 device of the person that enrolled for chat; it is keyed by the
@@ -211,7 +212,7 @@ function keyPackage(value: unknown): KeyPackage {
 
 function parseKeyPackages(value: unknown, min: number): KeyPackage[] {
   const max = SUITES[1].packages + SUITES[POST_QUANTUM].packages;
-  if (!Array.isArray(value) || value.length < min || value.length > max) throw badRequest('CHAT_KEY_PACKAGES_INVALID', `Send ${min} to ${max} key packages`);
+  if (!Array.isArray(value) || value.length < min || value.length > max) throw badRequest('CHAT_KEY_PACKAGES_INVALID', msg`Send ${min} to ${max} key packages`);
   return value.map(keyPackage);
 }
 
@@ -227,7 +228,7 @@ async function assertRoom(cx: SqlExecutor, chatDeviceId: string, packages: reado
   const held = (await deviceAnswer(chatDeviceId, cx)).key_packages_by_suite;
   for (const [suite, { packages: max }] of Object.entries(SUITES)) {
     if (held[Number(suite) as 1 | 82] + packages.filter(item => item.suite === Number(suite)).length > max) {
-      throw badRequest('CHAT_KEY_PACKAGES_LIMIT', `A device keeps at most ${max} key packages of suite ${suite}`);
+      throw badRequest('CHAT_KEY_PACKAGES_LIMIT', msg`A device keeps at most ${max} key packages of suite ${suite}`);
     }
   }
 }

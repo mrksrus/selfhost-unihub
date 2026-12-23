@@ -19,6 +19,7 @@ import { accountSnapshot } from './account-identity';
 import { withPersonLock } from './person-lock';
 import { publishMailChanged } from './realtime';
 import { log } from '../log';
+import { msg } from '../i18n';
 
 type AccountRow = RowDataPacket & { id: string; user_id: string; email_address: string };
 type FolderConnection = Pick<ProtocolConnection, 'mailboxDelete' | 'exec' | 'capabilities' | 'enabled' | 'list'>;
@@ -243,7 +244,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
     const addressOf = (box: RemoteBox) => chosen.get(box.mail_account_id)!.account.email_address;
     // Exactly the copies shown, each still of the generation shown, as far as UniHub knows.
     const unread = boxes.filter(box => box.uidvalidity === null);
-    if (unread.length) throw conflict('FOLDER_CHANGED', `UniHub has not read this folder on the mail server (${unread.map(addressOf).join(', ')}) yet. Sync the account, then try again.`,
+    if (unread.length) throw conflict('FOLDER_CHANGED', msg`UniHub has not read this folder on the mail server (${unread.map(addressOf).join(', ')}) yet. Sync the account, then try again.`,
       { changed_on: unread.map(addressOf) });
     const stale = boxes.filter(box => {
       const copy = shown.find(item => item.account_id === box.mail_account_id && item.remote_name === box.remote_name);
@@ -289,7 +290,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
       const changedBoxes = boxes.filter(box => states.get(box) === 'changed'), unreadBoxes = boxes.filter(box => states.get(box) === 'unread');
       for (const box of [...changedBoxes, ...unreadBoxes]) outcomes.set(box, 'changed');
       if (changedBoxes.length) return changed(changedBoxes.map(addressOf));
-      return conflict('FOLDER_CHANGED', `UniHub has not read this folder's identity on the mail server (${unreadBoxes.map(addressOf).join(', ')}) yet, so nothing was deleted there. Sync the account, then refresh the folders and try again.`,
+      return conflict('FOLDER_CHANGED', msg`UniHub has not read this folder's identity on the mail server (${unreadBoxes.map(addressOf).join(', ')}) yet, so nothing was deleted there. Sync the account, then refresh the folders and try again.`,
         { changed_on: unreadBoxes.map(addressOf) });
     };
     // A STATUS or DELETE the server failed. "Does not exist" without the
@@ -298,7 +299,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
       log.warn('MAIL', `The mail server did not ${doing} a folder`, { provider: 'imap' }, error);
       if (missingWording(error)) {
         outcomes.set(box, 'changed');
-        return conflict('FOLDER_CHANGED', `The mail server (${addressOf(box)}) answered that this folder does not exist, but without confirming it, so nothing was deleted there. `
+        return conflict('FOLDER_CHANGED', msg`The mail server (${addressOf(box)}) answered that this folder does not exist, but without confirming it, so nothing was deleted there. `
           + 'Sync the account, then refresh the folders and try again. If the folder is gone at the provider, its mail leaves the folder at that sync.', { changed_on: [addressOf(box)] });
       }
       // A DELETE sent without a tagged answer (connection lost, no reply in time) may have run: unknown, not refused.

@@ -24,6 +24,7 @@ import { atLeast, calendarsWithAccess, presentReached, viewsOfCalendars } from '
 import { attachAssignees } from './task-assign';
 import { inCalendarColours, seriesKeySql } from './calendar';
 import { smimeDetail } from './smime-open';
+import { currentLanguage } from '../i18n/language';
 
 interface Section { columns: string; table: string; order: string; filter?: string; limit?: number }
 interface OfflineMail extends Record<string, unknown> {
@@ -172,13 +173,14 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
   const local = new Set<unknown>(data.calendarAccounts.filter(row => row.provider === 'local').map(row => row.id));
   // An own calendar in the person's own colour where they have one (calendar-providers.ts).
   const ownViews = await viewsOfCalendars(userId, data.calendars.map(row => String(row.id)), connection);
+  const lang = await currentLanguage();
   const snapshot = { version: 1, userId, savedAt: new Date().toISOString(), modules: moduleStates,
     pages: await getUserPages(userId, connection),
     contacts: (await loadContacts(connection, userId, data.contacts.map(row => String(row.id)))).map(contact => ({ ...contact, photo: null })), events,
     books: shared.books, directory: shared.directory,
     calendars: [...projectRows(data.calendars.map(serializeCalendarCalendar), SECTIONS.calendars).map(row => ({ ...row,
       color: ownViews.get(String(row.id))?.color ?? row.color, takes_assignees: local.has(row.account_id) && !!row.auto_todo_enabled })), ...reached.calendars],
-    calendarAccounts: projectRows(data.calendarAccounts.map(serializeCalendarAccount), SECTIONS.calendarAccounts),
+    calendarAccounts: projectRows(data.calendarAccounts.map(row => serializeCalendarAccount(row, lang)), SECTIONS.calendarAccounts),
     mailAccounts: data.mailAccounts.map(row => ({ ...row, is_active: !!row.is_active })),
     // With each folder's place in the tree, and the levels that are no folder, as the folder list online has them.
     folders: [...data.folders.map(row => ({ ...row, is_system: !!row.is_system, connected_account_ids: links.get(row.slug) || [], ...tree?.places.get(String(row.id)) })),

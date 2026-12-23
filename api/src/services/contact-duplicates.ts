@@ -13,6 +13,7 @@ import { db } from '../state';
 import { badRequest, notFound } from '../http/errors';
 import { foldName, fullValueKey, orderedNameTokens } from './contact-keys';
 import { displayName } from './contacts';
+import { msg } from '../i18n';
 
 const CONFIDENCE_RANK: Readonly<Record<DuplicateConfidence, number>> = { low: 1, medium: 2, high: 3 };
 // A group over this many members is shown as "large, check carefully" and is never merged automatically.
@@ -456,8 +457,8 @@ async function findDuplicates(userId: string, min: DuplicateConfidence, executor
 function contactIdList(value: unknown, { min, max }: { min: number; max: number }): string[] {
   if (!Array.isArray(value) || value.some(id => typeof id !== 'string' || !id || id.length > 64)) throw badRequest('INVALID_CONTACT_IDS', 'contact_ids must be a list of contact IDs');
   const ids = [...new Set(value as string[])];
-  if (ids.length < min) throw badRequest('INVALID_CONTACT_IDS', `Name at least ${min} different contacts`);
-  if (ids.length > max) throw badRequest('INVALID_CONTACT_IDS', `At most ${max} contacts at a time`);
+  if (ids.length < min) throw badRequest('INVALID_CONTACT_IDS', msg`Name at least ${min} different contacts`);
+  if (ids.length > max) throw badRequest('INVALID_CONTACT_IDS', msg`At most ${max} contacts at a time`);
   return ids;
 }
 

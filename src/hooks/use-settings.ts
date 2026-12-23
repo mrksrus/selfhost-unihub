@@ -22,6 +22,7 @@ import {
 } from '@/lib/settings-api';
 import { useToast } from '@/hooks/use-toast';
 import { invalidateMailQueries } from '@/lib/mail-api';
+import { setLanguage } from '@/i18n';
 
 // Saves run one after another (the mutation scope), so the server stores the
 // choices in the order they were made. Only the latest save of a setting may
@@ -133,6 +134,8 @@ export function useUserSettings() {
   const mutation = useSettingsMutation<UserSettingValues>(async (_id, patch) => {
     const saved = await saveUserSettings(patch);
     for (const key of Object.keys(patch) as (keyof UserSettingValues)[]) void RELOAD_AFTER_SAVE[key]?.(client);
+    // A new language reloads the page, once the server has it.
+    if (patch.language) setLanguage({ own: patch.language === 'auto' ? null : patch.language });
     return saved;
   });
   const settings: UserSettings = query.data ?? defaultsResolved(DEFAULT_USER_SETTINGS);

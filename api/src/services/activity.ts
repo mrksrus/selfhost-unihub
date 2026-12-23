@@ -6,6 +6,7 @@ import type { SettingScope } from '../contracts/settings';
 import { db } from '../state';
 import { currentRequestId, log, requestOrigin } from '../log';
 import { badRequest } from '../http/errors';
+import { msg } from '../i18n';
 
 // The Activity log: what people, mail rules, the sync and background jobs
 // changed, recorded at the services' write functions while the policy
@@ -139,7 +140,7 @@ const person = (id: string | null, email: string | null, name: string | null) =>
 
 function oneOf<T extends string>(value: string | null | undefined, allowed: readonly T[], name: string): T | null {
   if (!value) return null;
-  if (!allowed.includes(value as T)) throw badRequest('ACTIVITY_FILTER_INVALID', `Unknown ${name}`);
+  if (!allowed.includes(value as T)) throw badRequest('ACTIVITY_FILTER_INVALID', msg`Unknown ${name}`);
   return value as T;
 }
 

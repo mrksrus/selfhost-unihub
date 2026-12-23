@@ -11,6 +11,7 @@ import type { PolicyActor } from './settings';
 import type { PolicyKey } from '../contracts/policies';
 import crypto from 'crypto';
 import { db } from '../state';
+import { currentLanguage } from '../i18n/language';
 import { conflict } from '../http/errors';
 import { encrypt, decrypt } from '../security/encryption';
 import { isModuleEnabled } from './module-settings';
@@ -280,7 +281,7 @@ async function connectIcsSubscription({ userId, url: rawUrl, displayName, mailAc
   const account = await committedAccount(userId, await commitAccount(userId, null, admission,
     cx => insertIcsAccount(cx, { userId, url, displayName, feedName: name, mailAccountId, emailAddress, timeZone })));
   startFirstSync(account);
-  return { account: serializeCalendarAccount(account), calendars: [] };
+  return { account: serializeCalendarAccount(account, await currentLanguage()), calendars: [] };
 }
 
 // Find the calendar server for a login and connect it. caldavUrl is optional:

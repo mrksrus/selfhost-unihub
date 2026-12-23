@@ -131,7 +131,7 @@ test('2FA setup signs out other devices, an unreadable secret keeps recovery cod
     assert.deepEqual(await authRoutes['GET /api/auth/2fa/status'].handler(request('person-current') as FixtureValue, person), { enabled: true, recoveryCodesRemaining: 10, secretReadable: false });
     const regenerate = await authRoutes['POST /api/auth/2fa/recovery-codes/regenerate'].handler(request('person-current') as FixtureValue, person, { code: (enabled as With<typeof enabled, 'recoveryCodes'>).recoveryCodes[0] } as FixtureValue, response() as FixtureValue);
     assert.equal((regenerate as With<typeof regenerate, 'status'>).status, 409);
-    assert.match((regenerate as With<typeof regenerate, 'error'>).error, /encryption key changed/);
+    assert.match(String((regenerate as With<typeof regenerate, 'error'>).error), /encryption key changed/);
     const challenge = await createTwoFactorLoginChallenge(person, request() as FixtureValue);
     const signedIn = await authRoutes['POST /api/auth/2fa/login'].handler(request() as FixtureValue, null, { challenge_token: challenge, code: (enabled as With<typeof enabled, 'recoveryCodes'>).recoveryCodes[0] } as FixtureValue, response() as FixtureValue);
     assert.equal((signedIn as With<typeof signedIn, 'usedRecoveryCode'>).usedRecoveryCode, true);

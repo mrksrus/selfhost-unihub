@@ -3,6 +3,7 @@ import type { MicrosoftAudience, MicrosoftRegistration, MicrosoftTestResult } fr
 import type { FailureKind, OAuthFailure } from './oauth-providers';
 
 import { db } from '../state';
+import { msg } from '../i18n';
 import { providerEngine } from './oauth-providers';
 
 // Microsoft (Entra ID) as the sign-in provider of Microsoft 365 mailboxes
@@ -124,7 +125,7 @@ async function checkSecretExpiry(executor: SqlExecutor = db) {
   const days = Math.round((Date.parse(`${expires}T00:00:00Z`) - Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`)) / DAY_MS);
   if (![30, 7, 0].includes(days)) return;
   await (require('./notifications') as typeof import('./notifications')).enqueueRegistrationNotice(`expiry:${expires}:${days}`,
-    days ? `The Microsoft 365 client secret expires in ${days} days.` : 'The Microsoft 365 client secret expires today.', engine.provider.notice);
+    days ? msg`The Microsoft 365 client secret expires in ${days} days.` : 'The Microsoft 365 client secret expires today.', engine.provider.notice);
 }
 
 export {

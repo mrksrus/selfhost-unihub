@@ -20,6 +20,7 @@ import * as calendarMove from './calendar-move';
 import * as caldav from './caldav';
 import { newObjectHref } from './calendar-source';
 import { placeholders } from './sql';
+import { msg } from '../i18n';
 
 // Events, tasks and local calendars in the bin (bin.ts).
 //
@@ -494,7 +495,7 @@ function serverRefusal(error: unknown): never {
   if (error instanceof ApiError && error.expose) throw error;
   const answer = calendarSync.calendarErrorResponse(error, 'The calendar server did not take the item back');
   const status = answer.status ?? 409;
-  throw new ApiError(status >= 500 ? 409 : status, answer.code || 'BIN_RESTORE_FAILED', `${answer.error} It stays in the bin.`);
+  throw new ApiError(status >= 500 ? 409 : status, answer.code || 'BIN_RESTORE_FAILED', msg`${answer.error} It stays in the bin.`);
 }
 
 // What a UniHub list would lose of a synced repeating event: it holds one
@@ -537,7 +538,7 @@ async function restoreSyncedItem(userId: string, row: BinRow, choice: RestoreCho
   const chosen = choice.calendarId ? await chosenCalendar(userId, choice.calendarId) : null;
   if (chosen?.local) {
     const lost = localCopyLoses(payload);
-    if (lost) throw conflict('BIN_RESTORE_NEEDS_CALENDAR', `A UniHub list cannot hold this repeating event as it was (${lost}). Choose a calendar on a server to restore it to.`);
+    if (lost) throw conflict('BIN_RESTORE_NEEDS_CALENDAR', msg`A UniHub list cannot hold this repeating event as it was (${lost}). Choose a calendar on a server to restore it to.`);
     return restoreLocalItem(userId, row, null, chosen.id);
   }
   const calendarOf = chosen?.id ?? payload.calendar?.id;
@@ -546,12 +547,12 @@ async function restoreSyncedItem(userId: string, row: BinRow, choice: RestoreCho
   const writable = !!target && ['caldav', 'graph', 'ews'].includes(target.account.provider) && !target.calendar.read_only;
   // UniHub has a Microsoft or Exchange series' dates, not its rule, and a UniHub list cannot hold them (localCopyLoses): it stays.
   if (writable && calendarSync.holdsDates(target.account.provider) && calendarSync.isRecurringIcs(payload.object?.ics)) {
-    throw conflict('BIN_RESTORE_NEEDS_CALENDAR', `A repeating event cannot be put back into ${target.account.provider === 'ews' ? 'Exchange' : 'Microsoft'} from UniHub, and a UniHub list cannot hold it as it was. Restore it from "Deleted items" in Outlook.`);
+    throw conflict('BIN_RESTORE_NEEDS_CALENDAR', msg`A repeating event cannot be put back into ${target.account.provider === 'ews' ? 'Exchange' : 'Microsoft'} from UniHub, and a UniHub list cannot hold it as it was. Restore it from "Deleted items" in Outlook.`);
   }
   if (writable) calendarSync.assertNotMeeting(target.account, payload.object?.ics);
   if (!target || !writable || !uid || !payload.object?.ics) {
     const lost = localCopyLoses(payload);
-    if (lost) throw conflict('BIN_RESTORE_NEEDS_CALENDAR', `${!target || !uid ? 'Its calendar is gone' : 'Its calendar is read-only now'}, and a UniHub list cannot hold this repeating event as it was (${lost}). It stays in the bin: choose another calendar on a server to restore it to.`);
+    if (lost) throw conflict('BIN_RESTORE_NEEDS_CALENDAR', msg`${!target || !uid ? 'Its calendar is gone' : 'Its calendar is read-only now'}, and a UniHub list cannot hold this repeating event as it was (${lost}). It stays in the bin: choose another calendar on a server to restore it to.`);
     return restoreLocalItem(userId, row, !target || !uid ? 'Its calendar is gone; restored to your default list.' : 'Its calendar is read-only now; restored to your default list.');
   }
   if (!target.account.is_active) throw conflict('CALENDAR_SYNC_PAUSED', 'Sync is paused for this calendar account. Resume it to restore this item to its calendar.');

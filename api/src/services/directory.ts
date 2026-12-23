@@ -10,6 +10,7 @@ import { withTransaction } from './transactions';
 import { recordAudit } from './audit';
 import { membershipsByUser } from './groups';
 import { can as roleCan } from '../security/permissions';
+import { msg } from '../i18n';
 
 // The company directory (F11): every active person with their account's name
 // and email and the phone, job title and department of directory_entries.
@@ -76,9 +77,9 @@ function entryInput(input: unknown): Partial<Record<Field, string | null>> {
   for (const field of Object.keys(LIMITS) as Field[]) {
     if (!(field in body)) continue;
     const value = body[field];
-    if (value != null && typeof value !== 'string') throw badRequest('DIRECTORY_INVALID', `${field} must be text or null.`);
+    if (value != null && typeof value !== 'string') throw badRequest('DIRECTORY_INVALID', msg`${field} must be text or null.`);
     const trimmed = typeof value === 'string' ? value.trim() : '';
-    if (trimmed.length > LIMITS[field]) throw badRequest('DIRECTORY_INVALID', `${field} has at most ${LIMITS[field]} characters.`);
+    if (trimmed.length > LIMITS[field]) throw badRequest('DIRECTORY_INVALID', msg`${field} has at most ${LIMITS[field]} characters.`);
     values[field] = trimmed || null;
   }
   return values;

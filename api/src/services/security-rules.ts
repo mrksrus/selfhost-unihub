@@ -3,6 +3,7 @@ import type { SecurityFindingRule } from '../contracts/security';
 
 import crypto from 'node:crypto';
 import { db } from '../state';
+import { msg } from '../i18n';
 import { networkOf } from '../security/client-ip';
 import { getSecuritySettings, quietUntil } from './security-settings';
 import { labelOf } from './network-labels';
@@ -165,7 +166,7 @@ async function runSecurityRules(now = new Date()) {
     if (!rule) continue;
     // A member's new device is told to them; administrators are told of an administrator's, and of every guessed one.
     await flag({ ...sign, rule, key: `${rule}:${entry.id}`, hits: rule === 'guessed' ? before : 1 }, { quiet: rule === 'new-device' && !admin });
-    await enqueueNewSignIn(userId, String(entry.id), `${deviceInWords(entry.user_agent ? String(entry.user_agent) : null)} signed in. Was it you?`);
+    await enqueueNewSignIn(userId, String(entry.id), msg`${deviceInWords(entry.user_agent ? String(entry.user_agent) : null)} signed in. Was it you?`);
     made++;
   }
 

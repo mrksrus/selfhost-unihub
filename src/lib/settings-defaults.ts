@@ -30,6 +30,8 @@ export const DEFAULT_USER_SETTINGS: UserSettingValues = {
   chat_presence: true,
   chat_read_receipts: true,
   chat_notification_detail: 'full',
+  language: 'auto',
+  language_seen: 'en',
 };
 export const DEFAULT_MAIL_ACCOUNT_SETTINGS: MailAccountSettingValues = {
   notify_enabled: true,

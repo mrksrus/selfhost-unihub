@@ -97,6 +97,13 @@ export const SETTINGS = {
     chat_presence: { scope: 'user', kind: { type: 'boolean' }, default: true },
     chat_read_receipts: { scope: 'user', kind: { type: 'boolean' }, default: true },
     chat_notification_detail: { scope: 'user', kind: { type: 'enum', values: ['full', 'sender', 'none'] }, default: 'full', strictness: ['full', 'sender', 'none'] },
+    // The language of the person's pages, notifications and mails; 'auto'
+    // follows each device (its pages send their language, i18n/language.ts).
+    language: { scope: 'user', kind: { type: 'enum', values: ['auto', 'en', 'de'] }, default: 'auto' },
+    // Hidden: the language a device of the person last used with 'auto', for
+    // pushes and mails. Until one is seen, the installation's default (an
+    // unlocked installation row on this key, settings.ts setDefaultLanguage).
+    language_seen: { scope: 'user', kind: { type: 'enum', values: ['en', 'de'] }, default: 'en' },
   },
   mail_account: {
     notify_enabled: { scope: 'mail_account', kind: { type: 'boolean' }, default: true },

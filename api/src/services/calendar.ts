@@ -10,6 +10,7 @@ import { sourceEmailPresentSql, presentSourceEmail } from './email-tasks';
 import { attachRanks } from './task-order';
 import { attachMoveState, refuseWhileMoving, refuseIfMoved, fenceTaskLocks } from './calendar-move-state';
 import type { WritebackIdentity } from './calendar-move-state';
+import { trMaybe, type Lang } from '../i18n';
 
 const CALENDAR_PROVIDER_DEFAULT_CAPABILITIES = {
   local: {
@@ -112,7 +113,8 @@ function wasMailCalendar(account: Pick<CalendarAccount, 'provider' | 'provider_c
 // mail_connected (when the row was read with its mail account): a linked
 // calendar shows as paused while its mail account is disconnected, and a
 // pause noted by an earlier sync ends with the reconnect.
-function serializeCalendarAccount(row: CalendarAccount & { mail_connected?: unknown }) {
+// `lang`: the reader's, for the worker's English sync_error (the row keeps it).
+function serializeCalendarAccount(row: CalendarAccount & { mail_connected?: unknown }, lang: Lang = 'en') {
   const provider = normalizeCalendarAccountProvider(row.provider) || 'local';
   const linkedLogin = (provider === 'caldav' || provider === 'graph' || provider === 'ews') && row.mail_account_id && row.mail_connected !== undefined && row.is_active;
   const mailDisconnected = linkedLogin && !Number(row.mail_connected);
@@ -135,7 +137,7 @@ function serializeCalendarAccount(row: CalendarAccount & { mail_connected?: unkn
     capabilities,
     is_active: !!row.is_active,
     sync_status: mailDisconnected ? 'paused' : reconnected ? 'pending' : row.sync_status || null,
-    sync_error: mailDisconnected ? MAIL_DISCONNECTED_MESSAGE : reconnected ? null : row.sync_error || null,
+    sync_error: trMaybe(lang, mailDisconnected ? MAIL_DISCONNECTED_MESSAGE : reconnected ? null : row.sync_error || null),
     last_synced_at: timestamp(row.last_synced_at),
     next_sync_at: timestamp(row.next_sync_at),
     mail_account_id: row.mail_account_id || null,

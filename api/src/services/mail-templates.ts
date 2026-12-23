@@ -4,6 +4,7 @@ import type { MailTemplate, MailTemplateRequest } from '../contracts/mail';
 import crypto from 'crypto';
 import { db } from '../state';
 import { badRequest, conflict, notFound } from '../http/errors';
+import { msg } from '../i18n';
 
 // Saved messages to start a new mail or a reply from (0.24). A template
 // belongs to its person and is the composer's content only: no recipients,
@@ -26,11 +27,11 @@ const toTemplate = (row: TemplateRow): MailTemplate => ({
 function parse(input: unknown): Required<MailTemplateRequest> {
   const body = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
   const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
-  if (!name || name.length > NAME_LIMIT) throw badRequest('TEMPLATE_NAME_INVALID', `Give the template a name of up to ${NAME_LIMIT} characters`);
+  if (!name || name.length > NAME_LIMIT) throw badRequest('TEMPLATE_NAME_INVALID', msg`Give the template a name of up to ${NAME_LIMIT} characters`);
   const text = (key: string, limit: number, nullable = false) => {
     const value = body[key];
     if (value === undefined || value === null) return nullable ? null : '';
-    if (typeof value !== 'string' || value.length > limit) throw badRequest('TEMPLATE_INVALID', `The template's ${key.replace('body_', '')} is too long`);
+    if (typeof value !== 'string' || value.length > limit) throw badRequest('TEMPLATE_INVALID', msg`The template's ${key.replace('body_', '')} is too long`);
     return value;
   };
   const subject = text('subject', SUBJECT_LIMIT)!.replace(/[\r\n]+/g, ' ');
@@ -62,7 +63,7 @@ const nameClash = (error: unknown) => {
 async function createTemplate(userId: string, input: unknown) {
   const template = parse(input);
   const [[count]] = await db.execute<RowDataPacket[]>('SELECT COUNT(*) AS total FROM mail_templates WHERE user_id = ?', [userId]);
-  if (Number(count.total) >= TEMPLATES_PER_USER) throw badRequest('TEMPLATE_LIMIT', `You can keep up to ${TEMPLATES_PER_USER} templates`);
+  if (Number(count.total) >= TEMPLATES_PER_USER) throw badRequest('TEMPLATE_LIMIT', msg`You can keep up to ${TEMPLATES_PER_USER} templates`);
   if (await nameTaken(userId, template.name, null)) throw conflict('TEMPLATE_NAME_TAKEN', 'A template with this name exists');
   const id = crypto.randomUUID();
   await db.execute('INSERT INTO mail_templates (id, user_id, name, subject, body_html, body_text) VALUES (?, ?, ?, ?, ?, ?)',

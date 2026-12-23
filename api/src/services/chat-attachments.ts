@@ -13,6 +13,7 @@ import { assertCan, can } from './access';
 import { resolvePolicy } from './settings';
 import { utcIso } from './chat-devices';
 import { fileRemovalGate } from './file-removal-gate';
+import { msg } from '../i18n';
 
 // Chat files (contracts/chat.ts): ciphertext the device encrypted, one file
 // per row under <CHAT_FILES_ROOT>/<conversation>/<id>. The file belongs to
@@ -85,7 +86,7 @@ async function storeAttachment(userId: string, conversationId: string, rawId: st
  */
 async function tieAttachments(cx: SqlExecutor, conversationId: string, userId: string, messageId: string, edit: boolean, value: unknown) {
   if (value === undefined || (Array.isArray(value) && !value.length)) return;
-  const invalid = () => badRequest('CHAT_ATTACHMENT_INVALID', `A message carries up to ${MAX_PER_MESSAGE} of your files sent to this chat and not used yet; an edit carries none.`);
+  const invalid = () => badRequest('CHAT_ATTACHMENT_INVALID', msg`A message carries up to ${MAX_PER_MESSAGE} of your files sent to this chat and not used yet; an edit carries none.`);
   if (edit || !Array.isArray(value) || value.length > MAX_PER_MESSAGE || value.some(item => typeof item !== 'string' || !UUID.test(item))) throw invalid();
   const ids = [...new Set((value as string[]).map(item => item.toLowerCase()))];
   const [result] = await cx.execute<import('mysql2/promise').ResultSetHeader>(`UPDATE chat_attachments SET message_id = ?

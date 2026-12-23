@@ -5,6 +5,7 @@ import type {
   PeopleResponse, Person, PersonDevicesResponse, Role, SetManagerRequest, SetupLinkRequest, SetupLinkResponse,
 } from '../../api/src/contracts/organisation';
 import type { AuditKind, NetworkLabelRef } from '../../api/src/contracts/security';
+import type { Language } from '@/i18n';
 export type { AuditKind } from '../../api/src/contracts/security';
 export type {
   AddPersonRequest, AddPersonResponse, GroupSummary, Person, PersonGroup, PersonStatus, Role, SetupLink,
@@ -122,6 +123,15 @@ export async function saveSignupMode(mode: SignupMode) {
   unwrap(await api.put('/admin/settings/signup-mode', { signup_mode: mode }));
 }
 
+export const defaultLanguageQueryKey = ['admin', 'default-language'] as const;
+/** The installation's default language (GET/PUT /api/admin/settings/language). */
+export async function fetchDefaultLanguage(signal?: AbortSignal): Promise<Language> {
+  return unwrap(await api.get<{ language: Language }>('/admin/settings/language', { signal }))!.language;
+}
+export async function saveDefaultLanguage(language: Language): Promise<Language> {
+  return unwrap(await api.put<{ language: Language }>('/admin/settings/language', { language }))!.language;
+}
+
 export type StorageSection = {
   key: string;
   label: string;
@@ -214,6 +224,7 @@ const ACTIONS: Record<string, string> = {
   'admin.user_deactivated': 'Deactivated the account',
   'admin.user_deleted': 'Deleted the account',
   'admin.signup_mode_changed': 'Changed sign-up',
+  'admin.default_language_changed': 'Changed the default language',
   'mail.account_disconnected': 'Disconnected a mail account',
   'mail.account_purged': 'Removed a mail account and its mail from UniHub',
   // 0.28: policies, the admin path for a person, the instance backup.
@@ -296,6 +307,7 @@ export function auditActionLabel(entry: Pick<AuditEntry, 'action' | 'details'>) 
   const label = ACTIONS[entry.action] ?? entry.action;
   if (entry.action === 'admin.role_changed' && entry.details?.role) return `${label} to ${ROLE_NAMES[String(entry.details.role)] ?? entry.details.role}`;
   if (entry.action === 'admin.signup_mode_changed' && entry.details?.mode) return `${label} to ${entry.details.mode}`;
+  if (entry.action === 'admin.default_language_changed' && entry.details?.to) return `${label} to ${entry.details.to === 'de' ? 'Deutsch' : 'English'}`;
   if (entry.action === 'admin.policy_changed' && entry.details?.key) {
     const group = entry.details.target && entry.details.target !== 'installation' ? ' for a group' : '';
     return `${label}${group}: ${entry.details.key} to ${entry.details.to ?? '?'}`;

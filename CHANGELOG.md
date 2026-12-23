@@ -6,6 +6,16 @@ Read the [upgrade guide](docs/UPGRADING.md) before updating an existing
 installation, and keep a consistent backup of the database, uploads, configuration and
 secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
 
+## 0.46.0
+
+Draft, not released.
+
+- UniHub can speak German. Settings › Profile has "Language": Same as this
+  device (the default), English or Deutsch; the page reloads in the new
+  language. Administrators set the default language for devices in
+  another language under Admin › Server settings. Refusals, notifications
+  and UniHub's own mails follow each person's language.
+
 ## 0.42.1
 
 Group calendars and group ToDo lists are separate, the ToDo board is

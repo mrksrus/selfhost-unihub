@@ -2,6 +2,7 @@ import { isOfflineMode, readOfflineResponse, setOfflineMode } from '@/lib/offlin
 import { emitAppEvent } from '@/lib/app-events';
 import { isOnline } from '@/lib/platform';
 import { APP_LOCK_REQUIRED, TWO_FACTOR_REQUIRED, appLockRequiredDetails, twoFactorRequiredDetails } from '@/lib/api-error';
+import { language } from '@/i18n';
 
 // API client for UniHub backend
 
@@ -175,6 +176,7 @@ class ApiClient {
     const { ready, etag, ...init } = options;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
+      'Accept-Language': language,
       ...options.headers,
       ...etag ? { 'If-None-Match': etag } : {},
     };
@@ -280,7 +282,7 @@ class ApiClient {
 
   private async fetchOk(endpoint: string, options: Pick<RequestInit, 'signal' | 'body'> & { method: 'GET' | 'POST' }): Promise<Response> {
     const url = this.resolveUrl(endpoint);
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { 'Accept-Language': language };
     if (options.method === 'POST') {
       headers['Content-Type'] = 'application/json';
       if (this.csrfToken) headers['X-CSRF-Token'] = this.csrfToken;
@@ -360,6 +362,7 @@ class ApiClient {
 
     const headers: Record<string, string> = {
       'Content-Type': contentType,
+      'Accept-Language': language,
     };
     if (this.csrfToken) headers['X-CSRF-Token'] = this.csrfToken;
 

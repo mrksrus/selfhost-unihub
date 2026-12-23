@@ -11,6 +11,7 @@ import { deviceLock } from '@/lib/platform';
 import { ApiError } from '@/lib/api-error';
 import type { InviteAcceptRequest } from '../../api/src/contracts/organisation';
 import type { StartResponse } from '../../api/src/contracts/start';
+import { languageAnswered } from '@/i18n';
 
 const AUTH_CHANGE_KEY = 'unihub:auth-change';
 // A busy server (a saturated database) can take far longer than this; the
@@ -88,11 +89,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setOfflineAccount(response.data.user.id);
         api.setCsrfToken(response.data.csrfToken ?? null);
         setStart(response.data.modules ? response.data as StartResponse : null);
+        // The person's own language (the page reloads once if it differs); an older server sends none.
+        if (response.data.settings?.language) languageAnswered('start', { own: response.data.settings.language.value });
         setUser(response.data.user);
         setSession({ authenticated: true });
         performance.mark?.('unihub:start-answered');
       } else if (response.status === 401 || response.status === 403 || (!response.error && !response.data?.user)) {
         answered = true;
+        // Signed out, the last person's choice no longer applies: the device's language does.
+        languageAnswered('start', { own: null });
         try { await clearOfflineData(); } finally {
           void clearAppLockData();
           void resetBackgroundNotificationState();

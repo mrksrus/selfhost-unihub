@@ -5,6 +5,7 @@ import { db } from '../state';
 import { MODULE_CATALOG, PAGE_CATALOG, RETIRED_MODULE_IDS } from './module-catalog';
 import { policyForbids, policyOff, policyOffByUser } from './settings';
 import type { PolicyOff } from './settings';
+import { tr, trMaybe, type Lang } from '../i18n';
 
 interface ModulePreferences { id: string; visible: boolean; enabled: boolean; background: boolean }
 type ModuleUpdates = Record<string, Partial<Pick<ModulePreferences, 'visible' | 'enabled' | 'background'>>>;
@@ -157,6 +158,10 @@ async function lockedUserModules(userId: string, connection: SqlExecutor) {
   return modulesFromValue(rows[0]?.setting_value);
 }
 // Only the module list shown to the user needs their order; access checks use catalog order.
+/** Labels and policy reasons in the reader's language, for the answers that list modules and pages. */
+function labelledIn<T extends { label: string; policy?: { reason?: string | null } }>(lang: Lang, items: readonly T[]): T[] {
+  return items.map(item => ({ ...item, label: tr(lang, item.label), ...(item.policy ? { policy: { ...item.policy, reason: trMaybe(lang, item.policy.reason) } } : {}) }));
+}
 async function getOrderedUserModules(userId: string, connection: SqlExecutor = db) {
   return sortModules(await getUserModules(userId, connection), await readSetting(userId, ORDER_KEY, connection));
 }
@@ -269,6 +274,7 @@ export {
   getOwnModules,
   withModulePolicies,
   getOrderedUserModules,
+  labelledIn,
   isModuleEnabled,
   moduleEnabledAmong,
   isModuleBackgroundEnabled,

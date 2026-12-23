@@ -8,6 +8,7 @@ import {
 } from '../services/contacts';
 import { moveContactsToBin } from '../services/contact-merge';
 import { withAlsoIn } from '../services/address-books';
+import { msg, type Msg } from '../i18n';
 
 // Contacts: list, read, write, favourite and bulk actions (F12, D17). Import
 // and export are in contacts-transfer.ts, photos in contacts-photos.ts,
@@ -30,9 +31,9 @@ function failed(error: unknown, fallback: string) {
   return answer;
 }
 
-function bulkIds(ids: unknown): string[] | { error: string; status: number } {
+function bulkIds(ids: unknown): string[] | { error: string | Msg; status: number } {
   if (!Array.isArray(ids) || ids.length === 0) return { error: 'ids array is required', status: 400 };
-  if (ids.length > BULK_MAX_IDS) return { error: `At most ${BULK_MAX_IDS} contacts at a time`, status: 400 };
+  if (ids.length > BULK_MAX_IDS) return { error: msg`At most ${BULK_MAX_IDS} contacts at a time`, status: 400 };
   if (!ids.every(id => typeof id === 'string' && id.length > 0 && id.length <= 64)) return { error: 'ids must be contact IDs', status: 400 };
   return ids;
 }

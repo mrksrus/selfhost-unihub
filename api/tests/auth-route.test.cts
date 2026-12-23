@@ -63,7 +63,7 @@ test('public signup mode endpoint defaults to disabled, with no data rules while
   });
 
   const routes = require('../dist/src/routes/auth') as typeof import('../src/routes/auth');
-  assert.deepEqual(await routes['GET /api/auth/signup-mode'].handler(), { signup_mode: 'disabled', data_rules: [], password_reset: false });
+  assert.deepEqual(await routes['GET /api/auth/signup-mode'].handler({ headers: {} } as FixtureValue), { signup_mode: 'disabled', data_rules: [], password_reset: false, language: 'en' });
 });
 
 // COOKIE_SECURE is read once at load, so each mode runs in its own process.

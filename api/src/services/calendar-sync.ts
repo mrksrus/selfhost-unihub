@@ -46,6 +46,7 @@ import {
   MAIL_CONNECTED_SQL,
   wasMailCalendar,
 } from './calendar';
+import { msg } from '../i18n';
 
 interface Account extends CalendarAccount {
   provider: string;
@@ -1636,7 +1637,7 @@ function calendarErrorResponse(error: unknown, fallback: string) {
   }
   if ((error as ApiError)?.status === 401) return { error: 'The calendar server rejected the login. Update the password of this account.', status: 422, code: 'CALDAV_AUTH_FAILED' };
   if ((error as ApiError)?.status === 403) return { error: 'The calendar server refused this change.', status: 422, code: 'CALDAV_FORBIDDEN' };
-  if ((error as ApiError)?.status) return { error: `The calendar server could not complete the request (${(error as ApiError).status}).`, status: 502, code: 'CALDAV_SERVER_ERROR' };
+  if ((error as ApiError)?.status) return { error: msg`The calendar server could not complete the request (${(error as ApiError).status}).`, status: 502, code: 'CALDAV_SERVER_ERROR' };
   console.error('[CALENDAR]', fallback, error);
   return { error: (error as ApiError)?.message ? `${fallback}: ${(error as ApiError).message}` : fallback, status: 502, code: 'CALDAV_UNREACHABLE' };
 }

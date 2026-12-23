@@ -11,6 +11,7 @@ import { recordAuditAfter } from '../services/audit';
 import { accountCertificates, adminRemove, allCertificates, importFiles, installOwn, mailServers, recipientCertificates, removeOwn, setMailServers } from '../services/smime-certificates';
 import { unlockAccount } from '../services/smime-open';
 import { changeIssuers, fingerprintOf, loadIssuers, nameOf } from '../services/smime-trust';
+import { msg } from '../i18n';
 
 // S/MIME certificates: a person's own for their mail accounts, and the
 // administrator's page (Server › S/MIME certificates): the import matched by
@@ -85,7 +86,7 @@ export = defineRoutes({
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
     const input = importInput(body);
-    if (!input) throw badRequest('SMIME_IMPORT_INVALID', `Choose 1 to ${MAX_FILES} .p12 files and enter their password.`);
+    if (!input) throw badRequest('SMIME_IMPORT_INVALID', msg`Choose 1 to ${MAX_FILES} .p12 files and enter their password.`);
     if (!(await opensslStatus()).available) return unavailable();
     const results = await importFiles(userId, input, req);
     for (const account of results.flatMap(result => result.accounts)) {
@@ -105,7 +106,7 @@ export = defineRoutes({
     const refused = await confirmPassword(userId, body?.current_password, res);
     if (refused) return refused;
     const chosen = ids(body?.ids);
-    if (!chosen?.length) throw badRequest('SMIME_REMOVE_INVALID', `Choose 1 to ${MAX_IDS} certificates.`);
+    if (!chosen?.length) throw badRequest('SMIME_REMOVE_INVALID', msg`Choose 1 to ${MAX_IDS} certificates.`);
     return { ...await adminRemove(userId, chosen, req) } satisfies SmimeRemoveResponse;
   } },
 
@@ -131,7 +132,7 @@ export = defineRoutes({
       full = issuers.length >= MAX_ISSUERS;
       return full ? issuers : [...issuers, { fingerprint256, subject: nameOf(cert.subject), not_after: cert.validToDate.toISOString(), added_at: new Date().toISOString(), added_by: userId, certificate: cert.toString() }];
     });
-    if (full) throw badRequest('SMIME_TOO_MANY_ISSUERS', `At most ${MAX_ISSUERS} issuers can be trusted.`);
+    if (full) throw badRequest('SMIME_TOO_MANY_ISSUERS', msg`At most ${MAX_ISSUERS} issuers can be trusted.`);
     await recordAuditAfter({ action: 'admin.smime_issuer_added', actorId: userId, req, details: { fingerprint256 } });
     return { fingerprint256 };
   } },

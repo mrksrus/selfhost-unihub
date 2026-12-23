@@ -10,6 +10,7 @@ import { openSession, signInEntry } from '../services/sign-in';
 import { recordAudit } from '../services/audit';
 import { listPeople } from '../services/user-lifecycle';
 import { permissionsOf } from '../security/permissions';
+import { msg } from '../i18n';
 
 // Setup links (services/invites.ts): public, as sign-up is, whatever the
 // sign-up mode. The token travels in the body, never in the address.
@@ -20,7 +21,7 @@ async function overBudget(res: ServerResponse, scope: Parameters<typeof consumeA
   const retryAfter = await consumeAuthAttempt(scope, identity);
   if (!retryAfter) return null;
   res.setHeader('Retry-After', String(retryAfter));
-  return { error: `Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 };
+  return { error: msg`Too many attempts. Try again in ${retryAfter} seconds.`, status: 429 };
 }
 
 export = defineRoutes({

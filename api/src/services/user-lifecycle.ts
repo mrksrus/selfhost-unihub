@@ -25,6 +25,7 @@ import { assertMayChangeAdmin, assertPasswordLength, createSetupLink, peopleWith
 import { twoFactorRequirement } from './sign-in-policies';
 import { lastActiveByUser } from './devices';
 import { utcIso as iso } from './sql';
+import { msg } from '../i18n';
 
 type DeleteActor = 'self' | 'admin';
 interface DeleteUserResult { files: { removed: number; failed: number; deferred?: boolean } }
@@ -233,7 +234,7 @@ function personInput(input: unknown) {
   if (body.role !== 'user' && body.role !== 'admin') throw badRequest('ROLE_INVALID', 'The role is user or admin.');
   const groupIds = body.group_ids ?? [];
   if (!Array.isArray(groupIds) || groupIds.length > UUID_LIST_MAX || !groupIds.every(id => typeof id === 'string' && UUID.test(id))) {
-    throw badRequest('GROUPS_INVALID', `Expected group_ids: at most ${UUID_LIST_MAX} group ids.`);
+    throw badRequest('GROUPS_INVALID', msg`Expected group_ids: at most ${UUID_LIST_MAX} group ids.`);
   }
   if (body.password != null && (typeof body.password !== 'string' || !body.password.length || body.password.length > 1024)) throw badRequest('PASSWORD_INVALID', 'Invalid password');
   return { email, fullName, role: body.role as 'user' | 'admin', groupIds: [...new Set(groupIds.map(id => (id as string).toLowerCase()))], password: (body.password as string | undefined) ?? null };

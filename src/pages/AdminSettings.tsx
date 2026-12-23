@@ -2,7 +2,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { can } from '@/lib/permissions';
 import { useAuth } from '@/contexts/useAuth';
-import { callsCheckQueryKey, checkCallsBetweenNetworks, fetchSignupMode, fetchStorageOverview, saveSignupMode, signupModeQueryKey, storageQueryKey, type SignupMode, type StorageUser } from '@/lib/admin-api';
+import { callsCheckQueryKey, checkCallsBetweenNetworks, defaultLanguageQueryKey, fetchDefaultLanguage, fetchSignupMode, fetchStorageOverview, saveDefaultLanguage, saveSignupMode, signupModeQueryKey, storageQueryKey, type SignupMode, type StorageUser } from '@/lib/admin-api';
+import { t, type Language } from '@/i18n';
 import { microsoftRegistrationQueryOptions, registrationWarning } from '@/lib/microsoft-api';
 import { googleRegistrationQueryOptions, googleRegistrationWarning } from '@/lib/google-api';
 import { SERVER_MAIL_FAILURES, serverMailQueryOptions } from '@/lib/server-mail-api';
@@ -42,6 +43,35 @@ function formatBytes(value: number | null | undefined) {
 function formatUserLabel(user: StorageUser) {
   if (user.full_name && user.email) return `${user.full_name} (${user.email})`;
   return user.email || user.full_name || user.user_id;
+}
+
+/** Server settings › Language: the installation's default (people choose their own in Settings › Profile). */
+function DefaultLanguage() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: defaultLanguageQueryKey, queryFn: ({ signal }) => fetchDefaultLanguage(signal) });
+  const save = useMutation({
+    mutationFn: saveDefaultLanguage,
+    onSuccess: language => { queryClient.setQueryData(defaultLanguageQueryKey, language); toast({ title: t('Default language changed') }); },
+    onError: (error: Error) => toast({ title: t('Could not change the default language'), description: error.message, variant: 'destructive' }),
+  });
+  return (
+    <SettingsSection title={t('Language')}>
+      <SettingsRow label={t('Default language')} htmlFor="default-language"
+        description={t('For devices set to a language other than English or German, and for mails and notifications until the person has used UniHub. Each person can choose their own.')}>
+        {!query.data ? <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin text-muted-foreground" /> : (
+          <Select value={query.data} onValueChange={language => save.mutate(language as Language)} disabled={save.isPending}>
+            <SelectTrigger id="default-language" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {/* Each language by its own name, never translated. */}
+              <SelectItem value="en">English</SelectItem>
+              <SelectItem value="de">Deutsch</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+      </SettingsRow>
+    </SettingsSection>
+  );
 }
 
 const AdminSettings = () => {
@@ -110,6 +140,8 @@ const AdminSettings = () => {
           )}
         </SettingsRow>
       </SettingsSection>
+
+      <DefaultLanguage />
 
       <SettingsSection title="Mail providers">
         <SettingsRow label="Microsoft 365" description={microsoftWarning ? <span className="text-warning">{microsoftWarning}</span>

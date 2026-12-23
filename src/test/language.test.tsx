@@ -1,0 +1,102 @@
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mountSignedIn, OWNER, stubBrowserApis } from './helpers/data-safety';
+
+// The page's language is state only the client has: what this device stored,
+// what the first answers of a page load say, and the reload after the
+// person's choice was saved. The server's rule is the real-database test's.
+
+const state = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: state.toast }), clearToasts: vi.fn() }));
+vi.mock('@/contexts/useAuth', () => ({ useAuth: () => ({ user: OWNER, isOffline: false, setUser: vi.fn() }) }));
+vi.mock('@/lib/api', () => ({ api: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
+
+const reload = vi.fn();
+const location = window.location;
+beforeEach(() => {
+  vi.resetModules();
+  localStorage.clear();
+  reload.mockClear();
+  Object.defineProperty(window, 'location', { configurable: true, value: { ...location, reload } });
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  Object.defineProperty(window, 'location', { configurable: true, value: location });
+});
+
+describe('at the start of a page', () => {
+  it('the language this device stored for the person wins over the device\'s', async () => {
+    localStorage.setItem('unihub-language', 'de');
+    expect((await import('@/i18n')).language).toBe('de');
+    expect(document.documentElement.lang).toBe('de');
+  });
+
+  it('a first start answer with another language stores it and reloads once; a later answer only stores', async () => {
+    const { language, languageAnswered } = await import('@/i18n');
+    expect(language).toBe('en');
+    languageAnswered('start', { own: 'de' });
+    expect(localStorage.getItem('unihub-language')).toBe('de');
+    expect(reload).toHaveBeenCalledTimes(1);
+    // The same page, later (another tab signed in, a session check again): never under the person's hands.
+    languageAnswered('start', { own: 'auto' });
+    languageAnswered('start', { own: 'de' });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('an answer that leaves the language as it is reloads nothing', async () => {
+    const { languageAnswered } = await import('@/i18n');
+    languageAnswered('start', { own: 'auto' });
+    languageAnswered('signup-mode', { fallback: 'de' });
+    expect(reload).not.toHaveBeenCalled();
+    expect(localStorage.getItem('unihub-language-default')).toBe('de');
+  });
+
+  it('the installation\'s default decides on a device with neither English nor German', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR']);
+    const { languageAnswered } = await import('@/i18n');
+    languageAnswered('signup-mode', { fallback: 'de' });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Settings › Profile, Language', () => {
+  const setting = (value: unknown) => ({ value, source: 'default', locked: false });
+  async function mountProfile() {
+    stubBrowserApis();
+    const { api } = await import('@/lib/api');
+    vi.mocked(api.get).mockImplementation(async (path: string) => path === '/settings/values'
+      ? { data: { settings: { language: setting('auto') } } } : { data: {} });
+    const { default: AccountSettings } = await import('@/components/settings/AccountSettings');
+    mountSignedIn(<AccountSettings />);
+    const row = await screen.findByRole('combobox', { name: 'Language' });
+    await waitFor(() => expect(row).toBeEnabled());
+    return { api, row };
+  }
+  const choose = async (row: HTMLElement, name: string) => {
+    fireEvent.click(row);
+    fireEvent.click(await screen.findByRole('option', { name }));
+  };
+
+  it('reloads the page only once the server saved the choice', { timeout: 20_000 }, async () => {
+    const { api, row } = await mountProfile();
+    let answer!: (value: unknown) => void;
+    vi.mocked(api.put).mockReturnValue(new Promise(resolve => { answer = resolve; }) as never);
+    await choose(row, 'Deutsch');
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/settings/values', { values: { language: 'de' } }));
+    expect(reload).not.toHaveBeenCalled();
+    answer({ data: { settings: { language: { ...setting('de'), source: 'user' } } } });
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem('unihub-language')).toBe('de');
+  });
+
+  it('a refused save keeps the page and the language as they are', { timeout: 20_000 }, async () => {
+    const { api, row } = await mountProfile();
+    vi.mocked(api.put).mockResolvedValue({ error: 'Could not save', status: 500 } as never);
+    await choose(row, 'Deutsch');
+    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' })));
+    expect(reload).not.toHaveBeenCalled();
+    expect(localStorage.getItem('unihub-language')).toBeNull();
+  });
+});

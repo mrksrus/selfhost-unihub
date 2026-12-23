@@ -10,6 +10,7 @@ import { recordAuditAfter } from '../services/audit';
 import { connectedAccounts, engine, loadRegistration, publicRegistration, redirectUri, saveRegistration, usableOrigin } from '../services/google-oauth';
 import type { StoredRegistration } from '../services/google-oauth';
 import { signInFlow } from '../services/oauth-flow';
+import { msg } from '../i18n';
 
 // Google: the OAuth client on the Server page (server.settings), and a
 // person's sign-in that connects a mailbox (services/oauth-flow.ts). The
@@ -30,7 +31,7 @@ function redirectOrigins(req: Request) {
 async function accountsConfirmed(body: Body) {
   const accounts = await connectedAccounts();
   return !accounts || body?.confirm_accounts === accounts ? null
-    : { error: `${accounts} connected mailboxes will have to sign in again. Confirm to continue.`, code: 'GOOGLE_ACCOUNTS_CONFIRM', accounts, status: 409 };
+    : { error: msg`${accounts} connected mailboxes will have to sign in again. Confirm to continue.`, code: 'GOOGLE_ACCOUNTS_CONFIRM', accounts, status: 409 };
 }
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 

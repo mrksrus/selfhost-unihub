@@ -10,6 +10,7 @@ import { recordAuditAfter } from '../services/audit';
 import { connectedAccounts, loadRegistration, publicRegistration, redirectUri, saveRegistration, testRegistration, usableOrigin } from '../services/microsoft-oauth';
 import type { StoredRegistration } from '../services/microsoft-oauth';
 import { finishSignIn, goToMicrosoft, signInStatus, startSignIn } from '../services/microsoft-flow';
+import { msg } from '../i18n';
 
 // Microsoft 365: the app registration on the Server page (server.settings),
 // and a person's sign-in that connects a mailbox (services/microsoft-flow.ts).
@@ -37,7 +38,7 @@ function redirectOrigins(req: Request) {
 async function accountsConfirmed(body: Body) {
   const accounts = await connectedAccounts();
   return !accounts || body?.confirm_accounts === accounts ? null
-    : { error: `${accounts} connected mailboxes will have to sign in again. Confirm to continue.`, code: 'MICROSOFT_ACCOUNTS_CONFIRM', accounts, status: 409 };
+    : { error: msg`${accounts} connected mailboxes will have to sign in again. Confirm to continue.`, code: 'MICROSOFT_ACCOUNTS_CONFIRM', accounts, status: 409 };
 }
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 

@@ -32,6 +32,8 @@ import { appLockRefusal, deviceFromUserAgent } from './services/devices';
 import { twoFactorRequirement } from './services/sign-in-policies';
 import { buildContentDisposition } from './http/content-disposition';
 import { restoreInProgress } from './services/instance-restore-here';
+import { Msg, msg, tr } from './i18n';
+import { requestLanguage, withRequestLanguage } from './i18n/language';
 
 // Every route is a spec (http/route.ts); the boundary reads policy from it and
 // nothing else. Bodies are untrusted at dispatch; each route keeps its validation.
@@ -52,6 +54,26 @@ function gatesExempt(spec: RouteSpec, req: RouteRequest) {
 function etagMatches(header: string | undefined, etag: string) {
   if (!header) return false;
   return header.split(',').some(tag => { const value = tag.trim(); return value === '*' || value.replace(/^W\//, '') === etag; });
+}
+
+// Every JSON answer leaves here. A refusal's `error` and `details.reason` are
+// put into the request's language (i18n/language.ts) before it is written;
+// the log keeps the English, and `code` stays for programs.
+async function inLanguage(req: RouteRequest, body: Record<string, unknown>) {
+  const details = body.details as { reason?: unknown } | null | undefined;
+  const text = (value: unknown): value is string | Msg => typeof value === 'string' || value instanceof Msg;
+  if (!text(body.error) && !(details && typeof details === 'object' && text(details.reason))) return body;
+  const lang = await requestLanguage(req);
+  return {
+    ...body,
+    ...(text(body.error) ? { error: tr(lang, body.error) } : {}),
+    ...(details && typeof details === 'object' && text(details.reason) ? { details: { ...details, reason: tr(lang, details.reason) } } : {}),
+  };
+}
+async function sendJson(req: RouteRequest, res: ServerResponse, status: number, body: Record<string, unknown>, headers: OutgoingHttpHeaders = {}, done?: () => void) {
+  const shown = status >= 400 ? await inLanguage(req, body) : body;
+  if (!res.headersSent) res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
+  res.end(JSON.stringify(shown), done);
 }
 
 function requestUrl(req: RouteRequest) {
@@ -75,7 +97,7 @@ async function handleRequest(req: RouteRequest, res: ServerResponse) {
   const requestId = newRequestId();
   res.setHeader('X-Request-Id', requestId);
   const started = Date.now();
-  return withRequestId(requestId, () => timeRequest(req.method, res, async () => {
+  return withRequestId(requestId, () => withRequestLanguage(req, () => timeRequest(req.method, res, async () => {
     try {
       await dispatchRequest(req, res);
     } catch (error) {
@@ -83,8 +105,7 @@ async function handleRequest(req: RouteRequest, res: ServerResponse) {
       if (response.status === 500) log.error('HTTP', 'Request dispatch failed', error, { method: req.method });
       if (res.destroyed || res.writableEnded) return;
       if (res.headersSent) { res.destroy(); return; }
-      res.writeHead(response.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(response.status >= 500 ? { ...response, requestId } : response));
+      await sendJson(req, res, response.status, response.status >= 500 ? { ...response, requestId } : response, { 'Cache-Control': 'no-store' });
     } finally {
       // The route as declared, never the path or its query.
       if (debugOn()) {
@@ -93,7 +114,7 @@ async function handleRequest(req: RouteRequest, res: ServerResponse) {
         log.debug('HTTP', 'Request', { route, status: res.statusCode, ms: Date.now() - started });
       }
     }
-  }));
+  })));
 }
 
 // The server's 'upgrade' event: a WebSocket handshake goes through the same
@@ -177,30 +198,26 @@ async function admit(spec: RouteSpec, req: RouteRequest, res: ServerResponse, ro
   setRequestOrigin({ userId, ip: getClientIP(req), deviceId: userId ? req.sessionDeviceId ?? null : null, userAgent: agent,
     source: deviceFromUserAgent(agent).kind === 'android' ? 'android' : 'web' });
   if (!userId && spec.auth !== 'public') {
-    res.writeHead(401, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'Unauthorized', status: 401 }));
+    await sendJson(req, res, 401, { error: 'Unauthorized', status: 401 });
     return null;
   }
 
   // Validate CSRF token for authenticated state-changing requests
   if (userId && !validateCsrfToken(req, spec.csrf)) {
     await recordBounded({ action: 'request.csrf_refused', actorId: userId, targetUserId: userId, details: { route: routeKey } });
-    res.writeHead(403, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'CSRF token validation failed', status: 403 }));
+    await sendJson(req, res, 403, { error: 'CSRF token validation failed', status: 403 });
     return null;
   }
 
   if (spec.auth === 'admin' && !(await hasPermission(userId, spec.permission!))) {
     await recordBounded({ action: 'request.admin_refused', actorId: userId, targetUserId: userId, details: { route: routeKey } });
-    res.writeHead(403, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'Forbidden', status: 403 }));
+    await sendJson(req, res, 403, { error: 'Forbidden', status: 403 });
     return null;
   }
 
   const refusal = await gateRefusal(spec, req, routeKey, url, userId);
   if (refusal) {
-    res.writeHead(refusal.status, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(refusal.body));
+    await sendJson(req, res, refusal.status, refusal.body);
     return null;
   }
   return { userId };
@@ -229,15 +246,13 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
 
   // The first run's restore replaces the database (instance-restore-here.ts): only the health checks answer.
   if (restoreInProgress() && routeKey !== 'GET /health' && routeKey !== 'GET /api/version') {
-    res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '30' });
-    res.end(JSON.stringify({ error: 'A backup is being restored; UniHub restarts when it is done.', code: 'RESTORE_IN_PROGRESS' }));
+    await sendJson(req, res, 503, { error: 'A backup is being restored; UniHub restarts when it is done.', code: 'RESTORE_IN_PROGRESS' }, { 'Retry-After': '30' });
     return;
   }
 
   if (req.method === 'OPTIONS') {
     if (req.headers.origin && !allowedOrigin) {
-      res.writeHead(403, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Origin not allowed' }));
+      await sendJson(req, res, 403, { error: 'Origin not allowed' });
       return;
     }
     res.writeHead(204);
@@ -246,21 +261,18 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
   }
 
   if (req.headers.origin && !allowedOrigin) {
-    res.writeHead(403, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'Origin not allowed' }));
+    await sendJson(req, res, 403, { error: 'Origin not allowed' });
     return;
   }
 
   const spec = routeTable[routeKey];
   if (!spec) {
-    res.writeHead(404, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'Not Found' }));
+    await sendJson(req, res, 404, { error: 'Not Found' });
     return;
   }
 
   if ((req as UpgradeRequest).upgrade && spec.response !== 'upgrade') {
-    res.writeHead(400, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'This address does not take a WebSocket' }));
+    await sendJson(req, res, 400, { error: 'This address does not take a WebSocket' });
     return;
   }
 
@@ -276,8 +288,7 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
 
     const maxBodySize = spec.body?.limit ?? DEFAULT_BODY_LIMIT;
     if (isRequestBodyTooLarge(req, maxBodySize)) {
-      res.writeHead(413, { 'Content-Type': 'application/json', Connection: 'close' });
-      res.end(JSON.stringify({ error: `Request body too large (max ${maxBodySize} bytes)` }));
+      await sendJson(req, res, 413, { error: msg`Request body too large (max ${maxBodySize} bytes)` }, { Connection: 'close' });
       return;
     }
 
@@ -290,8 +301,7 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
       temporaryUploadPath = path.join(root, `${crypto.randomUUID()}.upload`);
       const spooled = await parseRawBodyToFile(req, temporaryUploadPath, maxBodySize);
       if (spooled && spooled.size === 0) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'The upload is empty.', code: 'UPLOAD_EMPTY', status: 400 }));
+        await sendJson(req, res, 400, { error: 'The upload is empty.', code: 'UPLOAD_EMPTY', status: 400 });
         return;
       }
       const rawType = req.headers['content-type'];
@@ -303,10 +313,7 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
     }
 
     if (body === null) {
-      res.writeHead(413, { 'Content-Type': 'application/json', Connection: 'close' });
-      res.end(JSON.stringify({ error: `Request body too large (max ${maxBodySize} bytes)` }), () => {
-        req.destroy();
-      });
+      await sendJson(req, res, 413, { error: msg`Request body too large (max ${maxBodySize} bytes)` }, { Connection: 'close' }, () => req.destroy());
       return;
     }
 
@@ -427,16 +434,14 @@ async function dispatchRequest(req: RouteRequest, res: ServerResponse) {
       }
       res.setHeader('ETag', etag);
     }
-    res.writeHead(status, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(status >= 500 ? { ...result, requestId: res.getHeader('X-Request-Id') } : result));
+    await sendJson(req, res, status, status >= 500 ? { ...result, requestId: res.getHeader('X-Request-Id') } : result);
   } catch (error) {
     // Error contract (docs/ARCHITECTURE.md, Request Handling): a thrown error
     // with a 4xx status answers with it; anything else is a generic 500 whose
     // text stays in the log, with the route but never the request body.
     const response = clientError(error, 'Internal Server Error');
     if (response.status === 500) log.error('HTTP', 'Request failed', error, { route: routeKey });
-    if (!res.headersSent) res.writeHead(response.status, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(response.status >= 500 ? { ...response, requestId: res.getHeader('X-Request-Id') } : response));
+    await sendJson(req, res, response.status, response.status >= 500 ? { ...response, requestId: res.getHeader('X-Request-Id') } : response);
   } finally {
     if (temporaryUploadPath) {
       await fs.promises.rm(temporaryUploadPath, { force: true }).catch(() => {});
