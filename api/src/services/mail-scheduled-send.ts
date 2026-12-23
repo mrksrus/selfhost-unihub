@@ -108,7 +108,7 @@ async function assertDraftEditable(userId: string, draftId: string) {
   const schedule = await scheduleOf(userId, draftId);
   if (schedule?.status === 'sending') throw inProgress();
   // The scheduled send runs without the AI's origin, so it would go out without the outgoing-message rule.
-  if (schedule && requestOrigin()?.source === 'ai') {
+  if (schedule?.status === 'scheduled' && requestOrigin()?.source === 'ai') {
     throw conflict('AI_DRAFT_SCHEDULED', 'This message is scheduled to be sent. The person cancels the schedule in UniHub before an AI assistant can change it.');
   }
 }

@@ -3,7 +3,7 @@ import type { SqlExecutor } from '../types';
 
 import fs from 'fs';
 import { db } from '../state';
-import { log } from '../log';
+import { log, requestOrigin } from '../log';
 // Through the facade, as the draft routes did, so their tests can stub sending.
 import { toBooleanFlag, deleteStoredAttachmentFiles, replyThreading, sendEmail } from './mail';
 import { draftThreading } from './mail-send';
@@ -32,6 +32,8 @@ interface DraftRow extends RowDataPacket {
 }
 const readFile = fs.promises.readFile;
 
+const aiDraftScheduled = () => Object.assign(new Error('This message is scheduled to be sent. The person cancels the schedule in UniHub before an AI assistant can change it.'),
+  { status: 409, code: 'AI_DRAFT_SCHEDULED' });
 const sendInProgress = () => Object.assign(new Error('This message is being sent now.'), { status: 409, code: 'SCHEDULED_SEND_IN_PROGRESS' });
 
 interface ExistingAttachment extends RowDataPacket {
@@ -67,6 +69,8 @@ async function saveDraftMutation({ db, userId, emailId, isNew = false, body, mut
       // A send claims the draft's send row before it reads the draft: holding
       // the row here, an edit lands either before the send starts or is refused.
       if (locked.send?.status === 'sending') throw sendInProgress();
+      // Held under the same lock as a schedule, so an AI edit cannot land on a draft scheduled meanwhile.
+      if (locked.send?.status === 'scheduled' && requestOrigin()?.source === 'ai') throw aiDraftScheduled();
     }
     let kept: ExistingAttachment[] = [];
     if (changesAttachments && !isNew) {
