@@ -1,29 +1,41 @@
-import SwiftUI
 import UIKit
 
 @main
-final class AppDelegate: UIResponder, UIApplicationDelegate {}
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        #if DEBUG
+        Storage.resetIfAsked()
+        #endif
+        Storage.excludeFromBackup()
+        return true
+    }
+}
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+    private var controller: AppController? { window?.rootViewController as? AppController }
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: VersionView())
+        window.rootViewController = AppController()
         window.makeKeyAndVisible()
         self.window = window
-    }
-}
-
-struct VersionView: View {
-    var body: some View {
-        VStack(spacing: 8) {
-            Text("UniHub")
-                .font(.largeTitle.bold())
-            Text(BuildInfo.summary)
-                .accessibilityIdentifier("version")
+        if let url = connectionOptions.urlContexts.first?.url {
+            // Once the first screen is up, so a question can show over it.
+            Task { @MainActor [weak self] in self?.controller?.open(url) }
         }
-        .padding()
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        if let url = URLContexts.first?.url { controller?.open(url) }
+    }
+
+    func sceneWillEnterForeground(_ scene: UIScene) {
+        controller?.returnedToForeground()
+    }
+
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        Storage.excludeFromBackup()
     }
 }

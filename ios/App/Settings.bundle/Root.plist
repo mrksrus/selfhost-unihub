@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- UniHub in the iPhone's Settings; the values are the app's own (Storage.swift). -->
+	<key>PreferenceSpecifiers</key>
+	<array>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>Server</string>
+			<key>FooterText</key>
+			<string>With a server older than UniHub 0.44, UniHub works as in a browser: signing in, every page and calls in the page work. The app's own features, such as contacts on this iPhone and widgets, need UniHub 0.44 or later on the server.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSTitleValueSpecifier</string>
+			<key>Title</key>
+			<string>Address</string>
+			<key>Key</key>
+			<string>server</string>
+			<key>DefaultValue</key>
+			<string>Not connected</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSTitleValueSpecifier</string>
+			<key>Title</key>
+			<string>Works as</string>
+			<key>Key</key>
+			<string>mode</string>
+			<key>DefaultValue</key>
+			<string></string>
+			<key>Values</key>
+			<array>
+				<string>browser</string>
+				<string>app</string>
+				<string></string>
+			</array>
+			<key>Titles</key>
+			<array>
+				<string>A browser</string>
+				<string>The UniHub app</string>
+				<string>Not connected</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>FooterText</key>
+			<string>The next time UniHub opens, it shows the connect screen. The sign-in to this server stays until you connect to another one.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
+			<key>Title</key>
+			<string>Change server</string>
+			<key>Key</key>
+			<string>changeServer</string>
+			<key>DefaultValue</key>
+			<false/>
+		</dict>
+	</array>
+</dict>
+</plist>

@@ -15,6 +15,11 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>UniHub uses the camera when you take a photo or turn on video in a call.</string>
 	<key>NSContactsUsageDescription</key>

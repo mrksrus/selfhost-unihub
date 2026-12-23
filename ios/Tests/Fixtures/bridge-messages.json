@@ -1,0 +1,71 @@
+{
+  "about": "Bridge messages as the page posts them (a JSON string) and how the app reads them: type null means ignored, id null means no answer is possible. Read by the iOS unit tests and the page's bridge tests.",
+  "messages": [
+    {
+      "name": "install asks with an id",
+      "raw": "{\"type\": \"install\", \"action\": \"info\", \"id\": \"a1\"}",
+      "type": "install",
+      "id": "a1"
+    },
+    {
+      "name": "haptic needs no answer",
+      "raw": "{\"type\": \"haptic\"}",
+      "type": "haptic",
+      "id": null
+    },
+    {
+      "name": "theme",
+      "raw": "{\"type\": \"theme\", \"dark\": true, \"background\": \"#000000\"}",
+      "type": "theme",
+      "id": null
+    },
+    {
+      "name": "an empty id is no id",
+      "raw": "{\"type\": \"install\", \"action\": \"info\", \"id\": \"\"}",
+      "type": "install",
+      "id": null
+    },
+    {
+      "name": "an id of 64 characters",
+      "raw": "{\"type\": \"install\", \"action\": \"info\", \"id\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"}",
+      "type": "install",
+      "id": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    },
+    {
+      "name": "an id of 65 characters is no id",
+      "raw": "{\"type\": \"install\", \"action\": \"info\", \"id\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+      "type": "install",
+      "id": null
+    },
+    {
+      "name": "a number is no id",
+      "raw": "{\"type\": \"install\", \"action\": \"info\", \"id\": 7}",
+      "type": "install",
+      "id": null
+    },
+    {
+      "name": "not JSON",
+      "raw": "install",
+      "type": null,
+      "id": null
+    },
+    {
+      "name": "a list",
+      "raw": "[1,2]",
+      "type": null,
+      "id": null
+    },
+    {
+      "name": "no type",
+      "raw": "{\"id\": \"a2\"}",
+      "type": null,
+      "id": null
+    },
+    {
+      "name": "a type that is not text",
+      "raw": "{\"type\": 3, \"id\": \"a3\"}",
+      "type": null,
+      "id": null
+    }
+  ]
+}

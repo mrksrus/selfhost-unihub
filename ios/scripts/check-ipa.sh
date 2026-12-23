@@ -11,6 +11,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 app_id=io.github.mrksrus.unihub.sideload
 groups='{"com.apple.security.application-groups":["group.io.github.mrksrus.unihub.sideload"]}'
 version=$(sed -n 's/^MARKETING_VERSION *= *//p' "$root/Config/Version.xcconfig")
+pre_release=$(sed -n 's/^UNIHUB_PRE_RELEASE *= *//p' "$root/Config/Version.xcconfig")
 usage_keys=(NSCameraUsageDescription NSMicrophoneUsageDescription NSFaceIDUsageDescription NSContactsUsageDescription NSLocalNetworkUsageDescription NSPhotoLibraryAddUsageDescription)
 
 work=$(mktemp -d)
@@ -40,6 +41,9 @@ links_stay_inside() { # every symbolic link resolves inside the bundle
 ios_arm64() { is "$(lipo -archs "$1")" arm64 && vtool -show-build "$1" | grep -qE '^ *platform IOS$' && vtool -show-build "$1" | grep -qE '^ *minos 26\.0$'; }
 unsigned_or_linker() { local f; f=$(signature_flags "$1"); [[ -z "$f" || "$f" == *linker-signed* ]] && [[ -z "$(entitlements "$1")" ]]; }
 adhoc_with_group() { local f; f=$(signature_flags "$1"); [[ "$f" == *adhoc* && "$f" != *linker-signed* ]] && is "$(entitlements "$1")" "$groups"; }
+# The Device check's origin (App/DeviceCheck), long enough to be stored as a plain string in the binary.
+device_check() { grep -qa 'unihub-check://device' "$1"; }
+no_device_check() { ! device_check "$1"; }
 signed_by_rehearsal() { codesign -dvv "$1" 2>&1 | grep -q '^Authority=UniHub CI rehearsal$' && is "$(entitlements "$1")" "$groups"; }
 
 # check_bundle <app> <channel>: what both files share
@@ -62,7 +66,9 @@ check_bundle() {
   check "a privacy manifest" plutil -lint "$app/PrivacyInfo.xcprivacy"
   if [[ "$release" == --release ]]; then
     check "version equals package.json" is "$version" "$(raw "$root/../package.json" version)"
-    # shortcut: the Device check screen does not exist yet; its absence is checked once it does.
+    check "no Device check" no_device_check "$app/UniHub"
+  elif [[ "$pre_release" == YES ]]; then
+    check "the Device check of a pre-release" device_check "$app/UniHub"
   fi
 }
 
