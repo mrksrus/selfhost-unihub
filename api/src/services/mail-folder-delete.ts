@@ -299,8 +299,7 @@ async function deleteNow({ userId, slug, server = false, copies }: DeleteRequest
       log.warn('MAIL', `The mail server did not ${doing} a folder`, { provider: 'imap' }, error);
       if (missingWording(error)) {
         outcomes.set(box, 'changed');
-        return conflict('FOLDER_CHANGED', msg`The mail server (${addressOf(box)}) answered that this folder does not exist, but without confirming it, so nothing was deleted there. `
-          + 'Sync the account, then refresh the folders and try again. If the folder is gone at the provider, its mail leaves the folder at that sync.', { changed_on: [addressOf(box)] });
+        return conflict('FOLDER_CHANGED', msg`The mail server (${addressOf(box)}) answered that this folder does not exist, but without confirming it, so nothing was deleted there. Sync the account, then refresh the folders and try again. If the folder is gone at the provider, its mail leaves the folder at that sync.`, { changed_on: [addressOf(box)] });
       }
       // A DELETE sent without a tagged answer (connection lost, no reply in time) may have run: unknown, not refused.
       if (doing === 'delete' && !(error as ProtocolError)?.responseStatus) {

@@ -11,7 +11,7 @@ import { deviceLock } from '@/lib/platform';
 import { ApiError } from '@/lib/api-error';
 import type { InviteAcceptRequest } from '../../api/src/contracts/organisation';
 import type { StartResponse } from '../../api/src/contracts/start';
-import { languageAnswered } from '@/i18n';
+import { languageAnswered, setLanguage } from '@/i18n';
 
 const AUTH_CHANGE_KEY = 'unihub:auth-change';
 // A busy server (a saturated database) can take far longer than this; the
@@ -106,6 +106,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const saved = await loadOfflineSession();
         if (saved && version === authVersion.current) {
           answered = true;
+          // Counts as the start's answer, so a later online answer never reloads a page in use.
+          languageAnswered('start', {});
           setOfflineAccount(saved.user.id);
           setOfflineMode(true);
           setIsOffline(true);
@@ -323,6 +325,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearLocalSession();
         void resetBackgroundNotificationState();
         broadcastAuthChange();
+        // The last person's choice must not speak for the next one on this device.
+        setLanguage({ own: null });
       }
     }
   };

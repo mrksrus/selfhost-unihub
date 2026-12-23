@@ -47,8 +47,13 @@ function tr(lang: Lang, text: string | Msg): string {
     return german === undefined ? text.toString() : fill(german, text.values);
   }
   if (lang !== 'de' || typeof text !== 'string') return text;
-  const german = DE.get(text);
-  if (german !== undefined) return german;
+  return DE.get(text) ?? text;
+}
+
+// Only stored sentences (a worker's error, a policy's reason) are matched by pattern:
+// a pattern applied to any text would rewrite a provider's message that happens to fit.
+function byPattern(text: string) {
+  if (text.length > 1000) return text;
   for (const { key, order, pattern } of PATTERNS) {
     const match = pattern.exec(text);
     if (!match) continue;
@@ -59,8 +64,12 @@ function tr(lang: Lang, text: string | Msg): string {
   return text;
 }
 
-/** A sentence that may be absent (a stored error column, a policy's reason). */
-const trMaybe = (lang: Lang, text: string | Msg | null | undefined) => text === null || text === undefined ? null : tr(lang, text);
+/** A stored sentence that may be absent (a stored error column, a policy's reason). */
+const trMaybe = (lang: Lang, text: string | Msg | null | undefined) => {
+  if (text === null || text === undefined) return null;
+  if (lang !== 'de' || text instanceof Msg || DE.has(text)) return tr(lang, text);
+  return byPattern(text);
+};
 
 export { LANGUAGES, isLang, Msg, msg, s, tr, trMaybe };
 export type { Lang };
