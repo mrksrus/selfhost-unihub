@@ -125,7 +125,8 @@ final class ContactsSyncTests: XCTestCase {
         server.fail = { $0.contains("/photo") }
         await sync.sync()
         server.fail = nil
-        XCTAssertEqual((await sync.answer("status")["state"] as? [String: Any])?["problem"] as? String, "failed")
+        let stopped = await sync.answer("status")["state"] as? [String: Any]
+        XCTAssertEqual(stopped?["problem"] as? String, "failed")
         XCTAssertEqual(try mine().first { $0.givenName == "Ada" }?.jobTitle, "")
 
         // UniHub puts both back and the phone is edited elsewhere: the earlier change is no deletion on the phone.
