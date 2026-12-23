@@ -21,15 +21,16 @@ test('an email link in a message opens UniHub\'s composer filled from it, or sta
   const messageLink = page.frameLocator('iframe[title^="email-"]').getByRole('link', { name: 'Write to Ada' });
   try {
     // The original appearance shows the message's own links.
-    await setSettings(browser, { email_link_behavior: 'internal', reading_format: 'original' });
     await app.open('/mail');
+    await setSettings(browser, { email_link_behavior: 'internal', reading_format: 'original' });
+    await browser.reload();
     await openMessage(screen, subject, mailbox);
     const [composer] = await Promise.all([page.waitForEvent('popup'), messageLink.click()]);
     const dialog = composer.getByRole('dialog').filter({ has: composer.getByLabel('Subject') });
     await dialog.waitFor({ timeout: 60_000 });
     expect(await dialog.locator('input').and(dialog.getByLabel('Subject')).first().inputValue()).toBe(`Hello ${id} & more`);
     for (const [field, address] of [['To', `ada.${id}@example.org`], ['Cc', `ben.${id}@example.org`]]) {
-      expect(await dialog.getByRole('list', { name: `${field} recipients` }).getByText(address).count(), `${address} in ${field}`).toBe(1);
+      expect(await dialog.getByRole('combobox', { name: field, exact: true }).inputValue(), `${address} in ${field}`).toBe(address);
     }
     expect(await dialog.innerText()).toMatch(new RegExp(`First line ${id}\\s+Second line`));
     expect(await dialog.innerText(), 'nothing of the link is attached').not.toContain('passwd');

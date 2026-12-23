@@ -21,6 +21,8 @@ Email links open UniHub's composer. The Android apps need no update.
   Chromium-based browsers, and Settings › Mail › Email links on other
   websites asks Firefox and other browsers that allow it. Safari does not.
   Signed out, an email link opens the composer after signing in.
+  Reference pictures: `settings-mail-swipe-phone-*` are replaced (the new
+  row above moves the section by less than a pixel).
 
 ## 0.47.1 Event length
 

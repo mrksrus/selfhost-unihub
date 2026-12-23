@@ -112,7 +112,7 @@ test('two people write to each other: read marks, an edit and a delete reach bot
     await browser.reload();
     await alexMessages.getByRole('link', address).tap();
     await expect(browser).toHaveURL(/\/mail/);
-    await expect(screen.getByRole('list', 'To recipients').getByText(address)).toBeVisible();
+    await expect(screen.getByRole('combobox', 'To')).toHaveValue(address);
     passed = true;
   } finally {
     if (!passed) await keepScreen(page, 'blair');
