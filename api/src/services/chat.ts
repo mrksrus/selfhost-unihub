@@ -22,7 +22,8 @@ import { publishChatChanged, publishChatPresence, realtime } from './realtime';
 import { enqueueFromSource, processNotificationJobs } from './notifications';
 import { deleteMessageFiles, tieAttachments } from './chat-attachments';
 import { placeholders } from './sql';
-import { msg } from '../i18n';
+import { msg, s, tr, trMaybe } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 // Conversations, groups, messages, marks, the personal archive and presence.
 // The server stores and hands out opaque bytes; what it decides is
@@ -123,16 +124,18 @@ interface PeerState { user_id: string | null; name: string; reason: string | nul
 /** Whether a person can be written to: active, Chat on, and (for a message) a chat device. ready leaves out the device. */
 async function peerState(peerId: string | null, executor: SqlExecutor = db): Promise<PeerState> {
   const [[user]] = await executor.execute<RowDataPacket[]>("SELECT COALESCE(NULLIF(full_name, ''), email) AS name, is_active FROM users WHERE id = ?", [peerId]);
-  if (!peerId || !user) return { user_id: null, name: 'Deleted person', reason: 'This person was deleted.', ready: false, active: false };
+  if (!peerId || !user) return { user_id: null, name: s('Deleted person'), reason: s('This person was deleted.'), ready: false, active: false };
   const name = String(user.name);
-  const off = !user.is_active ? `${name} is deactivated.` : !await isModuleEnabled(peerId!, 'chat', executor) ? chatOff(name) : null;
+  const off = !user.is_active ? deactivated(name) : !await isModuleEnabled(peerId!, 'chat', executor) ? chatOff(name) : null;
   const reason = off ?? ((await validDevices([peerId!], executor)).length ? null : noDevice(name, (await setUp([peerId!], executor)).get(peerId!)));
   return { user_id: peerId, name, reason, ready: !off, active: !!user.is_active };
 }
-const chatOff = (name: string) => `Chat is off for ${name}.`;
+// Kept as English text in a person's state; read in the reader's language where it is shown or refused (trMaybe).
+const deactivated = (name: string) => String(msg`${name} is deactivated.`);
+const chatOff = (name: string) => String(msg`Chat is off for ${name}.`);
 // Without a valid chat device: never chose a chat passphrase, signed every device out of Chat, or has joined devices that are all left out (none opened UniHub since the change of suite, and its window is over).
-const noDevice = (name: string, joined: boolean | undefined) => joined ? `${name} has not opened UniHub since Chat's encryption was strengthened.`
-  : joined === false ? `${name} is not signed in to Chat on any device.` : `${name} has not set up Chat yet.`;
+const noDevice = (name: string, joined: boolean | undefined) => String(joined ? msg`${name} has not opened UniHub since Chat's encryption was strengthened.`
+  : joined === false ? msg`${name} is not signed in to Chat on any device.` : msg`${name} has not set up Chat yet.`);
 /** The people who set Chat up, each with whether a device of theirs has joined Chat. */
 const setUp = async (ids: readonly string[], executor: SqlExecutor) => new Map((await executor.execute<RowDataPacket[]>(
   `SELECT a.user_id, EXISTS (SELECT 1 FROM chat_devices cd WHERE cd.user_id = a.user_id AND cd.device_id IS NOT NULL AND cd.approved_at IS NOT NULL) AS joined
@@ -151,7 +154,7 @@ async function peopleStates(ids: readonly string[], executor: SqlExecutor = db):
   return new Map(users.map(user => {
     const id = String(user.id);
     const name = String(user.name);
-    const reason = !user.is_active ? `${name} is deactivated.` : !chatOn.has(id) ? chatOff(name) : enrolled.has(id) ? null : noDevice(name, accounts.get(id));
+    const reason = !user.is_active ? deactivated(name) : !chatOn.has(id) ? chatOff(name) : enrolled.has(id) ? null : noDevice(name, accounts.get(id));
     const values = settings.get(id)!;
     return [id, { name, email: String(user.email), active: !!user.is_active, reason, presence: values.chat_presence, receipts: values.chat_read_receipts }];
   }));
@@ -184,7 +187,7 @@ async function describeConversations(userId: string, ids: readonly string[], exe
   const named = rows.map(row => row.kind === 'group' ? addedBy(String(row.id)) : otherOf(row.direct_key, userId)).filter((id): id is string => !!id);
   const followed = [...reach.values()].flatMap(({ follows }) => follows?.kind === 'group' ? [follows.id] : []);
   const [states, groupNamed] = await Promise.all([peopleStates([...new Set([userId, ...named])], executor), groupNames(followed, executor)]);
-  const mine = states.get(userId);
+  const mine = states.get(userId), lang = await currentLanguage();
   return rows.map((row): ChatConversation => {
     const id = String(row.id);
     const base = {
@@ -211,10 +214,10 @@ async function describeConversations(userId: string, ids: readonly string[], exe
     }
     const peerId = otherOf(row.direct_key, userId);
     const theirs = peerId ? states.get(peerId) : undefined;
-    const reason = theirs ? theirs.reason : 'This person was deleted.';
+    const reason = trMaybe(lang, theirs ? theirs.reason : 'This person was deleted.');
     return {
       ...base, kind: 'direct',
-      peer: { user_id: theirs ? peerId : null, name: theirs?.name ?? 'Deleted person', active: !!theirs?.active, can_write: !reason, reason,
+      peer: { user_id: theirs ? peerId : null, name: theirs?.name ?? tr(lang, 'Deleted person'), active: !!theirs?.active, can_write: !reason, reason,
         online: mine?.presence && theirs?.presence ? realtime.isPresent(peerId!) : null } satisfies ChatPeer,
       peer_read_seq: mine?.receipts && theirs?.receipts ? Number(row.peer_read_seq) : null,
       peer_delivered_seq: Number(row.peer_delivered_seq),
@@ -242,7 +245,7 @@ async function startConversation(userId: string, input: unknown): Promise<{ conv
   if (!id || !await can(userId, conversationOf(id), 'member')) {
     const peer = await peerState(peerId);
     if (!peer.user_id) throw notFound('USER_NOT_FOUND', 'User not found');
-    if (!peer.ready) throw forbidden('CHAT_UNAVAILABLE', peer.reason!);
+    if (!peer.ready) throw forbidden('CHAT_UNAVAILABLE', trMaybe(await currentLanguage(), peer.reason)!);
     id = await withTransaction(async cx => {
       const [insert] = await cx.execute<ResultSetHeader>("INSERT IGNORE INTO chat_conversations (id, kind, direct_key, created_by) VALUES (?, 'direct', ?, ?)",
         [crypto.randomUUID(), key, userId]);
@@ -267,7 +270,7 @@ async function startConversation(userId: string, input: unknown): Promise<{ conv
 async function assertAddable(cx: SqlExecutor, userId: string, wide: boolean, personId: string) {
   const person = await peerState(personId, cx);
   if (!person.user_id) throw notFound('USER_NOT_FOUND', 'User not found');
-  if (!person.ready) throw forbidden('CHAT_UNAVAILABLE', person.reason!);
+  if (!person.ready) throw forbidden('CHAT_UNAVAILABLE', trMaybe(await currentLanguage(), person.reason)!);
   if (!wide && !await shareAGroup(userId, personId, cx)) throw forbidden('CHAT_OUT_OF_REACH', 'You can add only people who share a group with you.');
 }
 const reachesAnyone = async (userId: string, executor: SqlExecutor) =>
@@ -427,13 +430,13 @@ async function chatMembers(userId: string, conversationId: string): Promise<Chat
   const [marks] = await db.execute<RowDataPacket[]>('SELECT user_id, read_seq, delivered_seq, joined_seq FROM chat_members WHERE conversation_id = ?', [conversationId]);
   const marksOf = new Map(marks.map(row => [String(row.user_id), row]));
   const states = await peopleStates([...new Set([userId, ...people])]);
-  const mine = states.get(userId);
+  const mine = states.get(userId), lang = await currentLanguage();
   return people.flatMap((id): ChatMember[] => {
     const state = states.get(id);
     if (!state) return [];
     const row = marksOf.get(id);
     return [{
-      user_id: id, name: state.name, email: state.email, role: conversation.kind === 'group' && managers.has(id) ? 'manager' : 'member', active: state.active, reason: state.reason,
+      user_id: id, name: state.name, email: state.email, role: conversation.kind === 'group' && managers.has(id) ? 'manager' : 'member', active: state.active, reason: trMaybe(lang, state.reason),
       online: mine?.presence && state.presence ? realtime.isPresent(id) : null,
       read_seq: mine?.receipts && state.receipts ? Number(row?.read_seq ?? 0) : null,
       delivered_seq: Number(row?.delivered_seq ?? 0),
@@ -587,7 +590,7 @@ async function postMessage(userId: string, token: string | null, conversationId:
     const direct = conversation.kind !== 'group';
     if (direct) {
       const peer = await peerState(otherOf(conversation.direct_key, userId), cx);
-      if (peer.reason) throw forbidden('CHAT_UNAVAILABLE', peer.reason);
+      if (peer.reason) throw forbidden('CHAT_UNAVAILABLE', trMaybe(await currentLanguage(), peer.reason)!);
     }
     const people = await conversationPeople(conversationId, cx);
     const devices = await validDevices(people, cx);

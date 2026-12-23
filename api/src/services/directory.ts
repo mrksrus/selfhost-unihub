@@ -10,7 +10,7 @@ import { withTransaction } from './transactions';
 import { recordAudit } from './audit';
 import { membershipsByUser } from './groups';
 import { can as roleCan } from '../security/permissions';
-import { msg } from '../i18n';
+import { msg, s } from '../i18n';
 
 // The company directory (F11): every active person with their account's name
 // and email and the phone, job title and department of directory_entries.
@@ -34,7 +34,7 @@ function versionOf(entry: Omit<DirectoryEntry, 'version'>) {
 }
 
 /** The book's sentence while the reader sees only their groups. */
-const OWN_GROUPS = 'The people of your groups, as your administrator set.';
+const OWN_GROUPS = s('The people of your groups, as your administrator set.');
 
 /**
  * Whether the reader sees only the people of their groups: OWN_GROUPS, or

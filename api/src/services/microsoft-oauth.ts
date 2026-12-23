@@ -3,7 +3,7 @@ import type { MicrosoftAudience, MicrosoftRegistration, MicrosoftTestResult } fr
 import type { FailureKind, OAuthFailure } from './oauth-providers';
 
 import { db } from '../state';
-import { msg } from '../i18n';
+import { msg, s } from '../i18n';
 import { providerEngine } from './oauth-providers';
 
 // Microsoft (Entra ID) as the sign-in provider of Microsoft 365 mailboxes
@@ -73,18 +73,18 @@ const engine = providerEngine<StoredRegistration, MicrosoftService>({
   signedInNames: claims => [claims.preferred_username, claims.email, claims.upn],
   classify,
   messages: {
-    grant: 'Microsoft ended the sign-in of this mailbox. Sign in again.',
-    wrong_secret: 'Microsoft refused the client secret of the app registration. An administrator has to enter a new one in Server settings.',
-    secret_expired: 'The client secret of the app registration has expired.',
-    unknown_application: 'Microsoft does not know this application or directory.',
-    consent: "Your organisation's Microsoft administrator has to approve UniHub first.",
-    cancelled: 'Sign-in was cancelled.',
-    unreachable: 'Microsoft could not be reached. Try again later.',
-    not_set_up: 'Microsoft sign-in is not set up on this server.',
-    refused: 'Microsoft refused the sign-in.',
+    grant: s('Microsoft ended the sign-in of this mailbox. Sign in again.'),
+    wrong_secret: s('Microsoft refused the client secret of the app registration. An administrator has to enter a new one in Server settings.'),
+    secret_expired: s('The client secret of the app registration has expired.'),
+    unknown_application: s('Microsoft does not know this application or directory.'),
+    consent: s("Your organisation's Microsoft administrator has to approve UniHub first."),
+    cancelled: s('Sign-in was cancelled.'),
+    unreachable: s('Microsoft could not be reached. Try again later.'),
+    not_set_up: s('Microsoft sign-in is not set up on this server.'),
+    refused: s('Microsoft refused the sign-in.'),
   },
-  refusedNotice: 'Microsoft refused the client secret. Mailboxes wait until a new secret is entered.',
-  notice: { title: 'Microsoft 365 sign-in', url: '/admin/microsoft' },
+  refusedNotice: s('Microsoft refused the client secret. Mailboxes wait until a new secret is entered.'),
+  notice: { title: s('Microsoft 365 sign-in'), url: '/admin/microsoft' },
   fetch: (url, init) => self().microsoftFetch(url, init),
 });
 const { loadRegistration, saveRegistration, connectedAccounts, redirectUri, authorizeUrl, redeemCode, accessToken } = engine;
@@ -125,7 +125,7 @@ async function checkSecretExpiry(executor: SqlExecutor = db) {
   const days = Math.round((Date.parse(`${expires}T00:00:00Z`) - Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`)) / DAY_MS);
   if (![30, 7, 0].includes(days)) return;
   await (require('./notifications') as typeof import('./notifications')).enqueueRegistrationNotice(`expiry:${expires}:${days}`,
-    days ? msg`The Microsoft 365 client secret expires in ${days} days.` : 'The Microsoft 365 client secret expires today.', engine.provider.notice);
+    days ? msg`The Microsoft 365 client secret expires in ${days} days.` : s('The Microsoft 365 client secret expires today.'), engine.provider.notice);
 }
 
 export {

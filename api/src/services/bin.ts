@@ -11,7 +11,8 @@ import { isModuleEnabled } from './module-settings';
 import { utcIso as iso, placeholders } from './sql';
 import { recordActivity } from './activity';
 import type { Activity } from './activity';
-import { msg } from '../i18n';
+import { msg, trMaybe } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 // The bin (0.28, D13, P-31): what a person deletes in UniHub that has no
 // trash of its own at a provider. Contacts, events and tasks (also those of a
@@ -460,7 +461,9 @@ async function restoreFromBin(userId: string, input: unknown): Promise<BinRestor
       failed.push(...group.map(row => ({ id: row.id, error: message, code })));
     }
   }
-  return { restored, failed };
+  // Notes and refusals are sentences of the catalogue: here in the language of the person restoring.
+  const lang = await currentLanguage();
+  return { restored: restored.map(item => ({ ...item, note: trMaybe(lang, item.note) })), failed: failed.map(item => ({ ...item, error: trMaybe(lang, item.error)! })) };
 }
 
 async function restoreBinItem(userId: string, id: string, input?: unknown) {

@@ -13,6 +13,8 @@ import { isDraftSendRunning, loadDraftEmail, lockDraftForSend, sendStoredDraft, 
 import { sendOnce } from './mail';
 import { STALE_PENDING_SECONDS } from './mail-send';
 import { getReceipt } from './mail-engine/repository';
+import { s, trMaybe } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 // Scheduled send (0.24): a stored draft sends itself at a chosen time, once.
 // Each schedule has its own send-once key (client_key, mail_command_receipts),
@@ -37,7 +39,7 @@ const MAX_LEAD_MS = 366 * 24 * 60 * 60 * 1000;
 const STALE_SENDING_SECONDS = 600;
 const staleSql = "s.status = 'sending' AND s.updated_at < UTC_TIMESTAMP() - INTERVAL IF(s.origin = 'send_now', ?, ?) SECOND";
 const BATCH = 20;
-const UNKNOWN_TEXT = 'The connection to the mail server was lost after the message was handed over. Check Sent before sending it again.';
+const UNKNOWN_TEXT = s('The connection to the mail server was lost after the message was handed over. Check Sent before sending it again.');
 
 interface ScheduleRow extends RowDataPacket {
   id: string; user_id: string; email_id: string; send_at: Date | string; status: ScheduledSend['status'];
@@ -82,7 +84,7 @@ async function scheduleDraft(userId: string, draftId: string, input: unknown): P
         VALUES (?, ?, ?, ?, ?, ?)`, [crypto.randomUUID(), userId, draftId, locked.accountId, sendAt, `scheduled-${crypto.randomUUID()}`]);
     }
     const [[saved]] = await connection.execute<ScheduleRow[]>('SELECT * FROM mail_scheduled_sends WHERE email_id = ? AND user_id = ?', [draftId, userId]);
-    return present(saved);
+    return { ...present(saved), last_error: trMaybe(await currentLanguage(), saved.last_error) };
   });
 }
 
@@ -164,7 +166,7 @@ function failureText(error: unknown) {
   if (error instanceof ApiError || (typeof (error as ApiError)?.status === 'number' && (error as ApiError).status! < 500)) return String((error as Error).message).slice(0, 255);
   const message = String((error as Error)?.message || '');
   if (/inactive or disconnected|No password configured|Mail module is disabled|Account not found/.test(message)) return message.slice(0, 255);
-  return 'The mail server did not accept the message.';
+  return s('The mail server did not accept the message.');
 }
 
 async function settle(row: ScheduleRow, status: 'failed' | 'unknown' | 'sent', lastError: string | null) {

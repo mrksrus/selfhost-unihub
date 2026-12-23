@@ -9,6 +9,8 @@
 import type { MicrosoftFailure } from './microsoft-oauth';
 import * as oauth from './microsoft-oauth';
 import { allDayRange, expandCalendarObject, utcToZonedFields } from './calendar-ical';
+import { refusalError, type Message } from '../http/errors';
+import { msg } from '../i18n';
 
 type Component = InstanceType<typeof ICAL.Component>;
 type Time = InstanceType<typeof ICAL.Time>;
@@ -37,7 +39,7 @@ const RETRIES = 3;
 const PARALLEL = 2;
 const DAY_MS = 86400000;
 
-const graphError = (message: string, status: number, code?: string) => Object.assign(new Error(message), { status, ...(code ? { code } : {}) });
+const graphError = (message: Message, status: number, code?: string) => refusalError(message, { status, ...(code ? { code } : {}) });
 const conflict = () => graphError('The event was changed in Outlook in the meantime. It has been refreshed; please review it and try again.', 409, 'CALDAV_CONFLICT');
 const enc = encodeURIComponent;
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -75,7 +77,7 @@ async function request<T>(login: GraphLogin, method: string, path: string, { bod
     }
     if (response.status === 404 && allow404) return null;
     if (response.status === 412) throw conflict();
-    if (!response.ok) throw graphError(`Microsoft answered ${response.status}.`, response.status);
+    if (!response.ok) throw graphError(msg`Microsoft answered ${response.status}.`, response.status);
     return response.status === 204 || response.status === 202 ? {} as T : await response.json() as T;
   }
 }

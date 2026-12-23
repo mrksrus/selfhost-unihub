@@ -72,6 +72,8 @@ object Widgets {
     private const val ROOMY_DP = 300
     // The server's own way of writing a task's time.
     private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+    // Day and month names in German on a German phone; any other phone reads the English texts, with British names as before.
+    private fun dateLocale(context: Context) = context.resources.configuration.locales[0].takeIf { it.language == "de" } ?: Locale.UK
 
     // ── The store ──────────────────────────────────────────────────────
 
@@ -123,8 +125,8 @@ object Widgets {
             val at = try { Instant.parse(answer.getString("generated_at")).atZone(zone(answer)) } catch (_: Exception) {
                 return context.getString(if (failed) R.string.widget_server_error else R.string.widget_offline)
             }
-            val pattern = if (at.toLocalDate() == LocalDate.now(at.zone)) "HH:mm" else "EEE d MMM, HH:mm"
-            return context.getString(if (failed) R.string.widget_server_stale else R.string.widget_stale, at.format(DateTimeFormatter.ofPattern(pattern, Locale.UK)))
+            val pattern = if (at.toLocalDate() == LocalDate.now(at.zone)) "HH:mm" else context.getString(R.string.widget_date_time_pattern)
+            return context.getString(if (failed) R.string.widget_server_stale else R.string.widget_stale, at.format(DateTimeFormatter.ofPattern(pattern, dateLocale(context))))
         }
         if (answer.optString("detail") == "none") return context.getString(R.string.widget_titles_hidden)
         val more = answer.optInt("more_tasks")
@@ -401,7 +403,7 @@ object Widgets {
         private fun dayText(day: LocalDate): String = when (day) {
             LocalDate.now(zone) -> context.getString(R.string.widget_today)
             LocalDate.now(zone).plusDays(1) -> context.getString(R.string.widget_tomorrow)
-            else -> day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK))
+            else -> day.format(DateTimeFormatter.ofPattern(context.getString(R.string.widget_date_pattern), dateLocale(context)))
         }
     }
 }

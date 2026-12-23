@@ -35,16 +35,22 @@ const DE = new Map(Object.entries(GERMAN as Record<string, string>).filter(([, g
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // A stored English sentence that was written with values (a worker's error,
 // a policy's reason) finds its German through the pattern, the values kept as they came.
-const PATTERNS = [...DE.keys()].filter(key => /\{\d+\}/.test(key)).map(key => {
+// The longest fixed text first, so the most specific sentence wins; one with fewer than two fixed words could fit a provider's own text and is left out.
+const fixed = (key: string) => key.replace(/\{\d+\}/g, '');
+const PATTERNS = [...DE.keys()].filter(key => /\{\d+\}/.test(key) && (fixed(key).match(/\p{L}{2,}/gu) ?? []).length >= 2).sort((a, b) => fixed(b).length - fixed(a).length).map(key => {
   const order: number[] = [];
   const source = key.split(/\{(\d+)\}/).map((part, index) => index % 2 ? (order.push(Number(part)), '(.+?)') : escape(part)).join('');
   return { key, order, pattern: new RegExp(`^${source}$`, 's') };
 });
 
+// A value that is itself a sentence (a Msg) is put into German too; a number grouped the English way (20,000) gets German points.
+const germanValue = (value: unknown): unknown => value instanceof Msg ? tr('de', value)
+  : typeof value === 'string' && /^\d{1,3}(,\d{3})+$/.test(value) ? value.replace(/,/g, '.') : value;
+
 function tr(lang: Lang, text: string | Msg): string {
   if (text instanceof Msg) {
     const german = lang === 'de' ? DE.get(text.pattern) : undefined;
-    return german === undefined ? text.toString() : fill(german, text.values);
+    return german === undefined ? text.toString() : fill(german, text.values.map(germanValue));
   }
   if (lang !== 'de' || typeof text !== 'string') return text;
   return DE.get(text) ?? text;
@@ -59,7 +65,7 @@ function byPattern(text: string) {
     if (!match) continue;
     const values: string[] = [];
     order.forEach((index, group) => { values[index] = match[group + 1]; });
-    return fill(DE.get(key)!, values);
+    return fill(DE.get(key)!, values.map(germanValue));
   }
   return text;
 }

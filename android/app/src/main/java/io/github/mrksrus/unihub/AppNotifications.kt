@@ -127,8 +127,8 @@ object AppNotifications {
         val body = JSONObject().put("keys", JSONObject().put("p256dh", keys.p256dh()).put("auth", keys.authSecret()))
         device(context, origin)?.let { body.put("replaces", it.id) }
         val answer = AppSession.request(context, origin, "POST", "/api/notifications/android/devices", session, current, body)
-        if (answer.status == 401) throw Problem("Sign in to UniHub first.")
-        if (answer.status != 200) throw Problem(answer.json()?.optString("error")?.takeIf { it.isNotEmpty() } ?: "The server could not turn on notifications.")
+        if (answer.status == 401) throw Problem(context.getString(R.string.notifications_sign_in_first))
+        if (answer.status != 200) throw Problem(answer.json()?.optString("error")?.takeIf { it.isNotEmpty() } ?: context.getString(R.string.notifications_server_failed))
         val json = answer.json() ?: throw IOException("No answer")
         current.check()
         val device = Device(user, json.getString("device"), json.getString("endpoint"), keys)
@@ -175,10 +175,10 @@ object AppNotifications {
     /** Registers this phone for the signed-in user and starts the connection. */
     fun turnOn(context: Context, origin: String) {
         try {
-            if (!serverOffers(origin)) throw Problem("This UniHub server does not send notifications to the app yet. Update the server first.")
-            val session = AppSession.cookie(origin) ?: throw Problem("Sign in to UniHub first.")
+            if (!serverOffers(origin)) throw Problem(context.getString(R.string.notifications_server_too_old))
+            val session = AppSession.cookie(origin) ?: throw Problem(context.getString(R.string.notifications_sign_in_first))
             val current = Current { AppSession.sessionOf(AppSession.cookie(origin)) == AppSession.sessionOf(session) }
-            val user = signedInUser(context, origin, session, current) ?: throw Problem("Sign in to UniHub first.")
+            val user = signedInUser(context, origin, session, current) ?: throw Problem(context.getString(R.string.notifications_sign_in_first))
             // New keys each time it is turned on.
             register(context, origin, session, user, current)
             setEnabled(context, origin, user, true)
@@ -186,10 +186,10 @@ object AppNotifications {
         } catch (error: Problem) {
             throw error
         } catch (_: AppSession.Stale) {
-            throw Problem("You signed in or out meanwhile. Try again.")
+            throw Problem(context.getString(R.string.notifications_session_changed))
         } catch (error: Exception) {
             Log.w(TAG, "Turning on failed: ${error.javaClass.simpleName}")
-            throw Problem("Could not reach the server. Check your connection and try again.")
+            throw Problem(context.getString(R.string.notifications_unreachable))
         }
         NotificationService.start(context)
         NotificationService.scheduleWatchdog(context)

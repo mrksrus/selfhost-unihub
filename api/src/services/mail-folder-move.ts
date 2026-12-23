@@ -5,7 +5,7 @@ import type { ProtocolConnection, ProtocolError } from '../types/imap-protocol';
 
 import { db } from '../state';
 import { log } from '../log';
-import { ApiError as HttpError, badRequest, conflict, notFound } from '../http/errors';
+import { ApiError as HttpError, badRequest, conflict, notFound, refusalError, type Message } from '../http/errors';
 import * as imapClient from './mail-imap-client';
 import { guardImapConnection, runGuardedImap, closeImapConnection } from './mail-imap-guard';
 import { buildImapConnectionConfig } from './mail-host-policy';
@@ -18,7 +18,8 @@ import { isVirtualMailFolderName, listAvailableImapFolders, loadMailFolderTree, 
 import { sameGeneration } from './mail-folder-delete';
 import { withPersonLock } from './person-lock';
 import { publishMailChanged } from './realtime';
-import { msg } from '../i18n';
+import { msg, s, trMaybe } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 /**
  * Moving and renaming a mail folder: one IMAP RENAME of its path (the server
@@ -40,7 +41,7 @@ const WAIT_MS = 25000;
 const ACCEPTED_FOR_MS = 60000;
 // The engine's pauses the person's own move lifts (enqueueJob with foreground).
 const USER_PAUSES = ['Mail module disabled', 'Mail background paused'];
-const fail = (status: number, message: string): ApiError => Object.assign(new Error(message), { status });
+const fail = (status: number, message: Message): ApiError => refusalError(message, { status });
 const gmail = (path: string) => /^\[(Gmail|Google Mail)\]/i.test(path);
 
 async function readNotes(cx: Pick<SqlExecutor, 'execute'>, userId: string, accountId: string, sourceId: string | null = null): Promise<Found[]> {
@@ -122,7 +123,7 @@ async function admit({ userId, folder, name, parentId }: MoveRequest) {
 }
 
 // What a job's `error` carries back to the waiting request: a code and the person's sentence.
-const failed = (code: string, message: string) => ({ success: false, error: `${code}: ${message}`.slice(0, 255) });
+const failed = (code: string, message: Message) => ({ success: false, error: `${code}: ${message}`.slice(0, 255) });
 const STATUS: Record<string, number> = { FOLDER_CHANGED: 409, FOLDER_EXISTS: 409, MOVE_EXPIRED: 409 };
 
 /**
@@ -141,8 +142,9 @@ async function moveMailFolder(request: MoveRequest) {
     if (job?.state === 'idle') return { pending: false };
     if (job?.state === 'paused' || job?.state === 'cancelled') throw fail(409, 'The mail account was paused before the folder was moved. Nothing was changed.');
     if (job?.state === 'error') {
-      const [, code = 'MAIL_SERVER_ERROR', message = 'The folder could not be moved.'] = /^([A-Z_]+): (.*)$/s.exec(String(job.error || '')) || [];
-      throw Object.assign(new HttpError(STATUS[code] ?? 502, code, message), { expose: true });
+      const [, code = 'MAIL_SERVER_ERROR', message = s('The folder could not be moved.')] = /^([A-Z_]+): (.*)$/s.exec(String(job.error || '')) || [];
+      // The job stored its sentence in English: read here in the language of the waiting request.
+      throw Object.assign(new HttpError(STATUS[code] ?? 502, code, trMaybe(await currentLanguage(), message)!), { expose: true });
     }
     if (Date.now() >= deadline) return { pending: true };
     await new Promise(resolve => setTimeout(resolve, 250));
@@ -243,10 +245,10 @@ async function runFolderRenameJob({ job, account, runnable, fence }: { job: Clai
     try { connection = await connect(account); } catch (error) {
       log.warn('MAIL', 'Could not connect to move a folder', { provider: 'imap' }, error);
       if (note.state === 'accepted') await dropNote(db, userId, found.sourceId);
-      return failed('MAIL_SERVER_ERROR', `Could not connect to the mail server (${account.email_address}).`);
+      return failed('MAIL_SERVER_ERROR', msg`Could not connect to the mail server (${account.email_address}).`);
     }
     if (note.state === 'sent') return outcomeResult(await settleRename(connection, context));
-    const refuse = async (code: string, message: string) => { await dropNote(db, userId, found.sourceId); return failed(code, message); };
+    const refuse = async (code: string, message: Message) => { await dropNote(db, userId, found.sourceId); return failed(code, message); };
     const delimiters = new Map<string, string>();
     const names = await listAvailableImapFolders(connection, undefined, true, null, delimiters);
     const before = names.includes(note.from) ? await mailboxGeneration(connection, note.from) : null;
@@ -265,7 +267,7 @@ async function runFolderRenameJob({ job, account, runnable, fence }: { job: Clai
       const reply = error as ProtocolError & { responseText?: string };
       if (reply?.responseStatus) {
         await dropNote(db, userId, found.sourceId);
-        return failed('MAIL_SERVER_ERROR', `The mail server did not rename the folder: ${String(reply.responseText || reply.responseStatus).slice(0, 150)}`);
+        return failed('MAIL_SERVER_ERROR', msg`The mail server did not rename the folder: ${String(reply.responseText || reply.responseStatus).slice(0, 150)}`);
       }
       // No answer: the RENAME may have run. Checked on a new connection, never sent again.
       log.warn('MAIL', 'A folder RENAME went unanswered', { provider: 'imap' }, error);

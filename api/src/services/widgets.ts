@@ -8,6 +8,8 @@ import { reachedCalendars, viewsOfCalendars } from './calendar-shares';
 import { settingValues } from './settings';
 import { attachRanks, compareRanked } from './task-order';
 import { utcIso as iso } from './sql';
+import { tr, type Lang } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 // The Android widgets' one answer (contracts/widgets.ts): the next 14 days
 // and the open tasks of the calendars the person has on, their own and those
@@ -25,7 +27,8 @@ function zoneOrNull(zone: unknown) {
 }
 
 /** "Today", "Tomorrow", "Mon 3 Feb" (with the year when not this one), and the time for a timed task, in the person's zone. */
-function dateText(start: Date, allDay: boolean, zone: string, now: Date) {
+function dateText(start: Date, allDay: boolean, zone: string, now: Date, lang: Lang = 'en') {
+  const locale = lang === 'de' ? 'de-DE' : 'en-GB';
   // All-day dates are stored at UTC midnight; reading them in another zone would move them a day.
   const tz = allDay ? 'UTC' : zone;
   const dayKey = (date: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
@@ -33,9 +36,9 @@ function dateText(start: Date, allDay: boolean, zone: string, now: Date) {
   const tomorrow = new Date(`${today}T00:00:00Z`);
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   const day = dayKey(start, tz);
-  const words = day === today ? 'Today' : day === tomorrow.toISOString().slice(0, 10) ? 'Tomorrow'
-    : new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) }).format(start);
-  return allDay ? words : `${words} ${new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(start)}`;
+  const words = day === today ? tr(lang, 'Today') : day === tomorrow.toISOString().slice(0, 10) ? tr(lang, 'Tomorrow')
+    : new Intl.DateTimeFormat(locale, { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) }).format(start);
+  return allDay ? words : `${words} ${new Intl.DateTimeFormat(locale, { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(start)}`;
 }
 
 /** GET /api/widgets. `deviceZone` stands in when the person has set no time zone. */
@@ -44,6 +47,7 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
   const [[person]] = await db.execute<RowDataPacket[]>('SELECT timezone FROM users WHERE id = ?', [userId]);
   const zone = zoneOrNull(person?.timezone) ?? zoneOrNull(deviceZone) ?? 'UTC';
   const detail = (await settingValues('user', userId)).reminder_notification_detail === 'none' ? 'none' : 'full';
+  const lang = await currentLanguage();
 
   // The calendars others share with the person that they have on, at their level.
   const levels = await reachedCalendars(userId);
@@ -65,7 +69,7 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
     const freebusy = !mine && levels.get(calendarId) === 'freebusy';
     return {
       id: String(row.id), calendar_id: calendarId,
-      title: freebusy ? 'Busy' : detail === 'none' ? 'Event' : String(row.title),
+      title: freebusy ? tr(lang, 'Busy') : detail === 'none' ? tr(lang, 'Event') : String(row.title),
       start_time: iso(row.start_time), end_time: iso(row.end_time), all_day: !!Number(row.all_day),
       color: String((mine ? row.calendar_color || row.color : views.get(calendarId)?.color) || '#2563eb'),
     };
@@ -96,7 +100,7 @@ async function widgets(userId: string, deviceZone: string | null): Promise<Widge
     const task: WidgetTask = {
       id: row.id, calendar_id: String(row.calendar_id ?? ''),
       title: detail === 'none' ? null : String(row.title),
-      date_text: undated ? null : dateText(start, !!Number(row.all_day), zone, now),
+      date_text: undated ? null : dateText(start, !!Number(row.all_day), zone, now, lang),
       overdue,
       // The person a task is given to ticks it too, unless its calendar is archived.
       can_tick: detail === 'full' && (level === 'edit' || level === 'manage' || (row.assignee_id === userId && !!level && level !== 'freebusy' && level !== 'titles' && !row.archived_at)),

@@ -3,6 +3,7 @@ import type { SqlExecutor } from '../types';
 import type { PolicyPreviewResponse, TwoFactorRequiredDetails, TwoFactorRequirement } from '../contracts/policies';
 import { db } from '../state';
 import { resolvePolicy } from './settings';
+import { s } from '../i18n';
 
 // The sign-in policies (0.30): the shortest password, the longest session and
 // two-factor authentication, as they apply to one person. The registry holds
@@ -66,7 +67,7 @@ async function twoFactorRequirement(userId: string, state?: TwoFactorState | nul
     since = result.affectedRows ? start : (await readTwoFactorState(userId, executor))?.requiredSince ?? start;
   }
   const ends = new Date(since.getTime() + GRACE_MS);
-  const reason = policy.reason ?? 'Your administrator requires two-factor authentication.';
+  const reason = policy.reason ?? s('Your administrator requires two-factor authentication.');
   return { required: true, grace_ends_at: ends.toISOString(), refused: now >= ends ? { grace_ended_at: ends.toISOString(), reason } : null };
 }
 

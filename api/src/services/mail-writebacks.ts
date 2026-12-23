@@ -13,6 +13,8 @@ import { sqlList } from './mail-engine/job-kinds';
 import { recordActivity } from './activity';
 import type { Activity } from './activity';
 import { publishMailChanged, publishMailOperation } from './realtime';
+import { refusalError, type Message } from '../http/errors';
+import { msg } from '../i18n';
 
 interface EmailRow extends RowDataPacket {
   id: string;
@@ -41,7 +43,7 @@ interface ReceiptResponse extends Record<string, unknown> {
 }
 let dueCursor = '';
 const fields: Readonly<Record<string, string>> = { read: 'is_read', star: 'is_starred', move: 'folder' };
-function fail(message: string, status = 409) { return Object.assign(new Error(message), { status }); }
+function fail(message: Message, status = 409) { return refusalError(message, { status }); }
 function remoteEligible(email: EmailRow) {
   return email.sync_mode === 'sync' && !email.is_draft && !email.is_legacy && !email.remote_missing
     && (!email.filing_account_id || email.filing_account_id === email.mail_account_id);
@@ -124,7 +126,7 @@ async function queueChanges(cx: SqlExecutor, userId: string, emails: EmailRow[],
   // One request is one transaction: refuse it whole and say how many items block it.
   if (damaged.length) throw fail(damaged.length === 1
     ? 'This message\'s link to the mail server is damaged, so it cannot be changed on the server.'
-    : `${damaged.length} selected messages have a damaged link to the mail server, so they cannot be changed on the server.`);
+    : msg`${damaged.length} selected messages have a damaged link to the mail server, so they cannot be changed on the server.`);
   for (const email of emails) {
     for (const [action, value] of Object.entries(changes)) {
       if (!fields[action]) throw fail('Unsupported mail change', 400);

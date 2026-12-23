@@ -7,6 +7,8 @@ import { defineRoutes } from '../http/route';
 import { contactSearchCondition, displayName } from '../services/contacts';
 import { searchBooks } from '../services/address-books';
 import { reachedCalendars } from '../services/calendar-shares';
+import { tr } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 function isoDate(value: unknown) {
   return value instanceof Date ? value.toISOString() : (value || null);
@@ -56,6 +58,7 @@ export = defineRoutes({
       );
 
       // The person's own events and those of calendars they read; free/busy ones are not searched.
+      const lang = await currentLanguage();
       const read = modules.get('calendar') ? [...await reachedCalendars(userId)].filter(([, level]) => level !== 'freebusy' && level !== 'titles').map(([id]) => id) : [];
       const [events] = await queryModule('calendar',
         `SELECT id, title, description, start_time, is_todo_only, todo_status
@@ -88,7 +91,7 @@ export = defineRoutes({
           return {
             id: `contact:${contact.id}`,
             type: 'contact',
-            title: displayName(contact as Parameters<typeof displayName>[0], values) || 'Contact',
+            title: displayName(contact as Parameters<typeof displayName>[0], values) || tr(lang, 'Contact'),
             subtitle: contact.email || contact.company || contact.phone || '',
             href: `/contacts?search=${encodeURIComponent(q)}`,
             entity_id: contact.id,
@@ -106,7 +109,7 @@ export = defineRoutes({
         ...emails.map((email) => ({
           id: `email:${email.id}`,
           type: 'mail',
-          title: email.subject || '(No subject)',
+          title: email.subject || tr(lang, '(No subject)'),
           subtitle: `${email.from_name || email.from_address} • ${email.folder}`,
           href: `/mail?email=${encodeURIComponent(email.id)}`,
           entity_id: email.id,
@@ -126,7 +129,7 @@ export = defineRoutes({
           id: `recording:${recording.id}`,
           type: 'recording',
           title: recording.title,
-          subtitle: recording.description || isoDate(recording.recorded_at || recording.created_at) || 'Recording',
+          subtitle: recording.description || isoDate(recording.recorded_at || recording.created_at) || tr(lang, 'Recording'),
           href: `/recordings?search=${encodeURIComponent(q)}`,
           entity_id: recording.id,
           date: isoDate(recording.recorded_at || recording.created_at),

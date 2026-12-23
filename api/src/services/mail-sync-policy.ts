@@ -23,6 +23,9 @@ import type { MailStorageKind } from './mail-storage';
 import { SETTLED } from './mail-engine/operation-states';
 import { sqlList as list } from './mail-engine/job-kinds';
 import { fileRemovalGate } from './file-removal-gate';
+import { refusalError, type Message } from '../http/errors';
+import { msg, s, tr } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 interface Account {
   id: string;
@@ -48,7 +51,7 @@ const GMAIL_HOSTS = Object.freeze(['imap.gmail.com', 'imap.googlemail.com']);
 const SYNC_WARNING_GMAIL_ALL_MAIL_HIDDEN = 'gmail_all_mail_hidden';
 
 const bool = (value: unknown) => value === true || value === 1 || value === '1';
-const fail = (message: string, status = 400, extra: Record<string, unknown> = {}) => Object.assign(new Error(message), { status, ...extra });
+const fail = (message: Message, status = 400, extra: Record<string, unknown> = {}) => refusalError(message, { status, ...extra });
 
 // undefined: not provided. null: all mail. Number: one of MAIL_WINDOW_DAYS.
 // The browser sends "all" as an empty value.
@@ -57,7 +60,7 @@ function parseWindowDays(value: unknown, field: string) {
   if (value === null || value === '' || String(value).trim().toLowerCase() === 'all') return null;
   const text = String(value).trim();
   const days = /^[0-9]{1,4}$/.test(text) ? Number(text) : NaN;
-  if (!MAIL_WINDOW_DAYS.includes(days)) throw fail(`${field} must be 14, 30, 90, 180 or 365 days, or empty for all mail.`);
+  if (!MAIL_WINDOW_DAYS.includes(days)) throw fail(msg`${field} must be 14, 30, 90, 180 or 365 days, or empty for all mail.`);
   return days;
 }
 function storedWindows(account: Pick<Account, 'sync_window_days' | 'trash_window_days'> | null | undefined) {
@@ -160,7 +163,7 @@ async function computeModeImpact(account: Account, { mode, syncWindowDays, trash
   if (!['sync', 'download'].includes(mode!)) throw fail('Mode must be sync or download.');
   if (mode === 'download') {
     return { mode, local_only: 0, outside_window: 0, outside_trash_window: 0, gmail_duplicates: 0, total_removals: 0,
-      notes: ['Download mode deletes nothing locally. UniHub stops sending read, star, move and delete changes to the server; local copies stay as they are.'] };
+      notes: [tr(await currentLanguage(), 'Download mode deletes nothing locally. UniHub stops sending read, star, move and delete changes to the server; local copies stay as they are.')] };
   }
   const stored = storedWindows(account);
   const windows = { sync: syncWindowDays === undefined ? stored.sync : syncWindowDays,
@@ -196,16 +199,17 @@ async function computeModeImpact(account: Account, { mode, syncWindowDays, trash
     local_duplicates: Number(unlinked.n) || 0, total_removals: 0 };
   result.total_removals = result.local_only + result.outside_window + result.outside_trash_window + result.gmail_duplicates
     + result.local_duplicates;
-  const notes = ['Only local copies are removed. Mail on the server is not changed by this.'];
-  if (downloadNow) notes.push('Messages deleted on the server since the last sync are not counted yet; Sync removes them too once it sees they are gone.');
-  if (result.outside_window || result.outside_trash_window) notes.push('Messages older than the chosen windows stay on the server and are no longer kept locally.');
-  if (result.gmail_duplicates) notes.push('Gmail copies of the same message (one per label) are merged into one message.');
-  if (result.local_duplicates) notes.push('Local copies that are not linked to the server, such as UniHub\'s own copy of sent mail, are removed once the same message has been downloaded from the server.');
-  if (hidden) notes.push('Gmail "All Mail" is not visible over IMAP. Mail missing from every synced label is kept as archived, because it may only be archived. Turn on "Show in IMAP" for All Mail in Gmail settings.');
+  const notes = [s('Only local copies are removed. Mail on the server is not changed by this.')];
+  if (downloadNow) notes.push(s('Messages deleted on the server since the last sync are not counted yet; Sync removes them too once it sees they are gone.'));
+  if (result.outside_window || result.outside_trash_window) notes.push(s('Messages older than the chosen windows stay on the server and are no longer kept locally.'));
+  if (result.gmail_duplicates) notes.push(s('Gmail copies of the same message (one per label) are merged into one message.'));
+  if (result.local_duplicates) notes.push(s('Local copies that are not linked to the server, such as UniHub\'s own copy of sent mail, are removed once the same message has been downloaded from the server.'));
+  if (hidden) notes.push(s('Gmail "All Mail" is not visible over IMAP. Mail missing from every synced label is kept as archived, because it may only be archived. Turn on "Show in IMAP" for All Mail in Gmail settings.'));
   const [[pending]] = await executor.execute<RowDataPacket[]>(`SELECT COUNT(*) AS n FROM mail_writebacks WHERE user_id = ? AND mail_account_id = ?
     AND (state IS NULL OR state NOT IN (${list(SETTLED)}))`, owner);
-  if (Number(pending.n)) notes.push('Messages with server changes still pending are kept until those changes settle.');
-  return { ...result, notes };
+  if (Number(pending.n)) notes.push(s('Messages with server changes still pending are kept until those changes settle.'));
+  const lang = await currentLanguage();
+  return { ...result, notes: notes.map(note => tr(lang, note)) };
 }
 // Shown on unconfirmed Sync accounts: what confirmation would remove.
 async function pendingRemovals(account: Account, executor: SqlExecutor = db) {

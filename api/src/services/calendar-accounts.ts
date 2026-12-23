@@ -12,7 +12,7 @@ import type { PolicyKey } from '../contracts/policies';
 import crypto from 'crypto';
 import { db } from '../state';
 import { currentLanguage } from '../i18n/language';
-import { conflict } from '../http/errors';
+import { conflict, refusalError, type Message } from '../http/errors';
 import { encrypt, decrypt } from '../security/encryption';
 import { isModuleEnabled } from './module-settings';
 import { publishCalendarChanged } from './realtime';
@@ -35,6 +35,7 @@ import { assertFinalStep } from './final-step';
 import { accountSnapshot, assertUnchanged, lockUnchanged, storedAccountId } from './account-identity';
 import type { AccountSnapshot } from './account-identity';
 import { withPersonLock } from './person-lock';
+import { msg, trMaybe } from '../i18n';
 
 interface AccountRow extends CalendarAccount { provider: string; encrypted_password?: string | null }
 interface MailRow extends MailAccountIdentity {
@@ -72,8 +73,8 @@ interface IcsInput {
   timeZone?: unknown;
 }
 
-function fail(message: string, status = 400, code?: string) {
-  return Object.assign(new Error(message), { status, ...(code ? { code } : {}) });
+function fail(message: Message, status = 400, code?: string) {
+  return refusalError(message, { status, ...(code ? { code } : {}) });
 }
 
 async function assertCalendarAvailable(userId: string) {
@@ -268,7 +269,7 @@ async function probeIcsFeed(rawUrl: unknown) {
     if (error.code === 'ICS_INVALID' || error.code === 'ICS_TOO_LARGE') throw error;
     throw fail(error.status === 404 || error.status === 401 || error.status === 403
       ? 'The calendar address was not accepted. Copy the private or public iCal address again.'
-      : `The calendar address could not be read: ${error.message}`, 422, 'ICS_UNREACHABLE');
+      : msg`The calendar address could not be read: ${error.message}`, 422, 'ICS_UNREACHABLE');
   });
   const name = (/^X-WR-CALNAME:(.*)$/im.exec(feed.notModified ? '' : feed.text)?.[1] || '').trim().slice(0, 255) || null;
   return { url, name };
@@ -334,7 +335,7 @@ async function connectCalDavAccount({ userId, emailAddress, displayName, usernam
     duplicate = unlinked.find(wasMailCalendar) || null;
   }
   if (duplicate && !mailAccountId) {
-    throw fail(`These calendars are already connected as "${duplicate.display_name || 'Calendar'}".`, 409, 'CALENDAR_ALREADY_CONNECTED');
+    throw fail(msg`These calendars are already connected as "${duplicate.display_name || 'Calendar'}".`, 409, 'CALENDAR_ALREADY_CONNECTED');
   }
   // Turning on a mail account's calendar takes over an account with the same
   // login and server: an unlinked one (one restored from a 0.17.0 backup has
@@ -433,7 +434,7 @@ async function findColleagues(login: ews.EwsCalendarLogin, addresses: readonly s
   const colleagues: ews.Colleague[] = [];
   for (const address of addresses) {
     const colleague = known.find(item => item.address === address) || await ews.findColleagueCalendar(login, address);
-    if (own.includes(colleague.id) && !known.includes(colleague)) throw fail(`${address} is this mailbox's own calendar.`, 409, 'EWS_SHARED_REFUSED');
+    if (own.includes(colleague.id) && !known.includes(colleague)) throw fail(msg`${address} is this mailbox's own calendar.`, 409, 'EWS_SHARED_REFUSED');
     // A second address of the same mailbox (an alias) adds its calendar once.
     if (!colleagues.some(item => item.id === colleague.id)) colleagues.push(colleague);
   }
@@ -612,7 +613,7 @@ async function describeLink(userId: string, mail: MailRow, account: AccountRow |
     // A restored calendar of this address, not linked yet: it is linked on
     // the next change (setMailCalendar) or sync, never by reading.
     link_pending: false,
-    provider: provider ? { id: provider.id, label: provider.label, supported: !provider.unsupported, hint: provider.hint || null } : null,
+    provider: provider ? { id: provider.id, label: provider.label, supported: !provider.unsupported, hint: trMaybe(await currentLanguage(), provider.hint) } : null,
   };
   if (!account) return base;
   const [calendars] = await db.execute<(RowDataPacket & { id: string; name: string; color: string | null; read_only: StoredFlag; is_visible: StoredFlag })[]>('SELECT id, name, color, read_only, is_visible FROM calendar_calendars WHERE account_id = ? AND user_id = ? ORDER BY is_primary DESC, name ASC', [account.id, userId]);

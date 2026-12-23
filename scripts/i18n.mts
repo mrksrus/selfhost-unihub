@@ -21,7 +21,7 @@ import ts from 'typescript';
 
 export const AREAS = ['shell', 'mail', 'calendar', 'todo', 'contacts', 'chat', 'recordings', 'settings', 'admin', 'security', 'organisation'];
 // Areas without German yet. It only shrinks; the release needs it empty.
-export const PENDING = new Set([...AREAS, 'server', 'android']);
+export const PENDING = new Set(AREAS);
 
 const AREA_RULES: [string, RegExp][] = [
   ['security', /^src\/(components\/security\/|pages\/AdminSecurity|lib\/security-api)/],
@@ -217,27 +217,32 @@ export function scanClient(file: string, source: string, sf = ts.createSourceFil
 }
 
 const SERVER_HELPERS = new Set(['badRequest', 'unauthorized', 'forbidden', 'notFound', 'conflict', 'clientError']);
+// Refusal helpers of one file or area: every sentence among their arguments.
+const LOCAL_HELPERS = new Set(('fail failed invalid refuse refused failure routeError calendarErrorResponse oneChangeAtATime davError ewsError graphError syncError'
+  + ' networkPolicyError attachmentError policyForbids serverFailure notSigned allowance unsupported InstanceBackupError').split(' '));
 export interface ServerScan { texts: Text[]; needsMsg: Place[] }
 
 // Server sentences: refusal helpers, `error:` fields, clientError fallbacks, msg``, s() and tr().
 export function scanServer(file: string, source: string): ServerScan {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const scan: ServerScan = { texts: [], needsMsg: [] };
-  const sink = (expr: ts.Expression | undefined, words = true): void => {
+  // words: false takes any literal; 'only' also leaves a template that is no sentence (a code built from a value).
+  const sink = (expr: ts.Expression | undefined, words: boolean | 'only' = true): void => {
     if (!expr) return;
     if (ts.isParenthesizedExpression(expr)) return sink(expr.expression, words);
     if (ts.isConditionalExpression(expr)) { sink(expr.whenTrue, words); return sink(expr.whenFalse, words); }
     if (ts.isBinaryExpression(expr) && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(expr.operatorToken.kind)) return sink(expr.right, words);
     if (isLiteral(expr) && (!words || readsAsWords(expr.text))) scan.texts.push({ key: expr.text, english: expr.text, form: 't', file, line: lineOf(sf, expr) });
-    else if (ts.isTemplateExpression(expr)) scan.needsMsg.push({ file, line: lineOf(sf, expr), key: templateKey(expr, sf), kind: 'template', node: expr });
+    else if (ts.isTemplateExpression(expr) && (words !== 'only' || readsAsWords(expr.head.text + expr.templateSpans.map(span => 'value' + span.literal.text).join('')))) scan.needsMsg.push({ file, line: lineOf(sf, expr), key: templateKey(expr, sf), kind: 'template', node: expr });
   };
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
       const name = calleeName(node), args = node.arguments ?? [];
       if (SERVER_HELPERS.has(name)) sink(args[1]);
+      else if (LOCAL_HELPERS.has(name)) args.forEach(arg => sink(arg, 'only'));
       else if (ts.isNewExpression(node) && name === 'ApiError') sink(args[2]);
       else if (ts.isCallExpression(node) && name === 's') sink(args[0], false);
-      else if (ts.isCallExpression(node) && name === 'tr' && args[1] && isLiteral(args[1])) sink(args[1], false);
+      else if (ts.isCallExpression(node) && name === 'tr') sink(args[1], false);
     } else if (ts.isPropertyAssignment(node) && propName(node.name) === 'error') sink(node.initializer);
     else if (ts.isTaggedTemplateExpression(node) && ts.isIdentifier(node.tag) && node.tag.text === 'msg') {
       const t = node.template;
@@ -262,7 +267,8 @@ function walk(root: string, dir: string, test: (file: string) => boolean, out: s
 }
 const isSource = (file: string) => /\.tsx?$/.test(file) && !/\.(test|spec)\.tsx?$|\.d\.ts$/.test(file);
 export const clientFiles = (root: string) => walk(root, 'src', isSource).filter(file => !file.startsWith('src/i18n/'));
-export const serverFiles = (root: string) => walk(root, 'api/src', isSource).filter(file => !file.startsWith('api/src/i18n/'));
+// The catalogue itself, and two files that speak to no person: route declarations checked at start, and the restore command.
+export const serverFiles = (root: string) => walk(root, 'api/src', isSource).filter(file => !/^api\/src\/(i18n\/|http\/route\.ts$|instance-restore\.ts$)/.test(file));
 
 export type Entry = string | [string, string];
 export interface Catalogue { file: string; area: string; entries: Map<string, Entry>; before: string; after: string; problems: string[] }

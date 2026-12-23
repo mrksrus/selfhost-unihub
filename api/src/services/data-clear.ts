@@ -12,6 +12,8 @@ import { recordAudit } from './audit';
 import { withPersonLock } from './person-lock';
 import { fileRemovalGate } from './file-removal-gate';
 import type { PolicyActor } from './settings';
+import { msg, tr } from '../i18n';
+import { currentLanguage } from '../i18n/language';
 
 // Settings → Delete data: every item of one module, for good (no bin). The
 // person's own routes (POST /api/settings/clear-*) and the administrator's
@@ -65,7 +67,7 @@ async function clearContacts(userId: string, actor: ClearActor): Promise<ClearRe
     if (actor.adminId) await recordAudit(auditEntry(userId, 'contacts', result.affectedRows || 0, actor), cx);
     return result.affectedRows || 0;
   });
-  return { message: `Deleted ${deleted} contact(s)`, deleted };
+  return { message: tr(await currentLanguage(), msg`Deleted ${deleted} contact(s)`), deleted };
 }
 
 async function clearCalendar(userId: string, actor: ClearActor): Promise<ClearResult> {
@@ -84,7 +86,7 @@ async function clearCalendar(userId: string, actor: ClearActor): Promise<ClearRe
   });
   const { ensureDefaultLocalCalendarForUser } = require('./calendar') as typeof import('./calendar');
   await ensureDefaultLocalCalendarForUser(userId);
-  return { message: `Deleted ${deletedEvents} event(s) and ${deletedSubtasks} subtask(s)`, deleted: deletedEvents + deletedSubtasks };
+  return { message: tr(await currentLanguage(), msg`Deleted ${deletedEvents} event(s) and ${deletedSubtasks} subtask(s)`), deleted: deletedEvents + deletedSubtasks };
 }
 
 const unresolvedOperations = () => conflict('MAIL_OPERATIONS_UNRESOLVED',
@@ -158,7 +160,7 @@ async function clearMailAccounts(userId: string, actor: ClearActor): Promise<Cle
   const rawRemoval = await fileRemovalGate.run(() => removeUnreferencedRaw(userId, rawPaths));
   const rawResult = rawRemoval === 'deferred' ? { deletedFiles: 0, failedFiles: 0 } : rawRemoval;
   return {
-    message: `Deleted ${deleted} mail account(s). Removed ${fileResult.deletedFiles} attachment file(s).`,
+    message: tr(await currentLanguage(), msg`Deleted ${deleted} mail account(s). Removed ${fileResult.deletedFiles} attachment file(s).`),
     deleted,
     deletedAttachmentFiles: fileResult.deletedFiles,
     failedAttachmentFiles: fileResult.failedFiles,
@@ -173,7 +175,7 @@ async function clearRecordingsData(userId: string, actor: ClearActor): Promise<C
     authorize: cx => finalCheck(cx, userId, 'recordings', actor),
     record: actor.adminId ? (cx, count) => recordAudit(auditEntry(userId, 'recordings', count, actor), cx) : undefined,
   });
-  return { message: `Deleted ${deleted} recording(s)`, deleted };
+  return { message: tr(await currentLanguage(), msg`Deleted ${deleted} recording(s)`), deleted };
 }
 
 /** Deletes every item of one module of the person; `actor.adminId` for the administrator's path. */

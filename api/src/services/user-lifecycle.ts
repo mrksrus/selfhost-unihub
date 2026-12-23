@@ -25,7 +25,7 @@ import { assertMayChangeAdmin, assertPasswordLength, createSetupLink, peopleWith
 import { twoFactorRequirement } from './sign-in-policies';
 import { lastActiveByUser } from './devices';
 import { utcIso as iso } from './sql';
-import { msg } from '../i18n';
+import { msg, s } from '../i18n';
 
 type DeleteActor = 'self' | 'admin';
 interface DeleteUserResult { files: { removed: number; failed: number; deferred?: boolean } }
@@ -34,9 +34,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type AdminLoss = 'delete' | 'demote' | 'deactivate';
 const LAST_ADMIN: Readonly<Record<AdminLoss, string>> = {
-  delete: 'Cannot delete the last active admin',
-  demote: 'Cannot demote the last active admin',
-  deactivate: 'Cannot deactivate the last active admin',
+  delete: s('Cannot delete the last active admin'),
+  demote: s('Cannot demote the last active admin'),
+  deactivate: s('Cannot deactivate the last active admin'),
 };
 
 /**
@@ -53,9 +53,9 @@ async function assertKeepsAnAdmin(connection: SqlExecutor, userId: string, loss:
 }
 
 const OWNER_PROTECTED: Readonly<Record<AdminLoss, string>> = {
-  delete: 'The owner cannot be deleted. Hand ownership to another administrator first.',
-  demote: 'The owner\'s role cannot be changed. Hand ownership to another administrator first.',
-  deactivate: 'The owner cannot be deactivated. Hand ownership to another administrator first.',
+  delete: s('The owner cannot be deleted. Hand ownership to another administrator first.'),
+  demote: s('The owner\'s role cannot be changed. Hand ownership to another administrator first.'),
+  deactivate: s('The owner cannot be deactivated. Hand ownership to another administrator first.'),
 };
 
 /**

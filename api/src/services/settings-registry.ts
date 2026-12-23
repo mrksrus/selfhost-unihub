@@ -1,6 +1,7 @@
 import type { SettingScope } from '../contracts/settings';
 import type { BinMinimumRetention, PolicyKey, PolicyValues } from '../contracts/policies';
 import type { AppLockArea } from '../contracts/devices';
+import { msg, s, tr, type Lang } from '../i18n';
 
 // The settings registry (F1): every option of every scope, with its type,
 // default and, where an administrator may set a minimum, how strict each
@@ -167,16 +168,16 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
   'mail.mode.new_accounts': {
     kind: { type: 'enum', values: ['user_choice', 'download', 'download_delete', 'sync'] }, default: 'user_choice', refuses: [],
     reasons: {
-      download: 'New mail accounts use Download mode, as your administrator set.',
-      download_delete: 'New mail accounts use Download mode and delete downloaded mail at the provider, as your administrator set.',
-      sync: 'New mail accounts use Sync mode, as your administrator set.',
+      download: s('New mail accounts use Download mode, as your administrator set.'),
+      download_delete: s('New mail accounts use Download mode and delete downloaded mail at the provider, as your administrator set.'),
+      sync: s('New mail accounts use Sync mode, as your administrator set.'),
     },
   },
   'mail.provider_delete': {
     kind: { type: 'enum', values: ['user_choice', 'forbidden', 'required'] }, default: 'user_choice', refuses: ['forbidden'],
     reasons: {
-      forbidden: 'Your administrator does not allow deleting mail at the provider.',
-      required: 'New mail accounts delete downloaded mail at the provider, as your administrator requires.',
+      forbidden: s('Your administrator does not allow deleting mail at the provider.'),
+      required: s('New mail accounts delete downloaded mail at the provider, as your administrator requires.'),
     },
   },
   'data.export': allowance('Your administrator does not allow exporting your data.'),
@@ -197,10 +198,10 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
   'app_lock.max_background': {
     kind: { type: 'enum', values: ['none', ...RELOCK_AFTER] }, default: 'none', strictness: ['none', ...RELOCK_AFTER], refuses: [],
     reasons: {
-      900: 'Your administrator allows at most 15 minutes in the background before UniHub locks again.',
-      300: 'Your administrator allows at most 5 minutes in the background before UniHub locks again.',
-      60: 'Your administrator allows at most 1 minute in the background before UniHub locks again.',
-      0: 'Your administrator requires UniHub to lock every time you leave it.',
+      900: s('Your administrator allows at most 15 minutes in the background before UniHub locks again.'),
+      300: s('Your administrator allows at most 5 minutes in the background before UniHub locks again.'),
+      60: s('Your administrator allows at most 1 minute in the background before UniHub locks again.'),
+      0: s('Your administrator requires UniHub to lock every time you leave it.'),
     },
   },
   'app_lock.screenshots': { ...allowance('Your administrator does not allow screenshots in the UniHub app.'), refuses: [] },
@@ -209,21 +210,21 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
   // and the workers enforce them.
   'auth.two_factor': {
     kind: { type: 'enum', values: ['optional', 'required'] }, default: 'optional', strictness: ['optional', 'required'], refuses: ['required'],
-    reasons: { required: 'Your administrator requires two-factor authentication.' },
+    reasons: { required: s('Your administrator requires two-factor authentication.') },
   },
   'auth.password_min_length': {
     kind: { type: 'integer', min: 12, max: 20, values: [12, 14, 16, 20] }, default: 12, strictness: ['12', '14', '16', '20'], refuses: [],
-    reasons: Object.fromEntries([14, 16, 20].map(length => [String(length), `Passwords need at least ${length} characters, as your administrator set.`])),
+    reasons: Object.fromEntries([14, 16, 20].map(length => [String(length), String(msg`Passwords need at least ${length} characters, as your administrator set.`)])),
   },
   // Off by default, read by services/password-reset.ts; no rule people are told about, so switching it shows nobody the rules notice.
   'auth.password_reset_email': { kind: ALLOWANCE, default: 'forbidden', strictness: ['allowed', 'forbidden'], refuses: [], reasons: {} },
   'auth.session_max_days': {
     kind: { type: 'enum', values: SESSION_MAX_DAYS }, default: 'none', strictness: SESSION_MAX_DAYS, refuses: [],
     reasons: {
-      30: 'You sign in again at least every 30 days, as your administrator set.',
-      14: 'You sign in again at least every 14 days, as your administrator set.',
-      7: 'You sign in again at least every 7 days, as your administrator set.',
-      1: 'You sign in again every day, as your administrator set.',
+      30: s('You sign in again at least every 30 days, as your administrator set.'),
+      14: s('You sign in again at least every 14 days, as your administrator set.'),
+      7: s('You sign in again at least every 7 days, as your administrator set.'),
+      1: s('You sign in again every day, as your administrator set.'),
     },
   },
   'modules.mail': allowance('Your administrator turned Mail off.'),
@@ -236,61 +237,63 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
   // value is stricter, so a group's holds only when the person's groups agree.
   'chat.presence': {
     kind: { type: 'enum', values: ['user_choice', 'on', 'off'] }, default: 'user_choice', refuses: [],
-    reasons: { on: 'Your administrator keeps presence on: people you chat with see when UniHub is open.', off: 'Your administrator turned presence off.' },
+    reasons: { on: s('Your administrator keeps presence on: people you chat with see when UniHub is open.'), off: s('Your administrator turned presence off.') },
   },
   'chat.read_receipts': {
     kind: { type: 'enum', values: ['user_choice', 'on', 'off'] }, default: 'user_choice', refuses: [],
-    reasons: { on: 'Your administrator keeps read receipts on.', off: 'Your administrator turned read receipts off.' },
+    reasons: { on: s('Your administrator keeps read receipts on.'), off: s('Your administrator turned read receipts off.') },
   },
   // Shorter is stricter. The deleting itself waits 24 hours after a chat's
   // time got shorter (services/chat-retention.ts).
   'chat.retention_days': {
     kind: { type: 'integer', min: 30, max: 365, values: [30, 90, 180, 365], nullable: true }, default: null, strictness: ['null', '365', '180', '90', '30'], refuses: [],
-    reasons: Object.fromEntries([30, 90, 180, 365].map(days => [String(days), `Chat messages are deleted after ${days} days, as your administrator set.`])),
+    reasons: Object.fromEntries([30, 90, 180, 365].map(days => [String(days), String(msg`Chat messages are deleted after ${days} days, as your administrator set.`)])),
   },
   'chat.attachment_max_mb': {
     kind: { type: 'integer', min: 10, max: 100, values: [10, 25, 50, 100] }, default: 50, strictness: ['100', '50', '25', '10'], refuses: [],
-    reasons: Object.fromEntries([10, 25, 100].map(mb => [String(mb), `Files you send in a chat can be at most ${mb} MB, as your administrator set.`])),
+    reasons: Object.fromEntries([10, 25, 100].map(mb => [String(mb), String(msg`Files you send in a chat can be at most ${mb} MB, as your administrator set.`)])),
   },
   'chat.reach': {
     kind: { type: 'enum', values: ['own_groups', 'organisation'] }, default: 'own_groups', strictness: ['organisation', 'own_groups'], refuses: [],
-    reasons: { organisation: 'You can add anyone in the organisation to a group chat, as your administrator set.' },
+    reasons: { organisation: s('You can add anyone in the organisation to a group chat, as your administrator set.') },
   },
   'chat.calls': allowance('Your administrator turned calls off.'),
   'calendar.reach': {
     kind: { type: 'enum', values: ['own_groups', 'organisation'] }, default: 'own_groups', strictness: ['organisation', 'own_groups'], refuses: [],
-    reasons: { organisation: 'You can share calendars and task lists with anyone in the organisation and give them tasks, as your administrator set.' },
+    reasons: { organisation: s('You can share calendars and task lists with anyone in the organisation and give them tasks, as your administrator set.') },
   },
   'notifications.detail': {
     kind: { type: 'enum', values: ['full', 'sender', 'none'] }, default: 'full', strictness: ['full', 'sender', 'none'], refuses: [],
     reasons: {
-      sender: 'Notifications show at most who a message is from, as your administrator set.',
-      none: 'Notifications show no content, as your administrator set.',
+      sender: s('Notifications show at most who a message is from, as your administrator set.'),
+      none: s('Notifications show no content, as your administrator set.'),
     },
   },
   'contacts.phone_sync': allowance('Your administrator does not allow UniHub contacts in the phone\'s contacts.'),
   'contacts.directory': {
     kind: { type: 'enum', values: ['organisation', 'own_groups'] }, default: 'organisation', strictness: ['organisation', 'own_groups'], refuses: [],
-    reasons: { own_groups: 'The company directory shows you the people of your groups, as your administrator set.' },
+    reasons: { own_groups: s('The company directory shows you the people of your groups, as your administrator set.') },
   },
   'offline.copies': allowance('Your administrator does not allow offline copies.'),
   // Installation only (settings.ts refuses it for a group). Its sentence joins the rules people are told about.
   'logs.activity': {
     kind: { type: 'enum', values: ['off', 'on'] }, default: 'off', refuses: [],
-    reasons: { on: 'Your administrator keeps a record of your actions.' },
+    reasons: { on: s('Your administrator keeps a record of your actions.') },
   },
 };
 
 const APP_LOCK_AREA_NAMES: Readonly<Record<Exclude<AppLockArea, 'app'>, string>> = {
-  mail: 'Mail', contacts: 'Contacts', calendar: 'Calendar and ToDo', recordings: 'Recordings and Music', chat: 'Chat',
+  mail: s('Mail'), contacts: s('Contacts'), calendar: s('Calendar and ToDo'), recordings: s('Recordings and Music'), chat: s('Chat'),
 };
-function appLockRequiredReason(value: readonly string[]): string | null {
+// The sentence lists modules, so it is built in the reader's language; the rules revision compares the English.
+function appLockRequiredReason(value: readonly string[], lang: Lang = 'en'): string | null {
   if (!value.length) return null;
-  if (value.includes('app')) return 'Your administrator requires the app lock for the whole app.';
-  const names = APP_LOCK_AREAS.filter(area => area !== 'app' && value.includes(area)).map(area => APP_LOCK_AREA_NAMES[area as Exclude<AppLockArea, 'app'>]);
+  if (value.includes('app')) return tr(lang, 'Your administrator requires the app lock for the whole app.');
+  const names = APP_LOCK_AREAS.filter(area => area !== 'app' && value.includes(area)).map(area => tr(lang, APP_LOCK_AREA_NAMES[area as Exclude<AppLockArea, 'app'>]));
   // "Mail and Contacts"; with more, commas and a last "and" keep "Calendar and ToDo" one name.
-  const list = names.length > 2 ? `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}` : names.join(' and ');
-  return `Your administrator requires the app lock for ${list}.`;
+  const list = lang === 'en' ? names.length > 2 ? `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}` : names.join(' and ')
+    : new Intl.ListFormat(lang, { type: 'conjunction' }).format(names);
+  return tr(lang, msg`Your administrator requires the app lock for ${list}.`);
 }
 
 // The bin's minimum retention while bin.delete is forbidden, stored as
@@ -299,49 +302,49 @@ function appLockRequiredReason(value: readonly string[]): string | null {
 export const BIN_MIN_RETENTION: PolicyEntry<BinMinimumRetention> = {
   kind: { type: 'enum', values: ['30', '90', 'forever'] }, default: 'forever', strictness: ['30', '90', 'forever'], refuses: [],
   reasons: {
-    30: 'Deleted items stay in the bin for at least 30 days.',
-    90: 'Deleted items stay in the bin for at least 90 days.',
-    forever: 'Deleted items stay in the bin until they are restored.',
+    30: s('Deleted items stay in the bin for at least 30 days.'),
+    90: s('Deleted items stay in the bin for at least 90 days.'),
+    forever: s('Deleted items stay in the bin until they are restored.'),
   },
 };
 
 // What a key's restrictive value means for data that already exists, for the
 // administrator's page. Changing a policy deletes nothing (F13).
 export const POLICY_EFFECTS: Readonly<Partial<Record<PolicyKey | 'bin.min_retention', string>>> = {
-  'mail.mode.download': 'Existing Download accounts keep working; adding one or switching to Download is refused.',
-  'mail.mode.sync': 'Existing Sync accounts keep working; adding one or switching to Sync is refused.',
-  'mail.mode.new_accounts': 'Existing accounts keep their mode.',
-  'mail.provider_delete': 'Not allowed: accounts that delete at the provider stop deleting there. Required: applies to new Download accounts only.',
-  'data.export': 'Exports already made can still be downloaded and deleted.',
-  'accounts.remove': 'Existing accounts keep working.',
-  'account.delete': 'Administrators can still delete accounts.',
-  'bin.delete': 'The automatic purge then keeps items for the minimum below.',
-  'bin.min_retention': 'Applies while deleting from the bin for good is not allowed; people may keep items longer.',
-  'app_lock.required': 'People are asked to turn the app lock on at their next start; until then their devices cannot open the locked parts.',
-  'app_lock.max_background': 'Devices set to lock later are asked to shorten the time.',
-  'app_lock.screenshots': 'Applies in the Android app; browsers cannot block screenshots.',
-  'auth.two_factor': 'People without two-factor authentication have 7 days to set it up; then they can use nothing else until they do.',
-  'auth.password_min_length': 'Applies to passwords set from now on; existing passwords keep working.',
-  'auth.password_reset_email': 'Needs server mail. Forbidden again, links already sent stop working; the second factor is always asked at sign-in.',
-  'auth.session_max_days': 'Applies to existing sessions too: an older one signs out at its next use. Nothing is deleted.',
-  'modules.mail': 'Mail is off for these people; their mail and accounts stay and come back when it is allowed again.',
-  'modules.calendar': 'Calendar and ToDo are off for these people; their data stays.',
-  'modules.contacts': 'Contacts are off for these people; their contacts stay. Phones remove UniHub contacts at their next sync.',
-  'modules.recordings': 'Recordings and Music are off for these people; their recordings stay.',
-  'modules.chat': 'Chat is off for these people; their chats stay and come back when it is allowed again.',
-  'chat.presence': 'Applies at once; nobody sees presence unless both people have it on.',
-  'chat.read_receipts': 'Applies at once; with receipts off, neither person sees that a message was read.',
-  'chat.retention_days': 'Messages older than this are deleted from the chats it applies to, starting 24 hours after a chat\'s time gets shorter; devices delete their copies when next opened. Instance backups made before keep them.',
-  'chat.attachment_max_mb': 'Applies to files sent from now on; files already sent stay.',
-  'chat.reach': 'Applies to people added from now on; nobody is removed from a chat.',
-  'calendar.reach': 'Applies to shares and assignments made from now on; nobody loses a calendar or a task.',
-  'chat.calls': 'Applies to calls started from now on; a call going on is not ended. Nobody can call these people, and they can call nobody.',
-  'pages.music': 'Only the Music page goes; recordings keep working.',
-  'notifications.detail': 'Applies to notifications sent from now on.',
-  'contacts.phone_sync': 'Phones remove UniHub contacts at their next sync; they stay in UniHub. Changes made on a phone since its last sync are lost.',
-  'contacts.directory': 'People see only those they share a group with; administrators see everyone. Phones drop the others at their next sync. Nothing is deleted.',
-  'offline.copies': 'New offline copies are refused; each browser and app deletes its own copy the next time it is online.',
-  'logs.activity': 'Everyone is told at their next start. Switched off, nothing new is recorded; older entries stay until they age out.',
+  'mail.mode.download': s('Existing Download accounts keep working; adding one or switching to Download is refused.'),
+  'mail.mode.sync': s('Existing Sync accounts keep working; adding one or switching to Sync is refused.'),
+  'mail.mode.new_accounts': s('Existing accounts keep their mode.'),
+  'mail.provider_delete': s('Not allowed: accounts that delete at the provider stop deleting there. Required: applies to new Download accounts only.'),
+  'data.export': s('Exports already made can still be downloaded and deleted.'),
+  'accounts.remove': s('Existing accounts keep working.'),
+  'account.delete': s('Administrators can still delete accounts.'),
+  'bin.delete': s('The automatic purge then keeps items for the minimum below.'),
+  'bin.min_retention': s('Applies while deleting from the bin for good is not allowed; people may keep items longer.'),
+  'app_lock.required': s('People are asked to turn the app lock on at their next start; until then their devices cannot open the locked parts.'),
+  'app_lock.max_background': s('Devices set to lock later are asked to shorten the time.'),
+  'app_lock.screenshots': s('Applies in the Android app; browsers cannot block screenshots.'),
+  'auth.two_factor': s('People without two-factor authentication have 7 days to set it up; then they can use nothing else until they do.'),
+  'auth.password_min_length': s('Applies to passwords set from now on; existing passwords keep working.'),
+  'auth.password_reset_email': s('Needs server mail. Forbidden again, links already sent stop working; the second factor is always asked at sign-in.'),
+  'auth.session_max_days': s('Applies to existing sessions too: an older one signs out at its next use. Nothing is deleted.'),
+  'modules.mail': s('Mail is off for these people; their mail and accounts stay and come back when it is allowed again.'),
+  'modules.calendar': s('Calendar and ToDo are off for these people; their data stays.'),
+  'modules.contacts': s('Contacts are off for these people; their contacts stay. Phones remove UniHub contacts at their next sync.'),
+  'modules.recordings': s('Recordings and Music are off for these people; their recordings stay.'),
+  'modules.chat': s('Chat is off for these people; their chats stay and come back when it is allowed again.'),
+  'chat.presence': s('Applies at once; nobody sees presence unless both people have it on.'),
+  'chat.read_receipts': s('Applies at once; with receipts off, neither person sees that a message was read.'),
+  'chat.retention_days': s('Messages older than this are deleted from the chats it applies to, starting 24 hours after a chat\'s time gets shorter; devices delete their copies when next opened. Instance backups made before keep them.'),
+  'chat.attachment_max_mb': s('Applies to files sent from now on; files already sent stay.'),
+  'chat.reach': s('Applies to people added from now on; nobody is removed from a chat.'),
+  'calendar.reach': s('Applies to shares and assignments made from now on; nobody loses a calendar or a task.'),
+  'chat.calls': s('Applies to calls started from now on; a call going on is not ended. Nobody can call these people, and they can call nobody.'),
+  'pages.music': s('Only the Music page goes; recordings keep working.'),
+  'notifications.detail': s('Applies to notifications sent from now on.'),
+  'contacts.phone_sync': s('Phones remove UniHub contacts at their next sync; they stay in UniHub. Changes made on a phone since its last sync are lost.'),
+  'contacts.directory': s('People see only those they share a group with; administrators see everyone. Phones drop the others at their next sync. Nothing is deleted.'),
+  'offline.copies': s('New offline copies are refused; each browser and app deletes its own copy the next time it is online.'),
+  'logs.activity': s('Everyone is told at their next start. Switched off, nothing new is recorded; older entries stay until they age out.'),
 };
 
-export { APP_LOCK_AREAS };
+export { APP_LOCK_AREAS, appLockRequiredReason };
