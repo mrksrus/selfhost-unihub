@@ -156,5 +156,5 @@ private final class FilePreview: QLPreviewController, QLPreviewControllerDataSou
 
     func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
 
-    func previewItem(at index: Int, in controller: QLPreviewController) -> QLPreviewItem { file as NSURL }
+    func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem { file as NSURL }
 }
