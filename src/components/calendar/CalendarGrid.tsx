@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { eachDayOfInterval, format, isSameDay, isSameMonth } from 'date-fns';
+import { eachDayOfInterval, isSameDay, isSameMonth } from 'date-fns';
 import { CheckCircle2, MapPin, Plus, Repeat } from 'lucide-react';
 import { eventTimeRange, formatEventTime, zonedDay, zonedDayTime, type CalendarEvent } from '@/lib/calendar-api';
 import type { CalendarView } from '@/hooks/use-calendar-view';
@@ -7,9 +7,11 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { SectionCard } from '@/components/ui/section-card';
 import { isRepeating } from '@/components/calendar/repeat';
+import { t, tc } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
+import { WEEKDAYS_SHORT, dayWithEvents } from '@/components/calendar/repeat';
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const dayKey = (date: Date) => format(date, 'yyyy-MM-dd');
+const dayKey = (date: Date) => formatPattern(date, 'yyyy-MM-dd');
 
 // Days are the person's zone's days (Settings), as the week's hours are, not this device's.
 function groupByDay(events: CalendarEvent[], timezone: string | null) {
@@ -42,14 +44,14 @@ export function EventLine({ event, timezone, onOpen }: { event: CalendarEvent; t
       <button type="button" onClick={() => onOpen(event)}
         className="grid w-full grid-cols-[5.5rem_3px_1fr] items-stretch gap-3 rounded-row px-3 py-2.5 text-left touch:py-3 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <span className="pt-0.5 text-sm tabular-nums text-muted-foreground">
-          {event.all_day ? 'All day' : <>{formatEventTime(event.start_time, 'HH:mm', timezone)}<span className="block text-xs">{formatEventTime(event.end_time, 'HH:mm', timezone)}</span></>}
+          {event.all_day ? t('All day') : <>{formatEventTime(event.start_time, 'HH:mm', timezone)}<span className="block text-xs">{formatEventTime(event.end_time, 'HH:mm', timezone)}</span></>}
         </span>
         <span aria-hidden="true" className="rounded-full" style={{ backgroundColor: event.color }} />
         <span className="min-w-0">
           <span className="flex items-center gap-1.5">
-            {isRepeating(event) && <Repeat className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Repeats" />}
+            {isRepeating(event) && <Repeat className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={t('Repeats')} />}
             <span className={cn('min-w-0 break-words', event.todo_status === 'done' && 'text-muted-foreground line-through')}>{event.title}</span>
-            {event.todo_status === 'done' && <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-label="Done" />}
+            {event.todo_status === 'done' && <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-label={tc('state', 'Done')} />}
           </span>
           {event.location && <span className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground"><MapPin aria-hidden="true" className="h-3.5 w-3.5" />{event.location}</span>}
         </span>
@@ -84,7 +86,7 @@ export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProp
   if (viewMode !== 'month') {
     return <div className="space-y-3">{days.map(day => <SelectedDay key={dayKey(day)} date={day} events={events} timezone={timezone} onOpen={onOpen} onNew={onNew} />)}</div>;
   }
-  const weekdays = [...WEEKDAYS.slice(weekStartsOn), ...WEEKDAYS.slice(0, weekStartsOn)];
+  const weekdays = [...WEEKDAYS_SHORT.slice(weekStartsOn), ...WEEKDAYS_SHORT.slice(0, weekStartsOn)];
   const limit = 3;
 
   return (
@@ -104,11 +106,11 @@ export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProp
                 index % 7 !== 6 && 'border-r', index < days.length - 7 && 'border-b',
                 'min-h-[5.5rem] md:min-h-[6.75rem]', selected ? 'bg-muted' : 'hover:bg-muted/40', outside && 'text-muted-foreground/60')}>
               <button type="button" onClick={(click) => { click.stopPropagation(); selectDay(day); }}
-                aria-label={`${format(day, 'EEEE d MMMM')}${list.length ? `, ${list.length} ${list.length === 1 ? 'event' : 'events'}` : ''}`}
+                aria-label={dayWithEvents(day, list.length)}
                 aria-pressed={selected} aria-current={isSameDay(day, today) ? 'date' : undefined}
                 className={cn('tap-area mb-0.5 flex h-6 min-w-6 items-center justify-center self-start rounded-full px-1.5 text-xs tabular-nums touch:mb-1.5 touch:h-9 touch:min-w-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   isSameDay(day, today) ? 'bg-accent font-semibold text-accent-foreground' : selected ? 'font-semibold text-foreground' : '')}>
-                {format(day, 'd')}
+                {formatPattern(day, 'd')}
               </button>
               {/* Phones show dots in the month; the selected day lists its events below. */}
               {list.length > 0 && (
@@ -118,7 +120,7 @@ export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProp
               )}
               <div className="hidden min-w-0 space-y-0.5 md:block">
                 {list.slice(0, limit).map(event => <Pill key={event.id} event={event} timezone={timezone} onOpen={onOpen} />)}
-                {list.length > limit && <span className="block px-1.5 text-[11px] text-muted-foreground">{list.length - limit} more</span>}
+                {list.length > limit && <span className="block px-1.5 text-[11px] text-muted-foreground">{t('{count} more', { count: list.length - limit })}</span>}
               </div>
             </div>
           );
@@ -131,8 +133,8 @@ export function CalendarGrid({ view, events, timezone, onOpen, onNew }: GridProp
 function DayEmpty({ date, onNew }: { date: Date; onNew: (date: Date) => void }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-card bg-card py-3 pl-4 pr-3 text-sm text-muted-foreground">
-      Nothing on {format(date, 'EEEE d MMMM')}.
-      <Button variant="ghost" size="sm" onClick={() => onNew(date)}><Plus aria-hidden="true" />Add event</Button>
+      {t('Nothing on {day}.', { day: formatPattern(date, 'EEEE d MMMM') })}
+      <Button variant="ghost" size="sm" onClick={() => onNew(date)}><Plus aria-hidden="true" />{t('Add event')}</Button>
     </div>
   );
 }
@@ -141,11 +143,11 @@ function DayEmpty({ date, onNew }: { date: Date; onNew: (date: Date) => void }) 
 export function SelectedDay({ date, events, timezone, onOpen, onNew }: { date: Date; events: CalendarEvent[]; timezone: string | null; onOpen: (event: CalendarEvent) => void; onNew: (date: Date) => void }) {
   const list = useMemo(() => groupByDay(events, timezone).get(dayKey(date)) || [], [events, date, timezone]);
   return (
-    <SectionCard label={format(date, 'EEEE d MMMM')} className="self-start"
-      title={<>{isSameDay(date, zonedDay(new Date(), timezone)) ? 'Today' : format(date, 'EEEE')}<span className="ml-1.5 font-normal text-muted-foreground">{format(date, 'd MMMM')}</span></>}
-      action={<Button variant="ghost" size="sm" className="-mr-1.5 h-8" onClick={() => onNew(date)}><Plus aria-hidden="true" />Add</Button>}>
+    <SectionCard label={formatPattern(date, 'EEEE d MMMM')} className="self-start"
+      title={<>{isSameDay(date, zonedDay(new Date(), timezone)) ? t('Today') : formatPattern(date, 'EEEE')}<span className="ml-1.5 font-normal text-muted-foreground">{formatPattern(date, 'd MMMM')}</span></>}
+      action={<Button variant="ghost" size="sm" className="-mr-1.5 h-8" onClick={() => onNew(date)}><Plus aria-hidden="true" />{t('Add')}</Button>}>
       {list.length === 0
-        ? <p className="px-3 py-2.5 text-sm text-muted-foreground">Nothing scheduled.</p>
+        ? <p className="px-3 py-2.5 text-sm text-muted-foreground">{t('Nothing scheduled.')}</p>
         : <ul>{list.map(event => <EventLine key={event.id} event={event} timezone={timezone} onOpen={onOpen} />)}</ul>}
     </SectionCard>
   );

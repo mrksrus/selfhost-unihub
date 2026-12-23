@@ -15,6 +15,7 @@
 
 import type { AppLockArea, LockMethod } from '../../api/src/contracts/devices';
 import { createWebDeviceLock, subscribeVisibility } from '@/lib/app-lock/web';
+import { t } from '@/i18n';
 
 // ── The Android app ───────────────────────────────────────────────
 // The app shows these same pages in a WebView. It adds "UniHubAndroid/<version>
@@ -309,7 +310,7 @@ const SETUP_IDS = ['microphone', 'full_screen', 'notifications', 'background'] a
 export async function callSetup(): Promise<CallSetupCheck[] | null> {
   const bridge = appTakesCalls() ? window.UniHubAndroid : undefined;
   if (!bridge) return null;
-  const reply = await askApp(bridge, { type: 'callSetup', id: crypto.randomUUID() }, { timeoutMs: 10_000, failure: 'The app did not answer.' }).catch(() => null);
+  const reply = await askApp(bridge, { type: 'callSetup', id: crypto.randomUUID() }, { timeoutMs: 10_000, failure: t('The app did not answer.') }).catch(() => null);
   const checks = reply?.checks as Record<string, unknown> | undefined;
   if (!checks || typeof checks !== 'object') return null;
   return SETUP_IDS.map(id => ({ id, ok: checks[id] === true, fix: () => postToApp({ type: 'callSetup', fix: id }) }));
@@ -329,13 +330,13 @@ export const appHandsOverFiles = () => appBridgeLevel() >= FILE_HAND_OVER_BRIDGE
  * picks. Only where `appHandsOverFiles()`; rejects when it could not.
  */
 export async function handOverFile(blob: Blob, filename: string, target: AppHandOver) {
-  if (!appHandsOverFiles()) throw new Error('Update the app to open or share files.');
+  if (!appHandsOverFiles()) throw new Error(t('Update the app to open or share files.'));
   await sendFileToApp(window.UniHubAndroid!, blob, filename, target);
 }
 
 async function sendFileToApp(bridge: AndroidBridge, blob: Blob, filename: string, target: 'save' | AppHandOver = 'save') {
   const id = crypto.randomUUID();
-  const failure = target === 'save' ? 'The app could not save the file' : 'The app could not hand over the file';
+  const failure = target === 'save' ? t('The app could not save the file') : t('The app could not hand over the file');
   try {
     // A start that times out may still open the file later; the abort closes it.
     await askApp(bridge, { type: 'saveFileStart', id, name: filename, mime: blob.type, target }, { failure });
@@ -392,7 +393,7 @@ export function appNotifications(): AppNotifications | null {
   const bridge = app && app.versionCode >= APP_NOTIFICATIONS_MIN_VERSION_CODE ? window.UniHubAndroid : undefined;
   if (!bridge) return null;
   const ask = async (action: 'status' | 'enable' | 'disable' | 'background', timeoutMs?: number) => {
-    const reply = await askApp(bridge, { type: 'notifications', id: crypto.randomUUID(), action }, { timeoutMs, failure: 'The app did not answer. Try again.' });
+    const reply = await askApp(bridge, { type: 'notifications', id: crypto.randomUUID(), action }, { timeoutMs, failure: t('The app did not answer. Try again.') });
     return readNotificationState(reply.state);
   };
   return {
@@ -421,7 +422,7 @@ export function appNeedsUpdateForNotifications() {
 
 function readNotificationState(value: unknown): AppNotificationState {
   const state = value as Partial<AppNotificationState> | null | undefined;
-  if (!state || typeof state !== 'object' || typeof state.enabled !== 'boolean') throw new Error('The app sent an unexpected answer. Update the app and try again.');
+  if (!state || typeof state !== 'object' || typeof state.enabled !== 'boolean') throw new Error(t('The app sent an unexpected answer. Update the app and try again.'));
   return {
     enabled: state.enabled,
     endpoint: typeof state.endpoint === 'string' && state.endpoint ? state.endpoint : null,
@@ -543,7 +544,7 @@ const APP_LOCK_TIMEOUT_MS = 10_000;
 
 function createNativeDeviceLock(bridge: AndroidBridge): DeviceLock {
   const ask = (action: string, fields: Record<string, unknown> = {}, timeoutMs = APP_LOCK_TIMEOUT_MS) =>
-    askApp(bridge, { type: 'appLock', id: crypto.randomUUID(), action, ...fields }, { timeoutMs, failure: 'The app did not answer. Try again.' });
+    askApp(bridge, { type: 'appLock', id: crypto.randomUUID(), action, ...fields }, { timeoutMs, failure: t('The app did not answer. Try again.') });
   // Until the app answers: what every app with bridge level 3 can do; the
   // recents picture can be hidden from Android 13 only.
   const capabilities: DeviceLockCapabilities = { secureWindow: true, hideRecents: false, deviceLockSignal: true };
@@ -610,21 +611,23 @@ function createNativeDeviceLock(bridge: AndroidBridge): DeviceLock {
 // ── Describing a device ──────────────────────────────────────────
 
 const BROWSERS: [RegExp, string][] = [
-  [/UniHubAndroid\//, 'UniHub app'], [/Edg\//, 'Edge'], [/OPR\//, 'Opera'], [/Firefox\//, 'Firefox'],
-  [/Chrome\//, 'Chrome'], [/Safari\//, 'Safari'],
+  // i18n-skip: product names
+  [/UniHubAndroid\//, t('UniHub app')], [/Edg\//, 'Edge'], [/OPR\//, 'Opera'], [/Firefox\//, 'Firefox'],
+  [/Chrome\//, 'Chrome'], [/Safari\//, 'Safari'], // i18n-skip: product names
 ];
 const SYSTEMS: [RegExp, string][] = [
+  // i18n-skip: product names
   [/UniHubAndroid\/|Android/, 'Android'], [/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Windows/, 'Windows'], [/Mac OS X|Macintosh/, 'macOS'],
-  [/CrOS/, 'ChromeOS'], [/Linux/, 'Linux'],
+  [/CrOS/, 'ChromeOS'], [/Linux/, 'Linux'], // i18n-skip: product names
 ];
 
 /** "Firefox on Linux" or "UniHub app on Android" from a user agent, enough to recognise a device. */
 export function describeUserAgent(userAgent: string | null | undefined) {
-  if (!userAgent) return 'Unknown device';
+  if (!userAgent) return t('Unknown device');
   const browser = BROWSERS.find(([pattern]) => pattern.test(userAgent))?.[1];
   const system = SYSTEMS.find(([pattern]) => pattern.test(userAgent))?.[1];
-  if (browser && system) return `${browser} on ${system}`;
-  return browser || system || 'Unknown device';
+  if (browser && system) return t('{browser} on {system}', { browser, system });
+  return browser || system || t('Unknown device');
 }
 
 // ── Files in the app: Open with, Save to Downloads, Share ────────
@@ -649,7 +652,7 @@ export function appFileActions(): AppFileActions | null {
   return {
     run: async (action, file) => {
       await askApp(bridge, { type: 'fileAction', id: crypto.randomUUID(), action, url: new URL(file.url, window.location.href).href, name: file.name, mime: file.type },
-        { timeoutMs: FILE_ACTION_TIMEOUT_MS, failure: 'The app could not get the file. Try again.' });
+        { timeoutMs: FILE_ACTION_TIMEOUT_MS, failure: t('The app could not get the file. Try again.') });
     },
   };
 }

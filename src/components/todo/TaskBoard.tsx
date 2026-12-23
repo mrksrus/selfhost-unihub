@@ -15,6 +15,7 @@ import { BoardLine } from '@/components/todo/BoardLine';
 import { assignItem, startsOnly, type Item, type Refocus } from '@/components/todo/board-item';
 import { FreeItems } from '@/components/todo/FreeItems';
 import { AddSubtask } from '@/components/todo/TaskRow';
+import { t, tc, tn } from '@/i18n';
 
 /** Done never grows on the board: the newest few, then the link to the Done view. */
 const DONE_SHOWN = 3;
@@ -23,7 +24,7 @@ const itemId = (item: Item) => item.id;
 const itemName = (item: Item) => item.title;
 const doneAt = (item: Item) => new Date(item.subtask ? item.subtask.updated_at : item.task.done_at ?? item.task.updated_at).getTime();
 const newestFirst = (a: Item, b: Item) => doneAt(b) - doneAt(a);
-const progressWords = (task: CalendarEvent) => `${task.subtasks.filter(subtask => subtask.is_done).length} of ${task.subtasks.length} done`;
+const progressWords = (task: CalendarEvent) => t('{done} of {total} done', { done: task.subtasks.filter(subtask => subtask.is_done).length, total: task.subtasks.length });
 // A group of lines is "<where>|<state>": a project's, the single tasks', a state's panel or a person's.
 const groupOf = (zone: string) => zone.slice(0, zone.lastIndexOf('|'));
 const stateOf = (zone: string) => zone.slice(zone.lastIndexOf('|') + 1) as TaskState;
@@ -105,14 +106,14 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
       const edits = !refusal || (own && !paused);
       const mine = !!me && item.assignee?.id === me;
       const takes = !paused && startTakes(list, item, state, me);
-      const held = item.assignee && !mine ? `${item.assignee.name} has this. Only ${item.assignee.name} or someone who can edit the list can move it.` : null;
+      const held = item.assignee && !mine ? t('{name} has this. Only {name} or someone who can edit the list can move it.', { name: item.assignee.name }) : null;
       return { list, edits, mayAssign: edits && !!list?.takes_assignees, takes, locked: paused ?? (list?.archived ? refusal : edits || mine || takes ? null : held ?? refusal) };
     };
     return (project ? [project] : tasks.filter(task => task.todo_status !== 'cancelled')).map(task => {
       const state = taskState(task), list = listOf(task);
       const head: Item = { id: task.id, title: task.title, state, assignee: task.assignee ?? null, task, ...rights(task, task, state) };
       // A done task keeps its subtasks as they are until it is opened again.
-      const closed = state === 'done' ? { locked: paused ?? 'This task is done. Open it again to change its subtasks.', takes: false, edits: false, mayAssign: false } : null;
+      const closed = state === 'done' ? { locked: paused ?? t('This task is done. Open it again to change its subtasks.'), takes: false, edits: false, mayAssign: false } : null;
       return {
         head, adds: !paused && state !== 'done' && (head.edits || list?.permission === 'contribute'),
         points: task.subtasks.map(subtask => ({
@@ -131,7 +132,7 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
     }
     if (part) refocus.current = { id: item.id, part };
     actions.moveItem(item, state, item.list, { keepFree });
-    if (part) setSaid(`${item.title} moved to ${STATE_LABELS[state]}.`);
+    if (part) setSaid(t('{title} moved to {stateLabel}.', { title: item.title, stateLabel: STATE_LABELS[state] }));
   };
   /** Puts an item at `index` among the lines of its group: a subtask in its project's one shared order, a task in the person's own. */
   const place = (item: Item, among: readonly Item[], index: number) => {
@@ -176,7 +177,7 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
     const dated = !drag && !item.task.is_todo_only && item.state !== 'done';
     return (
       <BoardLine key={item.id} item={item} drag={drag} heading={!drag} actions={actions} timezone={timezone} me={me} refocus={refocus}
-        under={dated ? [<span key="when" className={isOverdue(item.task) ? 'text-warning' : undefined}>{isOverdue(item.task) && 'Overdue '}{taskWhen(item.task, timezone)}</span>, ...(under(item, true) ?? [])]
+        under={dated ? [<span key="when" className={isOverdue(item.task) ? 'text-warning' : undefined}>{isOverdue(item.task) ? t('Overdue {when}', { when: taskWhen(item.task, timezone) }) : taskWhen(item.task, timezone)}</span>, ...(under(item, true) ?? [])]
           : drag ? lines.get(item.id)?.under : under(item, true)}
         order={drag ? lines.get(item.id)?.order : undefined} onState={(state, part, keepFree) => setState(item, state, part, keepFree)}
         onOpen={opens ? () => { refocus.current = { id: item.id, part: 'menu' }; onOpen(item.task); } : undefined} />
@@ -215,15 +216,15 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
     const nowId = waiting ? null : zone(SINGLE, 'in_progress', now, { ordered: !paused });
     const todoId = zone(SINGLE, 'open', todo, { ordered: !paused });
     return { key: SINGLE, weight: now.length + todo.length + 2, draw: column => (
-      <BoardCard label="Single tasks">
+      <BoardCard label={t('Single tasks')}>
         <div className="relative">
-          <CardHead title="Single tasks" meta={waiting ? `${todo.length} to do` : `${now.length + todo.length} open${now.length ? `, ${now.length} in progress` : ''}`} />
+          <CardHead title={t('Single tasks')} meta={waiting ? t('{count} to do', { count: todo.length }) : now.length ? t('{open} open, {count} in progress', { open: now.length + todo.length, count: now.length }) : t('{open} open', { open: todo.length })} />
           {nowId && !now.length && over(column(nowId))}
         </div>
         {nowId && now.length > 0 && <Raised>{column(nowId)}</Raised>}
         <div className="px-1 touch:px-0">{todo.length > 0 && column(todoId)}</div>
         <div className="relative">
-          <CardAction onClick={onNew}>Add a task</CardAction>
+          <CardAction onClick={onNew}>{t('Add a task')}</CardAction>
           {!todo.length && over(column(todoId))}
         </div>
       </BoardCard>
@@ -238,9 +239,9 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
 
   const byProject = (): Draw => {
     const cards = [...projects.map(entry => projectCard(entry)), singleCard(singles),
-      doneTasks.length ? { key: 'done', weight: 1, draw: () => <BoardCard label="Done" className="!py-1"><OlderDone count={doneTasks.length} to={doneView} /></BoardCard> } : null];
+      doneTasks.length ? { key: 'done', weight: 1, draw: () => <BoardCard label={tc('state', 'Done')} className="!py-1"><OlderDone count={doneTasks.length} to={doneView} /></BoardCard> } : null];
     return column => cards.some(Boolean) ? pack(cards, count, column)
-      : <EmptyState icon={Columns3} title="No open tasks" action={<Button variant="outline" onClick={onNew}><Plus aria-hidden="true" />New task</Button>} />;
+      : <EmptyState icon={Columns3} title={t('No open tasks')} action={<Button variant="outline" onClick={onNew}><Plus aria-hidden="true" />{t('New task')}</Button>} />;
   };
 
   const byState = (): Draw => {
@@ -250,15 +251,15 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
     const allDone = [...projects.filter(entry => entry.head.state !== 'done').flatMap(entry => at(entry.points, 'done')), ...at(live.map(entry => entry.head), 'done'), ...doneTasks].sort(newestFirst);
     const done = project ? allDone : allDone.slice(0, DONE_SHOWN);
     const older = doneTasks.length - done.filter(item => !item.subtask).length;
-    const nowId = zone(STATE, 'in_progress', now, { home: false, empty: nothing('Nothing in progress') });
-    const doneId = zone(STATE, 'done', done, { home: false, empty: nothing('Nothing done yet') });
+    const nowId = zone(STATE, 'in_progress', now, { home: false, empty: nothing(t('Nothing in progress')) });
+    const doneId = zone(STATE, 'done', done, { home: false, empty: nothing(t('Nothing done yet')) });
     const cards = [...projects.filter(entry => entry.head.state !== 'done' && (waits(entry) || entry.head.state === 'open')).map(entry => projectCard(entry, true)), singleCard(singles, true)];
     const waiting = projects.reduce((sum, entry) => sum + (entry.head.state === 'done' ? 0 : at(entry.points, 'open').length), 0) + at(singles, 'open').length;
     return column => {
-      const running = <BoardCard label="In progress"><StateHead title="In progress" count={now.length} /><Raised>{column(nowId)}</Raised></BoardCard>;
-      const finished = <BoardCard label="Done"><StateHead title="Done" count={allDone.length} /><div className="px-1 touch:px-0">{column(doneId)}</div><OlderDone count={older} to={doneView} /></BoardCard>;
+      const running = <BoardCard label={t('In progress')}><StateHead title={t('In progress')} count={now.length} /><Raised>{column(nowId)}</Raised></BoardCard>;
+      const finished = <BoardCard label={tc('state', 'Done')}><StateHead title={tc('state', 'Done')} count={allDone.length} /><div className="px-1 touch:px-0">{column(doneId)}</div><OlderDone count={older} to={doneView} /></BoardCard>;
       // Beside the panels its heading stands level with theirs, which have a card's edge above them.
-      const todo = (columnCount: number) => <section aria-label="To do" className={count === 1 ? 'min-w-0' : 'min-w-0 pt-2.5'}><StateHead title="To do" count={waiting} />{pack(cards, columnCount, column)}</section>;
+      const todo = (columnCount: number) => <section aria-label={t('To do')} className={count === 1 ? 'min-w-0' : 'min-w-0 pt-2.5'}><StateHead title={t('To do')} count={waiting} />{pack(cards, columnCount, column)}</section>;
       // On a phone they follow each other: In progress, To do, Done.
       return count === 1 ? <div className="grid max-w-[30rem]" style={{ gap: GAP }}>{running}{todo(1)}{finished}</div>
         : <div className="flex items-start" style={{ gap: GAP }}><div className="grid shrink-0" style={{ gap: GAP, width: cardWidth }}>{running}{finished}</div>{todo(count - 1)}</div>;
@@ -274,22 +275,22 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
     const free = open.filter(item => !item.assignee);
     const card = (person: TaskAssignee | null): Card => {
       const group = person ? `person:${person.id}` : FREE, you = !!person && person.id === me;
-      const label = !person ? 'Free to take' : you ? 'You' : person.name;
+      const label = !person ? t('Free to take') : you ? t('You') : person.name;
       const items = person ? open.filter(item => item.assignee?.id === person.id) : free;
       const now = at(items, 'in_progress'), todo = at(items, 'open');
       holders.set(group, person);
       const nowId = now.length ? zone(group, 'in_progress', now, { label, home: false }) : null;
       const todoId = zone(group, 'open', todo, { label, home: false });
-      const load = [now.length && `${now.length} in progress`, todo.length && `${todo.length} to do`].filter(Boolean).join(', ') || 'Nothing right now';
+      const load = [now.length && t('{count} in progress', { count: now.length }), todo.length && t('{count} to do', { count: todo.length })].filter(Boolean).join(', ') || t('Nothing right now');
       return { key: group, weight: items.length + 2, draw: column => (
         <BoardCard label={label}>
           <div className="relative">
-            <CardHead title={label} badge={<PersonBadge person={person ?? undefined} you={you} />} meta={person ? load : items.length ? `${items.length} ${items.length === 1 ? 'item' : 'items'} nobody has` : 'Nothing is free'} />
+            <CardHead title={label} badge={<PersonBadge person={person ?? undefined} you={you} />} meta={person ? load : items.length ? tn('{count} item nobody has', '{count} items nobody has', items.length) : t('Nothing is free')} />
             {!items.length && over(column(todoId))}
           </div>
           {nowId && <Raised>{column(nowId)}</Raised>}
           <div className="px-1 touch:px-0">{items.length > 0 && column(todoId)}</div>
-          {person && gives && <CardAction onClick={anchor => setGiving({ person, anchor })}>{you ? 'Take a free item' : 'Give a free item'}</CardAction>}
+          {person && gives && <CardAction onClick={anchor => setGiving({ person, anchor })}>{you ? t('Take a free item') : t('Give a free item')}</CardAction>}
         </BoardCard>
       ) };
     };
@@ -319,7 +320,7 @@ export function TaskBoard({ tasks, project, listOf, showLists = false, by, actio
 
   return (
     <>
-      {project && <p className="mb-4"><Link to={listBoard} className={`${ROW_LINK} text-sm text-muted-foreground`}><ChevronLeft aria-hidden="true" className="-ml-1 mr-0.5 inline h-4 w-4 align-[-3px]" />Back to {showLists ? 'all lists' : projectList?.name ?? 'the board'}</Link></p>}
+      {project && <p className="mb-4"><Link to={listBoard} className={`${ROW_LINK} text-sm text-muted-foreground`}><ChevronLeft aria-hidden="true" className="-ml-1 mr-0.5 inline h-4 w-4 align-[-3px]" />{showLists ? t('Back to all lists') : projectList?.name ? t('Back to {name}', { name: projectList.name }) : t('Back to the board')}</Link></p>}
       <p role="status" className="sr-only">{said}</p>
       {/* The lines of a group stand close, and the ring of a group under the pointer hugs them. */}
       <div ref={board} className="[&_ul]:!space-y-0 [&_ul]:!ring-offset-0">

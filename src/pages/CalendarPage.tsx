@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { format, isWithinInterval } from 'date-fns';
+import { isWithinInterval } from 'date-fns';
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/useAuth';
 import { useNotificationEventLink } from '@/hooks/use-notification-event-link';
@@ -29,13 +29,15 @@ import { AccountCalendarsDialog, AddCalendarAccountDialog, AddCalendarDialog, Ca
 import { useSystemBack } from '@/hooks/use-system-back';
 import { atLeast, isReached, ownerName } from '@/components/calendar/calendar-access';
 import { Chip, ChipGroup } from '@/components/ui/chips';
+import { t, tc } from '@/i18n';
+import { formatPattern } from '@/i18n/format';
 
 const NO_IDS: string[] = [];
-const MODES: { id: CalendarViewMode; label: string }[] = [{ id: 'day', label: 'Day' }, { id: 'work', label: 'Work week' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }];
+const MODES: { id: CalendarViewMode; label: string }[] = [{ id: 'day', label: t('Day') }, { id: 'work', label: t('Work week') }, { id: 'week', label: t('Week') }, { id: 'month', label: t('Month') }];
 
 function ModeSwitch({ value, onChange, modes = MODES, className }: { value: CalendarViewMode; onChange: (mode: CalendarViewMode) => void; modes?: typeof MODES; className?: string }) {
   return (
-    <div role="radiogroup" aria-label="Calendar view" className={cn('inline-flex rounded-full bg-muted p-0.5', className)}>
+    <div role="radiogroup" aria-label={t('Calendar view')} className={cn('inline-flex rounded-full bg-muted p-0.5', className)}>
       {modes.map(mode => (
         <button key={mode.id} type="button" role="radio" aria-checked={value === mode.id} onClick={() => onChange(mode.id)}
           className={cn('h-8 rounded-full px-3.5 text-sm touch:h-9 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -96,7 +98,7 @@ const CalendarPage = () => {
     layout.update(current => placeCalendar(tickCalendar(current, calendar.id, true), calendar.id, index, own));
   };
   // The period's days are dates in the person's zone: fetch from that zone's midnights, not this device's.
-  const zoned = (date: Date) => localDatetimeToIso(format(date, "yyyy-MM-dd'T'HH:mm:ss.SSS"), timezone);
+  const zoned = (date: Date) => localDatetimeToIso(formatPattern(date, "yyyy-MM-dd'T'HH:mm:ss.SSS"), timezone);
   const filters = {
     includeTodos: false, includeDone: true, calendarIds: shownIds,
     rangeStart: zoned(view.range.start), rangeEnd: zoned(view.range.end),
@@ -151,28 +153,28 @@ const CalendarPage = () => {
     calendarId: strip?.calendars.some(calendar => calendar.default_for_events) ? undefined : strip?.calendars.find(calendar => !calendar.write_block)?.id,
   });
   const openEvent = (event: CalendarEvent) => setDialog({ kind: 'edit', event });
-  const longTitle = mode === 'month' ? format(view.currentDate, 'MMMM yyyy')
-    : mode === 'day' ? format(view.currentDate, 'EEEE d MMMM')
-    : `${format(view.range.start, 'd MMM')} to ${format(view.range.end, 'd MMM yyyy')}`;
-  const shortTitle = mode === 'month' ? format(view.currentDate, 'MMM yyyy')
-    : mode === 'day' ? format(view.currentDate, 'EEE d MMM')
-    : `${format(view.range.start, 'd MMM')} to ${format(view.range.end, 'd MMM')}`;
+  const longTitle = mode === 'month' ? formatPattern(view.currentDate, 'MMMM yyyy')
+    : mode === 'day' ? formatPattern(view.currentDate, 'EEEE d MMMM')
+    : t('{start} to {end}', { start: formatPattern(view.range.start, 'd MMM'), end: formatPattern(view.range.end, 'd MMM yyyy') });
+  const shortTitle = mode === 'month' ? formatPattern(view.currentDate, 'MMM yyyy')
+    : mode === 'day' ? formatPattern(view.currentDate, 'EEE d MMM')
+    : t('{start} to {end}', { start: formatPattern(view.range.start, 'd MMM'), end: formatPattern(view.range.end, 'd MMM') });
   const title = <><span className="md:hidden">{shortTitle}</span><span className="hidden md:inline">{longTitle}</span></>;
   const showingToday = isWithinInterval(zonedDay(new Date(), timezone), view.range);
   const shownCount = shownIds.length;
-  const scope = (data.calendars.length === 0 || shownCount === data.calendars.length ? 'All calendars'
-    : shownCount === 0 ? 'No calendars' : `${shownCount} of ${data.calendars.length} calendars`) + (hours && strips.length > 1 ? `, ${strips.length} strips` : '');
+  const scope = (data.calendars.length === 0 || shownCount === data.calendars.length ? t('All calendars')
+    : shownCount === 0 ? t('No calendars') : t('{shown} of {count} calendars', { shown: shownCount, count: data.calendars.length })) + (hours && strips.length > 1 ? t(', {count} strips', { count: strips.length }) : '');
   const picked = phone && mode === 'week' ? strips.find(strip => strip.index === chip) : undefined;
   const listed = picked ? events.filter(event => picked.calendars.some(calendar => calendar.id === event.calendar_id)) : events;
-  const period = mode === 'work' ? 'week' : mode;
+  const [previous, next] = mode === 'day' ? [t('Previous day'), t('Next day')] : mode === 'month' ? [t('Previous month'), t('Next month')] : [t('Previous week'), t('Next week')];
   const periodNav = (
     <>
-      <Button variant="ghost" size="icon" aria-label={`Previous ${period}`} onClick={() => view.shiftPeriod(-1)}><ChevronLeft aria-hidden="true" /></Button>
-      <Button variant="outline" size="sm" disabled={showingToday} onClick={view.goToday}>Today</Button>
-      <Button variant="ghost" size="icon" aria-label={`Next ${period}`} onClick={() => view.shiftPeriod(1)}><ChevronRight aria-hidden="true" /></Button>
+      <Button variant="ghost" size="icon" aria-label={previous} onClick={() => view.shiftPeriod(-1)}><ChevronLeft aria-hidden="true" /></Button>
+      <Button variant="outline" size="sm" disabled={showingToday} onClick={view.goToday}>{t('Today')}</Button>
+      <Button variant="ghost" size="icon" aria-label={next} onClick={() => view.shiftPeriod(1)}><ChevronRight aria-hidden="true" /></Button>
     </>
   );
-  const newButton = <Button size="icon" aria-label="New event" onClick={() => newEvent()}><Plus aria-hidden="true" /></Button>;
+  const newButton = <Button size="icon" aria-label={t('New event')} onClick={() => newEvent()}><Plus aria-hidden="true" /></Button>;
 
   const panel = (
     <CalendarPanel data={data} shownIds={shownIds} onShow={show} layout={layout} onStrips={() => setStripsOpen(true)} onNewEvent={() => newEvent()} newInHeader={full && !binOpen}
@@ -184,13 +186,13 @@ const CalendarPage = () => {
   // dialogs (a new event, a new account or calendar, a calendar's settings)
   // belong to both views, so they stay mounted here whichever is shown.
   const header = binOpen ? (
-    <PageHeader title="Calendar" scope="Bin" back={
-      <Button variant="ghost" size="icon" aria-label="Back to the calendar" onClick={() => setBinOpen(false)}><ChevronLeft aria-hidden="true" /></Button>
+    <PageHeader title={t('Calendar')} scope={t('Bin')} back={
+      <Button variant="ghost" size="icon" aria-label={t('Back to the calendar')} onClick={() => setBinOpen(false)}><ChevronLeft aria-hidden="true" /></Button>
     }>
       {sharedBins.length > 0 && (
         <div className="px-4 pb-3 md:px-6">
-          <ChipGroup label="Deleted from">
-            <Chip icon={Trash2} selected={!binOf} onSelect={() => setBinOpen(true)}>My calendars</Chip>
+          <ChipGroup label={t('Deleted from')}>
+            <Chip icon={Trash2} selected={!binOf} onSelect={() => setBinOpen(true)}>{t('My calendars')}</Chip>
             {sharedBins.map(calendar => (
               <Chip key={calendar.id} color={calendar.color} selected={binOf?.id === calendar.id} onSelect={() => setBinOpen(true, calendar.id)}>
                 {calendar.name}{calendar.owner_kind === 'user' && ` · ${ownerName(calendar)}`}
@@ -217,9 +219,9 @@ const CalendarPage = () => {
   );
 
   const eventsNotice = <>
-    {eventsQuery.error && !eventsQuery.data && <ErrorState className="mb-4" title="Could not load events" error={eventsQuery.error}
+    {eventsQuery.error && !eventsQuery.data && <ErrorState className="mb-4" title={t('Could not load events')} error={eventsQuery.error}
       onRetry={() => void eventsQuery.refetch()} retrying={eventsQuery.isFetching} />}
-    <RefreshFailed query={eventsQuery} what="the calendar" />
+    <RefreshFailed query={eventsQuery} what={tc('shown', 'the calendar')} />
   </>;
   const selectedDay = <SelectedDay date={view.selectedDate} events={events} timezone={timezone} onOpen={openEvent} onNew={newEvent} />;
 
@@ -229,7 +231,7 @@ const CalendarPage = () => {
       const calendar = byId.get(id.slice(id.indexOf(':') + 1));
       if (calendar) place(calendar, Number(target.slice(target.indexOf(':') + 1)), target.startsWith('between'));
     }}>
-    <PageShell panel={panel} panelLabel="Calendars">
+    <PageShell panel={panel} panelLabel={t('Calendars')}>
       {header}
       {binOpen ? <PageBody width="reading"><BinView key={binOf?.id ?? 'own'} module="calendar" calendar={binOf} /></PageBody> : hours ? (
         // The week with hours fills the page under the header and does not scroll; only a very low window does.
@@ -253,8 +255,8 @@ const CalendarPage = () => {
           ) : (
             <div className="mx-auto max-w-3xl">
               {phone && mode === 'week' && strips.length > 1 && (
-                <ChipGroup label="Strip" className="mb-3">
-                  <Chip selected={!picked} onSelect={() => setChip(null)}>All</Chip>
+                <ChipGroup label={t('Strip')} className="mb-3">
+                  <Chip selected={!picked} onSelect={() => setChip(null)}>{t('All')}</Chip>
                   {strips.map(strip => (
                     <Chip key={strip.index} selected={picked === strip} onSelect={() => setChip(strip.index)}>
                       {strip.calendars.map(calendar => <span key={calendar.id} aria-hidden="true" className="mr-0.5 inline-block size-2 rounded-full" style={{ backgroundColor: calendar.color }} />)}

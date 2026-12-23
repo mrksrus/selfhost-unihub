@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ApiError } from '@/lib/api-error';
 import { formatWhen } from '@/lib/mail-times';
+import { t, tc } from '@/i18n';
 
 type IconType = ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
 
@@ -17,7 +18,7 @@ type LoadingStateProps = {
 };
 
 /** Spinner with a visible label. Announced politely; the spinner stops when reduced motion is requested. */
-export function LoadingState({ label = 'Loading…', compact = false, className }: LoadingStateProps) {
+export function LoadingState({ label = t('Loading…'), compact = false, className }: LoadingStateProps) {
   return (
     <div
       role="status"
@@ -39,7 +40,7 @@ export function LoadingState({ label = 'Loading…', compact = false, className 
 export function StartingScreen() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
-      <LoadingState label="Opening UniHub…" />
+      <LoadingState label={t('Opening UniHub…')} />
     </div>
   );
 }
@@ -66,7 +67,7 @@ export function EmptyState({ icon: Icon, title, description, action, compact = f
   );
 }
 
-function errorMessage(error: unknown, fallback = 'Something went wrong. Check your connection and try again.') {
+function errorMessage(error: unknown, fallback = t('Something went wrong. Check your connection and try again.')) {
   if (error instanceof Error && error.message) return error.message;
   if (typeof error === 'string' && error) return error;
   return fallback;
@@ -92,11 +93,11 @@ export function ErrorState({ title, error, onRetry, retrying = false, className 
       <AlertDescription className="space-y-3">
         <p>{errorMessage(error)}</p>
         {/* A server failure names the request id it was logged under. */}
-        {error instanceof ApiError && error.requestId && <p className="font-mono text-xs">Reference {error.requestId}</p>}
+        {error instanceof ApiError && error.requestId && <p className="font-mono text-xs">{t('Reference {requestId}', { requestId: error.requestId })}</p>}
         {onRetry && (
           <Button type="button" size="sm" variant="outline" className="text-foreground" onClick={onRetry} disabled={retrying}>
             {retrying && <Loader2 aria-hidden="true" className="mr-2 h-4 w-4 motion-safe:animate-spin" />}
-            Try again
+            {t('Try again')}
           </Button>
         )}
       </AlertDescription>
@@ -113,7 +114,7 @@ type RefreshFailedProps = {
 };
 
 /** A refresh failed and the device still has the list: the list stays, and this line above it says how old it is. ErrorState is for a page with nothing to show. */
-export function RefreshFailed({ query, what = 'the list', className }: RefreshFailedProps) {
+export function RefreshFailed({ query, what = tc('shown', 'the list'), className }: RefreshFailedProps) {
   if (!query.error || query.data === undefined) return null;
   return (
     <div className={cn('mb-4', className)}>
@@ -121,9 +122,9 @@ export function RefreshFailed({ query, what = 'the list', className }: RefreshFa
         <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-warning" />
         {/* The button stands outside the announced text: its state is not news. */}
         <p role="status" className="min-w-0 py-1 text-muted-foreground">
-          <span className="font-medium text-foreground">Could not update.</span> Showing {what} from {formatWhen(new Date(query.dataUpdatedAt))}.
+          <span className="font-medium text-foreground">{t('Could not update.')}</span> {t('Showing {what} from {when}.', { what, when: formatWhen(new Date(query.dataUpdatedAt)) })}
         </p>
-        <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={() => void query.refetch()} disabled={query.isFetching}>Try again</Button>
+        <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={() => void query.refetch()} disabled={query.isFetching}>{t('Try again')}</Button>
       </div>
     </div>
   );

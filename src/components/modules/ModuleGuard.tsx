@@ -10,6 +10,7 @@ import { LockScreen } from '@/components/app-lock/LockScreen';
 import { AppLockRequiredPrompt } from '@/components/app-lock/AppLockRequiredPrompt';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, StartingScreen } from '@/components/ui/page-states';
+import { t, tc } from '@/i18n';
 
 /**
  * Shows a page only while its module is on and unlocked; otherwise the lock
@@ -26,22 +27,23 @@ export default function ModuleGuard({ id, page, children }: { id: ModuleId; page
   if (isPending || lock.status === 'checking') return <StartingScreen />;
   if (error) return (
     <div className="p-6">
-      <ErrorState title="Could not check whether this page is on" error={error} onRetry={() => void refetch()} retrying={isFetching} />
+      <ErrorState title={t('Could not check whether this page is on')} error={error} onRetry={() => void refetch()} retrying={isFetching} />
     </div>
   );
   const forbidden = pageLock(policies, page ?? id as PageId, id);
   if (forbidden) return (
     <EmptyState icon={Lock} className="min-h-full px-6"
-      title={`${(page && pages.find(entry => entry.id === page)?.label) || modules.find(module => module.id === id)?.label || id} is not available`}
-      description={page && isEnabled(id) ? forbidden : <>{forbidden} Its data is kept.</>} />
+      title={page && pages.find(entry => entry.id === page)?.label ? tc('page', '{name} is not available', { name: pages.find(entry => entry.id === page)?.label ?? '' })
+        : tc('module', '{name} is not available', { name: modules.find(module => module.id === id)?.label || id })}
+      description={page && isEnabled(id) ? forbidden : <>{t('{forbidden} Its data is kept.', { forbidden })}</>} />
   );
   if (!isEnabled(id)) return (
     <EmptyState icon={PowerOff} className="min-h-full px-6"
-      title={`${modules.find(module => module.id === id)?.label || id} is disabled`}
-      description="Its data is kept and included in the server's backups."
+      title={t('{name} is disabled', { name: modules.find(module => module.id === id)?.label || id })}
+      description={t('Its data is kept and included in the server\'s backups.')}
       action={<div className="flex flex-wrap justify-center gap-2">
-        <Button asChild><Link to="/settings?section=pages">Module settings</Link></Button>
-        <Button asChild variant="outline"><Link to="/settings?section=export">Export my data</Link></Button>
+        <Button asChild><Link to="/settings?section=pages">{t('Module settings')}</Link></Button>
+        <Button asChild variant="outline"><Link to="/settings?section=export">{t('Export my data')}</Link></Button>
       </div>} />
   );
   // The module's lock sits inside its page: header and body, nothing of the module itself.

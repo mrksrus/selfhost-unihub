@@ -3,8 +3,8 @@
 // references, never content.
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
-import { plural } from '@/lib/utils';
 import type { ActivityAction, ActivityEntry, ActivityListResponse, ActivityModule, ActivityResourceKind, ActivitySource } from '../../api/src/contracts/activity';
+import { t } from '@/i18n';
 
 export type { ActivityEntry, ActivityListResponse, ActivityModule, ActivityResourceKind, ActivitySource } from '../../api/src/contracts/activity';
 
@@ -36,35 +36,47 @@ export const nextActivityPage = (last: ActivityListResponse) => {
 // ── Words ────────────────────────────────────────────────────────
 
 export const ACTIVITY_MODULES: Record<ActivityModule, string> = {
-  mail: 'Mail', calendar: 'Calendar and ToDo', contacts: 'Contacts', recordings: 'Recordings', chat: 'Chat', settings: 'Settings', data: 'Backups and data',
+  mail: t('Mail'), calendar: t('Calendar and ToDo'), contacts: t('Contacts'), recordings: t('Recordings'), chat: t('Chat'), settings: t('Settings'), data: t('Backups and data'),
 };
 export const ACTIVITY_SOURCES: Record<ActivitySource, string> = {
-  web: 'Browser', android: 'Android app', rule: 'Mail rule', sync: 'Seen in sync', job: 'UniHub itself',
+  web: t('Browser'), android: t('Android app'), rule: t('Mail rule'), sync: t('Seen in sync'), job: t('UniHub itself'),
 };
 
-// The verb, and what follows the item: "Moved 3 emails to the bin".
-const VERBS: Record<ActivityAction, [string, string?]> = {
-  created: ['Created'], changed: ['Changed'], moved: ['Moved'], binned: ['Moved', 'to the bin'], deleted: ['Deleted', 'for good'], restored: ['Restored'], sent: ['Sent'],
-  wrote: ['Wrote'], call_started: ['Started'], shared: ['Shared'], unshared: ['Stopped sharing'], permission_changed: ['Changed the share of'],
+// What was done to the item, as one sentence: "Moved 3 emails to the bin".
+const VERBS: Record<ActivityAction, (what: string) => string> = {
+  created: what => t('Created {what}', { what }), changed: what => t('Changed {what}', { what }), moved: what => t('Moved {what}', { what }),
+  binned: what => t('Moved {what} to the bin', { what }), deleted: what => t('Deleted {what} for good', { what }), restored: what => t('Restored {what}', { what }),
+  sent: what => t('Sent {what}', { what }), wrote: what => t('Wrote {what}', { what }), call_started: what => t('Started {what}', { what }),
+  shared: what => t('Shared {what}', { what }), unshared: what => t('Stopped sharing {what}', { what }), permission_changed: what => t('Changed the share of {what}', { what }),
 };
 // One and many; a kind the page does not know reads as "item".
-const NOUNS: Record<string, [string, string]> = {
-  email: ['email', 'emails'], folder: ['mail folder', 'mail folders'], rule: ['mail rule', 'mail rules'],
-  event: ['event', 'events'], task: ['task', 'tasks'], calendar: ['calendar', 'calendars'], remote_object: ['calendar entry', 'calendar entries'],
-  contact: ['contact', 'contacts'], address_book: ['address book', 'address books'], recording: ['recording', 'recordings'],
-  conversation: ['chat', 'chats'], message: ['chat message', 'chat messages'], call: ['call', 'calls'], backup: ['backup', 'backups'],
+const NOUNS: Record<string, (count: number) => string> = {
+  email: count => count > 1 ? t('{count} emails', { count }) : t('an email'),
+  folder: count => count > 1 ? t('{count} mail folders', { count }) : t('a mail folder'),
+  rule: count => count > 1 ? t('{count} mail rules', { count }) : t('a mail rule'),
+  event: count => count > 1 ? t('{count} events', { count }) : t('an event'),
+  task: count => count > 1 ? t('{count} tasks', { count }) : t('a task'),
+  calendar: count => count > 1 ? t('{count} calendars', { count }) : t('a calendar'),
+  remote_object: count => count > 1 ? t('{count} calendar entries', { count }) : t('a calendar entry'),
+  contact: count => count > 1 ? t('{count} contacts', { count }) : t('a contact'),
+  address_book: count => count > 1 ? t('{count} address books', { count }) : t('an address book'),
+  recording: count => count > 1 ? t('{count} recordings', { count }) : t('a recording'),
+  conversation: count => count > 1 ? t('{count} chats', { count }) : t('a chat'),
+  message: count => count > 1 ? t('{count} chat messages', { count }) : t('a chat message'),
+  call: count => count > 1 ? t('{count} calls', { count }) : t('a call'),
+  backup: count => count > 1 ? t('{count} backups', { count }) : t('a backup'),
 };
 const SETTING_SCOPES: Record<string, string> = {
-  user: 'settings', mail_account: 'the settings of a mail account', calendar: 'the settings of a calendar', device: 'the settings of a device',
-  mail_account_connection: 'the connection of a mail account', calendar_connection: 'the connection of a calendar account',
+  mail_account: t('Changed the settings of a mail account'), calendar: t('Changed the settings of a calendar'), device: t('Changed the settings of a device'),
+  mail_account_connection: t('Changed the connection of a mail account'), calendar_connection: t('Changed the connection of a calendar account'),
 };
 const WHAT: Record<string, string> = {
-  snooze: 'snoozed', unsnooze: 'snooze ended', snooze_return: 'back from snooze', merge: 'merged', cleared: 'all of it', restore_started: 'from a backup',
+  snooze: t('snoozed'), unsnooze: t('snooze ended'), snooze_return: t('back from snooze'), merge: t('merged'), cleared: t('all of it'), restore_started: t('from a backup'),
 };
 
 // A reference a person can read: a mail folder's slug. A calendar or list is only an id here.
 const readable = (ref: string | null) => ref && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(ref) ? ref.replace(/^[a-z]/, letter => letter.toUpperCase()) : null;
-const shown = (value: unknown) => value === true ? 'on' : value === false ? 'off' : value === null || value === undefined ? 'not set' : String(value);
+const shown = (value: unknown) => value === true ? t('on') : value === false ? t('off') : value === null || value === undefined ? t('not set') : String(value);
 
 /** What an entry says: "Moved 3 emails · from Inbox to Archive"; a settings entry names its keys and, for simple settings, the old and the new value. */
 export function activityWords(entry: ActivityEntry): string {
@@ -74,19 +86,18 @@ export function activityWords(entry: ActivityEntry): string {
     const values = (details.values && typeof details.values === 'object' ? details.values : {}) as Record<string, unknown>;
     const changes = keys.map(key => {
       const pair = values[key];
-      return Array.isArray(pair) ? `${key}: ${shown(pair[1])} (was ${shown(pair[0])})` : key;
+      return Array.isArray(pair) ? t('{key}: {now} (was {before})', { key, now: shown(pair[1]), before: shown(pair[0]) }) : key;
     });
-    return [`Changed ${SETTING_SCOPES[entry.item_type] ?? 'settings'}`, ...changes].join(' · ');
+    return [SETTING_SCOPES[entry.item_type] ?? t('Changed settings'), ...changes].join(' · ');
   }
-  const [one, many] = NOUNS[entry.item_type] ?? ['item', 'items'];
-  const subject = entry.item_count > 1 ? plural(entry.item_count, one, many) : `${/^[aeiou]/.test(one) ? 'an' : 'a'} ${one}`;
-  const [verb, after] = VERBS[entry.action] ?? [entry.action];
+  const subject = NOUNS[entry.item_type]?.(entry.item_count) ?? (entry.item_count > 1 ? t('{count} items', { count: entry.item_count }) : t('an item'));
+  const done = VERBS[entry.action]?.(subject) ?? `${entry.action} ${subject}`;
   // A calendar or list by its name where the server sent one, else the stored value.
   const from = entry.from_label ?? readable(entry.from_ref);
   const to = entry.action === 'binned' ? null : entry.to_label ?? readable(entry.to_ref);
-  const place = from && to ? `from ${from} to ${to}` : to ? `to ${to}` : from ? `from ${from}` : null;
-  return [[verb, subject, after].filter(Boolean).join(' '), place, typeof details.what === 'string' && (WHAT[details.what] ?? null)].filter(Boolean).join(' · ');
+  const place = from && to ? t('from {from} to {to}', { from, to }) : to ? t('to {to}', { to }) : from ? t('from {from}', { from }) : null;
+  return [done, place, typeof details.what === 'string' && (WHAT[details.what] ?? null)].filter(Boolean).join(' · ');
 }
 
 /** Who did it; null when nobody did (a rule, the sync, UniHub itself: the source says which). */
-export const activityActor = (entry: ActivityEntry) => entry.actor ? entry.actor.full_name || entry.actor.email || 'Deleted account' : null;
+export const activityActor = (entry: ActivityEntry) => entry.actor ? entry.actor.full_name || entry.actor.email || t('Deleted account') : null;

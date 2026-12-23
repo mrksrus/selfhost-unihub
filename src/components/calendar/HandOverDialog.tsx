@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioRow } from '@/components/ui/radio';
+import { t } from '@/i18n';
 
 /**
  * Hands a person's calendar to someone else. Its owner offers it to a person
@@ -43,31 +44,31 @@ export function HandOverDialog({ calendar, onClose }: { calendar: CalendarCalend
     mutationFn: (now: boolean) => calendarSharesApi.handOver(calendar.id, { to: chosen!.id, ...(now ? { now } : {}) }),
     onSuccess: (_offer, now) => {
       void invalidateCalendarQueries(client);
-      toast(now ? { title: `${calendar.name} now belongs to ${chosen?.name}`, description: 'Its former owner was told and can still edit it.' }
-        : { title: `${calendar.name} offered to ${chosen?.name}`, description: 'It changes hands when they accept.' });
+      toast(now ? { title: t('{name} now belongs to {person}', { name: calendar.name, person: chosen?.name ?? '' }), description: t('Its former owner was told and can still edit it.') }
+        : { title: t('{name} offered to {person}', { name: calendar.name, person: chosen?.name ?? '' }), description: t('It changes hands when they accept.') });
       onClose();
     },
-    onError: (error: Error) => toast({ title: 'Could not hand over the calendar', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not hand over the calendar'), description: error.message, variant: 'destructive' }),
   });
 
   return (
     <Dialog open onOpenChange={open => { if (!open && !hand.isPending) onClose(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Hand over {calendar.name}</DialogTitle>
+          <DialogTitle>{t('Hand over {name}', { name: calendar.name })}</DialogTitle>
           <DialogDescription>
-            {own ? 'Offer this calendar to someone. When they accept, it is theirs with all its events. You can still edit it, and everyone it is shared with keeps it.'
-              : 'This calendar is shared with a group you manage. Offer it to a member of that group, or hand it over at once. Its owner is told and can still edit it.'}
+            {own ? t('Offer this calendar to someone. When they accept, it is theirs with all its events. You can still edit it, and everyone it is shared with keeps it.')
+              : t('This calendar is shared with a group you manage. Offer it to a member of that group, or hand it over at once. Its owner is told and can still edit it.')}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          <Label htmlFor="hand-over-search">New owner</Label>
-          <Input id="hand-over-search" type="search" autoComplete="off" placeholder="Name or email" value={query} onChange={event => setQuery(event.target.value)} />
+          <Label htmlFor="hand-over-search">{t('New owner')}</Label>
+          <Input id="hand-over-search" type="search" autoComplete="off" placeholder={t('Name or email')} value={query} onChange={event => setQuery(event.target.value)} />
           {own && reach.error ? <p role="alert" className="py-2 text-sm text-destructive">{reach.error.message}</p>
-            : loading ? <p role="status" className="py-2 text-sm text-muted-foreground">Searching…</p>
-            : people.length === 0 ? <p className="py-2 text-sm text-muted-foreground">{own ? 'Nobody you can share with matches.' : 'No member of your groups matches.'}</p>
+            : loading ? <p role="status" className="py-2 text-sm text-muted-foreground">{t('Searching…')}</p>
+            : people.length === 0 ? <p className="py-2 text-sm text-muted-foreground">{own ? t('Nobody you can share with matches.') : t('No member of your groups matches.')}</p>
             : (
-              <div role="radiogroup" aria-label="New owner" className="max-h-56 overflow-y-auto">
+              <div role="radiogroup" aria-label={t('New owner')} className="max-h-56 overflow-y-auto">
                 {people.slice(0, 20).map(person => (
                   <RadioRow key={person.id} id={`hand-over-${person.id}`} name="hand-over-to" label={person.full_name || person.email} description={person.full_name ? person.email : undefined}
                     checked={chosen?.id === person.id} onChange={() => setChosen({ id: person.id, name: person.full_name || person.email })} />
@@ -76,9 +77,9 @@ export function HandOverDialog({ calendar, onClose }: { calendar: CalendarCalend
             )}
         </div>
         <DialogFooter className="gap-2 sm:gap-0">
-          <Button type="button" variant="ghost" className="sm:mr-auto" onClick={onClose} disabled={hand.isPending}>Cancel</Button>
-          {!own && <Button type="button" variant="outline" disabled={!chosen || hand.isPending} onClick={() => hand.mutate(true)}>Hand over now</Button>}
-          <Button type="button" disabled={!chosen || hand.isPending} onClick={() => hand.mutate(false)}>{hand.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}Offer</Button>
+          <Button type="button" variant="ghost" className="sm:mr-auto" onClick={onClose} disabled={hand.isPending}>{t('Cancel')}</Button>
+          {!own && <Button type="button" variant="outline" disabled={!chosen || hand.isPending} onClick={() => hand.mutate(true)}>{t('Hand over now')}</Button>}
+          <Button type="button" disabled={!chosen || hand.isPending} onClick={() => hand.mutate(false)}>{hand.isPending && <Loader2 aria-hidden="true" className="animate-spin" />}{t('Offer')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

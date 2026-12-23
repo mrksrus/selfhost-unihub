@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ContactAvatar } from '@/components/contacts/ContactAvatar';
 import { emptyAddress, emptyValue, type AddressDraft, type ContactForm, type DateDraft, type ValueDraft } from '@/components/contacts/contact-editor-form';
 import type { Contact } from '@/lib/contacts-api';
+import { lower, t } from '@/i18n';
 
 function LabelPicker({ kind, value, onChange, ariaLabel }: { kind: ListKind | 'addresses'; value: string; onChange: (label: string) => void; ariaLabel: string }) {
   // A value without label (from before 0.26) keeps that choice until the person picks one; the select needs a word for it.
@@ -17,10 +18,10 @@ function LabelPicker({ kind, value, onChange, ariaLabel }: { kind: ListKind | 'a
   return (
     <Select value={value || NONE} onValueChange={label => onChange(label === NONE ? '' : label)}>
       <SelectTrigger aria-label={ariaLabel} className="h-10 w-[7.5rem] shrink-0 sm:w-36">
-        <SelectValue placeholder="Label">{labelText({ label: value, custom_label: null }, 'No label')}</SelectValue>
+        <SelectValue placeholder={t('Label')}>{labelText({ label: value, custom_label: null }, t('No label'))}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {choices.map(label => <SelectItem key={label || NONE} value={label || NONE}>{label ? labelText({ label, custom_label: null }) : 'No label'}</SelectItem>)}
+        {choices.map(label => <SelectItem key={label || NONE} value={label || NONE}>{label ? labelText({ label, custom_label: null }) : t('No label')}</SelectItem>)}
       </SelectContent>
     </Select>
   );
@@ -30,11 +31,11 @@ function LabelPicker({ kind, value, onChange, ariaLabel }: { kind: ListKind | 'a
 function RowControls({ what, preferred, onPreferred, onRemove, removable }: { what: string; preferred: boolean; onPreferred: () => void; onRemove: () => void; removable: boolean }) {
   return (
     <span className="flex shrink-0 items-center gap-0.5 touch:gap-2">
-      <Button type="button" variant="ghost" size="icon-sm" aria-pressed={preferred} aria-label={`Preferred ${what}`} onClick={onPreferred}
+      <Button type="button" variant="ghost" size="icon-sm" aria-pressed={preferred} aria-label={t('Preferred {what}', { what })} onClick={onPreferred}
         className={cn(preferred ? 'text-warning' : 'text-muted-foreground')}>
         <Star aria-hidden="true" className={cn(preferred && 'fill-current')} />
       </Button>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${what}`} onClick={onRemove} disabled={!removable} className="text-muted-foreground">
+      <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Remove {what}', { what })} onClick={onRemove} disabled={!removable} className="text-muted-foreground">
         <X aria-hidden="true" />
       </Button>
     </span>
@@ -68,14 +69,14 @@ export function ValueRows({ kind, values, onChange, keepOne, onAdded, onAllRemov
     onChange([...values, entry]);
     onAdded?.(inputId(entry));
   };
-  const what = (index: number) => values.length > 1 ? `${text.singular.toLowerCase()} ${index + 1}` : text.singular.toLowerCase();
+  const what = (index: number) => values.length > 1 ? `${lower(text.singular)} ${index + 1}` : lower(text.singular);
   return (
     <fieldset className="space-y-2">
       <legend className="mb-2 text-sm font-medium">{text.singular}</legend>
       {values.map((entry, index) => (
         <div key={entry.key} className="space-y-2">
           <div className="flex items-center gap-2">
-            <LabelPicker kind={kind} value={entry.label} ariaLabel={`Label of ${what(index)}`} onChange={label => update(entry.key, { label })} />
+            <LabelPicker kind={kind} value={entry.label} ariaLabel={t('Label of {what}', { what: what(index) })} onChange={label => update(entry.key, { label })} />
             <Input id={index === 0 ? `contact-${kind}` : inputId(entry)} type={text.inputType} value={entry.value} placeholder={text.placeholder}
               aria-label={index === 0 ? text.singular : `${text.singular} ${index + 1}`} autoComplete="off"
               onChange={event => update(entry.key, { value: event.target.value })} />
@@ -83,7 +84,7 @@ export function ValueRows({ kind, values, onChange, keepOne, onAdded, onAllRemov
               removable={!keepOne || values.length > 1 || !!entry.value} />
           </div>
           {entry.label === 'custom' && (
-            <Input value={entry.custom_label} placeholder="Custom label" aria-label={`Custom label of ${what(index)}`} className="ml-0 sm:ml-[9.5rem] sm:w-[calc(100%-9.5rem)]"
+            <Input value={entry.custom_label} placeholder={t('Custom label')} aria-label={t('Custom label of {what}', { what: what(index) })} className="ml-0 sm:ml-[9.5rem] sm:w-[calc(100%-9.5rem)]"
               onChange={event => update(entry.key, { custom_label: event.target.value })} />
           )}
         </div>
@@ -96,12 +97,12 @@ export function ValueRows({ kind, values, onChange, keepOne, onAdded, onAllRemov
 }
 
 const ADDRESS_PARTS: { key: keyof Omit<AddressDraft, 'key' | 'id' | 'label' | 'custom_label' | 'preferred'>; label: string; wide?: boolean }[] = [
-  { key: 'street', label: 'Street', wide: true },
-  { key: 'extended', label: 'Apartment, floor', wide: true },
-  { key: 'postal_code', label: 'Postal code' },
-  { key: 'locality', label: 'City' },
-  { key: 'region', label: 'Region' },
-  { key: 'country', label: 'Country' },
+  { key: 'street', label: t('Street'), wide: true },
+  { key: 'extended', label: t('Apartment, floor'), wide: true },
+  { key: 'postal_code', label: t('Postal code') },
+  { key: 'locality', label: t('City') },
+  { key: 'region', label: t('Region') },
+  { key: 'country', label: t('Country') },
   { key: 'po_box', label: 'PO box' },
 ];
 
@@ -122,15 +123,15 @@ export function AddressRows({ addresses, onChange, onAdded, onAllRemoved }: {
   };
   return (
     <fieldset className="space-y-4">
-      <legend className="mb-2 text-sm font-medium">Address</legend>
+      <legend className="mb-2 text-sm font-medium">{t('Address')}</legend>
       {addresses.map((address, index) => {
-        const what = addresses.length > 1 ? `address ${index + 1}` : 'address';
+        const what = addresses.length > 1 ? t('address {number}', { number: index + 1 }) : t('address');
         return (
           <div key={address.key} className="space-y-2 border-l-2 border-border pl-3">
             <div className="flex items-center gap-2">
-              <LabelPicker kind="addresses" value={address.label} ariaLabel={`Label of ${what}`} onChange={label => update(address.key, { label })} />
+              <LabelPicker kind="addresses" value={address.label} ariaLabel={t('Label of {what}', { what })} onChange={label => update(address.key, { label })} />
               {address.label === 'custom' && (
-                <Input value={address.custom_label} placeholder="Custom label" aria-label={`Custom label of ${what}`} onChange={event => update(address.key, { custom_label: event.target.value })} />
+                <Input value={address.custom_label} placeholder={t('Custom label')} aria-label={t('Custom label of {what}', { what })} onChange={event => update(address.key, { custom_label: event.target.value })} />
               )}
               <span className="ml-auto">
                 <RowControls what={what} preferred={address.preferred} removable
@@ -141,7 +142,7 @@ export function AddressRows({ addresses, onChange, onAdded, onAllRemoved }: {
             <div className="grid grid-cols-2 gap-2">
               {ADDRESS_PARTS.map(part => (
                 <Input key={part.key} id={`contact-address-${address.key}-${part.key}`} value={address[part.key]} placeholder={part.label}
-                  aria-label={addresses.length > 1 ? `${part.label} of ${what}` : part.label} className={part.wide ? 'col-span-2' : undefined}
+                  aria-label={addresses.length > 1 ? t('{label} of {what}', { label: part.label, what }) : part.label} className={part.wide ? 'col-span-2' : undefined}
                   onChange={event => update(address.key, { [part.key]: event.target.value })} />
               ))}
             </div>
@@ -149,13 +150,13 @@ export function AddressRows({ addresses, onChange, onAdded, onAllRemoved }: {
         );
       })}
       <Button type="button" variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={add}>
-        <Plus aria-hidden="true" />Add another address
+        <Plus aria-hidden="true" />{t('Add another address')}
       </Button>
     </fieldset>
   );
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [t('January'), t('February'), t('March'), t('April'), t('May'), t('June'), t('July'), t('August'), t('September'), t('October'), t('November'), t('December')];
 
 /** A birthday or anniversary: month, day and an optional year. */
 export function DateField({ id, label, value, onChange, error, onRemove }: {
@@ -166,16 +167,16 @@ export function DateField({ id, label, value, onChange, error, onRemove }: {
       <legend className="mb-2 text-sm font-medium">{label}</legend>
       <div className="flex items-center gap-2">
         <Select value={value.month} onValueChange={month => onChange({ ...value, month })}>
-          <SelectTrigger id={id} aria-label={`${label} month`} className="h-10 w-[7.5rem] shrink-0 sm:w-36"><SelectValue placeholder="Month" /></SelectTrigger>
+          <SelectTrigger id={id} aria-label={t('{label} month', { label })} className="h-10 w-[7.5rem] shrink-0 sm:w-36"><SelectValue placeholder={t('Month')} /></SelectTrigger>
           <SelectContent>
             {MONTHS.map((name, index) => <SelectItem key={name} value={String(index + 1)}>{name}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Input inputMode="numeric" value={value.day} placeholder="Day" aria-label={`${label} day`} className="w-16" onChange={event => onChange({ ...value, day: event.target.value })} />
-        <Input inputMode="numeric" value={value.year} placeholder="Year" aria-label={`${label} year (optional)`} className="w-20" onChange={event => onChange({ ...value, year: event.target.value })} />
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${label.toLowerCase()}`} onClick={onRemove} className="ml-auto text-muted-foreground"><X aria-hidden="true" /></Button>
+        <Input inputMode="numeric" value={value.day} placeholder={t('Day')} aria-label={t('{label} day', { label })} className="w-16" onChange={event => onChange({ ...value, day: event.target.value })} />
+        <Input inputMode="numeric" value={value.year} placeholder={t('Year')} aria-label={t('{label} year (optional)', { label })} className="w-20" onChange={event => onChange({ ...value, year: event.target.value })} />
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={t('Remove {what}', { what: lower(label) })} onClick={onRemove} className="ml-auto text-muted-foreground"><X aria-hidden="true" /></Button>
       </div>
-      <p id={error ? `${id}-error` : undefined} className={cn('text-xs', error ? 'text-destructive' : 'text-muted-foreground')}>{error ?? 'Leave the year empty when it is unknown.'}</p>
+      <p id={error ? `${id}-error` : undefined} className={cn('text-xs', error ? 'text-destructive' : 'text-muted-foreground')}>{error ?? t('Leave the year empty when it is unknown.')}</p>
     </fieldset>
   );
 }
@@ -204,14 +205,14 @@ export function PhotoField({ contact, photo, onChange, status, error, bookId }: 
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()} disabled={!!status}>
-            <Camera aria-hidden="true" />{hasPhoto ? 'Change photo' : 'Choose photo'}
+            <Camera aria-hidden="true" />{hasPhoto ? t('Change photo') : t('Choose photo')}
           </Button>
-          {hasPhoto && <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ kind: 'remove' })} disabled={!!status}>Remove</Button>}
-          <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Choose photo"
+          {hasPhoto && <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ kind: 'remove' })} disabled={!!status}>{t('Remove')}</Button>}
+          <input ref={input} type="file" accept="image/*" className="hidden" aria-label={t('Choose photo')}
             onChange={event => { choose(event.target.files?.[0]); event.target.value = ''; }} />
         </div>
         <p className={cn('text-xs', error ? 'text-destructive' : 'text-muted-foreground')} role={error ? 'alert' : undefined}>
-          {error ?? status ?? 'JPEG, PNG, WebP, HEIC, AVIF or GIF. It is resized by the server, no cropping needed.'}
+          {error ?? status ?? t('JPEG, PNG, WebP, HEIC, AVIF or GIF. It is resized by the server, no cropping needed.')}
         </p>
       </div>
     </div>
@@ -242,26 +243,26 @@ export function CategoryField({ categories, draft, onChange, onDraftChange, onRe
   };
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-2 text-sm font-medium">Categories</legend>
+      <legend className="mb-2 text-sm font-medium">{t('Categories')}</legend>
       {categories.length > 0 && (
-        <ul aria-label="Categories" className="flex flex-wrap gap-2">
+        <ul aria-label={t('Categories')} className="flex flex-wrap gap-2">
           {categories.map(category => (
             <li key={category} className="flex min-w-0 max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pl-3 pr-1 text-sm">
               <span className="min-w-0 break-words">{category}</span>
-              <Button type="button" variant="ghost" size="icon-xs" className="shrink-0 rounded-full text-muted-foreground" aria-label={`Remove category ${category}`}
+              <Button type="button" variant="ghost" size="icon-xs" className="shrink-0 rounded-full text-muted-foreground" aria-label={t('Remove category {category}', { category })}
                 onClick={() => onChange(categories.filter(entry => entry !== category))}><X aria-hidden="true" /></Button>
             </li>
           ))}
         </ul>
       )}
       <div className="flex gap-2">
-        <Input id="contact-categories" value={draft} placeholder="Family" aria-label="New category" autoComplete="off"
+        <Input id="contact-categories" value={draft} placeholder={t('Family')} aria-label={t('New category')} autoComplete="off"
           onChange={event => onDraftChange(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); add(); } }} />
-        <Button type="button" variant="outline" className="shrink-0" onClick={add} disabled={!draft.trim()}>Add</Button>
-        <Button type="button" variant="ghost" size="icon-sm" className="shrink-0 self-center text-muted-foreground" aria-label="Remove categories" onClick={onRemoveAll}><X aria-hidden="true" /></Button>
+        <Button type="button" variant="outline" className="shrink-0" onClick={add} disabled={!draft.trim()}>{t('Add')}</Button>
+        <Button type="button" variant="ghost" size="icon-sm" className="shrink-0 self-center text-muted-foreground" aria-label={t('Remove categories')} onClick={onRemoveAll}><X aria-hidden="true" /></Button>
       </div>
-      <p className="text-xs text-muted-foreground">Add one category at a time; a name may contain commas.</p>
+      <p className="text-xs text-muted-foreground">{t('Add one category at a time; a name may contain commas.')}</p>
     </fieldset>
   );
 }

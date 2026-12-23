@@ -3,6 +3,7 @@
 // ContactInput). Kept apart from the components so it is testable on its own.
 import type { Address, AddressInput, Contact, ContactInput, LabelledValue, LabelledValueInput, PartialDate } from '@/lib/contacts-api';
 import { partialDateInput, type ListKind } from '@/lib/contact-fields';
+import { t } from '@/i18n';
 
 export interface ValueDraft { key: string; id?: string; value: string; label: string; custom_label: string; preferred: boolean }
 export interface AddressDraft {
@@ -16,16 +17,16 @@ export interface DateDraft { year: string; month: string; day: string }
 export type OptionalField = 'name_details' | 'nicknames' | 'department' | 'addresses' | 'birthday' | 'anniversary' | 'urls' | 'impp' | 'related' | 'categories';
 
 export const OPTIONAL_FIELDS: { id: OptionalField; label: string }[] = [
-  { id: 'name_details', label: 'Title, middle name, suffix' },
-  { id: 'nicknames', label: 'Nickname' },
-  { id: 'department', label: 'Department' },
-  { id: 'addresses', label: 'Address' },
-  { id: 'birthday', label: 'Birthday' },
-  { id: 'anniversary', label: 'Anniversary' },
-  { id: 'urls', label: 'Website' },
-  { id: 'impp', label: 'Messaging' },
-  { id: 'related', label: 'Related person' },
-  { id: 'categories', label: 'Categories' },
+  { id: 'name_details', label: t('Title, middle name, suffix') },
+  { id: 'nicknames', label: t('Nickname') },
+  { id: 'department', label: t('Department') },
+  { id: 'addresses', label: t('Address') },
+  { id: 'birthday', label: t('Birthday') },
+  { id: 'anniversary', label: t('Anniversary') },
+  { id: 'urls', label: t('Website') },
+  { id: 'impp', label: t('Messaging') },
+  { id: 'related', label: t('Related person') },
+  { id: 'categories', label: t('Categories') },
 ];
 
 export interface ContactForm {
@@ -121,10 +122,10 @@ export function dateOfDraft(draft: DateDraft): { date: PartialDate | null; error
   const month = Number(draft.month), day = Number(draft.day);
   const year = draft.year.trim() ? Number(draft.year) : null;
   if (!draft.month && !draft.day && year === null) return { date: null };
-  if (!draft.month || !draft.day) return { date: null, error: 'Choose a month and a day; the year may stay empty.' };
-  if (!Number.isInteger(day) || day < 1 || day > 31 || (year !== null && (!Number.isInteger(year) || year < 1 || year > 9999))) return { date: null, error: 'That is not a date.' };
+  if (!draft.month || !draft.day) return { date: null, error: t('Choose a month and a day; the year may stay empty.') };
+  if (!Number.isInteger(day) || day < 1 || day > 31 || (year !== null && (!Number.isInteger(year) || year < 1 || year > 9999))) return { date: null, error: t('That is not a date.') };
   const daysInMonth = new Date(Date.UTC(year ?? 2000, month, 0)).getUTCDate();
-  if (day > daysInMonth) return { date: null, error: 'That is not a date.' };
+  if (day > daysInMonth) return { date: null, error: t('That is not a date.') };
   return { date: { year, month, day } };
 }
 
@@ -133,13 +134,13 @@ export function validate(form: ContactForm): Partial<Record<'identity' | 'birthd
   const errors: Partial<Record<'identity' | 'birthday' | 'anniversary' | 'labels', string>> = {};
   const identity = [form.given, form.family, form.middle, form.display, form.company].some(part => part.trim())
     || form.emails.some(entry => entry.value.trim()) || form.phones.some(entry => entry.value.trim());
-  if (!identity) errors.identity = 'Add a name, an organisation, an email or a phone number.';
+  if (!identity) errors.identity = t('Add a name, an organisation, an email or a phone number.');
   for (const field of ['birthday', 'anniversary'] as const) {
     const { error } = dateOfDraft(form[field]);
     if (error) errors[field] = error;
   }
   const customWithoutText = [...LIST_FIELDS.flatMap(kind => form[kind]), ...form.addresses].some(entry => entry.label === 'custom' && !entry.custom_label.trim() && ('value' in entry ? entry.value.trim() : true));
-  if (customWithoutText) errors.labels = 'Give every custom label a name.';
+  if (customWithoutText) errors.labels = t('Give every custom label a name.');
   return errors;
 }
 

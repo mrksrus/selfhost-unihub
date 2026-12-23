@@ -14,6 +14,7 @@ import type {
 import type {
   AdminHandOverRequest, AdminHandOverResponse, ArchiveCalendarRequest, ArchiveCalendarResponse, HandOverRequest, HandOverResponse,
 } from '../../api/src/contracts/calendar-ownership';
+import { t } from '@/i18n';
 
 export type { SharedCalendarRef } from '../../api/src/contracts/calendar-ownership';
 export type {
@@ -29,7 +30,7 @@ export const calendarSharesQueryKeys = {
 };
 
 const required = <T,>(value: T | undefined, what: string): T => {
-  if (value === undefined) throw new Error(`The server sent no ${what}.`);
+  if (value === undefined) throw new Error(t('The server sent no {what}.', { what }));
   return value;
 };
 const calendarPath = (id: string, rest = '') => `/calendar/calendars/${encodeURIComponent(id)}${rest}`;

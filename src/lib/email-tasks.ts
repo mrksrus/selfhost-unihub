@@ -1,6 +1,7 @@
 import { formatEventTime, type CalendarCalendar, type CalendarEvent } from '@/lib/calendar-api';
 import type { Email } from '@/lib/mail-api';
 import { defaultTaskList } from '@/lib/tasks';
+import { t } from '@/i18n';
 
 /** The email a task was made from, as the task remembers it. */
 export interface SourceEmail {
@@ -28,7 +29,7 @@ export type EmailTaskSummary = Pick<CalendarEvent, 'id' | 'title' | 'todo_status
 /** "Re: Fwd: Invoice 4711" becomes "Invoice 4711"; an empty subject becomes the sender. */
 export function taskTitleFromEmail(email: Pick<Email, 'subject' | 'from_name' | 'from_address'>) {
   const subject = (email.subject || '').replace(/^(\s*(re|fwd?|aw|wg|sv|tr)\s*:\s*)+/i, '').trim();
-  return subject || `Email from ${email.from_name || email.from_address}`;
+  return subject || t('Email from {sender}', { sender: email.from_name || email.from_address });
 }
 
 /** Where a task opens its email: the reader, with the message selected. */
@@ -36,7 +37,7 @@ export const emailPath = (source: Pick<SourceEmail, 'email_id'>) => `/mail?email
 
 /** Who the email is from; a draft is named by who it goes to. */
 export const senderName = (source: Pick<SourceEmail, 'from_name' | 'from_address' | 'draft' | 'to'>) =>
-  source.draft ? `Draft${source.to ? ` to ${source.to}` : ''}` : source.from_name || source.from_address;
+  source.draft ? (source.to ? t('Draft to {to}', { to: source.to }) : t('Draft')) : source.from_name || source.from_address;
 
 /** The user's own writable calendars, never a server's. */
 export const localCalendars = (calendars: CalendarCalendar[]) => calendars.filter(calendar => calendar.account_provider === 'local' && !calendar.read_only);

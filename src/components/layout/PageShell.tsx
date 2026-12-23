@@ -8,6 +8,7 @@ import { emitAppEvent } from '@/lib/app-events';
 import { NARROW_QUERY, PHONE_QUERY, useMediaQuery } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { t } from '@/i18n';
 
 // The frame every page uses. Global navigation (sidebar or bottom bar) belongs
 // to the app layout; everything here belongs to the page:
@@ -30,7 +31,7 @@ interface PageShellProps {
   children: ReactNode;
 }
 
-export function PageShell({ panel, panelLabel = 'Page navigation', panelBeside = false, children }: PageShellProps) {
+export function PageShell({ panel, panelLabel = t('Page navigation'), panelBeside = false, children }: PageShellProps) {
   const narrow = useMediaQuery(NARROW_QUERY);
   const phone = useMediaQuery(PHONE_QUERY);
   const sidebar = useContext(SidebarContext);
@@ -65,7 +66,7 @@ export function PageShell({ panel, panelLabel = 'Page navigation', panelBeside =
             <SheetContent side={phone ? 'bottom' : 'left'} aria-label={panelLabel} onCloseAutoFocus={restoreFocus}
               className={cn('flex flex-col gap-0 p-0', phone ? 'max-h-[85dvh] pb-[env(safe-area-inset-bottom,0px)]' : 'w-[85vw] max-w-xs pt-[env(safe-area-inset-top,0px)]')}>
               <SheetTitle className="sr-only">{panelLabel}</SheetTitle>
-              <SheetDescription className="sr-only">Choose what this page shows.</SheetDescription>
+              <SheetDescription className="sr-only">{t('Choose what this page shows.')}</SheetDescription>
               {panel}
             </SheetContent>
           </Sheet>
@@ -130,7 +131,7 @@ export function PageHeader({ title, scope, actions, children, back, hideSearch =
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {!hideSearch && (
-            <Button variant="ghost" size="icon" className="md:hidden" aria-label="Search"
+            <Button variant="ghost" size="icon" className="md:hidden" aria-label={t('Search')}
               onClick={() => emitAppEvent('unihub:open-search')}>
               <Search aria-hidden="true" />
             </Button>
@@ -142,7 +143,7 @@ export function PageHeader({ title, scope, actions, children, back, hideSearch =
       {/* Over the header's lower edge, so nothing moves when it comes and goes; a still line where motion is reduced. */}
       {showUpdating && (
         <div role="status" className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden">
-          <span className="sr-only">Updating…</span>
+          <span className="sr-only">{t('Updating…')}</span>
           <span aria-hidden="true" className="block h-full w-2/5 rounded-full bg-accent motion-safe:animate-updating motion-reduce:w-full" />
         </div>
       )}

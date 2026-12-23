@@ -5,6 +5,7 @@ import { primaryDetail } from '@/lib/contact-fields';
 import { contactLetter } from '@/lib/contact-views';
 import { cn } from '@/lib/utils';
 import { ContactAvatar } from '@/components/contacts/ContactAvatar';
+import { t } from '@/i18n';
 
 interface RowProps {
   contact: Contact;
@@ -26,7 +27,7 @@ export function ContactRow({ contact, active, selected, onOpen, onToggleSelect, 
     <li className={cn('group flex items-center gap-3 rounded-row px-2 transition-colors', selected || active ? 'bg-accent-soft' : 'hover:bg-muted/50')}>
       {/* The avatar is the selection toggle, so rows stay one tap to open; with a mouse, Ctrl/Cmd+click and Shift+click on the row select too. */}
       {onToggleSelect ? (
-        <button type="button" onClick={onToggleSelect} aria-pressed={selected} aria-label={`Select ${name}`}
+        <button type="button" onClick={onToggleSelect} aria-pressed={selected} aria-label={t('Select {name}', { name })}
           className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
           {selected
             ? <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-accent-foreground touch:h-10 touch:w-10"><Check className="h-4 w-4" /></span>
@@ -40,7 +41,7 @@ export function ContactRow({ contact, active, selected, onOpen, onToggleSelect, 
       </button>
       {onToggleFavorite && (
         <button type="button" onClick={onToggleFavorite} aria-pressed={contact.is_favorite}
-          aria-label={contact.is_favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
+          aria-label={contact.is_favorite ? t('Remove {name} from favorites', { name }) : t('Add {name} to favorites', { name })}
           className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full touch:h-10 touch:w-10 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             contact.is_favorite ? 'text-warning' : 'text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100')}>
           <Star aria-hidden="true" className={cn('h-4 w-4 touch:h-[18px] touch:w-[18px]', contact.is_favorite && 'fill-current')} />

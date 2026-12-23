@@ -10,6 +10,7 @@ import {
   type UploadRequest,
 } from '@/lib/recording-upload';
 import type { Recording } from '@/lib/recordings-api';
+import { t } from '@/i18n';
 
 const DATABASE = 'unihub-recordings-v1';
 export const RECORDING_UPLOADS_LOCK = 'unihub-recording-uploads';
@@ -55,7 +56,7 @@ let databasePromise: Promise<IDBDatabase> | null = null;
 function openDatabase() {
   if (!databasePromise) databasePromise = new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
-      reject(new Error('This browser cannot store recordings on the device'));
+      reject(new Error(t('This browser cannot store recordings on the device')));
       return;
     }
     const request = indexedDB.open(DATABASE, 1);
@@ -92,7 +93,7 @@ async function transaction<T>(
   const done = new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error('Storage transaction aborted'));
+    tx.onabort = () => reject(tx.error || new Error(t('Storage transaction aborted')));
   });
   const result = await work(tx);
   await done;
@@ -250,7 +251,7 @@ export async function processRecordingQueue(options: {
     const job = jobs[index];
     const blob = await readStoredRecordingBlob(job.id);
     if (!blob) {
-      const failed = await updateStoredRecording(job.id, { state: 'failed', error: 'The audio of this recording is missing on this device' });
+      const failed = await updateStoredRecording(job.id, { state: 'failed', error: t('The audio of this recording is missing on this device') });
       if (failed) result.failed.push(failed);
       continue;
     }

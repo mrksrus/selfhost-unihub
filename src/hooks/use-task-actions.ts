@@ -8,6 +8,7 @@ import { calendarApi, calendarQueryKeys, writeRefusal, type CalendarCalendar, ty
 import { useSessionScope } from '@/lib/session-scope';
 import { DATE_FIELDS, STATE_LABELS, backFrees, neighboursAt, startTakes, statusFor, subtaskState, taskState, todayFor, type AssignedItem, type TaskDate, type TaskState } from '@/lib/tasks';
 import { MOVE_DEADLINE_MS, cancelledMoveNotice, confirmedFields, isCurrentWrite, issueWrite, markDeleted, queueTaskWrite, refreshTasks, subtaskKey, taskKey, writeTaskFields, writeTaskRanks, writeTaskSubtasks } from '@/lib/task-order-queue';
+import { lower, t } from '@/i18n';
 
 export type NewTask = NewCalendarEvent;
 
@@ -67,7 +68,7 @@ export function useTaskActions() {
     toast(refusal ? { title: refusal.title, description: refusal.description } : { title, description: error.message, variant: 'destructive' });
   };
   /** A drop whose item changed hands while it was held: nothing is sent, and the board is fetched again. */
-  const changed = () => { refresh(); toast({ title: 'Changed in the meantime', description: 'Who has this item changed while you were moving it. Nothing was changed.' }); };
+  const changed = () => { refresh(); toast({ title: t('Changed in the meantime'), description: t('Who has this item changed while you were moving it. Nothing was changed.') }); };
   // A state or an assignee shows at once (a card lands where it was dropped);
   // a refusal puts back what was there, unless a newer write touched the task.
   const showTask = (id: string, shown: Partial<CalendarEvent>) => {
@@ -88,8 +89,8 @@ export function useTaskActions() {
 
   const create = useMutation({
     mutationFn: (task: NewTask) => calendarApi.createEvent(task),
-    onSuccess: () => { refresh(); toast({ title: 'Task created' }); },
-    onError: failed('Could not create the task'),
+    onSuccess: () => { refresh(); toast({ title: t('Task created') }); },
+    onError: failed(t('Could not create the task')),
   });
 
   // Editing a task marks it as changed, so its history shows it moved on from the original plan.
@@ -103,9 +104,9 @@ export function useTaskActions() {
       const changed = Object.keys(update) as (keyof CalendarEvent)[];
       if (isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, [...changed, ...STATUS_FIELDS, ...(changed.includes('start_time') ? TIME_FIELDS : [])]));
       refresh();
-      toast({ title: 'Task updated' });
+      toast({ title: t('Task updated') });
     },
-    onError: failed('Could not update the task'),
+    onError: failed(t('Could not update the task')),
   });
 
   // One state change after the other: sent in parallel, a slower earlier click could arrive last and be kept.
@@ -121,8 +122,8 @@ export function useTaskActions() {
       if (isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, [...STATUS_FIELDS, ...(start_time || end_time ? TIME_FIELDS : []), ...(claim || release ? ASSIGN_FIELDS : [])]));
       refresh();
       // Undo sets the earlier state back, or for a new time writes the earlier day back; after a claim or a release, the earlier person too.
-      const title = undoing ? 'Undone' : claim ? 'In progress and yours' : release ? 'Back in To do and free again' : todo_status === 'done' ? 'Task done' : todo_status === 'cancelled' ? 'Task cancelled' : start_time ? 'Task moved' : `Moved to ${STATE_LABELS[taskState({ todo_status })]}`;
-      toast({ title, ...(undoing || !earlier ? {} : undoNotice(`Undo: ${title.toLowerCase()}`, () => claim ? setStatus.mutate({ id, todo_status: null, release: true, undoing: true })
+      const title = undoing ? t('Undone') : claim ? t('In progress and yours') : release ? t('Back in To do and free again') : todo_status === 'done' ? t('Task done') : todo_status === 'cancelled' ? t('Task cancelled') : start_time ? t('Task moved') : t('Moved to {stateLabel}', { stateLabel: STATE_LABELS[taskState({ todo_status })] });
+      toast({ title, ...(undoing || !earlier ? {} : undoNotice(t('Undo: {action}', { action: lower(title) }), () => claim ? setStatus.mutate({ id, todo_status: null, release: true, undoing: true })
         : release ? setStatus.mutate({ id, todo_status: 'in_progress', claim: true, undoing: true })
         : start_time
         // The new time marked the task as moved: its earlier state goes back once the date has, except a tick
@@ -132,7 +133,7 @@ export function useTaskActions() {
         // The state it showed: an edit mark (changed, time moved) is the giver's to set, and the tick replaced it anyway.
         : setStatus.mutate({ id, todo_status: earlier.todo_status === 'changed' || earlier.todo_status === 'time_moved' ? null : earlier.todo_status ?? null, undoing: true }))) });
     },
-    onError: refused('Could not update the task'),
+    onError: refused(t('Could not update the task')),
   });
 
   /**
@@ -144,12 +145,12 @@ export function useTaskActions() {
     mutationFn: ({ id, date }: { id: string; date: TaskDate; title?: string; undoing?: boolean }) =>
       queueTaskWrite(client, scope, { kind: 'move', id }, () => calendarApi.updateEvent(id, date)),
     onMutate: ({ id, date }) => showTask(id, { ...date, sort_rank: undefined, hand_ordered: false }),
-    onSuccess: ({ event }, { id, date, title = 'The task', undoing }, { sequence, before }) => {
+    onSuccess: ({ event }, { id, date, title = t('The task'), undoing }, { sequence, before }) => {
       if (event && isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, [...DATE_FIELDS, ...TIME_FIELDS]));
-      toast(undoing ? { title: 'Moved back' } : { title: date.is_todo_only ? `${title} has no date now` : `${title} is due today`,
-        ...(before ? undoNotice(`Undo: give ${title} its earlier date`, () => setDate.mutate({ id, date: dateOf(before), undoing: true })) : {}) });
+      toast(undoing ? { title: t('Moved back') } : { title: date.is_todo_only ? t('{title} has no date now', { title }) : t('{title} is due today', { title }),
+        ...(before ? undoNotice(t('Undo: give {title} its earlier date', { title }), () => setDate.mutate({ id, date: dateOf(before), undoing: true })) : {}) });
     },
-    onError: refused('Could not move the task'),
+    onError: refused(t('Could not move the task')),
   });
   /** Today for the task (lib/tasks todayFor); No date takes its reminders too, which would still fire. */
   const doToday = (task: CalendarEvent, timezone: string | null) => setDate.mutate({ id: task.id, title: task.title, date: todayFor(task, timezone) });
@@ -163,9 +164,9 @@ export function useTaskActions() {
     onSuccess: (event, { id, person, share }, { sequence }) => {
       if (isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(event, ASSIGN_FIELDS));
       refresh();
-      toast({ title: person ? `Given to ${person.name}` : 'Given to nobody', ...(share && person ? { description: `The list is now shared with ${person.name}.` } : {}) });
+      toast({ title: person ? t('Given to {name}', { name: person.name }) : t('Given to nobody'), ...(share && person ? { description: t('The list is now shared with {name}.', { name: person.name }) } : {}) });
     },
-    onError: refused('Could not assign the task'),
+    onError: refused(t('Could not assign the task')),
   });
 
   /**
@@ -181,7 +182,7 @@ export function useTaskActions() {
       queueTaskWrite(client, scope, { kind: 'place', id, order: order.map(task => task.id), section: section.key, sectionOf: section.of },
         signal => calendarApi.setTaskPosition(id, { after: after?.id ?? null, before: before?.id ?? null }, signal)),
     onSuccess: ({ ranks }) => writeTaskRanks(client, ranks),
-    onError: failed('Could not move the task'),
+    onError: failed(t('Could not move the task')),
   });
 
   /** Moves a task to `index` within the section it is shown in. */
@@ -210,13 +211,13 @@ export function useTaskActions() {
       // The answer carries the task as it is now: in its new list, or still in the old one with its move marked (move_pending).
       if (result.event && isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(result.event, MOVE_FIELDS));
       // A move the calendar server has not confirmed is taken back by cancelling it; a finished one by moving the task back.
-      if (result.pending === 'creating') toast({ title: 'Moving…', description: 'The calendar server has not confirmed yet. UniHub finishes this in the background.',
-        ...undoNotice('Cancel the move', () => cancelMove.mutate({ id, from: from?.name, to: list?.name }), 'Cancel move') });
-      else toast({ title: undoing ? 'Moved back' : list ? `Task moved to ${list.name}` : 'Task moved',
-        ...(result.sourceKept ? { description: 'Its old copy was changed in another app meanwhile, so it stays in the old calendar too.' } : {}),
-        ...(undoing || !from ? {} : undoNotice(`Undo: move the task back to ${from.name}`, () => moveToList.mutate({ id, calendarId: from.id, list: from, undoing: true }))) });
+      if (result.pending === 'creating') toast({ title: t('Moving…'), description: t('The calendar server has not confirmed yet. UniHub finishes this in the background.'),
+        ...undoNotice(t('Cancel the move'), () => cancelMove.mutate({ id, from: from?.name, to: list?.name }), t('Cancel move')) });
+      else toast({ title: undoing ? t('Moved back') : list ? t('Task moved to {name}', { name: list.name }) : t('Task moved'),
+        ...(result.sourceKept ? { description: t('Its old copy was changed in another app meanwhile, so it stays in the old calendar too.') } : {}),
+        ...(undoing || !from ? {} : undoNotice(t('Undo: move the task back to {name}', { name: from.name }), () => moveToList.mutate({ id, calendarId: from.id, list: from, undoing: true }))) });
     },
-    onError: failed('Could not move the task'),
+    onError: failed(t('Could not move the task')),
   });
 
   /**
@@ -231,11 +232,11 @@ export function useTaskActions() {
     onMutate: issueTask,
     onSuccess: (result: TaskMoveCancelled, { id, from, to }, { sequence }) => {
       if (result.event && isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(result.event, MOVE_FIELDS));
-      if (result.cancelled) toast({ title: 'Move cancelled', description: cancelledMoveNotice('task', from, to) });
+      if (result.cancelled) toast({ title: t('Move cancelled'), description: cancelledMoveNotice('task', from, to) });
       // Where the task is now comes from the lists, not from this answer.
-      else { refresh(); toast({ title: 'Nothing to cancel', description: 'No move was waiting on the calendar server.' }); }
+      else { refresh(); toast({ title: t('Nothing to cancel'), description: t('No move was waiting on the calendar server.') }); }
     },
-    onError: failed('Could not cancel the move'),
+    onError: failed(t('Could not cancel the move')),
   });
 
   const addSubtask = useSessionMutation({
@@ -250,7 +251,7 @@ export function useTaskActions() {
       }
       refresh();
     },
-    onError: failed('Could not add the subtask'),
+    onError: failed(t('Could not add the subtask')),
   });
 
   const updateSubtask = useSessionMutation({
@@ -271,7 +272,7 @@ export function useTaskActions() {
     },
     onError: (error, { eventId, subtaskId }, context) => {
       if (context?.before && isCurrentWrite(client, subtaskKey(subtaskId), context.sequence)) writeTaskSubtasks(client, eventId, subtasks => replaceSubtask(subtasks, context.before!));
-      failed('Could not update the subtask')(error);
+      failed(t('Could not update the subtask'))(error);
     },
   });
   /** `from`: the state it had, which its notice's Undo sets back; without it there is no notice. `claim`, `release`: as moveItem picks them. */
@@ -279,9 +280,9 @@ export function useTaskActions() {
     updateSubtask.mutate({ eventId, subtaskId, update: { state, claim, release },
       shown: { state, is_done: state === 'done', ...(claim || release ? { assignee: claim ? meShown() : null } : {}) } }, { onSuccess: () => {
       if (!from || from === state) return;
-      if (claim) toast({ title: 'In progress and yours', ...undoNotice('Undo: in progress and yours', () => setSubtaskState(eventId, subtaskId, from, { release: true })) });
-      else if (release) toast({ title: 'Back in To do and free again', ...undoNotice('Undo: back in To do and free again', () => setSubtaskState(eventId, subtaskId, from, { claim: true })) });
-      else toast({ title: `Moved to ${STATE_LABELS[state]}`, ...undoNotice(`Undo: back to ${STATE_LABELS[from]}`, () => setSubtaskState(eventId, subtaskId, from)) });
+      if (claim) toast({ title: t('In progress and yours'), ...undoNotice(t('Undo: in progress and yours'), () => setSubtaskState(eventId, subtaskId, from, { release: true })) });
+      else if (release) toast({ title: t('Back in To do and free again'), ...undoNotice(t('Undo: back in To do and free again'), () => setSubtaskState(eventId, subtaskId, from, { claim: true })) });
+      else toast({ title: t('Moved to {stateLabel}', { stateLabel: STATE_LABELS[state] }), ...undoNotice(t('Undo: back to {stateLabel}', { stateLabel: STATE_LABELS[from] }), () => setSubtaskState(eventId, subtaskId, from)) });
     } });
 
   /**
@@ -302,19 +303,19 @@ export function useTaskActions() {
   /** `free`: as for a task (assign). */
   const assignSubtask = (eventId: string, subtaskId: string, person: AssignTo, share?: boolean, free?: boolean) =>
     updateSubtask.mutate({ eventId, subtaskId, update: { assignee_id: person?.id ?? null, ...(share ? { share: 'contribute' as const } : {}), ...(free && person ? { if_free: true as const } : {}) }, shown: { assignee: shownAssignee(person) } },
-      { onSuccess: () => { if (share && person) toast({ title: `The list is now shared with ${person.name}` }); } });
+      { onSuccess: () => { if (share && person) toast({ title: t('The list is now shared with {name}', { name: person.name }) }); } });
 
   const deleteSubtask = useSessionMutation({
     mutationFn: ({ eventId, subtaskId }: { eventId: string; subtaskId: string }) => calendarApi.deleteSubtask(eventId, subtaskId),
     onSuccess: (_, { subtaskId }) => { markDeleted(client, subtaskKey(subtaskId)); refresh(); },
-    onError: failed('Could not delete the subtask'),
+    onError: failed(t('Could not delete the subtask')),
   });
 
   /** The new order of a task's subtasks shows at once; the refresh after the queue holds the server's. */
   const reorderSubtasks = useSessionMutation({
     mutationFn: ({ eventId, subtaskIds }: { eventId: string; subtaskIds: string[] }) =>
       queueTaskWrite(client, scope, { kind: 'subtasks', eventId, ids: subtaskIds }, signal => calendarApi.reorderSubtasks(eventId, subtaskIds, signal)),
-    onError: failed('Could not reorder the subtasks'),
+    onError: failed(t('Could not reorder the subtasks')),
   });
 
   /** Moves one subtask up (-1) or down (1). */

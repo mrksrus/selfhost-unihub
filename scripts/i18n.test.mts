@@ -28,7 +28,8 @@ test('a text outside t() fails in an area with German and passes in a pending on
     "src/pages/Dashboard.tsx:2: text outside t(): 'Open the inbox'",
     "src/pages/Dashboard.tsx:2: text outside t(): 'Nothing new today'",
   ]);
-  assert.deepEqual(check(root).problems, []);
+  // With every area pending nothing fails.
+  assert.deepEqual(check(root, new Set([...OPEN, 'shell', 'mail'])).problems, []);
 });
 
 test('missing, unused and wrongly named German fails', () => {
@@ -147,4 +148,12 @@ test('server sentences and Android strings need German once their area is open',
     "api/src/routes/notes.ts:1: no German for 'Name is required'",
     'android/app/src/main/res/values-de/strings.xml: values differ in connect',
   ]);
+});
+
+test('rich() from its own module is a text like t()', () => {
+  const root = tree({
+    'src/pages/Dashboard.tsx': "import { rich } from '@/i18n/rich';\nexport const Page = () => <p>{rich('Read the <a>notes</a> first.', { a: text => <b>{text}</b> })}</p>;\n",
+    'src/i18n/de/shell.ts': catalogue("  'Read the <a>notes</a> first.': 'Lies zuerst die <a>Hinweise</a>.',"),
+  });
+  assert.deepEqual(problems(root), []);
 });

@@ -8,6 +8,7 @@ import { useSessionMutation } from '@/hooks/use-session-mutation';
 import { useBinActions } from '@/hooks/use-bin-actions';
 import { useSessionScope } from '@/lib/session-scope';
 import { MOVE_DEADLINE_MS, cancelledMoveNotice, confirmedFields, isCurrentWrite, issueWrite, markDeleted, queueTaskWrite, taskKey, writeTaskFields } from '@/lib/task-order-queue';
+import { t } from '@/i18n';
 
 export type EventInput = Partial<CalendarEvent> & { title: string };
 
@@ -32,15 +33,15 @@ export function useEventActions() {
       calendarApi.inviteGuests(event, invitation),
     onSuccess: result => {
       refresh();
-      toast({ title: 'Meeting submitted', description: result.conferencePending ? 'Check the meeting for the conference link after sync.' : 'The meeting will appear after sync.' });
+      toast({ title: t('Meeting submitted'), description: result.conferencePending ? t('Check the meeting for the conference link after sync.') : t('The meeting will appear after sync.') });
     },
-    onError: failed('Check the organizer calendar before retrying'),
+    onError: failed(t('Check the organizer calendar before retrying')),
   });
 
   const create = useMutation({
     mutationFn: (event: EventInput) => calendarApi.createEvent(event),
-    onSuccess: () => { refresh(); toast({ title: 'Event created' }); },
-    onError: failed('Could not create the event'),
+    onSuccess: () => { refresh(); toast({ title: t('Event created') }); },
+    onError: failed(t('Could not create the event')),
   });
 
   const update = useMutation({
@@ -50,11 +51,11 @@ export function useEventActions() {
     // finishes in the background and the event stays where it was meanwhile.
     onSuccess: ({ replaced, pending, sourceKept }, { scope: which }) => {
       refresh();
-      if (pending === 'creating') toast({ title: 'Moving…', description: 'The calendar server has not confirmed yet. UniHub finishes this in the background.' });
-      else toast({ title: replaced || which === 'series' ? 'Series updated' : 'Event updated',
-        ...(sourceKept ? { description: 'Its old copy was changed in another app meanwhile, so it stays in the old calendar too.' } : {}) });
+      if (pending === 'creating') toast({ title: t('Moving…'), description: t('The calendar server has not confirmed yet. UniHub finishes this in the background.') });
+      else toast({ title: replaced || which === 'series' ? t('Series updated') : t('Event updated'),
+        ...(sourceKept ? { description: t('Its old copy was changed in another app meanwhile, so it stays in the old calendar too.') } : {}) });
     },
-    onError: failed('Could not update the event'),
+    onError: failed(t('Could not update the event')),
   });
 
   const remove = useMutation({
@@ -65,10 +66,10 @@ export function useEventActions() {
     // the notice says so plainly, with nothing to undo.
     onSuccess: (binItemIds, { id, scope: which }) => {
       markDeleted(client, taskKey(id)); refresh();
-      if (binItemIds.length) bin.movedToBin(which === 'series' ? 'The series' : '1 event', binItemIds);
-      else if (!scope.ended) toast({ title: which === 'occurrence' ? 'Occurrence deleted' : 'Event deleted', description: 'It was deleted for good; nothing went to the bin.' });
+      if (binItemIds.length) bin.movedToBin(which === 'series' ? t('The series') : t('1 event'), binItemIds);
+      else if (!scope.ended) toast({ title: which === 'occurrence' ? t('Occurrence deleted') : t('Event deleted'), description: t('It was deleted for good; nothing went to the bin.') });
     },
-    onError: failed('Could not delete the event'),
+    onError: failed(t('Could not delete the event')),
   });
 
   // Cancels a move whose new copy is not confirmed yet (the event stays in
@@ -78,10 +79,10 @@ export function useEventActions() {
     onMutate: ({ id }) => ({ sequence: issueWrite(client, taskKey(id)) }),
     onSuccess: (result: TaskMoveCancelled, { id, from, to }, { sequence }) => {
       if (result.event && isCurrentWrite(client, taskKey(id), sequence)) writeTaskFields(client, id, confirmedFields(result.event, ['calendar_id', 'move_pending', 'updated_at']));
-      if (result.cancelled) toast({ title: 'Move cancelled', description: cancelledMoveNotice('event', from, to) });
-      else { refresh(); toast({ title: 'Nothing to cancel', description: 'No move was waiting on the calendar server.' }); }
+      if (result.cancelled) toast({ title: t('Move cancelled'), description: cancelledMoveNotice('event', from, to) });
+      else { refresh(); toast({ title: t('Nothing to cancel'), description: t('No move was waiting on the calendar server.') }); }
     },
-    onError: failed('Could not cancel the move'),
+    onError: failed(t('Could not cancel the move')),
   });
 
   return { create, invite, update, remove, cancelMove };

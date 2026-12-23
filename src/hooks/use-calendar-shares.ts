@@ -7,6 +7,7 @@ import { useToast } from '@/hooks/use-toast';
 import { calendarQueryKeys, invalidateCalendarQueries, type CalendarCalendar } from '@/lib/calendar-api';
 import { calendarSharesApi, calendarSharesQueryKeys, calendarSharesQueryOptions, type CalendarShare, type CalendarView } from '@/lib/calendar-shares-api';
 import { can } from '@/lib/permissions';
+import { t } from '@/i18n';
 
 // Shares, share candidates, a calendar's bin and Server › Calendars. The
 // reached calendars and their events come with the calendar list and events
@@ -69,7 +70,7 @@ export function useSetCalendarView() {
     mutationFn: ({ id, ...view }: { id: string } & Partial<CalendarView>) => calendarSharesApi.setView(id, view),
     onMutate: ({ id, is_visible }) => { if (is_visible !== undefined) write(id, { is_visible }); },
     onSuccess: (view, { id }) => { write(id, { view, is_visible: view.is_visible, color: view.color }); void invalidateCalendarQueries(client); },
-    onError: (error: Error) => { void invalidateCalendarQueries(client); toast({ title: 'Could not change the calendar', description: error.message, variant: 'destructive' }); },
+    onError: (error: Error) => { void invalidateCalendarQueries(client); toast({ title: t('Could not change the calendar'), description: error.message, variant: 'destructive' }); },
   });
 }
 
@@ -78,15 +79,15 @@ export function useCalendarOffer() {
   const client = useQueryClient();
   const { toast } = useToast();
   const settled = (title: string, description?: string) => { void invalidateCalendarQueries(client); toast({ title, description }); };
-  const onError = (error: Error) => { void invalidateCalendarQueries(client); toast({ title: 'Could not answer the offer', description: error.message, variant: 'destructive' }); };
+  const onError = (error: Error) => { void invalidateCalendarQueries(client); toast({ title: t('Could not answer the offer'), description: error.message, variant: 'destructive' }); };
   const accept = useSessionMutation({
     mutationFn: ({ id }: { id: string; name: string }) => calendarSharesApi.acceptOffer(id),
-    onSuccess: (_answer, { name }) => settled(`${name} is your calendar now`, 'Its former owner can still edit it. You decide who it is shared with.'),
+    onSuccess: (_answer, { name }) => settled(t('{name} is your calendar now', { name }), t('Its former owner can still edit it. You decide who it is shared with.')),
     onError,
   });
   const end = useSessionMutation({
     mutationFn: ({ id }: { id: string; withdrawn?: boolean }) => calendarSharesApi.withdrawOffer(id),
-    onSuccess: (_answer, { withdrawn }) => settled(withdrawn ? 'Offer withdrawn' : 'Offer declined', 'The calendar stays with its owner.'),
+    onSuccess: (_answer, { withdrawn }) => settled(withdrawn ? t('Offer withdrawn') : t('Offer declined'), t('The calendar stays with its owner.')),
     onError,
   });
   return { accept, end };

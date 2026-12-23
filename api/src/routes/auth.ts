@@ -152,7 +152,7 @@ export = defineRoutes({
     // Check signup mode
     const signupMode = await getSignupMode();
     if (signupMode === 'disabled') {
-      return { error: 'Signups are currently disabled. Contact an administrator if you need an account.', status: 403 };
+      return { error: 'Signups are currently disabled. Contact an administrator if you need an account.', code: 'SIGNUPS_DISABLED', status: 403 };
     }
 
     const { email, password, full_name } = body || {};
@@ -175,7 +175,7 @@ export = defineRoutes({
       );
 
       if (existing.length > 0) {
-        return { error: 'User already exists', status: 400 };
+        return { error: 'User already exists', code: 'USER_EXISTS', status: 400 };
       }
 
       // Create user (active if mode is 'open', inactive if 'approval')
@@ -250,7 +250,7 @@ export = defineRoutes({
       if (accountLimited) return accountLimited;
       if (users.length === 0) {
         await recordUnknownSignIn(email);
-        return { error: 'Invalid credentials', status: 401 };
+        return { error: 'Invalid credentials', code: 'INVALID_CREDENTIALS', status: 401 };
       }
 
       const user = users[0];
@@ -258,7 +258,7 @@ export = defineRoutes({
 
       if (!isValid) {
         await recordAuditAfter({ action: 'auth.signin_failed', actorId: null, targetUserId: user.id, req });
-        return { error: 'Invalid credentials', status: 401 };
+        return { error: 'Invalid credentials', code: 'INVALID_CREDENTIALS', status: 401 };
       }
 
       if (!user.is_active) {

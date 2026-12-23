@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { androidApp, canInstallAndroidApp } from '@/lib/platform';
+import { t } from '@/i18n';
 
 // Install prompt preferences, stored per browser.
 export const NEXT_AT_KEY = 'unihub:pwa-install-next-at';
@@ -109,7 +110,7 @@ export function useServerVersion(enabled = true) {
     queryFn: async ({ signal }) => {
       const response = await api.get<ServerVersion>('/version', { signal });
       if (response.error) throw new Error(response.error);
-      if (!response.data) throw new Error('No version answer');
+      if (!response.data) throw new Error(t('No version answer'));
       return response.data;
     },
     staleTime: 60 * 60 * 1000,

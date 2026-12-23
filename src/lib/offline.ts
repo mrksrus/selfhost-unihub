@@ -2,6 +2,7 @@ import { defaultPages, knownModules, knownPages, legacyOfflineModules, moduleFor
 import type { User } from '@/contexts/auth-context';
 import { emitAppEvent } from '@/lib/app-events';
 import { DEFAULT_USER_SETTINGS, defaultsResolved } from '@/lib/settings-defaults';
+import { t } from '@/i18n';
 
 type Row = Record<string, unknown>;
 export interface OfflineSnapshot {
@@ -82,11 +83,11 @@ function ensureEpoch() {
 }
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') { reject(new Error('Offline storage is unavailable in this browser.')); return; }
+    if (typeof indexedDB === 'undefined') { reject(new Error(t('Offline storage is unavailable in this browser.'))); return; }
     const request = indexedDB.open(DATABASE, 1);
     request.onupgradeneeded = () => { request.result.createObjectStore(STORE); };
-    request.onerror = () => reject(request.error || new Error('Offline storage could not be opened.'));
-    request.onblocked = () => reject(new Error('Close other UniHub tabs to update offline storage.'));
+    request.onerror = () => reject(request.error || new Error(t('Offline storage could not be opened.')));
+    request.onblocked = () => reject(new Error(t('Close other UniHub tabs to update offline storage.')));
     request.onsuccess = () => resolve(request.result);
   });
 }
@@ -96,7 +97,7 @@ async function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore
     const tx = db.transaction(STORE, mode);
     const request = run(tx.objectStore(STORE));
     tx.oncomplete = () => { db.close(); resolve(request ? request.result : undefined); };
-    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('Device storage is unavailable.')); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error(t('Device storage is unavailable.'))); };
   });
 }
 async function deleteRecords(keys: string[]) {
@@ -164,7 +165,7 @@ export async function clearOfflineData() {
       if (localStorage.getItem(pointer.storageKey) === pointer.value) localStorage.removeItem(pointer.storageKey);
     });
   } catch {
-    throw new Error('Offline access is disabled, but the stored copy could not be removed. Close other tabs and retry clearing device data.');
+    throw new Error(t('Offline access is disabled, but the stored copy could not be removed. Close other tabs and retry clearing device data.'));
   }
 }
 
@@ -234,24 +235,24 @@ export async function deleteOwnOfflineCopy() {
 
 async function saveSnapshot(snapshot: OfflineSnapshot, user: User, epoch: string, observed: number, signal?: AbortSignal) {
   const stillCurrent = () => !signal?.aborted && generation === observed && account === user.id && localStorage.getItem(EPOCH_KEY) === epoch;
-  if (!stillCurrent()) throw new Error('The account or offline setting changed. Offline data was not saved.');
-  if (snapshot.version !== 1 || snapshot.userId !== user.id) throw new Error('Offline data belongs to a different account.');
+  if (!stillCurrent()) throw new Error(t('The account or offline setting changed. Offline data was not saved.'));
+  if (snapshot.version !== 1 || snapshot.userId !== user.id) throw new Error(t('Offline data belongs to a different account.'));
   // Calendars others share carry their owner's user_id, and so do their events.
   const reached = new Set(Array.isArray(snapshot.calendars) ? snapshot.calendars.filter(row => row.permission != null && row.user_id !== user.id).map(row => row.id) : []);
   const shared = (name: string, row: Row) => (name === 'calendars' && reached.has(row.id)) || (name === 'events' && reached.has(row.calendar_id));
   for (const name of ['contacts', 'events', 'calendars', 'calendarAccounts', 'mailAccounts', 'folders', 'emails'] as const) {
-    if (!Array.isArray(snapshot[name]) || snapshot[name].some(row => row.user_id != null && row.user_id !== user.id && !shared(name, row))) throw new Error('The server returned an invalid offline snapshot.');
+    if (!Array.isArray(snapshot[name]) || snapshot[name].some(row => row.user_id != null && row.user_id !== user.id && !shared(name, row))) throw new Error(t('The server returned an invalid offline snapshot.'));
   }
-  if (snapshot.emails.length > 100) throw new Error('Offline mail exceeds the 100-message limit.');
+  if (snapshot.emails.length > 100) throw new Error(t('Offline mail exceeds the 100-message limit.'));
   const safeUser: User = { id: user.id, email: user.email, full_name: user.full_name, avatar_url: user.avatar_url, timezone: user.timezone, role: user.role,
     permissions: user.permissions, manages_groups: user.manages_groups };
   const next = { ...snapshot, user: safeUser };
   let bytes: number;
   while ((bytes = new TextEncoder().encode(JSON.stringify(next)).length) !== next.bytes) next.bytes = bytes;
-  if (bytes > OFFLINE_MAX_BYTES) throw new Error('Offline data exceeds the 32 MiB budget. Your previous snapshot was kept.');
+  if (bytes > OFFLINE_MAX_BYTES) throw new Error(t('Offline data exceeds the 32 MiB budget. Your previous snapshot was kept.'));
   const key = 'snapshot:' + identifier();
   const db = await openDatabase();
-  if (!stillCurrent()) { db.close(); throw new Error('The account changed. Offline data was not saved.'); }
+  if (!stillCurrent()) { db.close(); throw new Error(t('The account changed. Offline data was not saved.')); }
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).put(next, key);
@@ -259,23 +260,23 @@ async function saveSnapshot(snapshot: OfflineSnapshot, user: User, epoch: string
     signal?.addEventListener('abort', abort, { once: true });
     const finish = () => { signal?.removeEventListener('abort', abort); db.close(); };
     tx.oncomplete = () => { finish(); resolve(); };
-    tx.onerror = tx.onabort = () => { finish(); reject(new Error('Device storage is full or unavailable. Your previous snapshot was kept.')); };
+    tx.onerror = tx.onabort = () => { finish(); reject(new Error(t('Device storage is full or unavailable. Your previous snapshot was kept.'))); };
   });
   if (!stillCurrent()) {
     await deleteRecords([key]).catch(() => {});
-    throw new Error('The account or offline setting changed during sync.');
+    throw new Error(t('The account or offline setting changed during sync.'));
   }
   const previous = currentPointer();
   const pointer: SnapshotPointer = { epoch, key, userId: user.id };
   try { localStorage.setItem(OWNER_PREFIX + epoch, JSON.stringify(pointer)); } catch {
     await deleteRecords([key]).catch(() => {});
-    throw new Error('Device storage is unavailable. Your previous snapshot was kept.');
+    throw new Error(t('Device storage is unavailable. Your previous snapshot was kept.'));
   }
   // The epoch may change in another tab between the check and publication.
   // Its owner lives at a different key, so this writer cannot replace it.
   if (!stillCurrent()) {
     await deleteRecords([key]).catch(() => {});
-    throw new Error('The account or offline setting changed during sync.');
+    throw new Error(t('The account or offline setting changed during sync.'));
   }
   memory = { key, snapshot: next };
   announceChange();
@@ -283,13 +284,13 @@ async function saveSnapshot(snapshot: OfflineSnapshot, user: User, epoch: string
 }
 export interface OfflineSaveToken { epoch: string; generation: number; userId: string }
 export function captureOfflineSave(userId: string): OfflineSaveToken {
-  if (account !== userId) throw new Error('The account changed. Offline data was not saved.');
+  if (account !== userId) throw new Error(t('The account changed. Offline data was not saved.'));
   return { epoch: ensureEpoch(), generation, userId };
 }
 export function saveOfflineSnapshot(snapshot: OfflineSnapshot, user: User, signal?: AbortSignal, token?: OfflineSaveToken): Promise<void> {
   let lease: OfflineSaveToken;
-  try { lease = token ?? captureOfflineSave(user.id); } catch { return Promise.reject(new Error('Device storage is unavailable. Offline access was not enabled.')); }
-  if (lease.userId !== user.id) return Promise.reject(new Error('The account changed. Offline data was not saved.'));
+  try { lease = token ?? captureOfflineSave(user.id); } catch { return Promise.reject(new Error(t('Device storage is unavailable. Offline access was not enabled.'))); }
+  if (lease.userId !== user.id) return Promise.reject(new Error(t('The account changed. Offline data was not saved.')));
   const { epoch, generation: observed } = lease;
   const operation = saveQueue.catch(() => {}).then(() => saveSnapshot(snapshot, user, epoch, observed, signal));
   saveQueue = operation;
@@ -402,19 +403,19 @@ export function resolveOfflineEndpoint(snapshot: OfflineSnapshot, endpoint: stri
   const modules = snapshot.modules ? knownModules(snapshot.modules) : legacyOfflineModules;
   if (path === '/modules') return { data: { modules, pages: snapshot.pages ? knownPages(snapshot.pages) : defaultPages(modules) } };
   const moduleId = moduleForPath(path);
-  if (moduleId && !modules.some(module => module.id === moduleId && module.enabled)) return { error: 'This module was disabled when the offline copy was saved.', status: 403 };
+  if (moduleId && !modules.some(module => module.id === moduleId && module.enabled)) return { error: t('This module was disabled when the offline copy was saved.'), status: 403 };
   if (path === '/contacts') return { data: pageOfContacts(snapshot.contacts.map(offlineContact), params) };
   if (path === '/address-books') return { data: { books: (snapshot.books ?? []).map(({ contacts: _contacts, ...book }) => book) } };
   if (path === '/directory') return { data: { entries: snapshot.directory ?? [] } };
   const bookMatch = path.match(/^\/address-books\/([^/]+)(\/contacts(?:\/([^/]+))?)?$/);
   if (bookMatch) {
     const book = (snapshot.books ?? []).find(row => row.id === decodeURIComponent(bookMatch[1]));
-    if (!book) return { error: 'This address book is not in your offline snapshot.', status: 404 };
+    if (!book) return { error: t('This address book is not in your offline snapshot.'), status: 404 };
     const { contacts, ...shown } = book;
     if (!bookMatch[2]) return { data: { book: shown } };
     if (!bookMatch[3]) return { data: pageOfContacts(contacts.map(offlineContact), params) };
     const contact = contacts.find(row => row.id === decodeURIComponent(bookMatch[3]));
-    return contact ? { data: { contact: { ...offlineContact(contact), properties: [] } } } : { error: 'This contact is not in your offline snapshot.', status: 404 };
+    return contact ? { data: { contact: { ...offlineContact(contact), properties: [] } } } : { error: t('This contact is not in your offline snapshot.'), status: 404 };
   }
   if (path === '/calendar/accounts') return {data:{accounts:snapshot.calendarAccounts}};
   if (path === '/calendar/calendars') return {data:{calendars:snapshot.calendars.filter(row=>!params.get('account_id')||row.account_id===params.get('account_id'))}};
@@ -431,7 +432,7 @@ export function resolveOfflineEndpoint(snapshot: OfflineSnapshot, endpoint: stri
   const eventMatch = path.match(/^\/calendar\/events\/([^/]+)$/);
   if (eventMatch) {
     const event = snapshot.events.find(row => row.id === decodeURIComponent(eventMatch[1]));
-    return event ? { data: { event: withSourceEmail(event) } } : { error: 'This event is not in your offline snapshot.', status: 404 };
+    return event ? { data: { event: withSourceEmail(event) } } : { error: t('This event is not in your offline snapshot.'), status: 404 };
   }
   if (path === '/calendar/events') {
     const ids=(params.get('calendar_ids')||'').split(',').map(id=>id.trim()).filter(Boolean);
@@ -483,14 +484,14 @@ export function resolveOfflineEndpoint(snapshot: OfflineSnapshot, endpoint: stri
   const threadMatch=path.match(/^\/mail\/emails\/([^/]+)\/thread$/);
   if(threadMatch) {
     const anchor=snapshot.emails.find(row=>row.id===decodeURIComponent(threadMatch[1]));
-    if(!anchor)return {error:'This message is not in your offline snapshot.',status:404};
+    if(!anchor)return {error:t('This message is not in your offline snapshot.'),status:404};
     const key=text(anchor.thread_key)||null;
     const messages=(key?snapshot.emails.filter(row=>row.thread_key===key&&(row===anchor||!hiddenSnoozed(snapshot,row))):[anchor]).sort((a,b)=>newestFirst(b,a)).map(listRow);
     return {data:{thread_key:key,messages,truncated:false}};
   }
   if(/^\/mail\/emails\/[^/]+$/.test(path)) {
     const email=snapshot.emails.find(row=>row.id===decodeURIComponent(path.split('/').pop()!));
-    return email ? {data:{email:presentMail(email)}} : {error:'This message is not in your offline snapshot.',status:404};
+    return email ? {data:{email:presentMail(email)}} : {error:t('This message is not in your offline snapshot.'),status:404};
   }
   if(path === '/mail/folders') {
     const rows=mailRows(snapshot,params);
@@ -502,7 +503,7 @@ export function resolveOfflineEndpoint(snapshot: OfflineSnapshot, endpoint: stri
     }
     const folders=[...snapshot.folders];
     for(const slug of legacyCounts.keys()) {
-      if(!folders.some(folder=>folder.slug===slug)) folders.push({id:`legacy:${slug}`,slug,display_name:slug||'(Unnamed folder)',is_system:false,mail_account_id:null,position:999});
+      if(!folders.some(folder=>folder.slug===slug)) folders.push({id:`legacy:${slug}`,slug,display_name:slug||t('(Unnamed folder)'),is_system:false,mail_account_id:null,position:999});
     }
     const visibleFolders=folders.filter(folder=>{
       if(!accountId||accountId==='all')return true;
@@ -535,8 +536,8 @@ export function resolveOfflineEndpoint(snapshot: OfflineSnapshot, endpoint: stri
   if(path === '/settings/preferences') return {data:{preferences:{email_link_behavior:'internal',default_start_page:'mail'}}};
   // Saved settings are not part of the snapshot; offline uses the defaults, and writing in UniHub stays inside it.
   if(path === '/settings/values') return {data:{settings:defaultsResolved({...DEFAULT_USER_SETTINGS,email_link_behavior:'internal'})}};
-  if(path.startsWith('/mail/attachments/')) return {error:'Attachments are available when you reconnect.',status:503};
-  return {error:'This feature needs a connection to UniHub. Your offline mail, contacts and calendar are still available.',status:503};
+  if(path.startsWith('/mail/attachments/')) return {error:t('Attachments are available when you reconnect.'),status:503};
+  return {error:t('This feature needs a connection to UniHub. Your offline mail, contacts and calendar are still available.'),status:503};
 }
 // `stillOffline` is checked after the snapshot read: a live API answer that
 // arrived meanwhile wins, and this request just reports its own failure.

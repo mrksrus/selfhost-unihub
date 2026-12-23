@@ -1,8 +1,13 @@
 import { de } from 'date-fns/locale/de';
 import admin from './admin';
+import calendar from './calendar';
+import contacts from './contacts';
+import recordings from './recordings';
 import settings from './settings';
+import shell from './shell';
+import todo from './todo';
 
 // The German catalogue, one file per area; loaded only by a German page.
 // A text is a string, a count's text [one, other].
-export default new Map<string, string | readonly [string, string]>(Object.entries({ ...settings, ...admin }));
+export default new Map(Object.entries({ ...shell, ...calendar, ...todo, ...contacts, ...recordings, ...settings, ...admin }) as [string, string | readonly [string, string]][]);
 export const dateLocale = de;

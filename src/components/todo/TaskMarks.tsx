@@ -6,6 +6,7 @@ import { NEXT_STATE, initialsOf, type TaskState } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { t } from '@/i18n';
 
 /** The ring of a mark in its list's colour; High contrast draws it in the text colour, so a pale list colour still reads (--mark-ring, index.css). */
 const MARK_RING = 'border-[color:var(--mark-ring,var(--mark))]';
@@ -30,7 +31,7 @@ export const StateCircle = forwardRef<HTMLButtonElement, {
   const done = state === 'done';
   return (
     <button ref={ref} type="button" disabled={disabled || !!reason} title={reason ?? hint} onClick={() => onState(NEXT_STATE[state])}
-      aria-label={done ? `Reopen ${title}` : state === 'in_progress' ? `Mark ${title} done` : `Start ${title}`}
+      aria-label={done ? t('Reopen {title}', { title }) : state === 'in_progress' ? t('Mark {title} done', { title }) : t('Start {title}', { title })}
       style={markColors(color)}
       className={cn('tap-area mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] touch:h-6 touch:w-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         reason && 'cursor-not-allowed opacity-50',
@@ -43,14 +44,14 @@ export const StateCircle = forwardRef<HTMLButtonElement, {
 });
 
 type Person = Pick<TaskAssignee, 'name'> & { sees?: boolean };
-const givenTo = (person: Person) => `Given to ${person.name}${person.sees === false ? ', who no longer sees this list' : ''}`;
+const givenTo = (person: Person) => person.sees === false ? t('Given to {name}, who no longer sees this list', { name: person.name }) : t('Given to {name}', { name: person.name });
 
 /** A person's initials in a 24 px circle, greyed once they no longer see the list. With `you` it says "You" on the accent: the board marks what is the person's own. */
 export function Initials({ person, you = false, className }: { person: Person; you?: boolean; className?: string }) {
   return (
     <Avatar className={cn('h-6 w-6', className)}>
       <AvatarFallback className={cn('select-none text-[10px] font-medium', you ? 'bg-accent font-semibold tracking-tight text-accent-foreground' : person.sees === false ? 'bg-transparent text-muted-foreground/60 ring-1 ring-inset ring-border' : 'bg-foreground/10 text-foreground')}>
-        {you ? 'You' : initialsOf(person.name)}
+        {you ? t('You') : initialsOf(person.name)}
       </AvatarFallback>
     </Avatar>
   );

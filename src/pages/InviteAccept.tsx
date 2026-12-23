@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LoadingState, StartingScreen } from '@/components/ui/page-states';
+import { t } from '@/i18n';
+import { rich } from '@/i18n/rich';
 
 // /invite#<token>: a person an administrator added chooses their password
 // here and is signed in (0.30). Public, and made for a phone first: one
@@ -42,7 +44,7 @@ const InviteAccept = () => {
 
   const submit = async () => {
     if (!token || !check.data || busy) return;
-    if (password !== again) { setError('The two passwords do not match.'); return; }
+    if (password !== again) { setError(t('The two passwords do not match.')); return; }
     setBusy(true);
     setError('');
     const result = await acceptInvite(token, password, shownName || null, check.data.rules_revision || null);
@@ -61,52 +63,52 @@ const InviteAccept = () => {
         {invalid ? (
           <>
             <div className="space-y-2">
-              <h1 className="text-xl font-semibold tracking-tight">This setup link does not work</h1>
-              <p className="text-sm text-muted-foreground">It was used already, replaced by a newer one, or has expired. Ask your administrator for a new link.</p>
+              <h1 className="text-xl font-semibold tracking-tight">{t('This setup link does not work')}</h1>
+              <p className="text-sm text-muted-foreground">{t('It was used already, replaced by a newer one, or has expired. Ask your administrator for a new link.')}</p>
             </div>
-            <Button variant="outline" asChild className="w-full"><Link to="/auth">Go to sign in</Link></Button>
+            <Button variant="outline" asChild className="w-full"><Link to="/auth">{t('Go to sign in')}</Link></Button>
           </>
-        ) : check.isLoading ? <LoadingState label="Checking the link…" className="items-start py-0 text-left" />
+        ) : check.isLoading ? <LoadingState label={t('Checking the link…')} className="items-start py-0 text-left" />
         : check.error || !check.data ? (
           <>
             <div className="space-y-2">
-              <h1 className="text-xl font-semibold tracking-tight">Could not check the link</h1>
-              <p role="alert" className="text-sm text-muted-foreground">{check.error?.message ?? 'The server gave no answer.'} The link itself is not used up.</p>
+              <h1 className="text-xl font-semibold tracking-tight">{t('Could not check the link')}</h1>
+              <p role="alert" className="text-sm text-muted-foreground">{check.error?.message ?? t('The server gave no answer.')} {t('The link itself is not used up.')}</p>
             </div>
-            <Button variant="outline" className="w-full" disabled={check.isFetching} onClick={() => void check.refetch()}>{check.isFetching ? 'Trying…' : 'Try again'}</Button>
+            <Button variant="outline" className="w-full" disabled={check.isFetching} onClick={() => void check.refetch()}>{check.isFetching ? t('Trying…') : t('Try again')}</Button>
           </>
         ) : (
           <>
             <div className="space-y-2">
-              <h1 className="text-xl font-semibold tracking-tight">Set up your UniHub account</h1>
-              <p className="text-sm text-muted-foreground">Your administrator added you as <span className="font-medium text-foreground [overflow-wrap:anywhere]">{check.data.email}</span>. Choose a password to sign in.</p>
+              <h1 className="text-xl font-semibold tracking-tight">{t('Set up your UniHub account')}</h1>
+              <p className="text-sm text-muted-foreground">{rich('Your administrator added you as <b>{email}</b>. Choose a password to sign in.', { b: text => <span className="font-medium text-foreground [overflow-wrap:anywhere]">{text}</span> }, { email: check.data.email })}</p>
             </div>
             {check.data.data_rules.length > 0 && (
               <section aria-labelledby="invite-rules" className="space-y-2 rounded-row bg-muted p-4">
-                <h2 id="invite-rules" className="text-sm font-medium">Rules that apply to you here</h2>
+                <h2 id="invite-rules" className="text-sm font-medium">{t('Rules that apply to you here')}</h2>
                 <RulesList rules={check.data.data_rules} className="text-sm text-muted-foreground" />
               </section>
             )}
             <form className="space-y-4" onSubmit={event => { event.preventDefault(); void submit(); }}>
               <div className="space-y-2">
-                <Label htmlFor="invite-name">Name</Label>
+                <Label htmlFor="invite-name">{t('Name')}</Label>
                 <Input id="invite-name" autoComplete="name" value={shownName} onChange={event => setName(event.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="invite-password">Password</Label>
+                <Label htmlFor="invite-password">{t('Password')}</Label>
                 <Input id="invite-password" type="password" autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)} aria-describedby="invite-password-hint" />
-                <p id="invite-password-hint" className="text-xs text-muted-foreground">At least 12 characters, or more where a rule above says so.</p>
+                <p id="invite-password-hint" className="text-xs text-muted-foreground">{t('At least 12 characters, or more where a rule above says so.')}</p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="invite-password-again">Password again</Label>
+                <Label htmlFor="invite-password-again">{t('Password again')}</Label>
                 <Input id="invite-password-again" type="password" autoComplete="new-password" value={again} onChange={event => setAgain(event.target.value)} />
               </div>
               <p role="alert" className="text-sm text-destructive empty:hidden">{error}</p>
               <Button type="submit" className="w-full" disabled={busy || !password || !again}>
-                {busy && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}Set password and sign in
+                {busy && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}{t('Set password and sign in')}
               </Button>
             </form>
-            <p className="text-xs text-muted-foreground">The link works once, until {formatDayTime(check.data.expires_at)}.</p>
+            <p className="text-xs text-muted-foreground">{t('The link works once, until {when}.', { when: formatDayTime(check.data.expires_at) })}</p>
           </>
         )}
       </div>

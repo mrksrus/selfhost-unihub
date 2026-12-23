@@ -18,6 +18,7 @@ import {
   type QueueRunResult,
 } from '@/lib/recording-queue';
 import type { UploadRequest } from '@/lib/recording-upload';
+import { t } from '@/i18n';
 
 interface ExtendableEvent extends Event {
   waitUntil(promise: Promise<unknown>): void;
@@ -103,9 +104,9 @@ async function reportResult(userId: string, result: QueueRunResult, finalAttempt
   for (const job of result.failed) {
     // The account may have signed out or switched since the upload began.
     // Without the bound account rechecked the notice leaves out the title.
-    const show = async (bound: boolean) => notify(uploadTag(job.id), 'Recording could not be uploaded', bound
-      ? `"${job.details.title}" was refused by the server: ${job.error}. It is still saved on this device.`
-      : 'A recording was refused by the server. It is still saved on this device.', userId);
+    const show = async (bound: boolean) => notify(uploadTag(job.id), t('Recording could not be uploaded'), bound
+      ? t('"{title}" was refused by the server: {error}. It is still saved on this device.', { title: job.details.title, error: job.error ?? '' })
+      : t('A recording was refused by the server. It is still saved on this device.'), userId);
     await (scope.unihubWithBoundUser ? scope.unihubWithBoundUser(userId, show) : show(false)).catch(() => {});
   }
   const pending = (await listStoredRecordings(userId)).filter(job => job.state === 'queued');
@@ -114,11 +115,11 @@ async function reportResult(userId: string, result: QueueRunResult, finalAttempt
     return pending;
   }
   if (result.stoppedBy === 'signed-out') {
-    await notify(RECORDING_UPLOADS_NOTICE_TAG, 'Sign in to finish uploading',
-      `${pending.length === 1 ? 'A recording is' : `${pending.length} recordings are`} saved on this device only. Open UniHub and sign in to upload.`, userId);
+    await notify(RECORDING_UPLOADS_NOTICE_TAG, t('Sign in to finish uploading'),
+      pending.length === 1 ? t('A recording is saved on this device only. Open UniHub and sign in to upload.') : t('{count} recordings are saved on this device only. Open UniHub and sign in to upload.', { count: pending.length }), userId);
   } else if (finalAttempt) {
-    await notify(RECORDING_UPLOADS_NOTICE_TAG, 'Recording not uploaded yet',
-      `${pending.length === 1 ? 'A recording is' : `${pending.length} recordings are`} saved on this device only. Open UniHub to finish the upload.`, userId);
+    await notify(RECORDING_UPLOADS_NOTICE_TAG, t('Recording not uploaded yet'),
+      pending.length === 1 ? t('A recording is saved on this device only. Open UniHub to finish the upload.') : t('{count} recordings are saved on this device only. Open UniHub to finish the upload.', { count: pending.length }), userId);
   }
   return pending;
 }
@@ -149,10 +150,10 @@ async function notifyWaitingAccounts(title: string, body: string) {
   for (const userId of await listQueuedUserIds()) await notify(RECORDING_UPLOADS_NOTICE_TAG, title, body, userId);
 }
 
-const notUploadedYet = () => notifyWaitingAccounts('Recording not uploaded yet',
-  'A recording is saved on this device only. Open UniHub to finish the upload.');
-const signInToUpload = () => notifyWaitingAccounts('Sign in to finish uploading',
-  'A recording is saved on this device only. Open UniHub and sign in to upload it.');
+const notUploadedYet = () => notifyWaitingAccounts(t('Recording not uploaded yet'),
+  t('A recording is saved on this device only. Open UniHub to finish the upload.'));
+const signInToUpload = () => notifyWaitingAccounts(t('Sign in to finish uploading'),
+  t('A recording is saved on this device only. Open UniHub and sign in to upload it.'));
 
 async function onSync(event: SyncEvent) {
   const run = await runQueue(SYNC_BUDGET_MS);
@@ -160,7 +161,7 @@ async function onSync(event: SyncEvent) {
   if (run.kind === 'signed-out') return signInToUpload();
   if (run.kind === 'offline') {
     if (event.lastChance) await notUploadedYet();
-    throw new Error('Recording upload will be retried');
+    throw new Error(t('Recording upload will be retried'));
   }
   const pending = await reportResult(run.userId, run.result, event.lastChance);
   if (!pending.length || run.result.stoppedBy === 'signed-out' || event.lastChance) return;
@@ -174,7 +175,7 @@ async function onSync(event: SyncEvent) {
       // Some browsers only allow registration from a page.
     }
   }
-  throw new Error('Recording upload will be retried');
+  throw new Error(t('Recording upload will be retried'));
 }
 
 async function onHandover() {

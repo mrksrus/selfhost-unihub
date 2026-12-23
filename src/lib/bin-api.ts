@@ -2,6 +2,7 @@ import { infiniteQueryOptions, type QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type { BinDeleteResponse, BinEmptyRequest, BinItem, BinListResponse, BinModule, BinRestoreRequest, BinRestoreResponse, BinRetention } from '../../api/src/contracts/bin';
+import { t } from '@/i18n';
 
 export type { BinItem, BinItemType, BinModule, BinReason, BinRetention, BinRestored, BinRestoreResponse, BinnedResponse } from '../../api/src/contracts/bin';
 
@@ -15,7 +16,7 @@ export const BIN_RETENTIONS: { value: BinRetention; label: string }[] = [
   { value: '7', label: '7 days' },
   { value: '30', label: '30 days' },
   { value: '90', label: '90 days' },
-  { value: 'forever', label: 'Until I delete them' },
+  { value: 'forever', label: t('Until I delete them') },
 ];
 
 /**
@@ -26,13 +27,13 @@ export const DEFAULT_BIN_RETENTION: BinRetention = '30';
 
 /** What the retention means, in one sentence. */
 export function retentionSentence(retention: BinRetention) {
-  return retention === 'forever' ? 'Items stay here until you restore or delete them.' : `Items stay here ${retention} days, then are deleted for good.`;
+  return retention === 'forever' ? t('Items stay here until you restore or delete them.') : t('Items stay here {retention} days, then are deleted for good.', { retention });
 }
 
 export const BIN_MODULES: { id: BinModule; label: string }[] = [
-  { id: 'contacts', label: 'Contacts' },
-  { id: 'calendar', label: 'Calendar and ToDo' },
-  { id: 'recordings', label: 'Recordings' },
+  { id: 'contacts', label: t('Contacts') },
+  { id: 'calendar', label: t('Calendar and ToDo') },
+  { id: 'recordings', label: t('Recordings') },
 ];
 
 export const binQueryKeys = {
@@ -45,7 +46,7 @@ export const binQueryKeys = {
 };
 
 const required = <T>(value: T | undefined, what: string): T => {
-  if (value === undefined) throw new Error(`The server did not answer with the ${what}.`);
+  if (value === undefined) throw new Error(t('The server did not answer with the {what}.', { what }));
   return value;
 };
 
@@ -68,7 +69,7 @@ export const binApi = {
    * BIN_RESTORE_NEEDS_CALENDAR or BIN_RESTORE_NEEDS_LIST.
    */
   restore: async (ids: string[], calendarId?: string) =>
-    required(unwrap(await api.post<BinRestoreResponse>('/bin/restore', { ids, ...(calendarId ? { calendar_id: calendarId } : {}) } satisfies BinRestoreRequest)), 'restore result'),
+    required(unwrap(await api.post<BinRestoreResponse>('/bin/restore', { ids, ...(calendarId ? { calendar_id: calendarId } : {}) } satisfies BinRestoreRequest)), t('restore result')),
   /** Deletes one item for good (policy bin.delete). */
   delete: async (id: string) => required(unwrap(await api.delete<BinDeleteResponse>(`/bin/${encodeURIComponent(id)}`)), 'result').deleted,
   /** Empties the whole bin or one module's part, or a shared book's or a calendar's bin (policy bin.delete). */
@@ -86,14 +87,14 @@ export const destinationAsked = (code?: string): BinDestinationKind | null =>
 /** What the server's refusal to restore means for the person; the server's own sentence when the code is not known here. */
 export function restoreRefusal(code: string | undefined, fallback: string) {
   switch (code) {
-    case 'BIN_RESTORE_CALENDAR_NOT_FOUND': return 'The chosen calendar is not one of yours. Choose another.';
-    case 'CALENDAR_READ_ONLY': return 'That calendar is read-only or a subscription: nothing can be added to it. Choose another.';
-    case 'CALENDAR_SYNC_BUSY': return 'The calendar is syncing right now. Try again shortly.';
-    case 'RECORDING_FOLDER_UNSAFE': return 'The recordings folder on the server is not safe to write to. Ask your administrator.';
-    case 'RECORDING_BUSY': return 'The recording is being changed right now. Try again shortly.';
+    case 'BIN_RESTORE_CALENDAR_NOT_FOUND': return t('The chosen calendar is not one of yours. Choose another.');
+    case 'CALENDAR_READ_ONLY': return t('That calendar is read-only or a subscription: nothing can be added to it. Choose another.');
+    case 'CALENDAR_SYNC_BUSY': return t('The calendar is syncing right now. Try again shortly.');
+    case 'RECORDING_FOLDER_UNSAFE': return t('The recordings folder on the server is not safe to write to. Ask your administrator.');
+    case 'RECORDING_BUSY': return t('The recording is being changed right now. Try again shortly.');
     // An earlier restore is still being confirmed by the calendar server: it can go nowhere else until
     // then, and restoring it again without a destination finishes it there.
-    case 'BIN_RESTORE_PENDING': return 'This item is still being put back on its server calendar. Try again in a moment, or restore it to the same calendar.';
+    case 'BIN_RESTORE_PENDING': return t('This item is still being put back on its server calendar. Try again in a moment, or restore it to the same calendar.');
     default: return fallback;
   }
 }

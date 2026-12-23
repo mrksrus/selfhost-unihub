@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { CalendarRequestError, WRITE_TIMEOUT, calendarQueryKeys, invalidateCalendarQueries, type CalendarEvent, type CalendarSubtask } from '@/lib/calendar-api';
 import type { SessionScope } from '@/lib/session-scope';
 import { optimisticRanks } from '@/lib/tasks';
+import { t } from '@/i18n';
 
 /**
  * A change to the shown order whose request is queued or in flight, kept as
@@ -153,8 +154,8 @@ const showChanges = (client: QueryClient, writes: TaskWrites) => {
   client.setQueriesData<EventLists>(EVENT_LISTS, events => events && applyOrderChanges(events, writes.changes));
 };
 
-const timedOut = () => new CalendarRequestError({ error: 'The server has not answered.', code: WRITE_TIMEOUT }, 'The server has not answered.');
-const sessionEnded = () => new CalendarRequestError({ error: 'The session ended before this change was sent.', code: 'SESSION_ENDED' }, 'The session ended.');
+const timedOut = () => new CalendarRequestError({ error: t('The server has not answered.'), code: WRITE_TIMEOUT }, t('The server has not answered.'));
+const sessionEnded = () => new CalendarRequestError({ error: t('The session ended before this change was sent.'), code: 'SESSION_ENDED' }, t('The session ended.'));
 
 /**
  * Sends an ordering write (a placement, a subtask order, a move) after the
@@ -198,8 +199,8 @@ export function queueTaskWrite<T>(client: QueryClient, scope: SessionScope, chan
  * an item of its own.
  */
 export function cancelledMoveNotice(what: 'task' | 'event', from?: string, to?: string) {
-  const place = what === 'task' ? 'list' : 'calendar';
-  return `The ${what} stays in ${from ?? `its ${place}`}. If ${to ?? `the new ${place}`} received a copy anyway, it will show up there; delete it if you don't want it.`;
+  if (what === 'task') return t('The task stays in {from}. If {to} received a copy anyway, it will show up there; delete it if you don\'t want it.', { from: from ?? t('its list'), to: to ?? t('the new list') });
+  return t('The event stays in {from}. If {to} received a copy anyway, it will show up there; delete it if you don\'t want it.', { from: from ?? t('its calendar'), to: to ?? t('the new calendar') });
 }
 
 /** Writes the ranks the server stored into every cached list, with the changes still pending laid over them. */

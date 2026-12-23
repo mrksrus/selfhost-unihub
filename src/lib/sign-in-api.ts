@@ -3,6 +3,7 @@ import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import type { MailAccount } from '@/lib/mail-api';
 import type { SignInAvailability, SignInRequest, SignInStarted, SignInStatus } from '../../api/src/contracts/sign-in';
+import { t } from '@/i18n';
 
 export type { SignInRequest, SignInStatus } from '../../api/src/contracts/sign-in';
 
@@ -13,15 +14,17 @@ export type { SignInRequest, SignInStatus } from '../../api/src/contracts/sign-i
 /** The providers a mailbox signs in at, by its `provider`, with the words the screens use for each. */
 export const SIGN_IN_PROVIDERS = {
   microsoft: {
-    name: 'Microsoft', settings: '/admin/microsoft', settingsName: 'Server settings, Microsoft 365', setUp: 'Enter the app registration',
+    // i18n-skip: a product name
+    name: 'Microsoft', settings: '/admin/microsoft', settingsName: t('Server settings, Microsoft 365'), setUp: t('Enter the app registration'),
     imapHosts: ['outlook.office365.com'],
-    consent: ' They grant it in the Microsoft Entra admin center: App registrations, UniHub, API permissions, “Grant admin consent”.',
-    note: 'Experimental: this connection has not been tested against a real Microsoft organisation yet.',
+    consent: t(' They grant it in the Microsoft Entra admin center: App registrations, UniHub, API permissions, “Grant admin consent”.'),
+    note: t('Experimental: this connection has not been tested against a real Microsoft organisation yet.'),
   },
   google: {
-    name: 'Google', settings: '/admin/google', settingsName: 'Server settings, Google', setUp: 'Enter the OAuth client',
+    // i18n-skip: a product name
+    name: 'Google', settings: '/admin/google', settingsName: t('Server settings, Google'), setUp: t('Enter the OAuth client'),
     imapHosts: ['imap.gmail.com', 'imap.googlemail.com'],
-    consent: ' They mark it as trusted in the Google Admin console: Security, API controls.',
+    consent: t(' They mark it as trusted in the Google Admin console: Security, API controls.'),
     note: null,
   },
 } as const;

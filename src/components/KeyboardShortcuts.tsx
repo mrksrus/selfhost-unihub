@@ -1,28 +1,29 @@
 import { useEffect } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { t, tc } from '@/i18n';
 
 // The keys the app answers to, by where they work. A list of what exists: adding a row here adds no key.
 const SHORTCUTS: { where: string; keys: { keys: string[]; does: string }[] }[] = [
-  { where: 'Everywhere', keys: [
-    { keys: ['Ctrl', 'K'], does: 'Search, or go to a page' },
-    { keys: ['?'], does: 'Show this list' },
-    { keys: ['Ctrl', 'Z'], does: 'Undo, while its notice is on screen' },
-    { keys: ['F8'], does: 'Go to a notice, for its Undo' },
+  { where: t('Everywhere'), keys: [
+    { keys: [t('Ctrl'), 'K'], does: t('Search, or go to a page') },
+    { keys: ['?'], does: t('Show this list') },
+    { keys: [t('Ctrl'), 'Z'], does: t('Undo, while its notice is on screen') },
+    { keys: ['F8'], does: t('Go to a notice, for its Undo') },
   ] },
-  { where: 'Mail', keys: [
-    { keys: ['Delete'], does: 'Move the ticked messages to Trash' },
-    { keys: ['Ctrl', 'A'], does: 'Tick every message in the list' },
-    { keys: ['Esc'], does: 'Untick the messages' },
-    { keys: ['Left', 'Right'], does: 'On the edge of the open message: make it wider or narrower' },
+  { where: t('Mail'), keys: [
+    { keys: [tc('key', 'Delete')], does: t('Move the ticked messages to Trash') },
+    { keys: [t('Ctrl'), 'A'], does: t('Tick every message in the list') },
+    { keys: [t('Esc')], does: t('Untick the messages') },
+    { keys: [tc('key', 'Left'), tc('key', 'Right')], does: t('On the edge of the open message: make it wider or narrower') },
   ] },
-  { where: 'Contacts', keys: [
-    { keys: ['Delete'], does: 'Delete the ticked contacts' },
-    { keys: ['Esc'], does: 'Untick the contacts' },
+  { where: t('Contacts'), keys: [
+    { keys: [tc('key', 'Delete')], does: t('Delete the ticked contacts') },
+    { keys: [t('Esc')], does: t('Untick the contacts') },
   ] },
-  { where: 'On a drag handle', keys: [
-    { keys: ['Space'], does: 'Pick up, and drop' },
-    { keys: ['Arrow keys'], does: 'Move what is picked up' },
-    { keys: ['Esc'], does: 'Put it back' },
+  { where: t('On a drag handle'), keys: [
+    { keys: [tc('key', 'Space')], does: t('Pick up, and drop') },
+    { keys: [t('Arrow keys')], does: t('Move what is picked up') },
+    { keys: [t('Esc')], does: t('Put it back') },
   ] },
 ];
 
@@ -53,8 +54,8 @@ export function KeyboardShortcuts({ open, onOpenChange }: { open: boolean; onOpe
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[520px]">
         <DialogHeader>
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
-          <DialogDescription>On a Mac, Cmd stands in for Ctrl.</DialogDescription>
+          <DialogTitle>{t('Keyboard shortcuts')}</DialogTitle>
+          <DialogDescription>{t('On a Mac, Cmd stands in for Ctrl.')}</DialogDescription>
         </DialogHeader>
         {SHORTCUTS.map(group => (
           <section key={group.where} aria-label={group.where}>

@@ -7,6 +7,7 @@ export const useUserTimezone = () => useContext(AuthContext)?.user?.timezone ?? 
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (context === undefined) {
+    // i18n-skip: a programming error, never shown
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;

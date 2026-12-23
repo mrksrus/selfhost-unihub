@@ -17,6 +17,7 @@ import { ROW_LINK } from '@/components/admin/person-words';
 import { ContactAvatar } from '@/components/contacts/ContactAvatar';
 import { CallButton } from '@/components/chat/CallButton';
 import { useStartChat } from '@/components/chat/use-start-chat';
+import { t } from '@/i18n';
 
 interface Props {
   contact: Contact;
@@ -44,11 +45,11 @@ function CopyButton({ value }: { value: string }) {
   const { toast } = useToast();
   const copy = async () => {
     const copied = await copyText(value);
-    toast(copied ? { title: 'Copied' } : { title: 'Could not copy', variant: 'destructive' });
+    toast(copied ? { title: t('Copied') } : { title: t('Could not copy'), variant: 'destructive' });
   };
   return (
     <Button variant="ghost" size="icon-sm" className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
-      aria-label={`Copy ${value}`} onClick={() => void copy()}>
+      aria-label={t('Copy {value}', { value })} onClick={() => void copy()}>
       <Copy aria-hidden="true" />
     </Button>
   );
@@ -82,7 +83,7 @@ function ValueRow({ href, icon, label, value, lines, onClick, trailing }: {
 
 /** The open contact beside its list: a card on a wide window, the page itself below that. */
 export function ContactPane({ children }: { children: ReactNode }) {
-  return <aside aria-label="Contact" className="min-h-0 flex-1 overflow-y-auto pb-mobile-nav md:pb-0 lg:mb-3 lg:mr-3 lg:w-[27rem] lg:flex-none lg:rounded-card lg:bg-card">{children}</aside>;
+  return <aside aria-label={t('Contact')} className="min-h-0 flex-1 overflow-y-auto pb-mobile-nav md:pb-0 lg:mb-3 lg:mr-3 lg:w-[27rem] lg:flex-none lg:rounded-card lg:bg-card">{children}</aside>;
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -107,12 +108,12 @@ function KeptProperties({ id, count, bookId }: { id: string; count: number; book
       <CollapsibleTrigger asChild>
         <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-row px-2 py-2 text-left text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <ChevronDown aria-hidden="true" className={cn('h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
-          Other details kept from imports ({count})
+          {t('Other details kept from imports ({count})', { count })}
         </button>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        {detail.isLoading ? <LoadingState compact label="Loading details…" />
-          : detail.error ? <p className="px-2 py-2 text-sm text-destructive">Could not load them: {detail.error.message}</p>
+        {detail.isLoading ? <LoadingState compact label={t('Loading details…')} />
+          : detail.error ? <p className="px-2 py-2 text-sm text-destructive">{t('Could not load them: {message}', { message: detail.error.message })}</p>
           : (
             <dl className="px-2 py-1 font-mono text-xs">
               {properties.map((property, index) => (
@@ -121,10 +122,10 @@ function KeptProperties({ id, count, bookId }: { id: string; count: number; book
                   <dd className="min-w-0 break-all">{property.value}</dd>
                 </div>
               ))}
-              {!properties.length && <p className="py-1 text-muted-foreground">Nothing kept.</p>}
+              {!properties.length && <p className="py-1 text-muted-foreground">{t('Nothing kept.')}</p>}
             </dl>
           )}
-        <p className="px-2 pb-2 text-xs text-muted-foreground">Read-only. They are written back when the contact is exported.</p>
+        <p className="px-2 pb-2 text-xs text-muted-foreground">{t('Read-only. They are written back when the contact is exported.')}</p>
       </CollapsibleContent>
     </Collapsible>
   );
@@ -145,32 +146,32 @@ export function ContactDetail({ contact, onEmail, onBack, onEdit, onDelete, onTo
   const urls = withValues(contact.urls);
   const impp = withValues(contact.impp);
   const related = withValues(contact.related);
-  const dates = [contact.birthday && { label: 'Birthday', value: formatPartialDate(contact.birthday) }, contact.anniversary && { label: 'Anniversary', value: formatPartialDate(contact.anniversary) }]
+  const dates = [contact.birthday && { label: t('Birthday'), value: formatPartialDate(contact.birthday) }, contact.anniversary && { label: t('Anniversary'), value: formatPartialDate(contact.anniversary) }]
     .filter((entry): entry is { label: string; value: string } => !!entry);
   const empty = !phones.length && !emails.length && !addresses.length && !urls.length && !impp.length && !related.length && !dates.length;
 
   return (
     <article aria-label={name} className="mx-auto w-full max-w-xl px-4 py-4 md:px-6">
       <div className="mb-4 flex items-center gap-1">
-        <Button variant="ghost" size="sm" className="-ml-2 min-w-0 lg:hidden" onClick={onBack}><ArrowLeft aria-hidden="true" /><span className="truncate">{book?.name ?? 'Contacts'}</span></Button>
+        <Button variant="ghost" size="sm" className="-ml-2 min-w-0 lg:hidden" onClick={onBack}><ArrowLeft aria-hidden="true" /><span className="truncate">{book?.name ?? t('Contacts')}</span></Button>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
           {onToggleFavorite && (
             <Button variant="ghost" size="icon" aria-pressed={contact.is_favorite} onClick={onToggleFavorite}
-              aria-label={contact.is_favorite ? 'Remove from favorites' : 'Add to favorites'}>
+              aria-label={contact.is_favorite ? t('Remove from favorites') : t('Add to favorites')}>
               <Star aria-hidden="true" className={cn(contact.is_favorite && 'fill-current text-warning')} />
             </Button>
           )}
-          {message && <Button variant="outline" size="sm" onClick={message}><MessageCircle aria-hidden="true" />Message</Button>}
+          {message && <Button variant="outline" size="sm" onClick={message}><MessageCircle aria-hidden="true" />{t('Message')}</Button>}
           <CallButton person={colleagueId ? { user_id: colleagueId, name } : undefined} />
-          {onEdit && <Button variant="outline" size="sm" onClick={onEdit}>Edit</Button>}
+          {onEdit && <Button variant="outline" size="sm" onClick={onEdit}>{t('Edit')}</Button>}
           {(onDelete || copyBooks.length > 0) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={`More actions for ${name}`}><MoreHorizontal aria-hidden="true" /></Button>
+                <Button variant="ghost" size="icon" aria-label={t('More actions for {name}', { name })}><MoreHorizontal aria-hidden="true" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {copyBooks.map(target => <DropdownMenuItem key={target.id} onClick={() => copyTo!.onCopy(target.id)}>Copy to {target.name}</DropdownMenuItem>)}
-                {onDelete && <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>Delete contact</DropdownMenuItem>}
+                {copyBooks.map(target => <DropdownMenuItem key={target.id} onClick={() => copyTo!.onCopy(target.id)}>{t('Copy to {name}', { name: target.name })}</DropdownMenuItem>)}
+                {onDelete && <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>{t('Delete contact')}</DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -187,7 +188,7 @@ export function ContactDetail({ contact, onEmail, onBack, onEdit, onDelete, onTo
           {role && <p className="text-sm text-muted-foreground">{role}</p>}
           {alsoIn.length > 0 && (
             <p className="mt-1 text-sm text-muted-foreground">
-              Also in {alsoIn.map((entry, index) => (
+              {t('Also in')} {alsoIn.map((entry, index) => (
                 <Fragment key={entry.book_id}>
                   {index > 0 && ', '}
                   <Link to={`/contacts?book=${encodeURIComponent(entry.book_id)}&search=${encodeURIComponent(name)}`} className={cn(ROW_LINK, 'underline underline-offset-2 hover:text-foreground')}>{entry.name}</Link>
@@ -196,7 +197,7 @@ export function ContactDetail({ contact, onEmail, onBack, onEdit, onDelete, onTo
             </p>
           )}
           {contact.categories.length > 0 && (
-            <ul aria-label="Categories" className="mt-2 flex flex-wrap gap-1.5">
+            <ul aria-label={t('Categories')} className="mt-2 flex flex-wrap gap-1.5">
               {contact.categories.map(category => (
                 <li key={category} className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{category}</li>
               ))}
@@ -205,11 +206,11 @@ export function ContactDetail({ contact, onEmail, onBack, onEdit, onDelete, onTo
         </div>
       </div>
 
-      {empty && <p className="mb-6 text-sm text-muted-foreground">No email or phone number yet.</p>}
+      {empty && <p className="mb-6 text-sm text-muted-foreground">{t('No email or phone number yet.')}</p>}
 
       {!!groups?.length && (
-        <section aria-label="Groups" className="mb-5 px-2">
-          <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">Groups</h3>
+        <section aria-label={t('Groups')} className="mb-5 px-2">
+          <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">{t('Groups')}</h3>
           <ul className="flex flex-wrap gap-1.5">
             {groups.map(group => <li key={group.id} className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{group.name}</li>)}
           </ul>
@@ -217,59 +218,59 @@ export function ContactDetail({ contact, onEmail, onBack, onEdit, onDelete, onTo
       )}
 
       {phones.length > 0 && (
-        <Group title="Phone">
+        <Group title={t('Phone')}>
           {phones.map((entry, index) => (
             <ValueRow key={entry.id ?? index} href={telHref(entry.value)} icon={<Phone className="h-4 w-4" />} value={entry.value}
-              label={[labelText(entry), entry.preferred ? 'preferred' : ''].filter(Boolean).join(' · ')} />
+              label={[labelText(entry), entry.preferred ? t('preferred') : ''].filter(Boolean).join(' · ')} />
           ))}
         </Group>
       )}
       {emails.length > 0 && (
-        <Group title="Email">
+        <Group title={t('Email')}>
           {emails.map((entry, index) => (
             <ValueRow key={entry.id ?? index} href={`mailto:${entry.value.trim()}`} icon={<Mail className="h-4 w-4" />} value={entry.value.trim()}
-              label={[labelText(entry), entry.preferred ? 'preferred' : ''].filter(Boolean).join(' · ')}
+              label={[labelText(entry), entry.preferred ? t('preferred') : ''].filter(Boolean).join(' · ')}
               onClick={onEmail ? (event) => { event.preventDefault(); onEmail(entry.value.trim()); } : undefined} />
           ))}
         </Group>
       )}
       {addresses.length > 0 && (
-        <Group title="Addresses">
+        <Group title={t('Addresses')}>
           {addresses.map((address: Address, index) => (
             <ValueRow key={address.id ?? index} icon={<MapPin className="h-4 w-4" />} value={addressLines(address).join(', ')} lines={addressLines(address)} label={labelText(address)}
-              trailing={<Button asChild variant="ghost" size="sm" className="shrink-0 text-muted-foreground"><a href={mapHref(address)}>Map</a></Button>} />
+              trailing={<Button asChild variant="ghost" size="sm" className="shrink-0 text-muted-foreground"><a href={mapHref(address)}>{t('Map')}</a></Button>} />
           ))}
         </Group>
       )}
       {dates.length > 0 && (
-        <Group title="Dates">
+        <Group title={t('Dates')}>
           {dates.map(entry => <ValueRow key={entry.label} icon={<Cake className="h-4 w-4" />} value={entry.value} label={entry.label} />)}
         </Group>
       )}
       {urls.length > 0 && (
-        <Group title="Web">
+        <Group title={t('Web')}>
           {urls.map((entry, index) => <ValueRow key={entry.id ?? index} href={safeHref(entry.value)} icon={<Globe className="h-4 w-4" />} value={entry.value.trim()} label={labelText(entry)} />)}
         </Group>
       )}
       {impp.length > 0 && (
-        <Group title="Messaging">
+        <Group title={t('Messaging')}>
           {impp.map((entry, index) => <ValueRow key={entry.id ?? index} href={safeHref(entry.value)} icon={<MessageSquare className="h-4 w-4" />} value={entry.value.trim()} label={labelText(entry)} />)}
         </Group>
       )}
       {related.length > 0 && (
-        <Group title="Related people">
+        <Group title={t('Related people')}>
           {related.map((entry, index) => <ValueRow key={entry.id ?? index} icon={<Users className="h-4 w-4" />} value={entry.value.trim()} label={labelText(entry)} />)}
         </Group>
       )}
       {contact.nicknames.length > 1 && (
-        <Group title="Also known as">
+        <Group title={t('Also known as')}>
           {withValues(contact.nicknames).slice(1).map((entry, index) => <ValueRow key={entry.id ?? index} icon={<AtSign className="h-4 w-4" />} value={entry.value.trim()} label={labelText(entry)} />)}
         </Group>
       )}
 
       {contact.notes?.trim() && (
-        <section aria-label="Notes" className="mb-5 px-2">
-          <h3 className="mb-1 text-xs font-medium text-muted-foreground">Notes</h3>
+        <section aria-label={t('Notes')} className="mb-5 px-2">
+          <h3 className="mb-1 text-xs font-medium text-muted-foreground">{t('Notes')}</h3>
           <p className="whitespace-pre-wrap break-words text-sm">{contact.notes}</p>
         </section>
       )}

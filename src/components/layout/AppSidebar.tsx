@@ -16,6 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { AttentionList } from '@/components/layout/AttentionList';
 import { useVisibleAttention } from '@/components/layout/visible-attention';
 import { MY_GROUPS_PAGE, SERVER_PAGES } from '@/components/settings/settings-sections';
+import { t, tn } from '@/i18n';
 
 type IconType = ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
 
@@ -71,7 +72,7 @@ export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolea
     const active = pathname.startsWith(page.href), count = countOf(page.id), waiting = page.id === 'chat' && chatWaiting;
     return (
       <NavLink key={page.id} to={page.href} aria-current={active ? 'page' : undefined} className={entryClass(mini, active)}
-        aria-label={waiting ? `${page.name}, not on this device yet` : count ? `${page.name}, ${count} unread` : page.name}>
+        aria-label={waiting ? t('{name}, not on this device yet', { name: page.name }) : count ? t('{name}, {count} unread', { name: page.name, count }) : page.name}>
         <Entry icon={page.icon} label={page.name} mini={mini} active={active} count={count} dot={waiting ? 'quiet' : undefined} />
       </NavLink>
     );
@@ -85,7 +86,7 @@ export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolea
     <div key="lists" ref={slotRef} className="-mx-0.5 -mb-0.5 min-h-32 overflow-y-auto px-0.5 pb-0.5 empty:hidden" />,
   );
   const foldButton = !narrow && (
-    <button ref={foldRef} type="button" className={roundClass} aria-expanded={!folded} aria-label={folded ? 'Unfold sidebar' : 'Fold sidebar'} title={folded ? 'Unfold sidebar' : 'Fold sidebar'} onClick={fold}>
+    <button ref={foldRef} type="button" className={roundClass} aria-expanded={!folded} aria-label={folded ? t('Unfold sidebar') : t('Fold sidebar')} title={folded ? t('Unfold sidebar') : t('Fold sidebar')} onClick={fold}>
       <PanelLeft aria-hidden="true" className="h-[18px] w-[18px]" />
     </button>
   );
@@ -93,34 +94,34 @@ export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolea
     <Popover open={trayOpen} onOpenChange={setTrayOpen}>
       <PopoverTrigger asChild>
         <button type="button" className={mini ? entryClass(true, false) : cn(roundClass, 'relative')}
-          aria-label={attention.length ? `Attention, ${attention.length} ${attention.length === 1 ? 'item' : 'items'}` : 'Attention'}>
-          {mini ? <Entry icon={Bell} label="Attention" mini dot={attention.length ? 'warning' : undefined} /> : <>
+          aria-label={attention.length ? tn('Attention, {count} item', 'Attention, {count} items', attention.length) : t('Attention')}>
+          {mini ? <Entry icon={Bell} label={t('Attention')} mini dot={attention.length ? 'warning' : undefined} /> : <>
             <Bell aria-hidden="true" className="h-[18px] w-[18px]" />
             {attention.length > 0 && <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-warning ring-2 ring-background touch:right-3 touch:top-3" />}
           </>}
         </button>
       </PopoverTrigger>
       <PopoverContent side="right" align={mini ? 'end' : 'start'} className="max-h-[min(70vh,32rem)] w-80 overflow-y-auto">
-        <h2 className="mb-1 text-sm font-semibold">Needs your attention</h2>
+        <h2 className="mb-1 text-sm font-semibold">{t('Needs your attention')}</h2>
         <AttentionList items={attention} onNavigate={() => setTrayOpen(false)} />
       </PopoverContent>
     </Popover>
   );
 
   return (
-    <nav aria-label="Main" className={cn('flex h-dvh shrink-0 flex-col border-r border-border bg-background py-3.5', mini ? 'w-[76px] items-center gap-1' : 'w-[264px] px-3')}>
+    <nav aria-label={t('Main')} className={cn('flex h-dvh shrink-0 flex-col border-r border-border bg-background py-3.5', mini ? 'w-[76px] items-center gap-1' : 'w-[264px] px-3')}>
       <div className={cn('flex shrink-0 items-center', mini ? 'flex-col gap-1' : 'gap-1 pl-1.5')}>
-        <div aria-hidden="true" className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[11px] bg-accent text-sm font-bold text-accent-foreground">U</div>
-        {!mini && <span aria-hidden="true" className="ml-1.5 min-w-0 flex-1 truncate font-semibold tracking-tight">UniHub</span>}
+        <div aria-hidden="true" className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[11px] bg-accent text-sm font-bold text-accent-foreground">{t('U')}</div>
+        {!mini && <span aria-hidden="true" className="ml-1.5 min-w-0 flex-1 truncate font-semibold tracking-tight">{t('UniHub')}</span>}
         {!mini && attentionTray}
         {foldButton}
       </div>
-      <button type="button" title="Search (Ctrl K)" aria-keyshortcuts="Control+K" onClick={() => emitAppEvent('unihub:open-search')}
+      <button type="button" title={t('Search (Ctrl K)')} aria-keyshortcuts="Control+K" onClick={() => emitAppEvent('unihub:open-search')}
         className={mini ? entryClass(true, false) : cn('my-2.5 flex h-[42px] shrink-0 items-center gap-2.5 rounded-full bg-card px-4 text-sm text-muted-foreground transition-colors touch:h-11 hover:text-foreground', FOCUS)}>
-        {mini ? <Entry icon={Search} label="Search" mini /> : <>
+        {mini ? <Entry icon={Search} label={t('Search')} mini /> : <>
           <Search aria-hidden="true" className="h-[18px] w-[18px]" />
-          <span className="flex-1 text-left">Search</span>
-          <kbd aria-hidden="true" className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px]">Ctrl K</kbd>
+          <span className="flex-1 text-left">{t('Search')}</span>
+          <kbd aria-hidden="true" className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px]">{t('Ctrl K')}</kbd>
         </>}
       </button>
       {/* The lists scroll in their place under the pages, over the column's padding so a row's focus ring is not cut off; only a window too low for a few of their rows scrolls the pages along. */}
@@ -129,28 +130,28 @@ export default function AppSidebar({ folded, onFold, slotRef }: { folded: boolea
       </div>
       <div className={cn('flex shrink-0 flex-col gap-0.5 pt-2', mini && 'items-center')}>
         {mini && attentionTray}
-        {admin && placeLink(admin.href, ShieldCheck, 'Admin', pathname.startsWith('/admin'))}
-        {placeLink('/settings', Settings, 'Settings', pathname === '/settings' || pathname.startsWith(MY_GROUPS_PAGE.href))}
+        {admin && placeLink(admin.href, ShieldCheck, t('Admin'), pathname.startsWith('/admin'))}
+        {placeLink('/settings', Settings, t('Settings'), pathname === '/settings' || pathname.startsWith(MY_GROUPS_PAGE.href))}
         {!mini && <div aria-hidden="true" className="mx-1 my-1.5 border-t border-border" />}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Account" className={cn('flex items-center text-left', FOCUS, mini ? 'mt-1 rounded-full' : 'gap-3 rounded-2xl px-2.5 py-1.5')}>
+            <button type="button" aria-label={t('Account')} className={cn('flex items-center text-left', FOCUS, mini ? 'mt-1 rounded-full' : 'gap-3 rounded-2xl px-2.5 py-1.5')}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-semibold text-muted-foreground">
                 {user?.avatar_url ? <img src={user.avatar_url} alt="" className="h-full w-full object-cover" /> : initials}
               </span>
               {!mini && <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-semibold">{user?.full_name || 'Signed in'}</span>
+                <span className="block truncate text-[13px] font-semibold">{user?.full_name || t('Signed in')}</span>
                 <span className="block truncate text-xs text-muted-foreground">{user?.email}</span>
               </span>}
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="right" align="end" className="w-60">
             <DropdownMenuLabel className="font-normal">
-              <p className="truncate text-sm font-medium">{user?.full_name || 'Signed in'}</p>
+              <p className="truncate text-sm font-medium">{user?.full_name || t('Signed in')}</p>
               <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={signOut}><LogOut className="mr-2 h-4 w-4" />Sign out</DropdownMenuItem>
+            <DropdownMenuItem onClick={signOut}><LogOut className="mr-2 h-4 w-4" />{t('Sign out')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

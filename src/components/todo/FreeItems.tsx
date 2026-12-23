@@ -5,6 +5,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import type { Item } from '@/components/todo/board-item';
+import { t } from '@/i18n';
 
 /**
  * "Give a free item" on a person's card ("Take a free item" on one's own):
@@ -25,18 +26,18 @@ export function FreeItems({ anchor, to, items, onGive, onClose }: {
   const opener = useRef(anchor);
   if (anchor) opener.current = anchor;
   const back = (event: Event) => { event.preventDefault(); opener.current?.focus(); };
-  const title = to ? `Give ${to} a free item` : 'Take a free item';
+  const title = to ? t('Give {to} a free item', { to }) : t('Take a free item');
   const groups = new Map<string, Item[]>();
   for (const item of items) {
-    const name = item.subtask ? item.task.title : 'Single tasks';
+    const name = item.subtask ? item.task.title : t('Single tasks');
     groups.set(name, [...groups.get(name) ?? [], item]);
   }
   const list = (
     // Each gift shows its notice above the list, and Escape would close only that: the list takes the key itself.
     <Command label={title} onKeyDown={event => { if (event.key === 'Escape') onClose(); }}>
-      <CommandInput placeholder="Find a free item" />
+      <CommandInput placeholder={t('Find a free item')} />
       <CommandList>
-        <CommandEmpty>{items.length ? 'No free item by that name.' : 'Nothing is free.'}</CommandEmpty>
+        <CommandEmpty>{items.length ? t('No free item by that name.') : t('Nothing is free.')}</CommandEmpty>
         {[...groups].map(([name, found]) => (
           <CommandGroup key={name} heading={name}>
             {found.map(item => (
@@ -54,7 +55,7 @@ export function FreeItems({ anchor, to, items, onGive, onClose }: {
       {/* Focus goes to the sheet, not its search field: on a phone the keyboard would cover the items. */}
       <SheetContent side="bottom" tabIndex={-1} onOpenAutoFocus={event => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} onCloseAutoFocus={back} className="max-h-[80dvh] overflow-y-auto p-0 pb-[env(safe-area-inset-bottom)] outline-none">
         <SheetTitle className="px-4 pb-3 pt-4 text-base">{title}</SheetTitle>
-        <SheetDescription className="sr-only">Each item you choose is given at once; the list stays open.</SheetDescription>
+        <SheetDescription className="sr-only">{t('Each item you choose is given at once; the list stays open.')}</SheetDescription>
         {list}
       </SheetContent>
     </Sheet>

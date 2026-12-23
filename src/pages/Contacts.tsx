@@ -39,6 +39,7 @@ import { BOOK_WORDS } from '@/components/contacts/book-words';
 import { GroupDialog } from '@/components/organisation/GroupDialog';
 import { useAfterStart } from '@/lib/start-phase';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { t, tc, tn } from '@/i18n';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -129,17 +130,17 @@ const Contacts = () => {
 
   const createBook = useSessionMutation({
     mutationFn: addressBooksApi.create,
-    onSuccess: created => { void invalidateBookQueries(client); setCreatingBook(false); toast({ title: `${created.name} created`, description: 'Add contacts to it, then share it.' }); selectBook(created.id); },
-    onError: (error: Error) => toast({ title: 'Could not create the book', description: error.message, variant: 'destructive' }),
+    onSuccess: created => { void invalidateBookQueries(client); setCreatingBook(false); toast({ title: t('{name} created', { name: created.name }), description: t('Add contacts to it, then share it.') }); selectBook(created.id); },
+    onError: (error: Error) => toast({ title: t('Could not create the book'), description: error.message, variant: 'destructive' }),
   });
   const copyToBook = useSessionMutation({
     mutationFn: ({ target, ids }: { target: Pick<AddressBook, 'id' | 'name'>; ids: string[] }) => addressBooksApi.copy(target.id, ids),
     onSuccess: ({ copied }, { target }) => {
       void invalidateBookQueries(client);
       setSelectedIds(new Set());
-      toast({ title: `${copied} contact${copied === 1 ? '' : 's'} copied to ${target.name}`, description: 'Your own stay as they are; the copies are not linked to them.' });
+      toast({ title: tn('{count} contact copied to {name}', '{count} contacts copied to {name}', copied, { name: target.name }), description: t('Your own stay as they are; the copies are not linked to them.') });
     },
-    onError: (error: Error) => toast({ title: 'Could not copy the contacts', description: error.message, variant: 'destructive' }),
+    onError: (error: Error) => toast({ title: t('Could not copy the contacts'), description: error.message, variant: 'destructive' }),
   });
   const openContact = (contact: Contact | null) => updateParams(next => { if (contact) next.set('contact', contact.id); else next.delete('contact'); });
 
@@ -167,20 +168,20 @@ const Contacts = () => {
   const toggleFavorite = (contact: Contact) => actions.setFavorite.mutate({ id: contact.id, favorite: !contact.is_favorite });
 
   const confirmDelete = (contact: Contact) => setConfirm({
-    title: `Delete ${contactName(contact)}?`, description: 'It goes to the bin and can be restored from there.', action: 'Delete', destructive: true,
+    title: t('Delete {name}?', { name: contactName(contact) }), description: t('It goes to the bin and can be restored from there.'), action: t('Delete'), destructive: true,
     run: () => actions.remove.mutate(contact.id, { onSuccess: () => { if (activeId === contact.id) openContact(null); } }),
   });
   const confirmDeleteSelected = () => setConfirm({
-    title: selectedIds.size === 1 ? 'Delete 1 contact?' : `Delete ${selectedIds.size} contacts?`, description: 'They go to the bin and can be restored from there.', action: 'Delete', destructive: true,
+    title: tn('Delete {count} contact?', 'Delete {count} contacts?', selectedIds.size), description: t('They go to the bin and can be restored from there.'), action: t('Delete'), destructive: true,
     run: () => actions.removeMany.mutate([...selectedIds], { onSuccess: () => {
       if (activeId && selectedIds.has(activeId)) openContact(null);
       setSelectedIds(new Set());
     } }),
   });
   const confirmMergeAll = (groups: DuplicateGroup[]) => setConfirm({
-    title: `Merge ${groups.length} group${groups.length === 1 ? '' : 's'}?`,
-    description: `${groups.reduce((sum, group) => sum + group.members.length, 0)} contacts become ${groups.length}. Every number, email and other value is kept; only groups where nothing has to be chosen are merged. Each merge can be undone for 30 days under Recently merged.`,
-    action: 'Merge', run: () => actions.mergeAll.mutate(groups.map(group => group.id)),
+    title: tn('Merge {count} group?', 'Merge {count} groups?', groups.length),
+    description: t('{contacts} contacts become {count}. Every number, email and other value is kept; only groups where nothing has to be chosen are merged. Each merge can be undone for 30 days under Recently merged.', { contacts: groups.reduce((sum, group) => sum + group.members.length, 0), count: groups.length }),
+    action: t('Merge'), run: () => actions.mergeAll.mutate(groups.map(group => group.id)),
   });
   const editSelected = () => setBulkTargets(allContacts.filter(contact => selectedIds.has(contact.id)));
 
@@ -207,34 +208,34 @@ const Contacts = () => {
   const addable = !bookId && LIST_VIEWS.includes(view);
   const panel = (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <PanelHeader title="Contacts" />
+      <PanelHeader title={t('Contacts')} />
       <PanelGroup>
         {(Object.keys(CONTACT_VIEWS) as ContactView[]).map(id => (id === 'all' || counts[id] > 0 || view === id) && (
           <PanelItem key={id} icon={CONTACT_VIEWS[id].icon} active={!bookId && view === id} onSelect={() => selectView(id)}
-            count={counts[id]} countLabel={id === 'duplicates' ? 'groups' : id === 'merged' ? 'merges' : id === 'bin' ? 'deleted' : 'contacts'} countTone={id === 'duplicates' ? 'warning' : 'default'}>
+            count={counts[id]} countLabel={id === 'duplicates' ? tc('count', 'groups') : id === 'merged' ? tc('count', 'merges') : id === 'bin' ? tc('count', 'deleted') : tc('count', 'contacts')} countTone={id === 'duplicates' ? 'warning' : 'default'}>
             {CONTACT_VIEWS[id].label}
           </PanelItem>
         ))}
       </PanelGroup>
-      <PanelGroup label="Shared">
+      <PanelGroup label={t('Shared')}>
         {books.map(entry => (
           <PanelItem key={entry.id} icon={entry.id === COMPANY_BOOK ? Building2 : BookUser} active={bookId === entry.id} onSelect={() => selectBook(entry.id)}
-            count={entry.contact_count} countLabel="contacts">{entry.name}</PanelItem>
+            count={entry.contact_count} countLabel={tc('count', 'contacts')}>{entry.name}</PanelItem>
         ))}
-        {booksQuery.error && <p className="px-2 py-1.5 text-xs text-muted-foreground">Shared books could not be loaded.</p>}
-        <PanelItem icon={Plus} onSelect={() => setCreatingBook(true)}>New book</PanelItem>
+        {booksQuery.error && <p className="px-2 py-1.5 text-xs text-muted-foreground">{t('Shared books could not be loaded.')}</p>}
+        <PanelItem icon={Plus} onSelect={() => setCreatingBook(true)}>{t('New book')}</PanelItem>
       </PanelGroup>
-      <PanelGroup label="Files">
-        <PanelItem icon={Upload} onSelect={() => setImporting(true)}>Import contacts</PanelItem>
-        <PanelItem icon={Download} onSelect={() => setExporting([])}>Export all contacts</PanelItem>
+      <PanelGroup label={t('Files')}>
+        <PanelItem icon={Upload} onSelect={() => setImporting(true)}>{t('Import contacts')}</PanelItem>
+        <PanelItem icon={Download} onSelect={() => setExporting([])}>{t('Export all contacts')}</PanelItem>
       </PanelGroup>
     </div>
   );
 
   const allSelected = selecting && contacts.every(contact => selectedIds.has(contact.id));
 
-  const list = contactsQuery.isLoading ? <LoadingState label="Loading contacts…" />
-    : contactsQuery.error && !contactsQuery.data ? <ErrorState title="Could not load contacts" error={contactsQuery.error} onRetry={() => void contactsQuery.refetch()} retrying={contactsQuery.isFetching} />
+  const list = contactsQuery.isLoading ? <LoadingState label={t('Loading contacts…')} />
+    : contactsQuery.error && !contactsQuery.data ? <ErrorState title={t('Could not load contacts')} error={contactsQuery.error} onRetry={() => void contactsQuery.refetch()} retrying={contactsQuery.isFetching} />
     : view === 'duplicates' ? (
       <DuplicatesView contacts={allContacts} activeId={activeId} selectedIds={selectedIds} actions={actions}
         onOpen={clickContact} onToggleSelect={toggleSelect} onToggleFavorite={toggleFavorite} onReview={setReview} onMergeAll={confirmMergeAll} />
@@ -247,9 +248,9 @@ const Contacts = () => {
         )}
         {contacts.length === 0 ? (
           <EmptyState icon={Users}
-            title={debouncedSearch ? 'No contacts match' : view === 'all' ? 'No contacts yet' : `Nothing in ${CONTACT_VIEWS[view].label}`}
-            description={debouncedSearch ? 'Try another name, address or number.' : view === 'all' ? 'Add a contact, or import a vCard or CSV file from another app.' : undefined}
-            action={view === 'all' && !debouncedSearch ? <Button variant="outline" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" />New contact</Button> : undefined} />
+            title={debouncedSearch ? t('No contacts match') : view === 'all' ? t('No contacts yet') : t('Nothing in {label}', { label: CONTACT_VIEWS[view].label })}
+            description={debouncedSearch ? t('Try another name, address or number.') : view === 'all' ? t('Add a contact, or import a vCard or CSV file from another app.') : undefined}
+            action={view === 'all' && !debouncedSearch ? <Button variant="outline" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" />{t('New contact')}</Button> : undefined} />
         ) : (
           <ContactList contacts={contacts} activeId={activeId} selectedIds={selectedIds}
             onOpen={clickContact} onToggleSelect={toggleSelect} onToggleFavorite={toggleFavorite} />
@@ -258,31 +259,31 @@ const Contacts = () => {
     );
 
   return (
-    <PageShell panel={panel} panelLabel="Contact lists">
-      <PageHeader title="Contacts" scope={bookId ? book?.name ?? 'Shared book' : CONTACT_VIEWS[view].label} className={active || bookContactOpen ? 'hidden lg:block' : undefined}>
+    <PageShell panel={panel} panelLabel={t('Contact lists')}>
+      <PageHeader title={t('Contacts')} scope={bookId ? book?.name ?? t('Shared book') : CONTACT_VIEWS[view].label} className={active || bookContactOpen ? 'hidden lg:block' : undefined}>
         <div className="flex h-12 items-center gap-2 px-4 md:px-6">
           {selecting ? (
             <>
-              <Button variant="ghost" size="icon" aria-label="Clear selection" onClick={() => setSelectedIds(new Set())}><X aria-hidden="true" /></Button>
-              <span className="text-sm font-medium">{selectedIds.size} selected</span>
-              {!allSelected && view !== 'duplicates' && view !== 'bin' && <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set(contacts.map(contact => contact.id)))}>Select all {contacts.length}</Button>}
+              <Button variant="ghost" size="icon" aria-label={t('Clear selection')} onClick={() => setSelectedIds(new Set())}><X aria-hidden="true" /></Button>
+              <span className="text-sm font-medium">{t('{size} selected', { size: selectedIds.size })}</span>
+              {!allSelected && view !== 'duplicates' && view !== 'bin' && <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set(contacts.map(contact => contact.id)))}>{t('Select all {count}', { count: contacts.length })}</Button>}
               {/* Bulk editing is a desk job; on phones the toolbar keeps its old width. */}
-              <Button variant="outline" size="sm" className="ml-auto hidden md:inline-flex" onClick={editSelected}>Set company…</Button>
-              <Button variant="outline" size="sm" className="hidden md:inline-flex" onClick={() => setExporting([...selectedIds])}>Export selected</Button>
+              <Button variant="outline" size="sm" className="ml-auto hidden md:inline-flex" onClick={editSelected}>{t('Set company…')}</Button>
+              <Button variant="outline" size="sm" className="hidden md:inline-flex" onClick={() => setExporting([...selectedIds])}>{t('Export selected')}</Button>
               {editableBooks.length > 0 && (
                 <DropdownMenu>
-                  <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="hidden md:inline-flex" disabled={copyToBook.isPending}>Copy to book…</Button></DropdownMenuTrigger>
+                  <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="hidden md:inline-flex" disabled={copyToBook.isPending}>{t('Copy to book…')}</Button></DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     {editableBooks.map(target => <DropdownMenuItem key={target.id} onClick={() => copyToBook.mutate({ target, ids: [...selectedIds] })}>{target.name}</DropdownMenuItem>)}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              <Button variant="outline" size="sm" className="ml-auto text-destructive hover:text-destructive md:ml-0" onClick={confirmDeleteSelected}>Delete</Button>
+              <Button variant="outline" size="sm" className="ml-auto text-destructive hover:text-destructive md:ml-0" onClick={confirmDeleteSelected}>{t('Delete')}</Button>
             </>
           ) : (
             <div className="relative w-full max-w-md">
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={book ? `Search ${book.name}` : 'Search contacts'} aria-label="Search contacts" className="h-9 pl-9 touch:h-10"
+              <Input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={book ? t('Search {name}', { name: book.name }) : t('Search contacts')} aria-label={t('Search contacts')} className="h-9 pl-9 touch:h-10"
                 disabled={bookId ? viewParam === 'bin' : view === 'duplicates' || view === 'merged' || view === 'bin'} />
             </div>
           )}
@@ -292,9 +293,9 @@ const Contacts = () => {
       {bookId ? (
         book ? <BookView key={book.id} book={book} search={debouncedSearch} onEmail={emailInUniHub} /> : (
           <PageBody width="reading">
-            {booksQuery.isLoading || loneBook.isLoading ? <LoadingState label="Loading the book…" />
-              : hasCode(loneBook.error, 'BOOK_NOT_FOUND') ? <ErrorState title="No such book" error="It was deleted, or it is no longer shared with you." />
-              : <ErrorState title="Could not load the book" error={booksQuery.error ?? loneBook.error} onRetry={() => void (booksQuery.error ? booksQuery : loneBook).refetch()} retrying={booksQuery.isFetching || loneBook.isFetching} />}
+            {booksQuery.isLoading || loneBook.isLoading ? <LoadingState label={t('Loading the book…')} />
+              : hasCode(loneBook.error, 'BOOK_NOT_FOUND') ? <ErrorState title={t('No such book')} error={t('It was deleted, or it is no longer shared with you.')} />
+              : <ErrorState title={t('Could not load the book')} error={booksQuery.error ?? loneBook.error} onRetry={() => void (booksQuery.error ? booksQuery : loneBook).refetch()} retrying={booksQuery.isFetching || loneBook.isFetching} />}
           </PageBody>
         )
       ) : (
@@ -305,7 +306,7 @@ const Contacts = () => {
               {view !== 'merged' && view !== 'bin' && <RefreshFailed query={contactsQuery} />}
               {list}
             </PageBody>
-            {addable && <FloatingAction><Button aria-label="New contact" onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" /><span className="max-md:hidden">New contact</span></Button></FloatingAction>}
+            {addable && <FloatingAction><Button aria-label={t('New contact')} onClick={() => setEditor({ kind: 'new' })}><Plus aria-hidden="true" /><span className="max-md:hidden">{t('New contact')}</span></Button></FloatingAction>}
           </div>
           {active && (
             <ContactPane>
@@ -330,7 +331,7 @@ const Contacts = () => {
             <AlertDialogDescription>{confirm?.description}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
             <AlertDialogAction className={confirm?.destructive ? buttonVariants({ variant: 'destructive' }) : undefined} onClick={() => confirm?.run()}>{confirm?.action}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

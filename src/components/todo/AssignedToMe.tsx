@@ -11,9 +11,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { EmptyState } from '@/components/ui/page-states';
 import { SectionCard } from '@/components/ui/section-card';
 import { StateCircle } from '@/components/todo/TaskMarks';
+import { t } from '@/i18n';
+import { rich } from '@/i18n/rich';
 
 const SECTIONS: { id: TaskSection; label: string; tone?: 'warning' }[] = [
-  { id: 'overdue', label: 'Overdue', tone: 'warning' }, { id: 'today', label: 'Today' }, { id: 'later', label: 'Later' }, { id: 'undated', label: 'No date' },
+  { id: 'overdue', label: t('Overdue'), tone: 'warning' }, { id: 'today', label: t('Today') }, { id: 'later', label: t('Later') }, { id: 'undated', label: t('No date') },
 ];
 
 /** The address of a project's board: its subtasks as cards. */
@@ -29,19 +31,19 @@ function SubtaskItem({ task, subtask, list, actions, timezone }: Required<Assign
       <div className="min-w-0">
         <p className="break-words font-medium">{subtask.title}</p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-          <span className="min-w-0">in <Link to={projectBoard(task)} className={cn(ROW_LINK, 'font-medium text-foreground')}>{task.title}</Link></span>
-          {due && <span className={cn(due.section === 'overdue' && 'text-warning')}>{due.section === 'overdue' ? `Overdue · ${due.label}` : due.label}</span>}
-          {state === 'in_progress' && <span className="text-accent">In progress</span>}
+          <span className="min-w-0">{rich('in <a>{title}</a>', { a: text => <Link to={projectBoard(task)} className={cn(ROW_LINK, 'font-medium text-foreground')}>{text}</Link> }, { title: task.title })}</span>
+          {due && <span className={cn(due.section === 'overdue' && 'text-warning')}>{due.section === 'overdue' ? t('Overdue · {label}', { label: due.label }) : due.label}</span>}
+          {state === 'in_progress' && <span className="text-accent">{t('In progress')}</span>}
           {list && <span className="inline-flex min-w-0 items-center gap-1.5"><span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: list.color }} /><span className="truncate">{list.name}</span></span>}
-          {subtask.assigned_by_name && <span className="min-w-0 truncate">from {subtask.assigned_by_name}</span>}
+          {subtask.assigned_by_name && <span className="min-w-0 truncate">{t('from {assigned_by_name}', { assigned_by_name: subtask.assigned_by_name })}</span>}
         </p>
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" className="-my-1 -mr-1 text-muted-foreground" aria-label={`More actions for ${subtask.title}`}><MoreHorizontal aria-hidden="true" /></Button>
+          <Button variant="ghost" size="icon-sm" className="-my-1 -mr-1 text-muted-foreground" aria-label={t('More actions for {title}', { title: subtask.title })}><MoreHorizontal aria-hidden="true" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => actions.moveItem({ task, subtask }, state === 'in_progress' ? 'open' : 'in_progress', list)}>{state === 'in_progress' ? 'Back to To do' : 'Start'}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => actions.moveItem({ task, subtask }, state === 'in_progress' ? 'open' : 'in_progress', list)}>{state === 'in_progress' ? t('Back to To do') : t('Start')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </li>
@@ -58,7 +60,7 @@ export function AssignedToMe({ sections, taskRow, listOf, actions, timezone }: {
   listOf: (task: CalendarEvent) => CalendarCalendar | undefined; actions: TaskActions; timezone: string | null;
 }) {
   const shown = SECTIONS.filter(section => sections[section.id].length);
-  if (!shown.length) return <EmptyState icon={UserCheck} title="Nothing is given to you" description="Tasks and subtasks colleagues give you show up here." />;
+  if (!shown.length) return <EmptyState icon={UserCheck} title={t('Nothing is given to you')} description={t('Tasks and subtasks colleagues give you show up here.')} />;
   return shown.map(section => (
     <SectionCard key={section.id} label={section.label} title={section.label} count={sections[section.id].length} tone={section.tone} className="mb-4 last:mb-0">
       <ul>

@@ -8,6 +8,8 @@
 // await), so t() works in tables built when a module loads. Changing it
 // reloads the page (setLanguage).
 
+import { texts, type Entry } from './texts';
+
 export type Language = 'en' | 'de';
 export const isLanguage = (value: unknown): value is Language => value === 'en' || value === 'de';
 
@@ -37,7 +39,6 @@ export function resolveLanguage(own: Language | null, fallback: Language | null,
 export const language: Language = resolveLanguage(stored(OWN_LANGUAGE_KEY), stored(DEFAULT_LANGUAGE_KEY));
 if (typeof document !== 'undefined') document.documentElement.lang = language;
 
-type Entry = string | readonly [string, string];
 // English loads nothing and waits for nothing; German waits for its chunk.
 const german = language === 'de' ? await import('./de') : null;
 const catalogue: ReadonlyMap<string, Entry> = german?.default ?? new Map();
@@ -73,29 +74,4 @@ export function languageAnswered(source: 'start' | 'signup-mode', change: { own?
   return setLanguage({ fallback: change.fallback, own }, { reload: first });
 }
 
-// The names inside braces of a text: 'Delete {name}?' needs { name }.
-type Names<T extends string> = T extends `${string}{${infer Name}}${infer Rest}` ? Name | Names<Rest> : never;
-type Values<T extends string> = [Names<T>] extends [never] ? [] : [values: Record<Names<T>, string | number>];
-
-const fill = (text: string, values?: Record<string, string | number>) =>
-  values ? text.replace(/\{(\w+)\}/g, (all, name: string) => Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : all) : text;
-// '' is a text without German yet: the English stands.
-const lookup = (key: string) => { const entry = catalogue.get(key); return typeof entry === 'string' && entry ? entry : undefined; };
-
-/** A text in the page's language. */
-export function t<T extends string>(text: T, ...[values]: Values<T>): string {
-  return fill(lookup(text) ?? text, values);
-}
-
-/** The same English with another German, told apart by a context: its entry is 'None [reminder]'. */
-export function tc<T extends string>(context: string, text: T, ...[values]: Values<T>): string {
-  return fill(lookup(`${text} [${context}]`) ?? text, values);
-}
-
-const plurals = new Intl.PluralRules(language);
-/** A count's text: tn('{count} message', '{count} messages', count). Its German entry, keyed by the first form, is [one, other]. */
-export function tn<O extends string, M extends string>(one: O, other: M, count: number, values?: Omit<Record<Names<O> | Names<M>, string | number>, 'count'>): string {
-  const entry = catalogue.get(one);
-  const [singular, many] = Array.isArray(entry) && entry.every(Boolean) ? entry : [one, other];
-  return fill(plurals.select(count) === 'one' ? singular : many, { ...values, count });
-}
+export const { t, tc, tn, lower } = texts(language, catalogue);

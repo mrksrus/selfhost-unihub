@@ -17,6 +17,6 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
     );
   },
 );
-Input.displayName = "Input";
+Input.displayName = 'Input'; // i18n-skip: a component's name
 
 export { Input };

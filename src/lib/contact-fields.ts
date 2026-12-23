@@ -4,6 +4,7 @@
 import type {
   Address, AddressLabel, Contact, EmailLabel, ImppLabel, LabelledValue, NicknameLabel, PartialDate, PhoneLabel, RelatedLabel, UrlLabel,
 } from '../../api/src/contracts/contacts';
+import { t, tc } from '@/i18n';
 
 /** The kinds the editor and the detail show as labelled lists (addresses have their own rows). */
 export type ListKind = 'emails' | 'phones' | 'urls' | 'impp' | 'related' | 'nicknames';
@@ -11,12 +12,12 @@ export type ListKind = 'emails' | 'phones' | 'urls' | 'impp' | 'related' | 'nick
 interface KindText { singular: string; plural: string; add: string; placeholder: string; inputType: 'email' | 'tel' | 'url' | 'text' }
 
 export const LIST_KINDS: Record<ListKind, KindText> = {
-  phones: { singular: 'Phone', plural: 'Phone numbers', add: 'Add another phone number', placeholder: '+1 555 0100', inputType: 'tel' },
-  emails: { singular: 'Email', plural: 'Email addresses', add: 'Add another email', placeholder: 'name@example.com', inputType: 'email' },
-  urls: { singular: 'Website', plural: 'Websites', add: 'Add another website', placeholder: 'https://example.com', inputType: 'url' },
-  impp: { singular: 'Messaging', plural: 'Messaging', add: 'Add another messaging address', placeholder: 'xmpp:name@example.com', inputType: 'text' },
-  related: { singular: 'Related person', plural: 'Related people', add: 'Add another related person', placeholder: 'Name', inputType: 'text' },
-  nicknames: { singular: 'Nickname', plural: 'Nicknames', add: 'Add another nickname', placeholder: 'Nickname', inputType: 'text' },
+  phones: { singular: t('Phone'), plural: t('Phone numbers'), add: t('Add another phone number'), placeholder: '+1 555 0100', inputType: 'tel' },
+  emails: { singular: t('Email'), plural: t('Email addresses'), add: t('Add another email'), placeholder: 'name@example.com', inputType: 'email' },
+  urls: { singular: t('Website'), plural: t('Websites'), add: t('Add another website'), placeholder: 'https://example.com', inputType: 'url' },
+  impp: { singular: t('Messaging'), plural: t('Messaging'), add: t('Add another messaging address'), placeholder: 'xmpp:name@example.com', inputType: 'text' },
+  related: { singular: t('Related person'), plural: t('Related people'), add: t('Add another related person'), placeholder: t('Name'), inputType: 'text' },
+  nicknames: { singular: t('Nickname'), plural: t('Nicknames'), add: t('Add another nickname'), placeholder: t('Nickname'), inputType: 'text' },
 };
 
 /** The label choices per kind, in menu order. '' is "no label" (values from before 0.26 have none). */
@@ -31,27 +32,27 @@ export const LABELS: { [K in ListKind | 'addresses']: readonly string[] } = {
 };
 
 const LABEL_TEXT: Record<string, string> = {
-  '': '', home: 'Home', work: 'Work', mobile: 'Mobile', main: 'Main', other: 'Other', custom: 'Custom',
-  home_fax: 'Home fax', work_fax: 'Work fax', other_fax: 'Fax', pager: 'Pager', work_mobile: 'Work mobile', work_pager: 'Work pager',
-  callback: 'Callback', car: 'Car', company_main: 'Company main', isdn: 'ISDN', radio: 'Radio', telex: 'Telex', tty_tdd: 'TTY/TDD',
-  assistant: 'Assistant', mms: 'MMS',
-  homepage: 'Homepage', blog: 'Blog', profile: 'Profile', ftp: 'FTP',
-  brother: 'Brother', child: 'Child', domestic_partner: 'Domestic partner', father: 'Father', friend: 'Friend', manager: 'Manager', mother: 'Mother',
-  parent: 'Parent', partner: 'Partner', referred_by: 'Referred by', relative: 'Relative', sister: 'Sister', spouse: 'Spouse', contact: 'Contact',
-  acquaintance: 'Acquaintance', met: 'Met', co_worker: 'Co-worker', colleague: 'Colleague', co_resident: 'Lives with', neighbor: 'Neighbour',
-  sibling: 'Sibling', kin: 'Kin', muse: 'Muse', crush: 'Crush', date: 'Date', sweetheart: 'Sweetheart', me: 'Me', agent: 'Agent', emergency: 'Emergency contact',
-  other_name: 'Other name', maiden_name: 'Maiden name', short_name: 'Short name', initials: 'Initials',
+  '': '', home: t('Home'), work: t('Work'), mobile: t('Mobile'), main: tc('label', 'Main'), other: t('Other'), custom: t('Custom'),
+  home_fax: t('Home fax'), work_fax: t('Work fax'), other_fax: t('Fax'), pager: t('Pager'), work_mobile: t('Work mobile'), work_pager: t('Work pager'),
+  callback: t('Callback'), car: t('Car'), company_main: t('Company main'), isdn: 'ISDN', radio: t('Radio'), telex: t('Telex'), tty_tdd: 'TTY/TDD',
+  assistant: t('Assistant'), mms: 'MMS',
+  homepage: t('Homepage'), blog: t('Blog'), profile: t('Profile'), ftp: 'FTP',
+  brother: t('Brother'), child: t('Child'), domestic_partner: t('Domestic partner'), father: t('Father'), friend: t('Friend'), manager: tc('relation', 'Manager'), mother: t('Mother'),
+  parent: t('Parent'), partner: t('Partner'), referred_by: t('Referred by'), relative: t('Relative'), sister: t('Sister'), spouse: t('Spouse'), contact: tc('relation', 'Contact'),
+  acquaintance: t('Acquaintance'), met: t('Met'), co_worker: t('Co-worker'), colleague: t('Colleague'), co_resident: t('Lives with'), neighbor: t('Neighbour'),
+  sibling: t('Sibling'), kin: t('Kin'), muse: t('Muse'), crush: t('Crush'), date: tc('relation', 'Date'), sweetheart: t('Sweetheart'), me: t('Me'), agent: t('Agent'), emergency: t('Emergency contact'),
+  other_name: t('Other name'), maiden_name: t('Maiden name'), short_name: t('Short name'), initials: t('Initials'),
 };
 
 /** How a label reads: "Work", a custom text, or the kind's name when the value has no label. */
 export function labelText(value: Pick<LabelledValue, 'label' | 'custom_label'>, fallback = '') {
-  if (value.label === 'custom') return (value.custom_label || '').trim() || 'Custom';
+  if (value.label === 'custom') return (value.custom_label || '').trim() || t('Custom');
   return LABEL_TEXT[value.label] || value.label || fallback;
 }
 
 export type AnyLabel = EmailLabel | PhoneLabel | AddressLabel | UrlLabel | ImppLabel | RelatedLabel | NicknameLabel;
 
-export const contactName = (contact: Pick<Contact, 'display_name'>) => contact.display_name.trim() || 'No name';
+export const contactName = (contact: Pick<Contact, 'display_name'>) => contact.display_name.trim() || t('No name');
 
 export function contactInitials(contact: Pick<Contact, 'display_name' | 'name' | 'emails' | 'phones'>) {
   const first = (text: string | null | undefined) => (text || '').trim().charAt(0);
@@ -76,13 +77,13 @@ export function primaryDetail(contact: Pick<Contact, 'emails' | 'phones'>) {
 export const contactRole = (contact: Pick<Contact, 'job_title' | 'organization'>) =>
   [contact.job_title, contact.organization.department, contact.organization.name].map(part => (part || '').trim()).filter(Boolean).join(', ');
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS = [t('January'), t('February'), t('March'), t('April'), t('May'), t('June'), t('July'), t('August'), t('September'), t('October'), t('November'), t('December')];
 
 /** "14 March 1990" or "14 March" when the year is unknown. */
 export function formatPartialDate(date: PartialDate | null | undefined) {
   if (!date) return '';
   const month = MONTHS[date.month - 1] || String(date.month);
-  return date.year ? `${date.day} ${month} ${date.year}` : `${date.day} ${month}`;
+  return date.year ? t('{day} {month} {year}', { day: date.day, month, year: date.year }) : t('{day} {month}', { day: date.day, month });
 }
 
 /** A stored date as the server sends it in a duplicate group (`YYYY-MM-DD` or `--MM-DD`), as text; other text as it is. */
@@ -101,7 +102,7 @@ export function partialDateInput(date: PartialDate | null) {
 
 /** The address as lines for display, from its parts (the server's `value` is the same text in one line). */
 export function addressLines(address: Address) {
-  const street = [address.po_box && `PO Box ${address.po_box}`, address.extended, address.street].map(part => (part || '').trim()).filter(Boolean);
+  const street = [address.po_box && t('PO Box {po_box}', { po_box: address.po_box }), address.extended, address.street].map(part => (part || '').trim()).filter(Boolean);
   const town = [address.postal_code, address.locality].map(part => (part || '').trim()).filter(Boolean).join(' ');
   return [...street, town, (address.region || '').trim(), (address.country || '').trim()].filter(Boolean);
 }
@@ -123,21 +124,21 @@ export const mapHref = (address: Address) => `geo:0,0?q=${encodeURIComponent(add
 
 /** Names of the single-value fields a merge or import may have to choose between. */
 export const SINGLE_FIELD_TEXT = {
-  name: 'Name', display_name: 'Display name', organization: 'Organisation', department: 'Department', job_title: 'Job title',
-  birthday: 'Birthday', anniversary: 'Anniversary', photo: 'Photo',
+  name: t('Name'), display_name: t('Display name'), organization: t('Organisation'), department: t('Department'), job_title: t('Job title'),
+  birthday: t('Birthday'), anniversary: t('Anniversary'), photo: t('Photo'),
 } as const;
 
 /** Why two contacts look alike, as a sentence. */
 export function reasonText(reason: { kind: string; detail: string }) {
   switch (reason.kind) {
-    case 'uid': return 'Same contact identity';
-    case 'email': return `Same email ${reason.detail}`;
-    case 'phone': return `Same number ${reason.detail}`;
-    case 'name': return `Same name ${reason.detail}`.trim();
-    case 'name_order': return 'Same name, order swapped';
-    case 'name_subset': return `Name contained in the other (${reason.detail})`;
-    case 'initial': return `Initial matches (${reason.detail})`;
-    case 'organization': return `Same organisation ${reason.detail}`.trim();
+    case 'uid': return t('Same contact identity');
+    case 'email': return t('Same email {detail}', { detail: reason.detail });
+    case 'phone': return t('Same number {detail}', { detail: reason.detail });
+    case 'name': return t('Same name {detail}', { detail: reason.detail }).trim();
+    case 'name_order': return t('Same name, order swapped');
+    case 'name_subset': return t('Name contained in the other ({detail})', { detail: reason.detail });
+    case 'initial': return t('Initial matches ({detail})', { detail: reason.detail });
+    case 'organization': return t('Same organisation {detail}', { detail: reason.detail }).trim();
     default: return reason.detail;
   }
 }

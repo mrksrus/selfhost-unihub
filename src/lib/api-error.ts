@@ -7,6 +7,7 @@
  */
 import type { AppLockArea, AppLockRequiredDetails, RelockAfter } from '../../api/src/contracts/devices';
 import type { PolicyKey } from '../../api/src/contracts/policies';
+import { t } from '@/i18n';
 
 type FailedResponse = { error?: string; status?: number; [key: string]: unknown };
 
@@ -17,7 +18,7 @@ export class ApiError extends Error {
   /** What the server adds to a refusal, for example how far a stopped operation got (`{ deleted }`). */
   readonly details?: unknown;
   constructor(response: FailedResponse) {
-    super(response.error || 'The request failed.');
+    super(response.error || t('The request failed.'));
     this.name = 'ApiError';
     this.status = response.status;
     if (typeof response.code === 'string') this.code = response.code;

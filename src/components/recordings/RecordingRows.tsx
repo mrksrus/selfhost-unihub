@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { PlayButton, RecordingPlayer } from '@/components/recordings/RecordingPlayer';
+import { t } from '@/i18n';
 
 interface RowProps {
   recording: Recording;
@@ -24,7 +25,7 @@ interface RowProps {
 export function RecordingRow({ recording, playing, exporting, activeTag, onPlay, onEdit, onDownload, onDelete, onTag }: RowProps) {
   const meta = [formatRecordedAt(recording.recorded_at), formatDuration(recording.duration_seconds),
     recording.category !== 'none' ? recordingCategoryLabels[recording.category] : null,
-    formatBytes(recording.size_bytes), recording.source === 'recorded' ? 'recorded here' : 'imported'].filter(Boolean);
+    formatBytes(recording.size_bytes), recording.source === 'recorded' ? t('recorded here') : t('imported')].filter(Boolean);
   const details = recording.description || (recording.category === 'music' && recording.metadata?.chords) || recording.tags.length > 0;
   return (
     <li className="grid grid-cols-[auto_1fr_auto] gap-x-3 px-3 py-3">
@@ -37,15 +38,15 @@ export function RecordingRow({ recording, playing, exporting, activeTag, onPlay,
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" className="-my-1 -mr-1 text-muted-foreground" disabled={exporting} aria-label={`More actions for ${recording.title}`}>
+          <Button variant="ghost" size="icon-sm" className="-my-1 -mr-1 text-muted-foreground" disabled={exporting} aria-label={t('More actions for {title}', { title: recording.title })}>
             {exporting ? <Loader2 aria-hidden="true" className="animate-spin" /> : <MoreHorizontal aria-hidden="true" />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={onEdit}>Edit</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onDownload(false)}>Download</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => onDownload(true)}>Download as MP3</DropdownMenuItem>
-          <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>Delete</DropdownMenuItem>
+          <DropdownMenuItem onClick={onEdit}>{t('Edit')}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onDownload(false)}>{t('Download')}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onDownload(true)}>{t('Download as MP3')}</DropdownMenuItem>
+          <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>{t('Delete')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {(playing || details) && (
@@ -97,11 +98,11 @@ export function DeviceRecordingRow({ item, bytesUploaded, canContinue, canDiscar
           <p className={cn('text-xs', item.state === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>{status}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          {item.state === 'draft' && <Button size="sm" onClick={onContinue} disabled={!canContinue}>Continue</Button>}
-          {item.state === 'failed' && <Button size="sm" variant="outline" onClick={onRetry}>Try again</Button>}
-          {item.state === 'queued' && item.error && <Button size="sm" variant="outline" onClick={onRetry}>Retry now</Button>}
-          <Button size="icon-sm" variant="ghost" aria-label={`Download ${item.details.title}`} onClick={onDownload}><Download aria-hidden="true" /></Button>
-          {canDiscard && <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={onDiscard}>Discard</Button>}
+          {item.state === 'draft' && <Button size="sm" onClick={onContinue} disabled={!canContinue}>{t('Continue')}</Button>}
+          {item.state === 'failed' && <Button size="sm" variant="outline" onClick={onRetry}>{t('Try again')}</Button>}
+          {item.state === 'queued' && item.error && <Button size="sm" variant="outline" onClick={onRetry}>{t('Retry now')}</Button>}
+          <Button size="icon-sm" variant="ghost" aria-label={t('Download {title}', { title: item.details.title })} onClick={onDownload}><Download aria-hidden="true" /></Button>
+          {canDiscard && <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={onDiscard}>{t('Discard')}</Button>}
         </div>
       </div>
       {item.state === 'queued' && <Progress className="mt-2 h-1" value={item.size ? (bytesUploaded / item.size) * 100 : 0} />}

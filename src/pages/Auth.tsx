@@ -12,9 +12,11 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { z } from 'zod';
+import { t, tn } from '@/i18n';
+import { hasCode } from '@/lib/api-error';
 
-const emailSchema = z.email('Please enter a valid email address');
-const passwordSchema = z.string().min(12, 'Password must be at least 12 characters');
+const emailSchema = z.email(t('Please enter a valid email address'));
+const passwordSchema = z.string().min(12, t('Password must be at least 12 characters'));
 
 /** "Forgot password?": one field. The answer is the same for every address, so it tells nobody who has an account here. */
 function ForgotPassword({ address: initial, onBack }: { address: string; onBack: () => void }) {
@@ -29,28 +31,28 @@ function ForgotPassword({ address: initial, onBack }: { address: string; onBack:
       setState('sent');
     } catch (error) {
       setState('idle');
-      toast({ title: 'Could not ask for a reset link', description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
+      toast({ title: t('Could not ask for a reset link'), description: error instanceof Error ? error.message : undefined, variant: 'destructive' });
     }
   };
   if (state === 'sent') {
     return (
       <div className="space-y-4">
-        <p role="status" className="text-sm">If this address has an account here, a mail with a link is on its way. It works for 60 minutes.</p>
-        <Button type="button" variant="outline" className="w-full" autoFocus onClick={onBack}>Back to sign in</Button>
+        <p role="status" className="text-sm">{t('If this address has an account here, a mail with a link is on its way. It works for 60 minutes.')}</p>
+        <Button type="button" variant="outline" className="w-full" autoFocus onClick={onBack}>{t('Back to sign in')}</Button>
       </div>
     );
   }
   return (
     <form onSubmit={send} className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="forgot-email">Email</Label>
+        <Label htmlFor="forgot-email">{t('Email')}</Label>
         <Input id="forgot-email" type="email" autoComplete="username" autoFocus value={address} onChange={(e) => setAddress(e.target.value)} aria-describedby="forgot-email-hint" required />
-        <p id="forgot-email-hint" className="text-xs text-muted-foreground">The address you sign in with. UniHub mails it a link to choose a new password.</p>
+        <p id="forgot-email-hint" className="text-xs text-muted-foreground">{t('The address you sign in with. UniHub mails it a link to choose a new password.')}</p>
       </div>
       <Button type="submit" className="w-full" disabled={state === 'sending'}>
-        {state === 'sending' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Send reset link
+        {state === 'sending' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t('Send reset link')}
       </Button>
-      <Button type="button" variant="ghost" className="w-full" onClick={onBack}>Back to sign in</Button>
+      <Button type="button" variant="ghost" className="w-full" onClick={onBack}>{t('Back to sign in')}</Button>
     </form>
   );
 }
@@ -124,9 +126,9 @@ const Auth = () => {
     
     if (error) {
       toast({
-        title: 'Sign in failed',
-        description: error.message === 'Invalid login credentials' 
-          ? 'Invalid email or password. Please try again.'
+        title: t('Sign in failed'),
+        description: hasCode(error, 'INVALID_CREDENTIALS')
+          ? t('Invalid email or password. Please try again.')
           : error.message,
         variant: 'destructive',
       });
@@ -146,7 +148,7 @@ const Auth = () => {
 
     if (error) {
       toast({
-        title: 'Verification failed',
+        title: t('Verification failed'),
         description: error.message,
         variant: 'destructive',
       });
@@ -155,8 +157,8 @@ const Auth = () => {
 
     if (usedRecoveryCode) {
       toast({
-        title: 'Recovery code used',
-        description: `${recoveryCodesRemaining ?? 0} recovery codes remain. Generate new ones from Settings soon.`,
+        title: t('Recovery code used'),
+        description: tn('{count} recovery code remains. Generate new ones from Settings soon.', '{count} recovery codes remain. Generate new ones from Settings soon.', recoveryCodesRemaining ?? 0),
       });
     }
   };
@@ -165,8 +167,8 @@ const Auth = () => {
     e.preventDefault();
     if (signupMode === 'disabled') {
       toast({
-        title: 'Signups are disabled',
-        description: 'Contact an administrator if you need an account.',
+        title: t('Signups are disabled'),
+        description: t('Contact an administrator if you need an account.'),
         variant: 'destructive',
       });
       return;
@@ -178,21 +180,19 @@ const Auth = () => {
     setLoading(false);
     
     if (error) {
-      let message = error.message;
-      if (error.message.includes('already registered') || error.message.includes('already exists')) {
-        message = 'This email is already registered. Please sign in instead.';
-      } else if (error.message.includes('Signups are currently disabled')) {
-        message = 'Signups are currently disabled. Contact an administrator if you need an account.';
-      }
+      // The server answers in the person's language: its code says which refusal it is.
+      const closed = hasCode(error, 'SIGNUPS_DISABLED');
+      const message = hasCode(error, 'USER_EXISTS') ? t('This email is already registered. Please sign in instead.')
+        : closed ? t('Signups are currently disabled. Contact an administrator if you need an account.') : error.message;
       toast({
-        title: error.message.includes('Signups are currently disabled') ? 'Signups are disabled' : 'Sign up failed',
+        title: closed ? t('Signups are disabled') : t('Sign up failed'),
         description: message,
         variant: 'destructive',
       });
     } else if (requiresApproval) {
       toast({
-        title: 'Account created',
-        description: 'Your account is pending admin approval. You will be able to sign in once an administrator activates your account.',
+        title: t('Account created'),
+        description: t('Your account is pending admin approval. You will be able to sign in once an administrator activates your account.'),
         duration: 8000,
       });
       // Clear form
@@ -201,8 +201,8 @@ const Auth = () => {
       setFullName('');
     } else {
       toast({
-        title: 'Account created',
-        description: "You're signed in. Welcome!",
+        title: t('Account created'),
+        description: t('You\'re signed in. Welcome!'),
       });
     }
   };
@@ -219,43 +219,43 @@ const Auth = () => {
     <div className="flex min-h-dvh items-center justify-center bg-background p-6">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-3">
-          <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent text-lg font-semibold text-accent-foreground">U</span>
-          <h1 className="text-2xl font-semibold tracking-tight">UniHub</h1>
+          <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent text-lg font-semibold text-accent-foreground">{t('U')}</span>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('UniHub')}</h1>
         </div>
           <Card>
             <CardContent className="pt-6">
               <Tabs defaultValue="signin" className="w-full">
                 <TabsList className="grid w-full grid-cols-2 mb-6">
-                  <TabsTrigger value="signin">Sign in</TabsTrigger>
-                  <TabsTrigger value="signup">Create account</TabsTrigger>
+                  <TabsTrigger value="signin">{t('Sign in')}</TabsTrigger>
+                  <TabsTrigger value="signup">{t('Create account')}</TabsTrigger>
                 </TabsList>
                 
                 <TabsContent value="signin">
                   {twoFactorChallengeToken ? (
                     <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
                       <div className="space-y-2">
-                        <Label htmlFor="signin-2fa">Authentication code</Label>
+                        <Label htmlFor="signin-2fa">{t('Authentication code')}</Label>
                         <Input
                           id="signin-2fa"
                           inputMode="numeric"
                           autoComplete="one-time-code"
-                          placeholder="123456 or recovery code"
+                          placeholder={t('123456 or recovery code')}
                           value={twoFactorCode}
                           onChange={(e) => setTwoFactorCode(e.target.value)}
                           required
                         />
                         <p className="text-xs text-muted-foreground">
-                          Enter the 6-digit code from your authenticator app, or one unused recovery code.
+                          {t('Enter the 6-digit code from your authenticator app, or one unused recovery code.')}
                         </p>
                       </div>
                       <Button type="submit" className="w-full" disabled={loading}>
                         {loading ? (
                           <>
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Verifying...
+                            {t('Verifying...')}
                           </>
                         ) : (
-                          'Verify and sign in'
+                          t('Verify and sign in')
                         )}
                       </Button>
                       <Button
@@ -267,18 +267,18 @@ const Auth = () => {
                           setTwoFactorCode('');
                         }}
                       >
-                        Use a different account
+                        {t('Use a different account')}
                       </Button>
                     </form>
                   ) : forgot ? <ForgotPassword address={email} onBack={() => { setForgot(false); setReturned(true); }} /> : (
                     <form onSubmit={handleSignIn} className="space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="signin-email">Email</Label>
+                      <Label htmlFor="signin-email">{t('Email')}</Label>
                       <Input
                         id="signin-email"
                         type="email"
                         autoFocus={returned}
-                        placeholder="you@example.com"
+                        placeholder={t('you@example.com')}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         className={errors.email ? 'ring-1 ring-destructive' : ''}
@@ -289,7 +289,7 @@ const Auth = () => {
                       )}
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="signin-password">Password</Label>
+                      <Label htmlFor="signin-password">{t('Password')}</Label>
                       <Input
                         id="signin-password"
                         type="password"
@@ -307,13 +307,13 @@ const Auth = () => {
                       {loading ? (
                         <>
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Signing in…
+                          {t('Signing in…')}
                         </>
                       ) : (
-                        'Sign in'
+                        t('Sign in')
                       )}
                     </Button>
-                    {resetOffered && <Button type="button" variant="ghost" className="w-full" onClick={() => setForgot(true)}>Forgot password?</Button>}
+                    {resetOffered && <Button type="button" variant="ghost" className="w-full" onClick={() => setForgot(true)}>{t('Forgot password?')}</Button>}
                     </form>
                   )}
                 </TabsContent>
@@ -324,16 +324,16 @@ const Auth = () => {
                       <Alert>
                         <Lock className="h-4 w-4" />
                         <AlertDescription>
-                          New account signups are currently disabled. Contact an administrator if you need access.
+                          {t('New account signups are currently disabled. Contact an administrator if you need access.')}
                         </AlertDescription>
                       </Alert>
                     )}
                     <div className="space-y-2">
-                      <Label htmlFor="signup-name">Full name</Label>
+                      <Label htmlFor="signup-name">{t('Full name')}</Label>
                       <Input
                         id="signup-name"
                         type="text"
-                        placeholder="John Doe"
+                        placeholder={t('John Doe')}
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         disabled={signupMode === 'disabled'}
@@ -341,11 +341,11 @@ const Auth = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="signup-email">Email</Label>
+                      <Label htmlFor="signup-email">{t('Email')}</Label>
                       <Input
                         id="signup-email"
                         type="email"
-                        placeholder="you@example.com"
+                        placeholder={t('you@example.com')}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         className={errors.email ? 'ring-1 ring-destructive' : ''}
@@ -357,7 +357,7 @@ const Auth = () => {
                       )}
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="signup-password">Password</Label>
+                      <Label htmlFor="signup-password">{t('Password')}</Label>
                       <Input
                         id="signup-password"
                         type="password"
@@ -375,22 +375,22 @@ const Auth = () => {
                     {dataRules.length > 0 && signupMode !== 'disabled' && (
                       <section aria-labelledby="signup-rules-title" className="space-y-1.5 border-l-2 border-border pl-3 text-sm">
                         <h2 id="signup-rules-title" className="flex items-center gap-1.5 font-medium">
-                          <ShieldCheck aria-hidden="true" className="h-4 w-4 text-muted-foreground" />Rules on this server
+                          <ShieldCheck aria-hidden="true" className="h-4 w-4 text-muted-foreground" />{t('Rules on this server')}
                         </h2>
                         <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
                           {dataRules.map(rule => <li key={rule}>{rule}</li>)}
                         </ul>
-                        <p className="text-xs text-muted-foreground">Set by the administrator. You are told when they change.</p>
+                        <p className="text-xs text-muted-foreground">{t('Set by the administrator. You are told when they change.')}</p>
                       </section>
                     )}
                     <Button type="submit" className="w-full" disabled={loading || signupMode === 'disabled'}>
                       {loading ? (
                         <>
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Creating account…
+                          {t('Creating account…')}
                         </>
                       ) : (
-                        'Create account'
+                        t('Create account')
                       )}
                     </Button>
                   </form>
