@@ -121,6 +121,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     /// The web view is going away: the page gets no more answers.
     func close() {
         files.close()
+        // A file still loading keeps this controller alive: its cover must not stay over the next screen.
+        removeCover(.lock, .pause, .capture)
         urlObservation?.invalidate()
         webView.stopLoading()
         webView.configuration.userContentController.removeAllScriptMessageHandlers()
@@ -344,7 +346,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         applySecure()
     }
 
-    /// A file may show: never while the cover hides the page or the whole app is locked.
+    /// A file may show: never while the cover hides the page or the whole app is locked. With only some areas
+    /// locked, a file of another area opens; one asked for before the lock fell due is refused by `Files`.
     var filesAllowed: Bool {
         !appMode || !lock.clock.locked || !(coverReasons.contains(.lock) || lock.clock.config.scope == ["app"])
     }

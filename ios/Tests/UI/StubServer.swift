@@ -8,6 +8,8 @@ final class StubServer {
         let body: String
         /// Answered "Not found" when the request carries a cookie: a download ticket is fetched without one.
         var refusesCookies = false
+        /// Seconds before the answer is sent: a file that is still coming.
+        var delay: TimeInterval = 0
     }
 
     private let listener: NWListener
@@ -61,13 +63,17 @@ final class StubServer {
             let body = Data((page?.body ?? "Not found").utf8)
             let response = "HTTP/1.1 \(page == nil ? "404 Not Found" : "200 OK")\r\nContent-Type: \(page?.type ?? "text/plain")\r\n"
                 + "Content-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
-            connection.send(content: Data(response.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
+            let reply = Data(response.utf8) + body
+            DispatchQueue.global().asyncAfter(deadline: .now() + (page?.delay ?? 0)) {
+                connection.send(content: reply, completion: .contentProcessed { _ in connection.cancel() })
+            }
         }
     }
 }
 
 extension StubServer {
     static let ticket = "/api/files/tickets/" + String(repeating: "t", count: 43)
+    static let slowTicket = "/api/files/tickets/" + String(repeating: "s", count: 43)
 
     /// A 0.44 server whose page drives the native parts: lock, files, notifications.
     static func native() throws -> StubServer {
@@ -75,6 +81,7 @@ extension StubServer {
             "/api/version": Page(type: "application/json", body: #"{"app":"unihub","server":"0.44.0","protocol":1,"features":[],"android":null,"ios":{"minApp":"0.44.0"}}"#),
             "/": Page(type: "text/html; charset=utf-8", body: nativePage),
             ticket: Page(type: "text/plain", body: "A made-up file behind a ticket.", refusesCookies: true),
+            slowTicket: Page(type: "text/plain", body: "A made-up file that comes slowly.", delay: 30),
         ])
     }
 
@@ -82,7 +89,8 @@ extension StubServer {
     private static let nativePage = """
     <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stub</title></head>
     <body><h1>Native parts</h1>
-    <button id="lockon">lock on</button> <button id="chunks">file in pieces</button> <button id="ticket">file by ticket</button>
+    <button id="lockon">lock on</button> <button id="maillock">mail lock</button>
+    <button id="chunks">file in pieces</button> <button id="ticket">file by ticket</button> <button id="slow">slow file</button>
     <button id="notifyon">notifications on</button> <button id="notify">notify</button>
     <p id="state">state: asking</p><p id="lock">lock: off</p><p id="event">event: none</p><p id="file">file: none</p>
     <p id="notifications">notifications: off</p><p id="opened">opened: no</p><p id="visible">visible: not yet</p>
@@ -109,10 +117,12 @@ extension StubServer {
           if (reply.due) release(); else ask({ type: 'appLock', action: 'release', unlocked: true });
         });
       });
-      document.getElementById('lockon').onclick = function () {
-        ask({ type: 'appLock', action: 'configure', userId: 'u1', scope: ['app'], relockAfterMs: 0, onDeviceLock: false, blockScreenshots: false })
+      function lockOn(scope) {
+        ask({ type: 'appLock', action: 'configure', userId: 'u1', scope: scope, relockAfterMs: 0, onDeviceLock: false, blockScreenshots: false })
           .then(function (reply) { show('lock', reply.ok ? 'on' : 'refused'); });
-      };
+      }
+      document.getElementById('lockon').onclick = function () { lockOn(['app']); };
+      document.getElementById('maillock').onclick = function () { lockOn(['mail']); };
       document.getElementById('chunks').onclick = function () {
         var id = 'f' + (++next);
         ask({ type: 'saveFileStart', name: 'pieces.txt', mime: 'text/plain', target: 'open' }, id)
@@ -121,12 +131,14 @@ extension StubServer {
           .then(function () { return ask({ type: 'saveFileEnd' }, id); })
           .then(function (reply) { show('file', reply.ok ? 'shown' : 'failed'); });
       };
-      document.getElementById('ticket').onclick = function () {
+      function byTicket(path) {
         // The page's own cookie must not travel with the ticket.
         document.cookie = 'auth-token=synthetic; path=/';
-        ask({ type: 'fileAction', action: 'open', url: location.origin + '\(ticket)', name: 'ticket.txt', mime: 'text/plain' })
+        ask({ type: 'fileAction', action: 'open', url: location.origin + path, name: 'ticket.txt', mime: 'text/plain' })
           .then(function (reply) { show('file', reply.ok ? 'shown' : 'failed ' + reply.error); });
-      };
+      }
+      document.getElementById('ticket').onclick = function () { byTicket('\(ticket)'); };
+      document.getElementById('slow').onclick = function () { byTicket('\(slowTicket)'); };
       document.getElementById('notifyon').onclick = function () {
         ask({ type: 'notifications', action: 'enable' }).then(function (reply) { show('notifications', reply.state.enabled ? 'on' : 'off'); });
       };

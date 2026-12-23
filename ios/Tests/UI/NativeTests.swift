@@ -79,6 +79,29 @@ final class NativeTests: XCTestCase {
         XCTAssertTrue(line(again, "state: due true").exists)
     }
 
+    func testAFileStillComingWhenMailLocksIsNotShown() throws {
+        let app = try start(reset: true)
+        tap(app, "mail lock")
+        XCTAssertTrue(line(app, "lock: on").waitForExistence(timeout: 10))
+        tap(app, "slow file")
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        let cover = app.staticTexts["lock-cover"]
+        XCTAssertTrue(cover.waitForExistence(timeout: 10))
+        XCTAssertTrue(cover.waitForNonExistence(timeout: 15))
+        // The page shows its lock screen for Mail and the cover is gone; the file arrives only now.
+        XCTAssertTrue(line(app, "file: none").exists)
+        XCTAssertTrue(line(app, "file: failed").waitForExistence(timeout: 45))
+        let sheet = app.descendants(matching: .any)["file-sheet"]
+        XCTAssertFalse(sheet.exists)
+
+        // Mail stays locked, and a file of another area asked for now opens.
+        tap(app, "file in pieces")
+        XCTAssertTrue(line(app, "file: shown").waitForExistence(timeout: 20))
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10))
+    }
+
     func testALocalNotificationIsShownAndTapped() throws {
         let app = try start(reset: true)
         tap(app, "notifications on")

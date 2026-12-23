@@ -12,7 +12,9 @@ final class Files: NSObject, WKDownloadDelegate {
     private let assembly: FileAssembly
     private weak var controller: WebViewController?
     private weak var sheet: UIViewController?
-    private var downloads: [ObjectIdentifier: (file: URL, token: SessionScope.Token)] = [:]
+    /// Goes up whenever the lock falls due: a file asked for before that is not shown after it.
+    private var round = 0
+    private var downloads: [ObjectIdentifier: (file: URL, token: SessionScope.Token, round: Int)] = [:]
 
     init(server: String, scope: SessionScope, controller: WebViewController) {
         self.server = server
@@ -59,8 +61,11 @@ final class Files: NSObject, WKDownloadDelegate {
         assembly.cancelAll()
     }
 
-    /// The lock fell due or the session ended: the open file goes, with anything it opened (its share sheet).
+    /// The lock fell due or the session ended: the open file goes, with anything it opened (its share sheet),
+    /// and a file still coming is not shown. Asked for afterwards, a file of an area that is not locked opens.
     func closeSheet() {
+        round += 1
+        assembly.cancelAll()
         sheet?.presentingViewController?.dismiss(animated: false)
     }
 
@@ -71,7 +76,7 @@ final class Files: NSObject, WKDownloadDelegate {
         guard FileAssembly.targets.contains(action), FileCopies.isTicket(url, server: server), let url else {
             return Self.failure(String(localized: "UniHub opens only files of its own server."))
         }
-        let token = scope.current
+        let token = scope.current, asked = round
         FileCopies.prune()
         var request = URLRequest(url: url, timeoutInterval: 60)
         request.setValue(Bridge.userAgent, forHTTPHeaderField: "User-Agent")
@@ -92,8 +97,8 @@ final class Files: NSObject, WKDownloadDelegate {
         } catch {
             return Self.failure(Self.failed)
         }
-        // Signed out while it came: the copy must not outlive the session.
-        guard scope.isCurrent(token), present(file, as: action) else {
+        // Signed out or locked while it came: the copy must not outlive the session, nor show over the lock.
+        guard scope.isCurrent(token), asked == round, present(file, as: action) else {
             FileCopies.delete(file)
             return Self.failure(Self.failed)
         }
@@ -139,13 +144,13 @@ final class Files: NSObject, WKDownloadDelegate {
             tell(Self.failed)
             return nil
         }
-        downloads[ObjectIdentifier(download)] = (file, scope.current)
+        downloads[ObjectIdentifier(download)] = (file, scope.current, round)
         return file
     }
 
     func downloadDidFinish(_ download: WKDownload) {
         guard let done = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
-        if !scope.isCurrent(done.token) || !present(done.file, as: "open") { FileCopies.delete(done.file) }
+        if !scope.isCurrent(done.token) || done.round != round || !present(done.file, as: "open") { FileCopies.delete(done.file) }
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
