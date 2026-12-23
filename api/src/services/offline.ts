@@ -25,6 +25,7 @@ import { attachAssignees } from './task-assign';
 import { inCalendarColours, seriesKeySql } from './calendar';
 import { smimeDetail } from './smime-open';
 import { currentLanguage } from '../i18n/language';
+import type { Lang } from '../i18n';
 
 interface Section { columns: string; table: string; order: string; filter?: string; limit?: number }
 interface OfflineMail extends Record<string, unknown> {
@@ -113,7 +114,8 @@ function parseRecipients(value: unknown) {
   return Array.isArray(parsed) ? parsed : [];
 }
 
-async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
+// `lang`: the reader's, for the stored English sentences in the copy.
+async function collectOfflineSnapshot(connection: SqlExecutor, userId: string, lang: Lang = 'en') {
   if (!userId) throw Object.assign(new Error('Unauthorized'), { status: 401 });
   const moduleStates = await getOrderedUserModules(userId, connection);
   const modules = new Map(moduleStates.map(module => [module.id, module.enabled]));
@@ -173,7 +175,6 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
   const local = new Set<unknown>(data.calendarAccounts.filter(row => row.provider === 'local').map(row => row.id));
   // An own calendar in the person's own colour where they have one (calendar-providers.ts).
   const ownViews = await viewsOfCalendars(userId, data.calendars.map(row => String(row.id)), connection);
-  const lang = await currentLanguage();
   const snapshot = { version: 1, userId, savedAt: new Date().toISOString(), modules: moduleStates,
     pages: await getUserPages(userId, connection),
     contacts: (await loadContacts(connection, userId, data.contacts.map(row => String(row.id)))).map(contact => ({ ...contact, photo: null })), events,
@@ -194,11 +195,13 @@ async function collectOfflineSnapshot(connection: SqlExecutor, userId: string) {
 
 async function createOfflineSnapshot(userId: string) {
   if (!userId) throw Object.assign(new Error('Unauthorized'), { status: 401 });
+  // Before the snapshot's connection: the language reads the person's settings from the pool.
+  const lang = await currentLanguage();
   const connection = await db.getConnection();
   try {
     await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
     await connection.beginTransaction();
-    const snapshot = await collectOfflineSnapshot(connection, userId);
+    const snapshot = await collectOfflineSnapshot(connection, userId, lang);
     await connection.commit();
     return snapshot;
   } catch (error) { await connection.rollback().catch(() => {}); throw error; }
