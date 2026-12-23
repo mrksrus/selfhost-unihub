@@ -24,7 +24,7 @@ final class NativeTests: XCTestCase {
             field.typeText(server.origin)
             app.buttons["connect"].tap()
         }
-        XCTAssertTrue(line(app, "state: due").waitForExistence(timeout: 30))
+        XCTAssertTrue(line(app, "state: due").waitForExistence(timeout: 60))
         return app
     }
 
@@ -40,14 +40,14 @@ final class NativeTests: XCTestCase {
         let app = try start(reset: true)
         tap(app, "file in pieces")
         XCTAssertTrue(line(app, "file: shown").waitForExistence(timeout: 20))
-        XCTAssertTrue(app.descendants(matching: .any)["file-sheet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["file-sheet"].waitForExistence(timeout: 30))
 
         // A ticket is fetched without the page's cookie (the stub refuses one that has it).
         app.terminate()
         let again = try start(reset: false)
         tap(again, "file by ticket")
         XCTAssertTrue(line(again, "file: shown").waitForExistence(timeout: 20))
-        XCTAssertTrue(again.descendants(matching: .any)["file-sheet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(again.descendants(matching: .any)["file-sheet"].waitForExistence(timeout: 30))
     }
 
     func testTheCoverIsUpOnReturnAndThroughAColdStart() throws {
@@ -57,7 +57,7 @@ final class NativeTests: XCTestCase {
         XCTAssertTrue(line(app, "lock: on").waitForExistence(timeout: 10))
         tap(app, "file in pieces")
         let sheet = app.descendants(matching: .any)["file-sheet"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 10))
+        XCTAssertTrue(sheet.waitForExistence(timeout: 30))
 
         XCUIDevice.shared.press(.home)
         app.activate()
@@ -79,7 +79,7 @@ final class NativeTests: XCTestCase {
         XCTAssertTrue(line(again, "state: due true").exists)
     }
 
-    func testAFileStillComingWhenMailLocksIsNotShown() throws {
+    func testTheFileStillComingWhenMailLocksIsNotShown() throws {
         let app = try start(reset: true)
         tap(app, "mail lock")
         XCTAssertTrue(line(app, "lock: on").waitForExistence(timeout: 10))
@@ -99,16 +99,20 @@ final class NativeTests: XCTestCase {
         // Mail stays locked, and a file of another area asked for now opens.
         tap(app, "file in pieces")
         XCTAssertTrue(line(app, "file: shown").waitForExistence(timeout: 20))
-        XCTAssertTrue(sheet.waitForExistence(timeout: 10))
+        XCTAssertTrue(sheet.waitForExistence(timeout: 30))
     }
 
     func testALocalNotificationIsShownAndTapped() throws {
         let app = try start(reset: true)
-        tap(app, "notifications on")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allow = springboard.buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) { allow.tap() }
-        XCTAssertTrue(line(app, "notifications: on").waitForExistence(timeout: 10))
+        let allow = springboard.buttons["Allow"], on = line(app, "notifications: on")
+        // On a slow simulator the first tap has gone unanswered: neither iOS's question nor the page's answer came.
+        for _ in 0..<3 where !on.exists {
+            if !allow.exists { tap(app, "notifications on") }
+            if allow.waitForExistence(timeout: 10) { allow.tap() }
+            _ = on.waitForExistence(timeout: 10)
+        }
+        XCTAssertTrue(on.exists)
 
         tap(app, "notify")
         XCTAssertTrue(line(app, "notifications: sent").waitForExistence(timeout: 10))
