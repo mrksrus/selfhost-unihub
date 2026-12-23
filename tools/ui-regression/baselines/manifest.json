@@ -1183,20 +1183,20 @@
       "bytes": 147623
     },
     "server-settings-phone-dark.png": {
-      "sha256": "41271404182ecff5101fd8089d0000892653825eb70a9df4bbb21ffa07ed8e9d",
-      "bytes": 50015
+      "sha256": "2811cc0924689943c1562370397626366ec1fadf3054de7e3a3243d87b2ec0e1",
+      "bytes": 55160
     },
     "server-settings-phone-light.png": {
-      "sha256": "3011b91caeb21bb6ee27e2eb396abf3bed9878c980d1070c2d2e6b820838d8b7",
-      "bytes": 50661
+      "sha256": "c2c817a4b179755a8138e62b2b471ff49b6ef47a45402ca4a111a3902cdf3d81",
+      "bytes": 55635
     },
     "server-settings-wide-dark.png": {
-      "sha256": "6c32beee9463e0646702ecac0ac8498c1a1d2eecee285a0e3d042aa4ff97fd2d",
-      "bytes": 137354
+      "sha256": "cd420a2fa98d439f9d10a618aa1c6c6da1985209625d50c6cf450d0031f7f801",
+      "bytes": 132773
     },
     "server-settings-wide-light.png": {
-      "sha256": "49c3ebce944779888dc44c76fad14a1438ce7feb883902f6ca7c71bb25cbe39c",
-      "bytes": 137808
+      "sha256": "8207359ef742e1e87c77743b3acdcbcaf2c6a4874a6e4e3c84cff61e17d68314",
+      "bytes": 133287
     },
     "settings-app-lock-phone-dark.png": {
       "sha256": "69b69a311428ac1b5edb738807dea82e207c873f9d4346b01579885eff04f501",
@@ -6310,6 +6310,48 @@
         "todo-board-task-wide-dark.png",
         "todo-board-task-wide-light.png"
       ]
+    },
+    {
+      "date": "2026-12-23T12:06:00.696Z",
+      "reason": "0.46.0: Admin › Server settings gains the Language section with Default language (D303, D310, D311); approved by the integrator under P-27",
+      "source": {
+        "commit": "4d275d605bb6d43c77624f03762f29a0a7c7236d",
+        "branch": "owner-p1-baselines",
+        "dirty": false,
+        "digest": "2e14ba10a164689233abe05ef18d5693823dbb93f8d9fdd7346025b0f905a2f8"
+      },
+      "render": {
+        "playwright": "1.64.0",
+        "browser": "chromium-headless-shell 156.0.8078.4",
+        "browserArgs": [
+          "--font-render-hinting=none",
+          "--disable-lcd-text",
+          "--force-color-profile=srgb",
+          "--disable-gpu",
+          "--disable-skia-runtime-opts",
+          "--num-raster-threads=1",
+          "--disable-partial-raster"
+        ],
+        "platform": "linux-x64",
+        "fonts": {
+          "@fontsource/inter": "5.3.0",
+          "@fontsource/jetbrains-mono": "5.3.0"
+        },
+        "fontconfig": "isolated",
+        "deviceScaleFactor": 1
+      },
+      "host": {
+        "node": "v26.12.1",
+        "ci": false
+      },
+      "added": [],
+      "changed": [
+        "server-settings-phone-dark.png",
+        "server-settings-phone-light.png",
+        "server-settings-wide-dark.png",
+        "server-settings-wide-light.png"
+      ],
+      "removed": []
     }
   ]
 }

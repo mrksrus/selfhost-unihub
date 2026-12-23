@@ -15,6 +15,8 @@ Draft, not released.
   language. Administrators set the default language for devices in
   another language under Admin › Server settings. Refusals, notifications
   and UniHub's own mails follow each person's language.
+- Reference pictures: the four Admin › Server settings pictures show the new
+  Language section.
 
 ## 0.42.1
 
