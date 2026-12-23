@@ -72,11 +72,11 @@ export const mailSyncWarnings = (account: MailAccount) => (Array.isArray(account
 
 export type MailWindowDays = 14 | 30 | 90 | 180 | 365 | null;
 export const MAIL_WINDOW_CHOICES: { value: MailWindowDays; label: string }[] = [
-  { value: 14, label: '2 weeks' },
-  { value: 30, label: '1 month' },
-  { value: 90, label: '3 months' },
-  { value: 180, label: '6 months' },
-  { value: 365, label: '1 year' },
+  { value: 14, label: t('2 weeks') },
+  { value: 30, label: t('1 month') },
+  { value: 90, label: t('3 months') },
+  { value: 180, label: t('6 months') },
+  { value: 365, label: t('1 year') },
   { value: null, label: tc('mail', 'All') },
 ];
 export const DEFAULT_SYNC_WINDOW_DAYS: MailWindowDays = null;

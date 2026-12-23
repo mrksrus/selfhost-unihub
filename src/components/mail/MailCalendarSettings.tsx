@@ -403,12 +403,12 @@ export function MailCalendarAddOption({ form, onChange }: { form: AccountFormSta
             id="caldav_url"
             value={form.caldav_url}
             onChange={(e) => onChange({ ...form, caldav_url: e.target.value })}
-            placeholder={exchange ? exchangeAddressExample(form.imap_host) : subscriptionHint ? 'https://… .ics' : 'Found automatically, e.g. https://mail.example.com/dav/'}
+            placeholder={exchange ? exchangeAddressExample(form.imap_host) : subscriptionHint ? 'https://… .ics' : t('Found automatically, e.g. https://mail.example.com/dav/')}
             autoComplete="off"
             spellCheck={false}
           />
           <p className="text-xs text-muted-foreground">
-            {exchange ? EXCHANGE_CALENDAR_HINT : subscriptionHint || 'Only needed if the server is not found. Subscription addresses (.ics, webcal://) are shown read-only.'}
+            {exchange ? EXCHANGE_CALENDAR_HINT : subscriptionHint || t('Only needed if the server is not found. Subscription addresses (.ics, webcal://) are shown read-only.')}
           </p>
           {exchange && <p className="text-xs text-muted-foreground">{EXCHANGE_EXPERIMENTAL}</p>}
         </div>

@@ -132,7 +132,7 @@ export default function ExportSettings({ active }: { active: boolean }) {
         <div className="flex flex-wrap gap-2">
           {sections.map(section => {
             const on = chosen.includes(section.id);
-            return <Button key={section.id} type="button" size="sm" variant={on ? 'default' : 'outline'} aria-pressed={on} disabled={!allowed || busy} onClick={() => toggle(section.id)}>{section.label}</Button>;
+            return <Button key={section.id} type="button" size="sm" variant={on ? 'default' : 'outline'} aria-pressed={on} disabled={!allowed || busy} onClick={() => toggle(section.id)}>{SECTION_LABELS[section.id] ?? section.label}</Button>;
           })}
         </div>
       </SettingsRow>

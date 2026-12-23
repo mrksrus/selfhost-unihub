@@ -182,6 +182,9 @@ export function folderDestinations<T extends { site?: FolderSite }>(folders: rea
 
 export type FolderMode = string;
 
+/** A folder's name: UniHub's own word for one of its system folders, otherwise the name the mail server or the person gave it. */
+export const folderName = (folder: MailFolder) => (folder.is_system && systemFolders.find(entry => entry.id === folder.slug)?.label) || (folder.name ?? folder.display_name);
+
 /**
  * Folders in the order of a tree: the system folders, then each folder of one's own followed by its subfolders.
  * `parent` is the folder it is listed under (one of `folders` that is no system folder), `depth` how many stand above it; `path` names it with every
@@ -191,7 +194,7 @@ export function orderMailFolders(folders: MailFolder[], all: MailFolder[] = fold
   type Row = { folder: MailFolder; parent: MailFolder | null; depth: number; name: string; path: string };
   const byId = new Map(all.map(folder => [folder.id, folder]));
   const above = (folder: MailFolder) => (folder.parent_id ? byId.get(folder.parent_id) : undefined);
-  const name = (folder: MailFolder) => folder.name ?? folder.display_name;
+  const name = folderName;
   const path = (folder: MailFolder): string => { const parent = above(folder); return parent ? `${path(parent)} › ${name(folder)}` : name(folder); };
   const listed = new Set(folders);
   const listedUnder = (folder: MailFolder) => { const parent = above(folder); return parent && !parent.is_system && listed.has(parent) ? parent : null; };

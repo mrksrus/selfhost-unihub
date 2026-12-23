@@ -138,7 +138,7 @@ export function MailMessageList({ account, accountsLoading = false, folder, fold
       ) : emails.length === 0 ? (
         <EmptyState icon={Inbox} title={empty.title} description={empty.description} />
       ) : (
-        <ul aria-label={`${folderLabel}, ${accountLabel}${threads ? ', conversations' : ''}`}>
+        <ul aria-label={threads ? t('{folder}, {account}, conversations', { folder: folderLabel, account: accountLabel }) : `${folderLabel}, ${accountLabel}`}>
           {emails.map((email) => {
             const thread = byLatest.get(email.id);
             const selected = selection.selectedEmails.has(email.id);

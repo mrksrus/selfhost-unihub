@@ -12,6 +12,7 @@ import { Switch } from '@/components/ui/switch';
 import { ErrorState, LoadingState } from '@/components/ui/page-states';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { ADMIN_REASON, allowedByFloor, policyReason } from '@/components/settings/setting-policy';
+import { folderName } from '@/components/mail/mail-page-model';
 import { t } from '@/i18n';
 
 // What is announced, per mail account and per calendar (F6). The server
@@ -125,7 +126,7 @@ function FolderPicker({ account, mode, refs, disabled, lock, onChange }: {
         {listed.map(folder => (
           <label key={folder.id} className="flex min-h-6 min-w-0 cursor-pointer items-center gap-2 text-sm touch:min-h-11">
             <Checkbox checked={refs.some(ref => refersTo(ref, folder))} disabled={disabled} onCheckedChange={checked => onChange(toggleFolder(refs, folder, checked === true))} />
-            <span className="truncate" title={folder.display_name}>{folder.display_name}</span>
+            <span className="truncate" title={folderName(folder)}>{folderName(folder)}</span>
           </label>
         ))}
       </div>

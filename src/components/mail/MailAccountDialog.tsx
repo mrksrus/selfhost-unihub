@@ -226,7 +226,7 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
                 id="imap_host"
                 value={editor.accountForm.imap_host}
                 onChange={(e) => editor.setAccountForm({ ...editor.accountForm, imap_host: e.target.value })}
-                placeholder="e.g. imap.gmail.com"
+                placeholder={t('e.g. {example}', { example: 'imap.gmail.com' })}
                 required
               />
             </div>
@@ -246,7 +246,7 @@ export function MailAccountDialog({ editor, trigger, touch = false }: { editor: 
                 id="smtp_host"
                 value={editor.accountForm.smtp_host}
                 onChange={(e) => editor.setAccountForm({ ...editor.accountForm, smtp_host: e.target.value })}
-                placeholder="e.g. smtp.gmail.com"
+                placeholder={t('e.g. {example}', { example: 'smtp.gmail.com' })}
                 required
               />
             </div>

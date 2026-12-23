@@ -691,7 +691,7 @@ function RichEditorArea({ compose, editorId, editorRef, className }: {
       aria-multiline="true"
       contentEditable
       suppressContentEditableWarning
-      data-placeholder="Write your message..."
+      data-placeholder={t('Write your message...')}
       className={`text-sm outline-none overflow-y-auto overscroll-contain break-words [&:empty:before]:content-[attr(data-placeholder)] [&:empty:before]:text-muted-foreground [&_a]:text-accent [&_a]:underline [&_img]:max-w-full [&_img]:rounded-md [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 ${className ?? ''}`}
       onInput={() => compose.updateComposeBodyFromEditor(editorRef)}
       onKeyUp={() => compose.rememberRichSelection(editorRef)}

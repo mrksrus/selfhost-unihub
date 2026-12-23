@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { PageHeader } from '@/components/layout/PageShell';
 import { cn } from '@/lib/utils';
-import { folderMenu, type MailFolderItem } from '@/components/mail/mail-page-model';
+import { folderMenu, folderName, type MailFolderItem } from '@/components/mail/mail-page-model';
 import { t } from '@/i18n';
 
 /** Legacy view: recover checked messages into a receiving account and folder. */
@@ -31,7 +31,7 @@ export function MailLegacyRecovery({ accounts, folders, selectedIds, onRecover }
         <Select value={recoveryFolder} onValueChange={setRecoveryFolder}>
           <SelectTrigger className="w-48"><SelectValue placeholder={t('Destination folder')} /></SelectTrigger>
           <SelectContent>{folders.filter(folder => folder.selectable !== false && (folder.is_system || folder.mail_account_id === recoveryAccount || folder.connected_account_ids?.includes(recoveryAccount))).map(folder =>
-            <SelectItem key={folder.slug} value={folder.slug}>{folder.display_name}</SelectItem>)}</SelectContent>
+            <SelectItem key={folder.slug} value={folder.slug}>{folderName(folder)}</SelectItem>)}</SelectContent>
         </Select>
         <Button disabled={!recoveryAccount} onClick={() => onRecover(recoveryAccount, recoveryFolder)}>{t('Recover selected mail')}</Button>
       </div>}

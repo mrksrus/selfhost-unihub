@@ -39,7 +39,7 @@ export function PinDialog({ open, onOpenChange, mode, onDone }: PinDialogProps) 
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!PIN.test(pin)) { setError('A PIN has 6 to 12 digits.'); return; }
+    if (!PIN.test(pin)) { setError(t('A PIN has 6 to 12 digits.')); return; }
     if (pin !== again) { setError(t('The two PINs are not the same.')); return; }
     if (mode === 'change' && !PIN.test(current)) { setError(t('Enter your current PIN first.')); return; }
     setBusy(true);
@@ -48,7 +48,7 @@ export function PinDialog({ open, onOpenChange, mode, onDone }: PinDialogProps) 
       const result = await lock.setPin(pin, mode === 'change' ? current : undefined);
       if (result.ok) { onDone?.(); close(false); return; }
       if (result.reason === 'unsupported') { setError(lock.method.pinUnavailable ?? t('This browser cannot keep a UniHub PIN.')); return; }
-      if (result.reason === 'invalid') { setError('A PIN has 6 to 12 digits.'); return; }
+      if (result.reason === 'invalid') { setError(t('A PIN has 6 to 12 digits.')); return; }
       if (result.reason === 'wrong') { setError(t('That is not your current PIN.')); setCurrent(''); return; }
       setError(unlockMessage(result) ?? t('The PIN was not saved. Try again.'));
     } finally {

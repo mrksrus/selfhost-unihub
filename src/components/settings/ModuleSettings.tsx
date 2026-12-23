@@ -20,7 +20,7 @@ import { t, tc } from '@/i18n';
 const START_PAGES: { value: UserSettingValues['default_start_page']; label: string; path: string }[] = [
   { value: 'mail', label: t('Mail'), path: '/mail' },
   { value: 'calendar', label: t('Calendar'), path: '/calendar' },
-  { value: 'todo', label: 'ToDo', path: '/todo' },
+  { value: 'todo', label: t('ToDo'), path: '/todo' },
   { value: 'contacts', label: t('Contacts'), path: '/contacts' },
   { value: 'recordings', label: t('Recordings'), path: '/recordings' },
   { value: 'music', label: t('Music'), path: '/music' },
@@ -125,7 +125,7 @@ export default function ModuleSettings() {
               {(['enabled', 'background'] as const).filter(key => key !== 'background' || module.backgroundSupported).map(key => (
                 <label key={key} className="flex items-center gap-2 text-sm text-muted-foreground">
                   {key === 'enabled' ? t('On') : t('Background work')}
-                  <Switch aria-label={`${module.label}: ${key}`} checked={module[key] && !lock} disabled={update.isPending || !!lock} onCheckedChange={value => update.mutate({ id: module.id, patch: { [key]: value } })} />
+                  <Switch aria-label={key === 'enabled' ? t('{module}: enabled', { module: module.label }) : t('{module}: background', { module: module.label })} checked={module[key] && !lock} disabled={update.isPending || !!lock} onCheckedChange={value => update.mutate({ id: module.id, patch: { [key]: value } })} />
                 </label>
               ))}
             </div>

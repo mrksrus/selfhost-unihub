@@ -185,6 +185,7 @@ export default {
   'Find calendar link': 'Kalenderlink suchen',
   'For': 'Für',
   'For everyone who has this calendar. Each person can still pick a color of their own.': 'Für alle, die diesen Kalender haben. Jede Person kann weiterhin eine eigene Farbe wählen.',
+  'Found automatically, e.g. https://dav.example.com/': 'Wird automatisch gefunden, z.\u00a0B. https://dav.example.com/',
   'Fri': 'Fr',
   'Friday': 'Freitag',
   'Give each calendar its own strip': 'Jedem Kalender einen eigenen Streifen geben',

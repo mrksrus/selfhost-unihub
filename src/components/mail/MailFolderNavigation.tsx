@@ -113,7 +113,7 @@ export default function MailFolderNavigation({ folders, systemIds, selectedFolde
 
   const item = (folder: Folder, control?: JSX.Element, text = folder.label, indent?: string) => (
     <PanelItem key={folder.id} icon={folder.moving ? PendingDot : folder.icon} active={selectedFolder === folder.id} onSelect={() => onSelect(folder.id)} tall control={control} title={control && folder.label}
-      count={folder.id !== 'all' ? unreadByFolder[folder.id] || 0 : 0} countLabel="unread" indent={indent}>
+      count={folder.id !== 'all' ? unreadByFolder[folder.id] || 0 : 0} countLabel={t('unread')} indent={indent}>
       {text}{folder.moving && <span className="sr-only">{t(', waiting for the mail server')}</span>}
     </PanelItem>
   );

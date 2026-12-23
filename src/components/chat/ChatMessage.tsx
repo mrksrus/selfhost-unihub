@@ -91,7 +91,7 @@ export function ChatMessage({ engine, message, found, onOpenFile, turn, named, a
             </p>}
           </>}
           <p className={cn('mt-0.5 text-right text-[11px] tabular-nums', (!mine || gone) && 'text-muted-foreground')}>
-            {message.edited && !gone && 'edited '}<time dateTime={message.created_at}>{time}</time>
+            {message.edited && !gone && `${t('edited')} `}<time dateTime={message.created_at}>{time}</time>
           </p>
         </div>
         {menu && (
