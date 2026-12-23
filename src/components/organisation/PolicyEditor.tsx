@@ -449,7 +449,7 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
                   )}
                   {row.key === RETENTION_KEY && <RetentionPending pending={waits.data} saved={shortened} onUndo={() => setUndoing(true)} onApplied={() => setShortened(null)} />}
                   {row.key === 'ai.access' && value === 'on' && policies['logs.activity']?.value === 'off' && (
-                    <span className="block text-warning">The Activity log is off: <Link to="/admin/logs" className={cn(ROW_LINK, 'underline underline-offset-2')}>Admin › Logs</Link>.</span>
+                    <span className="block text-warning">The Activity log is off. Turn it on under <Link to="/admin/logs" className={cn(ROW_LINK, 'underline underline-offset-2')}>Admin › Logs</Link>.</span>
                   )}
                   {row.key === 'ai.access' && !pending && mcpAddress && <span className="block [overflow-wrap:anywhere]">AI apps reach UniHub at <span className="font-mono text-xs">{mcpAddress}</span>.</span>}
                   {row.key === 'ai.outgoing' && value === 'unmarked' && <span className="block text-warning">AI disclosure may be legally required. Enable only if human sending, equivalent disclosure or a documented exception is assured.</span>}

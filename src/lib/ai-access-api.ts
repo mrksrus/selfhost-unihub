@@ -2,6 +2,7 @@
 // Connect page an AI client sends the person to, the person's connections,
 // and an administrator's view of a person's. The server decides what may be
 // offered; these only carry it.
+import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { unwrap } from '@/lib/api-error';
 import { can } from '@/lib/permissions';
@@ -92,6 +93,13 @@ export async function fetchMcpAddress(signal?: AbortSignal): Promise<string | nu
 export function aiAccessOffered(policies: EffectivePolicies, user: Parameters<typeof can>[0]) {
   if (policies['ai.access'].value !== 'on') return false;
   return AI_MODULES.some(module => policies[`ai.${module}`].value !== 'off') || (policies['ai.admin'].value === 'on' && can(user, 'server.settings'));
+}
+
+/** Whether Settings › AI access is listed: while the person can connect, or still has a connection to revoke. */
+export function useAiAccessShown(policies: EffectivePolicies, user: Parameters<typeof can>[0]) {
+  const offered = aiAccessOffered(policies, user);
+  const kept = useQuery({ queryKey: aiConnectionsQueryKey, queryFn: ({ signal }) => fetchAiConnections(signal), enabled: !!user && !offered }).data?.length;
+  return offered || !!kept;
 }
 
 /** What a connection may do, a line per module; an administration connection has none. */

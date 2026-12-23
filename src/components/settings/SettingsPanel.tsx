@@ -5,7 +5,7 @@ import { BellOff, ChevronLeft, ChevronRight, Search, ShieldAlert, TriangleAlert 
 import { useAuth } from '@/contexts/useAuth';
 import { useModules } from '@/hooks/use-modules';
 import { usePolicies } from '@/hooks/use-policies';
-import { aiAccessOffered } from '@/lib/ai-access-api';
+import { useAiAccessShown } from '@/lib/ai-access-api';
 import { PHONE_QUERY, useMediaQuery } from '@/hooks/use-mobile';
 import { callsCheckQueryKey, checkCallsBetweenNetworks } from '@/lib/admin-api';
 import { can, managesGroups } from '@/lib/permissions';
@@ -83,7 +83,7 @@ function Entry({ href, icon: EntryIcon, active = false, value, page, children }:
 export function SettingsPanel({ active, page = false }: { active?: string; page?: boolean }) {
   const { user } = useAuth();
   const { isEnabled } = useModules();
-  const ai = aiAccessOffered(usePolicies().policies, user);
+  const ai = useAiAccessShown(usePolicies().policies, user);
   const values = useSettingsValues();
   const [query, setQuery] = useState('');
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);

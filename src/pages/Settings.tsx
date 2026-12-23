@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useModules } from '@/hooks/use-modules';
 import { usePolicies } from '@/hooks/use-policies';
 import { useAuth } from '@/contexts/useAuth';
-import { aiAccessOffered } from '@/lib/ai-access-api';
+import { useAiAccessShown } from '@/lib/ai-access-api';
 import { useAppLock } from '@/hooks/use-app-lock';
 import { LockScreen } from '@/components/app-lock/LockScreen';
 import { AppLockRequiredPrompt } from '@/components/app-lock/AppLockRequiredPrompt';
@@ -63,7 +63,7 @@ const Settings = () => {
   const [params] = useSearchParams();
   const { isEnabled } = useModules();
   const { user } = useAuth();
-  const ai = aiAccessOffered(usePolicies().policies, user);
+  const ai = useAiAccessShown(usePolicies().policies, user);
   const lock = useAppLock();
   const phone = useMediaQuery(PHONE_QUERY);
   // On a phone the list is the page and a section opens from it; wide windows show the list beside the section and start on Profile.

@@ -18,7 +18,7 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
   { label: 'You', sections: [
     { id: 'account', label: 'Profile', icon: UserRound, words: 'name email time zone phone job title department directory rules' },
     { id: 'security', label: 'Security and devices', icon: Shield, words: 'password two-factor 2fa authenticator recovery codes sign out sessions sign-ins activity log record' },
-    // Listed only while the administrator's rules let the person connect something (aiAccessOffered).
+    // Listed while the administrator's rules let the person connect something, or a connection is left to revoke (useAiAccessShown).
     { id: 'ai-access', label: 'AI access', icon: Bot, words: 'assistant mcp connector connections claude revoke' },
     { id: 'notifications', label: 'Notifications', icon: Bell, words: 'push reminders alerts sound calls ring' },
   ] },
