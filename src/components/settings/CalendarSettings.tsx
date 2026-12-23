@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useUserSettings } from '@/hooks/use-settings';
-import { REMINDER_OPTIONS, calendarApi, calendarQueryKeys, type CalendarCalendar } from '@/lib/calendar-api';
+import { EVENT_LENGTHS, REMINDER_OPTIONS, calendarApi, calendarQueryKeys, type CalendarCalendar } from '@/lib/calendar-api';
 import { defaultEventCalendar, defaultTaskList, listRefusal } from '@/lib/tasks';
 import type { UserSettingValues } from '@/lib/settings-api';
 import { DEFAULT_USER_SETTINGS } from '@/lib/settings-defaults';
+import { Chip } from '@/components/ui/chips';
 import { Input } from '@/components/ui/input';
 import { ErrorState } from '@/components/ui/page-states';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -56,6 +57,13 @@ export default function CalendarSettings() {
     const typed = Math.round(Number(minutes));
     setMinutes(null);
     if (minutes !== null && typed >= 1 && typed !== after) change({ calendar_return_after: Math.min(MOST_MINUTES, typed) });
+  };
+  // The same for an event's length; what is typed also shows at once which button it matches, if any.
+  const [typedLength, setTypedLength] = useState<string | null>(null);
+  const length = typedLength === null ? preferences.default_event_length : Math.round(Number(typedLength));
+  const saveLength = () => {
+    setTypedLength(null);
+    if (typedLength !== null && length >= 1 && length !== preferences.default_event_length) change({ default_event_length: Math.min(MOST_MINUTES, length) });
   };
 
   return (
@@ -113,6 +121,18 @@ export default function CalendarSettings() {
             {REMINDER_OPTIONS.map(option => <SelectItem key={option.value} value={String(option.value)}>{option.label}</SelectItem>)}
           </SelectContent>
         </Select>
+      </SettingsRow>
+      <SettingsRow label={t('Default length for new events')} description={t('How long a new event lasts at first. Each event can still be changed.')} htmlFor="default-event-length" lock={lock('default_event_length')}>
+        <div role="radiogroup" aria-label={t('Common lengths')} className="flex flex-wrap gap-2">
+          {EVENT_LENGTHS.map(choice => (
+            <Chip key={choice.minutes} selected={length === choice.minutes} disabled={disabled('default_event_length')}
+              onSelect={() => change({ default_event_length: choice.minutes })}>{choice.label}</Chip>
+          ))}
+        </div>
+        <Input id="default-event-length" type="number" inputMode="numeric" min={1} max={MOST_MINUTES} className="w-20" disabled={disabled('default_event_length')}
+          value={typedLength ?? String(preferences.default_event_length)} onChange={event => setTypedLength(event.target.value)} onBlur={saveLength}
+          onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+        <span className="text-sm text-muted-foreground">{t('minutes')}</span>
       </SettingsRow>
       <SettingsRow label={t('New tasks go to')} htmlFor="default-task-list" lock={lock('default_task_list_id')}
         description={<>

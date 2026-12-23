@@ -64,6 +64,8 @@ export const SETTINGS = {
     calendar_return_after: { scope: 'user', kind: { type: 'integer', min: 0, max: 1440 }, default: 15 },
     // The event dialog's reminder choices (REMINDER_OPTIONS in src/lib/calendar-api.ts).
     default_event_reminder: { scope: 'user', kind: { type: 'integer', min: 0, max: 1440, values: [0, 5, 15, 30, 60, 120, 1440], nullable: true }, default: 0 },
+    // Minutes a new event lasts; "all day" is chosen per event.
+    default_event_length: { scope: 'user', kind: { type: 'integer', min: 1, max: 1440 }, default: 60 },
     // Where new tasks and events go (0.27); '' is UniHub's choice
     // (services/calendar.ts resolveCalendarDefaults).
     default_task_list_id: { scope: 'user', kind: { type: 'reference', target: 'task_list' }, default: '' },

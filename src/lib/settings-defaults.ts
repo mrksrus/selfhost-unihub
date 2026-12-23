@@ -11,6 +11,7 @@ export const DEFAULT_USER_SETTINGS: UserSettingValues = {
   calendar_return: 'today',
   calendar_return_after: 15,
   default_event_reminder: 0,
+  default_event_length: 60,
   default_task_list_id: '',
   default_calendar_id: '',
   reminder_notification_detail: 'full',
