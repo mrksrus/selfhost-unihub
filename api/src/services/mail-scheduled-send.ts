@@ -69,6 +69,8 @@ async function scheduleDraft(userId: string, draftId: string, input: unknown): P
   if (![draft.to_addresses, draft.cc_addresses, draft.bcc_addresses].some(list => list.length)) {
     throw badRequest('DRAFT_RECIPIENTS_MISSING', 'Add at least one recipient before scheduling the message');
   }
+  // Read before the transaction takes its connection.
+  const lang = await currentLanguage();
   return withTransaction(async connection => {
     const locked = await lockDraftForSend(connection, userId, draftId);
     if (!locked) throw notFound('DRAFT_NOT_FOUND', 'Draft not found');
@@ -84,7 +86,7 @@ async function scheduleDraft(userId: string, draftId: string, input: unknown): P
         VALUES (?, ?, ?, ?, ?, ?)`, [crypto.randomUUID(), userId, draftId, locked.accountId, sendAt, `scheduled-${crypto.randomUUID()}`]);
     }
     const [[saved]] = await connection.execute<ScheduleRow[]>('SELECT * FROM mail_scheduled_sends WHERE email_id = ? AND user_id = ?', [draftId, userId]);
-    return { ...present(saved), last_error: trMaybe(await currentLanguage(), saved.last_error) };
+    return { ...present(saved), last_error: trMaybe(lang, saved.last_error) };
   });
 }
 

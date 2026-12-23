@@ -159,11 +159,12 @@ async function syncWarnings(account: Account, executor: SqlExecutor = db) {
 
 // Counts only, never content. mode=sync estimates what Sync with these windows
 // would remove locally; mode=download removes nothing.
-async function computeModeImpact(account: Account, { mode, syncWindowDays, trashWindowDays }: { mode?: string | null; syncWindowDays?: number | null; trashWindowDays?: number | null } = {}, executor: SqlExecutor = db) {
+// The counts and the notes in English: pendingRemovals reads it inside another change's transaction.
+async function modeImpact(account: Account, { mode, syncWindowDays, trashWindowDays }: { mode?: string | null; syncWindowDays?: number | null; trashWindowDays?: number | null } = {}, executor: SqlExecutor = db) {
   if (!['sync', 'download'].includes(mode!)) throw fail('Mode must be sync or download.');
   if (mode === 'download') {
     return { mode, local_only: 0, outside_window: 0, outside_trash_window: 0, gmail_duplicates: 0, total_removals: 0,
-      notes: [tr(await currentLanguage(), 'Download mode deletes nothing locally. UniHub stops sending read, star, move and delete changes to the server; local copies stay as they are.')] };
+      notes: [s('Download mode deletes nothing locally. UniHub stops sending read, star, move and delete changes to the server; local copies stay as they are.')] };
   }
   const stored = storedWindows(account);
   const windows = { sync: syncWindowDays === undefined ? stored.sync : syncWindowDays,
@@ -208,13 +209,16 @@ async function computeModeImpact(account: Account, { mode, syncWindowDays, trash
   const [[pending]] = await executor.execute<RowDataPacket[]>(`SELECT COUNT(*) AS n FROM mail_writebacks WHERE user_id = ? AND mail_account_id = ?
     AND (state IS NULL OR state NOT IN (${list(SETTLED)}))`, owner);
   if (Number(pending.n)) notes.push(s('Messages with server changes still pending are kept until those changes settle.'));
-  const lang = await currentLanguage();
-  return { ...result, notes: notes.map(note => tr(lang, note)) };
+  return { ...result, notes };
+}
+async function computeModeImpact(...args: Parameters<typeof modeImpact>) {
+  const impact = await modeImpact(...args), lang = await currentLanguage();
+  return { ...impact, notes: impact.notes.map(note => tr(lang, note)) };
 }
 // Shown on unconfirmed Sync accounts: what confirmation would remove.
 async function pendingRemovals(account: Account, executor: SqlExecutor = db) {
   if (account?.sync_mode !== 'sync' || account.sync_policy_confirmed_at) return null;
-  return (await computeModeImpact(account, { mode: 'sync' }, executor)).total_removals;
+  return (await modeImpact(account, { mode: 'sync' }, executor)).total_removals;
 }
 
 // --- Removal -----------------------------------------------------------------

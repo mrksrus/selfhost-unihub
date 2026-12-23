@@ -9,7 +9,7 @@ import type { Principal } from '../contracts/organisation';
 
 import crypto from 'node:crypto';
 import { db } from '../state';
-import { badRequest, conflict, forbidden, notFound } from '../http/errors';
+import { badRequest, conflict, forbidden, notFound, type Message } from '../http/errors';
 import { log } from '../log';
 import { withTransaction } from './transactions';
 import { assertCan, can, conversationFollows, conversationPeople, conversationsReach, grantedTo, setGrant, visible } from './access';
@@ -119,7 +119,7 @@ const JOINED = "IF(me.user_id IS NULL AND c.kind = 'group', c.last_seq, COALESCE
 
 // --- The other person -------------------------------------------------------------------
 
-interface PeerState { user_id: string | null; name: string; reason: string | null; ready: boolean; active: boolean }
+interface PeerState { user_id: string | null; name: string; reason: Message | null; ready: boolean; active: boolean }
 
 /** Whether a person can be written to: active, Chat on, and (for a message) a chat device. ready leaves out the device. */
 async function peerState(peerId: string | null, executor: SqlExecutor = db): Promise<PeerState> {
@@ -130,18 +130,18 @@ async function peerState(peerId: string | null, executor: SqlExecutor = db): Pro
   const reason = off ?? ((await validDevices([peerId!], executor)).length ? null : noDevice(name, (await setUp([peerId!], executor)).get(peerId!)));
   return { user_id: peerId, name, reason, ready: !off, active: !!user.is_active };
 }
-// Kept as English text in a person's state; read in the reader's language where it is shown or refused (trMaybe).
-const deactivated = (name: string) => String(msg`${name} is deactivated.`);
-const chatOff = (name: string) => String(msg`Chat is off for ${name}.`);
+// Sentences with their values: a refusal is put into the reader's language at the request boundary, a list where it is built.
+const deactivated = (name: string) => msg`${name} is deactivated.`;
+const chatOff = (name: string) => msg`Chat is off for ${name}.`;
 // Without a valid chat device: never chose a chat passphrase, signed every device out of Chat, or has joined devices that are all left out (none opened UniHub since the change of suite, and its window is over).
-const noDevice = (name: string, joined: boolean | undefined) => String(joined ? msg`${name} has not opened UniHub since Chat's encryption was strengthened.`
-  : joined === false ? msg`${name} is not signed in to Chat on any device.` : msg`${name} has not set up Chat yet.`);
+const noDevice = (name: string, joined: boolean | undefined) => joined ? msg`${name} has not opened UniHub since Chat's encryption was strengthened.`
+  : joined === false ? msg`${name} is not signed in to Chat on any device.` : msg`${name} has not set up Chat yet.`;
 /** The people who set Chat up, each with whether a device of theirs has joined Chat. */
 const setUp = async (ids: readonly string[], executor: SqlExecutor) => new Map((await executor.execute<RowDataPacket[]>(
   `SELECT a.user_id, EXISTS (SELECT 1 FROM chat_devices cd WHERE cd.user_id = a.user_id AND cd.device_id IS NOT NULL AND cd.approved_at IS NOT NULL) AS joined
     FROM chat_accounts a WHERE a.user_id IN (${placeholders(ids)})`, [...ids]))[0].map(row => [String(row.user_id), !!Number(row.joined)] as const));
 
-interface PersonState { name: string; email: string; active: boolean; reason: string | null; presence: boolean; receipts: boolean }
+interface PersonState { name: string; email: string; active: boolean; reason: Message | null; presence: boolean; receipts: boolean }
 
 /** Several people as peerState sees them, with their presence and read-receipt choices, in a fixed number of reads; a deleted person is absent. */
 async function peopleStates(ids: readonly string[], executor: SqlExecutor = db): Promise<Map<string, PersonState>> {
@@ -245,7 +245,7 @@ async function startConversation(userId: string, input: unknown): Promise<{ conv
   if (!id || !await can(userId, conversationOf(id), 'member')) {
     const peer = await peerState(peerId);
     if (!peer.user_id) throw notFound('USER_NOT_FOUND', 'User not found');
-    if (!peer.ready) throw forbidden('CHAT_UNAVAILABLE', trMaybe(await currentLanguage(), peer.reason)!);
+    if (!peer.ready) throw forbidden('CHAT_UNAVAILABLE', peer.reason!);
     id = await withTransaction(async cx => {
       const [insert] = await cx.execute<ResultSetHeader>("INSERT IGNORE INTO chat_conversations (id, kind, direct_key, created_by) VALUES (?, 'direct', ?, ?)",
         [crypto.randomUUID(), key, userId]);
@@ -270,7 +270,7 @@ async function startConversation(userId: string, input: unknown): Promise<{ conv
 async function assertAddable(cx: SqlExecutor, userId: string, wide: boolean, personId: string) {
   const person = await peerState(personId, cx);
   if (!person.user_id) throw notFound('USER_NOT_FOUND', 'User not found');
-  if (!person.ready) throw forbidden('CHAT_UNAVAILABLE', trMaybe(await currentLanguage(), person.reason)!);
+  if (!person.ready) throw forbidden('CHAT_UNAVAILABLE', person.reason!);
   if (!wide && !await shareAGroup(userId, personId, cx)) throw forbidden('CHAT_OUT_OF_REACH', 'You can add only people who share a group with you.');
 }
 const reachesAnyone = async (userId: string, executor: SqlExecutor) =>
@@ -590,7 +590,7 @@ async function postMessage(userId: string, token: string | null, conversationId:
     const direct = conversation.kind !== 'group';
     if (direct) {
       const peer = await peerState(otherOf(conversation.direct_key, userId), cx);
-      if (peer.reason) throw forbidden('CHAT_UNAVAILABLE', trMaybe(await currentLanguage(), peer.reason)!);
+      if (peer.reason) throw forbidden('CHAT_UNAVAILABLE', peer.reason);
     }
     const people = await conversationPeople(conversationId, cx);
     const devices = await validDevices(people, cx);

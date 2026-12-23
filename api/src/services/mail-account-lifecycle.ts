@@ -84,6 +84,8 @@ async function disconnectNow(userId: string, accountId: string, { req = null, ad
   if (!owned) throw fail('Account not found', 404);
   // The account as this change found it: its credential goes only if it is still the one seen (account-identity.ts).
   const seen = accountSnapshot('mail', owned as RowDataPacket & { id: string });
+  // Read before the change takes its connection.
+  const lang = await currentLanguage();
   return withOwnedStop(accountId, 'Account disconnected', committed => withMailAccountLock(accountId, async () => {
     const connection = await db.getConnection();
     try {
@@ -117,7 +119,7 @@ async function disconnectNow(userId: string, accountId: string, { req = null, ad
       // Read again: a restored calendar a sync linked after the read above is
       // stopped too (a sync linking it later reads the disconnected account).
       await stopLinkedCalendarWork(userId, accountId, connection).catch((error: Error) => console.error('[MAIL] Could not stop linked calendar work:', error.message));
-      return { message: tr(await currentLanguage(), 'Account disconnected. Retained mail and operation history are still available.'), disconnected: true, retained_mail: true };
+      return { message: tr(lang, 'Account disconnected. Retained mail and operation history are still available.'), disconnected: true, retained_mail: true };
     } catch (error) { await connection.rollback().catch(() => undefined); throw error; }
     finally { connection.release(); }
   }));

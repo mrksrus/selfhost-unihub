@@ -16,8 +16,7 @@ import { isModuleEnabled } from './module-settings';
 import { publishChatChanged, realtime } from './realtime';
 import { enqueueFromSource, processNotificationJobs } from './notifications';
 import { callMedia } from './call-media';
-import { msg, trMaybe } from '../i18n';
-import { currentLanguage } from '../i18n/language';
+import { msg } from '../i18n';
 
 // Voice calls (contracts/chat.ts): between the two people of a direct chat,
 // or the call of a group chat with its people in chat_call_members. The
@@ -192,7 +191,7 @@ async function finish(cx: SqlExecutor, row: RowDataPacket, outcome: ChatCallOutc
 /** The person as a callee: refused without a joined device or Chat, and where either person's calls policy forbids it. */
 async function callable(userId: string, peerId: string | null) {
   const peer = await peerState(peerId);
-  if (peer.reason) throw forbidden('CHAT_UNAVAILABLE', trMaybe(await currentLanguage(), peer.reason)!);
+  if (peer.reason) throw forbidden('CHAT_UNAVAILABLE', peer.reason);
   const mine = await resolvePolicy(userId, 'chat.calls');
   if (!mine.allowed) throw policyForbids('chat.calls', mine.reason ?? 'Your administrator turned calls off.');
   if (!(await resolvePolicy(peer.user_id!, 'chat.calls')).allowed) throw policyForbids('chat.calls', msg`Calls are off for ${peer.name}.`);

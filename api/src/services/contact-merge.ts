@@ -31,7 +31,7 @@ import { alreadyBack, putInBin, parsePayload, lockBinOwner } from './bin';
 import type { BinKind, BinRow } from './bin';
 import type { BinRestored } from '../contracts/bin';
 import { placeholders } from './sql';
-import { msg, tr } from '../i18n';
+import { msg, tr, type Lang } from '../i18n';
 import { currentLanguage } from '../i18n/language';
 
 const UNDO_DAYS = 30;
@@ -589,7 +589,7 @@ async function listMerges(userId: string, executor: SqlExecutor = db): Promise<M
   }));
 }
 
-async function undoLocked(cx: SqlExecutor, userId: string, mergeId: string): Promise<UndoMergeResult> {
+async function undoLocked(cx: SqlExecutor, userId: string, mergeId: string, lang: Lang): Promise<UndoMergeResult> {
   // The person before the merge's bin rows, as every restore from the bin (bin.ts lockBinOwner).
   await lockBinOwner(cx, userId);
   const [[merge]] = await cx.execute<MergeRow[]>(`SELECT id, survivor_id, survivor_before, survivor_version_after, undone_at, purge_after <= UTC_TIMESTAMP() AS expired
@@ -665,7 +665,7 @@ async function undoLocked(cx: SqlExecutor, userId: string, mergeId: string): Pro
   return {
     restored_ids: restoredIds,
     survivor_restored: survivorRestored,
-    message: tr(await currentLanguage(), survivorRestored ? 'The contacts are back as they were before the merge.'
+    message: tr(lang, survivorRestored ? 'The contacts are back as they were before the merge.'
       : !survivor ? 'The restored contacts are back as they were; the merged contact was deleted since.'
         : name ? msg`Kept the later changes to ${name}; the restored contacts are back as they were.`
           : 'Kept the later changes to the merged contact; the restored contacts are back as they were.'),
@@ -676,7 +676,9 @@ async function undoLocked(cx: SqlExecutor, userId: string, mergeId: string): Pro
 // the survivor's snapshot); under the user's photo lock no orphan sweep or
 // file release can judge those files between its reads and its commit.
 async function undoMerge(userId: string, mergeId: string): Promise<UndoMergeResult> {
-  return withContactPhotoLock(userId, () => withTransaction(cx => undoLocked(cx, userId, mergeId)));
+  // Read before the transaction takes its connection.
+  const lang = await currentLanguage();
+  return withContactPhotoLock(userId, () => withTransaction(cx => undoLocked(cx, userId, mergeId, lang)));
 }
 
 // ── Deleting and restoring contacts (the bin) ──────────────────────────
