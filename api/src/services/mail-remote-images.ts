@@ -140,8 +140,8 @@ function imageInfo(bytes: Buffer): { type: ImageType; width: number; height: num
     const box = Math.min(bytes.readUInt32BE(0), bytes.length, 64);
     const brands = [ascii(8, 12), ...Array.from({ length: Math.max(0, (box - 16) / 4) }, (_, index) => ascii(16 + index * 4, 20 + index * 4))];
     if (!brands.includes('avif') && !brands.includes('avis')) return null;
-    // shortcut: the first 'ispe' property is taken as the image's size, which is the primary item's in the files encoders write.
-    const ispe = bytes.indexOf('ispe', 0, 'latin1');
+    // shortcut: the first 'ispe' property in the first 64 KB (header boxes; a sender's file is not searched whole) is taken as the image's size, which is the primary item's in the files encoders write.
+    const ispe = bytes.subarray(0, 65536).indexOf('ispe', 0, 'latin1');
     return ispe > 0 && ispe + 16 <= bytes.length ? { type: 'avif', width: bytes.readUInt32BE(ispe + 8), height: bytes.readUInt32BE(ispe + 12) } : null;
   }
   return null;
