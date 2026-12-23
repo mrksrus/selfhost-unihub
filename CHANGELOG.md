@@ -23,6 +23,11 @@ Draft, not released.
   calendars) changed by a few pixels. Their English sentences are one text now
   where they were several pieces, which moves letters by a fraction of a pixel;
   the words are the same.
+- Reference pictures: 16 more screens in both themes (a chat's earlier
+  messages, the people of a chat, a device that waits for Chat with and without
+  its code, the devices list, a mail conversation, pinned folders, a folder's
+  Move, a Google, an Exchange and a Microsoft mailbox on a phone, mail signing)
+  changed by 24 to 405 pixels for the same reason.
 
 ## 0.42.1
 
