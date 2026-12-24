@@ -8,7 +8,8 @@ final class StubServer {
         let body: String
         /// Answered "Not found" when the request carries a cookie: a download ticket is fetched without one.
         var refusesCookies = false
-        /// While held, sent a byte at a time: a file still coming, which the app's fetch does not give up on.
+        /// While held, its headers go at once and its body a byte every 10 s: a file still coming, which the app's
+        /// fetch does not give up on.
         var trickles = false
     }
 
@@ -103,18 +104,23 @@ final class StubServer {
             let response = "HTTP/1.1 \(status)\r\nContent-Type: \(badGateway ? "text/html" : page?.type ?? "text/plain")\r\n"
                 + "Content-Length: \(body.count)\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
             let reply = Data(response.utf8) + body
+            let trickles = page?.trickles == true && gate.isHeld(path)
             var sent = 0
+            if trickles {
+                sent = reply.count - body.count
+                connection.send(content: reply.subdata(in: 0..<sent), completion: .contentProcessed { _ in })
+            }
             func send() {
                 guard gate.isHeld(path) else {
                     connection.send(content: reply.subdata(in: sent..<reply.count), completion: .contentProcessed { _ in connection.cancel() })
                     return
                 }
-                let trickles = page?.trickles == true && sent < reply.count - 1
-                if trickles {
+                let byte = trickles && sent < reply.count - 1
+                if byte {
                     connection.send(content: reply.subdata(in: sent..<sent + 1), completion: .contentProcessed { _ in })
                     sent += 1
                 }
-                DispatchQueue.global().asyncAfter(deadline: .now() + (trickles ? 10 : 0.2), execute: send)
+                DispatchQueue.global().asyncAfter(deadline: .now() + (byte ? 10 : 0.2), execute: send)
             }
             send()
         }

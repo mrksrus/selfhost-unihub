@@ -130,15 +130,11 @@ final class NativeTests: XCTestCase {
 
         // The page sends it once the stub lets it, while the test already looks for the banner.
         server?.gate.open(StubServer.notify)
-        let notification = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Synthetic title")).firstMatch
-        XCTAssertTrue(notification.waitForExistence(timeout: 60))
-        // A banner goes before a slow simulator's tap lands: the notification is tapped where it stays, in
-        // Notification Center.
-        XCTAssertTrue(notification.waitForNonExistence(timeout: 60))
-        let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.01))
-        top.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.7)))
-        XCTAssertTrue(notification.waitForExistence(timeout: 30))
-        notification.tap()
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Synthetic title")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 60))
+        // Tapped where it is: a tap of the element first waits for the app to settle, which can outlast the banner.
+        let middle = CGVector(dx: banner.frame.midX, dy: banner.frame.midY)
+        springboard.coordinate(withNormalizedOffset: .zero).withOffset(middle).tap()
         XCTAssertTrue(line(app, "opened: yes").waitForExistence(timeout: 60))
     }
 }
