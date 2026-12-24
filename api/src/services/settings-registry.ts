@@ -375,7 +375,7 @@ export const POLICY_EFFECTS: Readonly<Partial<Record<PolicyKey | 'bin.min_retent
   'ai.admin': 'Off, admin connections are refused at their next call.',
   'ai.connection_max_days': 'A shorter time also ends existing connections earlier: each lasts at most this long from the day it was made.',
   'ai.connections_per_person': 'A lower number also revokes existing connections: a person who has more loses the ones they used least recently.',
-  'ai.outgoing': 'The rule applies to the next send attempt. If you remove UniHub\'s notice, you must confirm why. The security log records who saved the change.',
+  'ai.outgoing': 'The rule applies to the next send attempt. The security log records who saved the change.',
 };
 
 export { APP_LOCK_AREAS };
