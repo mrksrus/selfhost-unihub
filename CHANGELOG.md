@@ -65,8 +65,7 @@ secrets. Releases between 0.9.20.0 and 0.10.0 have no entry here.
   sends them from UniHub), with UniHub's notice (the default: "An AI
   assistant sent this message on behalf of …" at the top of the mail, and
   "[AI assistant for …]" before the title of an outside invitation), or
-  without the notice, which an administrator can save only after confirming
-  a justification. A draft the person sends from UniHub carries no notice.
+  without the notice. A draft the person sends from UniHub carries no notice.
   Tasks given and shared-calendar changes made through an AI say so in
   their notification.
 - A person whose groups allow AI clients no module cannot make a

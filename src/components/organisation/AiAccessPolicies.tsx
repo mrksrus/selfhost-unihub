@@ -1,6 +1,5 @@
 import { useId } from 'react';
 import type { PolicyValues } from '@/lib/policies-api';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { RadioRow } from '@/components/ui/radio';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -56,22 +55,8 @@ export function AiOutgoingChoice({ id, value, onChange }: { id: string; value: u
         ))}
       </fieldset>
       {inEurope() && (
-        <p className="rounded-field bg-muted px-3 py-2 text-sm">Under the EU AI Act, people may need to be told when an AI contacts them. UniHub's notice is one way to do this. Your organisation must check what applies to it.</p>
+        <p className="rounded-field bg-warning/10 px-3 py-2 text-sm">Under the EU AI Act, people may need to be told when an AI contacts them. UniHub's notice is one way to do this. Your organisation must check what applies to it.</p>
       )}
-    </div>
-  );
-}
-
-/** In the save dialog while sending without UniHub's notice is being chosen: the warning and the administrator's confirmation, which the server asks for. */
-export function UnmarkedJustification({ checked, onChange }: { checked: boolean; onChange: (next: boolean) => void }) {
-  const id = useId();
-  return (
-    <div className="space-y-3 rounded-field bg-warning/10 px-3 py-3 text-sm">
-      <p>Recipients may think a person sent the message. Check that everyone who receives mail or invitations will know from the start that an AI is acting and for whom, or document why no notice is required. If a person must send each email, choose drafts only instead. UniHub records who saves this change.</p>
-      <div className="flex items-start gap-3">
-        <Checkbox id={id} className="mt-0.5" checked={checked} onCheckedChange={next => onChange(next === true)} />
-        <label htmlFor={id}>I have checked that another notice covers every affected recipient in time or that our organisation has documented why no notice is needed.</label>
-      </div>
     </div>
   );
 }

@@ -395,7 +395,7 @@ export async function fetchAdminPolicies(signal?: AbortSignal, scope?: PolicySco
  * its own field (AdminPoliciesUpdateRequest.bin_min_retention) when it changed.
  */
 export async function saveAdminPolicies(values: Partial<PolicyValues>, currentPassword: string, binMinimum?: BinMinimum, scope?: PolicyScope, clear: PolicyClear = [],
-  ai: Pick<AdminPoliciesUpdateRequest, 'ai_origin' | 'ai_unmarked_justified'> = {}): Promise<AdminPoliciesAnswer> {
+  ai: Pick<AdminPoliciesUpdateRequest, 'ai_origin'> = {}): Promise<AdminPoliciesAnswer> {
   // `clear` (a group's page only): the keys whose own rule the group gives up, so Everyone's value holds again.
   const body: AdminPoliciesUpdateRequest | AdminGroupPoliciesUpdateRequest = {
     values, current_password: currentPassword, ...(binMinimum ? { bin_min_retention: binMinimum } : {}), ...(scope && clear.length ? { clear } : {}), ...ai,

@@ -19,7 +19,7 @@ import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog'
 import { ROW_LINK, formatDay, formatDayTime, personName } from '@/components/admin/person-words';
 import { cn } from '@/lib/utils';
 import { RetentionPending, RetentionWarning } from '@/components/organisation/ChatRetention';
-import { AiOutgoingChoice, AiTurnOn, UnmarkedJustification } from '@/components/organisation/AiAccessPolicies';
+import { AiOutgoingChoice, AiTurnOn } from '@/components/organisation/AiAccessPolicies';
 
 // The rules of one scope (F13 on F1): Everyone, which is the installation,
 // or one group (0.30). Each key is one row; the values come from the server,
@@ -305,9 +305,8 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
   const [shortened, setShortened] = useState<{ earlier: unknown; days: number; at: number } | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [typed, setTyped] = useState('');
-  // Asked for with the save that turns AI access on, and with the one that takes UniHub's notice off AI's messages.
+  // Asked for with the save that turns AI access on.
   const [aiOrigin, setAiOrigin] = useState<string | null>(null);
-  const [justified, setJustified] = useState(false);
   const query = useAdminPolicies(scope);
   // The reset row says so while UniHub has no mail server to send the links from.
   const serverMail = useQuery(serverMailQueryOptions).data;
@@ -329,12 +328,11 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
   const shorter = shorterRetention(draft[RETENTION_KEY], retention?.value) ? draft[RETENTION_KEY] : undefined;
   const deletes = useRetentionPreview(scope, shorter, confirming && shorter !== undefined);
   const waits = useRetentionPreview(undefined, undefined, !!retention);
-  const closeSave = () => { setConfirming(false); setTyped(''); setJustified(false); };
+  const closeSave = () => { setConfirming(false); setTyped(''); };
   // The addresses to choose from are the server's own, the ones server mail's links are chosen from.
   const origins = serverMail?.origins ?? [];
   const turnsAiOn = draft['ai.access'] === 'on';
   const chosenOrigin = aiOrigin ?? (origins.length === 1 ? origins[0] : null);
-  const unmarks = draft['ai.outgoing'] === 'unmarked';
   // That rule's name is a question: the save dialog then lists the changed rules instead of joining their names into a sentence.
   const listsRules = 'ai.outgoing' in draft;
   const mcpAddress = useQuery({ queryKey: mcpAddressQueryKey, queryFn: ({ signal }) => fetchMcpAddress(signal), enabled: !group && policies?.['ai.access']?.value === 'on' }).data;
@@ -352,7 +350,7 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
       const cleared = group ? keys.filter(key => sameValue(set[key], policyOf(key)?.default)) : [];
       const { [BIN_MINIMUM_KEY]: binValue, ...values } = Object.fromEntries(keys.filter(key => !cleared.includes(key)).map(key => [key, set[key]])) as Partial<Record<RowKey, unknown>>;
       return saveAdminPolicies(values as Partial<PolicyValues>, password, binValue as BinMinimum | undefined, scope, cleared as PolicyKey[], {
-        ...(set['ai.access'] === 'on' && chosenOrigin ? { ai_origin: chosenOrigin } : {}), ...(set['ai.outgoing'] === 'unmarked' && justified ? { ai_unmarked_justified: true as const } : {}),
+        ...(set['ai.access'] === 'on' && chosenOrigin ? { ai_origin: chosenOrigin } : {}),
       });
     },
     onSuccess: (answer, { set, undo, shortens }) => {
@@ -462,16 +460,15 @@ export function PolicyEditor({ scope, groupName }: { scope?: PolicyScope; groupN
         <p className="text-xs text-muted-foreground">Saved changes are recorded in the activity log with your name.</p>
       </SettingsBlock>
       <PasswordConfirmDialog open={confirming} onClose={closeSave}
-        title={unmarks ? 'Save these rules and let assistants send without UniHub\'s notice?' : group ? `Save the changed rules of ${groupName ?? 'this group'}?` : 'Save the changed rules?'}
+        title={group ? `Save the changed rules of ${groupName ?? 'this group'}?` : 'Save the changed rules?'}
         description={listsRules ? 'Review all the changes before saving. The rules take effect when you save. UniHub tells affected people the next time they open it.'
           : `${changed.map(labelOf).join(', ')}. ${shorter === undefined ? 'Nothing is deleted; the' : 'The'} rules apply from now on, and the people they change for are told at their next start.`}
-        className="max-h-[90dvh] overflow-y-auto" actionLabel={unmarks ? 'Save these changes.' : 'Save changes'} destructive={shorter !== undefined} pending={save.isPending}
-        confirmDisabled={(shorter !== undefined && (!deletes.isSuccess || !retentionWordTyped(typed))) || (turnsAiOn && !chosenOrigin) || (unmarks && !justified)}
+        className="max-h-[90dvh] overflow-y-auto" actionLabel="Save changes" destructive={shorter !== undefined} pending={save.isPending}
+        confirmDisabled={(shorter !== undefined && (!deletes.isSuccess || !retentionWordTyped(typed))) || (turnsAiOn && !chosenOrigin)}
         onConfirm={password => save.mutate({ password, set: draft, shortens: shorter === undefined ? null : { earlier: retention?.value, days: shorter, at: Date.now() } })}>
         {listsRules && <ul aria-label="Changed rules" className="list-disc space-y-1 rounded-field bg-muted py-2 pl-8 pr-3 text-sm">{changed.map(key => <li key={key}>{labelOf(key)}</li>)}</ul>}
         {shorter !== undefined && <RetentionWarning days={shorter} preview={deletes} typed={typed} onTyped={setTyped} />}
         {turnsAiOn && <p className="rounded-field bg-muted px-3 py-2 text-sm [overflow-wrap:anywhere]">{chosenOrigin ? `AI apps will reach UniHub at ${chosenOrigin}/api/mcp.` : 'Choose the address AI apps reach UniHub at, under AI access, before you save.'}</p>}
-        {unmarks && <UnmarkedJustification checked={justified} onChange={setJustified} />}
         {requiresTwoFactor && preview.data && <TwoFactorPreview without={preview.data.without} inGrace={preview.data.in_grace} />}
       </PasswordConfirmDialog>
       <PasswordConfirmDialog open={undoing} onClose={() => setUndoing(false)} title="Undo the shorter time?"

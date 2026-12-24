@@ -581,11 +581,10 @@ test('AI tools: the person\'s own data and what is shared with them, writes with
   assert.equal(scheduled.status, 200, JSON.stringify(scheduled.body));
   assert.equal((await tool(mine, 'mail_save_draft', { id: second.draft.id, account_id: account, to: 'other@example.test', subject: 'Second', body: 'Changed' })).refused, 'AI_DRAFT_SCHEDULED');
 
-  // Without the notice: only with the justification, and the security log names who saved it.
-  assert.equal((await policies({ 'ai.outgoing': 'unmarked' })).body.code, 'AI_UNMARKED_JUSTIFICATION_REQUIRED');
-  assert.equal((await policies({ 'ai.outgoing': 'unmarked' }, { ai_unmarked_justified: true })).status, 200);
-  const [saved] = await query("SELECT actor_id, details FROM audit_log WHERE action = 'admin.policy_changed' AND JSON_VALUE(details, '$.key') = 'ai.outgoing' AND JSON_VALUE(details, '$.to') = 'unmarked'");
-  assert.deepEqual([saved.actor_id, (typeof saved.details === 'string' ? JSON.parse(saved.details) : saved.details).justified], [ids.admin, true]);
+  // Without the notice: an ordinary policy save, and the security log names who saved it.
+  assert.equal((await policies({ 'ai.outgoing': 'unmarked' })).status, 200);
+  const [saved] = await query("SELECT actor_id FROM audit_log WHERE action = 'admin.policy_changed' AND JSON_VALUE(details, '$.key') = 'ai.outgoing' AND JSON_VALUE(details, '$.to') = 'unmarked'");
+  assert.equal(saved.actor_id, ids.admin);
   assert.equal((await send({ subject: 'Unmarked' })).success, true);
   assert.ok(!messages.at(-1)!.includes('An AI assistant'));
 });
