@@ -200,6 +200,19 @@ describe('a module lock', () => {
     expect(await within(rail).findByRole('button', { name: 'Attention, 2 items' })).toBeInTheDocument();
   });
 
+  it('a tapped notification of the app opens its page with the search closed and the email set aside', async () => {
+    vi.mocked(api.get).mockImplementation(async url => (url === '/policies/effective' ? { data: policiesAnswer() } : { data: { email: { id: 'e1', subject: 'Invoice 2041', from_name: 'Grace Hopper', from_address: 'grace@example.com', body_text: 'Pay 84.20 EUR', received_at: '2026-07-01T10:00:00Z' }, message: null } }) as never);
+    mount(fakeAppLock({ status: 'off' }), '/mail');
+    act(() => { openMailPeek('e1'); emitAppEvent('unihub:open-search'); });
+    expect(await screen.findByPlaceholderText('Search or go to…')).toBeInTheDocument();
+    let answer: boolean | undefined;
+    act(() => { answer = window.UniHubOpen?.('/calendar'); });
+    expect(answer).toBe(true);
+    expect(await screen.findByText('Calendar content')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Search or go to…')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Email set aside' })).toBeInTheDocument();
+  });
+
   it('the search leaves the locked module out and offers its unlock in one row', async () => {
     mount(fakeAppLock({ status: 'locked', scope: ['mail'] }), '/calendar');
     act(() => emitAppEvent('unihub:open-search'));

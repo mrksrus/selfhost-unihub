@@ -13,6 +13,8 @@ import type { TwoFactorRequiredDetails } from '@/lib/api-error';
 export interface AppEvents {
   /** Open the global search and command palette. */
   'unihub:open-search': undefined;
+  /** A tapped notification or widget of the app leads to another page: search and the shortcuts list close. */
+  'unihub:app-open': undefined;
   /** A new app version is installed and waits for this tab to refresh. */
   'unihub:update-available': undefined;
   /** This tab asks the waiting app version to take over. */
