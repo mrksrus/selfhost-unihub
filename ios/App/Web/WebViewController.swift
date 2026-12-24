@@ -121,10 +121,19 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     /// Opens an address of the server, such as a tapped notification's; behind the cover while the lock is due.
+    /// A signed-in page that is ready goes there through its router, so a running call and unsaved text stay;
+    /// a cold start, a page still loading or one that does not answer true loads the address.
     func open(_ url: URL) {
         guard ServerAddress.sameOrigin(server, url) else { return }
-        hideError()
-        load(url)
+        guard appMode, errorView == nil, !webView.isLoading, committedOrigin == server, ServerAddress.sameOrigin(server, webView.url) else {
+            hideError()
+            load(url)
+            return
+        }
+        webView.callAsyncJavaScript(Bridge.openScript, arguments: ["path": Bridge.pagePath(url)], in: nil, in: .page) { [weak self] result in
+            if case .success(let answer) = result, answer as? Bool == true { return }
+            self?.load(url)
+        }
     }
 
     private func load(_ url: URL?) {

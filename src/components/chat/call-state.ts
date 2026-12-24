@@ -1,7 +1,7 @@
 // What the call screens share: who can be called from where and why not, the
 // words for a call's states and endings, and the sound, title and timers of
 // the call on show.
-import { useContext, useEffect, useReducer, useState } from 'react';
+import { useContext, useEffect, useReducer, useRef, useState } from 'react';
 import { AuthContext } from '@/contexts/auth-context';
 import { useAppLock } from '@/hooks/use-app-lock';
 import { useChatCalls } from '@/hooks/use-chat-calls';
@@ -11,8 +11,8 @@ import { useUserSettings } from '@/hooks/use-settings';
 import type { CallCause, CallView, ChatCalls } from '@/lib/chat/call';
 import type { ChatGroupSummary } from '@/lib/chat/types';
 import { playCallSound } from '@/lib/chat/call-sound';
-import { androidApp, appPlacesGroupCalls, callSupport, placeCallInApp } from '@/lib/platform';
-import { clock } from '@/components/chat/chat-state';
+import { androidApp, appNotify, appPlacesGroupCalls, callSupport, placeCallInApp } from '@/lib/platform';
+import { chatHref, clock } from '@/components/chat/chat-state';
 
 /** Who can be called: a colleague by their account, with what a chat knows of them. */
 export interface CallPerson { user_id?: string | null; name: string; can_write?: boolean; reason?: string | null }
@@ -151,6 +151,15 @@ export function useCallScreen(held: { calls: ChatCalls; call: CallView | null } 
     } catch { /* The dialog and the title remain. */ }
     return () => { document.title = before; notice?.close(); };
   }, [ringing, title, quiet, ringer]);
+  // In the iPhone app, which has no browser notifications: once per ringing call, a local one that opens its chat.
+  const ringingId = ringing ? call?.id ?? null : null;
+  const ringingChat = call?.conversation_id ?? null;
+  const notified = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ringingId || notified.current === ringingId) return;
+    notified.current = ringingId;
+    appNotify({ title: quiet || !ringer ? 'Incoming call' : `${ringer} is calling`, body: '', url: ringingChat ? chatHref(ringingChat) : '/chat', thread: `call:${ringingId}` });
+  }, [ringingId, ringingChat, quiet, ringer]);
   useEffect(() => {
     if (!call) return;
     if (call.state === 'active') setConnectedId(call.id);
