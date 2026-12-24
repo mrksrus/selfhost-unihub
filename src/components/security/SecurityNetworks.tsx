@@ -20,7 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { formatDay } from '@/components/admin/person-words';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { LogTable } from '@/components/security/LogTable';
-import { t, tn } from '@/i18n';
+import { t, tc, tn } from '@/i18n';
 
 const MODES: Record<NetworkLabelMode, string> = { allowed: t('Allowed'), flag: t('Flag') };
 const MODE_WORDS: Record<NetworkLabelMode, string> = { allowed: t('Allowed: a sign-in from it is never flagged'), flag: t('Flag: every sign-in from it is flagged') };
@@ -142,7 +142,7 @@ export function SecurityNetworks() {
       </SettingsSection>
 
       <SettingsSection title={t('Labels')} description={t('Names for networks you know. An Allowed label is never flagged; a Flag label flags every sign-in from it. Nothing is blocked: blocking belongs to your reverse proxy.')}
-        action={<Button variant="outline" onClick={() => setEditing({ label: null })} disabled={!edits}>{t('Add label')}</Button>}>
+        action={<Button variant="outline" onClick={() => setEditing({ label: null })} disabled={!edits}>{tc('section', 'Add label')}</Button>}>
         {!edits && <SettingsBlock><p className="text-sm text-muted-foreground">{NO_SETTINGS}</p></SettingsBlock>}
         {labels.isLoading && <SettingsBlock><p className="text-sm text-muted-foreground">{t('Loading the labels…')}</p></SettingsBlock>}
         {labels.error && <SettingsBlock><ErrorState title={t('Could not load the labels')} error={labels.error} onRetry={() => void labels.refetch()} retrying={labels.isFetching} /></SettingsBlock>}

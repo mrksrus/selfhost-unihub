@@ -23,7 +23,7 @@ import { LogTable } from '@/components/security/LogTable';
 import { FilterSelect, usePersonOptions } from '@/components/security/SecurityEvents';
 import { cn } from '@/lib/utils';
 import { formatFixed } from '@/components/admin/person-words';
-import { t, tn } from '@/i18n';
+import { t, tc, tn } from '@/i18n';
 import { formatDate } from '@/i18n/format';
 
 // The level chips, each the set of levels it asks the server for.
@@ -140,14 +140,14 @@ export function LogsAppLog() {
             {LEVELS.map(([value, name]) => <Chip key={value} selected={rest.level === value} onSelect={() => setRest(current => ({ ...current, level: value }))}>{name}</Chip>)}
           </ChipGroup>
           <form className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap" onSubmit={event => { event.preventDefault(); setRest(current => ({ ...current, q: text.trim() || undefined })); }}>
-            <FilterSelectDay label={t('From')} value={from} options={dayOptions} onChange={next => choose({ from: next, to })} />
-            <FilterSelectDay label={t('To')} value={to} options={dayOptions} onChange={next => choose({ from, to: next })} />
+            <FilterSelectDay label={tc('day', 'From')} value={from} options={dayOptions} onChange={next => choose({ from: next, to })} />
+            <FilterSelectDay label={tc('day', 'To')} value={to} options={dayOptions} onChange={next => choose({ from, to: next })} />
             <FilterSelect label={t('Section')} all={t('Every section')} value={rest.section} onChange={section => setRest(current => ({ ...current, section }))} options={Object.entries(SECTION_NAMES)} />
             <FilterSelect label={t('Provider')} all={t('Every provider')} value={rest.provider} onChange={provider => setRest(current => ({ ...current, provider }))} options={Object.entries(PROVIDER_NAMES)} />
             {!!people.length && <FilterSelect label={t('Person')} all={t('Everyone')} value={rest.user} onChange={next => setRest(current => ({ ...current, user: next }))} options={people} className="w-full sm:w-56" />}
             <div className="flex gap-2">
               <Input aria-label={t('Text in a line')} placeholder={t('Text in a line')} value={text} maxLength={MAX_TEXT} onChange={event => setText(event.target.value)} autoComplete="off" spellCheck={false} className="w-full sm:w-64" />
-              <Button type="submit" variant="outline">{t('Search')}</Button>
+              <Button type="submit" variant="outline">{tc('action', 'Search')}</Button>
             </div>
           </form>
           <div className="rounded-card bg-card p-1.5">
@@ -192,7 +192,7 @@ export function LogsAppLog() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('Cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (asking) setRange(asking); setAsking(null); }}>{t('Search')}</AlertDialogAction>
+            <AlertDialogAction onClick={() => { if (asking) setRange(asking); setAsking(null); }}>{tc('action', 'Search')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

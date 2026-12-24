@@ -63,7 +63,7 @@ function Who({ name, detail }: { name: string; detail?: string | null }) {
   );
 }
 
-export function ShareDialog<L extends string>({ open, onClose, title, description, noun, levels, fixed, shares, query, onQuery, candidates, mayRaise, notes = [], pending, onChange, levelClassName = 'w-28', children }: Props<L>) {
+export function ShareDialog<L extends string>({ open, onClose, title, description, noun, levels, fixed, shares, query, onQuery, candidates, mayRaise, notes = [], pending, onChange, levelClassName = 'w-auto min-w-28', children }: Props<L>) {
   const order = Object.keys(levels) as L[];
   const first = order[0];
   const [level, setLevel] = useState<L>(first);
@@ -99,7 +99,9 @@ export function ShareDialog<L extends string>({ open, onClose, title, descriptio
               : shares.data?.length === 0 ? <p className="py-2 text-sm text-muted-foreground">{t('Nobody yet.')}</p>
               : (
                 <ul className="mt-1">
-                  {(shares.data ?? []).map(share => {
+                  {(shares.data ?? []).map(row => {
+                    // The server names the row for everyone in English.
+                    const share = row.principal.kind === 'everyone' ? { ...row, name: t('Everyone') } : row;
                     const at = order.indexOf(share.permission as L);
                     // Lowering is always allowed; a raise only within the person's reach.
                     const offered = !mayRaise || mayRaise(share.principal) ? order : order.slice(0, at + 1);

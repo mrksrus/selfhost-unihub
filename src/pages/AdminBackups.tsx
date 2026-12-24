@@ -22,7 +22,7 @@ import { SettingsShell } from '@/components/settings/SettingsPanel';
 import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settings/SettingsLayout';
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import { BackupKeyDialog } from '@/components/admin/BackupKeyDialog';
-import { t, tn } from '@/i18n';
+import { t, tc, tn } from '@/i18n';
 import { rich } from '@/i18n/rich';
 import { formatDayTime, formatFixed } from '@/components/admin/person-words';
 
@@ -221,7 +221,7 @@ const AdminBackups = () => {
             <Switch id="backup-synced-mail" checked={status.include_synced_mail} onCheckedChange={include_synced_mail => openEditor({ include_synced_mail })} />
           </SettingsRow>
         </SettingsSection>
-        <SettingsSection title={t('Schedule')}
+        <SettingsSection title={tc('backup', 'Schedule')}
           description={status.schedule_source === 'environment'
             ? t('Daily at the time below unless you switch it off. Saving asks for your password. Until you set one, the server\'s environment or its defaults ({time} UTC, keep {keep}) hold.', { time: status.schedule_defaults?.time_utc ?? '03:30', keep: status.schedule_defaults?.keep ?? 14 })
             : t('Daily at the time below unless you switch it off. Saving asks for your password.')}
@@ -269,7 +269,7 @@ const AdminBackups = () => {
             </SettingsRow>
           </SettingsSection>
         )}
-        <SettingsSection title={t('Restore')} description={t('On a new installation, sign in as its first administrator and choose Restore from a backup. Or run in the image:')}>
+        <SettingsSection title={tc('heading', 'Restore')} description={t('On a new installation, sign in as its first administrator and choose Restore from a backup. Or run in the image:')}>
           <SettingsBlock>
             <pre className="overflow-x-auto rounded-field bg-muted p-3 font-mono text-xs"><code>{status.restore_command}</code></pre>
           </SettingsBlock>

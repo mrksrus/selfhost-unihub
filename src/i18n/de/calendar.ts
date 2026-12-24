@@ -449,6 +449,7 @@ export default {
   'Your reminders (up to 3)': 'Deine Erinnerungen (bis zu 3)',
   'Your response goes to the organizer through {provider}.': 'Deine Antwort geht mit {provider} an die einladende Person.',
   'a subscription has no colour of its own': 'Ein Abonnement hat keine eigene Farbe',
+  'archived': 'archiviert',
   'day [repeat]': 'Tag',
   'days [repeat]': 'Tage',
   'its new calendar': 'seinem neuen Kalender',

@@ -32,7 +32,7 @@ import { formatDayTime, formatFixed } from '@/components/admin/person-words';
 import { usePeople } from '@/hooks/use-organisation';
 import { can } from '@/lib/permissions';
 import { AdminCalendarAccountDialog, AdminMailAccountDialog } from '@/components/admin/AdminAccountDialogs';
-import { t, tn } from '@/i18n';
+import { t, tc, tn } from '@/i18n';
 
 // The person's own list labels sections from the server's capabilities; here the ids and status words are shown as written, in sentence case.
 const sentenceCase = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
@@ -284,7 +284,7 @@ const AdminUserDetail = () => {
           <p role="status" className="mb-8 max-w-prose text-sm text-muted-foreground">{t('{name} has no mail or calendar accounts, no exports on this server and nothing in their bin yet. Their data can still be deleted below.', { name })}</p>
         )}
 
-        <SettingsSection title={t('Mail accounts')} action={<Button size="sm" variant="outline" disabled={!!dataLock} onClick={() => openMailDialog(null)}><Plus aria-hidden="true" />{t('Add mail account')}</Button>}>
+        <SettingsSection title={t('Mail accounts')} action={<Button size="sm" variant="outline" disabled={!!dataLock} onClick={() => openMailDialog(null)}><Plus aria-hidden="true" />{tc('section', 'Add mail account')}</Button>}>
           {accountsQuery.isLoading ? <SettingsBlock><LoadingState compact label={t('Loading accounts…')} /></SettingsBlock>
             : accountsQuery.error ? <SettingsBlock><ErrorState title={t('Could not load the accounts')} error={accountsQuery.error} onRetry={() => void accountsQuery.refetch()} retrying={accountsQuery.isFetching} /></SettingsBlock>
             : accountsQuery.data!.mail_accounts.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('{name} has no mail accounts.', { name })}</p></SettingsBlock>
@@ -308,7 +308,7 @@ const AdminUserDetail = () => {
             ))}
         </SettingsSection>
 
-        <SettingsSection title={t('Calendar accounts')} action={<Button size="sm" variant="outline" disabled={!!dataLock} onClick={() => openCalendarDialog(null)}><Plus aria-hidden="true" />{t('Add calendar account')}</Button>}>
+        <SettingsSection title={t('Calendar accounts')} action={<Button size="sm" variant="outline" disabled={!!dataLock} onClick={() => openCalendarDialog(null)}><Plus aria-hidden="true" />{tc('section', 'Add calendar account')}</Button>}>
           {accountsQuery.isLoading ? <SettingsBlock><LoadingState compact label={t('Loading accounts…')} /></SettingsBlock>
             : accountsQuery.error ? null
             : accountsQuery.data!.calendar_accounts.length === 0 ? <SettingsBlock><p className="text-sm text-muted-foreground">{t('{name} has no calendar accounts.', { name })}</p></SettingsBlock>
@@ -356,7 +356,7 @@ const AdminUserDetail = () => {
                 <SettingsRow key={module.id} label={module.label} description={olderItems ? tn('{count} item shown', '{count} items shown', binCount(module.id)) : tn('{count} item', '{count} items', binCount(module.id))}>
                   <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" disabled={!!dataLock} onClick={() => openConfirm({
                     userId: id, title: EMPTY_BIN[module.id]?.(name) ?? t('Empty the bin of {name}?', { name }), description: t('Everything in it is deleted for good and cannot be restored.'), action: t('Delete for good'), destructive: true,
-                    run: (password, generation) => emptyBin.mutate({ userId: id, generation, module: module.id, password }) })}>{t('Empty')}</Button>
+                    run: (password, generation) => emptyBin.mutate({ userId: id, generation, module: module.id, password }) })}>{tc('action', 'Empty')}</Button>
                 </SettingsRow>
               ))}
               {groupBinItems(binItems).map(group => {

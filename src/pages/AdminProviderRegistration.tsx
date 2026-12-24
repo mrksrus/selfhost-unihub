@@ -25,7 +25,7 @@ import { SettingsBlock, SettingsRow, SettingsSection } from '@/components/settin
 import { PasswordConfirmDialog } from '@/components/admin/PasswordConfirmDialog';
 import { ROW_LINK, formatDay } from '@/components/admin/person-words';
 import { cn } from '@/lib/utils';
-import { t, tn } from '@/i18n';
+import { t, tc, tn } from '@/i18n';
 
 // Server › Microsoft 365 and Server › Google: the registration people sign in
 // through at that provider, one page with each provider's own fields. The
@@ -198,7 +198,7 @@ function Registration({ provider, data }: { provider: SignInProvider; data: Data
           : !stored ? t('Save the registration first.')
           : t('Asks Microsoft for an app token with the saved client ID, secret and tenant ID. The redirect address is proven by the first sign-in.')}>
           <Button variant="outline" onClick={() => test.mutate()} disabled={!stored || changed || test.isPending}>
-            {test.isPending && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}{t('Test')}
+            {test.isPending && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}{tc('action', 'Test')}
           </Button>
         </SettingsRow>}
         <SettingsRow label={t('Mailboxes connected')} description={stored ? t('Mail accounts that sign in through this registration.') : t('None: nobody can sign in with {at} yet.', { at })}>

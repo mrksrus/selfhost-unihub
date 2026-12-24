@@ -20,7 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { t, tn } from '@/i18n';
+import { t, tc, tn } from '@/i18n';
 
 // A group's members, for whoever may see them: an administrator, or the
 // group's manager, who adds and removes members and nothing more. Someone
@@ -125,7 +125,7 @@ export function GroupMembers({ groupId, data, personHref }: {
 
   return (
     <SettingsSection title={t('Members')} description={tn('{count} person. A manager adds and removes members and renames the group.', '{count} people. A manager adds and removes members and renames the group.', members.length)}
-      action={<Button size="sm" variant="outline" onClick={() => setAdding(true)}><UserPlus aria-hidden="true" />{t('Add people')}</Button>}>
+      action={<Button size="sm" variant="outline" onClick={() => setAdding(true)}><UserPlus aria-hidden="true" />{tc('members', 'Add people')}</Button>}>
       {members.length === 0 && <SettingsBlock><p className="text-sm text-muted-foreground">{t('Nobody is in this group yet. Its rules apply to nobody until you add people.')}</p></SettingsBlock>}
       {members.map(member => {
         const manager = member.role === 'manager';
