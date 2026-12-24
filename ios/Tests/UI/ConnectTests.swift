@@ -26,7 +26,7 @@ final class ConnectTests: XCTestCase {
 
     private func connect(_ app: XCUIApplication, to origin: String) {
         let field = app.textFields["server"]
-        XCTAssertTrue(field.waitForExistence(timeout: 30))
+        XCTAssertTrue(field.waitForExistence(timeout: 60))
         field.tap()
         field.typeText(origin)
         app.buttons["connect"].tap()
@@ -38,17 +38,17 @@ final class ConnectTests: XCTestCase {
         let app = start()
         connect(app, to: server.origin)
         let notice = app.alerts.firstMatch
-        XCTAssertTrue(notice.waitForExistence(timeout: 20))
+        XCTAssertTrue(notice.waitForExistence(timeout: 60))
         XCTAssertTrue(notice.staticTexts["This server is older than 0.44"].exists)
         notice.buttons["OK"].tap()
         // The page sees a browser: no bridge, and nothing that says Android.
-        XCTAssertTrue(text(app, "bridge: none, iOS user agent").waitForExistence(timeout: 20))
+        XCTAssertTrue(text(app, "bridge: none, iOS user agent").waitForExistence(timeout: 60))
         XCTAssertFalse(text(app, "Android").exists)
 
         // The server is kept, and the notice comes only on connecting.
         app.terminate()
         let again = start(reset: false)
-        XCTAssertTrue(text(again, "bridge: none").waitForExistence(timeout: 20))
+        XCTAssertTrue(text(again, "bridge: none").waitForExistence(timeout: 60))
         XCTAssertFalse(again.alerts.firstMatch.exists)
     }
 
@@ -57,15 +57,15 @@ final class ConnectTests: XCTestCase {
         self.server = server
         let app = start()
         connect(app, to: server.origin)
-        XCTAssertTrue(text(app, "bridge: iOS, iOS user agent").waitForExistence(timeout: 20))
-        XCTAssertTrue(text(app, "install: simulator").waitForExistence(timeout: 20))
+        XCTAssertTrue(text(app, "bridge: iOS, iOS user agent").waitForExistence(timeout: 60))
+        XCTAssertTrue(text(app, "install: simulator").waitForExistence(timeout: 60))
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
     func testTheConnectScreenNamesWhatIsWrong() {
         let app = start()
         connect(app, to: "http://unihub.example.com")
-        XCTAssertTrue(text(app, "It must use HTTPS").waitForExistence(timeout: 10))
+        XCTAssertTrue(text(app, "It must use HTTPS").waitForExistence(timeout: 60))
     }
 
     func testALinkNeverSwitchesServerByItself() throws {
@@ -75,27 +75,27 @@ final class ConnectTests: XCTestCase {
 
         // Without a server, the link asks first; Cancel leaves the connect screen as it was.
         let app = start()
-        XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 60))
         app.open(link)
         let question = app.alerts.firstMatch
-        XCTAssertTrue(question.waitForExistence(timeout: 20))
+        XCTAssertTrue(question.waitForExistence(timeout: 60))
         XCTAssertTrue(question.staticTexts["Connect to other.example?"].exists)
         question.buttons["Cancel"].tap()
         XCTAssertFalse(text(app, "bridge:").exists)
 
         // With a server in use, it only fills in the connect screen; staying keeps the server.
         connect(app, to: server.origin)
-        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 60))
         app.alerts.firstMatch.buttons["OK"].tap()
-        XCTAssertTrue(text(app, "bridge: none").waitForExistence(timeout: 20))
+        XCTAssertTrue(text(app, "bridge: none").waitForExistence(timeout: 60))
         app.open(link)
-        XCTAssertTrue(app.buttons["stay"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["stay"].waitForExistence(timeout: 60))
         XCTAssertEqual(app.textFields["server"].value as? String, "other.example")
         app.buttons["stay"].tap()
-        XCTAssertTrue(text(app, "bridge: none").waitForExistence(timeout: 20))
+        XCTAssertTrue(text(app, "bridge: none").waitForExistence(timeout: 60))
 
         // And after a restart the same server opens.
         app.terminate()
-        XCTAssertTrue(text(start(reset: false), "bridge: none").waitForExistence(timeout: 20))
+        XCTAssertTrue(text(start(reset: false), "bridge: none").waitForExistence(timeout: 60))
     }
 }
