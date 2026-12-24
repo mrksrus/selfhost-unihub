@@ -280,7 +280,42 @@ export const POLICIES: { readonly [K in PolicyKey]: PolicyEntry<PolicyValues[K]>
     kind: { type: 'enum', values: ['off', 'on'] }, default: 'off', refuses: [],
     reasons: { on: s('Your administrator keeps a record of your actions.') },
   },
+  // AI access over MCP. None refuses a route: services/ai-access.ts reads
+  // them on every tool call, and a lower value applies at the next call.
+  'ai.access': { kind: { type: 'enum', values: ['off', 'on'] }, default: 'off', refuses: [],
+    reasons: { on: s('AI assistants can connect to your account if you allow them, within the limits your administrator set.') } },
+  'ai.level': { kind: { type: 'enum', values: ['read_write', 'read'] }, default: 'read', strictness: ['read_write', 'read'], refuses: [],
+    reasons: { read_write: s('AI assistants you connect can read and change your data, as far as your administrator allows.') } },
+  'ai.mail': aiModule({ read: s('AI assistants can only read your mail, as your administrator set.'), off: s('AI assistants cannot use your mail, as your administrator set.') }),
+  'ai.contacts': aiModule({ read: s('AI assistants can only read your contacts, as your administrator set.'), off: s('AI assistants cannot use your contacts, as your administrator set.') }),
+  'ai.calendar': aiModule({ read: s('AI assistants can only read your Calendar and ToDo, as your administrator set.'), off: s('AI assistants cannot use your Calendar and ToDo, as your administrator set.') }),
+  'ai.recordings': aiModule({ read: s('AI assistants can only read your recordings, as your administrator set.'), off: s('AI assistants cannot use your recordings, as your administrator set.') }),
+  'ai.admin': { kind: { type: 'enum', values: ['off', 'on'] }, default: 'off', refuses: [],
+    reasons: { on: s('Administrators can connect an AI assistant to the administration tools.') } },
+  'ai.connection_max_days': { kind: { type: 'integer', min: 7, max: 180, values: [7, 30, 90, 180] }, default: 90, strictness: ['180', '90', '30', '7'], refuses: [],
+    reasons: {
+      7: s('An AI connection lasts at most 7 days, as your administrator set.'),
+      30: s('An AI connection lasts at most 30 days, as your administrator set.'),
+      180: s('An AI connection lasts at most 180 days, as your administrator set.'),
+    } },
+  'ai.connections_per_person': { kind: { type: 'integer', min: 1, max: 10, values: [1, 2, 3, 5, 10] }, default: 3, strictness: ['10', '5', '3', '2', '1'], refuses: [],
+    reasons: {
+      1: s('You can have one AI connection at a time, as your administrator set.'),
+      2: s('You can have at most 2 AI connections, as your administrator set.'),
+      5: s('You can have at most 5 AI connections, as your administrator set.'),
+      10: s('You can have at most 10 AI connections, as your administrator set.'),
+    } },
+  'ai.outgoing': { kind: { type: 'enum', values: ['notice', 'drafts', 'unmarked'] }, default: 'notice', refuses: [],
+    reasons: {
+      drafts: s('AI assistants cannot send mail or outside invitations. Check drafts and send them yourself in UniHub.'),
+      unmarked: s('UniHub does not add its own notice when an AI assistant sends mail or outside invitations for you.'),
+    } },
 };
+
+// A module's AI ceiling: read_write leaves ai.level alone, read or off lowers it.
+function aiModule(reasons: { read: string; off: string }): PolicyEntry<'off' | 'read' | 'read_write'> {
+  return { kind: { type: 'enum', values: ['read_write', 'read', 'off'] }, default: 'read_write', strictness: ['read_write', 'read', 'off'], refuses: [], reasons };
+}
 
 const APP_LOCK_AREA_NAMES: Readonly<Record<Exclude<AppLockArea, 'app'>, string>> = {
   mail: s('Mail'), contacts: s('Contacts'), calendar: s('Calendar and ToDo'), recordings: s('Recordings and Music'), chat: s('Chat'),
@@ -343,7 +378,13 @@ export const POLICY_EFFECTS: Readonly<Partial<Record<PolicyKey | 'bin.min_retent
   'contacts.phone_sync': s('Phones remove UniHub contacts at their next sync; they stay in UniHub. Changes made on a phone since its last sync are lost.'),
   'contacts.directory': s('People see only those they share a group with; administrators see everyone. Phones drop the others at their next sync. Nothing is deleted.'),
   'offline.copies': s('New offline copies are refused; each browser and app deletes its own copy the next time it is online.'),
-  'logs.activity': s('Everyone is told at their next start. Switched off, nothing new is recorded; older entries stay until they age out.'),
+  'logs.activity': s('Everyone is told at their next start. Switched off, nothing new is recorded; older entries stay until they age out. Cannot be switched off while AI access is on.'),
+  'ai.access': s('Needs the Activity log on. Off, every AI connection is refused at its next call; connections stay and work again when it is on.'),
+  'ai.level': s('Applies at each connection\'s next call; no connection is changed.'),
+  'ai.admin': s('Off, admin connections are refused at their next call.'),
+  'ai.connection_max_days': s('A shorter time also ends existing connections earlier: each lasts at most this long from the day it was made.'),
+  'ai.connections_per_person': s('A lower number also revokes existing connections: a person who has more loses the ones they used least recently.'),
+  'ai.outgoing': s('The rule applies to the next send attempt. The security log records who saved the change.'),
 };
 
 export { APP_LOCK_AREAS, appLockRequiredReason };

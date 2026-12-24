@@ -36,8 +36,8 @@ interface Activity {
   from?: string | null;
   to?: string | null;
   resource?: { kind: ActivityResourceKind; id: string } | null;
-  /** A worker's own source; never 'web' or 'android', which only the request context gives. */
-  source?: Exclude<ActivitySource, 'web' | 'android'>;
+  /** A worker's own source; never 'web', 'android' or 'ai', which only the request context gives. */
+  source?: Exclude<ActivitySource, 'web' | 'android' | 'ai'>;
   details?: Record<string, DetailValue> | null;
 }
 
@@ -73,13 +73,14 @@ async function recordActivity(entry: Activity, executor: SqlExecutor = db): Prom
     const origin = entry.source ? null : requestOrigin();
     const ids = entry.itemIds ? [...new Set(entry.itemIds)] : null;
     const count = entry.count ?? ids?.length ?? 1;
+    const details = origin?.connectionId ? { ...entry.details, connection: origin.connectionId } : entry.details;
     const itemId = entry.itemId ?? (ids?.length === 1 ? ids[0] : null);
     await executor.execute(`INSERT INTO activity_log (owner_id, actor_id, source, ip_address, device_id, module, action, item_type, item_id, item_count, item_ids,
         from_ref, to_ref, resource_kind, resource_id, request_id, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
       entry.ownerId, entry.actorId !== undefined ? entry.actorId : origin?.userId ?? null, entry.source ?? origin?.source ?? 'job',
       origin?.ip?.slice(0, 45) ?? null, origin?.deviceId ?? null, entry.module, entry.action, entry.itemType.slice(0, 24), itemId?.slice(0, 64) ?? null, count,
       ids && ids.length > 1 ? JSON.stringify(ids.slice(0, IDS_KEPT)) : null, entry.from?.slice(0, 191) ?? null, entry.to?.slice(0, 191) ?? null,
-      entry.resource?.kind ?? null, entry.resource?.id ?? null, origin ? currentRequestId() : null, entry.details ? JSON.stringify(entry.details) : null,
+      entry.resource?.kind ?? null, entry.resource?.id ?? null, origin ? currentRequestId() : null, details ? JSON.stringify(details) : null,
     ]);
   } catch (error) {
     log.error('ACTIVITY', 'Could not record an activity entry', error, { module: entry.module, action: entry.action });
@@ -132,7 +133,7 @@ interface ActivityQuery {
 
 const MODULES: readonly ActivityModule[] = ['mail', 'calendar', 'contacts', 'recordings', 'chat', 'settings', 'data'];
 const ACTIONS: readonly ActivityAction[] = ['created', 'changed', 'moved', 'binned', 'deleted', 'restored', 'sent', 'wrote', 'call_started', 'shared', 'unshared', 'permission_changed'];
-const SOURCES: readonly ActivitySource[] = ['web', 'android', 'rule', 'sync', 'job'];
+const SOURCES: readonly ActivitySource[] = ['web', 'android', 'ai', 'rule', 'sync', 'job'];
 const ID = /^[A-Za-z0-9._:@-]{1,64}$/;
 
 const json = (value: unknown) => (typeof value === 'string' ? JSON.parse(value) : value ?? null);
@@ -259,7 +260,7 @@ async function pruneActivity(retentionDays: number) {
 /** People who binned, deleted or moved at least `threshold` items themselves since `since`. */
 async function massChangers(since: Date, until: Date, threshold: number): Promise<{ userId: string; items: number; first: Date }[]> {
   const [rows] = await db.execute<RowDataPacket[]>(`SELECT actor_id, SUM(item_count) AS items, MIN(created_at) AS first FROM activity_log
-    WHERE created_at >= ? AND created_at <= ? AND actor_id IS NOT NULL AND source IN ('web', 'android') AND action IN ('binned', 'deleted', 'moved') AND module <> 'settings'
+    WHERE created_at >= ? AND created_at <= ? AND actor_id IS NOT NULL AND source IN ('web', 'android', 'ai') AND action IN ('binned', 'deleted', 'moved') AND module <> 'settings'
     GROUP BY actor_id HAVING items >= ?`, [since, until, threshold]);
   return rows.map(row => ({ userId: String(row.actor_id), items: Number(row.items), first: new Date(row.first) }));
 }

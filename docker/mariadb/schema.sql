@@ -3,7 +3,7 @@
 -- Schema changes are numbered migrations in api/src/services/database.ts; the app
 -- creates and upgrades its own schema on startup. This file is a reviewable
 -- reference, and a database test fails when it differs from a freshly migrated database.
--- Through migration 42.
+-- Through migration 43.
 
 CREATE TABLE `activity_log` (
   `id` char(36) NOT NULL DEFAULT uuid(),
@@ -46,6 +46,43 @@ CREATE TABLE `address_books` (
   KEY `idx_address_books_deleted` (`deleted_at`),
   KEY `fk_address_books_created_by` (`created_by`),
   CONSTRAINT `fk_address_books_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `ai_clients` (
+  `id` char(36) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `redirect_uris` text NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_ai_clients_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `ai_connections` (
+  `id` char(36) NOT NULL,
+  `user_id` char(36) NOT NULL,
+  `client_id` char(36) NOT NULL,
+  `kind` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `levels` varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `redirect_uri` varchar(512) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `expires_at` datetime NOT NULL,
+  `revoked_at` datetime DEFAULT NULL,
+  `last_used_at` datetime DEFAULT NULL,
+  `last_ip` varchar(45) DEFAULT NULL,
+  `use_recorded_at` datetime DEFAULT NULL,
+  `access_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `access_expires_at` datetime DEFAULT NULL,
+  `refresh_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `previous_refresh_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `previous_refresh_until` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `unique_ai_connections_access` (`access_hash`),
+  UNIQUE KEY `unique_ai_connections_refresh` (`refresh_hash`),
+  KEY `idx_ai_connections_previous` (`previous_refresh_hash`),
+  KEY `idx_ai_connections_user` (`user_id`,`revoked_at`),
+  KEY `idx_ai_connections_client` (`client_id`),
+  CONSTRAINT `fk_ai_connections_client` FOREIGN KEY (`client_id`) REFERENCES `ai_clients` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_ai_connections_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `audit_log` (

@@ -86,6 +86,7 @@ const {
   resolveCalendarDefaults,
   calendarWriteBlock,
   takesUndatedTasks,
+  listCalendars,
 } = require('../services/calendar') as typeof import('../services/calendar');
 const taskOrder = require('../services/task-order') as typeof import('../services/task-order');
 const { movePending, eventChanged, writebackIdentity, withEventLock, fenceTaskLocks, fencedWrite } = require('../services/calendar-move-state') as typeof import('../services/calendar-move-state');
@@ -395,59 +396,7 @@ export = {
     if (!userId) return { error: 'Unauthorized', status: 401 };
     if (!CALENDAR_MULTI_ENABLED) return { error: 'Calendar multi-account feature disabled', status: 503 };
     try {
-      await ensureDefaultLocalCalendarForUser(userId);
-      const [rows] = await db.execute<CalendarRecordRow[]>(
-        `SELECT c.*, a.provider, a.display_name AS account_display_name, a.account_email
-         FROM calendar_calendars c
-         INNER JOIN calendar_accounts a ON a.id = c.account_id
-         WHERE c.user_id = ? AND a.user_id = ?
-         ORDER BY a.created_at ASC, c.created_at ASC`,
-        [userId, userId]
-      );
-      // Where new items go and what each calendar can take, from the
-      // server's rules (contracts/tasks.ts CalendarChoiceFields).
-      const defaults = await resolveCalendarDefaults(userId);
-      const choices = new Map(defaults.choices.map(choice => [choice.id, choice]));
-      // Own calendars whose colour is the person's own (calendar-providers.ts).
-      const [ownColors] = await db.execute<RowDataPacket[]>('SELECT calendar_id FROM calendar_views WHERE user_id = ? AND color IS NOT NULL', [userId]);
-      const ownColor = new Set(ownColors.map(row => String(row.calendar_id)));
-      // Then the calendars others share with the person, at their level and in their view (contracts/calendar-shares.ts).
-      const calendars = (await calendarShares.calendarsWithAccess(userId, rows, db, { offers: true })).map(({ row, mine, access }) => {
-        const writes = access.permission === 'edit' || access.permission === 'manage';
-        if (!mine) {
-          return {
-            ...serializeCalendarCalendar(row as CalendarRecordRow),
-            is_visible: access.view.is_visible,
-            color: access.view.color,
-            account_provider: row.provider ?? 'local',
-            account_display_name: null,
-            account_email: null,
-            default_for_tasks: false,
-            default_for_events: false,
-            write_block: writes ? null : 'read_only',
-            takes_undated_tasks: writes && (!row.group_id || !!Number(row.auto_todo_enabled)),
-            takes_assignees: calendarShares.atLeast(access.permission, 'read') && !!Number(row.auto_todo_enabled),
-            // Free/busy shows no tasks: not a list in ToDo.
-            ...(access.permission === 'freebusy' || access.permission === 'titles' ? { auto_todo_enabled: false } : {}),
-            ...access,
-          };
-        }
-        const choice = choices.get(row.id);
-        return {
-          ...serializeCalendarCalendar(row as CalendarRecordRow),
-          color: access.view.color,
-          ...calendarProviders.colorFields(row.provider, ownColor.has(String(row.id))),
-          account_provider: row.provider,
-          account_display_name: row.account_display_name || null,
-          account_email: row.account_email || null,
-          default_for_tasks: row.id === defaults.taskListId,
-          default_for_events: row.id === defaults.calendarId,
-          write_block: !writes ? 'read_only' : choice ? calendarWriteBlock(choice) : 'read_only',
-          takes_undated_tasks: writes && choice ? takesUndatedTasks(choice) : false,
-          takes_assignees: row.provider === 'local' && !!Number(row.auto_todo_enabled),
-          ...access,
-        };
-      });
+      const calendars = await listCalendars(userId);
       return { calendars };
     } catch (error) {
       console.error('Get calendars error:', error);
@@ -469,6 +418,7 @@ export = {
         const clientKey = idempotencyKey(req);
         try {
           const created = await calendarProviders.createProviderCalendarOnce(userId, account as unknown as Parameters<typeof calendarProviders.createProviderCalendar>[1], body, clientKey);
+          if (created) await recordActivity({ module: 'calendar', action: 'created', itemType: 'calendar', ownerId: userId, itemId: created, resource: { kind: 'calendar', id: created } });
           const [rows] = created ? await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [created, userId]) : [[]];
           return rows[0] ? { calendar: serializeCalendarCalendar(rows[0]) } : { calendar: null, message: tr(await currentLanguage(), 'Created at the server; it appears in UniHub with the next sync.') };
         } catch (error) {
@@ -494,6 +444,7 @@ export = {
           !!body.is_primary,
         ]
       );
+      await recordActivity({ module: 'calendar', action: 'created', itemType: 'calendar', ownerId: userId, itemId: calendarId, resource: { kind: 'calendar', id: calendarId } });
       const [rows] = await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [calendarId, userId]);
       return { calendar: serializeCalendarCalendar(rows[0]) };
     } catch (error) {
@@ -564,6 +515,9 @@ export = {
       if (Object.prototype.hasOwnProperty.call(body, 'is_visible')) {
         await db.execute('UPDATE notification_config SET reminder_revision = reminder_revision + 1 WHERE id = 1');
       }
+      // Showing, hiding and the primary mark are the person's own view, not a change people the calendar is shared with need to see.
+      const fields = ['name', 'color', 'auto_todo_enabled'].filter(key => has(body, key) && !(key === 'name' && remote));
+      if (fields.length) await recordActivity({ module: 'calendar', action: 'changed', itemType: 'calendar', ownerId: userId, itemId: id, resource: { kind: 'calendar', id }, details: { fields } });
       const [rows] = await db.execute<CalendarRecordRow[]>('SELECT * FROM calendar_calendars WHERE id = ? AND user_id = ? LIMIT 1', [id, userId]);
       if (!remote) return { calendar: serializeCalendarCalendar(rows[0]) };
       const [[view]] = await db.execute<RowDataPacket[]>('SELECT color FROM calendar_views WHERE calendar_id = ? AND user_id = ? AND color IS NOT NULL', [id, userId]);
@@ -618,7 +572,8 @@ export = {
   'GET /api/calendar/events': async (req: Request, userId: string | null) => {
     if (!userId) return { error: 'Unauthorized', status: 401 };
     try {
-      await ensureDefaultLocalCalendarForUser(userId);
+      // An AI connection's read changes nothing (services/mcp-tools.ts).
+      if (!req.aiCaller) await ensureDefaultLocalCalendarForUser(userId);
       const url = new URL(req.url, `http://${req.headers.host}`);
       const includeTodos = url.searchParams.get('include_todos') === 'true';
       const includeDoneParam = url.searchParams.get('include_done');

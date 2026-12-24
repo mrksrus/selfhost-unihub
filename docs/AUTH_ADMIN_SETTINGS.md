@@ -480,7 +480,8 @@ target, the installation or the group), a calendar's change of owner
 manager's hand-over at once, `calendar.handed_over`, each with the
 calendar's id and the person whose calendar it was), and the removal of a person's mail
 data: disconnecting a mail account (`mail.account_disconnected`) and deleting
-it with UniHub's copy of its mail (`mail.account_purged`). Each entry names
+it with UniHub's copy of its mail (`mail.account_purged`), and AI connections
+made, changed, revoked, refused and used (`ai.*`, [AI access](AI_ACCESS.md#logging)). Each entry names
 the actor, the account concerned, the address and the request id; details hold
 only a role or mode, or for mail the account's id and the numbers of messages
 and calendar events removed, never a password, code, token or mail address. Entries about an account that later
@@ -949,6 +950,7 @@ that request reads them.
 | `contacts.phone_sync` | `allowed`, `forbidden` | UniHub contacts in the Android app's phone contacts: the app's contacts sync is told Contacts is off (`403 MODULE_DISABLED` with the policy), so the phone removes them at its next sync; they stay in UniHub, and changes made on the phone since its last sync are lost |
 | `contacts.directory` | `organisation`, `own_groups` | seeing people in the company directory who share no organisation group with the person (`own_groups`; default `organisation`): under Contacts › Company, in the search, as suggested recipients, in "Also in", in the offline copy and in the phone's contacts, which drop them at their next sync. A person in no group sees only themselves; administrators (`users.read`) see everyone. Admin › Policies has it as "Company directory shows" in the group "Contacts". Nothing is deleted, and whom a person may add or share with stays with `chat.reach` and `calendar.reach` ([Contacts](CONTACTS.md#the-company-directory)) |
 | `offline.copies` | `allowed`, `forbidden` | new offline copies (`GET /api/offline/snapshot`); each browser and app deletes its own copy when it next reads the rules online, and one that never comes online keeps it; the sealed [last view](OFFLINE.md#the-last-view-on-the-device) is not an offline copy and stays, since it cannot be read offline or after sign-out (deleting a copy clears it once; the next start keeps it again) |
+| `ai.access`, `ai.level`, `ai.mail`, `ai.contacts`, `ai.calendar`, `ai.recordings`, `ai.outgoing`, `ai.admin`, `ai.connection_max_days`, `ai.connections_per_person` | see [AI access](AI_ACCESS.md#turning-it-on) | AI apps connecting and what they may do, which mail they may send; `ai.access` needs `logs.activity` on |
 
 A route names the policies of its action on its spec and the request boundary
 refuses before anything happens. A rule that depends on the body is checked

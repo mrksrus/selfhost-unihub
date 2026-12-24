@@ -143,6 +143,17 @@ async function sendEmail({ userId, accountId }: { userId: string; accountId: str
     }));
 
     if (!await isModuleEnabled(account.user_id, 'mail')) throw new Error('Mail module is disabled');
+    // An AI connection's send (ai-access.ts): refused under "drafts only", else UniHub's notice heads each part and the Sent copy.
+    const ai = require('./ai-access') as typeof import('./ai-access');
+    const outgoing = await ai.aiOutgoing(account.user_id);
+    if (outgoing?.mode === 'drafts') throw ai.draftsOnly();
+    if (outgoing?.mode === 'notice') {
+      const notice = ai.aiNotice(outgoing.name, outgoing.lang);
+      if (isHtml) {
+        body = `<p>${notice.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>\n${body}`;
+        if (text) text = `${notice}\n\n${text}`;
+      } else body = `${notice}\n\n${body}`;
+    }
     const message = {
       from: { name: account.display_name || '', address: account.email_address },
       to: to.length ? to : undefined,

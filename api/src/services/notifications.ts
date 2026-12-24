@@ -6,7 +6,7 @@ import type { DeviceLockState } from './devices';
 
 import crypto from 'crypto';
 import { db } from '../state';
-import { log } from '../log';
+import { log, requestOrigin } from '../log';
 import { CHAT_MANIFEST } from '../modules/chat';
 import { appLockShortfall, currentDevice, deviceLockFor, ringsForCalls } from './devices';
 import { ApiError, badRequest } from '../http/errors';
@@ -242,6 +242,11 @@ const CHANGE_SENTENCES: Readonly<Record<string, (actor: string, title: string) =
   created: (actor, title) => msg`${actor} added ${title}`, changed: (actor, title) => msg`${actor} changed ${title}`,
   ticked: (actor, title) => msg`${actor} ticked ${title}`, point: (actor, title) => msg`${actor} added a point to ${title}`, deleted: (actor, title) => msg`${actor} deleted ${title}`,
 };
+const AI_CHANGE_SENTENCES: typeof CHANGE_SENTENCES = {
+  created: (actor, title) => msg`${actor} added ${title} through an AI assistant`, changed: (actor, title) => msg`${actor} changed ${title} through an AI assistant`,
+  ticked: (actor, title) => msg`${actor} ticked ${title} through an AI assistant`, point: (actor, title) => msg`${actor} added a point to ${title} through an AI assistant`,
+  deleted: (actor, title) => msg`${actor} deleted ${title} through an AI assistant`,
+};
 /** Another person's change to an event of a calendar the person still reads and asked to hear about; a deleted one is read from the bin. */
 async function loadCalendarChange(userId: string, eventId: string, connection: SqlExecutor, payload: NotificationPayload): Promise<ChangeSource | null> {
   const [[row]] = await connection.execute<RowDataPacket[]>(payload.action === 'deleted'
@@ -379,7 +384,7 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
   'calendar-change': defineSourceKind<ChangeSource>({
     module: 'calendar', load: loadCalendarChange, level: calendarLevel,
     render: {
-      full: (change, _payload, lang) => ({ title: tr(lang, 'Shared calendar'), body: tr(lang, CHANGE_SENTENCES[change.action](change.actor, change.title)) }),
+      full: (change, payload, lang) => ({ title: tr(lang, 'Shared calendar'), body: tr(lang, (payload.ai ? AI_CHANGE_SENTENCES : CHANGE_SENTENCES)[change.action](change.actor, change.title)) }),
       none: (_change, _payload, lang) => ({ title: tr(lang, 'A shared calendar changed'), body: '' }),
     },
     expiresAt: (_change, _payload, now) => new Date(now + DAY_MS),
@@ -403,8 +408,11 @@ const KINDS: Readonly<Record<string, KindSpec>> = Object.freeze({
     module: 'calendar', load: (userId, eventId, connection, payload) => (require('./task-assign') as typeof import('./task-assign')).taskNotice(userId, eventId, connection, payload),
     level: calendarLevel,
     render: {
-      full: ({ notice, actor, title }, _payload, lang) => notice === 'assigned' ? { title: tr(lang, 'Task for you'), body: `${actor}: ${title}` }
-        : notice === 'done' ? { title: tr(lang, 'Task done'), body: tr(lang, msg`${actor} finished ${title}`) } : { title: tr(lang, 'Task handed back'), body: tr(lang, msg`${actor} handed back ${title}`) },
+      full: ({ notice, actor, title }, payload, lang) => (payload.ai
+        ? notice === 'assigned' ? { title: tr(lang, 'Task for you'), body: tr(lang, msg`${actor} gave you this task through an AI assistant: ${title}`) }
+          : notice === 'done' ? { title: tr(lang, 'Task done'), body: tr(lang, msg`${actor} finished ${title} through an AI assistant`) } : { title: tr(lang, 'Task handed back'), body: tr(lang, msg`${actor} handed back ${title} through an AI assistant`) }
+        : notice === 'assigned' ? { title: tr(lang, 'Task for you'), body: `${actor}: ${title}` }
+          : notice === 'done' ? { title: tr(lang, 'Task done'), body: tr(lang, msg`${actor} finished ${title}`) } : { title: tr(lang, 'Task handed back'), body: tr(lang, msg`${actor} handed back ${title}`) }),
       none: ({ notice }, _payload, lang) => ({ title: tr(lang, notice === 'assigned' ? 'A task was given to you' : notice === 'done' ? 'A task you gave someone is done' : 'A task you gave someone was handed back'), body: '' }),
     },
     expiresAt: (_notice, _payload, now) => new Date(now + 7 * DAY_MS),
@@ -685,7 +693,7 @@ async function enqueueCalendarChange({ actorId, calendarId, eventId, seriesKey =
   const bucket = Math.floor(Date.now() / 600000);
   for (const { user_id: userId } of people) {
     await inTransaction(db, cx => enqueueFromSource({ kind: 'calendar-change', userId: String(userId), sourceId: eventId, dedupeKey: `calendar-change:${seriesKey ?? eventId}:${bucket}`,
-      url: action === 'deleted' ? '/calendar' : `/calendar?event=${encodeURIComponent(eventId)}`, data: { eventId, actorId, action } }, cx));
+      url: action === 'deleted' ? '/calendar' : `/calendar?event=${encodeURIComponent(eventId)}`, data: { eventId, actorId, action, ...(requestOrigin()?.source === 'ai' ? { ai: true } : {}) } }, cx));
   }
 }
 async function enqueueTestNotification(userId: string, endpoint: unknown) {

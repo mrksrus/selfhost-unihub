@@ -136,7 +136,8 @@ test('words, not classes, keys or technical strings', () => {
 
 test('server sentences and Android strings need German once their area is open', () => {
   const root = tree({
-    'api/src/routes/notes.ts': "export const f = (n: number) => { if (n) throw badRequest('NAME', 'Name is required'); return { error: `Too long by ${n}`, status: 400 }; };\n",
+    'api/src/routes/notes.ts': "export const f = (n: number) => { if (n) throw badRequest('NAME', 'Name is required'); return { error: `Too long by ${n}`, status: 400 }; };\n"
+      + "// i18n-skip: read by a program\nexport const g = (n: number) => badRequest('CODE', `Only for programs ${n}`);\n",
     'api/src/i18n/de.ts': catalogue("  'Gone': 'Weg',"),
     'android/app/src/main/res/values/strings.xml': '<resources>\n  <string name="connect">Connect to %1$s</string>\n  <string name="app" translatable="false">UniHub</string>\n</resources>\n',
     'android/app/src/main/res/values-de/strings.xml': '<resources>\n  <string name="connect">Verbinden</string>\n</resources>\n',

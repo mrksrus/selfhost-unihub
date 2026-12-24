@@ -246,6 +246,41 @@ Evidence: `src/i18n/`, `api/src/i18n/`, `api/src/services/settings-registry.ts`
 (`language`, `language_seen`), `api/tests/language-mysql-integration.test.cts`,
 `src/test/language.test.tsx`.
 
+#### P-94 AI access: OAuth only, denied by default, never chat
+
+Accepted 2026-12-23 (maintainer, for 0.43.0). Built in 0.43.0
+([AI access](docs/AI_ACCESS.md)); not yet tested with a real AI app.
+
+- **OAuth only.** An AI app connects through UniHub's own sign-in with
+  two-factor authentication and a Connect page where the person chooses
+  what it may do; no pasted tokens, no outside identity service.
+- **Denied by default, groups as ceilings.** AI access is off for the
+  installation until an administrator turns it on. The administrator sets
+  the most a connection may do overall and per module, groups only lower
+  it, and a person chooses within that for each connection. One person is
+  left out by a group ("No AI"), not by a per-person setting. Limits that
+  get stricter reach existing connections.
+- **No chat in any form**: no messages, calls, activity or notifications.
+- **The never-list.** No tool deletes for good, empties the bin, deletes data
+  or removes accounts, and none reaches passwords, two-factor
+  authentication, sessions, devices, the app lock, AI connections or any
+  other security or sign-in setting.
+- **Outgoing mail and invitations**: drafts only, with UniHub's notice (the
+  default), or without it, chosen by the administrator as an ordinary policy
+  save. UniHub offers the settings; the organisation decides and answers
+  for its use, and the texts never say otherwise.
+- **AI access requires the Activity log**, which cannot be turned off while
+  AI access is on.
+- **An administration connection cannot change its own person**, so it
+  cannot lift its own limits, and it never changes roles, policies, backups,
+  sign-in methods or invites.
+
+Evidence: `api/src/services/ai-access.ts`, `api/src/services/mcp.ts`,
+`api/src/services/mcp-tools.ts`, `api/src/services/mcp-admin.ts`,
+`src/pages/AiConnect.tsx`, `src/components/settings/AiAccessSettings.tsx`;
+tests `api/tests/ai-access-mysql-integration.test.cts`,
+`tools/e2e/tests/ai/ai-access.e2e.ts`.
+
 #### P-91 An upgrade never silently deletes people's files
 
 Accepted 2026-12-20 (maintainer, for 0.42.0). Built in 0.42.0

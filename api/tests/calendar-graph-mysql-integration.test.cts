@@ -16,7 +16,7 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
   const { captureLog } = require('../dist/src/log') as typeof import('../src/log');
   t.after(captureLog(() => {}));
   const pool = await withTestDatabase(t);
-  const { ids, clients } = await seedPeople(t, pool);
+  const { ids, clients, password, api } = await seedPeople(t, pool);
   const blair = clients.member, userId = ids.member;
   const oauth = require('../dist/src/services/microsoft-oauth') as FixtureValue;
   const { encrypt } = require('../dist/src/security/encryption') as typeof import('../src/security/encryption');
@@ -259,6 +259,33 @@ test('Microsoft 365 calendars: sync by change key, removal only on 404, writes, 
     assert.deepEqual(writes().at(-1)?.body, { emailAddress: { address: recipient.email }, role: 'limitedRead' });
     assert.equal(sent?.transactionId, invitation.requestId);
     assert.deepEqual(sent?.attendees, [{ emailAddress: { address: 'guest@example.test' }, type: 'required' }]);
+    await sync();
+  });
+
+  await t.test('through an AI connection the invitation is marked, or refused under drafts only; a share at Microsoft is refused', async () => {
+    const policies = (values: Record<string, unknown>) => clients.admin.request('PUT', '/api/admin/policies', { values, current_password: password,
+      ai_origin: (require('../dist/src/config') as typeof import('../src/config')).ALLOWED_ORIGINS[0] ?? `https://${new URL(api.origin).host}` });
+    assert.equal((await policies({ 'logs.activity': 'on', 'ai.access': 'on', 'ai.level': 'read_write' })).status, 200);
+    await pool.execute('UPDATE users SET two_factor_enabled = TRUE WHERE id = ?', [userId]);
+    const clientId = crypto.randomUUID(), token = `uh_at_${crypto.randomBytes(32).toString('base64url')}`;
+    await pool.execute("INSERT INTO ai_clients (id, name, redirect_uris) VALUES (?, 'Synthetic Agent', '[]')", [clientId]);
+    await pool.execute(`INSERT INTO ai_connections (id, user_id, client_id, kind, levels, redirect_uri, expires_at, access_hash, access_expires_at) VALUES (UUID(), ?, ?, 'personal',
+      'calendar:read_write', 'https://agent.example.test/cb', UTC_TIMESTAMP() + INTERVAL 1 DAY, ?, UTC_TIMESTAMP() + INTERVAL 1 HOUR)`, [userId, clientId, crypto.createHash('sha256').update(token).digest('hex')]);
+    const tool = async (name: string, args: Record<string, unknown>) => {
+      const reply = await (await fetch(`${api.origin}/api/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json() as FixtureValue;
+      const text = JSON.parse(reply.result.content[0].text);
+      return reply.result.isError ? text.error.code : text;
+    };
+    const calendar_id = (await query('SELECT id FROM calendar_calendars WHERE external_id = ?', [work]))[0].id;
+    const invite = { calendar_id, title: 'Review with AI', start_time: new Date(base).toISOString(), end_time: new Date(base + 3600000).toISOString(), guests: ['guest@example.test'] };
+    const before = writes().length;
+    assert.equal((await tool('calendar_create_item', invite)).submitted, true);
+    assert.equal(writes().at(-1)?.body?.subject, '[AI assistant for Blair Member] Review with AI');
+    assert.equal(await tool('calendar_share_at_provider', { calendar_id, email: 'reader@example.test', role: 'read' }), 'AI_PROVIDER_SHARE_REFUSED');
+    assert.equal((await policies({ 'ai.outgoing': 'drafts' })).status, 200);
+    assert.equal(await tool('calendar_create_item', invite), 'AI_DRAFTS_ONLY');
+    assert.equal(writes().length, before + 1, 'one invitation went out');
     await sync();
   });
 

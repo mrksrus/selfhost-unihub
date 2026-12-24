@@ -38,6 +38,7 @@ import {
 } from '../services/two-factor';
 import { realtime } from '../services/realtime';
 import { endOtherSessions, endSession, endSessionById, endUserSessions, listSessions, lockOwnSession } from '../services/sessions';
+import { revokeConnections } from '../services/ai-access';
 import { managesAnyGroup } from '../services/groups';
 import { permissionsOf } from '../security/permissions';
 import type { MeOrganisation } from '../contracts/organisation';
@@ -457,6 +458,7 @@ export = defineRoutes({
       if (!verification.ok) return { error: 'Invalid authentication code', status: 401 };
       await disableTwoFactor(userId);
       await endOtherSessions(userId, getAuthTokenFromRequest(req));
+      await revokeConnections(db, { userId }, 'two_factor_off', userId);
       await recordAuditAfter({ action: 'auth.two_factor_disabled', actorId: userId, targetUserId: userId, req });
       realtime.closeUser(userId, { exceptToken: getAuthTokenFromRequest(req) });
       return { enabled: false };

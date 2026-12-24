@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { people, signInPassword, stack, type Person } from './env.ts';
 
@@ -136,4 +137,15 @@ export async function wrongSignIn(person: Person) {
   });
   await response.body?.cancel();
   return response.status;
+}
+
+/** The 6-digit code an authenticator app shows for this setup key at a 30-second step (RFC 6238: SHA-1), by default the current one. */
+export function authenticatorCode(key: string, step = Math.floor(Date.now() / 30_000)) {
+  const bits = [...key.replace(/=+$/, '')].map((letter) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(letter).toString(2).padStart(5, '0')).join('');
+  const secret = Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const digest = createHmac('sha1', secret).update(counter).digest();
+  const at = digest[19] & 15;
+  return String((digest.readUInt32BE(at) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
